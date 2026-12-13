@@ -1033,7 +1033,8 @@ export function buildBiomeLandmark(
  */
 export function buildCableStayedBridge(
   samples: SplineSample[],
-  mats: StructureSharedMaterials
+  mats: StructureSharedMaterials,
+  assets?: AssetRegistry | null
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = 'CableStayedRailBridge'
@@ -1097,69 +1098,41 @@ export function buildCableStayedBridge(
     pylonGroup.position.copy(midSmp.pos)
     pylonGroup.quaternion.setFromRotationMatrix(basis)
 
-    const legGeom = new THREE.BoxGeometry(1.55, 58.0, 2.2)
-    const crossLowerGeom = new THREE.BoxGeometry(9.2, 1.8, 2.0)
-    const crossUpperGeom = new THREE.BoxGeometry(8.0, 1.6, 1.8)
-    const pierFootGeom = new THREE.BoxGeometry(10.8, 22.0, 4.4)
-    const cableGeom = new THREE.CylinderGeometry(0.055, 0.055, 1.0, 5)
-
-    // Reinforced marine foundation pier descending cleanly into sea/ice
-    const marinePier = new THREE.Mesh(pierFootGeom, mats.concreteMat)
-    marinePier.position.set(0, -12.2, 0)
-    marinePier.receiveShadow = true
-    pylonGroup.add(marinePier)
-
-    // Twin sleek inward-canted concrete H-pylon legs rising 38m above deck
-    for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(legGeom, mats.concreteMat)
-      leg.position.set(side * 4.2, 14.5, 0)
-      leg.rotation.z = side * 0.045
-      leg.castShadow = true
-      leg.receiveShadow = true
-      pylonGroup.add(leg)
-
-      // Subtle warm maritime aviation warning lantern on each tower crown
-      const crownLamp = new THREE.Mesh(lampHeadGeom, mats.warmLampMat)
-      crownLamp.position.set(side * 3.05, 43.2, 0)
-      pylonGroup.add(crownLamp)
-
-      // Semi-fan array of taut steel stay cables fanning forward & aft from upper tower to deck edge
-      for (const dirSign of [-1, 1]) {
-        for (let k = 1; k <= 4; k++) {
-          const anchorTopY = 23.0 + k * 4.4
-          const anchorTopX = side * (3.7 - k * 0.14)
-          const deckZ = dirSign * (6.5 + k * 6.4)
-          const deckX = side * 3.18
-          const dx = deckX - anchorTopX
-          const dy = 0.25 - anchorTopY
-          const dz = deckZ
-          const len = Math.hypot(dx, dy, dz)
-
-          const cable = new THREE.Mesh(cableGeom, mats.steelBridgeMat)
-          cable.position.set((anchorTopX + deckX) * 0.5, (anchorTopY + 0.25) * 0.5, deckZ * 0.5)
-          cable.scale.set(1, len, 1)
-          const dir = new THREE.Vector3(dx, dy, dz).normalize()
-          cable.quaternion.setFromUnitVectors(up, dir)
-          pylonGroup.add(cable)
-        }
+    if (assets && assets.hasModel('cable-stayed-pylon')) {
+      const glb = assets.cloneModel('cable-stayed-pylon', { cloneMaterials: false })
+      bindWorldGlbMaterials(glb, mats, { hideSnow: true, castShadow: true })
+      pylonGroup.add(glb)
+    } else {
+      const legGeom = new THREE.BoxGeometry(1.55, 58.0, 2.2)
+      const crossLowerGeom = new THREE.BoxGeometry(9.2, 1.8, 2.0)
+      const crossUpperGeom = new THREE.BoxGeometry(8.0, 1.6, 1.8)
+      const pierFootGeom = new THREE.BoxGeometry(10.8, 22.0, 4.4)
+      const marinePier = new THREE.Mesh(pierFootGeom, mats.concreteMat)
+      marinePier.position.set(0, -12.2, 0)
+      pylonGroup.add(marinePier)
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(legGeom, mats.concreteMat)
+        leg.position.set(side * 4.2, 14.5, 0)
+        leg.rotation.z = side * 0.045
+        pylonGroup.add(leg)
       }
+      const crossLower = new THREE.Mesh(crossLowerGeom, mats.concreteMat)
+      crossLower.position.set(0, 12.8, 0)
+      const crossUpper = new THREE.Mesh(crossUpperGeom, mats.concreteMat)
+      crossUpper.position.set(0, 35.5, 0)
+      pylonGroup.add(crossLower, crossUpper)
+      legGeom.dispose()
+      crossLowerGeom.dispose()
+      crossUpperGeom.dispose()
+      pierFootGeom.dispose()
     }
 
-    const crossLower = new THREE.Mesh(crossLowerGeom, mats.concreteMat)
-    crossLower.position.set(0, 12.8, 0)
-    const crossUpper = new THREE.Mesh(crossUpperGeom, mats.concreteMat)
-    crossUpper.position.set(0, 35.5, 0)
-    pylonGroup.add(crossLower, crossUpper)
-
     g.add(pylonGroup)
-
-    legGeom.dispose()
-    crossLowerGeom.dispose()
-    crossUpperGeom.dispose()
-    pierFootGeom.dispose()
-    cableGeom.dispose()
   }
 
+  consolidateUntexturedStaticMeshes(g, {
+    preserveMaterials: new Set([mats.concreteMat, mats.steelBridgeMat, mats.warmLampMat])
+  })
   mergeStaticMeshesByMaterial(g)
   deckGeom.dispose()
   parapetGeom.dispose()
@@ -1217,45 +1190,32 @@ export function buildSettlementApproachCluster(
   }
 
   if (scale === 'city') {
-    // Contemporary mid-rise European / Metropolitan / East-Asian station-approach urban silhouette blocks
+    // Sculpted Wave 2 Contemporary Mid-Rise Urban Approach Buildings (`city-block-a/b/c.glb`) with Contact AO!
+    const cityKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
     const blockCount = 3
     for (let i = 0; i < blockCount; i++) {
-      const dz = (i - 1) * 18.5
-      const dx = (i % 2 === 0 ? 0 : -10.5) * Math.sign(lateralM)
-      const h = 11.5 + ((seed * 7 + i * 5) % 4) * 3.8
-      const w = 11.2 + ((seed + i * 3) % 3) * 2.4
-      const d = 13.0 + ((seed + i * 2) % 2) * 3.0
+      const dz = (i - 1) * 19.5
+      const dx = (i % 2 === 0 ? 0 : -11.5) * Math.sign(lateralM)
       const localY = groundAt(lateralM - dx, dz) - anchorY
+      const key = cityKeys[(seed + i) % cityKeys.length]
 
-      // Grounded stone plinth extending -3.5m below slope so hillside blocks NEVER float!
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 4.2, d + 0.6), mats.stoneMat)
-      plinth.position.set(dx, localY - 1.2, dz)
-      plinth.receiveShadow = true
-      g.add(plinth)
+      const bAnchor = new THREE.Group()
+      bAnchor.position.set(dx, localY, dz)
+      bAnchor.userData.contactAoFootprint = { width: 13.5, depth: 15.0, yOffset: 0.08 }
+      g.add(bAnchor)
 
-      // Clean contemporary architectural facade block
-      const bodyMat = i % 2 === 0 ? mats.urbanFacadeMat : mats.concreteMat
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat)
-      body.position.set(dx, localY + h * 0.5 + 0.8, dz)
-      body.receiveShadow = true
-      body.castShadow = false
-      g.add(body)
-
-      // Dark architectural roof parapet & snow-reactive cap
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.65, d + 0.4), mats.snowCapMat)
-      roof.position.set(dx, localY + h + 1.1, dz)
-      g.add(roof)
-
-      // Horizontal contemporary illuminated window ribbons facing the railway
-      const floors = Math.floor(h / 3.4)
-      for (let f = 0; f < floors; f++) {
-        const wy = localY + 2.8 + f * 3.3
-        const winBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 1.35, d - 1.8), mats.windowGlowMat)
-        winBand.position.set(dx, wy, dz)
-        g.add(winBand)
+      if (assets && assets.hasModel(key)) {
+        const blk = assets.cloneModel(key, { cloneMaterials: false })
+        bindWorldGlbMaterials(blk, mats, { hideSnow, castShadow: false })
+        blk.position.set(dx, localY, dz)
+        blk.scale.setScalar(0.94 + ((seed + i) % 3) * 0.06)
+        g.add(blk)
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(12, 14, 14), mats.urbanFacadeMat)
+        body.position.set(dx, localY + 7, dz)
+        g.add(body)
       }
-
-      addLampPost(dx + Math.sign(lateralM) * (w * 0.5 + 3.2), localY, dz)
+      addLampPost(dx + Math.sign(lateralM) * 9.5, localY, dz)
     }
   } else if (scale === 'arctic-hub') {
     // Grounded contemporary insulated Nordic steel-timber-glass Arctic transit maintenance sheds & warm beacons

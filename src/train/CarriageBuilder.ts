@@ -66,7 +66,12 @@ function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
     if (!(obj instanceof THREE.Mesh)) return
     const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
-    if (k === 'theme_wainscot' || k === 'theme_ceiling' || k === 'theme_floor') {
+    if (
+      k === 'theme_wainscot' ||
+      k === 'theme_ceiling' ||
+      k === 'theme_floor' ||
+      k === 'cove_led_warm'
+    ) {
       out.push(obj)
     }
   })
@@ -340,7 +345,11 @@ function mountCoachShellFromGlb(
       cutawayOpacityUniform: cutawayUniforms.wallLeft
     })
     mergeStaticMeshesByMaterial(wallLeft)
-    applyExteriorShadowDiscipline(wallLeft)
+    if (modelKey === 'coach-cafe' || modelKey === 'coach-tail') {
+      disableSubtreeShadowCasting(wallLeft)
+    } else {
+      applyExteriorShadowDiscipline(wallLeft)
+    }
     mountSculptedCurtains(assets, palette, wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
   }
   if (wallRight) {
@@ -417,17 +426,17 @@ export function buildLocomotive(
     root.add(hull)
   }
 
-  // Soft additive volumetric dusk/night headlight cones aligned to the sculpted prow bezels (+/-0.74, 1.46, 9.22)
+  // Soft additive volumetric dusk/night headlight cones aligned to flush LED projector strips (+/-0.72, 1.44, 9.34)
   const beamLen = 30.0
-  const coneGeom = new THREE.CylinderGeometry(0.17, 3.5, beamLen, 16, 1, true)
+  const coneGeom = new THREE.CylinderGeometry(0.16, 3.4, beamLen, 16, 1, true)
   coneGeom.translate(0, -beamLen * 0.5, 0)
   coneGeom.rotateX(-Math.PI / 2)
   const coneL = new THREE.Mesh(coneGeom, palette.headlightConeMat)
-  coneL.position.set(0.74, 1.46, 9.24)
+  coneL.position.set(0.72, 1.44, 9.35)
   coneL.rotation.x = 0.045
   coneL.visible = false
   const coneR = new THREE.Mesh(coneGeom, palette.headlightConeMat)
-  coneR.position.set(-0.74, 1.46, 9.24)
+  coneR.position.set(-0.72, 1.44, 9.35)
   coneR.rotation.x = 0.045
   coneR.visible = false
   root.add(coneL, coneR)
@@ -708,42 +717,47 @@ export function buildDiningCafeCar(
   rug.receiveShadow = true
   interior.add(rug)
 
-  // Sculpted Espresso & Pastry Bar Counter along right wall (-X, z: -4.4 .. +0.4)
+  // Contemporary Scandinavian Oak-Slat Bistro Bar along rear right wall (-X, z: -5.6 .. -1.8)
   const counter = cloneInteriorGlb(assets, 'cafe-counter', palette)
-  counter.position.set(-0.98, 0, -2.0)
+  counter.position.set(-0.98, 0, -3.7)
   staticFurniture.add(counter)
 
-  // 3 Sculpted Swivel Bar Stools facing the espresso counter
-  for (const sz of [-3.35, -2.0, -0.65]) {
+  // 3 Minimalist Scandinavian Oak & Felt Bistro Barstools facing the bar
+  for (const sz of [-4.85, -3.7, -2.55]) {
     const stool = cloneInteriorGlb(assets, 'cafe-stool', palette, { upholsteryVariant: 'primary' })
     stool.position.set(-0.14, 0, sz)
     staticFurniture.add(stool)
   }
 
-  // Dining booths along +X panoramic side & forward -X bays
+  // Two Authentic Modern Nordic Night-Train Sleeper Berth Alcoves (`sleeper-berth.glb`) along forward -X wall!
+  for (const bz of [1.25, 3.85]) {
+    const berth = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
+    berth.position.set(-0.90, 0, bz)
+    staticFurniture.add(berth)
+  }
+
+  // Panoramic dining & lounge booths along +X window side
   for (const bz of WINDOW_BAY_CENTERS) {
-    for (const side of [1, -1] as const) {
-      if (side === -1 && bz < 2.0) continue
-      const table = cloneInteriorGlb(assets, 'lounge-table', palette)
-      table.position.set(side * 0.98, 0, bz)
+    const side = 1 as const
+    const table = cloneInteriorGlb(assets, 'lounge-table', palette)
+    table.position.set(side * 0.98, 0, bz)
 
-      const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-      lamp.position.set(side * 1.15, 0.718, bz + 0.16)
+    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    lamp.position.set(side * 1.15, 0.718, bz + 0.16)
 
-      const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
-      chairA.position.set(side * 0.96, 0, bz - 0.86)
-      const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
-      chairB.position.set(side * 0.96, 0, bz + 0.86)
-      chairB.rotation.y = Math.PI
+    const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
+    chairA.position.set(side * 0.96, 0, bz - 0.86)
+    const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
+    chairB.position.set(side * 0.96, 0, bz + 0.86)
+    chairB.rotation.y = Math.PI
 
-      staticFurniture.add(table, chairA, chairB)
-      lampsGroup.add(lamp)
+    staticFurniture.add(table, chairA, chairB)
+    lampsGroup.add(lamp)
 
-      if (side === 1 && bz === 3.2) {
-        const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-        tea.position.set(0.98, 0.718, bz - 0.06)
-        interior.add(tea)
-      }
+    if (bz === 3.2) {
+      const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+      tea.position.set(0.98, 0.718, bz - 0.06)
+      interior.add(tea)
     }
   }
 
@@ -798,7 +812,7 @@ export function buildDiningCafeCar(
 
   return {
     role: 'cafe',
-    name: 'Dining & Cafe Salon',
+    name: 'Nordic Sleeper & Bistro',
     root,
     usingBlenderAssets: usingBlender,
     wheelPivots,

@@ -80,23 +80,23 @@ export class ValleyMistSystem {
     const grazingFade = smoothstep(float(0.03), float(0.24), abs(viewDir.y))
     const nearCamFade = smoothstep(float(14.0), float(46.0), camDist)
 
-    // Atmospheric cool Rayleigh mist + Mie warm sun forward-scattering glow
+    // Luminous silver-amber wetland & alpine mist scattering (crisp silver-blue shadows + golden sun forward glow, ZERO muddy brown!)
     const sunAlign = dot(viewDir, this.uSunDir).clamp(0.0, 1.0)
-    const mieForward = pow(sunAlign, float(4.0)).mul(this.uDaylight.mul(0.45).add(0.18)).clamp(0.0, 0.72)
+    const mieForward = pow(sunAlign, float(3.6)).mul(this.uDaylight.mul(0.50).add(0.22)).clamp(0.0, 0.78)
     const coolBase = mix(
-      mix(color('#1d3048'), this.uSkyZenith, float(0.4)),
-      mix(color('#a8bfd1'), this.uSkyHorizon, float(0.55)),
+      mix(color('#253b54'), this.uSkyZenith, float(0.32)),
+      mix(color('#c6d9e8'), this.uSkyHorizon, float(0.45)),
       this.uDaylight
     )
-    const warmSun = mix(this.uSkyHorizon, this.uSunColor, float(0.55))
+    const warmSun = mix(color('#f2e4cc'), this.uSunColor, float(0.58))
 
     this.mat.colorNode = mix(coolBase, warmSun, mieForward)
     this.mat.opacityNode = radialFade
-      .mul(smoothstep(float(0.26), float(0.82), wisp))
+      .mul(smoothstep(float(0.28), float(0.84), wisp))
       .mul(grazingFade)
       .mul(nearCamFade)
       .mul(this.uMistOpacity)
-      .clamp(0.0, 0.44)
+      .clamp(0.0, 0.38)
 
     this.mesh = new THREE.InstancedMesh(this.geom, this.mat, MAX_MIST_RIBBONS)
     this.mesh.name = 'ValleyMistRibbons'

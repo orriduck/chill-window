@@ -293,10 +293,9 @@ def build_locomotive(out_dir):
 
     slate = mats['ext_slate']
     slate_dk = mats['ext_slate_dark']
-    ivory = mats['ext_ivory']
-    brass = mats['theme_brass']
+    titanium = mats['ext_ivory']
+    champagne = mats['ext_champagne']
     steel = mats['ext_dark_steel']
-    chrome = mats['espresso_chrome']
     ceramic = mats['ext_ceramic']
     glass = mats['glass_window']
     headlamp = mats['headlamp_lens']
@@ -304,295 +303,193 @@ def build_locomotive(out_dir):
     console_glow = mats['cab_console_glow']
     rubber = mats['ext_rubber']
 
-    # 3. Sculpted Aerodynamic Fuselage (Multi-station loft: body -> cab brow -> recessed nose -> swept prow!)
-    # Main body section from rear (-8.52) to cab brow (+6.42)
+    # 3. Sleek Flush-Curved Contemporary Modern Nordic Aerodynamic Fuselage (SJ / Vy / Stadler Giruno style)
     body_stations = [
         _loco_cross_section(-8.52, 1.50, 1.04, 1.78, 3.06, 3.46, 0.0),
         _loco_cross_section(-8.38, 1.52, 1.04, 1.78, 3.08, 3.48, 0.0),
-        _loco_cross_section(4.60, 1.52, 1.04, 1.78, 3.08, 3.48, 0.0),
-        _loco_cross_section(5.55, 1.50, 1.04, 1.78, 3.04, 3.44, 0.15),
-        _loco_cross_section(6.32, 1.46, 1.04, 1.78, 2.96, 3.32, 0.35),
+        _loco_cross_section(4.80, 1.52, 1.04, 1.78, 3.08, 3.48, 0.0),
+        _loco_cross_section(5.70, 1.50, 1.04, 1.78, 3.04, 3.42, 0.18),
+        _loco_cross_section(6.50, 1.46, 1.04, 1.78, 2.94, 3.26, 0.36),
     ]
     add_loft('loco_main_hull', body_stations, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=chassis, smooth=True, smooth_angle_deg=44.0)
 
-    # Lower sculpted aerodynamic nose prow (z = 6.15 .. 9.34) sweeping smoothly forward beneath recessed windshield!
+    # Swept seamless aerodynamic nose cone (z = 6.20 .. 9.52) with clean flush contours
     nose_stations = [
-        _loco_cross_section(6.15, 1.47, 1.04, 1.76, 2.26, 2.40, 0.18),
-        _loco_cross_section(6.85, 1.45, 1.04, 1.76, 2.25, 2.39, 0.34),
-        _loco_cross_section(7.55, 1.41, 1.04, 1.74, 2.20, 2.33, 0.54),
-        _loco_cross_section(8.18, 1.33, 1.05, 1.70, 2.10, 2.22, 0.74),
-        _loco_cross_section(8.66, 1.19, 1.06, 1.64, 1.96, 2.06, 0.88),
-        _loco_cross_section(9.00, 0.96, 1.09, 1.54, 1.78, 1.86, 0.96),
-        _loco_cross_section(9.20, 0.64, 1.14, 1.44, 1.60, 1.66, 1.00),
-        _loco_cross_section(9.30, 0.32, 1.22, 1.38, 1.46, 1.49, 1.00),
+        _loco_cross_section(6.20, 1.47, 1.02, 1.74, 2.24, 2.38, 0.22),
+        _loco_cross_section(7.00, 1.44, 1.00, 1.72, 2.20, 2.34, 0.40),
+        _loco_cross_section(7.78, 1.38, 0.98, 1.66, 2.12, 2.24, 0.60),
+        _loco_cross_section(8.42, 1.28, 0.98, 1.58, 1.98, 2.08, 0.78),
+        _loco_cross_section(8.92, 1.10, 1.00, 1.48, 1.80, 1.88, 0.90),
+        _loco_cross_section(9.26, 0.82, 1.04, 1.38, 1.62, 1.68, 0.96),
+        _loco_cross_section(9.46, 0.42, 1.12, 1.32, 1.44, 1.48, 1.00),
     ]
     add_loft('loco_aero_prow', nose_stations, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=chassis, smooth=True, smooth_angle_deg=65.0)
 
-    # Sculpted side cheek ribs sweeping from cab cheeks into the prow flank
+    # Brushed titanium-silver lower aerodynamic skirt band & thin warm champagne Nordic accent line!
     for s in (-1, 1):
-        for r_idx, ry in enumerate((1.52, 1.70, 1.92)):
-            pts = [
-                (s * 1.51, ry, 4.6),
-                (s * 1.48, ry, 6.4),
-                (s * 1.42, ry - 0.04, 7.6),
-                (s * 1.28, ry - 0.10, 8.55),
-                (s * 1.02, ry - 0.14, 9.04),
-            ]
-            mat_rib = brass if r_idx == 1 else (ivory if r_idx == 2 else slate_dk)
-            add_tube(f'prow_cheek_rib_{s:+.0f}_{r_idx}', pts, radius=0.026 if r_idx != 2 else 0.044, radial_segments=8, material=mat_rib, parent=chassis)
+        add_box(f'livery_titanium_skirt_{s:+.0f}', (0.042, 0.44, 14.4), (s * 1.515, 1.32, -1.25), material=titanium, parent=chassis, bevel=0.010)
+        add_box(f'livery_champagne_line_{s:+.0f}', (0.048, 0.042, 14.6), (s * 1.522, 1.58, -1.15), material=champagne, parent=chassis, bevel=0.006)
+        add_box(f'livery_cant_dark_{s:+.0f}', (0.040, 0.14, 14.2), (s * 1.495, 3.02, -1.45), material=slate_dk, parent=chassis, bevel=0.006)
 
-    # Continuous side livery stripes (warm ivory & brushed brass beltline moldings)
-    for s in (-1, 1):
-        add_box(f'livery_ivory_{s:+.0f}', (0.04, 0.20, 13.4), (s * 1.515, 1.88, -1.75), material=ivory, parent=chassis, bevel=0.008)
-        add_box(f'livery_brass_lo_{s:+.0f}', (0.048, 0.052, 13.6), (s * 1.522, 1.72, -1.70), material=brass, parent=chassis, bevel=0.008)
-        add_box(f'livery_brass_hi_{s:+.0f}', (0.044, 0.044, 14.1), (s * 1.495, 3.06, -1.45), material=brass, parent=chassis, bevel=0.007)
+        # Sweeping flush side nose accent bar & brushed-titanium cheek fairing
+        pts_champ = [
+            (s * 1.515, 1.58, 5.2),
+            (s * 1.47, 1.56, 6.8),
+            (s * 1.38, 1.50, 7.95),
+            (s * 1.20, 1.42, 8.85),
+            (s * 0.92, 1.36, 9.26),
+        ]
+        add_tube(f'prow_champagne_line_{s:+.0f}', pts_champ, radius=0.020, radial_segments=8, material=champagne, parent=chassis)
+        pts_ti = [
+            (s * 1.505, 1.32, 5.2),
+            (s * 1.46, 1.28, 6.9),
+            (s * 1.36, 1.22, 8.1),
+            (s * 1.15, 1.16, 8.95),
+            (s * 0.78, 1.12, 9.34),
+        ]
+        add_tube(f'prow_titanium_trim_{s:+.0f}', pts_ti, radius=0.055, radial_segments=8, material=titanium, parent=chassis)
 
-        # Recessed side engine cooling louver bays with individual angled louver slats!
-        for bay_idx, lz in enumerate((-6.2, -4.0, -1.8, 0.4, 2.4)):
-            add_box(f'louver_recess_{s:+.0f}_{bay_idx}', (0.05, 0.78, 1.52), (s * 1.505, 2.52, lz), material=slate_dk, parent=chassis, bevel=0.006)
-            add_rounded_frame(
-                f'louver_frame_{s:+.0f}_{bay_idx}', inner_w=1.44, inner_h=0.70, frame_w=0.045, depth=0.06,
-                corner_r=0.07, corner_seg=3, pos=(s * 1.52, 2.52, lz), rot=(0, math.pi * 0.5, 0),
-                material=brass, parent=chassis, bevel=0.004
-            )
-            for sl in range(6):
-                sy = 2.24 + sl * 0.112
-                add_box(f'slat_{s:+.0f}_{bay_idx}_{sl}', (0.045, 0.025, 1.40), (s * 1.525, sy, lz), rot=(0, 0, s * 0.35), material=steel, parent=chassis, bevel=0.003)
+        # Sleek dark-anodized architectural side cooling louver band (clean flush horizontal slits)
+        add_box(f'side_ribbon_dark_{s:+.0f}', (0.045, 0.64, 11.4), (s * 1.505, 2.52, -2.1), material=slate_dk, parent=chassis, bevel=0.008)
+        for bay_idx, lz in enumerate((-6.0, -3.4, -0.8, 1.8)):
+            for sl in range(4):
+                sy = 2.30 + sl * 0.135
+                add_box(f'slat_{s:+.0f}_{bay_idx}_{sl}', (0.042, 0.022, 2.15), (s * 1.522, sy, lz), rot=(0, 0, s * 0.22), material=steel, parent=chassis, bevel=0.003)
 
-        # Recessed engineer cab side door (z = 4.25) with curved glass porthole & twin vertical brass handrails
+        # Clean flush contemporary cab door + recessed frameless tinted glass strip
         door_z = 4.35
-        add_rounded_frame(
-            f'cab_door_frame_{s:+.0f}', inner_w=0.68, inner_h=1.74, frame_w=0.05, depth=0.06,
-            corner_r=0.08, corner_seg=3, pos=(s * 1.51, 2.02, door_z), rot=(0, math.pi * 0.5, 0),
-            material=slate_dk, parent=chassis, bevel=0.005
-        )
-        add_rounded_frame(
-            f'cab_door_port_{s:+.0f}', inner_w=0.38, inner_h=0.50, frame_w=0.035, depth=0.06,
-            corner_r=0.10, corner_seg=4, pos=(s * 1.525, 2.54, door_z), rot=(0, math.pi * 0.5, 0),
-            material=brass, parent=chassis, bevel=0.004
-        )
+        add_box(f'cab_door_seam_{s:+.0f}', (0.045, 1.80, 0.74), (s * 1.508, 2.02, door_z), material=slate_dk, parent=chassis, bevel=0.006)
         add_rounded_pane(
-            f'pane_cab_door_{s:+.0f}', 0.38, 0.50, corner_r=0.10, corner_seg=4,
-            pos=(s * 1.52, 2.54, door_z), rot=(0, math.pi * 0.5 if s > 0 else -math.pi * 0.5, 0),
+            f'pane_cab_door_{s:+.0f}', 0.42, 0.64, corner_r=0.05, corner_seg=3,
+            pos=(s * 1.532, 2.58, door_z), rot=(0, math.pi * 0.5 if s > 0 else -math.pi * 0.5, 0),
             material=glass, parent=chassis
         )
-        # Vertical brass grab handrails flanking the cab door
-        for hz in (door_z - 0.44, door_z + 0.44):
-            pts = [
-                (s * 1.52, 1.38, hz), (s * 1.59, 1.42, hz),
-                (s * 1.59, 2.48, hz), (s * 1.52, 2.52, hz),
-            ]
-            add_tube(f'cab_handrail_{s:+.0f}_{hz:+.2f}', pts, radius=0.014, radial_segments=7, material=brass, parent=chassis)
-        # Boarding stirrup ladder below cab door
-        add_tube(
-            f'cab_step_{s:+.0f}',
-            [(s * 1.48, 0.96, door_z - 0.24), (s * 1.48, 0.62, door_z - 0.24), (s * 1.48, 0.62, door_z + 0.24), (s * 1.48, 0.96, door_z + 0.24)],
-            radius=0.018, radial_segments=6, material=steel, parent=chassis
-        )
+        # Flush anodized recessed door pull
+        add_box(f'cab_door_pull_{s:+.0f}', (0.026, 0.34, 0.042), (s * 1.526, 1.88, door_z - 0.28), material=titanium, parent=chassis, bevel=0.004)
 
-        # Cab side observation window (z = 5.65)
-        add_rounded_frame(
-            f'cab_side_win_f_{s:+.0f}', inner_w=1.24, inner_h=0.66, frame_w=0.048, depth=0.08,
-            corner_r=0.11, corner_seg=4, pos=(s * 1.495, 2.66, 5.65), rot=(0, math.pi * 0.5, 0),
-            material=brass, parent=chassis, bevel=0.005
-        )
+        # Wrap-around flush dark-tinted cab side window seamlessly meeting the front windshield
+        add_box(f'cab_side_mask_{s:+.0f}', (0.046, 0.86, 1.92), (s * 1.490, 2.66, 5.62), material=slate_dk, parent=chassis, bevel=0.008)
         add_rounded_pane(
-            f'pane_cab_side_{s:+.0f}', 1.24, 0.66, corner_r=0.11, corner_seg=4,
-            pos=(s * 1.48, 2.66, 5.65), rot=(0, math.pi * 0.5 if s > 0 else -math.pi * 0.5, 0),
+            f'pane_cab_side_{s:+.0f}', 1.56, 0.70, corner_r=0.06, corner_seg=3,
+            pos=(s * 1.516, 2.66, 5.62), rot=(0, math.pi * 0.5 if s > 0 else -math.pi * 0.5, 0),
             material=glass, parent=chassis
         )
 
-    # 4. Recessed Angled Cab Windshield + Detailed Illuminated Engineer Console Inside!
-    # Recessed cab interior bay (tucked cleanly inside outer slate hull shoulders with zero poke-through)
-    add_box('cab_int_floor', (2.36, 0.08, 1.44), (0, 2.18, 6.45), material=walnut, parent=chassis, bevel=0.0)
-    add_box('cab_int_backwall', (2.32, 0.96, 0.12), (0, 2.66, 5.76), material=walnut, parent=chassis, bevel=0.0)
-    # Sculpted sloped engineer control console with glowing instrument cluster & brass levers!
-    add_box('cab_console_base', (2.12, 0.34, 0.48), (0, 2.38, 6.84), rot=(-0.18, 0, 0), material=slate_dk, parent=chassis, bevel=0.02)
-    add_box('cab_console_gauges', (1.88, 0.16, 0.24), (0, 2.55, 6.88), rot=(-0.55, 0, 0), material=console_glow, parent=chassis, bevel=0.008)
-    for lx in (-0.52, -0.34, 0.34, 0.52):
-        add_cylinder(f'cab_lever_{lx:+.2f}', 0.012, 0.18, (lx, 2.66, 6.82), rot=(0.25, 0, 0), segments=8, material=brass, parent=chassis)
-        add_sphere(f'cab_knob_{lx:+.2f}', 0.024, (lx, 2.75, 6.86), segments=8, rings=6, material=brass, parent=chassis)
-    # Twin contoured engineer seats visible behind console
+    # 4. Wide Panoramic Flush Tinted Cab Windshield + Modern Glass-Cockpit Desk Inside!
+    add_box('cab_int_floor', (2.36, 0.08, 1.48), (0, 2.18, 6.45), material=walnut, parent=chassis, bevel=0.0)
+    add_box('cab_int_backwall', (2.32, 0.98, 0.10), (0, 2.66, 5.74), material=walnut, parent=chassis, bevel=0.0)
+    # Contemporary sloped ergonomic glass-cockpit desk with dual modern digital displays
+    add_box('cab_console_base', (2.18, 0.30, 0.52), (0, 2.38, 6.86), rot=(-0.16, 0, 0), material=slate_dk, parent=chassis, bevel=0.024)
+    for dx in (-0.48, 0.48):
+        add_box(f'cab_mfd_{dx:+.2f}', (0.64, 0.20, 0.04), (dx, 2.57, 6.92), rot=(-0.52, 0, 0), material=console_glow, parent=chassis, bevel=0.006)
+    add_box('cab_center_display', (0.34, 0.16, 0.04), (0, 2.55, 6.94), rot=(-0.56, 0, 0), material=console_glow, parent=chassis, bevel=0.005)
     for sx in (-0.64, 0.64):
-        add_box(f'cab_seat_b_{sx:+.2f}', (0.44, 0.12, 0.42), (sx, 2.40, 6.26), material=mats['theme_upholstery_primary'], parent=chassis, bevel=0.03)
-        add_box(f'cab_seat_back_{sx:+.2f}', (0.42, 0.52, 0.11), (sx, 2.68, 6.08), rot=(-0.12, 0, 0), material=mats['theme_upholstery_primary'], parent=chassis, bevel=0.03)
+        add_box(f'cab_seat_b_{sx:+.2f}', (0.44, 0.10, 0.44), (sx, 2.40, 6.26), material=mats['theme_upholstery_primary'], parent=chassis, bevel=0.025)
+        add_box(f'cab_seat_back_{sx:+.2f}', (0.42, 0.56, 0.09), (sx, 2.70, 6.08), rot=(-0.14, 0, 0), material=mats['theme_upholstery_primary'], parent=chassis, bevel=0.025)
 
-    # Outer raked windshield surround, mullions & sculpted roof brow visor
-    ws_angle = -0.58  # raked smoothly backward
+    # Flush dark-anodized panoramic windshield mask + single seamless wide tinted glass pane
+    ws_angle = -0.62
     add_rounded_frame(
-        'windshield_outer_frame', inner_w=2.42, inner_h=0.92, frame_w=0.10, depth=0.16,
-        corner_r=0.14, corner_seg=4, pos=(0, 2.76, 6.86), rot=(ws_angle, 0, 0),
+        'windshield_outer_frame', inner_w=2.48, inner_h=0.98, frame_w=0.11, depth=0.14,
+        corner_r=0.12, corner_seg=4, pos=(0, 2.74, 6.96), rot=(ws_angle, 0, 0),
         material=slate_dk, parent=chassis, bevel=0.012
     )
-    add_rounded_frame(
-        'windshield_brass_trim', inner_w=2.42, inner_h=0.92, frame_w=0.036, depth=0.18,
-        corner_r=0.14, corner_seg=4, pos=(0, 2.76, 6.88), rot=(ws_angle, 0, 0),
-        material=brass, parent=chassis, bevel=0.005
+    add_rounded_pane(
+        'pane_windshield_main', 2.46, 0.96, corner_r=0.10, corner_seg=4,
+        pos=(0, 2.74, 6.98), rot=(ws_angle, 0, 0), material=glass, parent=chassis
     )
-    # Central structural mullion & twin wipers
-    add_box('windshield_center_mullion', (0.09, 0.98, 0.14), (0, 2.76, 6.89), rot=(ws_angle, 0, 0), material=steel, parent=chassis, bevel=0.01)
-    for wx in (-0.65, 0.65):
-        add_box(f'wiper_{wx:+.2f}', (0.02, 0.44, 0.02), (wx, 2.58, 7.05), rot=(ws_angle, 0, 0.35), material=steel, parent=chassis, bevel=0.003)
+    # Sleek modern single-arm pantograph wipers tucked low
+    for wx in (-0.58, 0.58):
+        add_box(f'wiper_{wx:+.2f}', (0.018, 0.46, 0.018), (wx, 2.52, 7.16), rot=(ws_angle, 0, 0.30), material=steel, parent=chassis, bevel=0.003)
 
-    # Twin recessed angled glass windshield panes (tagged glass_window for TSL Fresnel + frost!)
-    for wx in (-0.62, 0.62):
-        add_rounded_pane(
-            f'pane_windshield_{wx:+.2f}', 1.12, 0.86, corner_r=0.10, corner_seg=4,
-            pos=(wx, 2.76, 6.87), rot=(ws_angle, 0, 0), material=glass, parent=chassis
-        )
+    # 5. Recessed Flush Modern LED Headlamp Lightbar + Vertical DRL Blades + Upper LED Marker Bar
+    # Dark recessed full-width modern headlamp fascia strip across the aerodynamic nose
+    add_box('led_fascia_recess', (1.96, 0.24, 0.14), (0, 1.46, 9.26), rot=(-0.24, 0, 0), material=slate_dk, parent=chassis, bevel=0.020)
+    # Continuous crisp thin upper LED signature bar
+    add_box('led_signature_bar', (1.82, 0.045, 0.055), (0, 1.54, 9.32), rot=(-0.24, 0, 0), material=headlamp, parent=chassis, bevel=0.006)
+    # Recessed twin main LED projector strips + sleek vertical outer DRL blades!
+    for hx in (-0.72, 0.72):
+        add_box(f'led_main_beam_{hx:+.2f}', (0.36, 0.10, 0.06), (hx, 1.44, 9.33), rot=(-0.24, hx * 0.14, 0), material=headlamp, parent=chassis, bevel=0.010)
+        add_box(f'led_drl_blade_{hx:+.2f}', (0.045, 0.32, 0.06), (hx * 1.28, 1.38, 9.18), rot=(-0.20, hx * 0.24, 0), material=headlamp, parent=chassis, bevel=0.006)
+    # Sleek flush upper LED destination & marker bar on roof brow
+    add_box('top_led_housing', (0.72, 0.12, 0.14), (0, 3.22, 6.52), rot=(-0.42, 0, 0), material=slate_dk, parent=chassis, bevel=0.016)
+    add_box('top_led_bar', (0.58, 0.055, 0.06), (0, 3.22, 6.58), rot=(-0.42, 0, 0), material=headlamp, parent=chassis, bevel=0.008)
 
-    # Sculpted curved sun-visor brow above windshield
-    add_box('cab_visor_brow', (2.68, 0.08, 0.34), (0, 3.23, 6.46), rot=(0.18, 0, 0), material=slate, parent=chassis, bevel=0.018)
-
-    # 5. Recessed Flanged Twin Headlamps + Upper Marker Light Housing + Prow Nose Emblem
-    for hx in (-0.74, 0.74):
-        # Sculpted streamlined headlamp nacelle pod sitting cleanly proud of the swept prow cheeks
-        add_cylinder(
-            f'headlamp_pod_{hx:+.2f}', 0.23, 0.48,
-            (hx, 1.46, 8.94), rot=(math.pi * 0.5, 0, hx * 0.18),
-            segments=20, material=slate_dk, parent=chassis, bevel=0.02
-        )
-        # Flanged chrome bezel ring & glowing glass headlamp lens!
-        bezel_prof = [
-            (0.24, -0.06), (0.24, 0.04), (0.22, 0.085), (0.185, 0.09),
-            (0.175, 0.02), (0.16, 0.02), (0.16, -0.04)
-        ]
-        add_lathe(
-            f'headlamp_bezel_{hx:+.2f}', bezel_prof, segments=22,
-            pos=(hx, 1.46, 9.14), rot=(math.pi * 0.5, 0, hx * 0.18),
-            material=chrome, parent=chassis, smooth=True, smooth_angle_deg=45.0
-        )
-        add_sphere(
-            f'headlamp_lens_{hx:+.2f}', 0.178, (hx, 1.46, 9.20),
-            rot=(0, hx * 0.18, 0), scale=(1.0, 1.0, 0.42), segments=18, rings=10,
-            material=headlamp, parent=chassis
-        )
-
-    # Upper central marker lamp pod on roof brow
-    add_cylinder('top_lamp_pod', 0.17, 0.24, (0, 3.30, 6.38), rot=(math.pi * 0.5, 0, 0), segments=18, material=chrome, parent=chassis, bevel=0.015)
-    add_sphere('top_lamp_lens', 0.135, (0, 3.30, 6.50), scale=(1.0, 1.0, 0.38), segments=14, rings=8, material=headlamp, parent=chassis)
-
-    # Brushed brass front nose medallion & ribbed nose grille standing cleanly proud of prow!
-    add_box('prow_grille_plate', (0.86, 0.28, 0.16), (0, 1.44, 9.32), rot=(-0.20, 0, 0), material=slate_dk, parent=chassis, bevel=0.016)
-    for gi in range(4):
-        add_box(f'prow_grille_bar_{gi}', (0.78 - gi * 0.05, 0.024, 0.05), (0, 1.35 + gi * 0.062, 9.40 - gi * 0.014), material=brass, parent=chassis, bevel=0.004)
-    # Full brushed-brass Nordlys Express nose medallion emblem + winged bars
-    add_cylinder('prow_crest_disc', 0.145, 0.036, (0, 1.84, 9.20), rot=(math.pi * 0.5 - 0.36, 0, 0), segments=20, material=slate_dk, parent=chassis)
-    add_torus('prow_crest_ring', 0.15, 0.024, (0, 1.84, 9.22), rot=(math.pi * 0.5 - 0.36, 0, 0), major_seg=22, minor_seg=8, material=brass, parent=chassis)
-    add_box('prow_crest_wing', (0.58, 0.036, 0.045), (0, 1.84, 9.21), rot=(-0.36, 0, 0), material=brass, parent=chassis, bevel=0.006)
-
-    # 6. Heavy Integrated Ribbed V-Snowplow, Buffer Beam, Coupling Hook & Air-Brake Hoses
-    # Sculpted swept V-blade snowplow lofted cleanly down to y=0.14 (above rail head with zero clip)
+    # 6. Integrated Clean Aerodynamic Lower Snow-Deflector Skirt & Flush Scharfenberg Coupler Hatch
     plow_s0 = [
-        (0.0, 0.15, 9.58), (0.68, 0.15, 9.20), (1.36, 0.18, 8.48), (1.42, 0.18, 8.05),
-        (-1.42, 0.18, 8.05), (-1.36, 0.18, 8.48), (-0.68, 0.15, 9.20),
+        (0.0, 0.20, 9.64), (0.72, 0.20, 9.28), (1.36, 0.22, 8.56), (1.44, 0.22, 8.05),
+        (-1.44, 0.22, 8.05), (-1.36, 0.22, 8.56), (-0.72, 0.20, 9.28),
     ]
     plow_s1 = [
-        (0.0, 0.58, 9.40), (0.72, 0.58, 9.04), (1.40, 0.60, 8.38), (1.44, 0.60, 7.98),
-        (-1.44, 0.60, 7.98), (-1.40, 0.60, 8.38), (-0.72, 0.58, 9.04),
+        (0.0, 0.62, 9.52), (0.74, 0.62, 9.16), (1.40, 0.62, 8.46), (1.46, 0.62, 7.98),
+        (-1.46, 0.62, 7.98), (-1.40, 0.62, 8.46), (-0.74, 0.62, 9.16),
     ]
     plow_s2 = [
-        (0.0, 1.06, 9.24), (0.74, 1.06, 8.96), (1.42, 1.06, 8.34), (1.44, 1.06, 7.95),
-        (-1.44, 1.06, 7.95), (-1.42, 1.06, 8.34), (-0.74, 1.06, 8.96),
+        (0.0, 1.06, 9.38), (0.76, 1.06, 9.04), (1.42, 1.06, 8.38), (1.46, 1.06, 7.95),
+        (-1.46, 1.06, 7.95), (-1.42, 1.06, 8.38), (-0.76, 1.06, 9.04),
     ]
-    add_loft('snowplow_blade', [plow_s0, plow_s1, plow_s2], closed_ring=True, cap_start=True, cap_end=True, material=steel, parent=chassis, smooth=True, smooth_angle_deg=35.0)
-
-    # Heavy vertical steel reinforcement ribs along V-plow face + brushed brass edge trim
+    add_loft('snowplow_blade', [plow_s0, plow_s1, plow_s2], closed_ring=True, cap_start=True, cap_end=True, material=slate_dk, parent=chassis, smooth=True, smooth_angle_deg=42.0)
+    # Clean flush titanium nose coupler hatch cover + compact modern Scharfenberg coupler head
+    add_box('coupler_hatch', (0.74, 0.34, 0.10), (0, 0.96, 9.40), rot=(-0.18, 0, 0), material=titanium, parent=chassis, bevel=0.018)
+    add_cylinder('scharfenberg_head', 0.11, 0.24, (0, 0.94, 9.54), rot=(math.pi * 0.5, 0, 0), segments=14, material=steel, parent=chassis, bevel=0.012)
     for s in (-1, 1):
-        for ri, frac in enumerate((0.25, 0.55, 0.82)):
-            rx = s * (1.34 * frac)
-            rz_bot = 9.56 - 1.12 * frac
-            rz_top = 9.24 - 0.92 * frac
-            add_tube(f'plow_rib_{s:+.0f}_{ri}', [(rx, 0.18, rz_bot + 0.02), (rx, 1.04, rz_top + 0.02)], radius=0.026, radial_segments=6, material=slate_dk, parent=chassis)
-    # Front central coupling hook & twin curved air-brake hoses
-    add_box('coupler_shank', (0.16, 0.14, 0.42), (0, 1.02, 9.36), material=steel, parent=chassis, bevel=0.015)
-    add_torus('coupler_hook', 0.10, 0.032, (0, 0.98, 9.58), rot=(0, math.pi * 0.5, 0), major_seg=14, minor_seg=7, arc_start=-0.4, arc_span=math.pi * 1.45, material=steel, parent=chassis)
-    for s in (-1, 1):
-        # Twin spring buffers flanking coupler
-        add_cylinder(f'buffer_body_{s:+.0f}', 0.085, 0.28, (s * 0.86, 1.04, 8.96), rot=(math.pi * 0.5, 0, 0), segments=14, material=steel, parent=chassis)
-        add_cylinder(f'buffer_head_{s:+.0f}', 0.14, 0.04, (s * 0.86, 1.04, 9.12), rot=(math.pi * 0.5, 0, 0), segments=16, material=chrome, parent=chassis, bevel=0.008)
-        # Drooping curved rubber air-brake hose
-        hose_pts = [
-            (s * 0.36, 1.00, 9.24),
-            (s * 0.42, 0.78, 9.38),
-            (s * 0.34, 0.58, 9.36),
-            (s * 0.22, 0.64, 9.28),
-        ]
-        add_tube(f'air_hose_{s:+.0f}', hose_pts, radius=0.022, radial_segments=8, material=rubber, parent=chassis)
+        hose_pts = [(s * 0.30, 0.90, 9.36), (s * 0.34, 0.70, 9.44), (s * 0.24, 0.62, 9.38)]
+        add_tube(f'air_hose_{s:+.0f}', hose_pts, radius=0.018, radial_segments=7, material=rubber, parent=chassis)
 
-    # 7. Roof Cooling Fans, Shroud, High-Voltage Busbar & Articulated Scissor Pantograph
-    add_box('roof_shroud', (2.06, 0.26, 10.6), (0, 3.55, -1.75), material=slate_dk, parent=chassis, bevel=0.055, bevel_segments=2)
-    # 3 recessed circular roof cooling fan housings with visible fan blades!
-    for fz in (-0.8, 1.2, 3.0):
-        add_torus(f'fan_ring_{fz:+.1f}', 0.52, 0.055, (0, 3.69, fz), major_seg=22, minor_seg=8, material=steel, parent=chassis)
-        add_cylinder(f'fan_well_{fz:+.1f}', 0.50, 0.08, (0, 3.65, fz), segments=20, material=slate_dk, parent=chassis)
-        add_cylinder(f'fan_hub_{fz:+.1f}', 0.11, 0.09, (0, 3.69, fz), segments=12, material=brass, parent=chassis)
-        for bi in range(6):
-            ang = (bi / 6.0) * math.tau
-            add_box(
-                f'fan_blade_{fz:+.1f}_{bi}', (0.36, 0.018, 0.09),
-                (math.cos(ang) * 0.26, 3.69, fz + math.sin(ang) * 0.26),
-                rot=(0.30, -ang, 0), material=steel, parent=chassis, bevel=0.003
-            )
+    # 7. Smooth Continuous Aerodynamic Roof Shroud + Recessed Cooling Grilles + Modern Single-Arm High-Speed Pantograph
+    add_box('roof_shroud', (2.34, 0.24, 13.6), (0, 3.54, -1.45), material=slate_dk, parent=chassis, bevel=0.075, bevel_segments=3)
+    add_box('roof_shroud_ti_trim', (2.38, 0.04, 13.2), (0, 3.44, -1.45), material=titanium, parent=chassis, bevel=0.008)
+    for fz in (-0.6, 1.4, 3.2):
+        add_box(f'roof_grille_{fz:+.1f}', (1.35, 0.05, 1.25), (0, 3.67, fz), material=steel, parent=chassis, bevel=0.012)
 
-    # High-voltage roof busbar wire on ceramic standoffs
-    bus_pts = [(0.58, 3.84, -7.2), (0.58, 3.84, -4.6), (0.48, 3.92, -3.5)]
-    add_tube('hv_busbar', bus_pts, radius=0.018, radial_segments=7, material=mats['ext_copper'], parent=chassis)
-    for bz in (-7.0, -5.6, -4.6):
+    bus_pts = [(0.56, 3.80, -7.2), (0.56, 3.80, -4.4), (0.44, 3.88, -3.5)]
+    add_tube('hv_busbar', bus_pts, radius=0.016, radial_segments=7, material=mats['ext_copper'], parent=chassis)
+    for bz in (-7.0, -5.6, -4.5):
         add_lathe(
             f'bus_ins_{bz:+.1f}',
-            [(0.05, 0.0), (0.075, 0.04), (0.04, 0.08), (0.075, 0.12), (0.04, 0.16), (0.06, 0.20)],
-            segments=12, pos=(0.58, 3.64, bz), material=ceramic, parent=chassis
+            [(0.045, 0.0), (0.068, 0.04), (0.036, 0.08), (0.068, 0.12), (0.036, 0.16), (0.055, 0.20)],
+            segments=12, pos=(0.56, 3.62, bz), material=ceramic, parent=chassis
         )
 
-    # Articulated Scissor Pantograph Assembly (`pantograph` node)
-    pz = -4.25
-    add_box('panto_subframe', (1.28, 0.09, 1.85), (0, 3.96, pz), material=steel, parent=pantograph, bevel=0.012)
-    # 4 ribbed ceramic roof insulators
+    # Modern Single-Arm High-Speed Pantograph Assembly (`pantograph` node)
+    pz = -4.35
+    add_box('panto_subframe', (1.22, 0.08, 1.70), (0, 3.92, pz), material=steel, parent=pantograph, bevel=0.012)
     ins_prof = [
-        (0.08, 0.0), (0.11, 0.03), (0.06, 0.07), (0.105, 0.11),
-        (0.055, 0.15), (0.10, 0.19), (0.055, 0.23), (0.085, 0.27)
+        (0.07, 0.0), (0.10, 0.04), (0.055, 0.08), (0.095, 0.12),
+        (0.050, 0.16), (0.090, 0.20), (0.075, 0.25)
     ]
-    for ix in (-0.54, 0.54):
-        for iz in (pz - 0.78, pz + 0.78):
-            add_lathe(f'panto_ins_{ix:+.2f}_{iz:+.2f}', ins_prof, segments=14, pos=(ix, 3.67, iz), material=ceramic, parent=pantograph)
+    for ix, iz in ((-0.48, pz - 0.68), (0.48, pz - 0.68), (0.0, pz + 0.68)):
+        add_lathe(f'panto_ins_{ix:+.2f}_{iz:+.2f}', ins_prof, segments=14, pos=(ix, 3.66, iz), material=ceramic, parent=pantograph)
 
-    # Twin lower arms rising backward to elbow + upper arms returning forward to collector head
-    elbow_y, elbow_z = 4.82, pz - 1.05
-    head_y, head_z = 5.58, pz + 0.05
-    for sx in (-0.36, 0.36):
-        add_tube(f'panto_lo_arm_{sx:+.2f}', [(sx, 4.02, pz + 0.42), (sx * 0.72, elbow_y, elbow_z)], radius=0.028, radial_segments=8, material=brass, parent=pantograph)
-        add_tube(f'panto_hi_arm_{sx:+.2f}', [(sx * 0.72, elbow_y, elbow_z), (sx * 0.45, head_y - 0.06, head_z)], radius=0.022, radial_segments=8, material=brass, parent=pantograph)
-    # Stabilizer balance link & elbow crossbar
-    add_tube('panto_elbow_bar', [(-0.30, elbow_y, elbow_z), (0.30, elbow_y, elbow_z)], radius=0.026, radial_segments=8, material=steel, parent=pantograph)
-    add_tube('panto_balance_rod', [(0.0, 4.02, pz - 0.36), (0.0, elbow_y + 0.08, elbow_z + 0.08)], radius=0.015, radial_segments=6, material=steel, parent=pantograph)
-    # Dual carbon-strip collector pan with curved wingtip horns
+    # Sleek modern single-arm lower boom + twin upper graphite-collector V-arms
+    elbow_y, elbow_z = 4.78, pz - 1.18
+    head_y, head_z = 5.56, pz + 0.10
+    add_tube('panto_lower_single_arm', [(0.0, 3.98, pz + 0.44), (0.0, elbow_y, elbow_z)], radii=[0.044, 0.034], radial_segments=10, material=titanium, parent=pantograph)
+    for sx in (-0.28, 0.28):
+        add_tube(f'panto_hi_arm_{sx:+.2f}', [(sx * 0.22, elbow_y, elbow_z), (sx, head_y - 0.08, head_z)], radius=0.020, radial_segments=8, material=titanium, parent=pantograph)
+    add_tube('panto_balance_rod', [(0.16, 3.98, pz + 0.28), (0.16, elbow_y + 0.04, elbow_z + 0.10)], radius=0.013, radial_segments=6, material=steel, parent=pantograph)
     for dz in (-0.11, 0.11):
         horn_pts = [
             (-0.88, head_y - 0.14, head_z + dz),
-            (-0.70, head_y - 0.02, head_z + dz),
-            (-0.52, head_y, head_z + dz),
-            (0.52, head_y, head_z + dz),
-            (0.70, head_y - 0.02, head_z + dz),
+            (-0.68, head_y - 0.02, head_z + dz),
+            (-0.50, head_y, head_z + dz),
+            (0.50, head_y, head_z + dz),
+            (0.68, head_y - 0.02, head_z + dz),
             (0.88, head_y - 0.14, head_z + dz),
         ]
-        add_tube(f'panto_collector_{dz:+.2f}', horn_pts, radius=0.020, radial_segments=8, material=steel, parent=pantograph)
+        add_tube(f'panto_collector_{dz:+.2f}', horn_pts, radius=0.019, radial_segments=8, material=steel, parent=pantograph)
 
     export_glb(os.path.join(out_dir, 'train', 'locomotive.glb'))
 
 
 def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
     """
-    Build a sculpted 18.0m passenger coach GLB preserving EXACT split cutaway structural nodes:
-      - `roof` (curved vaulted roof / arched panoramic skylight ribs + glass)
-      - `wall_left` (+X exterior slate, ivory pinstripe, recessed rounded windows, interior walnut wainscoting, baseboards, vestibule doors & brass grab rails)
-      - `wall_right` (-X mirror)
-      - `window_left` (5 rounded-corner TSL glass panes with 0..1 planar UVs)
-      - `window_right` (5 rounded-corner TSL glass panes)
-      - `floor_chassis` (underframe, equipment pods, interior oak floor, lower livery skirts)
-      - `bogies` (twin detailed bogies with spinning `wheel_axle_0..3`)
-      - `end_bulkheads` (interior walnut bulkheads & brass-framed gangway doors; open panoramic stern for tail car!)
-      - `gangway_bellows` (ribbed accordion bellows at connected ends)
+    Build a Contemporary Modern Nordic 18.0m passenger coach GLB preserving EXACT cutaway nodes:
+      - `roof`, `wall_left`, `wall_right`, `window_left`, `window_right`,
+        `floor_chassis`, `bogies` (with `wheel_axle_0..3`), `end_bulkheads`, `gangway_bellows`
+    Features flush continuous dark-tinted panoramic ribbon glass with dark-anodized architectural
+    mullions, brushed titanium lower skirt + thin champagne accent stripe, Scandinavian vertical
+    acoustic oak-slat wall panels, and recessed 2700K indirect linear cove LED strips (`cove_led_warm`).
     """
     reset_scene()
     mats = get_foundry_materials()
@@ -609,7 +506,8 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
 
     slate = mats['ext_slate']
     slate_dk = mats['ext_slate_dark']
-    ivory = mats['ext_ivory']
+    titanium = mats['ext_ivory']
+    champagne = mats['ext_champagne']
     brass = mats['theme_brass']
     steel = mats['ext_dark_steel']
     wainscot = mats['theme_wainscot']
@@ -618,8 +516,8 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
     ceiling = mats['theme_ceiling']
     glass = mats['glass_window']
     sky_glass = mats['glass_skylight']
+    cove_led = mats['cove_led_warm']
     taillamp = mats['taillamp_lens']
-    chrome = mats['espresso_chrome']
 
     # 1. Detailed Bogies & Underframe Chassis
     build_detailed_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
@@ -634,11 +532,10 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
         build_gangway_bellows(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear')
 
     # 2. Split Cutaway Side Walls (`wall_left`, `wall_right`) & Windows (`window_left`, `window_right`)
-    # 5 generous panoramic bays at z = [-6.4, -3.2, 0.0, 3.2, 6.4], plus vestibule doors at +/-8.35!
     bay_centers = [-6.4, -3.2, 0.0, 3.2, 6.4]
-    win_w, win_h = 2.62, 1.12
-    win_cy = 2.44
-    wall_h = 2.14  # spans y = 1.12 .. 3.26
+    win_w, win_h = 2.72, 1.16
+    win_cy = 2.45
+    wall_h = 2.14
     wall_cy = 2.19
     door_zs = [8.34] if is_tail else [-8.34, 8.34]
 
@@ -646,120 +543,88 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
         outer_x = side_s * (CAR_HALF_W - 0.042)
         inner_x = side_s * (CAR_HALF_W - 0.115)
 
-        # Build true pierced exterior wall panel with crisp rectangular openings for the 5 windows & doors
-        # Local wall coords: X = longitudinal Z (after rot_y = +/-pi/2), Y = y - wall_cy
         holes = [(cz, win_cy - wall_cy, win_w + 0.04, win_h + 0.04) for cz in bay_centers]
         for dz in door_zs:
-            holes.append((dz, 2.04 - wall_cy, 0.72, 1.80))
+            holes.append((dz, 2.04 - wall_cy, 0.74, 1.82))
 
-        # Exterior main slate shell (pierced cleanly, no overlapping z-fighting!)
         rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
-        # With rot_y = -pi/2, local +X maps to +Z; with rot_y = +pi/2, local +X maps to -Z (symmetric bays/doors match!)
         add_wall_with_openings(
             f'ext_wall_slate_{side_s:+.0f}', CAR_LENGTH - 0.06, wall_h, 0.075, holes,
             pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
             material=slate, parent=w_node, uv_scale=0.5, bevel=0.008
         )
 
-        # Interior walnut wainscoting panel below windows (y = 1.08 .. 1.86) + baseboard + dado chair rail + deep window sill!
-        add_box(f'int_wainscot_{side_s:+.0f}', (0.048, 0.78, CAR_LENGTH - 0.34), (inner_x, 1.47, 0), material=wainscot, parent=w_node, bevel=0.006)
-        add_box(f'int_baseboard_{side_s:+.0f}', (0.065, 0.11, CAR_LENGTH - 0.34), (inner_x - side_s * 0.015, 1.135, 0), material=wood, parent=w_node, bevel=0.008)
-        add_box(f'int_dado_rail_{side_s:+.0f}', (0.068, 0.055, CAR_LENGTH - 0.34), (inner_x - side_s * 0.016, 1.56, 0), material=wood, parent=w_node, bevel=0.008)
-        # Generous beveled walnut window sill shelf (where storm lantern & spyglass rest cleanly at y = 1.86!)
-        add_box(f'int_window_sill_{side_s:+.0f}', (0.165, 0.052, CAR_LENGTH - 0.42), (inner_x - side_s * 0.045, 1.854, 0), material=wood, parent=w_node, bevel=0.012)
+        # Contemporary Scandinavian interior pale-oak lower wall, recessed aluminum kickplate & sleek chamfered sill
+        add_box(f'int_wainscot_{side_s:+.0f}', (0.046, 0.78, CAR_LENGTH - 0.34), (inner_x, 1.47, 0), material=wainscot, parent=w_node, bevel=0.005)
+        add_box(f'int_baseboard_{side_s:+.0f}', (0.056, 0.085, CAR_LENGTH - 0.34), (inner_x - side_s * 0.010, 1.125, 0), material=slate_dk, parent=w_node, bevel=0.004)
+        # Clean minimalist chamfered Scandinavian oak window sill (y = 1.854 for tabletop/lantern/laptop!)
+        add_box(f'int_window_sill_{side_s:+.0f}', (0.162, 0.042, CAR_LENGTH - 0.40), (inner_x - side_s * 0.044, 1.854, 0), material=wood, parent=w_node, bevel=0.008)
+        # Recessed 2700K indirect linear cove LED strip tucked cleanly beneath the window sill lip!
+        add_box(f'int_sill_cove_led_{side_s:+.0f}', (0.022, 0.018, CAR_LENGTH - 2.6), (inner_x - side_s * 0.055, 1.824, 0), material=cove_led, parent=w_node, bevel=0.002)
 
-        # Interior raised wainscoting panel moldings under each window bay
+        # Exterior brushed titanium-silver lower band + crisp thin warm champagne accent stripe
+        add_box(f'ext_titanium_skirt_{side_s:+.0f}', (0.026, 0.42, CAR_LENGTH - 0.08), (outer_x + side_s * 0.036, 1.33, 0), material=titanium, parent=w_node, bevel=0.005)
+        add_box(f'ext_champagne_line_{side_s:+.0f}', (0.032, 0.038, CAR_LENGTH - 0.06), (outer_x + side_s * 0.038, 1.58, 0), material=champagne, parent=w_node, bevel=0.004)
+        # Flush continuous dark-anodized architectural ribbon glazing band connecting all 5 windows!
+        add_box(f'ext_ribbon_sill_{side_s:+.0f}', (0.024, 0.048, CAR_LENGTH - 1.4), (outer_x + side_s * 0.035, 1.84, 0), material=slate_dk, parent=w_node, bevel=0.004)
+        add_box(f'ext_ribbon_head_{side_s:+.0f}', (0.024, 0.055, CAR_LENGTH - 1.4), (outer_x + side_s * 0.035, 3.05, 0), material=slate_dk, parent=w_node, bevel=0.004)
+
+        # Interior sleek upper valance cove & minimalist brushed anodized luggage shelf
+        add_box(f'int_header_frieze_{side_s:+.0f}', (0.055, 0.20, CAR_LENGTH - 0.36), (inner_x, 3.13, 0), material=wainscot, parent=w_node, bevel=0.005)
+        # Continuous 2700K indirect linear ceiling cove LED washing upward into the vault!
+        add_box(f'int_upper_cove_led_{side_s:+.0f}', (0.028, 0.022, CAR_LENGTH - 2.2), (inner_x - side_s * 0.048, 3.045, 0), material=cove_led, parent=w_node, bevel=0.002)
+        # Minimalist modern aluminum & glass-edge overhead luggage rack bar
+        add_box(f'luggage_rail_slim_{side_s:+.0f}', (0.24, 0.020, CAR_LENGTH - 2.6), (inner_x - side_s * 0.17, 2.98, 0), material=brass, parent=w_node, bevel=0.004)
+
+        # Clean Scandinavian vertical acoustic oak-slat pilasters + dark exterior ribbon mullions between windows
+        for p_z in (-7.78, -4.8, -1.6, 1.6, 4.8, 7.78):
+            add_box(f'ext_ribbon_mullion_{side_s:+.0f}_{p_z:+.2f}', (0.032, win_h + 0.10, 0.44), (outer_x + side_s * 0.034, win_cy, p_z), material=slate_dk, parent=w_node, bevel=0.004)
+            add_box(f'int_pilaster_{side_s:+.0f}_{p_z:+.2f}', (0.055, 1.18, 0.22), (inner_x - side_s * 0.012, win_cy, p_z), material=wainscot, parent=w_node, bevel=0.008)
+            # 3 crisp Scandinavian vertical acoustic slats on each interior window pier
+            for sl_off in (-0.065, 0.0, 0.065):
+                add_box(f'int_slat_{side_s:+.0f}_{p_z:+.2f}_{sl_off:+.2f}', (0.022, 1.14, 0.024), (inner_x - side_s * 0.044, win_cy, p_z + sl_off), material=wood, parent=w_node, bevel=0.003)
+
+        # Flush dark-anodized panoramic ribbon windows + minimalist oak interior reveals
         for b_i, cz in enumerate(bay_centers):
             add_rounded_frame(
-                f'wainscot_panel_{side_s:+.0f}_{b_i}', inner_w=2.18, inner_h=0.38, frame_w=0.042, depth=0.025,
-                corner_r=0.04, corner_seg=2, pos=(inner_x - side_s * 0.026, 1.38, cz), rot=(0, math.pi * 0.5, 0),
-                material=wood, parent=w_node, bevel=0.004
+                f'win_ext_anodized_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.02, inner_h=win_h - 0.02,
+                frame_w=0.042, depth=0.115, corner_r=0.07, corner_seg=4,
+                pos=(outer_x - side_s * 0.015, win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                material=slate_dk, parent=w_node, bevel=0.004
             )
-
-        # Exterior warm ivory livery band below windows + continuous brass trim moldings
-        add_box(f'ext_ivory_band_{side_s:+.0f}', (0.026, 0.18, CAR_LENGTH - 0.08), (outer_x + side_s * 0.036, 1.72, 0), material=ivory, parent=w_node, bevel=0.005)
-        add_box(f'ext_brass_sill_{side_s:+.0f}', (0.032, 0.042, CAR_LENGTH - 0.06), (outer_x + side_s * 0.038, 1.84, 0), material=brass, parent=w_node, bevel=0.005)
-        add_box(f'ext_brass_cant_{side_s:+.0f}', (0.034, 0.046, CAR_LENGTH - 0.06), (outer_x + side_s * 0.036, 3.04, 0), material=brass, parent=w_node, bevel=0.005)
-
-        # Interior upper frieze header, cornice molding & brass luggage rack rail + brackets
-        add_box(f'int_header_frieze_{side_s:+.0f}', (0.06, 0.24, CAR_LENGTH - 0.36), (inner_x, 3.13, 0), material=wainscot, parent=w_node, bevel=0.006)
-        add_box(f'int_cornice_brass_{side_s:+.0f}', (0.075, 0.038, CAR_LENGTH - 0.36), (inner_x - side_s * 0.015, 3.01, 0), material=brass, parent=w_node, bevel=0.006)
-        # Overhead brass luggage rack bars + sculpted curved brackets
-        for rx_off in (0.16, 0.28):
-            add_cylinder(
-                f'luggage_rail_{side_s:+.0f}_{rx_off:.2f}', 0.012, CAR_LENGTH - 2.4,
-                (inner_x - side_s * rx_off, 2.98, 0), rot=(math.pi * 0.5, 0, 0),
-                segments=8, material=brass, parent=w_node
-            )
-        for p_z in (-7.75, -4.8, -1.6, 1.6, 4.8, 7.75):
-            # Interior fluted walnut pilaster between windows + brass accent strip + luggage bracket
-            add_box(f'int_pilaster_{side_s:+.0f}_{p_z:+.2f}', (0.075, 1.14, 0.24), (inner_x - side_s * 0.015, win_cy, p_z), material=wainscot, parent=w_node, bevel=0.012)
-            add_box(f'int_pilaster_brass_{side_s:+.0f}_{p_z:+.2f}', (0.082, 1.08, 0.032), (inner_x - side_s * 0.018, win_cy, p_z), material=brass, parent=w_node, bevel=0.004)
-            # Curved brass luggage rack support bracket
-            b_pts = [
-                (inner_x - side_s * 0.03, 2.86, p_z),
-                (inner_x - side_s * 0.14, 2.94, p_z),
-                (inner_x - side_s * 0.30, 2.98, p_z),
-            ]
-            add_tube(f'rack_bracket_{side_s:+.0f}_{p_z:+.2f}', b_pts, radius=0.012, radial_segments=6, material=brass, parent=w_node)
-
-        # Recessed rounded-corner brass-trimmed panoramic windows (exterior & interior frames + glass pane)
-        for b_i, cz in enumerate(bay_centers):
-            # Deep dark metal reveal casing + exterior brushed brass rounded bezel
             add_rounded_frame(
-                f'win_ext_brass_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.04, inner_h=win_h - 0.04,
-                frame_w=0.055, depth=0.145, corner_r=0.15, corner_seg=5,
-                pos=(outer_x - side_s * 0.025, win_cy, cz), rot=(0, math.pi * 0.5, 0),
-                material=brass, parent=w_node, bevel=0.007
+                f'win_int_oak_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.02, inner_h=win_h - 0.02,
+                frame_w=0.046, depth=0.042, corner_r=0.07, corner_seg=4,
+                pos=(inner_x - side_s * 0.008, win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                material=wood, parent=w_node, bevel=0.005
             )
-            # Interior carved walnut rounded window surround framing the passenger view!
-            add_rounded_frame(
-                f'win_int_wood_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.02, inner_h=win_h - 0.02,
-                frame_w=0.075, depth=0.055, corner_r=0.15, corner_seg=5,
-                pos=(inner_x - side_s * 0.015, win_cy, cz), rot=(0, math.pi * 0.5, 0),
-                material=wood, parent=w_node, bevel=0.009
+            # Minimalist recessed anodized curtain track above each bay
+            add_box(
+                f'curtain_track_{side_s:+.0f}_{b_i}', (0.022, 0.024, win_w + 0.14),
+                (inner_x - side_s * 0.072, 2.985, cz), material=slate_dk, parent=w_node, bevel=0.003
             )
-            # Top curtain valance rod above each window bay
-            add_cylinder(
-                f'curtain_rod_{side_s:+.0f}_{b_i}', 0.013, win_w + 0.18,
-                (inner_x - side_s * 0.08, 2.985, cz), rot=(math.pi * 0.5, 0, 0),
-                segments=8, material=brass, parent=w_node
-            )
-            # Rounded-corner panoramic window glass pane in `window_left` / `window_right` (0..1 planar UVs!)
             add_rounded_pane(
-                f'pane_win_{side_s:+.0f}_{b_i}', win_w, win_h, corner_r=0.14, corner_seg=5,
-                pos=(outer_x - side_s * 0.025, win_cy, cz),
+                f'pane_win_{side_s:+.0f}_{b_i}', win_w, win_h, corner_r=0.06, corner_seg=4,
+                pos=(outer_x - side_s * 0.018, win_cy, cz),
                 rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
                 material=glass, parent=win_node
             )
 
-        # Recessed Exterior Vestibule Doors with curved glass portholes & brass grab handrails!
+        # Flush modern sliding vestibule doors with tall narrow frameless tinted glass strip
         for d_i, dz in enumerate(door_zs):
-            add_box(f'vest_door_leaf_{side_s:+.0f}_{d_i}', (0.055, 1.78, 0.70), (outer_x - side_s * 0.025, 2.04, dz), material=slate_dk, parent=w_node, bevel=0.008)
-            add_rounded_frame(
-                f'vest_door_porthole_{side_s:+.0f}_{d_i}', inner_w=0.34, inner_h=0.56, frame_w=0.036, depth=0.075,
-                corner_r=0.14, corner_seg=4, pos=(outer_x - side_s * 0.018, 2.48, dz), rot=(0, math.pi * 0.5, 0),
-                material=brass, parent=w_node, bevel=0.005
-            )
+            add_box(f'vest_door_leaf_{side_s:+.0f}_{d_i}', (0.052, 1.80, 0.72), (outer_x - side_s * 0.012, 2.04, dz), material=slate_dk, parent=w_node, bevel=0.006)
             add_rounded_pane(
-                f'pane_vest_door_{side_s:+.0f}_{d_i}', 0.34, 0.56, corner_r=0.14, corner_seg=4,
-                pos=(outer_x - side_s * 0.02, 2.48, dz),
+                f'pane_vest_door_{side_s:+.0f}_{d_i}', 0.36, 0.78, corner_r=0.05, corner_seg=3,
+                pos=(outer_x + side_s * 0.018, 2.42, dz),
                 rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
                 material=glass, parent=win_node
             )
-            for h_off in (-0.42, 0.42):
-                h_pts = [
-                    (outer_x + side_s * 0.02, 1.38, dz + h_off),
-                    (outer_x + side_s * 0.09, 1.42, dz + h_off),
-                    (outer_x + side_s * 0.09, 2.42, dz + h_off),
-                    (outer_x + side_s * 0.02, 2.46, dz + h_off),
-                ]
-                add_tube(f'vest_handrail_{side_s:+.0f}_{d_i}_{h_off:+.2f}', h_pts, radius=0.014, radial_segments=7, material=brass, parent=w_node)
+            # Subtle illuminated modern boarding push-button ring
+            add_cylinder(f'vest_btn_{side_s:+.0f}_{d_i}', 0.028, 0.014, (outer_x + side_s * 0.020, 1.72, dz + 0.24), rot=(0, 0, math.pi * 0.5), segments=12, material=titanium, parent=w_node)
 
-    # 3. Sculpted Curved Roof Crown (`roof` node — Panorama Arched Skylight vs Vaulted Clerestory)
+    # 3. Sleek Curved Contemporary Roof (`roof` node — Glacier Express Panoramic Skylight vs Modern Acoustic Vault)
     def roof_arch_ring(z, rx, ry, y_base, n=16):
         ring = []
-        # Outer vaulted crown arc (+X to -X) + inner ceiling soffit return
         for i in range(n + 1):
             a = (i / n) * math.pi
             ring.append((math.cos(a) * rx, y_base + math.sin(a) * ry, z))
@@ -769,50 +634,45 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
         return ring
 
     if has_skylight:
-        # Solid sculpted curved vestibule roof caps at ends
-        cap_f = [roof_arch_ring(7.1, CAR_HALF_W, 0.50, 3.20, 14), roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.04, 0.46, 3.20, 14)]
+        cap_f = [roof_arch_ring(7.1, CAR_HALF_W, 0.48, 3.20, 14), roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.04, 0.44, 3.20, 14)]
         add_loft('roof_cap_front', cap_f, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=roof, smooth=True, smooth_angle_deg=44.0)
         if not is_tail:
-            cap_r = [roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.04, 0.46, 3.20, 14), roof_arch_ring(-7.1, CAR_HALF_W, 0.50, 3.20, 14)]
+            cap_r = [roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.04, 0.44, 3.20, 14), roof_arch_ring(-7.1, CAR_HALF_W, 0.48, 3.20, 14)]
             add_loft('roof_cap_rear', cap_r, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=roof, smooth=True, smooth_angle_deg=44.0)
         else:
-            # Tail car rear curved observation crown cap seamlessly framing the panoramic stern!
-            cap_t = [roof_arch_ring(-CAR_HALF_L + 0.04, CAR_HALF_W - 0.04, 0.46, 3.20, 14), roof_arch_ring(-8.35, CAR_HALF_W, 0.50, 3.20, 14)]
+            cap_t = [roof_arch_ring(-CAR_HALF_L + 0.04, CAR_HALF_W - 0.04, 0.44, 3.20, 14), roof_arch_ring(-8.35, CAR_HALF_W, 0.48, 3.20, 14)]
             add_loft('roof_cap_stern', cap_t, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=roof, smooth=True, smooth_angle_deg=44.0)
 
         dome_z0 = -8.35 if is_tail else -7.1
         dome_z1 = 7.1
 
-        # Curved panorama skylight glass shell (lofted smooth elliptical arch, tagged glass_skylight!)
         n_arc = 18
-        arc_s0 = []
-        arc_s1 = []
+        arc_s0, arc_s1 = [], []
         for i in range(n_arc + 1):
             a = 0.09 * math.pi + (i / n_arc) * (0.82 * math.pi)
             x = math.cos(a) * (CAR_HALF_W - 0.06)
-            y = 3.20 + math.sin(a) * 0.47
+            y = 3.20 + math.sin(a) * 0.46
             arc_s0.append((x, y, dome_z0))
             arc_s1.append((x, y, dome_z1))
         add_loft('pane_skylight_dome', [arc_s0, arc_s1], closed_ring=False, cap_start=False, cap_end=False, material=sky_glass, parent=roof, smooth=True, smooth_angle_deg=180.0)
 
-        # Sculpted arched brass & slate structural skylight ribs aligned cleanly with window piers!
-        rib_zs = [-7.75, -4.8, -1.6, 1.6, 4.8, 7.1] if is_tail else [-7.1, -4.8, -1.6, 1.6, 4.8, 7.1]
+        # Sleek dark-anodized architectural structural skylight arches (clean Glacier Express styling)
+        rib_zs = [-7.78, -4.8, -1.6, 1.6, 4.8, 7.1] if is_tail else [-7.1, -4.8, -1.6, 1.6, 4.8, 7.1]
         for rz in rib_zs:
             rib_pts = []
             for i in range(17):
                 a = 0.04 * math.pi + (i / 16.0) * (0.92 * math.pi)
-                rib_pts.append((math.cos(a) * (CAR_HALF_W - 0.05), 3.20 + math.sin(a) * 0.48, rz))
-            add_tube(f'skylight_rib_brass_{rz:+.2f}', rib_pts, radius=0.038, radial_segments=8, material=brass, parent=roof)
-            outer_pts = [(p[0] * 1.02, p[1] + 0.025, rz) for p in rib_pts]
-            add_tube(f'skylight_rib_slate_{rz:+.2f}', outer_pts, radius=0.032, radial_segments=8, material=slate, parent=roof)
+                rib_pts.append((math.cos(a) * (CAR_HALF_W - 0.05), 3.20 + math.sin(a) * 0.47, rz))
+            add_tube(f'skylight_rib_dark_{rz:+.2f}', rib_pts, radius=0.036, radial_segments=8, material=slate_dk, parent=roof)
 
-        # Cantrail longitudinal skylight gutter rails + central ceiling ivory spine beam
         for s in (-1, 1):
-            add_box(f'roof_cantrail_{s:+.0f}', (0.14, 0.14, dome_z1 - dome_z0 + 0.1), (s * (CAR_HALF_W - 0.08), 3.25, (dome_z0 + dome_z1) * 0.5), material=slate, parent=roof, bevel=0.015)
-        add_box('roof_center_spine', (0.28, 0.11, dome_z1 - dome_z0 + 0.2), (0, 3.66, (dome_z0 + dome_z1) * 0.5), material=ceiling, parent=roof, bevel=0.02)
-        add_box('roof_spine_brass', (0.31, 0.035, dome_z1 - dome_z0 + 0.2), (0, 3.60, (dome_z0 + dome_z1) * 0.5), material=brass, parent=roof, bevel=0.006)
+            add_box(f'roof_cantrail_{s:+.0f}', (0.14, 0.13, dome_z1 - dome_z0 + 0.1), (s * (CAR_HALF_W - 0.08), 3.25, (dome_z0 + dome_z1) * 0.5), material=slate, parent=roof, bevel=0.014)
+        # Clean architectural central ceiling spine with twin recessed 2700K indirect linear cove LEDs!
+        add_box('roof_center_spine', (0.34, 0.10, dome_z1 - dome_z0 + 0.2), (0, 3.65, (dome_z0 + dome_z1) * 0.5), material=ceiling, parent=roof, bevel=0.018)
+        for lx in (-0.18, 0.18):
+            add_box(f'roof_spine_cove_led_{lx:+.2f}', (0.022, 0.020, dome_z1 - dome_z0 - 0.4), (lx, 3.61, (dome_z0 + dome_z1) * 0.5), material=cove_led, parent=roof, bevel=0.002)
     else:
-        # Dining/Cafe Car: Sculpted curved vaulted roof with raised brass-trimmed clerestory monitor!
+        # Car 2 Modern Nordic Sleeper & Bistro Coach: sleek aerodynamic roof + recessed linear ceiling light cove
         main_roof_secs = [
             roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.03, 0.34, 3.20, 16),
             roof_arch_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.20, 16),
@@ -820,60 +680,58 @@ def build_coach_shell(out_dir, filename, has_skylight=True, is_tail=False):
             roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.03, 0.34, 3.20, 16),
         ]
         add_loft('cafe_vault_roof', main_roof_secs, closed_ring=True, cap_start=True, cap_end=True, material=slate, parent=roof, smooth=True, smooth_angle_deg=44.0)
-        # Raised curved clerestory crown + brass frieze & ceiling vault liner
-        clere_secs = [
-            roof_arch_ring(-7.4, 0.96, 0.22, 3.46, 12),
-            roof_arch_ring(-7.0, 1.00, 0.24, 3.46, 12),
-            roof_arch_ring(7.0, 1.00, 0.24, 3.46, 12),
-            roof_arch_ring(7.4, 0.96, 0.22, 3.46, 12),
-        ]
-        add_loft('cafe_clerestory', clere_secs, closed_ring=True, cap_start=True, cap_end=True, material=slate_dk, parent=roof, smooth=True, smooth_angle_deg=44.0)
-        for s in (-1, 1):
-            add_box(f'clere_brass_{s:+.0f}', (0.04, 0.045, 14.5), (s * 0.99, 3.49, 0), material=brass, parent=roof, bevel=0.006)
-        add_box('cafe_ceiling_vault', (2.68, 0.06, CAR_LENGTH - 0.5), (0, 3.22, 0), material=ceiling, parent=roof, bevel=0.015)
+        # Low-profile modern rooftop HVAC fairing shroud
+        add_box('cafe_hvac_shroud', (1.92, 0.18, 12.6), (0, 3.56, 0), material=slate_dk, parent=roof, bevel=0.05, bevel_segments=2)
+        add_box('cafe_ceiling_vault', (2.68, 0.055, CAR_LENGTH - 0.5), (0, 3.22, 0), material=ceiling, parent=roof, bevel=0.012)
+        # Recessed dual continuous 2700K indirect linear ceiling cove strips running down Car 2!
+        for lx in (-0.52, 0.52):
+            add_box(f'cafe_ceiling_cove_{lx:+.2f}', (0.032, 0.018, CAR_LENGTH - 2.4), (lx, 3.19, 0), material=cove_led, parent=roof, bevel=0.002)
 
-    # 4. End Bulkheads (Exterior Slate Steel Outer Skin + Interior Walnut Bulkheads + Brass Gangway Doors)
+    # 4. End Bulkheads (Exterior Slate Steel + Scandinavian Vertical Acoustic Oak-Slat Interior Bulkheads)
     def add_bulkhead_at(z_pos, tag):
         z_dir = 1.0 if z_pos > 0 else -1.0
         ext_z = z_pos + z_dir * 0.07
         int_z = z_pos - z_dir * 0.03
-        # Exterior slate-blue steel end walls (zero interior wood showing on outside!)
         add_box(f'bh_ext_l_{tag}', (1.02, 2.22, 0.08), (0.99, 2.18, ext_z), material=slate, parent=end_bulkheads, bevel=0.014)
         add_box(f'bh_ext_r_{tag}', (1.02, 2.22, 0.08), (-0.99, 2.18, ext_z), material=slate, parent=end_bulkheads, bevel=0.014)
         add_box(f'bh_ext_hdr_{tag}', (1.20, 0.38, 0.08), (0, 3.09, ext_z), material=slate, parent=end_bulkheads, bevel=0.014)
-        # Interior themeable walnut bulkhead panels
-        add_box(f'bh_panel_l_{tag}', (0.94, 2.16, 0.07), (0.95, 2.17, int_z), material=wainscot, parent=end_bulkheads, bevel=0.010)
-        add_box(f'bh_panel_r_{tag}', (0.94, 2.16, 0.07), (-0.95, 2.17, int_z), material=wainscot, parent=end_bulkheads, bevel=0.010)
-        add_box(f'bh_header_{tag}', (1.12, 0.34, 0.07), (0, 3.08, int_z), material=wainscot, parent=end_bulkheads, bevel=0.010)
+        # Interior Scandinavian acoustic backing + crisp vertical oak slats!
+        add_box(f'bh_panel_l_{tag}', (0.94, 2.16, 0.06), (0.95, 2.17, int_z), material=wainscot, parent=end_bulkheads, bevel=0.008)
+        add_box(f'bh_panel_r_{tag}', (0.94, 2.16, 0.06), (-0.95, 2.17, int_z), material=wainscot, parent=end_bulkheads, bevel=0.008)
+        add_box(f'bh_header_{tag}', (1.12, 0.34, 0.06), (0, 3.08, int_z), material=wainscot, parent=end_bulkheads, bevel=0.008)
+        for side_s in (-1, 1):
+            for k in range(5):
+                sx = side_s * (0.58 + k * 0.175)
+                add_box(f'bh_slat_{tag}_{side_s:+.0f}_{k}', (0.042, 2.08, 0.025), (sx, 2.16, int_z - z_dir * 0.038), material=wood, parent=end_bulkheads, bevel=0.003)
+        # Sleek dark-anodized automatic sliding vestibule door frame
         add_rounded_frame(
-            f'bh_door_brass_{tag}', inner_w=0.92, inner_h=1.96, frame_w=0.05, depth=0.18,
-            corner_r=0.08, corner_seg=3, pos=(0, 2.06, z_pos), material=brass, parent=end_bulkheads, bevel=0.006
+            f'bh_door_frame_{tag}', inner_w=0.92, inner_h=1.96, frame_w=0.042, depth=0.16,
+            corner_r=0.05, corner_seg=3, pos=(0, 2.06, z_pos), material=slate_dk, parent=end_bulkheads, bevel=0.004
         )
 
     add_bulkhead_at(CAR_HALF_L - 0.12, 'front')
     if not is_tail:
         add_bulkhead_at(-(CAR_HALF_L - 0.12), 'rear')
     else:
-        # Sweeping sculpted panoramic stern observation end (-Z) with curved wrap-around frame & twin ruby tail lanterns!
+        # Sweeping contemporary panoramic stern observation end (-Z) + sleek modern horizontal LED tail lightbar!
         sz = -CAR_HALF_L + 0.08
         add_box('stern_apron_ext', (CAR_WIDTH - 0.08, 0.80, 0.18), (0, 1.48, sz), material=slate, parent=end_bulkheads, bevel=0.03)
-        add_box('stern_ivory_band', (CAR_WIDTH - 0.04, 0.18, 0.20), (0, 1.72, sz - 0.01), material=ivory, parent=end_bulkheads, bevel=0.015)
-        add_box('stern_brass_sill', (CAR_WIDTH - 0.02, 0.05, 0.22), (0, 1.85, sz - 0.01), material=brass, parent=end_bulkheads, bevel=0.008)
-        add_box('stern_int_wainscot', (CAR_WIDTH - 0.24, 0.78, 0.08), (0, 1.47, sz + 0.10), material=wainscot, parent=end_bulkheads, bevel=0.01)
+        add_box('stern_titanium_band', (CAR_WIDTH - 0.04, 0.42, 0.20), (0, 1.33, sz - 0.01), material=titanium, parent=end_bulkheads, bevel=0.012)
+        add_box('stern_champagne_line', (CAR_WIDTH - 0.02, 0.04, 0.21), (0, 1.58, sz - 0.01), material=champagne, parent=end_bulkheads, bevel=0.005)
+        add_box('stern_int_wainscot', (CAR_WIDTH - 0.24, 0.78, 0.08), (0, 1.47, sz + 0.10), material=wainscot, parent=end_bulkheads, bevel=0.008)
         add_box('stern_header', (CAR_WIDTH - 0.12, 0.26, 0.18), (0, 3.13, sz), material=slate, parent=end_bulkheads, bevel=0.025)
-        # Grand rounded panoramic stern window frame + glass pane
         add_rounded_frame(
-            'stern_win_brass', inner_w=2.48, inner_h=1.14, frame_w=0.075, depth=0.18,
-            corner_r=0.22, corner_seg=6, pos=(0, 2.44, sz), material=brass, parent=end_bulkheads, bevel=0.008
+            'stern_win_frame', inner_w=2.52, inner_h=1.18, frame_w=0.065, depth=0.16,
+            corner_r=0.14, corner_seg=5, pos=(0, 2.45, sz), material=slate_dk, parent=end_bulkheads, bevel=0.006
         )
         add_rounded_pane(
-            'pane_stern_glass', 2.48, 1.14, corner_r=0.22, corner_seg=6,
-            pos=(0, 2.44, sz), rot=(0, math.pi, 0), material=glass, parent=end_bulkheads
+            'pane_stern_glass', 2.52, 1.18, corner_r=0.12, corner_seg=5,
+            pos=(0, 2.45, sz), rot=(0, math.pi, 0), material=glass, parent=end_bulkheads
         )
-        # Flanged chrome/brass twin ruby tail lanterns + upper central ruby marker lamp
-        for tx, ty in ((1.04, 1.48), (-1.04, 1.48), (0.0, 3.16)):
-            add_cylinder(f'tail_bezel_{tx:+.2f}_{ty:.2f}', 0.16, 0.10, (tx, ty, sz - 0.10), rot=(math.pi * 0.5, 0, 0), segments=16, material=chrome, parent=end_bulkheads, bevel=0.01)
-            add_sphere(f'tail_lens_{tx:+.2f}_{ty:.2f}', 0.125, (tx, ty, sz - 0.14), scale=(1, 1, 0.4), segments=14, rings=8, material=taillamp, parent=end_bulkheads)
+        # Sleek contemporary horizontal LED tail lightbar + upper crimson marker bar
+        add_box('tail_led_housing', (2.36, 0.12, 0.08), (0, 1.72, sz - 0.10), material=slate_dk, parent=end_bulkheads, bevel=0.010)
+        add_box('tail_led_bar', (2.22, 0.048, 0.04), (0, 1.72, sz - 0.14), material=taillamp, parent=end_bulkheads, bevel=0.005)
+        add_box('tail_top_led', (0.48, 0.042, 0.04), (0, 3.16, sz - 0.11), material=taillamp, parent=end_bulkheads, bevel=0.004)
 
     export_glb(os.path.join(out_dir, 'train', filename))
 

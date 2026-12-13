@@ -5,9 +5,10 @@ import { chromium } from 'playwright-core'
 
 const OUT_DIR =
   process.env.CHILL_VISUAL_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/wave1-visual-verify'
+  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/wave2-global-final'
 
 const MAX_DRAW_CALLS = 220
+const MAX_AVG_FRAME_MS = 18.0
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -151,11 +152,14 @@ async function run() {
       if (pngBytes < 18000) {
         assertionFailures.push(`${filename}: suspiciously small/blank PNG (${pngBytes} bytes)`)
       }
-      if (diag.loadedModelsCount < 40) {
-        assertionFailures.push(`${filename}: expected 40 loaded GLBs, got ${diag.loadedModelsCount}`)
+      if (diag.loadedModelsCount < 55) {
+        assertionFailures.push(`${filename}: expected 55 loaded GLBs, got ${diag.loadedModelsCount}`)
       }
       if (diag.drawCalls > MAX_DRAW_CALLS) {
         assertionFailures.push(`${filename}: drawCalls=${diag.drawCalls} exceeded limit ${MAX_DRAW_CALLS}`)
+      }
+      if (timing.avgFrameMs > MAX_AVG_FRAME_MS) {
+        assertionFailures.push(`${filename}: avgFrameMs=${timing.avgFrameMs}ms exceeded limit ${MAX_AVG_FRAME_MS}ms`)
       }
       if (forestTotal <= 0) {
         assertionFailures.push(`${filename}: 3-tier forestInstances is empty`)
@@ -165,18 +169,18 @@ async function run() {
       }
     }
 
-    // Deterministic terrain seed for reproducible Wave 1 visual sanity shots
+    // Deterministic terrain seed for reproducible Wave 2 visual verification shots
     await page.evaluate(() => {
       window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
     })
 
-    // 1. Seated Window View — Scottish Peat Marsh & Riparian Valley Collage (reeds, bog pools, birches & golden mist)
+    // 1. Seated Window View — Modern Nordic Lounge gliding past Misty Wetland Marsh & Riparian River-Forest
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
-      e.setRouteDistanceForTest(2 * 3000 + 1560)
+      e.setRouteDistanceForTest(2 * 3000 + 1780)
       e.setClimateForTest({
-        localSolarTime: 16.35,
+        localSolarTime: 16.05,
         weather: 'clear',
         wetness: 0.28,
         snowCover: 0.02,
@@ -186,11 +190,109 @@ async function run() {
       e.setCameraMode('window', true)
     })
     await captureShot(
-      '01-marsh-riverforest-collage.png',
-      'Scottish Marsh & Riparian Valley Collage — Standing Dark Bog Pools, Wetland Reeds, Mist & Golden Sun'
+      '01-window-modern-nordic-marsh.png',
+      'Modern Nordic Lounge Window View — Pale Oak, Opal Lamp, Stoneware Mug & Misty Marsh / Riparian Willows'
     )
 
-    // 2. Enhanced Sun-vs-Shadow Lighting Contrast (Zurich Alps viaduct & snow-draped spruce massif)
+    // 2. Cabin Cutaway — Car 2 Modern Nordic Sleeper Berth & Bistro Car during Coastal Rainy Dusk
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.setRouteDistanceForTest(1 * 3000 + 1420)
+      e.setClimateForTest({
+        localSolarTime: 18.45,
+        weather: 'rain',
+        wetness: 0.88,
+        snowCover: 0.06,
+        freezeClock: true
+      })
+      e.setCarriage('cafe', true)
+      e.setCameraMode('cabin', true)
+    })
+    await captureShot(
+      '02-cabin-cutaway-sleeper-nordic.png',
+      'Modern Nordic Sleeper Berth & Bistro Car Cutaway — Two-Bunk Sleeper Alcoves, 2700K Cove LEDs & Rainy Dusk'
+    )
+
+    // 3. New York Hudson Central — Contemporary Metropolitan Limestone & Curtainwall Terminal + Urban City Blocks
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.setCarriage('lounge', true)
+      e.jumpToStationDwell(4)
+      e.setClimateForTest({
+        localSolarTime: 17.35,
+        weather: 'clear',
+        wetness: 0.14,
+        snowCover: 0.04,
+        freezeClock: true
+      })
+      e.setCameraMode('platform', true)
+    })
+    await captureShot(
+      '03-city-approach-nyc-artdeco.png',
+      'New York Hudson Central — Contemporary Metropolitan Terminal, Cantilevered Steel Canopy & Mid-Rise City Blocks'
+    )
+
+    // 4. Edinburgh Waverley North — Restored European Cut-Stone Station, Vaulted Steel-Glass Train Shed & Rain Reflections
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.jumpToStationDwell(3)
+      e.setClimateForTest({
+        localSolarTime: 18.20,
+        weather: 'rain',
+        wetness: 0.94,
+        snowCover: 0.02,
+        freezeClock: true
+      })
+      e.setCameraMode('platform', true)
+    })
+    await captureShot(
+      '04-european-stone-station-rain.png',
+      'Edinburgh Waverley North in Rain — Vaulted Glass Train Shed, Crisp Readable Analog Clock & Wet Specular Planks'
+    )
+
+    // 5. Sapporo Kita-Terminal — Minimalist East-Asian Steel-Cedar Canopy, Warm Vertical Totems & Snow
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.jumpToStationDwell(8)
+      e.setClimateForTest({
+        localSolarTime: 17.65,
+        weather: 'snow',
+        wetness: 0.22,
+        snowCover: 0.90,
+        freezeClock: true
+      })
+      e.setCameraMode('platform', true)
+    })
+    await captureShot(
+      '05-sapporo-modern-station-snow.png',
+      'Sapporo Kita-Terminal in Snow — Cantilevered Cedar-Slat Canopy, Warm Vertical Light Totems & Modern Nordic Express'
+    )
+
+    // 6. Bering Strait Contemporary Cable-Stayed Rail Bridge under High-Latitude Northern Aurora
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.setRouteDistanceForTest(5 * 3000 + 1260)
+      e.setClimateForTest({
+        localSolarTime: 22.85,
+        weather: 'clear',
+        wetness: 0.14,
+        snowCover: 0.94,
+        freezeClock: true
+      })
+      e.setCameraMode('exterior', true)
+    })
+    await captureShot(
+      '06-bering-cable-stayed-aurora.png',
+      'Bering Strait Contemporary Cable-Stayed Rail Bridge — Concrete A-Frame Pylons, Stay Cables & Arctic Aurora',
+      { allowOpenWater: true }
+    )
+
+    // 7. Alps / Danube Asymmetric Multi-Patch Terrain Collage with Modern Nordic Express in Golden-Hour Sun
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -199,53 +301,33 @@ async function run() {
         localSolarTime: 15.65,
         weather: 'clear',
         wetness: 0.06,
-        snowCover: 0.88,
+        snowCover: 0.86,
         freezeClock: true
       })
       e.setCameraMode('exterior', true)
     })
     await captureShot(
-      '02-alpine-sun-shadow-contrast.png',
-      'Zurich Alps — Sculptural 4.4x Sun vs Cool-Indigo Shadow Relief & Sharpened CSM Cascades'
+      '07-alps-danube-asymmetric-collage.png',
+      'Modern Nordic Express on Alpine Viaduct — Golden-Hour Sun-vs-Indigo Shadow Relief & Asymmetric Terrain Collage'
     )
 
-    // 3. Rain Wetness Reflections & Dynamic Cozy Interior Spill (Edinburgh Waverley North Platform Dwell)
+    // 8. Read-Only 12-Station Global Rail Atlas Modal over Live Moving Scene
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.jumpToStationDwell(3)
+      e.setRouteDistanceForTest(11 * 3000 + 1500)
       e.setClimateForTest({
-        localSolarTime: 18.25,
-        weather: 'rain',
-        wetness: 0.92,
-        snowCover: 0.04,
-        freezeClock: true
-      })
-      e.setCameraMode('platform', true)
-    })
-    await captureShot(
-      '03-rain-wetness-station-reflections.png',
-      'Edinburgh Station Dwell in Rain — Wet Specular Platform Reflections, Darkened Masonry & Warm Window Spill'
-    )
-
-    // 4. Read-Only 12-Station Global Rail Atlas over Bering Strait Cable-Stayed Crossing & Arctic Aurora
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setRouteDistanceForTest(5 * 3000 + 1260)
-      e.setClimateForTest({
-        localSolarTime: 22.65,
+        localSolarTime: 16.6,
         weather: 'clear',
-        wetness: 0.12,
-        snowCover: 0.94,
+        wetness: 0.18,
+        snowCover: 0.10,
         freezeClock: true
       })
-      e.setCameraMode('exterior', true)
+      e.setCameraMode('window', true)
       e.setActiveDrawer('route')
     })
     await captureShot(
-      '04-global-rail-atlas-readonly.png',
-      'Read-Only 12-Station Global Rail Atlas over Bering Strait Cable-Stayed Crossing & High-Latitude Aurora',
-      { allowOpenWater: true }
+      '08-global-rail-atlas-readonly.png',
+      'Read-Only 12-Station Global Rail Atlas Modal (Zero Manual World/Time/Weather Switch Controls)'
     )
 
     // Verify in live DOM that ZERO manual switch buttons exist in Atlas or Display Clarity popover

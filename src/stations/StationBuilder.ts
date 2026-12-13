@@ -110,54 +110,85 @@ function createStationSignTexture(stationName: string, subtitle: string): THREE.
 function createStationClockTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
+  canvas.width = 512
+  canvas.height = 512
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  ctx.fillStyle = '#f6f1e4'
+  // Crisp Swiss / Nordic station clock dial (high-contrast cream face + jet-black markers & hands)
+  ctx.fillStyle = '#f2ede1'
   ctx.beginPath()
-  ctx.arc(128, 128, 116, 0, Math.PI * 2)
+  ctx.arc(256, 256, 236, 0, Math.PI * 2)
   ctx.fill()
 
-  ctx.strokeStyle = '#1f262e'
-  ctx.lineWidth = 8
+  ctx.strokeStyle = '#181e24'
+  ctx.lineWidth = 18
   ctx.stroke()
 
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    const r0 = i % 3 === 0 ? 84 : 96
-    const r1 = 108
-    ctx.strokeStyle = '#1f262e'
-    ctx.lineWidth = i % 3 === 0 ? 6 : 3
+  // Minute & bold hour radial ticks
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2
+    const isQuarter = i % 15 === 0
+    const isHour = i % 5 === 0
+    const r0 = isQuarter ? 168 : isHour ? 182 : 206
+    const r1 = 220
+    ctx.strokeStyle = '#14191f'
+    ctx.lineWidth = isQuarter ? 14 : isHour ? 9 : 3
     ctx.beginPath()
-    ctx.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0)
-    ctx.lineTo(128 + Math.cos(a) * r1, 128 + Math.sin(a) * r1)
+    ctx.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0)
+    ctx.lineTo(256 + Math.cos(a) * r1, 256 + Math.sin(a) * r1)
     ctx.stroke()
   }
 
-  ctx.strokeStyle = '#1a2026'
-  ctx.lineWidth = 7
+  // Bold tapered hour hand (pointing ~10:10 iconic railway readability!)
+  ctx.strokeStyle = '#11151a'
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 20
   ctx.beginPath()
-  ctx.moveTo(128, 128)
-  ctx.lineTo(170, 155)
+  ctx.moveTo(256, 256)
+  ctx.lineTo(176, 198)
   ctx.stroke()
 
-  ctx.lineWidth = 5
+  // Bold minute hand
+  ctx.lineWidth = 14
   ctx.beginPath()
-  ctx.moveTo(128, 128)
-  ctx.lineTo(74, 178)
+  ctx.moveTo(256, 256)
+  ctx.lineTo(366, 174)
   ctx.stroke()
 
-  ctx.fillStyle = '#c43e2d'
+  // Iconic Swiss railway crimson second hand with circular lollipop tip!
+  ctx.strokeStyle = '#c83424'
+  ctx.lineWidth = 6
   ctx.beginPath()
-  ctx.arc(128, 128, 8, 0, Math.PI * 2)
+  ctx.moveTo(256, 286)
+  ctx.lineTo(256, 118)
+  ctx.stroke()
+  ctx.fillStyle = '#c83424'
+  ctx.beginPath()
+  ctx.arc(256, 128, 15, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = '#14191f'
+  ctx.beginPath()
+  ctx.arc(256, 256, 14, 0, Math.PI * 2)
   ctx.fill()
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
   tex.needsUpdate = true
   return tex
+}
+
+const STATION_STYLE_MODELS: Record<
+  StationDescriptor['stationStyle'],
+  { house: ModelKey; canopy: ModelKey }
+> = {
+  'nordic-timber': { house: 'station-house', canopy: 'station-canopy-bay' },
+  'european-grand': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
+  'metropolitan-artdeco': { house: 'station-metro-terminal', canopy: 'canopy-metro-modern' },
+  'east-asian-modern': { house: 'station-eastasian-modern', canopy: 'canopy-eastasian' },
+  'arctic-modern': { house: 'station-arctic-modern', canopy: 'canopy-arctic-modern' }
 }
 
 /**
@@ -392,12 +423,16 @@ export class StationManager {
 
     const clockTex = createStationClockTexture()
     this.clockMat = new THREE.MeshStandardNodeMaterial({
-      color: '#f5efe2',
-      map: clockTex,
-      roughness: 0.35,
+      color: '#ffffff',
+      roughness: 0.42,
       metalness: 0.02
     })
-    this.clockMat.emissiveNode = color('#ffe2ad').mul(this.uLampGlow.mul(0.65))
+    if (clockTex) {
+      const cTex = texture(clockTex, uv())
+      // Multiply backlit glow BY the dial texture so jet-black hands & ticks NEVER wash out at dusk/night!
+      this.clockMat.colorNode = cTex.rgb
+      this.clockMat.emissiveNode = cTex.rgb.mul(color('#ffe5b8')).mul(this.uLampGlow.mul(0.32))
+    }
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -648,12 +683,18 @@ export class StationManager {
     smokeGroup.name = 'StationChimneySmoke'
     group.add(smokeGroup)
 
+    const styleModels = STATION_STYLE_MODELS[desc.stationStyle] ?? STATION_STYLE_MODELS['nordic-timber']
+    const canopyKey: ModelKey =
+      this.assets && this.assets.hasModel(styleModels.canopy) ? styleModels.canopy : 'station-canopy-bay'
+    const houseKey: ModelKey =
+      this.assets && this.assets.hasModel(styleModels.house) ? styleModels.house : 'station-house'
+
     for (let cz = -20; cz <= 20; cz += 8) {
-      if (this.assets && this.assets.hasModel('station-canopy-bay')) {
-        const bay = this.assets.cloneModel('station-canopy-bay', { cloneMaterials: false })
+      if (this.assets && this.assets.hasModel(canopyKey)) {
+        const bay = this.assets.cloneModel(canopyKey, { cloneMaterials: false })
         this.bindStationGlb(bay, { hideSnow: !isSnowy, castShadow: true })
         bay.position.set(canopyColX, PLATFORM_TOP_Y, cz)
-        // Show the double-sided brass station clock ONLY on the hero foreground bay (cz === 4 -> right in platform foreground)!
+        // Show the double-sided station clock ONLY on the hero foreground bay (cz === 4 -> right in platform foreground)!
         const clockNode = bay.getObjectByName('clock_node')
         if (clockNode && cz !== 4) {
           clockNode.parent?.remove(clockNode)
@@ -686,10 +727,10 @@ export class StationManager {
       signMat.colorNode = sTex.rgb
       signMat.emissiveNode = sTex.rgb.mul(this.uLampGlow.mul(0.36))
     }
-    // Position cleanly to the right of the timber column line so the full station name is 100% unobstructed!
-    const signX = canopyColX + 1.56
-    const signY = PLATFORM_TOP_Y + 2.86
-    const signZ = 0.2
+    // Position cleanly clear of the canopy column line so the full station name is 100% unobstructed!
+    const signX = canopyColX + 1.84
+    const signY = PLATFORM_TOP_Y + 2.84
+    const signZ = 0.6
     const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.52, 0.08), signMat)
     signBoard.position.set(signX, signY, signZ)
     group.add(signBoard)
@@ -804,22 +845,28 @@ export class StationManager {
     houseAnchor.name = 'HeroStationHouse'
     houseAnchor.position.set(-12.2, houseGroundY, -3.5)
     houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
-    if (this.assets && this.assets.hasModel('station-house')) {
-      const sh = this.assets.cloneModel('station-house', { cloneMaterials: false })
-      this.bindStationGlb(sh, { wallMat: stationHousePalette, hideSnow: !isSnowy, castShadow: true })
+    if (this.assets && this.assets.hasModel(houseKey)) {
+      const sh = this.assets.cloneModel(houseKey, { cloneMaterials: false })
+      this.bindStationGlb(sh, {
+        wallMat: desc.stationStyle === 'nordic-timber' ? stationHousePalette : undefined,
+        hideSnow: !isSnowy,
+        castShadow: true
+      })
       sh.position.copy(houseAnchor.position)
       staticRoot.add(sh)
     }
-    // Crossed soft billowing chimney smoke wisps rising gently from the Nordic station house chimney!
-    const smokeGeom = new THREE.PlaneGeometry(2.4, 7.6)
-    for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
-      const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
-      smoke.name = 'ChimneySmoke'
-      smoke.position.set(-12.2 + 1.35, houseGroundY + 13.0, -3.5 + 3.8)
-      smoke.rotation.y = rotY
-      smokeGroup.add(smoke)
+    // Soft chimney wisps ONLY for Nordic timber stations (modern city/metro/east-asian/arctic halls have clean modern HVAC)
+    if (desc.stationStyle === 'nordic-timber') {
+      const smokeGeom = new THREE.PlaneGeometry(2.2, 6.8)
+      for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
+        const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
+        smoke.name = 'ChimneySmoke'
+        smoke.position.set(-12.2 + 1.35, houseGroundY + 12.6, -3.5 + 3.8)
+        smoke.rotation.y = rotY
+        smokeGroup.add(smoke)
+      }
+      smokeGeom.dispose()
     }
-    smokeGeom.dispose()
     group.add(houseAnchor)
 
     // 6. Village Approach Lane + Streetlamps + Sculpted Blender Hillside Village Chalets (`chalet-a/b.glb`)!
@@ -837,15 +884,26 @@ export class StationManager {
       staticRoot.add(pole, head)
     }
 
-    const villageSpecs: [number, number, number, number, number, boolean][] = [
-      [-28.5, -34.0, 0.98, 1, 0.08, true],
-      [-32.0, -16.5, 1.04, 2, -0.05, true],
-      [-29.5, 6.0, 0.94, 3, 0.12, false],
-      [-33.5, 26.0, 1.00, 0, -0.10, true],
-      [-45.0, -24.0, 0.96, 3, 0.14, true],
-      [-47.5, -2.0, 1.06, 1, -0.06, true],
-      [-45.5, 20.0, 0.92, 2, 0.09, false]
-    ]
+    const isCityStation = desc.settlementScale === 'city'
+    const cityBlockKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
+    const villageSpecs: [number, number, number, number, number, boolean][] = isCityStation
+      ? [
+          [-32.5, -34.0, 0.96, 0, 0.02, false],
+          [-34.0, -14.0, 1.04, 1, 0.0, false],
+          [-32.0, 8.5, 0.94, 2, -0.02, false],
+          [-35.0, 29.0, 1.00, 0, 0.03, false],
+          [-49.0, -22.0, 1.08, 1, 0.0, false],
+          [-50.5, 2.0, 1.02, 2, 0.02, false]
+        ]
+      : [
+          [-28.5, -34.0, 0.98, 1, 0.08, true],
+          [-32.0, -16.5, 1.04, 2, -0.05, true],
+          [-29.5, 6.0, 0.94, 3, 0.12, false],
+          [-33.5, 26.0, 1.00, 0, -0.10, true],
+          [-45.0, -24.0, 0.96, 3, 0.14, true],
+          [-47.5, -2.0, 1.06, 1, -0.06, true],
+          [-45.5, 20.0, 0.92, 2, 0.09, false]
+        ]
     for (let i = 0; i < villageSpecs.length; i++) {
       const [vx, vz, sc, pIdx, yaw, hasSmoke] = villageSpecs[i]
       const vy = sampleLocalGroundY(vx, vz)
@@ -853,13 +911,24 @@ export class StationManager {
       cAnchor.position.set(vx, vy, vz)
       cAnchor.rotation.y = yaw
       cAnchor.scale.setScalar(sc)
-      cAnchor.userData.contactAoFootprint = { width: 9.2 * sc, depth: 12.2 * sc, yOffset: 0.08 }
+      cAnchor.userData.contactAoFootprint = {
+        width: (isCityStation ? 12.8 : 9.2) * sc,
+        depth: (isCityStation ? 14.4 : 12.2) * sc,
+        yOffset: 0.08
+      }
 
-      const key: ModelKey = i % 2 === 0 ? 'chalet-a' : 'chalet-b'
+      const key: ModelKey = isCityStation
+        ? cityBlockKeys[(desc.index + i) % cityBlockKeys.length]
+        : i % 2 === 0
+          ? 'chalet-a'
+          : 'chalet-b'
       if (this.assets && this.assets.hasModel(key)) {
         const ch = this.assets.cloneModel(key, { cloneMaterials: false })
-        // Alternate between station house heritage palette & warm ochre/slate to keep village rich in just 2 materials!
-        const chaletMat = pIdx % 2 === 0 ? stationHousePalette : this.chaletPalettes[1]
+        const chaletMat = isCityStation
+          ? undefined
+          : pIdx % 2 === 0
+            ? stationHousePalette
+            : this.chaletPalettes[1]
         this.bindStationGlb(ch, {
           wallMat: chaletMat,
           hideSnow: !isSnowy,
@@ -870,7 +939,7 @@ export class StationManager {
         ch.rotation.y = yaw
         ch.scale.setScalar(sc)
       }
-      if (hasSmoke) {
+      if (hasSmoke && !isCityStation) {
         const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 5.0), this.smokeMat)
         sm.position.set(vx - 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
         sm.rotation.y = Math.PI * 0.25

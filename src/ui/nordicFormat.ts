@@ -88,7 +88,7 @@ export function formatStationStatus(params: {
 
 export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
   { id: 'lounge', label: 'Lounge' },
-  { id: 'cafe', label: 'Cafe' },
+  { id: 'cafe', label: 'Sleeper' },
   { id: 'tail', label: 'Tail' }
 ] as const
 

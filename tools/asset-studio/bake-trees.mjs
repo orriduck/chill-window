@@ -359,6 +359,85 @@ function buildBroadleafSpecies(config) {
   return { trunk, canopy }
 }
 
+function buildWillowSpecies(config) {
+  const { seed, height, trunkBaseR, primaryLimbs, crownSpread } = config
+  const rand = seededRand(seed)
+  const trunk = new MeshBuilder()
+  const canopy = new MeshBuilder()
+  const crownCenter = [0, height * 0.56, 0]
+
+  // Gnarled leaning riparian willow trunk forking low above the riverbank
+  const leanX = (rand() - 0.5) * 0.95
+  const leanZ = (rand() - 0.5) * 0.95
+  const forkY = height * 0.28
+  const trunkPts = []
+  const trunkRad = []
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6
+    trunkPts.push([leanX * t * t, -0.45 + t * (forkY + 0.55), leanZ * t * t])
+    const flare = i === 0 ? 1.55 : i === 1 ? 1.18 : 1.0
+    trunkRad.push(trunkBaseR * (1.0 - t * 0.28) * flare)
+  }
+  trunk.addTube(trunkPts, trunkRad, 6, 0.55)
+
+  const forkOrigin = trunkPts[trunkPts.length - 1]
+  const forkR = trunkRad[trunkRad.length - 1]
+
+  // Arching primary weeping limbs + cascading downward willow leaf curtains!
+  for (let i = 0; i < primaryLimbs; i++) {
+    const ang = (i / primaryLimbs) * Math.PI * 2 + (rand() - 0.5) * 0.35
+    const ca = Math.cos(ang)
+    const sa = Math.sin(ang)
+    const reach = crownSpread * (0.82 + rand() * 0.34)
+    const peakY = height * (0.68 + rand() * 0.22)
+    const p0 = vLerp(trunkPts[4], forkOrigin, 0.72)
+    const p1 = [p0[0] + ca * reach * 0.48, peakY, p0[2] + sa * reach * 0.48]
+    const p2 = [p0[0] + ca * reach * 0.96, peakY - 0.85, p0[2] + sa * reach * 0.96]
+    const limbR = forkR * (0.58 + rand() * 0.14)
+    trunk.addTube([p0, p1, p2], [limbR, limbR * 0.54, limbR * 0.18], 5, 0.65)
+
+    // Hang 3 cascading drooping weeping-willow foliage curtain sprays from each arching limb!
+    for (const frac of [0.50, 0.78, 1.0]) {
+      const anchor = frac < 0.65 ? vLerp(p0, p1, 0.75) : vLerp(p1, p2, (frac - 0.5) * 2.0)
+      for (let d = 0; d < 2; d++) {
+        const subAng = ang + (d === 0 ? -0.42 : 0.42) + (rand() - 0.5) * 0.25
+        const drapeDir = vNorm([Math.cos(subAng) * 0.34, -0.92, Math.sin(subAng) * 0.34])
+        const upHint = vNorm([Math.cos(subAng + 1.57), 0.18, Math.sin(subAng + 1.57)])
+        const w = 1.95 + rand() * 0.65
+        const l = 3.45 + rand() * 1.15
+        canopy.addFrondCard(
+          [anchor[0], anchor[1] + 0.35, anchor[2]],
+          drapeDir,
+          upHint,
+          w,
+          l,
+          0.32,
+          0.18,
+          crownCenter
+        )
+      }
+    }
+  }
+
+  // Lush rounded willow dome crown cap filling top silhouette smoothly
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3
+    const dir = vNorm([Math.cos(a) * 0.82, 0.34, Math.sin(a) * 0.82])
+    canopy.addFrondCard(
+      [forkOrigin[0], height * 0.76, forkOrigin[2]],
+      dir,
+      [0, 1, 0],
+      2.85,
+      3.10,
+      0.95,
+      0.26,
+      crownCenter
+    )
+  }
+
+  return { trunk, canopy }
+}
+
 const SPECIES_SPECS = [
   {
     id: 'nordic-spruce',
@@ -446,6 +525,19 @@ const SPECIES_SPECS = [
         droopFactor: 0.28,
         taperPow: 0.98,
         umbrellaPine: false
+      })
+  },
+  {
+    id: 'riparian-willow',
+    foliagePrefix: 'foliage_birch',
+    barkPrefix: 'bark_maple',
+    build: () =>
+      buildWillowSpecies({
+        seed: 5506,
+        height: 11.2,
+        trunkBaseR: 0.36,
+        primaryLimbs: 7,
+        crownSpread: 4.15
       })
   }
 ]

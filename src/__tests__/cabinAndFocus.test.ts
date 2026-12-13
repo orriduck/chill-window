@@ -45,41 +45,42 @@ function createMemoryStorage(): Storage {
 describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas & Focus Journey', () => {
   it('persists and sanitizes cabin theme & 6 cozy props cleanly', () => {
     expect(Object.keys(CABIN_THEMES)).toEqual([
-      'orient-walnut',
       'nordic-birch',
+      'orient-walnut',
       'alpine-slate'
     ])
     expect(CABIN_PROP_CATALOG).toHaveLength(6)
 
     const mem = createMemoryStorage()
     const defaults = loadPersistedCabinPrefs(mem)
-    expect(defaults.theme).toBe('orient-walnut')
+    expect(defaults.theme).toBe('nordic-birch')
     expect(defaults.enabledProps).toEqual(DEFAULT_ENABLED_PROPS)
 
     const customProps: CabinPropId[] = ['gramophone', 'fern', 'spyglass', 'lantern']
-    savePersistedCabinPrefs({ theme: 'nordic-birch', enabledProps: customProps }, mem)
+    savePersistedCabinPrefs({ theme: 'orient-walnut', enabledProps: customProps }, mem)
 
     const restored = loadPersistedCabinPrefs(mem)
-    expect(restored.theme).toBe('nordic-birch')
+    expect(restored.theme).toBe('orient-walnut')
     expect(restored.enabledProps).toEqual(customProps)
 
     // Corrupt storage falls back cleanly without throwing
     mem.setItem('chill-window:cabin-prefs:v1', '{not valid json')
-    expect(loadPersistedCabinPrefs(mem).theme).toBe('orient-walnut')
+    expect(loadPersistedCabinPrefs(mem).theme).toBe('nordic-birch')
   })
 
   it('switches all 3 live interior themes and animates 6 cozy props smoothly', () => {
     const consist = new TrainConsist()
     const initialUpholstery = consist.palette.velvetTerracotta.color.getHex()
-
-    consist.applyCabinTheme('nordic-birch')
     expect(consist.getCabinTheme()).toBe('nordic-birch')
-    const birchUpholstery = consist.palette.velvetTerracotta.color.getHex()
-    expect(birchUpholstery).not.toBe(initialUpholstery)
+
+    consist.applyCabinTheme('orient-walnut')
+    expect(consist.getCabinTheme()).toBe('orient-walnut')
+    const walnutUpholstery = consist.palette.velvetTerracotta.color.getHex()
+    expect(walnutUpholstery).not.toBe(initialUpholstery)
 
     consist.applyCabinTheme('alpine-slate')
     expect(consist.getCabinTheme()).toBe('alpine-slate')
-    expect(consist.palette.velvetTerracotta.color.getHex()).not.toBe(birchUpholstery)
+    expect(consist.palette.velvetTerracotta.color.getHex()).not.toBe(walnutUpholstery)
 
     consist.triggerTeaSteamRitual()
     expect(consist.palette.shared.uSteamBoost.value).toBeGreaterThanOrEqual(1.0)

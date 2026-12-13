@@ -35,6 +35,7 @@ const WAVE1_INTERIOR_FILES = [
   'interior/armchair.glb',
   'interior/lounge-table.glb',
   'interior/parlor-stove.glb',
+  'interior/sleeper-berth.glb',
   'interior/table-lamp.glb',
   'interior/tea-service.glb',
   'interior/cafe-counter.glb',
@@ -51,6 +52,14 @@ const WAVE1_INTERIOR_FILES = [
 const WAVE2_WORLD_FILES = [
   'stations/station-house.glb',
   'stations/station-canopy-bay.glb',
+  'stations/station-european-stone.glb',
+  'stations/canopy-european-arch.glb',
+  'stations/station-metro-terminal.glb',
+  'stations/canopy-metro-modern.glb',
+  'stations/station-eastasian-modern.glb',
+  'stations/canopy-eastasian.glb',
+  'stations/station-arctic-modern.glb',
+  'stations/canopy-arctic-modern.glb',
   'stations/station-bench.glb',
   'stations/luggage-cart.glb',
   'stations/passenger-a.glb',
@@ -58,6 +67,9 @@ const WAVE2_WORLD_FILES = [
   'stations/passenger-c.glb',
   'world/chalet-a.glb',
   'world/chalet-b.glb',
+  'world/city-block-a.glb',
+  'world/city-block-b.glb',
+  'world/city-block-c.glb',
   'world/boathouse.glb',
   'world/lighthouse.glb',
   'world/observatory.glb',
@@ -65,7 +77,9 @@ const WAVE2_WORLD_FILES = [
   'world/level-crossing.glb',
   'world/boulder-crag-a.glb',
   'world/boulder-crag-b.glb',
-  'world/nordic-car.glb'
+  'world/nordic-car.glb',
+  'world/marsh-reeds.glb',
+  'world/cable-stayed-pylon.glb'
 ]
 
 const WAVE2_TREE_FILES = [
@@ -73,7 +87,8 @@ const WAVE2_TREE_FILES = [
   'trees/scots-pine.glb',
   'trees/autumn-maple.glb',
   'trees/silver-birch.glb',
-  'trees/tundra-pine.glb'
+  'trees/tundra-pine.glb',
+  'trees/riparian-willow.glb'
 ]
 
 const REQUIRED_COACH_NODES = [
@@ -236,7 +251,10 @@ async function main() {
     if (rel === 'world/level-crossing.glb' && !stats.nodeNames.has('gate_boom')) {
       throw new Error(`${rel}: missing animated node 'gate_boom'`)
     }
-    if (rel === 'stations/station-canopy-bay.glb' && !stats.nodeNames.has('clock_node')) {
+    if (
+      (rel === 'stations/station-canopy-bay.glb' || rel.startsWith('stations/canopy-')) &&
+      !stats.nodeNames.has('clock_node')
+    ) {
       throw new Error(`${rel}: missing 'clock_node'`)
     }
     if (rel.startsWith('trees/')) {
