@@ -310,33 +310,41 @@ export class Atmosphere {
       .mul(starTwinkle)
       .mul(float(1.0).sub(cloudMask.mul(0.85)))
 
-    // Subtle Nordic Aurora Borealis curtains shimmering on the upper night dome
-    const auroraBandCoord = vec2(
-      dir.x.mul(2.6).add(dir.z.mul(1.4)).add(this.uTime.mul(0.045)),
-      dir.y.mul(1.8).sub(this.uTime.mul(0.025))
+    // Vivid multi-band flowing Nordic Aurora Borealis curtains shimmering across the arctic night dome
+    const auroraBandA = vec2(
+      dir.x.mul(2.4).add(dir.z.mul(1.6)).add(this.uTime.mul(0.055)),
+      dir.y.mul(1.6).sub(this.uTime.mul(0.025))
     )
-    const auroraWave = tslFbm3(auroraBandCoord)
-    const auroraCurtain = sin(
-      dir.x.mul(7.5).add(auroraWave.mul(5.2)).add(this.uTime.mul(0.18))
+    const auroraBandB = vec2(
+      dir.x.mul(3.8).sub(dir.z.mul(2.1)).sub(this.uTime.mul(0.042)),
+      dir.y.mul(2.2).add(this.uTime.mul(0.03))
     )
+    const auroraWaveA = tslFbm3(auroraBandA)
+    const auroraWaveB = tslFbm3(auroraBandB)
+    const curtainA = sin(dir.x.mul(6.8).add(dir.z.mul(3.4)).add(auroraWaveA.mul(5.8)).add(this.uTime.mul(0.24)))
       .mul(0.5)
       .add(0.5)
-    const auroraElev = smoothstep(float(0.05), float(0.24), dir.y).mul(
-      smoothstep(float(0.72), float(0.32), dir.y)
-    )
-    const auroraIntensity = pow(auroraCurtain, float(2.0))
-      .mul(smoothstep(float(0.30), float(0.70), auroraWave))
-      .mul(auroraElev)
-      .mul(this.uAuroraVisibility)
-      .mul(float(1.0).sub(cloudMask.mul(0.55)))
-    const auroraColor = mix(
-      color('#46ebb4'),
-      color('#8774f2'),
-      smoothstep(float(0.18), float(0.52), dir.y)
-    )
+    const curtainB = sin(dir.x.mul(10.5).sub(dir.z.mul(4.8)).add(auroraWaveB.mul(4.5)).sub(this.uTime.mul(0.18)))
+      .mul(0.5)
+      .add(0.5)
+
+    const auroraElevA = smoothstep(float(0.04), float(0.22), dir.y).mul(smoothstep(float(0.68), float(0.26), dir.y))
+    const auroraElevB = smoothstep(float(0.14), float(0.36), dir.y).mul(smoothstep(float(0.82), float(0.42), dir.y))
+
+    const ribbonA = pow(curtainA, float(1.85))
+      .mul(smoothstep(float(0.26), float(0.68), auroraWaveA))
+      .mul(auroraElevA)
+    const ribbonB = pow(curtainB, float(2.1))
+      .mul(smoothstep(float(0.30), float(0.72), auroraWaveB))
+      .mul(auroraElevB)
+
+    const emeraldMint = mix(color('#36f2b4'), color('#2cd8e8'), smoothstep(float(0.16), float(0.44), dir.y))
+    const upperViolet = mix(color('#6b5cf0'), color('#c75ce8'), smoothstep(float(0.34), float(0.66), dir.y))
+    const auroraCol = emeraldMint.mul(ribbonA.mul(1.25)).add(upperViolet.mul(ribbonB.mul(0.95)))
+    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.48)))
 
     const skyWithSun = gradCol.add(this.uSunDiscColor.mul(halo.add(disc).add(horizonGlow)))
-    const skyWithAurora = skyWithSun.add(auroraColor.mul(auroraIntensity.mul(1.15)))
+    const skyWithAurora = skyWithSun.add(auroraCol.mul(auroraGate))
     skyMat.colorNode = mix(skyWithAurora, shadedCloud, cloudMask).add(vec3(starMask.mul(0.95)))
 
     this.skyMesh = new THREE.Mesh(skyGeom, skyMat)
@@ -757,7 +765,8 @@ export class Atmosphere {
     timeOfDay: number,
     weather: WeatherPreset,
     focusPos: THREE.Vector3,
-    snowLineWeight = 0.85
+    snowLineWeight = 0.85,
+    auroraBoost = 0.45
   ): void {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
@@ -853,9 +862,10 @@ export class Atmosphere {
     this.skyZenithColor.copy(zenith)
     this.skyHorizonColor.copy(horizon)
 
-    const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.18
+    const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.22
     this.uStarVisibility.value = nightFactor * clearNightBoost
-    this.uAuroraVisibility.value = Math.max(0, (nightFactor - 0.25) / 0.75) * clearNightBoost
+    const auroraBase = Math.max(0, (nightFactor - 0.18) / 0.82)
+    this.uAuroraVisibility.value = auroraBase * clearNightBoost * (0.65 + auroraBoost * 1.15)
 
     // Cloud tint & coverage
     const cloudCol = this.cTmpCloud

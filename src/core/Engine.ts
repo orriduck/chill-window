@@ -12,7 +12,7 @@ import { StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
 import { Soundscape } from '../audio/Soundscape'
-import { sampleBiomeAt, STATION_SPACING_M } from '../world/BiomeRegistry'
+import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
 import {
   useTrainStore,
   type BiomeId,
@@ -173,7 +173,14 @@ export class Engine {
     // Initial synchronous world & train placement before PMREM bake + shader warmup
     const snap = this.stationMotion.getSnapshot()
     const focusSmp = this.spline.sampleLocal(snap.s)
-    this.atmosphere.update(0, store.timeOfDay, store.weather, focusSmp.pos, focusSmp.snowCover)
+    this.atmosphere.update(
+      0,
+      store.timeOfDay,
+      store.weather,
+      focusSmp.pos,
+      focusSmp.snowCover,
+      focusSmp.auroraBoost
+    )
     this.atmosphere.initEnvironment(this.renderer)
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
 
@@ -314,7 +321,8 @@ export class Engine {
       store.timeOfDay,
       store.weather,
       focusSmp.pos,
-      focusSmp.snowCover
+      focusSmp.snowCover,
+      focusSmp.auroraBoost
     )
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
@@ -406,6 +414,14 @@ export class Engine {
           this.syncTelemetryToStore()
         }
       },
+      jumpToBiome: (biomeId: BiomeId) => {
+        const targetS = getBiomeShowcaseS(biomeId, false)
+        this.stationMotion.jumpToCruisingS(targetS)
+        this.syncAfterJump(true)
+        const b = sampleBiomeAt(targetS).primary
+        useTrainStore.getState().showToast(`Entering ${b.name}`)
+        useTrainStore.getState().illuminatePlace(5500)
+      },
       resetCamera: () => {
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
@@ -491,6 +507,7 @@ export class Engine {
       store.illuminatePlace(5500)
     }
 
+    const smp = this.spline.sampleLocal(snap.s)
     store.updateTelemetry({
       speedKmh: Math.round(snap.speedKmh),
       distanceM: Math.round(snap.s),
@@ -502,7 +519,8 @@ export class Engine {
       currentRegionSubtitle: biome.primary.regionSubtitle,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      currentStationName: snap.currentStation?.name ?? null
+      currentStationName: snap.currentStation?.name ?? null,
+      inTunnel: smp.tunnelFactor > 0.45
     })
   }
 
@@ -558,7 +576,8 @@ export class Engine {
       store.timeOfDay,
       store.weather,
       focusSmp.pos,
-      focusSmp.snowCover
+      focusSmp.snowCover,
+      focusSmp.auroraBoost
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -611,12 +630,13 @@ export class Engine {
       snap.s
     )
 
-    // 7. Update pure native Web Audio soundscape
+    // 7. Update pure native Web Audio soundscape (including tunnel acoustics!)
     this.soundscape.update({
       speedRatio: Math.min(1, snap.speedMs / (130 / 3.6)),
       acceleration: snap.accelerationMs2,
       weather: store.weather,
-      cameraMode: store.cameraMode
+      cameraMode: store.cameraMode,
+      tunnelFactor: focusSmp.tunnelFactor
     })
 
     // 8. Throttled HUD telemetry sync (~6 Hz)
@@ -713,7 +733,14 @@ export class Engine {
         useTrainStore.getState().setTimeOfDay(hour)
         const s = useTrainStore.getState()
         const smp = this.spline.sampleLocal(this.stationMotion.s)
-        this.atmosphere.update(Math.max(0.016, this.elapsed), s.timeOfDay, s.weather, smp.pos, smp.snowCover)
+        this.atmosphere.update(
+          Math.max(0.016, this.elapsed),
+          s.timeOfDay,
+          s.weather,
+          smp.pos,
+          smp.snowCover,
+          smp.auroraBoost
+        )
         this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
         if (this.bloomNode) {
           this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
@@ -743,7 +770,14 @@ export class Engine {
         useTrainStore.getState().setWeather(weather)
         const s = useTrainStore.getState()
         const smp = this.spline.sampleLocal(this.stationMotion.s)
-        this.atmosphere.update(Math.max(0.016, this.elapsed), s.timeOfDay, s.weather, smp.pos, smp.snowCover)
+        this.atmosphere.update(
+          Math.max(0.016, this.elapsed),
+          s.timeOfDay,
+          s.weather,
+          smp.pos,
+          smp.snowCover,
+          smp.auroraBoost
+        )
         this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
         this.renderFrame()
       },
@@ -764,14 +798,7 @@ export class Engine {
         this.renderFrame()
       },
       jumpToBiome: (biomeId: BiomeId, viaduct = false) => {
-        const targetS =
-          biomeId === 'fjord-coast'
-            ? viaduct
-              ? STATION_SPACING_M + 980
-              : STATION_SPACING_M + 480
-            : viaduct
-              ? 960
-              : 320
+        const targetS = getBiomeShowcaseS(biomeId, viaduct)
         this.stationMotion.jumpToCruisingS(targetS)
         this.syncAfterJump(true)
         this.renderFrame()

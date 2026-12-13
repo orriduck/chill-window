@@ -210,21 +210,21 @@ export class TrainMaterialPalette {
       uDaylight: uniform(0.75)
     }
 
-    // Nordic Slate-Blue livery with subtle brushed metallic finish
+    // Nordic Slate-Blue livery with subtle brushed metallic clearcoat sheen
     this.bodySlate = new THREE.MeshStandardNodeMaterial({
-      color: '#2b3a47',
-      roughness: 0.36,
-      metalness: 0.42
+      color: '#253543',
+      roughness: 0.28,
+      metalness: 0.52
     })
     this.bodyIvory = new THREE.MeshStandardNodeMaterial({
-      color: '#ede5d6',
-      roughness: 0.42,
-      metalness: 0.14
+      color: '#f0e8da',
+      roughness: 0.36,
+      metalness: 0.16
     })
     this.brass = new THREE.MeshStandardNodeMaterial({
-      color: '#c89e57',
-      roughness: 0.28,
-      metalness: 0.85
+      color: '#d1a65e',
+      roughness: 0.24,
+      metalness: 0.88
     })
     this.darkSteel = new THREE.MeshStandardNodeMaterial({
       color: '#22272d',

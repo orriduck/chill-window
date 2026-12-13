@@ -46,8 +46,17 @@ describe('Nordic Editorial UI & Audio hygiene invariants', () => {
       weather: 'snow',
       cameraMode: 'exterior'
     })
+    const inTunnel = computeTrainSoundMix({
+      speedRatio: 0.7,
+      acceleration: 0,
+      weather: 'snow',
+      cameraMode: 'window',
+      tunnelFactor: 1.0
+    })
     expect(interior.cabinCutoffHz).toBeLessThan(1200)
     expect(exterior.cabinCutoffHz).toBeGreaterThan(10000)
+    expect(inTunnel.rollingGain).toBeGreaterThan(interior.rollingGain)
+    expect(inTunnel.cabinCutoffHz).toBeLessThan(interior.cabinCutoffHz)
     expect(formatClock12(16.67)).toBe('4:40 PM')
     expect(
       formatStationStatus({
