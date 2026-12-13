@@ -1,0 +1,34 @@
+{
+  "name": "chill-window",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Chill Window 2.0 — Serene globe-trotting 3D scenic railway with complete warm living train interiors, infinite curved world, and live station stops",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:budgets": "node scripts/ci/check-budgets.mjs"
+  },
+  "dependencies": {
+    "camera-controls": "^3.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "simplex-noise": "^4.0.3",
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "playwright-core": "^1.52.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.4"
+  }
+}

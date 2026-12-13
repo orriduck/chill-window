@@ -1,0 +1,71 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { defineConfig, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+
+const COMPRESSIBLE_MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml'
+}
+
+function previewGzipPlugin(): Plugin {
+  const cache = new Map<string, Buffer>()
+  return {
+    name: 'chill-window-preview-gzip',
+    configurePreviewServer(server) {
+      const distDir = resolve(__dirname, 'dist')
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+        const accept = String(req.headers['accept-encoding'] ?? '')
+        if (!accept.includes('gzip')) return next()
+
+        const rawUrl = (req.url || '/').split('?')[0]
+        const relPath = rawUrl === '/' ? '/index.html' : rawUrl
+        const extMatch = relPath.match(/\.[a-z0-9]+$/i)
+        const ext = extMatch ? extMatch[0].toLowerCase() : ''
+        const contentType = COMPRESSIBLE_MIME[ext]
+        if (!contentType) return next()
+
+        const filePath = resolve(distDir, relPath.replace(/^\/+/, ''))
+        if (!filePath.startsWith(distDir) || !existsSync(filePath)) return next()
+
+        let gz = cache.get(filePath)
+        if (!gz) {
+          gz = gzipSync(readFileSync(filePath), { level: 6 })
+          cache.set(filePath, gz)
+        }
+        res.setHeader('Content-Type', contentType)
+        res.setHeader('Content-Encoding', 'gzip')
+        res.setHeader('Vary', 'Accept-Encoding')
+        res.setHeader('Content-Length', String(gz.byteLength))
+        res.statusCode = 200
+        if (req.method === 'HEAD') {
+          res.end()
+        } else {
+          res.end(gz)
+        }
+      })
+    }
+  }
+}
+
+export default defineConfig({
+  plugins: [react(), previewGzipPlugin()],
+  build: {
+    target: 'esnext',
+    chunkSizeWarningLimit: 3500,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ['three/webgpu', 'three/tsl'],
+          vendor: ['react', 'react-dom', 'zustand', 'camera-controls', 'simplex-noise']
+        }
+      }
+    }
+  }
+})

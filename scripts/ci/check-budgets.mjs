@@ -1,0 +1,248 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+
+export const BUDGET_LIMITS = {
+  maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
+  maxInitialJsGzipBytes: 900 * 1024, // 900 KB
+  forbiddenPackages: [
+    'howler',
+    '@types/howler',
+    '@react-three/drei',
+    '@react-three/fiber',
+    'three-stdlib',
+    '@dgreenheck/ez-tree',
+    'tailwindcss'
+  ],
+  forbiddenDistPatterns: [
+    { label: 'howler', pattern: /\bHowl\b|\bHowler\b|howler\.js/i },
+    { label: 'Google Fonts CDN', pattern: /fonts\.googleapis\.com|fonts\.gstatic\.com/i }
+  ]
+}
+
+function walkFiles(dir) {
+  const out = []
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full))
+    } else if (entry.isFile()) {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  }
+  return `${(bytes / 1024).toFixed(1)} KB`
+}
+
+export function parseJsonc(raw) {
+  let out = ''
+  let inString = false
+  let escaped = false
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]
+    const next = raw[i + 1]
+    if (inString) {
+      out += ch
+      if (escaped) {
+        escaped = false
+      } else if (ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      out += ch
+      continue
+    }
+    if (ch === '/' && next === '/') {
+      while (i < raw.length && raw[i] !== '\n') i++
+      out += '\n'
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      i += 2
+      while (i < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) i++
+      i++
+      continue
+    }
+    out += ch
+  }
+  return JSON.parse(out)
+}
+
+export function evaluateBudgets(rootDir = process.cwd()) {
+  const root = resolve(rootDir)
+  const checks = []
+  const addCheck = (name, ok, detail) => {
+    checks.push({ name, ok, detail })
+  }
+
+  // 1. package.json dependency hygiene
+  const pkgPath = join(root, 'package.json')
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+  const allDeps = {
+    ...(pkg.dependencies || {}),
+    ...(pkg.devDependencies || {})
+  }
+  const foundForbiddenPkgs = BUDGET_LIMITS.forbiddenPackages.filter((p) => p in allDeps)
+  addCheck(
+    'package.json dependency hygiene',
+    foundForbiddenPkgs.length === 0,
+    foundForbiddenPkgs.length === 0
+      ? '0 retired/forbidden packages'
+      : `Found forbidden packages: ${foundForbiddenPkgs.join(', ')}`
+  )
+
+  // 2. Zero legacy GLSL ShaderMaterial in src/
+  const srcFiles = walkFiles(join(root, 'src')).filter(
+    (f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && !f.includes('__tests__')
+  )
+  const legacyShaderHits = []
+  for (const file of srcFiles) {
+    const text = readFileSync(file, 'utf8')
+    if (/\bnew\s+(?:THREE\.)?(?:Raw)?ShaderMaterial\b/.test(text)) {
+      legacyShaderHits.push(file.replace(root + '/', ''))
+    }
+  }
+  addCheck(
+    'pure WebGPU/TSL shader hygiene',
+    legacyShaderHits.length === 0,
+    legacyShaderHits.length === 0
+      ? `0 legacy ShaderMaterial uses across ${srcFiles.length} source files`
+      : `Found legacy ShaderMaterial in: ${legacyShaderHits.join(', ')}`
+  )
+
+  // 3. Required dist/ artifacts
+  const distDir = join(root, 'dist')
+  const distAssetsDir = join(distDir, 'assets')
+  const indexHtmlPath = join(distDir, 'index.html')
+  const headersPath = join(distDir, '_headers')
+  const faviconPath = join(distDir, 'favicon-32.png')
+  const icon192Path = join(distDir, 'icons', 'window-seat-192.png')
+
+  addCheck(
+    'dist required artifacts',
+    existsSync(indexHtmlPath) &&
+      existsSync(headersPath) &&
+      existsSync(faviconPath) &&
+      existsSync(icon192Path),
+    `index.html=${existsSync(indexHtmlPath)}, _headers=${existsSync(headersPath)}, favicon=${existsSync(faviconPath)}, icon192=${existsSync(icon192Path)}`
+  )
+
+  // 4. Initial JS bundle budget
+  let initialJsRawBytes = 0
+  let initialJsGzipBytes = 0
+  const initialJsChunks = []
+  const leakedPatterns = []
+
+  if (existsSync(indexHtmlPath)) {
+    const html = readFileSync(indexHtmlPath, 'utf8')
+    for (const { label, pattern } of BUDGET_LIMITS.forbiddenDistPatterns) {
+      if (pattern.test(html)) {
+        leakedPatterns.push(`${label} in dist/index.html`)
+      }
+    }
+    const hrefMatches = [...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)]
+    const uniqueChunkNames = [...new Set(hrefMatches.map((m) => m[1]))]
+    for (const chunkName of uniqueChunkNames) {
+      const full = join(distAssetsDir, chunkName)
+      if (!existsSync(full)) continue
+      const buf = readFileSync(full)
+      const gz = gzipSync(buf, { level: 6 })
+      initialJsRawBytes += buf.byteLength
+      initialJsGzipBytes += gz.byteLength
+      initialJsChunks.push({ name: chunkName, rawBytes: buf.byteLength, gzipBytes: gz.byteLength })
+    }
+  }
+
+  const distAssetNames = existsSync(distAssetsDir) ? readdirSync(distAssetsDir) : []
+  for (const name of distAssetNames.filter((n) => n.endsWith('.js') || n.endsWith('.css'))) {
+    const text = readFileSync(join(distAssetsDir, name), 'utf8')
+    for (const { label, pattern } of BUDGET_LIMITS.forbiddenDistPatterns) {
+      if (pattern.test(text)) {
+        leakedPatterns.push(`${label} in dist/assets/${name}`)
+      }
+    }
+  }
+
+  addCheck(
+    'initial JS bundle budget',
+    initialJsChunks.length > 0 &&
+      initialJsRawBytes <= BUDGET_LIMITS.maxInitialJsRawBytes &&
+      initialJsGzipBytes <= BUDGET_LIMITS.maxInitialJsGzipBytes,
+    `${formatBytes(initialJsRawBytes)} raw / ${formatBytes(initialJsGzipBytes)} gzip across ${initialJsChunks.length} initial chunks (limits <= ${formatBytes(BUDGET_LIMITS.maxInitialJsRawBytes)} raw, <= ${formatBytes(BUDGET_LIMITS.maxInitialJsGzipBytes)} gzip)`
+  )
+
+  addCheck(
+    'dist retired library & CDN font scan',
+    leakedPatterns.length === 0,
+    leakedPatterns.length === 0
+      ? `0 forbidden patterns across dist/index.html and ${distAssetNames.length} assets`
+      : `Found forbidden patterns: ${leakedPatterns.join('; ')}`
+  )
+
+  // 5. wrangler.jsonc validity
+  const wranglerPath = join(root, 'wrangler.jsonc')
+  let wranglerOk = false
+  let wranglerDetail = 'missing wrangler.jsonc'
+  if (existsSync(wranglerPath)) {
+    try {
+      const cfg = parseJsonc(readFileSync(wranglerPath, 'utf8'))
+      wranglerOk =
+        cfg.name === 'chill-window' &&
+        cfg.account_id === '0bb660503c9b55a8038e1095dc0644d7' &&
+        typeof cfg.compatibility_date === 'string' &&
+        cfg.workers_dev === true &&
+        cfg.assets?.directory === './dist' &&
+        cfg.assets?.not_found_handling === 'single-page-application' &&
+        cfg.assets?.html_handling === 'auto-trailing-slash'
+      wranglerDetail = `name=${cfg.name}, assets.directory=${cfg.assets?.directory}, not_found=${cfg.assets?.not_found_handling}, html_handling=${cfg.assets?.html_handling}`
+    } catch (err) {
+      wranglerDetail = `invalid JSONC: ${err instanceof Error ? err.message : String(err)}`
+    }
+  }
+  addCheck('wrangler.jsonc Cloudflare Workers Static Assets config', wranglerOk, wranglerDetail)
+
+  const ok = checks.every((c) => c.ok)
+  return {
+    ok,
+    checks,
+    metrics: {
+      initialJsRawBytes,
+      initialJsGzipBytes,
+      initialJsChunks
+    }
+  }
+}
+
+const isDirectRun =
+  typeof process !== 'undefined' &&
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+
+if (isDirectRun) {
+  const report = evaluateBudgets(process.cwd())
+  console.log('\nChill Window 2.0 CI Asset & Bundle Budget Gate')
+  console.log('==============================================')
+  for (const check of report.checks) {
+    const icon = check.ok ? 'PASS' : 'FAIL'
+    console.log(`[${icon}] ${check.name}: ${check.detail}`)
+  }
+  console.log('')
+  if (!report.ok) {
+    console.error('Budget gate FAILED.')
+    process.exit(1)
+  }
+  console.log('All CI asset & bundle budgets PASSED.')
+}

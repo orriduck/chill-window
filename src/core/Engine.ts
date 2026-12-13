@@ -1,0 +1,808 @@
+import * as THREE from 'three/webgpu'
+import { pass, renderOutput } from 'three/tsl'
+import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { computeOptimalDpr } from './renderQuality'
+import { Atmosphere } from '../atmosphere/Atmosphere'
+import { WorldSpline } from '../world/WorldSpline'
+import { WorldStreamer } from '../world/WorldStreamer'
+import { TrainConsist } from '../train/TrainConsist'
+import { StationMotion } from '../stations/StationMotion'
+import { StationManager } from '../stations/StationBuilder'
+import { CameraRig } from '../camera/CameraRig'
+import { Soundscape } from '../audio/Soundscape'
+import { sampleBiomeAt, STATION_SPACING_M } from '../world/BiomeRegistry'
+import {
+  useTrainStore,
+  type BiomeId,
+  type CameraMode,
+  type CarriageId,
+  type WeatherPreset
+} from '../store/trainStore'
+
+export interface VisualDiagnostics {
+  backend: 'WebGPU' | 'WebGL 2'
+  dpr: number
+  viewport: [number, number]
+  msaaSamples: number
+  fxaaActive: boolean
+  bloomActive: boolean
+  envBakeDurationMs: number
+  iblState: { primary: string; secondary: string; blend: number; dominant: string }
+  csmDiagnostics: ReturnType<Atmosphere['getCsmDiagnostics']>
+  cameraMode: CameraMode
+  activeCarriage: CarriageId
+  trainS: number
+  speedKmh: number
+  stationPhase: string
+  biomeId: BiomeId
+  biomeName: string
+  nextStationName: string
+  nextStationDistanceM: number
+  activeChunks: number
+  originShiftCount: number
+  cutaway: ReturnType<TrainConsist['getCutawayDiagnostics']>
+  audioMuted: boolean
+  timeOfDay: number
+  weather: WeatherPreset
+}
+
+export interface ChillWindowEngineHandle {
+  getVisualDiagnostics: () => VisualDiagnostics
+  setCameraMode: (mode: CameraMode, immediate?: boolean) => void
+  setCarriage: (carriage: CarriageId, immediate?: boolean) => void
+  setTimeOfDay: (hour: number) => void
+  setWeather: (weather: WeatherPreset) => void
+  setCabinState: (patch: { lamps?: boolean; stove?: boolean; curtains?: boolean }) => void
+  jumpToStationApproach: (stationIndex?: number) => void
+  jumpToStationDwell: (stationIndex?: number) => void
+  jumpToBiome: (biomeId: BiomeId, viaduct?: boolean) => void
+  captureFrame: () => string | null
+}
+
+declare global {
+  interface Window {
+    __CHILL_WINDOW_ENGINE__?: ChillWindowEngineHandle
+  }
+}
+
+export class Engine {
+  private readonly canvas: HTMLCanvasElement
+  private renderer!: THREE.WebGPURenderer
+  private scene!: THREE.Scene
+  private atmosphere!: Atmosphere
+  private spline!: WorldSpline
+  private worldStreamer!: WorldStreamer
+  private consist!: TrainConsist
+  private stationMotion!: StationMotion
+  private stationManager!: StationManager
+  private cameraRig!: CameraRig
+  private soundscape = new Soundscape()
+
+  private renderPipeline: THREE.RenderPipeline | null = null
+  private bloomNode: BloomNode | null = null
+  private pipelineMsaaSamples = 0
+  private pipelineFxaaActive = false
+  private backendLabel: 'WebGPU' | 'WebGL 2' = 'WebGPU'
+
+  private readonly abortController = new AbortController()
+  private unsubStore: (() => void) | null = null
+  private rafId = 0
+  private lastFrameMs = 0
+  private elapsed = 0
+  private telemetryTimer = 0
+  private lastBiomeId: BiomeId = 'nordic-alpine'
+  private disposed = false
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+  }
+
+  private applyDisplayResolution(): void {
+    if (!this.renderer) return
+    const w = window.innerWidth
+    const h = window.innerHeight
+    const quality = useTrainStore.getState().renderQuality
+    this.renderer.setPixelRatio(computeOptimalDpr(w, window.devicePixelRatio || 1, quality))
+    this.renderer.setSize(w, h, false)
+    this.cameraRig?.resize(w, h)
+  }
+
+  public async init(): Promise<void> {
+    if (this.disposed) return
+    const store = useTrainStore.getState()
+    store.setLoadingStatus('Initializing WebGPU renderer…')
+
+    let hasWebGPUAdapter = false
+    const gpuApi = (navigator as unknown as { gpu?: { requestAdapter?: () => Promise<unknown> } })?.gpu
+    if (gpuApi && typeof gpuApi.requestAdapter === 'function') {
+      try {
+        const adapter = await gpuApi.requestAdapter()
+        hasWebGPUAdapter = Boolean(adapter)
+      } catch {
+        hasWebGPUAdapter = false
+      }
+    }
+    if (this.disposed) return
+
+    this.renderer = new THREE.WebGPURenderer({
+      canvas: this.canvas,
+      antialias: true,
+      forceWebGL: !hasWebGPUAdapter
+    })
+    this.renderer.toneMapping = THREE.AgXToneMapping
+    this.renderer.toneMappingExposure = 1.02
+    this.renderer.shadowMap.enabled = true
+    this.applyDisplayResolution()
+
+    await this.renderer.init()
+    if (this.disposed) {
+      this.renderer.dispose()
+      return
+    }
+
+    const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
+    this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
+
+    store.setLoadingStatus('Building infinite railway & alpine world…')
+    this.scene = new THREE.Scene()
+    this.atmosphere = new Atmosphere(this.scene)
+
+    this.spline = new WorldSpline()
+    this.stationMotion = new StationMotion(240, store.targetCruiseKmh)
+    this.spline.recenterOriginImmediate(this.stationMotion.s)
+
+    this.worldStreamer = new WorldStreamer(this.spline)
+    this.scene.add(this.worldStreamer.group)
+
+    this.stationManager = new StationManager(this.spline)
+    this.scene.add(this.stationManager.group)
+
+    store.setLoadingStatus('Assembling 4-car scenic express & interiors…')
+    this.consist = new TrainConsist()
+    this.scene.add(this.consist.group)
+
+    this.cameraRig = new CameraRig(
+      this.canvas,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      { signal: this.abortController.signal }
+    )
+    this.atmosphere.setShadowCamera(this.cameraRig.camera)
+
+    // Initial synchronous world & train placement before PMREM bake + shader warmup
+    const snap = this.stationMotion.getSnapshot()
+    const focusSmp = this.spline.sampleLocal(snap.s)
+    this.atmosphere.update(0, store.timeOfDay, store.weather, focusSmp.pos, focusSmp.snowCover)
+    this.atmosphere.initEnvironment(this.renderer)
+    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+
+    this.worldStreamer.rebuildAround(snap.s)
+    this.worldStreamer.update(snap.s, 0, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos
+    })
+    this.stationManager.rebuildAround(snap.s)
+    this.stationManager.update(
+      snap.s,
+      0,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index
+    )
+
+    this.consist.update(this.spline, snap.s, {
+      dt: 0,
+      elapsed: 0,
+      speedMs: snap.speedMs,
+      accelerationMs2: 0,
+      daylightFactor: this.atmosphere.daylightFactor,
+      weather: store.weather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: store.cameraMode,
+      cameraWorldPos: this.cameraRig.camera.position,
+      activeCarriage: store.activeCarriage,
+      cabinLampsOn: store.cabinLampsOn,
+      stoveLit: store.stoveLit,
+      curtainsClosed: store.curtainsClosed
+    })
+
+    this.cameraRig.setMode(
+      store.cameraMode,
+      store.activeCarriage,
+      this.consist,
+      this.spline,
+      this.stationManager,
+      snap.s,
+      true
+    )
+
+    store.setLoadingStatus('Compiling WebGPU/TSL shaders…')
+    this.setupPostProcessing()
+
+    try {
+      await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
+    } catch {
+      // Non-fatal fallback
+    }
+    if (this.disposed) return
+
+    // Render one clean warmed frame before dismissing loading screen
+    this.renderFrame()
+    this.registerStoreActionsAndSubscriptions()
+    this.setupResizeAndShortcuts()
+    this.exposeDiagnosticsHandle()
+
+    this.syncTelemetryToStore()
+    store.setReady(true, this.backendLabel)
+    store.illuminatePlace(5000)
+
+    this.lastFrameMs = performance.now()
+    this.rafId = requestAnimationFrame(this.tick)
+  }
+
+  private buildRenderPipeline(msaaSamples: number, useFxaa: boolean): boolean {
+    try {
+      const scenePass = pass(this.scene, this.cameraRig.camera, { samples: msaaSamples })
+      const scenePassColor = scenePass.getTextureNode('output')
+      // Half-res soft-knee Bloom for warm lamps, snow glints & dusk station lights
+      const bloomPass = bloom(scenePassColor, 0.12, 0.36, 1.12)
+      bloomPass.smoothWidth.value = 0.14
+      bloomPass.setResolutionScale(0.5)
+
+      const pipeline = new THREE.RenderPipeline(this.renderer)
+      const combined = scenePassColor.add(bloomPass)
+      if (useFxaa) {
+        pipeline.outputColorTransform = false
+        pipeline.outputNode = fxaa(renderOutput(combined))
+      } else {
+        pipeline.outputColorTransform = true
+        pipeline.outputNode = combined
+      }
+
+      this.bloomNode = bloomPass
+      this.renderPipeline = pipeline
+      this.pipelineMsaaSamples = msaaSamples
+      this.pipelineFxaaActive = useFxaa
+      return true
+    } catch {
+      this.bloomNode = null
+      this.renderPipeline = null
+      this.pipelineMsaaSamples = 0
+      this.pipelineFxaaActive = false
+      return false
+    }
+  }
+
+  private setupPostProcessing(): void {
+    // 3-tier graceful fallback ladder: 4x MSAA + Bloom + FXAA -> Bloom + FXAA -> Bloom only
+    if (this.buildRenderPipeline(4, true)) return
+    if (this.buildRenderPipeline(0, true)) return
+    this.buildRenderPipeline(0, false)
+  }
+
+  private renderFrame(): void {
+    if (this.renderPipeline) {
+      try {
+        this.renderPipeline.render()
+        return
+      } catch {
+        this.renderPipeline = null
+        this.bloomNode = null
+        this.pipelineMsaaSamples = 0
+        this.pipelineFxaaActive = false
+        this.renderer.setRenderTarget(null)
+      }
+    }
+    this.renderer.render(this.scene, this.cameraRig.camera)
+  }
+
+  private syncAfterJump(immediateCamera = true): void {
+    const snap = this.stationMotion.getSnapshot()
+    const store = useTrainStore.getState()
+    this.spline.recenterOriginImmediate(snap.s)
+    this.worldStreamer.rebuildAround(snap.s)
+    this.stationManager.rebuildAround(snap.s)
+
+    const focusSmp = this.spline.sampleLocal(snap.s)
+    this.atmosphere.update(
+      Math.max(0.016, this.elapsed),
+      store.timeOfDay,
+      store.weather,
+      focusSmp.pos,
+      focusSmp.snowCover
+    )
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos
+    })
+    this.stationManager.update(
+      snap.s,
+      this.elapsed,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index
+    )
+    this.consist.update(this.spline, snap.s, {
+      dt: 1 / 60,
+      elapsed: this.elapsed,
+      speedMs: snap.speedMs,
+      accelerationMs2: snap.accelerationMs2,
+      daylightFactor: this.atmosphere.daylightFactor,
+      weather: store.weather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: store.cameraMode,
+      cameraWorldPos: this.cameraRig.camera.position,
+      activeCarriage: store.activeCarriage,
+      cabinLampsOn: store.cabinLampsOn,
+      stoveLit: store.stoveLit,
+      curtainsClosed: store.curtainsClosed
+    })
+
+    this.cameraRig.setMode(
+      store.cameraMode,
+      store.activeCarriage,
+      this.consist,
+      this.spline,
+      this.stationManager,
+      snap.s,
+      immediateCamera
+    )
+
+    // Re-sync cutaway once after camera snaps so cabin cutaway immediately opens the camera-facing side!
+    this.consist.update(this.spline, snap.s, {
+      dt: 0,
+      elapsed: this.elapsed,
+      speedMs: snap.speedMs,
+      accelerationMs2: snap.accelerationMs2,
+      daylightFactor: this.atmosphere.daylightFactor,
+      weather: store.weather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: store.cameraMode,
+      cameraWorldPos: this.cameraRig.camera.position,
+      activeCarriage: store.activeCarriage,
+      cabinLampsOn: store.cabinLampsOn,
+      stoveLit: store.stoveLit,
+      curtainsClosed: store.curtainsClosed
+    })
+
+    this.syncTelemetryToStore()
+  }
+
+  private registerStoreActionsAndSubscriptions(): void {
+    const store = useTrainStore.getState()
+    store.registerActions({
+      setCameraMode: (mode: CameraMode) => {
+        useTrainStore.getState().setCameraMode(mode)
+      },
+      setActiveCarriage: (carriage: CarriageId) => {
+        useTrainStore.getState().setActiveCarriage(carriage)
+      },
+      approachNextStation: () => {
+        const st = this.stationMotion.jumpToStationApproach()
+        this.syncAfterJump(true)
+        useTrainStore.getState().showToast(`Approaching ${st.name}`)
+        useTrainStore.getState().illuminatePlace(5000)
+      },
+      toggleStationHold: () => {
+        const holding = this.stationMotion.toggleHold()
+        this.syncTelemetryToStore()
+        useTrainStore.getState().showToast(holding ? 'Holding at platform' : 'Dwell timer resumed')
+      },
+      departNow: () => {
+        const ev = this.stationMotion.departNow()
+        if (ev.departedFromStation) {
+          this.soundscape.playStationChime('departure')
+          this.soundscape.playAirBrakeRelease(0.11)
+          useTrainStore.getState().showToast(`Departing ${ev.departedFromStation.name}`)
+          this.syncTelemetryToStore()
+        }
+      },
+      resetCamera: () => {
+        const s = useTrainStore.getState()
+        this.cameraRig.setMode(
+          s.cameraMode,
+          s.activeCarriage,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          this.stationMotion.s,
+          false
+        )
+      },
+      toggleAudio: () => {
+        const s = useTrainStore.getState()
+        if (s.audioMuted) {
+          s.setAudioMuted(false)
+          void this.soundscape.unlockAndUnmute(s.masterVolume).then((ok) => {
+            useTrainStore.getState().setAudioUnlocked(ok)
+            if (ok) this.soundscape.playStationChime('arrival')
+          })
+        } else {
+          s.setAudioMuted(true)
+          this.soundscape.setMuted(true)
+        }
+      }
+    })
+
+    this.unsubStore = useTrainStore.subscribe((state, prev) => {
+      if (state.cameraMode !== prev.cameraMode || state.activeCarriage !== prev.activeCarriage) {
+        this.cameraRig.setMode(
+          state.cameraMode,
+          state.activeCarriage,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          this.stationMotion.s,
+          false
+        )
+      }
+      if (state.targetCruiseKmh !== prev.targetCruiseKmh) {
+        this.stationMotion.setTargetCruiseKmh(state.targetCruiseKmh)
+      }
+      if (state.renderQuality !== prev.renderQuality) {
+        this.applyDisplayResolution()
+      }
+      if (state.masterVolume !== prev.masterVolume) {
+        this.soundscape.setMasterVolume(state.masterVolume)
+      }
+    })
+  }
+
+  private setupResizeAndShortcuts(): void {
+    const { signal } = this.abortController
+    window.addEventListener('resize', () => this.applyDisplayResolution(), { signal })
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+        const s = useTrainStore.getState()
+        if (e.key === 'Escape') {
+          if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
+          return
+        }
+        if (e.key === '1') s.setCameraMode('window')
+        else if (e.key === '2') s.setCameraMode('cabin')
+        else if (e.key === '3') s.setCameraMode('exterior')
+        else if (e.key === '4') s.setCameraMode('platform')
+        else if (e.key.toLowerCase() === 'r') s.actions.resetCamera?.()
+        else if (e.key.toLowerCase() === 'm') s.actions.toggleAudio?.()
+      },
+      { signal }
+    )
+  }
+
+  private syncTelemetryToStore(): void {
+    const snap = this.stationMotion.getSnapshot()
+    const biome = sampleBiomeAt(snap.s)
+    const store = useTrainStore.getState()
+
+    if (biome.primary.id !== this.lastBiomeId) {
+      this.lastBiomeId = biome.primary.id
+      store.illuminatePlace(5500)
+    }
+
+    store.updateTelemetry({
+      speedKmh: Math.round(snap.speedKmh),
+      distanceM: Math.round(snap.s),
+      stationPhase: snap.phase,
+      stationHold: snap.hold,
+      dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
+      currentBiomeId: biome.primary.id,
+      currentBiomeName: biome.primary.name,
+      currentRegionSubtitle: biome.primary.regionSubtitle,
+      nextStationName: snap.nextStation.name,
+      nextStationDistanceM: Math.round(snap.distanceToNextStationM),
+      currentStationName: snap.currentStation?.name ?? null
+    })
+  }
+
+  private tick = (nowMs: number): void => {
+    if (this.disposed) return
+    this.rafId = requestAnimationFrame(this.tick)
+
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000))
+    this.lastFrameMs = nowMs
+    this.elapsed += dt
+
+    const store = useTrainStore.getState()
+
+    // Optional gentle time-of-day flow
+    if (store.autoTimeCycle) {
+      store.setTimeOfDay(store.timeOfDay + dt * 0.04)
+    }
+
+    // 1. Advance live station stop-start kinematics
+    const events = this.stationMotion.step(dt)
+    if (events.approachingStation) {
+      store.showToast(`Approaching ${events.approachingStation.name}`)
+      store.illuminatePlace(5500)
+    }
+    if (events.arrivedAtStation) {
+      this.soundscape.playStationChime('arrival')
+      this.soundscape.playAirBrakeRelease(0.12)
+      store.showToast(`Arrived at ${events.arrivedAtStation.name}`)
+      store.illuminatePlace(6000)
+    }
+    if (events.departureChimeFor) {
+      this.soundscape.playStationChime('departure')
+    }
+    if (events.departedFromStation) {
+      this.soundscape.playAirBrakeRelease(0.09)
+      store.showToast(`Departing ${events.departedFromStation.name}`)
+    }
+
+    const snap = this.stationMotion.getSnapshot()
+
+    // 2. Seamless floating-origin recentering so world render coordinates stay small forever
+    const originDelta = this.spline.recenterOriginIfNeeded(snap.s)
+    if (originDelta) {
+      this.worldStreamer.applyOriginShift(originDelta)
+      this.stationManager.applyOriginShift(originDelta)
+      this.cameraRig.applyOriginShift(originDelta)
+    }
+
+    // 3. Atmosphere, SkyDome, PMREM IBL, Height Fog, Precipitation & Dynamic Bloom/Exposure
+    const focusSmp = this.spline.sampleLocal(snap.s)
+    this.atmosphere.update(
+      this.elapsed,
+      store.timeOfDay,
+      store.weather,
+      focusSmp.pos,
+      focusSmp.snowCover
+    )
+    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+    if (this.bloomNode) {
+      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
+      this.bloomNode.strength.value = this.atmosphere.bloomStrength
+    }
+
+    // 4. Stream infinite curved world chunks & living stations
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos
+    })
+    this.stationManager.update(
+      snap.s,
+      this.elapsed,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index
+    )
+
+    // 5. Update 4-car articulated consist, bogies, cutaway & lighting
+    this.consist.update(this.spline, snap.s, {
+      dt,
+      elapsed: this.elapsed,
+      speedMs: snap.speedMs,
+      accelerationMs2: snap.accelerationMs2,
+      daylightFactor: this.atmosphere.daylightFactor,
+      weather: store.weather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: store.cameraMode,
+      cameraWorldPos: this.cameraRig.camera.position,
+      activeCarriage: store.activeCarriage,
+      cabinLampsOn: store.cabinLampsOn,
+      stoveLit: store.stoveLit,
+      curtainsClosed: store.curtainsClosed
+    })
+
+    // 6. Update 4-view CameraRig
+    this.cameraRig.update(
+      dt,
+      this.elapsed,
+      snap.speedMs,
+      this.consist,
+      this.spline,
+      this.stationManager,
+      snap.s
+    )
+
+    // 7. Update pure native Web Audio soundscape
+    this.soundscape.update({
+      speedRatio: Math.min(1, snap.speedMs / (130 / 3.6)),
+      acceleration: snap.accelerationMs2,
+      weather: store.weather,
+      cameraMode: store.cameraMode
+    })
+
+    // 8. Throttled HUD telemetry sync (~6 Hz)
+    this.telemetryTimer += dt
+    if (this.telemetryTimer >= 0.16) {
+      this.telemetryTimer = 0
+      this.syncTelemetryToStore()
+    }
+
+    // 9. Render frame via WebGPU TSL RenderPipeline
+    this.renderFrame()
+  }
+
+  private exposeDiagnosticsHandle(): void {
+    const handle: ChillWindowEngineHandle = {
+      getVisualDiagnostics: () => {
+        const s = useTrainStore.getState()
+        const snap = this.stationMotion.getSnapshot()
+        const biome = sampleBiomeAt(snap.s)
+        return {
+          backend: this.backendLabel,
+          dpr: this.renderer.getPixelRatio(),
+          viewport: [window.innerWidth, window.innerHeight],
+          msaaSamples: this.pipelineMsaaSamples,
+          fxaaActive: this.pipelineFxaaActive,
+          bloomActive: Boolean(this.bloomNode),
+          envBakeDurationMs: this.atmosphere.envBakeDurationMs,
+          iblState: { ...this.atmosphere.activeIblState },
+          csmDiagnostics: this.atmosphere.getCsmDiagnostics(),
+          cameraMode: s.cameraMode,
+          activeCarriage: s.activeCarriage,
+          trainS: Math.round(snap.s * 10) / 10,
+          speedKmh: Math.round(snap.speedKmh * 10) / 10,
+          stationPhase: snap.phase,
+          biomeId: biome.primary.id,
+          biomeName: biome.primary.name,
+          nextStationName: snap.nextStation.name,
+          nextStationDistanceM: Math.round(snap.distanceToNextStationM),
+          activeChunks: this.worldStreamer.getActiveChunkCount(),
+          originShiftCount: this.spline.originShiftCount,
+          cutaway: this.consist.getCutawayDiagnostics(s.activeCarriage),
+          audioMuted: s.audioMuted,
+          timeOfDay: s.timeOfDay,
+          weather: s.weather
+        }
+      },
+      setCameraMode: (mode: CameraMode, immediate = true) => {
+        useTrainStore.getState().setCameraMode(mode)
+        const s = useTrainStore.getState()
+        this.cameraRig.setMode(
+          mode,
+          s.activeCarriage,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          this.stationMotion.s,
+          immediate
+        )
+        // Settle cutaway instantly when switching immediately (useful for visual inspection)
+        if (immediate) {
+          this.consist.update(this.spline, this.stationMotion.s, {
+            dt: 0,
+            elapsed: this.elapsed,
+            speedMs: this.stationMotion.speedMs,
+            accelerationMs2: this.stationMotion.accelerationMs2,
+            daylightFactor: this.atmosphere.daylightFactor,
+            weather: s.weather,
+            skyHorizon: this.atmosphere.skyHorizonColor,
+            cameraMode: mode,
+            cameraWorldPos: this.cameraRig.camera.position,
+            activeCarriage: s.activeCarriage,
+            cabinLampsOn: s.cabinLampsOn,
+            stoveLit: s.stoveLit,
+            curtainsClosed: s.curtainsClosed
+          })
+          this.renderFrame()
+        }
+      },
+      setCarriage: (carriage: CarriageId, immediate = true) => {
+        useTrainStore.getState().setActiveCarriage(carriage)
+        const s = useTrainStore.getState()
+        this.cameraRig.setMode(
+          s.cameraMode,
+          carriage,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          this.stationMotion.s,
+          immediate
+        )
+        if (immediate) this.renderFrame()
+      },
+      setTimeOfDay: (hour: number) => {
+        useTrainStore.getState().setTimeOfDay(hour)
+        const s = useTrainStore.getState()
+        const smp = this.spline.sampleLocal(this.stationMotion.s)
+        this.atmosphere.update(Math.max(0.016, this.elapsed), s.timeOfDay, s.weather, smp.pos, smp.snowCover)
+        this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+        if (this.bloomNode) {
+          this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
+          this.bloomNode.strength.value = this.atmosphere.bloomStrength
+        }
+        // Settle headlamps & interior glow cleanly for immediate inspection
+        for (let i = 0; i < 6; i++) {
+          this.consist.update(this.spline, this.stationMotion.s, {
+            dt: 0.25,
+            elapsed: this.elapsed,
+            speedMs: this.stationMotion.speedMs,
+            accelerationMs2: this.stationMotion.accelerationMs2,
+            daylightFactor: this.atmosphere.daylightFactor,
+            weather: s.weather,
+            skyHorizon: this.atmosphere.skyHorizonColor,
+            cameraMode: s.cameraMode,
+            cameraWorldPos: this.cameraRig.camera.position,
+            activeCarriage: s.activeCarriage,
+            cabinLampsOn: s.cabinLampsOn,
+            stoveLit: s.stoveLit,
+            curtainsClosed: s.curtainsClosed
+          })
+        }
+        this.renderFrame()
+      },
+      setWeather: (weather: WeatherPreset) => {
+        useTrainStore.getState().setWeather(weather)
+        const s = useTrainStore.getState()
+        const smp = this.spline.sampleLocal(this.stationMotion.s)
+        this.atmosphere.update(Math.max(0.016, this.elapsed), s.timeOfDay, s.weather, smp.pos, smp.snowCover)
+        this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+        this.renderFrame()
+      },
+      setCabinState: (patch) => {
+        const s = useTrainStore.getState()
+        if (typeof patch.lamps === 'boolean') s.setCabinLampsOn(patch.lamps)
+        if (typeof patch.stove === 'boolean') s.setStoveLit(patch.stove)
+        if (typeof patch.curtains === 'boolean') s.setCurtainsClosed(patch.curtains)
+      },
+      jumpToStationApproach: (stationIndex?: number) => {
+        this.stationMotion.jumpToStationApproach(stationIndex)
+        this.syncAfterJump(true)
+        this.renderFrame()
+      },
+      jumpToStationDwell: (stationIndex?: number) => {
+        this.stationMotion.jumpToStationDwell(stationIndex)
+        this.syncAfterJump(true)
+        this.renderFrame()
+      },
+      jumpToBiome: (biomeId: BiomeId, viaduct = false) => {
+        const targetS =
+          biomeId === 'fjord-coast'
+            ? viaduct
+              ? STATION_SPACING_M + 980
+              : STATION_SPACING_M + 480
+            : viaduct
+              ? 960
+              : 320
+        this.stationMotion.jumpToCruisingS(targetS)
+        this.syncAfterJump(true)
+        this.renderFrame()
+      },
+      captureFrame: () => {
+        this.renderFrame()
+        try {
+          return this.canvas.toDataURL('image/png')
+        } catch {
+          return null
+        }
+      }
+    }
+    window.__CHILL_WINDOW_ENGINE__ = handle
+  }
+
+  public dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    cancelAnimationFrame(this.rafId)
+    this.unsubStore?.()
+    this.abortController.abort()
+    this.cameraRig?.dispose()
+    this.consist?.dispose()
+    this.worldStreamer?.dispose()
+    this.stationManager?.dispose()
+    this.atmosphere?.dispose()
+    this.soundscape.dispose()
+    this.renderer?.dispose()
+    if (typeof window !== 'undefined' && window.__CHILL_WINDOW_ENGINE__) {
+      delete window.__CHILL_WINDOW_ENGINE__
+    }
+  }
+}
