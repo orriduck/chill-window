@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type { CameraMode, CarriageId, WeatherPreset } from '../store/trainStore'
+import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline } from '../world/WorldSpline'
 import {
@@ -67,19 +68,38 @@ export class TrainConsist {
   private readonly tmpXAxis = new THREE.Vector3(1, 0, 0)
   private readonly tmpLocalCam = new THREE.Vector3()
 
-  constructor() {
+  constructor(assets?: AssetRegistry | null) {
     this.group.name = 'TrainConsist'
     this.palette = new TrainMaterialPalette()
 
-    const loco = buildLocomotive(this.palette)
-    const lounge = buildPanoramaLoungeCar(this.palette)
-    const cafe = buildDiningCafeCar(this.palette)
-    const tail = buildRearTailCar(this.palette)
+    const loco = buildLocomotive(this.palette, assets)
+    const lounge = buildPanoramaLoungeCar(this.palette, assets)
+    const cafe = buildDiningCafeCar(this.palette, assets)
+    const tail = buildRearTailCar(this.palette, assets)
 
     this.carriages = [loco, lounge, cafe, tail]
     for (const car of this.carriages) {
       this.group.add(car.root)
     }
+  }
+
+  public isUsingBlenderAssets(): boolean {
+    return this.carriages.every((c) => c.usingBlenderAssets)
+  }
+
+  public getLocomotiveWorldPose(): {
+    prowPos: THREE.Vector3
+    centerPos: THREE.Vector3
+    forward: THREE.Vector3
+    left: THREE.Vector3
+  } {
+    const loco = this.carriages[0]
+    loco.root.updateMatrixWorld(true)
+    const prowPos = new THREE.Vector3(0, 2.1, 6.2).applyMatrix4(loco.root.matrixWorld)
+    const centerPos = new THREE.Vector3(0, 2.2, 0.5).applyMatrix4(loco.root.matrixWorld)
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(loco.root.quaternion).normalize()
+    const left = new THREE.Vector3(1, 0, 0).applyQuaternion(loco.root.quaternion).normalize()
+    return { prowPos, centerPos, forward, left }
   }
 
   public applyCabinTheme(theme: CabinThemeId): void {

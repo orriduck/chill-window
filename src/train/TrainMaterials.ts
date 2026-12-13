@@ -196,6 +196,7 @@ export class TrainMaterialPalette {
 
   // Emissive & TSL animated materials
   public readonly lampShadeWarm: THREE.MeshStandardNodeMaterial
+  public readonly lampFilament: THREE.MeshStandardNodeMaterial
   public readonly headlampLens: THREE.MeshStandardNodeMaterial
   public readonly tailLampLens: THREE.MeshStandardNodeMaterial
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
@@ -326,13 +327,21 @@ export class TrainMaterialPalette {
       metalness: 0.92
     })
 
-    // Warm brass table / pendant lamp glass shade
+    // Warm brass table / pendant lamp pleated fabric shade & inner filament bulb
     this.lampShadeWarm = new THREE.MeshStandardNodeMaterial({
       color: '#f7e5c2',
-      roughness: 0.35,
-      metalness: 0.04
+      roughness: 0.48,
+      metalness: 0.0,
+      side: THREE.DoubleSide
     })
-    this.lampShadeWarm.emissiveNode = color('#ffbe64').mul(this.shared.uInteriorGlow.mul(2.8))
+    this.lampShadeWarm.emissiveNode = color('#ffbe64').mul(this.shared.uInteriorGlow.mul(2.4))
+
+    this.lampFilament = new THREE.MeshStandardNodeMaterial({
+      color: '#fff5dc',
+      roughness: 0.15,
+      metalness: 0.0
+    })
+    this.lampFilament.emissiveNode = color('#ffd990').mul(this.shared.uInteriorGlow.mul(4.2))
 
     // Locomotive warm headlamps & Rear crimson tail lanterns
     this.headlampLens = new THREE.MeshStandardNodeMaterial({
@@ -428,5 +437,151 @@ export class TrainMaterialPalette {
     for (const m of this.themeWainscotMats) m.color.set(spec.wainscot)
     for (const m of this.themeMetalMats) m.color.set(spec.metalTrim)
     for (const m of this.themeCurtainMats) m.color.set(spec.curtain)
+  }
+
+  /**
+   * Bind semantic material slots on a cloned Blender GLB (non-cutaway) to live TSL & themeable
+   * palette materials while preserving custom Blender PBR roughness/metalness for bespoke props.
+   */
+  public bindGlbMaterials(
+    root: THREE.Object3D,
+    options?: {
+      upholsteryVariant?: 'primary' | 'secondary'
+      interactiveKind?: 'lamp' | 'stove' | 'curtain' | 'tea'
+    }
+  ): void {
+    const windowGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), false)
+    const skyGlass = createWindowGlazingMaterial(this.shared, uniform(1.0), true)
+
+    if (options?.interactiveKind) {
+      root.userData.interactiveKind = options.interactiveKind
+    }
+
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      if (options?.interactiveKind) {
+        obj.userData.interactiveKind = options.interactiveKind
+      }
+      const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
+      if (!src) return
+      const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
+
+      if (key === 'theme_wood' || key === 'theme_wainscot') {
+        obj.material = this.walnut
+      } else if (key === 'theme_floor') {
+        obj.material = this.oakFloor
+      } else if (key === 'theme_rug') {
+        obj.material = this.rugNordic
+      } else if (key === 'theme_upholstery_primary') {
+        obj.material =
+          options?.upholsteryVariant === 'secondary'
+            ? this.velvetForest
+            : this.velvetTerracotta
+      } else if (key === 'theme_upholstery_secondary') {
+        obj.material = this.velvetForest
+      } else if (key === 'theme_brass') {
+        obj.material = this.brass
+      } else if (key === 'theme_curtain') {
+        obj.material = this.linenCream
+      } else if (key === 'theme_ceiling') {
+        obj.material = this.creamCeiling
+      } else if (key === 'lamp_shade_warm') {
+        obj.material = this.lampShadeWarm
+      } else if (key === 'lamp_filament') {
+        obj.material = this.lampFilament
+      } else if (key === 'stove_ember') {
+        obj.material = this.stoveEmber
+      } else if (key === 'headlamp_lens') {
+        obj.material = this.headlampLens
+      } else if (key === 'taillamp_lens') {
+        obj.material = this.tailLampLens
+      } else if (key === 'glass_window') {
+        obj.material = windowGlass
+        obj.castShadow = false
+      } else if (key === 'glass_skylight') {
+        obj.material = skyGlass
+        obj.castShadow = false
+      } else if (key === 'glass_clear') {
+        const gm = src as THREE.MeshStandardNodeMaterial
+        gm.transparent = true
+        gm.depthWrite = false
+        gm.opacity = 0.24
+        gm.userData.alwaysTransparent = true
+        obj.castShadow = false
+      }
+    })
+  }
+
+  /**
+   * Bind cutaway-capable opacity uniforms & live cabin theme tracking onto a cloned coach
+   * structural subtree (`roof`, `wall_left`, `wall_right`, `window_left`, `window_right`, or
+   * sculpted `curtain-panel.glb`). Starts strictly opaque (`transparent=false, depthWrite=true`).
+   */
+  public bindCutawayGlbSubtree(
+    root: THREE.Object3D,
+    uOpacity: THREE.UniformNode<'float', number>,
+    options?: {
+      isSkylightGlass?: boolean
+      interactiveKind?: 'curtain'
+    }
+  ): void {
+    const winMat = createWindowGlazingMaterial(this.shared, uOpacity, false)
+    const skyMat = createWindowGlazingMaterial(this.shared, uOpacity, true)
+    const cache = new Map<string, THREE.MeshStandardNodeMaterial>()
+
+    if (options?.interactiveKind) {
+      root.userData.interactiveKind = options.interactiveKind
+    }
+
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      if (options?.interactiveKind) {
+        obj.userData.interactiveKind = options.interactiveKind
+      }
+      const src = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as
+        | THREE.MeshStandardNodeMaterial
+        | undefined
+      if (!src) return
+      const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
+
+      if (key === 'glass_skylight' || (options?.isSkylightGlass && key.includes('glass'))) {
+        obj.material = skyMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+        return
+      }
+      if (key === 'glass_window') {
+        obj.material = winMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+        return
+      }
+
+      const existing = cache.get(key || src.uuid)
+      if (existing) {
+        obj.material = existing
+        return
+      }
+
+      const cutMat = createCutawayStandardMaterial(
+        {
+          color: `#${(src.color ? src.color.getHexString() : 'ffffff')}`,
+          roughness: src.roughness ?? 0.55,
+          metalness: src.metalness ?? 0.0,
+          side: key === 'theme_curtain' ? THREE.DoubleSide : src.side
+        },
+        uOpacity
+      )
+      cutMat.name = src.name
+      if (key === 'theme_wainscot' || key === 'theme_wood') {
+        this.registerThemeCutawayMaterials({ wainscot: cutMat })
+      } else if (key === 'theme_brass') {
+        this.registerThemeCutawayMaterials({ metal: cutMat })
+      } else if (key === 'theme_curtain') {
+        this.registerThemeCutawayMaterials({ curtain: cutMat })
+      }
+      cache.set(key || src.uuid, cutMat)
+      obj.material = cutMat
+    })
   }
 }

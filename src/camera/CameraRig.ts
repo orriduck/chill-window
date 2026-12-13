@@ -168,6 +168,19 @@ export class CameraRig {
     this.targetWindowPitch = 0
   }
 
+  public setDirectLookAt(eye: THREE.Vector3, target: THREE.Vector3, fov?: number): void {
+    this.crane.active = false
+    this.controls.enabled = true
+    this.controls.minDistance = 4.0
+    this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
+    this.camera.position.copy(eye)
+    this.camera.lookAt(target)
+    if (typeof fov === 'number') {
+      this.camera.fov = fov
+      this.camera.updateProjectionMatrix()
+    }
+  }
+
   public applyOriginShift(delta: THREE.Vector3): void {
     this.camera.position.sub(delta)
     if (this.hasAnchorPos) this.prevAnchorPos.sub(delta)

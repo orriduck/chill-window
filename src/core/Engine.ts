@@ -4,6 +4,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
+import { AssetRegistry } from './Assets'
 import { Atmosphere } from '../atmosphere/Atmosphere'
 import { WorldSpline } from '../world/WorldSpline'
 import { WorldStreamer } from '../world/WorldStreamer'
@@ -54,6 +55,8 @@ export interface VisualDiagnostics {
   focusActive: boolean
   timeOfDay: number
   weather: WeatherPreset
+  loadedModelsCount: number
+  blenderAssetsActive: boolean
 }
 
 export interface ChillWindowEngineHandle {
@@ -70,6 +73,7 @@ export interface ChillWindowEngineHandle {
   jumpToStationDwell: (stationIndex?: number) => void
   jumpToBiome: (biomeId: BiomeId, viaduct?: boolean) => void
   jumpToS: (targetS: number) => void
+  focusLocomotiveCloseup: () => void
   captureFrame: () => string | null
 }
 
@@ -86,6 +90,7 @@ export class Engine {
   private atmosphere!: Atmosphere
   private spline!: WorldSpline
   private worldStreamer!: WorldStreamer
+  private assets!: AssetRegistry
   private consist!: TrainConsist
   private stationMotion!: StationMotion
   private stationManager!: StationManager
@@ -173,8 +178,19 @@ export class Engine {
     this.stationManager = new StationManager(this.spline)
     this.scene.add(this.stationManager.group)
 
+    store.setLoadingStatus('Loading sculpted Blender train & cabin GLBs…')
+    this.assets = new AssetRegistry()
+    await this.assets.loadWave1((loaded, total) => {
+      store.setLoadingStatus(`Loading sculpted 3D assets (${loaded}/${total})…`)
+    })
+    if (this.disposed) {
+      this.assets.dispose()
+      this.renderer.dispose()
+      return
+    }
+
     store.setLoadingStatus('Assembling 4-car scenic express & interiors…')
-    this.consist = new TrainConsist()
+    this.consist = new TrainConsist(this.assets)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
 
@@ -823,7 +839,9 @@ export class Engine {
           enabledProps: [...s.enabledProps],
           focusActive: s.focusJourney.active,
           timeOfDay: s.timeOfDay,
-          weather: s.weather
+          weather: s.weather,
+          loadedModelsCount: this.assets.getStats().loadedCount,
+          blenderAssetsActive: this.consist.isUsingBlenderAssets()
         }
       },
       setCameraMode: (mode: CameraMode, immediate = true) => {
@@ -1003,6 +1021,38 @@ export class Engine {
         this.syncAfterJump(true)
         this.renderFrame()
       },
+      focusLocomotiveCloseup: () => {
+        useTrainStore.getState().setCameraMode('exterior')
+        const s = useTrainStore.getState()
+        const snap = this.stationMotion.getSnapshot()
+        this.consist.update(this.spline, snap.s, {
+          dt: 0,
+          elapsed: this.elapsed,
+          speedMs: snap.speedMs,
+          accelerationMs2: snap.accelerationMs2,
+          daylightFactor: this.atmosphere.daylightFactor,
+          weather: s.weather,
+          skyHorizon: this.atmosphere.skyHorizonColor,
+          cameraMode: 'exterior',
+          cameraWorldPos: this.cameraRig.camera.position,
+          activeCarriage: s.activeCarriage,
+          cabinLampsOn: s.cabinLampsOn,
+          stoveLit: s.stoveLit,
+          curtainsClosed: s.curtainsClosed,
+          enabledProps: new Set(s.enabledProps),
+          radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+        })
+        const lp = this.consist.getLocomotiveWorldPose()
+        // Crisp 3/4 hero exterior close-up framing prow, recessed windshield, headlamps, V-snowplow, bogies & pantograph!
+        const target = lp.prowPos.clone().lerp(lp.centerPos, 0.35).add(new THREE.Vector3(0, 0.35, 0))
+        const eye = lp.prowPos
+          .clone()
+          .addScaledVector(lp.left, 8.8)
+          .addScaledVector(lp.forward, 8.2)
+          .add(new THREE.Vector3(0, 1.55, 0))
+        this.cameraRig.setDirectLookAt(eye, target, 40)
+        this.renderFrame()
+      },
       captureFrame: () => {
         this.renderFrame()
         try {
@@ -1024,6 +1074,7 @@ export class Engine {
     this.cabinInteraction?.dispose()
     this.cameraRig?.dispose()
     this.consist?.dispose()
+    this.assets?.dispose()
     this.worldStreamer?.dispose()
     this.stationManager?.dispose()
     this.atmosphere?.dispose()

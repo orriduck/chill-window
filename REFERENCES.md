@@ -44,4 +44,5 @@
 | 来源 | 借鉴内容 | 关联实现 |
 | --- | --- | --- |
 | Overland (Phase 15–21 本地参考工程) | WebGPU/TSL `RenderPipeline`（4× MSAA + 半分辨率 soft-knee Bloom + 后色调映射 FXAA 降级梯）、WGSL 安全三层级联阴影与光空间 texel 对齐、4 预设 PMREM IBL 混合、解析高度雾 + 360° 远山剪影、动态剖面材质不透明契约与零底盘漏光室内布光、Nordic Editorial 无框排版 HUD。 | `src/core/Engine.ts`、`src/atmosphere/`、`src/train/`、`src/camera/CameraRig.ts`、`src/styles/`、`src/ui/` |
+| Overland Asset Studio (`tools/asset-studio/` 与 `src/core/Assets.ts`) | Blender 5.3.0 `bpy`/`bmesh` glTF `+Y` 坐标系无损转换与 `shade_smooth_by_angle` 建模管线、`@gltf-transform` `dedup` + `prune(keepLeaves)` + `meshopt` 压缩、`cwebp` 纹理编码，以及运行时 `GLTFLoader` + `MeshoptDecoder` + `dequantizeLoadedScene()` 与命名剖面/动画节点保留。 | `tools/asset-studio/`、`src/core/Assets.ts`、`src/train/CarriageBuilder.ts`、`src/train/cabinProps.ts`、`public/models/` |
 | Chill Window Runtime (`app/src/engine/audio.ts`) | 纯原生 Web Audio API 电动列车牵引/再生制动逆变器、轮轨滚动噪声、轨道接头节奏与双音到发站提示音模型，并扩展车厢低通声学滤波与气象风雪声层。 | `src/audio/Soundscape.ts` |
