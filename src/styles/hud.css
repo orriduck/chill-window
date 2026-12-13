@@ -438,6 +438,174 @@
   pointer-events: none;
 }
 
+.focus-whisper {
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--accent-amber-line);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-eyebrow);
+  color: var(--accent-amber-bright);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--float-shadow);
+}
+
+/* Sound & Radio Frosted Drawer */
+.sound-drawer {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: 304px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 28;
+}
+
+.radio-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radio-channel-btn {
+  border: none;
+  border-bottom: 1px solid var(--hairline-subtle);
+  background: transparent;
+  padding: 6px 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-secondary);
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.radio-channel-btn:last-child {
+  border-bottom: none;
+}
+
+.radio-channel-btn:hover {
+  color: var(--ink-primary);
+}
+
+.radio-channel-btn.active {
+  color: var(--accent-amber-bright);
+  border-bottom-color: var(--accent-amber-line);
+}
+
+.radio-channel-name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.radio-channel-tag {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.props-row {
+  gap: 8px 14px;
+}
+
+/* Minimal Nordic Route Atlas Modal */
+.atlas-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: auto;
+  background: rgba(10, 14, 18, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.atlas-modal {
+  width: min(740px, 94vw);
+  padding: 24px 28px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.atlas-body {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.atlas-map-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.atlas-node {
+  cursor: pointer;
+}
+
+.atlas-station-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.atlas-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.atlas-row:last-child {
+  border-bottom: none;
+}
+
+.atlas-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atlas-row-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--ink-primary);
+}
+
+.atlas-row.active .atlas-row-name {
+  color: var(--accent-amber-bright);
+}
+
+.atlas-row-sub {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.atlas-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 780px) {
   .hud-shell {
     padding: 18px 20px;
@@ -450,5 +618,8 @@
   .bottom-right-wrap {
     justify-self: start;
     align-items: flex-start;
+  }
+  .atlas-body {
+    grid-template-columns: 1fr;
   }
 }

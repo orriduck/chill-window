@@ -257,7 +257,7 @@ export class DistantVista {
 
     const elevNorm = worldY.div(float(Math.max(100, spec.peakHeight * 0.68))).clamp(0.0, 1.0)
     const macroNoise = tslFbm3(positionWorld.xz.mul(0.0014))
-    const slopeRock = smoothstep(float(0.88), float(0.54), normalWorld.y)
+    const slopeRock = float(1.0).sub(smoothstep(float(0.54), float(0.88), normalWorld.y))
 
     const forestCol = color(spec.forestColorHex)
     const rockCol = color(spec.rockColorHex)

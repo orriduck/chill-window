@@ -13,6 +13,8 @@ import {
   type BuiltCarriage
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
+import type { CabinPropId, CabinThemeId } from './cabinThemes'
+import { updateCabinPropsAnimation } from './cabinProps'
 
 export interface ConsistVisualOptions {
   dt: number
@@ -28,6 +30,8 @@ export interface ConsistVisualOptions {
   cabinLampsOn: boolean
   stoveLit: boolean
   curtainsClosed: boolean
+  enabledProps?: ReadonlySet<CabinPropId>
+  radioPlaying?: boolean
 }
 
 export class TrainConsist {
@@ -46,6 +50,8 @@ export class TrainConsist {
   private wheelAngle = 0
   private curtainProgress = 0
   private brakePitchRad = 0
+  private teaSteamTimer = 0
+  private activeTheme: CabinThemeId = 'orient-walnut'
 
   // Scratch vectors/matrices for zero-GC articulation
   private readonly tmpFront = new THREE.Vector3()
@@ -74,6 +80,22 @@ export class TrainConsist {
     for (const car of this.carriages) {
       this.group.add(car.root)
     }
+  }
+
+  public applyCabinTheme(theme: CabinThemeId): void {
+    if (this.activeTheme === theme) return
+    this.activeTheme = theme
+    this.palette.applyCabinTheme(theme)
+  }
+
+  public getCabinTheme(): CabinThemeId {
+    return this.activeTheme
+  }
+
+  /** Trigger a fresh rising steam puff ritual from the tea/coffee service */
+  public triggerTeaSteamRitual(): void {
+    this.teaSteamTimer = 6.5
+    this.palette.shared.uSteamBoost.value = 1.0
   }
 
   public getCarriageById(id: CarriageId): BuiltCarriage {
@@ -181,16 +203,41 @@ export class TrainConsist {
       Math.min(1, dt * 5.0)
     )
 
-    // Window frost/condensation driven by cold snow/rain weather & warmed away slightly by parlor stove
+    // Tea/coffee service steam puff decay
+    if (this.teaSteamTimer > 0) {
+      this.teaSteamTimer = Math.max(0, this.teaSteamTimer - dt)
+    }
+    const steamTarget = this.teaSteamTimer > 0 ? Math.min(1, this.teaSteamTimer / 1.5) : 0
+    this.palette.shared.uSteamBoost.value = THREE.MathUtils.lerp(
+      this.palette.shared.uSteamBoost.value,
+      steamTarget,
+      dt > 0 ? Math.min(1, dt * 4.5) : 1
+    )
+
+    // Update curated cozy cabin props with spring-pop scale animation
+    if (opts.enabledProps) {
+      for (const car of this.carriages) {
+        if (car.mountedProps.length > 0) {
+          updateCabinPropsAnimation(
+            car.mountedProps,
+            opts.enabledProps,
+            dt,
+            Boolean(opts.radioPlaying)
+          )
+        }
+      }
+    }
+
+    // Window frost/condensation driven by cold snow/rain weather & warmed away cleanly by parlor stove!
     const weatherFrost =
       opts.weather === 'snow'
-        ? 0.62
+        ? 0.64
         : opts.weather === 'rain'
-          ? 0.44
+          ? 0.46
           : opts.weather === 'mist'
             ? 0.36
             : 0.16
-    const stoveDefrost = opts.stoveLit ? 0.14 : 0.0
+    const stoveDefrost = opts.stoveLit ? 0.24 : 0.0
     this.palette.shared.uFrostAmount.value = THREE.MathUtils.lerp(
       this.palette.shared.uFrostAmount.value,
       Math.max(0.08, weatherFrost - stoveDefrost),

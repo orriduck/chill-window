@@ -22,12 +22,18 @@ describe('Nordic Editorial UI & Audio hygiene invariants', () => {
     }
   })
 
-  it('boots strictly muted with all drawers closed and lean UI component files (<= 800 lines)', () => {
+  it('boots strictly muted with all drawers closed, Focus off, and lean UI component files (<= 800 lines)', () => {
     expect(INITIAL_TRAIN_STATE.audioMuted).toBe(true)
     expect(INITIAL_TRAIN_STATE.activeDrawer).toBe('none')
     expect(INITIAL_TRAIN_STATE.cameraMode).toBe('window')
+    expect(INITIAL_TRAIN_STATE.focusJourney.active).toBe(false)
 
-    for (const rel of ['src/ui/App.tsx', 'src/ui/NordicDrawers.tsx', 'src/ui/nordicFormat.ts']) {
+    for (const rel of [
+      'src/ui/App.tsx',
+      'src/ui/NordicDrawers.tsx',
+      'src/ui/RouteAtlasModal.tsx',
+      'src/ui/nordicFormat.ts'
+    ]) {
       const lines = readFileSync(resolve(ROOT, rel), 'utf8').split('\n').length
       expect(lines).toBeLessThanOrEqual(800)
     }

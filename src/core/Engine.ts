@@ -11,10 +11,14 @@ import { TrainConsist } from '../train/TrainConsist'
 import { StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
-import { Soundscape } from '../audio/Soundscape'
+import { Soundscape, type RadioChannelId } from '../audio/Soundscape'
+import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInteraction'
+import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
+import { stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
 import {
   useTrainStore,
+  type ActiveDrawer,
   type BiomeId,
   type CameraMode,
   type CarriageId,
@@ -44,6 +48,10 @@ export interface VisualDiagnostics {
   originShiftCount: number
   cutaway: ReturnType<TrainConsist['getCutawayDiagnostics']>
   audioMuted: boolean
+  radioChannel: RadioChannelId
+  cabinTheme: CabinThemeId
+  enabledProps: CabinPropId[]
+  focusActive: boolean
   timeOfDay: number
   weather: WeatherPreset
 }
@@ -55,9 +63,13 @@ export interface ChillWindowEngineHandle {
   setTimeOfDay: (hour: number) => void
   setWeather: (weather: WeatherPreset) => void
   setCabinState: (patch: { lamps?: boolean; stove?: boolean; curtains?: boolean }) => void
+  setCabinTheme: (theme: CabinThemeId) => void
+  setEnabledProps: (props: CabinPropId[]) => void
+  setActiveDrawer: (drawer: ActiveDrawer) => void
   jumpToStationApproach: (stationIndex?: number) => void
   jumpToStationDwell: (stationIndex?: number) => void
   jumpToBiome: (biomeId: BiomeId, viaduct?: boolean) => void
+  jumpToS: (targetS: number) => void
   captureFrame: () => string | null
 }
 
@@ -78,6 +90,7 @@ export class Engine {
   private stationMotion!: StationMotion
   private stationManager!: StationManager
   private cameraRig!: CameraRig
+  private cabinInteraction: CabinInteraction | null = null
   private soundscape = new Soundscape()
 
   private renderPipeline: THREE.RenderPipeline | null = null
@@ -92,6 +105,7 @@ export class Engine {
   private lastFrameMs = 0
   private elapsed = 0
   private telemetryTimer = 0
+  private focusSyncAcc = 0
   private lastBiomeId: BiomeId = 'nordic-alpine'
   private disposed = false
 
@@ -161,6 +175,7 @@ export class Engine {
 
     store.setLoadingStatus('Assembling 4-car scenic express & interiors…')
     this.consist = new TrainConsist()
+    this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
 
     this.cameraRig = new CameraRig(
@@ -169,6 +184,17 @@ export class Engine {
       { signal: this.abortController.signal }
     )
     this.atmosphere.setShadowCamera(this.cameraRig.camera)
+
+    this.cabinInteraction = new CabinInteraction(
+      this.canvas,
+      this.cameraRig.camera,
+      this.consist.group,
+      {
+        getCameraMode: () => useTrainStore.getState().cameraMode,
+        onInteract: (kind) => this.handleCabinInteraction(kind)
+      },
+      { signal: this.abortController.signal }
+    )
 
     // Initial synchronous world & train placement before PMREM bake + shader warmup
     const snap = this.stationMotion.getSnapshot()
@@ -215,7 +241,9 @@ export class Engine {
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
-      curtainsClosed: store.curtainsClosed
+      curtainsClosed: store.curtainsClosed,
+      enabledProps: new Set(store.enabledProps),
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
 
     this.cameraRig.setMode(
@@ -227,6 +255,20 @@ export class Engine {
       snap.s,
       true
     )
+
+    // Re-sync pole anti-occlusion with snapped initial camera pose
+    const initPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    this.worldStreamer.update(snap.s, 0, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos,
+      cameraMode: store.cameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      carriagePos: initPose.cabinCenter
+    })
 
     store.setLoadingStatus('Compiling WebGPU/TSL shaders…')
     this.setupPostProcessing()
@@ -352,7 +394,9 @@ export class Engine {
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
-      curtainsClosed: store.curtainsClosed
+      curtainsClosed: store.curtainsClosed,
+      enabledProps: new Set(store.enabledProps),
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
 
     this.cameraRig.setMode(
@@ -365,7 +409,7 @@ export class Engine {
       immediateCamera
     )
 
-    // Re-sync cutaway once after camera snaps so cabin cutaway immediately opens the camera-facing side!
+    // Re-sync cutaway & catenary pole occlusion once after camera snaps!
     this.consist.update(this.spline, snap.s, {
       dt: 0,
       elapsed: this.elapsed,
@@ -379,10 +423,44 @@ export class Engine {
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
-      curtainsClosed: store.curtainsClosed
+      curtainsClosed: store.curtainsClosed,
+      enabledProps: new Set(store.enabledProps),
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+    })
+    const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos,
+      cameraMode: store.cameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      carriagePos: jumpedPose.cabinCenter
     })
 
     this.syncTelemetryToStore()
+  }
+
+  private handleCabinInteraction(kind: InteractiveCabinKind): void {
+    const s = useTrainStore.getState()
+    if (kind === 'lamp') {
+      const next = !s.cabinLampsOn
+      s.setCabinLampsOn(next)
+      s.showToast(next ? 'Cabin lamps glowing' : 'Cabin lamps dimmed')
+    } else if (kind === 'stove') {
+      const next = !s.stoveLit
+      s.setStoveLit(next)
+      s.showToast(next ? 'Parlor stove lit — melting window frost' : 'Parlor stove banked')
+    } else if (kind === 'curtain') {
+      const next = !s.curtainsClosed
+      s.setCurtainsClosed(next)
+      s.showToast(next ? 'Linen curtains drawn' : 'Linen curtains opened')
+    } else if (kind === 'tea') {
+      this.consist.triggerTeaSteamRitual()
+      s.showToast('Fresh tea poured')
+    }
   }
 
   private registerStoreActionsAndSubscriptions(): void {
@@ -422,6 +500,13 @@ export class Engine {
         useTrainStore.getState().showToast(`Entering ${b.name}`)
         useTrainStore.getState().illuminatePlace(5500)
       },
+      jumpToStation: (stationIndex: number) => {
+        const st = this.stationMotion.jumpToStationDwell(stationIndex)
+        this.syncAfterJump(true)
+        useTrainStore.getState().setCameraMode('platform')
+        useTrainStore.getState().showToast(`Arrived at ${st.name}`)
+        useTrainStore.getState().illuminatePlace(5500)
+      },
       resetCamera: () => {
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
@@ -438,13 +523,22 @@ export class Engine {
         const s = useTrainStore.getState()
         if (s.audioMuted) {
           s.setAudioMuted(false)
-          void this.soundscape.unlockAndUnmute(s.masterVolume).then((ok) => {
+          this.soundscape.setRadioChannel(s.radioChannel)
+          void this.soundscape.unlockAndUnmute(s.railsVolume, s.radioVolume).then((ok) => {
             useTrainStore.getState().setAudioUnlocked(ok)
             if (ok) this.soundscape.playStationChime('arrival')
           })
         } else {
           s.setAudioMuted(true)
           this.soundscape.setMuted(true)
+        }
+      },
+      setRadioChannel: (channel: RadioChannelId) => {
+        const s = useTrainStore.getState()
+        s.setRadioChannel(channel)
+        this.soundscape.setRadioChannel(channel)
+        if (s.audioMuted && channel !== 'rails-only') {
+          s.actions.toggleAudio?.()
         }
       }
     })
@@ -467,8 +561,17 @@ export class Engine {
       if (state.renderQuality !== prev.renderQuality) {
         this.applyDisplayResolution()
       }
-      if (state.masterVolume !== prev.masterVolume) {
-        this.soundscape.setMasterVolume(state.masterVolume)
+      if (state.cabinTheme !== prev.cabinTheme) {
+        this.consist.applyCabinTheme(state.cabinTheme)
+      }
+      if (state.railsVolume !== prev.railsVolume) {
+        this.soundscape.setRailsVolume(state.railsVolume)
+      }
+      if (state.radioVolume !== prev.radioVolume) {
+        this.soundscape.setRadioVolume(state.radioVolume)
+      }
+      if (state.radioChannel !== prev.radioChannel) {
+        this.soundscape.setRadioChannel(state.radioChannel)
       }
     })
   }
@@ -539,6 +642,35 @@ export class Engine {
       store.setTimeOfDay(store.timeOfDay + dt * 0.04)
     }
 
+    // Optional Focus Journey timer coordination (gently brings train to station near completion)
+    if (store.focusJourney.active) {
+      const { next: nextFocus, events: focusEv } = stepFocusJourney(store.focusJourney, dt)
+      this.focusSyncAcc += dt
+      const secChanged =
+        Math.ceil(nextFocus.remainingSec) !== Math.ceil(store.focusJourney.remainingSec)
+      if (
+        secChanged ||
+        focusEv.triggerStationApproach ||
+        focusEv.completed ||
+        this.focusSyncAcc >= 0.5
+      ) {
+        this.focusSyncAcc = 0
+        store.setFocusJourney(nextFocus)
+      }
+      if (focusEv.triggerStationApproach) {
+        const curSnap = this.stationMotion.getSnapshot()
+        if (curSnap.phase === 'cruising' && curSnap.distanceToNextStationM > 260) {
+          const st = this.stationMotion.jumpToStationApproach()
+          this.syncAfterJump(true)
+          store.showToast(`Focus ending — approaching ${st.name}`)
+        }
+      }
+      if (focusEv.completed) {
+        this.soundscape.playStationChime('arrival')
+        store.showToast('Focus journey complete — welcome to the station')
+      }
+    }
+
     // 1. Advance live station stop-start kinematics
     const events = this.stationMotion.step(dt)
     if (events.approachingStation) {
@@ -585,24 +717,7 @@ export class Engine {
       this.bloomNode.strength.value = this.atmosphere.bloomStrength
     }
 
-    // 4. Stream infinite curved world chunks & living stations
-    this.worldStreamer.update(snap.s, this.elapsed, {
-      sunDir: this.atmosphere.sunDirection,
-      skyHorizon: this.atmosphere.skyHorizonColor,
-      skyZenith: this.atmosphere.skyZenithColor,
-      sunColor: this.atmosphere.sunLightColor,
-      daylightFactor: this.atmosphere.daylightFactor,
-      focusPos: focusSmp.pos
-    })
-    this.stationManager.update(
-      snap.s,
-      this.elapsed,
-      this.atmosphere.daylightFactor,
-      snap.phase,
-      snap.nextStation.index
-    )
-
-    // 5. Update 4-car articulated consist, bogies, cutaway & lighting
+    // 4. Update 4-car articulated consist, bogies, cutaway, props & lighting
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -616,10 +731,12 @@ export class Engine {
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
-      curtainsClosed: store.curtainsClosed
+      curtainsClosed: store.curtainsClosed,
+      enabledProps: new Set(store.enabledProps),
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
 
-    // 6. Update 4-view CameraRig
+    // 5. Update 4-view CameraRig
     this.cameraRig.update(
       dt,
       this.elapsed,
@@ -630,13 +747,35 @@ export class Engine {
       snap.s
     )
 
-    // 7. Update pure native Web Audio soundscape (including tunnel acoustics!)
+    // 6. Stream infinite curved world chunks, cutaway pole occlusion & living stations
+    const activeCarPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      focusPos: focusSmp.pos,
+      cameraMode: store.cameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      carriagePos: activeCarPose.cabinCenter
+    })
+    this.stationManager.update(
+      snap.s,
+      this.elapsed,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index
+    )
+
+    // 7. Update pure native Web Audio soundscape & generative cabin radio
     this.soundscape.update({
       speedRatio: Math.min(1, snap.speedMs / (130 / 3.6)),
       acceleration: snap.accelerationMs2,
       weather: store.weather,
       cameraMode: store.cameraMode,
-      tunnelFactor: focusSmp.tunnelFactor
+      tunnelFactor: focusSmp.tunnelFactor,
+      stoveLit: store.stoveLit
     })
 
     // 8. Throttled HUD telemetry sync (~6 Hz)
@@ -679,6 +818,10 @@ export class Engine {
           originShiftCount: this.spline.originShiftCount,
           cutaway: this.consist.getCutawayDiagnostics(s.activeCarriage),
           audioMuted: s.audioMuted,
+          radioChannel: s.radioChannel,
+          cabinTheme: s.cabinTheme,
+          enabledProps: [...s.enabledProps],
+          focusActive: s.focusJourney.active,
           timeOfDay: s.timeOfDay,
           weather: s.weather
         }
@@ -695,7 +838,7 @@ export class Engine {
           this.stationMotion.s,
           immediate
         )
-        // Settle cutaway instantly when switching immediately (useful for visual inspection)
+        // Settle cutaway & pole anti-occlusion instantly when switching immediately
         if (immediate) {
           this.consist.update(this.spline, this.stationMotion.s, {
             dt: 0,
@@ -710,7 +853,22 @@ export class Engine {
             activeCarriage: s.activeCarriage,
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
-            curtainsClosed: s.curtainsClosed
+            curtainsClosed: s.curtainsClosed,
+            enabledProps: new Set(s.enabledProps),
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+          })
+          const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage)
+          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          this.worldStreamer.update(this.stationMotion.s, this.elapsed, {
+            sunDir: this.atmosphere.sunDirection,
+            skyHorizon: this.atmosphere.skyHorizonColor,
+            skyZenith: this.atmosphere.skyZenithColor,
+            sunColor: this.atmosphere.sunLightColor,
+            daylightFactor: this.atmosphere.daylightFactor,
+            focusPos: smp.pos,
+            cameraMode: mode,
+            cameraPos: this.cameraRig.camera.position,
+            carriagePos: pose.cabinCenter
           })
           this.renderFrame()
         }
@@ -761,7 +919,9 @@ export class Engine {
             activeCarriage: s.activeCarriage,
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
-            curtainsClosed: s.curtainsClosed
+            curtainsClosed: s.curtainsClosed,
+            enabledProps: new Set(s.enabledProps),
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
           })
         }
         this.renderFrame()
@@ -787,18 +947,58 @@ export class Engine {
         if (typeof patch.stove === 'boolean') s.setStoveLit(patch.stove)
         if (typeof patch.curtains === 'boolean') s.setCurtainsClosed(patch.curtains)
       },
+      setCabinTheme: (theme: CabinThemeId) => {
+        useTrainStore.getState().setCabinTheme(theme)
+        this.consist.applyCabinTheme(theme)
+        this.renderFrame()
+      },
+      setEnabledProps: (props: CabinPropId[]) => {
+        useTrainStore.getState().setEnabledProps(props)
+        const s = useTrainStore.getState()
+        for (let i = 0; i < 12; i++) {
+          this.consist.update(this.spline, this.stationMotion.s, {
+            dt: 0.12,
+            elapsed: this.elapsed,
+            speedMs: this.stationMotion.speedMs,
+            accelerationMs2: this.stationMotion.accelerationMs2,
+            daylightFactor: this.atmosphere.daylightFactor,
+            weather: s.weather,
+            skyHorizon: this.atmosphere.skyHorizonColor,
+            cameraMode: s.cameraMode,
+            cameraWorldPos: this.cameraRig.camera.position,
+            activeCarriage: s.activeCarriage,
+            cabinLampsOn: s.cabinLampsOn,
+            stoveLit: s.stoveLit,
+            curtainsClosed: s.curtainsClosed,
+            enabledProps: new Set(s.enabledProps),
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+          })
+        }
+        this.renderFrame()
+      },
+      setActiveDrawer: (drawer: ActiveDrawer) => {
+        useTrainStore.getState().setActiveDrawer(drawer)
+      },
       jumpToStationApproach: (stationIndex?: number) => {
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()
       },
       jumpToStationDwell: (stationIndex?: number) => {
+        useTrainStore.getState().showToast(null)
         this.stationMotion.jumpToStationDwell(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()
       },
       jumpToBiome: (biomeId: BiomeId, viaduct = false) => {
+        useTrainStore.getState().showToast(null)
         const targetS = getBiomeShowcaseS(biomeId, viaduct)
+        this.stationMotion.jumpToCruisingS(targetS)
+        this.syncAfterJump(true)
+        this.renderFrame()
+      },
+      jumpToS: (targetS: number) => {
+        useTrainStore.getState().showToast(null)
         this.stationMotion.jumpToCruisingS(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
@@ -821,6 +1021,7 @@ export class Engine {
     cancelAnimationFrame(this.rafId)
     this.unsubStore?.()
     this.abortController.abort()
+    this.cabinInteraction?.dispose()
     this.cameraRig?.dispose()
     this.consist?.dispose()
     this.worldStreamer?.dispose()

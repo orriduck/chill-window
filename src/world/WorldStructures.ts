@@ -94,7 +94,9 @@ export function createStructureMaterials(
     fog: false
   })
   const bUv = uv()
-  const bLenFade = smoothstep(float(0.0), float(0.75), bUv.y).mul(smoothstep(float(1.0), float(0.90), bUv.y))
+  const bLenFade = smoothstep(float(0.0), float(0.75), bUv.y).mul(
+    float(1.0).sub(smoothstep(float(0.90), float(1.0), bUv.y))
+  )
   const bNdotV = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
   const bEdgeFade = pow(bNdotV, float(2.2))
   beaconConeMat.colorNode = color('#ffe3a4')
@@ -479,7 +481,7 @@ export function buildLevelCrossing(
  * - Aurora Tundra: Hilltop Arctic Observatory Dome with warm glowing slit
  */
 export function buildBiomeLandmark(
-  kind: 'lighthouse' | 'boathouse' | 'farmhouse' | 'observatory',
+  kind: 'lighthouse' | 'boathouse' | 'farmhouse' | 'observatory' | 'lantern-hamlet',
   smp: SplineSample,
   lateralM: number,
   mats: StructureSharedMaterials
@@ -583,6 +585,51 @@ export function buildBiomeLandmark(
     slit.position.set(0, 8.9, 1.6)
     slit.rotation.x = 0.28
     g.add(base, drum, dome, slit)
+    return { group: g }
+  }
+
+  if (kind === 'lantern-hamlet') {
+    g.name = 'LanternHillsideHamlet'
+    const tiers: [number, number, number, number, number][] = [
+      [0, 0, 0, 1.05, 0.12],
+      [9.5, 2.2, -7.2, 0.92, -0.22],
+      [-8.2, 1.6, 8.4, 0.88, 0.28],
+      [15.8, 4.8, 5.2, 0.96, -0.14],
+      [-12.5, 4.2, -9.8, 0.84, 0.18]
+    ]
+    for (let i = 0; i < tiers.length; i++) {
+      const [dx, dy, dz, sc, rotY] = tiers[i]
+      const chalet = new THREE.Group()
+      chalet.position.set(dx, dy, dz)
+      chalet.rotation.y = rotY
+      chalet.scale.setScalar(sc)
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.2, 8.0), mats.stoneMat)
+      plinth.position.y = -1.6
+      const bodyMat = i % 2 === 0 ? mats.redPaintMat : mats.timberMat
+      const body = new THREE.Mesh(new THREE.BoxGeometry(6.0, 3.8, 7.6), bodyMat)
+      body.position.y = 2.1
+      body.castShadow = true
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.5, 2.9, 4), mats.snowCapMat)
+      roof.rotation.y = Math.PI / 4
+      roof.scale.set(0.96, 1.0, 1.28)
+      roof.position.y = 5.35
+      const winF = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.15, 7.72), mats.windowGlowMat)
+      winF.position.set(0, 2.2, 0)
+      const winS1 = new THREE.Mesh(new THREE.BoxGeometry(6.14, 1.15, 1.3), mats.windowGlowMat)
+      winS1.position.set(0, 2.2, -1.7)
+      const winS2 = new THREE.Mesh(new THREE.BoxGeometry(6.14, 1.15, 1.3), mats.windowGlowMat)
+      winS2.position.set(0, 2.2, 1.7)
+      chalet.add(plinth, body, roof, winF, winS1, winS2)
+      g.add(chalet)
+
+      // Warm hanging street lantern post along terraced lane
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6), mats.steelBridgeMat)
+      post.position.set(dx - 4.2, dy + 1.5, dz + 2.6)
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), mats.warmLampMat)
+      globe.position.set(dx - 4.2, dy + 3.25, dz + 2.6)
+      g.add(post, globe)
+    }
     return { group: g }
   }
 
