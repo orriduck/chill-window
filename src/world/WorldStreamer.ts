@@ -241,7 +241,7 @@ export class WorldStreamer {
 
     // Overland-Grade 3-Tier Forest LOD & Streaming Near-Field Ground Cover Ring
     this.forestLod = new ForestLodSystem(spline, this.assets)
-    this.groundCover = new GroundCoverRing(spline)
+    this.groundCover = new GroundCoverRing(spline, this.assets)
     this.group.add(this.forestLod.group, this.groundCover.group)
 
     // 1. Upgraded Stratified Granite & Forest-Duff PBR + TSL Multi-Biome Terrain Material
@@ -1182,7 +1182,7 @@ export class WorldStreamer {
     if (isBridge) {
       const bridge =
         midSample.bridgeVariant === 'cable-stayed'
-          ? buildCableStayedBridge(samples, this.structureMats)
+          ? buildCableStayedBridge(samples, this.structureMats, this.assets)
           : midSample.bridgeVariant === 'steel-truss'
             ? buildSteelTrussBridge(samples, this.structureMats)
             : this.buildViaductAssembly(samples)

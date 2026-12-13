@@ -26,59 +26,59 @@ export interface CabinThemeSpec {
 }
 
 export const CABIN_THEMES: Record<CabinThemeId, CabinThemeSpec> = {
-  'orient-walnut': {
-    id: 'orient-walnut',
-    label: 'Orient Walnut',
-    subtitle: 'Deep walnut, burgundy velvet & brushed brass',
-    woodDark: '#472a18',
-    woodLight: '#6e462c',
-    wainscot: '#5c3923',
-    floorDark: '#6b472b',
-    floorLight: '#8d6542',
-    upholsteryPrimary: '#9c4c38',
-    upholsterySecondary: '#2c4f44',
-    metalTrim: '#d1a65e',
-    rugDark: '#7b3429',
-    rugLight: '#b56c4c',
-    curtain: '#e8decb'
-  },
   'nordic-birch': {
     id: 'nordic-birch',
-    label: 'Nordic Birch',
-    subtitle: 'Pale Scandinavian birch, oat linen & smoked oak',
-    woodDark: '#b89f78',
-    woodLight: '#dfcba8',
-    wainscot: '#d4be98',
-    floorDark: '#8c7458',
-    floorLight: '#b49a79',
-    upholsteryPrimary: '#d8ceb9',
-    upholsterySecondary: '#8fa094',
-    metalTrim: '#d8be85',
-    rugDark: '#9d8c73',
-    rugLight: '#c8baa2',
-    curtain: '#f4efe6'
+    label: 'Nordic Oak',
+    subtitle: 'Pale Scandinavian oak, oat linen & fjord wool',
+    woodDark: '#ad8f6b',
+    woodLight: '#d8be98',
+    wainscot: '#cbb28c',
+    floorDark: '#856e52',
+    floorLight: '#ad9474',
+    upholsteryPrimary: '#4d5d66',
+    upholsterySecondary: '#6d7a72',
+    metalTrim: '#c9b288',
+    rugDark: '#5b636b',
+    rugLight: '#7b848c',
+    curtain: '#f2ece2'
+  },
+  'orient-walnut': {
+    id: 'orient-walnut',
+    label: 'Smoked Walnut',
+    subtitle: 'Smoked walnut, warm terracotta wool & champagne',
+    woodDark: '#4d3322',
+    woodLight: '#735038',
+    wainscot: '#61412c',
+    floorDark: '#694a32',
+    floorLight: '#8c6a4d',
+    upholsteryPrimary: '#9d533f',
+    upholsterySecondary: '#3b5950',
+    metalTrim: '#c8a872',
+    rugDark: '#6e3c32',
+    rugLight: '#9c6250',
+    curtain: '#ebe2d4'
   },
   'alpine-slate': {
     id: 'alpine-slate',
-    label: 'Alpine Slate',
-    subtitle: 'Smoked charcoal timber, cognac leather & copper',
-    woodDark: '#232830',
-    woodLight: '#3c434d',
-    wainscot: '#313740',
-    floorDark: '#3c342e',
-    floorLight: '#584c42',
-    upholsteryPrimary: '#9c5930',
-    upholsterySecondary: '#584132',
-    metalTrim: '#c77a52',
-    rugDark: '#223b32',
-    rugLight: '#3b5d50',
-    curtain: '#cfc6b8'
+    label: 'Charcoal Ash',
+    subtitle: 'Charcoal smoked ash, cognac wool & brushed alloy',
+    woodDark: '#262c34',
+    woodLight: '#404852',
+    wainscot: '#333a44',
+    floorDark: '#3f3832',
+    floorLight: '#5a5047',
+    upholsteryPrimary: '#985c36',
+    upholsterySecondary: '#544a42',
+    metalTrim: '#b4bcc4',
+    rugDark: '#2b393c',
+    rugLight: '#44575b',
+    curtain: '#dad3c7'
   }
 }
 
 export const CABIN_THEME_LIST: readonly CabinThemeSpec[] = [
-  CABIN_THEMES['orient-walnut'],
   CABIN_THEMES['nordic-birch'],
+  CABIN_THEMES['orient-walnut'],
   CABIN_THEMES['alpine-slate']
 ]
 
@@ -99,7 +99,7 @@ const STORAGE_KEY = 'chill-window:cabin-prefs:v1'
 export function loadPersistedCabinPrefs(storage?: Pick<Storage, 'getItem'> | null): PersistedCabinPrefs {
   const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
   const fallback: PersistedCabinPrefs = {
-    theme: 'orient-walnut',
+    theme: 'nordic-birch',
     enabledProps: [...DEFAULT_ENABLED_PROPS]
   }
   if (!store) return fallback
@@ -108,7 +108,7 @@ export function loadPersistedCabinPrefs(storage?: Pick<Storage, 'getItem'> | nul
     if (!raw) return fallback
     const parsed = JSON.parse(raw) as Partial<PersistedCabinPrefs>
     const theme: CabinThemeId =
-      parsed.theme && parsed.theme in CABIN_THEMES ? parsed.theme : 'orient-walnut'
+      parsed.theme && parsed.theme in CABIN_THEMES ? parsed.theme : 'nordic-birch'
     const validProps = new Set<CabinPropId>([
       'gramophone',
       'sketchbook',

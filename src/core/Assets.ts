@@ -503,6 +503,7 @@ export type ModelKey =
   | 'armchair'
   | 'lounge-table'
   | 'parlor-stove'
+  | 'sleeper-berth'
   | 'table-lamp'
   | 'tea-service'
   | 'cafe-counter'
@@ -516,6 +517,14 @@ export type ModelKey =
   | 'prop-blanket'
   | 'station-house'
   | 'station-canopy-bay'
+  | 'station-european-stone'
+  | 'canopy-european-arch'
+  | 'station-metro-terminal'
+  | 'canopy-metro-modern'
+  | 'station-eastasian-modern'
+  | 'canopy-eastasian'
+  | 'station-arctic-modern'
+  | 'canopy-arctic-modern'
   | 'station-bench'
   | 'luggage-cart'
   | 'passenger-a'
@@ -523,6 +532,9 @@ export type ModelKey =
   | 'passenger-c'
   | 'chalet-a'
   | 'chalet-b'
+  | 'city-block-a'
+  | 'city-block-b'
+  | 'city-block-c'
   | 'boathouse'
   | 'lighthouse'
   | 'observatory'
@@ -531,11 +543,14 @@ export type ModelKey =
   | 'boulder-crag-a'
   | 'boulder-crag-b'
   | 'nordic-car'
+  | 'marsh-reeds'
+  | 'cable-stayed-pylon'
   | 'tree-nordic-spruce'
   | 'tree-scots-pine'
   | 'tree-autumn-maple'
   | 'tree-silver-birch'
   | 'tree-tundra-pine'
+  | 'tree-riparian-willow'
 
 export interface AssetManifestEntry {
   url: string
@@ -545,23 +560,24 @@ export interface AssetManifestEntry {
 }
 
 export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
-  // Wave 1: Hero Sculpted 4-Car Train
+  // Wave 1: Hero Contemporary Modern Nordic 4-Car Train
   locomotive: { url: '/models/train/locomotive.glb', wave: 1, category: 'train' },
   'coach-lounge': { url: '/models/train/coach-lounge.glb', wave: 1, category: 'train' },
   'coach-cafe': { url: '/models/train/coach-cafe.glb', wave: 1, category: 'train' },
   'coach-tail': { url: '/models/train/coach-tail.glb', wave: 1, category: 'train' },
 
-  // Wave 1: Sculpted Cabin Furniture & Fittings
+  // Wave 1: Contemporary Nordic Cabin Furniture, Sleeper Berth & Fittings
   armchair: { url: '/models/interior/armchair.glb', wave: 1, category: 'interior' },
   'lounge-table': { url: '/models/interior/lounge-table.glb', wave: 1, category: 'interior' },
   'parlor-stove': { url: '/models/interior/parlor-stove.glb', wave: 1, category: 'interior' },
+  'sleeper-berth': { url: '/models/interior/sleeper-berth.glb', wave: 1, category: 'interior' },
   'table-lamp': { url: '/models/interior/table-lamp.glb', wave: 1, category: 'interior' },
   'tea-service': { url: '/models/interior/tea-service.glb', wave: 1, category: 'interior' },
   'cafe-counter': { url: '/models/interior/cafe-counter.glb', wave: 1, category: 'interior' },
   'cafe-stool': { url: '/models/interior/cafe-stool.glb', wave: 1, category: 'interior' },
   'curtain-panel': { url: '/models/interior/curtain-panel.glb', wave: 1, category: 'interior' },
 
-  // Wave 1: 6 Curated Sculpted Cozy Props
+  // Wave 1: 6 Curated Modern Cozy Props
   'prop-gramophone': { url: '/models/interior/prop-gramophone.glb', wave: 1, category: 'prop' },
   'prop-sketchbook': { url: '/models/interior/prop-sketchbook.glb', wave: 1, category: 'prop' },
   'prop-lantern': { url: '/models/interior/prop-lantern.glb', wave: 1, category: 'prop' },
@@ -569,18 +585,29 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'prop-spyglass': { url: '/models/interior/prop-spyglass.glb', wave: 1, category: 'prop' },
   'prop-blanket': { url: '/models/interior/prop-blanket.glb', wave: 1, category: 'prop' },
 
-  // Wave 2: Sculpted Stations, Platform Props & Editorial Nordic Travelers
+  // Wave 2: 5 Distinct Contemporary Regional Station Styles, Platform Props & Travelers
   'station-house': { url: '/models/stations/station-house.glb', wave: 2, category: 'station' },
   'station-canopy-bay': { url: '/models/stations/station-canopy-bay.glb', wave: 2, category: 'station' },
+  'station-european-stone': { url: '/models/stations/station-european-stone.glb', wave: 2, category: 'station' },
+  'canopy-european-arch': { url: '/models/stations/canopy-european-arch.glb', wave: 2, category: 'station' },
+  'station-metro-terminal': { url: '/models/stations/station-metro-terminal.glb', wave: 2, category: 'station' },
+  'canopy-metro-modern': { url: '/models/stations/canopy-metro-modern.glb', wave: 2, category: 'station' },
+  'station-eastasian-modern': { url: '/models/stations/station-eastasian-modern.glb', wave: 2, category: 'station' },
+  'canopy-eastasian': { url: '/models/stations/canopy-eastasian.glb', wave: 2, category: 'station' },
+  'station-arctic-modern': { url: '/models/stations/station-arctic-modern.glb', wave: 2, category: 'station' },
+  'canopy-arctic-modern': { url: '/models/stations/canopy-arctic-modern.glb', wave: 2, category: 'station' },
   'station-bench': { url: '/models/stations/station-bench.glb', wave: 2, category: 'station' },
   'luggage-cart': { url: '/models/stations/luggage-cart.glb', wave: 2, category: 'station' },
   'passenger-a': { url: '/models/stations/passenger-a.glb', wave: 2, category: 'station' },
   'passenger-b': { url: '/models/stations/passenger-b.glb', wave: 2, category: 'station' },
   'passenger-c': { url: '/models/stations/passenger-c.glb', wave: 2, category: 'station' },
 
-  // Wave 2: Regional Villages, Landmarks, Railway Structures & Granite Crags
+  // Wave 2: Urban Approaches, Villages, Landmarks, Marsh Botanicals & Cable-Stayed Bridge Pylon
   'chalet-a': { url: '/models/world/chalet-a.glb', wave: 2, category: 'world' },
   'chalet-b': { url: '/models/world/chalet-b.glb', wave: 2, category: 'world' },
+  'city-block-a': { url: '/models/world/city-block-a.glb', wave: 2, category: 'world' },
+  'city-block-b': { url: '/models/world/city-block-b.glb', wave: 2, category: 'world' },
+  'city-block-c': { url: '/models/world/city-block-c.glb', wave: 2, category: 'world' },
   boathouse: { url: '/models/world/boathouse.glb', wave: 2, category: 'world' },
   lighthouse: { url: '/models/world/lighthouse.glb', wave: 2, category: 'world' },
   observatory: { url: '/models/world/observatory.glb', wave: 2, category: 'world' },
@@ -589,13 +616,16 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'boulder-crag-a': { url: '/models/world/boulder-crag-a.glb', wave: 2, category: 'world' },
   'boulder-crag-b': { url: '/models/world/boulder-crag-b.glb', wave: 2, category: 'world' },
   'nordic-car': { url: '/models/world/nordic-car.glb', wave: 2, category: 'world' },
+  'marsh-reeds': { url: '/models/world/marsh-reeds.glb', wave: 2, category: 'world' },
+  'cable-stayed-pylon': { url: '/models/world/cable-stayed-pylon.glb', wave: 2, category: 'world' },
 
-  // Wave 2: 5 Offline-Baked Multi-Species 2-Mesh Tree GLBs
+  // Wave 2: 6 Offline-Baked Multi-Species 2-Mesh Tree GLBs (including Riparian Willow)
   'tree-nordic-spruce': { url: '/models/trees/nordic-spruce.glb', wave: 2, category: 'tree' },
   'tree-scots-pine': { url: '/models/trees/scots-pine.glb', wave: 2, category: 'tree' },
   'tree-autumn-maple': { url: '/models/trees/autumn-maple.glb', wave: 2, category: 'tree' },
   'tree-silver-birch': { url: '/models/trees/silver-birch.glb', wave: 2, category: 'tree' },
-  'tree-tundra-pine': { url: '/models/trees/tundra-pine.glb', wave: 2, category: 'tree' }
+  'tree-tundra-pine': { url: '/models/trees/tundra-pine.glb', wave: 2, category: 'tree' },
+  'tree-riparian-willow': { url: '/models/trees/riparian-willow.glb', wave: 2, category: 'tree' }
 }
 
 export const ALL_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]

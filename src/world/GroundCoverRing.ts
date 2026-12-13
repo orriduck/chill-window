@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import {
+  attribute,
   cameraPosition,
   cameraViewMatrix,
   color,
@@ -18,6 +19,7 @@ import {
   vec3
 } from 'three/tsl'
 import { tslNoise2D } from '../core/tslNoise'
+import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { STATION_SPACING_M } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
@@ -171,13 +173,15 @@ export function buildShrubClumpGeometry(): THREE.BufferGeometry {
 
 const MAX_GRASS_INSTANCES = 2600
 const MAX_SHRUB_INSTANCES = 640
+const MAX_REED_INSTANCES = 420
 const RING_STEP_M = 12
 
 /**
  * Overland-Grade Streaming Near-Field Ground Cover Ring (`GroundCoverRing`):
  * Populates lush alpine grass tufts, coastal heather, autumn ferns, frost-tipped snow sedge,
- * and trackside shrubbery within +/-68m longitudinal × +/-52m lateral of the moving train.
- * Strictly 2 draw calls total (`grassMesh` + `shrubMesh`), ZERO shadow casting, incremental updates!
+ * trackside shrubbery, AND sculpted Blender wetland marsh reeds & cattails (`marsh-reeds.glb`)
+ * within +/-68m longitudinal × +/-52m lateral of the moving train.
+ * Strictly 2 draw calls outside wetlands, +1 draw call inside marshes/river-forests, ZERO shadows!
  */
 export class GroundCoverRing {
   public readonly group = new THREE.Group()
@@ -185,10 +189,13 @@ export class GroundCoverRing {
   private readonly spline: WorldSpline
   private readonly grassGeom: THREE.BufferGeometry
   private readonly shrubGeom: THREE.BufferGeometry
+  private readonly reedGeom: THREE.BufferGeometry | null = null
   private readonly grassMat: THREE.MeshStandardNodeMaterial
   private readonly shrubMat: THREE.MeshStandardNodeMaterial
+  private readonly reedMat: THREE.MeshStandardNodeMaterial | null = null
   private readonly grassMesh: THREE.InstancedMesh
   private readonly shrubMesh: THREE.InstancedMesh
+  private readonly reedMesh: THREE.InstancedMesh | null = null
 
   private readonly uWindTime = uniform(0.0)
   private readonly uFocusPos = uniform(new THREE.Vector3())
@@ -200,7 +207,7 @@ export class GroundCoverRing {
   private lastRingStep = Number.NaN
   private activeCount = 0
 
-  constructor(spline: WorldSpline) {
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
     this.spline = spline
     this.group.name = 'GroundCoverRing'
 
@@ -225,6 +232,48 @@ export class GroundCoverRing {
     this.shrubMesh.receiveShadow = true
 
     this.group.add(this.grassMesh, this.shrubMesh)
+
+    // Optional single-draw-call sculpted Blender marsh reed & cattail cluster (`marsh-reeds.glb`)
+    if (assets && assets.hasModel('marsh-reeds')) {
+      const reedRoot = assets.cloneModel('marsh-reeds', { cloneMaterials: false })
+      consolidateUntexturedStaticMeshes(reedRoot)
+      mergeStaticMeshesByMaterial(reedRoot)
+      let extracted: THREE.BufferGeometry | null = null
+      reedRoot.traverse((obj) => {
+        if (!extracted && obj instanceof THREE.Mesh && obj.geometry) {
+          extracted = obj.geometry.clone()
+        }
+      })
+      if (extracted) {
+        this.reedGeom = extracted
+        const rMat = new THREE.MeshStandardNodeMaterial({
+          side: THREE.DoubleSide,
+          roughness: 0.82,
+          metalness: 0.0
+        })
+        const rH = positionGeometry.y.div(1.6).clamp(0.0, 1.0)
+        const rBend = rH.mul(rH)
+        const rWind = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.22)).add(positionWorld.z.mul(0.18)))
+        const rDist = positionWorld.xz.sub(this.uFocusPos.xz).length()
+        const rFade = float(1.0).sub(smoothstep(float(52.0), float(68.0), rDist))
+        const rSink = float(1.0).sub(rFade).mul(1.8)
+        rMat.positionNode = positionLocal.add(vec3(rWind.mul(0.11).mul(rBend), rSink.negate(), rWind.mul(0.06).mul(rBend)))
+        const vCol = (extracted as THREE.BufferGeometry).getAttribute('color')
+          ? attribute('color', 'vec3')
+          : color('#4a5b34').rgb
+        rMat.colorNode = mix(vCol.mul(0.85), vCol.mul(1.12), rH)
+        this.reedMat = rMat
+
+        this.reedMesh = new THREE.InstancedMesh(this.reedGeom, this.reedMat, MAX_REED_INSTANCES)
+        this.reedMesh.name = 'WetlandMarshReeds'
+        this.reedMesh.count = 0
+        this.reedMesh.visible = false
+        this.reedMesh.frustumCulled = false
+        this.reedMesh.castShadow = false
+        this.reedMesh.receiveShadow = true
+        this.group.add(this.reedMesh)
+      }
+    }
   }
 
   private createGroundCoverMaterial(
@@ -350,6 +399,7 @@ export class GroundCoverRing {
 
     let gCount = 0
     let sCount = 0
+    let rCount = 0
 
     const dummy = new THREE.Object3D()
     const up = new THREE.Vector3(0, 1, 0)
@@ -448,7 +498,19 @@ export class GroundCoverRing {
         dummy.scale.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))
         dummy.updateMatrix()
 
-        if (isShrub) {
+        if (
+          this.reedMesh &&
+          rCount < MAX_REED_INSTANCES &&
+          !isShrub &&
+          lw.marsh + lw.riverForest > 0.22 &&
+          y <= 3.2 &&
+          r4 > 0.54
+        ) {
+          const rScale = 0.78 + r1 * 0.62
+          dummy.scale.set(rScale, rScale * (0.85 + r2 * 0.45), rScale)
+          dummy.updateMatrix()
+          this.reedMesh.setMatrixAt(rCount++, dummy.matrix)
+        } else if (isShrub) {
           this.shrubMesh.setMatrixAt(sCount++, dummy.matrix)
         } else {
           this.grassMesh.setMatrixAt(gCount++, dummy.matrix)
@@ -464,14 +526,22 @@ export class GroundCoverRing {
     this.shrubMesh.visible = sCount > 0
     if (sCount > 0) this.shrubMesh.instanceMatrix.needsUpdate = true
 
-    this.activeCount = gCount + sCount
+    if (this.reedMesh) {
+      this.reedMesh.count = rCount
+      this.reedMesh.visible = rCount > 0
+      if (rCount > 0) this.reedMesh.instanceMatrix.needsUpdate = true
+    }
+
+    this.activeCount = gCount + sCount + rCount
   }
 
   public dispose(): void {
     this.grassGeom.dispose()
     this.shrubGeom.dispose()
+    this.reedGeom?.dispose()
     this.grassMat.dispose()
     this.shrubMat.dispose()
+    this.reedMat?.dispose()
     disposeObject3D(this.group)
   }
 }

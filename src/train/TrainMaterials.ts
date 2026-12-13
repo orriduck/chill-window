@@ -250,6 +250,7 @@ export class TrainMaterialPalette {
   // Emissive & TSL animated materials
   public readonly lampShadeWarm: THREE.MeshStandardNodeMaterial
   public readonly lampFilament: THREE.MeshStandardNodeMaterial
+  public readonly coveLedWarm: THREE.MeshStandardNodeMaterial
   public readonly headlampLens: THREE.MeshStandardNodeMaterial
   public readonly tailLampLens: THREE.MeshStandardNodeMaterial
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
@@ -417,7 +418,17 @@ export class TrainMaterialPalette {
       roughness: 0.15,
       metalness: 0.0
     })
-    this.lampFilament.emissiveNode = color('#ffd990').mul(this.shared.uInteriorGlow.mul(4.2))
+    this.lampFilament.emissiveNode = color('#ffd990').mul(this.shared.uInteriorGlow.mul(4.0))
+
+    // Recessed 2700K Nordic indirect linear cove LED strips (airy in daylight, cozy amber at dusk/rain/night!)
+    this.coveLedWarm = new THREE.MeshStandardNodeMaterial({
+      color: '#fff3dd',
+      roughness: 0.28,
+      metalness: 0.0
+    })
+    this.coveLedWarm.emissiveNode = color('#ffc978').mul(
+      this.shared.uInteriorGlow.mul(mix(float(2.4), float(0.75), this.shared.uDaylight))
+    )
 
     // Locomotive warm headlamps & Rear crimson tail lanterns
     this.headlampLens = new THREE.MeshStandardNodeMaterial({
@@ -555,7 +566,7 @@ export class TrainMaterialPalette {
    * across every passenger carriage with zero mesh rebuilds or WebGPU pipeline stalls.
    */
   public applyCabinTheme(themeId: CabinThemeId): void {
-    const spec = CABIN_THEMES[themeId] ?? CABIN_THEMES['orient-walnut']
+    const spec = CABIN_THEMES[themeId] ?? CABIN_THEMES['nordic-birch']
     this.uWoodDark.value.set(spec.woodDark)
     this.uWoodLight.value.set(spec.woodLight)
     this.uFloorDark.value.set(spec.floorDark)
@@ -633,6 +644,9 @@ export class TrainMaterialPalette {
       } else if (key === 'lamp_filament') {
         obj.material = this.lampFilament
         obj.castShadow = false
+      } else if (key === 'cove_led_warm') {
+        obj.material = this.coveLedWarm
+        obj.castShadow = false
       } else if (key === 'stove_ember') {
         obj.material = this.stoveEmber
         obj.castShadow = false
@@ -656,7 +670,7 @@ export class TrainMaterialPalette {
         gm.userData.alwaysTransparent = true
         obj.castShadow = false
       } else {
-        const isPrimaryHull = key === 'ext_slate' || key === 'ext_slate_dark'
+        const isPrimaryHull = key === 'ext_slate'
         obj.castShadow = isPrimaryHull
       }
     })
@@ -707,7 +721,7 @@ export class TrainMaterialPalette {
         return
       }
 
-      const isPrimaryCutawayHull = key === 'ext_slate' || key === 'ext_slate_dark'
+      const isPrimaryCutawayHull = key === 'ext_slate'
       const existing = cache.get(key || src.uuid)
       if (existing) {
         obj.material = existing
@@ -726,7 +740,11 @@ export class TrainMaterialPalette {
         uOpacity
       )
       cutMat.name = src.name
-      if (key === 'theme_wainscot' || key === 'theme_wood') {
+      if (key === 'cove_led_warm') {
+        cutMat.emissiveNode = color('#ffc978').mul(
+          this.shared.uInteriorGlow.mul(mix(float(2.4), float(0.75), this.shared.uDaylight))
+        )
+      } else if (key === 'theme_wainscot' || key === 'theme_wood') {
         this.registerThemeCutawayMaterials({ wainscot: cutMat })
       } else if (key === 'theme_brass') {
         this.registerThemeCutawayMaterials({ metal: cutMat })

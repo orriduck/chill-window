@@ -21,10 +21,10 @@ import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 
 describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
-  it('declares all 40 sculpted Blender GLBs (18 Wave 1 + 22 Wave 2) on disk within 10 MB', () => {
-    expect(WAVE1_MODEL_KEYS).toHaveLength(18)
-    expect(WAVE2_MODEL_KEYS).toHaveLength(22)
-    expect(ALL_MODEL_KEYS).toHaveLength(40)
+  it('declares all 55 sculpted Blender GLBs (19 Wave 1 + 36 Wave 2) on disk within 10 MB', () => {
+    expect(WAVE1_MODEL_KEYS).toHaveLength(19)
+    expect(WAVE2_MODEL_KEYS).toHaveLength(36)
+    expect(ALL_MODEL_KEYS).toHaveLength(55)
 
     let wave1Bytes = 0
     let totalBytes = 0
@@ -91,7 +91,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     }
   })
 
-  it('loads all 40 models through AssetRegistry and merges static meshes by material cleanly', async () => {
+  it('loads all 55 models through AssetRegistry and merges static meshes by material cleanly', async () => {
     expect(normalizeSharedTextureUrl('/models/../textures/wood.webp')).toBe('/textures/wood.webp')
 
     const registry = new AssetRegistry(new SharedTextureCache(), {
@@ -108,13 +108,22 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     })
 
     const loaded = await registry.loadAll()
-    expect(loaded).toHaveLength(40)
+    expect(loaded).toHaveLength(55)
     expect(registry.hasModel('locomotive')).toBe(true)
+    expect(registry.hasModel('sleeper-berth')).toBe(true)
     expect(registry.hasModel('station-house')).toBe(true)
+    expect(registry.hasModel('station-european-stone')).toBe(true)
+    expect(registry.hasModel('station-metro-terminal')).toBe(true)
+    expect(registry.hasModel('station-eastasian-modern')).toBe(true)
+    expect(registry.hasModel('station-arctic-modern')).toBe(true)
+    expect(registry.hasModel('city-block-a')).toBe(true)
+    expect(registry.hasModel('marsh-reeds')).toBe(true)
+    expect(registry.hasModel('cable-stayed-pylon')).toBe(true)
     expect(registry.hasModel('passenger-a')).toBe(true)
     expect(registry.hasModel('nordic-car')).toBe(true)
     expect(registry.hasModel('tree-nordic-spruce')).toBe(true)
-    expect(registry.getStats().loadedCount).toBe(40)
+    expect(registry.hasModel('tree-riparian-willow')).toBe(true)
+    expect(registry.getStats().loadedCount).toBe(55)
 
     // Verify mergeStaticMeshesByMaterial collapses duplicate-material meshes into 1 draw call
     const staticRoot = new THREE.Group()

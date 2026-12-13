@@ -54,7 +54,7 @@ export class TrainConsist {
   private curtainProgress = 0
   private brakePitchRad = 0
   private teaSteamTimer = 0
-  private activeTheme: CabinThemeId = 'orient-walnut'
+  private activeTheme: CabinThemeId = 'nordic-birch'
 
   // Scratch vectors/matrices for zero-GC articulation
   private readonly tmpFront = new THREE.Vector3()
@@ -83,6 +83,7 @@ export class TrainConsist {
     for (const car of this.carriages) {
       this.group.add(car.root)
     }
+    this.palette.applyCabinTheme(this.activeTheme)
   }
 
   public isUsingBlenderAssets(): boolean {

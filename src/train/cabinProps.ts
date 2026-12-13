@@ -10,12 +10,12 @@ export interface CabinPropCatalogItem {
 }
 
 export const CABIN_PROP_CATALOG: readonly CabinPropCatalogItem[] = [
-  { id: 'gramophone', label: 'Gramophone' },
-  { id: 'sketchbook', label: 'Sketchbook' },
-  { id: 'blanket', label: 'Wool Blanket' },
-  { id: 'lantern', label: 'Storm Lantern' },
-  { id: 'fern', label: 'Alpine Fern' },
-  { id: 'spyglass', label: 'Brass Spyglass' }
+  { id: 'gramophone', label: 'Hi-Fi Speaker' },
+  { id: 'sketchbook', label: 'Travel Journal' },
+  { id: 'blanket', label: 'Merino Throw' },
+  { id: 'lantern', label: 'Opal Lantern' },
+  { id: 'fern', label: 'Nordic Fern' },
+  { id: 'spyglass', label: 'Laptop' }
 ] as const
 
 export interface MountedCabinProp {

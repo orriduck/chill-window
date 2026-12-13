@@ -24,6 +24,7 @@ export type TreeSpeciesId =
   | 'autumn-maple'
   | 'silver-birch'
   | 'tundra-pine'
+  | 'riparian-willow'
 
 export interface TreeArchetype {
   species: TreeSpeciesId
@@ -593,6 +594,20 @@ export class FoliageLibrary {
           snowWeight: 0.95,
           leafTex: pbr?.foliageSpruce ?? null,
           windAmp: 0.12
+        })
+      },
+      'riparian-willow': {
+        species: 'riparian-willow',
+        ...birch,
+        trunkMat: makeBarkMat('conifer', '#786858'),
+        canopyMat: makeLeafMat({
+          species: 'riparian-willow',
+          baseHex: '#2c4a26',
+          tipHex: '#567c3c',
+          altHex: '#3e6231',
+          snowWeight: 0.08,
+          leafTex: pbr?.foliageBirch ?? null,
+          windAmp: 0.28
         })
       }
     }

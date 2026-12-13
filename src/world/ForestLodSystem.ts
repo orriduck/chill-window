@@ -151,6 +151,20 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     snowRetention: 0.70,
     heightM: 10.2,
     radiusM: 2.65
+  },
+  {
+    id: 'riparian-willow',
+    modelKey: 'tree-riparian-willow',
+    isConifer: false,
+    barkHex: '#42362a',
+    leafBaseHex: '#233f22',
+    leafTipHex: '#4e7538',
+    leafAltHex: '#385c2d',
+    translucencyHex: '#88bf5c',
+    translucencyWeight: 0.72,
+    snowRetention: 0.08,
+    heightM: 11.2,
+    radiusM: 4.15
   }
 ]
 
@@ -853,12 +867,14 @@ export class ForestLodSystem {
         const distSq = dx * dx + dz * dz
         if (distSq > farMaxSq) continue
 
-        // Landform-aware species selection (marsh favors silver-birch/tundra-pine, riverForest boosts lush deciduous!)
+        // Landform-aware species selection (riparian-willow hugs riverbanks & marsh edges; 0 draws elsewhere!)
         const biome = sampleBiomeAt(s).primary
         let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-        if (lw.marsh > 0.36 && rSp < 0.62) {
-          chosen = rSp < 0.40 ? 'silver-birch' : 'tundra-pine'
-        } else if (lw.riverForest > 0.36 && y < 4.5 && rSp < 0.52) {
+        if (lw.riverForest + lw.marsh > 0.24 && y < 6.5 && rSp < 0.44) {
+          chosen = 'riparian-willow'
+        } else if (lw.marsh > 0.36 && rSp < 0.68) {
+          chosen = rSp < 0.56 ? 'silver-birch' : 'tundra-pine'
+        } else if (lw.riverForest > 0.36 && y < 4.5 && rSp < 0.62) {
           chosen = biome.autumnWeight > 0.35 ? 'autumn-maple' : 'silver-birch'
         } else {
           let acc = 0
