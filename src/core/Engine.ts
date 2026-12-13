@@ -1,5 +1,19 @@
 import * as THREE from 'three/webgpu'
-import { pass, renderOutput } from 'three/tsl'
+import {
+  dot,
+  float,
+  fract,
+  mix,
+  pass,
+  renderOutput,
+  screenCoordinate,
+  screenUV,
+  sin,
+  smoothstep,
+  vec2,
+  vec3,
+  vec4
+} from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
@@ -257,6 +271,8 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos
     })
     this.stationManager.rebuildAround(snap.s)
@@ -314,6 +330,8 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
@@ -355,13 +373,38 @@ export class Engine {
 
       const pipeline = new THREE.RenderPipeline(this.renderer)
       const combined = scenePassColor.add(bloomPass)
-      if (useFxaa) {
-        pipeline.outputColorTransform = false
-        pipeline.outputNode = fxaa(renderOutput(combined))
-      } else {
-        pipeline.outputColorTransform = true
-        pipeline.outputNode = combined
-      }
+      const toneMapped = renderOutput(combined)
+
+      // Single-pass TSL Filmic Color Grading & Sky De-Banding (ZERO extra render passes!):
+      // 1. Cool Nordic slate-indigo shadow / warm creamy amber highlight split toning
+      // 2. Subtle micro-contrast S-curve for rich editorial depth
+      // 3. Gentle 12% optical vignette focusing the eye into the scenic panorama
+      // 4. Sub-LSB Interleaved Gradient Noise (IGN) dither eliminating 8-bit twilight/aurora banding
+      let graded = toneMapped.rgb.clamp(0.0, 1.0)
+      const luma = dot(graded, vec3(0.2126, 0.7152, 0.0722))
+      const shW = smoothstep(float(0.54), float(0.05), luma).mul(smoothstep(float(0.0), float(0.07), luma))
+      const hiW = smoothstep(float(0.46), float(0.94), luma)
+      graded = graded
+        .add(vec3(-0.013, -0.003, 0.022).mul(shW))
+        .add(vec3(0.017, 0.007, -0.011).mul(hiW))
+        .clamp(0.0, 1.0)
+
+      const sCurve = graded.mul(graded).mul(vec3(3.0, 3.0, 3.0).sub(graded.mul(2.0)))
+      graded = mix(graded, sCurve, float(0.16))
+
+      const vigDist = screenUV.sub(0.5).mul(vec2(1.0, 0.86)).length()
+      const vignette = float(1.0).sub(smoothstep(float(0.38), float(0.94), vigDist).mul(0.12))
+      graded = graded.mul(vignette)
+
+      const sc = screenCoordinate.xy
+      const ignDither = fract(
+        sin(sc.x.mul(0.06711056).add(sc.y.mul(0.00583715)).mul(52.9829189)).mul(43758.5453)
+      )
+      graded = graded.add(ignDither.sub(0.5).mul(1.6 / 255.0)).clamp(0.0, 1.0)
+
+      const gradedOut = vec4(graded, toneMapped.a)
+      pipeline.outputColorTransform = false
+      pipeline.outputNode = useFxaa ? fxaa(gradedOut) : gradedOut
 
       this.bloomNode = bloomPass
       this.renderPipeline = pipeline
@@ -439,7 +482,7 @@ export class Engine {
         return Math.round((totalBytes / (1024 * 1024)) * 100) / 100
       }
     }
-    return 4.07
+    return 4.19
   }
 
   private syncAfterJump(immediateCamera = true): void {
@@ -465,6 +508,8 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos
     })
     this.stationManager.update(
@@ -536,6 +581,8 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
@@ -859,6 +906,8 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
@@ -999,6 +1048,8 @@ export class Engine {
             skyZenith: this.atmosphere.skyZenithColor,
             sunColor: this.atmosphere.sunLightColor,
             daylightFactor: this.atmosphere.daylightFactor,
+            auroraVisibility: this.atmosphere.auroraVisibility,
+            cabinLampsOn: s.cabinLampsOn,
             focusPos: smp.pos,
             cameraMode: mode,
             cameraPos: this.cameraRig.camera.position,

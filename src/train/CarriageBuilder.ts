@@ -578,11 +578,51 @@ export function buildPanoramaLoungeCar(
   lampsGroup.traverse((o) => {
     o.userData.interactiveKind = 'lamp'
   })
+
+  // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
+  // Merged cleanly into 2 draw calls total, auto-hidden in exterior/platform views via `interior.visible`!
+  const sunbeamsGroup = new THREE.Group()
+  sunbeamsGroup.name = 'LoungeGoldenSunbeams'
+  const shaftGeom = new THREE.PlaneGeometry(1.55, 2.55)
+  for (const bz of [-3.2, 0.0, 3.2]) {
+    const shaft = new THREE.Mesh(shaftGeom, palette.sunbeamMat)
+    shaft.position.set(0.32, 1.15, bz + 0.14)
+    shaft.rotation.set(0.10, -0.34, 0.62)
+    sunbeamsGroup.add(shaft)
+  }
+  mergeStaticMeshesByMaterial(sunbeamsGroup)
+  shaftGeom.dispose()
+  interior.add(sunbeamsGroup)
+
+  const motesGroup = new THREE.Group()
+  motesGroup.name = 'LoungeSunlitDustMotes'
+  const moteGeom = new THREE.PlaneGeometry(0.022, 0.022)
+  for (let i = 0; i < 34; i++) {
+    const s1 = Math.sin(i * 12.9898) * 43758.5453
+    const s2 = Math.sin(i * 78.233 + 1.3) * 43758.5453
+    const s3 = Math.sin(i * 39.346 + 2.7) * 43758.5453
+    const rx = s1 - Math.floor(s1)
+    const ry = s2 - Math.floor(s2)
+    const rz = s3 - Math.floor(s3)
+    const mote = new THREE.Mesh(moteGeom, palette.dustMoteMat)
+    mote.position.set(-0.35 + rx * 1.45, 0.72 + ry * 1.32, -4.4 + rz * 8.8)
+    mote.rotation.y = (i % 3) * 0.95
+    motesGroup.add(mote)
+  }
+  mergeStaticMeshesByMaterial(motesGroup)
+  moteGeom.dispose()
+  interior.add(motesGroup)
+
   disableSubtreeShadowCasting(interior)
   root.add(interior)
 
   // Mount all 6 curated sculpted Blender cozy cabin props with spring-pop animation
+  // plus golden sunbeams & floating dust motes strictly inside `propsRoot` (visible in window/cabin only, 0 draws in platform/exterior!)
   const builtProps = buildLoungeCabinProps(palette, assets)
+  sunbeamsGroup.position.y = CARRIAGE_FLOOR_Y
+  motesGroup.position.y = CARRIAGE_FLOOR_Y
+  interior.remove(sunbeamsGroup, motesGroup)
+  builtProps.root.add(sunbeamsGroup, motesGroup)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
@@ -712,6 +752,41 @@ export function buildDiningCafeCar(
   lampsGroup.traverse((o) => {
     o.userData.interactiveKind = 'lamp'
   })
+
+  // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
+  // Merged cleanly into 2 draw calls total, auto-hidden in exterior/platform views via `interior.visible`!
+  const sunbeamsGroup = new THREE.Group()
+  sunbeamsGroup.name = 'LoungeGoldenSunbeams'
+  const shaftGeom = new THREE.PlaneGeometry(1.55, 2.55)
+  for (const bz of [-3.2, 0.0, 3.2]) {
+    const shaft = new THREE.Mesh(shaftGeom, palette.sunbeamMat)
+    shaft.position.set(0.32, 1.15, bz + 0.14)
+    shaft.rotation.set(0.10, -0.34, 0.62)
+    sunbeamsGroup.add(shaft)
+  }
+  mergeStaticMeshesByMaterial(sunbeamsGroup)
+  shaftGeom.dispose()
+  interior.add(sunbeamsGroup)
+
+  const motesGroup = new THREE.Group()
+  motesGroup.name = 'LoungeSunlitDustMotes'
+  const moteGeom = new THREE.PlaneGeometry(0.022, 0.022)
+  for (let i = 0; i < 34; i++) {
+    const s1 = Math.sin(i * 12.9898) * 43758.5453
+    const s2 = Math.sin(i * 78.233 + 1.3) * 43758.5453
+    const s3 = Math.sin(i * 39.346 + 2.7) * 43758.5453
+    const rx = s1 - Math.floor(s1)
+    const ry = s2 - Math.floor(s2)
+    const rz = s3 - Math.floor(s3)
+    const mote = new THREE.Mesh(moteGeom, palette.dustMoteMat)
+    mote.position.set(-0.35 + rx * 1.45, 0.72 + ry * 1.32, -4.4 + rz * 8.8)
+    mote.rotation.y = (i % 3) * 0.95
+    motesGroup.add(mote)
+  }
+  mergeStaticMeshesByMaterial(motesGroup)
+  moteGeom.dispose()
+  interior.add(motesGroup)
+
   disableSubtreeShadowCasting(interior)
   root.add(interior)
 
@@ -826,6 +901,41 @@ export function buildRearTailCar(
   lampsGroup.traverse((o) => {
     o.userData.interactiveKind = 'lamp'
   })
+
+  // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
+  // Merged cleanly into 2 draw calls total, auto-hidden in exterior/platform views via `interior.visible`!
+  const sunbeamsGroup = new THREE.Group()
+  sunbeamsGroup.name = 'LoungeGoldenSunbeams'
+  const shaftGeom = new THREE.PlaneGeometry(1.55, 2.55)
+  for (const bz of [-3.2, 0.0, 3.2]) {
+    const shaft = new THREE.Mesh(shaftGeom, palette.sunbeamMat)
+    shaft.position.set(0.32, 1.15, bz + 0.14)
+    shaft.rotation.set(0.10, -0.34, 0.62)
+    sunbeamsGroup.add(shaft)
+  }
+  mergeStaticMeshesByMaterial(sunbeamsGroup)
+  shaftGeom.dispose()
+  interior.add(sunbeamsGroup)
+
+  const motesGroup = new THREE.Group()
+  motesGroup.name = 'LoungeSunlitDustMotes'
+  const moteGeom = new THREE.PlaneGeometry(0.022, 0.022)
+  for (let i = 0; i < 34; i++) {
+    const s1 = Math.sin(i * 12.9898) * 43758.5453
+    const s2 = Math.sin(i * 78.233 + 1.3) * 43758.5453
+    const s3 = Math.sin(i * 39.346 + 2.7) * 43758.5453
+    const rx = s1 - Math.floor(s1)
+    const ry = s2 - Math.floor(s2)
+    const rz = s3 - Math.floor(s3)
+    const mote = new THREE.Mesh(moteGeom, palette.dustMoteMat)
+    mote.position.set(-0.35 + rx * 1.45, 0.72 + ry * 1.32, -4.4 + rz * 8.8)
+    mote.rotation.y = (i % 3) * 0.95
+    motesGroup.add(mote)
+  }
+  mergeStaticMeshesByMaterial(motesGroup)
+  moteGeom.dispose()
+  interior.add(motesGroup)
+
   disableSubtreeShadowCasting(interior)
   root.add(interior)
 

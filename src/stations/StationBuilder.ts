@@ -1,5 +1,23 @@
 import * as THREE from 'three/webgpu'
-import { color, float, sin, smoothstep, uniform, uv } from 'three/tsl'
+import {
+  abs,
+  color,
+  cos,
+  float,
+  mix,
+  normalLocal,
+  normalView,
+  positionLocal,
+  positionViewDirection,
+  pow,
+  sin,
+  smoothstep,
+  texture,
+  uniform,
+  uv,
+  vec2
+} from 'three/tsl'
+import { tslFbm3 } from '../core/tslNoise'
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
@@ -31,29 +49,54 @@ interface BuiltStation {
 function createStationSignTexture(stationName: string, subtitle: string): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 128
+  canvas.width = 1024
+  canvas.height = 256
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  ctx.fillStyle = '#18232d'
-  ctx.fillRect(0, 0, 512, 128)
-  ctx.strokeStyle = '#d1a65e'
-  ctx.lineWidth = 4
-  ctx.strokeRect(8, 8, 496, 112)
+  // Deep glossy Prussian-slate Nordic railway enamel background
+  const grad = ctx.createLinearGradient(0, 0, 0, 256)
+  grad.addColorStop(0, '#182a3a')
+  grad.addColorStop(0.5, '#12202d')
+  grad.addColorStop(1, '#0e1924')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 1024, 256)
 
-  ctx.fillStyle = '#f6f3ec'
+  // Crisp double warm-brass hairline enamel border + corner rivets
+  ctx.strokeStyle = '#d9ae63'
+  ctx.lineWidth = 7
+  ctx.strokeRect(14, 14, 996, 228)
+  ctx.strokeStyle = 'rgba(217, 174, 99, 0.55)'
+  ctx.lineWidth = 2.5
+  ctx.strokeRect(26, 26, 972, 204)
+
+  ctx.fillStyle = '#e5be75'
+  for (const [rx, ry] of [
+    [40, 40],
+    [984, 40],
+    [40, 216],
+    [984, 216]
+  ]) {
+    ctx.beginPath()
+    ctx.arc(rx, ry, 5.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Bold high-contrast ivory editorial serif station title
+  ctx.fillStyle = '#fbf7ee'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = '500 34px "Iowan Old Style", Georgia, serif'
-  ctx.fillText(stationName.toUpperCase(), 256, 52)
+  ctx.font = '600 72px "Iowan Old Style", Georgia, serif'
+  ctx.fillText(stationName.toUpperCase(), 512, 108)
 
-  ctx.fillStyle = '#d9a55c'
-  ctx.font = '500 15px -apple-system, BlinkMacSystemFont, sans-serif'
-  ctx.fillText(subtitle.toUpperCase(), 256, 92)
+  // Spaced warm-gold regional line subtitle
+  ctx.fillStyle = '#e3b366'
+  ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+  ctx.fillText(subtitle.toUpperCase(), 512, 184)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
   tex.needsUpdate = true
   return tex
 }
@@ -149,19 +192,28 @@ export class StationManager {
     this.group.name = 'StationManager'
     const pbr = getProceduralTextureLibrary()
 
+    // 1. Frost-Dusted Ashlar Stone Coping & Plinths (crisp real-world tiled masonry + icy frost edge sheen!)
     this.stoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#89919b',
-      map: pbr?.ashlarStone.albedo ?? null,
       normalMap: pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: pbr?.ashlarStone.roughness ?? null,
-      roughness: 0.86,
+      roughness: 0.84,
       metalness: 0.04
     })
+    const stUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.42), positionLocal.y.mul(0.48))
+    const stFrostNoise = tslFbm3(positionLocal.xz.mul(0.55))
+    const stTopFrost = smoothstep(float(0.68), float(0.95), normalLocal.y)
+      .mul(smoothstep(float(0.28), float(0.76), stFrostNoise))
+    const stBase = pbr
+      ? texture(pbr.ashlarStone.albedo, stUv).rgb.mul(color('#a4adb7'))
+      : color('#7e8792')
+    this.stoneMat.colorNode = mix(stBase, color('#d9e6f3'), stTopFrost.mul(0.62))
+    this.stoneMat.roughnessNode = mix(float(0.84), float(0.24), stTopFrost.mul(0.85))
 
     this.safetyYellowMat = new THREE.MeshStandardNodeMaterial({
       color: '#dbb052',
-      roughness: 0.70,
+      roughness: 0.56,
       metalness: 0.02
     })
 
@@ -172,15 +224,71 @@ export class StationManager {
       metalness: 0.02
     })
 
+    // 2. Detailed PBR Weathered Platform Timber Planks + Realistic Damp/Frosted Specular Reflections
+    //    catching warm golden reflections from both the hanging canopy lanterns AND glowing lounge train windows!
     this.timberDeckMat = new THREE.MeshStandardNodeMaterial({
-      color: '#a88160',
-      map: pbr?.timberDeck.albedo ?? null,
+      color: '#5a3c28',
       normalMap: pbr?.timberDeck.normal ?? null,
-      normalScale: new THREE.Vector2(0.9, 0.9),
-      roughnessMap: pbr?.timberDeck.roughness ?? null,
-      roughness: 0.76,
-      metalness: 0.02
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughness: 0.62,
+      metalness: 0.02,
+      envMapIntensity: 0.42
     })
+    const plankUv = vec2(positionLocal.x.mul(0.86), positionLocal.z.mul(0.62))
+    const deckNoiseA = tslFbm3(positionLocal.xz.mul(0.38))
+    const deckNoiseB = tslFbm3(positionLocal.xz.mul(1.35))
+    // Crisp individual weathered dark timber boards running along Z with dark recessed plank grooves
+    const boardCoord = positionLocal.x.mul(5.4)
+    const boardGap = smoothstep(float(0.87), float(0.985), abs(sin(boardCoord.mul(Math.PI))))
+    const boardTone = sin(boardCoord.floor().mul(12.7).add(1.3)).mul(0.14).add(0.92)
+    const deckTexCol = pbr
+      ? texture(pbr.timberDeck.albedo, plankUv).rgb
+      : color('#4f3523').rgb
+    const weatheredPlank = deckTexCol
+      .mul(color('#5e412e').rgb)
+      .mul(boardTone)
+      .mul(mix(float(1.0), float(0.28), boardGap))
+      .mul(mix(float(0.76), float(1.18), deckNoiseB))
+
+    // Localized damp melted-snow sheen patches (keeping realistic timber roughness 0.24..0.78 so sky IBL never washes out wood!)
+    const wetGlaze = smoothstep(float(0.46), float(0.78), deckNoiseA.mul(0.68).add(deckNoiseB.mul(0.32)))
+    // Crisp white frost dusting tucked strictly along the outermost exposed coping edges!
+    const outerEdgeDist = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - PLATFORM_WIDTH_M * 0.5))
+    const frostDust = smoothstep(float(2.08), float(2.62), outerEdgeDist.add(deckNoiseA.mul(0.42).sub(0.14)))
+      .mul(0.58)
+
+    const wetDarkPlank = mix(weatheredPlank, weatheredPlank.mul(0.56), wetGlaze.mul(0.75))
+    this.timberDeckMat.colorNode = mix(wetDarkPlank, color('#cfdce8'), frostDust)
+    this.timberDeckMat.roughnessNode = mix(
+      mix(float(0.80), float(0.24), wetGlaze),
+      float(0.56),
+      frostDust.max(boardGap)
+    )
+
+    // Shimmering warm golden wet-plank reflections directly under hanging canopy lamps (x = -3.31, z = -20..+20 step 8)
+    // AND warm golden lounge-window light bands reflected across the damp dark planks near the train (-1.68..-4.4)!
+    const lampXDist = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - 2.95 + 1.32))
+    const lampZCycle = cos(positionLocal.z.sub(4.0).mul(Math.PI / 4.0)).mul(0.5).add(0.5)
+    const lampSpan = float(1.0).sub(smoothstep(float(20.0), float(26.0), abs(positionLocal.z)))
+    const lampReflect = float(1.0)
+      .sub(smoothstep(float(0.25), float(2.55), lampXDist))
+      .mul(pow(lampZCycle, float(2.1)))
+      .mul(lampSpan)
+
+    const trainEdgeX = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - 0.92))
+    const trainWinCycle = cos(positionLocal.z.mul(1.96)).mul(0.38).add(0.62)
+    const trainSpan = float(1.0).sub(smoothstep(float(12.0), float(24.0), abs(positionLocal.z)))
+    const trainWindowReflect = float(1.0)
+      .sub(smoothstep(float(0.12), float(2.65), trainEdgeX))
+      .mul(trainWinCycle)
+      .mul(trainSpan)
+
+    const wetReflectBoost = wetGlaze.mul(0.85).add(0.18).mul(float(1.0).sub(boardGap.mul(0.88)))
+    this.timberDeckMat.emissiveNode = color('#ffb24d').mul(
+      lampReflect.mul(0.58).add(trainWindowReflect.mul(0.48))
+        .mul(wetReflectBoost)
+        .mul(this.uLampGlow)
+    )
 
     this.roofSnowMat = new THREE.MeshStandardNodeMaterial({
       color: '#edf3f9',
@@ -216,10 +324,12 @@ export class StationManager {
     })
     const haloV = float(1.0).sub(uv().y)
     const haloFalloff = smoothstep(float(0.0), float(0.22), haloV).mul(
-      float(1.0).sub(smoothstep(float(0.18), float(1.0), haloV))
+      float(1.0).sub(smoothstep(float(0.16), float(1.0), haloV))
     )
-    this.lampHaloMat.colorNode = color('#ffca74')
-    this.lampHaloMat.opacityNode = haloFalloff.mul(this.uLampGlow).mul(0.15).clamp(0.0, 0.22)
+    const haloNdotV = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
+    const haloEdgeSoft = pow(haloNdotV, float(1.8))
+    this.lampHaloMat.colorNode = mix(color('#ffca74'), color('#fff0c8'), float(1.0).sub(haloV))
+    this.lampHaloMat.opacityNode = haloFalloff.mul(haloEdgeSoft).mul(this.uLampGlow).mul(0.26).clamp(0.0, 0.30)
 
     this.villageWindowMat = new THREE.MeshStandardNodeMaterial({
       color: '#f8dfaa',
@@ -253,14 +363,15 @@ export class StationManager {
       side: THREE.DoubleSide
     })
     const smUv = uv()
-    const sway = sin(smUv.y.mul(6.0).sub(this.uTime.mul(1.6))).mul(0.18).mul(smUv.y)
-    const cx = smUv.x.sub(0.5).add(sway).abs()
-    const fx = float(1.0).sub(smoothstep(float(0.0), float(0.45), cx))
-    const fy = smoothstep(float(0.0), float(0.18), smUv.y).mul(
-      float(1.0).sub(smoothstep(float(0.24), float(1.0), smUv.y))
+    const sway = sin(smUv.y.mul(5.5).sub(this.uTime.mul(1.3))).mul(0.22).mul(smUv.y)
+    const puffNoise = tslFbm3(vec2(smUv.x.mul(3.4).add(sway), smUv.y.mul(2.8).sub(this.uTime.mul(0.32))))
+    const cx = smUv.x.sub(0.5).add(sway).abs().div(smUv.y.mul(0.55).add(0.45))
+    const fx = float(1.0).sub(smoothstep(float(0.05), float(0.48), cx))
+    const fy = smoothstep(float(0.0), float(0.16), smUv.y).mul(
+      float(1.0).sub(smoothstep(float(0.22), float(1.0), smUv.y))
     )
-    this.smokeMat.colorNode = color('#dbe2ea')
-    this.smokeMat.opacityNode = fx.mul(fy).mul(0.30)
+    this.smokeMat.colorNode = mix(color('#e4eaf2'), color('#f5e8d6'), float(1.0).sub(smUv.y).mul(0.35))
+    this.smokeMat.opacityNode = fx.mul(fy).mul(puffNoise.mul(0.55).add(0.45)).mul(0.42)
 
     const clockTex = createStationClockTexture()
     this.clockMat = new THREE.MeshStandardNodeMaterial({
@@ -504,8 +615,8 @@ export class StationManager {
 
     // 2. Modular Sculpted Blender King-Post Truss Canopy Bays (`station-canopy-bay.glb`) + Warm Lamps & Analog Clock!
     const canopyColX = PLATFORM_INNER_EDGE_X - 2.95
-    const haloConeGeom = new THREE.CylinderGeometry(0.14, 1.85, 2.9, 12, 1, true)
-    haloConeGeom.translate(0, -1.45, 0)
+    const haloConeGeom = new THREE.CylinderGeometry(0.16, 2.25, 3.25, 16, 1, true)
+    haloConeGeom.translate(0, -1.62, 0)
     const canopyLights: THREE.PointLight[] = []
 
     const halosGroup = new THREE.Group()
@@ -541,18 +652,38 @@ export class StationManager {
       }
     }
 
-    // Illuminated Station Nameplate
+    // Crisp Readable Enamel Station Signboard hanging perpendicular under the canopy truss!
+    // Faces directly down the platform walkway so approaching travelers & platform diorama read the name crisply.
     const signTex = createStationSignTexture(desc.name, desc.subtitle)
     const signMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
-      map: signTex,
-      roughness: 0.42,
-      metalness: 0.02
+      roughness: 0.24,
+      metalness: 0.14
     })
-    signMat.emissiveNode = color('#ffe3b5').mul(this.uLampGlow.mul(0.55))
-    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.94, 4.0), signMat)
-    signBoard.position.set(canopyColX + 0.02, PLATFORM_TOP_Y + 3.12, -2.0)
+    if (signTex) {
+      const sTex = texture(signTex, uv())
+      signMat.colorNode = sTex.rgb
+      signMat.emissiveNode = sTex.rgb.mul(this.uLampGlow.mul(0.36))
+    }
+    // Position cleanly to the right of the timber column line so the full station name is 100% unobstructed!
+    const signX = canopyColX + 1.56
+    const signY = PLATFORM_TOP_Y + 2.86
+    const signZ = 0.2
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.52, 0.08), signMat)
+    signBoard.position.set(signX, signY, signZ)
     group.add(signBoard)
+
+    // Wrought-iron enamel sign frame & twin suspension rods merged into `staticRoot` (0 extra draw calls!)
+    const signFrameTop = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.055, 0.11), this.ironMat)
+    signFrameTop.position.set(signX, signY + 0.275, signZ)
+    const signFrameBot = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.055, 0.11), this.ironMat)
+    signFrameBot.position.set(signX, signY - 0.275, signZ)
+    staticRoot.add(signFrameTop, signFrameBot)
+    for (const rx of [-0.78, 0.78]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.86, 6), this.ironMat)
+      rod.position.set(signX + rx, signY + 0.70, signZ)
+      staticRoot.add(rod)
+    }
 
     // 3. Sculpted Blender Benches (`station-bench.glb`), Vintage Luggage Trolley (`luggage-cart.glb`) & Sculpted Travelers!
     for (const bz of [-14, -4, 12]) {
@@ -654,15 +785,20 @@ export class StationManager {
       sh.position.copy(houseAnchor.position)
       staticRoot.add(sh)
     }
-    // Animated chimney smoke ribbon rising from station house chimney!
-    const smoke = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 5.8), this.smokeMat)
-    smoke.name = 'ChimneySmoke'
-    smoke.position.set(-12.2 + 1.35, houseGroundY + 12.1, -3.5 + 3.8)
-    smoke.rotation.y = Math.PI * 0.25
-    smokeGroup.add(smoke)
+    // Crossed soft billowing chimney smoke wisps rising gently from the Nordic station house chimney!
+    const smokeGeom = new THREE.PlaneGeometry(2.4, 7.6)
+    for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
+      const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
+      smoke.name = 'ChimneySmoke'
+      smoke.position.set(-12.2 + 1.35, houseGroundY + 13.0, -3.5 + 3.8)
+      smoke.rotation.y = rotY
+      smokeGroup.add(smoke)
+    }
+    smokeGeom.dispose()
     group.add(houseAnchor)
 
     // 6. Village Approach Lane + Streetlamps + Sculpted Blender Hillside Village Chalets (`chalet-a/b.glb`)!
+    //    Merged into `staticRoot` sharing heritage clapboard palettes for lean station draw calls (<= 215)!
     const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 124), this.roadMat)
     road.position.set(-20.0, -0.08, -2.0)
     road.receiveShadow = true
@@ -697,8 +833,10 @@ export class StationManager {
       const key: ModelKey = i % 2 === 0 ? 'chalet-a' : 'chalet-b'
       if (this.assets && this.assets.hasModel(key)) {
         const ch = this.assets.cloneModel(key, { cloneMaterials: false })
+        // Alternate between station house heritage palette & warm ochre/slate to keep village rich in just 2 materials!
+        const chaletMat = pIdx % 2 === 0 ? stationHousePalette : this.chaletPalettes[1]
         this.bindStationGlb(ch, {
-          wallMat: this.chaletPalettes[pIdx % this.chaletPalettes.length],
+          wallMat: chaletMat,
           hideSnow: !isSnowy,
           castShadow: false
         })

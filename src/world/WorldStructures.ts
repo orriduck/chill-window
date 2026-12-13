@@ -1,10 +1,22 @@
 import * as THREE from 'three/webgpu'
-import { abs, color, float, normalView, positionViewDirection, pow, smoothstep, uv } from 'three/tsl'
+import {
+  abs,
+  color,
+  float,
+  mix,
+  normalView,
+  positionViewDirection,
+  positionWorld,
+  pow,
+  smoothstep,
+  uv
+} from 'three/tsl'
+import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
 import type { SplineSample } from './WorldSpline'
-import { sampleCorridorTerrainHeight } from './WorldSpline'
+import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
 
 export interface AnimatedCrossing {
   s: number
@@ -169,7 +181,7 @@ function bindWorldGlbMaterials(
     } else if (key === 'window_glow') {
       obj.material = mats.windowGlowMat
       obj.castShadow = false
-    } else if (key === 'lamp_glow') {
+    } else if (key === 'lamp_glow' || key === 'car_headlight' || key === 'car_amber') {
       obj.material = mats.warmLampMat
       obj.castShadow = false
     } else if (key === 'crossing_lamp_a' && options?.lampA) {
@@ -435,8 +447,101 @@ export function buildSnowShedSegment(
 }
 
 /**
- * Animated Railway Level Crossing using sculpted Blender `level-crossing.glb`
- * with hooded alternating twin red signal lamps, crossbucks, relay box & articulated counterweighted `gate_boom`!
+ * Build a contoured, terrain-hugging Nordic country lane mesh extending cleanly out on BOTH sides
+ * of the railway crossing (`-62m .. +62m`) with feathered snow-dusted gravel shoulders, recessed
+ * tire ruts, and zero floating slab edges!
+ */
+function buildContouredCountryLane(
+  smp: SplineSample,
+  carLocalX: number,
+  carLocalZ: number
+): THREE.BufferGeometry {
+  // Dense lateral samples near the crossing, extending seamlessly 62m into both snowy flanks
+  const xSamples = [
+    -62, -52, -42, -33, -25, -19, -14, -10.5, -7.5, -5.2, -3.4, -1.8, 0,
+    1.8, 3.4, 5.2, 7.5, 10.5, 14, 19, 25, 33, 42, 52, 62
+  ]
+  // Cross-section across lane width: outer feathered snow skirts (+/-4.6m), gravel shoulders (+/-3.2m), travel lanes
+  const zProfile: [number, number][] = [
+    [-4.6, -0.16],
+    [-3.3, 0.01],
+    [-2.2, 0.06],
+    [-1.1, 0.075],
+    [0.0, 0.085],
+    [1.1, 0.075],
+    [2.2, 0.06],
+    [3.3, 0.01],
+    [4.6, -0.16]
+  ]
+
+  const rows = xSamples.length
+  const cols = zProfile.length
+  const positions = new Float32Array(rows * cols * 3)
+  const uvs = new Float32Array(rows * cols * 2)
+  const indices: number[] = []
+
+  let pIdx = 0
+  let uvIdx = 0
+  for (let r = 0; r < rows; r++) {
+    const lx = xSamples[r]
+    const absX = Math.abs(lx)
+    // Smoothly feather far road ends into terrain so no crisp edge is ever visible!
+    const endSink = absX > 44 ? ((absX - 44) / 18) * 0.22 : 0
+    // Keep track clearance flush beneath timber crossing deck (|lx| <= 3.6m)
+    const trackFlatten = 1.0 - Math.min(1.0, Math.max(0.0, (absX - 2.6) / 2.8))
+
+    for (let c = 0; c < cols; c++) {
+      const [lz, crownDy] = zProfile[c]
+      const terrainY =
+        sampleTerrainMeshSurfaceHeight(
+          smp.s + lz,
+          -lx,
+          smp.elevation,
+          smp.viaductFactor,
+          smp.stationFactor,
+          smp.fjordWeight,
+          smp.tunnelFactor,
+          smp.frozenLake
+        ) - smp.elevation
+
+      // Under the tracks keep level at -0.11m; outside tracks hug terrain contours cleanly!
+      const baseY = terrainY * (1.0 - trackFlatten) + -0.11 * trackFlatten
+      const y = baseY + crownDy * (1.0 - trackFlatten * 0.85) - endSink
+
+      positions[pIdx++] = lx
+      positions[pIdx++] = y
+      positions[pIdx++] = lz
+
+      // uv.x encodes localX normalized [0..1] along -62..+62; uv.y encodes across lane [0..1]
+      uvs[uvIdx++] = (lx + 62) / 124
+      uvs[uvIdx++] = (lz + 4.6) / 9.2
+    }
+  }
+
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const i0 = r * cols + c
+      const i1 = i0 + 1
+      const i2 = i0 + cols
+      const i3 = i2 + 1
+      indices.push(i0, i2, i1, i1, i2, i3)
+    }
+  }
+
+  const geom = new THREE.BufferGeometry()
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+  geom.setIndex(indices)
+  geom.computeVertexNormals()
+  void carLocalX
+  void carLocalZ
+  return geom
+}
+
+/**
+ * Animated Railway Level Crossing using sculpted Blender `level-crossing.glb` & Vintage Nordic Country Car
+ * (`nordic-car.glb`) parked behind the lowered striped crossing gate on a terrain-hugging snow-dusted lane
+ * lined with red-tipped Nordic snow-stakes!
  */
 export function buildLevelCrossing(
   smp: SplineSample,
@@ -453,15 +558,173 @@ export function buildLevelCrossing(
   g.position.copy(smp.pos)
   g.quaternion.setFromRotationMatrix(basis)
 
-  const roadMat = new THREE.MeshStandardNodeMaterial({ color: '#454b52', roughness: 0.9, metalness: 0.04 })
-  const road = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.12, 6.4), roadMat)
-  road.position.set(0, -0.14, 0)
+  // Parked Vintage Nordic Station Wagon sits politely behind the foreground (+X) lowered gate!
+  const carLocalX = 10.6
+  const carLocalZ = 1.35
+
+  // 1. Contoured terrain-hugging winter country lane with feathered snow-dusted gravel shoulders,
+  //    recessed dark tire ruts, and analytical warm headlight illumination spilling onto the snow!
+  const laneUv = uv()
+  const laneDistCenter = abs(laneUv.y.sub(0.5)).mul(2.0) // 0 at center, 1 at +/-4.6m skirt
+  const laneEndMask = smoothstep(float(0.74), float(0.96), abs(laneUv.x.sub(0.5)).mul(2.0))
+  const roadNoiseA = tslFbm3(positionWorld.xz.mul(0.28))
+  const roadNoiseB = tslFbm3(positionWorld.xz.mul(1.15))
+
+  // Two-lane packed winter tire ruts (left & right wheel pairs)
+  const rutRightLane = abs(abs(laneUv.y.sub(0.65)).sub(0.068))
+  const rutLeftLane = abs(abs(laneUv.y.sub(0.35)).sub(0.068))
+  const rutMask = float(1.0)
+    .sub(smoothstep(float(0.015), float(0.065), rutRightLane.min(rutLeftLane)))
+    .mul(float(1.0).sub(smoothstep(float(0.55), float(0.78), laneDistCenter)))
+
+  const gravelCol = mix(color('#3d444d'), color('#5b646f'), roadNoiseB.mul(0.7).add(roadNoiseA.mul(0.3)))
+  const rutCol = mix(color('#262c34'), color('#363e47'), roadNoiseB)
+  const roadCore = mix(gravelCol, rutCol, rutMask.mul(0.78))
+
+  // Feathered snow-dusted gravel shoulders & wind-blown snowdrifts blending seamlessly into snowfield,
+  // while keeping the central packed winter wheel-rut track cleanly legible!
+  const snowCoverFac = float(smp.snowCover)
+  const shoulderSnow = smoothstep(
+    float(0.54),
+    float(0.90),
+    laneDistCenter.add(roadNoiseA.mul(0.24).sub(0.08))
+  )
+  const centerDusting = smoothstep(float(0.52), float(0.84), roadNoiseA)
+    .mul(float(1.0).sub(rutMask.mul(0.92)))
+    .mul(0.32)
+  const totalSnowBlend = shoulderSnow.max(centerDusting).max(laneEndMask).mul(snowCoverFac).clamp(0.0, 1.0)
+  const laneSnowCol = mix(color('#c6d6e6'), color('#e7f0f9'), roadNoiseB.mul(0.5).add(0.5))
+
+  const roadMat = new THREE.MeshStandardNodeMaterial({
+    roughness: 0.88,
+    metalness: 0.03
+  })
+  roadMat.colorNode = mix(roadCore, laneSnowCol, totalSnowBlend)
+  roadMat.roughnessNode = mix(float(0.86), float(0.36), rutMask.mul(0.85))
+
+  // Analytical warm car headlight pool cast forward onto the snowy country lane ahead of the parked car!
+  // Car nose sits at localX = carLocalX - 2.25 = +8.35 -> uv.x = (8.35 + 62) / 124 = 0.5673
+  // Beams reach toward the gate at localX = +3.2 -> uv.x = 0.5258, centered on localZ = +1.35 -> uv.y = 0.647
+  const hlDeltaX = float((carLocalX - 2.15 + 62) / 124).sub(laneUv.x)
+  const hlForwardMask = smoothstep(float(-0.004), float(0.012), hlDeltaX).mul(
+    float(1.0).sub(smoothstep(float(0.025), float(0.072), hlDeltaX))
+  )
+  const hlSpread = float(0.085).add(hlDeltaX.max(float(0.0)).mul(1.65))
+  const hlLatDist = abs(laneUv.y.sub((carLocalZ + 4.6) / 9.2)).div(hlSpread)
+  const hlPool = hlForwardMask.mul(float(1.0).sub(smoothstep(float(0.18), float(1.0), hlLatDist)))
+  roadMat.emissiveNode = color('#ffd282').mul(hlPool.mul(0.58))
+
+  const road = new THREE.Mesh(buildContouredCountryLane(smp, carLocalX, carLocalZ), roadMat)
+  road.name = 'ContouredCountryLane'
   road.receiveShadow = true
+  road.castShadow = false
   g.add(road)
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.6), mats.timberMat)
+  // Static crossing group merged cleanly by material so stakes + deck + gate housings + car stay ultra-low draw calls!
+  const staticCrossing = new THREE.Group()
+  staticCrossing.name = 'CrossingStaticMerged'
+  g.add(staticCrossing)
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.4), mats.timberMat)
   deck.position.set(0, -0.05, 0)
-  g.add(deck)
+  deck.receiveShadow = true
+  staticCrossing.add(deck)
+
+  // 2. Wooden red-tipped Nordic road snow-stakes (brøytestikker) lining both gravel shoulders!
+  const stakeShaftGeom = new THREE.CylinderGeometry(0.036, 0.044, 1.34, 6)
+  const stakeTipGeom = new THREE.CylinderGeometry(0.040, 0.040, 0.42, 6)
+  const stakeCollarGeom = new THREE.CylinderGeometry(0.044, 0.044, 0.11, 6)
+  const stakeXs = [-44, -34, -24, -15, -8.5, 8.5, 16.5, 25, 34, 44]
+  for (const sx of stakeXs) {
+    for (const szSign of [-1, 1]) {
+      const sz = szSign * 3.45
+      const sy =
+        sampleTerrainMeshSurfaceHeight(
+          smp.s + sz,
+          -sx,
+          smp.elevation,
+          smp.viaductFactor,
+          smp.stationFactor,
+          smp.fjordWeight,
+          smp.tunnelFactor,
+          smp.frozenLake
+        ) - smp.elevation
+      const shaft = new THREE.Mesh(stakeShaftGeom, mats.timberMat)
+      shaft.position.set(sx, sy + 0.54, sz)
+      const tip = new THREE.Mesh(stakeTipGeom, mats.redPaintMat)
+      tip.position.set(sx, sy + 1.32, sz)
+      const collar = new THREE.Mesh(stakeCollarGeom, mats.whitePaintMat)
+      collar.position.set(sx, sy + 1.15, sz)
+      staticCrossing.add(shaft, tip, collar)
+    }
+  }
+
+  // 3. Sculpted Blender Vintage Nordic Country Car (`nordic-car.glb`) waiting politely behind lowered gate!
+  if (assets && assets.hasModel('nordic-car')) {
+    const carYCenter =
+      sampleTerrainMeshSurfaceHeight(
+        smp.s + carLocalZ,
+        -carLocalX,
+        smp.elevation,
+        smp.viaductFactor,
+        smp.stationFactor,
+        smp.fjordWeight,
+        smp.tunnelFactor,
+        smp.frozenLake
+      ) - smp.elevation
+    const carYFront =
+      sampleTerrainMeshSurfaceHeight(
+        smp.s + carLocalZ,
+        -(carLocalX - 1.8),
+        smp.elevation,
+        smp.viaductFactor,
+        smp.stationFactor,
+        smp.fjordWeight,
+        smp.tunnelFactor,
+        smp.frozenLake
+      ) - smp.elevation
+    const carYRear =
+      sampleTerrainMeshSurfaceHeight(
+        smp.s + carLocalZ,
+        -(carLocalX + 1.8),
+        smp.elevation,
+        smp.viaductFactor,
+        smp.stationFactor,
+        smp.fjordWeight,
+        smp.tunnelFactor,
+        smp.frozenLake
+      ) - smp.elevation
+    const roadPitch = Math.atan2(carYFront - carYRear, 3.6)
+
+    const carAnchor = new THREE.Group()
+    carAnchor.name = 'WaitingNordicCar'
+    carAnchor.position.set(carLocalX, carYCenter + 0.06, carLocalZ)
+    carAnchor.rotation.set(0, -Math.PI * 0.5, 0)
+    carAnchor.rotateX(-roadPitch)
+    carAnchor.userData.contactAoFootprint = { width: 2.25, depth: 4.9, yOffset: 0.05 }
+    g.add(carAnchor)
+
+    const carGlb = assets.cloneModel('nordic-car', { cloneMaterials: false })
+    bindWorldGlbMaterials(carGlb, mats, { hideSnow: smp.snowCover < 0.35, castShadow: false })
+    consolidateUntexturedStaticMeshes(carGlb)
+    mergeStaticMeshesByMaterial(carGlb)
+    carGlb.position.copy(carAnchor.position)
+    carGlb.quaternion.copy(carAnchor.quaternion)
+    staticCrossing.add(carGlb)
+
+    // Twin soft volumetric warm car headlight cones illuminating the snow behind the crossing gate!
+    const hlConeGeom = new THREE.CylinderGeometry(0.11, 1.35, 6.4, 12, 1, true)
+    hlConeGeom.translate(0, -3.2, 0)
+    hlConeGeom.rotateX(-Math.PI * 0.5)
+    for (const sideX of [-0.60, 0.60]) {
+      const cone = new THREE.Mesh(hlConeGeom, mats.beaconConeMat)
+      cone.position.set(sideX, 0.68, 2.26)
+      cone.rotation.x = 0.09
+      carAnchor.add(cone)
+    }
+    mergeStaticMeshesByMaterial(carAnchor)
+    hlConeGeom.dispose()
+  }
 
   const lampA = new THREE.MeshStandardNodeMaterial({
     color: '#6b1414',
@@ -488,28 +751,40 @@ export function buildLevelCrossing(
       if (gateNode) {
         consolidateUntexturedStaticMeshes(gateNode)
         mergeStaticMeshesByMaterial(gateNode)
+        // Reparent animated boom into holder directly so static mast can be merged across both gates!
+        holder.add(gateNode)
       }
-      consolidateUntexturedStaticMeshes(glb, { skipNode: (o) => o === gateNode })
-      mergeStaticMeshesByMaterial(glb, (o) => o === gateNode)
-      holder.add(glb)
+      glb.position.copy(holder.position)
+      glb.quaternion.copy(holder.quaternion)
+      staticCrossing.add(glb)
       g.add(holder)
       return gateNode ?? holder
     }
 
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.1, 8), mats.steelBridgeMat)
-    mast.position.y = 2.0
+    mast.position.set(sideSign * 4.4, 2.0, sideSign * 3.6)
+    staticCrossing.add(mast)
     const pivot = new THREE.Group()
     pivot.position.set(0, 1.05, 0)
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 5.1), mats.redPaintMat)
     arm.position.z = -2.55
     pivot.add(arm)
-    holder.add(mast, pivot)
+    holder.add(pivot)
     g.add(holder)
     return pivot
   }
 
   const gateL = buildGateAssembly(1)
   const gateR = buildGateAssembly(-1)
+
+  // Consolidate & merge ALL static crossing assemblies (both gate posts, stakes, timber deck & parked car!)
+  consolidateUntexturedStaticMeshes(staticCrossing, {
+    preserveMaterials: new Set([lampA, lampB, mats.timberMat, mats.stoneMat, mats.snowCapMat])
+  })
+  mergeStaticMeshesByMaterial(staticCrossing)
+  stakeShaftGeom.dispose()
+  stakeTipGeom.dispose()
+  stakeCollarGeom.dispose()
 
   return {
     group: g,

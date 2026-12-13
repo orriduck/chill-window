@@ -530,6 +530,7 @@ export type ModelKey =
   | 'level-crossing'
   | 'boulder-crag-a'
   | 'boulder-crag-b'
+  | 'nordic-car'
   | 'tree-nordic-spruce'
   | 'tree-scots-pine'
   | 'tree-autumn-maple'
@@ -587,6 +588,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'level-crossing': { url: '/models/world/level-crossing.glb', wave: 2, category: 'world' },
   'boulder-crag-a': { url: '/models/world/boulder-crag-a.glb', wave: 2, category: 'world' },
   'boulder-crag-b': { url: '/models/world/boulder-crag-b.glb', wave: 2, category: 'world' },
+  'nordic-car': { url: '/models/world/nordic-car.glb', wave: 2, category: 'world' },
 
   // Wave 2: 5 Offline-Baked Multi-Species 2-Mesh Tree GLBs
   'tree-nordic-spruce': { url: '/models/trees/nordic-spruce.glb', wave: 2, category: 'tree' },

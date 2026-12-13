@@ -21,10 +21,10 @@ import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 
 describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
-  it('declares all 39 sculpted Blender GLBs (18 Wave 1 + 21 Wave 2) on disk within 10 MB', () => {
+  it('declares all 40 sculpted Blender GLBs (18 Wave 1 + 22 Wave 2) on disk within 10 MB', () => {
     expect(WAVE1_MODEL_KEYS).toHaveLength(18)
-    expect(WAVE2_MODEL_KEYS).toHaveLength(21)
-    expect(ALL_MODEL_KEYS).toHaveLength(39)
+    expect(WAVE2_MODEL_KEYS).toHaveLength(22)
+    expect(ALL_MODEL_KEYS).toHaveLength(40)
 
     let wave1Bytes = 0
     let totalBytes = 0
@@ -91,7 +91,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     }
   })
 
-  it('loads all 39 models through AssetRegistry and merges static meshes by material cleanly', async () => {
+  it('loads all 40 models through AssetRegistry and merges static meshes by material cleanly', async () => {
     expect(normalizeSharedTextureUrl('/models/../textures/wood.webp')).toBe('/textures/wood.webp')
 
     const registry = new AssetRegistry(new SharedTextureCache(), {
@@ -108,12 +108,13 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     })
 
     const loaded = await registry.loadAll()
-    expect(loaded).toHaveLength(39)
+    expect(loaded).toHaveLength(40)
     expect(registry.hasModel('locomotive')).toBe(true)
     expect(registry.hasModel('station-house')).toBe(true)
     expect(registry.hasModel('passenger-a')).toBe(true)
+    expect(registry.hasModel('nordic-car')).toBe(true)
     expect(registry.hasModel('tree-nordic-spruce')).toBe(true)
-    expect(registry.getStats().loadedCount).toBe(39)
+    expect(registry.getStats().loadedCount).toBe(40)
 
     // Verify mergeStaticMeshesByMaterial collapses duplicate-material meshes into 1 draw call
     const staticRoot = new THREE.Group()

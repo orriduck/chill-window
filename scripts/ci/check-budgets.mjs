@@ -44,6 +44,7 @@ export const BUDGET_LIMITS = {
     'world/level-crossing.glb',
     'world/boulder-crag-a.glb',
     'world/boulder-crag-b.glb',
+    'world/nordic-car.glb',
     'trees/nordic-spruce.glb',
     'trees/scots-pine.glb',
     'trees/autumn-maple.glb',
