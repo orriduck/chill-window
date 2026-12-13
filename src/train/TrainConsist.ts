@@ -248,20 +248,34 @@ export class TrainConsist {
       }
     }
 
-    // Window frost/condensation driven by cold snow/rain weather & warmed away cleanly by parlor stove!
+    // Window frost/condensation & glinting snow/rain flecks driven by weather & warmed away cleanly by stove!
     const weatherFrost =
       opts.weather === 'snow'
-        ? 0.64
+        ? 0.72
         : opts.weather === 'rain'
-          ? 0.46
+          ? 0.48
           : opts.weather === 'mist'
             ? 0.36
-            : 0.16
-    const stoveDefrost = opts.stoveLit ? 0.24 : 0.0
+            : 0.14
+    const stoveDefrost = opts.stoveLit ? 0.18 : 0.0
     this.palette.shared.uFrostAmount.value = THREE.MathUtils.lerp(
       this.palette.shared.uFrostAmount.value,
-      Math.max(0.08, weatherFrost - stoveDefrost),
+      Math.max(0.10, weatherFrost - stoveDefrost),
       Math.min(1, dt * 2.5)
+    )
+    const targetFlecks = opts.weather === 'snow' ? 1.0 : opts.weather === 'rain' ? 0.72 : 0.0
+    this.palette.shared.uSnowFlecks.value = THREE.MathUtils.lerp(
+      this.palette.shared.uSnowFlecks.value,
+      targetFlecks,
+      dt > 0 ? Math.min(1, dt * 3.0) : 1
+    )
+    // Warm golden-hour sunlight shafts glow softly during daytime/golden afternoon & fade cleanly at night
+    const sunbeamTarget = THREE.MathUtils.clamp((opts.daylightFactor - 0.18) / 0.62, 0, 1) *
+      (opts.weather === 'rain' ? 0.25 : opts.weather === 'mist' ? 0.55 : 1.0)
+    this.palette.shared.uSunbeamStrength.value = THREE.MathUtils.lerp(
+      this.palette.shared.uSunbeamStrength.value,
+      sunbeamTarget,
+      dt > 0 ? Math.min(1, dt * 3.0) : 1
     )
 
     // Dusk/night locomotive headlamps & volumetric cones

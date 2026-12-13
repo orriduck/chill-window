@@ -40,24 +40,26 @@ function hash2D(a: number, b: number): number {
 }
 
 /**
- * Multi-blade arched alpine grass / heather / autumn fern tuft geometry (7 blades × 3 segments).
+ * Organic multi-blade arched alpine sedge / heather / autumn fern tuft geometry.
+ * Slender gracefully drooping blades with asymmetrical natural silhouette (ZERO uniform spiky V-fans!).
  */
-export function buildGrassTuftGeometry(bladeCount = 7, segments = 3): THREE.BufferGeometry {
+export function buildGrassTuftGeometry(bladeCount = 9, segments = 3): THREE.BufferGeometry {
   const positions: number[] = []
   const normals: number[] = []
   const indices: number[] = []
-  const rand = seededRand(bladeCount * 977 + segments * 131)
+  const rand = seededRand(bladeCount * 977 + segments * 131 + 17)
   const goldenAngle = 2.399963229728653
   let vOff = 0
 
   for (let b = 0; b < bladeCount; b++) {
-    const isInner = b < Math.ceil(bladeCount * 0.36)
-    const ang = b * goldenAngle + (rand() - 0.5) * 0.44
-    const rOff = isInner ? 0.02 + rand() * 0.06 : 0.07 + rand() * 0.14
-    const h = isInner ? 0.40 + rand() * 0.22 : 0.30 + rand() * 0.20
-    const lean = isInner ? 0.11 + rand() * 0.10 : 0.18 + rand() * 0.16
-    const baseW = 0.068 + rand() * 0.026
-    const rootEmbed = -0.05
+    const isInner = b < Math.ceil(bladeCount * 0.35)
+    const ang = b * goldenAngle + (rand() - 0.5) * 0.62
+    const rOff = isInner ? 0.015 + rand() * 0.055 : 0.06 + rand() * 0.17
+    const h = isInner ? 0.28 + rand() * 0.20 : 0.16 + rand() * 0.18
+    const lean = isInner ? 0.14 + rand() * 0.14 : 0.24 + rand() * 0.22
+    const droop = isInner ? 0.05 + rand() * 0.05 : 0.09 + rand() * 0.08
+    const baseW = 0.036 + rand() * 0.018
+    const rootEmbed = -0.045
 
     const dx = Math.cos(ang)
     const dz = Math.sin(ang)
@@ -65,21 +67,21 @@ export function buildGrassTuftGeometry(bladeCount = 7, segments = 3): THREE.Buff
     const sz = dx
     const ox = dx * rOff
     const oz = dz * rOff
-    const nLen = Math.hypot(dx * 0.26, 0.96, dz * 0.26)
-    const bnx = (dx * 0.26) / nLen
-    const bny = 0.96 / nLen
-    const bnz = (dz * 0.26) / nLen
+    const nLen = Math.hypot(dx * 0.22, 0.97, dz * 0.22)
+    const bnx = (dx * 0.22) / nLen
+    const bny = 0.97 / nLen
+    const bnz = (dz * 0.22) / nLen
 
     for (let s = 0; s < segments; s++) {
       const t = s / segments
-      const arch = lean * t * t
-      const y = rootEmbed + (h - rootEmbed) * t
-      const hw = baseW * (1.0 - t * 0.72) * 0.5
+      const arch = lean * Math.pow(t, 1.55)
+      const y = rootEmbed + (h - rootEmbed) * t - droop * t * t * t
+      const hw = baseW * (1.0 - t * 0.78) * 0.5
       const cx = ox + dx * arch
       const cz = oz + dz * arch
 
       positions.push(cx - sx * hw, y, cz - sz * hw, cx + sx * hw, y, cz + sz * hw)
-      const nMix = t * 0.72
+      const nMix = t * 0.62
       normals.push(
         bnx * nMix,
         1.0 - nMix + bny * nMix,
@@ -90,7 +92,7 @@ export function buildGrassTuftGeometry(bladeCount = 7, segments = 3): THREE.Buff
       )
     }
 
-    positions.push(ox + dx * lean, h * 0.96, oz + dz * lean)
+    positions.push(ox + dx * lean, h - droop * 1.15, oz + dz * lean)
     normals.push(bnx, bny, bnz)
 
     for (let s = 0; s < segments - 1; s++) {
@@ -247,36 +249,38 @@ export class GroundCoverRing {
     const sinkY = float(1.0).sub(ringFade).mul(maxH * 1.15)
     mat.positionNode = positionLocal.add(vec3(wx, sinkY.negate(), wz))
 
-    // Biome-driven natural ground cover palette:
-    // - Fjord Coast: lush coastal emerald grass + heather tips
-    // - Autumn Valley: warm russet-gold bracken & dry golden sedge
-    // - Alpine/Tundra: muted sage-brown winter sedge with frost-dusted tips!
-    const patchNoise = tslNoise2D(positionWorld.xz.mul(0.065))
+    // Biome-driven natural ground cover palette with organic clumping & frost-rime tips:
+    const patchNoise = tslNoise2D(positionWorld.xz.mul(0.068))
+    const microHue = tslNoise2D(positionWorld.xz.mul(0.26))
 
-    const coastalBase = isShrub ? color('#193322') : color('#1f3b25')
+    const coastalBase = isShrub ? color('#183322') : color('#1e3a24')
     const coastalTip = isShrub
-      ? mix(color('#355233'), color('#5b3f57'), smoothstep(float(0.60), float(0.88), patchNoise))
-      : mix(color('#446437'), color('#6e8244'), patchNoise)
+      ? mix(color('#365434'), color('#61445c'), smoothstep(float(0.56), float(0.86), patchNoise))
+      : mix(color('#466738'), color('#738948'), patchNoise)
 
-    const autumnBase = isShrub ? color('#3b2012') : color('#472e18')
+    const autumnBase = isShrub ? color('#3b1f11') : color('#472c16')
     const autumnTip = isShrub
-      ? mix(color('#8f341b'), color('#b04d1f'), patchNoise)
-      : mix(color('#9c6023'), color('#be8434'), patchNoise)
+      ? mix(color('#963419'), color('#bf541d'), patchNoise)
+      : mix(color('#a86622'), color('#cf8c32'), patchNoise)
 
-    // Authentic winter alpine sedge (warm golden-brown dry grass) & deep evergreen juniper shrubs!
-    const winterBase = isShrub ? color('#172b1e') : color('#4a3f2f')
-    const winterTip = isShrub
-      ? mix(color('#294532'), color('#8a9aa8'), smoothstep(float(0.74), float(0.98), hFrac).mul(0.55))
-      : mix(color('#7b6a4e'), color('#a89778'), patchNoise)
+    // Soft frost-tipped winter sedge (bleached wheat-gold, muted sage & heather-taupe) + frosted rime tips!
+    const winterBase = isShrub
+      ? mix(color('#24382c'), color('#3b3430'), microHue)
+      : mix(color('#5e5342'), color('#6e614e'), microHue)
+    const winterBodyTip = isShrub
+      ? mix(color('#3c5746'), color('#6c565c'), patchNoise)
+      : mix(color('#9c8c72'), color('#c0b197'), patchNoise)
+    const frostTipMask = smoothstep(float(0.56), float(0.96), hFrac.add(microHue.mul(0.18).sub(0.08)))
+    const winterTip = mix(winterBodyTip, color('#dce7f2'), frostTipMask.mul(isShrub ? 0.58 : 0.72))
 
     const vegBase = mix(coastalBase, autumnBase, this.uAutumnWeight)
     const vegTip = mix(coastalTip, autumnTip, this.uAutumnWeight)
 
-    const finalBase = mix(vegBase, winterBase, this.uSnowCover.mul(0.85))
-    const finalTip = mix(vegTip, winterTip, this.uSnowCover.mul(0.85))
+    const finalBase = mix(vegBase, winterBase, this.uSnowCover.mul(0.88))
+    const finalTip = mix(vegTip, winterTip, this.uSnowCover.mul(0.88))
 
-    // Root AO grounding + warm grazing rim sheen!
-    const rootAo = mix(float(0.58), float(1.0), smoothstep(float(0.0), float(0.52), hFrac))
+    // Root AO grounding + warm grazing rim sheen + delicate snow-rime translucency
+    const rootAo = mix(float(0.64), float(1.0), smoothstep(float(0.0), float(0.48), hFrac))
     const viewDir = cameraPosition.sub(positionWorld).normalize()
     const grazing = pow(float(1.0).sub(viewDir.y.abs().clamp(0.0, 1.0)), float(2.4)).mul(hFrac).mul(0.24)
     const litCol = mix(finalBase, finalTip, hFrac).mul(rootAo).add(finalTip.mul(grazing))
@@ -364,10 +368,15 @@ export class GroundCoverRing {
         if (smp.stationFactor > 0.14 && lateral > -16 && lateral < 68) continue
         const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
         const crS = getSegmentLevelCrossingS(segIdx)
-        if (crS !== null && Math.abs(s - crS) < 18 && Math.abs(lateral) < 26) continue
+        if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
 
-        // Natural winter sparsity: clustered alpine sedge & evergreen juniper poking through snowdrifts!
-        if (smp.snowCover > 0.72 && r4 > (isShrub ? 0.38 : 0.45)) continue
+        // Organic natural clumping: snowfield sedge & heather cluster in sheltered drift pockets
+        // instead of uniform evenly-scattered spikes across open snow!
+        const clumpField =
+          0.5 +
+          0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
+          0.22 * Math.cos(s * 0.27 - lateral * 0.23)
+        if (smp.snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
 
         const y = sampleTerrainMeshSurfaceHeight(
           s,
@@ -403,10 +412,12 @@ export class GroundCoverRing {
         tiltQ.setFromUnitVectors(up, normal)
         yawQ.setFromAxisAngle(up, r4 * Math.PI * 2)
 
-        const scale = isShrub ? 0.78 + r4 * 0.75 : 0.85 + r4 * 0.85
+        // Diverse organic scale & height variation (small delicate low tufts mixed with taller windswept clumps!)
+        const scale = isShrub ? 0.58 + r4 * 0.88 : 0.48 + Math.pow(r4, 1.35) * 0.92
+        const heightMult = 0.68 + r2 * 0.56
         dummy.position.set(wx, y - 0.04, wz)
         dummy.quaternion.copy(tiltQ).multiply(yawQ)
-        dummy.scale.set(scale, scale * (0.85 + r2 * 0.35), scale)
+        dummy.scale.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))
         dummy.updateMatrix()
 
         if (isShrub) {

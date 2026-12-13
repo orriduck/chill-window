@@ -64,7 +64,8 @@ const WAVE2_WORLD_FILES = [
   'world/tunnel-portal.glb',
   'world/level-crossing.glb',
   'world/boulder-crag-a.glb',
-  'world/boulder-crag-b.glb'
+  'world/boulder-crag-b.glb',
+  'world/nordic-car.glb'
 ]
 
 const WAVE2_TREE_FILES = [

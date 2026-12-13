@@ -130,11 +130,12 @@ def build_armchair(out_dir):
         tuft_depth=0.015, material=uph, parent=root, subsurf=1
     )
 
-    # 6. Soft sculpted cylindrical linen headrest bolster pillow resting smoothly along upper backrest
-    add_cylinder(
-        'headrest_bolster', 0.056, 0.36, pos=(0, 0.915, -0.205),
-        rot=(0, 0, math.pi * 0.5), segments=18, material=linen, parent=root,
-        bevel=0.022, bevel_segments=2, smooth=True, smooth_angle_deg=180.0
+    # 6. Softly contoured, pillowed linen headrest cushion resting cleanly along the curved upper backrest crest
+    #    (uses sculpted subsurf cushion matching seat/back UV layout -> ZERO boxy corners, ZERO velvet poke-through!)
+    add_sculpted_cushion(
+        'headrest_antimacassar', (0.38, 0.082, 0.165), pos=(0, 0.928, -0.215),
+        rot=(0.24, 0, 0), crown=0.026,
+        tuft_points=[], tuft_depth=0.0, material=linen, parent=root, subsurf=2
     )
 
     export_glb(os.path.join(out_dir, 'interior', 'armchair.glb'))

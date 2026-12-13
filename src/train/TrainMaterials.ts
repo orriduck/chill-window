@@ -3,6 +3,7 @@ import {
   abs,
   cameraPosition,
   color,
+  cos,
   float,
   mix,
   normalWorld,
@@ -13,9 +14,10 @@ import {
   smoothstep,
   uniform,
   uv,
-  vec2
+  vec2,
+  vec3
 } from 'three/tsl'
-import { tslFbm3 } from '../core/tslNoise'
+import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 
 import { CABIN_THEMES, type CabinThemeId } from './cabinThemes'
 
@@ -30,6 +32,8 @@ export interface TrainSharedUniforms {
   uInteriorGlow: THREE.UniformNode<'float', number>
   uStoveGlow: THREE.UniformNode<'float', number>
   uFrostAmount: THREE.UniformNode<'float', number>
+  uSnowFlecks: THREE.UniformNode<'float', number>
+  uSunbeamStrength: THREE.UniformNode<'float', number>
   uHeadlightBeam: THREE.UniformNode<'float', number>
   uSteamBoost: THREE.UniformNode<'float', number>
   uSkyHorizon: THREE.UniformNode<'color', THREE.Color>
@@ -84,9 +88,11 @@ export function applyCutawayOpacityState(
 }
 
 /**
- * Pure TSL window glazing shader with:
+ * Pure TSL tactile cabin window glazing shader:
  * - Physical Fresnel reflection of sky horizon
- * - Frost / condensation rim along pane perimeter controlled by weather & stove warmth
+ * - Delicate crystalline frost tucked strictly into window corners & tight perimeter (central 82% crystal clear!)
+ * - Faint warm brass-lamp internal reflection ghosting near glass edges
+ * - Tiny glinting exterior snow/rain flecks drifting gently across the outer pane
  * - Warm amber interior emissive glow visible from exterior at dusk/night
  * - Smooth cutaway opacity gating
  */
@@ -96,9 +102,9 @@ export function createWindowGlazingMaterial(
   isSkylight = false
 ): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
-    color: '#20303d',
-    roughness: 0.10,
-    metalness: 0.15,
+    color: '#1e2e3b',
+    roughness: 0.08,
+    metalness: 0.16,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide
@@ -107,35 +113,82 @@ export function createWindowGlazingMaterial(
 
   const viewDir = cameraPosition.sub(positionWorld).normalize()
   const ndotv = abs(normalWorld.dot(viewDir)).clamp(0.0, 1.0)
-  const fresnel = pow(float(1.0).sub(ndotv), float(3.2)).clamp(0.0, 1.0)
+  const fresnel = pow(float(1.0).sub(ndotv), float(3.4)).clamp(0.0, 1.0)
 
-  // Perimeter frost / condensation ring modulated by fBM crystals
+  // Delicate crystalline frost tucked strictly into corners & tight window seal perimeter!
   const paneUv = uv()
   const edgeX = abs(paneUv.x.sub(0.5)).mul(2.0)
   const edgeY = abs(paneUv.y.sub(0.5)).mul(2.0)
   const edgeDist = edgeX.max(edgeY)
-  const frostNoise = tslFbm3(paneUv.mul(14.0).add(vec2(1.7, 3.3)))
-  const frostRing = smoothstep(float(0.62), float(0.98), edgeDist.add(frostNoise.mul(0.24).sub(0.08)))
+  const cornerProd = edgeX.mul(edgeY)
+  const frostMacro = tslFbm3(paneUv.mul(11.0).add(vec2(1.7, 3.3)))
+  const frostCrystal = tslFbm3(paneUv.mul(36.0).add(vec2(5.1, -2.4)))
+  const cornerFrost = smoothstep(
+    float(0.56),
+    float(0.96),
+    cornerProd.mul(1.08).add(frostMacro.mul(0.28).sub(0.06))
+  )
+  const sealFrost = smoothstep(
+    float(0.84),
+    float(1.0),
+    edgeDist.add(frostMacro.mul(0.14).sub(0.05))
+  )
+  const frostRing = cornerFrost
+    .max(sealFrost.mul(0.85))
+    .mul(frostCrystal.mul(0.45).add(0.65))
     .mul(shared.uFrostAmount)
-    .clamp(0.0, 0.85)
+    .clamp(0.0, 0.88)
 
-  const glassTint = mix(color('#1d2c38'), shared.uSkyHorizon, fresnel.mul(0.68).add(0.12))
-  const frostTint = color('#d9e7f3')
-  mat.colorNode = mix(glassTint, frostTint, frostRing.mul(0.75))
-  mat.roughnessNode = mix(float(0.08), float(0.62), frostRing)
+  // Tiny crisp glinting exterior snow/rain flecks clinging & slowly melting on the outer pane (ZERO large blobs!)
+  const fleckUv = vec2(paneUv.x.mul(135.0), paneUv.y.mul(72.0).add(shared.uTime.mul(0.18)))
+  const fleckA = smoothstep(float(0.915), float(0.985), tslNoise2D(fleckUv))
+  const fleckB = smoothstep(
+    float(0.925),
+    float(0.99),
+    tslNoise2D(vec2(paneUv.x.mul(220.0).add(7.3), paneUv.y.mul(115.0).add(shared.uTime.mul(0.32))))
+  )
+  const snowFlecks = fleckA.mul(0.55).add(fleckB.mul(0.85)).mul(shared.uSnowFlecks).clamp(0.0, 0.52)
 
-  // Warm inviting amber glow visible across panes at dusk & night (never washes out daytime view!)
+  // Faint warm brass-lamp internal reflection ghosting near window margins
+  const lampGhostDist = paneUv.sub(vec2(0.78, 0.28)).mul(vec2(1.2, 1.5)).length()
+  const lampGhost = float(1.0)
+    .sub(smoothstep(float(0.04), float(0.32), lampGhostDist))
+    .mul(shared.uInteriorGlow)
+    .mul(isSkylight ? 0.0 : 0.22)
+  const edgeWarmReflect = smoothstep(float(0.68), float(1.0), edgeDist)
+    .mul(fresnel.mul(0.55).add(0.25))
+    .mul(shared.uInteriorGlow)
+    .mul(isSkylight ? 0.04 : 0.14)
+
+  const glassTint = mix(color('#1c2b38'), shared.uSkyHorizon, fresnel.mul(0.62).add(0.10))
+  const frostTint = mix(color('#d2e4f4'), color('#eef6fc'), frostCrystal)
+  let surfaceCol = mix(glassTint, frostTint, frostRing.mul(0.82))
+  surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.65))
+  mat.colorNode = surfaceCol
+  mat.roughnessNode = mix(float(0.06), float(0.54), frostRing.max(snowFlecks.mul(0.4)))
+
+  // Warm inviting amber glow visible across panes at dusk & night + delicate internal brass lamp ghost
   const duskMask = float(1.0).sub(shared.uDaylight).clamp(0.0, 1.0)
   const warmGlowStrength = shared.uInteriorGlow
-    .mul(duskMask.mul(0.88).add(0.06))
+    .mul(duskMask.mul(0.90).add(0.04))
     .mul(isSkylight ? 0.55 : 1.0)
-  mat.emissiveNode = color('#ffbc68').mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
+  const interiorGhostCol = color('#ffca78').mul(lampGhost.add(edgeWarmReflect))
+  const fleckGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.45)).mul(
+    snowFlecks.mul(0.28)
+  )
+  mat.emissiveNode = color('#ffbc68')
+    .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
+    .add(interiorGhostCol)
+    .add(fleckGlintCol)
 
-  const baseAlpha = isSkylight ? float(0.18) : float(0.22)
+  // Keep central viewing window super clear while frost corners, reflections & flecks feel tactile!
+  const baseAlpha = isSkylight ? float(0.14) : float(0.10)
   const paneAlpha = baseAlpha
-    .add(fresnel.mul(0.34))
-    .add(frostRing.mul(0.38))
-    .add(warmGlowStrength.mul(0.28))
+    .add(fresnel.mul(0.32))
+    .add(frostRing.mul(0.52))
+    .add(snowFlecks.mul(0.16))
+    .add(lampGhost.mul(0.30))
+    .add(warmGlowStrength.mul(0.34))
     .clamp(0.0, 0.88)
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
 
@@ -202,6 +255,8 @@ export class TrainMaterialPalette {
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
   public readonly steamMat: THREE.MeshBasicNodeMaterial
   public readonly headlightConeMat: THREE.MeshBasicNodeMaterial
+  public readonly sunbeamMat: THREE.MeshBasicNodeMaterial
+  public readonly dustMoteMat: THREE.MeshBasicNodeMaterial
 
   // Live themeable TSL wood/floor/rug gradient uniforms + cutaway interior material registry
   private readonly uWoodDark = uniform(new THREE.Color('#472a18'))
@@ -220,6 +275,8 @@ export class TrainMaterialPalette {
       uInteriorGlow: uniform(1.0),
       uStoveGlow: uniform(1.0),
       uFrostAmount: uniform(0.45),
+      uSnowFlecks: uniform(0.8),
+      uSunbeamStrength: uniform(0.65),
       uHeadlightBeam: uniform(0.0),
       uSteamBoost: uniform(0.0),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
@@ -238,9 +295,9 @@ export class TrainMaterialPalette {
       metalness: 0.16
     })
     this.brass = new THREE.MeshStandardNodeMaterial({
-      color: '#d1a65e',
-      roughness: 0.24,
-      metalness: 0.88
+      color: '#d6ac62',
+      roughness: 0.19,
+      metalness: 0.92
     })
     this.darkSteel = new THREE.MeshStandardNodeMaterial({
       color: '#22272d',
@@ -258,23 +315,42 @@ export class TrainMaterialPalette {
       metalness: 0.04
     })
 
-    // Warm Walnut wainscoting with live themeable procedural wood grain
+    // Polished French-lacquer Walnut wainscoting & fiddle-rail tabletops with live themeable grain & satin sheen!
     this.walnut = new THREE.MeshStandardNodeMaterial({
       color: '#5a3822',
-      roughness: 0.56,
-      metalness: 0.06
+      roughness: 0.34,
+      metalness: 0.08
     })
     const walnutGrain = tslFbm3(vec2(positionLocal.z.mul(4.5), positionLocal.y.mul(18.0)))
-    this.walnut.colorNode = mix(this.uWoodDark, this.uWoodLight, walnutGrain)
+    const fineGrain = tslFbm3(vec2(positionLocal.x.mul(16.0), positionLocal.z.mul(12.0)))
+    const woodTone = walnutGrain.mul(0.72).add(fineGrain.mul(0.28))
+    this.walnut.colorNode = mix(this.uWoodDark, this.uWoodLight, woodTone)
+    this.walnut.roughnessNode = mix(float(0.24), float(0.44), woodTone)
 
-    // Warm Oak floor planks with live themeable plank grain
+    // Warm Satin-Varnished Oak floor planks + animated hearth firelight glow cast across floorboards around stove!
     this.oakFloor = new THREE.MeshStandardNodeMaterial({
       color: '#7c5636',
-      roughness: 0.62,
-      metalness: 0.04
+      roughness: 0.48,
+      metalness: 0.05
     })
     const plankGrain = tslFbm3(vec2(positionLocal.x.mul(14.0), positionLocal.z.mul(1.8)))
-    this.oakFloor.colorNode = mix(this.uFloorDark, this.uFloorLight, plankGrain)
+    const plankSeam = smoothstep(float(0.86), float(0.98), sin(positionLocal.x.mul(26.0)).mul(0.5).add(0.5))
+    this.oakFloor.colorNode = mix(this.uFloorDark, this.uFloorLight, plankGrain).mul(
+      mix(float(1.0), float(0.76), plankSeam)
+    )
+    this.oakFloor.roughnessNode = mix(float(0.36), float(0.60), plankGrain.max(plankSeam))
+    // Animated warm hearth glow pool cast across floorboards surrounding the parlor stove (-0.82, 0.0)
+    const stoveRelX = positionLocal.x.add(0.78)
+    const stoveRelZ = positionLocal.z
+    const stoveDist = stoveRelX.mul(stoveRelX).add(stoveRelZ.mul(stoveRelZ)).sqrt()
+    const hearthPool = float(1.0).sub(smoothstep(float(0.22), float(2.55), stoveDist))
+    const hearthFlicker = sin(this.shared.uTime.mul(5.4))
+      .mul(0.14)
+      .add(sin(this.shared.uTime.mul(11.2).add(positionLocal.z.mul(3.5))).mul(0.08))
+      .add(0.92)
+    this.oakFloor.emissiveNode = color('#ff7e2c').mul(
+      hearthPool.mul(hearthPool).mul(hearthFlicker).mul(this.shared.uStoveGlow).mul(0.68)
+    )
 
     this.creamCeiling = new THREE.MeshStandardNodeMaterial({
       color: '#ece2d0',
@@ -388,7 +464,7 @@ export class TrainMaterialPalette {
       .mul(steamFadeY)
       .mul(float(0.24).add(this.shared.uSteamBoost.mul(0.42)))
 
-    // Soft additive locomotive volumetric headlight cone
+    // Soft additive locomotive volumetric headlight cone + illuminated drifting snowflakes sparkling inside the beam!
     this.headlightConeMat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
@@ -398,12 +474,70 @@ export class TrainMaterialPalette {
     })
     const beamUv = uv()
     const lensEntry = float(1.0).sub(smoothstep(float(0.92), float(1.0), beamUv.y))
-    const lengthFalloff = pow(beamUv.y.clamp(0.0, 1.0), float(2.2))
-    this.headlightConeMat.colorNode = mix(color('#ffd694'), color('#fff2d2'), beamUv.y)
+    const lengthFalloff = pow(beamUv.y.clamp(0.0, 1.0), float(2.0))
+    const beamSparkleA = smoothstep(
+      float(0.84),
+      float(0.96),
+      tslNoise2D(vec2(beamUv.x.mul(24.0).add(this.shared.uTime.mul(0.45)), beamUv.y.mul(16.0).sub(this.shared.uTime.mul(3.2))))
+    )
+    const beamSparkleB = smoothstep(
+      float(0.86),
+      float(0.97),
+      tslNoise2D(vec2(beamUv.x.mul(44.0).sub(this.shared.uTime.mul(0.6)), beamUv.y.mul(28.0).sub(this.shared.uTime.mul(4.6))))
+    )
+    const beamSnow = beamSparkleA.mul(0.75).add(beamSparkleB.mul(0.95)).mul(this.shared.uSnowFlecks)
+    const baseBeamColor = mix(color('#ffd694'), color('#fff2d2'), beamUv.y)
+    this.headlightConeMat.colorNode = baseBeamColor.add(color('#fff7e2').mul(beamSnow.mul(1.35)))
     this.headlightConeMat.opacityNode = lensEntry
       .mul(lengthFalloff)
-      .mul(this.shared.uHeadlightBeam)
-      .clamp(0.0, 0.34)
+      .mul(this.shared.uHeadlightBeam.add(beamSnow.mul(this.shared.uHeadlightBeam).mul(1.45)))
+      .clamp(0.0, 0.48)
+
+    // Subtle warm golden-hour volumetric sunlight shafts slanting inside the panoramic lounge!
+    this.sunbeamMat = new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false
+    })
+    const sbUv = uv()
+    const sbEdgeX = float(1.0).sub(smoothstep(float(0.08), float(0.5), abs(sbUv.x.sub(0.5))))
+    const sbEdgeY = smoothstep(float(0.0), float(0.28), sbUv.y).mul(
+      float(1.0).sub(smoothstep(float(0.32), float(1.0), sbUv.y))
+    )
+    const sbShimmer = sin(sbUv.x.mul(12.0).add(this.shared.uTime.mul(0.35))).mul(0.14).add(0.86)
+    this.sunbeamMat.colorNode = color('#ffda96')
+    this.sunbeamMat.opacityNode = sbEdgeX
+      .mul(sbEdgeY)
+      .mul(sbShimmer)
+      .mul(this.shared.uSunbeamStrength)
+      .mul(0.11)
+      .clamp(0.0, 0.14)
+
+    // Delicate floating warm golden dust motes drifting slowly through the cabin sunlight shafts!
+    this.dustMoteMat = new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false
+    })
+    const dmUv = uv().sub(0.5).mul(2.0)
+    const dmR = dmUv.length()
+    const dmGlow = float(1.0).sub(smoothstep(float(0.05), float(1.0), dmR))
+    const dmDriftX = sin(this.shared.uTime.mul(0.55).add(positionLocal.z.mul(2.4))).mul(0.06)
+    const dmDriftY = cos(this.shared.uTime.mul(0.42).add(positionLocal.x.mul(3.1))).mul(0.05)
+    const dmDriftZ = sin(this.shared.uTime.mul(0.38).add(positionLocal.y.mul(2.7))).mul(0.06)
+    this.dustMoteMat.positionNode = positionLocal.add(vec3(dmDriftX, dmDriftY, dmDriftZ))
+    const dmTwinkle = sin(this.shared.uTime.mul(1.6).add(positionLocal.z.mul(5.3))).mul(0.35).add(0.65)
+    this.dustMoteMat.colorNode = color('#ffe3a8')
+    this.dustMoteMat.opacityNode = dmGlow
+      .mul(dmGlow)
+      .mul(dmTwinkle)
+      .mul(this.shared.uSunbeamStrength.mul(0.65).add(this.shared.uInteriorGlow.mul(0.28)))
+      .mul(0.42)
+      .clamp(0.0, 0.55)
   }
 
   public registerThemeCutawayMaterials(mats: {

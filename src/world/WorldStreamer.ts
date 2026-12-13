@@ -1,23 +1,26 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
+  abs,
   attribute,
-  cameraPosition,
+  cameraViewMatrix,
   color,
-  exp,
+  cos,
   float,
   mix,
+  normalViewGeometry,
   normalWorld,
   positionWorld,
-  pow,
   sin,
   smoothstep,
   texture,
+  transformNormalByViewMatrix,
   uniform,
   vec2,
   vec3
 } from 'three/tsl'
 import { tslFbm3, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
+import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { disposeObject3D } from '../core/disposeUtils'
 import {
@@ -202,7 +205,7 @@ export class WorldStreamer {
   private pooledTerrainMesh: THREE.Mesh | null = null
   private pooledBallastMesh: THREE.Mesh | null = null
 
-  // Beer-Lambert Fjord, River & Frozen Mirror Lake Water
+  // Beer-Lambert Fjord, River & Frozen Mirror Lake Water + Night Carriage Spill
   private readonly waterMesh: THREE.Mesh
   private readonly uWaterTime = uniform(0.0)
   private readonly uSunDir = uniform(new THREE.Vector3(0.5, 0.4, 0.6))
@@ -212,6 +215,11 @@ export class WorldStreamer {
   private readonly uDaylight = uniform(0.85)
   private readonly uGlobalSnowBoost = uniform(0.85)
   private readonly uFrozenLake = uniform(0.0)
+  private readonly uAuroraVisibility = uniform(0.0)
+  private readonly uWaterActive = uniform(0.0)
+  private readonly uTrainCenter = uniform(new THREE.Vector3())
+  private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
+  private readonly uTrainSpill = uniform(0.0)
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
   private lastCenterChunk = Number.NaN
@@ -234,6 +242,31 @@ export class WorldStreamer {
     // 1. Upgraded Stratified Granite & Forest-Duff PBR + TSL Multi-Biome Terrain Material
     this.terrainMat = this.createTerrainMaterial(pbr)
 
+    // Helper: analytical warm golden passenger-carriage window light spill onto viaduct parapet, rails & ballast at dusk/night!
+    // Softly kisses upward-facing snow coping & rails right beside the 3 passenger coaches (ZERO sharp vertical cutoffs!)
+    const buildTrainWindowSpill = (latMaxM: number, intensityScale: number) => {
+      const rel = positionWorld.sub(this.uTrainCenter)
+      // Project onto train forward axis: passenger coaches span roughly [-48m .. +9.5m] behind locomotive!
+      const along = rel.x.mul(this.uTrainForward.x).add(rel.z.mul(this.uTrainForward.z))
+      const perpX = rel.x.sub(this.uTrainForward.x.mul(along))
+      const perpZ = rel.z.sub(this.uTrainForward.z.mul(along))
+      const latDist = perpX.mul(perpX).add(perpZ.mul(perpZ)).sqrt()
+      const vertDist = abs(rel.y.sub(0.65))
+
+      const longMask = smoothstep(float(-52.0), float(-42.0), along).mul(
+        float(1.0).sub(smoothstep(float(4.5), float(13.5), along))
+      )
+      const latMask = float(1.0).sub(smoothstep(float(1.1), float(latMaxM), latDist))
+      const vertMask = float(1.0).sub(smoothstep(float(0.35), float(2.15), vertDist))
+      // Subtle warm rhythmic glow pools aligned with the 3.2m carriage window bay pitch!
+      const bayPulse = cos(along.mul(1.96)).mul(0.24).add(0.76)
+      // Heavily favor upward-facing snow parapet coping & rails rather than flat vertical outer walls!
+      const upCatch = normalWorld.y.clamp(0.0, 1.0).mul(normalWorld.y.clamp(0.0, 1.0)).mul(0.86).add(0.14)
+      return color('#ffad4d').mul(
+        longMask.mul(latMask).mul(vertMask).mul(bayPulse).mul(upCatch).mul(this.uTrainSpill).mul(intensityScale)
+      )
+    }
+
     // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers
     this.ballastMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a5f66',
@@ -242,12 +275,14 @@ export class WorldStreamer {
     })
     const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
     this.ballastMat.colorNode = mix(color('#444a52'), color('#727982'), ballastNoise)
+    this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.36)
 
     this.railMat = new THREE.MeshStandardNodeMaterial({
       color: '#b4bec9',
       roughness: 0.22,
       metalness: 0.9
     })
+    this.railMat.emissiveNode = buildTrainWindowSpill(3.2, 0.48)
 
     this.sleeperMat = new THREE.MeshStandardNodeMaterial({
       color: '#3f3025',
@@ -255,11 +290,11 @@ export class WorldStreamer {
       metalness: 0.05
     })
 
-    // 3. Weathered Ashlar Stone Masonry Viaduct PBR + TSL Snow Coping
+    // 3. Weathered Ashlar Stone Masonry Viaduct PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!
     this.viaductStoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#889099',
       normalMap: pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(1.18, 1.18),
       roughnessMap: pbr?.ashlarStone.roughness ?? null,
       roughness: 0.86,
       metalness: 0.05
@@ -269,10 +304,29 @@ export class WorldStreamer {
     const stoneBase = pbr
       ? texture(pbr.ashlarStone.albedo, stoneUv).rgb.mul(mix(float(0.84), float(1.12), stoneGrain))
       : mix(color('#5e646d'), color('#939aa3'), stoneGrain)
+    // Dark capillary-rise wet waterline band & subtle tidal moss right where stone piers meet water (y = 0..3.2m)!
+    const wetPierMask = float(1.0)
+      .sub(smoothstep(float(0.1), float(3.25), positionWorld.y.add(stoneGrain.mul(1.05).sub(0.35))))
+      .mul(this.uWaterActive)
+      .clamp(0.0, 1.0)
+    const algaeBand = float(1.0)
+      .sub(smoothstep(float(0.1), float(1.45), positionWorld.y.add(stoneGrain.mul(0.5))))
+      .mul(this.uWaterActive)
+      .mul(float(1.0).sub(this.uFrozenLake))
+    const wetStone = mix(stoneBase.mul(0.34), color('#182824'), algaeBand.mul(0.46))
+    const stoneWithWet = mix(stoneBase, wetStone, wetPierMask.mul(0.95))
+
     const stoneSnowTop = smoothstep(float(0.68), float(0.92), normalWorld.y)
       .mul(this.uGlobalSnowBoost)
-      .mul(0.82)
-    this.viaductStoneMat.colorNode = mix(stoneBase, color('#e6eef6'), stoneSnowTop)
+      .mul(float(1.0).sub(wetPierMask))
+      .mul(0.84)
+    this.viaductStoneMat.colorNode = mix(stoneWithWet, color('#e6eef6'), stoneSnowTop)
+    this.viaductStoneMat.roughnessNode = mix(
+      mix(float(0.86), float(0.68), stoneSnowTop),
+      float(0.14),
+      wetPierMask.mul(0.95)
+    )
+    this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(4.5, 0.42)
 
     this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
       color: '#434d58',
@@ -409,21 +463,27 @@ export class WorldStreamer {
     const rockRidges = tslRidgedFbm2(warpedXZ.mul(0.046))
     const triRock = tslTriplanarFbm(positionWorld, normalWorld, 0.085)
 
-    // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + alpine lichen)
-    const strataBand = sin(worldY.mul(0.85).add(macroNoise.mul(5.8)).add(midNoise.mul(2.4)))
+    // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + mossy slate outcrops)
+    const strataBand = sin(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
       .mul(0.5)
       .add(0.5)
-    const creviceMask = smoothstep(float(0.58), float(0.88), rockRidges)
-    const graniteCliff = mix(
-      mix(color('#353e49'), color('#7b8594'), triRock.mul(0.58).add(rockRidges.mul(0.42))),
-      color('#57606b'),
-      strataBand.mul(0.38)
-    ).mul(mix(float(1.0), float(0.68), creviceMask))
+    const creviceMask = smoothstep(float(0.52), float(0.86), rockRidges)
+    const graniteCliffBase = mix(
+      mix(color('#28313b'), color('#6e7987'), triRock.mul(0.56).add(rockRidges.mul(0.44))),
+      color('#4b5460'),
+      strataBand.mul(0.46)
+    ).mul(mix(float(1.0), float(0.60), creviceMask))
+    // Mossy slate ledges clinging to horizontal granite shelves on non-snow cliffs
+    const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
+      .mul(smoothstep(float(0.28), float(0.68), midNoise))
+      .mul(float(1.0).sub(snowCover.mul(0.82)))
+    const graniteCliff = mix(graniteCliffBase, color('#253b25'), ledgeMossMask.mul(0.52))
 
+    // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
     const cliffMask = smoothstep(
-      float(0.16),
-      float(0.42),
-      slope.add(rockRidges.mul(0.16).sub(0.06))
+      float(0.13),
+      float(0.36),
+      slope.add(rockRidges.mul(0.20).sub(0.06))
     )
 
     // Wind-rippled snowfield with subtle blue-shadow sastrugi drifts & micro-sparkle roughness
@@ -434,26 +494,46 @@ export class WorldStreamer {
       .mul(0.5)
       .add(0.5)
     const snowField = mix(
-      color('#ccd9e8'),
-      color('#f6fafe'),
+      color('#c8d7e8'),
+      color('#f7fbff'),
       macroNoise.mul(0.42).add(detailNoise.mul(0.36)).add(driftBand.mul(0.22))
     ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.48)))
 
-    // Rich forest-duff / moss / alpine meadow micro-variation (deep pine duff + mossy heather + rocky talus veins)
-    const microFleck = tslFbm3(positionWorld.xz.mul(0.32))
-    const pineDuff = mix(color('#142419'), color('#2a3f26'), midNoise.mul(0.65).add(microFleck.mul(0.35)))
-    const mossyHeather = mix(color('#2d442a'), color('#57673d'), detailNoise.mul(0.6).add(microFleck.mul(0.4)))
+    // Rich forest-duff / moss / alpine meadow micro-variation (deep pine duff + mossy heather + slate rock veins)
+    const microFleck = tslFbm3(positionWorld.xz.mul(0.36))
+    const litterSpeck = tslFbm3(positionWorld.xz.mul(0.78))
+    const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40)))
+    const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42)))
     const coastalMeadow = mix(
-      mix(pineDuff, mossyHeather, smoothstep(float(0.24), float(0.76), macroNoise)),
-      color('#464e55'),
-      smoothstep(float(0.66), float(0.90), rockRidges).mul(0.55)
+      mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroNoise)),
+      color('#3e4750'),
+      smoothstep(float(0.58), float(0.86), rockRidges).mul(0.68)
     )
 
-    // Autumn golden-russet fern, crimson bilberry, mossy pine & fallen leaf carpet for Karelia Valley
+    // Rich Karelia Autumn Forest Floor: dark humus forest-duff, vibrant fallen crimson/russet/amber leaf-litter,
+    // deep emerald boreal moss patches & exposed mossy slate rock outcrops (ZERO flat tan-beige clay!)
+    const humusDuff = mix(color('#23160f'), color('#3e2315'), midNoise.mul(0.65).add(litterSpeck.mul(0.35)))
+    const leafLitter = mix(
+      mix(color('#6b1f10'), color('#a33f14'), microFleck),
+      color('#be721e'),
+      smoothstep(float(0.42), float(0.82), litterSpeck)
+    )
+    const borealMoss = mix(color('#1a301a'), color('#2f4b27'), detailNoise)
+    const autumnDuffAndLeaves = mix(
+      humusDuff,
+      leafLitter,
+      smoothstep(float(0.28), float(0.76), macroNoise.mul(0.55).add(detailNoise.mul(0.45)))
+    )
+    const autumnWithMoss = mix(
+      autumnDuffAndLeaves,
+      borealMoss,
+      smoothstep(float(0.52), float(0.82), midNoise).mul(0.62)
+    )
+    // Exposed mossy slate rock pockets scattered across the autumn hillsides
     const autumnFloor = mix(
-      mix(color('#3d2414'), color('#8c491d'), macroNoise.mul(0.62).add(microFleck.mul(0.38))),
-      mix(color('#253621'), color('#702718'), midNoise),
-      smoothstep(float(0.38), float(0.80), detailNoise)
+      autumnWithMoss,
+      graniteCliff,
+      smoothstep(float(0.54), float(0.84), rockRidges).mul(0.64)
     )
 
     const groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight)
@@ -477,21 +557,34 @@ export class WorldStreamer {
     const wetShoreMask = float(1.0)
       .sub(smoothstep(float(0.2), float(3.5), worldY.add(detailNoise.mul(1.2))))
       .mul(fjordWeight)
-    const wetShoreRock = mix(color('#1d2730'), color('#3f4c57'), triRock)
+    const wetShoreRock = mix(color('#1a242d'), color('#3b4853'), triRock)
 
     let col = mix(groundVegetated, snowField, snowMask)
-    col = mix(col, graniteCliff, cliffMask.mul(0.94))
-    col = mix(col, wetShoreRock, wetShoreMask.mul(0.90))
+    col = mix(col, graniteCliff, cliffMask.mul(0.95))
+    col = mix(col, wetShoreRock, wetShoreMask.mul(0.92))
 
     mat.colorNode = col
 
-    // Snow sparkle micro-roughness vs wet glistening shoreline vs dry mossy terrain
+    // Crisp multi-scale TSL normal relief (rock strata ledges + forest duff & sastrugi micro-bumps!)
+    const strataGrad = cos(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
+    const reliefStrength = mix(float(0.28), float(0.52), cliffMask).mul(float(1.0).sub(snowMask.mul(0.55)))
+    const reliefWorld = vec3(
+      midNoise.sub(0.5).mul(reliefStrength).add(rockRidges.sub(0.5).mul(cliffMask.mul(0.45))),
+      strataGrad.mul(cliffMask.mul(0.32)),
+      detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
+    )
+    const perturbedWorld = normalWorld.add(reliefWorld).normalize()
+    const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
+    mat.normalNode = mix(normalViewGeometry, perturbedView, float(0.72)).normalize()
+
+    // Snow sparkle micro-roughness vs damp moss vs slate rock vs wet glistening shoreline
     const snowSparkleRough = pbr
       ? texture(pbr.snowMicro.roughness, positionWorld.xz.mul(0.16)).r
       : float(0.74)
-    const baseRough = mix(float(0.90), snowSparkleRough, snowMask)
-    const rockRough = mix(baseRough, float(0.83), cliffMask)
-    mat.roughnessNode = mix(rockRough, float(0.22), wetShoreMask.mul(0.92))
+    const duffRough = mix(float(0.93), float(0.72), smoothstep(float(0.52), float(0.84), midNoise))
+    const baseRough = mix(duffRough, snowSparkleRough, snowMask)
+    const rockRough = mix(baseRough, float(0.78), cliffMask)
+    mat.roughnessNode = mix(rockRough, float(0.18), wetShoreMask.mul(0.94))
 
     return mat
   }
@@ -500,67 +593,16 @@ export class WorldStreamer {
     const geom = new THREE.PlaneGeometry(1800, 1800, 1, 1)
     geom.rotateX(-Math.PI / 2)
 
-    const mat = new THREE.MeshBasicNodeMaterial({
-      transparent: false,
-      depthWrite: true,
-      fog: true
+    const mat = createCinematicWaterMaterial({
+      uTime: this.uWaterTime,
+      uSunDir: this.uSunDir,
+      uSkyHorizon: this.uSkyHorizon,
+      uSkyZenith: this.uSkyZenith,
+      uSunColor: this.uSunColor,
+      uDaylight: this.uDaylight,
+      uFrozenLake: this.uFrozenLake,
+      uAuroraVisibility: this.uAuroraVisibility
     })
-
-    const wPos = positionWorld
-    const t = this.uWaterTime
-    const uv1 = wPos.xz.mul(0.045).add(vec2(t.mul(0.08), t.mul(0.05)))
-    const uv2 = wPos.xz.mul(0.115).add(vec2(t.mul(-0.06), t.mul(0.095)))
-    const w1 = tslFbm3(uv1)
-    const w2 = tslFbm3(uv2)
-    const waveMix = w1.mul(0.58).add(w2.mul(0.42))
-
-    // Calm glassy normal on Frozen Mirror Lake vs dual-wave ripples on Fjord & River!
-    const rippleAmp = mix(float(0.19), float(0.03), this.uFrozenLake)
-    const nx = w1
-      .sub(0.5)
-      .mul(rippleAmp)
-      .add(sin(wPos.x.mul(0.24).add(t.mul(1.8))).mul(0.022).mul(float(1.0).sub(this.uFrozenLake)))
-    const nz = w2
-      .sub(0.5)
-      .mul(rippleAmp)
-      .add(sin(wPos.z.mul(0.21).sub(t.mul(1.5))).mul(0.022).mul(float(1.0).sub(this.uFrozenLake)))
-    const waterNormal = vec3(nx, float(1.0), nz).normalize()
-
-    const viewDir = cameraPosition.sub(wPos).normalize()
-    const ndotv = waterNormal.dot(viewDir).clamp(0.0, 1.0)
-    const fresnel = pow(float(1.0).sub(ndotv), float(4.2)).mul(0.86).add(0.08)
-
-    // Spectral Beer-Lambert coastal absorption exp(-sigma * depth)
-    const estDepth = float(1.4).add(waveMix.mul(4.5))
-    const transR = exp(estDepth.mul(-0.62))
-    const transG = exp(estDepth.mul(-0.24))
-    const transB = exp(estDepth.mul(-0.15))
-    const shallowBed = color('#586b66')
-    const deepVol = color('#0c283b')
-    const fjordWater = vec3(
-      mix(deepVol.r, shallowBed.r, transR),
-      mix(deepVol.g, shallowBed.g, transG),
-      mix(deepVol.b, shallowBed.b, transB)
-    ).mul(mix(float(0.22), float(1.08), this.uDaylight))
-
-    // Frozen Arctic Mirror Lake ice sheet with subtle crystalline fracture noise
-    const iceCrack = tslRidgedFbm2(wPos.xz.mul(0.055))
-    const frozenIce = mix(
-      color('#6b88a4'),
-      color('#cfe2f2'),
-      smoothstep(float(0.52), float(0.86), iceCrack)
-    ).mul(mix(float(0.32), float(1.0), this.uDaylight))
-
-    const waterBody = mix(fjordWater, frozenIce, this.uFrozenLake)
-    const skyReflect = mix(this.uSkyHorizon, this.uSkyZenith, ndotv.mul(0.52))
-
-    const halfVec = this.uSunDir.add(viewDir).normalize()
-    const specAngle = waterNormal.dot(halfVec).clamp(0.0, 1.0)
-    const sunSpec = pow(specAngle, float(160.0)).mul(1.9).add(pow(specAngle, float(26.0)).mul(0.22))
-    const specCol = this.uSunColor.mul(sunSpec).mul(mix(float(0.16), float(1.0), this.uDaylight))
-
-    const reflWeight = mix(fresnel, fresnel.mul(0.75).add(0.22), this.uFrozenLake)
-    mat.colorNode = mix(waterBody, skyReflect, reflWeight).add(specCol)
 
     const mesh = new THREE.Mesh(geom, mat)
     mesh.name = 'FjordWaterPlane'
@@ -599,6 +641,8 @@ export class WorldStreamer {
       skyZenith: THREE.Color
       sunColor: THREE.Color
       daylightFactor: number
+      auroraVisibility?: number
+      cabinLampsOn?: boolean
       focusPos: THREE.Vector3
       cameraMode?: string
       cameraPos?: THREE.Vector3
@@ -611,10 +655,18 @@ export class WorldStreamer {
     this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)
     this.uSunColor.value.copy(atmosphereInfo.sunColor)
     this.uDaylight.value = atmosphereInfo.daylightFactor
+    this.uAuroraVisibility.value = atmosphereInfo.auroraVisibility ?? 0.0
 
     const biomeNow = sampleBiomeAt(trainS)
     this.uGlobalSnowBoost.value = biomeNow.snowCover
     this.uFrozenLake.value = biomeNow.frozenLake
+
+    // Live train carriage position & direction for dusk/night golden window light spill onto viaduct parapet & rails!
+    const trainSmp = this.spline.sampleLocal(trainS)
+    this.uTrainCenter.value.copy(trainSmp.pos)
+    this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
+    const duskSpill = THREE.MathUtils.clamp((0.62 - atmosphereInfo.daylightFactor) / 0.45, 0, 1)
+    this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
     this.forestLod.update(
@@ -622,7 +674,10 @@ export class WorldStreamer {
       elapsed,
       biomeNow.snowCover,
       atmosphereInfo.focusPos,
-      atmosphereInfo.skyHorizon
+      atmosphereInfo.skyHorizon,
+      atmosphereInfo.sunDir,
+      atmosphereInfo.sunColor,
+      atmosphereInfo.daylightFactor
     )
     this.groundCover.update(
       trainS,
@@ -637,6 +692,7 @@ export class WorldStreamer {
     const sampleBehind = sampleBiomeAt(Math.max(0, trainS - 220))
     const maxWater = Math.max(biomeNow.fjordWeight, sampleAhead.fjordWeight, sampleBehind.fjordWeight)
     this.waterMesh.visible = maxWater > 0.01
+    this.uWaterActive.value = THREE.MathUtils.clamp(maxWater * 1.4, 0, 1)
 
     // Animate crossings, lighthouse beacons, and enforce < 240m shadow-caster culling on chunk structures
     const flashA = Math.sin(elapsed * 7.5) > 0

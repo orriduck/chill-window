@@ -162,6 +162,7 @@ export class Atmosphere {
   public bloomThreshold = 1.12
   public bloomStrength = 0.12
   public weatherMistFactor = 0.0
+  public auroraVisibility = 0.0
 
   private readonly scene: THREE.Scene
 
@@ -875,7 +876,8 @@ export class Atmosphere {
     const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.22
     this.uStarVisibility.value = nightFactor * clearNightBoost
     const auroraBase = Math.max(0, (nightFactor - 0.18) / 0.82)
-    this.uAuroraVisibility.value = auroraBase * clearNightBoost * (0.65 + auroraBoost * 1.15)
+    this.auroraVisibility = auroraBase * clearNightBoost * (0.65 + auroraBoost * 1.15)
+    this.uAuroraVisibility.value = this.auroraVisibility
 
     // Cloud tint & coverage
     const cloudCol = this.cTmpCloud

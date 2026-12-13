@@ -97,6 +97,15 @@ def get_world_materials():
         'scarf_rust': make_pbr_material('scarf_rust', '#a64933', roughness=0.94, metallic=0.0),
         'trousers_charcoal': make_pbr_material('trousers_charcoal', '#2c3138', roughness=0.86, metallic=0.0),
         'boots_leather': make_pbr_material('boots_leather', '#3a2417', roughness=0.55, metallic=0.0),
+
+        # Vintage Nordic Country Car materials (`nordic-car.glb`)
+        'car_paint': make_pbr_material('car_paint', '#24464e', roughness=0.24, metallic=0.36),
+        'car_chrome': make_pbr_material('car_chrome', '#d6dde3', roughness=0.18, metallic=0.92),
+        'car_rubber': make_pbr_material('car_rubber', '#1d2024', roughness=0.84, metallic=0.04),
+        'car_interior': make_pbr_material('car_interior', '#262425', roughness=0.88, metallic=0.0),
+        'car_headlight': make_pbr_material('car_headlight', '#fff6dc', roughness=0.14, metallic=0.08, emissive_hex='#ffd27a', emission_strength=4.2),
+        'car_taillight': make_pbr_material('car_taillight', '#b31f1d', roughness=0.18, metallic=0.06, emissive_hex='#ff2e22', emission_strength=3.4),
+        'car_amber': make_pbr_material('car_amber', '#df8c22', roughness=0.22, metallic=0.04, emissive_hex='#ff9a2a', emission_strength=1.4),
     }
 
 
@@ -566,6 +575,110 @@ def build_chalet(out_dir, filename, variant='a'):
     export_glb(os.path.join(out_dir, 'world', filename))
 
 
+def build_nordic_car(out_dir):
+    """
+    Sculpted Vintage Nordic Country Station Wagon (`nordic-car.glb`, Volvo 240 / Saab estate silhouette):
+    4.56m long (+Z front) x 1.76m wide x 1.56m tall, resting cleanly on y = 0.
+    Includes beveled body shell, chrome beltline & grille, recessed cabin glass, snow-dusted roof cap,
+    chrome & oak roof rack with vintage skis, 4 sculpted wheels, glowing warm twin headlights & red taillights!
+    """
+    reset_scene()
+    mats = get_world_materials()
+    root = make_group('NordicCarRoot', (0, 0, 0))
+
+    paint = mats['car_paint']
+    chrome = mats['car_chrome']
+    rubber = mats['car_rubber']
+    interior = mats['car_interior']
+    glass = mats['glass_clear']
+    snow = mats['roof_snow']
+    wood = mats['timber_warm']
+    head_l = mats['car_headlight']
+    tail_l = mats['car_taillight']
+    amber = mats['car_amber']
+
+    # 1. Underbody chassis & beveled main wagon body (y = 0.28 .. 0.94, z = -2.20 .. +2.24)
+    add_box('car_underbody', (1.54, 0.16, 3.92), (0, 0.30, 0.0), material=rubber, parent=root, bevel=0.02)
+    add_box('car_lower_hull', (1.74, 0.56, 4.38), (0, 0.64, 0.02), material=paint, parent=root, bevel=0.07, bevel_segments=3)
+    # Sculpted subtly sloped bonnet / hood ridge (+Z nose)
+    add_box('car_hood', (1.64, 0.14, 1.48), (0, 0.92, 1.44), (0.045, 0, 0), material=paint, parent=root, bevel=0.045, bevel_segments=2)
+    # Rear shoulder deck / tailgate beltline
+    add_box('car_belt_trim', (1.78, 0.045, 4.32), (0, 0.66, 0.02), material=rubber, parent=root, bevel=0.01)
+    add_box('car_chrome_trim', (1.79, 0.022, 4.26), (0, 0.68, 0.02), material=chrome, parent=root, bevel=0.004)
+
+    # 2. Classic boxy-beveled Nordic estate greenhouse (z = -2.02 .. +0.78, y = 0.90 .. 1.48)
+    # Dark interior passenger core visible subtly behind recessed glass
+    add_box('car_cabin_core', (1.36, 0.48, 2.38), (0, 1.16, -0.62), material=interior, parent=root, bevel=0.04)
+    # Roof cap & subtle snow cushion on top of the estate roof!
+    add_box('car_roof_metal', (1.46, 0.10, 2.48), (0, 1.44, -0.66), material=paint, parent=root, bevel=0.04, bevel_segments=2)
+    add_box('car_roof_snow', (1.38, 0.095, 2.34), (0, 1.505, -0.66), material=snow, parent=root, bevel=0.042, bevel_segments=2)
+
+    # Structural roof pillars (A, B, C, D estate pillars)
+    pillar_specs = [
+        # (z_top, z_bot, pitch_x, thick_z)
+        (0.56, 0.84, 0.42, 0.075),   # sloped windshield A-pillar
+        (-0.22, -0.22, 0.0, 0.085),  # B-pillar
+        (-1.08, -1.08, 0.0, 0.090),  # C-pillar
+        (-1.90, -2.04, -0.22, 0.11), # estate tailgate D-pillar
+    ]
+    for idx_p, (zt, zb, rx, tz) in enumerate(pillar_specs):
+        zm = (zt + zb) * 0.5
+        for sx in (-1, 1):
+            add_box(f'car_pil_{idx_p}_{sx:+.0f}', (0.075, 0.56, tz), (sx * 0.71, 1.18, zm), (rx, 0, 0), material=paint, parent=root, bevel=0.014)
+
+    # Recessed glass panes: windshield, rear estate window, side greenhouse windows
+    add_box('car_windshield', (1.40, 0.54, 0.03), (0, 1.18, 0.69), (0.44, 0, 0), material=glass, parent=root, bevel=0.0)
+    add_box('car_rear_glass', (1.36, 0.48, 0.03), (0, 1.19, -1.97), (-0.22, 0, 0), material=glass, parent=root, bevel=0.0)
+    for sx in (-1, 1):
+        add_box(f'car_side_gl_{sx:+.0f}', (0.03, 0.46, 2.42), (sx * 0.725, 1.18, -0.64), material=glass, parent=root, bevel=0.0)
+        # Side chrome wing mirrors
+        add_box(f'car_mir_arm_{sx:+.0f}', (0.12, 0.025, 0.035), (sx * 0.86, 0.96, 0.58), material=chrome, parent=root, bevel=0.005)
+        add_box(f'car_mir_head_{sx:+.0f}', (0.11, 0.085, 0.055), (sx * 0.94, 0.99, 0.57), material=chrome, parent=root, bevel=0.016)
+
+    # 3. Chrome & oak roof luggage rack + pair of vintage wooden alpine skis!
+    rack_y = 1.56
+    for sx in (-1, 1):
+        add_tube(f'car_rack_rail_{sx:+.0f}', [(sx * 0.56, 1.48, 0.25), (sx * 0.56, rack_y, 0.16), (sx * 0.56, rack_y, -1.48), (sx * 0.56, 1.48, -1.58)], radius=0.018, radial_segments=8, material=chrome, parent=root)
+        add_cylinder(f'car_rack_foot_{sx:+.0f}', 0.016, 0.10, (sx * 0.56, 1.52, -0.66), segments=8, material=chrome, parent=root)
+    for rz in (0.04, -0.44, -0.92, -1.36):
+        add_box(f'car_rack_slat_{rz:+.2f}', (1.12, 0.022, 0.068), (0, rack_y - 0.01, rz), material=wood, parent=root, bevel=0.005)
+    # Pair of vintage wooden alpine skis strapped neatly on left side of roof rack
+    for ox in (-0.28, -0.14):
+        add_box(f'car_ski_{ox:+.2f}', (0.085, 0.018, 1.92), (ox, rack_y + 0.015, -0.68), material=mats['lighthouse_red'], parent=root, bevel=0.004)
+        add_box(f'car_ski_tip_{ox:+.2f}', (0.082, 0.016, 0.18), (ox, rack_y + 0.045, 0.34), (-0.42, 0, 0), material=mats['lighthouse_red'], parent=root, bevel=0.004)
+
+    # 4. Iconic Nordic front grille, wrap-around chrome/rubber bumpers, glowing headlights & crimson taillights!
+    # Front chrome radiator grille + diagonal Nordic badge bar
+    add_box('car_grille_frame', (0.86, 0.26, 0.06), (0, 0.68, 2.21), material=chrome, parent=root, bevel=0.012)
+    add_box('car_grille_core', (0.78, 0.20, 0.065), (0, 0.68, 2.215), material=rubber, parent=root, bevel=0.005)
+    add_box('car_grille_slash', (0.68, 0.026, 0.072), (0, 0.68, 2.22), (0, 0, -0.34), material=chrome, parent=root, bevel=0.004)
+
+    # Twin warm glowing round/rectangular headlights + amber corner signal markers
+    for sx in (-1, 1):
+        add_box(f'car_hl_bezel_{sx:+.0f}', (0.28, 0.22, 0.08), (sx * 0.60, 0.68, 2.20), material=chrome, parent=root, bevel=0.015)
+        add_cylinder(f'car_hl_lens_{sx:+.0f}', 0.095, 0.055, (sx * 0.60, 0.68, 2.23), rot=(math.pi * 0.5, 0, 0), segments=16, material=head_l, parent=root)
+        add_box(f'car_turn_f_{sx:+.0f}', (0.11, 0.19, 0.11), (sx * 0.81, 0.68, 2.16), material=amber, parent=root, bevel=0.015)
+        # Tall vertical Nordic estate crimson taillights + amber upper turn cap!
+        add_box(f'car_tl_red_{sx:+.0f}', (0.15, 0.34, 0.09), (sx * 0.76, 0.68, -2.18), material=tail_l, parent=root, bevel=0.014)
+        add_box(f'car_tl_amb_{sx:+.0f}', (0.15, 0.10, 0.09), (sx * 0.76, 0.88, -2.18), material=amber, parent=root, bevel=0.012)
+
+    # Wrap-around heavy steel/rubber front & rear bumpers + license plates
+    for sz_s, bz in ((1, 2.28), (-1, -2.26)):
+        add_box(f'car_bump_chr_{sz_s:+.0f}', (1.82, 0.13, 0.14), (0, 0.43, bz), material=chrome, parent=root, bevel=0.024)
+        add_box(f'car_bump_rub_{sz_s:+.0f}', (1.84, 0.075, 0.155), (0, 0.43, bz + sz_s * 0.012), material=rubber, parent=root, bevel=0.014)
+        add_box(f'car_plate_{sz_s:+.0f}', (0.44, 0.11, 0.025), (0, 0.56 if sz_s < 0 else 0.44, bz + sz_s * 0.075 if sz_s > 0 else -2.19), material=mats['lighthouse_white'], parent=root, bevel=0.004)
+
+    # 5. 4 Sculpted Wheels with rounded rubber tires & chrome dish hubcaps (radius = 0.33m, resting cleanly at y = 0)
+    for wz in (1.32, -1.32):
+        for sx in (-1, 1):
+            wx = sx * 0.82
+            add_cylinder(f'car_tire_{sx:+.0f}_{wz:+.2f}', 0.33, 0.22, (wx, 0.33, wz), rot=(0, 0, math.pi * 0.5), segments=20, material=rubber, parent=root, bevel=0.035, bevel_segments=2)
+            add_cylinder(f'car_rim_{sx:+.0f}_{wz:+.2f}', 0.21, 0.24, (wx, 0.33, wz), rot=(0, 0, math.pi * 0.5), segments=18, material=chrome, parent=root, bevel=0.015)
+            add_sphere(f'car_cap_{sx:+.0f}_{wz:+.2f}', 0.11, (wx + sx * 0.105, 0.33, wz), scale=(0.45, 1.0, 1.0), segments=14, rings=8, material=chrome, parent=root)
+
+    export_glb(os.path.join(out_dir, 'world', 'nordic-car.glb'))
+
+
 def build_boathouse(out_dir):
     """Fjord waterfront timber boathouse on wooden pilings + sculpted clinker rowboat tied alongside."""
     reset_scene()
@@ -829,6 +942,110 @@ def build_boulder_crag(out_dir, filename, seed=101, elongated=False):
     export_glb(os.path.join(out_dir, 'world', filename))
 
 
+def build_nordic_car(out_dir):
+    """
+    Sculpted Vintage Nordic Country Station Wagon (`nordic-car.glb`, Volvo 240 / Saab estate silhouette):
+    4.56m long (+Z front) x 1.76m wide x 1.56m tall, resting cleanly on y = 0.
+    Includes beveled body shell, chrome beltline & grille, recessed cabin glass, snow-dusted roof cap,
+    chrome & oak roof rack with vintage skis, 4 sculpted wheels, glowing warm twin headlights & red taillights!
+    """
+    reset_scene()
+    mats = get_world_materials()
+    root = make_group('NordicCarRoot', (0, 0, 0))
+
+    paint = mats['car_paint']
+    chrome = mats['car_chrome']
+    rubber = mats['car_rubber']
+    interior = mats['car_interior']
+    glass = mats['glass_clear']
+    snow = mats['roof_snow']
+    wood = mats['timber_warm']
+    head_l = mats['car_headlight']
+    tail_l = mats['car_taillight']
+    amber = mats['car_amber']
+
+    # 1. Underbody chassis & beveled main wagon body (y = 0.28 .. 0.94, z = -2.20 .. +2.24)
+    add_box('car_underbody', (1.54, 0.16, 3.92), (0, 0.30, 0.0), material=rubber, parent=root, bevel=0.02)
+    add_box('car_lower_hull', (1.74, 0.56, 4.38), (0, 0.64, 0.02), material=paint, parent=root, bevel=0.07, bevel_segments=3)
+    # Sculpted subtly sloped bonnet / hood ridge (+Z nose)
+    add_box('car_hood', (1.64, 0.14, 1.48), (0, 0.92, 1.44), (0.045, 0, 0), material=paint, parent=root, bevel=0.045, bevel_segments=2)
+    # Rear shoulder deck / tailgate beltline
+    add_box('car_belt_trim', (1.78, 0.045, 4.32), (0, 0.66, 0.02), material=rubber, parent=root, bevel=0.01)
+    add_box('car_chrome_trim', (1.79, 0.022, 4.26), (0, 0.68, 0.02), material=chrome, parent=root, bevel=0.004)
+
+    # 2. Classic boxy-beveled Nordic estate greenhouse (z = -2.02 .. +0.78, y = 0.90 .. 1.48)
+    # Dark interior passenger core visible subtly behind recessed glass
+    add_box('car_cabin_core', (1.36, 0.48, 2.38), (0, 1.16, -0.62), material=interior, parent=root, bevel=0.04)
+    # Roof cap & subtle snow cushion on top of the estate roof!
+    add_box('car_roof_metal', (1.46, 0.10, 2.48), (0, 1.44, -0.66), material=paint, parent=root, bevel=0.04, bevel_segments=2)
+    add_box('car_roof_snow', (1.38, 0.095, 2.34), (0, 1.505, -0.66), material=snow, parent=root, bevel=0.042, bevel_segments=2)
+
+    # Structural roof pillars (A, B, C, D estate pillars)
+    pillar_specs = [
+        # (z_top, z_bot, pitch_x, thick_z)
+        (0.56, 0.84, 0.42, 0.075),   # sloped windshield A-pillar
+        (-0.22, -0.22, 0.0, 0.085),  # B-pillar
+        (-1.08, -1.08, 0.0, 0.090),  # C-pillar
+        (-1.90, -2.04, -0.22, 0.11), # estate tailgate D-pillar
+    ]
+    for idx_p, (zt, zb, rx, tz) in enumerate(pillar_specs):
+        zm = (zt + zb) * 0.5
+        for sx in (-1, 1):
+            add_box(f'car_pil_{idx_p}_{sx:+.0f}', (0.075, 0.56, tz), (sx * 0.71, 1.18, zm), (rx, 0, 0), material=paint, parent=root, bevel=0.014)
+
+    # Recessed glass panes: windshield, rear estate window, side greenhouse windows
+    add_box('car_windshield', (1.40, 0.54, 0.03), (0, 1.18, 0.69), (0.44, 0, 0), material=glass, parent=root, bevel=0.0)
+    add_box('car_rear_glass', (1.36, 0.48, 0.03), (0, 1.19, -1.97), (-0.22, 0, 0), material=glass, parent=root, bevel=0.0)
+    for sx in (-1, 1):
+        add_box(f'car_side_gl_{sx:+.0f}', (0.03, 0.46, 2.42), (sx * 0.725, 1.18, -0.64), material=glass, parent=root, bevel=0.0)
+        # Side chrome wing mirrors
+        add_box(f'car_mir_arm_{sx:+.0f}', (0.12, 0.025, 0.035), (sx * 0.86, 0.96, 0.58), material=chrome, parent=root, bevel=0.005)
+        add_box(f'car_mir_head_{sx:+.0f}', (0.11, 0.085, 0.055), (sx * 0.94, 0.99, 0.57), material=chrome, parent=root, bevel=0.016)
+
+    # 3. Chrome & oak roof luggage rack + pair of vintage wooden alpine skis!
+    rack_y = 1.56
+    for sx in (-1, 1):
+        add_tube(f'car_rack_rail_{sx:+.0f}', [(sx * 0.56, 1.48, 0.25), (sx * 0.56, rack_y, 0.16), (sx * 0.56, rack_y, -1.48), (sx * 0.56, 1.48, -1.58)], radius=0.018, radial_segments=8, material=chrome, parent=root)
+        add_cylinder(f'car_rack_foot_{sx:+.0f}', 0.016, 0.10, (sx * 0.56, 1.52, -0.66), segments=8, material=chrome, parent=root)
+    for rz in (0.04, -0.44, -0.92, -1.36):
+        add_box(f'car_rack_slat_{rz:+.2f}', (1.12, 0.022, 0.068), (0, rack_y - 0.01, rz), material=wood, parent=root, bevel=0.005)
+    # Pair of vintage wooden alpine skis strapped neatly on left side of roof rack
+    for ox in (-0.28, -0.14):
+        add_box(f'car_ski_{ox:+.2f}', (0.085, 0.018, 1.92), (ox, rack_y + 0.015, -0.68), material=mats['lighthouse_red'], parent=root, bevel=0.004)
+        add_box(f'car_ski_tip_{ox:+.2f}', (0.082, 0.016, 0.18), (ox, rack_y + 0.045, 0.34), (-0.42, 0, 0), material=mats['lighthouse_red'], parent=root, bevel=0.004)
+
+    # 4. Iconic Nordic front grille, wrap-around chrome/rubber bumpers, glowing headlights & crimson taillights!
+    # Front chrome radiator grille + diagonal Nordic badge bar
+    add_box('car_grille_frame', (0.86, 0.26, 0.06), (0, 0.68, 2.21), material=chrome, parent=root, bevel=0.012)
+    add_box('car_grille_core', (0.78, 0.20, 0.065), (0, 0.68, 2.215), material=rubber, parent=root, bevel=0.005)
+    add_box('car_grille_slash', (0.68, 0.026, 0.072), (0, 0.68, 2.22), (0, 0, -0.34), material=chrome, parent=root, bevel=0.004)
+
+    # Twin warm glowing round/rectangular headlights + amber corner signal markers
+    for sx in (-1, 1):
+        add_box(f'car_hl_bezel_{sx:+.0f}', (0.28, 0.22, 0.08), (sx * 0.60, 0.68, 2.20), material=chrome, parent=root, bevel=0.015)
+        add_cylinder(f'car_hl_lens_{sx:+.0f}', 0.095, 0.055, (sx * 0.60, 0.68, 2.23), rot=(math.pi * 0.5, 0, 0), segments=16, material=head_l, parent=root)
+        add_box(f'car_turn_f_{sx:+.0f}', (0.11, 0.19, 0.11), (sx * 0.81, 0.68, 2.16), material=amber, parent=root, bevel=0.015)
+        # Tall vertical Nordic estate crimson taillights + amber upper turn cap!
+        add_box(f'car_tl_red_{sx:+.0f}', (0.15, 0.34, 0.09), (sx * 0.76, 0.68, -2.18), material=tail_l, parent=root, bevel=0.014)
+        add_box(f'car_tl_amb_{sx:+.0f}', (0.15, 0.10, 0.09), (sx * 0.76, 0.88, -2.18), material=amber, parent=root, bevel=0.012)
+
+    # Wrap-around heavy steel/rubber front & rear bumpers + license plates
+    for sz_s, bz in ((1, 2.28), (-1, -2.26)):
+        add_box(f'car_bump_chr_{sz_s:+.0f}', (1.82, 0.13, 0.14), (0, 0.43, bz), material=chrome, parent=root, bevel=0.024)
+        add_box(f'car_bump_rub_{sz_s:+.0f}', (1.84, 0.075, 0.155), (0, 0.43, bz + sz_s * 0.012), material=rubber, parent=root, bevel=0.014)
+        add_box(f'car_plate_{sz_s:+.0f}', (0.44, 0.11, 0.025), (0, 0.56 if sz_s < 0 else 0.44, bz + sz_s * 0.075 if sz_s > 0 else -2.19), material=mats['lighthouse_white'], parent=root, bevel=0.004)
+
+    # 5. 4 Sculpted Wheels with rounded rubber tires & chrome dish hubcaps (radius = 0.33m, resting cleanly at y = 0)
+    for wz in (1.32, -1.32):
+        for sx in (-1, 1):
+            wx = sx * 0.82
+            add_cylinder(f'car_tire_{sx:+.0f}_{wz:+.2f}', 0.33, 0.22, (wx, 0.33, wz), rot=(0, 0, math.pi * 0.5), segments=20, material=rubber, parent=root, bevel=0.035, bevel_segments=2)
+            add_cylinder(f'car_rim_{sx:+.0f}_{wz:+.2f}', 0.21, 0.24, (wx, 0.33, wz), rot=(0, 0, math.pi * 0.5), segments=18, material=chrome, parent=root, bevel=0.015)
+            add_sphere(f'car_cap_{sx:+.0f}_{wz:+.2f}', 0.11, (wx + sx * 0.105, 0.33, wz), scale=(0.45, 1.0, 1.0), segments=14, rings=8, material=chrome, parent=root)
+
+    export_glb(os.path.join(out_dir, 'world', 'nordic-car.glb'))
+
+
 def main():
     out_dir = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.abspath(os.path.join(SCRIPT_DIR, '../../../public/models'))
     build_station_house(out_dir)
@@ -847,6 +1064,7 @@ def main():
     build_level_crossing(out_dir)
     build_boulder_crag(out_dir, 'boulder-crag-a.glb', seed=101, elongated=False)
     build_boulder_crag(out_dir, 'boulder-crag-b.glb', seed=209, elongated=True)
+    build_nordic_car(out_dir)
 
 
 if __name__ == '__main__':

@@ -150,8 +150,8 @@ async function run() {
       if (pngBytes < 18000) {
         assertionFailures.push(`${filename}: suspiciously small/blank PNG (${pngBytes} bytes)`)
       }
-      if (diag.loadedModelsCount < 39) {
-        assertionFailures.push(`${filename}: expected 39 loaded GLBs, got ${diag.loadedModelsCount}`)
+      if (diag.loadedModelsCount < 40) {
+        assertionFailures.push(`${filename}: expected 40 loaded GLBs, got ${diag.loadedModelsCount}`)
       }
       if (diag.drawCalls > MAX_DRAW_CALLS) {
         assertionFailures.push(`${filename}: drawCalls=${diag.drawCalls} exceeded limit ${MAX_DRAW_CALLS}`)
