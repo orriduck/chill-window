@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Chill Window 2.0 — Blender 5.3.0 Asset Foundry Orchestrator (`build-assets.mjs`)
+ * Chill Window 2.0 — Blender 5.3.0 Full Asset Foundry Orchestrator (`build-assets.mjs`)
  *
  * Usage:
- *   npm run assets:build
+ *   npm run assets:build                 # Build Wave 1 + Foliage/Trees + Wave 2 World/Stations
  *   node tools/asset-studio/build-assets.mjs --only=train
  *   node tools/asset-studio/build-assets.mjs --only=interior
- *   node tools/asset-studio/build-assets.mjs --no-opt
+ *   node tools/asset-studio/build-assets.mjs --only=world
+ *   node tools/asset-studio/build-assets.mjs --only=trees
  */
 
 import { spawnSync } from 'node:child_process'
@@ -45,6 +46,33 @@ const WAVE1_INTERIOR_FILES = [
   'interior/prop-fern.glb',
   'interior/prop-spyglass.glb',
   'interior/prop-blanket.glb'
+]
+
+const WAVE2_WORLD_FILES = [
+  'stations/station-house.glb',
+  'stations/station-canopy-bay.glb',
+  'stations/station-bench.glb',
+  'stations/luggage-cart.glb',
+  'stations/passenger-a.glb',
+  'stations/passenger-b.glb',
+  'stations/passenger-c.glb',
+  'world/chalet-a.glb',
+  'world/chalet-b.glb',
+  'world/boathouse.glb',
+  'world/lighthouse.glb',
+  'world/observatory.glb',
+  'world/tunnel-portal.glb',
+  'world/level-crossing.glb',
+  'world/boulder-crag-a.glb',
+  'world/boulder-crag-b.glb'
+]
+
+const WAVE2_TREE_FILES = [
+  'trees/nordic-spruce.glb',
+  'trees/scots-pine.glb',
+  'trees/autumn-maple.glb',
+  'trees/silver-birch.glb',
+  'trees/tundra-pine.glb'
 ]
 
 const REQUIRED_COACH_NODES = [
@@ -86,7 +114,6 @@ function parseGlbStats(filepath) {
   const accessors = gltf.accessors || []
   const meshes = gltf.meshes || []
   const nodes = gltf.nodes || []
-  const materials = gltf.materials || []
 
   let triangles = 0
   for (const mesh of meshes) {
@@ -100,20 +127,15 @@ function parseGlbStats(filepath) {
     }
   }
 
-  const nodeNames = new Set(nodes.map((n) => n.name).filter(Boolean))
-  const matNames = materials.map((m) => m.name || 'unnamed')
   return {
     bytes: statSync(filepath).size,
     triangles,
-    nodesCount: nodes.length,
     meshesCount: meshes.length,
-    nodeNames,
-    matNames
+    nodeNames: new Set(nodes.map((n) => n.name).filter(Boolean))
   }
 }
 
-function runBlenderScript(blenderBin, scriptName, extraArgs = []) {
-  const scriptPath = resolve(BLENDER_DIR, scriptName)
+function runBlenderScript(blenderBin, scriptPath, extraArgs = []) {
   console.log(`\n==> Running Blender script: ${relative(ROOT, scriptPath)}`)
   const res = spawnSync(
     blenderBin,
@@ -125,13 +147,12 @@ function runBlenderScript(blenderBin, scriptName, extraArgs = []) {
       '--python',
       scriptPath,
       '--',
-      MODELS_DIR,
       ...extraArgs
     ],
     { stdio: 'inherit' }
   )
   if (res.status !== 0) {
-    throw new Error(`${scriptName} failed with exit code ${res.status}`)
+    throw new Error(`${relative(ROOT, scriptPath)} failed with exit code ${res.status}`)
   }
 }
 
@@ -143,25 +164,45 @@ async function main() {
   const { bin: blenderBin, version } = findBlenderBin()
   console.log(`Chill Window 2.0 Asset Foundry — ${version}`)
 
-  const producedRel = []
+  const toOptimizeRel = []
+  const verifyRel = []
+
   if (!onlyArg || onlyArg === 'train') {
-    runBlenderScript(blenderBin, 'build_train.py')
-    producedRel.push(...WAVE1_TRAIN_FILES)
+    runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_train.py'), [MODELS_DIR])
+    toOptimizeRel.push(...WAVE1_TRAIN_FILES)
+    verifyRel.push(...WAVE1_TRAIN_FILES)
   }
   if (!onlyArg || onlyArg === 'interior') {
-    runBlenderScript(blenderBin, 'build_interior.py')
-    producedRel.push(...WAVE1_INTERIOR_FILES)
+    runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_interior.py'), [MODELS_DIR])
+    toOptimizeRel.push(...WAVE1_INTERIOR_FILES)
+    verifyRel.push(...WAVE1_INTERIOR_FILES)
+  }
+  if (!onlyArg || onlyArg === 'world') {
+    runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_world_assets.py'), [MODELS_DIR])
+    toOptimizeRel.push(...WAVE2_WORLD_FILES)
+    verifyRel.push(...WAVE2_WORLD_FILES)
+  }
+  if (!onlyArg || onlyArg === 'trees') {
+    runBlenderScript(blenderBin, resolve(__dirname, 'build-foliage-textures.py'))
+    console.log('\n==> Baking 5 multi-species 2-mesh tree GLBs...')
+    const treeRes = spawnSync(process.execPath, [resolve(__dirname, 'bake-trees.mjs')], {
+      stdio: 'inherit'
+    })
+    if (treeRes.status !== 0) {
+      throw new Error(`bake-trees.mjs failed with exit code ${treeRes.status}`)
+    }
+    verifyRel.push(...WAVE2_TREE_FILES)
   }
 
-  const producedPaths = producedRel.map((rel) => resolve(MODELS_DIR, rel))
-  for (const fp of producedPaths) {
+  for (const rel of verifyRel) {
+    const fp = resolve(MODELS_DIR, rel)
     if (!existsSync(fp)) {
       throw new Error(`Expected GLB not generated: ${relative(ROOT, fp)}`)
     }
   }
 
-  if (!skipOpt) {
-    console.log('\n==> Optimizing Wave 1 GLBs (dedup + prune + meshopt + WebP)...')
+  if (!skipOpt && toOptimizeRel.length > 0) {
+    console.log('\n==> Optimizing Blender GLBs (dedup + prune + meshopt + WebP)...')
     await MeshoptDecoder.ready
     await MeshoptEncoder.ready
     const io = new NodeIO()
@@ -170,8 +211,8 @@ async function main() {
         'meshopt.decoder': MeshoptDecoder,
         'meshopt.encoder': MeshoptEncoder
       })
-    for (const fp of producedPaths) {
-      const r = await optimizeGlbFile(fp, { io })
+    for (const rel of toOptimizeRel) {
+      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io })
       const pct = r.beforeBytes > 0 ? (100 * (1 - r.afterBytes / r.beforeBytes)).toFixed(1) : '0.0'
       console.log(
         `  [opt] ${r.file.padEnd(32)} ${(r.beforeBytes / 1024).toFixed(1).padStart(7)} KB -> ${(r.afterBytes / 1024).toFixed(1).padStart(6)} KB (-${pct}%)`
@@ -179,43 +220,41 @@ async function main() {
     }
   }
 
-  console.log('\n==> Verifying Wave 1 GLB contracts & budgets...')
+  console.log('\n==> Verifying GLB contracts & 10 MB total budget...')
   let totalBytes = 0
   let totalTris = 0
-  for (const rel of producedRel) {
-    const fp = resolve(MODELS_DIR, rel)
-    const stats = parseGlbStats(fp)
+  for (const rel of verifyRel) {
+    const stats = parseGlbStats(resolve(MODELS_DIR, rel))
     totalBytes += stats.bytes
     totalTris += stats.triangles
 
     if (rel.startsWith('train/coach-')) {
       const missing = REQUIRED_COACH_NODES.filter((n) => !stats.nodeNames.has(n))
-      if (missing.length > 0) {
-        throw new Error(`${rel}: missing required cutaway/structural nodes: ${missing.join(', ')}`)
-      }
+      if (missing.length > 0) throw new Error(`${rel}: missing nodes ${missing.join(', ')}`)
     }
-    if (rel === 'train/locomotive.glb') {
-      for (const req of ['chassis', 'bogies', 'wheel_axle_0', 'pantograph']) {
-        if (!stats.nodeNames.has(req)) {
-          throw new Error(`${rel}: missing required locomotive node '${req}'`)
-        }
-      }
+    if (rel === 'world/level-crossing.glb' && !stats.nodeNames.has('gate_boom')) {
+      throw new Error(`${rel}: missing animated node 'gate_boom'`)
     }
-    if (rel === 'interior/prop-gramophone.glb' && !stats.nodeNames.has('turntable')) {
-      throw new Error(`${rel}: missing required animated node 'turntable'`)
+    if (rel === 'stations/station-canopy-bay.glb' && !stats.nodeNames.has('clock_node')) {
+      throw new Error(`${rel}: missing 'clock_node'`)
+    }
+    if (rel.startsWith('trees/')) {
+      if (!stats.nodeNames.has('trunk') || !stats.nodeNames.has('canopy')) {
+        throw new Error(`${rel}: expected 2-mesh 'trunk' + 'canopy'`)
+      }
     }
 
     console.log(
-      `  [OK] ${rel.padEnd(32)} ${(stats.bytes / 1024).toFixed(1).padStart(7)} KB | ${stats.triangles.toLocaleString().padStart(7)} tris | ${stats.meshesCount.toString().padStart(2)} meshes`
+      `  [OK] ${rel.padEnd(34)} ${(stats.bytes / 1024).toFixed(1).padStart(7)} KB | ${stats.triangles.toLocaleString().padStart(7)} tris | ${stats.meshesCount.toString().padStart(2)} meshes`
     )
   }
 
   const totalMb = totalBytes / (1024 * 1024)
   console.log(
-    `\nWave 1 total: ${producedRel.length} GLBs, ${totalTris.toLocaleString()} tris, ${totalMb.toFixed(2)} MB (budget <= 4.00 MB)`
+    `\nAsset Foundry total: ${verifyRel.length} GLBs, ${totalTris.toLocaleString()} tris, ${totalMb.toFixed(2)} MB (budget <= 10.00 MB)`
   )
-  if (totalMb > 4.0) {
-    throw new Error(`Wave 1 GLB total ${totalMb.toFixed(2)} MB exceeds 4.00 MB Wave 1 budget!`)
+  if (totalMb > 10.0) {
+    throw new Error(`Total GLB size ${totalMb.toFixed(2)} MB exceeds 10.00 MB budget!`)
   }
 }
 

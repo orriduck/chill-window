@@ -297,8 +297,26 @@ export class TrainConsist {
     }
 
     // Dynamic Overland-grade cutaway in `cabin` view (and strictly opaque in `window`, `exterior`, `platform`!)
+    // Plus O(1) interior furniture culling (0 shader recompiles!) in `exterior` mode and on non-active enclosed cars.
     const activeCar = this.getCarriageById(opts.activeCarriage)
     for (const car of this.carriages) {
+      const showDetailedInterior =
+        opts.cameraMode !== 'exterior' && car === activeCar
+      const showCurtains =
+        (opts.cameraMode === 'window' || opts.cameraMode === 'cabin') && car === activeCar
+      if (car.interiorGroup) {
+        car.interiorGroup.visible = showDetailedInterior
+      }
+      if (car.propsRoot) {
+        car.propsRoot.visible = showCurtains
+      }
+      for (let ci = 0; ci < car.curtainPanels.length; ci++) {
+        car.curtainPanels[ci].mesh.visible = showCurtains
+      }
+      for (let ii = 0; ii < car.interiorOnlyMeshes.length; ii++) {
+        car.interiorOnlyMeshes[ii].visible = showDetailedInterior
+      }
+
       let targetRoof = 1.0
       let targetWallL = 1.0
       let targetWallR = 1.0

@@ -1,6 +1,11 @@
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import type { AssetRegistry, ModelKey } from '../core/Assets'
+import {
+  consolidateUntexturedStaticMeshes,
+  mergeStaticMeshesByMaterial,
+  type AssetRegistry,
+  type ModelKey
+} from '../core/Assets'
 import {
   TrainMaterialPalette,
   createCutawayStandardMaterial,
@@ -42,6 +47,9 @@ export interface BuiltCarriage {
     closedScaleZ: number
   }[]
   mountedProps: MountedCabinProp[]
+  interiorGroup: THREE.Group | null
+  propsRoot: THREE.Group | null
+  interiorOnlyMeshes: THREE.Object3D[]
   interiorLights: THREE.PointLight[]
   stoveLight: THREE.PointLight | null
   headlightCones: THREE.Mesh[]
@@ -50,6 +58,42 @@ export interface BuiltCarriage {
   windowPose: { eye: THREE.Vector3; look: THREE.Vector3 }
   /** Cutaway orbital focus center in carriage local coordinates */
   cabinCenter: THREE.Vector3
+}
+
+function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
+  const out: THREE.Object3D[] = []
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    if (k === 'theme_wainscot' || k === 'theme_ceiling' || k === 'theme_floor') {
+      out.push(obj)
+    }
+  })
+  return out
+}
+
+function disableSubtreeShadowCasting(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = false
+      obj.userData.baseCastShadow = false
+    }
+  })
+}
+
+function applyExteriorShadowDiscipline(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    let cur: THREE.Object3D | null = obj
+    while (cur && cur !== root) {
+      if (/^wheel_axle_\d+$/i.test(cur.name || '')) {
+        obj.castShadow = false
+        return
+      }
+      cur = cur.parent
+    }
+  })
 }
 
 function collectWheelPivots(root: THREE.Object3D, out: THREE.Object3D[]): void {
@@ -134,6 +178,7 @@ function mountSculptedCurtains(
       if (sideSign < 0) {
         panelObj.rotation.y = Math.PI
       }
+      disableSubtreeShadowCasting(panelObj)
       wallNode.add(panelObj)
       curtainPanels.push({
         mesh: panelObj,
@@ -229,31 +274,98 @@ function mountCoachShellFromGlb(
   const windowLeft = shellRoot.getObjectByName('window_left') ?? null
   const windowRight = shellRoot.getObjectByName('window_right') ?? null
 
-  // Bind non-cutaway structural parts to shared palette materials
+  // Bind & merge ALL non-cutaway, non-wheel structural parts in ONE pass by material!
+  const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
+  const cutawaySet = new Set<THREE.Object3D | null>([
+    roof,
+    wallLeft,
+    wallRight,
+    windowLeft,
+    windowRight
+  ])
   for (const staticName of ['floor_chassis', 'bogies', 'end_bulkheads', 'gangway_bellows']) {
     const node = shellRoot.getObjectByName(staticName)
-    if (node) palette.bindGlbMaterials(node)
+    if (node) {
+      palette.bindGlbMaterials(node)
+      if (staticName === 'bogies' || staticName === 'gangway_bellows') {
+        disableSubtreeShadowCasting(node)
+      }
+    }
+  }
+  for (const axle of wheelPivots) {
+    consolidateUntexturedStaticMeshes(axle)
+    mergeStaticMeshesByMaterial(axle)
+    disableSubtreeShadowCasting(axle)
+  }
+  const preserveThemeMats = new Set<THREE.Material>([
+    palette.walnut,
+    palette.oakFloor,
+    palette.velvetTerracotta,
+    palette.velvetForest,
+    palette.brass,
+    palette.linenCream,
+    palette.creamCeiling
+  ])
+  consolidateUntexturedStaticMeshes(shellRoot, {
+    skipNode: (o) => cutawaySet.has(o) || isWheelNode(o),
+    preserveMaterials: preserveThemeMats
+  })
+  mergeStaticMeshesByMaterial(shellRoot, (o) => cutawaySet.has(o) || isWheelNode(o))
+  applyExteriorShadowDiscipline(shellRoot)
+
+  // Helper to preserve live-themeable cutaway materials while consolidating static exterior trim meshes!
+  const isThemeCutawayMat = (obj: THREE.Object3D): boolean => {
+    if (!(obj instanceof THREE.Mesh)) return false
+    const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    return k === 'theme_wainscot' || k === 'theme_wood' || k === 'theme_brass' || k === 'theme_curtain'
   }
 
-  // Bind cutaway structural subtrees with strict opaque-when-closed opacity uniforms & live theme tracking
+  // Bind cutaway structural subtrees with strict opaque-when-closed opacity uniforms & consolidate static trims!
   if (roof) {
     palette.bindCutawayGlbSubtree(roof, cutawayUniforms.roof, {
       isSkylightGlass: modelKey !== 'coach-cafe'
     })
+    consolidateUntexturedStaticMeshes(roof, {
+      skipNode: isThemeCutawayMat,
+      cutawayOpacityUniform: cutawayUniforms.roof
+    })
+    mergeStaticMeshesByMaterial(roof)
+    applyExteriorShadowDiscipline(roof)
   }
   if (wallLeft) {
     palette.bindCutawayGlbSubtree(wallLeft, cutawayUniforms.wallLeft)
+    consolidateUntexturedStaticMeshes(wallLeft, {
+      skipNode: isThemeCutawayMat,
+      cutawayOpacityUniform: cutawayUniforms.wallLeft
+    })
+    mergeStaticMeshesByMaterial(wallLeft)
+    applyExteriorShadowDiscipline(wallLeft)
     mountSculptedCurtains(assets, palette, wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
   }
   if (wallRight) {
     palette.bindCutawayGlbSubtree(wallRight, cutawayUniforms.wallRight)
+    consolidateUntexturedStaticMeshes(wallRight, {
+      skipNode: isThemeCutawayMat,
+      cutawayOpacityUniform: cutawayUniforms.wallRight
+    })
+    mergeStaticMeshesByMaterial(wallRight)
+    if (modelKey === 'coach-cafe' || modelKey === 'coach-tail') {
+      disableSubtreeShadowCasting(wallRight)
+    } else {
+      applyExteriorShadowDiscipline(wallRight)
+    }
     mountSculptedCurtains(assets, palette, wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
   }
   if (windowLeft) {
     palette.bindCutawayGlbSubtree(windowLeft, cutawayUniforms.wallLeft)
+    mergeStaticMeshesByMaterial(windowLeft)
+    disableSubtreeShadowCasting(windowLeft)
   }
   if (windowRight) {
     palette.bindCutawayGlbSubtree(windowRight, cutawayUniforms.wallRight)
+    mergeStaticMeshesByMaterial(windowRight)
+    disableSubtreeShadowCasting(windowRight)
   }
 
   return {
@@ -284,6 +396,16 @@ export function buildLocomotive(
     const locoGlb = assets.cloneModel('locomotive', { cloneMaterials: false })
     palette.bindGlbMaterials(locoGlb)
     collectWheelPivots(locoGlb, wheelPivots)
+    for (const axle of wheelPivots) {
+      consolidateUntexturedStaticMeshes(axle)
+      mergeStaticMeshesByMaterial(axle)
+      disableSubtreeShadowCasting(axle)
+    }
+    consolidateUntexturedStaticMeshes(locoGlb, {
+      skipNode: (o) => /^wheel_axle_\d+$/i.test(o.name || '')
+    })
+    mergeStaticMeshesByMaterial(locoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
+    applyExteriorShadowDiscipline(locoGlb)
     root.add(locoGlb)
     usingBlender = true
   } else {
@@ -325,6 +447,9 @@ export function buildLocomotive(
     cutawayUniforms,
     curtainPanels: [],
     mountedProps: [],
+    interiorGroup: null,
+    propsRoot: null,
+    interiorOnlyMeshes: [],
     interiorLights: [],
     stoveLight: null,
     headlightCones: [coneL, coneR],
@@ -368,6 +493,17 @@ export function buildPanoramaLoungeCar(
   interior.name = 'LoungeInterior'
   interior.position.y = CARRIAGE_FLOOR_Y
 
+  // Non-interactive static furniture subgroup merged by material for Overland-grade draw-call efficiency!
+  const staticFurniture = new THREE.Group()
+  staticFurniture.name = 'LoungeStaticFurniture'
+  interior.add(staticFurniture)
+
+  // Interactive table lamps merged into 2 shared meshes (brass + warm shade) preserving interactiveKind='lamp'!
+  const lampsGroup = new THREE.Group()
+  lampsGroup.name = 'LoungeInteractiveLamps'
+  lampsGroup.userData.interactiveKind = 'lamp'
+  interior.add(lampsGroup)
+
   // Woven Nordic aisle runner rug (live themeable TSL weave)
   const rug = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.016, 15.2), palette.rugNordic)
   rug.position.set(0, 0.008, 0)
@@ -396,11 +532,12 @@ export function buildPanoramaLoungeCar(
       const table = cloneInteriorGlb(assets, 'lounge-table', palette)
       table.position.set(side * 1.00, 0, bz)
 
+      staticFurniture.add(chairA, chairB, table)
+
       // Interactive sculpted pleated-shade brass table lamp
       const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
       lamp.position.set(side * 1.16, 0.718, bz + 0.21)
-
-      interior.add(chairA, chairB, table, lamp)
+      lampsGroup.add(lamp)
 
       // Hero tabletop vignette on the center passenger window table (+X, z = 0.0):
       // Interactive sculpted porcelain teacup + brass teapot + open arched book + rising TSL tea steam!
@@ -408,6 +545,11 @@ export function buildPanoramaLoungeCar(
         const teaGroup = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
         teaGroup.name = 'InteractiveTeaService'
         teaGroup.position.set(1.00, 0.718, -0.05)
+        consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
+        mergeStaticMeshesByMaterial(teaGroup)
+        teaGroup.traverse((o) => {
+          o.userData.interactiveKind = 'tea'
+        })
 
         const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.34), palette.steamMat)
         steam.position.set(-0.06, 0.26, -0.06)
@@ -422,12 +564,26 @@ export function buildPanoramaLoungeCar(
   const stove = cloneInteriorGlb(assets, 'parlor-stove', palette, { interactiveKind: 'stove' })
   stove.name = 'ParlorStove'
   stove.position.set(-1.02, 0, 0.0)
+  consolidateUntexturedStaticMeshes(stove, {
+    preserveMaterials: new Set([palette.brass, palette.stoveEmber])
+  })
+  mergeStaticMeshesByMaterial(stove)
+  stove.traverse((o) => {
+    o.userData.interactiveKind = 'stove'
+  })
   interior.add(stove)
 
+  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeStaticMeshesByMaterial(lampsGroup)
+  lampsGroup.traverse((o) => {
+    o.userData.interactiveKind = 'lamp'
+  })
+  disableSubtreeShadowCasting(interior)
   root.add(interior)
 
   // Mount all 6 curated sculpted Blender cozy cabin props with spring-pop animation
   const builtProps = buildLoungeCabinProps(palette, assets)
+  disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
   // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.10m > 0 -> ZERO under-train leak!)
@@ -449,6 +605,9 @@ export function buildPanoramaLoungeCar(
     cutawayUniforms,
     curtainPanels,
     mountedProps: builtProps.props,
+    interiorGroup: interior,
+    propsRoot: builtProps.root,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [lampLightA, lampLightB],
     stoveLight,
     headlightCones: [],
@@ -495,6 +654,13 @@ export function buildDiningCafeCar(
   const interior = new THREE.Group()
   interior.name = 'CafeInterior'
   interior.position.y = CARRIAGE_FLOOR_Y
+  const staticFurniture = new THREE.Group()
+  staticFurniture.name = 'CafeStaticFurniture'
+  interior.add(staticFurniture)
+  const lampsGroup = new THREE.Group()
+  lampsGroup.name = 'CafeInteractiveLamps'
+  lampsGroup.userData.interactiveKind = 'lamp'
+  interior.add(lampsGroup)
 
   // Woven runner rug along dining corridor
   const rug = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.014, 15.0), palette.rugNordic)
@@ -505,13 +671,13 @@ export function buildDiningCafeCar(
   // Sculpted Espresso & Pastry Bar Counter along right wall (-X, z: -4.4 .. +0.4)
   const counter = cloneInteriorGlb(assets, 'cafe-counter', palette)
   counter.position.set(-0.98, 0, -2.0)
-  interior.add(counter)
+  staticFurniture.add(counter)
 
   // 3 Sculpted Swivel Bar Stools facing the espresso counter
   for (const sz of [-3.35, -2.0, -0.65]) {
     const stool = cloneInteriorGlb(assets, 'cafe-stool', palette, { upholsteryVariant: 'primary' })
     stool.position.set(-0.14, 0, sz)
-    interior.add(stool)
+    staticFurniture.add(stool)
   }
 
   // Dining booths along +X panoramic side & forward -X bays
@@ -530,7 +696,8 @@ export function buildDiningCafeCar(
       chairB.position.set(side * 0.96, 0, bz + 0.86)
       chairB.rotation.y = Math.PI
 
-      interior.add(table, lamp, chairA, chairB)
+      staticFurniture.add(table, chairA, chairB)
+      lampsGroup.add(lamp)
 
       if (side === 1 && bz === 3.2) {
         const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
@@ -540,6 +707,12 @@ export function buildDiningCafeCar(
     }
   }
 
+  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeStaticMeshesByMaterial(lampsGroup)
+  lampsGroup.traverse((o) => {
+    o.userData.interactiveKind = 'lamp'
+  })
+  disableSubtreeShadowCasting(interior)
   root.add(interior)
 
   const cafeLightA = new THREE.PointLight(0xffcb82, 2.3, 2.42, 1.8)
@@ -558,6 +731,9 @@ export function buildDiningCafeCar(
     cutawayUniforms,
     curtainPanels,
     mountedProps: [],
+    interiorGroup: interior,
+    propsRoot: null,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [cafeLightA, cafeLightB],
     stoveLight: null,
     headlightCones: [],
@@ -602,6 +778,13 @@ export function buildRearTailCar(
   const interior = new THREE.Group()
   interior.name = 'TailSalonInterior'
   interior.position.y = CARRIAGE_FLOOR_Y
+  const staticFurniture = new THREE.Group()
+  staticFurniture.name = 'TailStaticFurniture'
+  interior.add(staticFurniture)
+  const lampsGroup = new THREE.Group()
+  lampsGroup.name = 'TailInteractiveLamps'
+  lampsGroup.userData.interactiveKind = 'lamp'
+  interior.add(lampsGroup)
 
   const rug = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.016, 14.4), palette.rugNordic)
   rug.position.set(0, 0.008, 0)
@@ -624,7 +807,8 @@ export function buildRearTailCar(
     const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
     lamp.position.set(side * 1.12, 0.718, -4.0)
 
-    interior.add(chairRear, chairMid, table, lamp)
+    staticFurniture.add(chairRear, chairMid, table)
+    lampsGroup.add(lamp)
   }
 
   // Sculpted brass spotting spyglass resting on a side table near the grand rear panorama glass
@@ -635,8 +819,14 @@ export function buildRearTailCar(
   spyglass.position.set(-0.74, 0.718, -7.45)
   spyglass.rotation.y = Math.PI + 0.14
   spyglass.scale.setScalar(1.35)
-  interior.add(sternTable, spyglass)
+  staticFurniture.add(sternTable, spyglass)
 
+  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeStaticMeshesByMaterial(lampsGroup)
+  lampsGroup.traverse((o) => {
+    o.userData.interactiveKind = 'lamp'
+  })
+  disableSubtreeShadowCasting(interior)
   root.add(interior)
 
   const tailLightA = new THREE.PointLight(0xffcb82, 2.2, 2.42, 1.8)
@@ -655,6 +845,9 @@ export function buildRearTailCar(
     cutawayUniforms,
     curtainPanels,
     mountedProps: [],
+    interiorGroup: interior,
+    propsRoot: null,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [tailLightA, tailLightB],
     stoveLight: null,
     headlightCones: [],

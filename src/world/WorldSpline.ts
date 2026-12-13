@@ -376,3 +376,49 @@ export function sampleCorridorTerrainHeight(
 
   return naturalY * (1 - roadbedFlat) + trackCrownY * roadbedFlat
 }
+
+/**
+ * Exact lateral vertex offsets used by terrain chunk meshes (`WorldStreamer`).
+ * Shared with `ForestLodSystem`, `GroundCoverRing`, and granite crag placement via
+ * `sampleTerrainMeshSurfaceHeight` so zero trees or rocks are ever buried or floating!
+ */
+export const TERRAIN_LATERAL_OFFSETS: readonly number[] = [
+  -275, -220, -170, -130, -96, -70, -50, -34, -22, -14, -8.5, -4.5, 0,
+  4.5, 8.5, 14, 22, 34, 50, 70, 96, 130, 170, 220, 275
+]
+
+/**
+ * Piecewise-linear lateral interpolation matching the exact rendered terrain mesh triangles!
+ */
+export function sampleTerrainMeshSurfaceHeight(
+  s: number,
+  lateralM: number,
+  trackElev: number,
+  viaductFactor: number,
+  stationFactor: number,
+  fjordWeight: number,
+  tunnelFactor = 0,
+  frozenLake = 0
+): number {
+  const offs = TERRAIN_LATERAL_OFFSETS
+  if (lateralM <= offs[0]) {
+    return sampleCorridorTerrainHeight(s, offs[0], trackElev, viaductFactor, stationFactor, fjordWeight, tunnelFactor, frozenLake)
+  }
+  const last = offs.length - 1
+  if (lateralM >= offs[last]) {
+    return sampleCorridorTerrainHeight(s, offs[last], trackElev, viaductFactor, stationFactor, fjordWeight, tunnelFactor, frozenLake)
+  }
+  let lo = 0
+  let hi = last
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (offs[mid] <= lateralM) lo = mid
+    else hi = mid
+  }
+  const a = offs[lo]
+  const b = offs[hi]
+  const t = (lateralM - a) / (b - a)
+  const ya = sampleCorridorTerrainHeight(s, a, trackElev, viaductFactor, stationFactor, fjordWeight, tunnelFactor, frozenLake)
+  const yb = sampleCorridorTerrainHeight(s, b, trackElev, viaductFactor, stationFactor, fjordWeight, tunnelFactor, frozenLake)
+  return ya + (yb - ya) * t
+}

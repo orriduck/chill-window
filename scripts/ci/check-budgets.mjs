@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib'
 
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
-  maxInitialJsGzipBytes: 900 * 1024, // 900 KB
+  maxInitialJsGzipBytes: 550 * 1024, // 550 KB
   maxModelsTotalBytes: 10.0 * 1024 * 1024, // 10.0 MB total Wave 1 + Wave 2 GLB budget
   requiredWave1Models: [
     'train/locomotive.glb',
@@ -26,6 +26,46 @@ export const BUDGET_LIMITS = {
     'interior/prop-fern.glb',
     'interior/prop-spyglass.glb',
     'interior/prop-blanket.glb'
+  ],
+  requiredWave2Models: [
+    'stations/station-house.glb',
+    'stations/station-canopy-bay.glb',
+    'stations/station-bench.glb',
+    'stations/luggage-cart.glb',
+    'stations/passenger-a.glb',
+    'stations/passenger-b.glb',
+    'stations/passenger-c.glb',
+    'world/chalet-a.glb',
+    'world/chalet-b.glb',
+    'world/boathouse.glb',
+    'world/lighthouse.glb',
+    'world/observatory.glb',
+    'world/tunnel-portal.glb',
+    'world/level-crossing.glb',
+    'world/boulder-crag-a.glb',
+    'world/boulder-crag-b.glb',
+    'trees/nordic-spruce.glb',
+    'trees/scots-pine.glb',
+    'trees/autumn-maple.glb',
+    'trees/silver-birch.glb',
+    'trees/tundra-pine.glb'
+  ],
+  requiredFoliageTextures: [
+    'foliage_conifer_albedo.webp',
+    'foliage_conifer_normal.webp',
+    'foliage_conifer_roughness.webp',
+    'foliage_birch_albedo.webp',
+    'foliage_birch_normal.webp',
+    'foliage_birch_roughness.webp',
+    'foliage_maple_albedo.webp',
+    'foliage_maple_normal.webp',
+    'foliage_maple_roughness.webp',
+    'bark_conifer_albedo.webp',
+    'bark_conifer_normal.webp',
+    'bark_birch_albedo.webp',
+    'bark_birch_normal.webp',
+    'bark_maple_albedo.webp',
+    'bark_maple_normal.webp'
   ],
   forbiddenPackages: [
     'howler',
@@ -213,22 +253,42 @@ export function evaluateBudgets(rootDir = process.cwd()) {
       : `Found forbidden patterns: ${leakedPatterns.join('; ')}`
   )
 
-  // 5. Public Blender GLB asset presence & 10 MB total budget
+  // 5. Public Blender GLB asset presence (Wave 1 + Wave 2) & 10 MB total budget
   const modelsDir = join(root, 'public', 'models')
   const glbFiles = walkFiles(modelsDir).filter((f) => f.endsWith('.glb'))
   let modelsTotalBytes = 0
   for (const f of glbFiles) {
     modelsTotalBytes += readFileSync(f).byteLength
   }
-  const missingWave1 = BUDGET_LIMITS.requiredWave1Models.filter(
-    (rel) => !existsSync(join(modelsDir, rel))
-  )
+  const allRequiredModels = [
+    ...BUDGET_LIMITS.requiredWave1Models,
+    ...BUDGET_LIMITS.requiredWave2Models
+  ]
+  const missingModels = allRequiredModels.filter((rel) => !existsSync(join(modelsDir, rel)))
   addCheck(
-    'Wave 1 Blender GLB assets & 10 MB model budget',
-    missingWave1.length === 0 && modelsTotalBytes <= BUDGET_LIMITS.maxModelsTotalBytes,
-    missingWave1.length === 0
+    'Wave 1 + Wave 2 Blender GLB assets & 10 MB model budget',
+    missingModels.length === 0 && modelsTotalBytes <= BUDGET_LIMITS.maxModelsTotalBytes,
+    missingModels.length === 0
       ? `${glbFiles.length} GLBs totaling ${formatBytes(modelsTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxModelsTotalBytes)})`
-      : `Missing required Wave 1 GLBs: ${missingWave1.join(', ')}`
+      : `Missing required GLBs: ${missingModels.join(', ')}`
+  )
+
+  // 5b. Foliage & Bark WebP PBR atlases
+  const foliageDir = join(root, 'public', 'textures', 'foliage')
+  const missingFoliage = BUDGET_LIMITS.requiredFoliageTextures.filter(
+    (rel) => !existsSync(join(foliageDir, rel))
+  )
+  let foliageBytes = 0
+  for (const rel of BUDGET_LIMITS.requiredFoliageTextures) {
+    const p = join(foliageDir, rel)
+    if (existsSync(p)) foliageBytes += readFileSync(p).byteLength
+  }
+  addCheck(
+    'Botanical foliage & bark WebP PBR textures',
+    missingFoliage.length === 0,
+    missingFoliage.length === 0
+      ? `${BUDGET_LIMITS.requiredFoliageTextures.length} WebP maps totaling ${formatBytes(foliageBytes)}`
+      : `Missing foliage textures: ${missingFoliage.join(', ')}`
   )
 
   // 6. wrangler.jsonc validity
