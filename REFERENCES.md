@@ -38,3 +38,10 @@
 ### 靠窗眼位调整
 
 本次沿用上述软座实景与西子号已归档观察中的“座椅与窗对应、桌面位于身侧”的空间关系，具体近窗构图由用户当次反馈及本地几何校准，不新增或声称测得真实车型尺寸。实现为 `core/PassengerView.ts`、`Camera.ts` 和 `interior/WindowFrame.ts` 的统一眼位；F2 可对比原走道视角。[同场景对照记录](docs/visual-checks/2026-09-04/README.md)。
+
+## 2026-12-13 Chill Window 2.0 架构与渲染标准
+
+| 来源 | 借鉴内容 | 关联实现 |
+| --- | --- | --- |
+| Overland (Phase 15–21 本地参考工程) | WebGPU/TSL `RenderPipeline`（4× MSAA + 半分辨率 soft-knee Bloom + 后色调映射 FXAA 降级梯）、WGSL 安全三层级联阴影与光空间 texel 对齐、4 预设 PMREM IBL 混合、解析高度雾 + 360° 远山剪影、动态剖面材质不透明契约与零底盘漏光室内布光、Nordic Editorial 无框排版 HUD。 | `src/core/Engine.ts`、`src/atmosphere/`、`src/train/`、`src/camera/CameraRig.ts`、`src/styles/`、`src/ui/` |
+| Chill Window Runtime (`app/src/engine/audio.ts`) | 纯原生 Web Audio API 电动列车牵引/再生制动逆变器、轮轨滚动噪声、轨道接头节奏与双音到发站提示音模型，并扩展车厢低通声学滤波与气象风雪声层。 | `src/audio/Soundscape.ts` |

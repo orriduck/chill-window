@@ -1,0 +1,192 @@
+import React, { useEffect } from 'react'
+import { useTrainStore, type CameraMode } from '../store/trainStore'
+import { MenuSheet, TimeLightPopover } from './NordicDrawers'
+import { formatClock12, formatStationStatus, formatWeatherLabel } from './nordicFormat'
+
+const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
+  { id: 'window', label: 'Window' },
+  { id: 'cabin', label: 'Cabin' },
+  { id: 'exterior', label: 'Exterior' },
+  { id: 'platform', label: 'Platform' }
+] as const
+
+export const App: React.FC = () => {
+  const ready = useTrainStore((s) => s.ready)
+  const loadingStatus = useTrainStore((s) => s.loadingStatus)
+  const cameraMode = useTrainStore((s) => s.cameraMode)
+  const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const weather = useTrainStore((s) => s.weather)
+  const speedKmh = useTrainStore((s) => s.speedKmh)
+  const stationPhase = useTrainStore((s) => s.stationPhase)
+  const stationHold = useTrainStore((s) => s.stationHold)
+  const dwellRemainingSec = useTrainStore((s) => s.dwellRemainingSec)
+  const currentBiomeName = useTrainStore((s) => s.currentBiomeName)
+  const currentRegionSubtitle = useTrainStore((s) => s.currentRegionSubtitle)
+  const nextStationName = useTrainStore((s) => s.nextStationName)
+  const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
+  const currentStationName = useTrainStore((s) => s.currentStationName)
+  const audioMuted = useTrainStore((s) => s.audioMuted)
+  const activeDrawer = useTrainStore((s) => s.activeDrawer)
+  const toastMessage = useTrainStore((s) => s.toastMessage)
+  const biomeIlluminatedUntil = useTrainStore((s) => s.biomeIlluminatedUntil)
+  const actions = useTrainStore((s) => s.actions)
+
+  const setCameraMode = useTrainStore((s) => s.setCameraMode)
+  const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
+  const toggleDrawer = useTrainStore((s) => s.toggleDrawer)
+  const showToast = useTrainStore((s) => s.showToast)
+
+  // Auto-dismiss quiet editorial toast
+  useEffect(() => {
+    if (!toastMessage) return
+    const timer = window.setTimeout(() => showToast(null), 3200)
+    return () => window.clearTimeout(timer)
+  }, [toastMessage, showToast])
+
+  if (!ready) {
+    return (
+      <div className="loading-screen" role="status" aria-live="polite">
+        <div className="loading-sub">Nordic Scenic Railway</div>
+        <h1 className="loading-title">Chill Window</h1>
+        <div className="loading-progress">{loadingStatus}</div>
+      </div>
+    )
+  }
+
+  const placeIlluminated = Date.now() < biomeIlluminatedUntil
+  const stationInfo = formatStationStatus({
+    phase: stationPhase,
+    hold: stationHold,
+    dwellRemainingSec,
+    nextStationName,
+    nextStationDistanceM,
+    currentStationName
+  })
+
+  const placeTitle =
+    stationPhase === 'dwelling' && currentStationName
+      ? currentStationName
+      : currentRegionSubtitle
+
+  return (
+    <div className="hud-shell">
+      {toastMessage && <div className="toast-banner">{toastMessage}</div>}
+
+      {/* Top Row: Pure Borderless Floating Editorial Typography */}
+      <div className="hud-top">
+        <div className={`place-whisper ${placeIlluminated ? 'illuminated' : ''}`}>
+          <span className="place-eyebrow">{currentBiomeName}</span>
+          <span className="place-title">{placeTitle}</span>
+        </div>
+
+        <div className="top-right-wrap">
+          <button
+            className={`time-trigger ${activeDrawer === 'time' ? 'active' : ''}`}
+            onClick={() => toggleDrawer('time')}
+            aria-expanded={activeDrawer === 'time'}
+          >
+            <span className="time-trigger-clock">
+              {formatClock12(timeOfDay)} · {formatWeatherLabel(weather)}
+            </span>
+            <span className="time-trigger-meta">Atmosphere</span>
+          </button>
+
+          {activeDrawer === 'time' && (
+            <TimeLightPopover onClose={() => setActiveDrawer('none')} />
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Row: Speed | View Switcher + Station Action | Carriage / Sound / Menu */}
+      <div className="hud-bottom">
+        <div className="speed-cluster">
+          <div className="station-whisper">
+            <span>{stationInfo.primary}</span>
+            <span className="editorial-dot">·</span>
+            <span className="station-whisper-accent">{stationInfo.detail}</span>
+          </div>
+          <div className="speed-readout-row">
+            <span className="speed-num">{speedKmh}</span>
+            <span className="speed-unit">KM/H</span>
+          </div>
+        </div>
+
+        <div className="center-nav-wrap">
+          <div className="contextual-station-row">
+            {stationPhase === 'dwelling' ? (
+              <>
+                <button
+                  className={`editorial-btn subtle ${stationHold ? 'active' : ''}`}
+                  onClick={() => actions.toggleStationHold?.()}
+                >
+                  {stationHold ? 'Held' : 'Hold'}
+                </button>
+                <span className="editorial-dot">·</span>
+                <button
+                  className="editorial-btn subtle"
+                  onClick={() => actions.departNow?.()}
+                >
+                  Depart
+                </button>
+              </>
+            ) : (
+              <button
+                className="editorial-btn subtle"
+                onClick={() => actions.approachNextStation?.()}
+              >
+                Next Stop
+              </button>
+            )}
+          </div>
+
+          <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
+            {VIEW_MODES.map((vm, idx) => (
+              <React.Fragment key={vm.id}>
+                {idx > 0 && <span className="editorial-dot">·</span>}
+                <button
+                  role="tab"
+                  aria-selected={cameraMode === vm.id}
+                  className={`editorial-btn ${cameraMode === vm.id ? 'active' : ''}`}
+                  onClick={() => setCameraMode(vm.id)}
+                >
+                  {vm.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+
+        <div className="bottom-right-wrap">
+          {activeDrawer === 'menu' && (
+            <MenuSheet onClose={() => setActiveDrawer('none')} />
+          )}
+
+          <div className={`whisper-links ${activeDrawer === 'menu' ? 'open' : ''}`}>
+            <button
+              className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
+              onClick={() => toggleDrawer('menu')}
+            >
+              Carriage
+            </button>
+            <span className="editorial-dot">·</span>
+            <button
+              className={`whisper-link ${!audioMuted ? 'active' : ''}`}
+              onClick={() => actions.toggleAudio?.()}
+              aria-pressed={!audioMuted}
+            >
+              {audioMuted ? 'Sound' : 'Sound On'}
+            </button>
+            <span className="editorial-dot">·</span>
+            <button
+              className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
+              onClick={() => toggleDrawer('menu')}
+              aria-expanded={activeDrawer === 'menu'}
+            >
+              Menu
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

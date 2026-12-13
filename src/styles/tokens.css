@@ -1,0 +1,43 @@
+:root {
+  /* Nordic Editorial Palette — Warm Archival Ivory & Smoked Slate (Overland Phase 21) */
+  --ink-primary: #f6f3ec;
+  --ink-secondary: rgba(246, 243, 236, 0.70);
+  --ink-whisper: rgba(246, 243, 236, 0.48);
+  --ink-faint: rgba(246, 243, 236, 0.28);
+
+  --hairline: rgba(246, 243, 236, 0.16);
+  --hairline-subtle: rgba(246, 243, 236, 0.10);
+  --hairline-strong: rgba(246, 243, 236, 0.28);
+
+  /* Warm Nordic Amber — Sparingly Used Only for Active Highlights */
+  --accent-amber: #d9a55c;
+  --accent-amber-bright: #f0c27a;
+  --accent-amber-soft: rgba(217, 165, 92, 0.16);
+  --accent-amber-line: rgba(217, 165, 92, 0.58);
+
+  /* Airy Smoked-Slate Frosted Glass — Exclusively for Secondary Drawers */
+  --surface-glass: rgba(16, 20, 24, 0.58);
+  --surface-glass-deep: rgba(14, 18, 22, 0.72);
+  --blur-glass: blur(26px) saturate(135%);
+
+  /* 3-Layer Floating Type Legibility Without Boxes */
+  --ink-float-sub: rgba(246, 243, 236, 0.90);
+  --float-shadow:
+    0 1px 2px rgba(8, 12, 16, 0.72),
+    0 1px 10px rgba(8, 12, 16, 0.56),
+    0 2px 22px rgba(8, 12, 16, 0.42);
+  --float-shadow-strong:
+    0 1px 3px rgba(8, 12, 16, 0.78),
+    0 2px 12px rgba(8, 12, 16, 0.62),
+    0 3px 26px rgba(8, 12, 16, 0.48);
+
+  /* Editorial Typography — Zero-Latency System Serif + Clean Humanist Sans (Zero Google Fonts CDN) */
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+
+  --tracking-eyebrow: 0.18em;
+  --tracking-label: 0.14em;
+  --tracking-serif: 0.014em;
+
+  --radius-sheet: 12px;
+}

@@ -1,0 +1,36 @@
+# Chill Window 2.0 — Master Architecture
+
+Chill Window 2.0 is a serene, atmospheric globe-trotting scenic railway experience ("Non-Horror Snowpiercer") built as a unified WebGPU/TSL 3D world with zero `clearDepth()` foreground cheats.
+
+## Two Interlocking Pillars
+
+1. **A Real 3D Articulated Multi-Car Train with a Complete Living Interior (`src/train/`)**
+   - 4 articulated carriages aligned bogie-by-bogie along the curved 3D railway spline: Lead Streamlined Locomotive, Car 1 Panorama Observation Lounge, Car 2 Dining & Cafe Salon, and Car 3 Rear Observation Tail Car.
+   - Real architectural interiors built in warm Nordic materials (walnut wainscoting, oak planks, brushed brass lamps, cast-iron parlor stove with glowing TSL embers, linen curtains, coffee carafe & rising steam).
+   - Overland-grade dynamic cutaway (`roof`, `wall_left`, `wall_right`, `window_left`, `window_right`) obeying the strict opaque-when-closed contract (`opacity >= 0.99 => transparent = false, depthWrite = true`) so exterior shells never depth-fight fog or fjord water.
+   - Permanently mounted interior `PointLight`s with zero runtime add/remove and strict floor clearance (`lightY - distance > 0`) to prevent under-chassis light leaks.
+   - Real TSL window glazing shader combining Fresnel sky reflections, weather/stove frost condensation rim, and dusk/night interior amber glow.
+
+2. **An Infinite 3D Curved Global Railway World with Live Station Stops (`src/world/`, `src/stations/`)**
+   - Parametric continuous 3D railway spline (`WorldSpline`) supporting arbitrary travel distance `s >= 0`, smooth curvature (`R >= 260m`), gentle elevation undulations, curve banking (cant), viaduct spans, and guaranteed straight/level zones around every station (`±180m`).
+   - Seamless double-precision floating-origin recentering so GPU vertex positions always stay within `±500m`, eliminating float32 jitter forever.
+   - Symmetric 360° chunk streaming (`WorldStreamer`) spanning `±280m` laterally on both sides of the track and `-420m..+960m` longitudinally, featuring TSL tri-biome splatting, stone-arch viaducts over gorges/fjords, Beer-Lambert fjord water, instanced snow-dusted conifers, boulders, ballast, sleepers, twin steel rails, and overhead catenary.
+   - Extensible `BiomeRegistry` cycling smoothly between **Nordic Alpine Glacier** and **Fjord Coast & Sea Cliffs** in Phase 1 (ready for 5 global biomes in Phase 2).
+   - Live station choreography (`StationMotion`: `cruising → approaching → braking → dwelling → departing`) with smooth S-curve braking and exact platform alignment at named stops (**Nordlys Glacier**, **Fjordhaven Pier**), each surrounded by a grounded station platform, vaulted canopy, illuminated clock/sign, signal gantry, and hillside Nordic village.
+
+## Rendering & Atmosphere Stack (`src/core/`, `src/atmosphere/`)
+
+- **Renderer**: `THREE.WebGPURenderer` (`three/webgpu` + `three/tsl` only; zero legacy GLSL `ShaderMaterial`) with automatic `forceWebGL` fallback when WebGPU is unavailable, `THREE.AgXToneMapping`, and DPR clarity tiers (`1.0× / 1.5× / 2.0×`).
+- **Post-Processing**: TSL `RenderPipeline` with 4× MSAA `pass(scene, camera, { samples: 4 })`, half-resolution soft-knee Bloom (`0.5` scale, time-of-day dynamic threshold/strength), and post-tonemap `fxaa(renderOutput(combined))`, with a 3-tier fallback ladder.
+- **Shadows**: 3-cascade WGSL-safe `RailCSMShadowNode` (`[35m, 120m, 300m]`) with branchless uniform-control-flow cascade cross-fading and per-cascade light-space texel-grid snapping (zero shadow shimmer in motion).
+- **Lighting & Sky**: 4 pre-baked PMREM IBL presets (`noon`, `golden`, `overcast`, `night`) smoothly blended via `scene.environmentNode`, TSL sky dome with Mie solar disc, drifting clouds, night stars, and subtle Nordic aurora veil, analytical exponential height fog + Rayleigh/Mie aerial perspective, 360° layered distant mountain rings, and wrapped camera-relative snowfall & rain streaks.
+
+## Camera, Audio & Nordic Editorial UI
+
+- **Camera (`src/camera/CameraRig.ts`)**: `camera-controls` with smooth crane-arc transitions across 4 views (`window`, `cabin` cutaway orbit, `exterior` chase orbit, `platform` trackside/station vantage).
+- **Audio (`src/audio/Soundscape.ts`)**: Pure native Web Audio API (zero external libraries), strictly muted on boot, synthesizing rolling wheel bed, VVVF traction & regenerative braking inverters, speed-timed rail-joint clacks, pneumatic brake hiss, two-tone station chime, weather wind, and interior `BiquadFilterNode` acoustics.
+- **UI (`src/ui/`, `src/styles/`)**: Overland Phase 21 Nordic editorial tokens (`#f6f3ec` warm archival ivory, system serif + sans, zero Google Fonts CDN, borderless floating typography with 3-layer shadows, `>95%` unobstructed canvas, `.nordic-sheet` frosted glass strictly for mutually-exclusive secondary drawers).
+
+## Deployment
+
+- Deployed as Cloudflare Workers Static Assets via `wrangler.jsonc` (`name: "chill-window"`, `assets.directory: "./dist"`, SPA fallback, immutable `/assets/*` caching in `public/_headers`).

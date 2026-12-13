@@ -1,0 +1,160 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #14191d;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  touch-action: none;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px 36px;
+}
+
+/* Unified Nordic Frosted-Glass Sheet (Strictly Secondary Drawers ONLY) */
+.nordic-sheet {
+  pointer-events: auto;
+  background: var(--surface-glass);
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sheet);
+  box-shadow: 0 24px 64px rgba(8, 11, 14, 0.36);
+}
+
+.nordic-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.nordic-close-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.nordic-close-btn:hover {
+  color: var(--ink-primary);
+}
+
+.nordic-link {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  padding: 3px 0;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.18s ease;
+}
+
+.nordic-link:hover {
+  color: var(--ink-primary);
+}
+
+.nordic-link.active {
+  color: var(--accent-amber);
+}
+
+.nordic-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--accent-amber);
+}
+
+/* Hairline Range Slider */
+.nordic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+
+.nordic-slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--hairline-strong);
+}
+
+.nordic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--ink-primary);
+  border: 1px solid rgba(16, 20, 24, 0.45);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.nordic-slider:hover::-webkit-slider-thumb {
+  background: var(--accent-amber);
+  transform: scale(1.15);
+}
+
+.nordic-slider::-moz-range-track {
+  height: 1px;
+  background: var(--hairline-strong);
+  border: none;
+}
+
+.nordic-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-primary);
+  border: 1px solid rgba(16, 20, 24, 0.45);
+}
