@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, color, float, normalView, positionViewDirection, pow, smoothstep, uv } from 'three/tsl'
+import type { AssetRegistry, ModelKey } from '../core/Assets'
+import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight } from './WorldSpline'
@@ -27,6 +29,7 @@ export interface StructureSharedMaterials {
   whitePaintMat: THREE.MeshStandardNodeMaterial
   windowGlowMat: THREE.MeshStandardNodeMaterial
   beaconConeMat: THREE.MeshBasicNodeMaterial
+  chaletWallMats: THREE.MeshStandardNodeMaterial[]
 }
 
 export function createStructureMaterials(
@@ -68,23 +71,41 @@ export function createStructureMaterials(
   const redPaintMat = new THREE.MeshStandardNodeMaterial({
     color: '#a82c26',
     roughness: 0.68,
-    metalness: 0.06
+    metalness: 0.04
   })
 
   const whitePaintMat = new THREE.MeshStandardNodeMaterial({
     color: '#f2ece1',
     roughness: 0.72,
-    metalness: 0.04
+    metalness: 0.02
   })
 
   const windowGlowMat = new THREE.MeshStandardNodeMaterial({
     color: '#ffe2a8',
     map: pbr?.windowMuntin ?? null,
     emissive: '#ffbc5e',
-    emissiveIntensity: 1.8,
+    emissiveIntensity: 1.9,
     roughness: 0.25,
-    metalness: 0.06
+    metalness: 0.04
   })
+
+  const makeClap = (hex: string) =>
+    new THREE.MeshStandardNodeMaterial({
+      color: hex,
+      map: pbr?.timberClapboard.albedo ?? null,
+      normalMap: pbr?.timberClapboard.normal ?? null,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: pbr?.timberClapboard.roughness ?? null,
+      roughness: 0.80,
+      metalness: 0.02
+    })
+
+  const chaletWallMats = [
+    makeClap('#8c382c'),
+    makeClap('#be8846'),
+    makeClap('#3b5163'),
+    makeClap('#dcd4c5')
+  ]
 
   const beaconConeMat = new THREE.MeshBasicNodeMaterial({
     transparent: true,
@@ -112,12 +133,65 @@ export function createStructureMaterials(
     redPaintMat,
     whitePaintMat,
     windowGlowMat,
-    beaconConeMat
+    beaconConeMat,
+    chaletWallMats
   }
+}
+
+function bindWorldGlbMaterials(
+  root: THREE.Object3D,
+  mats: StructureSharedMaterials,
+  options?: {
+    wallMat?: THREE.MeshStandardNodeMaterial
+    hideSnow?: boolean
+    castShadow?: boolean
+    lampA?: THREE.MeshStandardNodeMaterial
+    lampB?: THREE.MeshStandardNodeMaterial
+  }
+): void {
+  const castShadow = options?.castShadow ?? true
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    obj.userData.sharedAssetGeom = true
+    obj.castShadow = castShadow
+    obj.receiveShadow = true
+    const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    if (!src) return
+    const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
+
+    if (key === 'wall_primary' && options?.wallMat) {
+      obj.material = options.wallMat
+    } else if (key === 'stone_ashlar') {
+      obj.material = mats.stoneMat
+    } else if (key === 'roof_snow') {
+      obj.visible = !options?.hideSnow
+      obj.material = mats.snowCapMat
+    } else if (key === 'window_glow') {
+      obj.material = mats.windowGlowMat
+      obj.castShadow = false
+    } else if (key === 'lamp_glow') {
+      obj.material = mats.warmLampMat
+      obj.castShadow = false
+    } else if (key === 'crossing_lamp_a' && options?.lampA) {
+      obj.material = options.lampA
+      obj.castShadow = false
+    } else if (key === 'crossing_lamp_b' && options?.lampB) {
+      obj.material = options.lampB
+      obj.castShadow = false
+    } else if (key === 'glass_clear' || key === 'glass_canopy') {
+      const m = src as THREE.MeshStandardNodeMaterial
+      m.transparent = true
+      m.depthWrite = false
+      m.opacity = 0.30
+      m.userData.alwaysTransparent = true
+      obj.castShadow = false
+    }
+  })
 }
 
 /**
  * Riveted Steel/Timber Warren Truss Bridge for Autumn Maple & Pine Valley river crossings.
+ * Merged by material so each 60m bridge chunk renders in just 3 draw calls!
  */
 export function buildSteelTrussBridge(
   samples: SplineSample[],
@@ -151,63 +225,60 @@ export function buildSteelTrussBridge(
     seg.position.copy(midPos)
     seg.quaternion.setFromRotationMatrix(basis)
 
-    // Timber-and-steel bridge deck
     const deck = new THREE.Mesh(deckGeom, mats.timberMat)
     deck.position.y = -0.45
-    deck.castShadow = true
+    deck.castShadow = false
     deck.receiveShadow = true
     seg.add(deck)
 
-    // Left & right Warren truss girders + diagonal web braces
     for (const side of [-1, 1]) {
       const x = side * 2.52
       const topChord = new THREE.Mesh(topChordGeom, mats.steelBridgeMat)
       topChord.position.set(x, 5.15, 0)
       topChord.castShadow = true
-      seg.add(topChord)
-
       const botChord = new THREE.Mesh(topChordGeom, mats.steelBridgeMat)
       botChord.position.set(x, -0.15, 0)
-      seg.add(botChord)
-
       const post = new THREE.Mesh(postGeom, mats.steelBridgeMat)
       post.position.set(x, 2.5, -2.4)
-      post.castShadow = true
-      seg.add(post)
-
+      post.castShadow = false
       const diag = new THREE.Mesh(diagGeom, mats.steelBridgeMat)
       diag.position.set(x, 2.5, 0)
       diag.rotation.x = i % 2 === 0 ? 0.72 : -0.72
-      seg.add(diag)
+      seg.add(topChord, botChord, post, diag)
     }
 
-    // Overhead lateral portal strut connecting left/right top chords
     const portalBar = new THREE.Mesh(crossBracingGeom, mats.steelBridgeMat)
     portalBar.position.set(0, 5.15, -2.4)
     seg.add(portalBar)
 
-    // Stone masonry river piers every 3 segments (~15m)
     if (i % 3 === 0) {
       const pier = new THREE.Mesh(pierGeom, mats.stoneMat)
       pier.position.set(0, -11.5, -2.4)
-      pier.castShadow = true
+      pier.castShadow = false
       pier.receiveShadow = true
       seg.add(pier)
     }
-
     g.add(seg)
   }
 
+  mergeStaticMeshesByMaterial(g)
+  deckGeom.dispose()
+  topChordGeom.dispose()
+  postGeom.dispose()
+  diagGeom.dispose()
+  crossBracingGeom.dispose()
+  pierGeom.dispose()
   return g
 }
 
 /**
- * Real 3D Carved Granite Mountain Tunnel with arched masonry portal walls,
- * vaulted dark interior lining, and warm amber glowing tunnel wall sconces!
+ * Carved Granite Mountain Tunnel with sculpted Blender cut-stone arched portals (`tunnel-portal.glb`),
+ * vaulted dark interior lining & glowing amber wall sconces!
  */
 export function buildMountainTunnelSegment(
   samples: SplineSample[],
-  mats: StructureSharedMaterials
+  mats: StructureSharedMaterials,
+  assets?: AssetRegistry | null
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = 'MountainTunnel'
@@ -217,7 +288,6 @@ export function buildMountainTunnelSegment(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
-  // Horseshoe tunnel cross-section: radius 3.4m centered at y = 2.65m (generous clearance for train & pantograph!)
   const archPts: [number, number][] = []
   const segs = 12
   archPts.push([-3.35, -0.3])
@@ -255,10 +325,8 @@ export function buildMountainTunnelSegment(
   vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   vaultGeom.setIndex(indices)
   vaultGeom.computeVertexNormals()
-  const vaultMesh = new THREE.Mesh(vaultGeom, mats.tunnelRockMat)
-  g.add(vaultMesh)
+  g.add(new THREE.Mesh(vaultGeom, mats.tunnelRockMat))
 
-  // Warm glowing amber tunnel wall sconces every 15m (3 per 60m chunk)
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
   for (let i = 2; i < rows - 1; i += 3) {
     const smp = samples[i]
@@ -277,49 +345,40 @@ export function buildMountainTunnelSegment(
     }
   }
 
-  // Dressed ashlar masonry portal headwalls whenever entering or exiting a tunnel!
-  const checkPortal = (smpA: SplineSample, smpB: SplineSample) => {
-    const isPortalEdge = (smpA.tunnelFactor < 0.45 && smpB.tunnelFactor >= 0.45) ||
-      (smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45)
-    if (!isPortalEdge) return
+  for (let i = 0; i < rows - 1; i++) {
+    const smpA = samples[i]
+    const smpB = samples[i + 1]
+    const entering = smpA.tunnelFactor < 0.45 && smpB.tunnelFactor >= 0.45
+    const exiting = smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45
+    if (!entering && !exiting) continue
 
-    const shape = new THREE.Shape()
-    shape.moveTo(-6.6, -1.2)
-    shape.lineTo(6.6, -1.2)
-    shape.lineTo(6.2, 7.6)
-    shape.lineTo(-6.2, 7.6)
-    shape.closePath()
-
-    const hole = new THREE.Path()
-    hole.moveTo(-3.3, -1.2)
-    hole.lineTo(-3.3, 2.65)
-    hole.absarc(0, 2.65, 3.3, Math.PI, 0, true)
-    hole.lineTo(3.3, -1.2)
-    hole.closePath()
-    shape.holes.push(hole)
-
-    const portalGeom = new THREE.ExtrudeGeometry(shape, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, curveSegments: 14 })
-    portalGeom.translate(0, 0, -0.8)
-    const portal = new THREE.Mesh(portalGeom, mats.stoneMat)
     tmpFwd.set(smpB.tangent.x, 0, smpB.tangent.z).normalize()
+    if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
-    portal.position.copy(smpB.pos)
-    portal.quaternion.setFromRotationMatrix(basis)
-    portal.castShadow = true
-    portal.receiveShadow = true
-    g.add(portal)
+
+    if (assets && assets.hasModel('tunnel-portal')) {
+      const portal = assets.cloneModel('tunnel-portal', { cloneMaterials: false })
+      bindWorldGlbMaterials(portal, mats, { hideSnow: smpB.snowCover < 0.3, castShadow: false })
+      consolidateUntexturedStaticMeshes(portal)
+      portal.position.copy(smpB.pos)
+      portal.quaternion.setFromRotationMatrix(basis)
+      g.add(portal)
+    } else {
+      const portal = new THREE.Mesh(new THREE.BoxGeometry(12.4, 7.2, 1.5), mats.stoneMat)
+      portal.position.set(smpB.pos.x, smpB.pos.y + 3.4, smpB.pos.z)
+      portal.quaternion.setFromRotationMatrix(basis)
+      g.add(portal)
+    }
   }
 
-  for (let i = 0; i < rows - 1; i++) {
-    checkPortal(samples[i], samples[i + 1])
-  }
-
+  mergeStaticMeshesByMaterial(g)
+  sconceGeom.dispose()
   return g
 }
 
 /**
- * Alpine Timber Snow-Shed Gallery (sloped snow-laden timber roof sheltering rails on steep rock slopes).
+ * Alpine Timber Snow-Shed Gallery (merged by material for 3 draw calls per segment).
  */
 export function buildSnowShedSegment(
   samples: SplineSample[],
@@ -351,40 +410,38 @@ export function buildSnowShedSegment(
     bay.position.copy(mid)
     bay.quaternion.setFromRotationMatrix(basis)
 
-    // Solid uphill retaining wall on right (-X), open timber colonnade on scenic left (+X)
     const wall = new THREE.Mesh(backWallGeom, mats.stoneMat)
     wall.position.set(-3.2, 2.8, 0)
-    bay.add(wall)
-
     const col = new THREE.Mesh(colGeom, mats.timberMat)
     col.position.set(3.1, 2.9, -2.2)
-    col.castShadow = true
-    bay.add(col)
-
+    col.castShadow = false
     const roof = new THREE.Mesh(roofGeom, mats.timberMat)
     roof.position.set(0, 6.0, 0)
     roof.rotation.z = -0.18
-    roof.castShadow = true
-    bay.add(roof)
-
+    roof.castShadow = false
     const snowTop = new THREE.Mesh(snowGeom, mats.snowCapMat)
     snowTop.position.set(0, 6.36, 0)
     snowTop.rotation.z = -0.18
-    bay.add(snowTop)
-
+    bay.add(wall, col, roof, snowTop)
     g.add(bay)
   }
 
+  mergeStaticMeshesByMaterial(g)
+  colGeom.dispose()
+  roofGeom.dispose()
+  snowGeom.dispose()
+  backWallGeom.dispose()
   return g
 }
 
 /**
- * Animated Railway Level Crossing with perpendicular road, red-and-white striped
- * barrier gates that lower on train approach, crossbucks & alternating flashing red lamps!
+ * Animated Railway Level Crossing using sculpted Blender `level-crossing.glb`
+ * with hooded alternating twin red signal lamps, crossbucks, relay box & articulated counterweighted `gate_boom`!
  */
 export function buildLevelCrossing(
   smp: SplineSample,
-  mats: StructureSharedMaterials
+  mats: StructureSharedMaterials,
+  assets?: AssetRegistry | null
 ): { group: THREE.Group; animated: AnimatedCrossing } {
   const g = new THREE.Group()
   g.name = 'RailwayLevelCrossing'
@@ -396,14 +453,12 @@ export function buildLevelCrossing(
   g.position.copy(smp.pos)
   g.quaternion.setFromRotationMatrix(basis)
 
-  // Crossing road deck spanning perpendicular across the tracks
   const roadMat = new THREE.MeshStandardNodeMaterial({ color: '#454b52', roughness: 0.9, metalness: 0.04 })
   const road = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.12, 6.4), roadMat)
   road.position.set(0, -0.14, 0)
   road.receiveShadow = true
   g.add(road)
 
-  // Timber flangeway planks right between the steel rails
   const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.6), mats.timberMat)
   deck.position.set(0, -0.05, 0)
   g.add(deck)
@@ -421,48 +476,36 @@ export function buildLevelCrossing(
     roughness: 0.2
   })
 
-  const buildGateAssembly = (sideSign: 1 | -1) => {
-    const postGroup = new THREE.Group()
-    postGroup.position.set(sideSign * 4.4, 0, sideSign * 3.6)
+  const buildGateAssembly = (sideSign: 1 | -1): THREE.Object3D => {
+    const holder = new THREE.Group()
+    holder.position.set(sideSign * 4.4, 0, sideSign * 3.6)
+    if (sideSign < 0) holder.rotation.y = Math.PI
+
+    if (assets && assets.hasModel('level-crossing')) {
+      const glb = assets.cloneModel('level-crossing', { cloneMaterials: false })
+      bindWorldGlbMaterials(glb, mats, { lampA, lampB, castShadow: false })
+      const gateNode = glb.getObjectByName('gate_boom') ?? null
+      if (gateNode) {
+        consolidateUntexturedStaticMeshes(gateNode)
+        mergeStaticMeshesByMaterial(gateNode)
+      }
+      consolidateUntexturedStaticMeshes(glb, { skipNode: (o) => o === gateNode })
+      mergeStaticMeshesByMaterial(glb, (o) => o === gateNode)
+      holder.add(glb)
+      g.add(holder)
+      return gateNode ?? holder
+    }
 
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.1, 8), mats.steelBridgeMat)
     mast.position.y = 2.0
-    postGroup.add(mast)
-
-    // Classic St. Andrew's crossbuck sign
-    const crossA = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.06), mats.whitePaintMat)
-    crossA.position.set(0, 3.35, 0)
-    crossA.rotation.z = 0.65
-    const crossB = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.06), mats.whitePaintMat)
-    crossB.position.set(0, 3.35, 0)
-    crossB.rotation.z = -0.65
-    postGroup.add(crossA, crossB)
-
-    // Twin alternating red signal heads
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.12), mats.steelBridgeMat)
-    bar.position.set(0, 2.65, 0)
-    const lA = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), lampA)
-    lA.position.set(-0.36, 2.65, 0)
-    const lB = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), lampB)
-    lB.position.set(0.36, 2.65, 0)
-    postGroup.add(bar, lA, lB)
-
-    // Striped barrier arm pivot (rotates around X from vertical up to horizontal lowered across road!)
-    const gatePivot = new THREE.Group()
-    gatePivot.position.set(0, 1.05, 0)
-    const segCount = 6
-    const segLen = 0.85
-    for (let k = 0; k < segCount; k++) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.11, segLen),
-        k % 2 === 0 ? mats.redPaintMat : mats.whitePaintMat
-      )
-      stripe.position.set(0, 0, -sideSign * (k + 0.5) * segLen)
-      gatePivot.add(stripe)
-    }
-    postGroup.add(gatePivot)
-    g.add(postGroup)
-    return gatePivot
+    const pivot = new THREE.Group()
+    pivot.position.set(0, 1.05, 0)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 5.1), mats.redPaintMat)
+    arm.position.z = -2.55
+    pivot.add(arm)
+    holder.add(mast, pivot)
+    g.add(holder)
+    return pivot
   }
 
   const gateL = buildGateAssembly(1)
@@ -475,16 +518,15 @@ export function buildLevelCrossing(
 }
 
 /**
- * Iconic Regional Biome Landmarks:
- * - Fjord Coast: Red-and-White Striped Headland Lighthouse with rotating volumetric beam + wooden boathouses
- * - Autumn Valley: Warm timber & stone valley farmhouse
- * - Aurora Tundra: Hilltop Arctic Observatory Dome with warm glowing slit
+ * Iconic Regional Biome Landmarks built from Wave 2 Blender GLBs (`lighthouse.glb`, `boathouse.glb`,
+ * `observatory.glb`, `chalet-a.glb`, `chalet-b.glb`) with Contact AO footprint tags!
  */
 export function buildBiomeLandmark(
   kind: 'lighthouse' | 'boathouse' | 'farmhouse' | 'observatory' | 'lantern-hamlet',
   smp: SplineSample,
   lateralM: number,
-  mats: StructureSharedMaterials
+  mats: StructureSharedMaterials,
+  assets?: AssetRegistry | null
 ): { group: THREE.Group; beacon?: AnimatedBeacon } {
   const groundY = sampleCorridorTerrainHeight(
     smp.s,
@@ -503,42 +545,48 @@ export function buildBiomeLandmark(
     smp.pos.z + smp.flatRight.z * lateralM
   )
 
+  const mountGlb = (
+    key: ModelKey,
+    opts?: {
+      wallMat?: THREE.MeshStandardNodeMaterial
+      hideSnow?: boolean
+      aoWidth?: number
+      aoDepth?: number
+      castShadow?: boolean
+    }
+  ): THREE.Group | null => {
+    if (!assets || !assets.hasModel(key)) return null
+    const glb = assets.cloneModel(key, { cloneMaterials: false })
+    bindWorldGlbMaterials(glb, mats, {
+      wallMat: opts?.wallMat,
+      hideSnow: opts?.hideSnow,
+      castShadow: opts?.castShadow ?? true
+    })
+    if (opts?.aoWidth && opts?.aoDepth) {
+      glb.userData.contactAoFootprint = { width: opts.aoWidth, depth: opts.aoDepth, yOffset: 0.08 }
+    }
+    consolidateUntexturedStaticMeshes(glb)
+    mergeStaticMeshesByMaterial(glb)
+    return glb
+  }
+
   if (kind === 'lighthouse') {
     g.name = 'FjordHeadlandLighthouse'
-    // Grounded stone headland plinth
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.2, 4.0, 10), mats.stoneMat)
-    base.position.y = 0.4
-    base.castShadow = true
-    g.add(base)
-
-    // Tapered alternating red-and-white Nordic lighthouse bands
-    const bands = 5
-    for (let b = 0; b < bands; b++) {
-      const rBot = 2.4 - b * 0.22
-      const rTop = 2.4 - (b + 1) * 0.22
-      const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(rTop, rBot, 3.1, 14),
-        b % 2 === 0 ? mats.whitePaintMat : mats.redPaintMat
-      )
-      seg.position.y = 3.8 + b * 3.05
-      seg.castShadow = true
-      g.add(seg)
+    const lh = mountGlb('lighthouse', { aoWidth: 10.5, aoDepth: 10.5, castShadow: false })
+    if (lh) {
+      g.add(lh)
+    } else {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 18.0, 12), mats.whitePaintMat)
+      base.position.y = 9.0
+      g.add(base)
     }
 
-    // Gallery deck, glowing glass lantern room & conical cap
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.65, 0.35, 14), mats.steelBridgeMat)
-    gallery.position.y = 18.8
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 2.2, 12), mats.warmLampMat)
-    lantern.position.y = 20.0
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.45, 1.9, 12), mats.redPaintMat)
-    cap.position.y = 22.0
-    g.add(gallery, lantern, cap)
-
-    // Slowly rotating twin volumetric lighthouse beams!
+    // Slowly rotating twin volumetric lighthouse beams emerging from the Fresnel lantern room (y = 20.6m)!
     const rotor = new THREE.Group()
-    rotor.position.y = 20.1
-    const beamLen = 46
-    const coneGeom = new THREE.CylinderGeometry(0.35, 5.2, beamLen, 14, 1, true)
+    rotor.name = 'LighthouseBeamRotor'
+    rotor.position.y = 20.6
+    const beamLen = 48
+    const coneGeom = new THREE.CylinderGeometry(0.35, 5.4, beamLen, 14, 1, true)
     coneGeom.translate(0, -beamLen * 0.5, 0)
     coneGeom.rotateX(Math.PI / 2)
     const beamA = new THREE.Mesh(coneGeom, mats.beaconConeMat)
@@ -552,102 +600,92 @@ export function buildBiomeLandmark(
 
   if (kind === 'boathouse') {
     g.name = 'FjordBoathouse'
-    g.position.y = 0.2
-    const pilings = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 7.6), mats.timberMat)
-    pilings.position.y = -1.2
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.4, 7.2), mats.redPaintMat)
-    body.position.y = 1.9
-    body.castShadow = true
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.4, 4), mats.steelBridgeMat)
-    roof.rotation.y = Math.PI / 4
-    roof.scale.set(0.95, 1.0, 1.35)
-    roof.position.y = 4.7
-    const win = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.1, 1.2), mats.windowGlowMat)
-    win.position.y = 2.0
-    g.add(pilings, body, roof, win)
+    g.position.y = 0.05
+    const bh = mountGlb('boathouse', {
+      wallMat: mats.chaletWallMats[0],
+      aoWidth: 8.5,
+      aoDepth: 11.2,
+      castShadow: false
+    })
+    if (bh) {
+      g.add(bh)
+    } else {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.4, 7.2), mats.redPaintMat)
+      b.position.y = 1.9
+      g.add(b)
+    }
     return { group: g }
   }
 
   if (kind === 'observatory') {
     g.name = 'ArcticObservatoryDome'
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.6, 5.2, 16), mats.stoneMat)
-    base.position.y = 1.6
-    base.castShadow = true
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.5, 2.6, 16), mats.whitePaintMat)
-    drum.position.y = 5.4
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(5.35, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      mats.whitePaintMat
-    )
-    dome.position.y = 6.6
-    dome.castShadow = true
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 4.4, 5.6), mats.warmLampMat)
-    slit.position.set(0, 8.9, 1.6)
-    slit.rotation.x = 0.28
-    g.add(base, drum, dome, slit)
+    const obs = mountGlb('observatory', { aoWidth: 14.5, aoDepth: 14.5, castShadow: false })
+    if (obs) {
+      g.add(obs)
+    } else {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 6.0, 14), mats.stoneMat)
+      base.position.y = 3.0
+      g.add(base)
+    }
     return { group: g }
   }
 
   if (kind === 'lantern-hamlet') {
     g.name = 'LanternHillsideHamlet'
     const tiers: [number, number, number, number, number][] = [
-      [0, 0, 0, 1.05, 0.12],
-      [9.5, 2.2, -7.2, 0.92, -0.22],
-      [-8.2, 1.6, 8.4, 0.88, 0.28],
-      [15.8, 4.8, 5.2, 0.96, -0.14],
-      [-12.5, 4.2, -9.8, 0.84, 0.18]
+      [0, 0, 0, 1.02, 0.12],
+      [10.2, 2.4, -7.8, 0.92, -0.22],
+      [-8.8, 1.8, 8.6, 0.88, 0.28],
+      [16.4, 4.9, 5.4, 0.96, -0.14],
+      [-13.0, 4.2, -10.2, 0.86, 0.18]
     ]
+    const postGeom = new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6)
+    const globeGeom = new THREE.SphereGeometry(0.24, 8, 8)
     for (let i = 0; i < tiers.length; i++) {
       const [dx, dy, dz, sc, rotY] = tiers[i]
-      const chalet = new THREE.Group()
-      chalet.position.set(dx, dy, dz)
-      chalet.rotation.y = rotY
-      chalet.scale.setScalar(sc)
-
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.2, 8.0), mats.stoneMat)
-      plinth.position.y = -1.6
-      const bodyMat = i % 2 === 0 ? mats.redPaintMat : mats.timberMat
-      const body = new THREE.Mesh(new THREE.BoxGeometry(6.0, 3.8, 7.6), bodyMat)
-      body.position.y = 2.1
-      body.castShadow = true
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.5, 2.9, 4), mats.snowCapMat)
-      roof.rotation.y = Math.PI / 4
-      roof.scale.set(0.96, 1.0, 1.28)
-      roof.position.y = 5.35
-      const winF = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.15, 7.72), mats.windowGlowMat)
-      winF.position.set(0, 2.2, 0)
-      const winS1 = new THREE.Mesh(new THREE.BoxGeometry(6.14, 1.15, 1.3), mats.windowGlowMat)
-      winS1.position.set(0, 2.2, -1.7)
-      const winS2 = new THREE.Mesh(new THREE.BoxGeometry(6.14, 1.15, 1.3), mats.windowGlowMat)
-      winS2.position.set(0, 2.2, 1.7)
-      chalet.add(plinth, body, roof, winF, winS1, winS2)
-      g.add(chalet)
-
-      // Warm hanging street lantern post along terraced lane
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6), mats.steelBridgeMat)
-      post.position.set(dx - 4.2, dy + 1.5, dz + 2.6)
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), mats.warmLampMat)
-      globe.position.set(dx - 4.2, dy + 3.25, dz + 2.6)
+      const key: ModelKey = i % 2 === 0 ? 'chalet-a' : 'chalet-b'
+      const chalet = mountGlb(key, {
+        wallMat: mats.chaletWallMats[i % mats.chaletWallMats.length],
+        hideSnow: false,
+        aoWidth: 8.6 * sc,
+        aoDepth: 11.6 * sc,
+        castShadow: false
+      })
+      if (chalet) {
+        chalet.position.set(dx, dy, dz)
+        chalet.rotation.y = rotY
+        chalet.scale.setScalar(sc)
+        g.add(chalet)
+      }
+      const post = new THREE.Mesh(postGeom, mats.steelBridgeMat)
+      post.position.set(dx - 4.4, dy + 1.5, dz + 2.8)
+      const globe = new THREE.Mesh(globeGeom, mats.warmLampMat)
+      globe.position.set(dx - 4.4, dy + 3.25, dz + 2.8)
       g.add(post, globe)
     }
+    consolidateUntexturedStaticMeshes(g)
+    mergeStaticMeshesByMaterial(g)
+    postGeom.dispose()
+    globeGeom.dispose()
     return { group: g }
   }
 
-  // Autumn Timber Farmhouse
+  // Autumn Valley Timber Farmhouse (`chalet-b.glb`, no snow cap!)
   g.name = 'AutumnFarmhouse'
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.8, 3.0, 10.6), mats.stoneMat)
-  plinth.position.y = -0.8
-  const body = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.2, 10.2), mats.timberMat)
-  body.position.y = 2.5
-  body.castShadow = true
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 3.2, 4), mats.steelBridgeMat)
-  roof.rotation.y = Math.PI / 4
-  roof.scale.set(0.95, 1.0, 1.32)
-  roof.position.y = 6.1
-  const winA = new THREE.Mesh(new THREE.BoxGeometry(7.55, 1.3, 1.2), mats.windowGlowMat)
-  winA.position.set(0, 2.6, -2.2)
-  const winB = new THREE.Mesh(new THREE.BoxGeometry(7.55, 1.3, 1.2), mats.windowGlowMat)
-  winB.position.set(0, 2.6, 2.2)
-  g.add(plinth, body, roof, winA, winB)
+  const fh = mountGlb('chalet-b', {
+    wallMat: mats.chaletWallMats[1],
+    hideSnow: true,
+    aoWidth: 9.2,
+    aoDepth: 12.6,
+    castShadow: false
+  })
+  if (fh) {
+    fh.scale.setScalar(1.08)
+    g.add(fh)
+  } else {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 10.0), mats.timberMat)
+    b.position.y = 2.1
+    g.add(b)
+  }
   return { group: g }
 }

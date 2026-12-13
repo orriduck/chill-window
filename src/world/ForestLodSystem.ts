@@ -1,0 +1,848 @@
+import * as THREE from 'three/webgpu'
+import {
+  cameraPosition,
+  cameraViewMatrix,
+  color,
+  cos,
+  float,
+  fract,
+  mix,
+  normalViewGeometry,
+  normalWorld,
+  positionGeometry,
+  positionLocal,
+  positionWorld,
+  screenCoordinate,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  transformNormalByViewMatrix,
+  uniform,
+  uv,
+  vec3
+} from 'three/tsl'
+import { tslNoise2D } from '../core/tslNoise'
+import type { AssetRegistry, ModelKey } from '../core/Assets'
+import { disposeObject3D } from '../core/disposeUtils'
+import type { TreeSpeciesId } from './FoliageLibrary'
+import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
+import {
+  WorldSpline,
+  getSegmentLevelCrossingS,
+  sampleTerrainMeshSurfaceHeight
+} from './WorldSpline'
+
+export const FOREST_LOD_THRESHOLDS = {
+  nearShadowMaxM: 55,
+  nearFadeOutStartM: 100,
+  nearFadeOutEndM: 130,
+  midFadeInStartM: 96,
+  midFadeInEndM: 124,
+  midFadeOutStartM: 455,
+  midFadeOutEndM: 520,
+  farFadeInStartM: 440,
+  farFadeInEndM: 510,
+  farMaxM: 1580
+} as const
+
+export interface ForestLodStats {
+  near: number
+  mid: number
+  far: number
+  shadowCasting: number
+}
+
+/**
+ * Interleaved Gradient Noise (IGN) in screen space for temporal-stable dithered LOD handoffs.
+ */
+export function tslScreenIgn() {
+  const sc = screenCoordinate.xy
+  return fract(sin(sc.x.mul(0.06711056).add(sc.y.mul(0.00583715)).mul(52.9829189)).mul(43758.5453))
+}
+
+interface SpeciesVisualSpec {
+  id: TreeSpeciesId
+  modelKey: ModelKey
+  isConifer: boolean
+  barkHex: string
+  leafBaseHex: string
+  leafTipHex: string
+  snowRetention: number
+  heightM: number
+  radiusM: number
+}
+
+const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
+  {
+    id: 'nordic-spruce',
+    modelKey: 'tree-nordic-spruce',
+    isConifer: true,
+    barkHex: '#3f2c20',
+    leafBaseHex: '#0d2318',
+    leafTipHex: '#1f452f',
+    snowRetention: 0.62,
+    heightM: 13.8,
+    radiusM: 3.15
+  },
+  {
+    id: 'scots-pine',
+    modelKey: 'tree-scots-pine',
+    isConifer: true,
+    barkHex: '#5a3b28',
+    leafBaseHex: '#132b1c',
+    leafTipHex: '#2a4f32',
+    snowRetention: 0.24,
+    heightM: 12.6,
+    radiusM: 3.25
+  },
+  {
+    id: 'autumn-maple',
+    modelKey: 'tree-autumn-maple',
+    isConifer: false,
+    barkHex: '#423830',
+    leafBaseHex: '#520c05',
+    leafTipHex: '#b8350c',
+    snowRetention: 0.02,
+    heightM: 12.2,
+    radiusM: 3.65
+  },
+  {
+    id: 'silver-birch',
+    modelKey: 'tree-silver-birch',
+    isConifer: false,
+    barkHex: '#cfc7b8',
+    leafBaseHex: '#4f5e1c',
+    leafTipHex: '#b3861e',
+    snowRetention: 0.16,
+    heightM: 11.6,
+    radiusM: 2.95
+  },
+  {
+    id: 'tundra-pine',
+    modelKey: 'tree-tundra-pine',
+    isConifer: true,
+    barkHex: '#3f362e',
+    leafBaseHex: '#122822',
+    leafTipHex: '#284a3f',
+    snowRetention: 0.58,
+    heightM: 10.2,
+    radiusM: 2.65
+  }
+]
+
+function hash2D(a: number, b: number): number {
+  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123
+  return n - Math.floor(n)
+}
+
+function seededRand(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+function norm3(x: number, y: number, z: number): [number, number, number] {
+  const l = Math.hypot(x, y, z)
+  return l > 1e-6 ? [x / l, y / l, z / l] : [0, 1, 0]
+}
+
+interface CardAcc {
+  positions: number[]
+  normals: number[]
+  uvs: number[]
+  indices: number[]
+}
+
+function pushCard(
+  acc: CardAcc,
+  origin: [number, number, number],
+  dir: [number, number, number],
+  upHint: [number, number, number],
+  width: number,
+  length: number,
+  droop: number,
+  crownCenter: [number, number, number]
+): void {
+  const [fx, fy, fz] = norm3(dir[0], dir[1], dir[2])
+  let rx = fy * upHint[2] - fz * upHint[1]
+  let ry = fz * upHint[0] - fx * upHint[2]
+  let rz = fx * upHint[1] - fy * upHint[0]
+  if (Math.hypot(rx, ry, rz) < 1e-4) {
+    rx = -fz
+    ry = 0
+    rz = fx
+  }
+  ;[rx, ry, rz] = norm3(rx, ry, rz)
+  const ux = ry * fz - rz * fy
+  const uy = rz * fx - rx * fz
+  const uz = rx * fy - ry * fx
+
+  const hw = width * 0.5
+  const baseIdx = acc.positions.length / 3
+  const corners: [number, number, number, number, number][] = [
+    [origin[0] - rx * hw, origin[1] - ry * hw, origin[2] - rz * hw, 0, 1],
+    [origin[0] + rx * hw, origin[1] + ry * hw, origin[2] + rz * hw, 1, 1],
+    [
+      origin[0] + fx * length - rx * hw - ux * droop,
+      origin[1] + fy * length - ry * hw - uy * droop,
+      origin[2] + fz * length - rz * hw - uz * droop,
+      0,
+      0
+    ],
+    [
+      origin[0] + fx * length + rx * hw - ux * droop,
+      origin[1] + fy * length + ry * hw - uy * droop,
+      origin[2] + fz * length + rz * hw - uz * droop,
+      1,
+      0
+    ]
+  ]
+
+  for (const [px, py, pz, u, v] of corners) {
+    acc.positions.push(px, py, pz)
+    const [dx, dy, dz] = norm3(
+      px - crownCenter[0],
+      (py - crownCenter[1]) * 0.85 + 2.4,
+      pz - crownCenter[2]
+    )
+    const [nx, ny, nz] = norm3(ux * 0.25 + dx * 0.75, uy * 0.25 + dy * 0.75, uz * 0.25 + dz * 0.75)
+    acc.normals.push(nx, ny, nz)
+    acc.uvs.push(u, v)
+  }
+  acc.indices.push(baseIdx, baseIdx + 1, baseIdx + 3, baseIdx, baseIdx + 3, baseIdx + 2)
+}
+
+function finalizeCardGeom(acc: CardAcc): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(acc.positions, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(acc.normals, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(acc.uvs, 2))
+  g.setIndex(acc.indices)
+  return g
+}
+
+function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
+  const rand = seededRand(spec.isConifer ? 4101 : 5201)
+  const h = spec.heightM
+  const r = spec.radiusM
+  const crownCenter: [number, number, number] = [0, h * (spec.isConifer ? 0.52 : 0.66), 0]
+
+  if (spec.isConifer) {
+    for (let p = 0; p < 3; p++) {
+      const a = (p / 3) * Math.PI + 0.25
+      pushCard(acc, [0, 1.3, 0], [0, 1, 0], [-Math.sin(a), 0.2, Math.cos(a)], r * 1.48, h * 0.56, 0, crownCenter)
+      pushCard(acc, [0, h * 0.45, 0], [0, 1, 0], [-Math.sin(a), 0.2, Math.cos(a)], r * 0.96, h * 0.52, 0, crownCenter)
+    }
+    const tiers = 5
+    for (let ti = 0; ti < tiers; ti++) {
+      const tt = ti / (tiers - 1)
+      const y = h * 0.16 + tt * (h * 0.68)
+      const envR = r * Math.pow(1 - tt * 0.78, 0.9)
+      const count = 4
+      for (let bi = 0; bi < count; bi++) {
+        const a = ti * 2.4 + (bi / count) * Math.PI * 2 + (rand() - 0.5) * 0.25
+        pushCard(
+          acc,
+          [Math.cos(a) * 0.12, y, Math.sin(a) * 0.12],
+          [Math.cos(a), -0.42, Math.sin(a)],
+          [0, 1, 0],
+          Math.max(1.5, envR * 1.25),
+          Math.max(1.7, envR * 1.2),
+          envR * 0.18,
+          crownCenter
+        )
+      }
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      const phi = (i / 8) * Math.PI * 2 + rand() * 0.4
+      const elev = 0.05 + (i % 3) * 0.34
+      const dir: [number, number, number] = [
+        Math.cos(phi) * Math.cos(elev),
+        Math.sin(elev) + 0.32,
+        Math.sin(phi) * Math.cos(elev)
+      ]
+      pushCard(
+        acc,
+        [Math.cos(phi) * 0.45, h * 0.46 + (i % 3) * 1.05, Math.sin(phi) * 0.45],
+        dir,
+        [0, 1, 0],
+        r * 1.35,
+        r * 1.25,
+        0.22,
+        crownCenter
+      )
+    }
+  }
+  return finalizeCardGeom(acc)
+}
+
+function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
+  const h = spec.heightM
+  const w = spec.radiusM * (spec.isConifer ? 1.85 : 2.15)
+  const crownCenter: [number, number, number] = [0, h * 0.55, 0]
+  // 3 radial crossed foliage cards = 6 triangles per distant tree!
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI
+    pushCard(
+      acc,
+      [0, spec.isConifer ? 0.9 : h * 0.22, 0],
+      [0, 1, 0],
+      [-Math.sin(a), 0.12, Math.cos(a)],
+      w,
+      spec.isConifer ? h * 0.92 : h * 0.78,
+      0.0,
+      crownCenter
+    )
+  }
+  return finalizeCardGeom(acc)
+}
+
+function buildMidTrunkGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  const h = spec.heightM * (spec.isConifer ? 0.72 : 0.56)
+  const g = new THREE.CylinderGeometry(0.08, 0.28, h, 4, 1, true)
+  g.translate(0, h * 0.5 - 0.3, 0)
+  return g
+}
+
+interface ExtractedTree {
+  trunkGeom: THREE.BufferGeometry
+  canopyGeom: THREE.BufferGeometry
+  barkMap: THREE.Texture | null
+  barkNormalMap: THREE.Texture | null
+  leafMap: THREE.Texture | null
+  leafNormalMap: THREE.Texture | null
+  leafRoughMap: THREE.Texture | null
+}
+
+function extractTreeFromAssets(assets: AssetRegistry | null | undefined, spec: SpeciesVisualSpec): ExtractedTree {
+  if (assets && assets.hasModel(spec.modelKey)) {
+    const tpl = assets.getTemplate(spec.modelKey)
+    let trunkMesh: THREE.Mesh | null = null
+    let canopyMesh: THREE.Mesh | null = null
+    tpl.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const n = (obj.name || '').toLowerCase()
+      if (n.includes('trunk') || n.includes('bark')) trunkMesh = obj
+      else if (n.includes('canopy') || n.includes('leaf') || n.includes('foliage')) canopyMesh = obj
+    })
+    if (trunkMesh && canopyMesh) {
+      const tm = trunkMesh as THREE.Mesh
+      const cm = canopyMesh as THREE.Mesh
+      tpl.updateMatrixWorld(true)
+      const trunkGeom = tm.geometry.clone()
+      trunkGeom.applyMatrix4(tm.matrixWorld)
+      const canopyGeom = cm.geometry.clone()
+      canopyGeom.applyMatrix4(cm.matrixWorld)
+      const tMat = (Array.isArray(tm.material) ? tm.material[0] : tm.material) as THREE.MeshStandardNodeMaterial
+      const cMat = (Array.isArray(cm.material) ? cm.material[0] : cm.material) as THREE.MeshStandardNodeMaterial
+      return {
+        trunkGeom,
+        canopyGeom,
+        barkMap: tMat?.map ?? null,
+        barkNormalMap: tMat?.normalMap ?? null,
+        leafMap: cMat?.map ?? null,
+        leafNormalMap: cMat?.normalMap ?? null,
+        leafRoughMap: cMat?.roughnessMap ?? null
+      }
+    }
+  }
+  // Minimal unit-test fallback geometry when GLBs aren't loaded via HTTP
+  const trunkGeom = new THREE.CylinderGeometry(0.10, 0.28, spec.heightM * 0.7, 5)
+  trunkGeom.translate(0, spec.heightM * 0.35, 0)
+  const canopyGeom = spec.isConifer
+    ? new THREE.ConeGeometry(spec.radiusM, spec.heightM * 0.78, 7)
+    : new THREE.IcosahedronGeometry(spec.radiusM * 0.9, 1)
+  canopyGeom.translate(0, spec.heightM * 0.58, 0)
+  return {
+    trunkGeom,
+    canopyGeom,
+    barkMap: null,
+    barkNormalMap: null,
+    leafMap: null,
+    leafNormalMap: null,
+    leafRoughMap: null
+  }
+}
+
+interface SpeciesPool {
+  spec: SpeciesVisualSpec
+  nearShadowCanopy: THREE.InstancedMesh
+  nearTrunk: THREE.InstancedMesh
+  nearUnshadowCanopy: THREE.InstancedMesh
+  midTrunk: THREE.InstancedMesh
+  midCanopy: THREE.InstancedMesh
+  farImpostor: THREE.InstancedMesh
+  ownedGeoms: THREE.BufferGeometry[]
+  ownedMats: THREE.Material[]
+}
+
+const MAX_NEAR_SHADOW = 160
+const MAX_NEAR_UNSHADOW = 1150
+const MAX_MID = 3000
+const MAX_FAR = 3800
+const TREE_SLICE_STEP_M = 60
+
+/**
+ * Overland-Grade 3-Tier GPU-Instanced Forest LOD System (`ForestLodSystem`):
+ * - Near Shadowed (`<= 55m`): 3D baked GLB trees casting shadows into CSM Cascade 0/1
+ * - Near (`55–130m`): 3D baked GLB trees (zero shadow casting) with screen-space IGN dither fade-out
+ * - Mid (`100–520m`): Multi-plane textured foliage clusters + 4-sided trunks (zero shadow casting)
+ * - Far (`440–1580m`): 3-card radial textured impostors with aerial perspective horizon blend
+ *
+ * Uses global per-species pooled `InstancedMesh` buffers so 3,500+ dense forest trees render in
+ * ~25-30 draw calls TOTAL across the entire 1.6 km corridor!
+ */
+export class ForestLodSystem {
+  public readonly group = new THREE.Group()
+
+  private readonly spline: WorldSpline
+  private readonly pools = new Map<TreeSpeciesId, SpeciesPool>()
+
+  private readonly uWindTime = uniform(0.0)
+  private readonly uSnowCover = uniform(0.85)
+  private readonly uFocusPos = uniform(new THREE.Vector3())
+  private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
+
+  private lastCenterSlice = Number.NaN
+  private stats: ForestLodStats = { near: 0, mid: 0, far: 0, shadowCasting: 0 }
+
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+    this.spline = spline
+    this.group.name = 'ForestLodSystem'
+
+    for (const spec of SPECIES_LIST) {
+      const pool = this.createSpeciesPool(spec, assets)
+      this.pools.set(spec.id, pool)
+    }
+  }
+
+  private createSpeciesPool(spec: SpeciesVisualSpec, assets?: AssetRegistry | null): SpeciesPool {
+    const ext = extractTreeFromAssets(assets, spec)
+    const ownedGeoms: THREE.BufferGeometry[] = []
+    const ownedMats: THREE.Material[] = []
+
+    const midTrunkGeom = buildMidTrunkGeom(spec)
+    const midCanopyGeom = buildMidFoliageGeom(spec)
+    const farGeom = buildFarImpostorGeom(spec)
+    ownedGeoms.push(midTrunkGeom, midCanopyGeom, farGeom)
+
+    // 1. Near Bark Material (root moss AO + IGN dither fade-out)
+    const nearBarkMat = new THREE.MeshStandardNodeMaterial({
+      roughness: 0.90,
+      metalness: 0.02,
+      alphaTest: 0.48
+    })
+    if (ext.barkNormalMap) {
+      ext.barkNormalMap.colorSpace = THREE.NoColorSpace
+      nearBarkMat.normalMap = ext.barkNormalMap
+      nearBarkMat.normalScale = new THREE.Vector2(0.85, 0.85)
+    }
+    const rootAO = mix(float(0.54), float(1.0), smoothstep(float(0.0), float(2.8), positionGeometry.y))
+    const mossTint = mix(
+      color('#2a3a26'),
+      color('#ffffff'),
+      smoothstep(float(0.0), float(1.9), positionGeometry.y).mul(0.52).add(0.48)
+    )
+    const barkDist = positionWorld.xz.sub(this.uFocusPos.xz).length()
+    const barkNearW = float(1.0).sub(
+      smoothstep(
+        float(FOREST_LOD_THRESHOLDS.nearFadeOutStartM),
+        float(FOREST_LOD_THRESHOLDS.nearFadeOutEndM),
+        barkDist
+      )
+    )
+    nearBarkMat.opacityNode = step(tslScreenIgn(), barkNearW)
+    if (ext.barkMap) {
+      ext.barkMap.colorSpace = THREE.SRGBColorSpace
+      nearBarkMat.colorNode = texture(ext.barkMap, uv()).rgb.mul(mossTint).mul(rootAO)
+    } else {
+      nearBarkMat.colorNode = color(spec.barkHex).rgb.mul(mossTint).mul(rootAO)
+    }
+
+    // 2. Near Foliage Canopy Material (alpha-cutout WebP + snow accumulation + wind sway + IGN dither)
+    const makeCanopyMaterial = (tier: 'near' | 'mid' | 'far') => {
+      const mat = new THREE.MeshStandardNodeMaterial({
+        side: THREE.DoubleSide,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.34,
+        alphaTest: tier === 'far' ? 0.24 : 0.30
+      })
+      if (tier !== 'far' && ext.leafNormalMap) {
+        ext.leafNormalMap.colorSpace = THREE.NoColorSpace
+        mat.normalMap = ext.leafNormalMap
+        mat.normalScale = new THREE.Vector2(tier === 'near' ? 0.65 : 0.45, tier === 'near' ? 0.65 : 0.45)
+      }
+      if (tier === 'near' && ext.leafRoughMap) {
+        ext.leafRoughMap.colorSpace = THREE.NoColorSpace
+        mat.roughnessMap = ext.leafRoughMap
+      }
+
+      const canopyAO = mix(float(0.62), float(1.12), smoothstep(float(1.2), float(spec.heightM * 0.85), positionGeometry.y))
+      const groveHue = tslNoise2D(positionWorld.xz.mul(0.024))
+      const tipGrad = float(1.0).sub(uv().y)
+      const gradCol = mix(color(spec.leafBaseHex), color(spec.leafTipHex), tipGrad.mul(0.56).add(groveHue.mul(0.44)))
+
+      const dist = positionWorld.xz.sub(this.uFocusPos.xz).length()
+      const ign = tslScreenIgn()
+      let ditherMask
+      if (tier === 'near') {
+        const fadeOut = float(1.0).sub(
+          smoothstep(float(FOREST_LOD_THRESHOLDS.nearFadeOutStartM), float(FOREST_LOD_THRESHOLDS.nearFadeOutEndM), dist)
+        )
+        ditherMask = step(ign, fadeOut)
+      } else if (tier === 'mid') {
+        const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeInStartM), float(FOREST_LOD_THRESHOLDS.midFadeInEndM), dist)
+        const fadeOut = float(1.0).sub(
+          smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), dist)
+        )
+        ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
+      } else {
+        const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.farFadeInStartM), float(FOREST_LOD_THRESHOLDS.farFadeInEndM), dist)
+        const fadeOut = float(1.0).sub(smoothstep(float(1380.0), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
+        ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
+      }
+
+      const mipBoost =
+        tier === 'near'
+          ? float(1.04)
+          : tier === 'mid'
+            ? mix(float(1.08), float(1.52), smoothstep(float(120.0), float(480.0), dist))
+            : float(1.65)
+
+      let baseCol
+      if (ext.leafMap) {
+        ext.leafMap.colorSpace = THREE.SRGBColorSpace
+        const sample = texture(ext.leafMap, uv())
+        mat.opacityNode = sample.a.mul(mipBoost).clamp(0.0, 1.0).mul(ditherMask)
+        baseCol = gradCol.mul(sample.rgb).mul(canopyAO)
+      } else {
+        const cUv = uv().sub(0.5)
+        const rDist = cUv.x.mul(cUv.x).mul(1.3).add(cUv.y.mul(cUv.y)).sqrt()
+        mat.opacityNode = smoothstep(float(0.54), float(0.32), rDist).mul(ditherMask)
+        baseCol = gradCol.mul(canopyAO)
+      }
+
+      // Upper-bough alpine snow accumulation (strictly on top-facing boughs so dark evergreen needles shine underneath!)
+      const upSnow = smoothstep(float(0.42), float(0.86), normalWorld.y)
+        .mul(smoothstep(float(3.0), float(spec.heightM * 0.80), positionGeometry.y).mul(0.62).add(0.38))
+        .mul(this.uSnowCover)
+        .mul(spec.snowRetention)
+        .clamp(0.0, 0.56)
+      let finalCol = mix(baseCol, color('#e4eef7'), upSnow)
+
+      // Subtle atmospheric perspective horizon softening on Mid & Far tiers (never washes out vivid foliage!)
+      if (tier !== 'near') {
+        const camD = cameraPosition.sub(positionWorld).length()
+        const aerial = smoothstep(float(tier === 'mid' ? 420.0 : 600.0), float(1520.0), camD).mul(
+          tier === 'mid' ? 0.12 : 0.28
+        )
+        finalCol = mix(finalCol, mix(color('#5e7a90'), this.uSkyHorizon, float(0.35)), aerial)
+        const worldUpView = transformNormalByViewMatrix(vec3(0.0, 1.0, 0.0), cameraViewMatrix)
+        mat.normalNode = mix(normalViewGeometry, worldUpView, float(0.20)).normalize()
+      }
+
+      mat.colorNode = finalCol
+
+      if (tier === 'near') {
+        const hWeight = smoothstep(float(1.5), float(spec.heightM), positionGeometry.y)
+        const sx = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.16)).add(positionWorld.z.mul(0.13)))
+          .mul(0.20)
+          .mul(hWeight)
+        const sz = cos(this.uWindTime.mul(1.28).add(positionWorld.z.mul(0.18))).mul(0.15).mul(hWeight)
+        mat.positionNode = positionLocal.add(vec3(sx, float(0), sz))
+      }
+
+      return mat
+    }
+
+    const nearCanopyMat = makeCanopyMaterial('near')
+    const midCanopyMat = makeCanopyMaterial('mid')
+    const farCanopyMat = makeCanopyMaterial('far')
+
+    const midBarkMat = new THREE.MeshStandardNodeMaterial({
+      color: spec.barkHex,
+      roughness: 0.92,
+      metalness: 0.0,
+      alphaTest: 0.48
+    })
+    const mDist = positionWorld.xz.sub(this.uFocusPos.xz).length()
+    const mIgn = tslScreenIgn()
+    const mIn = smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeInStartM), float(FOREST_LOD_THRESHOLDS.midFadeInEndM), mDist)
+    const mOut = float(1.0).sub(smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), mDist))
+    midBarkMat.opacityNode = step(float(1.0).sub(mIgn), mIn).mul(step(mIgn, mOut))
+
+    ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat)
+
+    const makeInst = (
+      name: string,
+      geom: THREE.BufferGeometry,
+      mat: THREE.Material,
+      maxCount: number,
+      castShadow: boolean,
+      receiveShadow: boolean
+    ) => {
+      const m = new THREE.InstancedMesh(geom, mat, maxCount)
+      m.name = name
+      m.count = 0
+      m.frustumCulled = false
+      m.castShadow = castShadow
+      m.receiveShadow = receiveShadow
+      this.group.add(m)
+      return m
+    }
+
+    return {
+      spec,
+      nearShadowCanopy: makeInst(`ForestNearShadCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_SHADOW, true, true),
+      nearTrunk: makeInst(`ForestNearTrunk_${spec.id}`, ext.trunkGeom, nearBarkMat, MAX_NEAR_SHADOW + MAX_NEAR_UNSHADOW, false, true),
+      nearUnshadowCanopy: makeInst(`ForestNearCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_UNSHADOW, false, true),
+      midTrunk: makeInst(`ForestMidTrunk_${spec.id}`, midTrunkGeom, midBarkMat, MAX_MID, false, false),
+      midCanopy: makeInst(`ForestMidCanopy_${spec.id}`, midCanopyGeom, midCanopyMat, MAX_MID, false, false),
+      farImpostor: makeInst(`ForestFarImp_${spec.id}`, farGeom, farCanopyMat, MAX_FAR, false, false),
+      ownedGeoms,
+      ownedMats
+    }
+  }
+
+  public applyOriginShift(delta: THREE.Vector3): void {
+    this.group.position.sub(delta)
+    this.uFocusPos.value.sub(delta)
+  }
+
+  public getStats(): ForestLodStats {
+    return { ...this.stats }
+  }
+
+  public rebuildAround(trainS: number, focusPos: THREE.Vector3): void {
+    this.group.position.set(0, 0, 0)
+    this.lastCenterSlice = Number.NaN
+    this.populateCorridor(trainS, focusPos)
+  }
+
+  public update(
+    trainS: number,
+    elapsed: number,
+    snowCover: number,
+    focusPos: THREE.Vector3,
+    skyHorizon: THREE.Color
+  ): void {
+    this.uWindTime.value = elapsed
+    this.uSnowCover.value = snowCover
+    this.uFocusPos.value.copy(focusPos)
+    this.uSkyHorizon.value.copy(skyHorizon)
+
+    const slice = Math.floor(trainS / TREE_SLICE_STEP_M)
+    if (slice !== this.lastCenterSlice) {
+      this.populateCorridor(trainS, focusPos)
+    }
+  }
+
+  private populateCorridor(trainS: number, focusPos: THREE.Vector3): void {
+    this.group.position.set(0, 0, 0)
+    const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
+    this.lastCenterSlice = centerSlice
+
+    const counters = new Map<
+      TreeSpeciesId,
+      { nearS: number; nearU: number; nearT: number; mid: number; far: number }
+    >()
+    for (const sp of SPECIES_LIST) {
+      counters.set(sp.id, { nearS: 0, nearU: 0, nearT: 0, mid: 0, far: 0 })
+    }
+
+    const mat4 = new THREE.Matrix4()
+    const pos = new THREE.Vector3()
+    const quat = new THREE.Quaternion()
+    const sc = new THREE.Vector3()
+    const yAxis = new THREE.Vector3(0, 1, 0)
+
+    const nearShadowSq = FOREST_LOD_THRESHOLDS.nearShadowMaxM ** 2
+    const nearMaxSq = FOREST_LOD_THRESHOLDS.nearFadeOutEndM ** 2
+    const midMinSq = (FOREST_LOD_THRESHOLDS.midFadeInStartM - 10) ** 2
+    const midMaxSq = FOREST_LOD_THRESHOLDS.midFadeOutEndM ** 2
+    const farMinSq = (FOREST_LOD_THRESHOLDS.farFadeInStartM - 15) ** 2
+    const farMaxSq = FOREST_LOD_THRESHOLDS.farMaxM ** 2
+
+    // Cover -8 slices (-480m) behind train to +19 slices (+1140m) ahead -> full 1.6 km lush forested horizon!
+    const minSlice = centerSlice - 8
+    const maxSlice = centerSlice + 19
+
+    for (let sl = minSlice; sl <= maxSlice; sl++) {
+      const sStart = sl * TREE_SLICE_STEP_M
+      const sMid = sStart + TREE_SLICE_STEP_M * 0.5
+      const biomeMid = sampleBiomeAt(sMid)
+      // Overland-grade lush continuous woodland groves (~340-400 candidates per 60m slice -> zero bare hillsides!)
+      const candidates = Math.round(360 * biomeMid.primary.treeDensity)
+
+      for (let i = 0; i < candidates; i++) {
+        const r1 = hash2D(sl * 3.17 + i * 0.73, 1.91)
+        const r2 = hash2D(sl * 5.71 + i * 1.13, 4.33)
+        const r3 = hash2D(sl * 2.31 + i * 1.97, 8.71)
+        const r4 = hash2D(sl * 7.13 + i * 0.41, 13.17)
+        const rSp = hash2D(sl * 11.3 + i * 2.17, 5.13)
+
+        const s = sStart + r1 * TREE_SLICE_STEP_M
+        const side = r2 < 0.5 ? -1 : 1
+        // Layered lateral bands: dense foreground embankments + continuous forested mountain flanks up to +/-255m!
+        const lateral = side * (9.5 + Math.pow(r3, 1.32) * 245.0)
+
+        // Organic woodland grove clustering (lush stands with gentle rocky openings)
+        const grove =
+          0.56 +
+          0.26 * Math.sin(s * 0.011 + lateral * 0.017) +
+          0.18 * Math.cos(s * 0.023 - lateral * 0.029)
+        if (r4 > grove + 0.28) continue
+
+        const smp = this.spline.sampleLocal(s)
+        if (smp.viaductFactor > 0.2 && Math.abs(lateral) < 32) continue
+        if (smp.tunnelFactor > 0.12 && Math.abs(lateral) < 20) continue
+        if (smp.snowShedFactor > 0.12 && Math.abs(lateral) < 18) continue
+        if (smp.stationFactor > 0.12 && lateral > -18 && lateral < 78) continue
+        const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
+        const crS = getSegmentLevelCrossingS(segIdx)
+        if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
+
+        const y = sampleTerrainMeshSurfaceHeight(
+          s,
+          lateral,
+          smp.elevation,
+          smp.viaductFactor,
+          smp.stationFactor,
+          smp.fjordWeight,
+          smp.tunnelFactor,
+          smp.frozenLake
+        )
+        if (smp.fjordWeight > 0.22 && y < 1.2) continue
+        if (y - smp.elevation > 82) continue
+
+        // Skip sheer vertical granite cliff faces so exposed rock strata peek dramatically through the canopy
+        const yProbe = sampleTerrainMeshSurfaceHeight(
+          s,
+          lateral + side * 4.0,
+          smp.elevation,
+          smp.viaductFactor,
+          smp.stationFactor,
+          smp.fjordWeight,
+          smp.tunnelFactor,
+          smp.frozenLake
+        )
+        const approxSlope = Math.abs(yProbe - y) / 4.0
+        if (approxSlope > 0.94) continue
+
+        const wx = smp.pos.x + smp.flatRight.x * lateral
+        const wz = smp.pos.z + smp.flatRight.z * lateral
+        const dx = wx - focusPos.x
+        const dz = wz - focusPos.z
+        const distSq = dx * dx + dz * dz
+        if (distSq > farMaxSq) continue
+
+        const biome = sampleBiomeAt(s).primary
+        let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
+        let acc = 0
+        for (const [sp, w] of biome.treeSpecies) {
+          acc += w
+          if (rSp <= acc) {
+            chosen = sp
+            break
+          }
+        }
+
+        const pool = this.pools.get(chosen)!
+        const c = counters.get(chosen)!
+        const scale = 0.78 + r4 * 0.74
+        pos.set(wx, y - 0.18, wz)
+        quat.setFromAxisAngle(yAxis, r2 * Math.PI * 2)
+        sc.set(scale * (0.92 + r1 * 0.18), scale * (0.88 + r3 * 0.26), scale * (0.92 + r1 * 0.18))
+        mat4.compose(pos, quat, sc)
+
+        // Tier 1: Near 3D Baked GLB Trees (shadow-casting strictly within <= 55m, unified trunk InstancedMesh!)
+        if (distSq <= nearShadowSq && c.nearS < MAX_NEAR_SHADOW) {
+          pool.nearShadowCanopy.setMatrixAt(c.nearS, mat4)
+          c.nearS++
+          pool.nearTrunk.setMatrixAt(c.nearT++, mat4)
+        } else if (distSq <= nearMaxSq && c.nearU < MAX_NEAR_UNSHADOW) {
+          pool.nearUnshadowCanopy.setMatrixAt(c.nearU, mat4)
+          c.nearU++
+          pool.nearTrunk.setMatrixAt(c.nearT++, mat4)
+        }
+
+        // Tier 2: Mid Textured Multi-Plane Foliage Clusters (overlaps Near across 96-130m via IGN dither!)
+        if (distSq >= midMinSq && distSq <= midMaxSq && c.mid < MAX_MID) {
+          pool.midTrunk.setMatrixAt(c.mid, mat4)
+          pool.midCanopy.setMatrixAt(c.mid, mat4)
+          c.mid++
+        }
+
+        // Tier 3: Far 3-Card Radial Impostors (overlaps Mid across 440-520m up to 1.58km horizon!)
+        if (distSq >= farMinSq && distSq <= farMaxSq && c.far < MAX_FAR) {
+          pool.farImpostor.setMatrixAt(c.far, mat4)
+          c.far++
+        }
+      }
+    }
+
+    let totalNear = 0
+    let totalMid = 0
+    let totalFar = 0
+    let totalShadow = 0
+
+    for (const [id, pool] of this.pools.entries()) {
+      const c = counters.get(id)!
+      pool.nearShadowCanopy.count = c.nearS
+      pool.nearShadowCanopy.visible = c.nearS > 0
+      if (c.nearS > 0) {
+        pool.nearShadowCanopy.instanceMatrix.needsUpdate = true
+      }
+
+      pool.nearTrunk.count = c.nearT
+      pool.nearTrunk.visible = c.nearT > 0
+      if (c.nearT > 0) {
+        pool.nearTrunk.instanceMatrix.needsUpdate = true
+      }
+
+      pool.nearUnshadowCanopy.count = c.nearU
+      pool.nearUnshadowCanopy.visible = c.nearU > 0
+      if (c.nearU > 0) {
+        pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
+      }
+
+      pool.midTrunk.count = pool.spec.isConifer ? 0 : c.mid
+      pool.midCanopy.count = c.mid
+      pool.midTrunk.visible = !pool.spec.isConifer && c.mid > 0
+      pool.midCanopy.visible = c.mid > 0
+      if (c.mid > 0) {
+        if (!pool.spec.isConifer) pool.midTrunk.instanceMatrix.needsUpdate = true
+        pool.midCanopy.instanceMatrix.needsUpdate = true
+      }
+
+      pool.farImpostor.count = c.far
+      pool.farImpostor.visible = c.far > 0
+      if (c.far > 0) {
+        pool.farImpostor.instanceMatrix.needsUpdate = true
+      }
+
+      totalShadow += c.nearS
+      totalNear += c.nearS + c.nearU
+      totalMid += c.mid
+      totalFar += c.far
+    }
+
+    this.stats = { near: totalNear, mid: totalMid, far: totalFar, shadowCasting: totalShadow }
+  }
+
+  public dispose(): void {
+    for (const pool of this.pools.values()) {
+      for (const g of pool.ownedGeoms) g.dispose()
+      for (const m of pool.ownedMats) m.dispose()
+    }
+    this.pools.clear()
+    disposeObject3D(this.group)
+  }
+}

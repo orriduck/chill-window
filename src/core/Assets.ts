@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { disposeObject3D } from './disposeUtils'
 
 export interface SharedTextureCacheStats {
@@ -189,7 +190,7 @@ function geometryHasQuantizedAttributes(geom: THREE.BufferGeometry): boolean {
  * Preserve named structural, cutaway, animated, interactive, and themeable nodes during dequantization.
  */
 export const PRESERVE_TRANSFORM_NODE_RE =
-  /^(roof|wall_left|wall_right|window_left|window_right|floor_chassis|bogies|end_bulkheads|gangway_bellows|chassis|pantograph|turntable|wheel_.*|bogie_.*|interactive_.*|theme_.*|prop_.*)$/i
+  /^(roof|wall_left|wall_right|window_left|window_right|floor_chassis|bogies|end_bulkheads|gangway_bellows|chassis|pantograph|turntable|gate_boom|clock_node|wheel_.*|bogie_.*|interactive_.*|theme_.*|prop_.*)$/i
 
 /**
  * Dequantize KHR_mesh_quantization leaf meshes into real-world meter-scale Float32 geometries
@@ -249,6 +250,251 @@ export function dequantizeLoadedScene(root: THREE.Object3D): void {
   })
 }
 
+export type StaticTrimMaterialClass =
+  | 'matte-dielectric'
+  | 'gloss-dielectric'
+  | 'semi-metallic'
+  | 'metallic'
+
+export function classifyStaticTrimMaterial(
+  roughness: number,
+  metalness: number
+): StaticTrimMaterialClass {
+  const r = THREE.MathUtils.clamp(Number.isFinite(roughness) ? roughness : 0.65, 0, 1)
+  const m = THREE.MathUtils.clamp(Number.isFinite(metalness) ? metalness : 0.05, 0, 1)
+  if (m >= 0.5) return 'metallic'
+  if (m >= 0.2) return 'semi-metallic'
+  return r < 0.55 ? 'gloss-dielectric' : 'matte-dielectric'
+}
+
+/**
+ * Merge static sub-meshes sharing an identical material + attribute layout into one
+ * BufferGeometry per material, slashing WebGPU draw calls on station & village assemblies
+ * while preserving animated/emissive/glass/skipped nodes cleanly.
+ */
+export function mergeStaticMeshesByMaterial(
+  root: THREE.Object3D,
+  skipNode?: (obj: THREE.Object3D) => boolean
+): void {
+  root.updateMatrixWorld(true)
+  const rootInv = root.matrixWorld.clone().invert()
+  const tmpMat = new THREE.Matrix4()
+
+  const isSkipped = (obj: THREE.Object3D): boolean => {
+    let cur: THREE.Object3D | null = obj
+    while (cur && cur !== root) {
+      if (!cur.visible) return true
+      if (skipNode && skipNode(cur)) return true
+      cur = cur.parent
+    }
+    return false
+  }
+
+  type Bucket = {
+    material: THREE.Material
+    name: string
+    meshes: THREE.Mesh[]
+    geoms: THREE.BufferGeometry[]
+  }
+  const buckets = new Map<string, Bucket>()
+
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    if (obj instanceof THREE.InstancedMesh) return
+    if (!obj.geometry || !obj.geometry.getAttribute('position')) return
+    if (Array.isArray(obj.material) || !obj.material) return
+    if (isSkipped(obj)) return
+
+    const mat = obj.material
+    const attrSig = Object.keys(obj.geometry.attributes)
+      .sort()
+      .map((k) => `${k}:${obj.geometry.attributes[k].itemSize}`)
+      .join(',')
+    const idxTag = obj.geometry.index ? 'idx' : 'non'
+    const key = `${mat.uuid}|${attrSig}|${idxTag}`
+
+    let bucket = buckets.get(key)
+    if (!bucket) {
+      bucket = {
+        material: mat,
+        name: mat.name || obj.name || 'MergedStatic',
+        meshes: [],
+        geoms: []
+      }
+      buckets.set(key, bucket)
+    }
+
+    const baked = obj.geometry.clone()
+    ensureFloat32Attributes(baked)
+    tmpMat.multiplyMatrices(rootInv, obj.matrixWorld)
+    baked.applyMatrix4(tmpMat)
+    bucket.meshes.push(obj)
+    bucket.geoms.push(baked)
+  })
+
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length <= 1) {
+      for (const g of bucket.geoms) g.dispose()
+      continue
+    }
+    const merged = mergeGeometries(bucket.geoms, false)
+    for (const g of bucket.geoms) g.dispose()
+    if (!merged) continue
+    merged.computeBoundingBox()
+    merged.computeBoundingSphere()
+
+    const mergedMesh = new THREE.Mesh(merged, bucket.material)
+    mergedMesh.name = `Merged_${bucket.name}`
+    mergedMesh.castShadow = bucket.meshes.some((m) => m.castShadow)
+    mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
+    root.add(mergedMesh)
+
+    for (const orig of bucket.meshes) {
+      orig.parent?.remove(orig)
+    }
+  }
+}
+
+/**
+ * Overland-grade PBR trim consolidation (`consolidateUntexturedStaticMeshes`):
+ * Bakes per-material sRGB color into vertex colors for untextured, non-emissive, non-transparent
+ * static meshes and merges them into at most 4 PBR-class draw calls (`matte-dielectric`,
+ * `gloss-dielectric`, `semi-metallic`, `metallic`), preserving textured/emissive/glass/themeable
+ * materials and animated/cutaway nodes untouched!
+ */
+export function consolidateUntexturedStaticMeshes(
+  root: THREE.Object3D,
+  options?: {
+    skipNode?: (obj: THREE.Object3D) => boolean
+    preserveMaterials?: ReadonlySet<THREE.Material>
+    cutawayOpacityUniform?: THREE.UniformNode<'float', number>
+  }
+): void {
+  root.updateMatrixWorld(true)
+  const rootInv = root.matrixWorld.clone().invert()
+  const tmpMat = new THREE.Matrix4()
+
+  const isSkipped = (obj: THREE.Object3D): boolean => {
+    let cur: THREE.Object3D | null = obj
+    while (cur && cur !== root) {
+      if (!cur.visible) return true
+      if (options?.skipNode && options.skipNode(cur)) return true
+      cur = cur.parent
+    }
+    return false
+  }
+
+  const classParams: Record<StaticTrimMaterialClass, { roughness: number; metalness: number }> = {
+    'matte-dielectric': { roughness: 0.84, metalness: 0.04 },
+    'gloss-dielectric': { roughness: 0.36, metalness: 0.08 },
+    'semi-metallic': { roughness: 0.34, metalness: 0.44 },
+    metallic: { roughness: 0.28, metalness: 0.86 }
+  }
+
+  type TrimBucket = {
+    cls: StaticTrimMaterialClass
+    castShadow: boolean
+    meshes: THREE.Mesh[]
+    geoms: THREE.BufferGeometry[]
+  }
+  const buckets = new Map<string, TrimBucket>()
+
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh) return
+    if (!obj.geometry || !obj.geometry.getAttribute('position')) return
+    if (Array.isArray(obj.material) || !obj.material) return
+    if (isSkipped(obj)) return
+    if (options?.preserveMaterials?.has(obj.material)) return
+
+    const m = obj.material as THREE.MeshStandardNodeMaterial
+    if (m.transparent || (m.opacity ?? 1) < 0.99) return
+    if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap) return
+    if (m.colorNode || m.positionNode || m.emissiveNode) return
+    if (m.opacityNode && !options?.cutawayOpacityUniform) return
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.02 && (m.emissiveIntensity ?? 1) > 0.02) {
+      return
+    }
+    if (m.side === THREE.DoubleSide) return
+
+    const cls = classifyStaticTrimMaterial(m.roughness ?? 0.65, m.metalness ?? 0.05)
+    const key = `${cls}|${obj.castShadow ? 'sh' : 'nosh'}`
+    let bucket = buckets.get(key)
+    if (!bucket) {
+      bucket = { cls, castShadow: obj.castShadow, meshes: [], geoms: [] }
+      buckets.set(key, bucket)
+    }
+
+    const baked = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()
+    // Keep only position + normal + color so every geometry in the PBR class merges cleanly
+    for (const k of Object.keys(baked.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') {
+        baked.deleteAttribute(k)
+      }
+    }
+    if (!baked.getAttribute('normal')) baked.computeVertexNormals()
+
+    const posAttr = baked.getAttribute('position')
+    const col = m.color ?? new THREE.Color(0xffffff)
+    const existingCol = baked.getAttribute('color')
+    const colors = new Float32Array(posAttr.count * 3)
+    if (existingCol) {
+      for (let i = 0; i < posAttr.count; i++) {
+        colors[i * 3] = existingCol.getX(i) * col.r
+        colors[i * 3 + 1] = existingCol.getY(i) * col.g
+        colors[i * 3 + 2] = existingCol.getZ(i) * col.b
+      }
+    } else {
+      for (let i = 0; i < posAttr.count; i++) {
+        colors[i * 3] = col.r
+        colors[i * 3 + 1] = col.g
+        colors[i * 3 + 2] = col.b
+      }
+    }
+    baked.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+
+    tmpMat.multiplyMatrices(rootInv, obj.matrixWorld)
+    baked.applyMatrix4(tmpMat)
+    bucket.meshes.push(obj)
+    bucket.geoms.push(baked)
+  })
+
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length <= 1) {
+      for (const g of bucket.geoms) g.dispose()
+      continue
+    }
+    const merged = mergeGeometries(bucket.geoms, false)
+    for (const g of bucket.geoms) g.dispose()
+    if (!merged) continue
+    merged.computeBoundingBox()
+    merged.computeBoundingSphere()
+
+    const p = classParams[bucket.cls]
+    const mat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: p.roughness,
+      metalness: p.metalness,
+      transparent: false,
+      depthWrite: true
+    })
+    if (options?.cutawayOpacityUniform) {
+      mat.opacityNode = options.cutawayOpacityUniform
+    }
+    mat.name = `Consolidated_${bucket.cls}`
+    const mergedMesh = new THREE.Mesh(merged, mat)
+    mergedMesh.name = `Consolidated_${bucket.cls}_${bucket.castShadow ? 'Shadow' : 'Trim'}`
+    mergedMesh.castShadow = bucket.castShadow
+    mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
+    mergedMesh.userData.baseCastShadow = bucket.castShadow
+    root.add(mergedMesh)
+
+    for (const orig of bucket.meshes) {
+      orig.parent?.remove(orig)
+    }
+  }
+}
+
 export type ModelKey =
   | 'locomotive'
   | 'coach-lounge'
@@ -268,11 +514,32 @@ export type ModelKey =
   | 'prop-fern'
   | 'prop-spyglass'
   | 'prop-blanket'
+  | 'station-house'
+  | 'station-canopy-bay'
+  | 'station-bench'
+  | 'luggage-cart'
+  | 'passenger-a'
+  | 'passenger-b'
+  | 'passenger-c'
+  | 'chalet-a'
+  | 'chalet-b'
+  | 'boathouse'
+  | 'lighthouse'
+  | 'observatory'
+  | 'tunnel-portal'
+  | 'level-crossing'
+  | 'boulder-crag-a'
+  | 'boulder-crag-b'
+  | 'tree-nordic-spruce'
+  | 'tree-scots-pine'
+  | 'tree-autumn-maple'
+  | 'tree-silver-birch'
+  | 'tree-tundra-pine'
 
 export interface AssetManifestEntry {
   url: string
   wave: 1 | 2
-  category: 'train' | 'interior' | 'prop'
+  category: 'train' | 'interior' | 'prop' | 'station' | 'world' | 'tree'
   optional?: boolean
 }
 
@@ -299,10 +566,39 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'prop-lantern': { url: '/models/interior/prop-lantern.glb', wave: 1, category: 'prop' },
   'prop-fern': { url: '/models/interior/prop-fern.glb', wave: 1, category: 'prop' },
   'prop-spyglass': { url: '/models/interior/prop-spyglass.glb', wave: 1, category: 'prop' },
-  'prop-blanket': { url: '/models/interior/prop-blanket.glb', wave: 1, category: 'prop' }
+  'prop-blanket': { url: '/models/interior/prop-blanket.glb', wave: 1, category: 'prop' },
+
+  // Wave 2: Sculpted Stations, Platform Props & Editorial Nordic Travelers
+  'station-house': { url: '/models/stations/station-house.glb', wave: 2, category: 'station' },
+  'station-canopy-bay': { url: '/models/stations/station-canopy-bay.glb', wave: 2, category: 'station' },
+  'station-bench': { url: '/models/stations/station-bench.glb', wave: 2, category: 'station' },
+  'luggage-cart': { url: '/models/stations/luggage-cart.glb', wave: 2, category: 'station' },
+  'passenger-a': { url: '/models/stations/passenger-a.glb', wave: 2, category: 'station' },
+  'passenger-b': { url: '/models/stations/passenger-b.glb', wave: 2, category: 'station' },
+  'passenger-c': { url: '/models/stations/passenger-c.glb', wave: 2, category: 'station' },
+
+  // Wave 2: Regional Villages, Landmarks, Railway Structures & Granite Crags
+  'chalet-a': { url: '/models/world/chalet-a.glb', wave: 2, category: 'world' },
+  'chalet-b': { url: '/models/world/chalet-b.glb', wave: 2, category: 'world' },
+  boathouse: { url: '/models/world/boathouse.glb', wave: 2, category: 'world' },
+  lighthouse: { url: '/models/world/lighthouse.glb', wave: 2, category: 'world' },
+  observatory: { url: '/models/world/observatory.glb', wave: 2, category: 'world' },
+  'tunnel-portal': { url: '/models/world/tunnel-portal.glb', wave: 2, category: 'world' },
+  'level-crossing': { url: '/models/world/level-crossing.glb', wave: 2, category: 'world' },
+  'boulder-crag-a': { url: '/models/world/boulder-crag-a.glb', wave: 2, category: 'world' },
+  'boulder-crag-b': { url: '/models/world/boulder-crag-b.glb', wave: 2, category: 'world' },
+
+  // Wave 2: 5 Offline-Baked Multi-Species 2-Mesh Tree GLBs
+  'tree-nordic-spruce': { url: '/models/trees/nordic-spruce.glb', wave: 2, category: 'tree' },
+  'tree-scots-pine': { url: '/models/trees/scots-pine.glb', wave: 2, category: 'tree' },
+  'tree-autumn-maple': { url: '/models/trees/autumn-maple.glb', wave: 2, category: 'tree' },
+  'tree-silver-birch': { url: '/models/trees/silver-birch.glb', wave: 2, category: 'tree' },
+  'tree-tundra-pine': { url: '/models/trees/tundra-pine.glb', wave: 2, category: 'tree' }
 }
 
-export const WAVE1_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]
+export const ALL_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]
+export const WAVE1_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 1)
+export const WAVE2_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 2)
 
 export type CustomModelLoadFn = (key: ModelKey, entry: AssetManifestEntry) => Promise<THREE.Group | null>
 
@@ -315,6 +611,7 @@ export interface AssetRegistryStats {
 
 export class AssetRegistry {
   private readonly templates = new Map<ModelKey, THREE.Group>()
+  private readonly upgradedMaterialCache = new Map<string, THREE.MeshStandardNodeMaterial>()
   private readonly inFlight = new Map<ModelKey, Promise<boolean>>()
   private readonly failedKeys = new Set<ModelKey>()
   private readonly loadingManager = new THREE.LoadingManager()
@@ -356,7 +653,7 @@ export class AssetRegistry {
       return tex
     }
 
-    const upgradedCache = new Map<string, THREE.MeshStandardNodeMaterial>()
+    const upgradedCache = this.upgradedMaterialCache
 
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
@@ -377,7 +674,9 @@ export class AssetRegistry {
           (std.emissiveIntensity ?? 1.0).toFixed(2),
           std.transparent ? 'tr' : 'op',
           (std.opacity ?? 1.0).toFixed(2),
-          std.side
+          std.side,
+          std.map?.uuid || '',
+          std.normalMap?.uuid || ''
         ].join('|')
         const cached = upgradedCache.get(cacheKey)
         if (cached) {
@@ -464,6 +763,20 @@ export class AssetRegistry {
     return task
   }
 
+  async loadAll(onProgress?: (loaded: number, total: number) => void): Promise<ModelKey[]> {
+    await this.ensureMeshoptReady()
+    const total = ALL_MODEL_KEYS.length
+    let loaded = 0
+    await Promise.all(
+      ALL_MODEL_KEYS.map(async (key) => {
+        await this.loadModel(key)
+        loaded++
+        onProgress?.(loaded, total)
+      })
+    )
+    return ALL_MODEL_KEYS.filter((k) => this.templates.has(k))
+  }
+
   async loadWave1(onProgress?: (loaded: number, total: number) => void): Promise<ModelKey[]> {
     await this.ensureMeshoptReady()
     const total = WAVE1_MODEL_KEYS.length
@@ -520,7 +833,7 @@ export class AssetRegistry {
   getStats(): AssetRegistryStats {
     return {
       loadedCount: this.templates.size,
-      totalCount: WAVE1_MODEL_KEYS.length,
+      totalCount: ALL_MODEL_KEYS.length,
       failedKeys: Array.from(this.failedKeys),
       textureCache: this.sharedTextureCache.getStats()
     }
@@ -535,6 +848,10 @@ export class AssetRegistry {
     this.templates.clear()
     this.inFlight.clear()
     this.failedKeys.clear()
+    for (const mat of this.upgradedMaterialCache.values()) {
+      mat.dispose()
+    }
+    this.upgradedMaterialCache.clear()
     this.sharedTextureCache.dispose()
   }
 }

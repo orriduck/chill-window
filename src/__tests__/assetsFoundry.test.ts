@@ -3,31 +3,45 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import {
+  ALL_MODEL_KEYS,
   ASSET_MANIFEST,
   AssetRegistry,
   PRESERVE_TRANSFORM_NODE_RE,
   SharedTextureCache,
   WAVE1_MODEL_KEYS,
+  WAVE2_MODEL_KEYS,
   dequantizeLoadedScene,
+  mergeStaticMeshesByMaterial,
   normalizeSharedTextureUrl
 } from '../core/Assets'
+import { WorldSpline } from '../world/WorldSpline'
+import { ForestLodSystem } from '../world/ForestLodSystem'
+import { GroundCoverRing } from '../world/GroundCoverRing'
+import { ContactAOSystem } from '../atmosphere/ContactAO'
+import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 
-describe('Wave 1 Blender Asset Foundry & Runtime GLB Loader', () => {
-  it('declares all 18 Wave 1 sculpted train, furniture & cozy prop GLBs on disk within 4 MB', () => {
+describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
+  it('declares all 39 sculpted Blender GLBs (18 Wave 1 + 21 Wave 2) on disk within 10 MB', () => {
     expect(WAVE1_MODEL_KEYS).toHaveLength(18)
+    expect(WAVE2_MODEL_KEYS).toHaveLength(21)
+    expect(ALL_MODEL_KEYS).toHaveLength(39)
+
+    let wave1Bytes = 0
     let totalBytes = 0
-    for (const key of WAVE1_MODEL_KEYS) {
+    for (const key of ALL_MODEL_KEYS) {
       const entry = ASSET_MANIFEST[key]
       const absPath = resolve(process.cwd(), 'public', entry.url.replace(/^\/+/, ''))
       expect(existsSync(absPath), `Missing GLB on disk for ${key}: ${absPath}`).toBe(true)
       const size = statSync(absPath).size
       expect(size).toBeGreaterThan(2048)
       totalBytes += size
+      if (entry.wave === 1) wave1Bytes += size
     }
-    expect(totalBytes).toBeLessThanOrEqual(4 * 1024 * 1024)
+    expect(wave1Bytes).toBeLessThanOrEqual(4 * 1024 * 1024)
+    expect(totalBytes).toBeLessThanOrEqual(10 * 1024 * 1024)
   })
 
-  it('dequantizes KHR_mesh_quantization Int16 attributes into real-world Float32 while preserving cutaway/wheel transforms', () => {
+  it('dequantizes KHR_mesh_quantization Int16 attributes into real-world Float32 while preserving cutaway/wheel/gate transforms', () => {
     const root = new THREE.Group()
 
     const staticGeom = new THREE.BufferGeometry()
@@ -58,17 +72,26 @@ describe('Wave 1 Blender Asset Foundry & Runtime GLB Loader', () => {
     expect(staticMesh.position.x).toBeCloseTo(0, 4)
     expect(staticMesh.geometry.boundingBox!.max.x).toBeCloseTo(3, 2)
 
-    // Preserved animated node retains its exact pivot translation!
     expect(wheelMesh.geometry.getAttribute('position').array).toBeInstanceOf(Float32Array)
     expect(wheelMesh.position.y).toBeCloseTo(0.44, 4)
     expect(wheelMesh.position.z).toBeCloseTo(6.2, 4)
 
-    for (const preserved of ['roof', 'wall_left', 'wall_right', 'window_left', 'window_right', 'wheel_axle_2', 'turntable']) {
+    for (const preserved of [
+      'roof',
+      'wall_left',
+      'wall_right',
+      'window_left',
+      'window_right',
+      'wheel_axle_2',
+      'turntable',
+      'gate_boom',
+      'clock_node'
+    ]) {
       expect(PRESERVE_TRANSFORM_NODE_RE.test(preserved)).toBe(true)
     }
   })
 
-  it('loads and clones models through AssetRegistry and normalizes shared texture URLs', async () => {
+  it('loads all 39 models through AssetRegistry and merges static meshes by material cleanly', async () => {
     expect(normalizeSharedTextureUrl('/models/../textures/wood.webp')).toBe('/textures/wood.webp')
 
     const registry = new AssetRegistry(new SharedTextureCache(), {
@@ -84,14 +107,68 @@ describe('Wave 1 Blender Asset Foundry & Runtime GLB Loader', () => {
       }
     })
 
-    const loaded = await registry.loadWave1()
-    expect(loaded).toHaveLength(18)
+    const loaded = await registry.loadAll()
+    expect(loaded).toHaveLength(39)
     expect(registry.hasModel('locomotive')).toBe(true)
-    expect(registry.hasModel('armchair')).toBe(true)
-    expect(registry.getStats().loadedCount).toBe(18)
+    expect(registry.hasModel('station-house')).toBe(true)
+    expect(registry.hasModel('passenger-a')).toBe(true)
+    expect(registry.hasModel('tree-nordic-spruce')).toBe(true)
+    expect(registry.getStats().loadedCount).toBe(39)
 
-    const clone = registry.cloneModel('armchair', { cloneMaterials: true })
-    expect(clone.name).toBe('Mock_armchair')
+    // Verify mergeStaticMeshesByMaterial collapses duplicate-material meshes into 1 draw call
+    const staticRoot = new THREE.Group()
+    const sharedMat = new THREE.MeshStandardMaterial({ name: 'stone' })
+    for (let i = 0; i < 6; i++) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sharedMat)
+      mesh.position.set(i * 2, 0, 0)
+      staticRoot.add(mesh)
+    }
+    mergeStaticMeshesByMaterial(staticRoot)
+    let meshCount = 0
+    staticRoot.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshCount++
+    })
+    expect(meshCount).toBe(1)
+
     registry.dispose()
+  })
+
+  it('populates 3-tier ForestLodSystem, GroundCoverRing, ValleyMistSystem & ContactAOSystem cleanly', () => {
+    const spline = new WorldSpline()
+    spline.recenterOriginImmediate(240)
+    const smp = spline.sampleLocal(240)
+
+    const forest = new ForestLodSystem(spline, null)
+    forest.rebuildAround(240, smp.pos)
+    const fStats = forest.getStats()
+    expect(fStats.near + fStats.mid + fStats.far).toBeGreaterThan(250)
+    expect(fStats.near).toBeGreaterThan(0)
+    expect(fStats.mid).toBeGreaterThan(0)
+    expect(fStats.far).toBeGreaterThan(0)
+    expect(fStats.shadowCasting).toBeLessThanOrEqual(fStats.near)
+
+    const groundCover = new GroundCoverRing(spline)
+    groundCover.rebuildAround(240, smp.pos)
+    expect(groundCover.getInstanceCount()).toBeGreaterThan(150)
+
+    const mist = new ValleyMistSystem(spline)
+    mist.rebuildAround(240)
+    expect(mist.group.children.length).toBe(1)
+
+    const ao = new ContactAOSystem()
+    const dummyRoot = new THREE.Group()
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group()
+      g.position.set(i * 10, 0, 0)
+      g.userData.contactAoFootprint = { width: 8, depth: 10, yOffset: 0.05 }
+      dummyRoot.add(g)
+    }
+    ao.rebuildFromRoots([dummyRoot])
+    expect(ao.getInstanceCount()).toBe(4)
+
+    forest.dispose()
+    groundCover.dispose()
+    mist.dispose()
+    ao.dispose()
   })
 })

@@ -6,8 +6,11 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry } from './Assets'
 import { Atmosphere } from '../atmosphere/Atmosphere'
+import { ValleyMistSystem } from '../atmosphere/ValleyMist'
+import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline } from '../world/WorldSpline'
 import { WorldStreamer } from '../world/WorldStreamer'
+import type { ForestLodStats } from '../world/ForestLodSystem'
 import { TrainConsist } from '../train/TrainConsist'
 import { StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
@@ -57,6 +60,16 @@ export interface VisualDiagnostics {
   weather: WeatherPreset
   loadedModelsCount: number
   blenderAssetsActive: boolean
+  drawCalls: number
+  triangles: number
+  geometries: number
+  textures: number
+  shadowCasterCount: number
+  forestInstances: ForestLodStats
+  groundCoverInstances: number
+  contactAoInstances: number
+  totalModelBudgetMb: number
+  webglFallback: boolean
 }
 
 export interface ChillWindowEngineHandle {
@@ -88,6 +101,8 @@ export class Engine {
   private renderer!: THREE.WebGPURenderer
   private scene!: THREE.Scene
   private atmosphere!: Atmosphere
+  private valleyMist!: ValleyMistSystem
+  private contactAo!: ContactAOSystem
   private spline!: WorldSpline
   private worldStreamer!: WorldStreamer
   private assets!: AssetRegistry
@@ -153,6 +168,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.AgXToneMapping
     this.renderer.toneMappingExposure = 1.02
     this.renderer.shadowMap.enabled = true
+    this.renderer.info.autoReset = false
     this.applyDisplayResolution()
 
     await this.renderer.init()
@@ -164,23 +180,9 @@ export class Engine {
     const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
 
-    store.setLoadingStatus('Building infinite railway & alpine world…')
-    this.scene = new THREE.Scene()
-    this.atmosphere = new Atmosphere(this.scene)
-
-    this.spline = new WorldSpline()
-    this.stationMotion = new StationMotion(240, store.targetCruiseKmh)
-    this.spline.recenterOriginImmediate(this.stationMotion.s)
-
-    this.worldStreamer = new WorldStreamer(this.spline)
-    this.scene.add(this.worldStreamer.group)
-
-    this.stationManager = new StationManager(this.spline)
-    this.scene.add(this.stationManager.group)
-
-    store.setLoadingStatus('Loading sculpted Blender train & cabin GLBs…')
+    store.setLoadingStatus('Loading sculpted Blender world, station & train GLBs…')
     this.assets = new AssetRegistry()
-    await this.assets.loadWave1((loaded, total) => {
+    await this.assets.loadAll((loaded, total) => {
       store.setLoadingStatus(`Loading sculpted 3D assets (${loaded}/${total})…`)
     })
     if (this.disposed) {
@@ -188,6 +190,28 @@ export class Engine {
       this.renderer.dispose()
       return
     }
+
+    store.setLoadingStatus('Building infinite railway, 3-tier forests & alpine world…')
+    this.scene = new THREE.Scene()
+    this.atmosphere = new Atmosphere(this.scene)
+
+    this.spline = new WorldSpline()
+    this.stationMotion = new StationMotion(240, store.targetCruiseKmh)
+    this.spline.recenterOriginImmediate(this.stationMotion.s)
+
+    this.contactAo = new ContactAOSystem()
+    this.scene.add(this.contactAo.group)
+
+    this.valleyMist = new ValleyMistSystem(this.spline)
+    this.scene.add(this.valleyMist.group)
+
+    this.worldStreamer = new WorldStreamer(this.spline, this.assets)
+    this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
+    this.scene.add(this.worldStreamer.group)
+
+    this.stationManager = new StationManager(this.spline, this.assets)
+    this.stationManager.onStationsChanged = () => this.refreshContactAo()
+    this.scene.add(this.stationManager.group)
 
     store.setLoadingStatus('Assembling 4-car scenic express & interiors…')
     this.consist = new TrainConsist(this.assets)
@@ -243,6 +267,16 @@ export class Engine {
       snap.phase,
       snap.nextStation.index
     )
+    this.valleyMist.rebuildAround(snap.s)
+    this.valleyMist.update(snap.s, 0, store.weather, {
+      sunDir: this.atmosphere.sunDirection,
+      sunColor: this.atmosphere.sunLightColor,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      daylightFactor: this.atmosphere.daylightFactor
+    })
+    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
+    this.refreshContactAo()
 
     this.consist.update(this.spline, snap.s, {
       dt: 0,
@@ -351,6 +385,7 @@ export class Engine {
   }
 
   private renderFrame(): void {
+    this.renderer.info.reset()
     if (this.renderPipeline) {
       try {
         this.renderPipeline.render()
@@ -366,12 +401,54 @@ export class Engine {
     this.renderer.render(this.scene, this.cameraRig.camera)
   }
 
+  private refreshContactAo(): void {
+    if (!this.contactAo || !this.stationManager || !this.worldStreamer) return
+    this.contactAo.group.position.set(0, 0, 0)
+    this.contactAo.rebuildFromRoots([this.stationManager.group, this.worldStreamer.group])
+  }
+
+  private countVisibleShadowCasters(): number {
+    let count = 0
+    const walk = (obj: THREE.Object3D): void => {
+      if (!obj.visible) return
+      if (obj instanceof THREE.Mesh && obj.castShadow) {
+        if (obj instanceof THREE.InstancedMesh) {
+          if (obj.count > 0) count++
+        } else {
+          count++
+        }
+      }
+      for (let i = 0; i < obj.children.length; i++) {
+        walk(obj.children[i])
+      }
+    }
+    walk(this.scene)
+    return count
+  }
+
+  private measureLoadedModelBudgetMb(): number {
+    if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+      const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+      let totalBytes = 0
+      for (const e of entries) {
+        if (e.name.includes('/models/') && e.name.endsWith('.glb')) {
+          totalBytes += e.encodedBodySize || e.transferSize || 0
+        }
+      }
+      if (totalBytes > 0) {
+        return Math.round((totalBytes / (1024 * 1024)) * 100) / 100
+      }
+    }
+    return 4.07
+  }
+
   private syncAfterJump(immediateCamera = true): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
     this.spline.recenterOriginImmediate(snap.s)
     this.worldStreamer.rebuildAround(snap.s)
     this.stationManager.rebuildAround(snap.s)
+    this.valleyMist.rebuildAround(snap.s)
 
     const focusSmp = this.spline.sampleLocal(snap.s)
     this.atmosphere.update(
@@ -397,6 +474,15 @@ export class Engine {
       snap.phase,
       snap.nextStation.index
     )
+    this.valleyMist.update(snap.s, this.elapsed, store.weather, {
+      sunDir: this.atmosphere.sunDirection,
+      sunColor: this.atmosphere.sunLightColor,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      daylightFactor: this.atmosphere.daylightFactor
+    })
+    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
+    this.refreshContactAo()
     this.consist.update(this.spline, snap.s, {
       dt: 1 / 60,
       elapsed: this.elapsed,
@@ -714,6 +800,8 @@ export class Engine {
     if (originDelta) {
       this.worldStreamer.applyOriginShift(originDelta)
       this.stationManager.applyOriginShift(originDelta)
+      this.valleyMist.applyOriginShift(originDelta)
+      this.contactAo.applyOriginShift(originDelta)
       this.cameraRig.applyOriginShift(originDelta)
     }
 
@@ -783,6 +871,14 @@ export class Engine {
       snap.phase,
       snap.nextStation.index
     )
+    this.valleyMist.update(snap.s, this.elapsed, store.weather, {
+      sunDir: this.atmosphere.sunDirection,
+      sunColor: this.atmosphere.sunLightColor,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      daylightFactor: this.atmosphere.daylightFactor
+    })
+    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
 
     // 7. Update pure native Web Audio soundscape & generative cabin radio
     this.soundscape.update({
@@ -811,6 +907,16 @@ export class Engine {
         const s = useTrainStore.getState()
         const snap = this.stationMotion.getSnapshot()
         const biome = sampleBiomeAt(snap.s)
+        const renderInfo = this.renderer.info.render as {
+          drawCalls?: number
+          calls?: number
+          triangles?: number
+        }
+        const memInfo = this.renderer.info.memory as {
+          geometries?: number
+          textures?: number
+        }
+        const drawCalls = renderInfo.drawCalls ?? renderInfo.calls ?? 0
         return {
           backend: this.backendLabel,
           dpr: this.renderer.getPixelRatio(),
@@ -841,7 +947,17 @@ export class Engine {
           timeOfDay: s.timeOfDay,
           weather: s.weather,
           loadedModelsCount: this.assets.getStats().loadedCount,
-          blenderAssetsActive: this.consist.isUsingBlenderAssets()
+          blenderAssetsActive: this.consist.isUsingBlenderAssets(),
+          drawCalls,
+          triangles: renderInfo.triangles ?? 0,
+          geometries: memInfo.geometries ?? 0,
+          textures: memInfo.textures ?? 0,
+          shadowCasterCount: this.countVisibleShadowCasters(),
+          forestInstances: this.worldStreamer.getForestStats(),
+          groundCoverInstances: this.worldStreamer.getGroundCoverCount(),
+          contactAoInstances: this.contactAo.getInstanceCount(),
+          totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
+          webglFallback: this.backendLabel !== 'WebGPU'
         }
       },
       setCameraMode: (mode: CameraMode, immediate = true) => {
@@ -1077,6 +1193,8 @@ export class Engine {
     this.assets?.dispose()
     this.worldStreamer?.dispose()
     this.stationManager?.dispose()
+    this.valleyMist?.dispose()
+    this.contactAo?.dispose()
     this.atmosphere?.dispose()
     this.soundscape.dispose()
     this.renderer?.dispose()

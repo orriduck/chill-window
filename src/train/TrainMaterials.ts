@@ -468,33 +468,46 @@ export class TrainMaterialPalette {
 
       if (key === 'theme_wood' || key === 'theme_wainscot') {
         obj.material = this.walnut
+        obj.castShadow = false
       } else if (key === 'theme_floor') {
         obj.material = this.oakFloor
+        obj.castShadow = false
       } else if (key === 'theme_rug') {
         obj.material = this.rugNordic
+        obj.castShadow = false
       } else if (key === 'theme_upholstery_primary') {
         obj.material =
           options?.upholsteryVariant === 'secondary'
             ? this.velvetForest
             : this.velvetTerracotta
+        obj.castShadow = false
       } else if (key === 'theme_upholstery_secondary') {
         obj.material = this.velvetForest
+        obj.castShadow = false
       } else if (key === 'theme_brass') {
         obj.material = this.brass
+        obj.castShadow = false
       } else if (key === 'theme_curtain') {
         obj.material = this.linenCream
+        obj.castShadow = false
       } else if (key === 'theme_ceiling') {
         obj.material = this.creamCeiling
+        obj.castShadow = false
       } else if (key === 'lamp_shade_warm') {
         obj.material = this.lampShadeWarm
+        obj.castShadow = false
       } else if (key === 'lamp_filament') {
         obj.material = this.lampFilament
+        obj.castShadow = false
       } else if (key === 'stove_ember') {
         obj.material = this.stoveEmber
+        obj.castShadow = false
       } else if (key === 'headlamp_lens') {
         obj.material = this.headlampLens
+        obj.castShadow = false
       } else if (key === 'taillamp_lens') {
         obj.material = this.tailLampLens
+        obj.castShadow = false
       } else if (key === 'glass_window') {
         obj.material = windowGlass
         obj.castShadow = false
@@ -508,6 +521,9 @@ export class TrainMaterialPalette {
         gm.opacity = 0.24
         gm.userData.alwaysTransparent = true
         obj.castShadow = false
+      } else {
+        const isPrimaryHull = key === 'ext_slate' || key === 'ext_slate_dark'
+        obj.castShadow = isPrimaryHull
       }
     })
   }
@@ -557,9 +573,12 @@ export class TrainMaterialPalette {
         return
       }
 
+      const isPrimaryCutawayHull = key === 'ext_slate' || key === 'ext_slate_dark'
       const existing = cache.get(key || src.uuid)
       if (existing) {
         obj.material = existing
+        obj.castShadow = isPrimaryCutawayHull
+        obj.userData.baseCastShadow = isPrimaryCutawayHull
         return
       }
 
@@ -582,6 +601,8 @@ export class TrainMaterialPalette {
       }
       cache.set(key || src.uuid, cutMat)
       obj.material = cutMat
+      obj.castShadow = isPrimaryCutawayHull
+      obj.userData.baseCastShadow = isPrimaryCutawayHull
     })
   }
 }

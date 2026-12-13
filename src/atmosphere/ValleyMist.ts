@@ -1,0 +1,206 @@
+import * as THREE from 'three/webgpu'
+import {
+  abs,
+  cameraPosition,
+  color,
+  dot,
+  float,
+  mix,
+  positionWorld,
+  pow,
+  smoothstep,
+  uniform,
+  uv,
+  vec2
+} from 'three/tsl'
+import { tslFbm3 } from '../core/tslNoise'
+import { disposeObject3D } from '../core/disposeUtils'
+import type { WeatherPreset } from '../store/trainStore'
+import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
+
+const MAX_MIST_RIBBONS = 24
+const MIST_STEP_M = 140
+
+/**
+ * Overland-Grade Ground-Hugging Volumetric Valley & Fjord Mist Ribbon System (`ValleyMistSystem`):
+ * Drifting multi-layer TSL mist strata hovering smoothly across fjord coves, autumn river valleys,
+ * and snowy glacial hollows with fBM-warped radial edge fade, view-grazing fade, near-camera dissolve,
+ * and Rayleigh/Mie forward sun scattering — batched into ONE single-draw-call `InstancedMesh`!
+ */
+export class ValleyMistSystem {
+  public readonly group = new THREE.Group()
+
+  private readonly spline: WorldSpline
+  private readonly geom: THREE.PlaneGeometry
+  private readonly mat: THREE.MeshBasicNodeMaterial
+  private readonly mesh: THREE.InstancedMesh
+
+  private readonly uTime = uniform(0.0)
+  private readonly uMistOpacity = uniform(0.24)
+  private readonly uSunDir = uniform(new THREE.Vector3(0.5, 0.3, 0.6))
+  private readonly uSunColor = uniform(new THREE.Color('#ffebc2'))
+  private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
+  private readonly uSkyZenith = uniform(new THREE.Color('#1f59a4'))
+  private readonly uDaylight = uniform(0.8)
+
+  private lastMistStep = Number.NaN
+
+  constructor(spline: WorldSpline) {
+    this.spline = spline
+    this.group.name = 'ValleyMistSystem'
+
+    this.geom = new THREE.PlaneGeometry(1, 1, 1, 1)
+    this.geom.rotateX(-Math.PI / 2)
+
+    this.mat = new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: true
+    })
+
+    // Multi-scale drifting fBM wisps + warped radial edge fade (zero hard quad edges!)
+    const driftA = tslFbm3(
+      positionWorld.xz.mul(0.011).add(vec2(this.uTime.mul(0.018), this.uTime.mul(-0.012)))
+    )
+    const driftB = tslFbm3(
+      positionWorld.xz.mul(0.024).add(vec2(this.uTime.mul(-0.014), this.uTime.mul(0.016)))
+    )
+    const wisp = driftA.mul(0.64).add(driftB.mul(0.36))
+
+    const cUv = uv().sub(0.5).mul(2.0)
+    const warpedDist = cUv.length().add(driftA.sub(0.5).mul(0.45))
+    const radialFade = float(1.0).sub(smoothstep(float(0.15), float(0.95), warpedDist))
+
+    // Grazing-angle fade & near-camera dissolve so ribbons never show flat edges or wash out the lens
+    const viewVec = positionWorld.sub(cameraPosition)
+    const camDist = viewVec.length().max(float(0.001))
+    const viewDir = viewVec.div(camDist)
+    const grazingFade = smoothstep(float(0.03), float(0.24), abs(viewDir.y))
+    const nearCamFade = smoothstep(float(14.0), float(46.0), camDist)
+
+    // Atmospheric cool Rayleigh mist + Mie warm sun forward-scattering glow
+    const sunAlign = dot(viewDir, this.uSunDir).clamp(0.0, 1.0)
+    const mieForward = pow(sunAlign, float(4.0)).mul(this.uDaylight.mul(0.45).add(0.18)).clamp(0.0, 0.72)
+    const coolBase = mix(
+      mix(color('#1d3048'), this.uSkyZenith, float(0.4)),
+      mix(color('#a8bfd1'), this.uSkyHorizon, float(0.55)),
+      this.uDaylight
+    )
+    const warmSun = mix(this.uSkyHorizon, this.uSunColor, float(0.55))
+
+    this.mat.colorNode = mix(coolBase, warmSun, mieForward)
+    this.mat.opacityNode = radialFade
+      .mul(smoothstep(float(0.26), float(0.82), wisp))
+      .mul(grazingFade)
+      .mul(nearCamFade)
+      .mul(this.uMistOpacity)
+      .clamp(0.0, 0.44)
+
+    this.mesh = new THREE.InstancedMesh(this.geom, this.mat, MAX_MIST_RIBBONS)
+    this.mesh.name = 'ValleyMistRibbons'
+    this.mesh.count = 0
+    this.mesh.frustumCulled = false
+    this.mesh.castShadow = false
+    this.mesh.receiveShadow = false
+    this.group.add(this.mesh)
+  }
+
+  public applyOriginShift(delta: THREE.Vector3): void {
+    this.group.position.sub(delta)
+  }
+
+  public rebuildAround(trainS: number): void {
+    this.group.position.set(0, 0, 0)
+    this.lastMistStep = Number.NaN
+    this.populateMist(trainS)
+  }
+
+  public update(
+    trainS: number,
+    elapsed: number,
+    weather: WeatherPreset,
+    atmosphereInfo: {
+      sunDir: THREE.Vector3
+      sunColor: THREE.Color
+      skyHorizon: THREE.Color
+      skyZenith: THREE.Color
+      daylightFactor: number
+    }
+  ): void {
+    this.uTime.value = elapsed
+    this.uSunDir.value.copy(atmosphereInfo.sunDir)
+    this.uSunColor.value.copy(atmosphereInfo.sunColor)
+    this.uSkyHorizon.value.copy(atmosphereInfo.skyHorizon)
+    this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)
+    this.uDaylight.value = atmosphereInfo.daylightFactor
+
+    const weatherBoost = weather === 'mist' ? 0.42 : weather === 'snow' ? 0.24 : weather === 'rain' ? 0.28 : 0.18
+    this.uMistOpacity.value = weatherBoost
+
+    const stepIdx = Math.floor(trainS / MIST_STEP_M)
+    if (stepIdx !== this.lastMistStep) {
+      this.populateMist(trainS)
+    }
+  }
+
+  private populateMist(trainS: number): void {
+    this.group.position.set(0, 0, 0)
+    const centerStep = Math.floor(trainS / MIST_STEP_M)
+    this.lastMistStep = centerStep
+
+    const dummy = new THREE.Object3D()
+    let count = 0
+
+    for (let st = centerStep - 2; st <= centerStep + 5 && count < MAX_MIST_RIBBONS; st++) {
+      const s = st * MIST_STEP_M + 60
+      const smp = this.spline.sampleLocal(s)
+
+      // Place 2-3 layered mist strata over fjord coves, valley rivers, and low alpine hollows!
+      const layers: [number, number, number, number, number][] =
+        smp.fjordWeight > 0.25
+          ? [
+              [34, 2.4, 165, 220, 0.14],
+              [-36, 4.8, 175, 240, -0.22],
+              [12, 7.6, 195, 260, 0.35]
+            ]
+          : [
+              [65, 3.2, 155, 210, 0.28],
+              [-62, 5.4, 165, 225, -0.32]
+            ]
+
+      for (const [lat, hOff, width, depth, rot] of layers) {
+        if (count >= MAX_MIST_RIBBONS) break
+        const groundY = sampleCorridorTerrainHeight(
+          s,
+          lat,
+          smp.elevation,
+          smp.viaductFactor,
+          smp.stationFactor,
+          smp.fjordWeight,
+          smp.tunnelFactor,
+          smp.frozenLake
+        )
+        const baseY = smp.fjordWeight > 0.25 ? Math.max(0.4, groundY) : groundY
+        const wx = smp.pos.x + smp.flatRight.x * lat
+        const wz = smp.pos.z + smp.flatRight.z * lat
+
+        dummy.position.set(wx, baseY + hOff, wz)
+        dummy.rotation.set(0, Math.atan2(smp.tangent.x, smp.tangent.z) + rot, 0)
+        dummy.scale.set(width, 1, depth)
+        dummy.updateMatrix()
+        this.mesh.setMatrixAt(count++, dummy.matrix)
+      }
+    }
+
+    this.mesh.count = count
+    this.mesh.visible = count > 0
+    if (count > 0) this.mesh.instanceMatrix.needsUpdate = true
+  }
+
+  public dispose(): void {
+    this.geom.dispose()
+    this.mat.dispose()
+    disposeObject3D(this.group)
+  }
+}

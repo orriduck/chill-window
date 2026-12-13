@@ -96,6 +96,53 @@ function classifyTextureIsData(doc, tex) {
   return false
 }
 
+export function injectExternalImageUrisIntoGlb(glbUint8) {
+  const buf = Buffer.from(glbUint8)
+  if (buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
+    throw new Error('Invalid GLB header')
+  }
+  const jsonLen = buf.readUInt32LE(12)
+  const jsonType = buf.readUInt32LE(16)
+  if (jsonType !== 0x4e4f534a) {
+    throw new Error('Expected JSON chunk at offset 12')
+  }
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'))
+  const binChunk = buf.subarray(20 + jsonLen)
+
+  let patched = false
+  if (Array.isArray(json.images)) {
+    for (const img of json.images) {
+      const extUri = img?.extras?.externalUri
+      if (typeof extUri === 'string' && extUri.length > 0) {
+        img.uri = extUri
+        delete img.bufferView
+        delete img.extras.externalUri
+        if (Object.keys(img.extras).length === 0) {
+          delete img.extras
+        }
+        patched = true
+      }
+    }
+  }
+  if (!patched) return glbUint8
+
+  const rawJsonBuf = Buffer.from(JSON.stringify(json), 'utf8')
+  const paddedLen = (rawJsonBuf.length + 3) & ~3
+  const paddedJson = Buffer.alloc(paddedLen, 0x20)
+  rawJsonBuf.copy(paddedJson)
+
+  const totalLen = 12 + 8 + paddedLen + binChunk.length
+  const out = Buffer.alloc(totalLen)
+  out.writeUInt32LE(0x46546c67, 0)
+  out.writeUInt32LE(2, 4)
+  out.writeUInt32LE(totalLen, 8)
+  out.writeUInt32LE(paddedLen, 12)
+  out.writeUInt32LE(0x4e4f534a, 16)
+  paddedJson.copy(out, 20)
+  binChunk.copy(out, 20 + paddedLen)
+  return out
+}
+
 export async function optimizeGlbFile(filepath, options = {}) {
   const localIo =
     options.io ??
@@ -108,6 +155,16 @@ export async function optimizeGlbFile(filepath, options = {}) {
 
   const beforeBytes = statSync(filepath).size
   const doc = await localIo.read(filepath)
+
+  // Preserve any pre-existing external URI textures (e.g. baked tree GLBs referencing public/textures/foliage/)
+  let hasExternalTextures = false
+  for (const tex of doc.getRoot().listTextures()) {
+    const existingUri = tex.getURI()
+    if (existingUri && !tex.getImage()) {
+      tex.setExtras({ ...(tex.getExtras() || {}), externalUri: existingUri })
+      hasExternalTextures = true
+    }
+  }
 
   // Compress embedded textures to WebP if any exist
   const embeddedHashToTex = new Map()
@@ -140,7 +197,7 @@ export async function optimizeGlbFile(filepath, options = {}) {
     embeddedHashToTex.set(hash, tex)
   }
 
-  if (hasTextures) {
+  if (hasTextures || hasExternalTextures) {
     doc.createExtension(EXTTextureWebP).setRequired(false)
   }
 
@@ -150,7 +207,8 @@ export async function optimizeGlbFile(filepath, options = {}) {
     meshopt({ encoder: MeshoptEncoder, level: 'medium' })
   )
 
-  const finalGlb = await localIo.writeBinary(doc)
+  const rawGlb = await localIo.writeBinary(doc)
+  const finalGlb = injectExternalImageUrisIntoGlb(rawGlb)
   writeFileSync(filepath, finalGlb)
 
   return {
