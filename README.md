@@ -2,14 +2,16 @@
 
 A serene, atmospheric 3D globe-trotting scenic railway focus experience built with **Three.js WebGPU / TSL**, **React 19**, **Zustand**, and **pure native Web Audio API**.
 
-Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a real 4-car articulated express glides endlessly across a continuous **12-station, 36 km planetary circumnavigation loop** driven organically by distance to station, seeded multi-patch landforms, local solar longitude time, and regional stochastic weather — with zero manual world switching.
+Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monumental **16-car (~301 m) articulated GPU-instanced express** glides endlessly across a continuous **12-station, 36 km planetary circumnavigation loop** with **3-ring concentric terrain out to 3.8 km (zero floating trees)**, **shared high-resolution WebP PBR surfaces**, seeded multi-patch landforms, local solar longitude time, and regional stochastic weather — with zero manual world switching.
 
 ## Highlights
 
 - **12-Station Global Railway Network (`GlobalRailNetwork.ts`)**: Continuous 36 km planetary loop connecting **Zurich Alpenbahnhof**, **Bergen Fjordterminal**, **Edinburgh Waverley North**, **New York Hudson Central**, **Banff Rockies Summit**, **Bering Skybridge Gate**, **Kamchatka Boreal Halt**, **Sapporo Kita-Terminal**, **Lanzhou Silk-Road Hub**, **Samarkand Steppe Crossing**, **Istanbul Bosphorus Arch**, and **Vienna Danube West** via grounded contemporary civil-engineering intercontinental links (*Bering Strait Cable-Stayed Bridge*, *Sakhalin–Hokkaido Causeway*, *Bosphorus Maritime Bridge*, *North Atlantic Rail Tunnel*).
 - **Organic Multi-Patch Natural Terrain Collage (`TerrainPatchField.ts`)**: C1-smooth seeded landform composer blending **Woodland**, **Alpine Mountain**, **Wetland Marsh** (standing dark bog pools, cattail reeds & luminous mist), **Riparian River-Forest** (reflective riverbanks & weeping willows), **Open Steppe**, and **Coastal Strait** simultaneously along and across both sides of the track — plus smooth distance-to-station settlement progression (`wilderness` → `outskirts` → `village/town/city/arctic-hub approach` → `station`).
 - **Planetary Solar Time, Stochastic Weather & Sculptural Lighting (`GlobalClimateClock.ts`)**: Real longitude-aware local solar time (`(UTC + lon / 15) mod 24`), latitude-aware solar elevation arcs, smooth Markov regional weather (`clear`, `mist`, `rain`, `snow`), sculptural sun-vs-indigo shadow lighting, weather-reactive TSL surface wetness (`uWetness`) and snow accumulation (`uSnowCover`), and warm 2700K indirect interior lighting response.
-- **Contemporary Modern Nordic Rail Design & 55-GLB Blender 5.3 Asset Foundry**: **55 Meshopt/WebP GLB assets (`4.67 MB <= 10 MB`)** plus **15 foliage/bark WebP PBR maps** covering the sleek aerodynamic Modern Nordic Express locomotive & panoramic ribbon-glass coaches with recessed 2700K linear cove LEDs, authentic Nordic **Sleeper Berth** alcoves (`sleeper-berth.glb`), Scandinavian oak furniture & modern cozy props, **5 distinct contemporary regional station architecture styles** (`nordic-timber`, `european-grand`, `metropolitan-artdeco`, `east-asian-modern`, `arctic-modern`), mid-rise urban city blocks, marsh reeds, cable-stayed bridge pylons, modern electric crossover car, and 6 baked 2-mesh tree species (including `riparian-willow`).
+- **Unified Concentric World Surface & 3-Ring Terrain (`UnifiedWorldSurface.ts`, `ConcentricTerrainSystem.ts`)**: Single authoritative continuous heightfield feeding Ring 0 high-detail corridor chunks (`±220 m`), Ring 1 quantized mid-field grid (`±1,200 m`), and Ring 2 far-horizon macro-mountains (`±3,800 m`) with triplanar **1024px Alpine Granite**, **Snow Sastrugi**, and **Forest Duff** WebP PBR shading plus triangle-exact slope-compensated root grounding — mathematically enforcing **`floatingTreeCount === 0`** across all 57,000+ audited tree placements.
+- **Monumental 16-Car GPU-Instanced Modern Nordic Express (`TrainConsist.ts`)**: 16 articulated cars (~`301 m`) — lead aerodynamic locomotive, panoramic lounge, salon, sleeper berth coaches, espresso bistro, study conservatory, and rear observation tail — batching all non-active passenger coach exteriors into GPU `InstancedMesh` pools alongside 216 m illuminated station platforms, keeping active draw calls `<= 175` at locked **~60 FPS**.
+- **Shared High-Resolution WebP PBR Material Library & 55-GLB Blender 5.3 Asset Foundry**: **55 Meshopt GLBs (`4.66 MB <= 10 MB`)** authored with **1 m metric UVs** plus **11 shared tileable WebP PBR material families (33 maps, `1.17 MB`)** (`scandi-oak`, `smoked-walnut`, `wool-felt`, `brushed-metal`, `satin-train-paint`, `ashlar-stone`, `arch-concrete`, `platform-deck`, `alpine-granite`, `snow-sastrugi`, `forest-duff`) and **15 botanical foliage/bark WebP maps** (`1.39 MB` total textures `<= 4 MB`), loaded once through a WebGPU-safe `SharedTextureCache` with zero extra draw calls.
 - **Overland-Grade Rendering Efficiency**: Locked **60 FPS** and **`<= 220` draw calls** via 3-tier GPU-instanced `ForestLodSystem` (`tslScreenIgn` dithered handoffs), pooled `GroundCoverRing` (with single-draw-call wetland marsh reeds), 1-draw-call `ValleyMistSystem`, 1-draw-call `ContactAOSystem`, and `consolidateUntexturedStaticMeshes` PBR trim batching.
 - **Zero-Switch Immersion & Read-Only Global Rail Atlas**: Zero manual biome/station-jump/time/weather switch controls in UI; read-only frosted **Global Rail Atlas** schematic showing live coordinates, solar time, weather, active landforms, and ETA alongside optional **Focus Journey** timer (`15m / 25m / 45m / 60m`) and pure native Web Audio **Cabin Radio**.
 
@@ -34,13 +36,13 @@ npm run dev
 ## Verification Gates
 
 ```bash
-npm run assets:build           # Rebuild all 55 Wave 1 + Wave 2 Blender 5.3 GLBs & WebP foliage maps
+npm run assets:build           # Rebuild all 33 shared WebP PBR maps, 55 Blender 5.3 GLBs & WebP foliage maps
 npm run typecheck              # TypeScript strict check
 npm run build                  # Production Vite bundle (initial JS gzip <= 550 KB)
-npm test                       # Vitest unit test suite (including zero-switch UX invariants)
-npm run check:budgets          # Bundle size, 55 GLBs (<= 10 MB), foliage WebPs & Wrangler config gate
+npm test                       # Vitest unit test suite (zero-floating-tree, 16-car consist, PBR & zero-switch UX)
+npm run check:budgets          # Bundle size, 55 GLBs (<= 10 MB), 48 textures (<= 4 MB) & Wrangler config gate
 npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packaging
-node scripts/verify-visual.mjs # 8-shot headless WebGPU visual & 24-frame performance verification
+node scripts/verify-visual.mjs # 8-shot headless WebGPU visual, ground-contact audit & 24-frame FPS verification
 ```
 
 ## Deployment (Cloudflare Workers Static Assets)

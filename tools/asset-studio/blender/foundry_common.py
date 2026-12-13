@@ -181,8 +181,8 @@ def _gltf_xform(pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0))
     return m_t @ m_r @ m_s
 
 
-def _project_uvs_gltf(bm, uv_mode='cubic', uv_scale=0.5):
-    """Assign deterministic UVs in glTF space (+Y up) before converting to Blender space."""
+def _project_uvs_gltf(bm, uv_mode='cubic', uv_scale=1.0):
+    """Assign deterministic metric UVs (1 UV unit = 1 meter at uv_scale=1.0) in glTF space (+Y up)."""
     if uv_mode == 'keep':
         return
     uv_layer = bm.loops.layers.uv.verify()
@@ -284,7 +284,7 @@ def finalize_bmesh(
     material,
     parent=None,
     uv_mode='cubic',
-    uv_scale=0.5,
+    uv_scale=1.0,
     bevel=0.0,
     bevel_segments=2,
     bevel_angle_deg=30.0,
@@ -334,7 +334,7 @@ def add_box(
     material=None,
     parent=None,
     uv_mode='cubic',
-    uv_scale=0.5,
+    uv_scale=1.0,
     bevel=0.008,
     bevel_segments=2,
     subsurf=0,
@@ -372,7 +372,7 @@ def add_cylinder(
     material=None,
     parent=None,
     uv_mode='cubic',
-    uv_scale=0.5,
+    uv_scale=1.0,
     bevel=0.0,
     bevel_segments=2,
     smooth=True,
@@ -713,7 +713,7 @@ def add_extruded_polygon_x(
         material,
         parent=parent,
         uv_mode='cubic',
-        uv_scale=0.5,
+        uv_scale=1.0,
         bevel=bevel,
         bevel_segments=bevel_segments,
         smooth=smooth,

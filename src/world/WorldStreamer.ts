@@ -11,6 +11,7 @@ import {
   normalViewGeometry,
   normalWorld,
   positionWorld,
+  pow,
   sin,
   smoothstep,
   texture,
@@ -22,6 +23,7 @@ import {
 import { tslFbm3, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
 import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
+import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { disposeObject3D } from '../core/disposeUtils'
 import {
   mergeStaticMeshesByMaterial,
@@ -240,12 +242,13 @@ export class WorldStreamer {
     this.group.add(this.chunksGroup, this.pooledPropsGroup)
 
     const pbr = getProceduralTextureLibrary()
+    const webp = getLoadedPbrLibrary()
 
     // Single Authoritative Continuous World Surface (shared by Ring 0/1/2, ForestLod, GroundCover & props!)
     this.unifiedSurface = new UnifiedWorldSurface(spline)
 
-    // 1. Upgraded Stratified Granite & Forest-Duff PBR + TSL Multi-Biome Terrain Material
-    this.terrainMat = this.createTerrainMaterial(pbr)
+    // 1. Upgraded Triplanar WebP PBR + TSL Multi-Biome Terrain Material (shared across Ring 0, Ring 1, Ring 2!)
+    this.terrainMat = this.createTerrainMaterial(pbr, webp)
 
     // 2-Ring Seamless Outer Terrain System (Ring 1 Mid ±1,200m + Ring 2 Far ±3,800m -> 2 draw calls!)
     this.concentricTerrain = new ConcentricTerrainSystem(spline, this.unifiedSurface, this.terrainMat)
@@ -281,20 +284,36 @@ export class WorldStreamer {
       )
     }
 
-    // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (weather-wetness reactive!)
+    // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (Shared WebP PBR + weather-wetness reactive!)
+    const ballastSet = clonePbrSetWithRepeat(webp?.forestDuff, 0.5, 0.5)
+    const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
+    const sleeperWoodSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.8, 0.8)
+    const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
+    const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
+
     this.ballastMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a5f66',
+      normalMap: ballastSet.normal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughness: 0.94,
       metalness: 0.04
     })
     const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
-    const ballastDry = mix(color('#444a52'), color('#727982'), ballastNoise)
-    this.ballastMat.colorNode = mix(ballastDry, ballastDry.mul(0.62), this.uWetness.mul(0.75))
-    this.ballastMat.roughnessNode = mix(float(0.92), float(0.28), this.uWetness.mul(0.82))
+    const ballastDryBase = mix(color('#444a52'), color('#727982'), ballastNoise)
+    const ballastDry = ballastSet.albedo
+      ? ballastDryBase.mul(texture(ballastSet.albedo, positionWorld.xz.mul(0.42)).rgb.mul(1.25).clamp(0.65, 1.28))
+      : ballastDryBase
+    this.ballastMat.colorNode = mix(ballastDry, ballastDry.mul(0.60), this.uWetness.mul(0.75))
+    const ballastBaseRough = ballastSet.roughness
+      ? texture(ballastSet.roughness, positionWorld.xz.mul(0.42)).r
+      : float(0.92)
+    this.ballastMat.roughnessNode = mix(ballastBaseRough, float(0.26), this.uWetness.mul(0.84))
     this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.44)
 
     this.railMat = new THREE.MeshStandardNodeMaterial({
       color: '#b4bec9',
+      normalMap: railMetalSet.normal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
       roughness: 0.22,
       metalness: 0.9
     })
@@ -302,24 +321,31 @@ export class WorldStreamer {
     this.railMat.emissiveNode = buildTrainWindowSpill(3.2, 0.56)
 
     this.sleeperMat = new THREE.MeshStandardNodeMaterial({
-      color: '#3f3025',
-      roughness: 0.88,
+      color: '#4e3b2e',
+      map: sleeperWoodSet.albedo,
+      normalMap: sleeperWoodSet.normal,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: sleeperWoodSet.roughness,
+      roughness: sleeperWoodSet.roughness ? 0.96 : 0.88,
       metalness: 0.05
     })
 
-    // 3. Weathered Ashlar Stone Masonry Viaduct PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!
+    // 3. Weathered Ashlar Stone Masonry Viaduct (1024px WebP PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!)
+    const stoneNormalMap = ashlarSet.normal ?? pbr?.ashlarStone.normal ?? null
+    const stoneRoughMap = ashlarSet.roughness ?? pbr?.ashlarStone.roughness ?? null
+    const stoneAlbedoMap = ashlarSet.albedo ?? pbr?.ashlarStone.albedo ?? null
     this.viaductStoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#889099',
-      normalMap: pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(1.18, 1.18),
-      roughnessMap: pbr?.ashlarStone.roughness ?? null,
+      normalMap: stoneNormalMap,
+      normalScale: new THREE.Vector2(1.32, 1.32),
+      roughnessMap: stoneRoughMap,
       roughness: 0.86,
       metalness: 0.05
     })
-    const stoneUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.14), positionWorld.y.mul(0.16))
+    const stoneUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.16), positionWorld.y.mul(0.18))
     const stoneGrain = tslTriplanarFbm(positionWorld, normalWorld, 0.22)
-    const stoneBase = pbr
-      ? texture(pbr.ashlarStone.albedo, stoneUv).rgb.mul(mix(float(0.84), float(1.12), stoneGrain))
+    const stoneBase = stoneAlbedoMap
+      ? texture(stoneAlbedoMap, stoneUv).rgb.mul(mix(float(0.84), float(1.14), stoneGrain))
       : mix(color('#5e646d'), color('#939aa3'), stoneGrain)
     // Dark capillary-rise wet waterline band & subtle tidal moss right where stone piers meet water (y = 0..3.2m)!
     const wetPierMask = float(1.0)
@@ -339,7 +365,8 @@ export class WorldStreamer {
       .mul(float(1.0).sub(wetPierMask))
       .mul(0.84)
     this.viaductStoneMat.colorNode = mix(stoneWithWet, color('#e6eef6'), stoneSnowTop)
-    const rainStoneRough = mix(float(0.86), float(0.20), this.uWetness.mul(0.88))
+    const stoneTexRough = stoneRoughMap ? texture(stoneRoughMap, stoneUv).r : float(0.86)
+    const rainStoneRough = mix(stoneTexRough, float(0.20), this.uWetness.mul(0.88))
     this.viaductStoneMat.roughnessNode = mix(
       mix(rainStoneRough, float(0.68), stoneSnowTop),
       float(0.14),
@@ -349,13 +376,20 @@ export class WorldStreamer {
 
     this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
       color: '#434d58',
-      roughness: 0.45,
+      normalMap: railMetalSet.normal,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughnessMap: railMetalSet.roughness,
+      roughness: railMetalSet.roughness ? 0.92 : 0.45,
       metalness: 0.72
     })
     this.wireMat = new THREE.MeshBasicNodeMaterial({ color: '#252c34' })
     this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
-      color: '#6b5340',
-      roughness: 0.88,
+      color: '#735a46',
+      map: sleeperWoodSet.albedo,
+      normalMap: sleeperWoodSet.normal,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: sleeperWoodSet.roughness,
+      roughness: sleeperWoodSet.roughness ? 0.96 : 0.88,
       metalness: 0.04
     })
     this.warmLampMat = new THREE.MeshStandardNodeMaterial({
@@ -365,21 +399,26 @@ export class WorldStreamer {
       roughness: 0.2
     })
 
-    // 4. Stratified Granite Crag Material (triplanar rock strata + alpine moss + upper snow cap)
+    // 4. Stratified Granite Crag Material (1024px WebP Alpine Granite + triplanar rock strata + alpine moss + upper snow cap)
     this.boulderMat = new THREE.MeshStandardNodeMaterial({
       color: '#67717c',
-      normalMap: pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalMap: cragRockSet.normal ?? pbr?.ashlarStone.normal ?? null,
+      normalScale: new THREE.Vector2(1.12, 1.12),
+      roughnessMap: cragRockSet.roughness,
       roughness: 0.86,
       metalness: 0.05
     })
     const rockPattern = tslTriplanarFbm(positionWorld, normalWorld, 0.34)
     const rockStrata = sin(positionWorld.y.mul(1.85).add(rockPattern.mul(4.2))).mul(0.5).add(0.5)
-    const rockBase = mix(
+    const rockBaseProc = mix(
       mix(color('#3d4652'), color('#7f8a98'), rockPattern),
       color('#5c6670'),
       rockStrata.mul(0.35)
     )
+    const rockUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.24), positionWorld.y.mul(0.28))
+    const rockBase = cragRockSet.albedo
+      ? mix(rockBaseProc, rockBaseProc.mul(texture(cragRockSet.albedo, rockUv).rgb.mul(1.38)), float(0.68))
+      : rockBaseProc
     const rockMoss = smoothstep(float(0.38), float(0.74), normalWorld.y).mul(
       float(1.0).sub(this.uGlobalSnowBoost.mul(0.85))
     )
@@ -389,8 +428,9 @@ export class WorldStreamer {
     const rockWithMoss = mix(rockBase, color('#3b4e38'), rockMoss.mul(0.45))
     const rockRainDark = mix(rockWithMoss, rockWithMoss.mul(0.62), this.uWetness.mul(0.65))
     this.boulderMat.colorNode = mix(rockRainDark, color('#e6eff7'), rockSnow)
+    const boulderBaseRough = cragRockSet.roughness ? texture(cragRockSet.roughness, rockUv).r : float(0.86)
     this.boulderMat.roughnessNode = mix(
-      mix(float(0.86), float(0.22), this.uWetness.mul(0.86)),
+      mix(boulderBaseRough, float(0.22), this.uWetness.mul(0.86)),
       float(0.72),
       rockSnow
     )
@@ -455,14 +495,18 @@ export class WorldStreamer {
   }
 
   private createTerrainMaterial(
-    pbr: ReturnType<typeof getProceduralTextureLibrary>
+    pbr: ReturnType<typeof getProceduralTextureLibrary>,
+    webp: PbrMaterialLibrary | null
   ): THREE.MeshStandardNodeMaterial {
     const mat = new THREE.MeshStandardNodeMaterial({
       roughness: 0.88,
       metalness: 0.02
     })
 
-    if (pbr) {
+    if (webp?.snowSastrugi.normal) {
+      mat.normalMap = webp.snowSastrugi.normal
+      mat.normalScale = new THREE.Vector2(0.46, 0.46)
+    } else if (pbr) {
       mat.normalMap = pbr.snowMicro.normal
       mat.normalScale = new THREE.Vector2(0.42, 0.42)
     }
@@ -494,16 +538,58 @@ export class WorldStreamer {
     const rockRidges = tslRidgedFbm2(warpedXZ.mul(0.046))
     const triRock = tslTriplanarFbm(positionWorld, normalWorld, 0.085)
 
-    // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + mossy slate outcrops)
+    // True World-Space Triplanar WebP PBR Sampling for Alpine Granite (zero UV stretching on steep cliffs!)
+    const triWeightsRaw = pow(abs(normalWorld).add(vec3(0.001, 0.001, 0.001)), vec3(4.0, 4.0, 4.0))
+    const triWeightSum = triWeightsRaw.x.add(triWeightsRaw.y).add(triWeightsRaw.z)
+    const triW = triWeightsRaw.div(triWeightSum)
+    const triUvX = positionWorld.zy.mul(0.024)
+    const triUvY = positionWorld.xz.mul(0.024)
+    const triUvZ = positionWorld.xy.mul(0.024)
+
+    const graniteAlbedoTex = webp?.alpineGranite.albedo ?? null
+    const graniteNormalTex = webp?.alpineGranite.normal ?? null
+    const graniteRoughTex = webp?.alpineGranite.roughness ?? null
+    const snowAlbedoTex = webp?.snowSastrugi.albedo ?? pbr?.snowMicro.albedo ?? null
+    const snowNormalTex = webp?.snowSastrugi.normal ?? null
+    const snowRoughTex = webp?.snowSastrugi.roughness ?? pbr?.snowMicro.roughness ?? null
+    const duffAlbedoTex = webp?.forestDuff.albedo ?? null
+    const duffNormalTex = webp?.forestDuff.normal ?? null
+    const duffRoughTex = webp?.forestDuff.roughness ?? null
+
+    const triGraniteRgb = graniteAlbedoTex
+      ? texture(graniteAlbedoTex, triUvX)
+          .rgb.mul(triW.x)
+          .add(texture(graniteAlbedoTex, triUvY).rgb.mul(triW.y))
+          .add(texture(graniteAlbedoTex, triUvZ).rgb.mul(triW.z))
+      : null
+
+    const triGraniteNorm = graniteNormalTex
+      ? texture(graniteNormalTex, triUvX)
+          .rgb.mul(triW.x)
+          .add(texture(graniteNormalTex, triUvY).rgb.mul(triW.y))
+          .add(texture(graniteNormalTex, triUvZ).rgb.mul(triW.z))
+      : null
+
+    const triGraniteRough = graniteRoughTex
+      ? texture(graniteRoughTex, triUvX)
+          .r.mul(triW.x)
+          .add(texture(graniteRoughTex, triUvY).r.mul(triW.y))
+          .add(texture(graniteRoughTex, triUvZ).r.mul(triW.z))
+      : float(0.78)
+
+    // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
     const strataBand = sin(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
       .mul(0.5)
       .add(0.5)
     const creviceMask = smoothstep(float(0.52), float(0.86), rockRidges)
-    const graniteCliffBase = mix(
+    const graniteCliffProc = mix(
       mix(color('#28313b'), color('#6e7987'), triRock.mul(0.56).add(rockRidges.mul(0.44))),
       color('#4b5460'),
       strataBand.mul(0.46)
     ).mul(mix(float(1.0), float(0.60), creviceMask))
+    const graniteCliffBase = triGraniteRgb
+      ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), float(0.72))
+      : graniteCliffProc
     // Mossy slate ledges clinging to horizontal granite shelves on non-snow cliffs
     const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
       .mul(smoothstep(float(0.28), float(0.68), midNoise))
@@ -517,10 +603,9 @@ export class WorldStreamer {
       slope.add(rockRidges.mul(0.20).sub(0.06))
     )
 
-    // Wind-rippled snowfield with subtle blue-shadow sastrugi drifts & micro-sparkle roughness
-    const snowSample = pbr
-      ? texture(pbr.snowMicro.albedo, positionWorld.xz.mul(0.09)).rgb
-      : color('#edf3f9')
+    // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
+    const snowUv = positionWorld.xz.mul(0.038)
+    const snowSample = snowAlbedoTex ? texture(snowAlbedoTex, snowUv).rgb : color('#edf3f9')
     const driftBand = sin(positionWorld.x.mul(0.18).add(positionWorld.z.mul(0.11)).add(midNoise.mul(4.5)))
       .mul(0.5)
       .add(0.5)
@@ -528,11 +613,15 @@ export class WorldStreamer {
       color('#c8d7e8'),
       color('#f7fbff'),
       macroNoise.mul(0.42).add(detailNoise.mul(0.36)).add(driftBand.mul(0.22))
-    ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.48)))
+    ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.58)))
 
     // Rich forest-duff / moss / alpine meadow micro-variation (deep pine duff + mossy heather + slate rock veins)
     const microFleck = tslFbm3(positionWorld.xz.mul(0.36))
     const litterSpeck = tslFbm3(positionWorld.xz.mul(0.78))
+    const duffUv = positionWorld.xz.mul(0.085)
+    const duffDetailMod = duffAlbedoTex
+      ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
+      : vec3(1.0, 1.0, 1.0)
     const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40)))
     const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42)))
     const coastalMeadow = mix(
@@ -587,6 +676,7 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, marshFloor, marshWeight.mul(0.92))
     groundVegetated = mix(groundVegetated, riverFloor, riverWeight.mul(0.76))
     groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
+    groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
     // Organic noise-warped snow line (keeps lower coastal/marsh/steppe valleys vivid while snow crowns peaks!)
     const snowBaseElev = mix(float(18.0), float(34.0), waterLandWeight.max(steppeWeight))
@@ -620,26 +710,47 @@ export class WorldStreamer {
 
     mat.colorNode = col
 
-    // Crisp multi-scale TSL normal relief (rock strata ledges + forest duff & sastrugi micro-bumps!)
+    // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
     const strataGrad = cos(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
     const reliefStrength = mix(float(0.28), float(0.52), cliffMask).mul(float(1.0).sub(snowMask.mul(0.55)))
-    const reliefWorld = vec3(
+    const baseRelief = vec3(
       midNoise.sub(0.5).mul(reliefStrength).add(rockRidges.sub(0.5).mul(cliffMask.mul(0.45))),
       strataGrad.mul(cliffMask.mul(0.32)),
       detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
     )
-    const perturbedWorld = normalWorld.add(reliefWorld).normalize()
+    const rockRelief = triGraniteNorm
+      ? (() => {
+          const rockN = triGraniteNorm.sub(vec3(0.5, 0.5, 0.5)).mul(cliffMask.mul(0.62))
+          return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
+        })()
+      : vec3(0.0, 0.0, 0.0)
+    const snowRelief = snowNormalTex
+      ? (() => {
+          const sN = texture(snowNormalTex, snowUv).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
+          return vec3(sN.x, float(0.0), sN.y)
+        })()
+      : vec3(0.0, 0.0, 0.0)
+    const duffRelief = duffNormalTex
+      ? (() => {
+          const dN = texture(duffNormalTex, duffUv)
+            .rgb.sub(vec3(0.5, 0.5, 0.5))
+            .mul(float(1.0).sub(snowMask).mul(float(1.0).sub(cliffMask)).mul(0.38))
+          return vec3(dN.x, float(0.0), dN.y)
+        })()
+      : vec3(0.0, 0.0, 0.0)
+    const perturbedWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize()
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
-    mat.normalNode = mix(normalViewGeometry, perturbedView, float(0.72)).normalize()
+    mat.normalNode = mix(normalViewGeometry, perturbedView, float(0.76)).normalize()
 
-    // Snow sparkle micro-roughness vs damp moss vs slate rock vs wet glistening shoreline & rain sheen!
-    const snowSparkleRough = pbr
-      ? texture(pbr.snowMicro.roughness, positionWorld.xz.mul(0.16)).r
-      : float(0.74)
-    const duffRough = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
+    // Snow sastrugi sparkle micro-roughness vs forest-duff vs triplanar alpine granite vs wet shoreline & rain sheen!
+    const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
+    const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
+    const duffRough = duffRoughTex
+      ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
+      : duffRoughProc
     const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
     const baseRough = mix(marshDampRough, snowSparkleRough, snowMask)
-    const rockRough = mix(baseRough, float(0.76), cliffMask)
+    const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
     mat.roughnessNode = mix(rainWetRough, float(0.16), wetShoreMask.mul(0.94))
 

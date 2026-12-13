@@ -7,6 +7,7 @@ export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
   maxInitialJsGzipBytes: 550 * 1024, // 550 KB
   maxModelsTotalBytes: 10.0 * 1024 * 1024, // 10.0 MB total Wave 1 + Wave 2 GLB budget
+  maxTexturesTotalBytes: 4.0 * 1024 * 1024, // 4.0 MB total public/textures/ budget (foliage + shared WebP PBR)
   requiredWave1Models: [
     'train/locomotive.glb',
     'train/coach-lounge.glb',
@@ -82,6 +83,41 @@ export const BUDGET_LIMITS = {
     'bark_birch_normal.webp',
     'bark_maple_albedo.webp',
     'bark_maple_normal.webp'
+  ],
+  requiredPbrTextures: [
+    'scandi-oak_albedo.webp',
+    'scandi-oak_normal.webp',
+    'scandi-oak_roughness.webp',
+    'smoked-walnut_albedo.webp',
+    'smoked-walnut_normal.webp',
+    'smoked-walnut_roughness.webp',
+    'wool-felt_albedo.webp',
+    'wool-felt_normal.webp',
+    'wool-felt_roughness.webp',
+    'brushed-metal_albedo.webp',
+    'brushed-metal_normal.webp',
+    'brushed-metal_roughness.webp',
+    'satin-train-paint_albedo.webp',
+    'satin-train-paint_normal.webp',
+    'satin-train-paint_roughness.webp',
+    'ashlar-stone_albedo.webp',
+    'ashlar-stone_normal.webp',
+    'ashlar-stone_roughness.webp',
+    'arch-concrete_albedo.webp',
+    'arch-concrete_normal.webp',
+    'arch-concrete_roughness.webp',
+    'platform-deck_albedo.webp',
+    'platform-deck_normal.webp',
+    'platform-deck_roughness.webp',
+    'alpine-granite_albedo.webp',
+    'alpine-granite_normal.webp',
+    'alpine-granite_roughness.webp',
+    'snow-sastrugi_albedo.webp',
+    'snow-sastrugi_normal.webp',
+    'snow-sastrugi_roughness.webp',
+    'forest-duff_albedo.webp',
+    'forest-duff_normal.webp',
+    'forest-duff_roughness.webp'
   ],
   forbiddenPackages: [
     'howler',
@@ -307,6 +343,30 @@ export function evaluateBudgets(rootDir = process.cwd()) {
       : `Missing foliage textures: ${missingFoliage.join(', ')}`
   )
 
+  // 5c. Shared High-Resolution WebP PBR Material Library & 4 MB total public/textures/ budget
+  const pbrDir = join(root, 'public', 'textures', 'pbr')
+  const missingPbr = BUDGET_LIMITS.requiredPbrTextures.filter(
+    (rel) => !existsSync(join(pbrDir, rel))
+  )
+  let pbrBytes = 0
+  for (const rel of BUDGET_LIMITS.requiredPbrTextures) {
+    const p = join(pbrDir, rel)
+    if (existsSync(p)) pbrBytes += readFileSync(p).byteLength
+  }
+  const texturesDir = join(root, 'public', 'textures')
+  const allTextureFiles = walkFiles(texturesDir).filter((f) => /\.(webp|png|jpg|jpeg|ktx2)$/i.test(f))
+  let texturesTotalBytes = 0
+  for (const f of allTextureFiles) {
+    texturesTotalBytes += readFileSync(f).byteLength
+  }
+  addCheck(
+    'Shared WebP PBR library & 4 MB total texture budget',
+    missingPbr.length === 0 && texturesTotalBytes <= BUDGET_LIMITS.maxTexturesTotalBytes,
+    missingPbr.length === 0
+      ? `${BUDGET_LIMITS.requiredPbrTextures.length} PBR maps (${formatBytes(pbrBytes)}); ${allTextureFiles.length} total textures = ${formatBytes(texturesTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxTexturesTotalBytes)})`
+      : `Missing PBR textures: ${missingPbr.join(', ')}`
+  )
+
   // 6. wrangler.jsonc validity
   const wranglerPath = join(root, 'wrangler.jsonc')
   let wranglerOk = false
@@ -338,7 +398,9 @@ export function evaluateBudgets(rootDir = process.cwd()) {
       initialJsGzipBytes,
       initialJsChunks,
       modelsTotalBytes,
-      glbCount: glbFiles.length
+      glbCount: glbFiles.length,
+      pbrBytes,
+      texturesTotalBytes
     }
   }
 }
