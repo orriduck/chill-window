@@ -6,6 +6,27 @@ import { gzipSync } from 'node:zlib'
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
   maxInitialJsGzipBytes: 900 * 1024, // 900 KB
+  maxModelsTotalBytes: 10.0 * 1024 * 1024, // 10.0 MB total Wave 1 + Wave 2 GLB budget
+  requiredWave1Models: [
+    'train/locomotive.glb',
+    'train/coach-lounge.glb',
+    'train/coach-cafe.glb',
+    'train/coach-tail.glb',
+    'interior/armchair.glb',
+    'interior/lounge-table.glb',
+    'interior/parlor-stove.glb',
+    'interior/table-lamp.glb',
+    'interior/tea-service.glb',
+    'interior/cafe-counter.glb',
+    'interior/cafe-stool.glb',
+    'interior/curtain-panel.glb',
+    'interior/prop-gramophone.glb',
+    'interior/prop-sketchbook.glb',
+    'interior/prop-lantern.glb',
+    'interior/prop-fern.glb',
+    'interior/prop-spyglass.glb',
+    'interior/prop-blanket.glb'
+  ],
   forbiddenPackages: [
     'howler',
     '@types/howler',
@@ -192,7 +213,25 @@ export function evaluateBudgets(rootDir = process.cwd()) {
       : `Found forbidden patterns: ${leakedPatterns.join('; ')}`
   )
 
-  // 5. wrangler.jsonc validity
+  // 5. Public Blender GLB asset presence & 10 MB total budget
+  const modelsDir = join(root, 'public', 'models')
+  const glbFiles = walkFiles(modelsDir).filter((f) => f.endsWith('.glb'))
+  let modelsTotalBytes = 0
+  for (const f of glbFiles) {
+    modelsTotalBytes += readFileSync(f).byteLength
+  }
+  const missingWave1 = BUDGET_LIMITS.requiredWave1Models.filter(
+    (rel) => !existsSync(join(modelsDir, rel))
+  )
+  addCheck(
+    'Wave 1 Blender GLB assets & 10 MB model budget',
+    missingWave1.length === 0 && modelsTotalBytes <= BUDGET_LIMITS.maxModelsTotalBytes,
+    missingWave1.length === 0
+      ? `${glbFiles.length} GLBs totaling ${formatBytes(modelsTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxModelsTotalBytes)})`
+      : `Missing required Wave 1 GLBs: ${missingWave1.join(', ')}`
+  )
+
+  // 6. wrangler.jsonc validity
   const wranglerPath = join(root, 'wrangler.jsonc')
   let wranglerOk = false
   let wranglerDetail = 'missing wrangler.jsonc'
@@ -221,7 +260,9 @@ export function evaluateBudgets(rootDir = process.cwd()) {
     metrics: {
       initialJsRawBytes,
       initialJsGzipBytes,
-      initialJsChunks
+      initialJsChunks,
+      modelsTotalBytes,
+      glbCount: glbFiles.length
     }
   }
 }
