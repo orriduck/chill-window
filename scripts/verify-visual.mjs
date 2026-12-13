@@ -134,18 +134,22 @@ async function run() {
       await page.screenshot({ path: outPath })
       const pngBytes = statSync(outPath).size
       const diag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
+      const audit =
+        diag.groundContactAudit ??
+        (await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.auditGroundContact()))
       const forestTotal =
         (diag.forestInstances?.near ?? 0) +
         (diag.forestInstances?.mid ?? 0) +
         (diag.forestInstances?.far ?? 0)
 
-      shots.push({ filename, label, path: outPath, pngBytes, timing, diag })
+      shots.push({ filename, label, path: outPath, pngBytes, timing, diag, groundContactAudit: audit })
 
       console.log(
         `[SHOT] ${filename} | ${diag.backend} | draws=${diag.drawCalls} tris=${diag.triangles} | ` +
           `avg=${timing.avgFrameMs}ms p95=${timing.p95FrameMs}ms (${timing.estimatedFps}fps) | ` +
-          `lat=${diag.latDeg} lon=${diag.lonDeg} wet=${diag.wetness} snow=${diag.snowCover} | ` +
-          `landform="${diag.activeLandformLabel}" | forest=${diag.forestInstances?.near}/${diag.forestInstances?.mid}/${diag.forestInstances?.far} ` +
+          `cars=${diag.consistMetrics?.carCount ?? 0} instCoaches=${diag.consistMetrics?.instancedCoachCount ?? 0} | ` +
+          `audit=checked:${audit.checkedTrees} float:${audit.floatingTreeCount} oob:${audit.outOfTerrainBoundsTrees} maxGap:${audit.maxTreeGapM}m | ` +
+          `forest=${diag.forestInstances?.near}/${diag.forestInstances?.mid}/${diag.forestInstances?.far} ` +
           `grass=${diag.groundCoverInstances}`
       )
 
@@ -163,6 +167,11 @@ async function run() {
       }
       if (forestTotal <= 0) {
         assertionFailures.push(`${filename}: 3-tier forestInstances is empty`)
+      }
+      if (audit.floatingTreeCount !== 0 || audit.outOfTerrainBoundsTrees !== 0) {
+        assertionFailures.push(
+          `${filename}: ground-contact audit failed (floating=${audit.floatingTreeCount}, oob=${audit.outOfTerrainBoundsTrees}, maxGap=${audit.maxTreeGapM}m)`
+        )
       }
       if (!opts.allowOpenWater && (diag.groundCoverInstances ?? 0) <= 0) {
         assertionFailures.push(`${filename}: groundCoverInstances is empty`)
@@ -206,7 +215,7 @@ async function run() {
         snowCover: 0.06,
         freezeClock: true
       })
-      e.setCarriage('cafe', true)
+      e.setCarriage('sleeper', true)
       e.setCameraMode('cabin', true)
     })
     await captureShot(

@@ -87,9 +87,10 @@ export function formatStationStatus(params: {
 }
 
 export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
-  { id: 'lounge', label: 'Lounge' },
-  { id: 'cafe', label: 'Sleeper' },
-  { id: 'tail', label: 'Tail' }
+  { id: 'lounge', label: 'Car 02 · Lounge' },
+  { id: 'sleeper', label: 'Car 04 · Sleeper' },
+  { id: 'bistro', label: 'Car 07 · Bistro' },
+  { id: 'tail', label: 'Car 16 · Tail' }
 ] as const
 
 export const KEYBIND_HINTS: readonly [string, string][] = [

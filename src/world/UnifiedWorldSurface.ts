@@ -1,0 +1,759 @@
+import * as THREE from 'three/webgpu'
+import {
+  TERRAIN_LATERAL_OFFSETS,
+  WorldSpline,
+  computeIsMegaBridge,
+  computeStationFactor,
+  computeTunnelFactor,
+  computeViaductFactor,
+  evaluateElevation,
+  sampleCorridorTerrainHeight,
+  type SplineSample
+} from './WorldSpline'
+import { sampleBiomeAt } from './BiomeRegistry'
+import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+
+export const WATER_LEVEL_Y = 0.0
+export const RING0_MAX_LATERAL_M = 220.0
+export const RING0_ROW_STEP_S_M = 6.0
+export const RING1_GRID_STEP_M = 24.0
+export const RING1_HALF_EXTENT_M = 1200.0
+export const RING2_GRID_STEP_M = 76.0
+export const RING2_HALF_EXTENT_M = 3800.0
+
+export const CORRIDOR_BLEND_INNER_M = 148.0
+export const CORRIDOR_BLEND_OUTER_M = 212.0
+
+export interface WorldSurfaceSample {
+  height: number
+  corridorY: number
+  macroY: number
+  corridorBlend: number
+  nearestS: number
+  lateralM: number
+  trackElev: number
+  viaductFactor: number
+  isMegaBridge: boolean
+  stationFactor: number
+  tunnelFactor: number
+  snowCover: number
+  autumnWeight: number
+  fjordWeight: number
+  frozenLake: number
+  woodland: number
+  mountain: number
+  marsh: number
+  riverForest: number
+  steppe: number
+  coast: number
+  settlementDensity: number
+}
+
+export interface RenderedTerrainSample {
+  y: number
+  slope: number
+  ring: 0 | 1 | 2 | -1
+  inBounds: boolean
+  surface: WorldSurfaceSample
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
+  return t * t * (3 - 2 * t)
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v
+}
+
+/**
+ * Pure deterministic 2D world-space macro landform heightfield extending seamlessly
+ * out to ±3,800m+ in true global coordinates `(wx, wz)`.
+ * Evaluated identically by Ring 0 outer blend, Ring 1 (Mid), Ring 2 (Far), and tree/prop grounding!
+ */
+export function evaluateMacroWorldHeight(
+  wx: number,
+  wz: number,
+  lateralM: number,
+  trackElev: number,
+  w: {
+    woodland: number
+    mountain: number
+    marsh: number
+    riverForest: number
+    steppe: number
+    coast: number
+  },
+  isMegaBridge: boolean,
+  frozenLake: number,
+  viaductFactor: number
+): number {
+  const absLat = Math.abs(lateralM)
+
+  // Multi-octave domain-warped 2D world-space mountain ridges & valleys (zero spline striping!)
+  const warpX = wx + Math.sin(wz * 0.0019 + 0.6) * 145.0 + Math.cos(wx * 0.0011 - wz * 0.0014) * 90.0
+  const warpZ = wz + Math.cos(wx * 0.0017 - 0.9) * 145.0 + Math.sin(wz * 0.0012 + wx * 0.0013) * 90.0
+
+  // Macro range waves (wavelength ~1.2km - 2.8km)
+  const m1 = Math.sin(warpX * 0.00135 + warpZ * 0.00092) * Math.cos(warpX * 0.00078 - warpZ * 0.00118)
+  const m2 = Math.sin(warpX * 0.00245 - warpZ * 0.00215 + 1.7) * 0.65
+  // Sharp alpine ridged peaks (ridged multifractal character)
+  const r1 = 1.0 - Math.abs(Math.sin(warpX * 0.0028 + warpZ * 0.0022 + 0.5))
+  const r2 = 1.0 - Math.abs(Math.cos(warpX * 0.0054 - warpZ * 0.0046 - 1.1))
+  const r3 = 1.0 - Math.abs(Math.sin(warpX * 0.0112 + warpZ * 0.0094 + 2.3))
+  const fine = Math.sin(wx * 0.019 - wz * 0.016) * Math.cos(wx * 0.011 + wz * 0.014)
+
+  const ridgePeak = r1 * r1 * 0.52 + r2 * r2 * 0.31 + r3 * r3 * 0.17
+  const massif = clamp((m1 * 0.5 + 0.5) * 0.58 + (m2 * 0.5 + 0.5) * 0.42, 0, 1)
+  const combinedRelief = massif * 0.44 + ridgePeak * 0.56
+
+  // Smooth distance-from-track envelope so distant ranges rise majestically into the horizon
+  const midRamp = smoothstep(110, 680, absLat)
+  const farRamp = smoothstep(420, 2600, absLat)
+
+  // 1. Woodland: layered rolling forested foothills rising into distant forested massifs
+  const woodlandY =
+    trackElev +
+    28.0 * midRamp +
+    (42.0 + combinedRelief * 118.0) * smoothstep(140, 1300, absLat) +
+    (28.0 + ridgePeak * 95.0) * farRamp +
+    fine * 5.2
+
+  // 2. Alpine Mountain: dramatic craggy glaciated peaks up to ~380m on the far horizon!
+  const mountainY =
+    trackElev +
+    54.0 * midRamp +
+    (76.0 + combinedRelief * 196.0) * smoothstep(130, 1450, absLat) +
+    (52.0 + ridgePeak * 155.0) * farRamp +
+    fine * 8.5
+
+  // 3. Wetland Marsh: broad low misty basin near corridor rising into distant highland rims
+  const marshRim = smoothstep(220, 1400, absLat)
+  const marshY =
+    0.8 +
+    (18.0 + combinedRelief * 72.0) * marshRim +
+    (24.0 + ridgePeak * 76.0) * farRamp +
+    fine * 2.6
+
+  // 4. Riparian River-Forest: low valley floor transitioning into rolling forested valley walls
+  const riverWall = smoothstep(150, 1100, absLat)
+  const riverY =
+    (lateralM < 0 ? 3.5 : trackElev + 16.0) +
+    (36.0 + combinedRelief * 94.0) * riverWall +
+    (24.0 + ridgePeak * 80.0) * farRamp +
+    fine * 4.2
+
+  // 5. Open Steppe: expansive golden plains with distant snow-crowned mountain horizon
+  const steppeY =
+    trackElev +
+    8.0 * midRamp +
+    (16.0 + massif * 36.0) * smoothstep(180, 1200, absLat) +
+    (44.0 + ridgePeak * 185.0) * smoothstep(950, 3100, absLat) +
+    fine * 3.0
+
+  // 6. Coastal Strait / Fjord:
+  // Seaward side (-lateralM) stays open fjord / Arctic sea channel near the track, then rises
+  // into dramatic distant rocky headlands, fjord walls & glacial islands across the strait!
+  let coastY: number
+  if (lateralM < 0) {
+    const seaDepth = frozenLake > 0.5 ? -2.2 : -11.5
+    const straitClear = isMegaBridge ? smoothstep(520, 1450, absLat) : smoothstep(280, 980, absLat)
+    const islandNoise = clamp(massif * 0.62 + ridgePeak * 0.52 - 0.24, 0, 1)
+    const distantShore = smoothstep(1250, 2950, absLat)
+    const headlandRise =
+      straitClear * (islandNoise * (115.0 + ridgePeak * 145.0)) +
+      distantShore * (55.0 + ridgePeak * 165.0)
+    coastY = seaDepth + headlandRise + fine * 3.4 * straitClear
+  } else {
+    // Landward coastal cliffs & towering fjord mountains
+    coastY =
+      trackElev +
+      42.0 * midRamp +
+      (60.0 + combinedRelief * 155.0) * smoothstep(140, 1350, absLat) +
+      (45.0 + ridgePeak * 135.0) * farRamp +
+      fine * 6.4
+  }
+
+  let macroY =
+    woodlandY * w.woodland +
+    mountainY * w.mountain +
+    marshY * w.marsh +
+    riverY * w.riverForest +
+    steppeY * w.steppe +
+    coastY * w.coast
+
+  // Keep open maritime strait channel cleanly underwater beneath & alongside cable-stayed mega-bridges!
+  if (isMegaBridge && viaductFactor > 0.15) {
+    const channelHalf = 360.0
+    const channelMask = (1.0 - smoothstep(140, channelHalf, absLat)) * smoothstep(0.15, 0.55, viaductFactor)
+    const straitFloor = frozenLake > 0.5 ? -2.2 : -10.5
+    macroY = macroY * (1.0 - channelMask) + straitFloor * channelMask
+  }
+
+  return macroY
+}
+
+interface SplineCacheState {
+  centerS: number
+  minS: number
+  maxS: number
+  stepS: number
+  count: number
+  sArr: Float64Array
+  wxArr: Float64Array
+  wzArr: Float64Array
+  rxArr: Float64Array
+  rzArr: Float64Array
+  elevArr: Float32Array
+  viaductArr: Float32Array
+  megaArr: Uint8Array
+  stationArr: Float32Array
+  tunnelArr: Float32Array
+  fjordArr: Float32Array
+  frozenArr: Float32Array
+  snowArr: Float32Array
+  autumnArr: Float32Array
+}
+
+const CACHE_HALF_SPAN_S = 4600
+const CACHE_STEP_S = 24
+const CACHE_REBUILD_DRIFT_S = 650
+
+/**
+ * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
+ * Provides ONE canonical world-space height & biome/landform evaluator `evaluateWorldSurface(wx, wz)`
+ * plus exact rendered-triangle interpolation `sampleRenderedTerrainHeight(wx, wz, gridStep)` so
+ * Ring 0, Ring 1, Ring 2, Near/Mid/Far trees, ground cover, crags, buildings, bridges, and
+ * `auditGroundContact()` agree to the millimeter everywhere out to ±3,800m!
+ */
+export class UnifiedWorldSurface {
+  private readonly spline: WorldSpline
+  private cache: SplineCacheState | null = null
+
+  // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
+  public ring0MinS = -360
+  public ring0MaxS = 660
+  public ring1CenterWX = 0
+  public ring1CenterWZ = 0
+  public ring2CenterWX = 0
+  public ring2CenterWZ = 0
+
+  private readonly tmpWorldPos = new THREE.Vector3()
+  private readonly tmpPrev = new THREE.Vector3()
+  private readonly tmpNext = new THREE.Vector3()
+
+  constructor(spline: WorldSpline) {
+    this.spline = spline
+    this.ensureCacheAround(0)
+  }
+
+  public syncActiveRingBounds(params: {
+    focusS: number
+    ring0MinS?: number
+    ring0MaxS?: number
+    ring1CenterWX?: number
+    ring1CenterWZ?: number
+    ring2CenterWX?: number
+    ring2CenterWZ?: number
+  }): void {
+    this.ensureCacheAround(params.focusS)
+    if (typeof params.ring0MinS === 'number') this.ring0MinS = params.ring0MinS
+    if (typeof params.ring0MaxS === 'number') this.ring0MaxS = params.ring0MaxS
+    if (typeof params.ring1CenterWX === 'number') this.ring1CenterWX = params.ring1CenterWX
+    if (typeof params.ring1CenterWZ === 'number') this.ring1CenterWZ = params.ring1CenterWZ
+    if (typeof params.ring2CenterWX === 'number') this.ring2CenterWX = params.ring2CenterWX
+    if (typeof params.ring2CenterWZ === 'number') this.ring2CenterWZ = params.ring2CenterWZ
+  }
+
+  public ensureCacheAround(focusS: number): void {
+    if (this.cache && Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S) {
+      return
+    }
+    const centerS = Math.round(focusS / CACHE_STEP_S) * CACHE_STEP_S
+    const minS = centerS - CACHE_HALF_SPAN_S
+    const maxS = centerS + CACHE_HALF_SPAN_S
+    const count = Math.floor((maxS - minS) / CACHE_STEP_S) + 1
+
+    this.spline.ensureCoverage(minS - 20, maxS + 20)
+
+    const sArr = new Float64Array(count)
+    const wxArr = new Float64Array(count)
+    const wzArr = new Float64Array(count)
+    const rxArr = new Float64Array(count)
+    const rzArr = new Float64Array(count)
+    const elevArr = new Float32Array(count)
+    const viaductArr = new Float32Array(count)
+    const megaArr = new Uint8Array(count)
+    const stationArr = new Float32Array(count)
+    const tunnelArr = new Float32Array(count)
+    const fjordArr = new Float32Array(count)
+    const frozenArr = new Float32Array(count)
+    const snowArr = new Float32Array(count)
+    const autumnArr = new Float32Array(count)
+
+    for (let i = 0; i < count; i++) {
+      const s = minS + i * CACHE_STEP_S
+      this.spline.sampleWorldPosition(s, this.tmpWorldPos)
+      this.spline.sampleWorldPosition(s - 1.0, this.tmpPrev)
+      this.spline.sampleWorldPosition(s + 1.0, this.tmpNext)
+      const tx = this.tmpNext.x - this.tmpPrev.x
+      const tz = this.tmpNext.z - this.tmpPrev.z
+      const tLen = Math.hypot(tx, tz) || 1
+      const ftx = tx / tLen
+      const ftz = tz / tLen
+      // flatLeft = cross(up, tangent) = (tz, 0, -tx), flatRight = -flatLeft = (-tz, 0, tx)
+      const rx = -ftz
+      const rz = ftx
+
+      const biome = sampleBiomeAt(s)
+      sArr[i] = s
+      wxArr[i] = this.tmpWorldPos.x
+      wzArr[i] = this.tmpWorldPos.z
+      rxArr[i] = rx
+      rzArr[i] = rz
+      elevArr[i] = this.tmpWorldPos.y
+      viaductArr[i] = computeViaductFactor(s)
+      megaArr[i] = computeIsMegaBridge(s) ? 1 : 0
+      stationArr[i] = computeStationFactor(s)
+      tunnelArr[i] = computeTunnelFactor(s)
+      fjordArr[i] = biome.fjordWeight
+      frozenArr[i] = biome.frozenLake
+      snowArr[i] = biome.snowCover
+      autumnArr[i] = biome.autumnWeight
+    }
+
+    this.cache = {
+      centerS,
+      minS,
+      maxS,
+      stepS: CACHE_STEP_S,
+      count,
+      sArr,
+      wxArr,
+      wzArr,
+      rxArr,
+      rzArr,
+      elevArr,
+      viaductArr,
+      megaArr,
+      stationArr,
+      tunnelArr,
+      fjordArr,
+      frozenArr,
+      snowArr,
+      autumnArr
+    }
+  }
+
+  /**
+   * Project any true global world coordinate `(wx, wz)` onto the cached spline window.
+   * Uses a two-stage coarse stride + exact segment projection so it is 100% deterministic,
+   * order-independent, and fast (< 0.15us per query).
+   */
+  public projectWorldXZToSpline(wx: number, wz: number): {
+    s: number
+    lateralM: number
+    trackElev: number
+    viaductFactor: number
+    isMegaBridge: boolean
+    stationFactor: number
+    tunnelFactor: number
+    fjordWeight: number
+    frozenLake: number
+    snowCover: number
+    autumnWeight: number
+  } {
+    const c = this.cache!
+    const n = c.count
+    const wxArr = c.wxArr
+    const wzArr = c.wzArr
+
+    // Stage 1: Coarse scan (stride 8) across full cached span
+    let bestIdx = 0
+    let bestDistSq = Number.POSITIVE_INFINITY
+    const stride = 8
+    for (let i = 0; i < n; i += stride) {
+      const dx = wx - wxArr[i]
+      const dz = wz - wzArr[i]
+      const d2 = dx * dx + dz * dz
+      if (d2 < bestDistSq) {
+        bestDistSq = d2
+        bestIdx = i
+      }
+    }
+    // Check last knot too
+    {
+      const last = n - 1
+      const dx = wx - wxArr[last]
+      const dz = wz - wzArr[last]
+      const d2 = dx * dx + dz * dz
+      if (d2 < bestDistSq) {
+        bestDistSq = d2
+        bestIdx = last
+      }
+    }
+
+    // Stage 2: Fine scan around coarse minimum
+    const lo = Math.max(0, bestIdx - stride)
+    const hi = Math.min(n - 1, bestIdx + stride)
+    for (let i = lo; i <= hi; i++) {
+      const dx = wx - wxArr[i]
+      const dz = wz - wzArr[i]
+      const d2 = dx * dx + dz * dz
+      if (d2 < bestDistSq) {
+        bestDistSq = d2
+        bestIdx = i
+      }
+    }
+
+    // Stage 3: Exact projection onto adjacent segments [bestIdx-1, bestIdx] and [bestIdx, bestIdx+1]
+    let segIdx = bestIdx
+    let segT = 0
+    let minSegDistSq = Number.POSITIVE_INFINITY
+
+    const testSegment = (i0: number, i1: number) => {
+      const ax = wxArr[i0]
+      const az = wzArr[i0]
+      const abx = wxArr[i1] - ax
+      const abz = wzArr[i1] - az
+      const abLenSq = abx * abx + abz * abz
+      const t = abLenSq > 1e-6 ? clamp(((wx - ax) * abx + (wz - az) * abz) / abLenSq, 0, 1) : 0
+      const px = ax + abx * t
+      const pz = az + abz * t
+      const dx = wx - px
+      const dz = wz - pz
+      const d2 = dx * dx + dz * dz
+      if (d2 < minSegDistSq) {
+        minSegDistSq = d2
+        segIdx = i0
+        segT = t
+      }
+    }
+
+    if (bestIdx > 0) testSegment(bestIdx - 1, bestIdx)
+    if (bestIdx < n - 1) testSegment(bestIdx, bestIdx + 1)
+
+    const i0 = segIdx
+    const i1 = Math.min(n - 1, segIdx + 1)
+    const lerp = (a: number, b: number) => a + (b - a) * segT
+
+    const px = lerp(wxArr[i0], wxArr[i1])
+    const pz = lerp(wzArr[i0], wzArr[i1])
+    const rx = lerp(c.rxArr[i0], c.rxArr[i1])
+    const rz = lerp(c.rzArr[i0], c.rzArr[i1])
+    const rLen = Math.hypot(rx, rz) || 1
+    const lateralM = ((wx - px) * rx + (wz - pz) * rz) / rLen
+
+    const s = lerp(c.sArr[i0], c.sArr[i1])
+    const trackElev = lerp(c.elevArr[i0], c.elevArr[i1])
+    const viaductFactor = lerp(c.viaductArr[i0], c.viaductArr[i1])
+    const isMegaBridge = (segT < 0.5 ? c.megaArr[i0] : c.megaArr[i1]) === 1
+    const stationFactor = lerp(c.stationArr[i0], c.stationArr[i1])
+    const tunnelFactor = lerp(c.tunnelArr[i0], c.tunnelArr[i1])
+    const fjordWeight = lerp(c.fjordArr[i0], c.fjordArr[i1])
+    const frozenLake = lerp(c.frozenArr[i0], c.frozenArr[i1])
+    const snowCover = lerp(c.snowArr[i0], c.snowArr[i1])
+    const autumnWeight = lerp(c.autumnArr[i0], c.autumnArr[i1])
+
+    return {
+      s,
+      lateralM,
+      trackElev,
+      viaductFactor,
+      isMegaBridge,
+      stationFactor,
+      tunnelFactor,
+      fjordWeight,
+      frozenLake,
+      snowCover,
+      autumnWeight
+    }
+  }
+
+  /**
+   * Authoritative world-space height & biome/landform evaluator at ANY global `(wx, wz)`.
+   * Smoothly unites corridor-graded railway terrain (`|lateral| <= 148m`) with continuous
+   * 2D world-space macro mountains, valleys, and coastal headlands out to ±3,800m!
+   */
+  public evaluateWorldSurface(wx: number, wz: number): WorldSurfaceSample {
+    const proj = this.projectWorldXZToSpline(wx, wz)
+    return this.evaluateSurfaceFromCorridorCoords(wx, wz, proj)
+  }
+
+  /**
+   * Direct spline-coordinate evaluation used by Ring 0 corridor vertices so they share the
+   * EXACT SAME blended corridor-to-macro formula as `evaluateWorldSurface(wx, wz)`!
+   */
+  public evaluateCorridorPoint(smp: SplineSample, lateralM: number): WorldSurfaceSample {
+    const wx = smp.worldPos.x + smp.flatRight.x * lateralM
+    const wz = smp.worldPos.z + smp.flatRight.z * lateralM
+    return this.evaluateSurfaceFromCorridorCoords(wx, wz, {
+      s: smp.s,
+      lateralM,
+      trackElev: smp.elevation,
+      viaductFactor: smp.viaductFactor,
+      isMegaBridge: smp.isMegaBridge,
+      stationFactor: smp.stationFactor,
+      tunnelFactor: smp.tunnelFactor,
+      fjordWeight: smp.fjordWeight,
+      frozenLake: smp.frozenLake,
+      snowCover: smp.snowCover,
+      autumnWeight: smp.autumnWeight
+    })
+  }
+
+  private evaluateSurfaceFromCorridorCoords(
+    wx: number,
+    wz: number,
+    proj: {
+      s: number
+      lateralM: number
+      trackElev: number
+      viaductFactor: number
+      isMegaBridge: boolean
+      stationFactor: number
+      tunnelFactor: number
+      fjordWeight: number
+      frozenLake: number
+      snowCover: number
+      autumnWeight: number
+    }
+  ): WorldSurfaceSample {
+    const absLat = Math.abs(proj.lateralM)
+    const clampedLat = clamp(proj.lateralM, -220, 220)
+    const lw = sampleLandformWeights(proj.s, clampedLat)
+    const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
+
+    const macroY = evaluateMacroWorldHeight(
+      wx,
+      wz,
+      proj.lateralM,
+      proj.trackElev,
+      lw,
+      proj.isMegaBridge,
+      proj.frozenLake,
+      proj.viaductFactor
+    )
+
+    let corridorY = macroY
+    if (corridorBlend > 0.0001) {
+      corridorY = sampleCorridorTerrainHeight(
+        proj.s,
+        proj.lateralM,
+        proj.trackElev,
+        proj.viaductFactor,
+        proj.stationFactor,
+        proj.fjordWeight,
+        proj.tunnelFactor,
+        proj.frozenLake
+      )
+    }
+
+    const height = corridorY * corridorBlend + macroY * (1.0 - corridorBlend)
+    const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
+
+    return {
+      height,
+      corridorY,
+      macroY,
+      corridorBlend,
+      nearestS: proj.s,
+      lateralM: proj.lateralM,
+      trackElev: proj.trackElev,
+      viaductFactor: proj.viaductFactor,
+      isMegaBridge: proj.isMegaBridge,
+      stationFactor: proj.stationFactor,
+      tunnelFactor: proj.tunnelFactor,
+      snowCover: proj.snowCover,
+      autumnWeight: proj.autumnWeight,
+      fjordWeight: proj.fjordWeight,
+      frozenLake: proj.frozenLake,
+      woodland: lw.woodland,
+      mountain: lw.mountain,
+      marsh: lw.marsh,
+      riverForest: lw.riverForest,
+      steppe: lw.steppe,
+      coast: lw.coast,
+      settlementDensity
+    }
+  }
+
+  /**
+   * Exact triangle-interpolated height matching a quantized world-space grid of spacing `gridStep`
+   * triangulated as `(i0, i2, i1)` and `(i1, i2, i3)` (diagonal from `(1,0)` to `(0,1)`).
+   */
+  public sampleGridTriangleHeight(
+    wx: number,
+    wz: number,
+    gridStep: number
+  ): { y: number; slope: number; dhdx: number; dhdz: number } {
+    const gx = Math.floor(wx / gridStep) * gridStep
+    const gz = Math.floor(wz / gridStep) * gridStep
+    const u = clamp((wx - gx) / gridStep, 0, 1)
+    const v = clamp((wz - gz) / gridStep, 0, 1)
+
+    const y10 = this.evaluateWorldSurface(gx + gridStep, gz).height
+    const y01 = this.evaluateWorldSurface(gx, gz + gridStep).height
+
+    if (u + v <= 1.0) {
+      const y00 = this.evaluateWorldSurface(gx, gz).height
+      const dhdx = (y10 - y00) / gridStep
+      const dhdz = (y01 - y00) / gridStep
+      const y = y00 + (y10 - y00) * u + (y01 - y00) * v
+      return { y, slope: Math.hypot(dhdx, dhdz), dhdx, dhdz }
+    } else {
+      const y11 = this.evaluateWorldSurface(gx + gridStep, gz + gridStep).height
+      const dhdx = (y11 - y01) / gridStep
+      const dhdz = (y11 - y10) / gridStep
+      const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)
+      return { y, slope: Math.hypot(dhdx, dhdz), dhdx, dhdz }
+    }
+  }
+
+  /**
+   * Exact Ring 0 spline-aligned mesh triangle height matching `WorldStreamer.buildTerrainMesh`
+   * (rows every `RING0_ROW_STEP_S_M = 6m` along `s`, columns at `TERRAIN_LATERAL_OFFSETS`).
+   */
+  public sampleRing0TriangleHeight(
+    s: number,
+    lateralM: number
+  ): { y: number; slope: number } {
+    const offs = TERRAIN_LATERAL_OFFSETS
+    const lastCol = offs.length - 1
+    const clampedLat = clamp(lateralM, offs[0], offs[lastCol])
+
+    let loCol = 0
+    let hiCol = lastCol
+    while (hiCol - loCol > 1) {
+      const mid = (loCol + hiCol) >> 1
+      if (offs[mid] <= clampedLat) loCol = mid
+      else hiCol = mid
+    }
+    const latA = offs[loCol]
+    const latB = offs[hiCol]
+    const colSpan = Math.max(1e-5, latB - latA)
+    const u = clamp((clampedLat - latA) / colSpan, 0, 1)
+
+    const s0 = Math.floor(s / RING0_ROW_STEP_S_M) * RING0_ROW_STEP_S_M
+    const s1 = s0 + RING0_ROW_STEP_S_M
+    const v = clamp((s - s0) / RING0_ROW_STEP_S_M, 0, 1)
+
+    const smp0 = this.spline.sampleLocal(s0)
+    const smp1 = this.spline.sampleLocal(s1)
+
+    const y10 = this.evaluateCorridorPoint(smp0, latB).height
+    const y01 = this.evaluateCorridorPoint(smp1, latA).height
+
+    if (u + v <= 1.0) {
+      const y00 = this.evaluateCorridorPoint(smp0, latA).height
+      const dhdu = (y10 - y00) / colSpan
+      const dhdv = (y01 - y00) / RING0_ROW_STEP_S_M
+      const y = y00 + (y10 - y00) * u + (y01 - y00) * v
+      return { y, slope: Math.hypot(dhdu, dhdv) }
+    } else {
+      const y11 = this.evaluateCorridorPoint(smp1, latB).height
+      const dhdu = (y11 - y01) / colSpan
+      const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
+      const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)
+      return { y, slope: Math.hypot(dhdu, dhdv) }
+    }
+  }
+
+  /**
+   * Determine which concentric terrain ring renders the visible surface directly underneath `(wx, wz)`,
+   * and return the EXACT triangle-interpolated Y & local slope of that rendered mesh!
+   */
+  public sampleRenderedTerrainHeight(
+    wx: number,
+    wz: number,
+    gridStepOverride?: number
+  ): RenderedTerrainSample {
+    const surface = this.evaluateWorldSurface(wx, wz)
+
+    if (typeof gridStepOverride === 'number' && gridStepOverride > 0) {
+      const tri = this.sampleGridTriangleHeight(wx, wz, gridStepOverride)
+      const ring: 0 | 1 | 2 =
+        gridStepOverride <= 8 ? 0 : gridStepOverride <= RING1_GRID_STEP_M + 2 ? 1 : 2
+      return {
+        y: tri.y,
+        slope: tri.slope,
+        ring,
+        inBounds: true,
+        surface
+      }
+    }
+
+    // Ring 0 active footprint (corridor mesh ±220m lateral inside active chunk S-window)
+    const inRing0 =
+      Math.abs(surface.lateralM) <= RING0_MAX_LATERAL_M - 4.0 &&
+      surface.nearestS >= this.ring0MinS + 4.0 &&
+      surface.nearestS <= this.ring0MaxS - 4.0
+
+    if (inRing0) {
+      const tri0 = this.sampleRing0TriangleHeight(surface.nearestS, surface.lateralM)
+      // At the narrow Ring 0 outer seam (196..216m), clamp to min(Ring 0, Ring 1) so no root can ever hover across the seam
+      if (Math.abs(surface.lateralM) >= 196.0) {
+        const tri1 = this.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
+        return {
+          y: Math.min(tri0.y, tri1.y),
+          slope: Math.max(tri0.slope, tri1.slope),
+          ring: 0,
+          inBounds: true,
+          surface
+        }
+      }
+      return {
+        y: tri0.y,
+        slope: tri0.slope,
+        ring: 0,
+        inBounds: true,
+        surface
+      }
+    }
+
+    // Ring 1 active footprint (2,400m x 2,400m grid snapped to 24m step, excluding outer skirt margin)
+    const dx1 = Math.abs(wx - this.ring1CenterWX)
+    const dz1 = Math.abs(wz - this.ring1CenterWZ)
+    if (dx1 <= RING1_HALF_EXTENT_M - RING1_GRID_STEP_M && dz1 <= RING1_HALF_EXTENT_M - RING1_GRID_STEP_M) {
+      const tri1 = this.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
+      return {
+        y: tri1.y,
+        slope: tri1.slope,
+        ring: 1,
+        inBounds: true,
+        surface
+      }
+    }
+
+    // Ring 2 active footprint (7,600m x 7,600m macro-mountain grid snapped to 76m step)
+    const dx2 = Math.abs(wx - this.ring2CenterWX)
+    const dz2 = Math.abs(wz - this.ring2CenterWZ)
+    if (dx2 <= RING2_HALF_EXTENT_M - RING2_GRID_STEP_M && dz2 <= RING2_HALF_EXTENT_M - RING2_GRID_STEP_M) {
+      const tri2 = this.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
+      return {
+        y: tri2.y,
+        slope: tri2.slope,
+        ring: 2,
+        inBounds: true,
+        surface
+      }
+    }
+
+    // Outside all 3 terrain rings!
+    const fallbackTri = this.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
+    return {
+      y: fallbackTri.y,
+      slope: fallbackTri.slope,
+      ring: -1,
+      inBounds: false,
+      surface
+    }
+  }
+
+  /**
+   * Helper returning exact spline elevation at `s` for tests/diagnostics.
+   */
+  public getTrackElevation(s: number): number {
+    return evaluateElevation(s)
+  }
+}

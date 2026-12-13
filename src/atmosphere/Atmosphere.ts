@@ -32,7 +32,6 @@ import {
   type CsmDiagnostics
 } from './RailCSMShadowNode'
 import { computeAtmosphereLightingProfile } from './atmosphereOptics'
-import { DistantVista } from './DistantVista'
 import { disposeObject3D } from '../core/disposeUtils'
 
 export type IblPresetId = 'noon' | 'golden' | 'overcast' | 'night'
@@ -200,7 +199,6 @@ export class Atmosphere {
   private readonly uWeatherMistFactor = uniform(0.0)
   private readonly uSnowLineWeight = uniform(0.9)
 
-  public readonly distantVista: DistantVista
   private skyMesh: THREE.Mesh
   private rainMesh: THREE.InstancedMesh
   private snowMesh: THREE.InstancedMesh
@@ -363,23 +361,6 @@ export class Atmosphere {
     this.skyMesh.renderOrder = -100
     this.group.add(this.skyMesh)
 
-    // 1a. 360° Distant Alpine & Fjord Mountain Vistas
-    this.distantVista = new DistantVista({
-      uSunDir: this.uSunDir,
-      uHorizonColor: this.uHorizonColor,
-      uZenithColor: this.uZenithColor,
-      uFogValleyColor: this.uFogValleyColor,
-      uFogSunColor: this.uFogSunColor,
-      uSunDiscColor: this.uSunDiscColor,
-      uMieG: this.uMieG,
-      uDaylightFactor: this.uDaylightFactor,
-      uGoldenFactor: this.uGoldenFactor,
-      uNightFactor: this.uNightFactor,
-      uWeatherMistFactor: this.uWeatherMistFactor,
-      uSnowLineWeight: this.uSnowLineWeight
-    })
-    this.group.add(this.distantVista.group)
-
     // 1b. Lightweight PMREM IBL Baking Scene
     this.envScene = new THREE.Scene()
     const envGeom = new THREE.SphereGeometry(24, 24, 14)
@@ -466,8 +447,14 @@ export class Atmosphere {
     const expVolumetricFog = float(1.0).sub(
       exp(distanceOpticalDepth.add(heightOpticalDepth).negate())
     )
-    const horizonMerge = smoothstep(float(1400.0), float(3400.0), viewDist).mul(0.82)
-    const fogFactor = expVolumetricFog.max(horizonMerge).clamp(0.0, 1.0).min(this.uMaxFogOpacity)
+    // Smoothly dissolve Ring 2's outer mountain horizon (3,100–3,800m) into atmospheric sky perspective
+    const horizonMerge = smoothstep(float(1650.0), float(3650.0), viewDist).mul(0.96)
+    const farFogCeiling = mix(
+      this.uMaxFogOpacity,
+      float(0.995),
+      smoothstep(float(2800.0), float(3750.0), viewDist)
+    )
+    const fogFactor = expVolumetricFog.max(horizonMerge).clamp(0.0, 1.0).min(farFogCeiling)
 
     const cosTheta = viewDir.dot(this.uSunDir).clamp(-1.0, 1.0)
     const g = this.uMieG
@@ -491,7 +478,7 @@ export class Atmosphere {
       .add(smoothstep(float(240.0), float(1600.0), viewDist).mul(0.40))
       .clamp(0.0, 0.86)
     const valleyBaseColor = mix(this.uFogHorizonColor, this.uFogValleyColor, aerialCoolWeight)
-    const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.60))
+    const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))
     const scatteredFogColor = mix(horizonBlended, this.uFogSunColor, sunScatter)
     ;(scene as any).fogNode = fog(scatteredFogColor, fogFactor)
 
@@ -786,7 +773,6 @@ export class Atmosphere {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
     this.skyMesh.position.copy(focusPos)
-    this.distantVista.update(focusPos)
 
     const profile = computeAtmosphereLightingProfile({ timeOfDay, weather, latDeg, marshHumidity })
     const { sunElev, sunAzimuth, daylightFactor, goldenFactor, nightFactor } = profile
@@ -966,7 +952,6 @@ export class Atmosphere {
   public dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    this.distantVista.dispose()
     for (const id of IBL_PRESET_IDS) {
       this.envRTs[id]?.dispose()
       this.envRTs[id] = null

@@ -129,7 +129,7 @@ export class CameraRig {
   ) {
     linkAbortSignal(options?.signal, this.abortController)
 
-    this.camera = new THREE.PerspectiveCamera(48, initialAspect, 0.14, 6200)
+    this.camera = new THREE.PerspectiveCamera(48, initialAspect, 0.14, 7400)
     this.controls = new CameraControls(this.camera, canvas)
     this.controls.smoothTime = 0.16
     this.controls.draggingSmoothTime = 0.06
@@ -241,8 +241,8 @@ export class CameraRig {
       this.controls.maxPolarAngle = Math.PI * 0.47
     } else if (nextMode === 'exterior') {
       this.controls.enabled = true
-      this.controls.minDistance = 14.0
-      this.controls.maxDistance = 72.0
+      this.controls.minDistance = 16.0
+      this.controls.maxDistance = 175.0
       this.controls.maxPolarAngle = Math.PI * 0.48
     } else {
       // platform view
@@ -301,11 +301,13 @@ export class CameraRig {
     }
 
     if (mode === 'cabin') {
-      // Isometric-leaning cutaway 3/4 view hovering cleanly on the scenic +left side above the active carriage
+      // Isometric-leaning cutaway 3/4 view hovering cleanly on the scenic +left side above the selected carriage
+      const carIdx = consist.getCarriageIndex(carriage)
+      const carSmp = spline.sampleLocal(trainS + consist.carArcOffsets[carIdx])
       const eye = pose.cabinCenter
         .clone()
-        .addScaledVector(smp.flatLeft, 8.2)
-        .addScaledVector(smp.tangent, 4.0)
+        .addScaledVector(carSmp.flatLeft, 8.2)
+        .addScaledVector(carSmp.tangent, 4.0)
         .add(new THREE.Vector3(0, 4.9, 0))
       return {
         eye,
@@ -315,14 +317,17 @@ export class CameraRig {
     }
 
     if (mode === 'exterior') {
-      // Hero low-angle 3/4 forward-quarter chase pose framing the full 4-car consist (prow + headlamps + carriages),
-      // arched stone viaduct, fjord water/snowy peaks, AND upper sky/aurora horizon!
-      const consistFocus = smp.pos.clone().addScaledVector(smp.tangent, 3.0).add(new THREE.Vector3(0, 4.2, 0))
+      // Sweeping 3/4 forward-quarter aerial chase pose showcasing the monumental 16-car (~300m)
+      // illuminated Nordic Express (lead locomotive prow + sweeping coaches) across viaducts & continuous horizons!
+      const consistFocus = smp.pos
+        .clone()
+        .addScaledVector(smp.tangent, -24.0)
+        .add(new THREE.Vector3(0, 4.5, 0))
       const eye = consistFocus
         .clone()
-        .addScaledVector(smp.flatLeft, 27.5)
-        .addScaledVector(smp.tangent, 35.0)
-        .add(new THREE.Vector3(0, 3.8, 0))
+        .addScaledVector(smp.flatLeft, 54.0)
+        .addScaledVector(smp.tangent, 86.0)
+        .add(new THREE.Vector3(0, 17.5, 0))
       return {
         eye,
         target: consistFocus,

@@ -32,13 +32,13 @@ import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
   getSegmentLevelCrossingS,
-  sampleCorridorTerrainHeight,
-  sampleTerrainMeshSurfaceHeight,
   type SplineSample
 } from './WorldSpline'
+import { UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
-import { ForestLodSystem, type ForestLodStats } from './ForestLodSystem'
+import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
 import {
   buildBiomeLandmark,
@@ -55,16 +55,16 @@ import {
 } from './WorldStructures'
 
 export const CHUNK_LENGTH_M = 60
-export const CHUNK_BACK_COUNT = 4
+export const CHUNK_BACK_COUNT = 6
 export const CHUNK_AHEAD_COUNT = 10
 export const RAIL_GAUGE_M = 1.435
 export const HALF_GAUGE_M = RAIL_GAUGE_M * 0.5
 const STRUCTURE_SHADOW_DIST_M = 65
 
-const MAX_SLEEPERS = 2200
-const MAX_MASTS = 64
-const MAX_SNOW_FENCES = 220
-const MAX_CRAGS_PER_VARIANT = 260
+const MAX_SLEEPERS = 3000
+const MAX_MASTS = 80
+const MAX_SNOW_FENCES = 260
+const MAX_CRAGS_PER_VARIANT = 300
 
 const LATERAL_OFFSETS = TERRAIN_LATERAL_OFFSETS
 
@@ -174,6 +174,8 @@ export class WorldStreamer {
   private readonly assets: AssetRegistry | null
   private readonly chunks = new Map<number, StreamedChunk>()
 
+  public readonly unifiedSurface: UnifiedWorldSurface
+  public readonly concentricTerrain: ConcentricTerrainSystem
   public readonly forestLod: ForestLodSystem
   public readonly groundCover: GroundCoverRing
   public onChunksChanged?: () => void
@@ -239,26 +241,33 @@ export class WorldStreamer {
 
     const pbr = getProceduralTextureLibrary()
 
-    // Overland-Grade 3-Tier Forest LOD & Streaming Near-Field Ground Cover Ring
-    this.forestLod = new ForestLodSystem(spline, this.assets)
-    this.groundCover = new GroundCoverRing(spline, this.assets)
-    this.group.add(this.forestLod.group, this.groundCover.group)
+    // Single Authoritative Continuous World Surface (shared by Ring 0/1/2, ForestLod, GroundCover & props!)
+    this.unifiedSurface = new UnifiedWorldSurface(spline)
 
     // 1. Upgraded Stratified Granite & Forest-Duff PBR + TSL Multi-Biome Terrain Material
     this.terrainMat = this.createTerrainMaterial(pbr)
 
+    // 2-Ring Seamless Outer Terrain System (Ring 1 Mid ±1,200m + Ring 2 Far ±3,800m -> 2 draw calls!)
+    this.concentricTerrain = new ConcentricTerrainSystem(spline, this.unifiedSurface, this.terrainMat)
+    this.group.add(this.concentricTerrain.group)
+
+    // Overland-Grade 3-Tier Forest LOD & Streaming Near-Field Ground Cover Ring
+    this.forestLod = new ForestLodSystem(spline, this.assets, this.unifiedSurface)
+    this.groundCover = new GroundCoverRing(spline, this.assets, this.unifiedSurface)
+    this.group.add(this.forestLod.group, this.groundCover.group)
+
     // Helper: analytical warm golden passenger-carriage window light spill onto viaduct parapet, rails & ballast at dusk/night!
-    // Softly kisses upward-facing snow coping & rails right beside the 3 passenger coaches (ZERO sharp vertical cutoffs!)
+    // Softly kisses upward-facing snow coping & rails right beside all 16 passenger coaches!
     const buildTrainWindowSpill = (latMaxM: number, intensityScale: number) => {
       const rel = positionWorld.sub(this.uTrainCenter)
-      // Project onto train forward axis: passenger coaches span roughly [-48m .. +9.5m] behind locomotive!
+      // Project onto train forward axis: 16-car consist spans roughly [-274m .. +13.5m] behind locomotive!
       const along = rel.x.mul(this.uTrainForward.x).add(rel.z.mul(this.uTrainForward.z))
       const perpX = rel.x.sub(this.uTrainForward.x.mul(along))
       const perpZ = rel.z.sub(this.uTrainForward.z.mul(along))
       const latDist = perpX.mul(perpX).add(perpZ.mul(perpZ)).sqrt()
       const vertDist = abs(rel.y.sub(0.65))
 
-      const longMask = smoothstep(float(-52.0), float(-42.0), along).mul(
+      const longMask = smoothstep(float(-278.0), float(-266.0), along).mul(
         float(1.0).sub(smoothstep(float(4.5), float(13.5), along))
       )
       const latMask = float(1.0).sub(smoothstep(float(1.1), float(latMaxM), latDist))
@@ -638,7 +647,7 @@ export class WorldStreamer {
   }
 
   private createWaterMesh(): THREE.Mesh {
-    const geom = new THREE.PlaneGeometry(1800, 1800, 1, 1)
+    const geom = new THREE.PlaneGeometry(7600, 7600, 1, 1)
     geom.rotateX(-Math.PI / 2)
 
     const mat = createCinematicWaterMaterial({
@@ -669,12 +678,21 @@ export class WorldStreamer {
     this.pooledPropsGroup.position.sub(delta)
     this.waterMesh.position.x -= delta.x
     this.waterMesh.position.z -= delta.z
+    this.concentricTerrain.applyOriginShift(delta)
     this.forestLod.applyOriginShift(delta)
     this.groundCover.applyOriginShift(delta)
   }
 
   public getForestStats(): ForestLodStats {
     return this.forestLod.getStats()
+  }
+
+  public auditGroundContact(): GroundContactAudit {
+    return this.forestLod.auditGroundContact()
+  }
+
+  public getConcentricTerrainStats(): ConcentricTerrainStats {
+    return this.concentricTerrain.getStats()
   }
 
   public getGroundCoverCount(): number {
@@ -724,6 +742,12 @@ export class WorldStreamer {
     const duskSpill = THREE.MathUtils.clamp((0.72 - extLum) / 0.52, 0, 1)
     const wetSpillBoost = 1.0 + liveWetness * 0.45
     this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill * wetSpillBoost
+
+    // Update Concentric Outer Terrain Rings (Ring 1 ±1,200m + Ring 2 ±3,800m) FIRST so UnifiedWorldSurface bounds stay exact!
+    const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
+    const ring0MinS = (centerChunkNow - CHUNK_BACK_COUNT) * CHUNK_LENGTH_M
+    const ring0MaxS = (centerChunkNow + CHUNK_AHEAD_COUNT + 1) * CHUNK_LENGTH_M
+    this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
     this.forestLod.update(
@@ -832,6 +856,13 @@ export class WorldStreamer {
     this.lastCenterChunk = centerChunk
     const minChunk = centerChunk - CHUNK_BACK_COUNT
     const maxChunk = centerChunk + CHUNK_AHEAD_COUNT
+    const ring0MinS = minChunk * CHUNK_LENGTH_M
+    const ring0MaxS = (maxChunk + 1) * CHUNK_LENGTH_M
+    const focusSmp = this.spline.sampleLocal(trainS)
+
+    // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
+    this.concentricTerrain.rebuildAround(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
+
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const chunk = this.buildChunk(idx)
       this.chunks.set(idx, chunk)
@@ -840,7 +871,6 @@ export class WorldStreamer {
 
     this.rebuildPooledCorridorProps(minChunk, maxChunk)
 
-    const focusSmp = this.spline.sampleLocal(trainS)
     this.forestLod.rebuildAround(trainS, focusSmp.pos)
     this.groundCover.rebuildAround(trainS, focusSmp.pos)
     this.onChunksChanged?.()
@@ -965,16 +995,7 @@ export class WorldStreamer {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
-          const py = sampleCorridorTerrainHeight(
-            smp.s,
-            lat,
-            smp.elevation,
-            smp.viaductFactor,
-            smp.stationFactor,
-            smp.fjordWeight,
-            smp.tunnelFactor,
-            smp.frozenLake
-          )
+          const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
           pos.set(smp.pos.x + smp.flatRight.x * lat, py, smp.pos.z + smp.flatRight.z * lat)
           fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
           leftFlat.crossVectors(up, fwdFlat).normalize()
@@ -1003,30 +1024,12 @@ export class WorldStreamer {
         const crS = getSegmentLevelCrossingS(segIdx)
         if (crS !== null && Math.abs(s - crS) < 24 && Math.abs(lateral) < 32) continue
 
-        const y = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
+        const groundTri = this.unifiedSurface.sampleRing0TriangleHeight(s, lateral)
+        const y = groundTri.y
         if (smp.fjordWeight > 0.25 && y < -0.5) continue
 
         // Prefer steeper slopes & shoreline headlands for dramatic stratified outcrops
-        const yProbe = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral + side * 3.5,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
-        const slopeApprox = Math.abs(yProbe - y) / 3.5
+        const slopeApprox = groundTri.slope
         const isHeadland = smp.fjordWeight > 0.25 && y < 4.5
         if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) continue
 
@@ -1275,7 +1278,9 @@ export class WorldStreamer {
 
   private buildTerrainMesh(samples: SplineSample[]): THREE.Mesh {
     const rows = samples.length
-    const cols = LATERAL_OFFSETS.length
+    const baseCols = LATERAL_OFFSETS.length
+    // Add 1 downward skirt column on each outer lateral edge (-220m, +220m) dropping 4m into Ring 1!
+    const cols = baseCols + 2
     const vertCount = rows * cols
     const positions = new Float32Array(vertCount * 3)
     const uvs = new Float32Array(vertCount * 2)
@@ -1291,20 +1296,18 @@ export class WorldStreamer {
       const smp = samples[r]
       const settleD = sampleSettlementDensity(smp.s).density
       for (let c = 0; c < cols; c++) {
-        const lat = LATERAL_OFFSETS[c]
+        const isLeftSkirt = c === 0
+        const isRightSkirt = c === cols - 1
+        const lat = isLeftSkirt
+          ? LATERAL_OFFSETS[0]
+          : isRightSkirt
+            ? LATERAL_OFFSETS[baseCols - 1]
+            : LATERAL_OFFSETS[c - 1]
         const px = smp.pos.x + smp.flatRight.x * lat
         const pz = smp.pos.z + smp.flatRight.z * lat
-        const py = sampleCorridorTerrainHeight(
-          smp.s,
-          lat,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
-        const lw = sampleLandformWeights(smp.s, lat)
+        const surf = this.unifiedSurface.evaluateCorridorPoint(smp, lat)
+        const py = isLeftSkirt || isRightSkirt ? surf.height - 4.0 : surf.height
+
         positions[pIdx++] = px
         positions[pIdx++] = py
         positions[pIdx++] = pz
@@ -1312,15 +1315,15 @@ export class WorldStreamer {
         uvs[uvIdx++] = lat * 0.24
         uvs[uvIdx++] = smp.s * 0.24
 
-        biomeData[bIdx++] = smp.snowCover
-        biomeData[bIdx++] = lw.coast
-        biomeData[bIdx++] = smp.autumnWeight
-        biomeData[bIdx++] = lw.marsh
+        biomeData[bIdx++] = surf.snowCover
+        biomeData[bIdx++] = surf.coast
+        biomeData[bIdx++] = surf.autumnWeight
+        biomeData[bIdx++] = surf.marsh
 
-        patchData[paIdx++] = lw.riverForest
-        patchData[paIdx++] = lw.steppe
+        patchData[paIdx++] = surf.riverForest
+        patchData[paIdx++] = surf.steppe
         patchData[paIdx++] = settleD
-        patchData[paIdx++] = lw.mountain
+        patchData[paIdx++] = surf.mountain
       }
     }
 
@@ -1341,6 +1344,24 @@ export class WorldStreamer {
     geom.setAttribute('aPatchData', new THREE.BufferAttribute(patchData, 4))
     geom.setIndex(indices)
     geom.computeVertexNormals()
+
+    // Preserve clean terrain-surface normals on Ring 0's outer top edge (prevent vertical skirt from tilting normals)
+    const nAttr = geom.getAttribute('normal') as THREE.BufferAttribute
+    for (let r = 0; r < rows; r++) {
+      const base = r * cols
+      const lx = nAttr.getX(base + 2)
+      const ly = nAttr.getY(base + 2)
+      const lz = nAttr.getZ(base + 2)
+      nAttr.setXYZ(base + 1, lx, ly, lz)
+      nAttr.setXYZ(base, lx, ly, lz)
+
+      const rx = nAttr.getX(base + cols - 3)
+      const ry = nAttr.getY(base + cols - 3)
+      const rz = nAttr.getZ(base + cols - 3)
+      nAttr.setXYZ(base + cols - 2, rx, ry, rz)
+      nAttr.setXYZ(base + cols - 1, rx, ry, rz)
+    }
+    nAttr.needsUpdate = true
 
     const mesh = new THREE.Mesh(geom, this.terrainMat)
     mesh.receiveShadow = true
@@ -1585,6 +1606,7 @@ export class WorldStreamer {
       this.pooledBallastMesh.geometry.dispose()
       this.pooledBallastMesh = null
     }
+    this.concentricTerrain.dispose()
     this.forestLod.dispose()
     this.groundCover.dispose()
     this.sleeperGeom.dispose()

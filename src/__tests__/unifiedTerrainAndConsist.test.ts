@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three/webgpu'
+import { WorldSpline } from '../world/WorldSpline'
+import {
+  RING1_GRID_STEP_M,
+  RING1_HALF_EXTENT_M,
+  RING2_GRID_STEP_M,
+  RING2_HALF_EXTENT_M,
+  UnifiedWorldSurface
+} from '../world/UnifiedWorldSurface'
+import { ConcentricTerrainSystem } from '../world/ConcentricTerrainSystem'
+import { ForestLodSystem } from '../world/ForestLodSystem'
+import { setTerrainSessionSeed } from '../world/TerrainPatchField'
+import {
+  CAR_COUNT,
+  CONSIST_MANIFEST,
+  CONSIST_TOTAL_LENGTH_M,
+  SELECTABLE_CAR_INDICES,
+  TrainConsist
+} from '../train/TrainConsist'
+import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
+import type { CarriageId } from '../store/trainStore'
+
+describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero-Floating-Tree Invariant', () => {
+  it('evaluates continuous heights across Ring 0, Ring 1 and Ring 2 with snapped vertex stability', () => {
+    setTerrainSessionSeed(20261213)
+    const spline = new WorldSpline()
+    const focusS = 1120 // Swiss Alps viaduct corridor
+    spline.recenterOriginImmediate(focusS)
+
+    const surface = new UnifiedWorldSurface(spline)
+    const dummyMat = new THREE.MeshStandardNodeMaterial()
+    const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
+
+    const smp = spline.sampleLocal(focusS)
+    rings.rebuildAround(focusS, smp.worldPos, focusS - 360, focusS + 660)
+    const stats0 = rings.getStats()
+
+    expect(stats0.drawCalls).toBe(2)
+    expect(stats0.ring1CoverageRadiusM).toBe(RING1_HALF_EXTENT_M)
+    expect(stats0.ring2CoverageRadiusM).toBe(RING2_HALF_EXTENT_M)
+    expect(stats0.ring1CenterWX % RING1_GRID_STEP_M).toBe(0)
+    expect(stats0.ring1CenterWZ % RING1_GRID_STEP_M).toBe(0)
+    expect(stats0.ring2CenterWX % RING2_GRID_STEP_M).toBe(0)
+    expect(stats0.ring2CenterWZ % RING2_GRID_STEP_M).toBe(0)
+
+    // Moving less than half a Ring 1 grid step must NOT trigger any ring rebuild (zero vertex swimming!)
+    const nudgedPos = smp.worldPos.clone().add(new THREE.Vector3(3.0, 0, -2.5))
+    rings.update(focusS, nudgedPos, focusS - 360, focusS + 660)
+    const stats1 = rings.getStats()
+    expect(stats1.ring1Rebuilds).toBe(stats0.ring1Rebuilds)
+    expect(stats1.ring2Rebuilds).toBe(stats0.ring2Rebuilds)
+
+    // Sample points across all 3 rings: Ring 0 (lat 80m), Ring 1 (lat 650m), Ring 2 (lat 2200m)
+    const pRing0 = surface.sampleRenderedTerrainHeight(
+      smp.worldPos.x + smp.flatRight.x * 80,
+      smp.worldPos.z + smp.flatRight.z * 80
+    )
+    const pRing1 = surface.sampleRenderedTerrainHeight(
+      smp.worldPos.x + smp.flatRight.x * 650,
+      smp.worldPos.z + smp.flatRight.z * 650
+    )
+    const pRing2 = surface.sampleRenderedTerrainHeight(
+      smp.worldPos.x + smp.flatRight.x * 2200,
+      smp.worldPos.z + smp.flatRight.z * 2200
+    )
+
+    expect(pRing0.inBounds).toBe(true)
+    expect(pRing0.ring).toBe(0)
+    expect(pRing1.inBounds).toBe(true)
+    expect(pRing1.ring).toBe(1)
+    expect(pRing2.inBounds).toBe(true)
+    expect(pRing2.ring).toBe(2)
+
+    // Exact triangle interpolation at a Ring 1 vertex must match evaluateWorldSurface bit-for-bit!
+    const vx = stats0.ring1CenterWX + 10 * RING1_GRID_STEP_M
+    const vz = stats0.ring1CenterWZ - 8 * RING1_GRID_STEP_M
+    const exactVert = surface.evaluateWorldSurface(vx, vz).height
+    const sampledTri = surface.sampleGridTriangleHeight(vx, vz, RING1_GRID_STEP_M).y
+    expect(sampledTri).toBeCloseTo(exactVert, 5)
+
+    rings.dispose()
+    dummyMat.dispose()
+  })
+
+  it('enforces floatingTreeCount === 0 and outOfTerrainBoundsTrees === 0 across Alps, Bering Strait, Marsh & origin shifts', () => {
+    setTerrainSessionSeed(20261213)
+    const spline = new WorldSpline()
+    const surface = new UnifiedWorldSurface(spline)
+    const dummyMat = new THREE.MeshStandardNodeMaterial()
+    const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
+    const forest = new ForestLodSystem(spline, null, surface)
+
+    const testSpots = [
+      1120, // Swiss Alps stone viaduct
+      5 * 3000 + 1260, // Bering Strait cable-stayed bridge
+      2 * 3000 + 1780, // Scottish Highlands & peat marsh
+      3000 // Zurich Alpenbahnhof station dwell
+    ]
+
+    for (const s of testSpots) {
+      spline.recenterOriginImmediate(s)
+      const smp = spline.sampleLocal(s)
+      rings.rebuildAround(s, smp.worldPos, s - 360, s + 660)
+      forest.rebuildAround(s, smp.pos)
+
+      const audit = forest.auditGroundContact()
+      expect(audit.checkedTrees).toBeGreaterThan(200)
+      expect(audit.floatingTreeCount).toBe(0)
+      expect(audit.outOfTerrainBoundsTrees).toBe(0)
+      expect(audit.maxTreeGapM).toBe(0)
+      expect(audit.byTier.near + audit.byTier.mid + audit.byTier.far).toBeGreaterThan(200)
+    }
+
+    // Verify floating-origin shift invariance: shifting origin must NOT cause any floating trees
+    const delta = spline.recenterOriginIfNeeded(3500, 100)
+    if (delta) {
+      rings.applyOriginShift(delta)
+      forest.applyOriginShift(delta)
+    }
+    const afterShiftS = 3500
+    const afterSmp = spline.sampleLocal(afterShiftS)
+    rings.update(afterShiftS, afterSmp.worldPos, afterShiftS - 360, afterShiftS + 660)
+    forest.rebuildAround(afterShiftS, afterSmp.pos)
+    const shiftAudit = forest.auditGroundContact()
+    expect(shiftAudit.floatingTreeCount).toBe(0)
+    expect(shiftAudit.outOfTerrainBoundsTrees).toBe(0)
+
+    forest.dispose()
+    rings.dispose()
+    dummyMat.dispose()
+  })
+})
+
+describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global Express', () => {
+  it('articulates all 16 cars independently along a curved 3D spline with ~300m consist length', () => {
+    const spline = new WorldSpline()
+    const trainS = 1120 // Curved alpine corridor
+    spline.recenterOriginImmediate(trainS)
+
+    const consist = new TrainConsist(null)
+    expect(CAR_COUNT).toBe(16)
+    expect(CONSIST_MANIFEST).toHaveLength(16)
+    expect(consist.getCarCount()).toBe(16)
+    expect(CONSIST_TOTAL_LENGTH_M).toBeGreaterThan(295)
+
+    const camPos = new THREE.Vector3(35, 25, 40)
+    consist.update(spline, trainS, {
+      dt: 1 / 60,
+      elapsed: 1.5,
+      speedMs: 24,
+      accelerationMs2: 0,
+      daylightFactor: 0.85,
+      weather: 'clear',
+      skyHorizon: new THREE.Color('#c2dcf0'),
+      cameraMode: 'exterior',
+      cameraWorldPos: camPos,
+      activeCarriage: 'lounge',
+      cabinLampsOn: true,
+      stoveLit: true,
+      curtainsClosed: false
+    })
+
+    const metrics = consist.getConsistMetrics()
+    expect(metrics.carCount).toBe(16)
+    // In exterior mode, ALL 14 intermediate passenger coaches (Cars 1..14) are batched into GPU InstancedMeshes!
+    expect(metrics.instancedCoachCount).toBe(14)
+    expect(metrics.instancedPoolDrawCalls).toBeGreaterThan(0)
+    expect(metrics.instancedPoolDrawCalls).toBeLessThanOrEqual(12)
+
+    // Verify car-to-car chord distance stays tightly aligned to CARRIAGE_PITCH_M across all 16 cars
+    let maxHeadingDelta = 0
+    const fwd0 = new THREE.Vector3(0, 0, 1).applyQuaternion(consist.getCarWorldPose(0).quaternion)
+    for (let i = 0; i < CAR_COUNT - 1; i++) {
+      const a = consist.getCarWorldPose(i)
+      const b = consist.getCarWorldPose(i + 1)
+      const dist = a.position.distanceTo(b.position)
+      expect(dist).toBeGreaterThan(CARRIAGE_PITCH_M - 0.6)
+      expect(dist).toBeLessThan(CARRIAGE_PITCH_M + 0.2)
+
+      const fwdB = new THREE.Vector3(0, 0, 1).applyQuaternion(b.quaternion)
+      maxHeadingDelta = Math.max(maxHeadingDelta, fwd0.angleTo(fwdB))
+    }
+    // Over 300m of curved alpine track, the consist visibly curves along the spline!
+    expect(maxHeadingDelta).toBeGreaterThan(0.05)
+
+    consist.dispose()
+  })
+
+  it('switches cleanly across all 4 signature interiors (lounge, sleeper, bistro, tail) while culling non-active interiors', () => {
+    const spline = new WorldSpline()
+    const trainS = 600
+    spline.recenterOriginImmediate(trainS)
+    const consist = new TrainConsist(null)
+
+    const selectableIds: CarriageId[] = ['lounge', 'sleeper', 'bistro', 'tail']
+    for (const id of selectableIds) {
+      consist.update(spline, trainS, {
+        dt: 0,
+        elapsed: 0.5,
+        speedMs: 20,
+        accelerationMs2: 0,
+        daylightFactor: 0.7,
+        weather: 'snow',
+        skyHorizon: new THREE.Color('#c2dcf0'),
+        cameraMode: 'window',
+        cameraWorldPos: new THREE.Vector3(0, 3, 0),
+        activeCarriage: id,
+        cabinLampsOn: true,
+        stoveLit: true,
+        curtainsClosed: false
+      })
+
+      const metrics = consist.getConsistMetrics()
+      expect(metrics.activeCarIndex).toBe(SELECTABLE_CAR_INDICES[id])
+      // 13 instanced coaches when an intermediate car (1/3/6) is mounted; 14 when Tail (15) is active!
+      expect(metrics.instancedCoachCount).toBe(id === 'tail' ? 14 : 13)
+
+      const activeHero = consist.getCarriageById(id)
+      expect(activeHero.root.visible).toBe(true)
+      expect(activeHero.interiorGroup?.visible).toBe(true)
+
+      for (const otherId of selectableIds) {
+        if (otherId === id) continue
+        const otherHero = consist.getCarriageById(otherId)
+        expect(otherHero.interiorGroup?.visible).toBe(false)
+        if (otherId !== 'tail') {
+          expect(otherHero.root.visible).toBe(false)
+        }
+      }
+
+      const diag = consist.getCutawayDiagnostics(id)
+      expect(diag.minLightFloorClearanceM).toBeGreaterThan(0)
+      expect(diag.allExteriorOpaque).toBe(true)
+    }
+
+    consist.dispose()
+  })
+})

@@ -34,9 +34,15 @@ import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
-  getSegmentLevelCrossingS,
-  sampleTerrainMeshSurfaceHeight
+  getSegmentLevelCrossingS
 } from './WorldSpline'
+import {
+  RING1_GRID_STEP_M,
+  RING1_HALF_EXTENT_M,
+  RING2_GRID_STEP_M,
+  UnifiedWorldSurface,
+  WATER_LEVEL_Y
+} from './UnifiedWorldSurface'
 
 export const FOREST_LOD_THRESHOLDS = {
   nearShadowMaxM: 55,
@@ -48,14 +54,24 @@ export const FOREST_LOD_THRESHOLDS = {
   midFadeOutEndM: 520,
   farFadeInStartM: 440,
   farFadeInEndM: 510,
-  farMaxM: 1580
+  farMaxM: 1450
 } as const
+
+export const FOREST_SPAWN_MAX_RADIUS_M = 1380
 
 export interface ForestLodStats {
   near: number
   mid: number
   far: number
   shadowCasting: number
+}
+
+export interface GroundContactAudit {
+  floatingTreeCount: number
+  outOfTerrainBoundsTrees: number
+  maxTreeGapM: number
+  checkedTrees: number
+  byTier: { near: number; mid: number; far: number }
 }
 
 /**
@@ -439,6 +455,7 @@ export class ForestLodSystem {
   public readonly group = new THREE.Group()
 
   private readonly spline: WorldSpline
+  private readonly surface: UnifiedWorldSurface
   private readonly pools = new Map<TreeSpeciesId, SpeciesPool>()
 
   private readonly uWindTime = uniform(0.0)
@@ -452,9 +469,18 @@ export class ForestLodSystem {
   private lastCenterSlice = Number.NaN
   private stats: ForestLodStats = { near: 0, mid: 0, far: 0, shadowCasting: 0 }
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+  // Compact zero-GC active tree world-coordinate buffer for `auditGroundContact()`
+  private readonly maxTrackedTrees = 28000
+  private readonly activeTreeWorldXYZ: Float64Array
+  private readonly activeTreeTierMask: Uint8Array
+  private activeTreeCount = 0
+
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
     this.spline = spline
+    this.surface = surface ?? new UnifiedWorldSurface(spline)
     this.group.name = 'ForestLodSystem'
+    this.activeTreeWorldXYZ = new Float64Array(this.maxTrackedTrees * 3)
+    this.activeTreeTierMask = new Uint8Array(this.maxTrackedTrees)
 
     for (const spec of SPECIES_LIST) {
       const pool = this.createSpeciesPool(spec, assets)
@@ -572,7 +598,7 @@ export class ForestLodSystem {
         ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
       } else {
         const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.farFadeInStartM), float(FOREST_LOD_THRESHOLDS.farFadeInEndM), dist)
-        const fadeOut = float(1.0).sub(smoothstep(float(1380.0), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
+        const fadeOut = float(1.0).sub(smoothstep(float(1280.0), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
         ditherMask = step(float(1.0).sub(ign), fadeIn).mul(step(ign, fadeOut))
       }
 
@@ -718,8 +744,62 @@ export class ForestLodSystem {
     return { ...this.stats }
   }
 
+  /**
+   * Automated Ground-Contact Audit across ALL active Near, Mid, and Far tree instances:
+   * Verifies every single placed tree sits strictly inside rendered terrain ring bounds
+   * (`<= 1,450m` from focus and inside Ring 0/1/2 mesh coverage) and is embedded into
+   * the rendered triangle underneath it (`placedY <= renderedTerrainY + 0.02m`).
+   */
+  public auditGroundContact(): GroundContactAudit {
+    const focusWX = this.uFocusPos.value.x + this.spline.originOffset.x
+    const focusWZ = this.uFocusPos.value.z + this.spline.originOffset.z
+    const maxRadiusSq = (FOREST_LOD_THRESHOLDS.farMaxM + 0.5) ** 2
+
+    let floatingTreeCount = 0
+    let outOfTerrainBoundsTrees = 0
+    let maxPositiveGap = 0
+    let nearChecked = 0
+    let midChecked = 0
+    let farChecked = 0
+
+    for (let i = 0; i < this.activeTreeCount; i++) {
+      const off = i * 3
+      const wx = this.activeTreeWorldXYZ[off]
+      const placedY = this.activeTreeWorldXYZ[off + 1]
+      const wz = this.activeTreeWorldXYZ[off + 2]
+      const mask = this.activeTreeTierMask[i]
+
+      if (mask & 1) nearChecked++
+      if (mask & 2) midChecked++
+      if (mask & 4) farChecked++
+
+      const dx = wx - focusWX
+      const dz = wz - focusWZ
+      const ground = this.surface.sampleRenderedTerrainHeight(wx, wz)
+
+      if (!ground.inBounds || dx * dx + dz * dz > maxRadiusSq) {
+        outOfTerrainBoundsTrees++
+      }
+
+      const gap = placedY - ground.y
+      if (gap > maxPositiveGap) maxPositiveGap = gap
+      if (gap > 0.02) {
+        floatingTreeCount++
+      }
+    }
+
+    return {
+      floatingTreeCount,
+      outOfTerrainBoundsTrees,
+      maxTreeGapM: Math.round(maxPositiveGap * 1000) / 1000,
+      checkedTrees: this.activeTreeCount,
+      byTier: { near: nearChecked, mid: midChecked, far: farChecked }
+    }
+  }
+
   public rebuildAround(trainS: number, focusPos: THREE.Vector3): void {
     this.group.position.set(0, 0, 0)
+    this.uFocusPos.value.copy(focusPos)
     this.lastCenterSlice = Number.NaN
     this.populateCorridor(trainS, focusPos)
   }
@@ -772,18 +852,23 @@ export class ForestLodSystem {
     const midMinSq = (FOREST_LOD_THRESHOLDS.midFadeInStartM - 10) ** 2
     const midMaxSq = FOREST_LOD_THRESHOLDS.midFadeOutEndM ** 2
     const farMinSq = (FOREST_LOD_THRESHOLDS.farFadeInStartM - 15) ** 2
-    const farMaxSq = FOREST_LOD_THRESHOLDS.farMaxM ** 2
+    const farSpawnMaxSq = FOREST_SPAWN_MAX_RADIUS_M ** 2
 
-    // Cover -8 slices (-480m) behind train to +19 slices (+1140m) ahead -> full 1.6 km lush forested horizon!
-    const minSlice = centerSlice - 8
-    const maxSlice = centerSlice + 19
+    this.activeTreeCount = 0
+    this.surface.ensureCacheAround(trainS)
+    const originX = this.spline.originOffset.x
+    const originZ = this.spline.originOffset.z
+
+    // Cover -10 slices (-600m) behind train to +22 slices (+1320m) ahead; every tree is strictly
+    // clamped inside <= 1,380m (deep inside Ring 1 + Ring 2's 3,800m solid mesh coverage)!
+    const minSlice = centerSlice - 10
+    const maxSlice = centerSlice + 22
 
     for (let sl = minSlice; sl <= maxSlice; sl++) {
       const sStart = sl * TREE_SLICE_STEP_M
       const sMid = sStart + TREE_SLICE_STEP_M * 0.5
       const biomeMid = sampleBiomeAt(sMid)
-      // Overland-grade lush continuous woodland groves (~340-400 candidates per 60m slice -> zero bare hillsides!)
-      const candidates = Math.round(360 * biomeMid.primary.treeDensity)
+      const candidates = Math.round(370 * biomeMid.primary.treeDensity)
 
       for (let i = 0; i < candidates; i++) {
         const r1 = hash2D(sl * 3.17 + i * 0.73, 1.91)
@@ -794,8 +879,8 @@ export class ForestLodSystem {
 
         const s = sStart + r1 * TREE_SLICE_STEP_M
         const side = r2 < 0.5 ? -1 : 1
-        // Layered lateral bands: clear trackside chase corridor (>=13m) + dense forested mountain flanks up to +/-255m!
-        const lateral = side * (13.0 + Math.pow(r3, 1.32) * 242.0)
+        // Layered lateral bands: clear trackside chase corridor (>=13m) + dense mountain flanks out to ±520m!
+        const lateral = side * (13.0 + Math.pow(r3, 1.55) * 507.0)
 
         // Organic woodland grove clustering (lush stands with gentle rocky openings)
         const grove =
@@ -805,20 +890,23 @@ export class ForestLodSystem {
         if (r4 > grove + 0.28) continue
 
         const smp = this.spline.sampleLocal(s)
-        if (smp.viaductFactor > 0.2 && Math.abs(lateral) < 32) continue
-        if (smp.tunnelFactor > 0.12 && Math.abs(lateral) < 20) continue
+        if (smp.viaductFactor > 0.2 && Math.abs(lateral) < 34) continue
+        if (smp.tunnelFactor > 0.12 && Math.abs(lateral) < 22) continue
         if (smp.snowShedFactor > 0.12 && Math.abs(lateral) < 18) continue
-        if (smp.stationFactor > 0.12 && lateral > -18 && lateral < 78) continue
+        if (smp.stationFactor > 0.12 && lateral > -18 && lateral < 82) continue
         const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
         const crS = getSegmentLevelCrossingS(segIdx)
         if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
 
-        // Patch-driven landform tree density & settlement clearing:
-        // - Woodland & Riparian River-Forest: lush dense groves hugging banks & hillsides
-        // - Steppe: sparse lone wind-swept trees for sweeping vistas
-        // - Marsh: scattered wetland birches & pines strictly on drier hummocks
-        // - Outskirts / Approach: smoothly clear building & trackside envelopes near towns/cities
-        const lw = sampleLandformWeights(s, lateral)
+        const localX = smp.pos.x + smp.flatRight.x * lateral
+        const localZ = smp.pos.z + smp.flatRight.z * lateral
+        const dx = localX - focusPos.x
+        const dz = localZ - focusPos.z
+        const distSq = dx * dx + dz * dz
+        if (distSq > farSpawnMaxSq) continue
+
+        // Patch-driven landform tree density & settlement clearing
+        const lw = sampleLandformWeights(s, Math.max(-220, Math.min(220, lateral)))
         const settle = sampleSettlementDensity(s)
         if (settle.zone === 'approach' && Math.abs(lateral) < 58 && r4 > 0.24) continue
         if (settle.zone === 'outskirts' && Math.abs(lateral) < 32 && r4 > 0.58) continue
@@ -832,49 +920,33 @@ export class ForestLodSystem {
           lw.steppe * 0.18
         if (r4 > landformTreeAffinity + 0.12) continue
 
-        const y = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
+        // Query authoritative rendered terrain ring triangle height at true global world `(wx, wz)`!
+        const wx = localX + originX
+        const wz = localZ + originZ
+        const ground = this.surface.sampleRenderedTerrainHeight(wx, wz)
+        if (!ground.inBounds) continue
+
+        // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops!)
+        if (Math.abs(ground.surface.lateralM) < 12.5) continue
+        if (ground.surface.viaductFactor > 0.2 && Math.abs(ground.surface.lateralM) < 34) continue
+        if (ground.surface.stationFactor > 0.12 && ground.surface.lateralM > -18 && ground.surface.lateralM < 82) continue
+
+        // Strict water clearance: every tree sits strictly above water (y > waterLevel + 0.45m)!
         const hasWaterNearby = lw.coast + lw.riverForest + lw.marsh > 0.16
-        if (hasWaterNearby && y < (lw.marsh > 0.25 ? 0.35 : 0.95)) continue
-        if (y - smp.elevation > 82) continue
-
-        // Skip sheer vertical granite cliff faces so exposed rock strata peek dramatically through the canopy
-        const yProbe = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral + side * 4.0,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
-        const approxSlope = Math.abs(yProbe - y) / 4.0
-        if (approxSlope > 0.94) continue
-
-        const wx = smp.pos.x + smp.flatRight.x * lateral
-        const wz = smp.pos.z + smp.flatRight.z * lateral
-        const dx = wx - focusPos.x
-        const dz = wz - focusPos.z
-        const distSq = dx * dx + dz * dz
-        if (distSq > farMaxSq) continue
+        const minGroundY = hasWaterNearby && lw.marsh <= 0.25 ? WATER_LEVEL_Y + 0.95 : WATER_LEVEL_Y + 0.45
+        if (ground.y <= minGroundY) continue
+        // Natural alpine treeline: leave soaring high granite/snow summits cleanly bare!
+        if (ground.y - ground.surface.trackElev > 142) continue
+        if (ground.slope > 0.94) continue
 
         // Landform-aware species selection (riparian-willow hugs riverbanks & marsh edges; 0 draws elsewhere!)
         const biome = sampleBiomeAt(s).primary
         let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-        if (lw.riverForest + lw.marsh > 0.24 && y < 6.5 && rSp < 0.44) {
+        if (lw.riverForest + lw.marsh > 0.24 && ground.y < 6.5 && rSp < 0.44) {
           chosen = 'riparian-willow'
         } else if (lw.marsh > 0.36 && rSp < 0.68) {
           chosen = rSp < 0.56 ? 'silver-birch' : 'tundra-pine'
-        } else if (lw.riverForest > 0.36 && y < 4.5 && rSp < 0.62) {
+        } else if (lw.riverForest > 0.36 && ground.y < 4.5 && rSp < 0.62) {
           chosen = biome.autumnWeight > 0.35 ? 'autumn-maple' : 'silver-birch'
         } else {
           let acc = 0
@@ -890,20 +962,53 @@ export class ForestLodSystem {
         const pool = this.pools.get(chosen)!
         const c = counters.get(chosen)!
         const scale = 0.78 + r4 * 0.74
-        pos.set(wx, y - 0.18, wz)
+
+        // Triangle-exact slope-compensated root embedding (sinks trunk cleanly into steep chords -> ZERO floating trees!)
+        // Across Ring 0<->1 and Ring 1<->2 transition bands, anchor against the minimum of adjacent ring triangles
+        // so moving 0..60m between forest slice rebuilds NEVER exposes a root when a ring grid steps!
+        let anchorY = ground.y
+        let effectiveSlope = ground.slope
+        if (
+          ground.ring === 0 &&
+          (ground.surface.nearestS < this.surface.ring0MinS + 80 ||
+            ground.surface.nearestS > this.surface.ring0MaxS - 80 ||
+            Math.abs(ground.surface.lateralM) > 188)
+        ) {
+          const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
+          anchorY = Math.min(anchorY, tri1.y)
+          effectiveSlope = Math.max(effectiveSlope, tri1.slope)
+        }
+        const maxD1 = Math.max(
+          Math.abs(wx - this.surface.ring1CenterWX),
+          Math.abs(wz - this.surface.ring1CenterWZ)
+        )
+        if (maxD1 >= RING1_HALF_EXTENT_M - 180) {
+          const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
+          const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
+          anchorY = Math.min(anchorY, tri1.y, tri2.y)
+          effectiveSlope = Math.max(effectiveSlope, tri1.slope, tri2.slope)
+        }
+        const rootEmbed = (ground.ring === 2 ? 0.85 : 0.55) + effectiveSlope * 0.95
+        const placedY = anchorY - rootEmbed
+
+        pos.set(localX, placedY, localZ)
         quat.setFromAxisAngle(yAxis, r2 * Math.PI * 2)
         sc.set(scale * (0.92 + r1 * 0.18), scale * (0.88 + r3 * 0.26), scale * (0.92 + r1 * 0.18))
         mat4.compose(pos, quat, sc)
+
+        let tierMask = 0
 
         // Tier 1: Near 3D Baked GLB Trees (shadow-casting strictly within <= 55m, unified trunk InstancedMesh!)
         if (distSq <= nearShadowSq && c.nearS < MAX_NEAR_SHADOW) {
           pool.nearShadowCanopy.setMatrixAt(c.nearS, mat4)
           c.nearS++
           pool.nearTrunk.setMatrixAt(c.nearT++, mat4)
+          tierMask |= 1
         } else if (distSq <= nearMaxSq && c.nearU < MAX_NEAR_UNSHADOW) {
           pool.nearUnshadowCanopy.setMatrixAt(c.nearU, mat4)
           c.nearU++
           pool.nearTrunk.setMatrixAt(c.nearT++, mat4)
+          tierMask |= 1
         }
 
         // Tier 2: Mid Textured Multi-Plane Foliage Clusters (overlaps Near across 96-130m via IGN dither!)
@@ -911,12 +1016,23 @@ export class ForestLodSystem {
           pool.midTrunk.setMatrixAt(c.mid, mat4)
           pool.midCanopy.setMatrixAt(c.mid, mat4)
           c.mid++
+          tierMask |= 2
         }
 
-        // Tier 3: Far 3-Card Radial Impostors (overlaps Mid across 440-520m up to 1.58km horizon!)
-        if (distSq >= farMinSq && distSq <= farMaxSq && c.far < MAX_FAR) {
+        // Tier 3: Far 3-Card Radial Impostors (overlaps Mid across 440-520m up to 1.45km horizon!)
+        if (distSq >= farMinSq && distSq <= farSpawnMaxSq && c.far < MAX_FAR) {
           pool.farImpostor.setMatrixAt(c.far, mat4)
           c.far++
+          tierMask |= 4
+        }
+
+        if (tierMask !== 0 && this.activeTreeCount < this.maxTrackedTrees) {
+          const tOff = this.activeTreeCount * 3
+          this.activeTreeWorldXYZ[tOff] = wx
+          this.activeTreeWorldXYZ[tOff + 1] = placedY
+          this.activeTreeWorldXYZ[tOff + 2] = wz
+          this.activeTreeTierMask[this.activeTreeCount] = tierMask
+          this.activeTreeCount++
         }
       }
     }

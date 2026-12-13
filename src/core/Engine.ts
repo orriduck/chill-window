@@ -29,8 +29,9 @@ import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline } from '../world/WorldSpline'
 import { WorldStreamer } from '../world/WorldStreamer'
-import type { ForestLodStats } from '../world/ForestLodSystem'
-import { TrainConsist } from '../train/TrainConsist'
+import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
+import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
+import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
 import { StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
@@ -98,6 +99,9 @@ export interface VisualDiagnostics {
   textures: number
   shadowCasterCount: number
   forestInstances: ForestLodStats
+  groundContactAudit: GroundContactAudit
+  concentricTerrain: ConcentricTerrainStats
+  consistMetrics: ConsistMetrics
   groundCoverInstances: number
   contactAoInstances: number
   totalModelBudgetMb: number
@@ -106,6 +110,7 @@ export interface VisualDiagnostics {
 
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
+  auditGroundContact: () => GroundContactAudit
   setCameraMode: (mode: CameraMode, immediate?: boolean) => void
   setCarriage: (carriage: CarriageId, immediate?: boolean) => void
   setTimeOfDay: (hour: number) => void
@@ -251,7 +256,7 @@ export class Engine {
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.scene.add(this.stationManager.group)
 
-    store.setLoadingStatus('Assembling 4-car scenic express & interiors…')
+    store.setLoadingStatus('Assembling 16-car Modern Nordic Express & interiors…')
     this.consist = new TrainConsist(this.assets)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
@@ -1171,12 +1176,16 @@ export class Engine {
           textures: memInfo.textures ?? 0,
           shadowCasterCount: this.countVisibleShadowCasters(),
           forestInstances: this.worldStreamer.getForestStats(),
+          groundContactAudit: this.worldStreamer.auditGroundContact(),
+          concentricTerrain: this.worldStreamer.getConcentricTerrainStats(),
+          consistMetrics: this.consist.getConsistMetrics(),
           groundCoverInstances: this.worldStreamer.getGroundCoverCount(),
           contactAoInstances: this.contactAo.getInstanceCount(),
           totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
           webglFallback: this.backendLabel !== 'WebGPU'
         }
       },
+      auditGroundContact: () => this.worldStreamer.auditGroundContact(),
       setCameraMode: (mode: CameraMode, immediate = true) => {
         useTrainStore.getState().setCameraMode(mode)
         const s = useTrainStore.getState()
@@ -1238,7 +1247,30 @@ export class Engine {
           this.stationMotion.s,
           immediate
         )
-        if (immediate) this.renderFrame()
+        if (immediate) {
+          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+          this.consist.update(this.spline, this.stationMotion.s, {
+            dt: 0,
+            elapsed: this.elapsed,
+            speedMs: this.stationMotion.speedMs,
+            accelerationMs2: this.stationMotion.accelerationMs2,
+            daylightFactor: this.atmosphere.daylightFactor,
+            exteriorLuminance: extLum,
+            wetness: this.lastClimate.wetness,
+            weather: this.lastClimate.dominantWeather,
+            skyHorizon: this.atmosphere.skyHorizonColor,
+            cameraMode: s.cameraMode,
+            cameraWorldPos: this.cameraRig.camera.position,
+            activeCarriage: carriage,
+            cabinLampsOn: s.cabinLampsOn,
+            stoveLit: s.stoveLit,
+            curtainsClosed: s.curtainsClosed,
+            enabledProps: new Set(s.enabledProps),
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+          })
+          this.renderFrame()
+        }
       },
       setTimeOfDay: (hour: number) => {
         const loc = sampleGlobalLocation(this.stationMotion.s)
