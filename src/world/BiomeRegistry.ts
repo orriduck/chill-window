@@ -1,14 +1,24 @@
 import type { BiomeId } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
-export type { BiomeId }
+import {
+  GLOBAL_STATION_COUNT,
+  GLOBAL_STATION_SPACING_M,
+  GLOBAL_STATIONS,
+  getStationSpecByIndex,
+  sampleGlobalLocation,
+  type BridgeVariant,
+  type GlobalStationSpec,
+  type SettlementScale,
+  type StationStyle
+} from './GlobalRailNetwork'
+export type { BiomeId, BridgeVariant }
 
-export const STATION_SPACING_M = 2400
-export const BIOME_TRANSITION_M = 350
-
-export type BridgeVariant = 'stone-viaduct' | 'steel-truss'
+export const STATION_SPACING_M = GLOBAL_STATION_SPACING_M
+export const BIOME_TRANSITION_M = 520
 
 export interface BiomeSpec {
   id: BiomeId
+  stationId: string
   index: number
   name: string
   shortLabel: string
@@ -30,148 +40,57 @@ export interface BiomeSpec {
   treeSpecies: readonly [TreeSpeciesId, number][]
   treeDensity: number
   stationHouseColorHex: string
+  settlementScale: SettlementScale
+  stationStyle: StationStyle
 }
 
-export const BIOME_REGISTRY: readonly BiomeSpec[] = [
-  {
-    id: 'nordic-alpine',
-    index: 0,
-    name: 'Nordic Alpine Glacier',
-    shortLabel: 'Alpine Glacier',
-    regionSubtitle: 'Highland Pass',
-    stationName: 'Nordlys Glacier',
-    stationSubtitle: 'Alpine Summit Halt · 1,140 m',
-    snowCover: 0.94,
-    fjordWater: 0.0,
-    autumnWeight: 0.0,
-    auroraBoost: 0.35,
-    frozenLake: 0.0,
-    baseTrackElevationM: 22.0,
-    hillAmplitudeM: 76.0,
-    bridgeVariant: 'stone-viaduct',
-    viaductRangeInSegment: [820, 1180],
-    tunnelRangeInSegment: null,
-    snowShedRangeInSegment: null,
-    levelCrossingLocalS: null,
-    treeSpecies: [
-      ['nordic-spruce', 0.82],
-      ['tundra-pine', 0.18]
-    ],
-    treeDensity: 1.0,
-    stationHouseColorHex: '#843428' // Classic Nordic Falu red
-  },
-  {
-    id: 'fjord-coast',
-    index: 1,
-    name: 'Fjord Coast & Sea Cliffs',
-    shortLabel: 'Fjord Coast',
-    regionSubtitle: 'Emerald Sound',
-    stationName: 'Fjordhaven Pier',
-    stationSubtitle: 'Coastal Ferry Quay · 6 m',
-    snowCover: 0.16,
-    fjordWater: 1.0,
-    autumnWeight: 0.06,
-    auroraBoost: 0.25,
-    frozenLake: 0.0,
-    baseTrackElevationM: 9.8,
-    hillAmplitudeM: 64.0,
-    bridgeVariant: 'stone-viaduct',
-    viaductRangeInSegment: [740, 1260],
-    tunnelRangeInSegment: null,
-    snowShedRangeInSegment: null,
-    levelCrossingLocalS: null,
-    treeSpecies: [
-      ['scots-pine', 0.56],
-      ['nordic-spruce', 0.32],
-      ['silver-birch', 0.12]
-    ],
-    treeDensity: 0.92,
-    stationHouseColorHex: '#334d5e' // Coastal Nordic slate blue
-  },
-  {
-    id: 'autumn-valley',
-    index: 2,
-    name: 'Autumn Maple & Pine Valley',
-    shortLabel: 'Autumn Valley',
-    regionSubtitle: 'Karelia Timberlands',
-    stationName: 'Karelia Valley',
-    stationSubtitle: 'Maple River Crossing · 240 m',
-    snowCover: 0.02,
-    fjordWater: 0.58, // Valley river below steel truss bridge!
-    autumnWeight: 1.0,
-    auroraBoost: 0.15,
-    frozenLake: 0.0,
-    baseTrackElevationM: 12.5,
-    hillAmplitudeM: 56.0,
-    bridgeVariant: 'steel-truss',
-    viaductRangeInSegment: [840, 1140],
-    tunnelRangeInSegment: null,
-    snowShedRangeInSegment: null,
-    levelCrossingLocalS: 1620,
-    treeSpecies: [
-      ['autumn-maple', 0.58],
-      ['scots-pine', 0.24],
-      ['silver-birch', 0.18]
-    ],
-    treeDensity: 1.05,
-    stationHouseColorHex: '#b37a3c' // Warm harvest ochre
-  },
-  {
-    id: 'lantern-towns',
-    index: 3,
-    name: 'Lantern Mountain Towns',
-    shortLabel: 'Lantern Towns',
-    regionSubtitle: 'Aurelia Ridge & Tunnels',
-    stationName: 'Aurelia Terrace',
-    stationSubtitle: 'Lantern Pass · 680 m',
-    snowCover: 0.58,
-    fjordWater: 0.0,
-    autumnWeight: 0.28,
-    auroraBoost: 0.40,
-    frozenLake: 0.0,
-    baseTrackElevationM: 18.0,
-    hillAmplitudeM: 80.0,
-    bridgeVariant: 'stone-viaduct',
-    viaductRangeInSegment: [1480, 1740],
-    tunnelRangeInSegment: [720, 910],
-    snowShedRangeInSegment: [1100, 1220],
-    levelCrossingLocalS: 1920,
-    treeSpecies: [
-      ['nordic-spruce', 0.54],
-      ['autumn-maple', 0.28],
-      ['silver-birch', 0.18]
-    ],
-    treeDensity: 0.94,
-    stationHouseColorHex: '#7d3a30' // Warm mountain terracotta-red
-  },
-  {
-    id: 'aurora-tundra',
-    index: 4,
-    name: 'Aurora Tundra & Solstice Steppe',
-    shortLabel: 'Aurora Tundra',
-    regionSubtitle: 'Arctic Circle',
-    stationName: 'Solstice Summit',
-    stationSubtitle: 'Arctic Observatory · 890 m',
-    snowCover: 0.96,
-    fjordWater: 0.72, // Frozen arctic mirror lake basin!
-    autumnWeight: 0.0,
-    auroraBoost: 1.0,
-    frozenLake: 1.0,
-    baseTrackElevationM: 14.5,
-    hillAmplitudeM: 48.0,
-    bridgeVariant: 'stone-viaduct',
-    viaductRangeInSegment: [880, 1180],
-    tunnelRangeInSegment: null,
-    snowShedRangeInSegment: null,
-    levelCrossingLocalS: null,
-    treeSpecies: [
-      ['silver-birch', 0.46],
-      ['tundra-pine', 0.54]
-    ],
-    treeDensity: 0.74,
-    stationHouseColorHex: '#2f3d4b' // Deep solstice observatory navy
+function stationToLegacyBiomeId(st: GlobalStationSpec): BiomeId {
+  if (st.climate.auroraFactor >= 0.8) return 'aurora-tundra'
+  if (st.landformAffinity.coast >= 0.28) return 'fjord-coast'
+  if (st.climate.autumnWeight >= 0.45) return 'autumn-valley'
+  if (st.stationStyle === 'east-asian-modern' || st.stationStyle === 'european-grand') {
+    return 'lantern-towns'
   }
-] as const
+  return 'nordic-alpine'
+}
+
+function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
+  const waterAffinity = Math.min(
+    1,
+    st.landformAffinity.coast * 1.45 +
+      st.landformAffinity.riverForest * 1.15 +
+      st.landformAffinity.marsh * 0.95
+  )
+  return {
+    id: stationToLegacyBiomeId(st),
+    stationId: st.id,
+    index: st.index,
+    name: st.regionName,
+    shortLabel: st.name,
+    regionSubtitle: st.corridorSubtitle,
+    stationName: st.name,
+    stationSubtitle: `${st.continentBand} · ${st.elevationDisplayM.toLocaleString('en-US')} m`,
+    snowCover: st.climate.snowTendency,
+    fjordWater: waterAffinity,
+    autumnWeight: st.climate.autumnWeight,
+    auroraBoost: st.climate.auroraFactor,
+    frozenLake: st.climate.frozenWater,
+    baseTrackElevationM: st.baseTrackElevationM,
+    hillAmplitudeM: st.hillAmplitudeM,
+    bridgeVariant: st.bridgeVariant,
+    viaductRangeInSegment: st.viaductRangeInLeg,
+    tunnelRangeInSegment: st.tunnelRangeInLeg,
+    snowShedRangeInSegment: st.snowShedRangeInLeg,
+    levelCrossingLocalS: st.levelCrossingLocalS,
+    treeSpecies: st.treeSpecies,
+    treeDensity: st.treeDensity,
+    stationHouseColorHex: st.houseColorHex,
+    settlementScale: st.settlementScale,
+    stationStyle: st.stationStyle
+  }
+}
+
+export const BIOME_REGISTRY: readonly BiomeSpec[] = GLOBAL_STATIONS.map(toBiomeSpec)
 
 export interface BiomeSample {
   primary: BiomeSpec
@@ -186,61 +105,37 @@ export interface BiomeSample {
   localS: number
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
 export function getBiomeById(id: BiomeId): BiomeSpec {
   return BIOME_REGISTRY.find((b) => b.id === id) ?? BIOME_REGISTRY[0]
 }
 
 /**
- * Resolve continuous blended biome parameters across the 5-biome endless global loop.
- * Transitions happen smoothly over 350m after leaving each station (+160m..+510m),
- * keeping every station stop 100% anchored inside its native biome!
+ * Sample smoothly blended corridor parameters across the 12-station global rail network.
  */
 export function sampleBiomeAt(s: number): BiomeSample {
-  const shiftedS = Math.max(0, s - 160)
-  const segIndex = Math.floor(shiftedS / STATION_SPACING_M)
-  const localS = shiftedS - segIndex * STATION_SPACING_M
-  const count = BIOME_REGISTRY.length
-  const primary = BIOME_REGISTRY[((segIndex % count) + count) % count]
-  const prev = BIOME_REGISTRY[(((segIndex - 1) % count) + count) % count]
-
-  if (segIndex >= 1 && localS < BIOME_TRANSITION_M) {
-    const t = smoothstep(0, BIOME_TRANSITION_M, localS)
-    const lerpV = (a: number, b: number) => a + (b - a) * t
-    return {
-      primary: t >= 0.5 ? primary : prev,
-      secondary: t >= 0.5 ? prev : primary,
-      blend: t >= 0.5 ? 1 - t : t,
-      snowCover: lerpV(prev.snowCover, primary.snowCover),
-      fjordWeight: lerpV(prev.fjordWater, primary.fjordWater),
-      autumnWeight: lerpV(prev.autumnWeight, primary.autumnWeight),
-      auroraBoost: lerpV(prev.auroraBoost, primary.auroraBoost),
-      frozenLake: lerpV(prev.frozenLake, primary.frozenLake),
-      segmentIndex: segIndex,
-      localS
-    }
-  }
+  const loc = sampleGlobalLocation(s)
+  const primary = BIOME_REGISTRY[loc.corridorStation.index]
+  const secondary = BIOME_REGISTRY[loc.blendStation.index]
+  const t = loc.corridorBlend
+  const lerpV = (a: number, b: number) => a + (b - a) * t
 
   return {
     primary,
-    secondary: primary,
-    blend: 0,
-    snowCover: primary.snowCover,
-    fjordWeight: primary.fjordWater,
-    autumnWeight: primary.autumnWeight,
-    auroraBoost: primary.auroraBoost,
-    frozenLake: primary.frozenLake,
-    segmentIndex: segIndex,
-    localS
+    secondary,
+    blend: t,
+    snowCover: loc.corridorClimate.snowTendency,
+    fjordWeight: lerpV(primary.fjordWater, secondary.fjordWater),
+    autumnWeight: loc.corridorClimate.autumnWeight,
+    auroraBoost: loc.corridorClimate.auroraFactor,
+    frozenLake: loc.corridorClimate.frozenWater,
+    segmentIndex: Math.floor(Math.max(0, s) / GLOBAL_STATION_SPACING_M),
+    localS: loc.localS
   }
 }
 
 export interface StationDescriptor {
   index: number
+  stationId: string
   stopS: number
   name: string
   subtitle: string
@@ -250,36 +145,46 @@ export interface StationDescriptor {
   houseColorHex: string
   snowCover: number
   autumnWeight: number
+  settlementScale: SettlementScale
+  stationStyle: StationStyle
+  latDeg: number
+  lonDeg: number
+  timezoneOffsetHours: number
 }
 
 export function getStationDescriptor(stationIndex: number): StationDescriptor {
   const safeIdx = Math.max(1, Math.floor(stationIndex))
-  const biomeIdx = (safeIdx - 1) % BIOME_REGISTRY.length
-  const biome = BIOME_REGISTRY[biomeIdx]
+  const st = getStationSpecByIndex(safeIdx)
+  const spec = BIOME_REGISTRY[(safeIdx - 1) % GLOBAL_STATION_COUNT]
   return {
     index: safeIdx,
-    stopS: safeIdx * STATION_SPACING_M,
-    name: biome.stationName,
-    subtitle: biome.stationSubtitle,
-    biomeId: biome.id,
-    biomeName: biome.name,
-    hasPier: biome.id === 'fjord-coast',
-    houseColorHex: biome.stationHouseColorHex,
-    snowCover: biome.snowCover,
-    autumnWeight: biome.autumnWeight
+    stationId: st.id,
+    stopS: safeIdx * GLOBAL_STATION_SPACING_M,
+    name: st.name,
+    subtitle: spec.stationSubtitle,
+    biomeId: spec.id,
+    biomeName: st.regionName,
+    hasPier: st.hasPier,
+    houseColorHex: st.houseColorHex,
+    snowCover: st.climate.snowTendency,
+    autumnWeight: st.climate.autumnWeight,
+    settlementScale: st.settlementScale,
+    stationStyle: st.stationStyle,
+    latDeg: st.latDeg,
+    lonDeg: st.lonDeg,
+    timezoneOffsetHours: st.timezoneOffsetHours
   }
 }
 
 /**
- * Canonical scenic showcase arc-length `s` for jumping cleanly into any of the 5 biomes.
+ * Programmatic showcase arc-length helper for automated headless visual tests ONLY.
  */
 export function getBiomeShowcaseS(biomeId: BiomeId, landmark = false): number {
   const spec = getBiomeById(biomeId)
-  const segBase = spec.index * STATION_SPACING_M
+  const segBase = spec.index * GLOBAL_STATION_SPACING_M
   if (landmark) {
-    if (spec.id === 'lantern-towns') return segBase + 1880
     const [v0, v1] = spec.viaductRangeInSegment
     return segBase + (v0 + v1) * 0.5
   }
-  return segBase + (spec.index === 0 ? 332 : 620)
+  return segBase + (spec.index === 0 ? 480 : 680)
 }

@@ -29,8 +29,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     splitNearM: 0,
     splitFarM: CSM_CASCADE_SPLITS_M[0],
     mapSize: CSM_CASCADE_MAP_SIZE,
-    bias: -0.00024,
-    normalBias: 0.022,
+    bias: -0.00018,
+    normalBias: 0.016,
     cameraNear: 1,
     cameraFar: 380,
     fadePadM: CSM_BLEND_BAND_01_M * 0.6
@@ -39,8 +39,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     splitNearM: CSM_CASCADE_SPLITS_M[0],
     splitFarM: CSM_CASCADE_SPLITS_M[1],
     mapSize: CSM_CASCADE_MAP_SIZE,
-    bias: -0.00052,
-    normalBias: 0.068,
+    bias: -0.00042,
+    normalBias: 0.054,
     cameraNear: 1,
     cameraFar: 520,
     fadePadM: CSM_BLEND_BAND_12_M * 0.6
@@ -49,8 +49,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     splitNearM: CSM_CASCADE_SPLITS_M[1],
     splitFarM: CSM_CASCADE_SPLITS_M[2],
     mapSize: CSM_CASCADE_MAP_SIZE,
-    bias: -0.00095,
-    normalBias: 0.145,
+    bias: -0.00088,
+    normalBias: 0.132,
     cameraNear: 1,
     cameraFar: 700,
     fadePadM: 4.0

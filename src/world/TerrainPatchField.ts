@@ -1,0 +1,284 @@
+import { createNoise2D, type NoiseFunction2D } from 'simplex-noise'
+import {
+  CORRIDOR_TRANSITION_M,
+  GLOBAL_STATION_COUNT,
+  GLOBAL_STATION_SPACING_M,
+  GLOBAL_STATIONS,
+  sampleGlobalLocation,
+  type GlobalStationSpec,
+  type LandformId,
+  type LandformWeights,
+  type SettlementScale
+} from './GlobalRailNetwork'
+
+export const LANDFORM_IDS: readonly LandformId[] = [
+  'woodland',
+  'mountain',
+  'marsh',
+  'riverForest',
+  'steppe',
+  'coast'
+] as const
+
+export const LANDFORM_DISPLAY_NAMES: Record<LandformId, string> = {
+  woodland: 'Woodland',
+  mountain: 'Alpine Mountain',
+  marsh: 'Wetland Marsh',
+  riverForest: 'Riparian River-Forest',
+  steppe: 'Open Steppe',
+  coast: 'Coastal Strait'
+}
+
+export type SettlementZone = 'wilderness' | 'outskirts' | 'approach' | 'station-core'
+
+export interface SettlementSample {
+  density: number // 0..1 smooth progression
+  zone: SettlementZone
+  scale: SettlementScale
+  distanceToStationM: number
+  nearestStation: GlobalStationSpec
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
+  return t * t * (3 - 2 * t)
+}
+
+interface NoiseBank {
+  seed: number
+  nMacro: NoiseFunction2D
+  nPatchA: NoiseFunction2D
+  nPatchB: NoiseFunction2D
+  nSide: NoiseFunction2D
+}
+
+function buildNoiseBank(seed: number): NoiseBank {
+  const normSeed = (Math.floor(seed) >>> 0) || 1337
+  return {
+    seed: normSeed,
+    nMacro: createNoise2D(mulberry32(normSeed ^ 0x9e3779b9)),
+    nPatchA: createNoise2D(mulberry32(normSeed ^ 0x243f6a88)),
+    nPatchB: createNoise2D(mulberry32(normSeed ^ 0xb7e15162)),
+    nSide: createNoise2D(mulberry32(normSeed ^ 0x85ebca6b))
+  }
+}
+
+// Randomized per fresh runtime session, deterministic when overridden for tests/screenshots
+let activeSessionSeed =
+  typeof window !== 'undefined' && typeof Math !== 'undefined'
+    ? Math.floor(Math.random() * 0x7fffffff)
+    : 20261213
+
+let activeNoiseBank: NoiseBank = buildNoiseBank(activeSessionSeed)
+const cachedBanks = new Map<number, NoiseBank>([[activeSessionSeed, activeNoiseBank]])
+
+export function getTerrainSessionSeed(): number {
+  return activeSessionSeed
+}
+
+export function setTerrainSessionSeed(seed: number): number {
+  const next = (Math.floor(seed) >>> 0) || 1
+  activeSessionSeed = next
+  let bank = cachedBanks.get(next)
+  if (!bank) {
+    bank = buildNoiseBank(next)
+    if (cachedBanks.size > 8) cachedBanks.clear()
+    cachedBanks.set(next, bank)
+  }
+  activeNoiseBank = bank
+  return next
+}
+
+function getNoiseBank(seed?: number): NoiseBank {
+  if (typeof seed !== 'number') return activeNoiseBank
+  const norm = (Math.floor(seed) >>> 0) || 1
+  if (norm === activeNoiseBank.seed) return activeNoiseBank
+  let bank = cachedBanks.get(norm)
+  if (!bank) {
+    bank = buildNoiseBank(norm)
+    if (cachedBanks.size > 8) cachedBanks.clear()
+    cachedBanks.set(norm, bank)
+  }
+  return bank
+}
+
+/**
+ * Sample corridor-blended base landform affinities at arc-length `s` (C1-smooth across all 12 legs).
+ */
+function sampleCorridorAffinity(s: number): LandformWeights {
+  const safeS = Math.max(0, s)
+  const shiftedS = Math.max(0, safeS - 160)
+  const seg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
+  const localS = shiftedS - seg * GLOBAL_STATION_SPACING_M
+  const cur = GLOBAL_STATIONS[seg % GLOBAL_STATION_COUNT].landformAffinity
+  const prev = GLOBAL_STATIONS[(seg + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT].landformAffinity
+
+  if (seg >= 1 && localS < CORRIDOR_TRANSITION_M) {
+    const t = smoothstep(0, CORRIDOR_TRANSITION_M, localS)
+    return {
+      woodland: prev.woodland + (cur.woodland - prev.woodland) * t,
+      mountain: prev.mountain + (cur.mountain - prev.mountain) * t,
+      marsh: prev.marsh + (cur.marsh - prev.marsh) * t,
+      riverForest: prev.riverForest + (cur.riverForest - prev.riverForest) * t,
+      steppe: prev.steppe + (cur.steppe - prev.steppe) * t,
+      coast: prev.coast + (cur.coast - prev.coast) * t
+    }
+  }
+
+  return { ...cur }
+}
+
+/**
+ * Continuous C1-smooth multi-patch natural landform composer at ANY `(s, lateralOffset)`:
+ * Blends 6 organic landforms (`woodland`, `mountain`, `marsh`, `riverForest`, `steppe`, `coast`)
+ * along AND across both sides of the railway track so left & right flanks naturally display
+ * complementary geography (e.g., misty marsh/river-forest in the low valley vs craggy forested
+ * mountain slope uphill) with zero abrupt seams!
+ */
+export function sampleLandformWeights(
+  s: number,
+  lateralOffsetM = 0,
+  seed?: number
+): LandformWeights {
+  const base = sampleCorridorAffinity(s)
+  const bank = getNoiseBank(seed)
+
+  // Low-frequency organic patch noise in longitudinal (s) & cross-track (lateral) space
+  const sx = s * 0.00135
+  const lx = lateralOffsetM * 0.0042
+
+  const nA = bank.nMacro(sx, lx) * 0.5 + 0.5 // [0..1]
+  const nB = bank.nPatchA(sx * 1.45 + 11.3, lx * 1.25 - 4.7) * 0.5 + 0.5
+  const nC = bank.nPatchB(sx * 0.92 - 7.1, lx * 1.65 + 19.4) * 0.5 + 0.5
+  const sideBiasNoise = bank.nSide(s * 0.00055, 0.35) // slowly flips valley side over ~1.8 km
+
+  // Lateral valley-vs-highland asymmetry:
+  // Smoothly C1-continuous valley-side meandering (zero step jumps!) while coastal legs stay anchored seaward (-lateralM).
+  const coastAnchor = smoothstep(0.18, 0.35, base.coast)
+  const smoothSideSign = -1.0 + 2.0 * smoothstep(-0.42, -0.08, -sideBiasNoise)
+  const valleySign = smoothSideSign * (1.0 - coastAnchor) + -1.0 * coastAnchor
+  const valleyCoord = lateralOffsetM * valleySign // > 0 on the low valley/water side
+  const valleyFactor = smoothstep(-28, 48, valleyCoord) // 0 on uphill flank -> 1 on valley flank
+  const uplandFactor = 1.0 - valleyFactor
+
+  // Organic patch modulations (keeping corridor character legible while introducing rich local pockets!)
+  const wWoodland = Math.max(
+    0.005,
+    base.woodland * (0.62 + nA * 0.82) + uplandFactor * 0.08 * nB
+  )
+  const wMountain = Math.max(
+    0.005,
+    base.mountain * (0.58 + (1.0 - nA) * 0.78 + uplandFactor * 0.45) +
+      uplandFactor * 0.10 * smoothstep(0.35, 0.85, nC)
+  )
+  const wMarsh = Math.max(
+    0.0,
+    base.marsh * (0.45 + nB * 0.95 + valleyFactor * 0.65) +
+      (base.marsh > 0.04 ? valleyFactor * 0.14 * smoothstep(0.45, 0.88, nB) : 0.0)
+  )
+  const wRiverForest = Math.max(
+    0.0,
+    base.riverForest * (0.48 + nC * 0.92 + valleyFactor * 0.58) +
+      (base.riverForest > 0.06 ? valleyFactor * 0.12 * smoothstep(0.42, 0.86, nC) : 0.0)
+  )
+  const wSteppe = Math.max(
+    0.0,
+    base.steppe * (0.58 + (1.0 - nB) * 0.86)
+  )
+  const wCoast = Math.max(
+    0.0,
+    base.coast * (0.35 + valleyFactor * 1.15 + nA * 0.30)
+  )
+
+  // Mild power sharpening keeps patches visually distinct while strictly C1-smooth everywhere
+  const p = 1.32
+  const rWood = Math.pow(wWoodland, p)
+  const rMtn = Math.pow(wMountain, p)
+  const rMarsh = Math.pow(wMarsh, p)
+  const rRiver = Math.pow(wRiverForest, p)
+  const rSteppe = Math.pow(wSteppe, p)
+  const rCoast = Math.pow(wCoast, p)
+
+  const sum = Math.max(1e-6, rWood + rMtn + rMarsh + rRiver + rSteppe + rCoast)
+  return {
+    woodland: rWood / sum,
+    mountain: rMtn / sum,
+    marsh: rMarsh / sum,
+    riverForest: rRiver / sum,
+    steppe: rSteppe / sum,
+    coast: rCoast / sum
+  }
+}
+
+/**
+ * Smooth Distance-to-Station Settlement Progression:
+ * - `d > 1100m`: Deep organic wilderness (`density = 0`)
+ * - `500m < d <= 1100m`: Rural outskirts (`0..0.35`)
+ * - `180m < d <= 500m`: Village / town / city / arctic-hub approach (`0.35..1.0`)
+ * - `d <= 180m`: Grounded flat station terrace & yard (`1.0`)
+ */
+export function sampleSettlementDensity(s: number): SettlementSample {
+  const loc = sampleGlobalLocation(s)
+  const d = loc.distToNearestStation
+
+  if (d > 1100) {
+    return {
+      density: 0,
+      zone: 'wilderness',
+      scale: loc.settlementScale,
+      distanceToStationM: d,
+      nearestStation: loc.nearestStation
+    }
+  }
+  if (d > 500) {
+    const t = 1.0 - smoothstep(500, 1100, d)
+    return {
+      density: t * 0.35,
+      zone: 'outskirts',
+      scale: loc.settlementScale,
+      distanceToStationM: d,
+      nearestStation: loc.nearestStation
+    }
+  }
+  if (d > 180) {
+    const t = 1.0 - smoothstep(180, 500, d)
+    return {
+      density: 0.35 + t * 0.65,
+      zone: 'approach',
+      scale: loc.settlementScale,
+      distanceToStationM: d,
+      nearestStation: loc.nearestStation
+    }
+  }
+  return {
+    density: 1.0,
+    zone: 'station-core',
+    scale: loc.settlementScale,
+    distanceToStationM: d,
+    nearestStation: loc.nearestStation
+  }
+}
+
+/**
+ * Format top 1–2 active landforms at the train's position into an editorial HUD whisper
+ * (e.g. `Wetland Marsh · Riparian River-Forest` or `Alpine Mountain · Woodland`).
+ */
+export function formatActiveLandformLabel(weights: LandformWeights): string {
+  const ranked = LANDFORM_IDS.map((id) => ({ id, w: weights[id] })).sort((a, b) => b.w - a.w)
+  const top = ranked[0]
+  const second = ranked[1]
+  if (second && second.w >= 0.22) {
+    return `${LANDFORM_DISPLAY_NAMES[top.id]} · ${LANDFORM_DISPLAY_NAMES[second.id]}`
+  }
+  return LANDFORM_DISPLAY_NAMES[top.id]
+}

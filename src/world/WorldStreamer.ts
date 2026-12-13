@@ -37,12 +37,15 @@ import {
   type SplineSample
 } from './WorldSpline'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
+import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
 import {
   buildBiomeLandmark,
+  buildCableStayedBridge,
   buildLevelCrossing,
   buildMountainTunnelSegment,
+  buildSettlementApproachCluster,
   buildSnowShedSegment,
   buildSteelTrussBridge,
   createStructureMaterials,
@@ -214,8 +217,10 @@ export class WorldStreamer {
   private readonly uSunColor = uniform(new THREE.Color('#fff2cf'))
   private readonly uDaylight = uniform(0.85)
   private readonly uGlobalSnowBoost = uniform(0.85)
+  private readonly uWetness = uniform(0.05)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
+  private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
   private readonly uTrainCenter = uniform(new THREE.Vector3())
   private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
@@ -267,22 +272,25 @@ export class WorldStreamer {
       )
     }
 
-    // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers
+    // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (weather-wetness reactive!)
     this.ballastMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a5f66',
       roughness: 0.94,
       metalness: 0.04
     })
     const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
-    this.ballastMat.colorNode = mix(color('#444a52'), color('#727982'), ballastNoise)
-    this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.36)
+    const ballastDry = mix(color('#444a52'), color('#727982'), ballastNoise)
+    this.ballastMat.colorNode = mix(ballastDry, ballastDry.mul(0.62), this.uWetness.mul(0.75))
+    this.ballastMat.roughnessNode = mix(float(0.92), float(0.28), this.uWetness.mul(0.82))
+    this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.44)
 
     this.railMat = new THREE.MeshStandardNodeMaterial({
       color: '#b4bec9',
       roughness: 0.22,
       metalness: 0.9
     })
-    this.railMat.emissiveNode = buildTrainWindowSpill(3.2, 0.48)
+    this.railMat.roughnessNode = mix(float(0.22), float(0.09), this.uWetness.mul(0.85))
+    this.railMat.emissiveNode = buildTrainWindowSpill(3.2, 0.56)
 
     this.sleeperMat = new THREE.MeshStandardNodeMaterial({
       color: '#3f3025',
@@ -314,19 +322,21 @@ export class WorldStreamer {
       .mul(this.uWaterActive)
       .mul(float(1.0).sub(this.uFrozenLake))
     const wetStone = mix(stoneBase.mul(0.34), color('#182824'), algaeBand.mul(0.46))
-    const stoneWithWet = mix(stoneBase, wetStone, wetPierMask.mul(0.95))
+    const rainDarkStone = mix(stoneBase, stoneBase.mul(0.64), this.uWetness.mul(0.68))
+    const stoneWithWet = mix(rainDarkStone, wetStone, wetPierMask.mul(0.95))
 
     const stoneSnowTop = smoothstep(float(0.68), float(0.92), normalWorld.y)
       .mul(this.uGlobalSnowBoost)
       .mul(float(1.0).sub(wetPierMask))
       .mul(0.84)
     this.viaductStoneMat.colorNode = mix(stoneWithWet, color('#e6eef6'), stoneSnowTop)
+    const rainStoneRough = mix(float(0.86), float(0.20), this.uWetness.mul(0.88))
     this.viaductStoneMat.roughnessNode = mix(
-      mix(float(0.86), float(0.68), stoneSnowTop),
+      mix(rainStoneRough, float(0.68), stoneSnowTop),
       float(0.14),
       wetPierMask.mul(0.95)
     )
-    this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(4.5, 0.42)
+    this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(4.5, 0.48)
 
     this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
       color: '#434d58',
@@ -367,13 +377,19 @@ export class WorldStreamer {
     const rockSnow = smoothstep(float(0.50), float(0.82), normalWorld.y)
       .mul(this.uGlobalSnowBoost)
       .mul(0.88)
-    this.boulderMat.colorNode = mix(
-      mix(rockBase, color('#3b4e38'), rockMoss.mul(0.45)),
-      color('#e6eff7'),
+    const rockWithMoss = mix(rockBase, color('#3b4e38'), rockMoss.mul(0.45))
+    const rockRainDark = mix(rockWithMoss, rockWithMoss.mul(0.62), this.uWetness.mul(0.65))
+    this.boulderMat.colorNode = mix(rockRainDark, color('#e6eff7'), rockSnow)
+    this.boulderMat.roughnessNode = mix(
+      mix(float(0.86), float(0.22), this.uWetness.mul(0.86)),
+      float(0.72),
       rockSnow
     )
 
-    this.structureMats = createStructureMaterials(pbr, this.viaductStoneMat, this.warmLampMat)
+    this.structureMats = createStructureMaterials(pbr, this.viaductStoneMat, this.warmLampMat, {
+      uWetness: this.uWetness,
+      uSnowCover: this.uGlobalSnowBoost
+    })
 
     // Global Pooled Corridor InstancedMeshes
     this.sleeperGeom = new THREE.BoxGeometry(2.45, 0.14, 0.24)
@@ -442,11 +458,17 @@ export class WorldStreamer {
       mat.normalScale = new THREE.Vector2(0.42, 0.42)
     }
 
-    // aBiomeData: x=snowCover, y=fjordWeight, z=autumnWeight
-    const biomeAttr = attribute('aBiomeData', 'vec3')
-    const snowCover = biomeAttr.x
-    const fjordWeight = biomeAttr.y
+    // aBiomeData: x=snowCover, y=coastWeight, z=autumnWeight, w=marshWeight
+    // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=mountainWeight
+    const biomeAttr = attribute('aBiomeData', 'vec4')
+    const patchAttr = attribute('aPatchData', 'vec4')
+    const snowCover = biomeAttr.x.mul(0.55).add(this.uGlobalSnowBoost.mul(0.45)).clamp(0.0, 1.0)
+    const coastWeight = biomeAttr.y
     const autumnWeight = biomeAttr.z
+    const marshWeight = biomeAttr.w
+    const riverWeight = patchAttr.x
+    const steppeWeight = patchAttr.y
+    const waterLandWeight = coastWeight.add(riverWeight).add(marshWeight).clamp(0.0, 1.0)
 
     const worldY = positionWorld.y
     const slope = float(1.0).sub(normalWorld.y.clamp(0.0, 1.0))
@@ -536,10 +558,29 @@ export class WorldStreamer {
       smoothstep(float(0.54), float(0.84), rockRidges).mul(0.64)
     )
 
-    const groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight)
+    // Wetland Marsh (沼泽): dark saturated peat humus, olive-ochre bog moss & standing bog rims!
+    const marshPeat = mix(color('#181f17'), color('#2f3923'), midNoise.mul(0.60).add(microFleck.mul(0.40)))
+    const marshMoss = mix(color('#3d4c26'), color('#666c32'), detailNoise.mul(0.65).add(litterSpeck.mul(0.35)))
+    const marshFloor = mix(marshPeat, marshMoss, smoothstep(float(0.32), float(0.78), macroNoise))
 
-    // Organic noise-warped snow line (keeps lower fjord hillsides lush emerald while snow crowns alpine peaks!)
-    const snowBaseElev = mix(float(18.0), float(32.0), fjordWeight)
+    // Riparian River-Forest (河林): rich alluvial loam + vibrant riverside emerald moss + cobble banks
+    const riverLoam = mix(color('#1c261c'), color('#364d2b'), midNoise.mul(0.55).add(detailNoise.mul(0.45)))
+    const riverCobble = mix(color('#3b444c'), color('#58636b'), triRock)
+    const riverBankMask = float(1.0).sub(smoothstep(float(0.1), float(3.2), worldY.add(detailNoise.mul(0.9))))
+    const riverFloor = mix(riverLoam, riverCobble, riverBankMask.mul(0.65))
+
+    // Open Steppe (草原): golden ochre wheat-grass sweeps & warm dry canyon earth!
+    const steppeGrass = mix(color('#6b6338'), color('#ad9654'), macroNoise.mul(0.52).add(midNoise.mul(0.48)))
+    const steppeEarth = mix(color('#7b5b3c'), color('#a87e52'), rockRidges)
+    const steppeFloor = mix(steppeGrass, steppeEarth, smoothstep(float(0.50), float(0.84), rockRidges).mul(0.55))
+
+    let groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight)
+    groundVegetated = mix(groundVegetated, marshFloor, marshWeight.mul(0.92))
+    groundVegetated = mix(groundVegetated, riverFloor, riverWeight.mul(0.76))
+    groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
+
+    // Organic noise-warped snow line (keeps lower coastal/marsh/steppe valleys vivid while snow crowns peaks!)
+    const snowBaseElev = mix(float(18.0), float(34.0), waterLandWeight.max(steppeWeight))
     const organicSnowLine = smoothstep(
       snowBaseElev,
       snowBaseElev.add(42.0),
@@ -547,21 +588,26 @@ export class WorldStreamer {
     ).mul(0.78)
 
     const effectiveSnow = snowCover
-      .add(organicSnowLine.mul(float(1.0).sub(autumnWeight.mul(0.85))))
+      .add(organicSnowLine.mul(float(1.0).sub(autumnWeight.mul(0.75)).sub(steppeWeight.mul(0.65)).max(float(0.0))))
       .sub(slope.mul(1.08))
+      .sub(marshWeight.mul(0.28))
       .add(macroNoise.mul(0.28).sub(0.14))
       .clamp(0.0, 1.0)
     const snowMask = smoothstep(float(0.32), float(0.66), effectiveSnow)
 
-    // Wet darkened tidal / river shoreline band (y <= 3.4m in fjord/river biomes)
+    // Wet darkened tidal / river / marsh shoreline band (y <= 3.2m in water-bearing landforms)
     const wetShoreMask = float(1.0)
-      .sub(smoothstep(float(0.2), float(3.5), worldY.add(detailNoise.mul(1.2))))
-      .mul(fjordWeight)
-    const wetShoreRock = mix(color('#1a242d'), color('#3b4853'), triRock)
+      .sub(smoothstep(float(0.1), float(3.2), worldY.add(detailNoise.mul(1.1))))
+      .mul(waterLandWeight)
+      .clamp(0.0, 1.0)
+    const wetShoreRock = mix(color('#182127'), color('#36434c'), triRock)
 
     let col = mix(groundVegetated, snowField, snowMask)
     col = mix(col, graniteCliff, cliffMask.mul(0.95))
-    col = mix(col, wetShoreRock, wetShoreMask.mul(0.92))
+    col = mix(col, wetShoreRock, wetShoreMask.mul(0.90))
+    // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
+    const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
+    col = mix(col, col.mul(0.66), rainSurfaceWet.mul(0.58))
 
     mat.colorNode = col
 
@@ -577,14 +623,16 @@ export class WorldStreamer {
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
     mat.normalNode = mix(normalViewGeometry, perturbedView, float(0.72)).normalize()
 
-    // Snow sparkle micro-roughness vs damp moss vs slate rock vs wet glistening shoreline
+    // Snow sparkle micro-roughness vs damp moss vs slate rock vs wet glistening shoreline & rain sheen!
     const snowSparkleRough = pbr
       ? texture(pbr.snowMicro.roughness, positionWorld.xz.mul(0.16)).r
       : float(0.74)
-    const duffRough = mix(float(0.93), float(0.72), smoothstep(float(0.52), float(0.84), midNoise))
-    const baseRough = mix(duffRough, snowSparkleRough, snowMask)
-    const rockRough = mix(baseRough, float(0.78), cliffMask)
-    mat.roughnessNode = mix(rockRough, float(0.18), wetShoreMask.mul(0.94))
+    const duffRough = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
+    const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
+    const baseRough = mix(marshDampRough, snowSparkleRough, snowMask)
+    const rockRough = mix(baseRough, float(0.76), cliffMask)
+    const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
+    mat.roughnessNode = mix(rainWetRough, float(0.16), wetShoreMask.mul(0.94))
 
     return mat
   }
@@ -601,7 +649,8 @@ export class WorldStreamer {
       uSunColor: this.uSunColor,
       uDaylight: this.uDaylight,
       uFrozenLake: this.uFrozenLake,
-      uAuroraVisibility: this.uAuroraVisibility
+      uAuroraVisibility: this.uAuroraVisibility,
+      uMarshWater: this.uMarshWater
     })
 
     const mesh = new THREE.Mesh(geom, mat)
@@ -641,6 +690,9 @@ export class WorldStreamer {
       skyZenith: THREE.Color
       sunColor: THREE.Color
       daylightFactor: number
+      exteriorLuminance?: number
+      wetness?: number
+      snowCover?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
       focusPos: THREE.Vector3
@@ -658,21 +710,26 @@ export class WorldStreamer {
     this.uAuroraVisibility.value = atmosphereInfo.auroraVisibility ?? 0.0
 
     const biomeNow = sampleBiomeAt(trainS)
-    this.uGlobalSnowBoost.value = biomeNow.snowCover
+    const liveSnow = typeof atmosphereInfo.snowCover === 'number' ? atmosphereInfo.snowCover : biomeNow.snowCover
+    const liveWetness = typeof atmosphereInfo.wetness === 'number' ? atmosphereInfo.wetness : 0.05
+    this.uGlobalSnowBoost.value = liveSnow
+    this.uWetness.value = liveWetness
     this.uFrozenLake.value = biomeNow.frozenLake
 
-    // Live train carriage position & direction for dusk/night golden window light spill onto viaduct parapet & rails!
+    // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
-    const duskSpill = THREE.MathUtils.clamp((0.62 - atmosphereInfo.daylightFactor) / 0.45, 0, 1)
-    this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill
+    const extLum = atmosphereInfo.exteriorLuminance ?? atmosphereInfo.daylightFactor
+    const duskSpill = THREE.MathUtils.clamp((0.72 - extLum) / 0.52, 0, 1)
+    const wetSpillBoost = 1.0 + liveWetness * 0.45
+    this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill * wetSpillBoost
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
     this.forestLod.update(
       trainS,
       elapsed,
-      biomeNow.snowCover,
+      liveSnow,
       atmosphereInfo.focusPos,
       atmosphereInfo.skyHorizon,
       atmosphereInfo.sunDir,
@@ -682,17 +739,26 @@ export class WorldStreamer {
     this.groundCover.update(
       trainS,
       elapsed,
-      biomeNow.snowCover,
+      liveSnow,
       biomeNow.autumnWeight,
       atmosphereInfo.focusPos
     )
 
     this.waterMesh.position.set(atmosphereInfo.focusPos.x, 0.0, atmosphereInfo.focusPos.z)
-    const sampleAhead = sampleBiomeAt(trainS + 340)
-    const sampleBehind = sampleBiomeAt(Math.max(0, trainS - 220))
-    const maxWater = Math.max(biomeNow.fjordWeight, sampleAhead.fjordWeight, sampleBehind.fjordWeight)
-    this.waterMesh.visible = maxWater > 0.01
-    this.uWaterActive.value = THREE.MathUtils.clamp(maxWater * 1.4, 0, 1)
+    const wLeft = sampleLandformWeights(trainS, -45)
+    const wAhead = sampleLandformWeights(trainS + 320, -45)
+    const wBehind = sampleLandformWeights(Math.max(0, trainS - 200), -45)
+    const maxCoastRiverMarsh = Math.max(
+      wLeft.coast + wLeft.riverForest + wLeft.marsh,
+      wAhead.coast + wAhead.riverForest + wAhead.marsh,
+      wBehind.coast + wBehind.riverForest + wBehind.marsh,
+      biomeNow.fjordWeight * 0.65
+    )
+    this.waterMesh.visible = maxCoastRiverMarsh > 0.06
+    this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
+    const marshShare =
+      wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
+    this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
 
     // Animate crossings, lighthouse beacons, and enforce < 240m shadow-caster culling on chunk structures
     const flashA = Math.sin(elapsed * 7.5) > 0
@@ -860,14 +926,16 @@ export class WorldStreamer {
         this.sleeperMesh.setMatrixAt(sleeperCount++, mat)
       }
 
-      // 2. Catenary Masts (omitted cleanly inside tunnels & steel truss bridges)
-      const isSteelBridge = midSmp.viaductFactor > 0.35 && midSmp.bridgeVariant === 'steel-truss'
+      // 2. Catenary Masts (omitted cleanly inside tunnels, steel truss & cable-stayed bridges)
+      const isClosedSpanBridge =
+        midSmp.viaductFactor > 0.35 &&
+        (midSmp.bridgeVariant === 'steel-truss' || midSmp.bridgeVariant === 'cable-stayed')
       const hasTunnel =
         this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
         midSmp.tunnelFactor > 0.32 ||
         this.spline.sampleLocal(sEnd - 10).tunnelFactor > 0.32
 
-      if (!hasTunnel && !isSteelBridge) {
+      if (!hasTunnel && !isClosedSpanBridge) {
         for (const ms of [sStart + 15, sStart + 45]) {
           if (mastCount >= MAX_MASTS) break
           const smp = this.spline.sampleLocal(ms)
@@ -1109,13 +1177,15 @@ export class WorldStreamer {
     const midSample = samples[Math.floor(longSteps / 2)]
 
     // 1. Corridor terrain & ballast are globally pooled in `pooledPropsGroup` (2 draw calls total!)
-    // 2. Trackbed bridges (Merged Masonry Stone-Arch Viaduct or Steel Warren Truss Bridge)
+    // 2. Trackbed bridges (Stone-Arch Viaduct, Steel Warren Truss Bridge, or Cable-Stayed Rail Bridge)
     const isBridge = midSample.viaductFactor > 0.35
     if (isBridge) {
       const bridge =
-        midSample.bridgeVariant === 'steel-truss'
-          ? buildSteelTrussBridge(samples, this.structureMats)
-          : this.buildViaductAssembly(samples)
+        midSample.bridgeVariant === 'cable-stayed'
+          ? buildCableStayedBridge(samples, this.structureMats)
+          : midSample.bridgeVariant === 'steel-truss'
+            ? buildSteelTrussBridge(samples, this.structureMats)
+            : this.buildViaductAssembly(samples)
       group.add(bridge)
     }
 
@@ -1141,9 +1211,38 @@ export class WorldStreamer {
       crossings.push(built.animated)
     }
 
-    // 7. Iconic Sculpted Blender Regional Biome Landmarks (Lighthouse, Boathouse, Chalets, Observatory)
+    // 7. Distance-to-Station Settlement Progression (`outskirts` 500..1100m, `approach` 180..500m)
+    //    + Regional Coastal Landmarks (Lighthouse, Boathouse)
+    const settlement = sampleSettlementDensity(midSample.s)
     const localS = ((midSample.s % STATION_SPACING_M) + STATION_SPACING_M) % STATION_SPACING_M
-    if (midSample.biomeId === 'fjord-coast') {
+    const landW = sampleLandformWeights(midSample.s, -45)
+
+    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
+      if (
+        settlement.zone === 'approach' &&
+        localS >= 2520 &&
+        localS <= 2780 &&
+        Math.abs(chunkIndex) % 3 === 0
+      ) {
+        const approachSide = landW.coast > 0.32 || landW.riverForest > 0.32 ? 1 : chunkIndex % 8 === 0 ? -1 : 1
+        const lateral = approachSide * (settlement.scale === 'city' ? 32 : 28)
+        const cluster = buildSettlementApproachCluster(
+          settlement.scale,
+          settlement.nearestStation.stationStyle,
+          midSample,
+          lateral,
+          this.structureMats,
+          this.assets,
+          Math.abs(chunkIndex)
+        )
+        group.add(cluster)
+      } else if (settlement.zone === 'outskirts' && Math.abs(chunkIndex) % 6 === 0) {
+        const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
+        group.add(fh.group)
+      }
+    }
+
+    if (landW.coast > 0.28 && settlement.zone === 'wilderness') {
       if (localS >= 900 && localS < 960) {
         const lm = buildBiomeLandmark('lighthouse', midSample, 52, this.structureMats, this.assets)
         group.add(lm.group)
@@ -1152,37 +1251,6 @@ export class WorldStreamer {
       if (localS >= 600 && localS < 660) {
         const bh = buildBiomeLandmark('boathouse', midSample, -42, this.structureMats, this.assets)
         group.add(bh.group)
-      }
-    } else if (midSample.biomeId === 'autumn-valley') {
-      if (localS >= 1020 && localS < 1080) {
-        const fh = buildBiomeLandmark('farmhouse', midSample, 44, this.structureMats, this.assets)
-        group.add(fh.group)
-      }
-    } else if (midSample.biomeId === 'lantern-towns') {
-      if (localS >= 1860 && localS < 1920) {
-        const hamlet = buildBiomeLandmark(
-          'lantern-hamlet',
-          midSample,
-          28,
-          this.structureMats,
-          this.assets
-        )
-        group.add(hamlet.group)
-      }
-      if (localS >= 1080 && localS < 1140) {
-        const hamlet = buildBiomeLandmark(
-          'lantern-hamlet',
-          midSample,
-          -34,
-          this.structureMats,
-          this.assets
-        )
-        group.add(hamlet.group)
-      }
-    } else if (midSample.biomeId === 'aurora-tundra') {
-      if (localS >= 940 && localS < 1000) {
-        const obs = buildBiomeLandmark('observatory', midSample, 56, this.structureMats, this.assets)
-        group.add(obs.group)
       }
     }
 
@@ -1211,14 +1279,17 @@ export class WorldStreamer {
     const vertCount = rows * cols
     const positions = new Float32Array(vertCount * 3)
     const uvs = new Float32Array(vertCount * 2)
-    const biomeData = new Float32Array(vertCount * 3)
+    const biomeData = new Float32Array(vertCount * 4)
+    const patchData = new Float32Array(vertCount * 4)
     const indices: number[] = []
 
     let pIdx = 0
     let uvIdx = 0
     let bIdx = 0
+    let paIdx = 0
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
+      const settleD = sampleSettlementDensity(smp.s).density
       for (let c = 0; c < cols; c++) {
         const lat = LATERAL_OFFSETS[c]
         const px = smp.pos.x + smp.flatRight.x * lat
@@ -1233,6 +1304,7 @@ export class WorldStreamer {
           smp.tunnelFactor,
           smp.frozenLake
         )
+        const lw = sampleLandformWeights(smp.s, lat)
         positions[pIdx++] = px
         positions[pIdx++] = py
         positions[pIdx++] = pz
@@ -1241,8 +1313,14 @@ export class WorldStreamer {
         uvs[uvIdx++] = smp.s * 0.24
 
         biomeData[bIdx++] = smp.snowCover
-        biomeData[bIdx++] = smp.fjordWeight
+        biomeData[bIdx++] = lw.coast
         biomeData[bIdx++] = smp.autumnWeight
+        biomeData[bIdx++] = lw.marsh
+
+        patchData[paIdx++] = lw.riverForest
+        patchData[paIdx++] = lw.steppe
+        patchData[paIdx++] = settleD
+        patchData[paIdx++] = lw.mountain
       }
     }
 
@@ -1259,7 +1337,8 @@ export class WorldStreamer {
     const geom = new THREE.BufferGeometry()
     geom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-    geom.setAttribute('aBiomeData', new THREE.BufferAttribute(biomeData, 3))
+    geom.setAttribute('aBiomeData', new THREE.BufferAttribute(biomeData, 4))
+    geom.setAttribute('aPatchData', new THREE.BufferAttribute(patchData, 4))
     geom.setIndex(indices)
     geom.computeVertexNormals()
 

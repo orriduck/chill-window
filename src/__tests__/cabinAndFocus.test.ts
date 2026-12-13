@@ -13,7 +13,7 @@ import {
 } from '../train/cabinProps'
 import { TrainConsist } from '../train/TrainConsist'
 import { RADIO_CHANNELS, Soundscape } from '../audio/Soundscape'
-import { BIOME_REGISTRY, STATION_SPACING_M } from '../world/BiomeRegistry'
+import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATION_SPACING_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { computeAtlasPoint } from '../ui/RouteAtlasModal'
 import {
   FOCUS_PRESET_MINUTES,
@@ -118,20 +118,19 @@ describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas
     s.dispose()
   })
 
-  it('places all 5 Route Atlas stations cleanly around the closed global loop', () => {
-    expect(BIOME_REGISTRY).toHaveLength(5)
-    const loopTotalM = BIOME_REGISTRY.length * STATION_SPACING_M
+  it('places all 12 Global Rail Atlas stations cleanly around the closed 36 km planetary loop', () => {
+    expect(GLOBAL_STATIONS).toHaveLength(12)
     const start = computeAtlasPoint(0)
-    const end = computeAtlasPoint(loopTotalM)
+    const end = computeAtlasPoint(GLOBAL_LOOP_LENGTH_M)
     expect(start.x).toBeCloseTo(end.x, 4)
     expect(start.y).toBeCloseTo(end.y, 4)
 
-    for (let i = 0; i < 5; i++) {
-      const p = computeAtlasPoint(i * STATION_SPACING_M)
+    for (let i = 0; i < 12; i++) {
+      const p = computeAtlasPoint(i * GLOBAL_STATION_SPACING_M)
       expect(p.x).toBeGreaterThan(20)
-      expect(p.x).toBeLessThan(300)
+      expect(p.x).toBeLessThan(320)
       expect(p.y).toBeGreaterThan(15)
-      expect(p.y).toBeLessThan(260)
+      expect(p.y).toBeLessThan(290)
     }
   })
 

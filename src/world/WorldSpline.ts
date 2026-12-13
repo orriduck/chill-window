@@ -6,6 +6,12 @@ import {
   type BiomeId,
   type BridgeVariant
 } from './BiomeRegistry'
+import {
+  GLOBAL_STATION_COUNT,
+  GLOBAL_STATIONS,
+  type LandformWeights
+} from './GlobalRailNetwork'
+import { sampleLandformWeights } from './TerrainPatchField'
 
 export const MIN_CURVE_RADIUS_M = 260
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
@@ -38,6 +44,7 @@ export interface SplineSample {
   elevation: number
   viaductFactor: number
   bridgeVariant: BridgeVariant
+  isMegaBridge: boolean
   tunnelFactor: number
   snowShedFactor: number
   stationFactor: number
@@ -47,6 +54,7 @@ export interface SplineSample {
   autumnWeight: number
   auroraBoost: number
   frozenLake: number
+  landformWeights: LandformWeights
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -69,8 +77,8 @@ export function computeViaductFactor(s: number): number {
   if (s < 0) return 0
   const segIdx = Math.floor(s / STATION_SPACING_M)
   const localS = s - segIdx * STATION_SPACING_M
-  const biome = BIOME_REGISTRY[segIdx % BIOME_REGISTRY.length]
-  const [vStart, vEnd] = biome.viaductRangeInSegment
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  const [vStart, vEnd] = st.viaductRangeInLeg
   const enter = smoothstep(vStart - 35, vStart + 25, localS)
   const exit = 1.0 - smoothstep(vEnd - 25, vEnd + 35, localS)
   return enter * exit
@@ -79,19 +87,27 @@ export function computeViaductFactor(s: number): number {
 export function computeBridgeVariant(s: number): BridgeVariant {
   if (s < 0) return 'stone-viaduct'
   const segIdx = Math.floor(s / STATION_SPACING_M)
-  return BIOME_REGISTRY[segIdx % BIOME_REGISTRY.length].bridgeVariant
+  return GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT].bridgeVariant
+}
+
+export function computeIsMegaBridge(s: number): boolean {
+  if (s < 0) return false
+  const segIdx = Math.floor(s / STATION_SPACING_M)
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  if (!st.isMegaBridgeLeg) return false
+  return computeViaductFactor(s) > 0.25
 }
 
 /**
- * Smooth [0..1] tunnel enclosure factor (strictly > 0.5 inside carved granite mountain tunnels).
+ * Smooth [0..1] tunnel enclosure factor (strictly > 0.5 inside carved granite mountain tunnels & subsea portals).
  */
 export function computeTunnelFactor(s: number): number {
   if (s < 0) return 0
   const segIdx = Math.floor(s / STATION_SPACING_M)
   const localS = s - segIdx * STATION_SPACING_M
-  const biome = BIOME_REGISTRY[segIdx % BIOME_REGISTRY.length]
-  if (!biome.tunnelRangeInSegment) return 0
-  const [tStart, tEnd] = biome.tunnelRangeInSegment
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  if (!st.tunnelRangeInLeg) return 0
+  const [tStart, tEnd] = st.tunnelRangeInLeg
   const enter = smoothstep(tStart - 16, tStart + 10, localS)
   const exit = 1.0 - smoothstep(tEnd - 10, tEnd + 16, localS)
   return enter * exit
@@ -104,9 +120,9 @@ export function computeSnowShedFactor(s: number): number {
   if (s < 0) return 0
   const segIdx = Math.floor(s / STATION_SPACING_M)
   const localS = s - segIdx * STATION_SPACING_M
-  const biome = BIOME_REGISTRY[segIdx % BIOME_REGISTRY.length]
-  if (!biome.snowShedRangeInSegment) return 0
-  const [sStart, sEnd] = biome.snowShedRangeInSegment
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  if (!st.snowShedRangeInLeg) return 0
+  const [sStart, sEnd] = st.snowShedRangeInLeg
   const enter = smoothstep(sStart - 12, sStart + 8, localS)
   const exit = 1.0 - smoothstep(sEnd - 8, sEnd + 12, localS)
   return enter * exit
@@ -117,14 +133,15 @@ export function computeSnowShedFactor(s: number): number {
  */
 export function getSegmentLevelCrossingS(segIdx: number): number | null {
   if (segIdx < 0) return null
-  const biome = BIOME_REGISTRY[segIdx % BIOME_REGISTRY.length]
-  if (biome.levelCrossingLocalS === null) return null
-  return segIdx * STATION_SPACING_M + biome.levelCrossingLocalS
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  if (st.levelCrossingLocalS === null) return null
+  return segIdx * STATION_SPACING_M + st.levelCrossingLocalS
 }
 
 export function evaluateCurvature(s: number): number {
   const stationGate = 1.0 - computeStationFactor(s)
   const tunnelGate = 1.0 - computeTunnelFactor(s) * 0.72
+  const megaBridgeGate = computeIsMegaBridge(s) ? 0.25 : 1.0
   const startGate = smoothstep(-40, 120, s)
 
   const raw =
@@ -133,7 +150,7 @@ export function evaluateCurvature(s: number): number {
     Math.sin(s * 0.00385 - 0.4) * 0.00055
 
   const clamped = Math.max(-MAX_CURVATURE * 0.92, Math.min(MAX_CURVATURE * 0.92, raw))
-  return clamped * stationGate * tunnelGate * startGate
+  return clamped * stationGate * tunnelGate * megaBridgeGate * startGate
 }
 
 export function evaluateElevation(s: number): number {
@@ -148,12 +165,13 @@ export function evaluateElevation(s: number): number {
   const tunnelFactor = computeTunnelFactor(safeS)
 
   const undulation =
-    (Math.sin(safeS * 0.0032) * 4.0 + Math.cos(safeS * 0.0017 + 0.8) * 2.6) *
+    (Math.sin(safeS * 0.0032) * 3.8 + Math.cos(safeS * 0.0017 + 0.8) * 2.4) *
     (1 - stationFactor) *
-    (1 - viaductFactor * 0.65) *
+    (1 - viaductFactor * 0.68) *
     (1 - tunnelFactor * 0.8)
 
-  const viaductLift = viaductFactor * (biome.fjordWeight > 0.45 ? 4.4 : 3.2)
+  const isMega = computeIsMegaBridge(safeS)
+  const viaductLift = viaductFactor * (isMega ? 6.8 : biome.fjordWeight > 0.45 ? 4.4 : 3.2)
   return baseElev + undulation + viaductLift
 }
 
@@ -168,7 +186,7 @@ export class WorldSpline {
     const root: Knot = { s: 0, x: 0, y: startElev, z: 0, theta: 0 }
     this.positiveKnots.push(root)
     this.negativeKnots.push(root)
-    this.ensureCoverage(-600, 3200)
+    this.ensureCoverage(-600, 3600)
   }
 
   public ensureCoverage(minS: number, maxS: number): void {
@@ -269,9 +287,11 @@ export class WorldSpline {
     const biome = sampleBiomeAt(s)
     const viaductFactor = computeViaductFactor(s)
     const bridgeVariant = computeBridgeVariant(s)
+    const isMegaBridge = computeIsMegaBridge(s)
     const tunnelFactor = computeTunnelFactor(s)
     const snowShedFactor = computeSnowShedFactor(s)
     const stationFactor = computeStationFactor(s)
+    const landformWeights = sampleLandformWeights(s, 0)
 
     return {
       s,
@@ -289,6 +309,7 @@ export class WorldSpline {
       elevation: worldPos.y,
       viaductFactor,
       bridgeVariant,
+      isMegaBridge,
       tunnelFactor,
       snowShedFactor,
       stationFactor,
@@ -297,14 +318,17 @@ export class WorldSpline {
       fjordWeight: biome.fjordWeight,
       autumnWeight: biome.autumnWeight,
       auroraBoost: biome.auroraBoost,
-      frozenLake: biome.frozenLake
+      frozenLake: biome.frozenLake,
+      landformWeights
     }
   }
 }
 
 /**
- * Craggy, domain-warped organic corridor terrain heightfield shared identically by
- * terrain chunks, trees, rocks, viaduct piers, tunnels, crossings & station villages.
+ * Multi-patch organic corridor terrain heightfield blending all 6 natural landforms
+ * (`woodland`, `mountain`, `marsh`, `riverForest`, `steppe`, `coast`) continuously along AND
+ * across both flanks of the track, shared identically by terrain chunks, forests, ground cover,
+ * rocks, viaducts, tunnels, crossings & stations!
  */
 export function sampleCorridorTerrainHeight(
   s: number,
@@ -317,6 +341,7 @@ export function sampleCorridorTerrainHeight(
   frozenLake = 0
 ): number {
   const absLat = Math.abs(lateralM)
+  const w = sampleLandformWeights(s, lateralM)
 
   // Domain-warped craggy multi-octave ridges (eliminates smooth clay hills!)
   const warpS = s + Math.sin(lateralM * 0.022) * 18.0
@@ -326,29 +351,73 @@ export function sampleCorridorTerrainHeight(
   const n3 = Math.cos(warpS * 0.056 + warpL * 0.044) * 0.28
   const crag = 1.0 - Math.abs(Math.sin(warpS * 0.018 + warpL * 0.026))
   const ridge = Math.abs(n1) * 0.52 + crag * crag * 0.34 + (n2 * 0.5 + 0.5) * 0.14
+  const rollMask = smoothstep(8, 36, absLat)
+  const fineRoll = (n1 * 7.4 + n2 * 4.4 + n3 * 2.1) * rollMask
 
-  const alpineRise = Math.pow(Math.max(0, (absLat - 11) / 245), 1.38) * (66 + ridge * 84)
-  const alpineRoll = (n1 * 8.2 + n2 * 5.2 + n3 * 2.4) * smoothstep(8, 36, absLat)
-  const alpineY = trackElev - 0.45 + alpineRise + alpineRoll
+  // 1. Woodland (林地): lush rolling forested ridges & valleys
+  const woodlandRise = Math.pow(Math.max(0, (absLat - 12) / 245), 1.32) * (46 + ridge * 54)
+  const woodlandY = trackElev - 0.45 + woodlandRise + fineRoll * 0.85
 
-  // Fjord / Lake / River basin on left side (-lateralM) with craggy coastal headlands on right (+lateralM)
+  // 2. Alpine Mountain (山地): dramatic craggy stratified peaks
+  const mountainRise = Math.pow(Math.max(0, (absLat - 10) / 242), 1.40) * (76 + ridge * 92)
+  const mountainY = trackElev - 0.45 + mountainRise + fineRoll * 1.15
+
+  // 3. Wetland Marsh (沼泽): flat water-table basin (y ~ +0.15m) with dark standing bog pools dipping below y=0!
+  const bogPocket =
+    Math.sin(warpS * 0.032 + warpL * 0.038) * Math.cos(warpS * 0.019 - warpL * 0.027)
+  const marshDrop = smoothstep(9, 34, absLat)
+  const marshDistantRim = Math.pow(Math.max(0, (absLat - 165) / 135), 1.35) * (14 + ridge * 18)
+  const marshTableY = 0.18 + bogPocket * 0.72 + n3 * 0.35 + marshDistantRim
+  const marshY = (trackElev - 0.45) * (1.0 - marshDrop) + marshTableY * marshDrop
+
+  // 4. Riparian River-Forest (河林): winding valley river channel dipping to -3.2m flanked by lush wet banks!
+  const riverCenter = -52 + Math.sin(s * 0.0046) * 24 + Math.cos(s * 0.0021) * 10
+  const distToRiver = Math.abs(lateralM - riverCenter)
+  const riverChannelMask = 1.0 - smoothstep(14, 42, distToRiver)
+  const riverBankMask = 1.0 - smoothstep(34, 88, distToRiver)
+  const riverDrop = smoothstep(9, 30, absLat)
+  const riverOuterSlope = Math.pow(Math.max(0, (absLat - 55) / 225), 1.30) * (36 + ridge * 44)
+  const riverFloorY =
+    riverChannelMask * -3.4 +
+    (1.0 - riverChannelMask) * (1.15 + n2 * 1.1 + (1.0 - riverBankMask) * riverOuterSlope)
+  const riverForestY =
+    lateralM < 12
+      ? (trackElev - 0.45) * (1.0 - riverDrop) + riverFloorY * riverDrop
+      : trackElev - 0.45 + Math.pow(Math.max(0, (absLat - 12) / 245), 1.30) * (34 + ridge * 42) + fineRoll * 0.72
+
+  // 5. Open Steppe (草原): broad wind-rippled low sweeping hills & expansive sky vistas
+  const steppeRise = Math.pow(Math.max(0, (absLat - 15) / 252), 1.24) * (22 + ridge * 26)
+  const steppeY = trackElev - 0.45 + steppeRise + (n1 * 5.0 + n2 * 2.2) * rollMask
+
+  // 6. Coastal Strait / Fjord (海岸): open sea basin on -lateralM side, coastal cliffs on +lateralM side
   const waterSide = lateralM < 0 ? 1.0 : 0.0
-  const shoreDrop = smoothstep(8, 40, absLat) * (trackElev + 11.2)
-  const farFjordIsland = smoothstep(155, 250, absLat) * (28 + ridge * 52)
-  const waterSideY =
+  const shoreDrop = smoothstep(8, 38, absLat) * (trackElev + 11.2)
+  const farCoastIsland = smoothstep(160, 252, absLat) * (26 + ridge * 48)
+  const coastWaterY =
     frozenLake > 0.5
-      ? trackElev - 0.45 - smoothstep(10, 38, absLat) * (trackElev + 1.6) + farFjordIsland * 0.65 + n2 * 1.4
-      : trackElev - 0.45 - shoreDrop + farFjordIsland + n2 * 2.4
-  const cliffRise = Math.pow(Math.max(0, (absLat - 13) / 242), 1.34) * (58 + ridge * 74)
-  const cliffSideY = trackElev - 0.45 + cliffRise + (n1 * 5.8 + n3 * 2.6) * smoothstep(9, 38, absLat)
-  const fjordY = waterSide > 0.5 ? waterSideY : cliffSideY
+      ? trackElev - 0.45 - smoothstep(10, 36, absLat) * (trackElev + 1.6) + farCoastIsland * 0.6 + n2 * 1.3
+      : trackElev - 0.45 - shoreDrop + farCoastIsland + n2 * 2.2
+  const coastCliffY =
+    trackElev -
+    0.45 +
+    Math.pow(Math.max(0, (absLat - 13) / 242), 1.34) * (54 + ridge * 68) +
+    (n1 * 5.4 + n3 * 2.4) * rollMask
+  const coastY = waterSide > 0.5 ? coastWaterY : coastCliffY
 
-  let naturalY = alpineY * (1 - fjordWeight) + fjordY * fjordWeight
+  // C1-smooth weighted blend of all 6 natural landforms!
+  let naturalY =
+    woodlandY * w.woodland +
+    mountainY * w.mountain +
+    marshY * w.marsh +
+    riverForestY * w.riverForest +
+    steppeY * w.steppe +
+    coastY * w.coast
 
-  // Gorge / River channel carved beneath stone viaducts & steel truss bridges
+  // Gorge / Strait channel carved cleanly beneath stone viaducts, steel truss bridges & sci-fi mega-bridges
   if (viaductFactor > 0.001) {
-    const gorgeDepth = fjordWeight > 0.35 ? trackElev + 10.0 : 17.5
-    const gorgeMask = 1.0 - smoothstep(24, 110, absLat)
+    const waterPresence = Math.max(fjordWeight, w.coast + w.riverForest + w.marsh)
+    const gorgeDepth = waterPresence > 0.25 ? trackElev + 10.5 : 17.5
+    const gorgeMask = 1.0 - smoothstep(28, 128, absLat)
     naturalY -= gorgeDepth * viaductFactor * gorgeMask
   }
 
@@ -356,19 +425,32 @@ export function sampleCorridorTerrainHeight(
   const roadbedFlat = (1.0 - smoothstep(6.2, 16.5, absLat)) * (1.0 - viaductFactor) * (1.0 - tunnelFactor)
   const trackCrownY = trackElev - 0.22
 
-  // Mountain massif hood rising right OVER carved mountain tunnels!
+  // Mountain massif hood rising right OVER carved mountain tunnels & subsea portals!
   if (tunnelFactor > 0.001) {
     const tunnelMassif = (34 + ridge * 26) * tunnelFactor * (1.0 - smoothstep(42, 145, absLat) * 0.35)
     naturalY = Math.max(naturalY, trackElev + 8.5 + tunnelMassif)
   }
 
-  // Station village terrace on the +right platform/village side (+2m..+72m)
+  // Gentle approach settlement shelf (180..480m from station) so approaching village/town/city blocks sit grounded!
+  const distSt = distanceToNearestStation(s)
+  if (distSt < 480 && stationFactor < 0.99) {
+    const approachBlend = (1.0 - smoothstep(180, 480, distSt)) * 0.45
+    const shelfMask =
+      lateralM >= 14 && lateralM <= 76
+        ? smoothstep(12, 22, lateralM) * (1.0 - smoothstep(56, 82, lateralM))
+        : 0
+    const approachTargetY = trackElev - 0.25 + smoothstep(18, 66, lateralM) * 4.2
+    const b = approachBlend * shelfMask * (1.0 - viaductFactor)
+    naturalY = naturalY * (1.0 - b) + approachTargetY * b
+  }
+
+  // Station core terrace on the +right platform/village side (+2m..+76m, zero cliff clipping!)
   if (stationFactor > 0.001) {
     const villageMask =
-      lateralM >= -16 && lateralM <= 76
-        ? (1.0 - smoothstep(-16, -24, lateralM)) * (1.0 - smoothstep(54, 84, lateralM))
+      lateralM >= -16 && lateralM <= 78
+        ? (1.0 - smoothstep(-16, -24, lateralM)) * (1.0 - smoothstep(56, 86, lateralM))
         : 0
-    const villageStep = lateralM > 22 ? smoothstep(22, 64, lateralM) * 4.8 : 0
+    const villageStep = lateralM > 22 ? smoothstep(22, 64, lateralM) * 4.6 : 0
     const stationGradeY = trackElev - 0.22 + villageStep
     const blendStation = stationFactor * villageMask
     naturalY = naturalY * (1 - blendStation) + stationGradeY * blendStation
@@ -422,3 +504,6 @@ export function sampleTerrainMeshSurfaceHeight(
   const yb = sampleCorridorTerrainHeight(s, b, trackElev, viaductFactor, stationFactor, fjordWeight, tunnelFactor, frozenLake)
   return ya + (yb - ya) * t
 }
+
+// Re-export BIOME_REGISTRY reference check cleanly
+export { BIOME_REGISTRY }

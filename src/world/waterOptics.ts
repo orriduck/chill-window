@@ -25,6 +25,7 @@ export interface WaterOpticsUniforms {
   uDaylight: THREE.UniformNode<'float', number>
   uFrozenLake: THREE.UniformNode<'float', number>
   uAuroraVisibility: THREE.UniformNode<'float', number>
+  uMarshWater: THREE.UniformNode<'float', number>
 }
 
 /**
@@ -71,8 +72,9 @@ export function createCinematicWaterMaterial(
   // Distance-aware micro-ripple attenuation prevents far-field aliasing while keeping crisp sparkles!
   const detailFade = float(1.0).sub(smoothstep(float(120.0), float(750.0), camDist)).mul(0.75).add(0.25)
 
-  const swellAmp = mix(float(0.22), float(0.025), u.uFrozenLake)
-  const capAmp = float(0.14).mul(liquidMask).mul(detailFade)
+  const calmFactor = float(1.0).sub(u.uMarshWater.mul(0.58))
+  const swellAmp = mix(float(0.22), float(0.025), u.uFrozenLake).mul(calmFactor)
+  const capAmp = float(0.14).mul(liquidMask).mul(detailFade).mul(calmFactor)
 
   const nx = swA
     .sub(0.5)
@@ -121,12 +123,18 @@ export function createCinematicWaterMaterial(
     mix(deepVol.b, shallowBed.b, transB)
   ).mul(mix(float(0.24), float(1.06), u.uDaylight))
 
-  // Subtle shoreline / wave-crest white foam glints on open fjord water
+  // Subtle shoreline / wave-crest white foam glints on open fjord water (suppressed in calm peat marshes)
   const crestFoam = smoothstep(float(0.70), float(0.88), capA.mul(0.55).add(swB.mul(0.45)))
     .mul(liquidMask)
+    .mul(float(1.0).sub(u.uMarshWater.mul(0.92)))
     .mul(detailFade)
     .mul(0.16)
   const fjordWithFoam = mix(fjordBody, mix(color('#d8e6f0'), u.uSkyHorizon, float(0.4)), crestFoam)
+
+  // Standing wetland peat-marsh bog water: deep reflective tannin-amber / olive-charcoal dark mirror pools!
+  const marshBogTint = mix(color('#131914'), color('#2c2a1b'), swA.mul(0.65).add(capB.mul(0.35)))
+    .mul(mix(float(0.26), float(0.95), u.uDaylight))
+  const liquidBody = mix(fjordWithFoam, marshBogTint, u.uMarshWater.mul(0.88))
 
   // Frozen Arctic Mirror Lake glacial ice sheet: dark sapphire-ice + crystalline pressure cracks + wind-dusted snow shelf!
   const iceCrack = tslRidgedFbm2(wPos.xz.mul(0.052))
@@ -137,7 +145,7 @@ export function createCinematicWaterMaterial(
   const frozenIce = mix(frozenBase, color('#d4e3f2'), snowDriftMask)
     .mul(mix(float(0.36), float(1.02), u.uDaylight))
 
-  const waterBody = mix(fjordWithFoam, frozenIce, u.uFrozenLake)
+  const waterBody = mix(liquidBody, frozenIce, u.uFrozenLake)
 
   // 4. Analytical Sky, Golden-Hour Cloud Band & Shimmering Northern Aurora Reflections!
   const reflDir = reflect(viewDir.negate(), waterNormal).normalize()

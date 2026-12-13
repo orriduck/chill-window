@@ -1,4 +1,5 @@
 import type { CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
+import { formatUtcOffset } from '../world/GlobalRailNetwork'
 
 export function formatClock12(hourFloat: number): string {
   const norm = ((hourFloat % 24) + 24) % 24
@@ -14,6 +15,28 @@ export function formatWeatherLabel(weather: WeatherPreset): string {
   if (weather === 'rain') return 'RAIN'
   if (weather === 'mist') return 'MIST'
   return 'CLEAR'
+}
+
+export function formatTemperatureC(tempC: number): string {
+  const rounded = Math.round(tempC)
+  return `${rounded}°C`
+}
+
+export function formatSolarWeatherReadout(
+  hourFloat: number,
+  utcOffsetHours: number,
+  weather: WeatherPreset,
+  tempC: number
+): string {
+  return `${formatClock12(hourFloat)} ${formatUtcOffset(utcOffsetHours)} · ${formatWeatherLabel(weather)} ${formatTemperatureC(tempC)}`
+}
+
+export function formatEtaShort(etaSec: number): string {
+  const safe = Math.max(0, Math.round(etaSec))
+  if (safe < 60) return `${safe}S`
+  const mins = Math.floor(safe / 60)
+  const secs = safe % 60
+  return secs > 0 && mins < 5 ? `${mins}M ${secs}S` : `${mins} MIN`
 }
 
 export function formatStationStatus(params: {

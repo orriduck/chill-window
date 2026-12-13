@@ -3,11 +3,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 import { computeTrainSoundMix } from '../audio/Soundscape'
-import { formatClock12, formatStationStatus } from '../ui/nordicFormat'
+import { formatClock12, formatSolarWeatherReadout, formatStationStatus } from '../ui/nordicFormat'
 
 const ROOT = resolve(process.cwd())
 
-describe('Nordic Editorial UI & Audio hygiene invariants', () => {
+describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () => {
   it('contains zero Google Fonts CDN references in index.html or CSS', () => {
     const files = [
       'index.html',
@@ -39,6 +39,41 @@ describe('Nordic Editorial UI & Audio hygiene invariants', () => {
     }
   })
 
+  it('strictly enforces ZERO manual biome, station-jump, time, or weather switch controls in the UI', () => {
+    const uiFiles = [
+      'src/ui/App.tsx',
+      'src/ui/NordicDrawers.tsx',
+      'src/ui/RouteAtlasModal.tsx'
+    ]
+    const forbiddenUiPatterns = [
+      /\bjumpToBiome\b/,
+      /\bjumpToStation\b/,
+      /\bapproachNextStation\b/,
+      /\bsetTimeOfDay\b/,
+      /\bsetWeather\b/,
+      /\bsetAutoTimeCycle\b/,
+      /aria-label="Time of Day"/,
+      />Approach Next Stop</,
+      />Cruise</,
+      /onClick=\{\(\)\s*=>\s*setWeather/,
+      /onClick=\{\(\)\s*=>\s*setTimeOfDay/
+    ]
+
+    for (const rel of uiFiles) {
+      const content = readFileSync(resolve(ROOT, rel), 'utf8')
+      for (const pat of forbiddenUiPatterns) {
+        expect(content, `${rel} must not contain manual switch pattern ${pat}`).not.toMatch(pat)
+      }
+    }
+
+    // RouteAtlasModal must be 100% read-only (zero station click handlers!)
+    const atlasSrc = readFileSync(resolve(ROOT, 'src/ui/RouteAtlasModal.tsx'), 'utf8')
+    expect(atlasSrc).not.toMatch(/atlas-row-actions/)
+    // Only the backdrop dismiss and close button have onClick in RouteAtlasModal
+    const onClickCount = (atlasSrc.match(/onClick=/g) ?? []).length
+    expect(onClickCount).toBe(2)
+  })
+
   it('muffles cabin interior audio while opening exterior/platform views to crisp air', () => {
     const interior = computeTrainSoundMix({
       speedRatio: 0.7,
@@ -64,14 +99,15 @@ describe('Nordic Editorial UI & Audio hygiene invariants', () => {
     expect(inTunnel.rollingGain).toBeGreaterThan(interior.rollingGain)
     expect(inTunnel.cabinCutoffHz).toBeLessThan(interior.cabinCutoffHz)
     expect(formatClock12(16.67)).toBe('4:40 PM')
+    expect(formatSolarWeatherReadout(16.7, 1, 'snow', -3)).toBe('4:42 PM UTC+1 · SNOW -3°C')
     expect(
       formatStationStatus({
         phase: 'dwelling',
         hold: false,
         dwellRemainingSec: 24,
-        nextStationName: 'Nordlys Glacier',
+        nextStationName: 'Zurich Alpenbahnhof',
         nextStationDistanceM: 0,
-        currentStationName: 'Nordlys Glacier'
+        currentStationName: 'Zurich Alpenbahnhof'
       }).detail
     ).toBe('DWELLING · 0:24')
   })

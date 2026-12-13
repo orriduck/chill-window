@@ -3,7 +3,11 @@ import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover, TimeLightPopover } from './NordicDrawers'
 import { RouteAtlasModal } from './RouteAtlasModal'
 import { formatFocusCountdown } from '../systems/focusJourney'
-import { formatClock12, formatStationStatus, formatWeatherLabel } from './nordicFormat'
+import {
+  formatEtaShort,
+  formatSolarWeatherReadout,
+  formatStationStatus
+} from './nordicFormat'
 
 const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
   { id: 'window', label: 'Window' },
@@ -17,15 +21,18 @@ export const App: React.FC = () => {
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
+  const temperatureC = useTrainStore((s) => s.temperatureC)
   const speedKmh = useTrainStore((s) => s.speedKmh)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const dwellRemainingSec = useTrainStore((s) => s.dwellRemainingSec)
   const currentBiomeName = useTrainStore((s) => s.currentBiomeName)
-  const currentRegionSubtitle = useTrainStore((s) => s.currentRegionSubtitle)
+  const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
+  const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const audioMuted = useTrainStore((s) => s.audioMuted)
   const focusJourney = useTrainStore((s) => s.focusJourney)
@@ -48,7 +55,7 @@ export const App: React.FC = () => {
   if (!ready) {
     return (
       <div className="loading-screen" role="status" aria-live="polite">
-        <div className="loading-sub">Nordic Scenic Railway</div>
+        <div className="loading-sub">Global Scenic Railway</div>
         <h1 className="loading-title">Chill Window</h1>
         <div className="loading-progress">{loadingStatus}</div>
       </div>
@@ -68,7 +75,7 @@ export const App: React.FC = () => {
   const placeTitle =
     stationPhase === 'dwelling' && currentStationName
       ? currentStationName
-      : currentRegionSubtitle
+      : activeLandformLabel
 
   return (
     <div className="hud-shell">
@@ -92,9 +99,9 @@ export const App: React.FC = () => {
             aria-expanded={activeDrawer === 'time'}
           >
             <span className="time-trigger-clock">
-              {formatClock12(timeOfDay)} · {formatWeatherLabel(weather)}
+              {formatSolarWeatherReadout(timeOfDay, timezoneOffsetHours, weather, temperatureC)}
             </span>
-            <span className="time-trigger-meta">Atmosphere</span>
+            <span className="time-trigger-meta">Display Clarity</span>
           </button>
 
           {activeDrawer === 'time' && (
@@ -103,7 +110,7 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Row: Speed | View Switcher + Station Action | Route / Sound / Menu */}
+      {/* Bottom Row: Speed | View Switcher + Dwelling Action | Route / Sound / Menu */}
       <div className="hud-bottom">
         <div className="speed-cluster">
           <div className="station-whisper">
@@ -141,12 +148,9 @@ export const App: React.FC = () => {
                 </button>
               </>
             ) : (
-              <button
-                className="editorial-btn subtle"
-                onClick={() => actions.approachNextStation?.()}
-              >
-                Next Stop
-              </button>
+              <span className="eta-whisper" aria-live="off">
+                Next Stop · {formatEtaShort(nextStationEtaSec)}
+              </span>
             )}
           </div>
 

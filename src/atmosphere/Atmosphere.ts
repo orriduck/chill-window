@@ -777,14 +777,18 @@ export class Atmosphere {
     weather: WeatherPreset,
     focusPos: THREE.Vector3,
     snowLineWeight = 0.85,
-    auroraBoost = 0.45
+    auroraBoost = 0.45,
+    latDeg = 46.8,
+    marshHumidity = 0.0,
+    weatherMix?: { clear: number; mist: number; rain: number; snow: number },
+    wetnessOverride?: number
   ): void {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
     this.skyMesh.position.copy(focusPos)
     this.distantVista.update(focusPos)
 
-    const profile = computeAtmosphereLightingProfile({ timeOfDay, weather })
+    const profile = computeAtmosphereLightingProfile({ timeOfDay, weather, latDeg, marshHumidity })
     const { sunElev, sunAzimuth, daylightFactor, goldenFactor, nightFactor } = profile
 
     this.sunDirection.set(sunAzimuth * 0.85, Math.max(-0.45, sunElev), 0.48).normalize()
@@ -814,58 +818,57 @@ export class Atmosphere {
     const warmingUp = !this.hasWarmedPrecip && elapsed === 0
     if (elapsed > 0) this.hasWarmedPrecip = true
 
-    if (weather === 'snow') {
+    const snowMixW = weatherMix ? weatherMix.snow : weather === 'snow' ? 1 : 0
+    const rainMixW = weatherMix ? weatherMix.rain : weather === 'rain' ? 1 : 0
+    const mistMixW = weatherMix ? weatherMix.mist : weather === 'mist' ? 1 : 0
+
+    if (snowMixW > 0.01) {
       const snowZenith = this.cTmpWeather
         .set('#839cb4')
         .multiplyScalar(THREE.MathUtils.lerp(0.24, 0.92, daylightFactor))
-      zenith.lerp(snowZenith, 0.34)
+      zenith.lerp(snowZenith, 0.34 * snowMixW)
       const snowHorizon = this.cTmpWeather
         .set('#c8d8e6')
         .multiplyScalar(THREE.MathUtils.lerp(0.24, 0.95, daylightFactor))
-      horizon.lerp(snowHorizon, 0.36)
-      this.wetness = THREE.MathUtils.lerp(this.wetness, 0.18, 0.04)
-      this.snowMesh.visible = true
-      this.rainMesh.visible = warmingUp
-      this.uSnowOpacity.value = 0.64
-      this.uRainOpacity.value = 0
-      this.uPrecipCenter.value.copy(focusPos)
-    } else if (weather === 'mist') {
+      horizon.lerp(snowHorizon, 0.36 * snowMixW)
+    }
+    if (mistMixW > 0.01) {
       const mistZenith = this.cTmpWeather
         .set('#8ca2b2')
         .multiplyScalar(THREE.MathUtils.lerp(0.26, 0.92, daylightFactor))
-      zenith.lerp(mistZenith, 0.70)
+      zenith.lerp(mistZenith, 0.70 * mistMixW)
       const mistHorizon = this.cTmpWeather
         .set('#bccad4')
         .multiplyScalar(THREE.MathUtils.lerp(0.24, 0.90, daylightFactor))
-      horizon.lerp(mistHorizon, 0.74)
+      horizon.lerp(mistHorizon, 0.74 * mistMixW)
       const mistValley = this.cTmpWeather
         .set('#93a9b8')
         .multiplyScalar(THREE.MathUtils.lerp(0.22, 0.88, daylightFactor))
-      valleyTint.lerp(mistValley, 0.72)
-      this.wetness = THREE.MathUtils.lerp(this.wetness, 0.36, 0.05)
-      this.rainMesh.visible = warmingUp
-      this.snowMesh.visible = warmingUp
-      this.uRainOpacity.value = 0
-      this.uSnowOpacity.value = 0
-    } else if (weather === 'rain') {
+      valleyTint.lerp(mistValley, 0.72 * mistMixW)
+    }
+    if (rainMixW > 0.01) {
       const stormCol = this.cTmpWeather
         .set('#637587')
         .multiplyScalar(THREE.MathUtils.lerp(0.22, 0.82, daylightFactor))
-      zenith.lerp(stormCol, 0.80)
-      horizon.lerp(stormCol, 0.80)
-      valleyTint.lerp(stormCol, 0.76)
-      this.wetness = THREE.MathUtils.lerp(this.wetness, 0.88, 0.05)
-      this.rainMesh.visible = true
-      this.snowMesh.visible = warmingUp
-      this.uRainOpacity.value = 0.24
-      this.uSnowOpacity.value = 0
-      this.uPrecipCenter.value.copy(focusPos)
+      zenith.lerp(stormCol, 0.80 * rainMixW)
+      horizon.lerp(stormCol, 0.80 * rainMixW)
+      valleyTint.lerp(stormCol, 0.76 * rainMixW)
+    }
+
+    if (typeof wetnessOverride === 'number') {
+      this.wetness = wetnessOverride
     } else {
-      this.wetness = THREE.MathUtils.lerp(this.wetness, 0.05, 0.03)
-      this.rainMesh.visible = warmingUp
-      this.snowMesh.visible = warmingUp
-      this.uRainOpacity.value = 0
-      this.uSnowOpacity.value = 0
+      const targetWet =
+        rainMixW * 0.88 + mistMixW * 0.38 + snowMixW * 0.18 + (1 - Math.min(1, rainMixW + mistMixW + snowMixW)) * 0.05
+      this.wetness = THREE.MathUtils.lerp(this.wetness, targetWet, 0.06)
+    }
+
+    this.snowMesh.visible = snowMixW > 0.02 || warmingUp
+    this.rainMesh.visible = rainMixW > 0.02 || warmingUp
+    this.uSnowOpacity.value = 0.64 * snowMixW
+    this.uRainOpacity.value = 0.26 * rainMixW
+    if (snowMixW > 0.02 || rainMixW > 0.02) {
+      this.uPrecipCenter.value.copy(focusPos)
     }
 
     this.uZenithColor.value.copy(zenith)
@@ -873,10 +876,12 @@ export class Atmosphere {
     this.skyZenithColor.copy(zenith)
     this.skyHorizonColor.copy(horizon)
 
-    const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.22
+    const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.24
     this.uStarVisibility.value = nightFactor * clearNightBoost
-    const auroraBase = Math.max(0, (nightFactor - 0.18) / 0.82)
-    this.auroraVisibility = auroraBase * clearNightBoost * (0.65 + auroraBoost * 1.15)
+    const auroraBase = Math.max(0, (nightFactor - 0.16) / 0.84)
+    // High-latitude (|lat| >= 52°) aurora brilliance boost!
+    const highLatLift = Math.abs(latDeg) >= 52 ? 1.0 + Math.min(0.65, (Math.abs(latDeg) - 52) * 0.048) : 0.32
+    this.auroraVisibility = auroraBase * clearNightBoost * (0.45 + auroraBoost * 1.25) * highLatLift
     this.uAuroraVisibility.value = this.auroraVisibility
 
     // Cloud tint & coverage
@@ -886,7 +891,10 @@ export class Atmosphere {
       .lerp(this.cCloudNight, nightFactor)
     this.uCloudColor.value.copy(cloudCol)
     this.uCloudCoverage.value =
-      weather === 'clear' ? 0.38 : weather === 'snow' ? 0.58 : weather === 'mist' ? 0.76 : 0.84
+      0.38 * (weatherMix?.clear ?? (weather === 'clear' ? 1 : 0)) +
+      0.58 * snowMixW +
+      0.76 * mistMixW +
+      0.84 * rainMixW
 
     // Sun/Moon directional light
     const isNightLight = nightFactor > 0.65
@@ -910,10 +918,13 @@ export class Atmosphere {
     this.sunLight.color.copy(sunDisc)
     this.sunLight.intensity = profile.sunIntensity
 
-    // Hemisphere fill
-    this.cTmpHemiSky.copy(zenith).lerp(horizon, 0.55)
-    this.cTmpHemiGround.set('#46535e').lerp(this.cTmpHemiSky, 0.22)
-    this.hemiLight.color.copy(this.cTmpHemiSky)
+    // Sculptural Cool-Indigo Hemisphere Shadow Fill (#263d5c day / #16243a twilight / #0e192d night)
+    const coolShadowSky = this.cTmpHemiSky
+      .set('#263d5c')
+      .lerp(zenith, 0.38)
+      .lerp(this.cTmpWeather.set('#16243a'), goldenFactor * 0.55 + nightFactor * 0.72)
+    this.cTmpHemiGround.set('#2b3642').lerp(coolShadowSky, 0.25)
+    this.hemiLight.color.copy(coolShadowSky)
     this.hemiLight.groundColor.copy(this.cTmpHemiGround)
     this.hemiLight.intensity = profile.hemiIntensity
 

@@ -1,19 +1,32 @@
 import React from 'react'
 import { useTrainStore } from '../store/trainStore'
-import { BIOME_REGISTRY, STATION_SPACING_M } from '../world/BiomeRegistry'
-
-const LOOP_TOTAL_M = BIOME_REGISTRY.length * STATION_SPACING_M
+import {
+  GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_STATION_SPACING_M,
+  GLOBAL_STATIONS,
+  formatLatLon,
+  formatUtcOffset,
+  type SettlementScale
+} from '../world/GlobalRailNetwork'
+import {
+  formatClock12,
+  formatEtaShort,
+  formatTemperatureC,
+  formatWeatherLabel
+} from './nordicFormat'
 
 /**
  * Pure geometry helper computing normalized loop angle & 2D SVG coordinates
- * for the 5-biome endless global railway loop diagram.
+ * for the 12-station, 36.0 km continuous global railway loop schematic.
  */
-export function computeAtlasPoint(distanceM: number, radius = 108, cx = 160, cy = 136): {
+export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy = 158): {
   x: number
   y: number
   angleRad: number
 } {
-  const frac = (((distanceM % LOOP_TOTAL_M) + LOOP_TOTAL_M) % LOOP_TOTAL_M) / LOOP_TOTAL_M
+  const frac =
+    (((distanceM % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M) /
+    GLOBAL_LOOP_LENGTH_M
   const angleRad = -Math.PI * 0.5 + frac * Math.PI * 2
   return {
     x: cx + Math.cos(angleRad) * radius,
@@ -22,13 +35,33 @@ export function computeAtlasPoint(distanceM: number, radius = 108, cx = 160, cy 
   }
 }
 
+const SCALE_LABELS: Record<SettlementScale, string> = {
+  village: 'Village',
+  town: 'Town',
+  city: 'City',
+  'arctic-hub': 'Arctic Hub'
+}
+
+/**
+ * Strictly Read-Only Global Trans-Continental Rail Atlas:
+ * Displays live 12-station planetary circuit, intercontinental civil-engineering links,
+ * live LAT/LON, Local Solar Time + UTC, Regional Weather & Temp, Active Landform Mix,
+ * Next Station ETA, and Total Journey Distance — zero manual teleport/jump controls!
+ */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const distanceM = useTrainStore((s) => s.distanceM)
-  const currentBiomeId = useTrainStore((s) => s.currentBiomeId)
-  const currentBiomeName = useTrainStore((s) => s.currentBiomeName)
+  const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
+  const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
+  const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
+  const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
+  const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
+  const weather = useTrainStore((s) => s.weather)
+  const temperatureC = useTrainStore((s) => s.temperatureC)
+  const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
-  const actions = useTrainStore((s) => s.actions)
+  const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
 
   const trainPt = computeAtlasPoint(distanceM)
   const distText =
@@ -41,158 +74,191 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       className="atlas-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Global Railway Route Atlas"
+      aria-label="Global Trans-Continental Rail Atlas"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="nordic-sheet atlas-modal">
+      <div className="nordic-sheet atlas-modal atlas-modal-global">
         <div className="drawer-header">
           <div>
-            <div className="nordic-eyebrow">Endless Global Loop · 12.0 km Cycle</div>
-            <h3 className="drawer-title">Route Atlas</h3>
+            <div className="nordic-eyebrow">Global Circumnavigation Circuit · 12 Stations · 36.0 km</div>
+            <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
-          <button className="nordic-close-btn" onClick={onClose} aria-label="Close Route Atlas">
+          <button className="nordic-close-btn" onClick={onClose} aria-label="Close Global Rail Atlas">
             ×
           </button>
         </div>
 
+        {/* Live Planetary Telemetry Strip (100% Read-Only) */}
+        <div className="atlas-telemetry-grid">
+          <div className="atlas-stat">
+            <span className="nordic-eyebrow">Coordinates</span>
+            <span className="atlas-stat-val">{formatLatLon(latitudeDeg, longitudeDeg)}</span>
+          </div>
+          <div className="atlas-stat">
+            <span className="nordic-eyebrow">Local Solar</span>
+            <span className="atlas-stat-val">
+              {formatClock12(timeOfDay)} · {formatUtcOffset(timezoneOffsetHours)}
+            </span>
+          </div>
+          <div className="atlas-stat">
+            <span className="nordic-eyebrow">Regional Climate</span>
+            <span className="atlas-stat-val">
+              {formatWeatherLabel(weather)} · {formatTemperatureC(temperatureC)}
+            </span>
+          </div>
+          <div className="atlas-stat">
+            <span className="nordic-eyebrow">Active Landform</span>
+            <span className="atlas-stat-val">{activeLandformLabel}</span>
+          </div>
+          <div className="atlas-stat">
+            <span className="nordic-eyebrow">Journey Logged</span>
+            <span className="atlas-stat-val">{totalJourneyKm.toFixed(1)} km</span>
+          </div>
+        </div>
+
         <div className="atlas-body">
-          {/* Minimalist SVG Loop Diagram */}
+          {/* Minimalist Read-Only 12-Station SVG Schematic */}
           <div className="atlas-map-wrap">
             <svg
-              viewBox="0 0 320 272"
+              viewBox="0 0 440 316"
               className="atlas-svg"
-              aria-label="5-Biome Scenic Railway Loop"
+              aria-label="12-Station Global Railway Loop Schematic"
             >
-              {/* Outer subtle topographic compass ring */}
+              {/* Subtle planetary graticule rings */}
               <circle
-                cx="160"
-                cy="136"
-                r="108"
+                cx="215"
+                cy="158"
+                r="86"
                 fill="none"
-                stroke="rgba(246,243,236,0.22)"
+                stroke="rgba(246,243,236,0.24)"
                 strokeWidth="1.5"
                 strokeDasharray="3 5"
               />
               <circle
-                cx="160"
-                cy="136"
-                r="76"
+                cx="215"
+                cy="158"
+                r="62"
                 fill="none"
                 stroke="rgba(246,243,236,0.08)"
                 strokeWidth="1"
               />
 
-              {/* Station Nodes around the 5-biome loop */}
-              {BIOME_REGISTRY.map((biome, idx) => {
-                const stopS = (idx + 1) * STATION_SPACING_M
-                const pt = computeAtlasPoint(stopS)
-                const isActive = biome.id === currentBiomeId
+              {/* Highlight intercontinental engineering link arcs (generously padded inside 440x316 viewBox!) */}
+              {GLOBAL_STATIONS.map((st) => {
+                if (!st.specialLinkLabel) return null
+                const midLegS = st.index * GLOBAL_STATION_SPACING_M + GLOBAL_STATION_SPACING_M * 0.5
+                const dotPt = computeAtlasPoint(midLegS, 86, 215, 158)
+                const labelPt = computeAtlasPoint(midLegS, 102, 215, 158)
+                const dx = labelPt.x - 215
+                const anchor = Math.abs(dx) < 28 ? 'middle' : dx > 0 ? 'start' : 'end'
+                const padX = anchor === 'start' ? 4 : anchor === 'end' ? -4 : 0
                 return (
-                  <g
-                    key={biome.id}
-                    className="atlas-node"
-                    onClick={() => {
-                      actions.jumpToBiome?.(biome.id)
-                      onClose()
-                    }}
-                  >
+                  <g key={`link-${st.id}`}>
+                    <circle cx={dotPt.x} cy={dotPt.y} r="2.2" fill="rgba(240,194,122,0.78)" />
+                    <text
+                      x={labelPt.x + padX}
+                      y={labelPt.y + (labelPt.y > 240 ? 10 : 0)}
+                      textAnchor={anchor}
+                      fill="rgba(240,194,122,0.78)"
+                      fontSize="6.6"
+                      letterSpacing="0.6"
+                    >
+                      {st.specialLinkLabel.toUpperCase()}
+                    </text>
+                  </g>
+                )
+              })}
+
+              {/* 12 Read-Only Station Nodes (zero click/teleport handlers) */}
+              {GLOBAL_STATIONS.map((st) => {
+                const stopS = st.stationNumber * GLOBAL_STATION_SPACING_M
+                const pt = computeAtlasPoint(stopS)
+                const isNext = st.index === currentLegIndex
+                return (
+                  <g key={st.id} className="atlas-node-readonly">
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={isActive ? 6.5 : 4.5}
-                      fill={isActive ? '#d9a55c' : '#161b20'}
-                      stroke={isActive ? '#f0c27a' : 'rgba(246,243,236,0.72)'}
-                      strokeWidth="1.5"
+                      r={isNext ? 5.6 : 3.6}
+                      fill={isNext ? '#d9a55c' : '#161b20'}
+                      stroke={isNext ? '#f0c27a' : 'rgba(246,243,236,0.74)'}
+                      strokeWidth="1.4"
                     />
                   </g>
                 )
               })}
 
               {/* Live Glowing Amber Express Marker */}
+              <circle cx={trainPt.x} cy={trainPt.y} r="9.5" fill="rgba(217,165,92,0.24)" />
               <circle
                 cx={trainPt.x}
                 cy={trainPt.y}
-                r="10"
-                fill="rgba(217,165,92,0.24)"
-              />
-              <circle
-                cx={trainPt.x}
-                cy={trainPt.y}
-                r="4.5"
+                r="4.2"
                 fill="#f0c27a"
                 stroke="#14191d"
-                strokeWidth="1.5"
+                strokeWidth="1.4"
               />
 
-              {/* Center Minimal Readout */}
+              {/* Center Live Next-Stop Readout */}
               <text
-                x="160"
-                y="128"
+                x="215"
+                y="141"
                 textAnchor="middle"
                 fill="rgba(246,243,236,0.52)"
-                fontSize="8.5"
+                fontSize="8"
                 letterSpacing="2.2"
               >
-                NEXT STOP
+                NEXT STATION
               </text>
               <text
-                x="160"
-                y="147"
+                x="215"
+                y="160"
                 textAnchor="middle"
                 fill="#f6f3ec"
-                fontSize="13.5"
+                fontSize="11.2"
                 fontFamily="Iowan Old Style, Georgia, serif"
               >
                 {nextStationName}
               </text>
               <text
-                x="160"
-                y="165"
+                x="215"
+                y="177"
                 textAnchor="middle"
                 fill="#d9a55c"
-                fontSize="10"
-                letterSpacing="1.4"
+                fontSize="8.8"
+                letterSpacing="1.2"
               >
-                {distText.toUpperCase()}
+                {distText.toUpperCase()} · ETA {formatEtaShort(nextStationEtaSec)}
               </text>
             </svg>
           </div>
 
-          {/* 5-Biome Station Directory with One-Click Smooth Jump */}
-          <div className="atlas-station-list">
+          {/* 12-Station Read-Only Global Timetable Directory */}
+          <div className="atlas-station-list atlas-station-scroll">
             <div className="nordic-eyebrow" style={{ marginBottom: 4 }}>
-              Currently in {currentBiomeName}
+              12-Station Planetary Timetable
             </div>
-            {BIOME_REGISTRY.map((biome, idx) => {
-              const isCurrent = biome.id === currentBiomeId
+            {GLOBAL_STATIONS.map((st) => {
+              const isNext = st.index === currentLegIndex
               return (
-                <div key={biome.id} className={`atlas-row ${isCurrent ? 'active' : ''}`}>
+                <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
                   <div className="atlas-row-info">
-                    <span className="atlas-row-name">{biome.stationName}</span>
-                    <span className="atlas-row-sub">{biome.name}</span>
+                    <span className="atlas-row-name">
+                      <span className="atlas-row-num">
+                        {String(st.stationNumber).padStart(2, '0')}
+                      </span>{' '}
+                      {st.name}
+                    </span>
+                    <span className="atlas-row-sub">
+                      {formatLatLon(st.latDeg, st.lonDeg)} · {formatUtcOffset(st.timezoneOffsetHours)}
+                      {st.specialLinkLabel ? ` · ${st.specialLinkLabel}` : ''}
+                    </span>
                   </div>
-                  <div className="atlas-row-actions">
-                    <button
-                      className="nordic-link"
-                      onClick={() => {
-                        actions.jumpToBiome?.(biome.id)
-                        onClose()
-                      }}
-                    >
-                      Cruise
-                    </button>
-                    <span className="editorial-dot">·</span>
-                    <button
-                      className="nordic-link"
-                      onClick={() => {
-                        actions.jumpToStation?.(idx + 1)
-                        onClose()
-                      }}
-                    >
-                      Platform
-                    </button>
+                  <div className="atlas-row-meta">
+                    <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
+                    {isNext && <span className="atlas-live-tag">En Route</span>}
                   </div>
                 </div>
               )

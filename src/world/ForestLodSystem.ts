@@ -31,6 +31,7 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
+import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
   getSegmentLevelCrossingS,
@@ -779,8 +780,8 @@ export class ForestLodSystem {
 
         const s = sStart + r1 * TREE_SLICE_STEP_M
         const side = r2 < 0.5 ? -1 : 1
-        // Layered lateral bands: dense foreground embankments + continuous forested mountain flanks up to +/-255m!
-        const lateral = side * (9.5 + Math.pow(r3, 1.32) * 245.0)
+        // Layered lateral bands: clear trackside chase corridor (>=13m) + dense forested mountain flanks up to +/-255m!
+        const lateral = side * (13.0 + Math.pow(r3, 1.32) * 242.0)
 
         // Organic woodland grove clustering (lush stands with gentle rocky openings)
         const grove =
@@ -798,6 +799,25 @@ export class ForestLodSystem {
         const crS = getSegmentLevelCrossingS(segIdx)
         if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
 
+        // Patch-driven landform tree density & settlement clearing:
+        // - Woodland & Riparian River-Forest: lush dense groves hugging banks & hillsides
+        // - Steppe: sparse lone wind-swept trees for sweeping vistas
+        // - Marsh: scattered wetland birches & pines strictly on drier hummocks
+        // - Outskirts / Approach: smoothly clear building & trackside envelopes near towns/cities
+        const lw = sampleLandformWeights(s, lateral)
+        const settle = sampleSettlementDensity(s)
+        if (settle.zone === 'approach' && Math.abs(lateral) < 58 && r4 > 0.24) continue
+        if (settle.zone === 'outskirts' && Math.abs(lateral) < 32 && r4 > 0.58) continue
+
+        const landformTreeAffinity =
+          lw.woodland * 1.18 +
+          lw.riverForest * 1.24 +
+          lw.mountain * 0.86 +
+          lw.coast * 0.72 +
+          lw.marsh * 0.42 +
+          lw.steppe * 0.18
+        if (r4 > landformTreeAffinity + 0.12) continue
+
         const y = sampleTerrainMeshSurfaceHeight(
           s,
           lateral,
@@ -808,7 +828,8 @@ export class ForestLodSystem {
           smp.tunnelFactor,
           smp.frozenLake
         )
-        if (smp.fjordWeight > 0.22 && y < 1.2) continue
+        const hasWaterNearby = lw.coast + lw.riverForest + lw.marsh > 0.16
+        if (hasWaterNearby && y < (lw.marsh > 0.25 ? 0.35 : 0.95)) continue
         if (y - smp.elevation > 82) continue
 
         // Skip sheer vertical granite cliff faces so exposed rock strata peek dramatically through the canopy
@@ -832,14 +853,21 @@ export class ForestLodSystem {
         const distSq = dx * dx + dz * dz
         if (distSq > farMaxSq) continue
 
+        // Landform-aware species selection (marsh favors silver-birch/tundra-pine, riverForest boosts lush deciduous!)
         const biome = sampleBiomeAt(s).primary
         let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-        let acc = 0
-        for (const [sp, w] of biome.treeSpecies) {
-          acc += w
-          if (rSp <= acc) {
-            chosen = sp
-            break
+        if (lw.marsh > 0.36 && rSp < 0.62) {
+          chosen = rSp < 0.40 ? 'silver-birch' : 'tundra-pine'
+        } else if (lw.riverForest > 0.36 && y < 4.5 && rSp < 0.52) {
+          chosen = biome.autumnWeight > 0.35 ? 'autumn-maple' : 'silver-birch'
+        } else {
+          let acc = 0
+          for (const [sp, w] of biome.treeSpecies) {
+            acc += w
+            if (rSp <= acc) {
+              chosen = sp
+              break
+            }
           }
         }
 
@@ -884,6 +912,16 @@ export class ForestLodSystem {
 
     for (const [id, pool] of this.pools.entries()) {
       const c = counters.get(id)!
+      // Avoid spending 3 CSM cascade shadow draw calls on a sparse secondary species
+      if (c.nearS > 0 && c.nearS < 18) {
+        const tmpM = new THREE.Matrix4()
+        for (let k = 0; k < c.nearS && c.nearU < MAX_NEAR_UNSHADOW; k++) {
+          pool.nearShadowCanopy.getMatrixAt(k, tmpM)
+          pool.nearUnshadowCanopy.setMatrixAt(c.nearU++, tmpM)
+        }
+        c.nearS = 0
+      }
+
       pool.nearShadowCanopy.count = c.nearS
       pool.nearShadowCanopy.visible = c.nearS > 0
       if (c.nearS > 0) {
@@ -902,12 +940,12 @@ export class ForestLodSystem {
         pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
       }
 
-      pool.midTrunk.count = pool.spec.isConifer ? 0 : c.mid
+      // Mid LOD (100-520m) renders full textured canopies cleanly without extra 1px trunk draw calls
+      pool.midTrunk.count = 0
       pool.midCanopy.count = c.mid
-      pool.midTrunk.visible = !pool.spec.isConifer && c.mid > 0
+      pool.midTrunk.visible = false
       pool.midCanopy.visible = c.mid > 0
       if (c.mid > 0) {
-        if (!pool.spec.isConifer) pool.midTrunk.instanceMatrix.needsUpdate = true
         pool.midCanopy.instanceMatrix.needsUpdate = true
       }
 
