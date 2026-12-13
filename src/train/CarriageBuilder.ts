@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { color, uniform } from 'three/tsl'
 import {
   consolidateUntexturedStaticMeshes,
   mergeStaticMeshesByMaterial,
@@ -9,11 +9,12 @@ import {
 import {
   TrainMaterialPalette,
   createCutawayStandardMaterial,
+  createWindowGlazingMaterial,
   type CutawayPartUniforms
 } from './TrainMaterials'
 import { buildLoungeCabinProps, type MountedCabinProp } from './cabinProps'
 
-export type TrainCarRole = 'loco' | 'lounge' | 'cafe' | 'tail'
+export type TrainCarRole = 'loco' | 'lounge' | 'sleeper' | 'bistro' | 'tail'
 
 export const CARRIAGE_LENGTH_M = 18.0
 export const CARRIAGE_GAP_M = 0.85
@@ -671,17 +672,271 @@ export function buildPanoramaLoungeCar(
   }
 }
 
+export interface InstancedCoachExteriorPart {
+  name: string
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  castShadow: boolean
+  receiveShadow: boolean
+  ownedMaterial?: boolean
+}
+
 /**
- * 3. Car 2 — Dining & Cafe Salon
- * Sculpted vaulted clerestory coach, curved paneled espresso bar counter & Italian espresso machine,
- * padded swivel bar stools, fiddle-rail dining booths & pleated brass table lamps.
+ * Extract a lean GPU-instanced exterior batch (~6–8 draw calls total for all 14 non-active
+ * passenger coaches in the 16-car consist!) directly from `coach-lounge.glb`, including a
+ * warm backlit interior liner visible through the panoramic window ribbon!
  */
-export function buildDiningCafeCar(
+export function extractInstancedCoachExteriorParts(
+  palette: TrainMaterialPalette,
+  assets?: AssetRegistry | null
+): InstancedCoachExteriorPart[] {
+  const parts: InstancedCoachExteriorPart[] = []
+
+  // Lightweight warm interior glow liner visible cleanly through panoramic glass on all 14 coaches
+  const linerMat = new THREE.MeshStandardNodeMaterial({
+    color: '#2b2016',
+    roughness: 0.92,
+    metalness: 0.0
+  })
+  linerMat.emissiveNode = color('#ffbd6a').mul(palette.shared.uInteriorGlow.mul(0.72))
+  const linerGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 1.48, CARRIAGE_LENGTH_M - 1.45)
+  linerGeom.translate(0, CARRIAGE_FLOOR_Y + 0.98, 0)
+  parts.push({
+    name: 'InstancedCoach_WarmInteriorLiner',
+    geometry: linerGeom,
+    material: linerMat,
+    castShadow: false,
+    receiveShadow: false,
+    ownedMaterial: true
+  })
+
+  if (assets && assets.hasModel('coach-lounge')) {
+    const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
+    palette.bindGlbMaterials(shell)
+
+    // Replace window glazing meshes with non-cutaway shared panoramic glazing
+    const opaqueUnit = uniform(1.0)
+    const instGlassMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, false)
+    const instSkylightMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, true)
+    const removeInteriorNodes: THREE.Object3D[] = []
+
+    shell.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+      const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+      // Cull internal wainscot/floor/ceiling liners from distant instanced exterior shells (replaced by 1 glow box)
+      if (k === 'theme_wainscot' || k === 'theme_ceiling' || k === 'theme_floor' || k === 'cove_led_warm') {
+        removeInteriorNodes.push(obj)
+        return
+      }
+      // Bind window panes & roof skylights cleanly
+      let cur: THREE.Object3D | null = obj
+      let isWindow = false
+      let isRoof = false
+      while (cur && cur !== shell) {
+        if (cur.name === 'window_left' || cur.name === 'window_right') isWindow = true
+        if (cur.name === 'roof') isRoof = true
+        cur = cur.parent
+      }
+      if (isWindow || k.includes('glass') || k.includes('window')) {
+        obj.material = isRoof ? instSkylightMat : instGlassMat
+        obj.castShadow = false
+      }
+    })
+    for (const r of removeInteriorNodes) {
+      r.parent?.remove(r)
+    }
+
+    const preserveMats = new Set<THREE.Material>([
+      instGlassMat,
+      instSkylightMat,
+      palette.bodySlate,
+      palette.bodyIvory,
+      palette.brass,
+      palette.darkSteel,
+      palette.wheelSteel,
+      palette.rubberGangway
+    ])
+    consolidateUntexturedStaticMeshes(shell, { preserveMaterials: preserveMats })
+    mergeStaticMeshesByMaterial(shell)
+    shell.updateMatrixWorld(true)
+
+    let idx = 0
+    shell.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+      if (!mat) return
+      const geom = obj.geometry.clone()
+      geom.applyMatrix4(obj.matrixWorld)
+      const isGlass = mat === instGlassMat || mat === instSkylightMat
+      const isPrimaryHull = mat === palette.bodySlate || mat === palette.bodyIvory || idx === 0
+      parts.push({
+        name: `InstancedCoach_Part_${idx++}`,
+        geometry: geom,
+        material: mat,
+        castShadow: !isGlass && isPrimaryHull,
+        receiveShadow: !isGlass,
+        ownedMaterial: isGlass
+      })
+    })
+    return parts
+  }
+
+  // Synchronous unit-test fallback exterior shell (hull + roof + bogies + glass ribbon)
+  const hullGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.08, 2.25, CARRIAGE_LENGTH_M - 0.12)
+  hullGeom.translate(0, CARRIAGE_FLOOR_Y + 1.15, 0)
+  const bogieGeom = new THREE.BoxGeometry(2.2, 0.72, CARRIAGE_LENGTH_M - 2.4)
+  bogieGeom.translate(0, 0.56, 0)
+  parts.push(
+    {
+      name: 'InstancedCoach_FallbackHull',
+      geometry: hullGeom,
+      material: palette.bodySlate,
+      castShadow: true,
+      receiveShadow: true
+    },
+    {
+      name: 'InstancedCoach_FallbackBogies',
+      geometry: bogieGeom,
+      material: palette.darkSteel,
+      castShadow: false,
+      receiveShadow: true
+    }
+  )
+  return parts
+}
+
+/**
+ * 3a. Car 3 — Nordic Sleeper Berth Coach A (`sleeper`)
+ * Four authentic two-bunk Scandinavian pale-oak sleeper alcoves (`sleeper-berth.glb`) along -X,
+ * panoramic side-window seating & reading tables with pleated brass lamps along +X.
+ */
+export function buildSleeperBerthCar(
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): BuiltCarriage {
   const root = new THREE.Group()
-  root.name = 'Car_2_DiningCafe'
+  root.name = 'Car_3_NordicSleeper'
+  const wheelPivots: THREE.Object3D[] = []
+  const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const cutawayUniforms: CutawayPartUniforms = {
+    roof: uniform(1.0),
+    wallLeft: uniform(1.0),
+    wallRight: uniform(1.0)
+  }
+
+  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+    'coach-lounge',
+    assets,
+    palette,
+    cutawayUniforms,
+    wheelPivots,
+    curtainPanels
+  )
+  root.add(shellRoot)
+
+  const interior = new THREE.Group()
+  interior.name = 'SleeperInterior'
+  interior.position.y = CARRIAGE_FLOOR_Y
+  const staticFurniture = new THREE.Group()
+  staticFurniture.name = 'SleeperStaticFurniture'
+  interior.add(staticFurniture)
+  const lampsGroup = new THREE.Group()
+  lampsGroup.name = 'SleeperInteractiveLamps'
+  lampsGroup.userData.interactiveKind = 'lamp'
+  interior.add(lampsGroup)
+
+  // Warm Nordic corridor runner rug along sleeper aisle
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.015, 15.2), palette.rugNordic)
+  rug.position.set(0.12, 0.008, 0)
+  rug.receiveShadow = true
+  interior.add(rug)
+
+  // 4 Authentic Modern Nordic Two-Bunk Oak Sleeper Berth Alcoves along -X corridor wall!
+  for (const bz of [-5.25, -1.75, 1.75, 5.25]) {
+    const berth = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
+    berth.position.set(-0.92, 0, bz)
+    staticFurniture.add(berth)
+  }
+
+  // Panoramic reading & tea tables + armchairs along +X window side
+  for (let i = 0; i < WINDOW_BAY_CENTERS.length; i++) {
+    const bz = WINDOW_BAY_CENTERS[i]
+    const uphVariant = i % 2 === 0 ? 'secondary' : 'primary'
+    const table = cloneInteriorGlb(assets, 'lounge-table', palette)
+    table.position.set(1.0, 0, bz)
+
+    const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+    chairA.position.set(0.96, 0, bz - 0.86)
+    const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+    chairB.position.set(0.96, 0, bz + 0.86)
+    chairB.rotation.y = Math.PI
+
+    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    lamp.position.set(1.15, 0.718, bz + 0.18)
+
+    staticFurniture.add(table, chairA, chairB)
+    lampsGroup.add(lamp)
+
+    if (bz === 0.0) {
+      const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+      tea.position.set(0.98, 0.718, -0.05)
+      interior.add(tea)
+    }
+  }
+
+  mergeStaticMeshesByMaterial(staticFurniture)
+  mergeStaticMeshesByMaterial(lampsGroup)
+  lampsGroup.traverse((o) => {
+    o.userData.interactiveKind = 'lamp'
+  })
+
+  disableSubtreeShadowCasting(interior)
+  root.add(interior)
+
+  // Strictly floor-cleared warm interior PointLights (y - distance >= +0.16m > 0)
+  const sleepLightA = new THREE.PointLight(0xffca80, 2.2, 2.42, 1.8)
+  sleepLightA.position.set(0, 2.58, 3.2)
+  const sleepLightB = new THREE.PointLight(0xffca80, 2.2, 2.42, 1.8)
+  sleepLightB.position.set(0, 2.58, -3.2)
+  root.add(sleepLightA, sleepLightB)
+
+  return {
+    role: 'sleeper',
+    name: 'Nordic Sleeper Berth Coach',
+    root,
+    usingBlenderAssets: usingBlender,
+    wheelPivots,
+    cutawayNodes,
+    cutawayUniforms,
+    curtainPanels,
+    mountedProps: [],
+    interiorGroup: interior,
+    propsRoot: null,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    interiorLights: [sleepLightA, sleepLightB],
+    stoveLight: null,
+    headlightCones: [],
+    headlightSpot: null,
+    windowPose: {
+      eye: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 1.24, -0.52),
+      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.22, 0.42)
+    },
+    cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
+  }
+}
+
+/**
+ * 3b. Car 6 — Grand Espresso Bistro & Dining Car (`bistro`)
+ * Sculpted vaulted clerestory coach, Scandinavian oak-slat espresso bar counter & espresso machine,
+ * padded swivel bar stools, fiddle-rail dining booths & pleated brass table lamps.
+ */
+export function buildDiningBistroCar(
+  palette: TrainMaterialPalette,
+  assets?: AssetRegistry | null
+): BuiltCarriage {
+  const root = new THREE.Group()
+  root.name = 'Car_6_EspressoBistro'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
   const cutawayUniforms: CutawayPartUniforms = {
@@ -811,8 +1066,8 @@ export function buildDiningCafeCar(
   root.add(cafeLightA, cafeLightB)
 
   return {
-    role: 'cafe',
-    name: 'Nordic Sleeper & Bistro',
+    role: 'bistro',
+    name: 'Grand Espresso Bistro & Dining Car',
     root,
     usingBlenderAssets: usingBlender,
     wheelPivots,
@@ -834,6 +1089,8 @@ export function buildDiningCafeCar(
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
   }
 }
+
+export const buildDiningCafeCar = buildDiningBistroCar
 
 /**
  * 4. Car 3 — Rear Observation Tail Car
@@ -863,6 +1120,20 @@ export function buildRearTailCar(
     curtainPanels
   )
   root.add(shellRoot)
+
+  // Glowing modern Nordic red LED tail lightbar & twin rear marker strips across the Car 15 stern!
+  const tailBarGroup = new THREE.Group()
+  tailBarGroup.name = 'RearTailLedLightbar'
+  const mainRedBar = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.085, 0.08), palette.tailLampLens)
+  mainRedBar.position.set(0, 1.56, -8.98)
+  const leftCornerMarker = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.12), palette.tailLampLens)
+  leftCornerMarker.position.set(1.24, 1.56, -8.94)
+  const rightCornerMarker = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.12), palette.tailLampLens)
+  rightCornerMarker.position.set(-1.24, 1.56, -8.94)
+  tailBarGroup.add(mainRedBar, leftCornerMarker, rightCornerMarker)
+  mergeStaticMeshesByMaterial(tailBarGroup)
+  disableSubtreeShadowCasting(tailBarGroup)
+  root.add(tailBarGroup)
 
   const interior = new THREE.Group()
   interior.name = 'TailSalonInterior'

@@ -15,7 +15,7 @@ import { sampleLandformWeights } from './TerrainPatchField'
 
 export const MIN_CURVE_RADIUS_M = 260
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
-export const STATION_STRAIGHT_HALF_M = 180
+export const STATION_STRAIGHT_HALF_M = 210
 export const FLOATING_ORIGIN_THRESHOLD_M = 400
 
 const STEP_M = 2.0
@@ -70,7 +70,7 @@ export function distanceToNearestStation(s: number): number {
 
 export function computeStationFactor(s: number): number {
   const d = distanceToNearestStation(s)
-  return 1.0 - smoothstep(135, STATION_STRAIGHT_HALF_M, d)
+  return 1.0 - smoothstep(168, STATION_STRAIGHT_HALF_M, d)
 }
 
 export function computeViaductFactor(s: number): number {
@@ -465,8 +465,8 @@ export function sampleCorridorTerrainHeight(
  * `sampleTerrainMeshSurfaceHeight` so zero trees or rocks are ever buried or floating!
  */
 export const TERRAIN_LATERAL_OFFSETS: readonly number[] = [
-  -275, -220, -170, -130, -96, -70, -50, -34, -22, -14, -8.5, -4.5, 0,
-  4.5, 8.5, 14, 22, 34, 50, 70, 96, 130, 170, 220, 275
+  -220, -180, -145, -112, -84, -60, -42, -28, -18, -11.5, -7.5, -4.0, 0,
+  4.0, 7.5, 11.5, 18, 28, 42, 60, 84, 112, 145, 180, 220
 ]
 
 /**

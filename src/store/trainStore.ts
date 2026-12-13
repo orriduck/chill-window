@@ -17,7 +17,7 @@ import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
-export type CarriageId = 'lounge' | 'cafe' | 'tail'
+export type CarriageId = 'lounge' | 'sleeper' | 'bistro' | 'tail'
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'

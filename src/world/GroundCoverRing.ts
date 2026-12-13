@@ -25,9 +25,9 @@ import { STATION_SPACING_M } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
-  getSegmentLevelCrossingS,
-  sampleTerrainMeshSurfaceHeight
+  getSegmentLevelCrossingS
 } from './WorldSpline'
+import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 
 function seededRand(seed: number): () => number {
   let s = seed >>> 0
@@ -187,6 +187,7 @@ export class GroundCoverRing {
   public readonly group = new THREE.Group()
 
   private readonly spline: WorldSpline
+  private readonly surface: UnifiedWorldSurface
   private readonly grassGeom: THREE.BufferGeometry
   private readonly shrubGeom: THREE.BufferGeometry
   private readonly reedGeom: THREE.BufferGeometry | null = null
@@ -207,8 +208,9 @@ export class GroundCoverRing {
   private lastRingStep = Number.NaN
   private activeCount = 0
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
     this.spline = spline
+    this.surface = surface ?? new UnifiedWorldSurface(spline)
     this.group.name = 'GroundCoverRing'
 
     this.grassGeom = buildGrassTuftGeometry(10, 3)
@@ -449,16 +451,8 @@ export class GroundCoverRing {
         const settle = sampleSettlementDensity(s)
         if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
 
-        const y = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
+        const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
+        const y = groundTri.y
         const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
         // Marsh & riverbanks sprout tall dense reed/sedge clusters right down to water's edge (y >= 0.05m)!
         if (isWetlandEdge) {
@@ -467,16 +461,7 @@ export class GroundCoverRing {
           continue
         }
 
-        const yLat = sampleTerrainMeshSurfaceHeight(
-          s,
-          lateral + 1.5,
-          smp.elevation,
-          smp.viaductFactor,
-          smp.stationFactor,
-          smp.fjordWeight,
-          smp.tunnelFactor,
-          smp.frozenLake
-        )
+        const yLat = this.surface.sampleRing0TriangleHeight(s, lateral + 1.5).y
         const slopeLat = (yLat - y) / 1.5
         if (Math.abs(slopeLat) > 0.78) continue
 

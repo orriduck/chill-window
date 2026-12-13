@@ -32,7 +32,8 @@ import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Right side (-X in local [left, up, fwd] frame), 0.16m clear of carriage (1.52m)
 export const PLATFORM_WIDTH_M = 5.4
-export const PLATFORM_LENGTH_M = 90.0
+export const PLATFORM_LENGTH_M = 216.0
+export const PLATFORM_CENTER_Z = -56.0
 export const PLATFORM_TOP_Y = 0.96
 
 interface BuiltStation {
@@ -517,8 +518,8 @@ export class StationManager {
     }
     if (!best || bestDist > 340) return null
 
-    const eyeLocal = new THREE.Vector3(-6.0, PLATFORM_TOP_Y + 2.0, 12.8)
-    const lookLocal = new THREE.Vector3(-3.2, 2.35, -9.5)
+    const eyeLocal = new THREE.Vector3(-5.65, PLATFORM_TOP_Y + 2.05, 16.2)
+    const lookLocal = new THREE.Vector3(-2.1, 2.35, -22.0)
     best.group.updateMatrixWorld(true)
     const eye = eyeLocal.applyMatrix4(best.group.matrixWorld)
     const look = lookLocal.applyMatrix4(best.group.matrixWorld)
@@ -634,13 +635,13 @@ export class StationManager {
     staticRoot.name = 'StationStaticMerged'
     group.add(staticRoot)
 
-    // 1. Weathered Ashlar Stone & Timber Deck Platform + Contact AO
+    // 1. Extended 216m Weathered Ashlar Stone & Timber Deck Platform for the 16-Car Express!
     const platCenterX = PLATFORM_INNER_EDGE_X - PLATFORM_WIDTH_M * 0.5
     const platBody = new THREE.Mesh(
       new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, PLATFORM_LENGTH_M),
       this.stoneMat
     )
-    platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, -4.0)
+    platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, PLATFORM_CENTER_Z)
     platBody.receiveShadow = true
     platBody.castShadow = true
     platBody.userData.baseCastShadow = true
@@ -650,7 +651,7 @@ export class StationManager {
       new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, PLATFORM_LENGTH_M - 1.0),
       this.timberDeckMat
     )
-    deckPlanks.position.set(platCenterX - 0.20, PLATFORM_TOP_Y + 0.015, -4.0)
+    deckPlanks.position.set(platCenterX - 0.20, PLATFORM_TOP_Y + 0.015, PLATFORM_CENTER_Z)
     deckPlanks.receiveShadow = true
     staticRoot.add(deckPlanks)
 
@@ -658,26 +659,26 @@ export class StationManager {
       new THREE.BoxGeometry(0.20, 0.035, PLATFORM_LENGTH_M - 0.6),
       this.safetyYellowMat
     )
-    safetyEdge.position.set(PLATFORM_INNER_EDGE_X - 0.26, PLATFORM_TOP_Y + 0.02, -4.0)
+    safetyEdge.position.set(PLATFORM_INNER_EDGE_X - 0.26, PLATFORM_TOP_Y + 0.02, PLATFORM_CENTER_Z)
     staticRoot.add(safetyEdge)
 
     const rampGeom = new THREE.BoxGeometry(PLATFORM_WIDTH_M, 0.25, 5.4)
     for (const endSign of [-1, 1]) {
       const ramp = new THREE.Mesh(rampGeom, this.stoneMat)
-      ramp.position.set(platCenterX, PLATFORM_TOP_Y * 0.45, -4.0 + endSign * (PLATFORM_LENGTH_M * 0.5 + 2.4))
+      ramp.position.set(
+        platCenterX,
+        PLATFORM_TOP_Y * 0.45,
+        PLATFORM_CENTER_Z + endSign * (PLATFORM_LENGTH_M * 0.5 + 2.4)
+      )
       ramp.rotation.x = endSign * 0.20
       staticRoot.add(ramp)
     }
 
-    // 2. Modular Sculpted Blender King-Post Truss Canopy Bays (`station-canopy-bay.glb`) + Warm Lamps & Analog Clock!
+    // 2. GPU-Instanced Extended Station Canopy Bays (21 bays across 168m -> ~4 draw calls!) + Warm Lamps & Analog Clock!
     const canopyColX = PLATFORM_INNER_EDGE_X - 2.95
     const haloConeGeom = new THREE.CylinderGeometry(0.16, 2.25, 3.25, 16, 1, true)
     haloConeGeom.translate(0, -1.62, 0)
     const canopyLights: THREE.PointLight[] = []
-
-    const halosGroup = new THREE.Group()
-    halosGroup.name = 'StationLampHalos'
-    group.add(halosGroup)
 
     const smokeGroup = new THREE.Group()
     smokeGroup.name = 'StationChimneySmoke'
@@ -689,30 +690,73 @@ export class StationManager {
     const houseKey: ModelKey =
       this.assets && this.assets.hasModel(styleModels.house) ? styleModels.house : 'station-house'
 
-    for (let cz = -20; cz <= 20; cz += 8) {
-      if (this.assets && this.assets.hasModel(canopyKey)) {
-        const bay = this.assets.cloneModel(canopyKey, { cloneMaterials: false })
-        this.bindStationGlb(bay, { hideSnow: !isSnowy, castShadow: true })
-        bay.position.set(canopyColX, PLATFORM_TOP_Y, cz)
-        // Show the double-sided station clock ONLY on the hero foreground bay (cz === 4 -> right in platform foreground)!
-        const clockNode = bay.getObjectByName('clock_node')
-        if (clockNode && cz !== 4) {
-          clockNode.parent?.remove(clockNode)
-        }
-        staticRoot.add(bay)
+    const bayZPositions: number[] = []
+    for (let cz = -132; cz <= 28; cz += 8) {
+      bayZPositions.push(cz)
+    }
+
+    // Build GPU InstancedMesh pools for all 21 canopy bays (keeping hero analog clock strictly on cz === 4!)
+    if (this.assets && this.assets.hasModel(canopyKey)) {
+      const bayTpl = this.assets.cloneModel(canopyKey, { cloneMaterials: false })
+      this.bindStationGlb(bayTpl, { hideSnow: !isSnowy, castShadow: true })
+
+      // Detach the hero analog clock from the repeated template and mount it once at cz === 4
+      const clockNode = bayTpl.getObjectByName('clock_node')
+      if (clockNode) {
+        clockNode.parent?.remove(clockNode)
+        const clockHolder = new THREE.Group()
+        clockHolder.position.set(canopyColX, PLATFORM_TOP_Y, 4)
+        clockHolder.add(clockNode)
+        staticRoot.add(clockHolder)
       }
 
-      const halo = new THREE.Mesh(haloConeGeom, this.lampHaloMat)
-      halo.position.set(canopyColX + 1.32, PLATFORM_TOP_Y + 2.94, cz)
-      halosGroup.add(halo)
+      consolidateUntexturedStaticMeshes(bayTpl)
+      mergeStaticMeshesByMaterial(bayTpl)
+      bayTpl.updateMatrixWorld(true)
 
-      if (cz === -12 || cz === 4 || cz === 20) {
-        const pt = new THREE.PointLight(0xffc168, 5.2, 24, 1.5)
+      const bayMat4 = new THREE.Matrix4()
+      bayTpl.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.geometry || !obj.visible) return
+        const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+        if (!mat) return
+        const instGeom = obj.geometry.clone()
+        instGeom.applyMatrix4(obj.matrixWorld)
+        const instMesh = new THREE.InstancedMesh(instGeom, mat, bayZPositions.length)
+        instMesh.name = `InstancedCanopyBay_${obj.name || 'part'}`
+        instMesh.frustumCulled = false
+        const allowShadow = mat === this.timberDarkMat
+        instMesh.castShadow = allowShadow
+        instMesh.userData.baseCastShadow = allowShadow
+        instMesh.receiveShadow = true
+        for (let bi = 0; bi < bayZPositions.length; bi++) {
+          bayMat4.makeTranslation(canopyColX, PLATFORM_TOP_Y, bayZPositions[bi])
+          instMesh.setMatrixAt(bi, bayMat4)
+        }
+        instMesh.instanceMatrix.needsUpdate = true
+        group.add(instMesh)
+      })
+    }
+
+    // Single GPU-Instanced warm hanging lamp halo cone pool across all 21 canopy bays (1 draw call!)
+    const haloInst = new THREE.InstancedMesh(haloConeGeom, this.lampHaloMat, bayZPositions.length)
+    haloInst.name = 'StationInstancedLampHalos'
+    haloInst.frustumCulled = false
+    haloInst.castShadow = false
+    haloInst.receiveShadow = false
+    const haloMat4 = new THREE.Matrix4()
+    for (let bi = 0; bi < bayZPositions.length; bi++) {
+      const cz = bayZPositions[bi]
+      haloMat4.makeTranslation(canopyColX + 1.32, PLATFORM_TOP_Y + 2.94, cz)
+      haloInst.setMatrixAt(bi, haloMat4)
+      if (cz === -60 || cz === -12 || cz === 4 || cz === 20) {
+        const pt = new THREE.PointLight(0xffc168, 5.2, 26, 1.5)
         pt.position.set(canopyColX + 1.32, PLATFORM_TOP_Y + 2.75, cz)
         group.add(pt)
         canopyLights.push(pt)
       }
     }
+    haloInst.instanceMatrix.needsUpdate = true
+    group.add(haloInst)
 
     // Crisp Readable Enamel Station Signboard hanging perpendicular under the canopy truss!
     // Faces directly down the platform walkway so approaching travelers & platform diorama read the name crisply.
@@ -748,7 +792,7 @@ export class StationManager {
     }
 
     // 3. Sculpted Blender Benches (`station-bench.glb`), Vintage Luggage Trolley (`luggage-cart.glb`) & Sculpted Travelers!
-    for (const bz of [-14, -4, 12]) {
+    for (const bz of [-84, -46, -14, -4, 12]) {
       const benchAnchor = new THREE.Group()
       benchAnchor.position.set(canopyColX - 0.55, PLATFORM_TOP_Y, bz)
       benchAnchor.userData.contactAoFootprint = { width: 1.15, depth: 2.65, yOffset: 0.03 }
@@ -795,18 +839,18 @@ export class StationManager {
       }
     }
 
-    // 4. Animated 3-Aspect Trackside Signal Gantry (+46.5m ahead)
+    // 4. Animated 3-Aspect Trackside Signal Gantry (+58.0m ahead of the extended 216m platform)
     const signalGreen = new THREE.MeshStandardNodeMaterial({ color: '#1b5932', emissive: '#2ae87c', emissiveIntensity: 3.0 })
     const signalAmber = new THREE.MeshStandardNodeMaterial({ color: '#593d12', emissive: '#ffae2b', emissiveIntensity: 0.1 })
     const signalRed = new THREE.MeshStandardNodeMaterial({ color: '#591614', emissive: '#ff3a2d', emissiveIntensity: 0.1 })
 
     const sigGroup = new THREE.Group()
     sigGroup.name = 'SignalGantry'
-    sigGroup.position.set(-2.55, 0, 46.5)
+    sigGroup.position.set(-2.55, 0, 58.0)
     const sigMast = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 0.22), this.ironMat)
-    sigMast.position.set(-2.55, 3.1, 46.5)
+    sigMast.position.set(-2.55, 3.1, 58.0)
     const sigBox = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.45, 0.38), this.ironMat)
-    sigBox.position.set(-2.55 + 0.18, 5.15, 46.5)
+    sigBox.position.set(-2.55 + 0.18, 5.15, 58.0)
     staticRoot.add(sigMast, sigBox)
     const lensGeom = new THREE.SphereGeometry(0.13, 10, 8)
     const lRed = new THREE.Mesh(lensGeom, signalRed)
@@ -972,10 +1016,9 @@ export class StationManager {
       }
     }
 
-    // Merge all static station canopy bays, platform, village chalets, halos & smoke by material -> huge draw call win!
+    // Merge all static station platform, village chalets & smoke by material -> lean draw calls!
     consolidateUntexturedStaticMeshes(staticRoot)
     mergeStaticMeshesByMaterial(staticRoot)
-    mergeStaticMeshesByMaterial(halosGroup)
     mergeStaticMeshesByMaterial(smokeGroup)
 
     // Keep shadow casting strictly on primary canopy timber (station house & chalets have grounded Contact AO!)
