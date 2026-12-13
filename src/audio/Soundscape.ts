@@ -6,6 +6,8 @@ export interface TrainAudioMotion {
   acceleration: number
   weather: WeatherPreset
   cameraMode: CameraMode
+  /** Smooth [0..1] tunnel enclosure factor for resonant tunnel acoustics */
+  tunnelFactor?: number
 }
 
 export interface TrainSoundMix {
@@ -38,20 +40,23 @@ export function computeTrainSoundMix(motion: TrainAudioMotion): TrainSoundMix {
   const pulling = Math.max(0, accel)
   const braking = Math.max(0, -accel)
 
+  const tunnel = clamp(motion.tunnelFactor ?? 0)
   const isInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
-  const cabinCutoffHz = isInterior ? 820 : 14500
+  const baseCutoff = isInterior ? 820 : 14500
+  // Inside carved rock tunnels: deeper resonant wheel-rail roar & muffled upper harmonics!
+  const cabinCutoffHz = baseCutoff * (1 - tunnel * 0.48)
 
   const weatherWindBase =
-    motion.weather === 'rain'
+    (motion.weather === 'rain'
       ? 0.14
       : motion.weather === 'snow'
         ? 0.085
         : motion.weather === 'mist'
           ? 0.055
-          : 0.032
+          : 0.032) * (1 - tunnel * 0.75)
 
   return {
-    rollingGain: 0.012 + speed * 0.22,
+    rollingGain: (0.012 + speed * 0.22) * (1 + tunnel * 0.55),
     tractionGain: pulling * (0.04 + speed * 0.18),
     brakeGain: braking * (0.028 + speed * 0.16),
     tractionHz: 46 + speed * 174 + pulling * 20,

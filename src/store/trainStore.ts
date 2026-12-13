@@ -5,7 +5,12 @@ export type CarriageId = 'lounge' | 'cafe' | 'tail'
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
-export type BiomeId = 'nordic-alpine' | 'fjord-coast'
+export type BiomeId =
+  | 'nordic-alpine'
+  | 'fjord-coast'
+  | 'autumn-valley'
+  | 'lantern-towns'
+  | 'aurora-tundra'
 export type ActiveDrawer = 'none' | 'time' | 'menu'
 
 export interface TrainActions {
@@ -14,6 +19,7 @@ export interface TrainActions {
   approachNextStation?: () => void
   toggleStationHold?: () => void
   departNow?: () => void
+  jumpToBiome?: (biomeId: BiomeId) => void
   resetCamera?: () => void
   toggleAudio?: () => void
 }
@@ -46,6 +52,7 @@ export interface TrainState {
   nextStationName: string
   nextStationDistanceM: number
   currentStationName: string | null
+  inTunnel: boolean
 
   // Interactive Living Cabin
   cabinLampsOn: boolean
@@ -89,6 +96,7 @@ export interface TrainState {
         | 'nextStationName'
         | 'nextStationDistanceM'
         | 'currentStationName'
+        | 'inTunnel'
       >
     >
   ) => void
@@ -111,7 +119,7 @@ export const INITIAL_TRAIN_STATE = {
   backendLabel: 'WebGPU',
   cameraMode: 'window' as CameraMode,
   activeCarriage: 'lounge' as CarriageId,
-  timeOfDay: 16.67, // 4:40 PM warm Nordic golden hour
+  timeOfDay: 16.67,
   autoTimeCycle: false,
   weather: 'snow' as WeatherPreset,
   renderQuality: 'high' as RenderQualityTier,
@@ -127,6 +135,7 @@ export const INITIAL_TRAIN_STATE = {
   nextStationName: 'Nordlys Glacier',
   nextStationDistanceM: 2400,
   currentStationName: null as string | null,
+  inTunnel: false,
   cabinLampsOn: true,
   stoveLit: true,
   curtainsClosed: false,

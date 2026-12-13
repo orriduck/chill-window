@@ -262,9 +262,9 @@ export class CameraRig {
   }
 
   private getTargetFov(mode: CameraMode): number {
-    if (mode === 'window') return 52
+    if (mode === 'window') return 54
     if (mode === 'cabin') return 42
-    if (mode === 'platform') return 45
+    if (mode === 'platform') return 46
     return 44
   }
 

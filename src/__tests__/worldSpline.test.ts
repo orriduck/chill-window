@@ -3,10 +3,18 @@ import * as THREE from 'three/webgpu'
 import {
   MAX_CURVATURE,
   WorldSpline,
+  computeSnowShedFactor,
   computeStationFactor,
-  evaluateCurvature
+  computeTunnelFactor,
+  evaluateCurvature,
+  getSegmentLevelCrossingS
 } from '../world/WorldSpline'
-import { STATION_SPACING_M } from '../world/BiomeRegistry'
+import {
+  BIOME_REGISTRY,
+  STATION_SPACING_M,
+  getStationDescriptor,
+  sampleBiomeAt
+} from '../world/BiomeRegistry'
 
 describe('WorldSpline continuous 3D curved railway & floating origin', () => {
   it('enforces minimum curve radius R >= 260m and straight station corridors', () => {
@@ -70,5 +78,35 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
     expect(Math.hypot(afterA.pos.x, afterA.pos.z)).toBeLessThan(1e-5)
     // Relative displacement between points along the spline is strictly invariant
     expect(relAfter.distanceTo(relBefore)).toBeLessThan(1e-5)
+  })
+
+  it('cycles seamlessly across all 5 global biomes with tunnels, snow-sheds & level crossings', () => {
+    expect(BIOME_REGISTRY.length).toBe(5)
+    const expectedStations = [
+      'Nordlys Glacier',
+      'Fjordhaven Pier',
+      'Karelia Valley',
+      'Aurelia Terrace',
+      'Solstice Summit'
+    ]
+    for (let i = 1; i <= 5; i++) {
+      const desc = getStationDescriptor(i)
+      expect(desc.name).toBe(expectedStations[i - 1])
+      // Every station stop stays anchored in its own biome (transitions happen after departure)
+      const atStop = sampleBiomeAt(desc.stopS)
+      expect(atStop.primary.id).toBe(desc.biomeId)
+    }
+
+    // Smooth biome transition between Alpine and Fjord after departing Nordlys Glacier (2400 + 160..510)
+    const midTransition = sampleBiomeAt(STATION_SPACING_M + 335)
+    expect(midTransition.blend).toBeGreaterThan(0.1)
+    expect(midTransition.snowCover).toBeGreaterThan(0.2)
+    expect(midTransition.snowCover).toBeLessThan(0.9)
+
+    // Lantern Towns (segment 3) features real carved mountain tunnel, snow-shed & level crossing
+    const lanternBase = 3 * STATION_SPACING_M
+    expect(computeTunnelFactor(lanternBase + 810)).toBeGreaterThan(0.95)
+    expect(computeSnowShedFactor(lanternBase + 1160)).toBeGreaterThan(0.95)
+    expect(getSegmentLevelCrossingS(3)).toBe(lanternBase + 1920)
   })
 })

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 
 const OUT_DIR =
   process.env.CHILL_VISUAL_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/0e86cd12431eb65d87d6553dc78c9e6e/visual-verify'
+  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/0e86cd12431eb65d87d6553dc78c9e6e/visual-verify-phase2'
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -36,7 +36,7 @@ async function waitForServer(url, timeoutMs = 15000) {
 }
 
 async function run() {
-  const port = 4179
+  const port = 4181
   const url = `http://127.0.0.1:${port}/`
   const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1'], {
     stdio: ['ignore', 'pipe', 'pipe']
@@ -84,7 +84,7 @@ async function run() {
       { timeout: 25000 }
     )
 
-    const settleFrames = async (ms = 600) => {
+    const settleFrames = async (ms = 480) => {
       await page.evaluate(
         () =>
           new Promise((resolve) =>
@@ -96,7 +96,7 @@ async function run() {
 
     const shots = []
     const captureShot = async (filename, label) => {
-      await settleFrames(450)
+      await settleFrames(460)
       const outPath = resolve(OUT_DIR, filename)
       await page.screenshot({ path: outPath })
       const diag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
@@ -106,56 +106,67 @@ async function run() {
       )
     }
 
-    // 1. Seated Window View in Alpine Golden Hour + Snow
+    // 1. Seated Window View with cozy walnut frame, linen curtain, brass lamp, steaming teacup & Alpine golden panorama
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.jumpToBiome('nordic-alpine', false)
-      e.setTimeOfDay(16.67)
+      e.setTimeOfDay(16.65)
       e.setWeather('snow')
       e.setCarriage('lounge', true)
       e.setCameraMode('window', true)
     })
-    await captureShot('01-window-alpine-golden.png', 'Seated Window View — Alpine Golden Hour')
+    await captureShot('01-window-cozy-frame.png', 'Cozy Window Seat — Walnut Frame, Curtain, Lamp & Alpine Pass')
 
-    // 2. Cabin Cutaway Interior revealing full warm Panorama Lounge + moving alpine scenery
+    // 2. Cabin Cutaway Lounge showing full warm interior + rich PBR snow & organic spruce landscape
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
-      e.setTimeOfDay(16.9)
+      e.jumpToBiome('nordic-alpine', false)
+      e.setTimeOfDay(16.85)
       e.setWeather('snow')
       e.setCarriage('lounge', true)
       e.setCameraMode('cabin', true)
     })
-    await captureShot('02-cabin-cutaway-interior.png', 'Cabin Cutaway Interior — Panorama Lounge')
+    await captureShot('02-cabin-cutaway-lounge.png', 'Cabin Cutaway — Warm Lounge & Organic Alpine Scenery')
 
-    // 3. Exterior Chase View showing full 4-car articulated train on curved Fjord Viaduct with 360° scenery
+    // 3. Exterior Chase of sculpted Snowpiercer-style 4-car train on masonry stone viaduct over Beer-Lambert fjord + lighthouse
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.jumpToBiome('fjord-coast', true)
-      e.setTimeOfDay(15.2)
+      e.setTimeOfDay(15.4)
       e.setWeather('clear')
       e.setCameraMode('exterior', true)
     })
-    await captureShot('03-exterior-viaduct-fjord.png', 'Exterior Chase — 4-Car Train on Fjord Viaduct')
+    await captureShot('03-exterior-fjord-viaduct.png', 'Exterior Chase — Sculpted Express on Fjord Masonry Viaduct & Lighthouse')
 
-    // 4. Station Dwell at Nordlys Glacier (Platform angle showing train aligned to canopy, lamps, clock & hillside village)
+    // 4. Cinematic 3/4 Platform Diorama at Nordlys Glacier (glowing carriages, timber-truss canopy, clock, waiting passengers & village)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.jumpToStationDwell(1)
-      e.setTimeOfDay(17.15)
+      e.setTimeOfDay(17.1)
       e.setWeather('snow')
       e.setCameraMode('platform', true)
     })
-    await captureShot('04-station-dwell-nordlys.png', 'Station Dwell — Nordlys Glacier Platform & Village')
+    await captureShot('04-station-dwell-diorama.png', 'Station Dwell Diorama — Nordlys Glacier 3/4 Platform View')
 
-    // 5. Night + Snow Atmosphere showing warm glowing train windows, headlamps & Nordic aurora
+    // 5. Autumn Maple & Pine Valley — crimson/gold maples, misty river & riveted steel/timber Warren truss bridge
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
-      e.jumpToBiome('nordic-alpine', true)
-      e.setTimeOfDay(22.6)
+      e.jumpToBiome('autumn-valley', true)
+      e.setTimeOfDay(16.15)
+      e.setWeather('clear')
+      e.setCameraMode('exterior', true)
+    })
+    await captureShot('05-autumn-valley-or-lantern-town.png', 'Autumn Maple Valley — Crimson Foliage & Steel Truss River Bridge')
+
+    // 6. Night + Snow in Aurora Tundra — sculpted glowing train & headlamp beam beneath vivid multi-band northern aurora
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.jumpToBiome('aurora-tundra', true)
+      e.setTimeOfDay(22.7)
       e.setWeather('snow')
       e.setCameraMode('exterior', true)
     })
-    await captureShot('05-night-snow-atmosphere.png', 'Night + Snow — Glowing Train & Nordic Aurora')
+    await captureShot('06-night-aurora-tundra.png', 'Aurora Tundra Night — Glowing Train & Multi-Band Northern Lights')
 
     await browser.close()
 
@@ -168,15 +179,9 @@ async function run() {
 
     console.log(`\nVisual verification saved ${shots.length} PNGs to: ${OUT_DIR}`)
     console.log(`Console errors: ${consoleErrors.length}, Page errors: ${pageErrors.length}`)
-    if (consoleErrors.length > 0) {
-      console.error('Console errors:', consoleErrors)
-    }
-    if (pageErrors.length > 0) {
-      console.error('Page errors:', pageErrors)
-    }
-    if (consoleErrors.length > 0 || pageErrors.length > 0) {
-      process.exitCode = 1
-    }
+    if (consoleErrors.length > 0) console.error('Console errors:', consoleErrors)
+    if (pageErrors.length > 0) console.error('Page errors:', pageErrors)
+    if (consoleErrors.length > 0 || pageErrors.length > 0) process.exitCode = 1
   } finally {
     server.kill('SIGTERM')
   }

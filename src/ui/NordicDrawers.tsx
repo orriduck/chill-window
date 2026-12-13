@@ -4,6 +4,7 @@ import {
   type RenderQualityTier,
   type WeatherPreset
 } from '../store/trainStore'
+import { BIOME_REGISTRY } from '../world/BiomeRegistry'
 import { CARRIAGE_OPTIONS, KEYBIND_HINTS, formatClock12 } from './nordicFormat'
 
 export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -118,6 +119,7 @@ export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose })
 
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
+  const currentBiomeId = useTrainStore((s) => s.currentBiomeId)
   const cabinLampsOn = useTrainStore((s) => s.cabinLampsOn)
   const stoveLit = useTrainStore((s) => s.stoveLit)
   const curtainsClosed = useTrainStore((s) => s.curtainsClosed)
@@ -143,6 +145,24 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <button className="nordic-close-btn" onClick={onClose} aria-label="Close Menu">
           ×
         </button>
+      </div>
+
+      <div className="drawer-section">
+        <span className="nordic-eyebrow">Global Route</span>
+        <div className="text-option-row">
+          {BIOME_REGISTRY.map((b) => (
+            <button
+              key={b.id}
+              className={`nordic-link ${currentBiomeId === b.id ? 'active' : ''}`}
+              onClick={() => {
+                actions.jumpToBiome?.(b.id)
+                onClose()
+              }}
+            >
+              {b.shortLabel}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="drawer-section">

@@ -56,8 +56,10 @@ function buildBogies(palette: TrainMaterialPalette, wheelPivots: THREE.Object3D[
   flangeGeom.rotateZ(Math.PI / 2)
   const axleGeom = new THREE.CylinderGeometry(0.08, 0.08, HALF_GAUGE_M * 2 + 0.36, 10)
   axleGeom.rotateZ(Math.PI / 2)
-  const sideFrameGeom = new THREE.BoxGeometry(0.16, 0.34, 2.55)
-  const bolsterGeom = new THREE.BoxGeometry(2.05, 0.26, 0.55)
+  const sideFrameGeom = new THREE.BoxGeometry(0.16, 0.34, 2.75)
+  const bolsterGeom = new THREE.BoxGeometry(2.15, 0.26, 0.58)
+  const springGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10)
+  const axleBoxGeom = new THREE.BoxGeometry(0.24, 0.24, 0.26)
 
   for (const bogieZ of [-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z]) {
     const bogie = new THREE.Group()
@@ -70,6 +72,18 @@ function buildBogies(palette: TrainMaterialPalette, wheelPivots: THREE.Object3D[
     const bolster = new THREE.Mesh(bolsterGeom, palette.darkSteel)
     bolster.position.set(0, 0.68, 0)
     bogie.add(frameL, frameR, bolster)
+
+    // Visible suspension coil springs & outer axle-box housings
+    for (const side of [-1, 1]) {
+      const spring = new THREE.Mesh(springGeom, palette.brass)
+      spring.position.set(side * (HALF_GAUGE_M + 0.22), 0.68, 0)
+      bogie.add(spring)
+      for (const az of [-0.95, 0.95]) {
+        const box = new THREE.Mesh(axleBoxGeom, palette.darkSteel)
+        box.position.set(side * (HALF_GAUGE_M + 0.25), WHEEL_RADIUS_M, az)
+        bogie.add(box)
+      }
+    }
 
     for (const axleZ of [-0.95, 0.95]) {
       const axlePivot = new THREE.Group()
@@ -472,7 +486,9 @@ function buildLoungeArmchair(
 }
 
 /**
- * 1. Lead Streamlined Locomotive ("Non-Horror Snowpiercer" warm Nordic slate + brushed brass prow)
+ * 1. Lead Streamlined Locomotive — Dignified, Chamfered Snowpiercer-Inspired Grand Express Prow
+ * Sculpted via beveled ExtrudeGeometry side fuselage profile + flush integrated V-snowplow +
+ * recessed panoramic cab windshield with warm-lit engineer desk inside + chrome headlamp housings.
  */
 export function buildLocomotive(palette: TrainMaterialPalette): BuiltCarriage {
   const root = new THREE.Group()
@@ -485,115 +501,173 @@ export function buildLocomotive(palette: TrainMaterialPalette): BuiltCarriage {
   }
 
   root.add(buildBogies(palette, wheelPivots))
-  root.add(buildBaseChassis(palette, CARRIAGE_LENGTH_M - 1.2, false, true))
+  root.add(buildBaseChassis(palette, CARRIAGE_LENGTH_M - 1.0, false, true))
 
-  // Main streamlined body shell
-  const mainBody = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.06, 2.26, 13.6),
-    palette.bodySlate
-  )
-  mainBody.position.set(0, 2.20, -1.6)
-  mainBody.castShadow = true
-  mainBody.receiveShadow = true
-  root.add(mainBody)
+  // Sculpted streamlined side-profile fuselage (X=longitudinal Z, Y=vertical Y -> rotated so +X maps to +Z nose!)
+  const hullShape = new THREE.Shape()
+  hullShape.moveTo(-8.6, 1.04)
+  hullShape.lineTo(7.4, 1.04)
+  // Smooth aerodynamic swept lower nose & recessed cab brow
+  hullShape.quadraticCurveTo(9.15, 1.10, 9.25, 1.72)
+  hullShape.lineTo(8.55, 2.24)
+  // Recessed raked windshield step back to streamlined crown
+  hullShape.lineTo(7.15, 2.42)
+  hullShape.lineTo(6.15, 3.24)
+  hullShape.quadraticCurveTo(5.6, 3.48, 4.7, 3.48)
+  hullShape.lineTo(-8.4, 3.48)
+  hullShape.quadraticCurveTo(-8.6, 3.48, -8.6, 3.22)
+  hullShape.closePath()
 
-  // Ivory & brass side livery stripes
+  const hullW = CARRIAGE_WIDTH_M - 0.14
+  const hullGeom = new THREE.ExtrudeGeometry(hullShape, {
+    depth: hullW,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.07,
+    bevelSegments: 3,
+    curveSegments: 14
+  })
+  hullGeom.translate(0, 0, -hullW * 0.5)
+  // Rotate -PI/2 around Y so profile +X becomes +Z (forward prow!)
+  hullGeom.rotateY(-Math.PI / 2)
+  const hullMesh = new THREE.Mesh(hullGeom, palette.bodySlate)
+  hullMesh.castShadow = true
+  hullMesh.receiveShadow = true
+  root.add(hullMesh)
+
+  // Continuous brushed brass & ivory livery pinstripes along hull flanks + nose wrap
   for (const s of [-1, 1]) {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 13.8), palette.bodyIvory)
-    stripe.position.set(s * (CARRIAGE_HALF_W - 0.01), 1.80, -1.5)
-    const brassBand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 14.0), palette.brass)
-    brassBand.position.set(s * (CARRIAGE_HALF_W), 1.64, -1.4)
-    root.add(stripe, brassBand)
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.19, 16.5), palette.bodyIvory)
+    stripe.position.set(s * (CARRIAGE_HALF_W - 0.005), 1.82, -0.3)
+    const brassBand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 16.9), palette.brass)
+    brassBand.position.set(s * (CARRIAGE_HALF_W + 0.005), 1.67, -0.1)
+    const upperBrass = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 14.2), palette.brass)
+    upperBrass.position.set(s * (CARRIAGE_HALF_W - 0.005), 3.16, -1.5)
+    root.add(stripe, brassBand, upperBrass)
+
+    // Recessed matte engine cooling louver grilles along mid-flanks
+    for (let lz = -5.8; lz <= 1.2; lz += 1.75) {
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 1.32), palette.darkSteel)
+      grille.position.set(s * (CARRIAGE_HALF_W - 0.005), 2.52, lz)
+      root.add(grille)
+    }
+
+    // Side engineer cab windows
+    const cabSideGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.75, 0.62),
+      createWindowGlazingMaterial(palette.shared, uniform(1.0), false)
+    )
+    cabSideGlass.position.set(s * (CARRIAGE_HALF_W + 0.01), 2.74, 5.45)
+    cabSideGlass.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2
+    root.add(cabSideGlass)
   }
 
-  // Sculpted aerodynamic raked prow (+Z nose)
-  const prowLower = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.05, 3.6), palette.bodySlate)
-  prowLower.position.set(0, 1.56, 6.7)
-  prowLower.castShadow = true
-  root.add(prowLower)
+  // Sleek brass nose collar wrapping smoothly across the prow front
+  const prowCollar = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.075, 0.16), palette.brass)
+  prowCollar.position.set(0, 1.67, 9.26)
+  const prowIvory = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.17, 0.14), palette.bodyIvory)
+  prowIvory.position.set(0, 1.82, 9.18)
+  root.add(prowCollar, prowIvory)
 
-  const prowSlant = new THREE.Mesh(new THREE.BoxGeometry(2.62, 1.32, 3.4), palette.bodySlate)
-  prowSlant.position.set(0, 2.48, 6.0)
-  prowSlant.rotation.x = 0.42
-  prowSlant.castShadow = true
-  root.add(prowSlant)
-
-  // Brass nose chevron & snowplow cowcatcher skirt
-  const noseTip = new THREE.Mesh(new THREE.ConeGeometry(1.48, 2.2, 4), palette.bodySlate)
-  noseTip.rotation.x = Math.PI / 2
-  noseTip.rotation.y = Math.PI / 4
-  noseTip.scale.set(1.0, 1.0, 0.58)
-  noseTip.position.set(0, 1.48, 8.75)
-  noseTip.castShadow = true
-  root.add(noseTip)
-
-  const plow = new THREE.Mesh(new THREE.ConeGeometry(1.52, 1.55, 4), palette.darkSteel)
-  plow.rotation.x = Math.PI / 2
-  plow.rotation.y = Math.PI / 4
-  plow.scale.set(1.0, 1.0, 0.44)
-  plow.position.set(0, 0.56, 8.85)
+  // Flush integrated heavy V-snowplow skirt hugging the lower prow down to rail clearance
+  const plowShape = new THREE.Shape()
+  plowShape.moveTo(-1.42, 0)
+  plowShape.lineTo(0, 1.35)
+  plowShape.lineTo(1.42, 0)
+  plowShape.lineTo(1.26, -0.45)
+  plowShape.lineTo(-1.26, -0.45)
+  plowShape.closePath()
+  const plowGeom = new THREE.ExtrudeGeometry(plowShape, {
+    depth: 0.90,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2
+  })
+  plowGeom.rotateX(Math.PI / 2)
+  const plow = new THREE.Mesh(plowGeom, palette.darkSteel)
+  plow.position.set(0, 1.06, 8.28)
+  plow.castShadow = true
   root.add(plow)
 
-  const noseChevron = new THREE.Mesh(new THREE.BoxGeometry(2.94, 0.14, 0.24), palette.brass)
-  noseChevron.position.set(0, 1.62, 8.48)
-  root.add(noseChevron)
-
-  // Wrap-around cab windshield with warm backlit amber cockpit glow
+  // Recessed angled cab windshield + subtle warm-lit walnut & brass engineer desk visible inside!
+  const cabBackdrop = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.84, 1.2), palette.walnut)
+  cabBackdrop.position.set(0, 2.72, 6.22)
+  const deskGauge = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.18, 0.35), palette.lampShadeWarm)
+  deskGauge.position.set(0, 2.48, 6.82)
   const cabGlassMat = createWindowGlazingMaterial(palette.shared, uniform(1.0), false)
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.72, 0.16), cabGlassMat)
-  windshield.position.set(0, 2.66, 6.95)
-  windshield.rotation.x = -0.38
-  root.add(windshield)
+  const windshield = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 0.96), cabGlassMat)
+  windshield.position.set(0, 2.86, 6.96)
+  windshield.rotation.x = -0.64
+  const centerMullion = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.98, 0.08), palette.darkSteel)
+  centerMullion.position.set(0, 2.86, 6.99)
+  centerMullion.rotation.x = -0.64
+  root.add(cabBackdrop, deskGauge, windshield, centerMullion)
 
-  // Twin warm glowing headlamps + upper cyclops marker lamp
-  const lensGeom = new THREE.CylinderGeometry(0.18, 0.18, 0.08, 14)
-  lensGeom.rotateX(Math.PI / 2)
-  const lampL = new THREE.Mesh(lensGeom, palette.headlampLens)
-  lampL.position.set(0.88, 1.44, 8.58)
-  const lampR = new THREE.Mesh(lensGeom, palette.headlampLens)
-  lampR.position.set(-0.88, 1.44, 8.58)
-  const lampTop = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.13, 0.08, 12).rotateX(Math.PI / 2),
+  // Recessed twin circular headlamp housings with polished chrome/brass bezels & glowing lenses
+  const bezelGeom = new THREE.CylinderGeometry(0.24, 0.26, 0.14, 16).rotateX(Math.PI / 2)
+  const lensGeom = new THREE.CylinderGeometry(0.18, 0.18, 0.08, 16).rotateX(Math.PI / 2)
+  for (const hx of [-0.88, 0.88]) {
+    const bezel = new THREE.Mesh(bezelGeom, palette.espressoChrome)
+    bezel.position.set(hx, 1.44, 9.18)
+    const lens = new THREE.Mesh(lensGeom, palette.headlampLens)
+    lens.position.set(hx, 1.44, 9.24)
+    root.add(bezel, lens)
+  }
+  const topBezel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.17, 0.19, 0.14, 14).rotateX(Math.PI / 2),
+    palette.espressoChrome
+  )
+  topBezel.position.set(0, 3.26, 6.26)
+  const topLens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.13, 0.08, 14).rotateX(Math.PI / 2),
     palette.headlampLens
   )
-  lampTop.position.set(0, 3.16, 6.28)
-  root.add(lampL, lampR, lampTop)
+  topLens.position.set(0, 3.26, 6.32)
+  root.add(topBezel, topLens)
 
-  // Additive volumetric headlight cones (visible at dusk/night)
-  const beamLen = 28.0
-  const coneGeom = new THREE.CylinderGeometry(0.18, 3.4, beamLen, 16, 1, true)
+  // Soft additive volumetric headlight cones (visible at dusk/night)
+  const beamLen = 30.0
+  const coneGeom = new THREE.CylinderGeometry(0.18, 3.6, beamLen, 16, 1, true)
   coneGeom.translate(0, -beamLen * 0.5, 0)
   coneGeom.rotateX(-Math.PI / 2)
   const coneL = new THREE.Mesh(coneGeom, palette.headlightConeMat)
-  coneL.position.set(0.88, 1.42, 8.65)
+  coneL.position.set(0.88, 1.44, 9.28)
   coneL.rotation.x = 0.045
   coneL.visible = false
   const coneR = new THREE.Mesh(coneGeom, palette.headlightConeMat)
-  coneR.position.set(-0.88, 1.42, 8.65)
+  coneR.position.set(-0.88, 1.44, 9.28)
   coneR.rotation.x = 0.045
   coneR.visible = false
   root.add(coneL, coneR)
 
-  // Forward SpotLight mounted permanently (modulated smoothly at dusk/night)
-  const headlightSpot = new THREE.SpotLight(0xffe4ae, 0, 75, 0.52, 0.58, 1.25)
-  headlightSpot.position.set(0, 1.65, 8.6)
-  headlightSpot.target.position.set(0, 0.2, 34)
+  const headlightSpot = new THREE.SpotLight(0xffe4ae, 0, 82, 0.52, 0.58, 1.25)
+  headlightSpot.position.set(0, 1.65, 9.25)
+  headlightSpot.target.position.set(0, 0.2, 36)
   root.add(headlightSpot, headlightSpot.target)
 
-  // Roof radiator cowling & articulated brass/steel pantograph reaching overhead contact wire
-  const roofCowl = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.36, 11.4), palette.darkSteel)
-  roofCowl.position.set(0, 3.48, -1.6)
+  // Sculpted roof equipment shroud, ceramic insulators & articulated pantograph
+  const roofCowl = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.28, 11.2), palette.darkSteel)
+  roofCowl.position.set(0, 3.62, -1.6)
   root.add(roofCowl)
 
-  const pantoBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 1.4), palette.darkSteel)
-  pantoBase.position.set(0, 3.72, -3.4)
-  const pantoArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.25, 0.08), palette.brass)
-  pantoArm1.position.set(0, 4.25, -3.7)
-  pantoArm1.rotation.x = 0.52
-  const pantoArm2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.25, 0.08), palette.brass)
-  pantoArm2.position.set(0, 5.08, -3.7)
-  pantoArm2.rotation.x = -0.52
-  const pantoShoe = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.16), palette.darkSteel)
+  const insulGeom = new THREE.CylinderGeometry(0.08, 0.10, 0.26, 10)
+  for (const ix of [-0.52, 0.52]) {
+    for (const iz of [-4.2, -2.6]) {
+      const ins = new THREE.Mesh(insulGeom, palette.ceramicCream)
+      ins.position.set(ix, 3.84, iz)
+      root.add(ins)
+    }
+  }
+  const pantoBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 1.75), palette.darkSteel)
+  pantoBase.position.set(0, 3.98, -3.4)
+  const pantoArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.15, 0.075), palette.brass)
+  pantoArm1.position.set(0, 4.46, -3.65)
+  pantoArm1.rotation.x = 0.48
+  const pantoArm2 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.15, 0.075), palette.brass)
+  pantoArm2.position.set(0, 5.18, -3.65)
+  pantoArm2.rotation.x = -0.48
+  const pantoShoe = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.18), palette.darkSteel)
   pantoShoe.position.set(0, 5.62, -3.4)
   root.add(pantoBase, pantoArm1, pantoArm2, pantoShoe)
 
@@ -609,7 +683,7 @@ export function buildLocomotive(palette: TrainMaterialPalette): BuiltCarriage {
     stoveLight: null,
     headlightCones: [coneL, coneR],
     headlightSpot,
-    windowPose: { eye: new THREE.Vector3(0, 2.55, 6.1), look: new THREE.Vector3(0, 2.2, 24) },
+    windowPose: { eye: new THREE.Vector3(0, 2.75, 6.2), look: new THREE.Vector3(0, 2.35, 28) },
     cabinCenter: new THREE.Vector3(0, 2.1, 0)
   }
 }
@@ -688,19 +762,21 @@ export function buildPanoramaLoungeCar(palette: TrainMaterialPalette): BuiltCarr
       interior.add(lamp)
 
       // Hero tabletop vignette on the primary center passenger window table (side +1, z = 0.0):
-      // Brass carafe, ceramic mug with rising TSL steam, and open hardcover book!
+      // Brass carafe, ceramic teacup with rising TSL steam, open hardcover book & warm lamp!
       if (side === 1 && bz === 0.0) {
-        const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.064, 0.18, 12), palette.brass)
-        carafe.position.set(0.95, 0.82, bz - 0.04)
-        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.095, 12), palette.ceramicCream)
-        mug.position.set(0.84, 0.77, bz - 0.22)
-        const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.28), palette.steamMat)
-        steam.position.set(0.84, 0.95, bz - 0.22)
-        steam.rotation.y = Math.PI * 0.38
-        const book = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.032, 0.16), palette.bookCover)
-        book.position.set(1.04, 0.74, bz - 0.20)
+        const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.068, 0.21, 12), palette.brass)
+        carafe.position.set(1.02, 0.83, bz + 0.08)
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.105, 12), palette.ceramicCream)
+        mug.position.set(0.92, 0.78, bz - 0.14)
+        const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.015, 12), palette.ceramicCream)
+        saucer.position.set(0.92, 0.73, bz - 0.14)
+        const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.34), palette.steamMat)
+        steam.position.set(0.92, 1.00, bz - 0.14)
+        steam.rotation.y = Math.PI * 0.44
+        const book = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.036, 0.18), palette.bookCover)
+        book.position.set(1.12, 0.74, bz - 0.24)
         book.rotation.y = 0.24
-        interior.add(carafe, mug, steam, book)
+        interior.add(carafe, mug, saucer, steam, book)
       }
     }
   }
@@ -746,11 +822,12 @@ export function buildPanoramaLoungeCar(palette: TrainMaterialPalette): BuiltCarr
     stoveLight,
     headlightCones: [],
     headlightSpot: null,
-    // Seated comfortably in the center bay (z = -0.68) looking cleanly out the unobstructed 3.5m panoramic window (z ∈ [-1.75..+1.75]),
-    // framing the warm brass lamp, walnut table, steaming mug & curtain edge neatly in the lower-right foreground!
+    // Cozy Window-Seat Framing: angled slightly back across the cabin so the beveled walnut window frame,
+    // upper brass cornice & skylight arch, soft left linen curtain edge, warm brass reading lamp,
+    // steaming ceramic teacup & open book naturally frame the vast sweeping panorama outside!
     windowPose: {
-      eye: new THREE.Vector3(0.45, CARRIAGE_FLOOR_Y + 1.18, -0.62),
-      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.04, 1.45)
+      eye: new THREE.Vector3(-0.24, CARRIAGE_FLOOR_Y + 1.24, -0.58),
+      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.26, 0.32)
     },
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0.0)
   }
@@ -861,8 +938,8 @@ export function buildDiningCafeCar(palette: TrainMaterialPalette): BuiltCarriage
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
-      eye: new THREE.Vector3(0.40, CARRIAGE_FLOOR_Y + 1.16, 1.55),
-      look: new THREE.Vector3(8.5, CARRIAGE_FLOOR_Y + 0.94, 4.1)
+      eye: new THREE.Vector3(-0.22, CARRIAGE_FLOOR_Y + 1.22, 1.65),
+      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.20, 2.55)
     },
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
   }
