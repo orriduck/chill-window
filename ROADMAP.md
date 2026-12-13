@@ -19,7 +19,14 @@
 - **Re-Sculpted Snowpiercer-Inspired Locomotive & Cozy Window Framing**: Smooth beveled `ExtrudeGeometry` aerodynamic prow, flush integrated V-snowplow, recessed cab windshield with warm engineer desk, chrome headlamp housings, detailed coil-spring bogies, and cozy walnut/curtain/brass-lamp/steaming-teacup `window` camera framing.
 - **Postcard Station Dioramas & Route Menu**: Clapboard station houses with white corner trim, entry porch & Contact AO, timber-truss canopies with knee-braces & volumetric lamp halos, bundled winter waiting passengers, cinematic 3/4 `platform` camera framing illuminated carriages, and one-click 5-biome route jump in the frosted `Menu` drawer.
 
-## Phase 3 — Interactive Cabin Customization, Focus Session Integration & Production Polish (Planned)
-- Interactive cabin atmosphere & palette themes inside the Lounge, Cafe, and Tail cars (Nordic Walnut, Birch Frost, Midnight Brass), animated raindrop rivulets on windowpanes, subtle fireplace crackle & tea-kettle audio layers.
-- Quiet Pomodoro / focus session timer integrated organically with station arrivals ("Stop at next station when focus block ends").
-- Editorial Postcard Photo Mode with filmic filters, keyboard accessibility refinement, mobile/tablet polish, and production Cloudflare deployment telemetry.
+## Phase 3 — Living Cabin Themes & Interaction, Generative Cabin Radio, Route Atlas & Production Polish (Completed)
+- **Visual Micro-Fixes**: Aligned Nordic station house entrance porch strictly to the center doorway (unobstructed glowing side windows), rewrote night aurora curtains strictly in seamless 3D sky-direction space (eliminating azimuthal wrap seam), and added camera-to-carriage catenary pole anti-occlusion in `cabin` cutaway view.
+- **Living Cabin Themes, Direct 3D Interaction & 6 Cozy Props (`cabinThemes.ts`, `cabinProps.ts`, `CabinInteraction.ts`)**:
+  - 3 instant live interior architectural themes persisted to `localStorage`: **Orient Walnut**, **Nordic Birch**, and **Alpine Slate**.
+  - Direct 3D raycast click & hover interaction in `window` and `cabin` views on table lamps, parlor stove (toggling heat & window defrost), linen curtains, and tea/coffee service (fresh rising steam ritual) without interfering with camera drags.
+  - 6 persisted toggleable cozy props with smooth spring-pop animation: *Brass Gramophone*, *Open Travel Sketchbook*, *Folded Wool Blanket*, *Window Storm Lantern*, *Potted Alpine Fern*, and *Brass Spyglass*.
+- **Pure Native Web Audio Generative Cabin Radio (`Soundscape.ts`)**: 4 selectable soundscape moods (`rails-only`, `nordic-piano`, `warm-rhodes`, `fireside-cello` + parlor hearth crackle) with independent `Rails & Weather` and `Cabin Radio` volume sliders, strictly muted on boot and routed through the shared interior low-pass acoustic filter.
+- **Minimal Nordic Route Atlas & Optional Focus Journey (`RouteAtlasModal.tsx`, `focusJourney.ts`)**:
+  - Frosted `.nordic-sheet` SVG 5-biome global loop map displaying live train position, all 5 named stations, distance to next stop, and one-click Cruise / Platform jumps.
+  - Optional Focus Journey timer (`15m / 25m / 45m / 60m`, off by default) coordinating a gentle station arrival right as the focus block finishes, with a whisper-quiet countdown beside the speed readout.
+- **Production Readiness**: Full 8-shot headless WebGPU visual verification, expanded Vitest suite, lean bundle budget gate, and verified Cloudflare Workers Static Assets dry-run packaging.

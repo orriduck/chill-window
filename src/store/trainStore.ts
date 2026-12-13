@@ -1,4 +1,18 @@
 import { create } from 'zustand'
+import {
+  loadPersistedCabinPrefs,
+  savePersistedCabinPrefs,
+  type CabinPropId,
+  type CabinThemeId
+} from '../train/cabinThemes'
+import type { RadioChannelId } from '../audio/Soundscape'
+import {
+  INITIAL_FOCUS_JOURNEY,
+  startFocusJourney,
+  stopFocusJourney,
+  type FocusJourneyState,
+  type FocusPresetMinutes
+} from '../systems/focusJourney'
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'cafe' | 'tail'
@@ -11,7 +25,7 @@ export type BiomeId =
   | 'autumn-valley'
   | 'lantern-towns'
   | 'aurora-tundra'
-export type ActiveDrawer = 'none' | 'time' | 'menu'
+export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu'
 
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
@@ -20,8 +34,10 @@ export interface TrainActions {
   toggleStationHold?: () => void
   departNow?: () => void
   jumpToBiome?: (biomeId: BiomeId) => void
+  jumpToStation?: (stationIndex: number) => void
   resetCamera?: () => void
   toggleAudio?: () => void
+  setRadioChannel?: (channel: RadioChannelId) => void
 }
 
 export interface TrainState {
@@ -54,17 +70,24 @@ export interface TrainState {
   currentStationName: string | null
   inTunnel: boolean
 
-  // Interactive Living Cabin
+  // Interactive Living Cabin & Persisted Customization
   cabinLampsOn: boolean
   stoveLit: boolean
   curtainsClosed: boolean
+  cabinTheme: CabinThemeId
+  enabledProps: CabinPropId[]
 
-  // Audio (strictly muted on boot)
+  // Audio & Generative Cabin Radio (strictly muted on boot)
   audioMuted: boolean
   audioUnlocked: boolean
-  masterVolume: number
+  railsVolume: number
+  radioVolume: number
+  radioChannel: RadioChannelId
 
-  // UI Drawers (all strictly closed on boot)
+  // Optional Focus Journey Mode (strictly off on boot)
+  focusJourney: FocusJourneyState
+
+  // UI Drawers & Modals (all strictly closed on boot)
   activeDrawer: ActiveDrawer
   toastMessage: string | null
   biomeIlluminatedUntil: number
@@ -103,15 +126,25 @@ export interface TrainState {
   setCabinLampsOn: (on: boolean) => void
   setStoveLit: (lit: boolean) => void
   setCurtainsClosed: (closed: boolean) => void
+  setCabinTheme: (theme: CabinThemeId) => void
+  toggleCabinProp: (prop: CabinPropId) => void
+  setEnabledProps: (props: CabinPropId[]) => void
   setAudioMuted: (muted: boolean) => void
   setAudioUnlocked: (unlocked: boolean) => void
-  setMasterVolume: (vol: number) => void
+  setRailsVolume: (vol: number) => void
+  setRadioVolume: (vol: number) => void
+  setRadioChannel: (channel: RadioChannelId) => void
+  startFocus: (minutes: FocusPresetMinutes) => void
+  stopFocus: () => void
+  setFocusJourney: (state: FocusJourneyState) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
   toggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
   showToast: (msg: string | null) => void
   illuminatePlace: (durationMs?: number) => void
   registerActions: (actions: TrainActions) => void
 }
+
+const persistedCabin = loadPersistedCabinPrefs()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
@@ -139,9 +172,14 @@ export const INITIAL_TRAIN_STATE = {
   cabinLampsOn: true,
   stoveLit: true,
   curtainsClosed: false,
+  cabinTheme: persistedCabin.theme,
+  enabledProps: persistedCabin.enabledProps,
   audioMuted: true,
   audioUnlocked: false,
-  masterVolume: 0.72,
+  railsVolume: 0.76,
+  radioVolume: 0.56,
+  radioChannel: 'rails-only' as RadioChannelId,
+  focusJourney: INITIAL_FOCUS_JOURNEY,
   activeDrawer: 'none' as ActiveDrawer,
   toastMessage: null as string | null,
   biomeIlluminatedUntil: 0
@@ -166,9 +204,34 @@ export const useTrainStore = create<TrainState>((set) => ({
   setCabinLampsOn: (cabinLampsOn) => set({ cabinLampsOn }),
   setStoveLit: (stoveLit) => set({ stoveLit }),
   setCurtainsClosed: (curtainsClosed) => set({ curtainsClosed }),
+  setCabinTheme: (cabinTheme) =>
+    set((s) => {
+      savePersistedCabinPrefs({ theme: cabinTheme, enabledProps: s.enabledProps })
+      return { cabinTheme }
+    }),
+  toggleCabinProp: (prop) =>
+    set((s) => {
+      const exists = s.enabledProps.includes(prop)
+      const next = exists
+        ? s.enabledProps.filter((p) => p !== prop)
+        : [...s.enabledProps, prop]
+      savePersistedCabinPrefs({ theme: s.cabinTheme, enabledProps: next })
+      return { enabledProps: next }
+    }),
+  setEnabledProps: (enabledProps) =>
+    set((s) => {
+      savePersistedCabinPrefs({ theme: s.cabinTheme, enabledProps })
+      return { enabledProps }
+    }),
   setAudioMuted: (audioMuted) => set({ audioMuted }),
   setAudioUnlocked: (audioUnlocked) => set({ audioUnlocked }),
-  setMasterVolume: (vol) => set({ masterVolume: Math.max(0, Math.min(1, vol)) }),
+  setRailsVolume: (vol) => set({ railsVolume: Math.max(0, Math.min(1, vol)) }),
+  setRadioVolume: (vol) => set({ radioVolume: Math.max(0, Math.min(1, vol)) }),
+  setRadioChannel: (radioChannel) => set({ radioChannel }),
+  startFocus: (minutes) =>
+    set((s) => ({ focusJourney: startFocusJourney(s.focusJourney, minutes) })),
+  stopFocus: () => set((s) => ({ focusJourney: stopFocusJourney(s.focusJourney) })),
+  setFocusJourney: (focusJourney) => set({ focusJourney }),
   setActiveDrawer: (activeDrawer) => set({ activeDrawer }),
   toggleDrawer: (drawer) =>
     set((s) => ({ activeDrawer: s.activeDrawer === drawer ? 'none' : drawer })),

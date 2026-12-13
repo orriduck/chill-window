@@ -310,42 +310,52 @@ export class Atmosphere {
       .mul(starTwinkle)
       .mul(float(1.0).sub(cloudMask.mul(0.85)))
 
-    // Vivid multi-band flowing Nordic Aurora Borealis curtains shimmering across the arctic night dome
-    const auroraBandA = vec2(
-      dir.x.mul(2.4).add(dir.z.mul(1.6)).add(this.uTime.mul(0.055)),
-      dir.y.mul(1.6).sub(this.uTime.mul(0.025))
+    // Seamless 3D unit-direction flowing Nordic Aurora Borealis curtains (zero atan2 / UV seam discontinuities!)
+    // Silky undulating ribbons with crisp bright emerald lower rims tapering upward into cyan & violet over deep starry sky.
+    const tAur = this.uTime.mul(0.24)
+    const waveA = sin(dir.x.mul(3.4).add(dir.z.mul(2.1)).add(tAur))
+      .mul(0.062)
+      .add(cos(dir.x.mul(5.8).sub(dir.z.mul(4.2)).sub(tAur.mul(0.7))).mul(0.028))
+    const waveB = cos(dir.z.mul(3.8).sub(dir.x.mul(2.5)).sub(tAur.mul(0.6)))
+      .mul(0.068)
+      .add(sin(dir.x.mul(4.6).add(dir.z.mul(5.1)).add(tAur.mul(0.9))).mul(0.026))
+
+    const baseYA = float(0.16).add(waveA)
+    const dyA = dir.y.sub(baseYA)
+    const lowerEdgeA = smoothstep(float(-0.024), float(0.022), dyA)
+    const upperTailA = exp(dyA.max(float(0.0)).mul(-9.5))
+    const raysA = sin(dir.x.mul(18.0).add(dir.z.mul(14.0)).add(waveA.mul(20.0)).add(tAur.mul(1.5)))
+      .mul(0.26)
+      .add(0.74)
+    const arcMaskA = sin(dir.x.mul(1.9).add(dir.z.mul(1.5)).add(0.5)).mul(0.32).add(0.68)
+    const bandA = lowerEdgeA.mul(upperTailA).mul(raysA).mul(arcMaskA)
+
+    const baseYB = float(0.25).add(waveB)
+    const dyB = dir.y.sub(baseYB)
+    const lowerEdgeB = smoothstep(float(-0.028), float(0.026), dyB)
+    const upperTailB = exp(dyB.max(float(0.0)).mul(-8.0))
+    const raysB = cos(dir.z.mul(16.0).sub(dir.x.mul(12.0)).sub(tAur.mul(1.1)))
+      .mul(0.22)
+      .add(0.78)
+    const bandB = lowerEdgeB.mul(upperTailB).mul(raysB).mul(0.62)
+
+    // Authentic vertical spectral transition along each curtain: emerald-mint lower fringe -> cyan -> upper violet
+    const specA = smoothstep(float(0.0), float(0.15), dyA)
+    const colorA = mix(
+      mix(color('#2ef5a8'), color('#28d8e6'), smoothstep(float(0.0), float(0.075), dyA)),
+      color('#8f5cf6'),
+      specA
     )
-    const auroraBandB = vec2(
-      dir.x.mul(3.8).sub(dir.z.mul(2.1)).sub(this.uTime.mul(0.042)),
-      dir.y.mul(2.2).add(this.uTime.mul(0.03))
-    )
-    const auroraWaveA = tslFbm3(auroraBandA)
-    const auroraWaveB = tslFbm3(auroraBandB)
-    const curtainA = sin(dir.x.mul(6.8).add(dir.z.mul(3.4)).add(auroraWaveA.mul(5.8)).add(this.uTime.mul(0.24)))
-      .mul(0.5)
-      .add(0.5)
-    const curtainB = sin(dir.x.mul(10.5).sub(dir.z.mul(4.8)).add(auroraWaveB.mul(4.5)).sub(this.uTime.mul(0.18)))
-      .mul(0.5)
-      .add(0.5)
+    const colorB = mix(color('#3ae2c6'), color('#a85cf0'), smoothstep(float(0.0), float(0.17), dyB))
 
-    const auroraElevA = smoothstep(float(0.04), float(0.22), dir.y).mul(smoothstep(float(0.68), float(0.26), dir.y))
-    const auroraElevB = smoothstep(float(0.14), float(0.36), dir.y).mul(smoothstep(float(0.82), float(0.42), dir.y))
-
-    const ribbonA = pow(curtainA, float(1.85))
-      .mul(smoothstep(float(0.26), float(0.68), auroraWaveA))
-      .mul(auroraElevA)
-    const ribbonB = pow(curtainB, float(2.1))
-      .mul(smoothstep(float(0.30), float(0.72), auroraWaveB))
-      .mul(auroraElevB)
-
-    const emeraldMint = mix(color('#36f2b4'), color('#2cd8e8'), smoothstep(float(0.16), float(0.44), dir.y))
-    const upperViolet = mix(color('#6b5cf0'), color('#c75ce8'), smoothstep(float(0.34), float(0.66), dir.y))
-    const auroraCol = emeraldMint.mul(ribbonA.mul(1.25)).add(upperViolet.mul(ribbonB.mul(0.95)))
-    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.48)))
+    const auroraCol = colorA.mul(bandA.mul(0.92)).add(colorB.mul(bandB.mul(0.62)))
+    const auroraGate = this.uAuroraVisibility.mul(float(1.0).sub(cloudMask.mul(0.24)))
 
     const skyWithSun = gradCol.add(this.uSunDiscColor.mul(halo.add(disc).add(horizonGlow)))
-    const skyWithAurora = skyWithSun.add(auroraCol.mul(auroraGate))
-    skyMat.colorNode = mix(skyWithAurora, shadedCloud, cloudMask).add(vec3(starMask.mul(0.95)))
+    const skyWithClouds = mix(skyWithSun, shadedCloud, cloudMask.mul(mix(float(1.0), float(0.38), this.uNightFactor)))
+    skyMat.colorNode = skyWithClouds
+      .add(auroraCol.mul(auroraGate))
+      .add(vec3(starMask.mul(0.95)))
 
     this.skyMesh = new THREE.Mesh(skyGeom, skyMat)
     this.skyMesh.frustumCulled = false
@@ -391,7 +401,7 @@ export class Atmosphere {
     const envUpper = envSkyCol.add(
       this.uSunDiscColor.mul(envSunGlow.add(envHorizonWarm)).mul(this.uEnvSunGlowScale)
     )
-    const groundT = smoothstep(float(0.04), float(-0.38), envDir.y)
+    const groundT = float(1.0).sub(smoothstep(float(-0.38), float(0.04), envDir.y))
     envMat.colorNode = mix(envUpper, this.uGroundBounceColor, groundT)
     this.envMesh = new THREE.Mesh(envGeom, envMat)
     this.envScene.add(this.envMesh)
@@ -562,14 +572,14 @@ export class Atmosphere {
 
     const rainUv = uv()
     const longFade = smoothstep(float(0.0), float(0.22), rainUv.y).mul(
-      smoothstep(float(1.0), float(0.18), rainUv.y)
+      float(1.0).sub(smoothstep(float(0.18), float(1.0), rainUv.y))
     )
     const crossDist = abs(rainUv.x.sub(0.5)).mul(2.0)
     const crossSoft = float(1.0).sub(smoothstep(float(0.0), float(1.0), crossDist))
     const nearFade = smoothstep(float(3.2), float(6.5), distToCam)
     const farFade = float(1.0).sub(smoothstep(float(18.0), float(26.0), distToCam))
     const boxFade = smoothstep(float(0.0), float(0.14), wrappedFracY).mul(
-      smoothstep(float(1.0), float(0.86), wrappedFracY)
+      float(1.0).sub(smoothstep(float(0.86), float(1.0), wrappedFracY))
     )
 
     const rainTint = mix(color('#8fa7bc'), this.uHorizonColor, float(0.45)).mul(
@@ -668,7 +678,7 @@ export class Atmosphere {
     const nearFade = smoothstep(float(3.4), float(7.0), distToCam)
     const farFade = float(1.0).sub(smoothstep(float(20.0), float(30.0), distToCam))
     const boxFade = smoothstep(float(0.0), float(0.12), wrappedFracY).mul(
-      smoothstep(float(1.0), float(0.88), wrappedFracY)
+      float(1.0).sub(smoothstep(float(0.88), float(1.0), wrappedFracY))
     )
 
     const snowColor = mix(

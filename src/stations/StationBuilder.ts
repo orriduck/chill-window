@@ -228,7 +228,9 @@ export class StationManager {
       fog: false
     })
     const haloV = float(1.0).sub(uv().y)
-    const haloFalloff = smoothstep(float(0.0), float(0.22), haloV).mul(smoothstep(float(1.0), float(0.18), haloV))
+    const haloFalloff = smoothstep(float(0.0), float(0.22), haloV).mul(
+      float(1.0).sub(smoothstep(float(0.18), float(1.0), haloV))
+    )
     this.lampHaloMat.colorNode = color('#ffca74')
     this.lampHaloMat.opacityNode = haloFalloff.mul(this.uLampGlow).mul(0.16).clamp(0.0, 0.22)
 
@@ -293,7 +295,9 @@ export class StationManager {
     const sway = sin(smUv.y.mul(6.0).sub(this.uTime.mul(1.6))).mul(0.18).mul(smUv.y)
     const cx = abs(smUv.x.sub(0.5).add(sway)).mul(2.0)
     const fx = float(1.0).sub(smoothstep(float(0.0), float(0.9), cx))
-    const fy = smoothstep(float(0.0), float(0.18), smUv.y).mul(smoothstep(float(1.0), float(0.24), smUv.y))
+    const fy = smoothstep(float(0.0), float(0.18), smUv.y).mul(
+      float(1.0).sub(smoothstep(float(0.24), float(1.0), smUv.y))
+    )
     this.smokeMat.colorNode = color('#dbe2ea')
     this.smokeMat.opacityNode = fx.mul(fy).mul(0.32)
 
@@ -751,13 +755,16 @@ export class StationManager {
       gableFill.position.y = 0.65 + h + h * 0.32
       hGroup.add(gableFill)
 
-      // Framed multi-pane glowing muntin windows with projecting white wooden frames & sills
+      // Framed multi-pane glowing muntin windows with projecting white wooden frames & sills.
+      // On the Hero Station House platform-facing facade (side === +1), leave the central doorway bay (|wz| < 2.6m)
+      // open for the recessed entry porch & timber door so the porch beam NEVER crosses in front of any window!
       const winCount = Math.max(2, Math.floor(d / 3.2))
       const winGeom = new THREE.BoxGeometry(0.14, 1.32, 1.02)
       const sillGeom = new THREE.BoxGeometry(0.24, 0.09, 1.18)
       for (let wi = 0; wi < winCount; wi++) {
         const wz = ((wi + 0.5) / winCount - 0.5) * (d - 2.0)
         for (const side of [-1, 1]) {
+          if (isHeroStationHouse && side === 1 && Math.abs(wz) < 2.75) continue
           const win = new THREE.Mesh(winGeom, this.villageWindowMat)
           win.position.set(side * (w * 0.5 + 0.02), 0.65 + h * 0.52, wz)
           const sill = new THREE.Mesh(sillGeom, this.trimWhiteMat)
@@ -766,18 +773,27 @@ export class StationManager {
         }
       }
 
-      // Hero Station House: recessed timber entry porch + glowing brass porch lantern + ticket window!
+      // Hero Station House: aligned entrance doorway + timber porch awning strictly over doorway bay (|z| <= 2.15m)
       if (isHeroStationHouse) {
-        const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 4.4), roofMat)
-        porchRoof.position.set(w * 0.5 + 0.85, 3.6, 0)
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.55, 1.56), this.trimWhiteMat)
+        doorFrame.position.set(w * 0.5 + 0.02, 1.92, 0)
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.38, 1.32), this.timberDarkMat)
+        doorLeaf.position.set(w * 0.5 + 0.04, 1.85, 0)
+        const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.72, 0.86), this.villageWindowMat)
+        doorGlass.position.set(w * 0.5 + 0.05, 2.48, 0)
+
+        const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.18, 3.9), roofMat)
+        porchRoof.position.set(w * 0.5 + 0.85, 3.62, 0)
         porchRoof.rotation.z = -0.18
-        const porchPostA = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.1, 0.18), this.trimWhiteMat)
-        porchPostA.position.set(w * 0.5 + 1.55, 2.05, -1.8)
-        const porchPostB = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.1, 0.18), this.trimWhiteMat)
-        porchPostB.position.set(w * 0.5 + 1.55, 2.05, 1.8)
+        const porchFascia = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 3.96), this.trimWhiteMat)
+        porchFascia.position.set(w * 0.5 + 1.72, 3.44, 0)
+        const porchPostA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.85, 0.16), this.trimWhiteMat)
+        porchPostA.position.set(w * 0.5 + 1.62, 2.02, -1.78)
+        const porchPostB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.85, 0.16), this.trimWhiteMat)
+        porchPostB.position.set(w * 0.5 + 1.62, 2.02, 1.78)
         const porchLamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), this.lampBulbMat)
-        porchLamp.position.set(w * 0.5 + 0.85, 3.22, 0)
-        hGroup.add(porchRoof, porchPostA, porchPostB, porchLamp)
+        porchLamp.position.set(w * 0.5 + 0.88, 3.22, 0)
+        hGroup.add(doorFrame, doorLeaf, doorGlass, porchRoof, porchFascia, porchPostA, porchPostB, porchLamp)
       }
 
       if (hasChimney) {

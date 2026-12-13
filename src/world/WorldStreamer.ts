@@ -60,6 +60,7 @@ interface StreamedChunk {
   group: THREE.Group
   crossings: AnimatedCrossing[]
   beacons: AnimatedBeacon[]
+  masts: THREE.Group[]
 }
 
 function hash2D(a: number, b: number): number {
@@ -407,6 +408,9 @@ export class WorldStreamer {
       sunColor: THREE.Color
       daylightFactor: number
       focusPos: THREE.Vector3
+      cameraMode?: string
+      cameraPos?: THREE.Vector3
+      carriagePos?: THREE.Vector3
     }
   ): void {
     this.uWaterTime.value = elapsed
@@ -427,8 +431,16 @@ export class WorldStreamer {
     const maxWater = Math.max(biomeNow.fjordWeight, sampleAhead.fjordWeight, sampleBehind.fjordWeight)
     this.waterMesh.visible = maxWater > 0.01
 
-    // Animate railway level crossing barriers & flashing twin red lights + lighthouse beams!
+    // Animate railway level crossing barriers & flashing twin red lights + lighthouse beams + cabin cutaway pole anti-occlusion!
     const flashA = Math.sin(elapsed * 7.5) > 0
+    const hideOccludingMasts =
+      atmosphereInfo.cameraMode === 'cabin' &&
+      Boolean(atmosphereInfo.cameraPos) &&
+      Boolean(atmosphereInfo.carriagePos)
+    const camP = atmosphereInfo.cameraPos
+    const carP = atmosphereInfo.carriagePos
+    const mastWorld = new THREE.Vector3()
+
     for (const chunk of this.chunks.values()) {
       for (const cr of chunk.crossings) {
         const dist = Math.abs(trainS - cr.s)
@@ -441,6 +453,22 @@ export class WorldStreamer {
       }
       for (const b of chunk.beacons) {
         b.rotor.rotation.y = elapsed * 0.42
+      }
+      for (const mast of chunk.masts) {
+        if (!hideOccludingMasts || !camP || !carP) {
+          mast.visible = true
+          continue
+        }
+        // Hide any catenary pole sweeping through the narrow camera-to-carriage cutaway occlusion corridor!
+        mastWorld.copy(mast.position).add(chunk.group.position)
+        const segX = carP.x - camP.x
+        const segZ = carP.z - camP.z
+        const segLenSq = Math.max(1e-4, segX * segX + segZ * segZ)
+        const t = ((mastWorld.x - camP.x) * segX + (mastWorld.z - camP.z) * segZ) / segLenSq
+        const closestX = camP.x + segX * Math.max(0, Math.min(1, t))
+        const closestZ = camP.z + segZ * Math.max(0, Math.min(1, t))
+        const perpDist = Math.hypot(mastWorld.x - closestX, mastWorld.z - closestZ)
+        mast.visible = !(t > -0.15 && t < 1.15 && perpDist < 6.5)
       }
     }
 
@@ -513,6 +541,7 @@ export class WorldStreamer {
     group.name = `WorldChunk_${chunkIndex}`
     const crossings: AnimatedCrossing[] = []
     const beacons: AnimatedBeacon[] = []
+    const masts: THREE.Group[] = []
 
     const longSteps = 12
     const samples: SplineSample[] = []
@@ -554,7 +583,7 @@ export class WorldStreamer {
 
     // 5. Overhead Catenary (omitted cleanly inside tunnels & steel truss bridges)
     if (!hasTunnel && !(isBridge && midSample.bridgeVariant === 'steel-truss')) {
-      group.add(this.buildCatenaryAssembly(sStart, sEnd, samples))
+      group.add(this.buildCatenaryAssembly(sStart, sEnd, samples, masts))
     }
 
     // 6. Animated Railway Level Crossing if this chunk contains one!
@@ -585,6 +614,16 @@ export class WorldStreamer {
         const fh = buildBiomeLandmark('farmhouse', midSample, 44, this.structureMats)
         group.add(fh.group)
       }
+    } else if (midSample.biomeId === 'lantern-towns') {
+      // Glowing terraced hillside mountain village beside the snow-shed and flashing level crossing
+      if (localS >= 1860 && localS < 1920) {
+        const hamlet = buildBiomeLandmark('lantern-hamlet', midSample, 28, this.structureMats)
+        group.add(hamlet.group)
+      }
+      if (localS >= 1080 && localS < 1140) {
+        const hamlet = buildBiomeLandmark('lantern-hamlet', midSample, -34, this.structureMats)
+        group.add(hamlet.group)
+      }
     } else if (midSample.biomeId === 'aurora-tundra') {
       if (localS >= 940 && localS < 1000) {
         const obs = buildBiomeLandmark('observatory', midSample, 56, this.structureMats)
@@ -602,7 +641,7 @@ export class WorldStreamer {
       if (fence) group.add(fence)
     }
 
-    return { index: chunkIndex, sStart, sEnd, group, crossings, beacons }
+    return { index: chunkIndex, sStart, sEnd, group, crossings, beacons, masts }
   }
 
   private buildTerrainMesh(samples: SplineSample[]): THREE.Mesh {
@@ -908,7 +947,8 @@ export class WorldStreamer {
   private buildCatenaryAssembly(
     sStart: number,
     sEnd: number,
-    samples: SplineSample[]
+    samples: SplineSample[],
+    mastsOut: THREE.Group[]
   ): THREE.Group {
     const g = new THREE.Group()
     g.name = 'Catenary'
@@ -945,6 +985,7 @@ export class WorldStreamer {
       brace.rotation.z = 0.36
       mastGroup.add(brace)
 
+      mastsOut.push(mastGroup)
       g.add(mastGroup)
     }
 
@@ -1033,7 +1074,12 @@ export class WorldStreamer {
       const smp = this.spline.sampleLocal(s)
       if (smp.viaductFactor > 0.2 && Math.abs(lateral) < 42) continue
       if (smp.tunnelFactor > 0.15 && Math.abs(lateral) < 18) continue
+      if (smp.snowShedFactor > 0.15 && Math.abs(lateral) < 16) continue
       if (smp.stationFactor > 0.15 && lateral > -16 && lateral < 76) continue
+      // Keep railway level crossings, approach roads & lantern hamlet sightlines clear of foreground trees
+      const segIdxTree = Math.floor(Math.max(0, s) / STATION_SPACING_M)
+      const crS = getSegmentLevelCrossingS(segIdxTree)
+      if (crS !== null && Math.abs(s - crS) < 48 && Math.abs(lateral) < 48) continue
 
       const y = sampleCorridorTerrainHeight(
         s,

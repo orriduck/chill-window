@@ -6,6 +6,7 @@ import {
   createWindowGlazingMaterial,
   type CutawayPartUniforms
 } from './TrainMaterials'
+import { buildLoungeCabinProps, type MountedCabinProp } from './cabinProps'
 import { HALF_GAUGE_M } from '../world/WorldStreamer'
 
 export type TrainCarRole = 'loco' | 'lounge' | 'cafe' | 'tail'
@@ -33,6 +34,7 @@ export interface BuiltCarriage {
   }
   cutawayUniforms: CutawayPartUniforms
   curtainPanels: { mesh: THREE.Mesh; openX: number; closedX: number; openScaleZ: number; closedScaleZ: number }[]
+  mountedProps: MountedCabinProp[]
   interiorLights: THREE.PointLight[]
   stoveLight: THREE.PointLight | null
   headlightCones: THREE.Mesh[]
@@ -218,6 +220,7 @@ function buildPassengerShell(
       { color: '#c89e57', roughness: 0.28, metalness: 0.85 },
       uOp
     )
+    palette.registerThemeCutawayMaterials({ wainscot: intWalnut, metal: brassCut })
 
     const outerX = sideSign * (CARRIAGE_HALF_W - 0.04)
     const innerX = sideSign * (CARRIAGE_HALF_W - 0.11)
@@ -280,20 +283,22 @@ function buildPassengerShell(
     rackRail.position.set(innerX - sideSign * 0.20, 2.94, 0)
     wallGroup.add(rackRail)
 
-    // Framed linen curtains flanking each window bay (animatable open <-> drawn)
+    // Framed linen curtains flanking each window bay (animatable open <-> drawn + direct click interactive!)
     const curtainMat = createCutawayStandardMaterial(
       { color: '#e8decb', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide },
       uOp
     )
+    palette.registerThemeCutawayMaterials({ curtain: curtainMat })
     const baySpan = 3.2
     const bayCenters = [-6.9, -3.45, 0.0, 3.45, 6.9]
     const curtainGeom = new THREE.BoxGeometry(0.045, 1.10, 1.0)
     for (const cz of bayCenters) {
       for (const endDir of [-1, 1]) {
         const panel = new THREE.Mesh(curtainGeom, curtainMat)
+        panel.userData.interactiveKind = 'curtain'
         const baseEdgeZ = cz + endDir * (baySpan * 0.44)
         const openScaleZ = 0.26
-        const closedScaleZ = 1.48
+        const closedScaleZ = 1.15
         panel.scale.set(1, 1, openScaleZ)
         panel.position.set(innerX - sideSign * 0.06, 2.42, baseEdgeZ - endDir * (openScaleZ * 0.5))
         wallGroup.add(panel)
@@ -450,6 +455,7 @@ function buildEndBulkhead(palette: TrainMaterialPalette, zPos: number): THREE.Gr
 
 function buildTableLamp(palette: TrainMaterialPalette): THREE.Group {
   const g = new THREE.Group()
+  g.userData.interactiveKind = 'lamp'
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 0.04, 12), palette.brass)
   base.position.y = 0.02
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.28, 8), palette.brass)
@@ -679,6 +685,7 @@ export function buildLocomotive(palette: TrainMaterialPalette): BuiltCarriage {
     cutawayNodes: { roof: null, wallLeft: null, wallRight: null, windowLeft: null, windowRight: null },
     cutawayUniforms,
     curtainPanels: [],
+    mountedProps: [],
     interiorLights: [],
     stoveLight: null,
     headlightCones: [coneL, coneR],
@@ -762,28 +769,33 @@ export function buildPanoramaLoungeCar(palette: TrainMaterialPalette): BuiltCarr
       interior.add(lamp)
 
       // Hero tabletop vignette on the primary center passenger window table (side +1, z = 0.0):
-      // Brass carafe, ceramic teacup with rising TSL steam, open hardcover book & warm lamp!
+      // Interactive Tea/Coffee service (triggers fresh steam puff ritual on click!) + open hardcover book
       if (side === 1 && bz === 0.0) {
+        const teaGroup = new THREE.Group()
+        teaGroup.name = 'InteractiveTeaService'
+        teaGroup.userData.interactiveKind = 'tea'
         const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.068, 0.21, 12), palette.brass)
         carafe.position.set(1.02, 0.83, bz + 0.08)
         const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.105, 12), palette.ceramicCream)
         mug.position.set(0.92, 0.78, bz - 0.14)
         const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.015, 12), palette.ceramicCream)
         saucer.position.set(0.92, 0.73, bz - 0.14)
-        const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.34), palette.steamMat)
-        steam.position.set(0.92, 1.00, bz - 0.14)
+        const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.36), palette.steamMat)
+        steam.position.set(0.92, 1.02, bz - 0.14)
         steam.rotation.y = Math.PI * 0.44
+        teaGroup.add(carafe, mug, saucer, steam)
         const book = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.036, 0.18), palette.bookCover)
         book.position.set(1.12, 0.74, bz - 0.24)
         book.rotation.y = 0.24
-        interior.add(carafe, mug, saucer, steam, book)
+        interior.add(teaGroup, book)
       }
     }
   }
 
-  // Hero Cast-Iron Parlor Stove Alcove (right side at x = -1.02, z = 0.0)
+  // Hero Cast-Iron Parlor Stove Alcove (direct click toggles firelight & window frost melting!)
   const stoveGroup = new THREE.Group()
   stoveGroup.name = 'ParlorStove'
+  stoveGroup.userData.interactiveKind = 'stove'
   stoveGroup.position.set(-1.02, 0, 0.0)
   const hearth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.06, 0.92), palette.darkSteel)
   hearth.position.y = 0.03
@@ -800,6 +812,10 @@ export function buildPanoramaLoungeCar(palette: TrainMaterialPalette): BuiltCarr
   interior.add(stoveGroup)
 
   root.add(interior)
+
+  // Mount the 6 curated cozy cabin props with spring-pop scale animation!
+  const builtProps = buildLoungeCabinProps(palette)
+  root.add(builtProps.root)
 
   // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.10m > 0 -> ZERO under-train leak!)
   const lampLightA = new THREE.PointLight(0xffcb82, 2.2, 2.42, 1.8)
@@ -818,6 +834,7 @@ export function buildPanoramaLoungeCar(palette: TrainMaterialPalette): BuiltCarr
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
+    mountedProps: builtProps.props,
     interiorLights: [lampLightA, lampLightB],
     stoveLight,
     headlightCones: [],
@@ -933,6 +950,7 @@ export function buildDiningCafeCar(palette: TrainMaterialPalette): BuiltCarriage
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
+    mountedProps: [],
     interiorLights: [cafeLightA, cafeLightB],
     stoveLight: null,
     headlightCones: [],
@@ -1058,6 +1076,7 @@ export function buildRearTailCar(palette: TrainMaterialPalette): BuiltCarriage {
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
+    mountedProps: [],
     interiorLights: [tailLightA, tailLightB],
     stoveLight: null,
     headlightCones: [],

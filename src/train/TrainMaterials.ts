@@ -17,6 +17,8 @@ import {
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 
+import { CABIN_THEMES, type CabinThemeId } from './cabinThemes'
+
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
   wallLeft: THREE.UniformNode<'float', number>
@@ -29,6 +31,7 @@ export interface TrainSharedUniforms {
   uStoveGlow: THREE.UniformNode<'float', number>
   uFrostAmount: THREE.UniformNode<'float', number>
   uHeadlightBeam: THREE.UniformNode<'float', number>
+  uSteamBoost: THREE.UniformNode<'float', number>
   uSkyHorizon: THREE.UniformNode<'color', THREE.Color>
   uDaylight: THREE.UniformNode<'float', number>
 }
@@ -199,6 +202,17 @@ export class TrainMaterialPalette {
   public readonly steamMat: THREE.MeshBasicNodeMaterial
   public readonly headlightConeMat: THREE.MeshBasicNodeMaterial
 
+  // Live themeable TSL wood/floor/rug gradient uniforms + cutaway interior material registry
+  private readonly uWoodDark = uniform(new THREE.Color('#472a18'))
+  private readonly uWoodLight = uniform(new THREE.Color('#6e462c'))
+  private readonly uFloorDark = uniform(new THREE.Color('#6b472b'))
+  private readonly uFloorLight = uniform(new THREE.Color('#8d6542'))
+  private readonly uRugDark = uniform(new THREE.Color('#7b3429'))
+  private readonly uRugLight = uniform(new THREE.Color('#b56c4c'))
+  private readonly themeWainscotMats: THREE.MeshStandardNodeMaterial[] = []
+  private readonly themeMetalMats: THREE.MeshStandardNodeMaterial[] = []
+  private readonly themeCurtainMats: THREE.MeshStandardNodeMaterial[] = []
+
   constructor() {
     this.shared = {
       uTime: uniform(0.0),
@@ -206,6 +220,7 @@ export class TrainMaterialPalette {
       uStoveGlow: uniform(1.0),
       uFrostAmount: uniform(0.45),
       uHeadlightBeam: uniform(0.0),
+      uSteamBoost: uniform(0.0),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
       uDaylight: uniform(0.75)
     }
@@ -242,23 +257,23 @@ export class TrainMaterialPalette {
       metalness: 0.04
     })
 
-    // Warm Walnut wainscoting with procedural grain
+    // Warm Walnut wainscoting with live themeable procedural wood grain
     this.walnut = new THREE.MeshStandardNodeMaterial({
       color: '#5a3822',
       roughness: 0.56,
       metalness: 0.06
     })
     const walnutGrain = tslFbm3(vec2(positionLocal.z.mul(4.5), positionLocal.y.mul(18.0)))
-    this.walnut.colorNode = mix(color('#472a18'), color('#6e462c'), walnutGrain)
+    this.walnut.colorNode = mix(this.uWoodDark, this.uWoodLight, walnutGrain)
 
-    // Warm Oak floor planks
+    // Warm Oak floor planks with live themeable plank grain
     this.oakFloor = new THREE.MeshStandardNodeMaterial({
       color: '#7c5636',
       roughness: 0.62,
       metalness: 0.04
     })
     const plankGrain = tslFbm3(vec2(positionLocal.x.mul(14.0), positionLocal.z.mul(1.8)))
-    this.oakFloor.colorNode = mix(color('#6b472b'), color('#8d6542'), plankGrain)
+    this.oakFloor.colorNode = mix(this.uFloorDark, this.uFloorLight, plankGrain)
 
     this.creamCeiling = new THREE.MeshStandardNodeMaterial({
       color: '#ece2d0',
@@ -266,14 +281,14 @@ export class TrainMaterialPalette {
       metalness: 0.02
     })
 
-    // Woven Nordic runner rug
+    // Woven Nordic runner rug with live themeable weave
     this.rugNordic = new THREE.MeshStandardNodeMaterial({
       color: '#8f3f32',
       roughness: 0.92,
       metalness: 0.0
     })
     const rugWeave = sin(positionLocal.z.mul(16.0)).mul(0.5).add(0.5)
-    this.rugNordic.colorNode = mix(color('#7b3429'), color('#b56c4c'), rugWeave.mul(0.35))
+    this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.38))
 
     this.velvetTerracotta = new THREE.MeshStandardNodeMaterial({
       color: '#9c4c38',
@@ -357,10 +372,12 @@ export class TrainMaterialPalette {
     const steamCenterX = abs(steamUv.x.sub(0.5).add(steamDrift)).mul(2.0)
     const steamFadeX = float(1.0).sub(smoothstep(float(0.0), float(0.85), steamCenterX))
     const steamFadeY = smoothstep(float(0.0), float(0.25), steamUv.y).mul(
-      smoothstep(float(1.0), float(0.28), steamUv.y)
+      float(1.0).sub(smoothstep(float(0.28), float(1.0), steamUv.y))
     )
     this.steamMat.colorNode = color('#f5efe6')
-    this.steamMat.opacityNode = steamFadeX.mul(steamFadeY).mul(0.24)
+    this.steamMat.opacityNode = steamFadeX
+      .mul(steamFadeY)
+      .mul(float(0.24).add(this.shared.uSteamBoost.mul(0.42)))
 
     // Soft additive locomotive volumetric headlight cone
     this.headlightConeMat = new THREE.MeshBasicNodeMaterial({
@@ -371,12 +388,45 @@ export class TrainMaterialPalette {
       fog: false
     })
     const beamUv = uv()
-    const lensEntry = smoothstep(float(1.0), float(0.92), beamUv.y)
+    const lensEntry = float(1.0).sub(smoothstep(float(0.92), float(1.0), beamUv.y))
     const lengthFalloff = pow(beamUv.y.clamp(0.0, 1.0), float(2.2))
     this.headlightConeMat.colorNode = mix(color('#ffd694'), color('#fff2d2'), beamUv.y)
     this.headlightConeMat.opacityNode = lensEntry
       .mul(lengthFalloff)
       .mul(this.shared.uHeadlightBeam)
       .clamp(0.0, 0.34)
+  }
+
+  public registerThemeCutawayMaterials(mats: {
+    wainscot?: THREE.MeshStandardNodeMaterial
+    metal?: THREE.MeshStandardNodeMaterial
+    curtain?: THREE.MeshStandardNodeMaterial
+  }): void {
+    if (mats.wainscot) this.themeWainscotMats.push(mats.wainscot)
+    if (mats.metal) this.themeMetalMats.push(mats.metal)
+    if (mats.curtain) this.themeCurtainMats.push(mats.curtain)
+  }
+
+  /**
+   * Instantly update all interior wood, upholstery, metal trim, curtain & rug materials
+   * across every passenger carriage with zero mesh rebuilds or WebGPU pipeline stalls.
+   */
+  public applyCabinTheme(themeId: CabinThemeId): void {
+    const spec = CABIN_THEMES[themeId] ?? CABIN_THEMES['orient-walnut']
+    this.uWoodDark.value.set(spec.woodDark)
+    this.uWoodLight.value.set(spec.woodLight)
+    this.uFloorDark.value.set(spec.floorDark)
+    this.uFloorLight.value.set(spec.floorLight)
+    this.uRugDark.value.set(spec.rugDark)
+    this.uRugLight.value.set(spec.rugLight)
+
+    this.velvetTerracotta.color.set(spec.upholsteryPrimary)
+    this.velvetForest.color.set(spec.upholsterySecondary)
+    this.brass.color.set(spec.metalTrim)
+    this.linenCream.color.set(spec.curtain)
+
+    for (const m of this.themeWainscotMats) m.color.set(spec.wainscot)
+    for (const m of this.themeMetalMats) m.color.set(spec.metalTrim)
+    for (const m of this.themeCurtainMats) m.color.set(spec.curtain)
   }
 }

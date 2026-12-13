@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
-import { MenuSheet, TimeLightPopover } from './NordicDrawers'
+import { MenuSheet, SoundPopover, TimeLightPopover } from './NordicDrawers'
+import { RouteAtlasModal } from './RouteAtlasModal'
+import { formatFocusCountdown } from '../systems/focusJourney'
 import { formatClock12, formatStationStatus, formatWeatherLabel } from './nordicFormat'
 
 const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
@@ -26,6 +28,7 @@ export const App: React.FC = () => {
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const audioMuted = useTrainStore((s) => s.audioMuted)
+  const focusJourney = useTrainStore((s) => s.focusJourney)
   const activeDrawer = useTrainStore((s) => s.activeDrawer)
   const toastMessage = useTrainStore((s) => s.toastMessage)
   const biomeIlluminatedUntil = useTrainStore((s) => s.biomeIlluminatedUntil)
@@ -36,7 +39,6 @@ export const App: React.FC = () => {
   const toggleDrawer = useTrainStore((s) => s.toggleDrawer)
   const showToast = useTrainStore((s) => s.showToast)
 
-  // Auto-dismiss quiet editorial toast
   useEffect(() => {
     if (!toastMessage) return
     const timer = window.setTimeout(() => showToast(null), 3200)
@@ -72,6 +74,10 @@ export const App: React.FC = () => {
     <div className="hud-shell">
       {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
+      {activeDrawer === 'route' && (
+        <RouteAtlasModal onClose={() => setActiveDrawer('none')} />
+      )}
+
       {/* Top Row: Pure Borderless Floating Editorial Typography */}
       <div className="hud-top">
         <div className={`place-whisper ${placeIlluminated ? 'illuminated' : ''}`}>
@@ -97,7 +103,7 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Row: Speed | View Switcher + Station Action | Carriage / Sound / Menu */}
+      {/* Bottom Row: Speed | View Switcher + Station Action | Route / Sound / Menu */}
       <div className="hud-bottom">
         <div className="speed-cluster">
           <div className="station-whisper">
@@ -108,6 +114,11 @@ export const App: React.FC = () => {
           <div className="speed-readout-row">
             <span className="speed-num">{speedKmh}</span>
             <span className="speed-unit">KM/H</span>
+            {focusJourney.active && (
+              <span className="focus-whisper">
+                FOCUS · {formatFocusCountdown(focusJourney.remainingSec)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -157,22 +168,37 @@ export const App: React.FC = () => {
         </div>
 
         <div className="bottom-right-wrap">
+          {activeDrawer === 'sound' && (
+            <SoundPopover onClose={() => setActiveDrawer('none')} />
+          )}
           {activeDrawer === 'menu' && (
-            <MenuSheet onClose={() => setActiveDrawer('none')} />
+            <MenuSheet
+              onClose={() => setActiveDrawer('none')}
+              onOpenAtlas={() => setActiveDrawer('route')}
+            />
           )}
 
-          <div className={`whisper-links ${activeDrawer === 'menu' ? 'open' : ''}`}>
+          <div
+            className={`whisper-links ${
+              activeDrawer === 'menu' || activeDrawer === 'sound' || activeDrawer === 'route'
+                ? 'open'
+                : ''
+            }`}
+          >
             <button
-              className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('menu')}
+              className={`whisper-link ${activeDrawer === 'route' ? 'active' : ''}`}
+              onClick={() => toggleDrawer('route')}
+              aria-expanded={activeDrawer === 'route'}
             >
-              Carriage
+              Route
             </button>
             <span className="editorial-dot">·</span>
             <button
-              className={`whisper-link ${!audioMuted ? 'active' : ''}`}
-              onClick={() => actions.toggleAudio?.()}
-              aria-pressed={!audioMuted}
+              className={`whisper-link ${
+                activeDrawer === 'sound' || !audioMuted ? 'active' : ''
+              }`}
+              onClick={() => toggleDrawer('sound')}
+              aria-expanded={activeDrawer === 'sound'}
             >
               {audioMuted ? 'Sound' : 'Sound On'}
             </button>

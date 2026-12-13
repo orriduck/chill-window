@@ -4,7 +4,10 @@ import {
   type RenderQualityTier,
   type WeatherPreset
 } from '../store/trainStore'
-import { BIOME_REGISTRY } from '../world/BiomeRegistry'
+import { CABIN_THEME_LIST } from '../train/cabinThemes'
+import { CABIN_PROP_CATALOG } from '../train/cabinProps'
+import { RADIO_CHANNELS } from '../audio/Soundscape'
+import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
 import { CARRIAGE_OPTIONS, KEYBIND_HINTS, formatClock12 } from './nordicFormat'
 
 export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -51,7 +54,7 @@ export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose })
               ['Dawn', 6.5],
               ['Noon', 12.4],
               ['Golden', 16.67],
-              ['Night', 22.4]
+              ['Night', 22.6]
             ] as const
           ).map(([label, hr]) => (
             <button
@@ -117,52 +120,126 @@ export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose })
   )
 }
 
-export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const audioMuted = useTrainStore((s) => s.audioMuted)
+  const railsVolume = useTrainStore((s) => s.railsVolume)
+  const radioVolume = useTrainStore((s) => s.radioVolume)
+  const radioChannel = useTrainStore((s) => s.radioChannel)
+  const actions = useTrainStore((s) => s.actions)
+
+  const setRailsVolume = useTrainStore((s) => s.setRailsVolume)
+  const setRadioVolume = useTrainStore((s) => s.setRadioVolume)
+
+  return (
+    <div className="nordic-sheet sound-drawer" role="dialog" aria-label="Soundscape and Cabin Radio">
+      <div className="drawer-header">
+        <div>
+          <div className="nordic-eyebrow">Web Audio</div>
+          <h3 className="drawer-title">Sound &amp; Radio</h3>
+        </div>
+        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Sound">
+          ×
+        </button>
+      </div>
+
+      <div className="menu-list">
+        <button
+          className="menu-row"
+          onClick={() => actions.toggleAudio?.()}
+          aria-pressed={!audioMuted}
+        >
+          <span>Master Audio</span>
+          <span className={`menu-row-meta ${!audioMuted ? 'on' : ''}`}>
+            {audioMuted ? 'Muted' : 'Active'}
+          </span>
+        </button>
+      </div>
+
+      <div className="drawer-section">
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Rails &amp; Weather</span>
+          <span className="drawer-readout">{Math.round(railsVolume * 100)}%</span>
+        </div>
+        <input
+          className="nordic-slider"
+          type="range"
+          min={0}
+          max={1}
+          step={0.02}
+          value={railsVolume}
+          aria-label="Rails and Weather Volume"
+          onChange={(e) => setRailsVolume(parseFloat(e.target.value))}
+        />
+      </div>
+
+      <div className="drawer-section">
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Cabin Radio</span>
+          <span className="drawer-readout">{Math.round(radioVolume * 100)}%</span>
+        </div>
+        <input
+          className="nordic-slider"
+          type="range"
+          min={0}
+          max={1}
+          step={0.02}
+          value={radioVolume}
+          aria-label="Cabin Radio Volume"
+          onChange={(e) => setRadioVolume(parseFloat(e.target.value))}
+        />
+        <div className="radio-channel-list" role="radiogroup" aria-label="Cabin Radio Channel">
+          {RADIO_CHANNELS.map((ch) => (
+            <button
+              key={ch.id}
+              role="radio"
+              aria-checked={radioChannel === ch.id}
+              className={`radio-channel-btn ${radioChannel === ch.id ? 'active' : ''}`}
+              onClick={() => actions.setRadioChannel?.(ch.id)}
+            >
+              <span className="radio-channel-name">{ch.label}</span>
+              <span className="radio-channel-tag">{ch.tagline}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void }> = ({
+  onClose,
+  onOpenAtlas
+}) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
-  const currentBiomeId = useTrainStore((s) => s.currentBiomeId)
+  const cabinTheme = useTrainStore((s) => s.cabinTheme)
+  const enabledProps = useTrainStore((s) => s.enabledProps)
   const cabinLampsOn = useTrainStore((s) => s.cabinLampsOn)
   const stoveLit = useTrainStore((s) => s.stoveLit)
   const curtainsClosed = useTrainStore((s) => s.curtainsClosed)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
-  const audioMuted = useTrainStore((s) => s.audioMuted)
-  const masterVolume = useTrainStore((s) => s.masterVolume)
+  const focusJourney = useTrainStore((s) => s.focusJourney)
   const actions = useTrainStore((s) => s.actions)
 
   const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
+  const setCabinTheme = useTrainStore((s) => s.setCabinTheme)
+  const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
   const setCabinLampsOn = useTrainStore((s) => s.setCabinLampsOn)
   const setStoveLit = useTrainStore((s) => s.setStoveLit)
   const setCurtainsClosed = useTrainStore((s) => s.setCurtainsClosed)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
-  const setMasterVolume = useTrainStore((s) => s.setMasterVolume)
+  const startFocus = useTrainStore((s) => s.startFocus)
+  const stopFocus = useTrainStore((s) => s.stopFocus)
 
   return (
     <div className="nordic-sheet menu-drawer" role="dialog" aria-label="Carriage and Journey Menu">
       <div className="drawer-header">
         <div>
           <div className="nordic-eyebrow">Nordic Express</div>
-          <h3 className="drawer-title">Carriage &amp; Cabin</h3>
+          <h3 className="drawer-title">Living Cabin</h3>
         </div>
         <button className="nordic-close-btn" onClick={onClose} aria-label="Close Menu">
           ×
         </button>
-      </div>
-
-      <div className="drawer-section">
-        <span className="nordic-eyebrow">Global Route</span>
-        <div className="text-option-row">
-          {BIOME_REGISTRY.map((b) => (
-            <button
-              key={b.id}
-              className={`nordic-link ${currentBiomeId === b.id ? 'active' : ''}`}
-              onClick={() => {
-                actions.jumpToBiome?.(b.id)
-                onClose()
-              }}
-            >
-              {b.shortLabel}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="drawer-section">
@@ -177,6 +254,41 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               {c.label}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span className="nordic-eyebrow">Interior Theme</span>
+        <div className="text-option-row">
+          {CABIN_THEME_LIST.map((t) => (
+            <button
+              key={t.id}
+              className={`nordic-link ${cabinTheme === t.id ? 'active' : ''}`}
+              onClick={() => setCabinTheme(t.id)}
+              title={t.subtitle}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span className="nordic-eyebrow">Cozy Props</span>
+        <div className="text-option-row props-row">
+          {CABIN_PROP_CATALOG.map((p) => {
+            const on = enabledProps.includes(p.id)
+            return (
+              <button
+                key={p.id}
+                className={`nordic-link ${on ? 'active' : ''}`}
+                aria-pressed={on}
+                onClick={() => toggleCabinProp(p.id)}
+              >
+                {p.label}
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -214,6 +326,11 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </span>
         </button>
 
+        <button className="menu-row" onClick={onOpenAtlas}>
+          <span>Global Route Atlas</span>
+          <span className="menu-row-meta">5 Biomes</span>
+        </button>
+
         <button
           className="menu-row"
           onClick={() => {
@@ -239,6 +356,33 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="drawer-section">
         <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Focus Journey</span>
+          <span className="drawer-readout">
+            {focusJourney.active ? formatFocusCountdown(focusJourney.remainingSec) : 'Off'}
+          </span>
+        </div>
+        <div className="text-option-row">
+          {FOCUS_PRESET_MINUTES.map((mins) => (
+            <button
+              key={mins}
+              className={`nordic-link ${
+                focusJourney.active && focusJourney.durationSec === mins * 60 ? 'active' : ''
+              }`}
+              onClick={() => startFocus(mins)}
+            >
+              {mins}m
+            </button>
+          ))}
+          {focusJourney.active && (
+            <button className="nordic-link" onClick={() => stopFocus()}>
+              Stop
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <div className="drawer-section-head">
           <span className="nordic-eyebrow">Cruise Speed</span>
           <span className="drawer-readout">{targetCruiseKmh} km/h</span>
         </div>
@@ -253,25 +397,6 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           onChange={(e) => setTargetCruiseKmh(parseFloat(e.target.value))}
         />
       </div>
-
-      {!audioMuted && (
-        <div className="drawer-section">
-          <div className="drawer-section-head">
-            <span className="nordic-eyebrow">Sound Volume</span>
-            <span className="drawer-readout">{Math.round(masterVolume * 100)}%</span>
-          </div>
-          <input
-            className="nordic-slider"
-            type="range"
-            min={0}
-            max={1}
-            step={0.02}
-            value={masterVolume}
-            aria-label="Sound Volume"
-            onChange={(e) => setMasterVolume(parseFloat(e.target.value))}
-          />
-        </div>
-      )}
 
       <div className="drawer-section">
         <span className="nordic-eyebrow">Shortcuts</span>
