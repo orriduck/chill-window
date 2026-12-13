@@ -19,6 +19,7 @@ import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry } from './Assets'
+import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import { Atmosphere } from '../atmosphere/Atmosphere'
 import {
   GlobalClimateClock,
@@ -148,6 +149,7 @@ export class Engine {
   private spline!: WorldSpline
   private worldStreamer!: WorldStreamer
   private assets!: AssetRegistry
+  private pbrLibrary: PbrMaterialLibrary | null = null
   private consist!: TrainConsist
   private stationMotion!: StationMotion
   private stationManager!: StationManager
@@ -223,11 +225,15 @@ export class Engine {
     const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
 
-    store.setLoadingStatus('Loading sculpted Blender world, station & train GLBs…')
+    store.setLoadingStatus('Loading sculpted Blender GLBs & shared WebP PBR materials…')
     this.assets = new AssetRegistry()
-    await this.assets.loadAll((loaded, total) => {
-      store.setLoadingStatus(`Loading sculpted 3D assets (${loaded}/${total})…`)
-    })
+    const [, pbrLib] = await Promise.all([
+      this.assets.loadAll((loaded, total) => {
+        store.setLoadingStatus(`Loading sculpted 3D assets (${loaded}/${total})…`)
+      }),
+      loadSharedPbrLibrary(this.assets.getTextureCache())
+    ])
+    this.pbrLibrary = pbrLib
     if (this.disposed) {
       this.assets.dispose()
       this.renderer.dispose()
@@ -1414,6 +1420,8 @@ export class Engine {
     this.cabinInteraction?.dispose()
     this.cameraRig?.dispose()
     this.consist?.dispose()
+    this.pbrLibrary?.dispose()
+    this.pbrLibrary = null
     this.assets?.dispose()
     this.worldStreamer?.dispose()
     this.stationManager?.dispose()

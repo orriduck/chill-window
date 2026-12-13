@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 
 const OUT_DIR =
   process.env.CHILL_VISUAL_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/wave2-global-final'
+  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/waveB-pbr-final'
 
 const MAX_DRAW_CALLS = 220
 const MAX_AVG_FRAME_MS = 18.0
@@ -178,12 +178,12 @@ async function run() {
       }
     }
 
-    // Deterministic terrain seed for reproducible Wave 2 visual verification shots
+    // Deterministic terrain seed for reproducible Wave B PBR visual verification shots
     await page.evaluate(() => {
       window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
     })
 
-    // 1. Seated Window View — Modern Nordic Lounge gliding past Misty Wetland Marsh & Riparian River-Forest
+    // 1. Seated Window View — Modern Nordic Lounge (quarter-sawn oak grain, wool fabric, stoneware mug, linen curtain & marsh horizon)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -199,11 +199,11 @@ async function run() {
       e.setCameraMode('window', true)
     })
     await captureShot(
-      '01-window-modern-nordic-marsh.png',
-      'Modern Nordic Lounge Window View — Pale Oak, Opal Lamp, Stoneware Mug & Misty Marsh / Riparian Willows'
+      '01-window-pbr-oak-marsh.png',
+      'Modern Nordic Lounge Window Seat — Quarter-Sawn Oak Grain, Woven Wool Chair, Matte Stoneware Mug, Linen Curtain & Marsh Horizon'
     )
 
-    // 2. Cabin Cutaway — Car 2 Modern Nordic Sleeper Berth & Bistro Car during Coastal Rainy Dusk
+    // 2. Cabin Cutaway — Car 04 Modern Nordic Sleeper with tactile oak grain, wool/linen bedding & 2700K indirect lighting
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -219,31 +219,51 @@ async function run() {
       e.setCameraMode('cabin', true)
     })
     await captureShot(
-      '02-cabin-cutaway-sleeper-nordic.png',
-      'Modern Nordic Sleeper Berth & Bistro Car Cutaway — Two-Bunk Sleeper Alcoves, 2700K Cove LEDs & Rainy Dusk'
+      '02-cabin-cutaway-pbr-sleeper.png',
+      'Modern Nordic Sleeper Cutaway — Quarter-Sawn Oak Bunks, Woven Wool/Linen Bedding, Brushed Metal Accents & Rainy Dusk'
     )
 
-    // 3. New York Hudson Central — Contemporary Metropolitan Limestone & Curtainwall Terminal + Urban City Blocks
+    // 3. Swiss Alps 16-Car Express crossing high-detail ashlar stone viaduct with triplanar granite & snow sastrugi mountains to 3.8 km
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
       e.setCarriage('lounge', true)
-      e.jumpToStationDwell(4)
+      e.setRouteDistanceForTest(1240)
       e.setClimateForTest({
-        localSolarTime: 17.35,
+        localSolarTime: 15.65,
         weather: 'clear',
-        wetness: 0.14,
-        snowCover: 0.04,
+        wetness: 0.06,
+        snowCover: 0.86,
         freezeClock: true
       })
-      e.setCameraMode('platform', true)
+      e.setCameraMode('exterior', true)
     })
     await captureShot(
-      '03-city-approach-nyc-artdeco.png',
-      'New York Hudson Central — Contemporary Metropolitan Terminal, Cantilevered Steel Canopy & Mid-Rise City Blocks'
+      '03-alps-16car-viaduct-pbr.png',
+      '16-Car Modern Nordic Express on Ashlar Stone Viaduct — Triplanar Alpine Granite, Snow Sastrugi & Zero Floating Trees'
     )
 
-    // 4. Edinburgh Waverley North — Restored European Cut-Stone Station, Vaulted Steel-Glass Train Shed & Rain Reflections
+    // 4. Bering Strait 16-Car Express spanning concrete cable-stayed bridge under vivid northern aurora
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.setRouteDistanceForTest(5 * 3000 + 1320)
+      e.setClimateForTest({
+        localSolarTime: 22.85,
+        weather: 'clear',
+        wetness: 0.14,
+        snowCover: 0.94,
+        freezeClock: true
+      })
+      e.setCameraMode('exterior', true)
+    })
+    await captureShot(
+      '04-bering-16car-bridge-aurora.png',
+      '16-Car Modern Nordic Express on Architectural Concrete Bering Cable-Stayed Bridge under Arctic Aurora',
+      { allowOpenWater: true }
+    )
+
+    // 5. Edinburgh Waverley North — Unobstructed platform dwell with weathered stone/stucco PBR, wet grooved timber deck & Swiss clock
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -258,11 +278,30 @@ async function run() {
       e.setCameraMode('platform', true)
     })
     await captureShot(
-      '04-european-stone-station-rain.png',
-      'Edinburgh Waverley North in Rain — Vaulted Glass Train Shed, Crisp Readable Analog Clock & Wet Specular Planks'
+      '05-edinburgh-stone-station-rain.png',
+      'Edinburgh Waverley North in Rain — Unobstructed Platform, Weathered Stone PBR, Wet Grooved Deck, Crisp Clock & 16-Car Express'
     )
 
-    // 5. Sapporo Kita-Terminal — Minimalist East-Asian Steel-Cedar Canopy, Warm Vertical Totems & Snow
+    // 6. New York Hudson Central — Limestone & curtainwall metropolitan terminal dwell
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setActiveDrawer('none')
+      e.jumpToStationDwell(4)
+      e.setClimateForTest({
+        localSolarTime: 17.35,
+        weather: 'clear',
+        wetness: 0.14,
+        snowCover: 0.04,
+        freezeClock: true
+      })
+      e.setCameraMode('platform', true)
+    })
+    await captureShot(
+      '06-nyc-metro-station-city.png',
+      'New York Hudson Central — Board-Formed Limestone Terminal, Cantilevered Steel Canopy & Mid-Rise City Blocks'
+    )
+
+    // 7. Sapporo Kita-Terminal — Textured vertical cedar wood-slat canopy, warm vertical totems & snow
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -277,47 +316,8 @@ async function run() {
       e.setCameraMode('platform', true)
     })
     await captureShot(
-      '05-sapporo-modern-station-snow.png',
-      'Sapporo Kita-Terminal in Snow — Cantilevered Cedar-Slat Canopy, Warm Vertical Light Totems & Modern Nordic Express'
-    )
-
-    // 6. Bering Strait Contemporary Cable-Stayed Rail Bridge under High-Latitude Northern Aurora
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.setRouteDistanceForTest(5 * 3000 + 1260)
-      e.setClimateForTest({
-        localSolarTime: 22.85,
-        weather: 'clear',
-        wetness: 0.14,
-        snowCover: 0.94,
-        freezeClock: true
-      })
-      e.setCameraMode('exterior', true)
-    })
-    await captureShot(
-      '06-bering-cable-stayed-aurora.png',
-      'Bering Strait Contemporary Cable-Stayed Rail Bridge — Concrete A-Frame Pylons, Stay Cables & Arctic Aurora',
-      { allowOpenWater: true }
-    )
-
-    // 7. Alps / Danube Asymmetric Multi-Patch Terrain Collage with Modern Nordic Express in Golden-Hour Sun
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.setRouteDistanceForTest(1120)
-      e.setClimateForTest({
-        localSolarTime: 15.65,
-        weather: 'clear',
-        wetness: 0.06,
-        snowCover: 0.86,
-        freezeClock: true
-      })
-      e.setCameraMode('exterior', true)
-    })
-    await captureShot(
-      '07-alps-danube-asymmetric-collage.png',
-      'Modern Nordic Express on Alpine Viaduct — Golden-Hour Sun-vs-Indigo Shadow Relief & Asymmetric Terrain Collage'
+      '07-sapporo-cedar-station-snow.png',
+      'Sapporo Kita-Terminal in Snow — Vertical Cedar Slat PBR Canopy, Warm Vertical Light Totems & 16-Car Express'
     )
 
     // 8. Read-Only 12-Station Global Rail Atlas Modal over Live Moving Scene
@@ -378,6 +378,14 @@ async function run() {
     const avgFpsOverall =
       avgFrameMsOverall > 0 ? Math.round((1000 / avgFrameMsOverall) * 10) / 10 : 0
 
+    const totalCheckedTrees = shots.reduce((acc, s) => acc + (s.groundContactAudit?.checkedTrees ?? 0), 0)
+    const totalFloatingTrees = shots.reduce((acc, s) => acc + (s.groundContactAudit?.floatingTreeCount ?? 0), 0)
+    const totalOutOfBoundsTrees = shots.reduce(
+      (acc, s) => acc + (s.groundContactAudit?.outOfTerrainBoundsTrees ?? 0),
+      0
+    )
+    const maxTreeGapM = Math.max(...shots.map((s) => s.groundContactAudit?.maxTreeGapM ?? 0))
+
     const summary = {
       outDir: OUT_DIR,
       shotCount: shots.length,
@@ -387,6 +395,10 @@ async function run() {
       avgFrameMsOverall,
       p95FrameMsWorst,
       avgFpsOverall,
+      totalCheckedTrees,
+      totalFloatingTrees,
+      totalOutOfBoundsTrees,
+      maxTreeGapM,
       consoleErrorCount: consoleErrors.length,
       pageErrorCount: pageErrors.length,
       assertionFailures

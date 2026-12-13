@@ -18,6 +18,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { optimizeGlbFile } from './optimize-assets.mjs'
+import { buildPbrLibrary } from './build-pbr-library.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '../..')
@@ -183,6 +184,9 @@ async function main() {
   const toOptimizeRel = []
   const verifyRel = []
 
+  if (!onlyArg || onlyArg === 'pbr') {
+    buildPbrLibrary()
+  }
   if (!onlyArg || onlyArg === 'train') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_train.py'), [MODELS_DIR])
     toOptimizeRel.push(...WAVE1_TRAIN_FILES)

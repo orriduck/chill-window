@@ -19,6 +19,11 @@ import { ForestLodSystem } from '../world/ForestLodSystem'
 import { GroundCoverRing } from '../world/GroundCoverRing'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
+import {
+  PBR_FAMILY_IDS,
+  clonePbrSetWithRepeat,
+  clonePbrTextureWithRepeat
+} from '../core/pbrLibrary'
 
 describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
   it('declares all 55 sculpted Blender GLBs (19 Wave 1 + 36 Wave 2) on disk within 10 MB', () => {
@@ -180,5 +185,32 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     groundCover.dispose()
     mist.dispose()
     ao.dispose()
+  })
+
+  it('ships all 11 shared WebP PBR material families (33 maps) within 4 MB total texture budget and guards null-image clones', () => {
+    expect(PBR_FAMILY_IDS).toHaveLength(11)
+
+    let pbrBytes = 0
+    for (const family of PBR_FAMILY_IDS) {
+      for (const suffix of ['albedo', 'normal', 'roughness'] as const) {
+        const absPath = resolve(process.cwd(), 'public', 'textures', 'pbr', `${family}_${suffix}.webp`)
+        expect(existsSync(absPath), `Missing WebP PBR map on disk: ${absPath}`).toBe(true)
+        const size = statSync(absPath).size
+        expect(size).toBeGreaterThan(2048)
+        pbrBytes += size
+      }
+    }
+    expect(pbrBytes).toBeLessThanOrEqual(3 * 1024 * 1024)
+
+    // WebGPU safety guard: never clone a Texture whose image has not decoded yet
+    const unloadedTex = new THREE.Texture()
+    expect(unloadedTex.image).toBeFalsy()
+    expect(clonePbrTextureWithRepeat(unloadedTex, true, 2, 2)).toBeNull()
+
+    const emptyClone = clonePbrSetWithRepeat(null, 2, 2)
+    expect(emptyClone.albedo).toBeNull()
+    expect(emptyClone.normal).toBeNull()
+    expect(emptyClone.roughness).toBeNull()
+    unloadedTex.dispose()
   })
 })

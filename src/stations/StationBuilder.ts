@@ -23,6 +23,7 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
+import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import {
   STATION_SPACING_M,
   getStationDescriptor,
@@ -214,6 +215,10 @@ export class StationManager {
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly safetyYellowMat: THREE.MeshStandardNodeMaterial
   private readonly timberDarkMat: THREE.MeshStandardNodeMaterial
+  private readonly cedarSlatMat: THREE.MeshStandardNodeMaterial
+  private readonly limestoneMat: THREE.MeshStandardNodeMaterial
+  private readonly concreteArchMat: THREE.MeshStandardNodeMaterial
+  private readonly brushedSteelMat: THREE.MeshStandardNodeMaterial
   private readonly timberDeckMat: THREE.MeshStandardNodeMaterial
   private readonly roofSnowMat: THREE.MeshStandardNodeMaterial
   private readonly glassCanopyMat: THREE.MeshStandardNodeMaterial
@@ -231,22 +236,31 @@ export class StationManager {
     this.assets = assets ?? null
     this.group.name = 'StationManager'
     const pbr = getProceduralTextureLibrary()
+    const webp = getLoadedPbrLibrary()
+    const ashlarPbr = clonePbrSetWithRepeat(webp?.ashlarStone, 0.36, 0.36)
+    const concretePbr = clonePbrSetWithRepeat(webp?.archConcrete, 0.34, 0.34)
+    const cedarPbr = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.85, 0.85)
+    const oakClapPbr = clonePbrSetWithRepeat(webp?.scandiOak, 0.72, 0.72)
+    const metalPbr = clonePbrSetWithRepeat(webp?.brushedMetal, 1.1, 1.1)
+    const deckPbr = clonePbrSetWithRepeat(webp?.platformDeck, 1.0, 1.0)
+    const snowPbr = clonePbrSetWithRepeat(webp?.snowSastrugi, 0.5, 0.5)
 
-    // 1. Frost-Dusted Ashlar Stone Coping & Plinths (crisp real-world tiled masonry + icy frost edge sheen!)
+    // 1. Frost-Dusted 1024px Ashlar Stone Coping, Plinths & European Cut-Stone Stations
     this.stoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#89919b',
-      normalMap: pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: pbr?.ashlarStone.roughness ?? null,
-      roughness: 0.84,
+      normalMap: ashlarPbr.normal ?? pbr?.ashlarStone.normal ?? null,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: ashlarPbr.roughness ?? pbr?.ashlarStone.roughness ?? null,
+      roughness: 0.86,
       metalness: 0.04
     })
-    const stUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.42), positionLocal.y.mul(0.48))
+    const stUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.32), positionLocal.y.mul(0.36))
     const stFrostNoise = tslFbm3(positionLocal.xz.mul(0.55))
     const stTopFrost = smoothstep(float(0.68), float(0.95), normalLocal.y)
       .mul(smoothstep(float(0.28), float(0.76), stFrostNoise))
-    const stBase = pbr
-      ? texture(pbr.ashlarStone.albedo, stUv).rgb.mul(color('#a4adb7'))
+    const ashlarTex = webp?.ashlarStone.albedo ?? pbr?.ashlarStone.albedo ?? null
+    const stBase = ashlarTex
+      ? texture(ashlarTex, stUv).rgb.mul(color('#b4bcc6'))
       : color('#7e8792')
     const stWetBase = mix(stBase, stBase.mul(0.58), this.uWetness.mul(0.75))
     const stFrostEffective = stTopFrost.mul(this.uSnowCover)
@@ -261,37 +275,92 @@ export class StationManager {
     })
 
     this.timberDarkMat = new THREE.MeshStandardNodeMaterial({
-      color: '#4a3322',
-      normalMap: pbr?.timberClapboard.normal ?? null,
-      roughness: 0.78,
+      color: '#5a3d28',
+      map: cedarPbr.albedo ?? pbr?.timberClapboard.albedo ?? null,
+      normalMap: cedarPbr.normal ?? pbr?.timberClapboard.normal ?? null,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: cedarPbr.roughness ?? null,
+      roughness: cedarPbr.roughness ? 1.0 : 0.78,
       metalness: 0.02
     })
 
-    // 2. Detailed PBR Weathered Platform Timber Planks + Realistic Damp/Frosted Specular Reflections
-    //    catching warm golden reflections from both the hanging canopy lanterns AND glowing lounge train windows!
+    // Sapporo Kita-Terminal textured vertical cedar wood-slat canopy & Nordic timber fascia!
+    this.cedarSlatMat = new THREE.MeshStandardNodeMaterial({
+      color: '#d4a173',
+      map: cedarPbr.albedo ?? pbr?.timberClapboard.albedo ?? null,
+      normalMap: cedarPbr.normal ?? pbr?.timberClapboard.normal ?? null,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: cedarPbr.roughness ?? null,
+      roughness: cedarPbr.roughness ? 1.0 : 0.66,
+      metalness: 0.02
+    })
+
+    // European & New York Metropolitan warm cut-limestone facade (1024px board-formed / limestone PBR!)
+    this.limestoneMat = new THREE.MeshStandardNodeMaterial({
+      color: '#d8ceb9',
+      map: concretePbr.albedo,
+      normalMap: concretePbr.normal ?? ashlarPbr.normal ?? null,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: concretePbr.roughness,
+      roughness: concretePbr.roughness ? 1.0 : 0.78,
+      metalness: 0.03
+    })
+    const limeBase = concretePbr.albedo
+      ? texture(webp!.archConcrete.albedo, uv().mul(0.35)).rgb.mul(color('#ded4bf'))
+      : color('#cfc4b0')
+    this.limestoneMat.colorNode = mix(limeBase, limeBase.mul(0.68), this.uWetness.mul(0.62))
+    this.limestoneMat.roughnessNode = mix(float(0.76), float(0.24), this.uWetness.mul(0.80))
+
+    // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal)
+    this.concreteArchMat = new THREE.MeshStandardNodeMaterial({
+      color: '#c8c6be',
+      map: concretePbr.albedo,
+      normalMap: concretePbr.normal,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: concretePbr.roughness,
+      roughness: concretePbr.roughness ? 1.0 : 0.78,
+      metalness: 0.04
+    })
+    const concBase = concretePbr.albedo
+      ? texture(webp!.archConcrete.albedo, uv().mul(0.34)).rgb.mul(color('#cfd0ca'))
+      : color('#c2c1ba')
+    this.concreteArchMat.colorNode = mix(concBase, concBase.mul(0.64), this.uWetness.mul(0.68))
+    this.concreteArchMat.roughnessNode = mix(float(0.78), float(0.22), this.uWetness.mul(0.84))
+
+    // Brushed Architectural Steel & Anodized Canopy Trusses
+    this.brushedSteelMat = new THREE.MeshStandardNodeMaterial({
+      color: '#9aa4ae',
+      map: metalPbr.albedo,
+      normalMap: metalPbr.normal,
+      normalScale: new THREE.Vector2(0.58, 0.58),
+      roughnessMap: metalPbr.roughness,
+      roughness: metalPbr.roughness ? 1.0 : 0.34,
+      metalness: 0.82
+    })
+
+    // 2. Detailed 1024px PBR Weathered Grooved Platform Timber Planks + Realistic Damp/Frosted Specular Reflections!
     this.timberDeckMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a3c28',
-      normalMap: pbr?.timberDeck.normal ?? null,
+      normalMap: deckPbr.normal ?? pbr?.timberDeck.normal ?? null,
       normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: deckPbr.roughness ?? null,
       roughness: 0.62,
       metalness: 0.02,
-      envMapIntensity: 0.42
+      envMapIntensity: 0.45
     })
-    const plankUv = vec2(positionLocal.x.mul(0.86), positionLocal.z.mul(0.62))
+    const plankUv = vec2(positionLocal.x.mul(0.72), positionLocal.z.mul(0.55))
     const deckNoiseA = tslFbm3(positionLocal.xz.mul(0.38))
     const deckNoiseB = tslFbm3(positionLocal.xz.mul(1.35))
-    // Crisp individual weathered dark timber boards running along Z with dark recessed plank grooves
     const boardCoord = positionLocal.x.mul(5.4)
     const boardGap = smoothstep(float(0.87), float(0.985), abs(sin(boardCoord.mul(Math.PI))))
     const boardTone = sin(boardCoord.floor().mul(12.7).add(1.3)).mul(0.14).add(0.92)
-    const deckTexCol = pbr
-      ? texture(pbr.timberDeck.albedo, plankUv).rgb
-      : color('#4f3523').rgb
+    const deckTexSrc = webp?.platformDeck.albedo ?? pbr?.timberDeck.albedo ?? null
+    const deckTexCol = deckTexSrc ? texture(deckTexSrc, plankUv).rgb : color('#4f3523').rgb
     const weatheredPlank = deckTexCol
-      .mul(color('#5e412e').rgb)
+      .mul(color('#6c4e38').rgb)
       .mul(boardTone)
       .mul(mix(float(1.0), float(0.28), boardGap))
-      .mul(mix(float(0.76), float(1.18), deckNoiseB))
+      .mul(mix(float(0.78), float(1.16), deckNoiseB))
 
     // Localized damp melted-snow / live rain wetness sheen patches catching glowing warm reflections!
     const baseWetGlaze = smoothstep(float(0.46), float(0.78), deckNoiseA.mul(0.68).add(deckNoiseB.mul(0.32)))
@@ -310,11 +379,12 @@ export class StationManager {
       frostDust.max(boardGap)
     )
 
-    // Shimmering warm golden wet-plank reflections directly under hanging canopy lamps (x = -3.31, z = -20..+20 step 8)
-    // AND warm golden lounge-window light bands reflected across the damp dark planks near the train (-1.68..-4.4)!
+    // Shimmering warm golden wet-plank reflections down the full 216m illuminated platform & 16-car train!
     const lampXDist = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - 2.95 + 1.32))
     const lampZCycle = cos(positionLocal.z.sub(4.0).mul(Math.PI / 4.0)).mul(0.5).add(0.5)
-    const lampSpan = float(1.0).sub(smoothstep(float(20.0), float(26.0), abs(positionLocal.z)))
+    const lampSpan = smoothstep(float(-140.0), float(-124.0), positionLocal.z).mul(
+      float(1.0).sub(smoothstep(float(28.0), float(38.0), positionLocal.z))
+    )
     const lampReflect = float(1.0)
       .sub(smoothstep(float(0.25), float(2.55), lampXDist))
       .mul(pow(lampZCycle, float(2.1)))
@@ -322,7 +392,9 @@ export class StationManager {
 
     const trainEdgeX = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - 0.92))
     const trainWinCycle = cos(positionLocal.z.mul(1.96)).mul(0.38).add(0.62)
-    const trainSpan = float(1.0).sub(smoothstep(float(12.0), float(24.0), abs(positionLocal.z)))
+    const trainSpan = smoothstep(float(-158.0), float(-142.0), positionLocal.z).mul(
+      float(1.0).sub(smoothstep(float(16.0), float(28.0), positionLocal.z))
+    )
     const trainWindowReflect = float(1.0)
       .sub(smoothstep(float(0.12), float(2.65), trainEdgeX))
       .mul(trainWinCycle)
@@ -330,16 +402,16 @@ export class StationManager {
 
     const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
     this.timberDeckMat.emissiveNode = color('#ffb24d').mul(
-      lampReflect.mul(0.62).add(trainWindowReflect.mul(0.54))
+      lampReflect.mul(0.58).add(trainWindowReflect.mul(0.52))
         .mul(wetReflectBoost)
         .mul(this.uLampGlow)
     )
 
     this.roofSnowMat = new THREE.MeshStandardNodeMaterial({
       color: '#edf3f9',
-      normalMap: pbr?.snowMicro.normal ?? null,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: pbr?.snowMicro.roughness ?? null,
+      normalMap: snowPbr.normal ?? pbr?.snowMicro.normal ?? null,
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      roughnessMap: snowPbr.roughness ?? pbr?.snowMicro.roughness ?? null,
       roughness: 0.74,
       metalness: 0.0
     })
@@ -358,7 +430,14 @@ export class StationManager {
       side: THREE.DoubleSide
     })
 
-    this.ironMat = new THREE.MeshStandardNodeMaterial({ color: '#20262d', roughness: 0.52, metalness: 0.80 })
+    this.ironMat = new THREE.MeshStandardNodeMaterial({
+      color: '#242a32',
+      normalMap: metalPbr.normal,
+      normalScale: new THREE.Vector2(0.52, 0.52),
+      roughnessMap: metalPbr.roughness,
+      roughness: metalPbr.roughness ? 1.18 : 0.52,
+      metalness: 0.80
+    })
     this.roadMat = new THREE.MeshStandardNodeMaterial({ color: '#454c54', roughness: 0.92, metalness: 0.02 })
 
     this.lampBulbMat = new THREE.MeshStandardNodeMaterial({ color: '#fff3d6', roughness: 0.22, metalness: 0.02 })
@@ -372,13 +451,14 @@ export class StationManager {
       fog: false
     })
     const haloV = float(1.0).sub(uv().y)
-    const haloFalloff = smoothstep(float(0.0), float(0.22), haloV).mul(
-      float(1.0).sub(smoothstep(float(0.16), float(1.0), haloV))
+    const haloFalloff = smoothstep(float(0.0), float(0.24), haloV).mul(
+      float(1.0).sub(smoothstep(float(0.18), float(1.0), haloV))
     )
     const haloNdotV = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
-    const haloEdgeSoft = pow(haloNdotV, float(1.8))
+    const haloEdgeSoft = pow(haloNdotV, float(2.8))
     this.lampHaloMat.colorNode = mix(color('#ffca74'), color('#fff0c8'), float(1.0).sub(haloV))
-    this.lampHaloMat.opacityNode = haloFalloff.mul(haloEdgeSoft).mul(this.uLampGlow).mul(0.26).clamp(0.0, 0.30)
+    // Delicate atmospheric lamp cones with feathered edges so stone/concrete/cedar PBR surfaces & dark pillars read crisply!
+    this.lampHaloMat.opacityNode = haloFalloff.mul(haloEdgeSoft).mul(this.uLampGlow).mul(0.095).clamp(0.0, 0.11)
 
     this.villageWindowMat = new THREE.MeshStandardNodeMaterial({
       color: '#f8dfaa',
@@ -391,11 +471,11 @@ export class StationManager {
     const makeClapboardMat = (hex: string) =>
       new THREE.MeshStandardNodeMaterial({
         color: hex,
-        map: pbr?.timberClapboard.albedo ?? null,
-        normalMap: pbr?.timberClapboard.normal ?? null,
+        map: oakClapPbr.albedo ?? pbr?.timberClapboard.albedo ?? null,
+        normalMap: oakClapPbr.normal ?? pbr?.timberClapboard.normal ?? null,
         normalScale: new THREE.Vector2(1.15, 1.15),
-        roughnessMap: pbr?.timberClapboard.roughness ?? null,
-        roughness: 0.80,
+        roughnessMap: oakClapPbr.roughness ?? pbr?.timberClapboard.roughness ?? null,
+        roughness: oakClapPbr.roughness ? 1.15 : 0.80,
         metalness: 0.02
       })
 
@@ -518,8 +598,10 @@ export class StationManager {
     }
     if (!best || bestDist > 340) return null
 
-    const eyeLocal = new THREE.Vector3(-5.65, PLATFORM_TOP_Y + 2.05, 16.2)
-    const lookLocal = new THREE.Vector3(-2.1, 2.35, -22.0)
+    // Unobstructed pedestrian promenade vantage clear of canopy pillars (columns at x = -4.63):
+    // Frames crisp Swiss clock, enamel station sign, waiting travelers & sweeping 16-car train!
+    const eyeLocal = new THREE.Vector3(-3.12, PLATFORM_TOP_Y + 1.90, 13.8)
+    const lookLocal = new THREE.Vector3(-3.05, 2.30, -26.0)
     best.group.updateMatrixWorld(true)
     const eye = eyeLocal.applyMatrix4(best.group.matrixWorld)
     const look = lookLocal.applyMatrix4(best.group.matrixWorld)
@@ -581,8 +663,24 @@ export class StationManager {
 
       if (key === 'wall_primary' && options.wallMat) {
         obj.material = options.wallMat
-      } else if (key === 'stone_ashlar') {
+      } else if (key === 'stone_ashlar' || key === 'stone_dark') {
         obj.material = this.stoneMat
+      } else if (key === 'limestone_warm' || key === 'wall_cream') {
+        obj.material = this.limestoneMat
+      } else if (key === 'concrete_arch') {
+        obj.material = this.concreteArchMat
+      } else if (key === 'cedar_warm' || key === 'timber_warm') {
+        obj.material = this.cedarSlatMat
+      } else if (key === 'timber_dark') {
+        obj.material = this.timberDarkMat
+      } else if (key === 'steel_brushed' || key === 'steel_painted') {
+        obj.material = this.brushedSteelMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+      } else if (key === 'iron_dark') {
+        obj.material = this.ironMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
       } else if (key === 'roof_snow') {
         obj.visible = !options.hideSnow
         obj.material = this.roofSnowMat
@@ -1049,6 +1147,10 @@ export class StationManager {
       this.stoneMat,
       this.safetyYellowMat,
       this.timberDarkMat,
+      this.cedarSlatMat,
+      this.limestoneMat,
+      this.concreteArchMat,
+      this.brushedSteelMat,
       this.timberDeckMat,
       this.roofSnowMat,
       this.glassCanopyMat,

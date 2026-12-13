@@ -862,6 +862,10 @@ export class AssetRegistry {
     return cloned
   }
 
+  getTextureCache(): SharedTextureCache {
+    return this.sharedTextureCache
+  }
+
   getStats(): AssetRegistryStats {
     return {
       loadedCount: this.templates.size,

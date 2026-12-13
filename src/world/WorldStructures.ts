@@ -10,13 +10,16 @@ import {
   positionWorld,
   pow,
   smoothstep,
+  texture,
   uniform,
-  uv
+  uv,
+  vec2
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
+import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import type { SettlementScale, StationStyle } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
@@ -63,75 +66,123 @@ export function createStructureMaterials(
 ): StructureSharedMaterials {
   const uWetness = sharedUniforms?.uWetness ?? uniform(0.05)
   const uSnowCover = sharedUniforms?.uSnowCover ?? uniform(0.5)
+  const webp = getLoadedPbrLibrary()
+
+  const steelSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.45, 0.45)
+  const concreteSet = clonePbrSetWithRepeat(webp?.archConcrete, 0.35, 0.35)
+  const timberSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.55, 0.55)
+  const clapSet = clonePbrSetWithRepeat(webp?.scandiOak, 0.65, 0.65)
+  const snowSet = clonePbrSetWithRepeat(webp?.snowSastrugi, 0.45, 0.45)
+  const rockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.32, 0.32)
 
   const steelBridgeMat = new THREE.MeshStandardNodeMaterial({
-    color: '#3f4b56',
-    roughness: 0.46,
+    color: '#43505c',
+    map: steelSet.albedo,
+    normalMap: steelSet.normal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: steelSet.roughness,
+    roughness: steelSet.roughness ? 0.96 : 0.46,
     metalness: 0.78
   })
-  steelBridgeMat.roughnessNode = mix(float(0.46), float(0.18), uWetness.mul(0.85))
+  steelBridgeMat.roughnessNode = mix(
+    steelSet.roughness ? texture(steelSet.roughness, vec2(positionWorld.x.add(positionWorld.z).mul(0.28), positionWorld.y.mul(0.28))).r.mul(1.05) : float(0.46),
+    float(0.18),
+    uWetness.mul(0.85)
+  )
 
+  const concreteWallUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.18), positionWorld.y.mul(0.18))
   const concreteMat = new THREE.MeshStandardNodeMaterial({
-    color: '#9aa2ab',
-    normalMap: pbr?.ashlarStone.normal ?? null,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughness: 0.82,
+    color: '#a4acb4',
+    normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: concreteSet.roughness,
+    roughness: 0.84,
     metalness: 0.04
   })
   const concSnowTop = smoothstep(float(0.68), float(0.92), normalWorld.y).mul(uSnowCover).mul(0.75)
-  const concBase = mix(color('#8f97a0'), color('#5b636c'), uWetness.mul(0.42))
+  const concTex = concreteSet.albedo
+    ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#b7bfc8'))
+    : color('#969fa8')
+  const concBase = mix(concTex, concTex.mul(0.62), uWetness.mul(0.46))
   concreteMat.colorNode = mix(concBase, color('#e6eef6'), concSnowTop)
-  concreteMat.roughnessNode = mix(mix(float(0.82), float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
+  const concBaseRough = concreteSet.roughness
+    ? texture(concreteSet.roughness, concreteWallUv).r
+    : float(0.82)
+  concreteMat.roughnessNode = mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
-    color: '#6e4a31',
-    map: pbr?.timberDeck.albedo ?? null,
-    normalMap: pbr?.timberDeck.normal ?? null,
-    roughnessMap: pbr?.timberDeck.roughness ?? null,
-    roughness: 0.82,
+    color: '#886044',
+    map: timberSet.albedo ?? pbr?.timberDeck.albedo ?? null,
+    normalMap: timberSet.normal ?? pbr?.timberDeck.normal ?? null,
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: timberSet.roughness ?? pbr?.timberDeck.roughness ?? null,
+    roughness: timberSet.roughness ? 0.96 : 0.82,
     metalness: 0.04
   })
-  timberMat.roughnessNode = mix(float(0.82), float(0.26), uWetness.mul(0.82))
+  timberMat.roughnessNode = mix(
+    timberSet.roughness ? texture(timberSet.roughness, vec2(positionWorld.x.add(positionWorld.z).mul(0.35), positionWorld.y.mul(0.35))).r : float(0.82),
+    float(0.24),
+    uWetness.mul(0.82)
+  )
 
   const snowCapMat = new THREE.MeshStandardNodeMaterial({
     color: '#ebf2f8',
-    normalMap: pbr?.snowMicro.normal ?? null,
-    roughnessMap: pbr?.snowMicro.roughness ?? null,
+    normalMap: snowSet.normal ?? pbr?.snowMicro.normal ?? null,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    roughnessMap: snowSet.roughness ?? pbr?.snowMicro.roughness ?? null,
     roughness: 0.72,
     metalness: 0.02
   })
   // Thaw cleanly from snowy white into dark wet slate roof when uSnowCover drops in warm corridors!
   const slateRoof = mix(color('#3b444e'), color('#252d36'), uWetness.mul(0.55))
-  snowCapMat.colorNode = mix(slateRoof, color('#edf4fb'), smoothstep(float(0.22), float(0.62), uSnowCover))
+  const snowSastrugiTex = snowSet.albedo
+    ? texture(snowSet.albedo, positionWorld.xz.mul(0.08)).rgb
+    : color('#edf4fb')
+  snowCapMat.colorNode = mix(slateRoof, snowSastrugiTex, smoothstep(float(0.22), float(0.62), uSnowCover))
   snowCapMat.roughnessNode = mix(
     mix(float(0.68), float(0.22), uWetness.mul(0.88)),
-    float(0.74),
+    snowSet.roughness ? texture(snowSet.roughness, positionWorld.xz.mul(0.10)).r : float(0.74),
     smoothstep(float(0.22), float(0.62), uSnowCover)
   )
 
+  const urbanWallUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.14), positionWorld.y.mul(0.16))
   const urbanFacadeMat = new THREE.MeshStandardNodeMaterial({
-    color: '#c7c1b6',
-    normalMap: pbr?.ashlarStone.normal ?? null,
-    normalScale: new THREE.Vector2(0.38, 0.38),
+    color: '#cbc4b8',
+    normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughnessMap: concreteSet.roughness,
     roughness: 0.78,
     metalness: 0.05
   })
   const urbanSnowTop = smoothstep(float(0.72), float(0.95), normalWorld.y).mul(uSnowCover).mul(0.82)
-  const urbanWall = mix(color('#c7c1b6'), color('#8f8b83'), uWetness.mul(0.38))
+  const urbanTex = concreteSet.albedo
+    ? texture(concreteSet.albedo, urbanWallUv).rgb.mul(color('#d8d0c2'))
+    : color('#c7c1b6')
+  const urbanWall = mix(urbanTex, urbanTex.mul(0.68), uWetness.mul(0.42))
   urbanFacadeMat.colorNode = mix(urbanWall, color('#e8eff7'), urbanSnowTop)
-  urbanFacadeMat.roughnessNode = mix(float(0.78), float(0.26), uWetness.mul(0.78))
+  const urbanBaseRough = concreteSet.roughness
+    ? texture(concreteSet.roughness, urbanWallUv).r
+    : float(0.78)
+  urbanFacadeMat.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
 
   const urbanAccentMat = new THREE.MeshStandardNodeMaterial({
     color: '#465460',
-    roughness: 0.56,
-    metalness: 0.28
+    map: steelSet.albedo,
+    normalMap: steelSet.normal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: steelSet.roughness,
+    roughness: steelSet.roughness ? 0.92 : 0.56,
+    metalness: 0.32
   })
-  urbanAccentMat.roughnessNode = mix(float(0.56), float(0.20), uWetness.mul(0.82))
+  urbanAccentMat.roughnessNode = mix(float(0.52), float(0.20), uWetness.mul(0.82))
 
   const tunnelRockMat = new THREE.MeshStandardNodeMaterial({
-    color: '#232830',
-    normalMap: pbr?.ashlarStone.normal ?? null,
-    roughness: 0.94,
+    color: '#2c333c',
+    map: rockSet.albedo,
+    normalMap: rockSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: rockSet.roughness,
+    roughness: rockSet.roughness ? 0.98 : 0.94,
     metalness: 0.04,
     side: THREE.DoubleSide
   })
@@ -160,11 +211,11 @@ export function createStructureMaterials(
   const makeClap = (hex: string) =>
     new THREE.MeshStandardNodeMaterial({
       color: hex,
-      map: pbr?.timberClapboard.albedo ?? null,
-      normalMap: pbr?.timberClapboard.normal ?? null,
+      map: clapSet.albedo ?? pbr?.timberClapboard.albedo ?? null,
+      normalMap: clapSet.normal ?? pbr?.timberClapboard.normal ?? null,
       normalScale: new THREE.Vector2(1.05, 1.05),
-      roughnessMap: pbr?.timberClapboard.roughness ?? null,
-      roughness: 0.80,
+      roughnessMap: clapSet.roughness ?? pbr?.timberClapboard.roughness ?? null,
+      roughness: clapSet.roughness ? 0.96 : 0.80,
       metalness: 0.02
     })
 
@@ -236,6 +287,14 @@ function bindWorldGlbMaterials(
       obj.material = options.wallMat
     } else if (key === 'stone_ashlar') {
       obj.material = mats.stoneMat
+    } else if (key === 'concrete_arch') {
+      obj.material = mats.concreteMat
+    } else if (key === 'limestone_warm') {
+      obj.material = mats.urbanFacadeMat
+    } else if (key === 'steel_brushed' || key === 'steel_painted' || key === 'iron_dark') {
+      obj.material = mats.steelBridgeMat
+    } else if (key === 'cedar_warm' || key === 'timber_warm' || key === 'timber_dark') {
+      obj.material = mats.timberMat
     } else if (key === 'roof_snow') {
       obj.visible = !options?.hideSnow
       obj.material = mats.snowCapMat
