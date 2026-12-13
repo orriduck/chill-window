@@ -23,6 +23,8 @@ export interface ConsistVisualOptions {
   speedMs: number
   accelerationMs2: number
   daylightFactor: number
+  exteriorLuminance?: number
+  wetness?: number
   weather: WeatherPreset
   skyHorizon: THREE.Color
   cameraMode: CameraMode
@@ -210,17 +212,22 @@ export class TrainConsist {
     this.palette.shared.uDaylight.value = opts.daylightFactor
     this.palette.shared.uSkyHorizon.value.copy(opts.skyHorizon)
 
-    const targetInteriorGlow = opts.cabinLampsOn ? 1.0 : 0.08
+    // Dynamic Interior-to-Exterior Lighting Response:
+    // Automatically boost warm cabin lamp glow & hearth warmth inversely with exterior ambient luminance
+    // (dusk, rain, tunnels & midnight feel irresistibly cozy while crisp daylight stays balanced!)
+    const extLum = opts.exteriorLuminance ?? opts.daylightFactor
+    const cozinessBoost = THREE.MathUtils.lerp(1.42, 0.86, THREE.MathUtils.clamp(extLum, 0, 1))
+    const targetInteriorGlow = opts.cabinLampsOn ? cozinessBoost : 0.08
     this.palette.shared.uInteriorGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uInteriorGlow.value,
       targetInteriorGlow,
-      Math.min(1, dt * 6.0)
+      dt > 0 ? Math.min(1, dt * 6.0) : 1
     )
-    const targetStove = opts.stoveLit ? 1.0 : 0.0
+    const targetStove = opts.stoveLit ? THREE.MathUtils.lerp(1.35, 0.92, THREE.MathUtils.clamp(extLum, 0, 1)) : 0.0
     this.palette.shared.uStoveGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uStoveGlow.value,
       targetStove,
-      Math.min(1, dt * 5.0)
+      dt > 0 ? Math.min(1, dt * 5.0) : 1
     )
 
     // Tea/coffee service steam puff decay
@@ -278,10 +285,10 @@ export class TrainConsist {
       dt > 0 ? Math.min(1, dt * 3.0) : 1
     )
 
-    // Dusk/night locomotive headlamps & volumetric cones
-    const duskBoost = THREE.MathUtils.clamp((0.55 - opts.daylightFactor) / 0.38, 0, 1)
-    const mistBoost = opts.weather === 'mist' || opts.weather === 'snow' ? 1.25 : 1.0
-    const beamTarget = duskBoost * 0.28 * mistBoost
+    // Dusk/night/rain/tunnel locomotive headlamps & volumetric cones
+    const duskBoost = THREE.MathUtils.clamp((0.62 - extLum) / 0.44, 0, 1)
+    const mistBoost = opts.weather === 'mist' || opts.weather === 'snow' || opts.weather === 'rain' ? 1.28 : 1.0
+    const beamTarget = duskBoost * 0.30 * mistBoost
     this.palette.shared.uHeadlightBeam.value = THREE.MathUtils.lerp(
       this.palette.shared.uHeadlightBeam.value,
       beamTarget,
@@ -360,16 +367,17 @@ export class TrainConsist {
         car.cutawayNodes.windowRight.visible = car.cutawayUniforms.wallRight.value > 0.05
       }
 
-      // Modulate permanently mounted interior PointLights (zero runtime add/remove, brighter inside & at dusk/night)
+      // Modulate permanently mounted interior PointLights inversely with exterior luminance (zero runtime add/remove!)
       const interiorWeight = opts.cameraMode === 'window' || opts.cameraMode === 'cabin' ? 1.0 : 0.72
-      const nightLampBoost = THREE.MathUtils.lerp(1.45, 0.85, opts.daylightFactor)
-      const lampIntensity = opts.cabinLampsOn ? 2.15 * interiorWeight * nightLampBoost : 0.0
+      const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
+      const lampIntensity = opts.cabinLampsOn ? 2.25 * interiorWeight * nightLampBoost : 0.0
       for (const l of car.interiorLights) {
         l.intensity = lampIntensity
       }
       if (car.stoveLight) {
         const flicker = 0.88 + 0.12 * Math.sin(elapsed * 7.5)
-        car.stoveLight.intensity = opts.stoveLit ? 2.1 * flicker * interiorWeight : 0.0
+        const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
+        car.stoveLight.intensity = opts.stoveLit ? 2.2 * flicker * interiorWeight * hearthBoost : 0.0
       }
     }
   }

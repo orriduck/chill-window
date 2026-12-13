@@ -38,13 +38,23 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
 
-export function computeSolarFactors(timeOfDay: number): SolarFactors {
-  const phase = ((timeOfDay - 6.0) / 24.0) * Math.PI * 2
-  const sunElev = Math.sin(phase)
-  const sunAzimuth = Math.cos(phase)
+/**
+ * Latitude-aware planetary solar elevation & azimuth arc:
+ * - Mid-latitudes (36–48°N) reach high bright sculptural noon sun
+ * - High Arctic latitudes (60–66°N, e.g. Bering Strait) stay low-angled golden twilight & deep starry aurora night!
+ */
+export function computeSolarFactors(timeOfDay: number, latDeg = 46.8): SolarFactors {
+  const hourAngle = ((timeOfDay - 12.0) / 24.0) * Math.PI * 2
+  const latRad = (clamp(latDeg, -72, 72) * Math.PI) / 180
+  // Gentle late-autumn declination (-9.5°) gives dramatic low Arctic light while keeping mid-latitudes bright!
+  const decRad = (-9.5 * Math.PI) / 180
 
-  const daylightFactor = clamp01((sunElev + 0.16) / 0.46)
-  const goldenFactor = Math.exp(-((sunElev - 0.11) ** 2) / (2 * 0.20 * 0.20))
+  const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngle)
+  const sunElev = clamp(sinAlt, -1, 1)
+  const sunAzimuth = -Math.sin(hourAngle)
+
+  const daylightFactor = clamp01((sunElev + 0.14) / 0.44)
+  const goldenFactor = Math.exp(-((sunElev - 0.12) ** 2) / (2 * 0.19 * 0.19))
   const twilightFactor = Math.exp(-((sunElev + 0.04) ** 2) / (2 * 0.14 * 0.14))
   const nightFactor = 1 - clamp01((sunElev + 0.07) / 0.22)
 
@@ -61,71 +71,77 @@ export function computeSolarFactors(timeOfDay: number): SolarFactors {
 export function computeAtmosphereLightingProfile(params: {
   timeOfDay: number
   weather: WeatherPreset
+  latDeg?: number
+  marshHumidity?: number
 }): AtmosphereLightingProfile {
-  const solar = computeSolarFactors(params.timeOfDay)
+  const solar = computeSolarFactors(params.timeOfDay, params.latDeg ?? 46.8)
   const { daylightFactor, goldenFactor, twilightFactor, nightFactor } = solar
+  const marshBoost = clamp01(params.marshHumidity ?? 0)
 
-  let fogDensity = lerp(0.00024, 0.00018, daylightFactor) + goldenFactor * 0.00005
-  let heightFogDensity = lerp(0.00095, 0.00072, daylightFactor) + goldenFactor * 0.00046
-  let fogHeightFalloff = lerp(0.032, 0.038, daylightFactor)
-  let weatherMistFactor = 0.0
+  let fogDensity = lerp(0.00024, 0.00018, daylightFactor) + goldenFactor * 0.00006 + marshBoost * 0.00014
+  let heightFogDensity =
+    lerp(0.00105, 0.00078, daylightFactor) + goldenFactor * 0.00056 + marshBoost * 0.00145
+  let fogHeightFalloff = lerp(0.032, 0.038, daylightFactor) - marshBoost * 0.004
+  let weatherMistFactor = marshBoost * 0.22
   let maxFogOpacity = 0.90
 
-  let mieG = lerp(0.56, 0.72, goldenFactor)
+  // Boosted Henyey-Greenstein warm sun-forward scattering during dawn/golden/mist/marsh scenes
+  let mieG = lerp(0.60, 0.76, goldenFactor)
   let mieScatterStrength =
-    lerp(0.18, 0.64, goldenFactor) * daylightFactor + twilightFactor * 0.14 * (1 - nightFactor * 0.6)
-  let rayleighCoolStrength = lerp(0.66, 0.58, goldenFactor)
+    lerp(0.22, 0.76, goldenFactor) * daylightFactor + twilightFactor * 0.18 * (1 - nightFactor * 0.55)
+  let rayleighCoolStrength = lerp(0.70, 0.60, goldenFactor)
 
+  // Dramatic sculptural Sun-vs-Shadow contrast (4.2-4.8 key sun vs rich cool-indigo shadow fill!)
   let sunIntensity =
-    lerp(0.45, 3.65, daylightFactor) + goldenFactor * 0.58 * daylightFactor
+    lerp(0.44, 4.35, daylightFactor) + goldenFactor * 0.45 * daylightFactor
   let hemiIntensity = Math.max(
-    0.44,
-    lerp(0.48, 1.02, daylightFactor) - goldenFactor * 0.14 + twilightFactor * 0.10
+    0.36,
+    lerp(0.40, 0.78, daylightFactor) - goldenFactor * 0.12 + twilightFactor * 0.08
   )
-  let envIntensity = lerp(0.46, 0.76, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor)
+  let envIntensity = lerp(0.38, 0.64, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor)
   let recommendedExposure =
-    lerp(1.06, 0.98, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor * 0.5)
+    lerp(1.06, 0.96, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor * 0.5)
 
-  // Dynamic Bloom: tight threshold at noon, luminous warm halo for lamps & windows at dusk/night
-  const bloomThreshold = lerp(0.84, 1.18, daylightFactor) - goldenFactor * 0.08
-  const bloomStrength = lerp(0.24, 0.09, daylightFactor) + goldenFactor * 0.04
+  // Dynamic Bloom: crisp highlight roll-off at noon, luminous warm halo for lamps & windows at dusk/night
+  const bloomThreshold = lerp(0.82, 1.18, daylightFactor) - goldenFactor * 0.08
+  const bloomStrength = lerp(0.25, 0.10, daylightFactor) + goldenFactor * 0.05
 
   if (params.weather === 'snow') {
-    fogDensity = lerp(0.00062, 0.00076, daylightFactor)
-    heightFogDensity = lerp(0.0018, 0.0022, daylightFactor)
+    fogDensity = lerp(0.00064, 0.00078, daylightFactor) + marshBoost * 0.00010
+    heightFogDensity = lerp(0.0019, 0.0023, daylightFactor) + marshBoost * 0.0008
     fogHeightFalloff = 0.030
-    weatherMistFactor = 0.36
+    weatherMistFactor = Math.max(weatherMistFactor, 0.38)
     maxFogOpacity = 0.88
-    mieScatterStrength *= 0.78
+    mieScatterStrength *= 0.82
     sunIntensity *= 0.84
-    hemiIntensity = lerp(0.54, 1.12, daylightFactor)
-    recommendedExposure = lerp(1.04, 0.96, daylightFactor) + goldenFactor * 0.05
+    hemiIntensity = lerp(0.46, 0.92, daylightFactor)
+    recommendedExposure = lerp(1.04, 0.94, daylightFactor) + goldenFactor * 0.05
   } else if (params.weather === 'mist') {
-    fogDensity = lerp(0.00135, 0.00162, daylightFactor)
-    heightFogDensity = lerp(0.0042, 0.0052, daylightFactor)
-    fogHeightFalloff = 0.026
-    weatherMistFactor = 0.84
-    maxFogOpacity = 0.89
-    mieG = 0.48
-    mieScatterStrength = lerp(0.10, 0.34, goldenFactor) * daylightFactor
-    rayleighCoolStrength = 0.46
-    sunIntensity *= 0.48
-    hemiIntensity = lerp(0.52, 1.20, daylightFactor)
-    envIntensity = lerp(0.42, 0.68, daylightFactor)
+    fogDensity = lerp(0.00138, 0.00166, daylightFactor) + marshBoost * 0.00018
+    heightFogDensity = lerp(0.0044, 0.0056, daylightFactor) + marshBoost * 0.0012
+    fogHeightFalloff = 0.025
+    weatherMistFactor = 0.86
+    maxFogOpacity = 0.90
+    mieG = 0.54
+    mieScatterStrength = lerp(0.16, 0.48, goldenFactor) * daylightFactor
+    rayleighCoolStrength = 0.48
+    sunIntensity *= 0.52
+    hemiIntensity = lerp(0.46, 1.02, daylightFactor)
+    envIntensity = lerp(0.40, 0.62, daylightFactor)
     recommendedExposure = lerp(1.02, 0.95, daylightFactor)
   } else if (params.weather === 'rain') {
-    fogDensity = lerp(0.0010, 0.00124, daylightFactor)
-    heightFogDensity = lerp(0.0030, 0.0038, daylightFactor)
-    fogHeightFalloff = 0.032
-    weatherMistFactor = 0.64
-    maxFogOpacity = 0.86
-    mieG = 0.44
-    mieScatterStrength *= 0.28
-    rayleighCoolStrength = 0.52
-    sunIntensity *= 0.38
-    hemiIntensity = lerp(0.48, 1.08, daylightFactor)
+    fogDensity = lerp(0.00104, 0.00128, daylightFactor) + marshBoost * 0.00012
+    heightFogDensity = lerp(0.0031, 0.0039, daylightFactor) + marshBoost * 0.0009
+    fogHeightFalloff = 0.031
+    weatherMistFactor = 0.66
+    maxFogOpacity = 0.87
+    mieG = 0.48
+    mieScatterStrength *= 0.34
+    rayleighCoolStrength = 0.56
+    sunIntensity *= 0.42
+    hemiIntensity = lerp(0.44, 0.92, daylightFactor)
     envIntensity = lerp(0.42, 0.64, daylightFactor)
-    recommendedExposure = lerp(1.05, 1.01, daylightFactor)
+    recommendedExposure = lerp(1.05, 1.00, daylightFactor)
   }
 
   return {

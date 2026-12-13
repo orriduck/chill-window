@@ -1,103 +1,70 @@
 import React from 'react'
-import {
-  useTrainStore,
-  type RenderQualityTier,
-  type WeatherPreset
-} from '../store/trainStore'
+import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
 import { CABIN_THEME_LIST } from '../train/cabinThemes'
 import { CABIN_PROP_CATALOG } from '../train/cabinProps'
 import { RADIO_CHANNELS } from '../audio/Soundscape'
 import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
-import { CARRIAGE_OPTIONS, KEYBIND_HINTS, formatClock12 } from './nordicFormat'
+import { formatLatLon, formatUtcOffset } from '../world/GlobalRailNetwork'
+import {
+  CARRIAGE_OPTIONS,
+  KEYBIND_HINTS,
+  formatClock12,
+  formatTemperatureC,
+  formatWeatherLabel
+} from './nordicFormat'
 
+/**
+ * Featherweight Display Clarity popover (strictly read-only planetary climate telemetry;
+ * zero manual time-of-day or weather override controls!).
+ */
 export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
-  const autoTimeCycle = useTrainStore((s) => s.autoTimeCycle)
+  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
+  const temperatureC = useTrainStore((s) => s.temperatureC)
+  const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
+  const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
+  const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
   const renderQuality = useTrainStore((s) => s.renderQuality)
-
-  const setTimeOfDay = useTrainStore((s) => s.setTimeOfDay)
-  const setAutoTimeCycle = useTrainStore((s) => s.setAutoTimeCycle)
-  const setWeather = useTrainStore((s) => s.setWeather)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
 
   return (
-    <div className="nordic-sheet time-popover" role="dialog" aria-label="Time and Light">
+    <div className="nordic-sheet time-popover" role="dialog" aria-label="Display Clarity">
       <div className="drawer-header">
         <div>
-          <div className="nordic-eyebrow">Atmosphere</div>
-          <h3 className="drawer-title">Time &amp; Weather</h3>
+          <div className="nordic-eyebrow">Live Conditions</div>
+          <h3 className="drawer-title">Display Clarity</h3>
         </div>
-        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Time and Weather">
+        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Display Clarity">
           ×
         </button>
       </div>
 
       <div className="drawer-section">
         <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Solar Time</span>
-          <span className="drawer-readout">{formatClock12(timeOfDay)}</span>
+          <span className="nordic-eyebrow">Local Solar</span>
+          <span className="drawer-readout">
+            {formatClock12(timeOfDay)} {formatUtcOffset(timezoneOffsetHours)}
+          </span>
         </div>
-        <input
-          className="nordic-slider"
-          type="range"
-          min={0}
-          max={24}
-          step={0.05}
-          value={timeOfDay}
-          aria-label="Time of Day"
-          onChange={(e) => setTimeOfDay(parseFloat(e.target.value))}
-        />
-        <div className="text-option-row">
-          {(
-            [
-              ['Dawn', 6.5],
-              ['Noon', 12.4],
-              ['Golden', 16.67],
-              ['Night', 22.6]
-            ] as const
-          ).map(([label, hr]) => (
-            <button
-              key={label}
-              className={`nordic-link ${Math.abs(timeOfDay - hr) < 0.85 ? 'active' : ''}`}
-              onClick={() => setTimeOfDay(hr)}
-            >
-              {label}
-            </button>
-          ))}
-          <button
-            className={`nordic-link ${autoTimeCycle ? 'active' : ''}`}
-            onClick={() => setAutoTimeCycle(!autoTimeCycle)}
-          >
-            {autoTimeCycle ? 'Flow' : 'Still'}
-          </button>
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Regional Weather</span>
+          <span className="drawer-readout">
+            {formatWeatherLabel(weather)} · {formatTemperatureC(temperatureC)}
+          </span>
+        </div>
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Position</span>
+          <span className="drawer-readout">{formatLatLon(latitudeDeg, longitudeDeg)}</span>
+        </div>
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Terrain</span>
+          <span className="drawer-readout">{activeLandformLabel}</span>
         </div>
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Weather</span>
-        <div className="text-option-row">
-          {(
-            [
-              ['clear', 'Clear'],
-              ['snow', 'Snow'],
-              ['rain', 'Rain'],
-              ['mist', 'Mist']
-            ] as [WeatherPreset, string][]
-          ).map(([wKey, label]) => (
-            <button
-              key={wKey}
-              className={`nordic-link ${weather === wKey ? 'active' : ''}`}
-              onClick={() => setWeather(wKey)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="drawer-section">
-        <span className="nordic-eyebrow">Clarity</span>
+        <span className="nordic-eyebrow">Render Clarity</span>
         <div className="text-option-row">
           {(
             [
@@ -234,7 +201,7 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
     <div className="nordic-sheet menu-drawer" role="dialog" aria-label="Carriage and Journey Menu">
       <div className="drawer-header">
         <div>
-          <div className="nordic-eyebrow">Nordic Express</div>
+          <div className="nordic-eyebrow">Global Rail Express</div>
           <h3 className="drawer-title">Living Cabin</h3>
         </div>
         <button className="nordic-close-btn" onClick={onClose} aria-label="Close Menu">
@@ -327,19 +294,8 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
         </button>
 
         <button className="menu-row" onClick={onOpenAtlas}>
-          <span>Global Route Atlas</span>
-          <span className="menu-row-meta">5 Biomes</span>
-        </button>
-
-        <button
-          className="menu-row"
-          onClick={() => {
-            actions.approachNextStation?.()
-            onClose()
-          }}
-        >
-          <span>Approach Next Stop</span>
-          <span className="menu-row-meta">Jump</span>
+          <span>Global Rail Atlas</span>
+          <span className="menu-row-meta">12 Stations</span>
         </button>
 
         <button

@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu'
 import {
   MAX_CURVATURE,
   WorldSpline,
+  computeBridgeVariant,
+  computeIsMegaBridge,
   computeSnowShedFactor,
   computeStationFactor,
   computeTunnelFactor,
@@ -15,15 +17,16 @@ import {
   getStationDescriptor,
   sampleBiomeAt
 } from '../world/BiomeRegistry'
+import { GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 
 describe('WorldSpline continuous 3D curved railway & floating origin', () => {
   it('enforces minimum curve radius R >= 260m and straight station corridors', () => {
-    for (let s = 0; s <= 7500; s += 25) {
+    for (let s = 0; s <= 9500; s += 25) {
       const k = evaluateCurvature(s)
       expect(Math.abs(k)).toBeLessThanOrEqual(MAX_CURVATURE + 1e-9)
     }
 
-    // Station stops at 2400m and 4800m must be strictly straight (kappa == 0)
+    // Station stops at 3000m and 6000m must be strictly straight (kappa == 0)
     for (const stopS of [STATION_SPACING_M, STATION_SPACING_M * 2]) {
       expect(computeStationFactor(stopS)).toBeCloseTo(1.0, 5)
       expect(Math.abs(evaluateCurvature(stopS))).toBeLessThan(1e-7)
@@ -36,7 +39,7 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
     const spline = new WorldSpline()
     const mat = new THREE.Matrix4()
 
-    for (const s of [0, 350, 960, 1800, 2400, 3400, 4800]) {
+    for (const s of [0, 350, 1100, 2100, 3000, 4200, 6000]) {
       const smp = spline.sampleLocal(s)
       expect(smp.tangent.length()).toBeCloseTo(1.0, 4)
       expect(smp.left.length()).toBeCloseTo(1.0, 4)
@@ -52,7 +55,7 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
 
       // Bank angle stays realistic (<= 4.5 deg) and zero at stations
       expect(Math.abs(smp.bankRad)).toBeLessThanOrEqual(THREE.MathUtils.degToRad(4.5) + 1e-5)
-      if (s === 2400 || s === 4800) {
+      if (s === 3000 || s === 6000) {
         expect(Math.abs(smp.bankRad)).toBeLessThan(1e-6)
       }
     }
@@ -80,33 +83,33 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
     expect(relAfter.distanceTo(relBefore)).toBeLessThan(1e-5)
   })
 
-  it('cycles seamlessly across all 5 global biomes with tunnels, snow-sheds & level crossings', () => {
-    expect(BIOME_REGISTRY.length).toBe(5)
-    const expectedStations = [
-      'Nordlys Glacier',
-      'Fjordhaven Pier',
-      'Karelia Valley',
-      'Aurelia Terrace',
-      'Solstice Summit'
-    ]
-    for (let i = 1; i <= 5; i++) {
+  it('cycles seamlessly across all 12 global railway stations with tunnels, snow-sheds, cable-stayed bridges & crossings', () => {
+    expect(BIOME_REGISTRY.length).toBe(GLOBAL_STATION_COUNT)
+    expect(GLOBAL_STATIONS.length).toBe(12)
+
+    for (let i = 1; i <= 12; i++) {
       const desc = getStationDescriptor(i)
-      expect(desc.name).toBe(expectedStations[i - 1])
-      // Every station stop stays anchored in its own biome (transitions happen after departure)
+      expect(desc.name).toBe(GLOBAL_STATIONS[i - 1].name)
       const atStop = sampleBiomeAt(desc.stopS)
-      expect(atStop.primary.id).toBe(desc.biomeId)
+      expect(atStop.primary.stationId).toBe(desc.stationId)
     }
 
-    // Smooth biome transition between Alpine and Fjord after departing Nordlys Glacier (2400 + 160..510)
-    const midTransition = sampleBiomeAt(STATION_SPACING_M + 335)
+    // Smooth corridor transition after departing Zurich Alpenbahnhof (3000 + 160..680)
+    const midTransition = sampleBiomeAt(STATION_SPACING_M + 420)
     expect(midTransition.blend).toBeGreaterThan(0.1)
-    expect(midTransition.snowCover).toBeGreaterThan(0.2)
-    expect(midTransition.snowCover).toBeLessThan(0.9)
+    expect(midTransition.snowCover).toBeGreaterThan(0.25)
+    expect(midTransition.snowCover).toBeLessThan(0.85)
 
-    // Lantern Towns (segment 3) features real carved mountain tunnel, snow-shed & level crossing
-    const lanternBase = 3 * STATION_SPACING_M
-    expect(computeTunnelFactor(lanternBase + 810)).toBeGreaterThan(0.95)
-    expect(computeSnowShedFactor(lanternBase + 1160)).toBeGreaterThan(0.95)
-    expect(getSegmentLevelCrossingS(3)).toBe(lanternBase + 1920)
+    // Zurich Alps (leg 0) features carved mountain tunnel & snow-shed
+    expect(computeTunnelFactor(1850)).toBeGreaterThan(0.95)
+    expect(computeSnowShedFactor(2095)).toBeGreaterThan(0.95)
+
+    // Bering Strait Crossing (leg 5) features contemporary cable-stayed mega-bridge
+    const beringMidS = 5 * STATION_SPACING_M + 1250
+    expect(computeBridgeVariant(beringMidS)).toBe('cable-stayed')
+    expect(computeIsMegaBridge(beringMidS)).toBe(true)
+
+    // Edinburgh Highlands (leg 2) features level crossing
+    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + 2180)
   })
 })

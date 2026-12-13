@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 
 const OUT_DIR =
   process.env.CHILL_VISUAL_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/0e86cd12431eb65d87d6553dc78c9e6e/visual-verify-final'
+  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/wave1-visual-verify'
 
 const MAX_DRAW_CALLS = 220
 
@@ -127,7 +127,7 @@ async function run() {
     const shots = []
     const assertionFailures = []
 
-    const captureShot = async (filename, label) => {
+    const captureShot = async (filename, label, opts = {}) => {
       const timing = await settleAndSampleTiming()
       const outPath = resolve(OUT_DIR, filename)
       await page.screenshot({ path: outPath })
@@ -143,8 +143,9 @@ async function run() {
       console.log(
         `[SHOT] ${filename} | ${diag.backend} | draws=${diag.drawCalls} tris=${diag.triangles} | ` +
           `avg=${timing.avgFrameMs}ms p95=${timing.p95FrameMs}ms (${timing.estimatedFps}fps) | ` +
-          `forest=${diag.forestInstances?.near}/${diag.forestInstances?.mid}/${diag.forestInstances?.far} ` +
-          `grass=${diag.groundCoverInstances} ao=${diag.contactAoInstances} models=${diag.loadedModelsCount}`
+          `lat=${diag.latDeg} lon=${diag.lonDeg} wet=${diag.wetness} snow=${diag.snowCover} | ` +
+          `landform="${diag.activeLandformLabel}" | forest=${diag.forestInstances?.near}/${diag.forestInstances?.mid}/${diag.forestInstances?.far} ` +
+          `grass=${diag.groundCoverInstances}`
       )
 
       if (pngBytes < 18000) {
@@ -159,129 +160,117 @@ async function run() {
       if (forestTotal <= 0) {
         assertionFailures.push(`${filename}: 3-tier forestInstances is empty`)
       }
-      if ((diag.groundCoverInstances ?? 0) <= 0) {
+      if (!opts.allowOpenWater && (diag.groundCoverInstances ?? 0) <= 0) {
         assertionFailures.push(`${filename}: groundCoverInstances is empty`)
       }
     }
 
-    // 1. Seated Window View — Blender teacup/lamp/curtain looking out at dense snow-draped alpine spruce forest, craggy rock cliffs & snow tufts
+    // Deterministic terrain seed for reproducible Wave 1 visual sanity shots
+    await page.evaluate(() => {
+      window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
+    })
+
+    // 1. Seated Window View — Scottish Peat Marsh & Riparian Valley Collage (reeds, bog pools, birches & golden mist)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
-      e.setCabinTheme('orient-walnut')
-      e.setEnabledProps(['gramophone', 'sketchbook', 'blanket', 'fern'])
-      e.jumpToBiome('nordic-alpine', false)
-      e.setTimeOfDay(16.45)
-      e.setWeather('snow')
+      e.setRouteDistanceForTest(2 * 3000 + 1560)
+      e.setClimateForTest({
+        localSolarTime: 16.35,
+        weather: 'clear',
+        wetness: 0.28,
+        snowCover: 0.02,
+        freezeClock: true
+      })
       e.setCarriage('lounge', true)
       e.setCameraMode('window', true)
     })
     await captureShot(
-      '01-window-cozy-alpine.png',
-      'Seated Window View — Sculpted Blender Cozy Cabin & Dense Snow-Draped Alpine Spruce Forest'
+      '01-marsh-riverforest-collage.png',
+      'Scottish Marsh & Riparian Valley Collage — Standing Dark Bog Pools, Wetland Reeds, Mist & Golden Sun'
     )
 
-    // 2. Cabin Cutaway showing sculpted Blender interior + dense textured landscape rolling outside
+    // 2. Enhanced Sun-vs-Shadow Lighting Contrast (Zurich Alps viaduct & snow-draped spruce massif)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
-      e.setCabinTheme('nordic-birch')
-      e.setEnabledProps(['gramophone', 'sketchbook', 'blanket', 'lantern', 'fern', 'spyglass'])
-      e.jumpToBiome('nordic-alpine', false)
-      e.setTimeOfDay(16.55)
-      e.setWeather('snow')
-      e.setCarriage('lounge', true)
-      e.setCameraMode('cabin', true)
-    })
-    await captureShot(
-      '02-cabin-cutaway-interior.png',
-      'Cabin Cutaway — Sculpted Blender Interior & Dense Textured Alpine Forest Rolling Outside'
-    )
-
-    // 3. Exterior Chase — sculpted Blender locomotive & 4 cars crossing masonry viaduct over misty Beer-Lambert fjord + red-and-white Blender lighthouse + coastal pine forest & granite crags
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.setCabinTheme('orient-walnut')
-      e.jumpToBiome('fjord-coast', true)
-      e.setTimeOfDay(15.35)
-      e.setWeather('clear')
+      e.setRouteDistanceForTest(1120)
+      e.setClimateForTest({
+        localSolarTime: 15.65,
+        weather: 'clear',
+        wetness: 0.06,
+        snowCover: 0.88,
+        freezeClock: true
+      })
       e.setCameraMode('exterior', true)
     })
     await captureShot(
-      '03-exterior-fjord-viaduct.png',
-      'Exterior Chase — Masonry Fjord Viaduct, Blender Lighthouse, Coastal Pine Forest & Valley Mist'
+      '02-alpine-sun-shadow-contrast.png',
+      'Zurich Alps — Sculptural 4.4x Sun vs Cool-Indigo Shadow Relief & Sharpened CSM Cascades'
     )
 
-    // 4. Cinematic 3/4 Platform Diorama — Blender clapboard station house, heavy-timber truss canopy + clock, sculpted winter-coat travelers, luggage cart, benches, Contact AO & snowy village chalets
+    // 3. Rain Wetness Reflections & Dynamic Cozy Interior Spill (Edinburgh Waverley North Platform Dwell)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
-      e.jumpToStationDwell(1)
-      e.setTimeOfDay(16.85)
-      e.setWeather('snow')
+      e.jumpToStationDwell(3)
+      e.setClimateForTest({
+        localSolarTime: 18.25,
+        weather: 'rain',
+        wetness: 0.92,
+        snowCover: 0.04,
+        freezeClock: true
+      })
       e.setCameraMode('platform', true)
     })
     await captureShot(
-      '04-station-dwell-diorama.png',
-      'Station Dwell Diorama — Blender Station House, Timber Truss Canopy, Sculpted Travelers & Contact AO'
+      '03-rain-wetness-station-reflections.png',
+      'Edinburgh Station Dwell in Rain — Wet Specular Platform Reflections, Darkened Masonry & Warm Window Spill'
     )
 
-    // 5. Lantern Mountain Town — Blender cut-stone tunnel portal / snow-shed, flashing level crossing, terraced Blender chalets & dense forest
+    // 4. Read-Only 12-Station Global Rail Atlas over Bering Strait Cable-Stayed Crossing & Arctic Aurora
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.jumpToS(3 * 2400 + 1904)
-      e.setTimeOfDay(18.35)
-      e.setWeather('snow')
-      e.setCameraMode('exterior', true)
-    })
-    await captureShot(
-      '05-lantern-town-tunnel-crossing.png',
-      'Lantern Mountain Town — Blender Level Crossing, Snow-Shed, Terraced Chalets & Dense Forest'
-    )
-
-    // 6. Autumn Maple & Pine Valley — dense crimson/gold maple + pine forest, steel truss bridge, valley mist ribbons & grass/heather slopes
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.jumpToBiome('autumn-valley', true)
-      e.setTimeOfDay(16.05)
-      e.setWeather('clear')
-      e.setCameraMode('exterior', true)
-    })
-    await captureShot(
-      '06-autumn-truss-valley.png',
-      'Autumn Maple & Pine Valley — Steel Truss Bridge, Dense Crimson/Gold Forest & Valley Mist'
-    )
-
-    // 7. Night + Snow in Aurora Tundra — glowing Blender train under seamless aurora ribbons, frosted birch/tundra trees & distant observatory dome
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setActiveDrawer('none')
-      e.jumpToBiome('aurora-tundra', true)
-      e.setTimeOfDay(22.7)
-      e.setWeather('snow')
-      e.setCameraMode('exterior', true)
-    })
-    await captureShot(
-      '07-night-aurora-tundra.png',
-      'Aurora Tundra Night — Glowing Blender Express, Seamless Aurora, Frosted Trees & Observatory'
-    )
-
-    // 8. Minimal Nordic Route Atlas modal over live scene
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.jumpToBiome('nordic-alpine', true)
-      e.setTimeOfDay(17.25)
-      e.setWeather('snow')
+      e.setRouteDistanceForTest(5 * 3000 + 1260)
+      e.setClimateForTest({
+        localSolarTime: 22.65,
+        weather: 'clear',
+        wetness: 0.12,
+        snowCover: 0.94,
+        freezeClock: true
+      })
       e.setCameraMode('exterior', true)
       e.setActiveDrawer('route')
     })
     await captureShot(
-      '08-route-atlas-modal.png',
-      'Minimal Nordic Route Atlas — Frosted Glass 5-Biome Loop Modal Over Live World'
+      '04-global-rail-atlas-readonly.png',
+      'Read-Only 12-Station Global Rail Atlas over Bering Strait Cable-Stayed Crossing & High-Latitude Aurora',
+      { allowOpenWater: true }
     )
+
+    // Verify in live DOM that ZERO manual switch buttons exist in Atlas or Display Clarity popover
+    const uiSwitchAudit = await page.evaluate(() => {
+      const atlasButtons = Array.from(document.querySelectorAll('.atlas-modal button')).map(
+        (b) => b.textContent?.trim() || b.getAttribute('aria-label') || ''
+      )
+      window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('time')
+      return { atlasButtons }
+    })
+    await page.waitForTimeout(100)
+    const clarityAudit = await page.evaluate(() => {
+      const clarityInputs = document.querySelectorAll('.time-popover input').length
+      const clarityButtons = Array.from(document.querySelectorAll('.time-popover button')).map(
+        (b) => b.textContent?.trim() || ''
+      )
+      return { clarityInputs, clarityButtons }
+    })
+    console.log('[UX-AUDIT]', JSON.stringify({ ...uiSwitchAudit, ...clarityAudit }))
+    if (uiSwitchAudit.atlasButtons.length !== 1) {
+      assertionFailures.push(`Atlas should have only 1 button (close), found: ${uiSwitchAudit.atlasButtons.join(', ')}`)
+    }
+    if (clarityAudit.clarityInputs !== 0) {
+      assertionFailures.push(`Display Clarity popover should have 0 range inputs, found ${clarityAudit.clarityInputs}`)
+    }
 
     await browser.close()
 

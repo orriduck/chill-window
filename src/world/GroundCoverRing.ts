@@ -20,6 +20,7 @@ import {
 import { tslNoise2D } from '../core/tslNoise'
 import { disposeObject3D } from '../core/disposeUtils'
 import { STATION_SPACING_M } from './BiomeRegistry'
+import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
   getSegmentLevelCrossingS,
@@ -193,6 +194,8 @@ export class GroundCoverRing {
   private readonly uFocusPos = uniform(new THREE.Vector3())
   private readonly uSnowCover = uniform(0.85)
   private readonly uAutumnWeight = uniform(0.0)
+  private readonly uMarshReed = uniform(0.0)
+  private readonly uSteppeGold = uniform(0.0)
 
   private lastRingStep = Number.NaN
   private activeCount = 0
@@ -276,8 +279,19 @@ export class GroundCoverRing {
     const vegBase = mix(coastalBase, autumnBase, this.uAutumnWeight)
     const vegTip = mix(coastalTip, autumnTip, this.uAutumnWeight)
 
-    const finalBase = mix(vegBase, winterBase, this.uSnowCover.mul(0.88))
-    const finalTip = mix(vegTip, winterTip, this.uSnowCover.mul(0.88))
+    // Marsh reeds & sedge (rich dark olive-russet stems with golden reed plumes) + golden steppe grass!
+    const marshBase = color('#1e2d18')
+    const marshTip = mix(color('#58652d'), color('#9a8948'), patchNoise)
+    const steppeBase = color('#584f2c')
+    const steppeTip = mix(color('#9b8644'), color('#cbb268'), patchNoise)
+
+    const vegWithMarsh = mix(vegBase, marshBase, this.uMarshReed.mul(0.88))
+    const tipWithMarsh = mix(vegTip, marshTip, this.uMarshReed.mul(0.88))
+    const vegWithSteppe = mix(vegWithMarsh, steppeBase, this.uSteppeGold.mul(0.86))
+    const tipWithSteppe = mix(tipWithMarsh, steppeTip, this.uSteppeGold.mul(0.86))
+
+    const finalBase = mix(vegWithSteppe, winterBase, this.uSnowCover.mul(0.88))
+    const finalTip = mix(tipWithSteppe, winterTip, this.uSnowCover.mul(0.88))
 
     // Root AO grounding + warm grazing rim sheen + delicate snow-rime translucency
     const rootAo = mix(float(0.64), float(1.0), smoothstep(float(0.0), float(0.48), hFrac))
@@ -319,6 +333,9 @@ export class GroundCoverRing {
     this.uSnowCover.value = snowCover
     this.uAutumnWeight.value = autumnWeight
     this.uFocusPos.value.copy(focusPos)
+    const lwNow = sampleLandformWeights(trainS, -24)
+    this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
+    this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
     const stepIdx = Math.floor(trainS / RING_STEP_M)
     if (stepIdx !== this.lastRingStep) {
@@ -378,6 +395,10 @@ export class GroundCoverRing {
           0.22 * Math.cos(s * 0.27 - lateral * 0.23)
         if (smp.snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
 
+        const lw = sampleLandformWeights(s, lateral)
+        const settle = sampleSettlementDensity(s)
+        if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
+
         const y = sampleTerrainMeshSurfaceHeight(
           s,
           lateral,
@@ -388,7 +409,13 @@ export class GroundCoverRing {
           smp.tunnelFactor,
           smp.frozenLake
         )
-        if (smp.fjordWeight > 0.22 && y < 1.35) continue
+        const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
+        // Marsh & riverbanks sprout tall dense reed/sedge clusters right down to water's edge (y >= 0.05m)!
+        if (isWetlandEdge) {
+          if (y < 0.04) continue
+        } else if (lw.coast > 0.20 && y < 1.35) {
+          continue
+        }
 
         const yLat = sampleTerrainMeshSurfaceHeight(
           s,
@@ -412,9 +439,10 @@ export class GroundCoverRing {
         tiltQ.setFromUnitVectors(up, normal)
         yawQ.setFromAxisAngle(up, r4 * Math.PI * 2)
 
-        // Diverse organic scale & height variation (small delicate low tufts mixed with taller windswept clumps!)
+        // Taller graceful wetland reeds along marsh & riverbank margins, lush wind-rippled tufts on steppe!
+        const reedBoost = isWetlandEdge && y < 2.4 && !isShrub ? 1.85 : 1.0
         const scale = isShrub ? 0.58 + r4 * 0.88 : 0.48 + Math.pow(r4, 1.35) * 0.92
-        const heightMult = 0.68 + r2 * 0.56
+        const heightMult = (0.68 + r2 * 0.56) * reedBoost
         dummy.position.set(wx, y - 0.04, wz)
         dummy.quaternion.copy(tiltQ).multiply(yawQ)
         dummy.scale.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))

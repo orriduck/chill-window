@@ -20,6 +20,11 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry } from './Assets'
 import { Atmosphere } from '../atmosphere/Atmosphere'
+import {
+  GlobalClimateClock,
+  type ClimateTestOverride,
+  type PlanetaryClimateSnapshot
+} from '../atmosphere/GlobalClimateClock'
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline } from '../world/WorldSpline'
@@ -34,6 +39,13 @@ import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInter
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
 import { stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
+import { sampleGlobalLocation } from '../world/GlobalRailNetwork'
+import {
+  formatActiveLandformLabel,
+  sampleLandformWeights,
+  sampleSettlementDensity,
+  setTerrainSessionSeed
+} from '../world/TerrainPatchField'
 import {
   useTrainStore,
   type ActiveDrawer,
@@ -72,6 +84,12 @@ export interface VisualDiagnostics {
   focusActive: boolean
   timeOfDay: number
   weather: WeatherPreset
+  latDeg: number
+  lonDeg: number
+  temperatureC: number
+  wetness: number
+  snowCover: number
+  activeLandformLabel: string
   loadedModelsCount: number
   blenderAssetsActive: boolean
   drawCalls: number
@@ -92,6 +110,9 @@ export interface ChillWindowEngineHandle {
   setCarriage: (carriage: CarriageId, immediate?: boolean) => void
   setTimeOfDay: (hour: number) => void
   setWeather: (weather: WeatherPreset) => void
+  setRouteDistanceForTest: (targetS: number) => void
+  setClimateForTest: (patch: ClimateTestOverride | null) => void
+  setTerrainSeedForTest: (seed: number) => void
   setCabinState: (patch: { lamps?: boolean; stove?: boolean; curtains?: boolean }) => void
   setCabinTheme: (theme: CabinThemeId) => void
   setEnabledProps: (props: CabinPropId[]) => void
@@ -115,6 +136,8 @@ export class Engine {
   private renderer!: THREE.WebGPURenderer
   private scene!: THREE.Scene
   private atmosphere!: Atmosphere
+  private climateClock = new GlobalClimateClock()
+  private lastClimate!: PlanetaryClimateSnapshot
   private valleyMist!: ValleyMistSystem
   private contactAo!: ContactAOSystem
   private spline!: WorldSpline
@@ -138,9 +161,10 @@ export class Engine {
   private rafId = 0
   private lastFrameMs = 0
   private elapsed = 0
+  private initialStartS = 240
   private telemetryTimer = 0
   private focusSyncAcc = 0
-  private lastBiomeId: BiomeId = 'nordic-alpine'
+  private lastLegIndex = 0
   private disposed = false
 
   constructor(canvas: HTMLCanvasElement) {
@@ -253,17 +277,25 @@ export class Engine {
     // Initial synchronous world & train placement before PMREM bake + shader warmup
     const snap = this.stationMotion.getSnapshot()
     const focusSmp = this.spline.sampleLocal(snap.s)
+    const initLoc = sampleGlobalLocation(snap.s)
+    const initLandform = sampleLandformWeights(snap.s, -35)
+    this.lastClimate = this.climateClock.step(0, initLoc, initLandform)
     this.atmosphere.update(
       0,
-      store.timeOfDay,
-      store.weather,
+      this.lastClimate.localSolarTime,
+      this.lastClimate.dominantWeather,
       focusSmp.pos,
-      focusSmp.snowCover,
-      focusSmp.auroraBoost
+      this.lastClimate.snowCover,
+      this.lastClimate.auroraBoost,
+      this.lastClimate.latDeg,
+      this.lastClimate.marshHumidity,
+      this.lastClimate.weatherMix,
+      this.lastClimate.wetness
     )
     this.atmosphere.initEnvironment(this.renderer)
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
 
+    const initExtLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     this.worldStreamer.rebuildAround(snap.s)
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
@@ -271,6 +303,9 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: initExtLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       auroraVisibility: this.atmosphere.auroraVisibility,
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos
@@ -281,10 +316,12 @@ export class Engine {
       0,
       this.atmosphere.daylightFactor,
       snap.phase,
-      snap.nextStation.index
+      snap.nextStation.index,
+      this.lastClimate.wetness,
+      this.lastClimate.snowCover
     )
     this.valleyMist.rebuildAround(snap.s)
-    this.valleyMist.update(snap.s, 0, store.weather, {
+    this.valleyMist.update(snap.s, 0, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
       sunColor: this.atmosphere.sunLightColor,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -300,7 +337,9 @@ export class Engine {
       speedMs: snap.speedMs,
       accelerationMs2: 0,
       daylightFactor: this.atmosphere.daylightFactor,
-      weather: store.weather,
+      exteriorLuminance: initExtLum,
+      wetness: this.lastClimate.wetness,
+      weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
@@ -330,6 +369,9 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: initExtLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       auroraVisibility: this.atmosphere.auroraVisibility,
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
@@ -485,6 +527,12 @@ export class Engine {
     return 4.19
   }
 
+  private computeExteriorLuminance(tunnelFactor: number): number {
+    const w = this.lastClimate?.dominantWeather ?? 'clear'
+    const weatherAtten = w === 'rain' ? 0.56 : w === 'mist' ? 0.72 : w === 'snow' ? 0.86 : 1.0
+    return this.atmosphere.daylightFactor * weatherAtten * (1.0 - Math.min(1, tunnelFactor) * 0.90)
+  }
+
   private syncAfterJump(immediateCamera = true): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
@@ -494,20 +542,37 @@ export class Engine {
     this.valleyMist.rebuildAround(snap.s)
 
     const focusSmp = this.spline.sampleLocal(snap.s)
+    const loc = sampleGlobalLocation(snap.s)
+    const landform = sampleLandformWeights(snap.s, -35)
+    this.lastClimate = this.climateClock.step(0, loc, landform)
     this.atmosphere.update(
       Math.max(0.016, this.elapsed),
-      store.timeOfDay,
-      store.weather,
+      this.lastClimate.localSolarTime,
+      this.lastClimate.dominantWeather,
       focusSmp.pos,
-      focusSmp.snowCover,
-      focusSmp.auroraBoost
+      this.lastClimate.snowCover,
+      this.lastClimate.auroraBoost,
+      this.lastClimate.latDeg,
+      this.lastClimate.marshHumidity,
+      this.lastClimate.weatherMix,
+      this.lastClimate.wetness
     )
+    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+    if (this.bloomNode) {
+      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
+      this.bloomNode.strength.value = this.atmosphere.bloomStrength
+    }
+
+    const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       auroraVisibility: this.atmosphere.auroraVisibility,
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos
@@ -517,9 +582,11 @@ export class Engine {
       this.elapsed,
       this.atmosphere.daylightFactor,
       snap.phase,
-      snap.nextStation.index
+      snap.nextStation.index,
+      this.lastClimate.wetness,
+      this.lastClimate.snowCover
     )
-    this.valleyMist.update(snap.s, this.elapsed, store.weather, {
+    this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
       sunColor: this.atmosphere.sunLightColor,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -534,7 +601,9 @@ export class Engine {
       speedMs: snap.speedMs,
       accelerationMs2: snap.accelerationMs2,
       daylightFactor: this.atmosphere.daylightFactor,
-      weather: store.weather,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
@@ -563,7 +632,9 @@ export class Engine {
       speedMs: snap.speedMs,
       accelerationMs2: snap.accelerationMs2,
       daylightFactor: this.atmosphere.daylightFactor,
-      weather: store.weather,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
@@ -581,6 +652,9 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       auroraVisibility: this.atmosphere.auroraVisibility,
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
@@ -621,12 +695,6 @@ export class Engine {
       setActiveCarriage: (carriage: CarriageId) => {
         useTrainStore.getState().setActiveCarriage(carriage)
       },
-      approachNextStation: () => {
-        const st = this.stationMotion.jumpToStationApproach()
-        this.syncAfterJump(true)
-        useTrainStore.getState().showToast(`Approaching ${st.name}`)
-        useTrainStore.getState().illuminatePlace(5000)
-      },
       toggleStationHold: () => {
         const holding = this.stationMotion.toggleHold()
         this.syncTelemetryToStore()
@@ -640,21 +708,6 @@ export class Engine {
           useTrainStore.getState().showToast(`Departing ${ev.departedFromStation.name}`)
           this.syncTelemetryToStore()
         }
-      },
-      jumpToBiome: (biomeId: BiomeId) => {
-        const targetS = getBiomeShowcaseS(biomeId, false)
-        this.stationMotion.jumpToCruisingS(targetS)
-        this.syncAfterJump(true)
-        const b = sampleBiomeAt(targetS).primary
-        useTrainStore.getState().showToast(`Entering ${b.name}`)
-        useTrainStore.getState().illuminatePlace(5500)
-      },
-      jumpToStation: (stationIndex: number) => {
-        const st = this.stationMotion.jumpToStationDwell(stationIndex)
-        this.syncAfterJump(true)
-        useTrainStore.getState().setCameraMode('platform')
-        useTrainStore.getState().showToast(`Arrived at ${st.name}`)
-        useTrainStore.getState().illuminatePlace(5500)
       },
       resetCamera: () => {
         const s = useTrainStore.getState()
@@ -752,25 +805,47 @@ export class Engine {
   private syncTelemetryToStore(): void {
     const snap = this.stationMotion.getSnapshot()
     const biome = sampleBiomeAt(snap.s)
+    const loc = sampleGlobalLocation(snap.s)
+    const landform = sampleLandformWeights(snap.s, -35)
+    const settlement = sampleSettlementDensity(snap.s)
     const store = useTrainStore.getState()
 
-    if (biome.primary.id !== this.lastBiomeId) {
-      this.lastBiomeId = biome.primary.id
+    if (loc.currentLeg !== this.lastLegIndex) {
+      this.lastLegIndex = loc.currentLeg
       store.illuminatePlace(5500)
     }
 
     const smp = this.spline.sampleLocal(snap.s)
+    const speedMsEst = Math.max(4.0, snap.speedMs > 1 ? snap.speedMs : store.targetCruiseKmh / 3.6)
+    const etaSec =
+      snap.phase === 'dwelling' ? 0 : Math.round(snap.distanceToNextStationM / speedMsEst)
+    const totalJourneyKm = Math.max(0, Math.round(((snap.s - this.initialStartS) / 1000) * 10) / 10)
+
     store.updateTelemetry({
+      timeOfDay: this.lastClimate.localSolarTime,
+      timezoneOffsetHours: this.lastClimate.timezoneOffsetHours,
+      weather: this.lastClimate.dominantWeather,
+      temperatureC: this.lastClimate.temperatureC,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       speedKmh: Math.round(snap.speedKmh),
       distanceM: Math.round(snap.s),
+      totalJourneyKm,
       stationPhase: snap.phase,
       stationHold: snap.hold,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
-      currentBiomeName: biome.primary.name,
-      currentRegionSubtitle: biome.primary.regionSubtitle,
+      currentBiomeName: loc.corridorStation.regionName,
+      currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
+      currentLegIndex: loc.currentLeg,
+      currentStationStyle: loc.nearestStation.stationStyle,
+      latitudeDeg: loc.lat,
+      longitudeDeg: loc.lon,
+      activeLandformLabel: formatActiveLandformLabel(landform),
+      settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
+      nextStationEtaSec: etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45
     })
@@ -786,12 +861,7 @@ export class Engine {
 
     const store = useTrainStore.getState()
 
-    // Optional gentle time-of-day flow
-    if (store.autoTimeCycle) {
-      store.setTimeOfDay(store.timeOfDay + dt * 0.04)
-    }
-
-    // Optional Focus Journey timer coordination (gently brings train to station near completion)
+    // Optional Focus Journey timer coordination (gentle chime completion, zero world teleport!)
     if (store.focusJourney.active) {
       const { next: nextFocus, events: focusEv } = stepFocusJourney(store.focusJourney, dt)
       this.focusSyncAcc += dt
@@ -806,17 +876,9 @@ export class Engine {
         this.focusSyncAcc = 0
         store.setFocusJourney(nextFocus)
       }
-      if (focusEv.triggerStationApproach) {
-        const curSnap = this.stationMotion.getSnapshot()
-        if (curSnap.phase === 'cruising' && curSnap.distanceToNextStationM > 260) {
-          const st = this.stationMotion.jumpToStationApproach()
-          this.syncAfterJump(true)
-          store.showToast(`Focus ending — approaching ${st.name}`)
-        }
-      }
       if (focusEv.completed) {
         this.soundscape.playStationChime('arrival')
-        store.showToast('Focus journey complete — welcome to the station')
+        store.showToast('Focus journey complete — well traveled')
       }
     }
 
@@ -852,15 +914,22 @@ export class Engine {
       this.cameraRig.applyOriginShift(originDelta)
     }
 
-    // 3. Atmosphere, SkyDome, PMREM IBL, Height Fog, Precipitation & Dynamic Bloom/Exposure
+    // 3. Planetary Solar Clock, Regional Stochastic Weather, Atmosphere, IBL, Fog & Dynamic Bloom
     const focusSmp = this.spline.sampleLocal(snap.s)
+    const locNow = sampleGlobalLocation(snap.s)
+    const landformNow = sampleLandformWeights(snap.s, -35)
+    this.lastClimate = this.climateClock.step(dt, locNow, landformNow)
     this.atmosphere.update(
       this.elapsed,
-      store.timeOfDay,
-      store.weather,
+      this.lastClimate.localSolarTime,
+      this.lastClimate.dominantWeather,
       focusSmp.pos,
-      focusSmp.snowCover,
-      focusSmp.auroraBoost
+      this.lastClimate.snowCover,
+      this.lastClimate.auroraBoost,
+      this.lastClimate.latDeg,
+      this.lastClimate.marshHumidity,
+      this.lastClimate.weatherMix,
+      this.lastClimate.wetness
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -868,14 +937,18 @@ export class Engine {
       this.bloomNode.strength.value = this.atmosphere.bloomStrength
     }
 
-    // 4. Update 4-car articulated consist, bogies, cutaway, props & lighting
+    const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
+
+    // 4. Update 4-car articulated consist, bogies, cutaway, props & dynamic interior-to-exterior lighting
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
       speedMs: snap.speedMs,
       accelerationMs2: snap.accelerationMs2,
       daylightFactor: this.atmosphere.daylightFactor,
-      weather: store.weather,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
@@ -898,7 +971,7 @@ export class Engine {
       snap.s
     )
 
-    // 6. Stream infinite curved world chunks, cutaway pole occlusion & living stations
+    // 6. Stream infinite curved world chunks, weather-reactive wetness/snow & living stations
     const activeCarPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
@@ -906,6 +979,9 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       sunColor: this.atmosphere.sunLightColor,
       daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
       auroraVisibility: this.atmosphere.auroraVisibility,
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
@@ -918,9 +994,11 @@ export class Engine {
       this.elapsed,
       this.atmosphere.daylightFactor,
       snap.phase,
-      snap.nextStation.index
+      snap.nextStation.index,
+      this.lastClimate.wetness,
+      this.lastClimate.snowCover
     )
-    this.valleyMist.update(snap.s, this.elapsed, store.weather, {
+    this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
       sunColor: this.atmosphere.sunLightColor,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -933,7 +1011,7 @@ export class Engine {
     this.soundscape.update({
       speedRatio: Math.min(1, snap.speedMs / (130 / 3.6)),
       acceleration: snap.accelerationMs2,
-      weather: store.weather,
+      weather: this.lastClimate.dominantWeather,
       cameraMode: store.cameraMode,
       tunnelFactor: focusSmp.tunnelFactor,
       stoveLit: store.stoveLit
@@ -947,6 +1025,90 @@ export class Engine {
     }
 
     // 9. Render frame via WebGPU TSL RenderPipeline
+    this.renderFrame()
+  }
+
+  private applyTestClimateImmediate(): void {
+    const s = useTrainStore.getState()
+    const snap = this.stationMotion.getSnapshot()
+    const smp = this.spline.sampleLocal(snap.s)
+    const loc = sampleGlobalLocation(snap.s)
+    const landform = sampleLandformWeights(snap.s, -35)
+    this.lastClimate = this.climateClock.step(0, loc, landform)
+    this.atmosphere.update(
+      Math.max(0.016, this.elapsed),
+      this.lastClimate.localSolarTime,
+      this.lastClimate.dominantWeather,
+      smp.pos,
+      this.lastClimate.snowCover,
+      this.lastClimate.auroraBoost,
+      this.lastClimate.latDeg,
+      this.lastClimate.marshHumidity,
+      this.lastClimate.weatherMix,
+      this.lastClimate.wetness
+    )
+    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+    if (this.bloomNode) {
+      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
+      this.bloomNode.strength.value = this.atmosphere.bloomStrength
+    }
+    const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+    const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage)
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: s.cabinLampsOn,
+      focusPos: smp.pos,
+      cameraMode: s.cameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      carriagePos: pose.cabinCenter
+    })
+    this.stationManager.update(
+      snap.s,
+      this.elapsed,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index,
+      this.lastClimate.wetness,
+      this.lastClimate.snowCover
+    )
+    this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
+      sunDir: this.atmosphere.sunDirection,
+      sunColor: this.atmosphere.sunLightColor,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      daylightFactor: this.atmosphere.daylightFactor
+    })
+    // Settle headlamps & interior glow cleanly for immediate visual inspection
+    for (let i = 0; i < 6; i++) {
+      this.consist.update(this.spline, snap.s, {
+        dt: 0.25,
+        elapsed: this.elapsed,
+        speedMs: snap.speedMs,
+        accelerationMs2: snap.accelerationMs2,
+        daylightFactor: this.atmosphere.daylightFactor,
+        exteriorLuminance: extLum,
+        wetness: this.lastClimate.wetness,
+        weather: this.lastClimate.dominantWeather,
+        skyHorizon: this.atmosphere.skyHorizonColor,
+        cameraMode: s.cameraMode,
+        cameraWorldPos: this.cameraRig.camera.position,
+        activeCarriage: s.activeCarriage,
+        cabinLampsOn: s.cabinLampsOn,
+        stoveLit: s.stoveLit,
+        curtainsClosed: s.curtainsClosed,
+        enabledProps: new Set(s.enabledProps),
+        radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+      })
+    }
+    this.syncTelemetryToStore()
     this.renderFrame()
   }
 
@@ -993,8 +1155,14 @@ export class Engine {
           cabinTheme: s.cabinTheme,
           enabledProps: [...s.enabledProps],
           focusActive: s.focusJourney.active,
-          timeOfDay: s.timeOfDay,
-          weather: s.weather,
+          timeOfDay: Math.round(this.lastClimate.localSolarTime * 100) / 100,
+          weather: this.lastClimate.dominantWeather,
+          latDeg: Math.round(this.lastClimate.latDeg * 10) / 10,
+          lonDeg: Math.round(this.lastClimate.lonDeg * 10) / 10,
+          temperatureC: this.lastClimate.temperatureC,
+          wetness: Math.round(this.lastClimate.wetness * 100) / 100,
+          snowCover: Math.round(this.lastClimate.snowCover * 100) / 100,
+          activeLandformLabel: s.activeLandformLabel,
           loadedModelsCount: this.assets.getStats().loadedCount,
           blenderAssetsActive: this.consist.isUsingBlenderAssets(),
           drawCalls,
@@ -1073,57 +1241,30 @@ export class Engine {
         if (immediate) this.renderFrame()
       },
       setTimeOfDay: (hour: number) => {
-        useTrainStore.getState().setTimeOfDay(hour)
-        const s = useTrainStore.getState()
-        const smp = this.spline.sampleLocal(this.stationMotion.s)
-        this.atmosphere.update(
-          Math.max(0.016, this.elapsed),
-          s.timeOfDay,
-          s.weather,
-          smp.pos,
-          smp.snowCover,
-          smp.auroraBoost
-        )
-        this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
-        if (this.bloomNode) {
-          this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
-          this.bloomNode.strength.value = this.atmosphere.bloomStrength
-        }
-        // Settle headlamps & interior glow cleanly for immediate inspection
-        for (let i = 0; i < 6; i++) {
-          this.consist.update(this.spline, this.stationMotion.s, {
-            dt: 0.25,
-            elapsed: this.elapsed,
-            speedMs: this.stationMotion.speedMs,
-            accelerationMs2: this.stationMotion.accelerationMs2,
-            daylightFactor: this.atmosphere.daylightFactor,
-            weather: s.weather,
-            skyHorizon: this.atmosphere.skyHorizonColor,
-            cameraMode: s.cameraMode,
-            cameraWorldPos: this.cameraRig.camera.position,
-            activeCarriage: s.activeCarriage,
-            cabinLampsOn: s.cabinLampsOn,
-            stoveLit: s.stoveLit,
-            curtainsClosed: s.curtainsClosed,
-            enabledProps: new Set(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
-          })
-        }
-        this.renderFrame()
+        const loc = sampleGlobalLocation(this.stationMotion.s)
+        this.climateClock.setOverride({ localSolarTime: hour, freezeClock: true }, loc)
+        this.applyTestClimateImmediate()
       },
       setWeather: (weather: WeatherPreset) => {
-        useTrainStore.getState().setWeather(weather)
-        const s = useTrainStore.getState()
-        const smp = this.spline.sampleLocal(this.stationMotion.s)
-        this.atmosphere.update(
-          Math.max(0.016, this.elapsed),
-          s.timeOfDay,
-          s.weather,
-          smp.pos,
-          smp.snowCover,
-          smp.auroraBoost
-        )
-        this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+        const loc = sampleGlobalLocation(this.stationMotion.s)
+        this.climateClock.setOverride({ weather, freezeClock: true }, loc)
+        this.applyTestClimateImmediate()
+      },
+      setRouteDistanceForTest: (targetS: number) => {
+        useTrainStore.getState().showToast(null)
+        this.stationMotion.jumpToCruisingS(targetS)
+        this.syncAfterJump(true)
+        this.renderFrame()
+      },
+      setClimateForTest: (patch: ClimateTestOverride | null) => {
+        const loc = sampleGlobalLocation(this.stationMotion.s)
+        this.climateClock.setOverride(patch, loc)
+        this.applyTestClimateImmediate()
+      },
+      setTerrainSeedForTest: (seed: number) => {
+        setTerrainSessionSeed(seed)
+        this.climateClock.setSeed(seed)
+        this.syncAfterJump(true)
         this.renderFrame()
       },
       setCabinState: (patch) => {

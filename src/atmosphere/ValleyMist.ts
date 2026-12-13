@@ -16,6 +16,7 @@ import {
 import { tslFbm3 } from '../core/tslNoise'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { WeatherPreset } from '../store/trainStore'
+import { sampleLandformWeights } from '../world/TerrainPatchField'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 
 const MAX_MIST_RIBBONS = 24
@@ -135,8 +136,10 @@ export class ValleyMistSystem {
     this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)
     this.uDaylight.value = atmosphereInfo.daylightFactor
 
+    const lwNow = sampleLandformWeights(trainS, -40)
+    const marshMistBoost = lwNow.marsh * 0.16 + lwNow.riverForest * 0.08
     const weatherBoost = weather === 'mist' ? 0.42 : weather === 'snow' ? 0.24 : weather === 'rain' ? 0.28 : 0.18
-    this.uMistOpacity.value = weatherBoost
+    this.uMistOpacity.value = Math.min(0.46, weatherBoost + marshMistBoost)
 
     const stepIdx = Math.floor(trainS / MIST_STEP_M)
     if (stepIdx !== this.lastMistStep) {
@@ -156,18 +159,27 @@ export class ValleyMistSystem {
       const s = st * MIST_STEP_M + 60
       const smp = this.spline.sampleLocal(s)
 
-      // Place 2-3 layered mist strata over fjord coves, valley rivers, and low alpine hollows!
+      const lw = sampleLandformWeights(s, -40)
+      const isWetBasin = lw.marsh + lw.riverForest + lw.coast > 0.28
+
+      // Place 2-3 layered mist strata over wetland marshes, riparian rivers, fjord coves, and low alpine hollows!
       const layers: [number, number, number, number, number][] =
-        smp.fjordWeight > 0.25
+        lw.marsh > 0.24
           ? [
-              [34, 2.4, 165, 220, 0.14],
-              [-36, 4.8, 175, 240, -0.22],
-              [12, 7.6, 195, 260, 0.35]
+              [-32, 1.4, 185, 240, 0.12],
+              [28, 2.2, 170, 225, -0.18],
+              [-14, 3.8, 200, 255, 0.26]
             ]
-          : [
-              [65, 3.2, 155, 210, 0.28],
-              [-62, 5.4, 165, 225, -0.32]
-            ]
+          : isWetBasin
+            ? [
+                [34, 2.4, 165, 220, 0.14],
+                [-36, 4.8, 175, 240, -0.22],
+                [12, 7.6, 195, 260, 0.35]
+              ]
+            : [
+                [65, 3.2, 155, 210, 0.28],
+                [-62, 5.4, 165, 225, -0.32]
+              ]
 
       for (const [lat, hOff, width, depth, rot] of layers) {
         if (count >= MAX_MIST_RIBBONS) break
@@ -181,7 +193,7 @@ export class ValleyMistSystem {
           smp.tunnelFactor,
           smp.frozenLake
         )
-        const baseY = smp.fjordWeight > 0.25 ? Math.max(0.4, groundY) : groundY
+        const baseY = isWetBasin ? Math.max(0.3, groundY) : groundY
         const wx = smp.pos.x + smp.flatRight.x * lat
         const wz = smp.pos.z + smp.flatRight.z * lat
 

@@ -5,16 +5,19 @@ import {
   float,
   mix,
   normalView,
+  normalWorld,
   positionViewDirection,
   positionWorld,
   pow,
   smoothstep,
+  uniform,
   uv
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
+import type { SettlementScale, StationStyle } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
 
@@ -32,6 +35,7 @@ export interface AnimatedBeacon {
 
 export interface StructureSharedMaterials {
   stoneMat: THREE.MeshStandardNodeMaterial
+  concreteMat: THREE.MeshStandardNodeMaterial
   steelBridgeMat: THREE.MeshStandardNodeMaterial
   timberMat: THREE.MeshStandardNodeMaterial
   snowCapMat: THREE.MeshStandardNodeMaterial
@@ -40,20 +44,44 @@ export interface StructureSharedMaterials {
   redPaintMat: THREE.MeshStandardNodeMaterial
   whitePaintMat: THREE.MeshStandardNodeMaterial
   windowGlowMat: THREE.MeshStandardNodeMaterial
+  urbanFacadeMat: THREE.MeshStandardNodeMaterial
+  urbanAccentMat: THREE.MeshStandardNodeMaterial
   beaconConeMat: THREE.MeshBasicNodeMaterial
   chaletWallMats: THREE.MeshStandardNodeMaterial[]
+  uWetness: THREE.UniformNode<'float', number>
+  uSnowCover: THREE.UniformNode<'float', number>
 }
 
 export function createStructureMaterials(
   pbr: ProceduralTextureLibrary | null,
   stoneMat: THREE.MeshStandardNodeMaterial,
-  warmLampMat: THREE.MeshStandardNodeMaterial
+  warmLampMat: THREE.MeshStandardNodeMaterial,
+  sharedUniforms?: {
+    uWetness: THREE.UniformNode<'float', number>
+    uSnowCover: THREE.UniformNode<'float', number>
+  }
 ): StructureSharedMaterials {
+  const uWetness = sharedUniforms?.uWetness ?? uniform(0.05)
+  const uSnowCover = sharedUniforms?.uSnowCover ?? uniform(0.5)
+
   const steelBridgeMat = new THREE.MeshStandardNodeMaterial({
     color: '#3f4b56',
     roughness: 0.46,
     metalness: 0.78
   })
+  steelBridgeMat.roughnessNode = mix(float(0.46), float(0.18), uWetness.mul(0.85))
+
+  const concreteMat = new THREE.MeshStandardNodeMaterial({
+    color: '#9aa2ab',
+    normalMap: pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.82,
+    metalness: 0.04
+  })
+  const concSnowTop = smoothstep(float(0.68), float(0.92), normalWorld.y).mul(uSnowCover).mul(0.75)
+  const concBase = mix(color('#8f97a0'), color('#5b636c'), uWetness.mul(0.42))
+  concreteMat.colorNode = mix(concBase, color('#e6eef6'), concSnowTop)
+  concreteMat.roughnessNode = mix(mix(float(0.82), float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
     color: '#6e4a31',
@@ -63,6 +91,7 @@ export function createStructureMaterials(
     roughness: 0.82,
     metalness: 0.04
   })
+  timberMat.roughnessNode = mix(float(0.82), float(0.26), uWetness.mul(0.82))
 
   const snowCapMat = new THREE.MeshStandardNodeMaterial({
     color: '#ebf2f8',
@@ -71,6 +100,33 @@ export function createStructureMaterials(
     roughness: 0.72,
     metalness: 0.02
   })
+  // Thaw cleanly from snowy white into dark wet slate roof when uSnowCover drops in warm corridors!
+  const slateRoof = mix(color('#3b444e'), color('#252d36'), uWetness.mul(0.55))
+  snowCapMat.colorNode = mix(slateRoof, color('#edf4fb'), smoothstep(float(0.22), float(0.62), uSnowCover))
+  snowCapMat.roughnessNode = mix(
+    mix(float(0.68), float(0.22), uWetness.mul(0.88)),
+    float(0.74),
+    smoothstep(float(0.22), float(0.62), uSnowCover)
+  )
+
+  const urbanFacadeMat = new THREE.MeshStandardNodeMaterial({
+    color: '#c7c1b6',
+    normalMap: pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.38, 0.38),
+    roughness: 0.78,
+    metalness: 0.05
+  })
+  const urbanSnowTop = smoothstep(float(0.72), float(0.95), normalWorld.y).mul(uSnowCover).mul(0.82)
+  const urbanWall = mix(color('#c7c1b6'), color('#8f8b83'), uWetness.mul(0.38))
+  urbanFacadeMat.colorNode = mix(urbanWall, color('#e8eff7'), urbanSnowTop)
+  urbanFacadeMat.roughnessNode = mix(float(0.78), float(0.26), uWetness.mul(0.78))
+
+  const urbanAccentMat = new THREE.MeshStandardNodeMaterial({
+    color: '#465460',
+    roughness: 0.56,
+    metalness: 0.28
+  })
+  urbanAccentMat.roughnessNode = mix(float(0.56), float(0.20), uWetness.mul(0.82))
 
   const tunnelRockMat = new THREE.MeshStandardNodeMaterial({
     color: '#232830',
@@ -137,6 +193,7 @@ export function createStructureMaterials(
 
   return {
     stoneMat,
+    concreteMat,
     steelBridgeMat,
     timberMat,
     snowCapMat,
@@ -145,8 +202,12 @@ export function createStructureMaterials(
     redPaintMat,
     whitePaintMat,
     windowGlowMat,
+    urbanFacadeMat,
+    urbanAccentMat,
     beaconConeMat,
-    chaletWallMats
+    chaletWallMats,
+    uWetness,
+    uSnowCover
   }
 }
 
@@ -963,4 +1024,300 @@ export function buildBiomeLandmark(
     g.add(b)
   }
   return { group: g }
+}
+
+/**
+ * Contemporary Civil-Engineering Cable-Stayed Rail Bridge (for Bering Strait Crossing & Bosphorus Arch):
+ * Tapered architectural concrete H-pylons, streamlined steel box girder deck, taut fan of steel stay
+ * cables, and warm maritime deck lights — merged strictly by material for ~3 draw calls per bridge chunk!
+ */
+export function buildCableStayedBridge(
+  samples: SplineSample[],
+  mats: StructureSharedMaterials
+): THREE.Group {
+  const g = new THREE.Group()
+  g.name = 'CableStayedRailBridge'
+
+  const rows = samples.length
+  const up = new THREE.Vector3(0, 1, 0)
+  const tmpFwd = new THREE.Vector3()
+  const tmpLeft = new THREE.Vector3()
+  const basis = new THREE.Matrix4()
+
+  const deckGeom = new THREE.BoxGeometry(6.6, 1.35, 5.4)
+  const parapetGeom = new THREE.BoxGeometry(0.28, 1.15, 5.4)
+  const lampHeadGeom = new THREE.BoxGeometry(0.16, 0.24, 0.32)
+  const lampPostGeom = new THREE.BoxGeometry(0.10, 3.6, 0.10)
+
+  // Place one monumental architectural H-pylon every ~120m (so every 2nd bridge chunk gets a soaring tower!)
+  const midSmp = samples[Math.floor(rows / 2)]
+  const pylonChunk = Math.floor(midSmp.s / 60) % 2 === 0
+
+  for (let i = 0; i < rows - 1; i++) {
+    const a = samples[i]
+    const b = samples[i + 1]
+    const midPos = a.pos.clone().add(b.pos).multiplyScalar(0.5)
+    tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
+    tmpLeft.crossVectors(up, tmpFwd).normalize()
+    basis.makeBasis(tmpLeft, up, tmpFwd)
+
+    const seg = new THREE.Group()
+    seg.position.copy(midPos)
+    seg.quaternion.setFromRotationMatrix(basis)
+
+    const deck = new THREE.Mesh(deckGeom, mats.concreteMat)
+    deck.position.y = -0.88
+    deck.receiveShadow = true
+    deck.castShadow = false
+    seg.add(deck)
+
+    for (const side of [-1, 1]) {
+      const parapet = new THREE.Mesh(parapetGeom, mats.steelBridgeMat)
+      parapet.position.set(side * 3.16, 0.34, 0)
+      seg.add(parapet)
+
+      if (i % 4 === 1) {
+        const post = new THREE.Mesh(lampPostGeom, mats.steelBridgeMat)
+        post.position.set(side * 3.22, 1.85, 0)
+        const lamp = new THREE.Mesh(lampHeadGeom, mats.warmLampMat)
+        lamp.position.set(side * 3.06, 3.55, 0)
+        seg.add(post, lamp)
+      }
+    }
+
+    g.add(seg)
+  }
+
+  if (pylonChunk) {
+    tmpFwd.set(midSmp.tangent.x, 0, midSmp.tangent.z).normalize()
+    tmpLeft.crossVectors(up, tmpFwd).normalize()
+    basis.makeBasis(tmpLeft, up, tmpFwd)
+
+    const pylonGroup = new THREE.Group()
+    pylonGroup.position.copy(midSmp.pos)
+    pylonGroup.quaternion.setFromRotationMatrix(basis)
+
+    const legGeom = new THREE.BoxGeometry(1.55, 58.0, 2.2)
+    const crossLowerGeom = new THREE.BoxGeometry(9.2, 1.8, 2.0)
+    const crossUpperGeom = new THREE.BoxGeometry(8.0, 1.6, 1.8)
+    const pierFootGeom = new THREE.BoxGeometry(10.8, 22.0, 4.4)
+    const cableGeom = new THREE.CylinderGeometry(0.055, 0.055, 1.0, 5)
+
+    // Reinforced marine foundation pier descending cleanly into sea/ice
+    const marinePier = new THREE.Mesh(pierFootGeom, mats.concreteMat)
+    marinePier.position.set(0, -12.2, 0)
+    marinePier.receiveShadow = true
+    pylonGroup.add(marinePier)
+
+    // Twin sleek inward-canted concrete H-pylon legs rising 38m above deck
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeom, mats.concreteMat)
+      leg.position.set(side * 4.2, 14.5, 0)
+      leg.rotation.z = side * 0.045
+      leg.castShadow = true
+      leg.receiveShadow = true
+      pylonGroup.add(leg)
+
+      // Subtle warm maritime aviation warning lantern on each tower crown
+      const crownLamp = new THREE.Mesh(lampHeadGeom, mats.warmLampMat)
+      crownLamp.position.set(side * 3.05, 43.2, 0)
+      pylonGroup.add(crownLamp)
+
+      // Semi-fan array of taut steel stay cables fanning forward & aft from upper tower to deck edge
+      for (const dirSign of [-1, 1]) {
+        for (let k = 1; k <= 4; k++) {
+          const anchorTopY = 23.0 + k * 4.4
+          const anchorTopX = side * (3.7 - k * 0.14)
+          const deckZ = dirSign * (6.5 + k * 6.4)
+          const deckX = side * 3.18
+          const dx = deckX - anchorTopX
+          const dy = 0.25 - anchorTopY
+          const dz = deckZ
+          const len = Math.hypot(dx, dy, dz)
+
+          const cable = new THREE.Mesh(cableGeom, mats.steelBridgeMat)
+          cable.position.set((anchorTopX + deckX) * 0.5, (anchorTopY + 0.25) * 0.5, deckZ * 0.5)
+          cable.scale.set(1, len, 1)
+          const dir = new THREE.Vector3(dx, dy, dz).normalize()
+          cable.quaternion.setFromUnitVectors(up, dir)
+          pylonGroup.add(cable)
+        }
+      }
+    }
+
+    const crossLower = new THREE.Mesh(crossLowerGeom, mats.concreteMat)
+    crossLower.position.set(0, 12.8, 0)
+    const crossUpper = new THREE.Mesh(crossUpperGeom, mats.concreteMat)
+    crossUpper.position.set(0, 35.5, 0)
+    pylonGroup.add(crossLower, crossUpper)
+
+    g.add(pylonGroup)
+
+    legGeom.dispose()
+    crossLowerGeom.dispose()
+    crossUpperGeom.dispose()
+    pierFootGeom.dispose()
+    cableGeom.dispose()
+  }
+
+  mergeStaticMeshesByMaterial(g)
+  deckGeom.dispose()
+  parapetGeom.dispose()
+  lampHeadGeom.dispose()
+  lampPostGeom.dispose()
+  return g
+}
+
+/**
+ * Grounded contemporary distance-to-station settlement approach clusters (`180..500m` from station),
+ * scaled organically to `village`, `town`, `city`, or `arctic-hub` — merged strictly by material
+ * so urban & town approaches stay lean on draw calls while preparing exact footprints for Wave 2 GLBs!
+ */
+export function buildSettlementApproachCluster(
+  scale: SettlementScale,
+  style: StationStyle,
+  smp: SplineSample,
+  lateralM: number,
+  mats: StructureSharedMaterials,
+  assets?: AssetRegistry | null,
+  seed = 1
+): THREE.Group {
+  const g = new THREE.Group()
+  g.name = `SettlementApproach_${scale}_${style}`
+
+  const up = new THREE.Vector3(0, 1, 0)
+  const fwdFlat = new THREE.Vector3(smp.tangent.x, 0, smp.tangent.z).normalize()
+  const leftFlat = new THREE.Vector3().crossVectors(up, fwdFlat).normalize()
+  const basis = new THREE.Matrix4().makeBasis(leftFlat, up, fwdFlat)
+
+  const groundAt = (lat: number, ds: number) =>
+    sampleCorridorTerrainHeight(
+      smp.s + ds,
+      lat,
+      smp.elevation,
+      smp.viaductFactor,
+      smp.stationFactor,
+      smp.fjordWeight,
+      smp.tunnelFactor,
+      smp.frozenLake
+    )
+
+  const anchorY = groundAt(lateralM, 0)
+  g.position.set(smp.pos.x + smp.flatRight.x * lateralM, anchorY, smp.pos.z + smp.flatRight.z * lateralM)
+  g.quaternion.setFromRotationMatrix(basis)
+
+  const hideSnow = smp.snowCover < 0.35
+
+  const addLampPost = (lx: number, ly: number, lz: number) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.2, 6), mats.steelBridgeMat)
+    post.position.set(lx, ly + 2.1, lz)
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.24), mats.warmLampMat)
+    head.position.set(lx, ly + 4.2, lz)
+    g.add(post, head)
+  }
+
+  if (scale === 'city') {
+    // Contemporary mid-rise European / Metropolitan / East-Asian station-approach urban silhouette blocks
+    const blockCount = 3
+    for (let i = 0; i < blockCount; i++) {
+      const dz = (i - 1) * 18.5
+      const dx = (i % 2 === 0 ? 0 : -10.5) * Math.sign(lateralM)
+      const h = 11.5 + ((seed * 7 + i * 5) % 4) * 3.8
+      const w = 11.2 + ((seed + i * 3) % 3) * 2.4
+      const d = 13.0 + ((seed + i * 2) % 2) * 3.0
+      const localY = groundAt(lateralM - dx, dz) - anchorY
+
+      // Grounded stone plinth extending -3.5m below slope so hillside blocks NEVER float!
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 4.2, d + 0.6), mats.stoneMat)
+      plinth.position.set(dx, localY - 1.2, dz)
+      plinth.receiveShadow = true
+      g.add(plinth)
+
+      // Clean contemporary architectural facade block
+      const bodyMat = i % 2 === 0 ? mats.urbanFacadeMat : mats.concreteMat
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat)
+      body.position.set(dx, localY + h * 0.5 + 0.8, dz)
+      body.receiveShadow = true
+      body.castShadow = false
+      g.add(body)
+
+      // Dark architectural roof parapet & snow-reactive cap
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.65, d + 0.4), mats.snowCapMat)
+      roof.position.set(dx, localY + h + 1.1, dz)
+      g.add(roof)
+
+      // Horizontal contemporary illuminated window ribbons facing the railway
+      const floors = Math.floor(h / 3.4)
+      for (let f = 0; f < floors; f++) {
+        const wy = localY + 2.8 + f * 3.3
+        const winBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 1.35, d - 1.8), mats.windowGlowMat)
+        winBand.position.set(dx, wy, dz)
+        g.add(winBand)
+      }
+
+      addLampPost(dx + Math.sign(lateralM) * (w * 0.5 + 3.2), localY, dz)
+    }
+  } else if (scale === 'arctic-hub') {
+    // Grounded contemporary insulated Nordic steel-timber-glass Arctic transit maintenance sheds & warm beacons
+    for (let i = 0; i < 2; i++) {
+      const dz = (i - 0.5) * 22.0
+      const localY = groundAt(lateralM, dz) - anchorY
+      const w = 12.5
+      const h = 6.4
+      const d = 16.0
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 3.6, d + 0.8), mats.concreteMat)
+      plinth.position.set(0, localY - 1.0, dz)
+      g.add(plinth)
+
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.urbanAccentMat)
+      hall.position.set(0, localY + h * 0.5 + 0.7, dz)
+      hall.receiveShadow = true
+      g.add(hall)
+
+      const timberClad = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 2.2, d - 1.6), mats.timberMat)
+      timberClad.position.set(0, localY + 2.2, dz)
+      g.add(timberClad)
+
+      const windowStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.45, d - 2.4), mats.windowGlowMat)
+      windowStrip.position.set(0, localY + 4.8, dz)
+      g.add(windowStrip)
+
+      const pitchedRoof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.72, d + 1.0), mats.snowCapMat)
+      pitchedRoof.position.set(0, localY + h + 1.05, dz)
+      pitchedRoof.rotation.z = 0.08 * Math.sign(lateralM)
+      g.add(pitchedRoof)
+
+      addLampPost(Math.sign(lateralM) * (w * 0.5 + 3.6), localY, dz)
+    }
+  } else {
+    // Village (2 chalets) or Town (3 terraced hillside timber/stone homes) using existing Wave 2 Blender GLBs!
+    const count = scale === 'town' ? 3 : 2
+    for (let i = 0; i < count; i++) {
+      const dz = (i - (count - 1) * 0.5) * 16.5
+      const dx = (i % 2 === 0 ? 0 : -6.5) * Math.sign(lateralM)
+      const localY = groundAt(lateralM - dx, dz) - anchorY
+      const key: ModelKey = (seed + i) % 2 === 0 ? 'chalet-a' : 'chalet-b'
+
+      if (assets && assets.hasModel(key)) {
+        const ch = assets.cloneModel(key, { cloneMaterials: false })
+        bindWorldGlbMaterials(ch, mats, {
+          wallMat: mats.chaletWallMats[(seed + i) % mats.chaletWallMats.length],
+          hideSnow,
+          castShadow: false
+        })
+        ch.position.set(dx, localY, dz)
+        ch.rotation.y = (i % 2 === 0 ? 0.14 : -0.18) + Math.PI * 0.5
+        ch.scale.setScalar(0.94 + (i % 2) * 0.10)
+        g.add(ch)
+      }
+      addLampPost(dx + Math.sign(lateralM) * 6.8, localY, dz + 2.4)
+    }
+  }
+
+  consolidateUntexturedStaticMeshes(g, {
+    preserveMaterials: new Set([mats.windowGlowMat, mats.warmLampMat])
+  })
+  mergeStaticMeshesByMaterial(g)
+  return g
 }

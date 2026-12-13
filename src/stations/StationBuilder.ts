@@ -82,12 +82,18 @@ function createStationSignTexture(stationName: string, subtitle: string): THREE.
     ctx.fill()
   }
 
-  // Bold high-contrast ivory editorial serif station title
+  // Bold high-contrast ivory editorial serif station title (auto-fitted inside brass frame!)
   ctx.fillStyle = '#fbf7ee'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = '600 72px "Iowan Old Style", Georgia, serif'
-  ctx.fillText(stationName.toUpperCase(), 512, 108)
+  const upperName = stationName.toUpperCase()
+  let titleFontPx = 70
+  ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
+  while (titleFontPx > 34 && ctx.measureText(upperName).width > 910) {
+    titleFontPx -= 4
+    ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
+  }
+  ctx.fillText(upperName, 512, 108)
 
   // Spaced warm-gold regional line subtitle
   ctx.fillStyle = '#e3b366'
@@ -170,6 +176,8 @@ export class StationManager {
   private readonly uTime = uniform(0.0)
   private readonly uLampGlow = uniform(1.0)
   private readonly uWindowGlow = uniform(1.0)
+  private readonly uWetness = uniform(0.08)
+  private readonly uSnowCover = uniform(0.6)
 
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly safetyYellowMat: THREE.MeshStandardNodeMaterial
@@ -208,8 +216,11 @@ export class StationManager {
     const stBase = pbr
       ? texture(pbr.ashlarStone.albedo, stUv).rgb.mul(color('#a4adb7'))
       : color('#7e8792')
-    this.stoneMat.colorNode = mix(stBase, color('#d9e6f3'), stTopFrost.mul(0.62))
-    this.stoneMat.roughnessNode = mix(float(0.84), float(0.24), stTopFrost.mul(0.85))
+    const stWetBase = mix(stBase, stBase.mul(0.58), this.uWetness.mul(0.75))
+    const stFrostEffective = stTopFrost.mul(this.uSnowCover)
+    this.stoneMat.colorNode = mix(stWetBase, color('#d9e6f3'), stFrostEffective.mul(0.62))
+    const stWetRough = mix(float(0.84), float(0.18), this.uWetness.mul(0.90))
+    this.stoneMat.roughnessNode = mix(stWetRough, float(0.24), stFrostEffective.mul(0.85))
 
     this.safetyYellowMat = new THREE.MeshStandardNodeMaterial({
       color: '#dbb052',
@@ -250,17 +261,19 @@ export class StationManager {
       .mul(mix(float(1.0), float(0.28), boardGap))
       .mul(mix(float(0.76), float(1.18), deckNoiseB))
 
-    // Localized damp melted-snow sheen patches (keeping realistic timber roughness 0.24..0.78 so sky IBL never washes out wood!)
-    const wetGlaze = smoothstep(float(0.46), float(0.78), deckNoiseA.mul(0.68).add(deckNoiseB.mul(0.32)))
-    // Crisp white frost dusting tucked strictly along the outermost exposed coping edges!
+    // Localized damp melted-snow / live rain wetness sheen patches catching glowing warm reflections!
+    const baseWetGlaze = smoothstep(float(0.46), float(0.78), deckNoiseA.mul(0.68).add(deckNoiseB.mul(0.32)))
+    const wetGlaze = baseWetGlaze.max(this.uWetness.mul(0.92)).clamp(0.0, 1.0)
+    // Crisp white frost dusting tucked strictly along the outermost exposed coping edges (scales with snow cover!)
     const outerEdgeDist = abs(positionLocal.x.sub(PLATFORM_INNER_EDGE_X - PLATFORM_WIDTH_M * 0.5))
     const frostDust = smoothstep(float(2.08), float(2.62), outerEdgeDist.add(deckNoiseA.mul(0.42).sub(0.14)))
       .mul(0.58)
+      .mul(this.uSnowCover)
 
-    const wetDarkPlank = mix(weatheredPlank, weatheredPlank.mul(0.56), wetGlaze.mul(0.75))
+    const wetDarkPlank = mix(weatheredPlank, weatheredPlank.mul(0.52), wetGlaze.mul(0.82))
     this.timberDeckMat.colorNode = mix(wetDarkPlank, color('#cfdce8'), frostDust)
     this.timberDeckMat.roughnessNode = mix(
-      mix(float(0.80), float(0.24), wetGlaze),
+      mix(float(0.80), float(0.16), wetGlaze),
       float(0.56),
       frostDust.max(boardGap)
     )
@@ -283,9 +296,9 @@ export class StationManager {
       .mul(trainWinCycle)
       .mul(trainSpan)
 
-    const wetReflectBoost = wetGlaze.mul(0.85).add(0.18).mul(float(1.0).sub(boardGap.mul(0.88)))
+    const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
     this.timberDeckMat.emissiveNode = color('#ffb24d').mul(
-      lampReflect.mul(0.58).add(trainWindowReflect.mul(0.48))
+      lampReflect.mul(0.62).add(trainWindowReflect.mul(0.54))
         .mul(wetReflectBoost)
         .mul(this.uLampGlow)
     )
@@ -298,6 +311,10 @@ export class StationManager {
       roughness: 0.74,
       metalness: 0.0
     })
+    const slateBase = mix(color('#3b444e'), color('#232b34'), this.uWetness.mul(0.60))
+    const snowThaw = smoothstep(float(0.20), float(0.58), this.uSnowCover)
+    this.roofSnowMat.colorNode = mix(slateBase, color('#edf3f9'), snowThaw)
+    this.roofSnowMat.roughnessNode = mix(mix(float(0.66), float(0.20), this.uWetness.mul(0.85)), float(0.74), snowThaw)
 
     this.glassCanopyMat = new THREE.MeshStandardNodeMaterial({
       color: '#a8c4da',
@@ -404,13 +421,17 @@ export class StationManager {
     elapsed: number,
     daylightFactor: number,
     activePhase: StationPhase,
-    activeStationIndex: number
+    activeStationIndex: number,
+    wetness = 0.08,
+    snowCover = 0.6
   ): void {
     this.uTime.value = elapsed
+    this.uWetness.value = wetness
+    this.uSnowCover.value = snowCover
 
     const duskStrength = THREE.MathUtils.clamp((0.88 - daylightFactor) / 0.72, 0.25, 1.0)
-    this.uLampGlow.value = THREE.MathUtils.lerp(0.52, 1.4, duskStrength)
-    this.uWindowGlow.value = THREE.MathUtils.lerp(0.45, 1.38, duskStrength)
+    this.uLampGlow.value = THREE.MathUtils.lerp(0.52, 1.48, duskStrength)
+    this.uWindowGlow.value = THREE.MathUtils.lerp(0.45, 1.44, duskStrength)
 
     this.ensureStationsNear(trainS)
 
@@ -768,11 +789,15 @@ export class StationManager {
       ) - smp.elevation
 
     const stationHousePalette =
-      desc.biomeId === 'fjord-coast' || desc.biomeId === 'aurora-tundra'
+      desc.stationStyle === 'arctic-modern'
         ? this.chaletPalettes[2]
-        : desc.biomeId === 'autumn-valley'
-          ? this.chaletPalettes[1]
-          : this.chaletPalettes[0]
+        : desc.stationStyle === 'east-asian-modern' || desc.stationStyle === 'metropolitan-artdeco'
+          ? this.chaletPalettes[3]
+          : desc.stationStyle === 'european-grand'
+            ? this.chaletPalettes[1]
+            : desc.biomeId === 'fjord-coast'
+              ? this.chaletPalettes[2]
+              : this.chaletPalettes[0]
 
     const houseGroundY = sampleLocalGroundY(-12.2, -3.5)
     const houseAnchor = new THREE.Group()

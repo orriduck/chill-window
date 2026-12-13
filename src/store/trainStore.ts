@@ -13,6 +13,8 @@ import {
   type FocusJourneyState,
   type FocusPresetMinutes
 } from '../systems/focusJourney'
+import type { StationStyle } from '../world/GlobalRailNetwork'
+import type { SettlementZone } from '../world/TerrainPatchField'
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'cafe' | 'tail'
@@ -30,11 +32,8 @@ export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu'
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
   setActiveCarriage?: (carriage: CarriageId) => void
-  approachNextStation?: () => void
   toggleStationHold?: () => void
   departNow?: () => void
-  jumpToBiome?: (biomeId: BiomeId) => void
-  jumpToStation?: (stationIndex: number) => void
   resetCamera?: () => void
   toggleAudio?: () => void
   setRadioChannel?: (channel: RadioChannelId) => void
@@ -49,24 +48,35 @@ export interface TrainState {
   cameraMode: CameraMode
   activeCarriage: CarriageId
 
-  // Atmosphere & Quality
+  // Live Read-Only Planetary Atmosphere & Quality
   timeOfDay: number
-  autoTimeCycle: boolean
+  timezoneOffsetHours: number
   weather: WeatherPreset
+  temperatureC: number
+  wetness: number
+  snowCover: number
   renderQuality: RenderQualityTier
 
-  // Motion & Route
+  // Motion, Global Coordinates & Route Telemetry
   targetCruiseKmh: number
   speedKmh: number
   distanceM: number
+  totalJourneyKm: number
   stationPhase: StationPhase
   stationHold: boolean
   dwellRemainingSec: number
   currentBiomeId: BiomeId
   currentBiomeName: string
   currentRegionSubtitle: string
+  currentLegIndex: number
+  currentStationStyle: StationStyle
+  latitudeDeg: number
+  longitudeDeg: number
+  activeLandformLabel: string
+  settlementZone: SettlementZone
   nextStationName: string
   nextStationDistanceM: number
+  nextStationEtaSec: number
   currentStationName: string | null
   inTunnel: boolean
 
@@ -99,25 +109,36 @@ export interface TrainState {
   setLoadingStatus: (status: string) => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
-  setTimeOfDay: (hour: number) => void
-  setAutoTimeCycle: (enabled: boolean) => void
-  setWeather: (weather: WeatherPreset) => void
   setRenderQuality: (tier: RenderQualityTier) => void
   setTargetCruiseKmh: (kmh: number) => void
   updateTelemetry: (
     patch: Partial<
       Pick<
         TrainState,
+        | 'timeOfDay'
+        | 'timezoneOffsetHours'
+        | 'weather'
+        | 'temperatureC'
+        | 'wetness'
+        | 'snowCover'
         | 'speedKmh'
         | 'distanceM'
+        | 'totalJourneyKm'
         | 'stationPhase'
         | 'stationHold'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
         | 'currentBiomeName'
         | 'currentRegionSubtitle'
+        | 'currentLegIndex'
+        | 'currentStationStyle'
+        | 'latitudeDeg'
+        | 'longitudeDeg'
+        | 'activeLandformLabel'
+        | 'settlementZone'
         | 'nextStationName'
         | 'nextStationDistanceM'
+        | 'nextStationEtaSec'
         | 'currentStationName'
         | 'inTunnel'
       >
@@ -148,25 +169,36 @@ const persistedCabin = loadPersistedCabinPrefs()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
-  loadingStatus: 'Preparing scenic railway…',
+  loadingStatus: 'Preparing global scenic railway…',
   backendLabel: 'WebGPU',
   cameraMode: 'window' as CameraMode,
   activeCarriage: 'lounge' as CarriageId,
-  timeOfDay: 16.67,
-  autoTimeCycle: false,
+  timeOfDay: 16.48,
+  timezoneOffsetHours: 1,
   weather: 'snow' as WeatherPreset,
+  temperatureC: -3,
+  wetness: 0.16,
+  snowCover: 0.85,
   renderQuality: 'high' as RenderQualityTier,
   targetCruiseKmh: 85,
   speedKmh: 85,
   distanceM: 0,
+  totalJourneyKm: 0,
   stationPhase: 'cruising' as StationPhase,
   stationHold: false,
   dwellRemainingSec: 0,
   currentBiomeId: 'nordic-alpine' as BiomeId,
-  currentBiomeName: 'Nordic Alpine Glacier',
-  currentRegionSubtitle: 'Highland Pass',
-  nextStationName: 'Nordlys Glacier',
-  nextStationDistanceM: 2400,
+  currentBiomeName: 'Swiss Alps Corridor',
+  currentRegionSubtitle: 'Alpine Passes · Spruce Woodland',
+  currentLegIndex: 0,
+  currentStationStyle: 'nordic-timber' as StationStyle,
+  latitudeDeg: 46.8,
+  longitudeDeg: 9.5,
+  activeLandformLabel: 'Alpine Mountain · Woodland',
+  settlementZone: 'wilderness' as SettlementZone,
+  nextStationName: 'Zurich Alpenbahnhof',
+  nextStationDistanceM: 3000,
+  nextStationEtaSec: 127,
   currentStationName: null as string | null,
   inTunnel: false,
   cabinLampsOn: true,
@@ -194,9 +226,6 @@ export const useTrainStore = create<TrainState>((set) => ({
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   setActiveCarriage: (activeCarriage) => set({ activeCarriage }),
-  setTimeOfDay: (hour) => set({ timeOfDay: ((hour % 24) + 24) % 24 }),
-  setAutoTimeCycle: (autoTimeCycle) => set({ autoTimeCycle }),
-  setWeather: (weather) => set({ weather }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   setTargetCruiseKmh: (kmh) =>
     set({ targetCruiseKmh: Math.max(30, Math.min(140, Math.round(kmh))) }),
