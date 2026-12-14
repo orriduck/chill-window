@@ -29,6 +29,7 @@ import {
 } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
+import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
 export const CAR_COUNT = 16
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
@@ -193,7 +194,7 @@ export class TrainConsist {
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
   private readonly tmpLocalCam = new THREE.Vector3()
 
-  constructor(assets?: AssetRegistry | null) {
+  constructor(assets?: AssetRegistry | null, renderUniforms?: RenderFoundationUniforms) {
     this.group.name = 'TrainConsist_16CarExpress'
     this.palette = new TrainMaterialPalette()
 
@@ -247,13 +248,13 @@ export class TrainConsist {
       this.instancedMeshes.push(im)
       this.instancedExteriorGroup.add(im)
     }
-    this.farInstancedParts = buildFarInstancedCoachParts(this.palette)
+    this.farInstancedParts = buildFarInstancedCoachParts(this.palette, renderUniforms)
     for (const part of this.farInstancedParts) {
       const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_FAR_INSTANCED_COACHES)
       im.name = part.name
       im.count = 0
       im.frustumCulled = false
-      im.castShadow = false
+      im.castShadow = part.castShadow
       im.receiveShadow = part.receiveShadow
       this.farInstancedMeshes.push(im)
       this.instancedExteriorGroup.add(im)
@@ -588,10 +589,12 @@ export class TrainConsist {
       im.visible = nearInstCount > 0
       if (nearInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
+    const farHullShadow = opts.cameraMode === 'exterior'
     for (let p = 0; p < this.farInstancedMeshes.length; p++) {
       const im = this.farInstancedMeshes[p]
       im.count = farInstCount
       im.visible = farInstCount > 0
+      im.castShadow = farHullShadow && this.farInstancedParts[p].castShadow
       if (farInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
 

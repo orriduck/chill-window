@@ -42,6 +42,7 @@ import {
   UnifiedWorldSurface,
   WATER_LEVEL_Y
 } from './UnifiedWorldSurface'
+import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
 export const FOREST_LOD_THRESHOLDS = {
   nearShadowMaxM: 42,
@@ -102,12 +103,12 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     modelKey: 'tree-nordic-spruce',
     isConifer: true,
     barkHex: '#3c281c',
-    leafBaseHex: '#13281e',
-    leafTipHex: '#2b523b',
-    leafAltHex: '#1b3e2e',
-    translucencyHex: '#569c64',
-    translucencyWeight: 0.34,
-    snowRetention: 0.72,
+    leafBaseHex: '#1d3a2c',
+    leafTipHex: '#39684c',
+    leafAltHex: '#27523e',
+    translucencyHex: '#5ea86e',
+    translucencyWeight: 0.36,
+    snowRetention: 0.78,
     heightM: 13.8,
     radiusM: 3.15
   },
@@ -116,12 +117,12 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     modelKey: 'tree-scots-pine',
     isConifer: true,
     barkHex: '#583924',
-    leafBaseHex: '#152e20',
-    leafTipHex: '#305b38',
-    leafAltHex: '#214832',
-    translucencyHex: '#76b05a',
-    translucencyWeight: 0.38,
-    snowRetention: 0.30,
+    leafBaseHex: '#21412f',
+    leafTipHex: '#3f704a',
+    leafAltHex: '#2d5c42',
+    translucencyHex: '#7cb862',
+    translucencyWeight: 0.40,
+    snowRetention: 0.42,
     heightM: 12.6,
     radiusM: 3.25
   },
@@ -158,12 +159,12 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     modelKey: 'tree-tundra-pine',
     isConifer: true,
     barkHex: '#3b322a',
-    leafBaseHex: '#122722',
-    leafTipHex: '#294f42',
-    leafAltHex: '#193b34',
-    translucencyHex: '#4c8c78',
-    translucencyWeight: 0.30,
-    snowRetention: 0.70,
+    leafBaseHex: '#1c3932',
+    leafTipHex: '#366556',
+    leafAltHex: '#255046',
+    translucencyHex: '#569a86',
+    translucencyWeight: 0.34,
+    snowRetention: 0.76,
     heightM: 10.2,
     radiusM: 2.65
   },
@@ -503,6 +504,8 @@ export class ForestLodSystem {
   private readonly uSunDir = uniform(new THREE.Vector3(0.55, 0.35, 0.62).normalize())
   private readonly uSunColor = uniform(new THREE.Color('#ffe5b4'))
   private readonly uDaylight = uniform(0.85)
+  private readonly uFoliageSoftness: THREE.UniformNode<'float', number>
+  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
   private pendingSliceQueue: number[] = []
@@ -519,10 +522,17 @@ export class ForestLodSystem {
   private readonly tmpCamDir = new THREE.Vector3()
   private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
+  constructor(
+    spline: WorldSpline,
+    assets?: AssetRegistry | null,
+    surface?: UnifiedWorldSurface,
+    renderUniforms?: RenderFoundationUniforms
+  ) {
     this.spline = spline
     this.surface = surface ?? new UnifiedWorldSurface(spline)
     this.group.name = 'ForestLodSystem'
+    this.uFoliageSoftness = renderUniforms?.uFoliageSoftness ?? uniform(0.0)
+    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
 
     for (let i = 0; i < SPECIES_LIST.length; i++) {
       const spec = SPECIES_LIST[i]
@@ -587,7 +597,7 @@ export class ForestLodSystem {
         side: THREE.DoubleSide,
         roughness: 0.88,
         metalness: 0.0,
-        envMapIntensity: 0.36,
+        envMapIntensity: 0.58,
         alphaTest: tier === 'far' ? 0.22 : 0.28
       })
       if (tier !== 'far' && ext.leafNormalMap) {
@@ -613,10 +623,11 @@ export class ForestLodSystem {
       const domeBlend = tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
       mat.normalNode = mix(normalViewGeometry, domeView, domeBlend).normalize()
 
-      // Root-to-ground AO darkening so every tree sits deeply anchored into the slope
+      // Root-to-ground AO darkening (softens gently at far zoom so distant conifers don't crush to black cutouts!)
+      const aoFloor = tier === 'near' ? float(0.50) : mix(float(0.54), float(0.74), this.uFoliageSoftness)
       const canopyAO = mix(
-        float(0.46),
-        float(1.14),
+        aoFloor,
+        float(1.16),
         smoothstep(float(0.9), float(spec.heightM * 0.86), positionGeometry.y)
       )
       // Per-instance micro hue & value variation (distinct individual trees inside groves)
@@ -660,7 +671,11 @@ export class ForestLodSystem {
         ext.leafMap.colorSpace = THREE.SRGBColorSpace
         const sample = texture(ext.leafMap, uv())
         mat.opacityNode = sample.a.mul(mipBoost).clamp(0.0, 1.0).mul(ditherMask)
-        baseCol = gradCol.mul(sample.rgb).mul(canopyAO)
+        // Avoid double-darkening already-pigmented foliage albedo maps: preserve authentic alpine emerald/sage
+        const modulated = spec.isConifer
+          ? mix(sample.rgb.mul(0.86), gradCol.mul(sample.rgb).mul(2.55), float(0.68))
+          : gradCol.mul(sample.rgb)
+        baseCol = modulated.mul(canopyAO)
       } else {
         const cUv = uv().sub(0.5)
         const rDist = cUv.x.mul(cUv.x).mul(1.3).add(cUv.y.mul(cUv.y)).sqrt()
@@ -672,32 +687,52 @@ export class ForestLodSystem {
       const sunDot = domeVecWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
       const topLitFac = smoothstep(float(-0.42), float(0.75), domeVecWorld.y)
+      const shadowCoolTint = mix(color('#4e6e8f'), color('#6a89a8'), this.uFoliageSoftness.mul(0.65))
       const crownShade = mix(
-        color('#364c69'),
-        color('#fff3db'),
-        sunlitFac.mul(0.62).add(topLitFac.mul(0.38)).clamp(0.0, 1.0)
+        shadowCoolTint,
+        color('#fff6e4'),
+        sunlitFac.mul(0.58).add(topLitFac.mul(0.42)).clamp(0.0, 1.0)
       )
-      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.56)))
+      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.44)))
 
-      // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far) capped strictly at 0.55
-      // so spruce needles stay rich alpine conifer green with zero chalk-white "snow donut" LOD boundary!
+      // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far):
+      // Smoothly catches soft sunlit snow cushions on alpine upper boughs when terrain is snow-covered
+      // while remaining 0.0 in summer biomes (uSnowCover == 0)!
       const boughUp = domeVecWorld.y
+      const crownHeightFrac = positionGeometry.y.div(float(Math.max(1.0, spec.heightM))).clamp(0.0, 1.0)
+      const snowCatchDir = spec.isConifer ? boughUp.max(crownHeightFrac.mul(0.66)) : boughUp
       const snowClump = tslNoise2D(positionWorld.xz.mul(0.30).add(vec2(positionGeometry.y.mul(0.36), float(0.0))))
-      const upSnow = smoothstep(float(0.14), float(0.72), boughUp.add(snowClump.mul(0.22).sub(0.06)))
-        .mul(smoothstep(float(2.2), float(spec.heightM * 0.80), positionGeometry.y).mul(0.58).add(0.42))
-        .mul(this.uSnowCover)
+      const effectiveTreeSnow = smoothstep(float(0.04), float(0.28), this.uSnowCover)
+        .mul(0.38)
+        .add(this.uSnowCover.mul(0.62))
+      const upSnow = smoothstep(float(0.10), float(0.66), snowCatchDir.add(snowClump.mul(0.24).sub(0.04)))
+        .mul(smoothstep(float(1.8), float(spec.heightM * 0.78), positionGeometry.y).mul(0.58).add(0.42))
+        .mul(effectiveTreeSnow)
         .mul(spec.snowRetention)
-        .clamp(0.0, 0.50)
-      const snowShaded = mix(color('#c6d9ed'), color('#f3f8fe'), sunlitFac.mul(0.65).add(topLitFac.mul(0.35)))
+        .clamp(0.0, 0.54)
+      const snowShaded = mix(color('#cfe0f2'), color('#f5f9ff'), sunlitFac.mul(0.62).add(topLitFac.mul(0.38)))
       let finalCol = mix(baseCol, snowShaded, upSnow)
 
-      // Subtle atmospheric perspective horizon softening on Mid & Far tiers (preserving rich chroma!)
+      // Smooth cool alpine Rayleigh atmospheric perspective & silhouette contrast softening on Mid & Far tiers
+      // (transforms distant conifers from dark cutouts into rich, layered, painterly blue-green alpine forests!)
       if (tier !== 'near') {
         const camD = cameraPosition.sub(positionWorld).length()
-        const aerial = smoothstep(float(tier === 'mid' ? 460.0 : 640.0), float(1560.0), camD).mul(
-          tier === 'mid' ? 0.10 : 0.24
+        const baseAerial = smoothstep(
+          float(tier === 'mid' ? 160.0 : 240.0),
+          float(tier === 'mid' ? 980.0 : 1320.0),
+          camD
         )
-        finalCol = mix(finalCol, mix(color('#58758c'), this.uSkyHorizon, float(0.35)), aerial)
+        const zoomLift = this.uFoliageSoftness
+          .mul(smoothstep(float(90.0), float(440.0), camD))
+          .mul(tier === 'mid' ? 0.24 : 0.34)
+        const aerial = baseAerial
+          .mul(tier === 'mid' ? 0.28 : 0.42)
+          .add(zoomLift)
+          .add(this.uAerialHazeBoost.mul(0.08).mul(smoothstep(float(140.0), float(620.0), camD)))
+          .mul(mix(float(0.32), float(1.0), this.uDaylight))
+          .clamp(0.0, tier === 'mid' ? 0.46 : 0.60)
+        const alpineMistTint = mix(color('#6b8ba6'), this.uSkyHorizon, float(0.30))
+        finalCol = mix(finalCol, alpineMistTint, aerial)
       }
 
       mat.colorNode = finalCol

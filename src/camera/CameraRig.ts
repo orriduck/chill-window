@@ -6,6 +6,7 @@ import type { TrainConsist } from '../train/TrainConsist'
 import type { StationManager } from '../stations/StationBuilder'
 import type { WorldSpline } from '../world/WorldSpline'
 import { WATER_LEVEL_Y, type UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { RENDER_CAMERA_FAR_M } from '../engine/RenderFoundation'
 
 CameraControls.install({ THREE: THREE as any })
 
@@ -195,7 +196,7 @@ export class CameraRig {
   ) {
     linkAbortSignal(options?.signal, this.abortController)
 
-    this.camera = new THREE.PerspectiveCamera(48, initialAspect, 0.14, 8000)
+    this.camera = new THREE.PerspectiveCamera(48, initialAspect, 0.14, RENDER_CAMERA_FAR_M)
     this.controls = new CameraControls(this.camera, canvas)
     this.controls.smoothTime = 0.16
     this.controls.draggingSmoothTime = 0.06
@@ -279,10 +280,18 @@ export class CameraRig {
     }
   }
 
+  public getCameraDistanceToTarget(): number {
+    if (this.mode === 'window') return 0.5
+    this.controls.getTarget(this.tmpTarget)
+    return this.camera.position.distanceTo(this.tmpTarget)
+  }
+
   public setDirectLookAt(eye: THREE.Vector3, target: THREE.Vector3, fov?: number): void {
     this.crane.active = false
     this.controls.enabled = true
-    this.controls.minDistance = 4.0
+    const dist = eye.distanceTo(target)
+    this.controls.minDistance = Math.min(4.0, Math.max(1.0, dist * 0.5))
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, dist + 40.0)
     this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
     this.camera.position.copy(eye)
     this.camera.lookAt(target)
@@ -399,7 +408,7 @@ export class CameraRig {
     } else if (nextMode === 'exterior') {
       this.controls.enabled = true
       this.controls.minDistance = 16.0
-      this.controls.maxDistance = 185.0
+      this.controls.maxDistance = 360.0
       this.controls.maxPolarAngle = Math.PI * 0.48
     } else {
       // platform view

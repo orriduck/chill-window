@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { color, float, uniform } from 'three/tsl'
+import { color, float, mix, uniform } from 'three/tsl'
+import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 import {
   consolidateUntexturedStaticMeshes,
   mergeStaticMeshesByMaterial,
@@ -1157,64 +1158,78 @@ export function extractInstancedCoachExteriorParts(
  * roof vault, twin bogies & gangway bellows silhouette!
  */
 export function buildFarInstancedCoachParts(
-  palette: TrainMaterialPalette
+  palette: TrainMaterialPalette,
+  renderUniforms?: RenderFoundationUniforms
 ): InstancedCoachExteriorPart[] {
   const hullGroup = new THREE.Group()
-  // Lower slate hull
+  // Clean non-overlapping vertical hull slabs (zero coplanar/depth fighting with window ribbon or red trim!)
+  // Lower white hull below window sill (y: floor+0.0 .. floor+0.96)
   const lowerBody = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.04, 1.05, CARRIAGE_LENGTH_M - 0.06),
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.06, 0.96, CARRIAGE_LENGTH_M - 0.06),
     palette.bodySlate
   )
-  lowerBody.position.set(0, CARRIAGE_FLOOR_Y + 0.45, 0)
-  // Beveled slate roof crown
+  lowerBody.position.set(0, CARRIAGE_FLOOR_Y + 0.48, 0)
+  // Upper white shoulder cleanly above window band (y: floor+2.18 .. floor+2.54)
   const roofLower = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.14, 0.34, CARRIAGE_LENGTH_M - 0.10),
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.14, 0.36, CARRIAGE_LENGTH_M - 0.10),
     palette.bodySlate
   )
-  roofLower.position.set(0, CARRIAGE_FLOOR_Y + 2.48, 0)
+  roofLower.position.set(0, CARRIAGE_FLOOR_Y + 2.36, 0)
   const roofCap = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 0.20, CARRIAGE_LENGTH_M - 0.32),
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 0.22, CARRIAGE_LENGTH_M - 0.32),
     palette.bodySlate
   )
-  roofCap.position.set(0, CARRIAGE_FLOOR_Y + 2.74, 0)
+  roofCap.position.set(0, CARRIAGE_FLOOR_Y + 2.65, 0)
   hullGroup.add(lowerBody, roofLower, roofCap)
   mergeStaticMeshesByMaterial(hullGroup)
 
   const fasciaGroup = new THREE.Group()
-  // Continuous deep matte-graphite panoramic window ribbon & piers matching the Swiss/Nordic exterior!
+  // Crisp dark panoramic window fascia frames & mullions with generous radial clearance (`>= 3.5 cm`)
+  // and far-zoom contrast stabilization via `uTrimDetailFade` so cars 10-16 never moiré or crawl!
   const upperStripe = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.22, CARRIAGE_LENGTH_M - 0.08),
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.18, CARRIAGE_LENGTH_M - 0.08),
     palette.bodySlateDark
   )
-  upperStripe.position.set(0, CARRIAGE_FLOOR_Y + 2.20, 0)
+  upperStripe.position.set(0, CARRIAGE_FLOOR_Y + 2.09, 0)
   const lowerStripe = new THREE.Mesh(
     new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.14, CARRIAGE_LENGTH_M - 0.08),
     palette.bodySlateDark
   )
-  lowerStripe.position.set(0, CARRIAGE_FLOOR_Y + 1.02, 0)
+  lowerStripe.position.set(0, CARRIAGE_FLOOR_Y + 1.03, 0)
   for (const mz of [-8.4, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 8.4]) {
     const mullion = new THREE.Mesh(
-      new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 0.96, mz === -8.4 || mz === 8.4 ? 1.05 : 0.56),
+      new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 0.92, mz === -8.4 || mz === 8.4 ? 1.08 : 0.52),
       palette.bodySlateDark
     )
-    mullion.position.set(0, CARRIAGE_FLOOR_Y + 1.26, mz)
+    mullion.position.set(0, CARRIAGE_FLOOR_Y + 1.56, mz)
     fasciaGroup.add(mullion)
   }
   fasciaGroup.add(upperStripe, lowerStripe)
   mergeStaticMeshesByMaterial(fasciaGroup)
 
+  const uTrimFade = renderUniforms?.uTrimDetailFade ?? uniform(1.0)
+  const farFasciaMat = new THREE.MeshStandardNodeMaterial({
+    color: '#1b212a',
+    roughness: 0.44,
+    metalness: 0.16
+  })
+  // At far zoom (>100m), gently unify mullion tone & roughness toward the dark window band to prevent vertical stripe moiré
+  farFasciaMat.colorNode = mix(color('#151a22'), color('#1e2530'), uTrimFade)
+  farFasciaMat.roughnessNode = mix(float(0.58), float(0.38), uTrimFade)
+
   // Continuous jet-black daytime panoramic window band warming smoothly at dusk/night (`01-ext-giruno-rabe501.jpg`!)
   const duskRibbon = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
   const winGlowMat = new THREE.MeshStandardNodeMaterial({
-    color: '#10151c',
-    roughness: 0.14,
-    metalness: 0.28
+    color: '#121820',
+    roughness: 0.18,
+    metalness: 0.24
   })
+  winGlowMat.roughnessNode = mix(float(0.38), float(0.16), uTrimFade)
   winGlowMat.emissiveNode = color('#ffb85c').mul(
     palette.shared.uInteriorGlow.mul(duskRibbon.mul(0.88).add(0.02))
   )
-  const winRibbonGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.10, 1.04, CARRIAGE_LENGTH_M - 0.65)
-  winRibbonGeom.translate(0, CARRIAGE_FLOOR_Y + 1.62, 0)
+  const winRibbonGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.12, 0.98, CARRIAGE_LENGTH_M - 0.65)
+  winRibbonGeom.translate(0, CARRIAGE_FLOOR_Y + 1.56, 0)
 
   // Undercarriage bogie frames + gangway bellows merged into 1 draw call
   const bogieGroup = new THREE.Group()
@@ -1237,21 +1252,21 @@ export function buildFarInstancedCoachParts(
   mergeStaticMeshesByMaterial(bogieGroup)
 
   // Authentic SBB Giruno Signal Red accents merged into 1 single instanced draw call:
-  // Continuous upper roof-edge red cant stripe + full-height red plug doors on BOTH sides of all 14 distant coaches!
+  // Cleanly proud outer mounting (zero coplanar z-fighting with hull or fascia at 190-340m!)
   const swissRedGroup = new THREE.Group()
   for (const side of [-1, 1] as const) {
     const cantRed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.18, CARRIAGE_LENGTH_M - 0.04),
+      new THREE.BoxGeometry(0.06, 0.20, CARRIAGE_LENGTH_M - 0.04),
       palette.swissRed
     )
-    cantRed.position.set(side * (CARRIAGE_HALF_W - 0.015), 3.18, 0)
+    cantRed.position.set(side * (CARRIAGE_HALF_W + 0.005), CARRIAGE_FLOOR_Y + 2.26, 0)
     swissRedGroup.add(cantRed)
     for (const dz of [-8.3, 8.3]) {
       const redDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, 1.90, 0.84),
+        new THREE.BoxGeometry(0.06, 1.94, 0.88),
         palette.swissRed
       )
-      redDoor.position.set(side * (CARRIAGE_HALF_W - 0.01), 2.09, dz)
+      redDoor.position.set(side * (CARRIAGE_HALF_W + 0.015), 2.09, dz)
       swissRedGroup.add(redDoor)
     }
   }
@@ -1270,15 +1285,16 @@ export function buildFarInstancedCoachParts(
       name: 'InstancedCoachFar_Hull',
       geometry: extractFirst(hullGroup, new THREE.BoxGeometry(3, 2, 18)),
       material: palette.bodySlate,
-      castShadow: false,
+      castShadow: true,
       receiveShadow: true
     },
     {
       name: 'InstancedCoachFar_Fascia',
       geometry: extractFirst(fasciaGroup, new THREE.BoxGeometry(3, 1, 18)),
-      material: palette.bodySlateDark,
+      material: farFasciaMat,
       castShadow: false,
-      receiveShadow: true
+      receiveShadow: true,
+      ownedMaterial: true
     },
     {
       name: 'InstancedCoachFar_SwissRed',
@@ -1672,40 +1688,46 @@ export function buildRestaurantFarExteriorGroup(palette: TrainMaterialPalette): 
   // 2. Bold wide SBB Signal Red exterior window band (`03-giruno-restaurant-dining.jpg`) + red plug doors + red cant stripe!
   const redGroup = new THREE.Group()
   const redMainBand = new THREE.Mesh(
-    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 1.36, CARRIAGE_LENGTH_M - 0.10),
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.04, 1.36, CARRIAGE_LENGTH_M - 0.10),
     palette.swissRed
   )
   redMainBand.position.set(0, 2.24, 0)
   redGroup.add(redMainBand)
   for (const side of [-1, 1] as const) {
     const cantRed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.16, CARRIAGE_LENGTH_M - 0.04),
+      new THREE.BoxGeometry(0.06, 0.18, CARRIAGE_LENGTH_M - 0.04),
       palette.swissRed
     )
-    cantRed.position.set(side * (CARRIAGE_HALF_W - 0.015), 3.20, 0)
+    cantRed.position.set(side * (CARRIAGE_HALF_W + 0.005), 3.24, 0)
     redGroup.add(cantRed)
     for (const dz of [-8.3, 8.3]) {
       const redDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, 1.90, 0.84),
+        new THREE.BoxGeometry(0.06, 1.94, 0.88),
         palette.swissRed
       )
-      redDoor.position.set(side * (CARRIAGE_HALF_W - 0.01), 2.09, dz)
+      redDoor.position.set(side * (CARRIAGE_HALF_W + 0.015), 2.09, dz)
       redGroup.add(redDoor)
     }
   }
   mergeStaticMeshesByMaterial(redGroup)
+  redGroup.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+  })
   grp.add(redGroup)
 
-  // 3. Dark recessed rectangular dining windows (7 on +X, 6 on -X) + bogies & gangways
+  // 3. Dark recessed rectangular dining windows (7 on +X, 6 on -X) with clean radial clearance + bogies & gangways
   const darkGroup = new THREE.Group()
   for (const side of [-1, 1] as const) {
     for (const cz of WINDOW_BAY_CENTERS) {
       if (side < 0 && cz < -5.5) continue
       const winDark = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, 0.96, 1.66),
+        new THREE.BoxGeometry(0.05, 0.96, 1.66),
         palette.bodySlateDark
       )
-      winDark.position.set(side * (CARRIAGE_HALF_W - 0.002), 2.34, cz)
+      winDark.position.set(side * (CARRIAGE_HALF_W + 0.015), 2.34, cz)
       darkGroup.add(winDark)
     }
   }

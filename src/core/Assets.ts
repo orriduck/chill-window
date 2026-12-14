@@ -3,6 +3,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { disposeObject3D } from './disposeUtils'
+import {
+  DEFAULT_ANISOTROPY_CAP,
+  applyTextureSamplingDiscipline,
+  resolveTargetAnisotropy,
+  type AssetLayerContract,
+  type AssetLayerStats,
+  type AssetManifestEntry,
+  type TexturePoolStats
+} from '../assets/AssetFoundation'
+
+export type { AssetManifestEntry, AssetLayerContract, AssetLayerStats, TexturePoolStats }
 
 export interface SharedTextureCacheStats {
   uniqueUrls: number
@@ -82,10 +93,28 @@ export class SharedTextureCache {
   private resolvedTextures = new Map<string, THREE.Texture>()
   private cacheHits = 0
   private cacheMisses = 0
+  private targetAnisotropy: number
   private readonly loadFn: TextureLoadFn
 
-  constructor(loadFn?: TextureLoadFn) {
+  constructor(loadFn?: TextureLoadFn, maxAnisotropy = DEFAULT_ANISOTROPY_CAP) {
     this.loadFn = loadFn ?? createDefaultTextureLoadFn()
+    this.targetAnisotropy = resolveTargetAnisotropy(maxAnisotropy)
+  }
+
+  getTargetAnisotropy(): number {
+    return this.targetAnisotropy
+  }
+
+  setMaxAnisotropy(maxAnisotropy: number): number {
+    this.targetAnisotropy = resolveTargetAnisotropy(maxAnisotropy)
+    for (const tex of this.resolvedTextures.values()) {
+      tex.generateMipmaps = true
+      tex.minFilter = THREE.LinearMipmapLinearFilter
+      tex.magFilter = THREE.LinearFilter
+      tex.anisotropy = this.targetAnisotropy
+      tex.needsUpdate = true
+    }
+    return this.targetAnisotropy
   }
 
   getOrLoad(rawUrl: string): Promise<THREE.Texture> {
@@ -99,6 +128,11 @@ export class SharedTextureCache {
     const promise = this.loadFn(key)
       .then((tex) => {
         tex.userData.sharedUri = key
+        tex.generateMipmaps = true
+        tex.minFilter = THREE.LinearMipmapLinearFilter
+        tex.magFilter = THREE.LinearFilter
+        tex.anisotropy = this.targetAnisotropy
+        tex.needsUpdate = true
         this.resolvedTextures.set(key, tex)
         return tex
       })
@@ -115,6 +149,17 @@ export class SharedTextureCache {
       uniqueUrls: this.entries.size,
       cacheHits: this.cacheHits,
       cacheMisses: this.cacheMisses
+    }
+  }
+
+  getTexturePoolStats(): TexturePoolStats {
+    return {
+      uniqueUrls: this.entries.size,
+      resolvedCount: this.resolvedTextures.size,
+      cacheHits: this.cacheHits,
+      cacheMisses: this.cacheMisses,
+      targetAnisotropy: this.targetAnisotropy,
+      mipmapsEnforced: true
     }
   }
 
@@ -601,13 +646,6 @@ export type ModelKey =
   | 'tree-tundra-pine'
   | 'tree-riparian-willow'
 
-export interface AssetManifestEntry {
-  url: string
-  wave: 1 | 2
-  category: 'train' | 'interior' | 'prop' | 'station' | 'world' | 'tree'
-  optional?: boolean
-}
-
 export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   locomotive: { url: '/models/train/locomotive.glb', wave: 1, category: 'train' },
@@ -692,7 +730,7 @@ export interface AssetRegistryStats {
   textureCache: SharedTextureCacheStats
 }
 
-export class AssetRegistry {
+export class AssetRegistry implements AssetLayerContract<ModelKey> {
   private readonly templates = new Map<ModelKey, THREE.Group>()
   private readonly upgradedMaterialCache = new Map<string, THREE.MeshStandardNodeMaterial>()
   private readonly inFlight = new Map<ModelKey, Promise<boolean>>()
@@ -706,9 +744,13 @@ export class AssetRegistry {
 
   constructor(
     sharedTextureCache?: SharedTextureCache,
-    options?: { customModelLoadFn?: CustomModelLoadFn }
+    options?: { customModelLoadFn?: CustomModelLoadFn; maxAnisotropy?: number }
   ) {
-    this.sharedTextureCache = sharedTextureCache ?? new SharedTextureCache()
+    this.sharedTextureCache =
+      sharedTextureCache ?? new SharedTextureCache(undefined, options?.maxAnisotropy ?? DEFAULT_ANISOTROPY_CAP)
+    if (typeof options?.maxAnisotropy === 'number') {
+      this.sharedTextureCache.setMaxAnisotropy(options.maxAnisotropy)
+    }
     this.customModelLoadFn = options?.customModelLoadFn
     this.loadingManager.addHandler(
       /\.(webp|png|jpe?g|avif)(\?.*)?$/i,
@@ -718,6 +760,24 @@ export class AssetRegistry {
     this.loader.setMeshoptDecoder(MeshoptDecoder)
   }
 
+  getTargetAnisotropy(): number {
+    return this.sharedTextureCache.getTargetAnisotropy()
+  }
+
+  setRendererMaxAnisotropy(maxAnisotropy: number): number {
+    const resolved = this.sharedTextureCache.setMaxAnisotropy(maxAnisotropy)
+    for (const mat of this.upgradedMaterialCache.values()) {
+      const m = mat as THREE.MeshStandardNodeMaterial
+      applyTextureSamplingDiscipline(m.map, { isColor: true, anisotropy: resolved })
+      applyTextureSamplingDiscipline(m.normalMap, { isColor: false, anisotropy: resolved })
+      applyTextureSamplingDiscipline(m.roughnessMap, { isColor: false, anisotropy: resolved })
+      applyTextureSamplingDiscipline(m.metalnessMap, { isColor: false, anisotropy: resolved })
+      applyTextureSamplingDiscipline(m.aoMap, { isColor: false, anisotropy: resolved })
+      applyTextureSamplingDiscipline(m.emissiveMap, { isColor: true, anisotropy: resolved })
+    }
+    return resolved
+  }
+
   private async ensureMeshoptReady(): Promise<void> {
     if (this.meshoptReady || this.customModelLoadFn) return
     await MeshoptDecoder.ready
@@ -725,15 +785,14 @@ export class AssetRegistry {
     this.meshoptReady = true
   }
 
-  private upgradeMaterialsToNode(root: THREE.Object3D): void {
+  private upgradeMaterialsToNode(root: THREE.Object3D, category?: AssetManifestEntry['category']): void {
+    const baseAniso = this.sharedTextureCache.getTargetAnisotropy()
+    const targetAniso = category === 'tree' ? Math.min(4, baseAniso) : baseAniso
     const configureTexture = (
       tex: THREE.Texture | null | undefined,
       isColor: boolean
     ): THREE.Texture | null => {
-      if (!tex) return null
-      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
-      tex.anisotropy = 4
-      return tex
+      return applyTextureSamplingDiscipline(tex, { isColor, anisotropy: targetAniso })
     }
 
     const upgradedCache = this.upgradedMaterialCache
@@ -798,9 +857,9 @@ export class AssetRegistry {
     })
   }
 
-  private postProcessLoadedModel(root: THREE.Group): void {
+  private postProcessLoadedModel(root: THREE.Group, category?: AssetManifestEntry['category']): void {
     dequantizeLoadedScene(root)
-    this.upgradeMaterialsToNode(root)
+    this.upgradeMaterialsToNode(root, category)
   }
 
   async loadModel(key: ModelKey): Promise<boolean> {
@@ -816,7 +875,7 @@ export class AssetRegistry {
         if (this.customModelLoadFn) {
           const customRoot = await this.customModelLoadFn(key, entry)
           if (customRoot) {
-            this.postProcessLoadedModel(customRoot)
+            this.postProcessLoadedModel(customRoot, entry.category)
             this.templates.set(key, customRoot)
             return true
           }
@@ -826,7 +885,7 @@ export class AssetRegistry {
 
         const gltf = await this.loader.loadAsync(entry.url)
         const root = gltf.scene
-        this.postProcessLoadedModel(root)
+        this.postProcessLoadedModel(root, entry.category)
         this.templates.set(key, root)
         this.failedKeys.delete(key)
         return true
@@ -917,12 +976,25 @@ export class AssetRegistry {
     return this.sharedTextureCache
   }
 
+  getTexturePoolStats(): TexturePoolStats {
+    return this.sharedTextureCache.getTexturePoolStats()
+  }
+
   getStats(): AssetRegistryStats {
     return {
       loadedCount: this.templates.size,
       totalCount: ALL_MODEL_KEYS.length,
       failedKeys: Array.from(this.failedKeys),
       textureCache: this.sharedTextureCache.getStats()
+    }
+  }
+
+  getAssetLayerStats(): AssetLayerStats {
+    return {
+      loadedCount: this.templates.size,
+      totalCount: ALL_MODEL_KEYS.length,
+      failedKeys: Array.from(this.failedKeys),
+      texturePool: this.sharedTextureCache.getTexturePoolStats()
     }
   }
 
