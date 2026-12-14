@@ -102,19 +102,38 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
 })
 
 describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scenery', () => {
-  it('assigns explicit halt / regional / hub tiers across all 12 stations with authentic multi-track yard layouts', () => {
+  it('assigns explicit halt / regional / hub tiers across all 23 stations with authentic multi-track yard layouts', () => {
     const byId = new Map(GLOBAL_STATIONS.map((s) => [s.id, s]))
 
-    // Tier 3 Hubs (Zurich, Edinburgh, NYC, Sapporo, Lanzhou, Istanbul, Vienna)
-    for (const id of ['zurich-alpen', 'edinburgh-waverley', 'new-york-hudson', 'sapporo-kita', 'lanzhou-silkroad', 'istanbul-bosphorus', 'vienna-danube']) {
+    // Tier 3 Hubs
+    for (const id of [
+      'zurich-hb',
+      'wien-hbf',
+      'budapest-keleti',
+      'istanbul-marmaray',
+      'almaty-2',
+      'lanzhou-west',
+      'shanghai-hongqiao',
+      'beijing-south',
+      'harbin-west',
+      'sapporo-station',
+      'vancouver-pacific',
+      'seattle-king-street',
+      'san-francisco-bay',
+      'chicago-union',
+      'new-york-penn',
+      'boston-south',
+      'edinburgh-waverley',
+      'paris-gare-de-lyon'
+    ]) {
       expect(byId.get(id)?.stationTier).toBe('hub')
     }
-    // Tier 2 Regionals (Bergen, Bering Strait, Samarkand)
-    for (const id of ['bergen-fjord', 'bering-skybridge', 'samarkand-steppe']) {
+    // Tier 2 Regionals
+    for (const id of ['tbilisi-central', 'khabarovsk-1', 'anchorage-depot']) {
       expect(byId.get(id)?.stationTier).toBe('regional')
     }
-    // Tier 1 Rural Halts (Banff, Kamchatka)
-    for (const id of ['banff-rockies', 'kamchatka-boreal']) {
+    // Tier 1 Rural Halts
+    for (const id of ['anadyr-boreal', 'truckee-sierra']) {
       expect(byId.get(id)?.stationTier).toBe('halt')
     }
 
@@ -152,29 +171,30 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
     expect(STATION_TIER_SCENERY_RADII.regional.outskirtsM).toBe(2200)
     expect(STATION_TIER_SCENERY_RADII.halt.outskirtsM).toBe(600)
 
-    // Zurich (hub, stop 1): still in urban outskirts at 3.2 km, dense approach at 1.0 km
+    // Zürich HB (hub, stop 1): still in urban outskirts at 3.2 km, dense approach at 1.0 km
     const zurichS = 1 * GLOBAL_STATION_SPACING_M
     expect(sampleSettlementDensity(zurichS - 1000).zone).toBe('approach')
     expect(sampleSettlementDensity(zurichS - 3200).zone).toBe('outskirts')
     expect(sampleSettlementDensity(zurichS - 5000).zone).toBe('wilderness')
 
-    // Bergen (regional, stop 2): town outskirts at 1.6 km, wilderness at 3.0 km
-    const bergenS = 2 * GLOBAL_STATION_SPACING_M
-    expect(sampleSettlementDensity(bergenS - 800).zone).toBe('approach')
-    expect(sampleSettlementDensity(bergenS - 1600).zone).toBe('outskirts')
-    expect(sampleSettlementDensity(bergenS - 3000).zone).toBe('wilderness')
+    // Tbilisi Central (regional, stop 5): town outskirts at 1.6 km, wilderness at 3.0 km
+    const tbilisiS = 5 * GLOBAL_STATION_SPACING_M
+    expect(sampleGlobalLocation(tbilisiS).stationTier).toBe('regional')
+    expect(sampleSettlementDensity(tbilisiS - 800).zone).toBe('approach')
+    expect(sampleSettlementDensity(tbilisiS - 1600).zone).toBe('outskirts')
+    expect(sampleSettlementDensity(tbilisiS - 3000).zone).toBe('wilderness')
 
-    // Banff (halt, stop 5): wilderness already at 800 m (ZERO city sprawl!)
-    const banffS = 5 * GLOBAL_STATION_SPACING_M
-    expect(sampleGlobalLocation(banffS).stationTier).toBe('halt')
-    expect(sampleSettlementDensity(banffS - 800).zone).toBe('wilderness')
-    expect(sampleSettlementDensity(banffS - 800).density).toBe(0)
+    // Truckee Sierra Halt (halt, stop 18): wilderness already at 800 m (ZERO city sprawl!)
+    const truckeeS = 18 * GLOBAL_STATION_SPACING_M
+    expect(sampleGlobalLocation(truckeeS).stationTier).toBe('halt')
+    expect(sampleSettlementDensity(truckeeS - 800).zone).toBe('wilderness')
+    expect(sampleSettlementDensity(truckeeS - 800).density).toBe(0)
   })
 
-  it('builds and cleanly disposes all 3 station tiers (Zurich hub, Bergen regional, Banff halt, Sapporo hub) with zero errors', () => {
+  it('builds and cleanly disposes all 8 regional station styles (Zürich, Shanghai, Sapporo, Boston, Edinburgh, Paris, Tbilisi, Anadyr) with zero errors', () => {
     const spline = new WorldSpline()
     const sm = new StationManager(spline, null)
-    for (const stationIdx of [1, 2, 3, 5, 8]) {
+    for (const stationIdx of [1, 5, 8, 12, 13, 21, 22, 23]) {
       const stopS = stationIdx * GLOBAL_STATION_SPACING_M
       sm.rebuildAround(stopS)
       sm.update(stopS, 2.0, 0.85, 'dwelling', stationIdx, 0.1, 0.4, 10.5)

@@ -84,43 +84,43 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
       phase: 'departing',
       hold: false,
       dwellRemainingSec: 0,
-      nextStationName: 'Bergen Fjordterminal',
+      nextStationName: 'Wien Hauptbahnhof',
       nextStationDistanceM: 34950,
-      currentStationName: 'Zurich Alpenbahnhof'
+      currentStationName: 'Zürich HB'
     })
-    expect(dep.primary).toBe('DEPARTING Zurich Alpenbahnhof')
-    expect(dep.detail).toContain('Bergen Fjordterminal')
+    expect(dep.primary).toBe('DEPARTING Zürich HB')
+    expect(dep.detail).toContain('Wien Hauptbahnhof')
 
     const dwellingHighlight = resolveAtlasHighlightedStation({
       stationPhase: 'dwelling',
-      currentStationName: 'Zurich Alpenbahnhof',
-      nextStationName: 'Bergen Fjordterminal',
+      currentStationName: 'Zürich HB',
+      nextStationName: 'Wien Hauptbahnhof',
       currentLegIndex: 1
     })
-    expect(dwellingHighlight.name).toBe('Zurich Alpenbahnhof')
+    expect(dwellingHighlight.name).toBe('Zürich HB')
     expect(dwellingHighlight.index).toBe(0)
 
     const cruisingHighlight = resolveAtlasHighlightedStation({
       stationPhase: 'cruising',
       currentStationName: null,
-      nextStationName: 'Bergen Fjordterminal',
+      nextStationName: 'Wien Hauptbahnhof',
       currentLegIndex: 1
     })
-    expect(cruisingHighlight.name).toBe('Bergen Fjordterminal')
+    expect(cruisingHighlight.name).toBe('Wien Hauptbahnhof')
     expect(cruisingHighlight.index).toBe(1)
   })
 
-  it('interpolates real authored station timezoneOffsetHours (Bergen UTC+1, NYC UTC-5, Sapporo UTC+9)', () => {
-    // Station 1 Zurich = 1 * spacing -> UTC+1
+  it('interpolates real authored station timezoneOffsetHours (Zürich UTC+1, Shanghai UTC+8, Sapporo UTC+9, NYC UTC-5, Edinburgh UTC+0)', () => {
+    // Station 1 Zürich HB = 1 * spacing -> UTC+1
     expect(sampleGlobalLocation(1 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(1)
-    // Station 2 Bergen = 2 * spacing -> UTC+1 (NOT UTC+0 from lon/15!)
-    expect(sampleGlobalLocation(2 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(1)
-    // Station 3 Edinburgh = 3 * spacing -> UTC+0
-    expect(sampleGlobalLocation(3 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(0)
-    // Station 4 New York = 4 * spacing -> UTC-5
-    expect(sampleGlobalLocation(4 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(-5)
-    // Station 8 Sapporo = 8 * spacing -> UTC+9
-    expect(sampleGlobalLocation(8 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(9)
+    // Station 8 Shanghai Hongqiao = 8 * spacing -> UTC+8
+    expect(sampleGlobalLocation(8 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(8)
+    // Station 12 Sapporo Station = 12 * spacing -> UTC+9
+    expect(sampleGlobalLocation(12 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(9)
+    // Station 20 New York Penn = 20 * spacing -> UTC-5
+    expect(sampleGlobalLocation(20 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(-5)
+    // Station 22 Edinburgh Waverley = 22 * spacing -> UTC+0
+    expect(sampleGlobalLocation(22 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(0)
   })
 
   it('keeps level-crossing gates lowered across the full 301m 16-car consist clearance interval', () => {

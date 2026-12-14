@@ -1,4 +1,5 @@
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
+import type { TunnelStyle } from '../world/GlobalRailNetwork'
 import {
   DEFAULT_RADIO_CHANNEL,
   RADIO_CHANNELS,
@@ -38,6 +39,8 @@ export interface TrainAudioMotion {
   cameraMode: CameraMode
   /** Smooth [0..1] tunnel enclosure factor for resonant tunnel acoustics */
   tunnelFactor?: number
+  /** Active tunnel acoustic architecture (`'mountain'` granite vault vs `'subsea'` pressurized precast bore) */
+  tunnelStyle?: TunnelStyle | null
   stoveLit?: boolean
   /** Current station phase for Giruno/Stadler traction & regen brake phrasing */
   stationPhase?: StationPhase
@@ -96,7 +99,9 @@ export interface TrainSoundMix {
   hvacGain: number
   /** Enclosed tunnel cavity resonance gain */
   tunnelCavityGain: number
-  /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `436 Hz` tunnel, `14.5 kHz` exterior) */
+  /** Enclosed tunnel cavity resonance center frequency (Hz): deeper ~84 Hz in pressurized subsea bores vs ~112 Hz in mountain tunnels */
+  tunnelCavityHz: number
+  /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `436 Hz` mountain tunnel, `370 Hz` subsea tunnel, `14.5 kHz` exterior) */
   cabinCutoffHz: number
   exteriorCutoffHz: number
   /** Low-pass cutoff for cabin focus music, HVAC & foley (`12 kHz` crisp interior, `650 Hz` muffled exterior) */
@@ -212,6 +217,7 @@ function createEmptyMix(): TrainSoundMix {
     rainPatterGain: 0,
     hvacGain: 0,
     tunnelCavityGain: 0,
+    tunnelCavityHz: 112,
     cabinCutoffHz: 840,
     exteriorCutoffHz: 840,
     interiorPresenceCutoffHz: 12000,
@@ -230,14 +236,16 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const phase = motion.stationPhase
 
   const tunnel = clamp(motion.tunnelFactor ?? 0)
+  const isSubseaTunnel = motion.tunnelStyle === 'subsea'
   const viaduct = clamp(motion.viaductFactor ?? 0)
   const snowShed = clamp(motion.snowShedFactor ?? 0)
   const enclosedFactor = clamp(Math.max(tunnel, snowShed * 0.52))
   const isInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
 
-  // Preserve exact pressurized-cabin vs tunnel vs exterior acoustic filter contract
+  // Preserve exact pressurized-cabin vs mountain tunnel vs pressurized subsea bore acoustic filter contract
   const baseCutoff = isInterior ? 840 : 14500
-  const exteriorCutoffHz = baseCutoff * (1 - tunnel * 0.48)
+  const tunnelCutoffAtten = isSubseaTunnel ? 0.56 : 0.48
+  const exteriorCutoffHz = baseCutoff * (1 - tunnel * tunnelCutoffAtten)
   const interiorPresenceCutoffHz = isInterior ? 12000 : 650
   const interiorPresenceGain = isInterior ? 1.0 : 0.3162 // -10 dB muffled exterior bleed
 
@@ -334,6 +342,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const railQ = isInterior ? 1.25 + bridgeOrStationJointAccent * 0.65 : 2.15 + bridgeOrStationJointAccent * 0.8
 
   // --- Weather, Exposed-Bridge Crosswind & Panoramic Rain Glazing Presence ---
+  const windTunnelAtten = isSubseaTunnel ? 0.90 : 0.72
   const weatherWindBase =
     (motion.weather === 'rain'
       ? 0.135
@@ -341,11 +350,14 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
         ? 0.088
         : motion.weather === 'mist'
           ? 0.056
-          : 0.036) * (1 - tunnel * 0.72)
+          : 0.036) * (1 - tunnel * windTunnelAtten)
   const coastAeroBreath = motion.isCoasting ? clamp(dragDecel * 0.15, 0, 0.038) : 0
   const bridgeCrosswind = viaduct * (1 - tunnel * 0.8) * (0.045 + speed200 * 0.085)
-  const windGain = weatherWindBase + Math.pow(speed200, 1.18) * 0.088 + bridgeCrosswind + coastAeroBreath
-  const windCutoffHz = (isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360
+  const speedWindScale = isSubseaTunnel ? 1 - tunnel * 0.34 : 1.0
+  const windGain =
+    weatherWindBase + Math.pow(speed200, 1.18) * 0.088 * speedWindScale + bridgeCrosswind + coastAeroBreath
+  const windCutoffHz =
+    ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
   // Subtle panoramic-glass raindrop patter when raining outside tunnels
   const rainPatterGain =
@@ -356,8 +368,10 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   // Pressurized-cabin HVAC airflow bed: cozy, subtle, gently present inside window/cabin even at 0 km/h.
   const hvacGain = isInterior ? 0.032 + speed200 * 0.012 : 0
 
-  // Enclosed mountain tunnel & snow-shed cavity resonance bed (~112 Hz low-mid pressure body).
-  const tunnelCavityGain = enclosedFactor * (0.042 + speed200 * 0.22) * (isInterior ? 0.88 : 1.0)
+  // Enclosed mountain tunnel (~112 Hz) vs deeper pressurized subsea bored tunnel (~84 Hz) pressure cavity resonance
+  const subseaResBoost = isSubseaTunnel ? 1 + tunnel * 0.22 : 1.0
+  const tunnelCavityGain = enclosedFactor * (0.042 + speed200 * 0.22) * (isInterior ? 0.88 : 1.0) * subseaResBoost
+  const tunnelCavityHz = isSubseaTunnel ? 112 - tunnel * 28 : 112
 
   out.rollingGain = railBodyGain
   out.railBodyGain = railBodyGain
@@ -385,6 +399,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.rainPatterGain = rainPatterGain
   out.hvacGain = hvacGain
   out.tunnelCavityGain = tunnelCavityGain
+  out.tunnelCavityHz = tunnelCavityHz
   out.cabinCutoffHz = exteriorCutoffHz
   out.exteriorCutoffHz = exteriorCutoffHz
   out.interiorPresenceCutoffHz = interiorPresenceCutoffHz
@@ -509,6 +524,7 @@ export class Soundscape {
   private windGain: GainNode | null = null
   private rainPatterGain: GainNode | null = null
   private hvacGain: GainNode | null = null
+  private tunnelResBp: BiquadFilterNode | null = null
   private tunnelCavityGain: GainNode | null = null
 
   private tractionOsc: OscillatorNode | null = null
@@ -1191,11 +1207,12 @@ export class Soundscape {
     rainLp.type = 'lowpass'
     rainLp.frequency.value = 4600
 
-    // 4. Enclosed mountain tunnel cavity resonance (~112 Hz low-mid pressure body)
+    // 4. Enclosed mountain (~112 Hz) vs pressurized subsea (~84 Hz) tunnel cavity resonance
     const tunnelResBp = ctx.createBiquadFilter()
     tunnelResBp.type = 'bandpass'
     tunnelResBp.frequency.value = 112
     tunnelResBp.Q.value = 2.35
+    this.tunnelResBp = tunnelResBp
 
     noise.connect(rollingHp).connect(rollingLp).connect(rollingGain)
     noise.connect(railSingBp).connect(railSingGain)
@@ -1380,6 +1397,7 @@ export class Soundscape {
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.32)
     this.rainPatterGain?.gain.setTargetAtTime(mix.rainPatterGain, now, 0.3)
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
+    this.tunnelResBp?.frequency.setTargetAtTime(mix.tunnelCavityHz, now, 0.24)
     this.tunnelCavityGain?.gain.setTargetAtTime(mix.tunnelCavityGain, now, 0.22)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)

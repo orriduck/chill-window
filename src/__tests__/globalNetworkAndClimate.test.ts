@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
@@ -8,6 +9,7 @@ import {
   interpolateLongitude,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
+import { computeTrainSoundMix } from '../audio/Soundscape'
 import {
   LANDFORM_IDS,
   formatActiveLandformLabel,
@@ -22,22 +24,68 @@ import {
 } from '../atmosphere/GlobalClimateClock'
 import { computeSolarFactors } from '../atmosphere/atmosphereOptics'
 
-describe('GlobalRailNetwork 12-station planetary loop', () => {
-  it('defines 12 continuous global stations with alternating platform sides and closes cleanly over 864 km (72 km/leg)', () => {
-    expect(GLOBAL_STATIONS).toHaveLength(12)
-    expect(GLOBAL_STATION_COUNT).toBe(12)
+describe('GlobalRailNetwork 23-station real-world OSM planetary loop', () => {
+  it('defines 23 continuous global stations with Zürich HB at index 0, closes cleanly over 1,656 km (37,343 km real-world), and tags all 6 subsea tunnels + 2 uninhabited wilderness corridors', () => {
+    expect(GLOBAL_STATIONS).toHaveLength(23)
+    expect(GLOBAL_STATION_COUNT).toBe(23)
     expect(GLOBAL_STATION_SPACING_M).toBe(72000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(864000)
-    expect(getStationPlatformSide(1)).toBe(1) // Zurich Station 1 faces default +X Window Armchair!
-    expect(getStationPlatformSide(2)).toBe(-1) // Bergen Station 2 alternates cleanly to -X!
+    expect(GLOBAL_LOOP_LENGTH_M).toBe(1656000)
+    expect(GLOBAL_STATIONS.reduce((sum, st) => sum + st.realDistanceKm, 0)).toBe(GLOBAL_REAL_CIRCUIT_KM)
+
+    // Cold-boot station MUST remain Zürich HB at index 0 with +1 platform side
+    expect(GLOBAL_STATIONS[0].id).toBe('zurich-hb')
+    expect(GLOBAL_STATIONS[0].name).toBe('Zürich HB')
+    expect(GLOBAL_STATIONS[0].stationStyle).toBe('swiss-gleishalle')
+    expect(getStationPlatformSide(1)).toBe(1) // Zürich HB faces default +X Window Armchair!
+    expect(getStationPlatformSide(2)).toBe(-1) // Wien Hbf alternates cleanly to -X!
     expect(getStationPlatformSide(3)).toBe(1)
 
-    const bering = GLOBAL_STATIONS[5]
-    expect(bering.stationStyle).toBe('arctic-modern')
-    expect(bering.bridgeVariant).toBe('cable-stayed')
-    expect(bering.latDeg).toBeCloseTo(65.7, 1)
+    // All 6 subsea tunnel legs tagged tunnelStyle === 'subsea'
+    const subseaLegs = GLOBAL_STATIONS.filter((st) => st.tunnelStyle === 'subsea')
+    expect(subseaLegs.map((st) => st.id)).toEqual([
+      'tbilisi-central', // Leg 4: Bosphorus Subsea Tunnel (Marmaray)
+      'almaty-2', // Leg 5: Subsea Tunnel #1 (Caspian Sea)
+      'sapporo-station', // Leg 11: Subsea Tunnel #2 (Tartary & Soya Straits)
+      'anchorage-depot', // Leg 13: Subsea Tunnel #3 (Bering Strait)
+      'edinburgh-waverley', // Leg 21: Subsea Tunnel #4 (North Atlantic)
+      'paris-gare-de-lyon' // Leg 22: Eurostar Channel Tunnel
+    ])
+    for (const st of subseaLegs) {
+      expect(st.tunnelRangeInLeg).not.toBeNull()
+      expect(st.isMegaBridgeLeg).toBe(false)
+    }
 
-    // Loop closure: s = 0 and s = 420000 resolve to the exact same planetary coordinates!
+    // Bering Strait (Leg 13: Anadyr -> Anchorage) sits above 61°N with full Arctic aurora and subsea tunnel
+    const beringLeg = GLOBAL_STATIONS[13]
+    expect(beringLeg.id).toBe('anchorage-depot')
+    expect(beringLeg.legKind).toBe('subsea-tunnel')
+    expect(beringLeg.tunnelStyle).toBe('subsea')
+    const [bT0, bT1] = beringLeg.tunnelRangeInLeg!
+    const beringMidLoc = sampleGlobalLocation(13 * GLOBAL_STATION_SPACING_M + (bT0 + bT1) * 0.5)
+    expect(beringMidLoc.lat).toBeGreaterThanOrEqual(61.0)
+    expect(beringMidLoc.isTunnelZone).toBe(true)
+    expect(beringMidLoc.tunnelStyle).toBe('subsea')
+    expect(beringMidLoc.corridorClimate.auroraFactor).toBeGreaterThanOrEqual(0.85)
+
+    // Bilingual / regional station-style mapping across key global hubs & halts
+    const byId = new Map(GLOBAL_STATIONS.map((st) => [st.id, st]))
+    expect(byId.get('shanghai-hongqiao')?.stationStyle).toBe('cn-hsr-canopy')
+    expect(byId.get('shanghai-hongqiao')?.localName).toBe('上海虹桥站')
+    expect(byId.get('shanghai-hongqiao')?.signTitle).toContain('上海虹桥')
+    expect(byId.get('beijing-south')?.stationStyle).toBe('cn-hsr-canopy')
+    expect(byId.get('beijing-south')?.localName).toBe('北京南站')
+    expect(byId.get('lanzhou-west')?.stationStyle).toBe('cn-hsr-canopy')
+    expect(byId.get('harbin-west')?.stationStyle).toBe('cn-hsr-canopy')
+    expect(byId.get('sapporo-station')?.stationStyle).toBe('jp-concourse')
+    expect(byId.get('sapporo-station')?.localName).toBe('札幌駅')
+    expect(byId.get('paris-gare-de-lyon')?.stationStyle).toBe('paris-vault')
+    expect(byId.get('edinburgh-waverley')?.stationStyle).toBe('victorian-iron')
+    expect(byId.get('boston-south')?.stationStyle).toBe('na-brick-hub')
+    expect(byId.get('seattle-king-street')?.stationStyle).toBe('na-brick-hub')
+    expect(byId.get('anadyr-boreal')?.stationStyle).toBe('alpine-halt')
+    expect(byId.get('truckee-sierra')?.stationStyle).toBe('alpine-halt')
+
+    // Loop closure: s = 0 and s = 1,656,000 resolve to the exact same planetary coordinates!
     const locStart = sampleGlobalLocation(0)
     const locEnd = sampleGlobalLocation(GLOBAL_LOOP_LENGTH_M)
     expect(locStart.lat).toBeCloseTo(locEnd.lat, 5)
@@ -45,14 +93,58 @@ describe('GlobalRailNetwork 12-station planetary loop', () => {
     expect(locStart.timezoneOffsetHours).toBe(locEnd.timezoneOffsetHours)
   })
 
-  it('interpolates longitude continuously across the 180° antimeridian (Bering -168.5° -> Kamchatka +158.0°)', () => {
-    const midLon = interpolateLongitude(-168.5, 158.0, 0.5)
-    // Shortest arc crosses 180° westward: -168.5 - 16.75 = -185.25 -> +174.75°E
-    expect(midLon).toBeCloseTo(174.75, 2)
+  it('enforces settlementDensity === 0 across both uninhabited wilderness corridors (Leg 12 Kolyma/Chukotka & Leg 14 Yukon–BC Rockies)', () => {
+    const leg12 = GLOBAL_STATIONS[12] // Sapporo -> Anadyr
+    const leg14 = GLOBAL_STATIONS[14] // Anchorage -> Vancouver
+    expect(leg12.legKind).toBe('wilderness-overland')
+    expect(leg14.legKind).toBe('wilderness-overland')
+    expect(leg12.levelCrossingLocalS).toBeNull()
+    expect(leg14.levelCrossingLocalS).toBeNull()
 
-    // Check continuity across the entire 420 km loop (no step jump > 1.5° per 500m!)
+    for (const legIdx of [12, 14]) {
+      const legStart = legIdx * GLOBAL_STATION_SPACING_M
+      for (let localS = 2000; localS <= GLOBAL_STATION_SPACING_M - 2000; localS += 2000) {
+        const settle = sampleSettlementDensity(legStart + localS)
+        expect(settle.isWildernessCorridor).toBe(true)
+        expect(settle.density).toBe(0)
+        expect(settle.zone).toBe('wilderness')
+      }
+    }
+  })
+
+  it('differentiates pressurized subsea tunnel acoustics from mountain tunnels in Soundscape', () => {
+    const mountainMix = computeTrainSoundMix({
+      speedRatio: 0.85,
+      speedKmh: 165,
+      acceleration: 0,
+      weather: 'rain',
+      cameraMode: 'window',
+      tunnelFactor: 1.0,
+      tunnelStyle: 'mountain'
+    })
+    const subseaMix = computeTrainSoundMix({
+      speedRatio: 0.85,
+      speedKmh: 165,
+      acceleration: 0,
+      weather: 'rain',
+      cameraMode: 'window',
+      tunnelFactor: 1.0,
+      tunnelStyle: 'subsea'
+    })
+    expect(subseaMix.exteriorCutoffHz).toBeLessThan(mountainMix.exteriorCutoffHz)
+    expect(subseaMix.windGain).toBeLessThan(mountainMix.windGain)
+    expect(subseaMix.tunnelCavityHz).toBeLessThan(mountainMix.tunnelCavityHz)
+    expect(subseaMix.tunnelCavityGain).toBeGreaterThan(mountainMix.tunnelCavityGain)
+  })
+
+  it('interpolates longitude continuously across the 180° antimeridian (Anadyr +177.50°E -> Anchorage -149.89°W)', () => {
+    const midLon = interpolateLongitude(177.5, -149.89, 0.5)
+    // Shortest eastbound arc crosses 180°: +177.5 + 16.305 = +193.805 -> -166.195°W
+    expect(midLon).toBeCloseTo(-166.195, 2)
+
+    // Check continuity across the entire 1,656 km loop (no step jump > 1.5° per 1000m!)
     let prev = sampleGlobalLocation(0)
-    for (let s = 500; s <= GLOBAL_LOOP_LENGTH_M; s += 500) {
+    for (let s = 1000; s <= GLOBAL_LOOP_LENGTH_M; s += 1000) {
       const cur = sampleGlobalLocation(s)
       const dLat = Math.abs(cur.lat - prev.lat)
       const rawDLon = Math.abs(cur.lon - prev.lon)
@@ -143,8 +235,8 @@ describe('GlobalClimateClock planetary solar time, latitude arc & Markov weather
     let snap = clock.step(0, alpineLoc)
     expect(snap.snowCover).toBeGreaterThan(0.7)
 
-    // Enter warm dry Samarkand steppe (leg 9 -> s = 9*3000 + 1500)
-    const steppeLoc = sampleGlobalLocation(9 * GLOBAL_STATION_SPACING_M + 1500)
+    // Enter warm dry Almaty steppe (leg 5 -> s = 5*72000 + 15000)
+    const steppeLoc = sampleGlobalLocation(5 * GLOBAL_STATION_SPACING_M + 15000)
 
     // Advance 90 seconds in small steps -> snow should smoothly transition to warm clear/dry steppe!
     let prevMixClear = snap.weatherMix.clear

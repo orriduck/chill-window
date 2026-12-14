@@ -74,7 +74,7 @@ function createFakeCanvas(): {
 describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 25-Min Leg Timing', () => {
   it('accelerates smoothly to 180–200 km/h, exhibits genuine coasting drag bleed + re-power cycles, and preserves ~25 min leg ETA', () => {
     expect(GLOBAL_STATION_SPACING_M).toBe(72000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(864000)
+    expect(GLOBAL_LOOP_LENGTH_M).toBe(1656000)
     expect(DEFAULT_CRUISE_KMH).toBeGreaterThanOrEqual(185)
     expect(DEFAULT_CRUISE_KMH).toBeLessThanOrEqual(200)
 

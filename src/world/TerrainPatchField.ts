@@ -40,6 +40,7 @@ export interface SettlementSample {
   stationTier: StationTier
   distanceToStationM: number
   nearestStation: GlobalStationSpec
+  isWildernessCorridor: boolean
 }
 
 export interface StationTierSceneryRadii {
@@ -263,7 +264,17 @@ export function sampleSettlementDensity(s: number): SettlementSample {
   const loc = sampleGlobalLocation(s)
   const d = loc.distToNearestStation
   const tier = loc.stationTier
-  const radii = STATION_TIER_SCENERY_RADII[tier]
+  const isWildernessCorridor = loc.legKind === 'wilderness-overland'
+  const baseRadii = STATION_TIER_SCENERY_RADII[tier]
+  // On uninhabited fictional overland wilderness corridors (Kolyma/Chukotka & Yukon–BC Rockies),
+  // enforce strictly settlementDensity = 0 across the entire corridor away from the immediate station yard!
+  const radii = isWildernessCorridor
+    ? {
+        coreM: Math.min(baseRadii.coreM, tier === 'halt' ? 220 : 320),
+        approachM: Math.min(baseRadii.approachM, tier === 'halt' ? 320 : 800),
+        outskirtsM: Math.min(baseRadii.outskirtsM, tier === 'halt' ? 420 : 1200)
+      }
+    : baseRadii
 
   if (d > radii.outskirtsM) {
     return {
@@ -272,7 +283,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
       scale: loc.settlementScale,
       stationTier: tier,
       distanceToStationM: d,
-      nearestStation: loc.nearestStation
+      nearestStation: loc.nearestStation,
+      isWildernessCorridor
     }
   }
   if (d > radii.approachM) {
@@ -284,7 +296,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
       scale: loc.settlementScale,
       stationTier: tier,
       distanceToStationM: d,
-      nearestStation: loc.nearestStation
+      nearestStation: loc.nearestStation,
+      isWildernessCorridor
     }
   }
   if (d > radii.coreM) {
@@ -297,7 +310,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
       scale: loc.settlementScale,
       stationTier: tier,
       distanceToStationM: d,
-      nearestStation: loc.nearestStation
+      nearestStation: loc.nearestStation,
+      isWildernessCorridor
     }
   }
   return {
@@ -306,7 +320,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
     scale: loc.settlementScale,
     stationTier: tier,
     distanceToStationM: d,
-    nearestStation: loc.nearestStation
+    nearestStation: loc.nearestStation,
+    isWildernessCorridor
   }
 }
 

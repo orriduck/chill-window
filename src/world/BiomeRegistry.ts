@@ -10,11 +10,13 @@ import {
   sampleGlobalLocation,
   type BridgeVariant,
   type GlobalStationSpec,
+  type LegKind,
   type SettlementScale,
   type StationStyle,
-  type StationTier
+  type StationTier,
+  type TunnelStyle
 } from './GlobalRailNetwork'
-export type { BiomeId, BridgeVariant, StationTier }
+export type { BiomeId, BridgeVariant, LegKind, StationTier, TunnelStyle }
 
 export const STATION_SPACING_M = GLOBAL_STATION_SPACING_M
 export const BIOME_TRANSITION_M = CORRIDOR_TRANSITION_M
@@ -38,8 +40,10 @@ export interface BiomeSpec {
   bridgeVariant: BridgeVariant
   viaductRangeInSegment: [number, number]
   tunnelRangeInSegment: [number, number] | null
+  tunnelStyle: TunnelStyle | null
   snowShedRangeInSegment: [number, number] | null
   levelCrossingLocalS: number | null
+  legKind: LegKind
   treeSpecies: readonly [TreeSpeciesId, number][]
   treeDensity: number
   stationHouseColorHex: string
@@ -52,7 +56,12 @@ function stationToLegacyBiomeId(st: GlobalStationSpec): BiomeId {
   if (st.climate.auroraFactor >= 0.8) return 'aurora-tundra'
   if (st.landformAffinity.coast >= 0.28) return 'fjord-coast'
   if (st.climate.autumnWeight >= 0.45) return 'autumn-valley'
-  if (st.stationStyle === 'east-asian-modern' || st.stationStyle === 'european-grand') {
+  if (
+    st.stationStyle === 'cn-hsr-canopy' ||
+    st.stationStyle === 'jp-concourse' ||
+    st.stationStyle === 'paris-vault' ||
+    st.stationStyle === 'na-brick-hub'
+  ) {
     return 'lantern-towns'
   }
   return 'nordic-alpine'
@@ -84,8 +93,10 @@ function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
     bridgeVariant: st.bridgeVariant,
     viaductRangeInSegment: st.viaductRangeInLeg,
     tunnelRangeInSegment: st.tunnelRangeInLeg,
+    tunnelStyle: st.tunnelStyle,
     snowShedRangeInSegment: st.snowShedRangeInLeg,
     levelCrossingLocalS: st.levelCrossingLocalS,
+    legKind: st.legKind,
     treeSpecies: st.treeSpecies,
     treeDensity: st.treeDensity,
     stationHouseColorHex: st.houseColorHex,
@@ -143,6 +154,12 @@ export interface StationDescriptor {
   stationId: string
   stopS: number
   name: string
+  localName: string
+  signTitle: string
+  country: string
+  operator: string
+  trunkName: string
+  continentBand: string
   subtitle: string
   biomeId: BiomeId
   biomeName: string
@@ -168,6 +185,12 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
     stationId: st.id,
     stopS: safeIdx * GLOBAL_STATION_SPACING_M,
     name: st.name,
+    localName: st.localName,
+    signTitle: st.signTitle,
+    country: st.country,
+    operator: st.operator,
+    trunkName: st.trunkName,
+    continentBand: st.continentBand,
     subtitle: spec.stationSubtitle,
     biomeId: spec.id,
     biomeName: st.regionName,
