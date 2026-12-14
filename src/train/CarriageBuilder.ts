@@ -96,7 +96,8 @@ function addSeatClickTrigger(
   parent: THREE.Object3D,
   seatIndex: number,
   size: [number, number, number],
-  pos: [number, number, number]
+  pos: [number, number, number],
+  label?: string
 ): void {
   const hitMat = new THREE.MeshBasicNodeMaterial({ visible: false })
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), hitMat)
@@ -105,7 +106,21 @@ function addSeatClickTrigger(
   mesh.castShadow = false
   mesh.receiveShadow = false
   mesh.userData.interactiveSeatIndex = seatIndex
+  if (label) mesh.userData.interactiveLabel = label
   parent.add(mesh)
+}
+
+function tagInteractiveSubtree(
+  root: THREE.Object3D,
+  kind: 'lamp' | 'stove' | 'curtain' | 'tea',
+  label: string
+): void {
+  root.userData.interactiveKind = kind
+  root.userData.interactiveLabel = label
+  root.traverse((o) => {
+    o.userData.interactiveKind = kind
+    o.userData.interactiveLabel = label
+  })
 }
 
 function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
@@ -276,12 +291,28 @@ function mountSculptedCurtains(
     })
   }
   mergeStaticMeshesByMaterial(wallBlindsPivot)
-  wallBlindsPivot.traverse((o) => {
-    o.userData.interactiveKind = 'curtain'
-  })
+  tagInteractiveSubtree(wallBlindsPivot, 'curtain', 'Window Shade')
   wallBlindsPivot.scale.set(1, openScaleY, 1)
   disableSubtreeShadowCasting(wallBlindsPivot)
   wallNode.add(wallBlindsPivot)
+
+  // Physical top roller sunshade cassette & pull-rail at every window bay (remains full-size & effortlessly clickable when open!)
+  const cassetteMat = createCutawayStandardMaterial(
+    { color: '#c8d0d8', roughness: 0.34, metalness: 0.72 },
+    uOp
+  )
+  const cassetteGroup = new THREE.Group()
+  cassetteGroup.name = `SbbShadeCassettes_${sideSign > 0 ? 'L' : 'R'}`
+  for (const cz of bayCenters) {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.064, 1.62), cassetteMat)
+    housing.position.set(rodX, rodY + 0.012, cz)
+    cassetteGroup.add(housing)
+  }
+  mergeStaticMeshesByMaterial(cassetteGroup)
+  tagInteractiveSubtree(cassetteGroup, 'curtain', 'Window Shade')
+  disableSubtreeShadowCasting(cassetteGroup)
+  wallNode.add(cassetteGroup)
+
   curtainPanels.push({
     mesh: wallBlindsPivot,
     openX: 0,
@@ -365,6 +396,14 @@ function mountCoachShellFromGlb(
 } {
   if (!assets || !assets.hasModel(modelKey)) {
     const fb = buildFallbackCoachShell(palette, cutawayUniforms)
+    if (!options?.skipCurtains) {
+      if (fb.cutawayNodes.wallLeft) {
+        mountSculptedCurtains(null, palette, fb.cutawayNodes.wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
+      }
+      if (fb.cutawayNodes.wallRight) {
+        mountSculptedCurtains(null, palette, fb.cutawayNodes.wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
+      }
+    }
     return { ...fb, usingBlender: false }
   }
 
@@ -786,9 +825,7 @@ export function buildPanoramaLoungeCar(
       teaGroup.position.set(0.96, 0.742, -0.16)
       consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(teaGroup)
-      teaGroup.traverse((o) => {
-        o.userData.interactiveKind = 'tea'
-      })
+      tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
 
       const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.34), palette.steamMat)
       steam.position.set(-0.06, 0.26, -0.06)
@@ -798,13 +835,52 @@ export function buildPanoramaLoungeCar(
     }
   }
 
+  // Diegetic physical 3D Cabin Lights fixtures in Car 02:
+  // 1. Overhead frosted luggage-rack reading-lamp coves along BOTH flanks (`x = ±1.14, y = 1.79` above floor)
+  // 2. Swiss brushed-aluminum wall light-switch panels flush on the matte-white window piers (`z = -3.3, -1.1, +1.1, +3.3`)
+  for (const side of [-1, 1] as const) {
+    for (const bz of WINDOW_BAY_CENTERS) {
+      const rackLampHousing = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.036, 1.46), palette.brass)
+      rackLampHousing.position.set(side * 1.14, 1.79, bz)
+      const rackLampDiffuser = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.022, 1.36), palette.lampFilament)
+      rackLampDiffuser.position.set(side * 1.14, 1.772, bz)
+      lampsGroup.add(rackLampHousing, rackLampDiffuser)
+    }
+    for (const pz of [-3.3, -1.1, 1.1, 3.3]) {
+      const swPlate = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.118, 0.096), palette.brass)
+      swPlate.position.set(side * 1.345, 1.10, pz)
+      const swRocker = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.044, 0.044), palette.swissWhite)
+      swRocker.position.set(side * 1.338, 1.105, pz)
+      const swLed = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.012, 0.046), palette.lampFilament)
+      swLed.position.set(side * 1.336, 1.142, pz)
+      lampsGroup.add(swPlate, swRocker, swLed)
+    }
+  }
+  mergeStaticMeshesByMaterial(lampsGroup)
+  tagInteractiveSubtree(lampsGroup, 'lamp', 'Cabin Lights')
+
+  // Diegetic physical 3D Ambient Cove Dimmer consoles flush on the white window piers directly below the light switches
+  const ambientGroup = new THREE.Group()
+  ambientGroup.name = 'LoungeAmbientCovePanels'
+  for (const side of [-1, 1] as const) {
+    for (const pz of [-3.3, -1.1, 1.1, 3.3]) {
+      const dimPlate = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.094, 0.104), palette.matteSlate)
+      dimPlate.position.set(side * 1.345, 0.93, pz)
+      const dimBar = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.018, 0.068), palette.coveLedWarm)
+      dimBar.position.set(side * 1.336, 0.938, pz)
+      ambientGroup.add(dimPlate, dimBar)
+    }
+  }
+  mergeStaticMeshesByMaterial(ambientGroup)
+  tagInteractiveSubtree(ambientGroup, 'stove', 'Ambient Cove')
+  interior.add(ambientGroup)
+
   // Live Ceiling-Mounted SBB Blue/White PID Route Display (`03` & `05`, hanging cleanly over the 2+1 aisle!)
   const pidDisplay = new SbbPidDisplay(palette.bodySlateDark, palette.brass)
   pidDisplay.group.position.set(0.14, 1.88, 3.30)
   interior.add(pidDisplay.group)
 
   mergeStaticMeshesByMaterial(staticFurniture)
-  interior.remove(lampsGroup)
 
   // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
   // Merged cleanly into 2 draw calls total, auto-hidden in exterior/platform views via `interior.visible`!
@@ -852,8 +928,8 @@ export function buildPanoramaLoungeCar(
   root.add(builtProps.root)
 
   // Clickable in-seat posture triggers (0 draw calls: material.visible=false)
-  addSeatClickTrigger(interior, 0, [0.78, 1.05, 0.78], [1.00, 0.56, -0.82])
-  addSeatClickTrigger(interior, 1, [1.10, 1.05, 0.78], [-0.80, 0.56, -0.82])
+  addSeatClickTrigger(interior, 0, [0.78, 1.05, 0.78], [1.00, 0.56, -0.82], 'Platform Window Seat')
+  addSeatClickTrigger(interior, 1, [1.10, 1.05, 0.78], [-0.80, 0.56, -0.82], 'Opposite Bay Seat')
 
   // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.03m > 0 -> ZERO under-train leak!)
   // lampLightA (2700K warm) bathes the hero passenger desk (z = 0), mug, teapot & open journal directly!
@@ -1298,13 +1374,136 @@ export function buildSleeperBerthCar(
 
   // Merge all static Nightjet compartment & Mini Cabin meshes cleanly by material (~14-18 draw calls total!)
   mergeStaticMeshesByMaterial(staticFurniture)
+
+  // Diegetic physical 3D fixtures inside Car 04 (Nightjet Private Compartments + Stacked Mini Cabins):
+  // 1. Cabin Lights: compartment wall light switches, overhead reading alcoves & Mini Cabin reading lights
+  const sleeperLampsGroup = new THREE.Group()
+  sleeperLampsGroup.name = 'SleeperInteractiveLamps'
+  for (const bz of [-4.40, -2.20, 0.00]) {
+    // Overhead recessed reading alcove lamp bar & under-arch reading spotlight
+    const alcoveTrim = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.092, 0.86), palette.brass)
+    alcoveTrim.position.set(-1.27, 1.98, bz)
+    const alcoveLed = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.036, 0.80), palette.nightjetAlcoveLed)
+    alcoveLed.position.set(-1.26, 1.99, bz)
+    const archSpot = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.036, 0.15), palette.lampFilament)
+    archSpot.position.set(-1.16, 1.39, bz)
+    sleeperLampsGroup.add(alcoveTrim, alcoveLed, archSpot)
+
+    // Compartment wall light-switch panels flanking the lower rectangular window (`bz ± 0.72`)
+    for (const sz of [-0.72, 0.72]) {
+      const swPlate = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.115, 0.092), palette.brass)
+      swPlate.position.set(-1.31, 1.08, bz + sz)
+      const swRocker = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.044, 0.042), palette.swissWhite)
+      swRocker.position.set(-1.304, 1.084, bz + sz)
+      const swLed = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.044), palette.lampFilament)
+      swLed.position.set(-1.302, 1.122, bz + sz)
+      sleeperLampsGroup.add(swPlate, swRocker, swLed)
+    }
+  }
+  for (const mz of [2.20, 4.40, 6.60]) {
+    for (const ceilY of [1.088, 2.100]) {
+      // Mini Cabin overhead reading light console
+      const podLightBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.028, 0.22), palette.brass)
+      podLightBase.position.set(-1.16, ceilY - 0.018, mz - 0.12)
+      const podLightDiff = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.16), palette.coveLedWarm)
+      podLightDiff.position.set(-1.16, ceilY - 0.028, mz - 0.12)
+      sleeperLampsGroup.add(podLightBase, podLightDiff)
+    }
+  }
+  mergeStaticMeshesByMaterial(sleeperLampsGroup)
+  tagInteractiveSubtree(sleeperLampsGroup, 'lamp', 'Cabin Lights')
+  interior.add(sleeperLampsGroup)
+
+  // 2. Ambient Cove: Nightjet Mini Cabin glowing black digital touch panels (`06-nightjet-minicabin-blue-inside.jpg`)
+  //    + compartment wall cove dimmer strips!
+  const sleeperAmbientGroup = new THREE.Group()
+  sleeperAmbientGroup.name = 'SleeperAmbientCovePanels'
+  for (const mz of [2.20, 4.40, 6.60]) {
+    for (const ceilY of [1.088, 2.100]) {
+      const touchFace = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.115, 0.032), palette.matteSlate)
+      touchFace.position.set(-1.18, ceilY - 0.086, mz + 0.282)
+      const touchGlowA = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.014), palette.cabConsoleGlow)
+      touchGlowA.position.set(-1.22, ceilY - 0.086, mz + 0.264)
+      const touchGlowB = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.014), palette.coveLedWarm)
+      touchGlowB.position.set(-1.18, ceilY - 0.086, mz + 0.264)
+      const touchGlowC = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.014), palette.cabConsoleGlow)
+      touchGlowC.position.set(-1.14, ceilY - 0.086, mz + 0.264)
+      sleeperAmbientGroup.add(touchFace, touchGlowA, touchGlowB, touchGlowC)
+    }
+  }
+  for (const bz of [-4.40, -2.20, 0.00]) {
+    const compDim = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.094, 0.105), palette.matteSlate)
+    compDim.position.set(-1.31, 0.90, bz + 0.72)
+    const compBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.018, 0.066), palette.coveLedWarm)
+    compBar.position.set(-1.302, 0.908, bz + 0.72)
+    sleeperAmbientGroup.add(compDim, compBar)
+  }
+  mergeStaticMeshesByMaterial(sleeperAmbientGroup)
+  tagInteractiveSubtree(sleeperAmbientGroup, 'stove', 'Ambient Cove Panel')
+  interior.add(sleeperAmbientGroup)
+
+  // 3. Window Shades: physical top roller blind cassettes + animated privacy blinds on Compartment & Mini Cabin windows!
+  const sleeperShadeCassettes = new THREE.Group()
+  sleeperShadeCassettes.name = 'SleeperShadeCassettes'
+  for (const bz of [-4.40, -2.20, 0.00]) {
+    const cas = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.044, 1.12), palette.brass)
+    cas.position.set(-1.32, 1.382, bz)
+    sleeperShadeCassettes.add(cas)
+
+    const blindPivot = new THREE.Group()
+    blindPivot.name = `SleeperCompBlind_${bz}`
+    blindPivot.position.set(-1.335, 1.365, bz)
+    const blindMesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.64, 1.06), palette.linenCream)
+    blindMesh.position.y = -0.32
+    blindPivot.add(blindMesh)
+    tagInteractiveSubtree(blindPivot, 'curtain', 'Window Shade')
+    blindPivot.scale.set(1, 0.04, 1)
+    interior.add(blindPivot)
+    curtainPanels.push({
+      mesh: blindPivot,
+      openX: 0,
+      closedX: 0,
+      openScaleZ: 0.04,
+      closedScaleZ: 0.96,
+      topDown: true
+    })
+  }
+  for (const mz of [2.20, 4.40, 6.60]) {
+    for (const winTop of [0.98, 1.96]) {
+      const cas = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.042, 0.48), palette.brass)
+      cas.position.set(-1.315, winTop + 0.016, mz - 0.14)
+      sleeperShadeCassettes.add(cas)
+
+      const podBlindPivot = new THREE.Group()
+      podBlindPivot.name = `SleeperPodBlind_${mz}_${winTop}`
+      podBlindPivot.position.set(-1.325, winTop, mz - 0.14)
+      const podBlind = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.47, 0.43), palette.linenCream)
+      podBlind.position.y = -0.235
+      podBlindPivot.add(podBlind)
+      tagInteractiveSubtree(podBlindPivot, 'curtain', 'Window Shade')
+      podBlindPivot.scale.set(1, 0.04, 1)
+      interior.add(podBlindPivot)
+      curtainPanels.push({
+        mesh: podBlindPivot,
+        openX: 0,
+        closedX: 0,
+        openScaleZ: 0.04,
+        closedScaleZ: 0.96,
+        topDown: true
+      })
+    }
+  }
+  mergeStaticMeshesByMaterial(sleeperShadeCassettes)
+  tagInteractiveSubtree(sleeperShadeCassettes, 'curtain', 'Window Shade')
+  interior.add(sleeperShadeCassettes)
+
   disableSubtreeShadowCasting(interior)
 
   // Clickable in-berth / in-pod / corridor viewpoint triggers (0 draw calls: material.visible = false)
-  addSeatClickTrigger(interior, 0, [1.60, 0.72, 0.70], [-0.42, 0.50, 0.71]) // Compartment Lower Berth
-  addSeatClickTrigger(interior, 1, [1.60, 0.68, 0.70], [-0.42, 1.46, 0.71]) // Compartment Upper Berth
-  addSeatClickTrigger(interior, 2, [1.68, 0.84, 1.32], [-0.42, 1.56, 6.24]) // Mini Cabin Pod #14
-  addSeatClickTrigger(interior, 3, [0.76, 1.60, 2.20], [0.96, 0.90, 4.40]) // Sleeper Corridor
+  addSeatClickTrigger(interior, 0, [1.60, 0.72, 0.70], [-0.42, 0.50, 0.71], 'Compartment Lower Berth')
+  addSeatClickTrigger(interior, 1, [1.60, 0.68, 0.70], [-0.42, 1.46, 0.71], 'Compartment Upper Berth')
+  addSeatClickTrigger(interior, 2, [1.68, 0.84, 1.32], [-0.42, 1.56, 6.24], 'Mini Cabin Pod')
+  addSeatClickTrigger(interior, 3, [0.76, 1.60, 2.20], [0.96, 0.90, 4.40], 'Sleeper Corridor')
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('sleeper', palette, assets)
@@ -1316,7 +1515,10 @@ export function buildSleeperBerthCar(
   sleepLightA.position.set(-0.22, 2.48, 0.0)
   const sleepLightB = new THREE.PointLight(0xffe0b4, 2.5, 2.38, 1.7)
   sleepLightB.position.set(-0.22, 2.48, 6.24)
-  root.add(sleepLightA, sleepLightB)
+  // Nightjet indirect cove fill light modulated cleanly by the Mini Cabin & compartment Ambient Cove panels
+  const sleepCoveLight = new THREE.PointLight(0xa4c6ff, 1.45, 2.08, 1.8)
+  sleepCoveLight.position.set(-0.26, 2.44, 6.20)
+  root.add(sleepLightA, sleepLightB, sleepCoveLight)
 
   const sleeperSeats: readonly CarriageSeatPose[] = [
     {
@@ -1385,7 +1587,7 @@ export function buildSleeperBerthCar(
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [sleepLightA, sleepLightB],
-    stoveLight: null,
+    stoveLight: sleepCoveLight,
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
@@ -1750,9 +1952,7 @@ export function buildDiningBistroCar(
       tea.position.set(1.04, 0.752, -0.02)
       consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(tea)
-      tea.traverse((o) => {
-        o.userData.interactiveKind = 'tea'
-      })
+      tagInteractiveSubtree(tea, 'tea', 'Tea Service')
       interior.add(tea)
     }
   }
@@ -1844,9 +2044,33 @@ export function buildDiningBistroCar(
 
   mergeStaticMeshesByMaterial(staticFurniture)
   mergeStaticMeshesByMaterial(lampsGroup)
-  lampsGroup.traverse((o) => {
-    o.userData.interactiveKind = 'lamp'
-  })
+  tagInteractiveSubtree(lampsGroup, 'lamp', 'Window Sill Lamp')
+
+  // Diegetic physical 3D Gallery Lighting Strip & Cove Control Panels in Car 07 (`bistro`)
+  const bistroAmbientGroup = new THREE.Group()
+  bistroAmbientGroup.name = 'CafeAmbientCovePanels'
+  for (const side of [-1, 1] as const) {
+    for (const pz of [-1.1, 1.1, 3.3]) {
+      const stripPlate = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.096, 0.11), palette.matteSlate)
+      stripPlate.position.set(side * 1.345, 1.04, pz)
+      const stripLed = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.020, 0.072), palette.coveLedWarm)
+      stripLed.position.set(side * 1.336, 1.048, pz)
+      bistroAmbientGroup.add(stripPlate, stripLed)
+    }
+  }
+  // Forward bulkhead gallery lighting dimmer strip beside Swiss shield & Espresso Bar pillar dimmer
+  const bhDimPlate = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.030), palette.matteSlate)
+  bhDimPlate.position.set(0.62, 1.24, bhZ - 0.045)
+  const bhDimLed = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.020, 0.036), palette.coveLedWarm)
+  bhDimLed.position.set(0.62, 1.248, bhZ - 0.052)
+  const barDimPlate = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.10, 0.11), palette.matteSlate)
+  barDimPlate.position.set(-1.26, 1.24, -4.05)
+  const barDimLed = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.020, 0.072), palette.coveLedWarm)
+  barDimLed.position.set(-1.252, 1.248, -4.05)
+  bistroAmbientGroup.add(bhDimPlate, bhDimLed, barDimPlate, barDimLed)
+  mergeStaticMeshesByMaterial(bistroAmbientGroup)
+  tagInteractiveSubtree(bistroAmbientGroup, 'stove', 'Gallery Cove')
+  interior.add(bistroAmbientGroup)
 
   // Keep Restaurant aisle crystal-clear & razor-sharp (zero hazy aisle sunbeam wash over the Swiss shield & benches!)
   const motesGroup = new THREE.Group()
@@ -1869,8 +2093,8 @@ export function buildDiningBistroCar(
   interior.add(motesGroup)
 
   disableSubtreeShadowCasting(interior)
-  addSeatClickTrigger(interior, 0, [0.76, 1.05, 0.76], [1.00, 0.52, -0.82])
-  addSeatClickTrigger(interior, 1, [0.80, 1.20, 2.40], [0.16, 0.65, -4.40])
+  addSeatClickTrigger(interior, 0, [0.76, 1.05, 0.76], [1.00, 0.52, -0.82], 'Window Dining Booth')
+  addSeatClickTrigger(interior, 1, [0.80, 1.20, 2.40], [0.16, 0.65, -4.40], 'Espresso Bar')
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('bistro', palette, assets)
@@ -1882,7 +2106,9 @@ export function buildDiningBistroCar(
   cafeLightA.position.set(0.18, 2.44, 2.4)
   const cafeLightB = new THREE.PointLight(0xffd292, 2.4, 2.34, 1.7)
   cafeLightB.position.set(-0.22, 2.44, -4.6)
-  root.add(cafeLightA, cafeLightB)
+  const cafeCoveLight = new THREE.PointLight(0xffbe74, 1.48, 2.08, 1.8)
+  cafeCoveLight.position.set(0.10, 2.42, 0.6)
+  root.add(cafeLightA, cafeLightB, cafeCoveLight)
 
   const bistroSeats: readonly CarriageSeatPose[] = [
     {
@@ -1925,7 +2151,7 @@ export function buildDiningBistroCar(
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [cafeLightA, cafeLightB],
-    stoveLight: null,
+    stoveLight: cafeCoveLight,
     pidDisplay,
     headlightCones: [],
     headlightSpot: null,

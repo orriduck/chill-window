@@ -116,13 +116,13 @@ export function computeFocusPacedCruiseKmh(params: {
   if (!params.active) return null
   if (params.remainingSec <= 0 || params.remainingSec > 60) return null
   if (params.phase !== 'cruising' && params.phase !== 'approaching') return null
-  // Reasonable reach within 60s at [55..115 km/h] (~15.3..31.9 m/s, accounting for ~16s braking curve)
-  if (params.distanceToNextStationM < 360 || params.distanceToNextStationM > 2100) return null
+  // Reasonable reach within 60s at [80..200 km/h] (~22.2..55.6 m/s, accounting for graceful braking curve)
+  if (params.distanceToNextStationM < 650 || params.distanceToNextStationM > 3600) return null
 
-  const effectiveTimeSec = Math.max(12, params.remainingSec - 10)
+  const effectiveTimeSec = Math.max(14, params.remainingSec - 12)
   const desiredMs = params.distanceToNextStationM / effectiveTimeSec
   const desiredKmh = desiredMs * 3.6
-  return Math.max(55, Math.min(115, Math.round(desiredKmh)))
+  return Math.max(80, Math.min(200, Math.round(desiredKmh)))
 }
 
 export function appendUniqueStationStamp(

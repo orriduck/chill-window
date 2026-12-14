@@ -190,5 +190,5 @@ export function getBiomeShowcaseS(biomeId: BiomeId, landmark = false): number {
     const [v0, v1] = spec.viaductRangeInSegment
     return segBase + (v0 + v1) * 0.5
   }
-  return segBase + (spec.index === 0 ? 5400 : 6200)
+  return segBase + (spec.index === 0 ? 11200 : 12800)
 }

@@ -130,11 +130,17 @@ export function buildCarriageCabinProps(
   const props: MountedCabinProp[] = []
   const placements = CARRIAGE_PROP_PLACEMENTS[role]
 
+  const labelById = new Map<CabinPropId, string>(CABIN_PROP_CATALOG.map((item) => [item.id, item.label]))
+
   for (const spec of placements) {
     const holder = new THREE.Group()
     holder.name = `Prop_${spec.id}`
     holder.position.set(spec.pos[0], spec.pos[1], spec.pos[2])
     holder.rotation.y = spec.rotY
+    const propLabel = labelById.get(spec.id) ?? spec.id
+    holder.userData.interactiveKind = 'prop'
+    holder.userData.interactivePropId = spec.id
+    holder.userData.interactiveLabel = propLabel
 
     const modelKey = PROP_MODEL_MAP[spec.id]
     let turntable: THREE.Object3D | undefined
@@ -155,6 +161,12 @@ export function buildCarriageCabinProps(
       holder.add(fb.model)
       turntable = fb.turntable
     }
+
+    holder.traverse((o) => {
+      o.userData.interactiveKind = 'prop'
+      o.userData.interactivePropId = spec.id
+      o.userData.interactiveLabel = propLabel
+    })
 
     root.add(holder)
     props.push({

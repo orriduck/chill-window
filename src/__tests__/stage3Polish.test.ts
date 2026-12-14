@@ -195,34 +195,34 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     expect(
       computeFocusPacedCruiseKmh({
         active: true,
-        remainingSec: 50,
-        distanceToNextStationM: 1000,
+        remainingSec: 52,
+        distanceToNextStationM: 1600,
         phase: 'cruising'
       })
-    ).toBe(90) // 1000m / (50-10)s = 25 m/s = 90 km/h
-    // Clamped to [55..115 km/h]
+    ).toBe(144) // 1600m / (52-12)s = 40 m/s = 144 km/h
+    // Clamped to [80..200 km/h]
     expect(
       computeFocusPacedCruiseKmh({
         active: true,
         remainingSec: 30,
-        distanceToNextStationM: 1800,
+        distanceToNextStationM: 3200,
         phase: 'cruising'
       })
-    ).toBe(115)
+    ).toBe(200)
     expect(
       computeFocusPacedCruiseKmh({
         active: true,
         remainingSec: 60,
-        distanceToNextStationM: 500,
+        distanceToNextStationM: 700,
         phase: 'cruising'
       })
-    ).toBe(55)
+    ).toBe(80)
     // Out of range or > 60s -> null (no abrupt speed change)
     expect(
       computeFocusPacedCruiseKmh({
         active: true,
         remainingSec: 90,
-        distanceToNextStationM: 1000,
+        distanceToNextStationM: 1600,
         phase: 'cruising'
       })
     ).toBeNull()

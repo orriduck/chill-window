@@ -23,11 +23,11 @@ import {
 import { computeSolarFactors } from '../atmosphere/atmosphereOptics'
 
 describe('GlobalRailNetwork 12-station planetary loop', () => {
-  it('defines 12 continuous global stations with alternating platform sides and closes cleanly over 420 km (35 km/leg)', () => {
+  it('defines 12 continuous global stations with alternating platform sides and closes cleanly over 864 km (72 km/leg)', () => {
     expect(GLOBAL_STATIONS).toHaveLength(12)
     expect(GLOBAL_STATION_COUNT).toBe(12)
-    expect(GLOBAL_STATION_SPACING_M).toBe(35000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(420000)
+    expect(GLOBAL_STATION_SPACING_M).toBe(72000)
+    expect(GLOBAL_LOOP_LENGTH_M).toBe(864000)
     expect(getStationPlatformSide(1)).toBe(1) // Zurich Station 1 faces default +X Window Armchair!
     expect(getStationPlatformSide(2)).toBe(-1) // Bergen Station 2 alternates cleanly to -X!
     expect(getStationPlatformSide(3)).toBe(1)
@@ -102,22 +102,22 @@ describe('TerrainPatchField organic 6-landform collage & distance-to-station gra
   }, 15_000)
 
   it('produces exact scaled distance-to-station settlement progression zones (350 / 1400 / 3200 m)', () => {
-    // Station 1 sits at s = 35,000m
-    const wild = sampleSettlementDensity(18000) // d = 17,000m > 3,200m
+    // Station 1 sits at s = GLOBAL_STATION_SPACING_M (72,000m)
+    const wild = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 17000) // d = 17,000m > 3,200m
     expect(wild.zone).toBe('wilderness')
     expect(wild.density).toBe(0)
 
-    const outskirts = sampleSettlementDensity(32800) // d = 2,200m (1,400..3,200m)
+    const outskirts = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 2200) // d = 2,200m (1,400..3,200m)
     expect(outskirts.zone).toBe('outskirts')
     expect(outskirts.density).toBeGreaterThan(0)
     expect(outskirts.density).toBeLessThan(0.36)
 
-    const approach = sampleSettlementDensity(34100) // d = 900m (350..1,400m)
+    const approach = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 900) // d = 900m (350..1,400m)
     expect(approach.zone).toBe('approach')
     expect(approach.density).toBeGreaterThan(0.35)
     expect(approach.density).toBeLessThan(1.0)
 
-    const core = sampleSettlementDensity(34800) // d = 200m <= 350m
+    const core = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 200) // d = 200m <= 350m
     expect(core.zone).toBe('station-core')
     expect(core.density).toBe(1.0)
   })

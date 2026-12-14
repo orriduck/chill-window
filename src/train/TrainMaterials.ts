@@ -702,7 +702,9 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
     this.nightjetAlcoveLed.emissiveNode = color('#8eb4ff').mul(
-      this.shared.uInteriorGlow.mul(mix(float(2.4), float(1.15), this.shared.uDaylight))
+      this.shared.uInteriorGlow
+        .mul(float(0.28).add(this.shared.uStoveGlow.mul(0.84)))
+        .mul(mix(float(2.4), float(1.15), this.shared.uDaylight))
     )
     this.cabConsoleGlow = new THREE.MeshStandardNodeMaterial({
       color: '#88d2f4',

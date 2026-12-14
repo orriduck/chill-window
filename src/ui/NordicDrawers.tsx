@@ -354,8 +354,8 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
         <input
           className="nordic-slider"
           type="range"
-          min={30}
-          max={140}
+          min={60}
+          max={200}
           step={5}
           value={targetCruiseKmh}
           aria-label="Target Cruise Speed"

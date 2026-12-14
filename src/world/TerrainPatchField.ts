@@ -114,32 +114,6 @@ function getNoiseBank(seed?: number): NoiseBank {
 }
 
 /**
- * Sample corridor-blended base landform affinities at arc-length `s` (C1-smooth across all 12 legs).
- */
-function sampleCorridorAffinity(s: number): LandformWeights {
-  const safeS = Math.max(0, s)
-  const shiftedS = Math.max(0, safeS - STATION_CORRIDOR_HOLD_M)
-  const seg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
-  const localS = shiftedS - seg * GLOBAL_STATION_SPACING_M
-  const cur = GLOBAL_STATIONS[seg % GLOBAL_STATION_COUNT].landformAffinity
-  const prev = GLOBAL_STATIONS[(seg + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT].landformAffinity
-
-  if (seg >= 1 && localS < CORRIDOR_TRANSITION_M) {
-    const t = smoothstep(0, CORRIDOR_TRANSITION_M, localS)
-    return {
-      woodland: prev.woodland + (cur.woodland - prev.woodland) * t,
-      mountain: prev.mountain + (cur.mountain - prev.mountain) * t,
-      marsh: prev.marsh + (cur.marsh - prev.marsh) * t,
-      riverForest: prev.riverForest + (cur.riverForest - prev.riverForest) * t,
-      steppe: prev.steppe + (cur.steppe - prev.steppe) * t,
-      coast: prev.coast + (cur.coast - prev.coast) * t
-    }
-  }
-
-  return { ...cur }
-}
-
-/**
  * Continuous C1-smooth multi-patch natural landform composer at ANY `(s, lateralOffset)`:
  * Blends 6 organic landforms (`woodland`, `mountain`, `marsh`, `riverForest`, `steppe`, `coast`)
  * along AND across both sides of the railway track so left & right flanks naturally display
@@ -151,7 +125,49 @@ export function sampleLandformWeights(
   lateralOffsetM = 0,
   seed?: number
 ): LandformWeights {
-  const base = sampleCorridorAffinity(s)
+  const out: LandformWeights = {
+    woodland: 0,
+    mountain: 0,
+    marsh: 0,
+    riverForest: 0,
+    steppe: 0,
+    coast: 0
+  }
+  return sampleLandformWeightsInto(s, lateralOffsetM, out, seed)
+}
+
+/**
+ * Zero-allocation variant of `sampleLandformWeights` for per-frame camera collision probes.
+ */
+export function sampleLandformWeightsInto(
+  s: number,
+  lateralOffsetM: number,
+  out: LandformWeights,
+  seed?: number
+): LandformWeights {
+  const safeS = Math.max(0, s)
+  const shiftedS = Math.max(0, safeS - STATION_CORRIDOR_HOLD_M)
+  const seg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
+  const localS = shiftedS - seg * GLOBAL_STATION_SPACING_M
+  const cur = GLOBAL_STATIONS[seg % GLOBAL_STATION_COUNT].landformAffinity
+  const prev = GLOBAL_STATIONS[(seg + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT].landformAffinity
+
+  let bWood = cur.woodland
+  let bMtn = cur.mountain
+  let bMarsh = cur.marsh
+  let bRiver = cur.riverForest
+  let bSteppe = cur.steppe
+  let bCoast = cur.coast
+  if (seg >= 1 && localS < CORRIDOR_TRANSITION_M) {
+    const t = smoothstep(0, CORRIDOR_TRANSITION_M, localS)
+    bWood = prev.woodland + (cur.woodland - prev.woodland) * t
+    bMtn = prev.mountain + (cur.mountain - prev.mountain) * t
+    bMarsh = prev.marsh + (cur.marsh - prev.marsh) * t
+    bRiver = prev.riverForest + (cur.riverForest - prev.riverForest) * t
+    bSteppe = prev.steppe + (cur.steppe - prev.steppe) * t
+    bCoast = prev.coast + (cur.coast - prev.coast) * t
+  }
+
   const bank = getNoiseBank(seed)
 
   // Low-frequency organic patch noise in longitudinal (s) & cross-track (lateral) space
@@ -165,7 +181,7 @@ export function sampleLandformWeights(
 
   // Lateral valley-vs-highland asymmetry:
   // Smoothly C1-continuous valley-side meandering (zero step jumps!) while coastal legs stay anchored seaward (-lateralM).
-  const coastAnchor = smoothstep(0.18, 0.35, base.coast)
+  const coastAnchor = smoothstep(0.18, 0.35, bCoast)
   const smoothSideSign = -1.0 + 2.0 * smoothstep(-0.42, -0.08, -sideBiasNoise)
   const valleySign = smoothSideSign * (1.0 - coastAnchor) + -1.0 * coastAnchor
   const valleyCoord = lateralOffsetM * valleySign // > 0 on the low valley/water side
@@ -175,30 +191,30 @@ export function sampleLandformWeights(
   // Organic patch modulations (keeping corridor character legible while introducing rich local pockets!)
   const wWoodland = Math.max(
     0.005,
-    base.woodland * (0.62 + nA * 0.82) + uplandFactor * 0.08 * nB
+    bWood * (0.62 + nA * 0.82) + uplandFactor * 0.08 * nB
   )
   const wMountain = Math.max(
     0.005,
-    base.mountain * (0.58 + (1.0 - nA) * 0.78 + uplandFactor * 0.45) +
+    bMtn * (0.58 + (1.0 - nA) * 0.78 + uplandFactor * 0.45) +
       uplandFactor * 0.10 * smoothstep(0.35, 0.85, nC)
   )
   const wMarsh = Math.max(
     0.0,
-    base.marsh * (0.45 + nB * 0.95 + valleyFactor * 0.65) +
-      (base.marsh > 0.04 ? valleyFactor * 0.14 * smoothstep(0.45, 0.88, nB) : 0.0)
+    bMarsh * (0.45 + nB * 0.95 + valleyFactor * 0.65) +
+      (bMarsh > 0.04 ? valleyFactor * 0.14 * smoothstep(0.45, 0.88, nB) : 0.0)
   )
   const wRiverForest = Math.max(
     0.0,
-    base.riverForest * (0.48 + nC * 0.92 + valleyFactor * 0.58) +
-      (base.riverForest > 0.06 ? valleyFactor * 0.12 * smoothstep(0.42, 0.86, nC) : 0.0)
+    bRiver * (0.48 + nC * 0.92 + valleyFactor * 0.58) +
+      (bRiver > 0.06 ? valleyFactor * 0.12 * smoothstep(0.42, 0.86, nC) : 0.0)
   )
   const wSteppe = Math.max(
     0.0,
-    base.steppe * (0.58 + (1.0 - nB) * 0.86)
+    bSteppe * (0.58 + (1.0 - nB) * 0.86)
   )
   const wCoast = Math.max(
     0.0,
-    base.coast * (0.35 + valleyFactor * 1.15 + nA * 0.30)
+    bCoast * (0.35 + valleyFactor * 1.15 + nA * 0.30)
   )
 
   // Mild power sharpening keeps patches visually distinct while strictly C1-smooth everywhere
@@ -211,14 +227,13 @@ export function sampleLandformWeights(
   const rCoast = Math.pow(wCoast, p)
 
   const sum = Math.max(1e-6, rWood + rMtn + rMarsh + rRiver + rSteppe + rCoast)
-  return {
-    woodland: rWood / sum,
-    mountain: rMtn / sum,
-    marsh: rMarsh / sum,
-    riverForest: rRiver / sum,
-    steppe: rSteppe / sum,
-    coast: rCoast / sum
-  }
+  out.woodland = rWood / sum
+  out.mountain = rMtn / sum
+  out.marsh = rMarsh / sum
+  out.riverForest = rRiver / sum
+  out.steppe = rSteppe / sum
+  out.coast = rCoast / sum
+  return out
 }
 
 /**
