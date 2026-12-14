@@ -205,10 +205,10 @@ def build_articulated_gangway(mats, parent, z_pos, tag, span_m=0.48):
         f'bellows_core_{tag}', (2.46, 2.26, span_m + 0.04),
         (0, 2.24, z_pos + z_dir * (span_m * 0.5)), material=rubber, parent=parent, bevel=0.0
     )
-    # Lower under-gangway skirt apron + roof fairing bridge cap
+    # Lower under-gangway skirt apron + roof fairing bridge cap flush with unified 2.02m roof trough (y_top = 3.58m)
     add_box(
-        f'bellows_roof_apron_{tag}', (2.34, 0.14, span_m + 0.02),
-        (0, 3.46, z_pos + z_dir * (span_m * 0.5)), material=graphite, parent=parent, bevel=0.020
+        f'bellows_roof_apron_{tag}', (2.06, 0.14, span_m + 0.04),
+        (0, 3.51, z_pos + z_dir * (span_m * 0.5)), material=graphite, parent=parent, bevel=0.024
     )
     add_box(
         f'bellows_skirt_apron_{tag}', (2.50, 0.34, span_m),
@@ -221,8 +221,8 @@ def build_articulated_gangway(mats, parent, z_pos, tag, span_m=0.48):
         pos=(0, 2.26, z_pos + z_dir * span_m), material=graphite, parent=parent, bevel=0.006
     )
     add_box(
-        f'bellows_trim_ring_{tag}', (2.68, 0.022, 0.024),
-        (0, 3.48, z_pos + z_dir * 0.03), material=alu, parent=parent, bevel=0.003
+        f'bellows_trim_ring_{tag}', (2.06, 0.020, 0.024),
+        (0, 3.57, z_pos + z_dir * 0.03), material=alu, parent=parent, bevel=0.003
     )
 
 
@@ -325,13 +325,14 @@ def build_locomotive(out_dir):
     console_glow = mats['cab_console_glow']
 
     # 1. Single Continuous Glacier-White SBB Giruno Swept Aerodynamic Fuselage & Bullet Prow
-    # Lowered slightly across z=5.5..9.5 upper deck so the sculpted jet-black panoramic windshield canopy
-    # and SBB Signal Red smile fascia wrap cleanly over the prow with ZERO white hull bleed-through!
+    # Unified crown height (`y_roof = 3.58m`) matching every coach (`coach_vault_roof` crown = 3.58m!),
+    # smoothly sloping down forward of `z = 4.40` into the sculpted jet-black panoramic windshield canopy!
     fuselage_stations = [
-        _giruno_cross_section(-8.96, 1.50, 1.04, 1.78, 3.08, 3.48, 0.00, 1.00),
-        _giruno_cross_section(-8.78, 1.52, 1.04, 1.78, 3.10, 3.50, 0.00, 1.00),
-        _giruno_cross_section(4.65, 1.52, 1.04, 1.78, 3.10, 3.50, 0.00, 1.00),
-        _giruno_cross_section(5.45, 1.50, 1.02, 1.74, 2.94, 3.28, 0.08, 0.94),
+        _giruno_cross_section(-8.96, 1.50, 1.04, 1.78, 3.16, 3.56, 0.00, 1.00),
+        _giruno_cross_section(-8.78, 1.52, 1.04, 1.78, 3.18, 3.58, 0.00, 1.00),
+        _giruno_cross_section(4.35, 1.52, 1.04, 1.78, 3.18, 3.58, 0.00, 1.00),
+        _giruno_cross_section(4.95, 1.51, 1.03, 1.76, 3.06, 3.44, 0.04, 0.97),
+        _giruno_cross_section(5.55, 1.49, 1.02, 1.72, 2.86, 3.18, 0.10, 0.92),
         _giruno_cross_section(6.30, 1.46, 1.00, 1.66, 2.50, 2.74, 0.20, 0.86),
         _giruno_cross_section(7.15, 1.40, 0.98, 1.56, 2.08, 2.24, 0.36, 0.78),
         _giruno_cross_section(7.95, 1.32, 0.96, 1.48, 1.76, 1.88, 0.52, 0.72),
@@ -536,45 +537,50 @@ def build_locomotive(out_dir):
         add_box(f'coupler_seam_side_{cs:+.0f}', (0.016, 0.27, 0.028), (cs * 0.36, 1.19, 9.56), rot=(0, cs * 0.32, cs * -0.14), material=graphite, parent=chassis, bevel=0.002)
     add_box('coupler_center_split', (0.014, 0.26, 0.022), (0.0, 1.19, 9.75), material=graphite, parent=chassis, bevel=0.002)
 
-    # 7. Dark Charcoal Aerodynamic Roof Shroud + Recessed HVAC Condenser Pods + Single-Arm Pantograph + HV Busbar
-    add_box('roof_shroud', (2.38, 0.22, 14.2), (0, 3.53, -1.75), material=graphite, parent=chassis, bevel=0.070, bevel_segments=2)
-    add_box('roof_shroud_alu_trim', (2.44, 0.042, 14.0), (0, 3.44, -1.75), material=alu, parent=chassis, bevel=0.008)
+    # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
+    # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
+    # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
+    add_box('roof_shroud', (2.02, 0.12, 12.25), (0, 3.55, -2.55), material=graphite, parent=chassis, bevel=0.036, bevel_segments=2)
+    # Tapered front aerodynamic transition cap blending roof shroud smoothly down into the windshield canopy brow
+    add_box('roof_shroud_front_ramp', (1.96, 0.08, 0.95), (0, 3.54, 3.92), rot=(0.09, 0, 0), material=graphite, parent=chassis, bevel=0.026, bevel_segments=2)
     for s in (-1, 1):
-        add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.14, 0.16, 13.8), (s * 1.12, 3.63, -1.75), rot=(0, 0, s * -0.18), material=hull_white, parent=chassis, bevel=0.025)
-    for fz in (-0.8, 1.3, 3.2):
-        add_box(f'roof_hvac_pod_{fz:+.1f}', (1.58, 0.11, 1.48), (0, 3.66, fz), material=graphite, parent=chassis, bevel=0.022)
-        add_box(f'roof_grille_{fz:+.1f}', (1.38, 0.045, 1.22), (0, 3.71, fz), material=steel, parent=chassis, bevel=0.010)
-        for fan_x in (-0.38, 0.38):
-            add_cylinder(f'roof_fan_ring_{fz:+.1f}_{fan_x:+.2f}', 0.26, 0.032, (fan_x, 3.73, fz), segments=14, material=alu, parent=chassis)
+        add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.11, 0.095, 12.15), (s * 1.01, 3.595, -2.55), rot=(0, 0, s * -0.24), material=hull_white, parent=chassis, bevel=0.020)
+        add_box(f'loco_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 12.10), (s * 1.07, 3.555, -2.55), material=alu, parent=chassis, bevel=0.003)
+    # Compact recessed rooftop HVAC condenser pods strictly inside the flat equipment bay (`z = -1.35 .. +2.75`)
+    for fz in (-1.0, 0.95, 2.65):
+        add_box(f'roof_hvac_pod_{fz:+.1f}', (1.50, 0.075, 1.38), (0, 3.615, fz), material=graphite, parent=chassis, bevel=0.018)
+        add_box(f'roof_grille_{fz:+.1f}', (1.32, 0.024, 1.14), (0, 3.652, fz), material=steel, parent=chassis, bevel=0.006)
+        for fan_x in (-0.36, 0.36):
+            add_cylinder(f'roof_fan_ring_{fz:+.1f}_{fan_x:+.2f}', 0.24, 0.022, (fan_x, 3.662, fz), segments=14, material=alu, parent=chassis)
 
-    bus_pts = [(0.58, 3.77, -8.85), (0.58, 3.77, -4.4), (0.42, 3.85, -3.5)]
-    add_tube('hv_busbar', bus_pts, radius=0.016, radial_segments=6, material=mats['ext_copper'], parent=chassis)
+    bus_pts = [(0.58, 3.70, -8.94), (0.58, 3.70, -4.4), (0.42, 3.78, -3.5)]
+    add_tube('hv_busbar', bus_pts, radius=0.015, radial_segments=6, material=mats['ext_copper'], parent=chassis)
     for bz in (-8.4, -7.0, -5.6, -4.5):
         add_lathe(
             f'bus_ins_{bz:+.1f}',
-            [(0.042, 0.0), (0.064, 0.04), (0.034, 0.08), (0.064, 0.12), (0.034, 0.16), (0.052, 0.19)],
-            segments=10, pos=(0.58, 3.60, bz), material=ceramic, parent=chassis
+            [(0.038, 0.0), (0.056, 0.032), (0.030, 0.064), (0.056, 0.096), (0.032, 0.128), (0.044, 0.155)],
+            segments=10, pos=(0.58, 3.55, bz), material=ceramic, parent=chassis
         )
     # Rooftop HV vacuum circuit breaker & surge arrestor pod beside pantograph well
-    add_cylinder('hv_breaker_body', 0.11, 0.68, (-0.42, 3.74, -2.55), rot=(math.pi * 0.5, 0, 0), segments=12, material=ceramic, parent=chassis)
-    add_box('hv_breaker_mount', (0.28, 0.10, 0.36), (-0.42, 3.66, -2.55), material=steel, parent=chassis, bevel=0.010)
+    add_cylinder('hv_breaker_body', 0.095, 0.62, (-0.42, 3.67, -2.55), rot=(math.pi * 0.5, 0, 0), segments=12, material=ceramic, parent=chassis)
+    add_box('hv_breaker_mount', (0.26, 0.08, 0.34), (-0.42, 3.61, -2.55), material=steel, parent=chassis, bevel=0.008)
 
     pz = -4.35
-    add_box('panto_subframe', (1.24, 0.075, 1.72), (0, 3.88, pz), material=steel, parent=pantograph, bevel=0.010)
-    add_cylinder('panto_spring_cyl', 0.058, 0.52, (0.0, 3.96, pz + 0.12), rot=(math.pi * 0.5, 0, 0), segments=10, material=alu, parent=pantograph)
+    add_box('panto_subframe', (1.20, 0.065, 1.66), (0, 3.80, pz), material=steel, parent=pantograph, bevel=0.010)
+    add_cylinder('panto_spring_cyl', 0.052, 0.48, (0.0, 3.88, pz + 0.12), rot=(math.pi * 0.5, 0, 0), segments=10, material=alu, parent=pantograph)
     ins_prof = [
-        (0.068, 0.0), (0.096, 0.04), (0.052, 0.08), (0.092, 0.12),
-        (0.048, 0.16), (0.086, 0.20), (0.072, 0.24)
+        (0.062, 0.0), (0.088, 0.036), (0.048, 0.072), (0.084, 0.108),
+        (0.044, 0.144), (0.078, 0.180), (0.064, 0.215)
     ]
     for ix, iz in ((-0.46, pz - 0.66), (0.46, pz - 0.66), (0.0, pz + 0.66)):
-        add_lathe(f'panto_ins_{ix:+.2f}_{iz:+.2f}', ins_prof, segments=12, pos=(ix, 3.64, iz), material=ceramic, parent=pantograph)
+        add_lathe(f'panto_ins_{ix:+.2f}_{iz:+.2f}', ins_prof, segments=12, pos=(ix, 3.58, iz), material=ceramic, parent=pantograph)
 
-    elbow_y, elbow_z = 4.74, pz - 1.16
+    elbow_y, elbow_z = 4.68, pz - 1.16
     head_y, head_z = 5.52, pz + 0.10
-    add_tube('panto_lower_single_arm', [(0.0, 3.94, pz + 0.42), (0.0, elbow_y, elbow_z)], radii=[0.044, 0.032], radial_segments=8, material=alu, parent=pantograph)
+    add_tube('panto_lower_single_arm', [(0.0, 3.86, pz + 0.42), (0.0, elbow_y, elbow_z)], radii=[0.042, 0.030], radial_segments=8, material=alu, parent=pantograph)
     for sx in (-0.28, 0.28):
         add_tube(f'panto_hi_arm_{sx:+.2f}', [(sx * 0.22, elbow_y, elbow_z), (sx, head_y - 0.08, head_z)], radius=0.018, radial_segments=7, material=alu, parent=pantograph)
-    add_tube('panto_balance_rod', [(0.16, 3.94, pz + 0.26), (0.16, elbow_y + 0.04, elbow_z + 0.10)], radius=0.012, radial_segments=6, material=steel, parent=pantograph)
+    add_tube('panto_balance_rod', [(0.16, 3.86, pz + 0.26), (0.16, elbow_y + 0.04, elbow_z + 0.10)], radius=0.012, radial_segments=6, material=steel, parent=pantograph)
     for dz in (-0.11, 0.11):
         horn_pts = [
             (-0.88, head_y - 0.14, head_z + dz),
@@ -1089,53 +1095,54 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         for d_i, dz in enumerate(door_zs):
             _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x, class_mark=door_class_mark)
 
-    # ---- BRIGHT SCULPTED MATTE-WHITE SBB GIRUNO CEILING & TRAIN-SIM ROOF MECHANICAL ANATOMY (`roof` node) ----
+    # ---- BRIGHT SCULPTED MATTE-WHITE SBB GIRUNO CEILING & UNIFIED FLUSH ROOF ANATOMY (`roof` node) ----
+    # Exact crown y = 3.58m matching `locomotive.glb` (`3.58m`) with flush 2.02m recessed dark equipment trough
+    # running end-to-end (`z = -8.75..+8.75`) so Car 01 -> Bellows -> Coaches 02..15 -> Car 16 align seamlessly!
     main_roof_secs = [
-        roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.03, 0.34, 3.22, 16),
-        roof_arch_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.22, 16),
-        roof_arch_ring(CAR_HALF_L - 0.35, CAR_HALF_W, 0.38, 3.22, 16),
-        roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.03, 0.34, 3.22, 16),
+        roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.02, 0.36, 3.20, 16),
+        roof_arch_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.20, 16),
+        roof_arch_ring(CAR_HALF_L - 0.35, CAR_HALF_W, 0.38, 3.20, 16),
+        roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.02, 0.36, 3.20, 16),
     ]
     add_loft('coach_vault_roof', main_roof_secs, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=44.0)
 
-    # Recessed rooftop equipment well bordered by aerodynamic white fairing shrouds & brushed aluminum lip!
-    add_box('coach_hvac_shroud', (2.04, 0.14, 15.2), (0, 3.55, 0), material=graphite, parent=roof, bevel=0.04, bevel_segments=2)
+    # Flush continuous dark recessed equipment shroud (EXACT 2.02m width & 3.55m center matching `locomotive.glb`!)
+    add_box('coach_hvac_shroud', (2.02, 0.12, 17.5), (0, 3.55, 0), material=graphite, parent=roof, bevel=0.036, bevel_segments=2)
     for s in (-1, 1):
-        add_box(f'coach_roof_fairing_{s:+.0f}', (0.16, 0.17, 14.8), (s * 1.04, 3.63, 0), rot=(0, 0, s * -0.18), material=hull_white, parent=roof, bevel=0.025)
-        add_box(f'coach_roof_fairing_lip_{s:+.0f}', (0.028, 0.024, 14.7), (s * 1.12, 3.56, 0), material=trim_alu, parent=roof, bevel=0.004)
-    # Twin louvered rooftop HVAC condenser pods with circular fan rings & slatted intake grilles!
-    for hz in (-3.6, 3.6):
-        add_box(f'coach_hvac_pod_{hz:+.1f}', (1.58, 0.14, 2.65), (0, 3.67, hz), material=graphite, parent=roof, bevel=0.028)
-        add_box(f'coach_hvac_cover_{hz:+.1f}', (1.44, 0.032, 2.48), (0, 3.745, hz), material=graphite, parent=roof, bevel=0.008)
-        for fan_z in (-0.65, 0.65):
-            add_cylinder(f'coach_hvac_fan_{hz:+.1f}_{fan_z:+.2f}', 0.34, 0.028, (0, 3.765, hz + fan_z), segments=14, material=trim_alu, parent=roof)
-            add_cylinder(f'coach_hvac_hub_{hz:+.1f}_{fan_z:+.2f}', 0.11, 0.036, (0, 3.768, hz + fan_z), segments=10, material=graphite, parent=roof)
+        add_box(f'coach_roof_fairing_{s:+.0f}', (0.11, 0.095, 17.3), (s * 1.01, 3.595, 0), rot=(0, 0, s * -0.24), material=hull_white, parent=roof, bevel=0.020)
+        add_box(f'coach_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 17.2), (s * 1.07, 3.555, 0), material=trim_alu, parent=roof, bevel=0.003)
+    # Low-profile recessed twin louvered rooftop HVAC condenser pods with flush fan rings!
+    for hz in (-3.8, 3.8):
+        add_box(f'coach_hvac_pod_{hz:+.1f}', (1.52, 0.085, 2.55), (0, 3.62, hz), material=graphite, parent=roof, bevel=0.020)
+        add_box(f'coach_hvac_cover_{hz:+.1f}', (1.38, 0.022, 2.38), (0, 3.662, hz), material=graphite, parent=roof, bevel=0.006)
+        for fan_z in (-0.62, 0.62):
+            add_cylinder(f'coach_hvac_fan_{hz:+.1f}_{fan_z:+.2f}', 0.32, 0.020, (0, 3.672, hz + fan_z), segments=14, material=trim_alu, parent=roof)
+            add_cylinder(f'coach_hvac_hub_{hz:+.1f}_{fan_z:+.2f}', 0.10, 0.026, (0, 3.675, hz + fan_z), segments=10, material=graphite, parent=roof)
         for s in (-1, 1):
             for l_i in range(4):
-                lz_slat = hz - 0.90 + l_i * 0.60
-                add_box(f'coach_hvac_louver_{hz:+.1f}_{s:+.0f}_{l_i}', (0.045, 0.082, 0.42), (s * 0.80, 3.68, lz_slat), material=trim_alu, parent=roof, bevel=0.003)
+                lz_slat = hz - 0.86 + l_i * 0.58
+                add_box(f'coach_hvac_louver_{hz:+.1f}_{s:+.0f}_{l_i}', (0.036, 0.056, 0.40), (s * 0.77, 3.625, lz_slat), material=trim_alu, parent=roof, bevel=0.003)
 
-    # Longitudinal metallic high-voltage roof busbar + ribbed white ceramic HV insulators bridging the entire coach roof!
+    # Continuous metallic HV roof busbar at EXACT (x=0.58, y=3.70) matching `locomotive.glb`!
     add_tube(
         'coach_hv_busbar',
-        [(0.58, 3.77, -(CAR_HALF_L + 0.12)), (0.58, 3.77, CAR_HALF_L + 0.12)],
+        [(0.58, 3.70, -(CAR_HALF_L + 0.12)), (0.58, 3.70, CAR_HALF_L + 0.12)],
         radius=0.015, radial_segments=6, material=trim_alu, parent=roof
     )
-    ins_coach_prof = [(0.038, 0.0), (0.058, 0.035), (0.030, 0.07), (0.058, 0.105), (0.032, 0.14), (0.046, 0.17)]
-    for iz in (-7.4, -5.2, -1.6, 1.6, 5.2, 7.4):
-        add_lathe(f'coach_hv_ins_{iz:+.1f}', ins_coach_prof, segments=8, pos=(0.58, 3.61, iz), material=hull_white, parent=roof)
+    ins_coach_prof = [(0.036, 0.0), (0.054, 0.030), (0.028, 0.060), (0.054, 0.090), (0.030, 0.120), (0.042, 0.148)]
+    for iz in (-7.6, -5.4, -1.6, 1.6, 5.4, 7.6):
+        add_lathe(f'coach_hv_ins_{iz:+.1f}', ins_coach_prof, segments=8, pos=(0.58, 3.55, iz), material=hull_white, parent=roof)
 
     if is_saloon:
-        # Sleek folded/stowed secondary single-arm multi-system pantograph resting cleanly in the center roof well
-        # (authentic SBB Giruno 4-pantograph multi-voltage roof anatomy with ceramic insulators & carbon head!)
-        add_box('coach_panto_frame', (1.14, 0.055, 1.48), (-0.08, 3.72, 0.0), material=graphite, parent=roof, bevel=0.008)
-        for px, pz_i in ((-0.48, -0.58), (0.32, -0.58), (-0.08, 0.58)):
-            add_lathe(f'coach_panto_ins_{px:+.2f}_{pz_i:+.2f}', ins_coach_prof, segments=8, pos=(px, 3.60, pz_i), material=hull_white, parent=roof)
-        add_tube('coach_panto_arm_lo', [(-0.08, 3.76, 0.46), (-0.08, 3.92, -0.66)], radius=0.026, radial_segments=7, material=trim_alu, parent=roof)
-        add_tube('coach_panto_arm_hi', [(-0.08, 3.92, -0.66), (-0.08, 4.00, 0.28)], radius=0.018, radial_segments=7, material=trim_alu, parent=roof)
+        # Low-profile folded secondary single-arm pantograph tucked cleanly inside the recessed center roof well
+        add_box('coach_panto_frame', (1.12, 0.048, 1.44), (-0.08, 3.64, 0.0), material=graphite, parent=roof, bevel=0.008)
+        for px, pz_i in ((-0.46, -0.56), (0.30, -0.56), (-0.08, 0.56)):
+            add_lathe(f'coach_panto_ins_{px:+.2f}_{pz_i:+.2f}', ins_coach_prof, segments=8, pos=(px, 3.54, pz_i), material=hull_white, parent=roof)
+        add_tube('coach_panto_arm_lo', [(-0.08, 3.68, 0.44), (-0.08, 3.80, -0.64)], radius=0.024, radial_segments=7, material=trim_alu, parent=roof)
+        add_tube('coach_panto_arm_hi', [(-0.08, 3.80, -0.64), (-0.08, 3.86, 0.26)], radius=0.016, radial_segments=7, material=trim_alu, parent=roof)
         for c_dz in (-0.09, 0.09):
-            add_box(f'coach_panto_carbon_{c_dz:+.2f}', (1.12, 0.026, 0.042), (-0.08, 4.02, 0.28 + c_dz), material=graphite, parent=roof, bevel=0.004)
-            add_box(f'coach_panto_horn_{c_dz:+.2f}', (1.46, 0.018, 0.020), (-0.08, 3.99, 0.28 + c_dz), material=trim_alu, parent=roof, bevel=0.003)
+            add_box(f'coach_panto_carbon_{c_dz:+.2f}', (1.10, 0.024, 0.038), (-0.08, 3.88, 0.26 + c_dz), material=graphite, parent=roof, bevel=0.004)
+            add_box(f'coach_panto_horn_{c_dz:+.2f}', (1.42, 0.016, 0.018), (-0.08, 3.855, 0.26 + c_dz), material=trim_alu, parent=roof, bevel=0.003)
 
     if is_sleeper:
         # Clean Nightjet Glacier-White Interior Ceiling + Perforated Corridor Strip + Recessed Compartment & Corridor Spotlights (`07` & `09`!)
