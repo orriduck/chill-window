@@ -9,7 +9,7 @@ import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { ConcentricTerrainSystem } from '../world/ConcentricTerrainSystem'
 import { buildLevelCrossing, createStructureMaterials } from '../world/WorldStructures'
 import { StationManager } from '../stations/StationBuilder'
-import { GLOBAL_STATION_SPACING_M } from '../world/GlobalRailNetwork'
+import { getStationStopS } from '../world/GlobalRailNetwork'
 
 function makeSample(timestampMs: number, frameDeltaMs: number): FrameTimingSample {
   return {
@@ -226,18 +226,19 @@ describe('Stage 2 Performance & GPU Resource Hygiene', () => {
       onChangedCalls++
     }
 
-    // Approach Station 1 (stopS = 72,000m) at s = 70,000m (2,000m ahead -> inside 2,200m spawn window!)
+    // Approach Station 2 (Sargans) at stopS - 2,000m (inside 2,200m spawn window!)
     // Frames 1..6 advance stages 0..5 (station not mounted yet); Frame 7 finishes stage 6 and mounts!
-    const approachStartS = GLOBAL_STATION_SPACING_M - 2000
+    const st2StopS = getStationStopS(2)
+    const approachStartS = st2StopS - 2000
     for (let f = 0; f < 6; f++) {
-      manager.update(approachStartS + f * 0.4, f * 0.016, 0.8, 'cruising', 1, 0.1, 0.6)
+      manager.update(approachStartS + f * 0.4, f * 0.016, 0.8, 'cruising', 2, 0.1, 0.6)
       expect(onChangedCalls).toBe(0)
     }
-    manager.update(approachStartS + 3, 0.12, 0.8, 'cruising', 1, 0.1, 0.6)
+    manager.update(approachStartS + 3, 0.12, 0.8, 'cruising', 2, 0.1, 0.6)
     expect(onChangedCalls).toBe(1)
 
     // Move past disposal window (stopS + 2,300m) -> disposes station cleanly!
-    manager.update(GLOBAL_STATION_SPACING_M + 2300, 1.0, 0.8, 'cruising', 2, 0.1, 0.6)
+    manager.update(st2StopS + 2300, 1.0, 0.8, 'cruising', 3, 0.1, 0.6)
     expect(onChangedCalls).toBe(2)
 
     manager.dispose()

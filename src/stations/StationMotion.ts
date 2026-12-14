@@ -1,9 +1,12 @@
 import type { StationPhase } from '../store/trainStore'
 import {
-  STATION_SPACING_M,
   getStationDescriptor,
   type StationDescriptor
 } from '../world/BiomeRegistry'
+import {
+  findNextStationIndexAtS,
+  getNearestStationAtDistance
+} from '../world/GlobalRailNetwork'
 import {
   computeTunnelFactor,
   computeViaductFactor,
@@ -110,12 +113,12 @@ export class StationMotion {
   private departureChimeFired = false
   private approachNotifiedIdx = -1
 
-  constructor(initialS = 220, initialCruiseKmh = DEFAULT_CRUISE_KMH) {
+  constructor(initialS = 0, initialCruiseKmh = DEFAULT_CRUISE_KMH) {
     this.s = Math.max(0, initialS)
     this.targetCruiseKmh = clamp(initialCruiseKmh, MIN_CRUISE_KMH, MAX_CRUISE_KMH)
     this.speedMs = this.targetCruiseKmh / 3.6
     this.effectiveTargetKmh = this.targetCruiseKmh
-    this.nextStationIndex = Math.max(1, Math.floor(this.s / STATION_SPACING_M) + 1)
+    this.nextStationIndex = findNextStationIndexAtS(this.s)
     this.refreshTrackTelemetry()
   }
 
@@ -296,7 +299,7 @@ export class StationMotion {
    */
   public jumpToCruisingS(targetS: number): void {
     this.s = Math.max(0, targetS)
-    this.nextStationIndex = Math.max(1, Math.floor(this.s / STATION_SPACING_M) + 1)
+    this.nextStationIndex = findNextStationIndexAtS(this.s)
     const ctx = this.sampleTrackContext(this.s)
     this.speedMs = Math.min(this.targetCruiseKmh, ctx.localTargetKmh) / 3.6
     this.accelerationMs2 = 0
@@ -308,6 +311,20 @@ export class StationMotion {
     this.departureChimeFired = false
     this.approachNotifiedIdx = -1
     this.refreshTrackTelemetry()
+  }
+
+  /**
+   * Resume a persisted real-world journey smoothly at `savedS`:
+   * docks peacefully if within 25 m of a station platform, otherwise resumes cruising cleanly.
+   */
+  public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC): void {
+    const safeS = Math.max(0, Number.isFinite(savedS) ? savedS : 0)
+    const nearest = getNearestStationAtDistance(safeS)
+    if (nearest.distanceM <= 25) {
+      this.startAtStationDwell(nearest.stationIndex1Based, bootDwellSec)
+      return
+    }
+    this.jumpToCruisingS(safeS)
   }
 
   private slewEffort(desired: number, dt: number, slewRate = 0.72): number {

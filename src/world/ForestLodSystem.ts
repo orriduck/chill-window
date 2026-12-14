@@ -29,8 +29,8 @@ import { tslNoise2D } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
-import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
-import { getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { sampleBiomeAt } from './BiomeRegistry'
+import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
@@ -964,7 +964,7 @@ export class ForestLodSystem {
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     const biomeMid = sampleBiomeAt(sMid)
     const candidates = Math.round(370 * biomeMid.primary.treeDensity)
-    const segIdx = Math.floor(Math.max(0, sMid) / STATION_SPACING_M)
+    const segIdx = getLegAtDistance(sMid).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
 
     // Pre-sample spline 31 times (every 2m) along this 60m slice -> 12x fewer spline allocations!

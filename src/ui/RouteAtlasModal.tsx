@@ -1,6 +1,8 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useTrainStore } from '../store/trainStore'
 import {
+  GLOBAL_ANCHOR_HUBS,
+  GLOBAL_LEGS,
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
@@ -14,6 +16,7 @@ import {
 import {
   formatClock12,
   formatEtaShort,
+  formatLegMinutes,
   formatTemperatureC,
   formatWeatherLabel
 } from './nordicFormat'
@@ -25,8 +28,6 @@ import {
   WORLD_MAP_HEIGHT,
   WORLD_MAP_WIDTH,
   WORLD_RENDERED_LEGS,
-  WORLD_SUBSEA_OVERLAYS,
-  formatSvgPolylinePath,
   interpolateLegGeoPosition,
   projectLonLat
 } from './worldMapData'
@@ -63,7 +64,8 @@ const LEG_KIND_LABELS: Record<LegKind, string> = {
 }
 
 const MAJOR_HUB_LABEL_BY_ID = new Map(MAJOR_HUB_LABELS.map((spec) => [spec.stationId, spec]))
-const SUBSEA_TUNNEL_COUNT = GLOBAL_STATIONS.filter((st) => st.tunnelStyle === 'subsea').length
+const SUBSEA_TUNNEL_COUNT = GLOBAL_LEGS.filter((leg) => leg.legKind === 'subsea-tunnel').length
+const INTERMEDIATE_STATIONS = GLOBAL_STATIONS.filter((st) => !st.isAnchorHub)
 const NON_ASCII_RE = /[^\x00-\x7F]/
 
 function formatBilingualLocalSuffix(name: string, localName: string): string | null {
@@ -72,7 +74,7 @@ function formatBilingualLocalSuffix(name: string, localName: string): string | n
 }
 
 /**
- * Pure consistency helper ensuring the world map and 23-station timetable highlight
+ * Pure consistency helper ensuring the world map and planetary timetable highlight
  * the exact same station during `dwelling` (`currentStation`) vs `cruising` (`nextStation`).
  */
 export function resolveAtlasHighlightedStation(params: {
@@ -94,9 +96,10 @@ export function resolveAtlasHighlightedStation(params: {
 
 /**
  * Strictly Read-Only Global Rail Atlas:
- * Renders a live Natural Earth 110m equirectangular vector world map with all 23 OSM stations,
- * antimeridian-safe polylines, 6 pressurized subsea tunnels, 2 uninhabited wilderness corridors,
- * a live pulsing express beacon, and a scrollable read-only 23-station planetary timetable.
+ * Renders a live Natural Earth 110m equirectangular vector world map with the dense 1:1
+ * ~190-station OSM global rail network, 23 bright anchor hubs, 15 curated non-overlapping labels,
+ * antimeridian-safe polylines, pressurized subsea tunnels, uninhabited wilderness corridors,
+ * a live pulsing express beacon, and a scrollable read-only Planetary Timetable.
  * Zero station jump, biome, time, or weather override controls.
  */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -106,6 +109,8 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
+  const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
   const temperatureC = useTrainStore((s) => s.temperatureC)
@@ -128,6 +133,14 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const highlightedIndex = highlighted.index
   const visitedSet = new Set(visitedStationIds)
 
+  const activeRowRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = activeRowRef.current
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+    }
+  }, [highlightedIndex])
+
   const loc = sampleGlobalLocation(distanceM)
   const activeLegIndex = loc.currentLeg
   const trainGeo = interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
@@ -137,7 +150,8 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       ? `${(nextStationDistanceM / 1000).toFixed(1)} km`
       : `${nextStationDistanceM} m`
 
-  const scaledLoopKm = Math.round(GLOBAL_LOOP_LENGTH_M / 1000)
+  const displayTime = localTimeLabel || formatClock12(timeOfDay)
+  const displayZone = localZoneLabel || formatUtcOffset(timezoneOffsetHours)
 
   return (
     <div
@@ -153,8 +167,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         <div className="drawer-header atlas-header">
           <div className="atlas-header-title">
             <div className="nordic-eyebrow">
-              {GLOBAL_STATION_COUNT} Stations · {GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km Real Rail ·{' '}
-              {scaledLoopKm.toLocaleString('en-US')} km Scaled Loop · {SUBSEA_TUNNEL_COUNT} Subsea Tunnels
+              {GLOBAL_STATION_COUNT} Stations · {GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km Real 1:1 Rail · Real Local Time · {SUBSEA_TUNNEL_COUNT} Subsea Tunnels
             </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
@@ -190,9 +203,9 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             <span className="atlas-stat-val">{formatLatLon(latitudeDeg, longitudeDeg)}</span>
           </div>
           <div className="atlas-stat">
-            <span className="nordic-eyebrow">Local Solar</span>
+            <span className="nordic-eyebrow">Local Time</span>
             <span className="atlas-stat-val">
-              {formatClock12(timeOfDay)} · {formatUtcOffset(timezoneOffsetHours)}
+              {displayTime} · {displayZone}
             </span>
           </div>
           <div className="atlas-stat">
@@ -222,7 +235,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 viewBox={`0 0 ${WORLD_MAP_WIDTH} ${WORLD_MAP_HEIGHT}`}
                 className="atlas-svg atlas-world-svg"
                 role="img"
-                aria-label="Natural Earth 110m 23-Station Global Railway Circuit Map"
+                aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Circuit Map`}
               >
                 <defs>
                   <linearGradient id="atlas-ocean-grad" x1="0" y1="0" x2="0" y2="1">
@@ -315,7 +328,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   ))}
                 </g>
 
-                {/* 23 Global Rail Legs (antimeridian-split, color-coded by legKind) */}
+                {/* Dense 1:1 Global Rail Legs (antimeridian-split, color-coded by legKind) */}
                 <g className="atlas-legs-layer">
                   {WORLD_RENDERED_LEGS.map((leg) => {
                     const isActive = leg.legIndex === activeLegIndex
@@ -345,24 +358,55 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                       </g>
                     )
                   })}
-
-                  {/* Embedded Real-World Subsea Bores (Bosphorus Marmaray & Eurostar Channel Tunnel) */}
-                  {WORLD_SUBSEA_OVERLAYS.map((ov) => (
-                    <path
-                      key={ov.id}
-                      d={formatSvgPolylinePath(ov.points)}
-                      className={`atlas-leg-path is-subsea ${ov.legIndex === activeLegIndex ? 'is-active' : ''}`}
-                    />
-                  ))}
                 </g>
 
-                {/* All 23 Read-Only Station Nodes + Curated Non-Overlapping Hub Labels */}
-                <g className="atlas-stations-layer">
-                  {GLOBAL_STATIONS.map((st) => {
+                {/* Subtle Intermediate Station Ticks along the dense 1:1 network */}
+                <g className="atlas-intermediate-layer">
+                  {INTERMEDIATE_STATIONS.map((st) => {
                     const pt = projectLonLat(st.lonDeg, st.latDeg)
                     const isHighlighted = st.index === highlightedIndex
                     const isStamped = visitedSet.has(st.id)
-                    const baseR = st.stationTier === 'hub' ? 4.9 : st.stationTier === 'regional' ? 3.8 : 3.0
+                    const r = isHighlighted ? 4.2 : st.stationTier === 'hub' ? 2.4 : 1.75
+                    return (
+                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id}>
+                        {isHighlighted && (
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={r + 4.4}
+                            fill="rgba(240, 194, 122, 0.22)"
+                            stroke="rgba(240, 194, 122, 0.78)"
+                            strokeWidth="1.15"
+                          />
+                        )}
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={r}
+                          className={`atlas-station-dot is-intermediate tier-${st.stationTier} ${isHighlighted ? 'is-highlighted' : ''} ${isStamped ? 'is-stamped' : ''}`}
+                        />
+                        {isHighlighted && (
+                          <text
+                            x={pt.x + (pt.x > WORLD_MAP_WIDTH - 135 ? -10 : 10)}
+                            y={pt.y - 9}
+                            textAnchor={pt.x > WORLD_MAP_WIDTH - 135 ? 'end' : 'start'}
+                            className="atlas-hub-label is-highlighted"
+                          >
+                            {st.name}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  })}
+                </g>
+
+                {/* 23 Major World Anchor Hubs + 15 Curated Non-Overlapping Hub Labels */}
+                <g className="atlas-stations-layer">
+                  {GLOBAL_ANCHOR_HUBS.map((st) => {
+                    const pt = projectLonLat(st.lonDeg, st.latDeg)
+                    const isHighlighted = st.index === highlightedIndex
+                    const isStamped = visitedSet.has(st.id)
+                    const baseR = 4.6
                     const r = isHighlighted ? baseR + 1.5 : baseR
                     const hubLabel = MAJOR_HUB_LABEL_BY_ID.get(st.id)
                     const fallbackLabel =
@@ -380,7 +424,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     const labelSpec = hubLabel ?? fallbackLabel
 
                     return (
-                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id}>
+                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id} data-anchor-hub="true">
                         {isHighlighted && (
                           <circle
                             cx={pt.x}
@@ -395,7 +439,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                           <circle
                             cx={pt.x}
                             cy={pt.y}
-                            r={r + 2.8}
+                            r={r + 2.6}
                             fill="none"
                             stroke="rgba(217, 165, 92, 0.62)"
                             strokeWidth="1.1"
@@ -405,7 +449,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                           cx={pt.x}
                           cy={pt.y}
                           r={r}
-                          className={`atlas-station-dot tier-${st.stationTier} ${isHighlighted ? 'is-highlighted' : ''} ${isStamped ? 'is-stamped' : ''}`}
+                          className={`atlas-station-dot is-anchor tier-hub ${isHighlighted ? 'is-highlighted' : ''} ${isStamped ? 'is-stamped' : ''}`}
                         />
                         {labelSpec && (
                           <text
@@ -422,7 +466,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   })}
                 </g>
 
-                {/* Live Pulsing Express Beacon interpolated along real OSM polyline */}
+                {/* Live Pulsing Express Beacon interpolated along active 1:1 leg */}
                 <g
                   className="atlas-train-beacon"
                   transform={`translate(${trainGeo.x.toFixed(1)}, ${trainGeo.y.toFixed(1)})`}
@@ -448,21 +492,17 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 </span>
                 <span className="atlas-legend-item">
                   <span className="atlas-swatch swatch-wilderness" />
-                  Wilderness (2)
+                  Wilderness
                 </span>
               </div>
               <div className="atlas-legend-group">
                 <span className="atlas-legend-item">
                   <span className="atlas-dot-swatch dot-hub" />
-                  Hub
+                  23 Anchor Hubs
                 </span>
                 <span className="atlas-legend-item">
                   <span className="atlas-dot-swatch dot-regional" />
-                  Regional
-                </span>
-                <span className="atlas-legend-item">
-                  <span className="atlas-dot-swatch dot-halt" />
-                  Halt
+                  Intermediate Stop
                 </span>
                 <span className="atlas-legend-item">
                   <span className="atlas-dot-swatch dot-train" />
@@ -472,7 +512,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             </div>
           </div>
 
-          {/* 23-Station Read-Only Planetary Timetable Directory */}
+          {/* Read-Only Scrollable 1:1 Planetary Timetable Directory */}
           <div className="atlas-timetable-col">
             <div className="atlas-timetable-head">
               <span className="nordic-eyebrow">
@@ -494,26 +534,37 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 return (
                   <div
                     key={st.id}
-                    className={`atlas-row ${isHighlighted ? 'active' : ''}`}
+                    ref={isHighlighted ? activeRowRef : undefined}
+                    className={`atlas-row ${st.isAnchorHub ? 'is-anchor-hub' : 'is-intermediate-stop'} ${isHighlighted ? 'active' : ''}`}
                     data-station-row={st.id}
+                    data-anchor-hub={st.isAnchorHub ? 'true' : undefined}
                   >
                     <div className="atlas-row-info">
-                      <span className="atlas-row-name">
-                        <span className="atlas-row-num">
-                          {String(st.stationNumber).padStart(2, '0')}
+                      <div className="atlas-row-top">
+                        <span className="atlas-row-name">
+                          <span className="atlas-row-num">
+                            {String(st.stationNumber).padStart(3, '0')}
+                          </span>
+                          <span className="atlas-row-title">{st.name}</span>
+                          {localSuffix && (
+                            <span className="atlas-row-local"> · {localSuffix}</span>
+                          )}
                         </span>
-                        <span className="atlas-row-title">{st.name}</span>
-                        {localSuffix && (
-                          <span className="atlas-row-local"> · {localSuffix}</span>
-                        )}
-                      </span>
+                        <span className="atlas-leg-meta">
+                          {st.realDistanceKm.toLocaleString('en-US')} km · {formatLegMinutes(st.estimatedMinutes)}
+                        </span>
+                      </div>
                       <span className="atlas-row-sub">
                         {st.country} · {st.operator} · {st.trunkName}
                       </span>
                       <div className="atlas-row-tags">
-                        <span className={`atlas-tier-badge tier-${st.stationTier}`}>
-                          {TIER_LABELS[st.stationTier]}
-                        </span>
+                        {st.isAnchorHub ? (
+                          <span className="atlas-tier-badge tier-anchor">ANCHOR HUB</span>
+                        ) : (
+                          <span className={`atlas-tier-badge tier-${st.stationTier}`}>
+                            {TIER_LABELS[st.stationTier]}
+                          </span>
+                        )}
                         <span className={`atlas-kind-badge ${legKindClass}`}>
                           {LEG_KIND_LABELS[st.legKind]}
                         </span>

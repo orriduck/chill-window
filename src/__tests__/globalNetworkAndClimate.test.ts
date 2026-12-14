@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CUMULATIVE_STATION_DISTANCES_M,
+  GLOBAL_ANCHOR_HUBS,
+  GLOBAL_AVERAGE_CRUISE_KMH,
+  GLOBAL_LEGS,
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
-  GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
+  findLegIndexAtLoopS,
+  getGlobalStationById,
+  getLegAtDistance,
   getStationPlatformSide,
   interpolateLongitude,
   sampleGlobalLocation
@@ -20,91 +26,182 @@ import {
 import {
   GlobalClimateClock,
   WEATHER_TRANSITION_DURATION_SEC,
-  computeLocalSolarTime
+  computeLocalSolarTime,
+  formatCivilTimeInZone
 } from '../atmosphere/GlobalClimateClock'
-import { computeSolarFactors } from '../atmosphere/atmosphereOptics'
+import {
+  computeAstronomicalSolarFactors,
+  computeSolarFactors
+} from '../atmosphere/atmosphereOptics'
+import {
+  loadPersistedJourneyProgress,
+  savePersistedJourneyProgress
+} from '../store/trainStore'
 
-describe('GlobalRailNetwork 23-station real-world OSM planetary loop', () => {
-  it('defines 23 continuous global stations with Zürich HB at index 0, closes cleanly over 1,656 km (37,343 km real-world), and tags all 6 subsea tunnels + 2 uninhabited wilderness corridors', () => {
-    expect(GLOBAL_STATIONS).toHaveLength(23)
-    expect(GLOBAL_STATION_COUNT).toBe(23)
-    expect(GLOBAL_STATION_SPACING_M).toBe(72000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(1656000)
-    expect(GLOBAL_STATIONS.reduce((sum, st) => sum + st.realDistanceKm, 0)).toBe(GLOBAL_REAL_CIRCUIT_KM)
+const EXPECTED_ANCHOR_HUB_IDS = [
+  'zurich-hb',
+  'wien-hbf',
+  'budapest-keleti',
+  'istanbul-marmaray',
+  'tbilisi-central',
+  'almaty-2',
+  'lanzhou-west',
+  'shanghai-hongqiao',
+  'beijing-south',
+  'harbin-west',
+  'khabarovsk-1',
+  'sapporo-station',
+  'anadyr-boreal',
+  'anchorage-depot',
+  'vancouver-pacific',
+  'seattle-king-street',
+  'san-francisco-bay',
+  'truckee-sierra',
+  'chicago-union',
+  'new-york-penn',
+  'boston-south',
+  'edinburgh-waverley',
+  'paris-gare-de-lyon'
+] as const
 
-    // Cold-boot station MUST remain Zürich HB at index 0 with +1 platform side
+describe('GlobalRailNetwork dense 1:1 real-world planetary loop', () => {
+  it('preserves all 23 owner-approved anchor hubs in exact Eastbound order with Zürich HB at index 0 and true 1:1 real-world distance', () => {
+    expect(GLOBAL_STATION_COUNT).toBe(GLOBAL_STATIONS.length)
+    expect(GLOBAL_STATION_COUNT).toBeGreaterThanOrEqual(160)
+    expect(GLOBAL_STATION_COUNT).toBeLessThanOrEqual(195)
+    expect(GLOBAL_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
+
+    // All 23 owner-approved anchor hubs in exact Eastbound order
+    expect(GLOBAL_ANCHOR_HUBS).toHaveLength(23)
+    expect(GLOBAL_ANCHOR_HUBS.map((st) => st.id)).toEqual([...EXPECTED_ANCHOR_HUB_IDS])
+
+    // Cold-boot station MUST remain Zürich HB strictly at index 0 (s = 0 m) with +1 platform side
     expect(GLOBAL_STATIONS[0].id).toBe('zurich-hb')
     expect(GLOBAL_STATIONS[0].name).toBe('Zürich HB')
+    expect(GLOBAL_STATIONS[0].stationDistanceM).toBe(0)
     expect(GLOBAL_STATIONS[0].stationStyle).toBe('swiss-gleishalle')
-    expect(getStationPlatformSide(1)).toBe(1) // Zürich HB faces default +X Window Armchair!
-    expect(getStationPlatformSide(2)).toBe(-1) // Wien Hbf alternates cleanly to -X!
+    expect(getStationPlatformSide(1)).toBe(1)
+    expect(getStationPlatformSide(2)).toBe(-1)
     expect(getStationPlatformSide(3)).toBe(1)
 
-    // All 6 subsea tunnel legs tagged tunnelStyle === 'subsea'
-    const subseaLegs = GLOBAL_STATIONS.filter((st) => st.tunnelStyle === 'subsea')
-    expect(subseaLegs.map((st) => st.id)).toEqual([
-      'tbilisi-central', // Leg 4: Bosphorus Subsea Tunnel (Marmaray)
-      'almaty-2', // Leg 5: Subsea Tunnel #1 (Caspian Sea)
-      'sapporo-station', // Leg 11: Subsea Tunnel #2 (Tartary & Soya Straits)
-      'anchorage-depot', // Leg 13: Subsea Tunnel #3 (Bering Strait)
-      'edinburgh-waverley', // Leg 21: Subsea Tunnel #4 (North Atlantic)
-      'paris-gare-de-lyon' // Leg 22: Eurostar Channel Tunnel
-    ])
-    for (const st of subseaLegs) {
-      expect(st.tunnelRangeInLeg).not.toBeNull()
-      expect(st.isMegaBridgeLeg).toBe(false)
+    // Total real 1:1 loop length is realistic (35,000–48,000 km) and equals exact sum of every leg's lengthM
+    const sumLegM = GLOBAL_LEGS.reduce((acc, leg) => acc + leg.lengthM, 0)
+    expect(GLOBAL_LOOP_LENGTH_M).toBe(sumLegM)
+    const totalKm = GLOBAL_LOOP_LENGTH_M / 1000
+    expect(totalKm).toBeGreaterThanOrEqual(35_000)
+    expect(totalKm).toBeLessThanOrEqual(48_000)
+    expect(GLOBAL_REAL_CIRCUIT_KM).toBe(Math.round(totalKm))
+
+    // Median populated overland leg duration at 180 km/h falls cleanly in 30–60 min (80–180 km)!
+    const overlandLegs = GLOBAL_LEGS.filter((l) => l.legKind === 'real-osm')
+    const sortedKm = overlandLegs.map((l) => l.lengthM / 1000).sort((a, b) => a - b)
+    const medianKm = sortedKm[Math.floor(sortedKm.length / 2)]
+    const medianMinutes = (medianKm / GLOBAL_AVERAGE_CRUISE_KMH) * 60
+    expect(medianKm).toBeGreaterThanOrEqual(80)
+    expect(medianKm).toBeLessThanOrEqual(180)
+    expect(medianMinutes).toBeGreaterThanOrEqual(30)
+    expect(medianMinutes).toBeLessThanOrEqual(60)
+
+    // Pressurized subsea tunnels tagged tunnelStyle === 'subsea'
+    const subseaLegs = GLOBAL_LEGS.filter((l) => l.legKind === 'subsea-tunnel')
+    expect(subseaLegs.length).toBeGreaterThanOrEqual(10)
+    for (const leg of subseaLegs) {
+      expect(leg.tunnelStyle).toBe('subsea')
+      expect(leg.tunnelRangeInLeg).not.toBeNull()
+      expect(leg.isMegaBridgeLeg).toBe(false)
     }
 
-    // Bering Strait (Leg 13: Anadyr -> Anchorage) sits above 61°N with full Arctic aurora and subsea tunnel
-    const beringLeg = GLOBAL_STATIONS[13]
-    expect(beringLeg.id).toBe('anchorage-depot')
+    // Bering Strait subsea leg (Provideniya Portal -> Wales / Nome Portal) sits above 65°N with full Arctic aurora
+    const beringLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'wales-nome-portal')!
+    expect(beringLeg).toBeDefined()
     expect(beringLeg.legKind).toBe('subsea-tunnel')
     expect(beringLeg.tunnelStyle).toBe('subsea')
     const [bT0, bT1] = beringLeg.tunnelRangeInLeg!
-    const beringMidLoc = sampleGlobalLocation(13 * GLOBAL_STATION_SPACING_M + (bT0 + bT1) * 0.5)
-    expect(beringMidLoc.lat).toBeGreaterThanOrEqual(61.0)
+    const beringMidLoc = sampleGlobalLocation(beringLeg.startS + (bT0 + bT1) * 0.5)
+    expect(beringMidLoc.lat).toBeGreaterThanOrEqual(64.0)
     expect(beringMidLoc.isTunnelZone).toBe(true)
     expect(beringMidLoc.tunnelStyle).toBe('subsea')
     expect(beringMidLoc.corridorClimate.auroraFactor).toBeGreaterThanOrEqual(0.85)
 
-    // Bilingual / regional station-style mapping across key global hubs & halts
-    const byId = new Map(GLOBAL_STATIONS.map((st) => [st.id, st]))
-    expect(byId.get('shanghai-hongqiao')?.stationStyle).toBe('cn-hsr-canopy')
-    expect(byId.get('shanghai-hongqiao')?.localName).toBe('上海虹桥站')
-    expect(byId.get('shanghai-hongqiao')?.signTitle).toContain('上海虹桥')
-    expect(byId.get('beijing-south')?.stationStyle).toBe('cn-hsr-canopy')
-    expect(byId.get('beijing-south')?.localName).toBe('北京南站')
-    expect(byId.get('lanzhou-west')?.stationStyle).toBe('cn-hsr-canopy')
-    expect(byId.get('harbin-west')?.stationStyle).toBe('cn-hsr-canopy')
-    expect(byId.get('sapporo-station')?.stationStyle).toBe('jp-concourse')
-    expect(byId.get('sapporo-station')?.localName).toBe('札幌駅')
-    expect(byId.get('paris-gare-de-lyon')?.stationStyle).toBe('paris-vault')
-    expect(byId.get('edinburgh-waverley')?.stationStyle).toBe('victorian-iron')
-    expect(byId.get('boston-south')?.stationStyle).toBe('na-brick-hub')
-    expect(byId.get('seattle-king-street')?.stationStyle).toBe('na-brick-hub')
-    expect(byId.get('anadyr-boreal')?.stationStyle).toBe('alpine-halt')
-    expect(byId.get('truckee-sierra')?.stationStyle).toBe('alpine-halt')
+    // Bilingual / regional station-style mapping across key global hubs & intermediate stops
+    expect(getGlobalStationById('shanghai-hongqiao').stationStyle).toBe('cn-hsr-canopy')
+    expect(getGlobalStationById('shanghai-hongqiao').localName).toBe('上海虹桥站')
+    expect(getGlobalStationById('shanghai-hongqiao').signTitle).toContain('上海虹桥')
+    expect(getGlobalStationById('suzhou-north').stationStyle).toBe('cn-hsr-canopy')
+    expect(getGlobalStationById('suzhou-north').localName).toBe('苏州北站')
+    expect(getGlobalStationById('nanjing-south').localName).toBe('南京南站')
+    expect(getGlobalStationById('beijing-south').localName).toBe('北京南站')
+    expect(getGlobalStationById('lanzhou-west').localName).toBe('兰州西站')
+    expect(getGlobalStationById('harbin-west').localName).toBe('哈尔滨西站')
+    expect(getGlobalStationById('sapporo-station').stationStyle).toBe('jp-concourse')
+    expect(getGlobalStationById('sapporo-station').localName).toBe('札幌駅')
+    expect(getGlobalStationById('paris-gare-de-lyon').stationStyle).toBe('paris-vault')
+    expect(getGlobalStationById('edinburgh-waverley').stationStyle).toBe('victorian-iron')
+    expect(getGlobalStationById('boston-south').stationStyle).toBe('na-brick-hub')
+    expect(getGlobalStationById('seattle-king-street').stationStyle).toBe('na-brick-hub')
+    expect(getGlobalStationById('anadyr-boreal').stationStyle).toBe('alpine-halt')
+    expect(getGlobalStationById('truckee-sierra').stationStyle).toBe('alpine-halt')
 
-    // Loop closure: s = 0 and s = 1,656,000 resolve to the exact same planetary coordinates!
+    // Loop closure: s = 0 and s = GLOBAL_LOOP_LENGTH_M resolve to exact Zürich HB coordinates!
     const locStart = sampleGlobalLocation(0)
     const locEnd = sampleGlobalLocation(GLOBAL_LOOP_LENGTH_M)
+    expect(locStart.nearestStation.id).toBe('zurich-hb')
+    expect(locEnd.nearestStation.id).toBe('zurich-hb')
     expect(locStart.lat).toBeCloseTo(locEnd.lat, 5)
     expect(locStart.lon).toBeCloseTo(locEnd.lon, 5)
-    expect(locStart.timezoneOffsetHours).toBe(locEnd.timezoneOffsetHours)
+    expect(locStart.ianaTimeZone).toBe('Europe/Zurich')
+    expect(locEnd.ianaTimeZone).toBe('Europe/Zurich')
   })
 
-  it('enforces settlementDensity === 0 across both uninhabited wilderness corridors (Leg 12 Kolyma/Chukotka & Leg 14 Yukon–BC Rockies)', () => {
-    const leg12 = GLOBAL_STATIONS[12] // Sapporo -> Anadyr
-    const leg14 = GLOBAL_STATIONS[14] // Anchorage -> Vancouver
-    expect(leg12.legKind).toBe('wilderness-overland')
-    expect(leg14.legKind).toBe('wilderness-overland')
-    expect(leg12.levelCrossingLocalS).toBeNull()
-    expect(leg14.levelCrossingLocalS).toBeNull()
+  it('O(log N) binary search matches linear scan identically across 1,000 random s samples including wrap boundary', () => {
+    const linearFindLeg = (loopS: number): number => {
+      for (let i = 0; i < GLOBAL_STATION_COUNT; i++) {
+        if (loopS >= CUMULATIVE_STATION_DISTANCES_M[i] && loopS < CUMULATIVE_STATION_DISTANCES_M[i + 1]) {
+          return i
+        }
+      }
+      return GLOBAL_STATION_COUNT - 1
+    }
 
-    for (const legIdx of [12, 14]) {
-      const legStart = legIdx * GLOBAL_STATION_SPACING_M
-      for (let localS = 2000; localS <= GLOBAL_STATION_SPACING_M - 2000; localS += 2000) {
-        const settle = sampleSettlementDensity(legStart + localS)
+    // Deterministic PRNG for 1,000 random samples across [0, GLOBAL_LOOP_LENGTH_M) + boundary edges
+    let seed = 20261214
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+
+    const edgeSamples = [
+      0,
+      0.5,
+      GLOBAL_LOOP_LENGTH_M - 0.5,
+      GLOBAL_LOOP_LENGTH_M,
+      GLOBAL_LOOP_LENGTH_M + 10,
+      -500
+    ]
+    for (const rawS of edgeSamples) {
+      const lookup = getLegAtDistance(rawS)
+      expect(lookup.leg.index).toBe(linearFindLeg(lookup.loopS))
+      expect(lookup.localS).toBeGreaterThanOrEqual(0)
+      expect(lookup.localS).toBeLessThanOrEqual(lookup.leg.lengthM)
+    }
+
+    for (let i = 0; i < 1000; i++) {
+      const sampleLoopS = rand() * GLOBAL_LOOP_LENGTH_M
+      const binaryIdx = findLegIndexAtLoopS(sampleLoopS)
+      const linearIdx = linearFindLeg(sampleLoopS)
+      expect(binaryIdx).toBe(linearIdx)
+    }
+  })
+
+  it('enforces settlementDensity === 0 across all uninhabited Kolyma/Chukotka & Yukon–BC wilderness legs', () => {
+    const wildLegs = GLOBAL_LEGS.filter((l) => l.legKind === 'wilderness-overland')
+    expect(wildLegs.length).toBeGreaterThanOrEqual(16)
+
+    for (const leg of wildLegs) {
+      expect(leg.levelCrossingLocalS).toBeNull()
+      // Sample start, 25%, 50%, 75%, end across every wilderness leg
+      for (const frac of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+        const settle = sampleSettlementDensity(leg.startS + leg.lengthM * frac)
         expect(settle.isWildernessCorridor).toBe(true)
         expect(settle.density).toBe(0)
         expect(settle.zone).toBe('wilderness')
@@ -137,20 +234,19 @@ describe('GlobalRailNetwork 23-station real-world OSM planetary loop', () => {
     expect(subseaMix.tunnelCavityGain).toBeGreaterThan(mountainMix.tunnelCavityGain)
   })
 
-  it('interpolates longitude continuously across the 180° antimeridian (Anadyr +177.50°E -> Anchorage -149.89°W)', () => {
-    const midLon = interpolateLongitude(177.5, -149.89, 0.5)
-    // Shortest eastbound arc crosses 180°: +177.5 + 16.305 = +193.805 -> -166.195°W
-    expect(midLon).toBeCloseTo(-166.195, 2)
+  it('interpolates longitude continuously across the ±180° antimeridian along the full 1:1 loop', () => {
+    const midLon = interpolateLongitude(177.5, -170.95, 0.5)
+    expect(midLon).toBeCloseTo(-176.725, 2)
 
-    // Check continuity across the entire 1,656 km loop (no step jump > 1.5° per 1000m!)
+    // Sample every 10 km across the full ~44,600 km loop (no step jump > 1.5°!)
     let prev = sampleGlobalLocation(0)
-    for (let s = 1000; s <= GLOBAL_LOOP_LENGTH_M; s += 1000) {
+    for (let s = 10_000; s <= GLOBAL_LOOP_LENGTH_M; s += 10_000) {
       const cur = sampleGlobalLocation(s)
       const dLat = Math.abs(cur.lat - prev.lat)
       const rawDLon = Math.abs(cur.lon - prev.lon)
       const dLon = Math.min(rawDLon, 360 - rawDLon)
       expect(dLat).toBeLessThan(1.5)
-      expect(dLon).toBeLessThan(2.0)
+      expect(dLon).toBeLessThan(2.5)
       prev = cur
     }
   })
@@ -168,20 +264,19 @@ describe('TerrainPatchField organic 6-landform collage & distance-to-station gra
         expect(cur[id]).toBeGreaterThanOrEqual(0)
         expect(cur[id]).toBeLessThanOrEqual(1)
         sum += cur[id]
-        // C1 continuity: no sudden jump over 20m!
         expect(Math.abs(cur[id] - prev[id])).toBeLessThan(0.18)
       }
       expect(sum).toBeCloseTo(1.0, 5)
       prev = cur
     }
 
-    // Left valley side vs right uphill side in Scottish marsh / Danube corridor differ organically
-    const leftFlank = sampleLandformWeights(2 * GLOBAL_STATION_SPACING_M + 14000, -55)
-    const rightFlank = sampleLandformWeights(2 * GLOBAL_STATION_SPACING_M + 14000, 55)
+    // Left valley side vs right uphill side in Danube / Pannonian marsh corridor (Győr -> Budapest-Keleti) differ organically
+    const gyorS = getGlobalStationById('gyor').stationDistanceM
+    const leftFlank = sampleLandformWeights(gyorS + 14000, -55)
+    const rightFlank = sampleLandformWeights(gyorS + 14000, 55)
     expect(Math.abs(leftFlank.marsh - rightFlank.marsh)).toBeGreaterThan(0.08)
     const leftValley = leftFlank.marsh >= rightFlank.marsh ? leftFlank : rightFlank
 
-    // Deterministic for identical seed, varies cleanly for different seeds
     const sampleA = sampleLandformWeights(4200, -35, 111)
     const sampleA2 = sampleLandformWeights(4200, -35, 111)
     const sampleB = sampleLandformWeights(4200, -35, 999)
@@ -193,61 +288,157 @@ describe('TerrainPatchField organic 6-landform collage & distance-to-station gra
     expect(label.length).toBeGreaterThan(3)
   }, 15_000)
 
-  it('produces exact scaled distance-to-station settlement progression zones (350 / 1400 / 3200 m)', () => {
-    // Station 1 sits at s = GLOBAL_STATION_SPACING_M (72,000m)
-    const wild = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 17000) // d = 17,000m > 3,200m
+  it('produces exact station-tier distance-to-station settlement progression zones around Zürich HB (s = 0)', () => {
+    // Zürich HB (hub) sits at s = 0
+    const wild = sampleSettlementDensity(17000)
     expect(wild.zone).toBe('wilderness')
     expect(wild.density).toBe(0)
 
-    const outskirts = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 2200) // d = 2,200m (1,400..3,200m)
+    const outskirts = sampleSettlementDensity(2200)
     expect(outskirts.zone).toBe('outskirts')
     expect(outskirts.density).toBeGreaterThan(0)
     expect(outskirts.density).toBeLessThan(0.36)
 
-    const approach = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 900) // d = 900m (350..1,400m)
+    const approach = sampleSettlementDensity(900)
     expect(approach.zone).toBe('approach')
     expect(approach.density).toBeGreaterThan(0.35)
     expect(approach.density).toBeLessThan(1.0)
 
-    const core = sampleSettlementDensity(GLOBAL_STATION_SPACING_M - 200) // d = 200m <= 350m
+    const core = sampleSettlementDensity(200)
     expect(core.zone).toBe('station-core')
     expect(core.density).toBe(1.0)
   })
 })
 
-describe('GlobalClimateClock planetary solar time, latitude arc & Markov weather transitions', () => {
-  it('computes real longitude-driven local solar time and latitude-aware solar elevation', () => {
+describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting & session persistence', () => {
+  it('separates IANA civil clock display from true longitude solar elevation (Ürümqi vs Shanghai share Asia/Shanghai UTC+8 but differ physically in sun elevation)', () => {
+    // Equinox instant: 2026-03-21T04:00:00Z (12:00 PM UTC+8 in China!)
+    const equinoxNoonChinaMs = Date.UTC(2026, 2, 21, 4, 0, 0)
+    const urumqi = getGlobalStationById('urumqi')
+    const shanghai = getGlobalStationById('shanghai-hongqiao')
+
+    expect(urumqi.ianaTimeZone).toBe('Asia/Shanghai')
+    expect(shanghai.ianaTimeZone).toBe('Asia/Shanghai')
+
+    const urumqiCivil = formatCivilTimeInZone(equinoxNoonChinaMs, urumqi.ianaTimeZone, urumqi.timezoneOffsetHours)
+    const shanghaiCivil = formatCivilTimeInZone(equinoxNoonChinaMs, shanghai.ianaTimeZone, shanghai.timezoneOffsetHours)
+
+    // Civil display clocks are IDENTICAL (12:00 PM UTC+8)
+    expect(urumqiCivil.timeLabel).toBe('12:00 PM')
+    expect(shanghaiCivil.timeLabel).toBe('12:00 PM')
+    expect(urumqiCivil.zoneLabel).toBe('UTC+8')
+    expect(shanghaiCivil.zoneLabel).toBe('UTC+8')
+
+    // Physical astronomical solar elevation differs substantially due to ~34° longitude (~2.25 hours!)
+    const urumqiSolar = computeAstronomicalSolarFactors({
+      utcHours: 4.0,
+      latDeg: urumqi.latDeg,
+      lonDeg: urumqi.lonDeg,
+      dayOfYear: 80
+    })
+    const shanghaiSolar = computeAstronomicalSolarFactors({
+      utcHours: 4.0,
+      latDeg: shanghai.latDeg,
+      lonDeg: shanghai.lonDeg,
+      dayOfYear: 80
+    })
+    expect(shanghaiSolar.sunElev).toBeGreaterThan(urumqiSolar.sunElev + 0.18)
+
+    // Verify major world hubs format accurately under their real IANA civil zones
+    const winterMs = Date.UTC(2026, 0, 15, 17, 30, 0) // 17:30 UTC in January (standard time)
+    const zurich = formatCivilTimeInZone(winterMs, getGlobalStationById('zurich-hb').ianaTimeZone, 1)
+    const boston = formatCivilTimeInZone(winterMs, getGlobalStationById('boston-south').ianaTimeZone, -5)
+    const sfo = formatCivilTimeInZone(winterMs, getGlobalStationById('san-francisco-bay').ianaTimeZone, -8)
+    const sapporo = formatCivilTimeInZone(winterMs, getGlobalStationById('sapporo-station').ianaTimeZone, 9)
+    const stJohns = formatCivilTimeInZone(winterMs, getGlobalStationById('st-johns').ianaTimeZone, -3.5)
+
+    expect(zurich.timeLabel).toBe('6:30 PM')
+    expect(zurich.zoneLabel).toBe('UTC+1')
+    expect(boston.timeLabel).toBe('12:30 PM')
+    expect(boston.zoneLabel).toBe('UTC-5')
+    expect(sfo.timeLabel).toBe('9:30 AM')
+    expect(sfo.zoneLabel).toBe('UTC-8')
+    expect(sapporo.timeLabel).toBe('2:30 AM')
+    expect(sapporo.zoneLabel).toBe('UTC+9')
+    expect(stJohns.timeLabel).toBe('2:00 PM')
+    expect(stJohns.zoneLabel).toBe('UTC-3:30')
+  })
+
+  it('computes real longitude-driven local solar time and latitude/season-aware solar elevation', () => {
     expect(computeLocalSolarTime(12.0, 15.0)).toBeCloseTo(13.0, 5)
     expect(computeLocalSolarTime(12.0, -75.0)).toBeCloseTo(7.0, 5)
     expect(computeLocalSolarTime(22.0, 90.0)).toBeCloseTo(4.0, 5)
 
-    // Mid-latitude noon (Lanzhou 36.1°N) climbs much higher than high Arctic noon (Bering 65.7°N)!
-    const lanzhouNoon = computeSolarFactors(12.0, 36.1)
-    const beringNoon = computeSolarFactors(12.0, 65.7)
+    // Mid-latitude noon (Lanzhou 36.1°N) climbs much higher than high Arctic noon (Bering 65.6°N)!
+    const lanzhouNoon = computeSolarFactors(12.0, 36.1, 300)
+    const beringNoon = computeSolarFactors(12.0, 65.6, 300)
     expect(lanzhouNoon.sunElev).toBeGreaterThan(beringNoon.sunElev + 0.3)
     expect(beringNoon.goldenFactor).toBeGreaterThan(lanzhouNoon.goldenFactor)
+
+    // Smooth solar elevation across 24 hours with zero NaN or discontinuities
+    let prevElev = computeAstronomicalSolarFactors({ utcHours: 0, latDeg: 47.38, lonDeg: 8.54, dayOfYear: 172 }).sunElev
+    for (let h = 0.5; h <= 24.0; h += 0.5) {
+      const cur = computeAstronomicalSolarFactors({ utcHours: h % 24, latDeg: 47.38, lonDeg: 8.54, dayOfYear: 172 })
+      expect(Number.isFinite(cur.sunElev)).toBe(true)
+      expect(Math.abs(cur.sunElev - prevElev)).toBeLessThan(0.22)
+      prevElev = cur.sunElev
+    }
   })
 
   it('evolves regional stochastic weather smoothly over time and adapts wetness/snowCover to climate', () => {
-    const clock = new GlobalClimateClock({ initialUtcHour: 12.0, initialWeather: 'snow', seed: 777 })
-    // Start in snowy Zurich Alps (leg 0)
+    const fixedNow = Date.UTC(2026, 9, 15, 12, 0, 0)
+    const clock = new GlobalClimateClock({
+      initialWeather: 'snow',
+      seed: 777,
+      clockProvider: () => fixedNow
+    })
+    // Start in snowy Zurich Alps (s = 1200)
     const alpineLoc = sampleGlobalLocation(1200)
     let snap = clock.step(0, alpineLoc)
     expect(snap.snowCover).toBeGreaterThan(0.7)
 
-    // Enter warm dry Almaty steppe (leg 5 -> s = 5*72000 + 15000)
-    const steppeLoc = sampleGlobalLocation(5 * GLOBAL_STATION_SPACING_M + 15000)
+    // Enter warm dry Kazakh steppe near Almaty
+    const almatyS = getGlobalStationById('almaty-2').stationDistanceM
+    const steppeLoc = sampleGlobalLocation(almatyS + 15000)
 
-    // Advance 90 seconds in small steps -> snow should smoothly transition to warm clear/dry steppe!
     let prevMixClear = snap.weatherMix.clear
     for (let i = 0; i < 900; i++) {
       snap = clock.step(0.1, steppeLoc)
-      // Smooth transition: single 0.1s step never pops > 0.05!
       expect(Math.abs(snap.weatherMix.clear - prevMixClear)).toBeLessThan(0.05)
       prevMixClear = snap.weatherMix.clear
     }
     expect(snap.dominantWeather).not.toBe('snow')
     expect(snap.snowCover).toBeLessThan(0.2)
     expect(WEATHER_TRANSITION_DURATION_SEC).toBeGreaterThanOrEqual(12)
+
+    // Debug time override sets deterministic local time and clears cleanly back to live real-world clock
+    clock.setDebugTimeOverride(13.5)
+    const overridden = clock.step(0, alpineLoc)
+    expect(overridden.localSolarTime).toBeCloseTo(13.5, 4)
+    expect(overridden.localTimeLabel).toBe('1:30 PM')
+    clock.setDebugTimeOverride(null)
+    const restored = clock.step(0, alpineLoc)
+    expect(restored.ianaTimeZone).toBe('Europe/Zurich')
+    expect(restored.localTimeLabel).toBe('2:00 PM') // Oct 15 12:00 UTC -> 14:00 CEST (UTC+2)!
+    expect(restored.localZoneLabel).toBe('UTC+2')
+  })
+
+  it('persists and restores real-world routeDistanceM and visitedStationIds via localStorage cleanly', () => {
+    const mem = new Map<string, string>()
+    const mockStorage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        mem.set(k, v)
+      }
+    }
+    expect(loadPersistedJourneyProgress(mockStorage)).toBeNull()
+    savePersistedJourneyProgress(
+      { routeDistanceM: 32_456_789.4, visitedStationIds: ['zurich-hb', 'suzhou-north', 'zurich-hb'] },
+      mockStorage
+    )
+    const loaded = loadPersistedJourneyProgress(mockStorage)
+    expect(loaded).not.toBeNull()
+    expect(loaded!.routeDistanceM).toBeCloseTo(32_456_789.4, 1)
+    expect(loaded!.visitedStationIds).toEqual(['zurich-hb', 'suzhou-north'])
   })
 })

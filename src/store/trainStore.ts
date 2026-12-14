@@ -18,7 +18,7 @@ import {
   type FocusJourneyState,
   type FocusPresetMinutes
 } from '../systems/focusJourney'
-import { GLOBAL_STATION_SPACING_M, type StationStyle } from '../world/GlobalRailNetwork'
+import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
 export interface HoveredInteractableState {
@@ -33,6 +33,56 @@ export type CarriageId = 'lounge' | 'sleeper' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
 const RADIO_CHANNEL_STORAGE_KEY = 'chill-window:radio-channel:v1'
+const JOURNEY_PROGRESS_STORAGE_KEY = 'chill-window:journey-progress:v2'
+
+export interface PersistedJourneyProgress {
+  routeDistanceM: number
+  visitedStationIds: string[]
+}
+
+export function loadPersistedJourneyProgress(
+  storage?: Pick<Storage, 'getItem'> | null
+): PersistedJourneyProgress | null {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return null
+  try {
+    const raw = store.getItem(JOURNEY_PROGRESS_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<PersistedJourneyProgress> | null
+    if (!parsed || typeof parsed.routeDistanceM !== 'number' || !Number.isFinite(parsed.routeDistanceM) || parsed.routeDistanceM < 0) {
+      return null
+    }
+    const visited = Array.isArray(parsed.visitedStationIds)
+      ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : ['zurich-hb']
+    return {
+      routeDistanceM: parsed.routeDistanceM,
+      visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb']
+    }
+  } catch {
+    return null
+  }
+}
+
+export function savePersistedJourneyProgress(
+  progress: PersistedJourneyProgress,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return
+  if (!Number.isFinite(progress.routeDistanceM) || progress.routeDistanceM < 0) return
+  try {
+    store.setItem(
+      JOURNEY_PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        routeDistanceM: Math.round(progress.routeDistanceM * 10) / 10,
+        visitedStationIds: Array.from(new Set(progress.visitedStationIds))
+      })
+    )
+  } catch {
+    // Ignore privacy/quota storage errors
+  }
+}
 
 export function loadPersistedRadioChannel(
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
@@ -158,6 +208,9 @@ export interface TrainState {
 
   // Live Read-Only Planetary Atmosphere & Quality
   timeOfDay: number
+  localTimeLabel: string
+  localZoneLabel: string
+  ianaTimeZone: string
   timezoneOffsetHours: number
   daylightFactor: number
   weather: WeatherPreset
@@ -233,6 +286,9 @@ export interface TrainState {
       Pick<
         TrainState,
         | 'timeOfDay'
+        | 'localTimeLabel'
+        | 'localZoneLabel'
+        | 'ianaTimeZone'
         | 'timezoneOffsetHours'
         | 'daylightFactor'
         | 'weather'
@@ -277,6 +333,7 @@ export interface TrainState {
   stopFocus: () => void
   setFocusJourney: (state: FocusJourneyState) => void
   recordVisitedStation: (stationId: string) => void
+  setVisitedStationIds: (stationIds: string[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
   toggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
   showToast: (msg: string | null) => void
@@ -304,6 +361,9 @@ export const INITIAL_TRAIN_STATE = {
   activeSeatLabel: 'Platform Window Seat',
   seatCount: 2,
   timeOfDay: 16.48,
+  localTimeLabel: '',
+  localZoneLabel: 'UTC+1',
+  ianaTimeZone: 'Europe/Zurich',
   timezoneOffsetHours: 1,
   daylightFactor: 0.72,
   weather: 'snow' as WeatherPreset,
@@ -313,7 +373,7 @@ export const INITIAL_TRAIN_STATE = {
   renderQuality: 'high' as RenderQualityTier,
   targetCruiseKmh: 192,
   speedKmh: 0,
-  distanceM: GLOBAL_STATION_SPACING_M,
+  distanceM: 0,
   totalJourneyKm: 0,
   stationPhase: 'dwelling' as StationPhase,
   stationHold: false,
@@ -433,6 +493,8 @@ export const useTrainStore = create<TrainState>((set) => ({
   setFocusJourney: (focusJourney) => set({ focusJourney }),
   recordVisitedStation: (stationId) =>
     set((s) => ({ visitedStationIds: appendUniqueStationStamp(s.visitedStationIds, stationId) })),
+  setVisitedStationIds: (stationIds) =>
+    set({ visitedStationIds: Array.from(new Set(stationIds.length > 0 ? stationIds : ['zurich-hb'])) }),
   setActiveDrawer: (activeDrawer) => set({ activeDrawer }),
   toggleDrawer: (drawer) =>
     set((s) => ({ activeDrawer: s.activeDrawer === drawer ? 'none' : drawer })),

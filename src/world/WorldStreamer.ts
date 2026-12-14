@@ -40,11 +40,12 @@ import {
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
+  getLegAtDistance,
   getStationPlatformSideAtS
 } from './GlobalRailNetwork'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
-import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
+import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -142,6 +143,7 @@ interface StreamedChunk {
   shadowTargets: THREE.Mesh[]
   crossings: AnimatedCrossing[]
   beacons: AnimatedBeacon[]
+  settlementClusters: THREE.Group[]
   hasSubseaTunnel: boolean
   isTunnelPortalChunk: boolean
 }
@@ -1170,13 +1172,22 @@ export class WorldStreamer {
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
     for (const chunk of this.chunks.values()) {
+      const dChunk = chunk.sMid - trainS
       if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
         // Distance-cull non-portal interior subsea tunnel bore chunks beyond [-360m .. +480m]:
         // keeps coastal portals visible out to 1.5+ km while capping subsea draw calls cleanly below 160!
-        const dTunnel = chunk.sMid - trainS
-        chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+        chunk.group.visible = dChunk >= -360 && dChunk <= 480
       }
-      const inShadowRange = Math.abs(chunk.sMid - trainS) < STRUCTURE_SHADOW_DIST_M
+      if (chunk.settlementClusters.length > 0) {
+        // Distance-cull approach/outskirt city-block clusters beyond [-220m .. +360m]:
+        // StationManager already renders 12 merged hub city blocks right at the station yard,
+        // and culling far approach blocks keeps hub cold-boot draw calls comfortably <= 200!
+        const showSettlement = dChunk >= -220 && dChunk <= 360
+        for (let si = 0; si < chunk.settlementClusters.length; si++) {
+          chunk.settlementClusters[si].visible = showSettlement
+        }
+      }
+      const inShadowRange = Math.abs(dChunk) < STRUCTURE_SHADOW_DIST_M
       for (const sh of chunk.shadowTargets) {
         sh.castShadow = inShadowRange
       }
@@ -1296,9 +1307,15 @@ export class WorldStreamer {
       const nextIdx = meta.pendingBuildChunks.shift()
       if (typeof nextIdx === 'number' && !this.chunks.has(nextIdx)) {
         const chunk = this.buildChunk(nextIdx)
+        const dChunk = chunk.sMid - trainS
         if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
-          const dTunnel = chunk.sMid - trainS
-          chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+          chunk.group.visible = dChunk >= -360 && dChunk <= 480
+        }
+        if (chunk.settlementClusters.length > 0) {
+          const showSettlement = dChunk >= -220 && dChunk <= 360
+          for (let si = 0; si < chunk.settlementClusters.length; si++) {
+            chunk.settlementClusters[si].visible = showSettlement
+          }
         }
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
@@ -1349,9 +1366,15 @@ export class WorldStreamer {
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const chunk = this.buildChunk(idx)
+      const dChunk = chunk.sMid - trainS
       if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
-        const dTunnel = chunk.sMid - trainS
-        chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+        chunk.group.visible = dChunk >= -360 && dChunk <= 480
+      }
+      if (chunk.settlementClusters.length > 0) {
+        const showSettlement = dChunk >= -220 && dChunk <= 360
+        for (let si = 0; si < chunk.settlementClusters.length; si++) {
+          chunk.settlementClusters[si].visible = showSettlement
+        }
       }
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
@@ -1613,7 +1636,7 @@ export class WorldStreamer {
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
           if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) continue
-          const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
+          const segIdx = getLegAtDistance(s).segIndex
           const crS = getSegmentLevelCrossingS(segIdx)
           if (crS !== null && Math.abs(s - crS) < 24 && Math.abs(lateral) < 32) continue
 
@@ -1794,8 +1817,8 @@ export class WorldStreamer {
     // 4 & 5. Twin steel rails, sleepers, catenary masts & contact wire are globally pooled in `pooledPropsGroup`!
 
     // 6. Sculpted Blender Animated Railway Level Crossing if this chunk contains one!
-    const segIdx = Math.floor(Math.max(0, midSample.s) / STATION_SPACING_M)
-    const crossingS = getSegmentLevelCrossingS(segIdx)
+    const midLegLookup = getLegAtDistance(midSample.s)
+    const crossingS = getSegmentLevelCrossingS(midLegLookup.segIndex)
     if (crossingS !== null && crossingS >= sStart && crossingS < sEnd) {
       const crSmp = this.spline.sampleLocal(crossingS)
       const built = buildLevelCrossing(crSmp, this.structureMats, this.assets)
@@ -1808,8 +1831,9 @@ export class WorldStreamer {
     //    - regional (Tier 2): Nordic/regional town (0-1.1 km) -> town edge (1.1-2.2 km) -> wilderness (> 2.2 km)
     //    - halt (Tier 1): sparse rustic cabins (0-0.6 km) -> open wilderness (> 0.6 km), ZERO city blocks!
     const settlement = sampleSettlementDensity(midSample.s)
-    const localS = ((midSample.s % STATION_SPACING_M) + STATION_SPACING_M) % STATION_SPACING_M
+    const localS = midLegLookup.localS
     const landW = sampleLandformWeights(midSample.s, -45)
+    const settlementClusters: THREE.Group[] = []
 
     if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
       const tier = settlement.stationTier
@@ -1830,8 +1854,8 @@ export class WorldStreamer {
             Math.abs(chunkIndex),
             tier
           )
-          group.add(cluster)
           // For Tier 3 metropolitan hubs inside dense city core (< 1.2 km), frame BOTH sides with urban avenues!
+          // Merge both clusters into one single settlement root so paired avenues cost zero extra draw calls!
           if (tier === 'hub' && !avoidWater && settlement.distanceToStationM < 1200 && Math.abs(chunkIndex) % 6 === 0) {
             const oppCluster = buildSettlementApproachCluster(
               settlement.scale,
@@ -1843,7 +1867,15 @@ export class WorldStreamer {
               Math.abs(chunkIndex) + 17,
               tier
             )
-            group.add(oppCluster)
+            const pairRoot = new THREE.Group()
+            pairRoot.name = 'SettlementApproachPair'
+            pairRoot.add(cluster, oppCluster)
+            mergeStaticMeshesByMaterial(pairRoot)
+            group.add(pairRoot)
+            settlementClusters.push(pairRoot)
+          } else {
+            group.add(cluster)
+            settlementClusters.push(cluster)
           }
         }
       } else if (settlement.zone === 'outskirts') {
@@ -1864,9 +1896,11 @@ export class WorldStreamer {
             subTier
           )
           group.add(cluster)
+          settlementClusters.push(cluster)
         } else if (tier === 'regional' && Math.abs(chunkIndex) % 8 === 0) {
           const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
           group.add(fh.group)
+          settlementClusters.push(fh.group)
         }
         // Tier 1 halt outskirts stay strictly natural wilderness (0 urban blocks!)
       }
@@ -1901,6 +1935,7 @@ export class WorldStreamer {
       shadowTargets,
       crossings,
       beacons,
+      settlementClusters,
       hasSubseaTunnel,
       isTunnelPortalChunk
     }
@@ -2471,6 +2506,7 @@ export class WorldStreamer {
     const indices: number[] = []
     let pIdx = 0
     let uvIdx = 0
+    const sOriginUv = Math.floor((samples[0]?.s ?? 0) / 1000) * 1000
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
       for (let c = 0; c < cols; c++) {
@@ -2478,7 +2514,7 @@ export class WorldStreamer {
         positions[pIdx++] = smp.pos.x + smp.flatRight.x * lat
         positions[pIdx++] = smp.pos.y + dy
         positions[pIdx++] = smp.pos.z + smp.flatRight.z * lat
-        uvs[uvIdx++] = smp.s * 0.16
+        uvs[uvIdx++] = (smp.s - sOriginUv) * 0.16
         uvs[uvIdx++] = (lat + dy) * 0.18
       }
     }

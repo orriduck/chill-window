@@ -16,9 +16,8 @@ import { StationManager } from '../stations/StationBuilder'
 import { WorldSpline } from '../world/WorldSpline'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import {
-  GLOBAL_LOOP_LENGTH_M,
-  GLOBAL_STATION_SPACING_M,
-  GLOBAL_STATIONS
+  GLOBAL_LEGS,
+  GLOBAL_LOOP_LENGTH_M
 } from '../world/GlobalRailNetwork'
 
 if (typeof (globalThis as Record<string, unknown>).DOMRect === 'undefined') {
@@ -71,10 +70,9 @@ function createFakeCanvas(): {
   return { canvas, listeners }
 }
 
-describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 25-Min Leg Timing', () => {
-  it('accelerates smoothly to 180–200 km/h, exhibits genuine coasting drag bleed + re-power cycles, and preserves ~25 min leg ETA', () => {
-    expect(GLOBAL_STATION_SPACING_M).toBe(72000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(1656000)
+describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 1:1 Real-Distance Leg Timing', () => {
+  it('accelerates smoothly to 180–200 km/h, exhibits genuine coasting drag bleed + re-power cycles, and covers real 1:1 Zürich -> Sargans leg accurately', () => {
+    expect(GLOBAL_LOOP_LENGTH_M).toBeGreaterThanOrEqual(35_000_000)
     expect(DEFAULT_CRUISE_KMH).toBeGreaterThanOrEqual(185)
     expect(DEFAULT_CRUISE_KMH).toBeLessThanOrEqual(200)
 
@@ -85,8 +83,8 @@ describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 25-Min Le
     expect(drag190).toBeGreaterThan(drag100 * 2.2)
     expect(drag190Tunnel).toBeGreaterThan(drag190)
 
-    // Start in open corridor of Leg 1 (Zurich -> Bergen) at cruising speed and step 140 seconds
-    const motion = new StationMotion(GLOBAL_STATION_SPACING_M + 4000, DEFAULT_CRUISE_KMH)
+    // Start in open corridor of Leg 0 (Zürich -> Sargans) at cruising speed and step 140 seconds
+    const motion = new StationMotion(4000, DEFAULT_CRUISE_KMH)
     let peakKmh = 0
     let enteredCoast = false
     let coastStartKmh = 0
@@ -121,19 +119,19 @@ describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 25-Min Le
     expect(repoweredAfterCoast).toBe(true)
 
     // Verify tunnel & curve moderation keeps target speed smoothly inside 145–175 km/h
-    const [t0, t1] = GLOBAL_STATIONS[0].tunnelRangeInLeg!
+    const [t0, t1] = GLOBAL_LEGS[0].tunnelRangeInLeg!
     const tunnelMidS = (t0 + t1) * 0.5
     const tunMotion = new StationMotion(tunnelMidS, DEFAULT_CRUISE_KMH)
     expect(tunMotion.getSnapshot().effectiveTargetKmh).toBeLessThanOrEqual(162)
     expect(tunMotion.getSnapshot().effectiveTargetKmh).toBeGreaterThanOrEqual(145)
 
-    // Verify full 72 km leg departure -> arrival stays ~25 minutes
-    const legMotion = new StationMotion(GLOBAL_STATION_SPACING_M, DEFAULT_CRUISE_KMH)
+    // Verify full 1:1 real-distance Zürich HB -> Sargans leg (~91 km) completes smoothly in ~28–36 min
+    const legMotion = new StationMotion(0, DEFAULT_CRUISE_KMH)
     legMotion.startAtStationDwell(1, 16)
     legMotion.departNow()
     let elapsedSec = 0
     let arrived = false
-    for (let i = 0; i < 22000; i++) {
+    for (let i = 0; i < 30000; i++) {
       const ev = legMotion.step(0.1)
       elapsedSec += 0.1
       if (ev.arrivedAtStation) {
@@ -143,8 +141,8 @@ describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 25-Min Le
     }
     expect(arrived).toBe(true)
     const legMin = elapsedSec / 60
-    expect(legMin).toBeGreaterThanOrEqual(23.5)
-    expect(legMin).toBeLessThanOrEqual(26.5)
+    expect(legMin).toBeGreaterThanOrEqual(24)
+    expect(legMin).toBeLessThanOrEqual(42)
   })
 })
 
@@ -267,7 +265,7 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     }
 
     // Verify 180m tunnel portal lookahead initiates automatic tunnel clearance glide BEFORE portal arrival
-    const [t0] = GLOBAL_STATIONS[0].tunnelRangeInLeg!
+    const [t0] = GLOBAL_LEGS[0].tunnelRangeInLeg!
     const prePortalS = t0 - 110
     spline.recenterOriginImmediate(prePortalS)
     const realSurface = new UnifiedWorldSurface(spline)

@@ -39,19 +39,73 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Latitude-aware planetary solar elevation & azimuth arc:
- * - Mid-latitudes (36–48°N) reach high bright sculptural noon sun
- * - High Arctic latitudes (60–66°N, e.g. Bering Strait) stay low-angled golden twilight & deep starry aurora night!
+ * Compute UTC day-of-year (1..366) from a Unix epoch timestamp in milliseconds.
  */
-export function computeSolarFactors(timeOfDay: number, latDeg = 46.8): SolarFactors {
+export function getUtcDayOfYear(nowMs = Date.now()): number {
+  const d = new Date(nowMs)
+  const startOfYear = Date.UTC(d.getUTCFullYear(), 0, 1)
+  return Math.max(1, Math.min(366, Math.floor((nowMs - startOfYear) / 86_400_000) + 1))
+}
+
+/**
+ * Real Earth astronomical solar declination (radians) for UTC day-of-year (1..366).
+ * Matches equinoxes (~0° on day 81 / 265) and solstices (+23.44° June, -23.44° December).
+ */
+export function computeSolarDeclinationRad(dayOfYear: number): number {
+  const clampedDay = clamp(dayOfYear, 1, 366)
+  return ((23.44 * Math.PI) / 180) * Math.sin(((2 * Math.PI) / 365) * (clampedDay - 81))
+}
+
+/**
+ * Astronomical Equation of Time correction in minutes for UTC day-of-year (1..366).
+ */
+export function computeEquationOfTimeMinutes(dayOfYear: number): number {
+  const clampedDay = clamp(dayOfYear, 1, 366)
+  const b = ((2 * Math.PI) / 365) * (clampedDay - 81)
+  return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)
+}
+
+/**
+ * True astronomical solar factors driven by `(dayOfYear, latDeg, lonDeg, utcHours)`
+ * so environmental lighting strictly obeys physical Earth longitude and seasonal solar declination.
+ */
+export function computeAstronomicalSolarFactors(params: {
+  utcHours: number
+  latDeg: number
+  lonDeg: number
+  dayOfYear: number
+}): SolarFactors {
+  const eotHours = computeEquationOfTimeMinutes(params.dayOfYear) / 60
+  const trueSolarTime = (((params.utcHours + params.lonDeg / 15.0 + eotHours) % 24) + 24) % 24
+  return computeSolarFactors(trueSolarTime, params.latDeg, params.dayOfYear)
+}
+
+/**
+ * Latitude- and season-aware planetary solar elevation & azimuth arc:
+ * - Uses real astronomical solar declination when `dayOfYear` is supplied (defaults to current UTC day-of-year).
+ * - Mid-latitudes (31–48°N) experience full bright solar arcs while high Arctic latitudes (60–66°N)
+ *   experience dramatic low-angle twilight & deep starry aurora nights!
+ */
+export function computeSolarFactors(
+  timeOfDay: number,
+  latDeg = 46.8,
+  dayOfYear?: number
+): SolarFactors {
   const hourAngle = ((timeOfDay - 12.0) / 24.0) * Math.PI * 2
   const latRad = (clamp(latDeg, -72, 72) * Math.PI) / 180
-  // Gentle late-autumn declination (-9.5°) gives dramatic low Arctic light while keeping mid-latitudes bright!
-  const decRad = (-9.5 * Math.PI) / 180
+  const decRad =
+    typeof dayOfYear === 'number'
+      ? computeSolarDeclinationRad(dayOfYear)
+      : (-9.5 * Math.PI) / 180
 
-  const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngle)
+  const sinAlt =
+    Math.sin(latRad) * Math.sin(decRad) +
+    Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngle)
   const sunElev = clamp(sinAlt, -1, 1)
-  const sunAzimuth = -Math.sin(hourAngle)
+
+  const cosAlt = Math.sqrt(Math.max(1e-6, 1 - sunElev * sunElev))
+  const sinAz = clamp((-Math.cos(decRad) * Math.sin(hourAngle)) / cosAlt, -1, 1)
+  const sunAzimuth = Number.isFinite(sinAz) ? sinAz : -Math.sin(hourAngle)
 
   const daylightFactor = clamp01((sunElev + 0.14) / 0.44)
   const goldenFactor = Math.exp(-((sunElev - 0.12) ** 2) / (2 * 0.19 * 0.19))
@@ -73,8 +127,9 @@ export function computeAtmosphereLightingProfile(params: {
   weather: WeatherPreset
   latDeg?: number
   marshHumidity?: number
+  dayOfYear?: number
 }): AtmosphereLightingProfile {
-  const solar = computeSolarFactors(params.timeOfDay, params.latDeg ?? 46.8)
+  const solar = computeSolarFactors(params.timeOfDay, params.latDeg ?? 46.8, params.dayOfYear)
   const { daylightFactor, goldenFactor, twilightFactor, nightFactor } = solar
   const marshBoost = clamp01(params.marshHumidity ?? 0)
 

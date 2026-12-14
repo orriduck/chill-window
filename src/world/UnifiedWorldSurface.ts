@@ -195,6 +195,7 @@ export function evaluateMacroWorldHeight(
 
 interface SplineCacheState {
   centerS: number
+  anchorS: number
   minS: number
   maxS: number
   stepS: number
@@ -216,9 +217,12 @@ interface SplineCacheState {
 }
 
 const CACHE_STEP_S = 24
-// Exact multiple of CACHE_STEP_S (267 * 24 = 6408) anchored to global s=0 modulo grid -> zero knot drift across rebuilds!
-const CACHE_HALF_SPAN_S = 6408
-const CACHE_REBUILD_DRIFT_S = 648
+// Exact multiples of (CACHE_STEP_S * 16 = 384m) anchored to global s=0 modulo grid ->
+// 100% phase-invariant coarse stride scan & zero knot drift across every cache rebuild!
+const CACHE_COARSE_STRIDE = 8
+const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
+const CACHE_HALF_SPAN_S = 6528 // 17 * 384 m
+const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
@@ -288,11 +292,16 @@ export class UnifiedWorldSurface {
   }
 
   public ensureCacheAround(focusS: number): void {
-    if (this.cache && Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S) {
+    const splineAnchor = this.spline.getAnchorS()
+    if (
+      this.cache &&
+      this.cache.anchorS === splineAnchor &&
+      Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S
+    ) {
       return
     }
-    // Strictly snapped to fixed global 24m modulo grid (s = 0 origin) so spline projection never drifts across rebuilds!
-    const centerS = Math.floor(focusS / CACHE_STEP_S) * CACHE_STEP_S
+    // Strictly snapped to fixed global 384m modulo grid (s = 0 origin) so coarse scan & spline projection never drift across rebuilds!
+    const centerS = Math.floor(focusS / CACHE_GRID_SNAP_S) * CACHE_GRID_SNAP_S
     const minS = centerS - CACHE_HALF_SPAN_S
     const maxS = centerS + CACHE_HALF_SPAN_S
     const count = Math.floor((maxS - minS) / CACHE_STEP_S) + 1
@@ -347,6 +356,7 @@ export class UnifiedWorldSurface {
 
     this.cache = {
       centerS,
+      anchorS: this.spline.getAnchorS(),
       minS,
       maxS,
       stepS: CACHE_STEP_S,
@@ -422,10 +432,10 @@ export class UnifiedWorldSurface {
     const wxArr = c.wxArr
     const wzArr = c.wzArr
 
-    // Stage 1: Coarse scan (stride 16) across full cached span
+    // Stage 1: Coarse scan (stride 8 -> 192m, phase-locked to global 384m grid) across full cached span
     let bestIdx = 0
     let bestDistSq = Number.POSITIVE_INFINITY
-    const stride = 16
+    const stride = CACHE_COARSE_STRIDE
     for (let i = 0; i < n; i += stride) {
       const dx = wx - wxArr[i]
       const dz = wz - wzArr[i]

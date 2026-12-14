@@ -695,6 +695,7 @@ export function buildSubseaTunnelSegment(
   const indices: number[] = []
   let pIdx = 0
   let uvIdx = 0
+  const sOriginUv = Math.floor((samples[0]?.s ?? 0) / 1000) * 1000
   for (let r = 0; r < rows; r++) {
     const smp = samples[r]
     for (let c = 0; c < cols; c++) {
@@ -702,7 +703,7 @@ export function buildSubseaTunnelSegment(
       positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
       positions[pIdx++] = smp.pos.y + dy
       positions[pIdx++] = smp.pos.z + smp.flatLeft.z * lat
-      uvs[uvIdx++] = smp.s * 0.25
+      uvs[uvIdx++] = (smp.s - sOriginUv) * 0.25
       uvs[uvIdx++] = c / Math.max(1, cols - 1)
     }
   }

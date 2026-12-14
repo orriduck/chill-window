@@ -3,7 +3,12 @@ import { resolve } from 'node:path'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import {
+  GLOBAL_ANCHOR_HUBS,
+  GLOBAL_LEGS,
+  GLOBAL_STATION_COUNT,
+  GLOBAL_STATIONS
+} from '../world/GlobalRailNetwork'
 import {
   MAJOR_HUB_LABELS,
   NATURAL_EARTH_LAND_PATHS,
@@ -21,8 +26,10 @@ import { RouteAtlasModal } from '../ui/RouteAtlasModal'
 const ROOT = resolve(process.cwd())
 
 describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlasModal)', () => {
-  it('projects all 23 stations inside the 1200x580 SVG viewport and includes all 120 Natural Earth land paths', () => {
-    expect(GLOBAL_STATIONS).toHaveLength(23)
+  it('projects all ~190 stations inside the 1200x580 SVG viewport and includes all 120 Natural Earth land paths', () => {
+    expect(GLOBAL_STATIONS.length).toBe(GLOBAL_STATION_COUNT)
+    expect(GLOBAL_STATION_COUNT).toBeGreaterThanOrEqual(160)
+    expect(GLOBAL_ANCHOR_HUBS).toHaveLength(23)
     expect(NATURAL_EARTH_LAND_PATHS).toHaveLength(120)
     for (const d of NATURAL_EARTH_LAND_PATHS) {
       expect(d.startsWith('M')).toBe(true)
@@ -39,7 +46,7 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
       expect(pt.y).toBeLessThanOrEqual(WORLD_MAP_HEIGHT)
     }
 
-    // Verify all 15 curated major world hub labels resolve to real stations
+    // Verify all 15 curated major world hub labels resolve to real anchor stations
     const ids = new Set(GLOBAL_STATIONS.map((s) => s.id))
     expect(MAJOR_HUB_LABELS).toHaveLength(15)
     for (const spec of MAJOR_HUB_LABELS) {
@@ -47,7 +54,7 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     }
   })
 
-  it('guarantees |lon2 - lon1| <= 180 on every split leg sub-segment with clean Bering Strait antimeridian split', () => {
+  it('guarantees |lon2 - lon1| <= 180 on every split leg sub-segment with clean ±180° antimeridian split', () => {
     expect(WORLD_LEG_WAYPOINTS).toHaveLength(GLOBAL_STATION_COUNT)
     expect(WORLD_RENDERED_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
 
@@ -67,17 +74,15 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
       }
     }
 
-    // Leg 13 (Anadyr +177.50°E -> Anchorage -149.89°W) MUST split into exactly 2 clean pieces across ±180°
-    const beringLeg = WORLD_RENDERED_LEGS[13]
-    expect(beringLeg.fromStationId).toBe('anadyr-boreal')
-    expect(beringLeg.toStationId).toBe('anchorage-depot')
-    expect(beringLeg.legKind).toBe('subsea-tunnel')
-    expect(beringLeg.segments).toHaveLength(2)
-    expect(beringLeg.segments[0][beringLeg.segments[0].length - 1][0]).toBe(180)
-    expect(beringLeg.segments[1][0][0]).toBe(-180)
-    // Crossing latitude must match on both sides of the antimeridian seam
-    expect(beringLeg.segments[0][beringLeg.segments[0].length - 1][1]).toBeCloseTo(
-      beringLeg.segments[1][0][1],
+    // Antimeridian leg (Anadyr +177.50°E -> Provideniya Portal -170.95°W) MUST split into exactly 2 clean pieces across ±180°
+    const antiLeg = WORLD_RENDERED_LEGS.find((l) => l.fromStationId === 'anadyr-boreal')!
+    expect(antiLeg).toBeDefined()
+    expect(antiLeg.toStationId).toBe('provideniya-portal')
+    expect(antiLeg.segments).toHaveLength(2)
+    expect(antiLeg.segments[0][antiLeg.segments[0].length - 1][0]).toBe(180)
+    expect(antiLeg.segments[1][0][0]).toBe(-180)
+    expect(antiLeg.segments[0][antiLeg.segments[0].length - 1][1]).toBeCloseTo(
+      antiLeg.segments[1][0][1],
       4
     )
 
@@ -90,16 +95,16 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     expect(westSplit[0][westSplit[0].length - 1][0]).toBe(-180)
     expect(westSplit[1][0][0]).toBe(180)
 
-    // Verify embedded Bosphorus & Eurostar subsea overlays
-    expect(WORLD_SUBSEA_OVERLAYS).toHaveLength(2)
+    expect(WORLD_SUBSEA_OVERLAYS.length).toBeGreaterThanOrEqual(10)
   })
 
-  it('interpolates live train coordinates cleanly for t = 0, 0.25, 0.5, 0.75, 1.0 on all 23 legs including Bering Strait (Leg 13)', () => {
+  it('interpolates live train coordinates cleanly for t = 0, 0.25, 0.5, 0.75, 1.0 on ALL dense legs including ±180° crossing', () => {
     const sampleTs = [0, 0.25, 0.5, 0.75, 1.0]
 
     for (let legIdx = 0; legIdx < GLOBAL_STATION_COUNT; legIdx++) {
-      const prevStation = GLOBAL_STATIONS[(legIdx + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT]
-      const nextStation = GLOBAL_STATIONS[legIdx]
+      const leg = GLOBAL_LEGS[legIdx]
+      const fromStation = GLOBAL_STATIONS[leg.fromStationIndex]
+      const toStation = GLOBAL_STATIONS[leg.toStationIndex]
 
       for (const t of sampleTs) {
         const pos = interpolateLegGeoPosition(legIdx, t)
@@ -117,24 +122,31 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
 
       const start = interpolateLegGeoPosition(legIdx, 0)
       const end = interpolateLegGeoPosition(legIdx, 1)
-      expect(start.lon).toBeCloseTo(prevStation.lonDeg, 2)
-      expect(start.lat).toBeCloseTo(prevStation.latDeg, 2)
-      expect(end.lon).toBeCloseTo(nextStation.lonDeg, 2)
-      expect(end.lat).toBeCloseTo(nextStation.latDeg, 2)
+      expect(start.lon).toBeCloseTo(fromStation.lonDeg, 2)
+      expect(start.lat).toBeCloseTo(fromStation.latDeg, 2)
+      expect(end.lon).toBeCloseTo(toStation.lonDeg, 2)
+      expect(end.lat).toBeCloseTo(toStation.latDeg, 2)
     }
 
-    // Bering Strait (Leg 13) midpoints must stay in the North Pacific / Bering latitude band (60°N..67°N)
-    const beringMid = interpolateLegGeoPosition(13, 0.25)
-    expect(beringMid.lat).toBeGreaterThan(60)
-    expect(beringMid.lat).toBeLessThan(67)
-    expect(Math.abs(beringMid.lon)).toBeGreaterThan(145)
+    const antiLegIdx = GLOBAL_LEGS.findIndex((l) => l.fromStationId === 'anadyr-boreal')
+    const antiMid = interpolateLegGeoPosition(antiLegIdx, 0.5)
+    expect(antiMid.lat).toBeGreaterThan(64)
+    expect(antiMid.lat).toBeLessThan(67)
+    expect(Math.abs(antiMid.lon)).toBeGreaterThan(170)
   })
 
-  it('renders Natural Earth map, bilingual Asian/Eurasian stop names, legend, and keeps worldMapData strictly isolated to RouteAtlasModal', () => {
+  it('renders Natural Earth map, real 1:1 header (no Scaled Loop), Local Time label, bilingual stop names, and isolates worldMapData from App.tsx', () => {
     const html = renderToStaticMarkup(React.createElement(RouteAtlasModal, { onClose: () => {} }))
     expect(html).toContain('viewBox="0 0 1200 580"')
+    expect(html).toContain('Real 1:1 Rail')
+    expect(html).toContain('Real Local Time')
+    expect(html).toContain('Local Time')
+    expect(html).not.toContain('Scaled Loop')
+    expect(html).not.toContain('Local Solar')
     expect(html).toContain('Shanghai Hongqiao')
     expect(html).toContain('上海虹桥站')
+    expect(html).toContain('Suzhou North')
+    expect(html).toContain('苏州北站')
     expect(html).toContain('Beijing South')
     expect(html).toContain('北京南站')
     expect(html).toContain('Lanzhou West')
@@ -144,11 +156,10 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     expect(html).toContain('Sapporo Station')
     expect(html).toContain('札幌駅')
     expect(html).toContain('Real OSM Trunk')
-    expect(html).toContain('Subsea Tunnel (6)')
-    expect(html).toContain('Wilderness (2)')
     expect(html).toContain('SUBSEA TUNNEL')
     expect(html).toContain('WILDERNESS')
     expect(html).toContain('OSM TRUNK')
+    expect(html).toContain('ANCHOR HUB')
 
     // Ensure App.tsx does NOT import worldMapData directly (0 KB added to initial boot chunk)
     const appSrc = readFileSync(resolve(ROOT, 'src/ui/App.tsx'), 'utf8')

@@ -773,13 +773,14 @@ export class Atmosphere {
     latDeg = 46.8,
     marshHumidity = 0.0,
     weatherMix?: { clear: number; mist: number; rain: number; snow: number },
-    wetnessOverride?: number
+    wetnessOverride?: number,
+    dayOfYear?: number
   ): void {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
     this.skyMesh.position.copy(focusPos)
 
-    const profile = computeAtmosphereLightingProfile({ timeOfDay, weather, latDeg, marshHumidity })
+    const profile = computeAtmosphereLightingProfile({ timeOfDay, weather, latDeg, marshHumidity, dayOfYear })
     const { sunElev, sunAzimuth, daylightFactor, goldenFactor, nightFactor } = profile
 
     this.sunDirection.set(sunAzimuth * 0.85, Math.max(-0.45, sunElev), 0.48).normalize()

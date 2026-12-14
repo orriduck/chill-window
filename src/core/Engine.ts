@@ -54,7 +54,14 @@ import { CABIN_PROP_CATALOG } from '../train/cabinProps'
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
 import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { GLOBAL_STATION_SPACING_M, getStationSpecByIndex, sampleGlobalLocation } from '../world/GlobalRailNetwork'
+import {
+  GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_REAL_CIRCUIT_KM,
+  getLegAtDistance,
+  getNearestStationAtDistance,
+  getStationSpecByIndex,
+  sampleGlobalLocation
+} from '../world/GlobalRailNetwork'
 import {
   formatActiveLandformLabel,
   sampleLandformWeights,
@@ -62,6 +69,8 @@ import {
   setTerrainSessionSeed
 } from '../world/TerrainPatchField'
 import {
+  loadPersistedJourneyProgress,
+  savePersistedJourneyProgress,
   useTrainStore,
   type ActiveDrawer,
   type BiomeId,
@@ -289,6 +298,7 @@ export interface ChillWindowEngineHandle {
   setCarriage: (carriage: CarriageId, immediate?: boolean) => void
   setSeatIndex: (seatIndex: number, immediate?: boolean) => void
   setTimeOfDay: (hour: number) => void
+  setDebugTimeOverride: (localHours: number | null) => void
   setWeather: (weather: WeatherPreset) => void
   setRouteDistanceForTest: (targetS: number) => void
   setClimateForTest: (patch: ClimateTestOverride | null) => void
@@ -374,8 +384,9 @@ export class Engine {
   private rafId = 0
   private lastFrameMs = 0
   private elapsed = 0
-  private initialStartS = GLOBAL_STATION_SPACING_M
+  private initialStartS = 0
   private telemetryTimer = 0
+  private persistTimer = 0
   private focusSyncAcc = 0
   private lastLegIndex = 0
   private disposed = false
@@ -480,16 +491,26 @@ export class Engine {
 
     store.setLoadingProgress(
       72,
-      'Building 1,656 km global rail corridor & forests…',
+      `Building ${GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km 1:1 global rail corridor…`,
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
     this.atmosphere = new Atmosphere(this.scene)
 
-    this.spline = new WorldSpline()
-    // Fresh boot starts calmly docked & dwelling at Station 1 (Zurich Alpenbahnhof, 0 km/h, 16s initial dwell)!
-    this.stationMotion = new StationMotion(GLOBAL_STATION_SPACING_M, store.targetCruiseKmh)
-    this.stationMotion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
+    const savedJourney = loadPersistedJourneyProgress()
+    const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
+    this.spline = new WorldSpline(bootS)
+    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
+    if (savedJourney && savedJourney.routeDistanceM > 25) {
+      this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
+      store.setVisitedStationIds(savedJourney.visitedStationIds)
+    } else {
+      // Fresh cold boot with empty localStorage starts peacefully docked at 01 Zürich HB (s = 0, dwelling 16s)!
+      this.stationMotion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
+      if (savedJourney?.visitedStationIds?.length) {
+        store.setVisitedStationIds(savedJourney.visitedStationIds)
+      }
+    }
     this.initialStartS = this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
 
@@ -588,7 +609,8 @@ export class Engine {
       this.lastClimate.latDeg,
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
-      this.lastClimate.wetness
+      this.lastClimate.wetness,
+      this.lastClimate.dayOfYear
     )
     this.atmosphere.initEnvironment(this.renderer)
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
@@ -1044,6 +1066,9 @@ export class Engine {
   private syncAfterJump(immediateCamera = true): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
+    if (Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
+      this.spline.rebaseToS(snap.s)
+    }
     this.spline.recenterOriginImmediate(snap.s)
     this.atmosphere.csmShadowNode.forceUpdateAllCascades()
     this.worldStreamer.rebuildAround(snap.s)
@@ -1065,7 +1090,8 @@ export class Engine {
       this.lastClimate.latDeg,
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
-      this.lastClimate.wetness
+      this.lastClimate.wetness,
+      this.lastClimate.dayOfYear
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -1095,7 +1121,7 @@ export class Engine {
       snap.nextStation.index,
       this.lastClimate.wetness,
       this.lastClimate.snowCover,
-      this.lastClimate.localSolarTime
+      this.lastClimate.localCivilTime
     )
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
@@ -1492,9 +1518,23 @@ export class Engine {
     })
   }
 
+  private persistJourneySnapshot(): void {
+    if (!this.stationMotion) return
+    const store = useTrainStore.getState()
+    const wrappedS =
+      ((this.stationMotion.s % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) %
+      GLOBAL_LOOP_LENGTH_M
+    savePersistedJourneyProgress({
+      routeDistanceM: wrappedS,
+      visitedStationIds: store.visitedStationIds
+    })
+  }
+
   private setupResizeAndShortcuts(): void {
     const { signal } = this.abortController
     window.addEventListener('resize', () => this.applyDisplayResolution(), { signal })
+    window.addEventListener('beforeunload', () => this.persistJourneySnapshot(), { signal })
+    window.addEventListener('pagehide', () => this.persistJourneySnapshot(), { signal })
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -1556,7 +1596,10 @@ export class Engine {
     const totalJourneyKm = Math.max(0, Math.round(((snap.s - this.initialStartS) / 1000) * 10) / 10)
 
     store.updateTelemetry({
-      timeOfDay: this.lastClimate.localSolarTime,
+      timeOfDay: this.lastClimate.localCivilTime,
+      localTimeLabel: this.lastClimate.localTimeLabel,
+      localZoneLabel: this.lastClimate.localZoneLabel,
+      ianaTimeZone: this.lastClimate.ianaTimeZone,
       timezoneOffsetHours: this.lastClimate.timezoneOffsetHours,
       daylightFactor: this.atmosphere.daylightFactor,
       weather: this.lastClimate.dominantWeather,
@@ -1693,7 +1736,8 @@ export class Engine {
       this.lastClimate.latDeg,
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
-      this.lastClimate.wetness
+      this.lastClimate.wetness,
+      this.lastClimate.dayOfYear
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -1709,7 +1753,7 @@ export class Engine {
     this.pidRouteScratch.nextStationIndex = snap.nextStation.index
     this.pidRouteScratch.nextStationDistanceM = snap.distanceToNextStationM
     this.pidRouteScratch.speedMs = snap.speedMs
-    this.pidRouteScratch.localSolarTime = this.lastClimate.localSolarTime
+    this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime
     this.pidRouteScratch.phase = snap.phase
     this.consist.update(this.spline, snap.s, {
       dt,
@@ -1790,7 +1834,7 @@ export class Engine {
       snap.nextStation.index,
       this.lastClimate.wetness,
       this.lastClimate.snowCover,
-      this.lastClimate.localSolarTime
+      this.lastClimate.localCivilTime
     )
     const tStation1 = performance.now()
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
@@ -1856,27 +1900,31 @@ export class Engine {
         }
 
         // Rural level-crossing gatehouses & road crossings
-        const segIdx = Math.floor(curS / GLOBAL_STATION_SPACING_M)
+        const segIdx = getLegAtDistance(curS).segIndex
         const crossingS = getSegmentLevelCrossingS(segIdx)
         if (crossingS !== null && prevS < crossingS && curS >= crossingS) {
           this.soundscape.triggerPassingWhoosh('bridge', Math.max(0.82, speedIntensity))
         }
 
         // Station canopy bays while entering / passing / departing platforms
-        const nearNext = Math.abs(snap.distanceToNextStationM) <= 85
-        const nearPrev = curS % GLOBAL_STATION_SPACING_M <= 85
-        if ((nearNext || nearPrev) && Math.floor(prevS / 24) !== Math.floor(curS / 24)) {
+        const nearStation = getNearestStationAtDistance(curS).distanceM <= 85
+        if (nearStation && Math.floor(prevS / 24) !== Math.floor(curS / 24)) {
           this.soundscape.triggerPassingWhoosh('canopy', speedIntensity * 0.88)
         }
       }
     }
 
-    // 8. Throttled HUD telemetry sync (~6 Hz)
+    // 8. Throttled HUD telemetry sync (~6 Hz) + localStorage journey persistence (~5 s)
     const tStore0 = performance.now()
     this.telemetryTimer += dt
     if (this.telemetryTimer >= 0.16) {
       this.telemetryTimer = 0
       this.syncTelemetryToStore()
+    }
+    this.persistTimer += dt
+    if (this.persistTimer >= 5.0) {
+      this.persistTimer = 0
+      this.persistJourneySnapshot()
     }
     const tStore1 = performance.now()
 
@@ -1956,7 +2004,8 @@ export class Engine {
       this.lastClimate.latDeg,
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
-      this.lastClimate.wetness
+      this.lastClimate.wetness,
+      this.lastClimate.dayOfYear
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -1990,7 +2039,7 @@ export class Engine {
       snap.nextStation.index,
       this.lastClimate.wetness,
       this.lastClimate.snowCover,
-      this.lastClimate.localSolarTime
+      this.lastClimate.localCivilTime
     )
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
@@ -2407,6 +2456,10 @@ export class Engine {
       setTimeOfDay: (hour: number) => {
         const loc = sampleGlobalLocation(this.stationMotion.s)
         this.climateClock.setOverride({ localSolarTime: hour, freezeClock: true }, loc)
+        this.applyTestClimateImmediate()
+      },
+      setDebugTimeOverride: (localHours: number | null) => {
+        this.climateClock.setDebugTimeOverride(localHours)
         this.applyTestClimateImmediate()
       },
       setWeather: (weather: WeatherPreset) => {

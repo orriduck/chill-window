@@ -3,9 +3,10 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   GLOBAL_STATIONS,
-  GLOBAL_STATION_SPACING_M,
   ISLAND_PLATFORM_TRACK2_LAT_M,
+  getGlobalStationById,
   getStationPlatformSide,
+  getStationStopS,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
 import {
@@ -32,31 +33,31 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     expect(DOUBLE_TRACK_SPACING_M).toBeCloseTo(4.2, 4)
     expect(DOUBLE_TRACK_CENTER_LAT_M).toBeCloseTo(2.1, 4)
 
+    const st2S = getStationStopS(2)
     // Open mainline away from stations -> exact 4.20 m
     expect(evaluateTrack2LateralOffset(18000)).toBeCloseTo(4.2, 4)
-    expect(evaluateTrack2LateralOffset(GLOBAL_STATION_SPACING_M + 24000)).toBeCloseTo(4.2, 4)
+    expect(evaluateTrack2LateralOffset(st2S + 24000)).toBeCloseTo(4.2, 4)
 
-    // Odd station (Station 1 Zurich, platformSide = +1): Track 2 stays dead-straight at 4.20 m
+    // Odd station (Station 1 Zürich HB at s = 0, platformSide = +1): Track 2 stays dead-straight at 4.20 m
     expect(getStationPlatformSide(1)).toBe(1)
-    expect(evaluateTrack2LateralOffset(GLOBAL_STATION_SPACING_M)).toBeCloseTo(4.2, 4)
-    expect(evaluateTrack2LateralOffset(GLOBAL_STATION_SPACING_M - 150)).toBeCloseTo(4.2, 4)
+    expect(evaluateTrack2LateralOffset(0)).toBeCloseTo(4.2, 4)
+    expect(evaluateTrack2LateralOffset(-150)).toBeCloseTo(4.2, 4)
 
-    // Even station (Station 2 Bergen, platformSide = -1): Track 2 widens to 8.76 m across full 310m island platform!
-    const bergenS = 2 * GLOBAL_STATION_SPACING_M
+    // Even station (Station 2 Sargans, platformSide = -1): Track 2 widens to 8.76 m across full 310m island platform!
     expect(getStationPlatformSide(2)).toBe(-1)
-    expect(evaluateTrack2LateralOffset(bergenS)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
-    expect(evaluateTrack2LateralOffset(bergenS - 260)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
-    expect(evaluateTrack2LateralOffset(bergenS + 40)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
+    expect(evaluateTrack2LateralOffset(st2S)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
+    expect(evaluateTrack2LateralOffset(st2S - 260)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
+    expect(evaluateTrack2LateralOffset(st2S + 40)).toBeCloseTo(ISLAND_PLATFORM_TRACK2_LAT_M, 4)
 
     // C1 continuity across turnout transition (1:20 turnout -> max step <= 0.16m per 4m!)
-    let prev = evaluateTrack2LateralOffset(bergenS - 540)
+    let prev = evaluateTrack2LateralOffset(st2S - 540)
     for (let dz = -536; dz <= 300; dz += 4) {
-      const cur = evaluateTrack2LateralOffset(bergenS + dz)
+      const cur = evaluateTrack2LateralOffset(st2S + dz)
       expect(Math.abs(cur - prev)).toBeLessThan(0.16)
       prev = cur
     }
-    expect(evaluateTrack2LateralOffset(bergenS - 540)).toBeCloseTo(4.2, 4)
-    expect(evaluateTrack2LateralOffset(bergenS + 300)).toBeCloseTo(4.2, 4)
+    expect(evaluateTrack2LateralOffset(st2S - 540)).toBeCloseTo(4.2, 4)
+    expect(evaluateTrack2LateralOffset(st2S + 300)).toBeCloseTo(4.2, 4)
   })
 
   it('spawns oncoming 9-car SBB Giruno on Track 2 with <= 8 draw calls and fires Doppler passing whoosh on passage', () => {
@@ -128,8 +129,8 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
     ]) {
       expect(byId.get(id)?.stationTier).toBe('hub')
     }
-    // Tier 2 Regionals
-    for (const id of ['tbilisi-central', 'khabarovsk-1', 'anchorage-depot']) {
+    // Tier 2 Regionals (intermediate & regional depots)
+    for (const id of ['innsbruck-hbf', 'suzhou-north', 'anchorage-depot']) {
       expect(byId.get(id)?.stationTier).toBe('regional')
     }
     // Tier 1 Rural Halts
@@ -171,21 +172,21 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
     expect(STATION_TIER_SCENERY_RADII.regional.outskirtsM).toBe(2200)
     expect(STATION_TIER_SCENERY_RADII.halt.outskirtsM).toBe(600)
 
-    // Zürich HB (hub, stop 1): still in urban outskirts at 3.2 km, dense approach at 1.0 km
-    const zurichS = 1 * GLOBAL_STATION_SPACING_M
-    expect(sampleSettlementDensity(zurichS - 1000).zone).toBe('approach')
-    expect(sampleSettlementDensity(zurichS - 3200).zone).toBe('outskirts')
-    expect(sampleSettlementDensity(zurichS - 5000).zone).toBe('wilderness')
+    // Zürich HB (hub, stop 1 at s = 0): still in urban outskirts at 3.2 km, dense approach at 1.0 km
+    const zurichS = getGlobalStationById('zurich-hb').stationDistanceM
+    expect(sampleSettlementDensity(zurichS + 1000).zone).toBe('approach')
+    expect(sampleSettlementDensity(zurichS + 3200).zone).toBe('outskirts')
+    expect(sampleSettlementDensity(zurichS + 5000).zone).toBe('wilderness')
 
-    // Tbilisi Central (regional, stop 5): town outskirts at 1.6 km, wilderness at 3.0 km
-    const tbilisiS = 5 * GLOBAL_STATION_SPACING_M
-    expect(sampleGlobalLocation(tbilisiS).stationTier).toBe('regional')
-    expect(sampleSettlementDensity(tbilisiS - 800).zone).toBe('approach')
-    expect(sampleSettlementDensity(tbilisiS - 1600).zone).toBe('outskirts')
-    expect(sampleSettlementDensity(tbilisiS - 3000).zone).toBe('wilderness')
+    // Innsbruck Hbf (regional): town outskirts at 1.6 km, wilderness at 3.0 km
+    const innsbruckS = getGlobalStationById('innsbruck-hbf').stationDistanceM
+    expect(sampleGlobalLocation(innsbruckS).stationTier).toBe('regional')
+    expect(sampleSettlementDensity(innsbruckS - 800).zone).toBe('approach')
+    expect(sampleSettlementDensity(innsbruckS - 1600).zone).toBe('outskirts')
+    expect(sampleSettlementDensity(innsbruckS - 3000).zone).toBe('wilderness')
 
-    // Truckee Sierra Halt (halt, stop 18): wilderness already at 800 m (ZERO city sprawl!)
-    const truckeeS = 18 * GLOBAL_STATION_SPACING_M
+    // Truckee Sierra Halt (halt): wilderness already at 800 m (ZERO city sprawl!)
+    const truckeeS = getGlobalStationById('truckee-sierra').stationDistanceM
     expect(sampleGlobalLocation(truckeeS).stationTier).toBe('halt')
     expect(sampleSettlementDensity(truckeeS - 800).zone).toBe('wilderness')
     expect(sampleSettlementDensity(truckeeS - 800).density).toBe(0)
@@ -194,10 +195,21 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
   it('builds and cleanly disposes all 8 regional station styles (Zürich, Shanghai, Sapporo, Boston, Edinburgh, Paris, Tbilisi, Anadyr) with zero errors', () => {
     const spline = new WorldSpline()
     const sm = new StationManager(spline, null)
-    for (const stationIdx of [1, 5, 8, 12, 13, 21, 22, 23]) {
-      const stopS = stationIdx * GLOBAL_STATION_SPACING_M
+    for (const id of [
+      'zurich-hb',
+      'tbilisi-central',
+      'shanghai-hongqiao',
+      'sapporo-station',
+      'anadyr-boreal',
+      'boston-south',
+      'edinburgh-waverley',
+      'paris-gare-de-lyon'
+    ]) {
+      const st = getGlobalStationById(id)
+      const stopS = st.stationDistanceM
+      spline.rebaseToS(stopS)
       sm.rebuildAround(stopS)
-      sm.update(stopS, 2.0, 0.85, 'dwelling', stationIdx, 0.1, 0.4, 10.5)
+      sm.update(stopS, 2.0, 0.85, 'dwelling', st.stationNumber, 0.1, 0.4, 10.5)
       const camPose = sm.getNearestPlatformCameraPose(stopS)
       expect(camPose).not.toBeNull()
     }

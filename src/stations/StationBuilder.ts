@@ -25,10 +25,10 @@ import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import {
-  STATION_SPACING_M,
   getStationDescriptor,
   type StationDescriptor
 } from '../world/BiomeRegistry'
+import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -1234,7 +1234,7 @@ export class StationManager {
   }
 
   private ensureStationsNear(trainS: number, incremental: boolean): void {
-    const nearestIdx = Math.max(1, Math.round(trainS / STATION_SPACING_M))
+    const nearestIdx = getNearestStationAtDistance(trainS).stationIndex1Based
     const keepIndices = new Set<number>()
     for (let idx = Math.max(1, nearestIdx - 1); idx <= nearestIdx + 1; idx++) {
       const desc = getStationDescriptor(idx)
@@ -1490,8 +1490,9 @@ export class StationManager {
       for (const [ax, vz, sc, pIdx, yawOff, hasSmoke] of regionalRows) {
         villageSpecs.push([hSign * ax, vz, sc, pIdx, yawOff, hasSmoke, sc])
       }
-    } else {
+    } else if (!desc.isWildernessHalt) {
       // Tier 1 Rural Halt: only 2 sparse rustic cabins nestled in open wilderness!
+      // Remote uninhabited wilderness halts (`isWildernessHalt === true`) have strictly ZERO surrounding buildings!
       const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
       villageSpecs.push(
         [hSign * 26.0, -22.0, 0.92, 0, 0.14, true, 0.92],
@@ -1727,13 +1728,9 @@ export class StationManager {
         const clockNode = bayTpl.getObjectByName('clock_node')
         if (clockNode) {
           clockNode.parent?.remove(clockNode)
-          // Japanese concourse (Sapporo) & China HSR hubs have clean overhead bilingual boards, so keep them unobstructed!
-          if (
-            !(
-              (desc.stationStyle === 'jp-concourse' || desc.stationStyle === 'cn-hsr-canopy') &&
-              yardLayout.hasGrandTrainShed
-            )
-          ) {
+          // Japanese concourse (Sapporo/Wakkanai/Asahikawa) & China HSR stations have large overhead bilingual boards;
+          // omit the Swiss hanging clock so bilingual boards stay 100% unobstructed!
+          if (desc.stationStyle !== 'jp-concourse' && desc.stationStyle !== 'cn-hsr-canopy') {
             const clockHolder = new THREE.Group()
             // Account for clockNode's internal z=+4.0m offset under flipYaw=Math.PI so ALL 12 stations hang the clock
             // cleanly at z≈+7.6m slightly offset horizontally from the signboard (100% unobstructed sign & dial!)

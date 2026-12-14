@@ -21,8 +21,7 @@ import {
 import { tslNoise2D } from '../core/tslNoise'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
-import { STATION_SPACING_M } from './BiomeRegistry'
-import { getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
@@ -462,7 +461,7 @@ export class GroundCoverRing {
     const s0 = st * RING_STEP_M
     const grassPerStep = 210
     const shrubPerStep = 48
-    const segIdx = Math.floor(Math.max(0, s0 + RING_STEP_M * 0.5) / STATION_SPACING_M)
+    const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
 
     // Pre-sample spline 7 times across this 12m step (37x fewer spline allocations!)

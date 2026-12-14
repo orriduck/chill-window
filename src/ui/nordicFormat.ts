@@ -26,9 +26,21 @@ export function formatSolarWeatherReadout(
   hourFloat: number,
   utcOffsetHours: number,
   weather: WeatherPreset,
-  tempC: number
+  tempC: number,
+  localTimeLabel?: string,
+  localZoneLabel?: string
 ): string {
-  return `${formatClock12(hourFloat)} ${formatUtcOffset(utcOffsetHours)} · ${formatWeatherLabel(weather)} ${formatTemperatureC(tempC)}`
+  const clockStr = localTimeLabel && localTimeLabel.length > 0 ? localTimeLabel : formatClock12(hourFloat)
+  const zoneStr = localZoneLabel && localZoneLabel.length > 0 ? localZoneLabel : formatUtcOffset(utcOffsetHours)
+  return `${clockStr} ${zoneStr} · ${formatWeatherLabel(weather)} ${formatTemperatureC(tempC)}`
+}
+
+export function formatLegMinutes(minutes: number): string {
+  const safe = Math.max(1, Math.round(minutes))
+  if (safe < 60) return `~${safe} min`
+  const hrs = Math.floor(safe / 60)
+  const mins = safe % 60
+  return mins === 0 ? `~${hrs}h` : `~${hrs}h ${String(mins).padStart(2, '0')}m`
 }
 
 export function formatEtaShort(etaSec: number): string {
@@ -36,6 +48,11 @@ export function formatEtaShort(etaSec: number): string {
   if (safe < 60) return `${safe}S`
   const mins = Math.floor(safe / 60)
   const secs = safe % 60
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60)
+    const remM = mins % 60
+    return remM === 0 ? `${hrs}H` : `${hrs}H ${String(remM).padStart(2, '0')}M`
+  }
   return secs > 0 && mins < 5 ? `${mins}M ${secs}S` : `${mins} MIN`
 }
 
