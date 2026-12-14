@@ -29,7 +29,12 @@ import {
 } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
-import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
+import type { LodState, RenderFoundationUniforms } from '../engine/RenderFoundation'
+import {
+  resolveExteriorLodDecision,
+  type ExteriorLodTier
+} from '../train-exterior/ExteriorLodPolicy'
+import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 
 export const CAR_COUNT = 16
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
@@ -93,6 +98,8 @@ export interface ConsistMetrics {
   instancedCoachCount: number
   instancedPoolDrawCalls: number
   activeCarIndex: number
+  modelId: TrainModelId
+  exteriorLodTier: ExteriorLodTier
 }
 
 export interface ConsistVisualOptions {
@@ -109,6 +116,7 @@ export interface ConsistVisualOptions {
   cameraMode: CameraMode
   cameraWorldPos: THREE.Vector3
   camera?: THREE.Camera
+  lodState?: LodState
   activeCarriage: CarriageId
   cabinLampsOn: boolean
   stoveLit: boolean
@@ -153,6 +161,8 @@ export class TrainConsist {
   private readonly restaurantFarExterior: THREE.Group
   private lastInstancedCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
+  private lastExteriorLodTier: ExteriorLodTier = 'LOD0'
+  private readonly modelId: TrainModelId = 'sbb-giruno-rabe501'
   private readonly coachFrustum = new THREE.Frustum()
   private readonly coachProjScreen = new THREE.Matrix4()
   private readonly coachSphere = new THREE.Sphere()
@@ -281,7 +291,9 @@ export class TrainConsist {
       totalLengthM: Math.round(CONSIST_TOTAL_LENGTH_M * 100) / 100,
       instancedCoachCount: this.lastInstancedCount,
       instancedPoolDrawCalls: this.instancedMeshes.length,
-      activeCarIndex: this.lastActiveCarIndex
+      activeCarIndex: this.lastActiveCarIndex,
+      modelId: this.modelId,
+      exteriorLodTier: this.lastExteriorLodTier
     }
   }
 
@@ -508,7 +520,12 @@ export class TrainConsist {
       this.coachFrustum.setFromProjectionMatrix(this.coachProjScreen)
     }
     const camPos = opts.cameraWorldPos
-    const nearLodDistSq = 50.0 * 50.0
+    const lodDecision = opts.lodState
+      ? resolveExteriorLodDecision(opts.lodState, opts.cameraMode)
+      : null
+    this.lastExteriorLodTier = lodDecision?.tier ?? (isInteriorView ? 'LOD0' : 'LOD1')
+    const nearCutoffM = lodDecision ? lodDecision.nearCoachCutoffM : 50.0
+    const nearLodDistSq = nearCutoffM * nearCutoffM
 
     // In wide `exterior` view, ALWAYS render the mirrored rear Giruno power car (`rearLoco`) cleanly when in frustum!
     // In `platform` view (280m down the platform), frustum-cull / skip rear power car to keep platform draw calls lean!
@@ -721,7 +738,10 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels = opts.cameraMode === 'platform' || isInteriorView
+    const hideLocoWheels =
+      opts.cameraMode === 'platform' ||
+      isInteriorView ||
+      (lodDecision !== null && !lodDecision.showUnderCarWheelsets)
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {

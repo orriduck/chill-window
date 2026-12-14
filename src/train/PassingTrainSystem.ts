@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { color, float } from 'three/tsl'
 import type { StationPhase } from '../store/trainStore'
 import {
   consolidateUntexturedStaticMeshes,
@@ -11,13 +10,25 @@ import { WorldSpline, distanceToNearestStation, evaluateTrack2LateralOffset } fr
 import {
   BOGIE_OFFSET_Z,
   CARRIAGE_FLOOR_Y,
+  CARRIAGE_HALF_W,
   CARRIAGE_LENGTH_M,
   CARRIAGE_PITCH_M,
   CARRIAGE_WIDTH_M
 } from './CarriageBuilder'
 import type { TrainMaterialPalette } from './TrainMaterials'
+import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
+import {
+  getPlayerFlagshipSpec,
+  resolveRegionalPassingTrainSpec
+} from '../rolling-stock/TrainModelRegistry'
+import {
+  applyPassingTrainLivery,
+  createPassingLiveryMaterials,
+  disposePassingLiveryMaterials,
+  type PassingLiveryMaterials
+} from '../train-exterior/PassingTrainLivery'
 
-export const PASSING_TRAIN_CAR_COUNT = 9 // Lead SBB Giruno Power Car + 7 Coaches + Rear Power Car (~170 m)
+export const PASSING_TRAIN_CAR_COUNT = 9 // Lead Power Car + 7 Coaches + Rear Power Car (~170 m)
 export const PASSING_TRAIN_SPEED_KMH = 165
 export const PASSING_TRAIN_SPEED_MS = PASSING_TRAIN_SPEED_KMH / 3.6
 export const PASSING_TRAIN_MIN_INTERVAL_SEC = 35
@@ -29,7 +40,11 @@ interface InstancedPartSpec {
   name: string
   geometry: THREE.BufferGeometry
   material: THREE.Material
-  ownedMaterial?: boolean
+}
+
+export interface PassingTrainRegionContext {
+  stationCountry?: string | null
+  continentBand?: string | null
 }
 
 export interface PassingTrainUpdateResult {
@@ -47,29 +62,36 @@ export interface PassingTrainStateSnapshot {
   drawCallCount: number
   encountersCompleted: number
   whooshesTriggered: number
+  modelId: TrainModelId
+  modelName: string
+  operator: string
+  country: string
+  bodyHex: string
+  accentStripeHex: string
 }
 
 function buildCompactPowerCarParts(
   palette: TrainMaterialPalette,
+  liveryMats: PassingLiveryMaterials,
   assets?: AssetRegistry | null
 ): InstancedPartSpec[] {
   if (assets && assets.hasModel('locomotive')) {
     const loco = assets.cloneModel('locomotive', { cloneMaterials: false })
     palette.bindGlbMaterials(loco)
-    // Collapse all non-primary accents into 4 clean material buckets (<= 4 draw calls for BOTH lead & rear power cars!)
+    // Collapse all materials strictly into our 4 pooled regional livery buckets (<= 4 draw calls for BOTH power cars!)
     loco.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
       obj.userData.sharedAssetGeom = true
       const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
       if (!m) return
       if (m === palette.bodySlate || m === palette.bodyIvory || m === palette.swissWhite) {
-        obj.material = palette.bodySlate
+        obj.material = liveryMats.body
       } else if (m === palette.swissRed) {
-        obj.material = palette.swissRed
+        obj.material = liveryMats.accent
       } else if (m === palette.headlampLens) {
-        obj.material = palette.headlampLens
+        obj.material = liveryMats.headlamp
       } else {
-        obj.material = palette.bodySlateDark
+        obj.material = liveryMats.dark
       }
     })
     mergeStaticMeshesByMaterial(loco)
@@ -93,7 +115,7 @@ function buildCompactPowerCarParts(
     if (parts.length > 0) return parts
   }
 
-  // Fallback geometric streamlined SBB Giruno power car (unit-test & no-GLB path -> 3 draw calls!)
+  // Fallback geometric streamlined power car (unit-test & no-GLB path -> 3 draw calls!)
   const hull = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.08, 2.35, CARRIAGE_LENGTH_M - 0.5)
   hull.translate(0, CARRIAGE_FLOOR_Y + 1.18, 0)
   const band = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.96, CARRIAGE_LENGTH_M - 1.2)
@@ -101,26 +123,17 @@ function buildCompactPowerCarParts(
   const stripe = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 0.32, 3.2)
   stripe.translate(0, CARRIAGE_FLOOR_Y + 0.52, CARRIAGE_LENGTH_M * 0.36)
   return [
-    { name: 'PassingLoco_FallbackHull', geometry: hull, material: palette.bodySlate },
-    { name: 'PassingLoco_FallbackBand', geometry: band, material: palette.bodySlateDark },
-    { name: 'PassingLoco_FallbackStripe', geometry: stripe, material: palette.swissRed }
+    { name: 'PassingLoco_FallbackHull', geometry: hull, material: liveryMats.body },
+    { name: 'PassingLoco_FallbackBand', geometry: band, material: liveryMats.dark },
+    { name: 'PassingLoco_FallbackStripe', geometry: stripe, material: liveryMats.accent }
   ]
 }
 
 function buildCompactCoachParts(
   palette: TrainMaterialPalette,
+  liveryMats: PassingLiveryMaterials,
   assets?: AssetRegistry | null
 ): InstancedPartSpec[] {
-  const duskRibbon = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
-  const winBandMat = new THREE.MeshStandardNodeMaterial({
-    color: '#10151c',
-    roughness: 0.16,
-    metalness: 0.28
-  })
-  winBandMat.emissiveNode = color('#ffb85c').mul(
-    palette.shared.uInteriorGlow.mul(duskRibbon.mul(0.86).add(0.03))
-  )
-
   if (assets && assets.hasModel('coach-lounge')) {
     const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
     const removeNodes: THREE.Object3D[] = []
@@ -134,6 +147,7 @@ function buildCompactCoachParts(
         k === 'theme_floor' ||
         k === 'theme_acoustic_panel' ||
         k === 'frosted_glass' ||
+        k === 'glass_clear' ||
         k === 'cove_led_warm' ||
         k === 'floor_led_dot'
       ) {
@@ -143,9 +157,22 @@ function buildCompactCoachParts(
     for (const r of removeNodes) r.parent?.remove(r)
 
     palette.bindGlbMaterials(shell)
-    // Consolidate strictly into 4 buckets (bodySlate, bodySlateDark, swissRed, winBandMat -> <= 4 draw calls for ALL 7 coaches!)
+
+    // Add a crisp waist speed-ribbon along both flanks merged into the pooled `accent` bucket (0 extra draw calls!)
+    // so CR400BF gold speed ribbon, E5 Hayate-pink waist stripe, TGV crimson & Acela trim read clearly at cruising speed!
+    for (const side of [-1, 1] as const) {
+      const waistRibbon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.145, CARRIAGE_LENGTH_M - 0.30),
+        liveryMats.accent
+      )
+      waistRibbon.position.set(side * (CARRIAGE_HALF_W + 0.008), CARRIAGE_FLOOR_Y + 0.62, 0)
+      shell.add(waistRibbon)
+    }
+
+    // Consolidate strictly into 4 pooled livery buckets (body, dark, accent, windows -> <= 4 draw calls for ALL 7 coaches!)
     shell.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
+      if (obj.material === liveryMats.accent) return
       obj.userData.sharedAssetGeom = true
       let cur: THREE.Object3D | null = obj
       let isWindow = false
@@ -156,21 +183,21 @@ function buildCompactCoachParts(
       const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
       const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
       if (isWindow || k.includes('glass') || k.includes('window')) {
-        obj.material = winBandMat
+        obj.material = liveryMats.windows
       } else if (m === palette.swissRed) {
-        obj.material = palette.swissRed
+        obj.material = liveryMats.accent
       } else if (m === palette.bodySlate || m === palette.bodyIvory || m === palette.swissWhite) {
-        obj.material = palette.bodySlate
+        obj.material = liveryMats.body
       } else {
-        obj.material = palette.bodySlateDark
+        obj.material = liveryMats.dark
       }
     })
     consolidateUntexturedStaticMeshes(shell, {
       preserveMaterials: new Set<THREE.Material>([
-        palette.bodySlate,
-        palette.bodySlateDark,
-        palette.swissRed,
-        winBandMat
+        liveryMats.body,
+        liveryMats.dark,
+        liveryMats.accent,
+        liveryMats.windows
       ])
     })
     mergeStaticMeshesByMaterial(shell)
@@ -178,7 +205,6 @@ function buildCompactCoachParts(
 
     const parts: InstancedPartSpec[] = []
     let idx = 0
-    let usedWinMat = false
     shell.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
@@ -186,15 +212,12 @@ function buildCompactCoachParts(
       const geom = obj.geometry.clone()
       geom.applyMatrix4(obj.matrixWorld)
       if (!obj.userData?.sharedAssetGeom) obj.geometry.dispose()
-      if (mat === winBandMat) usedWinMat = true
       parts.push({
         name: `PassingCoach_Part_${idx++}`,
         geometry: geom,
-        material: mat,
-        ownedMaterial: mat === winBandMat
+        material: mat
       })
     })
-    if (!usedWinMat) winBandMat.dispose()
     if (parts.length > 0) return parts
   }
 
@@ -208,29 +231,33 @@ function buildCompactCoachParts(
   const underframe = new THREE.BoxGeometry(2.35, 0.72, CARRIAGE_LENGTH_M - 1.2)
   underframe.translate(0, 0.56, 0)
   return [
-    { name: 'PassingCoach_FallbackHull', geometry: hull, material: palette.bodySlate },
-    { name: 'PassingCoach_FallbackWindows', geometry: winRibbon, material: winBandMat, ownedMaterial: true },
-    { name: 'PassingCoach_FallbackDoors', geometry: doors, material: palette.swissRed },
-    { name: 'PassingCoach_FallbackBogies', geometry: underframe, material: palette.bodySlateDark }
+    { name: 'PassingCoach_FallbackHull', geometry: hull, material: liveryMats.body },
+    { name: 'PassingCoach_FallbackWindows', geometry: winRibbon, material: liveryMats.windows },
+    { name: 'PassingCoach_FallbackDoors', geometry: doors, material: liveryMats.accent },
+    { name: 'PassingCoach_FallbackBogies', geometry: underframe, material: liveryMats.dark }
   ]
 }
 
 /**
- * Lightweight GPU-instanced Oncoming SBB Giruno Express gliding along parallel Track 2 (`+4.20 m` mainline,
+ * Lightweight GPU-instanced Regional National Express gliding along parallel Track 2 (`+4.20 m` mainline,
  * smoothly fanning to `+8.76 m` around even-station island platforms).
  *
+ * - Automatically wears the authentic local national railway livery via Layer 2 `TrainModelRegistry`:
+ *   SBB Giruno (Europe), CR400BF Fuxing (China), JR E5 Shinkansen (Japan), TGV Lyria (France/UK),
+ *   Amtrak Acela (North America).
  * - Total active draw calls: `<= 8` (4 instanced power-car parts × 2 ends + 4 instanced coach parts × 7 coaches)
  * - Total idle draw calls: `0` (`group.visible = false` between encounters)
- * - Zero runtime BufferGeometry/Material allocations (strict `geoDelta = 0, texDelta = 0`)
- * - Fires `triggeredWhoosh = true` right as the oncoming nose sweeps past the player's active carriage!
+ * - Zero runtime BufferGeometry/Material allocations & zero shader recompiles (`geoDelta = 0, texDelta = 0`)
  */
 export class PassingTrainSystem {
   public readonly group = new THREE.Group()
+  private readonly liveryMats: PassingLiveryMaterials
   private readonly locoParts: InstancedPartSpec[]
   private readonly locoMeshes: THREE.InstancedMesh[] = []
   private readonly coachParts: InstancedPartSpec[]
   private readonly coachMeshes: THREE.InstancedMesh[] = []
 
+  private activeSpec: TrainModelSpec = getPlayerFlagshipSpec()
   private active = false
   private headS = 0
   private whooshFiredThisPass = false
@@ -253,8 +280,9 @@ export class PassingTrainSystem {
   constructor(palette: TrainMaterialPalette, assets?: AssetRegistry | null) {
     this.group.name = 'PassingOncomingTrainSystem'
     this.group.visible = false
+    this.liveryMats = createPassingLiveryMaterials(palette, this.activeSpec)
 
-    this.locoParts = buildCompactPowerCarParts(palette, assets)
+    this.locoParts = buildCompactPowerCarParts(palette, this.liveryMats, assets)
     for (const part of this.locoParts) {
       const im = new THREE.InstancedMesh(part.geometry, part.material, 2)
       im.name = part.name
@@ -267,7 +295,7 @@ export class PassingTrainSystem {
     }
 
     const coachCount = PASSING_TRAIN_CAR_COUNT - 2
-    this.coachParts = buildCompactCoachParts(palette, assets)
+    this.coachParts = buildCompactCoachParts(palette, this.liveryMats, assets)
     for (const part of this.coachParts) {
       const im = new THREE.InstancedMesh(part.geometry, part.material, coachCount)
       im.name = part.name
@@ -291,6 +319,23 @@ export class PassingTrainSystem {
     return this.locoMeshes.length + this.coachMeshes.length
   }
 
+  public getActiveModelSpec(): TrainModelSpec {
+    return this.activeSpec
+  }
+
+  /**
+   * Resolve and apply the regional passing-train livery in-place onto the pooled GPU-instanced
+   * materials (zero allocations, zero draw-call growth, zero shader recompiles).
+   */
+  public setRegionContext(region?: PassingTrainRegionContext | null): TrainModelSpec {
+    const resolved = resolveRegionalPassingTrainSpec(region?.stationCountry, region?.continentBand)
+    if (resolved.id !== this.activeSpec.id) {
+      this.activeSpec = resolved
+      applyPassingTrainLivery(this.liveryMats, resolved)
+    }
+    return this.activeSpec
+  }
+
   public getSnapshot(): PassingTrainStateSnapshot {
     return {
       active: this.active,
@@ -299,7 +344,13 @@ export class PassingTrainSystem {
       carCount: PASSING_TRAIN_CAR_COUNT,
       drawCallCount: this.active ? this.getDrawCallCount() : 0,
       encountersCompleted: this.encountersCompleted,
-      whooshesTriggered: this.whooshesTriggered
+      whooshesTriggered: this.whooshesTriggered,
+      modelId: this.activeSpec.id,
+      modelName: this.activeSpec.displayName,
+      operator: this.activeSpec.operator,
+      country: this.activeSpec.country,
+      bodyHex: this.activeSpec.exteriorLivery.bodyHex,
+      accentStripeHex: this.activeSpec.exteriorLivery.accentStripeHex
     }
   }
 
@@ -312,10 +363,18 @@ export class PassingTrainSystem {
   }
 
   /**
-   * Deterministic showcase / test trigger placing the oncoming 9-car SBB Giruno on Track 2
+   * Deterministic showcase / test trigger placing the oncoming 9-car regional express on Track 2
    * `leadAheadM` ahead of the player's `trainS`.
    */
-  public spawnNow(spline: WorldSpline, trainS: number, leadAheadM = 65): void {
+  public spawnNow(
+    spline: WorldSpline,
+    trainS: number,
+    leadAheadM = 65,
+    region?: PassingTrainRegionContext | null
+  ): void {
+    if (region) {
+      this.setRegionContext(region)
+    }
     this.active = true
     this.headS = trainS + leadAheadM
     this.whooshFiredThisPass = leadAheadM < 18
@@ -328,10 +387,16 @@ export class PassingTrainSystem {
     trainS: number,
     dt: number,
     playerSpeedMs: number,
-    stationPhase: StationPhase
+    stationPhase: StationPhase,
+    region?: PassingTrainRegionContext | null
   ): PassingTrainUpdateResult {
     let triggeredWhoosh = false
     let whooshIntensity = 0
+
+    // Keep regional livery synchronized while idle so every new encounter wears the local national livery
+    if (!this.active && region) {
+      this.setRegionContext(region)
+    }
 
     if (!this.active) {
       // Spawn periodically while cruising on open mainline (safely suppressed during station dwells/approaches)
@@ -343,6 +408,7 @@ export class PassingTrainSystem {
       if (canSpawn) {
         this.cooldownSec -= Math.max(0, dt)
         if (this.cooldownSec <= 0) {
+          if (region) this.setRegionContext(region)
           this.active = true
           this.headS = trainS + PASSING_TRAIN_SPAWN_AHEAD_M
           this.whooshFiredThisPass = false
@@ -437,12 +503,11 @@ export class PassingTrainSystem {
   public dispose(): void {
     for (const p of this.locoParts) {
       p.geometry.dispose()
-      if (p.ownedMaterial) p.material.dispose()
     }
     for (const p of this.coachParts) {
       p.geometry.dispose()
-      if (p.ownedMaterial) p.material.dispose()
     }
+    disposePassingLiveryMaterials(this.liveryMats)
     disposeObject3D(this.group)
   }
 }
