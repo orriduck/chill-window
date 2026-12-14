@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   abs,
   attribute,
+  cameraPosition,
   cameraViewMatrix,
   color,
   cos,
@@ -63,6 +64,7 @@ import {
   type AnimatedCrossing,
   type StructureSharedMaterials
 } from './WorldStructures'
+import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
 
 export const CHUNK_LENGTH_M = 60
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
@@ -393,6 +395,9 @@ export class WorldStreamer {
   private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
   private readonly uTrainSpill = uniform(0.0)
   private readonly uBridgeShadowActive = uniform(0.0)
+  private readonly uWireFade: THREE.UniformNode<'float', number>
+  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
+  private lastWireVertCount = 0
   private lastUpdateElapsed = -1
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -414,9 +419,15 @@ export class WorldStreamer {
     miscMs: 0
   }
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+  constructor(
+    spline: WorldSpline,
+    assets?: AssetRegistry | null,
+    renderUniforms?: RenderFoundationUniforms
+  ) {
     this.spline = spline
     this.assets = assets ?? null
+    this.uWireFade = renderUniforms?.uWireFade ?? uniform(1.0)
+    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
     this.pooledPropsGroup.name = 'PooledCorridorProps'
@@ -438,7 +449,7 @@ export class WorldStreamer {
     this.group.add(this.concentricTerrain.group)
 
     // Overland-Grade 3-Tier Forest LOD & Streaming Near-Field Ground Cover Ring
-    this.forestLod = new ForestLodSystem(spline, this.assets, this.unifiedSurface)
+    this.forestLod = new ForestLodSystem(spline, this.assets, this.unifiedSurface, renderUniforms)
     this.groundCover = new GroundCoverRing(spline, this.assets, this.unifiedSurface)
     this.group.add(this.forestLod.group, this.groundCover.group)
 
@@ -565,7 +576,18 @@ export class WorldStreamer {
       roughness: railMetalSet.roughness ? 0.92 : 0.45,
       metalness: 0.72
     })
-    this.wireMat = new THREE.MeshBasicNodeMaterial({ color: '#252c34' })
+    // Gently soften dark gantry steel against bright alpine slopes at far horizon zoom so lattice trusses don't shimmer
+    this.catenarySteelMat.colorNode = mix(
+      color('#434d58'),
+      color('#687482'),
+      this.uAerialHazeBoost.mul(0.45)
+    )
+    this.wireMat = new THREE.MeshBasicNodeMaterial({
+      color: '#252c34',
+      transparent: true,
+      depthWrite: false
+    })
+    this.wireMat.opacityNode = this.uWireFade
     this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
       color: '#735a46',
       map: sleeperWoodSet.albedo,
@@ -721,6 +743,8 @@ export class WorldStreamer {
 
     const worldY = positionWorld.y
     const slope = float(1.0).sub(normalWorld.y.clamp(0.0, 1.0))
+    const camDist = cameraPosition.sub(positionWorld).length()
+    const farContinuity = smoothstep(float(140.0), float(720.0), camDist)
 
     // Multi-scale domain-warped fBM + ridged granite strata via single-fetch seamless noise LUT!
     const warpOffset = tslFbm3Pair(positionWorld.xz.mul(0.011)).mul(22.0)
@@ -776,18 +800,23 @@ export class WorldStreamer {
       .add(0.5)
     const creviceMask = smoothstep(float(0.52), float(0.86), rockRidges)
     const graniteCliffProc = mix(
-      mix(color('#28313b'), color('#6e7987'), triRock.mul(0.56).add(rockRidges.mul(0.44))),
-      color('#4b5460'),
+      mix(
+        mix(color('#2d3743'), color('#465464'), farContinuity.mul(0.55)),
+        color('#758190'),
+        triRock.mul(0.56).add(rockRidges.mul(0.44))
+      ),
+      color('#535e6b'),
       strataBand.mul(0.46)
-    ).mul(mix(float(1.0), float(0.60), creviceMask))
+    ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farContinuity), creviceMask))
     const graniteCliffBase = triGraniteRgb
-      ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), float(0.72))
+      ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), mix(float(0.72), float(0.46), farContinuity))
       : graniteCliffProc
-    // Mossy slate ledges clinging to horizontal granite shelves on non-snow cliffs
+    // Mossy slate ledges clinging to horizontal granite shelves on non-snow cliffs (softened at distance for Ring 0/1/2 continuity)
     const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
       .mul(smoothstep(float(0.28), float(0.68), midNoise))
       .mul(float(1.0).sub(snowCover.mul(0.82)))
-    const graniteCliff = mix(graniteCliffBase, color('#253b25'), ledgeMossMask.mul(0.52))
+      .mul(float(1.0).sub(farContinuity.mul(0.42)))
+    const graniteCliff = mix(graniteCliffBase, color('#2a422b'), ledgeMossMask.mul(0.48))
 
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
     const cliffMask = smoothstep(
@@ -933,7 +962,9 @@ export class WorldStreamer {
       : vec3(0.0, 0.0, 0.0)
     const perturbedWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize()
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
-    mat.normalNode = mix(normalViewGeometry, perturbedView, float(0.76)).normalize()
+    // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
+    const normalBlend = mix(float(0.76), float(0.38), farContinuity)
+    mat.normalNode = mix(normalViewGeometry, perturbedView, normalBlend).normalize()
 
     // Snow sastrugi sparkle micro-roughness vs forest-duff vs triplanar alpine granite vs wet shoreline & rain sheen!
     const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
@@ -1078,6 +1109,8 @@ export class WorldStreamer {
       cameraPos?: THREE.Vector3
       camera?: THREE.Camera
       carriagePos?: THREE.Vector3
+      shadowPolicy?: ZoomShadowPolicy
+      lodState?: LodState
     }
   ): void {
     this.uWaterTime.value = elapsed
@@ -1171,6 +1204,11 @@ export class WorldStreamer {
     this.lastUpdateElapsed = elapsed
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
+    const wireFade = atmosphereInfo.lodState?.wireFade ?? this.uWireFade.value
+    this.pooledWireMesh.visible = this.lastWireVertCount > 0 && wireFade > 0.03
+
+    const shadowBackM = atmosphereInfo.shadowPolicy?.structureShadowBackM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 325)
+    const shadowAheadM = atmosphereInfo.shadowPolicy?.structureShadowAheadM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 185)
     for (const chunk of this.chunks.values()) {
       const dChunk = chunk.sMid - trainS
       if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
@@ -1187,7 +1225,7 @@ export class WorldStreamer {
           chunk.settlementClusters[si].visible = showSettlement
         }
       }
-      const inShadowRange = Math.abs(dChunk) < STRUCTURE_SHADOW_DIST_M
+      const inShadowRange = dChunk >= -shadowBackM && dChunk <= shadowAheadM
       for (const sh of chunk.shadowTargets) {
         sh.castShadow = inShadowRange
       }
@@ -2475,8 +2513,9 @@ export class WorldStreamer {
     }
     posAttr.needsUpdate = true
     const vertCount = ptr / 3
+    this.lastWireVertCount = vertCount
     geom.setDrawRange(0, vertCount)
-    this.pooledWireMesh.visible = vertCount > 0
+    this.pooledWireMesh.visible = vertCount > 0 && this.uWireFade.value > 0.03
   }
 
   private buildViaductAssembly(samples: SplineSample[]): THREE.Group {

@@ -20,6 +20,14 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
+import {
+  RenderFoundation,
+  type RenderFoundationDiagnostics
+} from '../engine/RenderFoundation'
+import {
+  queryRendererMaxAnisotropy,
+  type AssetLayerStats
+} from '../assets/AssetFoundation'
 import { Atmosphere } from '../atmosphere/Atmosphere'
 import {
   GlobalClimateClock,
@@ -132,6 +140,8 @@ export interface VisualDiagnostics {
   contactAoInstances: number
   totalModelBudgetMb: number
   webglFallback: boolean
+  renderFoundation: RenderFoundationDiagnostics
+  assetFoundation: AssetLayerStats
 }
 
 export interface FrameTimingSample {
@@ -313,6 +323,21 @@ export interface ChillWindowEngineHandle {
   jumpToS: (targetS: number) => void
   focusLocomotiveCloseup: () => void
   focusCarriageExteriorCloseup: (carriage: CarriageId, side?: 1 | -1) => void
+  setExteriorZoomForTest: (options: {
+    distanceM: number
+    elevationDeg?: number
+    azimuthDeg?: number
+    side?: 1 | -1
+    fov?: number
+    targetAlongTrainM?: number
+    skipRender?: boolean
+  }) => {
+    cameraDistanceM: number
+    cameraNear: number
+    cameraFar: number
+    eye: [number, number, number]
+    target: [number, number, number]
+  }
   captureFrame: () => string | null
 }
 
@@ -324,6 +349,7 @@ declare global {
 
 export class Engine {
   private readonly canvas: HTMLCanvasElement
+  private readonly renderFoundation = new RenderFoundation()
   private renderer!: THREE.WebGPURenderer
   private scene!: THREE.Scene
   private atmosphere!: Atmosphere
@@ -470,7 +496,8 @@ export class Engine {
       'Loading 3D assets & WebP PBR library…',
       'ASSET FOUNDRY'
     )
-    this.assets = new AssetRegistry()
+    const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer)
+    this.assets = new AssetRegistry(undefined, { maxAnisotropy })
     const [, pbrLib] = await Promise.all([
       this.assets.loadAll((loaded, total) => {
         const pct = 14 + (loaded / Math.max(1, total)) * 54
@@ -495,7 +522,7 @@ export class Engine {
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
-    this.atmosphere = new Atmosphere(this.scene)
+    this.atmosphere = new Atmosphere(this.scene, this.renderFoundation.uniforms)
 
     const savedJourney = loadPersistedJourneyProgress()
     const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
@@ -520,7 +547,7 @@ export class Engine {
     this.valleyMist = new ValleyMistSystem(this.spline)
     this.scene.add(this.valleyMist.group)
 
-    this.worldStreamer = new WorldStreamer(this.spline, this.assets)
+    this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
 
@@ -535,7 +562,7 @@ export class Engine {
       'Assembling 16-car SBB Giruno consist…',
       'ROLLING STOCK'
     )
-    this.consist = new TrainConsist(this.assets)
+    this.consist = new TrainConsist(this.assets, this.renderFoundation.uniforms)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
 
@@ -697,7 +724,8 @@ export class Engine {
       this.worldStreamer.unifiedSurface
     )
 
-    // Re-sync pole anti-occlusion with snapped initial camera pose
+    // Re-sync pole anti-occlusion & Layer 1 RenderFoundation with snapped initial camera pose
+    const initRf = this.syncRenderFoundation(store.cameraMode)
     const initPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
@@ -713,7 +741,9 @@ export class Engine {
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
-      carriagePos: initPose.cabinCenter
+      carriagePos: initPose.cabinCenter,
+      shadowPolicy: initRf.shadowPolicy,
+      lodState: initRf.lodState
     })
 
     store.setLoadingProgress(
@@ -1804,6 +1834,7 @@ export class Engine {
       snap.s,
       this.worldStreamer.unifiedSurface
     )
+    const rfState = this.syncRenderFoundation(store.cameraMode)
     const tCam1 = performance.now()
 
     // 6. Stream infinite curved world chunks, weather-reactive wetness/snow & living stations
@@ -1823,7 +1854,9 @@ export class Engine {
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
-      carriagePos: activeCarPose.cabinCenter
+      carriagePos: activeCarPose.cabinCenter,
+      shadowPolicy: rfState.shadowPolicy,
+      lodState: rfState.lodState
     })
     const tWorld1 = performance.now()
     this.stationManager.update(
@@ -2086,6 +2119,16 @@ export class Engine {
     this.renderFrame()
   }
 
+  private syncRenderFoundation(cameraMode: CameraMode) {
+    const cameraDistanceM = this.cameraRig.getCameraDistanceToTarget()
+    return this.renderFoundation.update({
+      camera: this.cameraRig.camera,
+      cameraDistanceM,
+      cameraMode,
+      csmShadowNode: this.atmosphere.csmShadowNode
+    })
+  }
+
   private exposeDiagnosticsHandle(): void {
     const handle: ChillWindowEngineHandle = {
       getVisualDiagnostics: () => {
@@ -2154,7 +2197,9 @@ export class Engine {
           groundCoverInstances: this.worldStreamer.getGroundCoverCount(),
           contactAoInstances: this.contactAo.getInstanceCount(),
           totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
-          webglFallback: this.backendLabel !== 'WebGPU'
+          webglFallback: this.backendLabel !== 'WebGPU',
+          renderFoundation: this.renderFoundation.getDiagnostics(),
+          assetFoundation: this.assets.getAssetLayerStats()
         }
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
@@ -2347,8 +2392,9 @@ export class Engine {
           s.activeSeatIndex,
           this.worldStreamer.unifiedSurface
         )
-        // Settle cutaway & pole anti-occlusion instantly when switching immediately
+        // Settle cutaway, RenderFoundation & pole anti-occlusion instantly when switching immediately
         if (immediate) {
+          const rf = this.syncRenderFoundation(mode)
           this.atmosphere.csmShadowNode.forceUpdateAllCascades()
           const snap = this.stationMotion.getSnapshot()
           const smp = this.spline.sampleLocal(snap.s)
@@ -2393,7 +2439,9 @@ export class Engine {
             cameraMode: mode,
             cameraPos: this.cameraRig.camera.position,
             camera: this.cameraRig.camera,
-            carriagePos: pose.cabinCenter
+            carriagePos: pose.cabinCenter,
+            shadowPolicy: rf.shadowPolicy,
+            lodState: rf.lodState
           })
           this.renderFrame()
         }
@@ -2630,6 +2678,111 @@ export class Engine {
           doorsCommandOpen: snap.doorsOpen
         })
         this.renderFrame()
+      },
+      setExteriorZoomForTest: ({
+        distanceM,
+        elevationDeg = 18,
+        azimuthDeg = 42,
+        side = 1,
+        fov = 44,
+        targetAlongTrainM = -60,
+        skipRender = false
+      }) => {
+        this.suppressNextCameraModeSub = true
+        useTrainStore.getState().setCameraMode('exterior')
+        this.suppressNextCameraModeSub = false
+        const s = useTrainStore.getState()
+        const snap = this.stationMotion.getSnapshot()
+        this.cameraRig.setMode(
+          'exterior',
+          s.activeCarriage,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          snap.s,
+          true,
+          s.activeSeatIndex,
+          this.worldStreamer.unifiedSurface
+        )
+        const refSmp = this.spline.sampleLocal(snap.s + targetAlongTrainM)
+        const target = refSmp.pos.clone()
+        target.y += 2.6
+        const elevRad = THREE.MathUtils.degToRad(elevationDeg)
+        const azimRad = THREE.MathUtils.degToRad(azimuthDeg)
+        const horiz = Math.cos(elevRad) * distanceM
+        const vertical = Math.sin(elevRad) * distanceM
+        const eye = target
+          .clone()
+          .addScaledVector(refSmp.flatLeft, side * Math.sin(azimRad) * horiz)
+          .addScaledVector(refSmp.tangent, Math.cos(azimRad) * horiz)
+        eye.y += vertical
+        this.cameraRig.setDirectLookAt(eye, target, fov)
+        const rf = this.syncRenderFoundation('exterior')
+        this.atmosphere.csmShadowNode.forceUpdateAllCascades()
+        const smp = this.spline.sampleLocal(snap.s)
+        const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+        this.consist.update(this.spline, snap.s, {
+          dt: 0,
+          elapsed: this.elapsed,
+          speedMs: snap.speedMs,
+          accelerationMs2: snap.accelerationMs2,
+          daylightFactor: this.atmosphere.daylightFactor,
+          exteriorLuminance: extLum,
+          wetness: this.lastClimate.wetness,
+          tunnelFactor: smp.tunnelFactor,
+          weather: this.lastClimate.dominantWeather,
+          skyHorizon: this.atmosphere.skyHorizonColor,
+          cameraMode: 'exterior',
+          cameraWorldPos: this.cameraRig.camera.position,
+          camera: this.cameraRig.camera,
+          activeCarriage: s.activeCarriage,
+          cabinLampsOn: s.cabinLampsOn,
+          stoveLit: s.stoveLit,
+          curtainsClosed: s.curtainsClosed,
+          enabledProps: this.getEnabledPropsSet(s.enabledProps),
+          radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
+          stationPhase: snap.phase,
+          stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+          doorsCommandOpen: snap.doorsOpen
+        })
+        const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
+        this.worldStreamer.update(snap.s, this.elapsed, {
+          sunDir: this.atmosphere.sunDirection,
+          skyHorizon: this.atmosphere.skyHorizonColor,
+          skyZenith: this.atmosphere.skyZenithColor,
+          sunColor: this.atmosphere.sunLightColor,
+          daylightFactor: this.atmosphere.daylightFactor,
+          exteriorLuminance: extLum,
+          wetness: this.lastClimate.wetness,
+          snowCover: this.lastClimate.snowCover,
+          auroraVisibility: this.atmosphere.auroraVisibility,
+          cabinLampsOn: s.cabinLampsOn,
+          focusPos: smp.pos,
+          cameraMode: 'exterior',
+          cameraPos: this.cameraRig.camera.position,
+          camera: this.cameraRig.camera,
+          carriagePos: pose.cabinCenter,
+          shadowPolicy: rf.shadowPolicy,
+          lodState: rf.lodState
+        })
+        if (!skipRender) {
+          this.renderFrame()
+        }
+        return {
+          cameraDistanceM: Math.round(eye.distanceTo(target) * 100) / 100,
+          cameraNear: Math.round(this.cameraRig.camera.near * 1000) / 1000,
+          cameraFar: Math.round(this.cameraRig.camera.far * 10) / 10,
+          eye: [
+            Math.round(eye.x * 100) / 100,
+            Math.round(eye.y * 100) / 100,
+            Math.round(eye.z * 100) / 100
+          ],
+          target: [
+            Math.round(target.x * 100) / 100,
+            Math.round(target.y * 100) / 100,
+            Math.round(target.z * 100) / 100
+          ]
+        }
       },
       captureFrame: () => {
         this.renderFrame()

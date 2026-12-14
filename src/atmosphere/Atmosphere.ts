@@ -33,6 +33,7 @@ import {
 } from './RailCSMShadowNode'
 import { computeAtmosphereLightingProfile } from './atmosphereOptics'
 import { disposeObject3D } from '../core/disposeUtils'
+import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
 export type IblPresetId = 'noon' | 'golden' | 'overcast' | 'night'
 export const IBL_PRESET_IDS: readonly IblPresetId[] = ['noon', 'golden', 'overcast', 'night']
@@ -198,6 +199,7 @@ export class Atmosphere {
   private readonly uNightFactor = uniform(0.0)
   private readonly uWeatherMistFactor = uniform(0.0)
   private readonly uSnowLineWeight = uniform(0.9)
+  private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private skyMesh: THREE.Mesh
   private rainMesh: THREE.InstancedMesh
@@ -252,9 +254,10 @@ export class Atmosphere {
   private readonly cTmpHemiGround = new THREE.Color()
   private readonly vMoonDir = new THREE.Vector3(-0.35, 0.65, -0.45).normalize()
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, renderUniforms?: RenderFoundationUniforms) {
     this.scene = scene
     this.group.name = 'Atmosphere'
+    this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
 
     // 1. TSL SkyDome: Zenith/Horizon gradient + Mie sun + Cumulus clouds + Stars + Nordic Aurora (7,400m radius for 5.2km Ring 2!)
     const skyGeom = new THREE.SphereGeometry(7400, 36, 22)
@@ -447,6 +450,11 @@ export class Atmosphere {
     const expVolumetricFog = float(1.0).sub(
       exp(distanceOpticalDepth.add(heightOpticalDepth).negate())
     )
+    // Zoom-adaptive Rayleigh mountain ridge atmospheric depth layering (lifts distant Ring 1/2
+    // ridges into painterly layered alpine perspective at 190-340m zoom without hazing the train!)
+    const ridgeDepthHaze = smoothstep(float(280.0), float(1950.0), viewDist)
+      .mul(this.uAerialHazeBoost)
+      .mul(mix(float(0.10), float(0.24), this.uDaylightFactor))
     // Smoothly dissolve Ring 2's outer mountain horizon (3,200–5,050m) into atmospheric sky perspective
     const horizonMerge = smoothstep(float(2600.0), float(5050.0), viewDist).mul(0.95)
     const farFogCeiling = mix(
@@ -454,7 +462,11 @@ export class Atmosphere {
       float(0.995),
       smoothstep(float(4150.0), float(5150.0), viewDist)
     )
-    const fogFactor = expVolumetricFog.max(horizonMerge).clamp(0.0, 1.0).min(farFogCeiling)
+    const fogFactor = expVolumetricFog
+      .add(ridgeDepthHaze.mul(float(1.0).sub(expVolumetricFog)))
+      .max(horizonMerge)
+      .clamp(0.0, 1.0)
+      .min(farFogCeiling)
 
     const cosTheta = viewDir.dot(this.uSunDir).clamp(-1.0, 1.0)
     const g = this.uMieG
@@ -475,8 +487,8 @@ export class Atmosphere {
     )
     const aerialCoolWeight = lowTargetWeight
       .mul(this.uValleyCoolStrength)
-      .add(smoothstep(float(240.0), float(1600.0), viewDist).mul(0.40))
-      .clamp(0.0, 0.86)
+      .add(smoothstep(float(220.0), float(1500.0), viewDist).mul(float(0.40).add(this.uAerialHazeBoost.mul(0.18))))
+      .clamp(0.0, 0.88)
     const valleyBaseColor = mix(this.uFogHorizonColor, this.uFogValleyColor, aerialCoolWeight)
     const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))
     const scatteredFogColor = mix(horizonBlended, this.uFogSunColor, sunScatter)
@@ -902,6 +914,7 @@ export class Atmosphere {
     const isNightLight = nightFactor > 0.65
     const activeDir = isNightLight ? this.vMoonDir : this.sunDirection
     this.activeLightDir.copy(activeDir)
+    this.csmShadowNode.setSunDirection(this.activeLightDir)
     const lightDist = 220
     this.sunLight.position.set(
       focusPos.x + activeDir.x * lightDist,

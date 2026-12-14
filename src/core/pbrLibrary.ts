@@ -1,5 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { SharedTextureCache } from './Assets'
+import {
+  DEFAULT_ANISOTROPY_CAP,
+  applyTextureSamplingDiscipline,
+  resolveTargetAnisotropy
+} from '../assets/AssetFoundation'
 
 export const PBR_FAMILY_IDS = [
   'brushed-aluminum',
@@ -55,6 +60,7 @@ export interface PbrMaterialLibrary {
 }
 
 let activePbrLibrary: PbrMaterialLibrary | null = null
+let activePbrAnisotropy = DEFAULT_ANISOTROPY_CAP
 
 export function getLoadedPbrLibrary(): PbrMaterialLibrary | null {
   return activePbrLibrary
@@ -64,16 +70,16 @@ function configureLoadedPbrTexture(
   tex: THREE.Texture,
   isColor: boolean,
   repeatX = 1,
-  repeatY = 1
+  repeatY = 1,
+  anisotropy = activePbrAnisotropy
 ): THREE.Texture {
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(repeatX, repeatY)
-  tex.anisotropy = 8
-  tex.minFilter = THREE.LinearMipmapLinearFilter
-  tex.magFilter = THREE.LinearFilter
-  tex.needsUpdate = true
+  applyTextureSamplingDiscipline(tex, {
+    isColor,
+    anisotropy,
+    wrapRepeat: true,
+    repeatX,
+    repeatY
+  })
   return tex
 }
 
@@ -118,7 +124,8 @@ export function clonePbrSetWithRepeat(
 
 async function loadFamily(
   cache: SharedTextureCache,
-  id: PbrFamilyId
+  id: PbrFamilyId,
+  anisotropy: number
 ): Promise<PbrTextureSet | null> {
   try {
     const [albedo, normal, roughness] = await Promise.all([
@@ -126,9 +133,9 @@ async function loadFamily(
       cache.getOrLoad(`/textures/pbr/${id}_normal.webp`),
       cache.getOrLoad(`/textures/pbr/${id}_roughness.webp`)
     ])
-    configureLoadedPbrTexture(albedo, true)
-    configureLoadedPbrTexture(normal, false)
-    configureLoadedPbrTexture(roughness, false)
+    configureLoadedPbrTexture(albedo, true, 1, 1, anisotropy)
+    configureLoadedPbrTexture(normal, false, 1, 1, anisotropy)
+    configureLoadedPbrTexture(roughness, false, 1, 1, anisotropy)
     return { id, albedo, normal, roughness }
   } catch (err) {
     console.warn(`[PBR] Failed to load shared PBR family '${id}':`, err)
@@ -137,7 +144,8 @@ async function loadFamily(
 }
 
 /**
- * Preload all 11 shared tileable WebP PBR material families (33 maps) ONCE through `SharedTextureCache`.
+ * Preload all shared tileable WebP PBR material families ONCE through `SharedTextureCache`
+ * with renderer-capped anisotropic filtering & trilinear mipmap discipline.
  * Safe no-op returning `null` in synchronous Node/Vitest environments without browser fetch.
  */
 export async function loadSharedPbrLibrary(
@@ -145,7 +153,9 @@ export async function loadSharedPbrLibrary(
 ): Promise<PbrMaterialLibrary | null> {
   if (typeof window === 'undefined') return null
 
-  const loaded = await Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id)))
+  const targetAniso = resolveTargetAnisotropy(cache.getTargetAnisotropy())
+  activePbrAnisotropy = targetAniso
+  const loaded = await Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id, targetAniso)))
   const byId = {} as Record<PbrFamilyId, PbrTextureSet>
   for (const set of loaded) {
     if (!set) return null

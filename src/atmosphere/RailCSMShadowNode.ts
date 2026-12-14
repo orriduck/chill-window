@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { CSMFrustum } from 'three/addons/csm/CSMFrustum.js'
-import { Fn, float, positionView, smoothstep, step, vec4 } from 'three/tsl'
+import { Fn, float, positionView, smoothstep, step, uniform, vec4 } from 'three/tsl'
+import type { ZoomShadowPolicy } from '../engine/RenderFoundation'
 
 export const CSM_CASCADE_SPLITS_M = [35, 120, 300] as const
 export const CSM_CASCADE_COUNT = 3
@@ -32,7 +33,7 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     bias: -0.00018,
     normalBias: 0.016,
     cameraNear: 1,
-    cameraFar: 380,
+    cameraFar: 420,
     fadePadM: CSM_BLEND_BAND_01_M * 0.6
   },
   {
@@ -42,18 +43,18 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     bias: -0.00042,
     normalBias: 0.054,
     cameraNear: 1,
-    cameraFar: 520,
+    cameraFar: 600,
     fadePadM: CSM_BLEND_BAND_12_M * 0.6
   },
   {
     splitNearM: CSM_CASCADE_SPLITS_M[1],
     splitFarM: CSM_CASCADE_SPLITS_M[2],
     mapSize: CSM_CASCADE_MAP_SIZE,
-    bias: -0.00088,
-    normalBias: 0.132,
+    bias: -0.00095,
+    normalBias: 0.145,
     cameraNear: 1,
-    cameraFar: 700,
-    fadePadM: 4.0
+    cameraFar: 860,
+    fadePadM: 6.0
   }
 ] as const
 
@@ -66,6 +67,7 @@ export interface CsmDiagnostics {
   frustumWidthsM: number[]
   texelSnappingEnabled: boolean
   fadeEnabled: boolean
+  farGroundingStrength: number
 }
 
 export function computeCsmCascadeBreaks(
@@ -134,8 +136,8 @@ const _csmLightOrientInv = new THREE.Matrix4()
 const _csmUp = new THREE.Vector3(0, 1, 0)
 
 /**
- * 3-Cascade WGSL-safe CSM shadow node ([35m, 120m, 300m]) with branchless
- * uniform-control-flow cascade blending and light-space texel-grid snapping.
+ * 3-Cascade WGSL-safe zoom-adaptive CSM shadow node with branchless uniform-control-flow
+ * cascade blending, light-space texel-grid snapping, and smooth far-distance grounding.
  */
 export class RailCSMShadowNode extends CSMShadowNode {
   public mainCamera: THREE.PerspectiveCamera | null = null
@@ -143,8 +145,28 @@ export class RailCSMShadowNode extends CSMShadowNode {
   public readonly cascadeTexelSizesM: number[] = [0, 0, 0]
   public readonly cascadeFrustumWidthsM: number[] = [0, 0, 0]
 
+  private activeSplitsM: [number, number, number] = [
+    CSM_CASCADE_SPLITS_M[0],
+    CSM_CASCADE_SPLITS_M[1],
+    CSM_CASCADE_SPLITS_M[2]
+  ]
+  private activeFarGrounding = 0.14
+
+  private readonly uSplit0 = uniform(CSM_CASCADE_SPLITS_M[0])
+  private readonly uSplit1 = uniform(CSM_CASCADE_SPLITS_M[1])
+  private readonly uSplit2 = uniform(CSM_CASCADE_SPLITS_M[2])
+  private readonly uHalf01 = uniform(CSM_BLEND_BAND_01_M * 0.5)
+  private readonly uHalf12 = uniform(CSM_BLEND_BAND_12_M * 0.5)
+  private readonly uFarFade = uniform(CSM_FAR_FADEOUT_M)
+  private readonly uFarGroundStrength = uniform(0.14)
+  private readonly uSunDir = uniform(new THREE.Vector3(0.5, 0.5, 0.5).normalize())
+
   private lastAspect = -1
   private lastFov = -1
+  private lastNear = -1
+  private lastFrustumMaxFar: number = CSM_MAX_FAR
+  private lastFrustumSplit0: number = CSM_CASCADE_SPLITS_M[0]
+  private lastFrustumSplit1: number = CSM_CASCADE_SPLITS_M[1]
   private frameCounter = 0
   private forceFarCascadeUpdate = true
 
@@ -155,7 +177,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       mode: 'custom',
       lightMargin: CSM_LIGHT_MARGIN,
       customSplitsCallback: (_cascades, cameraNear, cameraFar, breaks) => {
-        const computed = computeCsmCascadeBreaks(cameraNear, cameraFar, CSM_CASCADE_SPLITS_M)
+        const computed = computeCsmCascadeBreaks(cameraNear, cameraFar, this.activeSplitsM)
         for (let i = 0; i < computed.length; i++) {
           breaks.push(computed[i])
         }
@@ -167,6 +189,44 @@ export class RailCSMShadowNode extends CSMShadowNode {
     }
   }
 
+  public setSunDirection(dir: THREE.Vector3): void {
+    this.uSunDir.value.copy(dir).normalize()
+  }
+
+  /**
+   * Apply zoom-adaptive CSM reach, cascade split distribution, and far-distance grounding
+   * with ZERO WebGPU shader recompilations (uniform-driven fade + hysteresis frustum refresh).
+   */
+  public applyZoomShadowPolicy(policy: ZoomShadowPolicy): void {
+    const [s0, s1, s2] = policy.splitsM
+    this.activeSplitsM[0] = s0
+    this.activeSplitsM[1] = s1
+    this.activeSplitsM[2] = s2
+    this.maxFar = policy.maxFarM
+    this.activeFarGrounding = policy.farGroundingStrength
+
+    this.uSplit0.value = s0
+    this.uSplit1.value = s1
+    this.uSplit2.value = s2
+    this.uHalf01.value = policy.blendBand01M * 0.5
+    this.uHalf12.value = policy.blendBand12M * 0.5
+    this.uFarFade.value = policy.farFadeOutM
+    this.uFarGroundStrength.value = policy.farGroundingStrength
+
+    const significantShift =
+      Math.abs(this.maxFar - this.lastFrustumMaxFar) >= 4.0 ||
+      Math.abs(s0 - this.lastFrustumSplit0) >= 3.0 ||
+      Math.abs(s1 - this.lastFrustumSplit1) >= 4.0
+
+    if (significantShift && this.camera !== null && this.frustums.length > 0) {
+      this.lastFrustumMaxFar = this.maxFar
+      this.lastFrustumSplit0 = s0
+      this.lastFrustumSplit1 = s1
+      this.updateFrustums()
+      this.forceUpdateAllCascades()
+    }
+  }
+
   public setMainCamera(camera: THREE.PerspectiveCamera): void {
     this.mainCamera = camera
     if (this.camera !== null) {
@@ -174,6 +234,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       this.updateFrustums()
       this.lastAspect = camera.aspect
       this.lastFov = camera.fov
+      this.lastNear = camera.near
     }
   }
 
@@ -204,7 +265,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       lShadow.camera.near = tuning.cameraNear
       lShadow.camera.far = tuning.cameraFar
       lShadow.camera.updateProjectionMatrix()
-      // Cascade 2 (far 120-300m): explicit half-rate cadence (every 2nd frame) with stable texel-snapped matrix!
+      // Cascade 2 (far cascade): explicit half-rate cadence (every 2nd frame) with stable texel-snapped matrix!
       if (i === 2) {
         lShadow.autoUpdate = false
         lShadow.needsUpdate = true
@@ -214,7 +275,11 @@ export class RailCSMShadowNode extends CSMShadowNode {
     if (boundCamera instanceof THREE.PerspectiveCamera) {
       this.lastAspect = boundCamera.aspect
       this.lastFov = boundCamera.fov
+      this.lastNear = boundCamera.near
     }
+    this.lastFrustumMaxFar = this.maxFar
+    this.lastFrustumSplit0 = this.activeSplitsM[0]
+    this.lastFrustumSplit1 = this.activeSplitsM[1]
     this.updateFrustums()
   }
 
@@ -255,34 +320,39 @@ export class RailCSMShadowNode extends CSMShadowNode {
 
   public _setupFade(): unknown {
     const shadowNodes = (this as unknown as { _shadowNodes: Array<any> })._shadowNodes
-    const s0 = CSM_CASCADE_SPLITS_M[0]
-    const s1 = CSM_CASCADE_SPLITS_M[1]
-    const s2 = CSM_CASCADE_SPLITS_M[2]
-    const half01 = CSM_BLEND_BAND_01_M * 0.5
-    const half12 = CSM_BLEND_BAND_12_M * 0.5
 
     return Fn((builder: any) => {
       ;(this as unknown as { setupShadowPosition(b: any): void }).setupShadowPosition(builder)
 
       const viewDist = positionView.z.negate().toVar('csmViewDist')
       const inFront = step(float(0.0), viewDist)
-      const inFar = float(1.0).sub(step(float(s2), viewDist))
+      const inFar = float(1.0).sub(step(this.uSplit2, viewDist))
       const inRange = inFront.mul(inFar)
 
-      const t01 = smoothstep(float(s0 - half01), float(s0 + half01), viewDist)
-      const t12 = smoothstep(float(s1 - half12), float(s1 + half12), viewDist)
-      const farFade = float(1.0).sub(smoothstep(float(s2 - CSM_FAR_FADEOUT_M), float(s2), viewDist))
+      const t01 = smoothstep(this.uSplit0.sub(this.uHalf01), this.uSplit0.add(this.uHalf01), viewDist)
+      const t12 = smoothstep(this.uSplit1.sub(this.uHalf12), this.uSplit1.add(this.uHalf12), viewDist)
+      const farFade = float(1.0).sub(smoothstep(this.uSplit2.sub(this.uFarFade), this.uSplit2, viewDist))
 
       const w0 = float(1.0).sub(t01).mul(inRange)
       const w1 = t01.mul(float(1.0).sub(t12)).mul(inRange)
       const w2 = t12.mul(farFade).mul(inRange)
+
+      // Smooth analytical far-distance grounding beyond Cascade 2 (zero extra vertex varyings!)
+      // so distant viaducts, ridges, and valley slopes never snap abruptly into flat unshaded surfaces.
+      const beyondFar = smoothstep(
+        this.uSplit2.sub(this.uFarFade),
+        this.uSplit2.add(this.uFarFade.mul(0.65)),
+        viewDist
+      ).mul(inFront)
+      const farGrounding = beyondFar.mul(this.uFarGroundStrength).mul(0.55)
 
       // Branchless uniform control flow for WGSL textureSampleCompare safety
       const ret = vec4(1, 1, 1, 1).toVar('csmShadowValue')
       ret.subAssign(shadowNodes[0].oneMinus().mul(w0))
       ret.subAssign(shadowNodes[1].oneMinus().mul(w1))
       ret.subAssign(shadowNodes[2].oneMinus().mul(w2))
-      return ret
+      ret.subAssign(vec4(farGrounding, farGrounding, farGrounding, float(0.0)))
+      return vec4(ret.xyz.clamp(0.0, 1.0), ret.w)
     })()
   }
 
@@ -297,13 +367,20 @@ export class RailCSMShadowNode extends CSMShadowNode {
     if (this.camera !== camera) {
       this.camera = camera
       this.updateFrustums()
+      if (camera instanceof THREE.PerspectiveCamera) {
+        this.lastAspect = camera.aspect
+        this.lastFov = camera.fov
+        this.lastNear = camera.near
+      }
     } else if (
       camera instanceof THREE.PerspectiveCamera &&
       (Math.abs(camera.aspect - this.lastAspect) > 1e-4 ||
-        Math.abs(camera.fov - this.lastFov) > 1e-3)
+        Math.abs(camera.fov - this.lastFov) > 1e-3 ||
+        Math.abs(camera.near - this.lastNear) > 0.08)
     ) {
       this.lastAspect = camera.aspect
       this.lastFov = camera.fov
+      this.lastNear = camera.near
       this.updateFrustums()
     }
 
@@ -321,6 +398,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     } else {
       _csmLightDirection.normalize()
     }
+    this.uSunDir.value.copy(_csmLightDirection).negate()
 
     const up = Math.abs(_csmLightDirection.y) > 0.99 ? _csmUp.set(0, 0, 1) : _csmUp.set(0, 1, 0)
     _csmLightOrient.lookAt(light.position, light.target.position, up)
@@ -337,7 +415,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       const lwLight = this.lights[i]
       const lShadow = lwLight.shadow
       if (!lShadow) continue
-      // Cascade 2 (120-300m) refreshes every 2nd frame; keep light matrix frozen on skipped frames for zero shimmer!
+      // Cascade 2 refreshes every 2nd frame; keep light matrix frozen on skipped frames for zero shimmer!
       if (i === 2) {
         if (!updateFarCascadeThisFrame) {
           lShadow.needsUpdate = false
@@ -377,11 +455,12 @@ export class RailCSMShadowNode extends CSMShadowNode {
       cascadeCount: this.cascades,
       mapSize: CSM_CASCADE_MAP_SIZE,
       maxFarM: this.maxFar,
-      splitsM: CSM_CASCADE_SPLITS_M,
+      splitsM: [this.activeSplitsM[0], this.activeSplitsM[1], this.activeSplitsM[2]],
       texelSizesM: this.cascadeTexelSizesM.map((v) => Math.round(v * 1000) / 1000),
       frustumWidthsM: this.cascadeFrustumWidthsM.map((v) => Math.round(v * 10) / 10),
       texelSnappingEnabled: true,
-      fadeEnabled: this.fade
+      fadeEnabled: this.fade,
+      farGroundingStrength: this.activeFarGrounding
     }
   }
 }
