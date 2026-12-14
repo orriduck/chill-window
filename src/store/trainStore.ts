@@ -18,7 +18,51 @@ import { GLOBAL_STATION_SPACING_M, type StationStyle } from '../world/GlobalRail
 import type { SettlementZone } from '../world/TerrainPatchField'
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
-export type CarriageId = 'lounge' | 'sleeper' | 'bistro' | 'tail'
+export type CarriageId = 'lounge' | 'sleeper' | 'bistro'
+
+const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
+
+/**
+ * Safely resolve any persisted or programmatic carriage ID into one of the 3 authentic SBB/Nightjet
+ * selectable carriages (`lounge`, `sleeper`, `bistro`), cleanly migrating legacy `'tail'` -> `'lounge'`
+ * and `'cafe'` -> `'bistro'`.
+ */
+export function resolveCarriageId(raw: unknown): CarriageId {
+  if (raw === 'sleeper') return 'sleeper'
+  if (raw === 'bistro' || raw === 'cafe') return 'bistro'
+  return 'lounge'
+}
+
+export function loadPersistedCarriageId(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+): CarriageId {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return 'lounge'
+  try {
+    const raw = store.getItem(ACTIVE_CARRIAGE_STORAGE_KEY)
+    if (!raw) return 'lounge'
+    const resolved = resolveCarriageId(raw)
+    if (raw !== resolved) {
+      store.setItem(ACTIVE_CARRIAGE_STORAGE_KEY, resolved)
+    }
+    return resolved
+  } catch {
+    return 'lounge'
+  }
+}
+
+export function savePersistedCarriageId(
+  carriage: CarriageId,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return
+  try {
+    store.setItem(ACTIVE_CARRIAGE_STORAGE_KEY, resolveCarriageId(carriage))
+  } catch {
+    // Ignore privacy/quota storage errors
+  }
+}
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
@@ -179,6 +223,7 @@ export interface TrainState {
 }
 
 const persistedCabin = loadPersistedCabinPrefs()
+const persistedCarriage = loadPersistedCarriageId()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
@@ -186,7 +231,7 @@ export const INITIAL_TRAIN_STATE = {
   loadingStatus: 'Preparing global scenic railway…',
   backendLabel: 'WebGPU',
   cameraMode: 'window' as CameraMode,
-  activeCarriage: 'lounge' as CarriageId,
+  activeCarriage: persistedCarriage,
   activeSeatIndex: 0,
   activeSeatLabel: 'Platform Window Seat',
   seatCount: 2,
@@ -245,7 +290,11 @@ export const useTrainStore = create<TrainState>((set) => ({
   setBootError: (bootError) => set({ bootError }),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
-  setActiveCarriage: (activeCarriage) => set({ activeCarriage, activeSeatIndex: 0, toastMessage: null }),
+  setActiveCarriage: (activeCarriage) => {
+    const resolved = resolveCarriageId(activeCarriage)
+    savePersistedCarriageId(resolved)
+    set({ activeCarriage: resolved, activeSeatIndex: 0, toastMessage: null })
+  },
   setActiveSeat: (activeSeatIndex, activeSeatLabel, seatCount) =>
     set({ activeSeatIndex, activeSeatLabel, seatCount }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),

@@ -43,19 +43,20 @@ interface PropPlacement {
 }
 
 /**
- * Per-carriage flush placements so EVERY selectable carriage (`lounge`, `sleeper`, `bistro`, `tail`)
+ * Per-carriage flush placements so EVERY selectable carriage (`lounge`, `sleeper`, `bistro`)
  * exposes 2–3 signature cozy props directly inside its primary seated `Window` vignette with
  * zero overlap against table lamps, tea service, espresso bar equipment, or walls!
  */
 const LOUNGE_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside primary SBB 1st Class Window Seat view (raised 0.065m plinth + desk at x=1.00, z=0.0; tea at z=-0.05; lamp at x=1.18, z=+0.21):
-  { id: 'sketchbook', pos: [0.84, 0.783, -0.18], rotY: -0.34, scale: 0.84 },
-  { id: 'lantern', pos: [0.82, 0.783, 0.28], rotY: 0.25, scale: 0.76 },
-  { id: 'fern', pos: [1.24, 0.783, 0.40], rotY: 0.42, scale: 0.52 },
-  { id: 'blanket', pos: [0.98, 0.525, 0.86], rotY: 0.06 },
-  // Adjacent bays visible in Opposite Bay Seat & Cabin cutaway views:
-  { id: 'gramophone', pos: [-0.84, 0.783, 3.20], rotY: 0.42 },
-  { id: 'spyglass', pos: [0.98, 0.783, 3.16], rotY: 0.95 }
+  // Directly inside primary SBB 1st Class Window Seat view (`y = 0.740` cantilevered table at x=1.08, z=0.0; tea at z=-0.16):
+  { id: 'sketchbook', pos: [0.90, 0.742, -0.02], rotY: -0.34, scale: 0.78 },
+  // Optional user-toggleable Opal Lantern (OFF by default; sits ONLY on the player's own active hero table when enabled!):
+  { id: 'lantern', pos: [0.96, 0.742, 0.20], rotY: 0.25, scale: 0.72 },
+  { id: 'blanket', pos: [1.00, 0.505, 0.82], rotY: 0.06 },
+  // Adjacent bays visible in Opposite Bay Seat & Cabin cutaway views (`2.20m` bay pitch, clear of hero cupholder & sockets!):
+  { id: 'fern', pos: [1.16, 0.742, 2.38], rotY: 0.42, scale: 0.50 },
+  { id: 'gramophone', pos: [-0.88, 0.742, 2.20], rotY: 0.42 },
+  { id: 'spyglass', pos: [0.96, 0.742, 2.08], rotY: 0.95 }
 ]
 
 const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
@@ -74,32 +75,20 @@ const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
 ]
 
 const BISTRO_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside primary Bistro Espresso Barstool view (stone counter top y=1.009 at x=-0.98, z=-3.7; open space z=-3.32 & -5.12):
-  { id: 'lantern', pos: [-0.86, 1.009, -3.30], rotY: 0.18, scale: 0.88 },
-  { id: 'sketchbook', pos: [-0.74, 1.009, -3.08], rotY: -0.42, scale: 0.90 },
-  { id: 'fern', pos: [-1.06, 1.009, -5.08], rotY: 0.35, scale: 0.88 },
-  // Visible in Window Dining Booth (z = 3.2) & Cabin cutaway:
-  { id: 'blanket', pos: [0.96, 0.445, 4.04], rotY: 0.06 },
-  { id: 'gramophone', pos: [-0.94, 0.718, 0.04], rotY: 0.48 },
-  { id: 'spyglass', pos: [0.86, 0.718, 3.36], rotY: 0.78, scale: 0.92 }
+  // Directly inside Car 07 Dining Booth (`bz = 0.0`, table top y = 0.750) & Espresso Bar (`z = -5.50`, granite top y = 1.009):
+  { id: 'sketchbook', pos: [0.90, 0.752, -0.14], rotY: -0.32, scale: 0.82 },
+  { id: 'lantern', pos: [-0.84, 1.009, -4.10], rotY: 0.18, scale: 0.82 },
+  // Placed cleanly on the opposite +X stand-up window bar ledge (zero clipping with the aubergine galley alcove!)
+  { id: 'fern', pos: [1.18, 1.006, -4.55], rotY: 0.35, scale: 0.78 },
+  { id: 'blanket', pos: [1.02, 0.465, 2.98], rotY: 0.06 },
+  { id: 'gramophone', pos: [-0.82, 0.752, 2.20], rotY: 0.48 },
+  { id: 'spyglass', pos: [-0.82, 0.752, 4.40], rotY: 0.78, scale: 0.90 }
 ]
 
-const TAIL_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside primary Tail Rear Observation Armchair view (eye at +0.78, +1.06, -5.65 looking stern -Z):
-  { id: 'lantern', pos: [-0.74, 0.718, -7.12], rotY: 0.25, scale: 0.88 },
-  { id: 'sketchbook', pos: [0.88, 0.718, -4.24], rotY: -0.28, scale: 0.92 },
-  { id: 'fern', pos: [-1.02, 0.718, -7.52], rotY: 0.62, scale: 0.86 },
-  { id: 'blanket', pos: [-0.86, 0.445, -5.80], rotY: -0.20 },
-  // Forward observation map lounge tables (visible in Cabin cutaway):
-  { id: 'gramophone', pos: [0.94, 0.718, 1.84], rotY: 0.36 },
-  { id: 'spyglass', pos: [-0.94, 0.718, 1.84], rotY: -0.82 }
-]
-
-export const CARRIAGE_PROP_PLACEMENTS: Record<'lounge' | 'sleeper' | 'bistro' | 'tail', readonly PropPlacement[]> = {
+export const CARRIAGE_PROP_PLACEMENTS: Record<'lounge' | 'sleeper' | 'bistro', readonly PropPlacement[]> = {
   lounge: LOUNGE_PROP_PLACEMENTS,
   sleeper: SLEEPER_PROP_PLACEMENTS,
-  bistro: BISTRO_PROP_PLACEMENTS,
-  tail: TAIL_PROP_PLACEMENTS
+  bistro: BISTRO_PROP_PLACEMENTS
 }
 
 function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPalette): {
@@ -124,10 +113,10 @@ function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPal
 
 /**
  * Mount all 6 curated sculpted Blender cozy cabin props inside any selectable carriage
- * (`lounge`, `sleeper`, `bistro`, `tail`) with spring-pop scale state and turntable animation.
+ * (`lounge`, `sleeper`, `bistro`) with spring-pop scale state and turntable animation.
  */
 export function buildCarriageCabinProps(
-  role: 'lounge' | 'sleeper' | 'bistro' | 'tail',
+  role: 'lounge' | 'sleeper' | 'bistro',
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): {

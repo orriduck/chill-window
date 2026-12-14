@@ -3,7 +3,12 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 import { computeTrainSoundMix } from '../audio/Soundscape'
-import { formatClock12, formatSolarWeatherReadout, formatStationStatus } from '../ui/nordicFormat'
+import {
+  CARRIAGE_OPTIONS,
+  formatClock12,
+  formatSolarWeatherReadout,
+  formatStationStatus
+} from '../ui/nordicFormat'
 
 const ROOT = resolve(process.cwd())
 
@@ -27,6 +32,11 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(INITIAL_TRAIN_STATE.activeDrawer).toBe('none')
     expect(INITIAL_TRAIN_STATE.cameraMode).toBe('window')
     expect(INITIAL_TRAIN_STATE.focusJourney.active).toBe(false)
+    expect(CARRIAGE_OPTIONS).toEqual([
+      { id: 'lounge', label: 'Car 02 · 1st Class' },
+      { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
+      { id: 'bistro', label: 'Car 07 · SBB Restaurant' }
+    ])
 
     for (const rel of [
       'src/ui/App.tsx',

@@ -1,11 +1,10 @@
 """
-Chill Window 2.0 — Blender 5.3.0 Authentic SBB Giruno (RABe 501) & SBB EC Apm Panorama Foundry (`build_train.py`)
+Chill Window 2.0 — Blender 5.3.0 Authentic SBB Giruno (RABe 501) Foundry (`build_train.py`)
 
-Faithfully modeled from real SBB RABe 501 Giruno, SBB IC2000 Speisewagen, and SBB EC Apm Panorama photographs:
-  - public/models/train/locomotive.glb    (SBB Giruno aerodynamic power car: red roof-to-nose smile, white body, angled LED headlamps, Swiss cross)
-  - public/models/train/coach-lounge.glb  (SBB Giruno 1st Class Saloon: full-height red plug doors, red cant stripe, 2+1 raised plinths, frosted luggage racks, perforated acoustic ceiling)
-  - public/models/train/coach-cafe.glb    (SBB Giruno Bistro / IC2000 Speisewagen shell: full-height red plug doors, red cant stripe, dual indirect dining coves)
-  - public/models/train/coach-tail.glb    (SBB EC Apm Panorama coach: deeply curved side-to-roof panoramic dome glass arches with slim graphite ribs, central aluminum spine with downlights, curved stern panorama window)
+Faithfully modeled from real multi-angle SBB RABe 501 Giruno photographs:
+  - public/models/train/locomotive.glb    (SBB Giruno aerodynamic driving power car — reused mirrored 180 deg at Car 16 rear!)
+  - public/models/train/coach-lounge.glb  (Car 02 SBB Giruno 1st Class Saloon: 7x 1.62m rectangular windows on exact 2.20m bay pitch, 0.58m solid white piers, raised 2+1 plinths, frosted luggage racks, bright dual-cove ceiling)
+  - public/models/train/coach-cafe.glb    (Car 07 SBB Giruno Restaurant / Speisewagen: bold wide SBB Signal Red exterior window band, 2.20m 1-to-1 aligned dining windows, crisp matte-white piers, bright sculpted white dual-cove ceiling & overhead coat rails)
 
 Hard Invariants:
   - 100% NON-WOOD interior & exterior architecture.
@@ -547,15 +546,23 @@ def _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x):
 
 def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     """
-    Build an Authentic SBB 18.0m Coach GLB preserving EXACT cutaway & door contracts:
-      variant = 'giruno-saloon'  -> Car 02 (`coach-lounge.glb`): SBB Giruno 1st Class Saloon (2+1 raised plinths, frosted illuminated luggage racks, perforated acoustic ceiling & dual indirect coves)
-      variant = 'bistro'         -> Car 07 (`coach-cafe.glb`):   SBB Giruno Bistro / IC2000 Speisewagen (flat floor, continuous dual indirect dining ceiling coves)
-      variant = 'apm-panorama'   -> Car 16 (`coach-tail.glb`):   SBB EC Apm Panorama (deeply curved side-to-roof panoramic dome glass arches, slim graphite ribs, central brushed-aluminum spine with downlights, wraparound stern window)
+    Build an Authentic SBB Giruno 18.0m Coach GLB preserving EXACT cutaway & door contracts:
+      variant = 'giruno-saloon' -> Car 02 (`coach-lounge.glb`):
+        - 7x crisp rectangular windows (`1.62m x 0.92m`, sill `y=0.80m`, top `y=1.72m`) on exact `2.20m` pitch
+        - Solid matte-white `0.58m` wall piers strictly behind seatbacks (`[-5.5,-3.3,-1.1,+1.1,+3.3,+5.5]`)
+        - Raised `2+1` window seating plinths with brushed-aluminum step trim (`03-seat-giruno-1st-class.jpg`)
+        - Overhead frosted-glass illuminated luggage racks with matte-black reservation strip (`05-giruno-family-tables.jpg`)
+        - Bright sculpted matte-white ceiling with central perforated acoustic strip & dual continuous warm indirect LED coves
+      variant = 'bistro'        -> Car 07 (`coach-cafe.glb`):
+        - Authentic bold wide SBB Signal Red exterior window band (`03-giruno-restaurant-dining.jpg`)
+        - Exact `2.20m` 1-to-1 aligned dining windows (`1.62m x 0.92m`, sill `y=0.80m`, top `y=1.72m`, galley `-X` rear solid!)
+        - Solid matte-white `0.58m` interior piers strictly behind bench backs (`04-giruno-restaurant-context.jpg`)
+        - Flat dark matte-charcoal floor, bright sculpted white ceiling with dual warm LED coves & perforated center strip
+        - Overhead brushed-aluminum luggage/coat rails & paired aluminum coat hooks on every white pier!
     """
     reset_scene()
     mats = get_foundry_materials()
 
-    is_tail = (variant == 'apm-panorama')
     is_saloon = (variant == 'giruno-saloon')
     is_bistro = (variant == 'bistro')
 
@@ -571,7 +578,6 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
 
     hull_white = mats['ext_slate']
     graphite = mats['ext_slate_dark']
-    alu_ext = mats['ext_ivory']
     swiss_red = mats['ext_swiss_red']
     trim_alu = mats['theme_brass']
     mineral_wall = mats['theme_wainscot']
@@ -580,50 +586,51 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     acoustic_wool = mats['theme_acoustic_panel']
     perf_ceiling = mats['theme_ceiling']
     glass = mats['glass_window']
-    sky_glass = mats['glass_skylight']
     clear_glass = mats['glass_clear']
     frosted = mats['frosted_glass']
     cove_led = mats['cove_led_warm']
     floor_led = mats['floor_led_dot']
-    taillamp = mats['taillamp_lens']
 
     # 1. Modern Air-Suspension Bogies & Dark Charcoal Underframe
     build_modern_air_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
     build_aero_underframe(mats, floor_chassis, CAR_LENGTH)
 
-    # Dark speckled SBB interior floor slab (strictly solid opaque to block downward light leak)
+    # Dark matte-charcoal SBB interior floor slab (strictly solid opaque to block downward light leak)
     add_box('interior_terrazzo_floor', (CAR_WIDTH - 0.16, 0.08, CAR_LENGTH - 0.24), (0, FLOOR_Y - 0.04, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.0)
 
     if is_saloon:
         # Authentic SBB Giruno 1st Class 2+1 Raised Window Seating Plinths with Brushed-Aluminum Edge Trim (`03-seat-giruno-1st-class.jpg`!)
         plinth_h = 0.065
         # -X side (2 seats side-by-side): x = -1.40 .. -0.22 (width 1.18m)
-        add_box('plinth_2seat_right', (1.18, plinth_h, 14.8), (-0.81, FLOOR_Y + plinth_h * 0.5, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.004)
-        add_box('plinth_edge_alu_right', (0.026, plinth_h + 0.008, 14.82), (-0.215, FLOOR_Y + plinth_h * 0.5 + 0.002, 0), material=trim_alu, parent=floor_chassis, bevel=0.003)
+        add_box('plinth_2seat_right', (1.18, plinth_h, 15.4), (-0.81, FLOOR_Y + plinth_h * 0.5, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.004)
+        add_box('plinth_edge_alu_right', (0.026, plinth_h + 0.008, 15.42), (-0.215, FLOOR_Y + plinth_h * 0.5 + 0.002, 0), material=trim_alu, parent=floor_chassis, bevel=0.003)
         # +X side (1 wide solo 1st-class seat): x = +0.58 .. +1.40 (width 0.82m)
-        add_box('plinth_1seat_left', (0.82, plinth_h, 14.8), (0.99, FLOOR_Y + plinth_h * 0.5, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.004)
-        add_box('plinth_edge_alu_left', (0.026, plinth_h + 0.008, 14.82), (0.575, FLOOR_Y + plinth_h * 0.5 + 0.002, 0), material=trim_alu, parent=floor_chassis, bevel=0.003)
+        add_box('plinth_1seat_left', (0.82, plinth_h, 15.4), (0.99, FLOOR_Y + plinth_h * 0.5, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.004)
+        add_box('plinth_edge_alu_left', (0.026, plinth_h + 0.008, 15.42), (0.575, FLOOR_Y + plinth_h * 0.5 + 0.002, 0), material=trim_alu, parent=floor_chassis, bevel=0.003)
         # Subtle floor pathway LED dots along the brushed aluminum plinth steps
         for step_x in (-0.19, 0.55):
-            for dot_z in (-6.4, -4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8, 6.4):
+            for dot_z in (-6.6, -4.4, -2.2, 0.0, 2.2, 4.4, 6.6):
                 add_box(f'aisle_led_dot_{step_x:+.2f}_{dot_z:+.1f}', (0.012, 0.006, 0.060), (step_x, FLOOR_Y + 0.006, dot_z), material=floor_led, parent=floor_chassis, bevel=0.001)
     else:
-        for s in (-1, 1):
-            add_box(f'aisle_alu_strip_{s:+.0f}', (0.024, 0.008, CAR_LENGTH - 2.6), (s * 0.48, FLOOR_Y + 0.004, 0), material=trim_alu, parent=floor_chassis, bevel=0.001)
-            for dot_z in (-6.4, -4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8, 6.4):
-                add_box(f'aisle_led_dot_{s:+.0f}_{dot_z:+.1f}', (0.014, 0.006, 0.065), (s * 0.48, FLOOR_Y + 0.009, dot_z), material=floor_led, parent=floor_chassis, bevel=0.001)
+        # Flat dark matte-charcoal Restaurant saloon floor (`04-giruno-restaurant-context.jpg`)
+        for edge_x in (-0.32, 0.64):
+            add_box(f'aisle_alu_strip_{edge_x:+.2f}', (0.018, 0.006, CAR_LENGTH - 2.6), (edge_x, FLOOR_Y + 0.003, 0), material=trim_alu, parent=floor_chassis, bevel=0.001)
 
     build_articulated_gangway(mats, gangway_bellows, CAR_HALF_L - 0.02, 'front')
-    if not is_tail:
-        build_articulated_gangway(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear')
+    build_articulated_gangway(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear')
 
     # 2. Split Cutaway Side Walls (`wall_left`, `wall_right`) & Windows (`window_left`, `window_right`)
-    bay_centers = [-6.4, -3.2, 0.0, 3.2, 6.4]
-    win_w, win_h = 2.74, 1.18
-    win_cy = 2.45
+    # Strict 1-to-1 SBB Giruno Window-to-Bay Pitch (`2.20m` pitch = `1.62m` rectangular glass + `0.58m` solid white pier!)
+    # Sill at `y = FLOOR_Y + 0.80 = 1.88m`, Window top at `y = FLOOR_Y + 1.72 = 2.80m` (`win_h = 0.92m`, `win_cy = 2.34m`)!
+    all_bay_centers = [-6.60, -4.40, -2.20, 0.00, 2.20, 4.40, 6.60]
+    inner_pier_zs = [-5.50, -3.30, -1.10, 1.10, 3.30, 5.50]
+    win_w, win_h = 1.62, 0.92
+    win_sill_y = FLOOR_Y + 0.80  # 1.88m world
+    win_top_y = FLOOR_Y + 1.72   # 2.80m world
+    win_cy = (win_sill_y + win_top_y) * 0.5  # 2.34m world
     wall_h = 2.14
     wall_cy = 2.19
-    door_zs = [8.30] if is_tail else [-8.30, 8.30]
+    door_zs = [-8.30, 8.30]
 
     def roof_arch_ring(z, rx, ry, y_base, n=16):
         ring = []
@@ -635,241 +642,156 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
             ring.append((math.cos(a) * (rx - 0.10), y_base + math.sin(a) * (ry - 0.10), z))
         return ring
 
-    if is_tail:
-        # =========================================================================
-        # SBB EC `Apm` PANORAMA COACH (`coach-tail.glb`) — matching `11-panorama-sbb-apm.jpg`!
-        # Deeply curved side-to-roof panoramic glass dome arches separated by slim matte-graphite
-        # curved structural ribs, meeting a central brushed-aluminum ceiling spine with downlights!
-        # =========================================================================
-        dome_z0 = -8.42
-        dome_z1 = 7.45
+    # =========================================================================
+    # SBB GIRUNO 1ST CLASS SALOON (`coach-lounge.glb`) & RESTAURANT (`coach-cafe.glb`)
+    # =========================================================================
+    for side_s, w_node, win_node in ((1, wall_left, window_left), (-1, wall_right, window_right)):
+        outer_x = side_s * (CAR_HALF_W - 0.042)
+        inner_x = side_s * (CAR_HALF_W - 0.115)
 
-        # Parametric cross-section curve of the SBB Apm Panorama curved dome (side_s = +1 left, -1 right):
-        # Sweeps smoothly from vertical window sill (x=1.49, y=1.84) up and inward to ceiling spine (x=0.32, y=3.56)!
-        def apm_dome_pt(side_s, t, r_offset=0.0):
-            # Quarter-ellipse arch: t=0 at window sill (y=1.84, x=1.49), t=1 at ceiling spine edge (y=3.56, x=0.31)
-            ang = t * (math.pi * 0.48)
-            rx = 1.18 + r_offset
-            ry = 1.72 + r_offset
-            x = side_s * (0.31 + math.cos(ang) * rx)
-            y = 1.84 + math.sin(ang) * ry
-            return (x, y)
+        # On Car 07 Restaurant `-X` side, keep the rear galley bay (`z = -6.60`) solid behind the espresso machine alcove!
+        side_bays = [cz for cz in all_bay_centers if not (is_bistro and side_s < 0 and cz < -5.5)]
 
-        for side_s, w_node, win_node in ((1, wall_left, window_left), (-1, wall_right, window_right)):
-            outer_x = side_s * (CAR_HALF_W - 0.042)
-            inner_x = side_s * (CAR_HALF_W - 0.115)
+        # Remember: rot_y = -pi/2 (side_s=+1) maps local +X -> world +Z; rot_y = +pi/2 (side_s=-1) maps local +X -> world -Z!
+        holes = [(cz * side_s, win_cy - wall_cy, win_w + 0.04, win_h + 0.04) for cz in side_bays]
+        for dz in door_zs:
+            holes.append((dz * side_s, 2.09 - wall_cy, 0.86, 1.92))
 
-            # Lower crisp glacier-white bodyside up to window sill (y = 1.12 .. 1.86) along the panoramic salon
-            add_box(f'apm_ext_lower_white_{side_s:+.0f}', (0.075, 0.74, dome_z1 - dome_z0 + 0.10), (outer_x, 1.49, (dome_z0 + dome_z1) * 0.5), material=hull_white, parent=w_node, bevel=0.008)
-            # Front vestibule full-height white end section (z = 7.45 .. 8.96) with cutout for SBB Red Plug Door!
-            rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
+        rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
+        # Pure Glacier-White Aluminum Composite Outer Wall Skin (`01-ext-giruno-rabe501.jpg` & `03-giruno-restaurant-dining.jpg`)
+        add_wall_with_openings(
+            f'ext_wall_slate_{side_s:+.0f}', CAR_LENGTH - 0.06, wall_h, 0.075, holes,
+            pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
+            material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.008
+        )
+
+        # ---- AUTHENTIC SBB GIRUNO EXTERIOR LIVERY ----
+        # Continuous SBB Signal Red Upper Roof-Edge Cant Stripe (y = 3.18, matching lead & rear power cars!)
+        add_box(
+            f'ext_cant_red_stripe_{side_s:+.0f}', (0.046, 0.165, CAR_LENGTH - 0.04),
+            (outer_x + side_s * 0.022, 3.18, 0), rot=(0, 0, side_s * 0.14),
+            material=swiss_red, parent=w_node, bevel=0.005
+        )
+
+        if is_bistro:
+            # AUTHENTIC BOLD WIDE SBB SIGNAL RED EXTERIOR WINDOW BAND (`03-giruno-restaurant-dining.jpg`!)
+            # Wraps solidly from y=1.56 to y=2.92 (1.36m tall!) across all dining bays & piers between the red plug doors!
+            red_band_h = 1.36
+            red_band_cy = 2.24
+            red_band_len = CAR_LENGTH - 2.24  # cleanly meets the silver frames of the full-height red plug doors at +/-8.30
+            red_holes = [(cz * side_s, win_cy - red_band_cy, win_w + 0.05, win_h + 0.05) for cz in side_bays]
             add_wall_with_openings(
-                f'apm_front_vest_wall_{side_s:+.0f}', 1.56, wall_h, 0.075,
-                [(8.30 - 8.20, 2.09 - wall_cy, 0.86, 1.92)],
-                pos=(outer_x, wall_cy, 8.20), rot=(0, rot_y, 0),
-                material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.008
+                f'ext_restaurant_red_band_{side_s:+.0f}', red_band_len, red_band_h, 0.026, red_holes,
+                pos=(outer_x + side_s * 0.036, red_band_cy, 0), rot=(0, rot_y, 0),
+                material=swiss_red, parent=w_node, uv_scale=0.5, bevel=0.004
             )
-            # SBB Signal Red upper cant stripe on front vestibule section & rear corner cap
-            add_box(f'ext_cant_red_front_{side_s:+.0f}', (0.055, 0.17, 1.56), (outer_x + side_s * 0.020, 3.17, 8.20), material=swiss_red, parent=w_node, bevel=0.005)
-            # Sleek SBB Signal Red lower window-sill accent stripe along the Apm Panorama lower shoulder
-            add_box(f'apm_ext_sill_band_{side_s:+.0f}', (0.032, 0.085, dome_z1 - dome_z0), (outer_x + side_s * 0.034, 1.84, (dome_z0 + dome_z1) * 0.5), material=graphite, parent=w_node, bevel=0.004)
+        else:
+            # Continuous Jet-Black Giruno Window Band (horizontal top/bottom frit ribbons + black piers between windows)
+            add_box(f'ext_ribbon_sill_{side_s:+.0f}', (0.026, 0.075, CAR_LENGTH - 2.25), (outer_x + side_s * 0.035, win_sill_y - 0.045, 0), material=graphite, parent=w_node, bevel=0.004)
+            add_box(f'ext_ribbon_head_{side_s:+.0f}', (0.026, 0.085, CAR_LENGTH - 2.25), (outer_x + side_s * 0.035, win_top_y + 0.048, 0), material=graphite, parent=w_node, bevel=0.004)
+            for p_z in inner_pier_zs:
+                add_box(f'ext_ribbon_mullion_{side_s:+.0f}_{p_z:+.2f}', (0.028, win_h + 0.14, 0.62), (outer_x + side_s * 0.035, win_cy, p_z), material=graphite, parent=w_node, bevel=0.004)
+            for end_pz in (-7.62, 7.62):
+                add_box(f'ext_ribbon_end_{side_s:+.0f}_{end_pz:+.2f}', (0.028, win_h + 0.14, 0.44), (outer_x + side_s * 0.035, win_cy, end_pz), material=graphite, parent=w_node, bevel=0.004)
 
-            # Interior non-wood matte mineral-composite lower wall, brushed aluminum window sill & indirect cove LED
-            add_box(f'int_mineral_lower_{side_s:+.0f}', (0.048, 0.74, CAR_LENGTH - 0.34), (inner_x, 1.47, 0), material=mineral_wall, parent=w_node, bevel=0.006)
-            add_box(f'int_baseboard_{side_s:+.0f}', (0.056, 0.082, CAR_LENGTH - 0.34), (inner_x - side_s * 0.010, 1.122, 0), material=graphite, parent=w_node, bevel=0.004)
-            add_box(f'int_window_sill_{side_s:+.0f}', (0.165, 0.040, CAR_LENGTH - 0.40), (inner_x - side_s * 0.044, 1.854, 0), material=mineral_sill, parent=w_node, bevel=0.007)
-            add_box(f'int_sill_alu_edge_{side_s:+.0f}', (0.018, 0.042, CAR_LENGTH - 0.40), (inner_x - side_s * 0.122, 1.854, 0), material=trim_alu, parent=w_node, bevel=0.003)
-            add_box(f'int_sill_indirect_led_{side_s:+.0f}', (0.016, 0.012, CAR_LENGTH - 2.8), (inner_x - side_s * 0.090, 1.826, 0), material=cove_led, parent=w_node, bevel=0.002)
+        # ---- 100% NON-WOOD SBB INTERIOR ARCHITECTURAL CLADDING ----
+        # Matte-white lower wall cladding strictly from floor (1.08) up to window sill (1.88)
+        add_box(f'int_mineral_lower_{side_s:+.0f}', (0.048, 0.78, CAR_LENGTH - 0.34), (inner_x, 1.47, 0), material=mineral_wall, parent=w_node, bevel=0.006)
+        add_box(f'int_baseboard_{side_s:+.0f}', (0.056, 0.078, CAR_LENGTH - 0.34), (inner_x - side_s * 0.010, 1.12, 0), material=graphite, parent=w_node, bevel=0.004)
+        # Clean brushed-aluminum horizontal trim & window sill (`y = 1.88m` world = `0.80m` above floor!)
+        add_box(f'int_window_sill_{side_s:+.0f}', (0.148, 0.036, CAR_LENGTH - 0.40), (inner_x - side_s * 0.038, win_sill_y - 0.018, 0), material=mineral_wall if is_bistro else mineral_sill, parent=w_node, bevel=0.006)
+        add_box(f'int_sill_alu_edge_{side_s:+.0f}', (0.018, 0.038, CAR_LENGTH - 0.40), (inner_x - side_s * 0.110, win_sill_y - 0.018, 0), material=trim_alu, parent=w_node, bevel=0.003)
 
-            # Slim matte-graphite curved panoramic dome structural ribs arching from window sill into central spine!
-            # Exact visual rhythm from `11-panorama-sbb-apm.jpg`!
-            apm_rib_zs = [-8.38, -6.30, -4.20, -2.10, 0.0, 2.10, 4.20, 6.20, 7.45]
-            for rz in apm_rib_zs:
-                rib_pts = []
-                for k in range(13):
-                    px, py = apm_dome_pt(side_s, k / 12.0, r_offset=-0.015)
-                    rib_pts.append((px, py, rz))
-                add_tube(f'apm_dome_rib_{side_s:+.0f}_{rz:+.2f}', rib_pts, radius=0.036, radial_segments=8, material=graphite, parent=w_node)
-                # Subtle slim brushed-aluminum inner accent bead along each curved dome arch
-                inner_pts = []
-                for k in range(13):
-                    px, py = apm_dome_pt(side_s, k / 12.0, r_offset=-0.048)
-                    inner_pts.append((px, py, rz))
-                add_tube(f'apm_dome_rib_alu_{side_s:+.0f}_{rz:+.2f}', inner_pts, radius=0.010, radial_segments=6, material=trim_alu, parent=w_node)
+        # Interior matte-white upper header frieze (`y = 2.81 .. 3.16`)
+        add_box(f'int_header_frieze_{side_s:+.0f}', (0.056, 0.35, CAR_LENGTH - 0.36), (inner_x, 2.985, 0), material=mineral_wall, parent=w_node, bevel=0.005)
+        add_box(f'int_upper_cove_led_{side_s:+.0f}', (0.026, 0.020, CAR_LENGTH - 2.3), (inner_x - side_s * 0.056, 2.865, 0), material=cove_led, parent=w_node, bevel=0.002)
 
-            # Horizontal slim dark structural rail along the dome transition shoulder (y ≈ 2.98)
-            sh_x, sh_y = apm_dome_pt(side_s, 0.48, r_offset=-0.01)
-            add_box(f'apm_shoulder_rail_{side_s:+.0f}', (0.045, 0.045, dome_z1 - dome_z0), (sh_x, sh_y, (dome_z0 + dome_z1) * 0.5), material=graphite, parent=w_node, bevel=0.005)
-
-            # Sweeping curved side-to-roof panoramic dome glass lofted cleanly from sill (t=0) to spine (t=1)!
-            n_seg = 12
-            g_s0, g_s1 = [], []
-            for k in range(n_seg + 1):
-                px, py = apm_dome_pt(side_s, k / n_seg, r_offset=0.0)
-                g_s0.append((px, py, dome_z0))
-                g_s1.append((px, py, dome_z1))
-            add_loft(
-                f'pane_apm_dome_{side_s:+.0f}', [g_s0, g_s1], closed_ring=False, cap_start=False, cap_end=False,
-                material=glass, parent=win_node, smooth=True, smooth_angle_deg=180.0
-            )
-
-            # Full-height SBB Signal Red Plug Door at front vestibule (z = +8.30)
-            _add_sbb_plug_door(mats, w_node, win_node, side_s, 0, 8.30, outer_x)
-
-        # Roof node (`roof`): Front vestibule roof cap, rear stern cap, central brushed-aluminum ceiling spine + downlights!
-        cap_f = [roof_arch_ring(7.42, CAR_HALF_W, 0.44, 3.20, 14), roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.04, 0.40, 3.20, 14)]
-        add_loft('roof_cap_front', cap_f, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=44.0)
-        cap_t = [roof_arch_ring(-CAR_HALF_L + 0.04, CAR_HALF_W - 0.04, 0.40, 3.20, 14), roof_arch_ring(-8.40, CAR_HALF_W, 0.44, 3.20, 14)]
-        add_loft('roof_cap_stern', cap_t, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=44.0)
-
-        # Central Brushed-Aluminum & Perforated Acoustic Ceiling Spine (`11-panorama-sbb-apm.jpg`!)
-        spine_len = dome_z1 - dome_z0 + 0.25
-        spine_cz = (dome_z0 + dome_z1) * 0.5
-        add_box('apm_roof_spine_ext', (0.72, 0.14, spine_len), (0, 3.62, spine_cz), material=graphite, parent=roof, bevel=0.025)
-        # SBB Signal Red twin accent stripes flanking the exterior crown of the Panorama spine!
-        for sx in (-0.36, 0.36):
-            add_box(f'apm_roof_red_trim_{sx:+.2f}', (0.045, 0.065, spine_len - 0.10), (sx, 3.60, spine_cz), material=swiss_red, parent=roof, bevel=0.006)
-        # Interior brushed-aluminum central ceiling spine + recessed warm LED downlights every 2.1m!
-        add_box('apm_ceiling_spine_alu', (0.64, 0.075, spine_len), (0, 3.53, spine_cz), material=perf_ceiling, parent=roof, bevel=0.014)
-        for lx in (-0.31, 0.31):
-            add_box(f'apm_spine_alu_edge_{lx:+.2f}', (0.028, 0.046, spine_len), (lx, 3.52, spine_cz), material=trim_alu, parent=roof, bevel=0.004)
-            add_box(f'apm_spine_cove_led_{lx:+.2f}', (0.018, 0.016, spine_len - 0.5), (lx - math.copysign(0.022, lx), 3.495, spine_cz), material=cove_led, parent=roof, bevel=0.002)
-        for dz in (-7.2, -5.2, -3.2, -1.2, 0.8, 2.8, 4.8, 6.6):
-            add_cylinder(f'apm_downlight_ring_{dz:+.1f}', 0.062, 0.014, (0, 3.490, dz), segments=14, material=trim_alu, parent=roof)
-            add_cylinder(f'apm_downlight_led_{dz:+.1f}', 0.046, 0.016, (0, 3.487, dz), segments=12, material=cove_led, parent=roof)
-        # Overhead sky strip glass bridging spine edges cleanly
-        add_box('pane_skylight_bridge', (0.06, 0.01, 0.06), (0, 3.60, 0), material=sky_glass, parent=roof, bevel=0.0)
-
-    else:
-        # =========================================================================
-        # SBB GIRUNO 1ST CLASS SALOON (`coach-lounge.glb`) & BISTRO (`coach-cafe.glb`)
-        # Authentic SBB Giruno Exterior: Glacier-white bodyside, continuous jet-black window band,
-        # SBB Signal Red upper roof-edge cant stripe, FULL-HEIGHT SBB Signal Red plug doors!
-        # =========================================================================
-        for side_s, w_node, win_node in ((1, wall_left, window_left), (-1, wall_right, window_right)):
-            outer_x = side_s * (CAR_HALF_W - 0.042)
-            inner_x = side_s * (CAR_HALF_W - 0.115)
-
-            holes = [(cz, win_cy - wall_cy, win_w + 0.04, win_h + 0.04) for cz in bay_centers]
-            for dz in door_zs:
-                holes.append((dz, 2.09 - wall_cy, 0.86, 1.92))
-
-            rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
-            # Pure Glacier-White Aluminum Composite Outer Wall Skin (`01-ext-giruno-rabe501.jpg`)
-            add_wall_with_openings(
-                f'ext_wall_slate_{side_s:+.0f}', CAR_LENGTH - 0.06, wall_h, 0.075, holes,
-                pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
-                material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.008
-            )
-
-            # ---- AUTHENTIC SBB GIRUNO EXTERIOR LIVERY ----
-            # Iconic Continuous SBB Signal Red Upper Roof-Edge Cant Stripe (y = 3.16, matching loco cant stripe!)
-            add_box(
-                f'ext_cant_red_stripe_{side_s:+.0f}', (0.046, 0.175, CAR_LENGTH - 0.04),
-                (outer_x + side_s * 0.022, 3.18, 0), rot=(0, 0, side_s * 0.14),
-                material=swiss_red, parent=w_node, bevel=0.005
-            )
-            # Continuous Jet-Black Window Band (horizontal top/bottom frit ribbons between the red plug doors)
-            add_box(f'ext_ribbon_sill_{side_s:+.0f}', (0.028, 0.068, CAR_LENGTH - 2.25), (outer_x + side_s * 0.036, 1.83, 0), material=graphite, parent=w_node, bevel=0.004)
-            add_box(f'ext_ribbon_head_{side_s:+.0f}', (0.028, 0.078, CAR_LENGTH - 2.25), (outer_x + side_s * 0.036, 3.06, 0), material=graphite, parent=w_node, bevel=0.004)
-
-            # ---- 100% NON-WOOD SBB INTERIOR ARCHITECTURAL CLADDING ----
-            add_box(f'int_mineral_lower_{side_s:+.0f}', (0.048, 0.76, CAR_LENGTH - 0.34), (inner_x, 1.47, 0), material=mineral_wall, parent=w_node, bevel=0.006)
-            add_box(f'int_baseboard_{side_s:+.0f}', (0.056, 0.082, CAR_LENGTH - 0.34), (inner_x - side_s * 0.010, 1.122, 0), material=graphite, parent=w_node, bevel=0.004)
-            add_box(f'int_dado_reveal_{side_s:+.0f}', (0.018, 0.020, CAR_LENGTH - 0.44), (inner_x - side_s * 0.024, 1.50, 0), material=trim_alu, parent=w_node, bevel=0.002)
-            # Clean Brushed-Aluminum & Mineral Window Sill (`03-seat-giruno-1st-class.jpg`)
-            add_box(f'int_window_sill_{side_s:+.0f}', (0.158, 0.038, CAR_LENGTH - 0.40), (inner_x - side_s * 0.042, 1.854, 0), material=mineral_sill, parent=w_node, bevel=0.007)
-            add_box(f'int_sill_alu_edge_{side_s:+.0f}', (0.020, 0.042, CAR_LENGTH - 0.40), (inner_x - side_s * 0.116, 1.854, 0), material=trim_alu, parent=w_node, bevel=0.003)
-            add_box(f'int_sill_indirect_led_{side_s:+.0f}', (0.016, 0.012, CAR_LENGTH - 2.8), (inner_x - side_s * 0.086, 1.826, 0), material=cove_led, parent=w_node, bevel=0.002)
-
-            # Interior upper header frieze + indirect cove LED
-            add_box(f'int_header_frieze_{side_s:+.0f}', (0.056, 0.20, CAR_LENGTH - 0.36), (inner_x, 3.13, 0), material=mineral_wall, parent=w_node, bevel=0.005)
-            add_box(f'int_upper_cove_led_{side_s:+.0f}', (0.028, 0.022, CAR_LENGTH - 2.2), (inner_x - side_s * 0.052, 3.046, 0), material=cove_led, parent=w_node, bevel=0.002)
-
+        # SOLID MATTE-WHITE INTERIOR WALL PIERS (`0.58m` wide) STRICTLY BEHIND SEATBACKS / BENCH BACKS!
+        for p_z in inner_pier_zs:
+            add_box(f'int_white_pier_{side_s:+.0f}_{p_z:+.2f}', (0.058, win_h + 0.04, 0.58), (inner_x - side_s * 0.008, win_cy, p_z), material=mineral_wall, parent=w_node, bevel=0.006)
+            # Paired brushed-aluminum SBB coat hooks mounted high on every white wall pier (`04` & `05`!)
+            for hz in (-0.09, 0.09):
+                add_box(f'int_coat_hook_{side_s:+.0f}_{p_z:+.2f}_{hz:+.2f}', (0.026, 0.075, 0.014), (inner_x - side_s * 0.046, 2.80, p_z + hz), material=trim_alu, parent=w_node, bevel=0.003)
+                add_box(f'int_coat_tip_{side_s:+.0f}_{p_z:+.2f}_{hz:+.2f}', (0.036, 0.014, 0.014), (inner_x - side_s * 0.056, 2.768, p_z + hz), material=trim_alu, parent=w_node, bevel=0.002)
             if is_saloon:
-                # Iconic SBB Giruno Overhead Illuminated Frosted-Glass Luggage Racks (`03` & `04`!)
-                # Translucent frosted-glass shelf, matte-black front fascia strip, seat-number accent tabs & uplight LED!
-                rack_len = CAR_LENGTH - 2.9
-                add_box(f'luggage_glass_shelf_{side_s:+.0f}', (0.36, 0.016, rack_len), (inner_x - side_s * 0.23, 2.92, 0), material=frosted, parent=w_node, bevel=0.002)
-                # Matte-black anodized front fascia rail (signature Giruno black seat-number strip!)
-                add_box(f'luggage_black_fascia_{side_s:+.0f}', (0.032, 0.056, rack_len), (inner_x - side_s * 0.415, 2.935, 0), material=graphite, parent=w_node, bevel=0.004)
-                add_box(f'luggage_alu_lip_{side_s:+.0f}', (0.014, 0.014, rack_len), (inner_x - side_s * 0.432, 2.912, 0), material=trim_alu, parent=w_node, bevel=0.002)
-                add_box(f'luggage_wall_channel_{side_s:+.0f}', (0.024, 0.034, rack_len), (inner_x - side_s * 0.056, 2.92, 0), material=trim_alu, parent=w_node, bevel=0.003)
-                # Recessed warm uplight LED strip along top of luggage rack washing the white curved ceiling shoulder
-                add_box(f'luggage_uplight_led_{side_s:+.0f}', (0.022, 0.014, rack_len - 0.4), (inner_x - side_s * 0.34, 2.952, 0), material=cove_led, parent=w_node, bevel=0.002)
-                # Crisp white/silver seat-number accent badges along the black fascia at each bay (62, 66, 75...)
-                for bz in bay_centers:
-                    add_box(f'luggage_seat_num_{side_s:+.0f}_{bz:+.1f}', (0.008, 0.022, 0.14), (inner_x - side_s * 0.433, 2.940, bz), material=trim_alu, parent=w_node, bevel=0.001)
+                add_box(f'luggage_bracket_{side_s:+.0f}_{p_z:+.2f}', (0.34, 0.024, 0.028), (inner_x - side_s * 0.22, 2.89, p_z), material=trim_alu, parent=w_node, bevel=0.003)
+            else:
+                # Sleek arched aluminum coat/luggage rail bracket (`04-giruno-restaurant-context.jpg`)
+                add_box(f'bistro_rail_bracket_{side_s:+.0f}_{p_z:+.2f}', (0.24, 0.020, 0.022), (inner_x - side_s * 0.16, 2.89, p_z), material=trim_alu, parent=w_node, bevel=0.003)
 
-            # Between-window piers: Exterior jet-black continuous window ribbon + crisp white/matte interior piers
-            for p_z in (-7.78, -4.8, -1.6, 1.6, 4.8, 7.78):
-                add_box(f'ext_ribbon_mullion_{side_s:+.0f}_{p_z:+.2f}', (0.034, win_h + 0.12, 0.44), (outer_x + side_s * 0.034, win_cy, p_z), material=graphite, parent=w_node, bevel=0.004)
-                add_box(f'int_pilaster_base_{side_s:+.0f}_{p_z:+.2f}', (0.048, 1.20, 0.34), (inner_x - side_s * 0.008, win_cy, p_z), material=mineral_wall, parent=w_node, bevel=0.006)
-                if is_bistro:
-                    # Subtle charcoal-slate acoustic pier panel matching Speisewagen styling
-                    add_box(f'int_acoustic_baffle_{side_s:+.0f}_{p_z:+.2f}', (0.022, 1.12, 0.22), (inner_x - side_s * 0.036, win_cy, p_z), material=acoustic_wool, parent=w_node, bevel=0.004)
-                else:
-                    # Clean glacier-white architectural pier with slim anodized coat hook rail (`04-seat-giruno-2nd-class.jpg`)
-                    add_box(f'int_coat_rail_{side_s:+.0f}_{p_z:+.2f}', (0.016, 0.022, 0.24), (inner_x - side_s * 0.038, 2.80, p_z), material=trim_alu, parent=w_node, bevel=0.002)
-                if is_saloon and abs(p_z) < 7.0:
-                    add_box(f'luggage_bracket_{side_s:+.0f}_{p_z:+.2f}', (0.36, 0.028, 0.032), (inner_x - side_s * 0.23, 2.90, p_z), material=trim_alu, parent=w_node, bevel=0.003)
-
-            # Flush Jet-Black Panoramic Windows + Slim Interior Mullions + Motorized Sunshade Pelmets
-            for b_i, cz in enumerate(bay_centers):
-                add_rounded_frame(
-                    f'win_ext_frit_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.02, inner_h=win_h - 0.02,
-                    frame_w=0.042, depth=0.115, corner_r=0.06, corner_seg=4,
-                    pos=(outer_x - side_s * 0.015, win_cy, cz), rot=(0, math.pi * 0.5, 0),
-                    material=graphite, parent=w_node, bevel=0.004
-                )
-                add_rounded_frame(
-                    f'win_int_mullion_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.02, inner_h=win_h - 0.02,
-                    frame_w=0.034, depth=0.036, corner_r=0.06, corner_seg=4,
-                    pos=(inner_x - side_s * 0.008, win_cy, cz), rot=(0, math.pi * 0.5, 0),
-                    material=graphite, parent=w_node, bevel=0.004
-                )
-                add_box(
-                    f'shade_pelmet_{side_s:+.0f}_{b_i}', (0.042, 0.038, win_w + 0.06),
-                    (inner_x - side_s * 0.062, 3.008, cz), material=trim_alu, parent=w_node, bevel=0.004
-                )
-                add_rounded_pane(
-                    f'pane_win_{side_s:+.0f}_{b_i}', win_w, win_h, corner_r=0.055, corner_seg=4,
-                    pos=(outer_x - side_s * 0.018, win_cy, cz),
-                    rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
-                    material=glass, parent=win_node
-                )
-
-            # Full-Height SBB Signal Red Plug Doors at both vestibule ends (`z = -8.30, +8.30`)!
-            for d_i, dz in enumerate(door_zs):
-                _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x)
-
-        # ---- SBB GIRUNO / SPEISEWAGEN ROOF (`roof` node) ----
-        main_roof_secs = [
-            roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.03, 0.34, 3.22, 16),
-            roof_arch_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.22, 16),
-            roof_arch_ring(CAR_HALF_L - 0.35, CAR_HALF_W, 0.38, 3.22, 16),
-            roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.03, 0.34, 3.22, 16),
-        ]
-        add_loft('coach_vault_roof', main_roof_secs, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=44.0)
-        # Dark recessed rooftop HVAC equipment shroud matching `01-ext-giruno-rabe501.jpg`
-        add_box('coach_hvac_shroud', (1.96, 0.16, 13.4), (0, 3.56, 0), material=graphite, parent=roof, bevel=0.05, bevel_segments=2)
+        # End white wall piers flanking the outer windows (`z = +/-7.62`) + solid galley interior wall on Car 07 `-X` rear!
+        for end_pz in (-7.62, 7.62):
+            add_box(f'int_white_end_pier_{side_s:+.0f}_{end_pz:+.2f}', (0.058, win_h + 0.04, 0.44), (inner_x - side_s * 0.008, win_cy, end_pz), material=mineral_wall, parent=w_node, bevel=0.006)
+        if is_bistro and side_s < 0:
+            # Solid matte-white interior backing behind the rear galley espresso alcove (`z = -6.60`)
+            add_box('int_galley_solid_wall', (0.058, win_h + 0.06, 1.72), (inner_x - side_s * 0.008, win_cy, -6.60), material=mineral_wall, parent=w_node, bevel=0.006)
 
         if is_saloon:
-            # SBB Giruno Interior Ceiling (`04-seat-giruno-2nd-class.jpg`):
-            # Smooth glacier-white side ceiling shoulders + central micro-perforated acoustic aluminum strip + dual indirect LED coves!
-            add_box('saloon_ceiling_center_perf', (0.82, 0.050, CAR_LENGTH - 0.5), (0, 3.26, 0), material=perf_ceiling, parent=roof, bevel=0.010)
-            for s in (-1, 1):
-                add_box(f'saloon_ceiling_shoulder_{s:+.0f}', (0.94, 0.048, CAR_LENGTH - 0.6), (s * 0.90, 3.22, 0), rot=(0, 0, s * -0.07), material=mineral_wall, parent=roof, bevel=0.008)
-                add_box(f'saloon_ceiling_cove_led_{s:+.0f}', (0.045, 0.020, CAR_LENGTH - 2.0), (s * 0.43, 3.235, 0), material=cove_led, parent=roof, bevel=0.002)
-                add_box(f'saloon_ceiling_alu_rail_{s:+.0f}', (0.020, 0.028, CAR_LENGTH - 1.8), (s * 0.46, 3.235, 0), material=trim_alu, parent=roof, bevel=0.002)
+            # Iconic SBB Giruno Overhead Illuminated Frosted-Glass Luggage Racks (`03` & `05`!)
+            rack_len = CAR_LENGTH - 2.6
+            add_box(f'luggage_glass_shelf_{side_s:+.0f}', (0.34, 0.016, rack_len), (inner_x - side_s * 0.22, 2.91, 0), material=frosted, parent=w_node, bevel=0.002)
+            add_box(f'luggage_black_fascia_{side_s:+.0f}', (0.030, 0.054, rack_len), (inner_x - side_s * 0.395, 2.925, 0), material=graphite, parent=w_node, bevel=0.004)
+            add_box(f'luggage_alu_lip_{side_s:+.0f}', (0.014, 0.014, rack_len), (inner_x - side_s * 0.412, 2.902, 0), material=trim_alu, parent=w_node, bevel=0.002)
+            add_box(f'luggage_wall_channel_{side_s:+.0f}', (0.024, 0.032, rack_len), (inner_x - side_s * 0.054, 2.91, 0), material=trim_alu, parent=w_node, bevel=0.003)
+            add_box(f'luggage_uplight_led_{side_s:+.0f}', (0.024, 0.016, rack_len - 0.4), (inner_x - side_s * 0.32, 2.942, 0), material=cove_led, parent=w_node, bevel=0.002)
+            for bz in all_bay_centers:
+                add_box(f'luggage_seat_num_{side_s:+.0f}_{bz:+.1f}', (0.008, 0.022, 0.14), (inner_x - side_s * 0.413, 2.930, bz), material=trim_alu, parent=w_node, bevel=0.001)
         else:
-            # SBB IC2000 Speisewagen Interior Ceiling (`06-bistro-ic2000-speisewagen.jpg`):
-            # Light vaulted center ceiling flanked by deep dark-slate cant coves & continuous linear dining light strips!
-            add_box('bistro_ceiling_center', (1.16, 0.055, CAR_LENGTH - 0.5), (0, 3.25, 0), material=perf_ceiling, parent=roof, bevel=0.012)
-            for s in (-1, 1):
-                add_box(f'bistro_ceiling_cove_dark_{s:+.0f}', (0.82, 0.055, CAR_LENGTH - 0.6), (s * 0.96, 3.16, 0), rot=(0, 0, s * -0.18), material=graphite, parent=roof, bevel=0.010)
-                add_box(f'bistro_ceiling_light_strip_{s:+.0f}', (0.058, 0.022, CAR_LENGTH - 2.2), (s * 0.68, 3.17, 0), material=cove_led, parent=roof, bevel=0.002)
-                add_box(f'bistro_ceiling_alu_rail_{s:+.0f}', (0.020, 0.026, CAR_LENGTH - 2.0), (s * 0.60, 3.22, 0), material=trim_alu, parent=roof, bevel=0.002)
+            # SBB Giruno Restaurant Sleek Overhead Brushed-Aluminum Luggage / Coat Shelf & Indirect Uplight (`04-giruno-restaurant-context.jpg`!)
+            rack_len = CAR_LENGTH - 2.6
+            add_box(f'bistro_overhead_shelf_{side_s:+.0f}', (0.24, 0.024, rack_len), (inner_x - side_s * 0.16, 2.91, 0), material=trim_alu, parent=w_node, bevel=0.004)
+            add_box(f'bistro_overhead_front_rail_{side_s:+.0f}', (0.026, 0.052, rack_len), (inner_x - side_s * 0.285, 2.930, 0), material=graphite, parent=w_node, bevel=0.005)
+            add_box(f'bistro_overhead_alu_lip_{side_s:+.0f}', (0.014, 0.018, rack_len), (inner_x - side_s * 0.300, 2.908, 0), material=trim_alu, parent=w_node, bevel=0.002)
+            add_box(f'bistro_overhead_uplight_{side_s:+.0f}', (0.026, 0.016, rack_len - 0.5), (inner_x - side_s * 0.22, 2.942, 0), material=cove_led, parent=w_node, bevel=0.002)
+
+        # Crisp Rectangular Right-Angled Windows Centered 1-to-1 on Each Bay (`win_w = 1.62m`, `win_h = 0.92m`)!
+        for b_i, cz in enumerate(side_bays):
+            ext_corner_r = 0.065 if is_bistro else 0.036
+            add_rounded_frame(
+                f'win_ext_frit_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.01, inner_h=win_h - 0.01,
+                frame_w=0.044, depth=0.118, corner_r=ext_corner_r, corner_seg=2,
+                pos=(outer_x - side_s * 0.012, win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                material=graphite, parent=w_node, bevel=0.0
+            )
+            add_rounded_frame(
+                f'win_int_mullion_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.01, inner_h=win_h - 0.01,
+                frame_w=0.030, depth=0.034, corner_r=0.024, corner_seg=2,
+                pos=(inner_x - side_s * 0.008, win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                material=graphite, parent=w_node, bevel=0.0
+            )
+            add_box(
+                f'shade_pelmet_{side_s:+.0f}_{b_i}', (0.036, 0.032, win_w + 0.04),
+                (inner_x - side_s * 0.052, win_top_y + 0.016, cz), material=trim_alu, parent=w_node, bevel=0.0
+            )
+            add_rounded_pane(
+                f'pane_win_{side_s:+.0f}_{b_i}', win_w, win_h, corner_r=0.032, corner_seg=2,
+                pos=(outer_x - side_s * 0.016, win_cy, cz),
+                rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
+                material=glass, parent=win_node
+            )
+
+        # Full-Height SBB Signal Red Plug Doors at both vestibule ends (`z = -8.30, +8.30`)!
+        for d_i, dz in enumerate(door_zs):
+            _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x)
+
+    # ---- BRIGHT SCULPTED MATTE-WHITE SBB GIRUNO CEILING (`roof` node — `04` & `05`!) ----
+    main_roof_secs = [
+        roof_arch_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.03, 0.34, 3.22, 16),
+        roof_arch_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.22, 16),
+        roof_arch_ring(CAR_HALF_L - 0.35, CAR_HALF_W, 0.38, 3.22, 16),
+        roof_arch_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.03, 0.34, 3.22, 16),
+    ]
+    add_loft('coach_vault_roof', main_roof_secs, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=44.0)
+    # Dark recessed rooftop HVAC equipment shroud matching `01-ext-giruno-rabe501.jpg` & `03-giruno-restaurant-dining.jpg`
+    add_box('coach_hvac_shroud', (1.96, 0.16, 13.4), (0, 3.56, 0), material=graphite, parent=roof, bevel=0.05, bevel_segments=2)
+
+    # BOTH Car 02 1st Class Saloon & Car 07 Giruno Restaurant share the bright sculpted white SBB Giruno ceiling:
+    # flat central micro-perforated acoustic strip + dual continuous warm indirect LED coves + bright matte-white curved shoulders!
+    add_box('giruno_ceiling_center_perf', (0.88, 0.048, CAR_LENGTH - 0.5), (0, 3.26, 0), material=perf_ceiling, parent=roof, bevel=0.010)
+    for s in (-1, 1):
+        add_box(f'giruno_ceiling_shoulder_{s:+.0f}', (0.96, 0.048, CAR_LENGTH - 0.55), (s * 0.92, 3.21, 0), rot=(0, 0, s * -0.09), material=mineral_wall, parent=roof, bevel=0.008)
+        add_box(f'giruno_ceiling_cove_led_{s:+.0f}', (0.055, 0.022, CAR_LENGTH - 1.8), (s * 0.455, 3.235, 0), material=cove_led, parent=roof, bevel=0.002)
+        add_box(f'giruno_ceiling_alu_rail_{s:+.0f}', (0.018, 0.026, CAR_LENGTH - 1.7), (s * 0.485, 3.235, 0), material=trim_alu, parent=roof, bevel=0.002)
 
     # 3. End Bulkheads & Glass Vestibule Partitions
     def add_bulkhead_at(z_pos, tag):
@@ -883,59 +805,26 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         add_box(f'bh_panel_l_{tag}', (0.94, 2.16, 0.06), (0.95, 2.17, int_z), material=mineral_wall, parent=end_bulkheads, bevel=0.008)
         add_box(f'bh_panel_r_{tag}', (0.94, 2.16, 0.06), (-0.95, 2.17, int_z), material=mineral_wall, parent=end_bulkheads, bevel=0.008)
         add_box(f'bh_header_{tag}', (1.12, 0.34, 0.06), (0, 3.08, int_z), material=mineral_wall, parent=end_bulkheads, bevel=0.008)
-        for side_s in (-1, 1):
-            add_box(f'bh_acoustic_panel_{tag}_{side_s:+.0f}', (0.76, 1.88, 0.024), (side_s * 0.94, 2.15, int_z - z_dir * 0.038), material=acoustic_wool, parent=end_bulkheads, bevel=0.005)
-            add_box(f'bh_alu_reveal_{tag}_{side_s:+.0f}', (0.78, 0.022, 0.022), (side_s * 0.94, 1.50, int_z - z_dir * 0.044), material=trim_alu, parent=end_bulkheads, bevel=0.002)
+        if is_saloon:
+            for side_s in (-1, 1):
+                add_box(f'bh_acoustic_panel_{tag}_{side_s:+.0f}', (0.76, 1.88, 0.024), (side_s * 0.94, 2.15, int_z - z_dir * 0.038), material=acoustic_wool, parent=end_bulkheads, bevel=0.005)
+                add_box(f'bh_alu_reveal_{tag}_{side_s:+.0f}', (0.78, 0.022, 0.022), (side_s * 0.94, 1.50, int_z - z_dir * 0.044), material=trim_alu, parent=end_bulkheads, bevel=0.002)
         add_rounded_frame(
             f'bh_door_frame_{tag}', inner_w=0.92, inner_h=1.96, frame_w=0.042, depth=0.16,
-            corner_r=0.05, corner_seg=3, pos=(0, 2.06, z_pos), material=trim_alu, parent=end_bulkheads, bevel=0.004
+            corner_r=0.04, corner_seg=3, pos=(0, 2.06, z_pos), material=trim_alu, parent=end_bulkheads, bevel=0.004
         )
-        # Sleek SBB glass vestibule partition screen inset inside the saloon (`03` & `04`)
+        # Sleek SBB glass vestibule partition screen inset cleanly at z = +/-7.74 (clear of +/-6.60 end bays!)
         if is_saloon:
-            part_z = z_pos - z_dir * 1.25
+            part_z = z_dir * 7.74
             for side_s in (-1, 1):
-                px = side_s * 0.92 if side_s > 0 else side_s * 0.86
-                pw = 0.72 if side_s > 0 else 0.92
+                px = side_s * 0.98 if side_s > 0 else side_s * 0.80
+                pw = 0.78 if side_s > 0 else 1.12
                 add_box(f'vest_glass_frame_v_{tag}_{side_s:+.0f}', (0.032, 2.04, 0.038), (px - side_s * (pw * 0.5), 2.12, part_z), material=trim_alu, parent=end_bulkheads, bevel=0.003)
                 add_box(f'vest_glass_pane_{tag}_{side_s:+.0f}', (pw, 1.98, 0.014), (px, 2.12, part_z), material=clear_glass, parent=end_bulkheads, bevel=0.0, smooth=False)
-                # SBB blue/dark overhead class signage strip above glass vestibule doorway!
                 add_box(f'vest_sign_strip_{tag}_{side_s:+.0f}', (pw, 0.08, 0.036), (px, 3.04, part_z), material=graphite, parent=end_bulkheads, bevel=0.003)
 
     add_bulkhead_at(CAR_HALF_L - 0.12, 'front')
-    if not is_tail:
-        add_bulkhead_at(-(CAR_HALF_L - 0.12), 'rear')
-    else:
-        # Sweeping SBB EC Apm Panorama Rear Stern Observation Window (-Z)
-        sz = -CAR_HALF_L + 0.08
-        add_box('stern_apron_ext', (CAR_WIDTH - 0.08, 0.80, 0.18), (0, 1.48, sz), material=hull_white, parent=end_bulkheads, bevel=0.03)
-        add_box('stern_swiss_red_line', (CAR_WIDTH - 0.02, 0.14, 0.20), (0, 3.16, sz - 0.01), material=swiss_red, parent=end_bulkheads, bevel=0.006)
-        add_box('stern_int_mineral', (CAR_WIDTH - 0.24, 0.78, 0.08), (0, 1.47, sz + 0.10), material=mineral_wall, parent=end_bulkheads, bevel=0.008)
-        add_box('stern_int_sill_alu', (CAR_WIDTH - 0.26, 0.036, 0.14), (0, 1.854, sz + 0.12), material=trim_alu, parent=end_bulkheads, bevel=0.005)
-        add_box('stern_header', (CAR_WIDTH - 0.12, 0.26, 0.18), (0, 3.13, sz), material=graphite, parent=end_bulkheads, bevel=0.025)
-        add_rounded_frame(
-            'stern_win_frame_ext', inner_w=2.58, inner_h=1.24, frame_w=0.065, depth=0.14,
-            corner_r=0.18, corner_seg=5, pos=(0, 2.48, sz - 0.01), material=graphite, parent=end_bulkheads, bevel=0.006
-        )
-        add_rounded_frame(
-            'stern_win_frame_alu', inner_w=2.56, inner_h=1.22, frame_w=0.038, depth=0.06,
-            corner_r=0.18, corner_seg=5, pos=(0, 2.48, sz + 0.08), material=trim_alu, parent=end_bulkheads, bevel=0.005
-        )
-        for sx in (-1, 1):
-            m_pts = [
-                (sx * 1.30, 1.88, sz + 0.10),
-                (sx * 1.32, 2.48, sz + 0.09),
-                (sx * 1.28, 3.02, sz + 0.09),
-                (sx * 1.18, 3.11, sz + 0.09),
-            ]
-            add_tube(f'stern_curved_mullion_{sx:+.0f}', m_pts, radius=0.022, radial_segments=8, material=trim_alu, parent=end_bulkheads)
-
-        add_rounded_pane(
-            'pane_stern_glass', 2.58, 1.24, corner_r=0.16, corner_seg=5,
-            pos=(0, 2.48, sz), rot=(0, math.pi, 0), material=glass, parent=end_bulkheads
-        )
-        add_box('tail_led_housing', (2.38, 0.12, 0.08), (0, 1.72, sz - 0.10), material=graphite, parent=end_bulkheads, bevel=0.010)
-        add_box('tail_led_bar', (2.24, 0.048, 0.04), (0, 1.72, sz - 0.14), material=taillamp, parent=end_bulkheads, bevel=0.005)
-        add_box('tail_top_led', (0.50, 0.042, 0.04), (0, 3.18, sz - 0.11), material=taillamp, parent=end_bulkheads, bevel=0.004)
+    add_bulkhead_at(-(CAR_HALF_L - 0.12), 'rear')
 
     export_glb(os.path.join(out_dir, 'train', filename))
 
@@ -945,7 +834,6 @@ def main():
     build_locomotive(out_dir)
     build_coach_shell(out_dir, 'coach-lounge.glb', variant='giruno-saloon')
     build_coach_shell(out_dir, 'coach-cafe.glb', variant='bistro')
-    build_coach_shell(out_dir, 'coach-tail.glb', variant='apm-panorama')
 
 
 if __name__ == '__main__':

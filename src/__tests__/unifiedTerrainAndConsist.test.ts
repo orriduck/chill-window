@@ -20,7 +20,11 @@ import {
   TrainConsist
 } from '../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
-import type { CarriageId } from '../store/trainStore'
+import {
+  loadPersistedCarriageId,
+  resolveCarriageId,
+  type CarriageId
+} from '../store/trainStore'
 
 describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero-Floating-Tree Invariant', () => {
   it('evaluates continuous heights across Ring 0, Ring 1 and Ring 2 with snapped vertex stability', () => {
@@ -192,13 +196,31 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
     consist.dispose()
   })
 
-  it('switches cleanly across all 4 signature interiors (lounge, sleeper, bistro, tail) while culling non-active interiors', () => {
+  it('switches cleanly across all 3 authentic hero interiors (lounge, sleeper, bistro), mounts mirrored rear Giruno power car & migrates legacy tail storage', () => {
     const spline = new WorldSpline()
     const trainS = 600
     spline.recenterOriginImmediate(trainS)
     const consist = new TrainConsist(null)
 
-    const selectableIds: CarriageId[] = ['lounge', 'sleeper', 'bistro', 'tail']
+    // Car 16 (index 15) is now the mirrored rear SBB Giruno driving power car (non-selectable)
+    expect(CONSIST_MANIFEST[15].kind).toBe('rear-loco')
+    expect(CONSIST_MANIFEST[15].selectableId).toBeNull()
+    expect(consist.carriages[4].role).toBe('rear-loco')
+
+    // Legacy `'tail'` storage / runtime ID migrates cleanly to `'lounge'`
+    expect(resolveCarriageId('tail')).toBe('lounge')
+    expect(consist.resolveCarriageId('tail')).toBe('lounge')
+    const mem = new Map<string, string>([['chill-window:active-carriage:v1', 'tail']])
+    const fakeStore = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        mem.set(k, v)
+      }
+    }
+    expect(loadPersistedCarriageId(fakeStore)).toBe('lounge')
+    expect(mem.get('chill-window:active-carriage:v1')).toBe('lounge')
+
+    const selectableIds: CarriageId[] = ['lounge', 'sleeper', 'bistro']
     for (const id of selectableIds) {
       consist.update(spline, trainS, {
         dt: 0,
@@ -218,8 +240,8 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
 
       const metrics = consist.getConsistMetrics()
       expect(metrics.activeCarIndex).toBe(SELECTABLE_CAR_INDICES[id])
-      // 13 instanced coaches when an intermediate car (1/3/6) is mounted; 14 when Tail (15) is active!
-      expect(metrics.instancedCoachCount).toBe(id === 'tail' ? 14 : 13)
+      // 13 instanced coaches whenever an intermediate hero car (1/3/6) is mounted
+      expect(metrics.instancedCoachCount).toBe(13)
 
       const activeHero = consist.getCarriageById(id)
       expect(activeHero.root.visible).toBe(true)
@@ -229,9 +251,7 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
         if (otherId === id) continue
         const otherHero = consist.getCarriageById(otherId)
         expect(otherHero.interiorGroup?.visible).toBe(false)
-        if (otherId !== 'tail') {
-          expect(otherHero.root.visible).toBe(false)
-        }
+        expect(otherHero.root.visible).toBe(false)
       }
 
       const diag = consist.getCutawayDiagnostics(id)
@@ -254,6 +274,9 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
       'Mini Cabin Pod',
       'Sleeper Corridor'
     ])
+    // Car 07 SBB Giruno Restaurant has 2 authentic viewpoints
+    const bistroSeats = consist.getCarriageSeats('bistro')
+    expect(bistroSeats.map((s) => s.label)).toEqual(['Window Dining Booth', 'Espresso Bar'])
 
     consist.dispose()
   })

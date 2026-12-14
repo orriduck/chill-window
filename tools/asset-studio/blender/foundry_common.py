@@ -130,10 +130,13 @@ def get_foundry_materials():
         'theme_curtain': make_pbr_material('theme_curtain', '#e4e8ed', roughness=0.84, metallic=0.0, double_sided=True),
         'theme_ceiling': make_pbr_material('theme_ceiling', '#e6ebf0', roughness=0.40, metallic=0.42),
 
-        # Authentic SBB Giruno Bistro & IC2000 Speisewagen Materials
+        # Authentic SBB Giruno Bistro & Restaurant Materials
         'bistro_aubergine': make_pbr_material('bistro_aubergine', '#4d2d40', roughness=0.54, metallic=0.04),
         'bistro_granite': make_pbr_material('bistro_granite', '#16191e', roughness=0.14, metallic=0.06, coat_weight=0.50),
         'bistro_table_white': make_pbr_material('bistro_table_white', '#f0f2f5', roughness=0.38, metallic=0.02),
+        'bistro_table_grey': make_pbr_material('bistro_table_grey', '#cfd4da', roughness=0.36, metallic=0.02),
+        'giruno_table_grey': make_pbr_material('giruno_table_grey', '#8e959e', roughness=0.36, metallic=0.04),
+        'bistro_bench_anthracite': make_pbr_material('bistro_bench_anthracite', '#2b3038', roughness=0.54, metallic=0.02),
         'bistro_chair_cognac': make_pbr_material('bistro_chair_cognac', '#8f4a2e', roughness=0.58, metallic=0.02),
         'amber_window_lamp': make_pbr_material('amber_window_lamp', '#ffb84a', roughness=0.22, metallic=0.0, emissive_hex='#ff9a24', emission_strength=2.8, double_sided=True),
 
