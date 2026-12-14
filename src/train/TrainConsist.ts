@@ -12,7 +12,8 @@ import {
   buildFarInstancedCoachParts,
   buildLocomotive,
   buildPanoramaLoungeCar,
-  buildRearTailCar,
+  buildRearLocomotive,
+  buildRestaurantFarExteriorGroup,
   buildSleeperBerthCar,
   extractInstancedCoachExteriorParts,
   type BuiltCarriage,
@@ -34,12 +35,12 @@ export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRI
 
 export type ConsistCarKind =
   | 'loco'
+  | 'rear-loco'
   | 'lounge'
   | 'salon'
   | 'sleeper'
   | 'bistro'
   | 'conservatory'
-  | 'tail'
 
 export interface ConsistCarSpec {
   index: number // 0..15
@@ -50,44 +51,39 @@ export interface ConsistCarSpec {
 }
 
 /**
- * 16-Car Modern Nordic Global Express Consist Layout (~300 m long):
- * Car 0: Lead Locomotive
- * Car 1: Forward Panoramic Observation Lounge (`lounge` — hero anchor at s = trainS)
- * Car 2: Quiet Panoramic Salon Coach
- * Car 3: Nordic Sleeper Berth Coach A (`sleeper`)
- * Car 4–5: Nordic Sleeper Coaches B & C
- * Car 6: Grand Espresso Bistro & Dining Car (`bistro`)
- * Car 7: Panoramic Conservatory / Study Lounge
- * Car 8–10: Nordic Sleeper Coaches D, E & F
- * Car 11: Quiet Family Lounge Coach
- * Car 12: Second Tea & Bistro Coach
- * Car 13–14: Nordic Sleeper & Panoramic Coaches
- * Car 15: Rear Panoramic Observation Tail Car (`tail` + glowing red LED tail lightbar)
+ * 16-Car Authentic Double-Ended SBB Giruno Global Express Consist (~301 m long):
+ * Car 01 (index 0):  Lead SBB Giruno Aerodynamic Power Car (`locomotive.glb`)
+ * Car 02 (index 1):  SBB Giruno 1st Class Saloon (`lounge` — hero anchor at s = trainS)
+ * Car 03 (index 2):  SBB Giruno 1st Class Quiet Coach
+ * Car 04 (index 3):  Nightjet Sleeper & Mini Cabins (`sleeper`)
+ * Car 05–06:         Nightjet Sleeper & Couchette Coaches
+ * Car 07 (index 6):  SBB Giruno Restaurant / Speisewagen (`bistro`, bold SBB Signal Red exterior window band!)
+ * Car 08–15:         SBB Giruno 2nd Class & Family Coaches
+ * Car 16 (index 15): Mirrored Rear SBB Giruno Aerodynamic Power Car (`locomotive.glb` rotated 180 deg + red LED tail-lights)
  */
 export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
-  { index: 0, carNumber: 1, kind: 'loco', label: 'Car 01 · Lead Nordic Locomotive', selectableId: null },
-  { index: 1, carNumber: 2, kind: 'lounge', label: 'Car 02 · Panoramic Lounge', selectableId: 'lounge' },
-  { index: 2, carNumber: 3, kind: 'salon', label: 'Car 03 · Quiet Panoramic Salon', selectableId: null },
-  { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nightjet Sleeper & Mini Cabins', selectableId: 'sleeper' },
-  { index: 4, carNumber: 5, kind: 'sleeper', label: 'Car 05 · Nordic Sleeper B', selectableId: null },
-  { index: 5, carNumber: 6, kind: 'sleeper', label: 'Car 06 · Nordic Sleeper C', selectableId: null },
-  { index: 6, carNumber: 7, kind: 'bistro', label: 'Car 07 · Espresso Bistro', selectableId: 'bistro' },
-  { index: 7, carNumber: 8, kind: 'conservatory', label: 'Car 08 · Conservatory Lounge', selectableId: null },
-  { index: 8, carNumber: 9, kind: 'sleeper', label: 'Car 09 · Nordic Sleeper D', selectableId: null },
-  { index: 9, carNumber: 10, kind: 'sleeper', label: 'Car 10 · Nordic Sleeper E', selectableId: null },
-  { index: 10, carNumber: 11, kind: 'sleeper', label: 'Car 11 · Nordic Sleeper F', selectableId: null },
-  { index: 11, carNumber: 12, kind: 'salon', label: 'Car 12 · Family Lounge', selectableId: null },
-  { index: 12, carNumber: 13, kind: 'bistro', label: 'Car 13 · Tea & Bistro Coach', selectableId: null },
-  { index: 13, carNumber: 14, kind: 'sleeper', label: 'Car 14 · Nordic Sleeper G', selectableId: null },
-  { index: 14, carNumber: 15, kind: 'salon', label: 'Car 15 · Rear Panoramic Salon', selectableId: null },
-  { index: 15, carNumber: 16, kind: 'tail', label: 'Car 16 · Observation Tail', selectableId: 'tail' }
+  { index: 0, carNumber: 1, kind: 'loco', label: 'Car 01 · Lead SBB Giruno Power Car', selectableId: null },
+  { index: 1, carNumber: 2, kind: 'lounge', label: 'Car 02 · 1st Class', selectableId: 'lounge' },
+  { index: 2, carNumber: 3, kind: 'salon', label: 'Car 03 · 1st Class Quiet Zone', selectableId: null },
+  { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nightjet Sleeper', selectableId: 'sleeper' },
+  { index: 4, carNumber: 5, kind: 'sleeper', label: 'Car 05 · Nightjet Sleeper B', selectableId: null },
+  { index: 5, carNumber: 6, kind: 'sleeper', label: 'Car 06 · Nightjet Sleeper C', selectableId: null },
+  { index: 6, carNumber: 7, kind: 'bistro', label: 'Car 07 · SBB Restaurant', selectableId: 'bistro' },
+  { index: 7, carNumber: 8, kind: 'conservatory', label: 'Car 08 · 2nd Class Saloon A', selectableId: null },
+  { index: 8, carNumber: 9, kind: 'salon', label: 'Car 09 · 2nd Class Saloon B', selectableId: null },
+  { index: 9, carNumber: 10, kind: 'salon', label: 'Car 10 · 2nd Class Saloon C', selectableId: null },
+  { index: 10, carNumber: 11, kind: 'salon', label: 'Car 11 · 2nd Class Saloon D', selectableId: null },
+  { index: 11, carNumber: 12, kind: 'salon', label: 'Car 12 · Family Zone', selectableId: null },
+  { index: 12, carNumber: 13, kind: 'salon', label: 'Car 13 · 2nd Class Saloon E', selectableId: null },
+  { index: 13, carNumber: 14, kind: 'salon', label: 'Car 14 · 2nd Class Saloon F', selectableId: null },
+  { index: 14, carNumber: 15, kind: 'salon', label: 'Car 15 · 2nd Class Saloon G', selectableId: null },
+  { index: 15, carNumber: 16, kind: 'rear-loco', label: 'Car 16 · Rear SBB Giruno Power Car', selectableId: null }
 ] as const
 
 export const SELECTABLE_CAR_INDICES: Record<CarriageId, number> = {
   lounge: 1,
   sleeper: 3,
-  bistro: 6,
-  tail: 15
+  bistro: 6
 }
 
 export interface ConsistMetrics {
@@ -145,12 +141,13 @@ export class TrainConsist {
     (_, i) => CARRIAGE_PITCH_M * (1 - i)
   )
 
-  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14 -> Near GLB <=68m + Far LOD1 >68m!)
+  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14 -> Near GLB <=50m + Far LOD1 >50m!)
   private readonly instancedExteriorGroup = new THREE.Group()
   private readonly instancedParts: InstancedCoachExteriorPart[]
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
   private readonly farInstancedParts: InstancedCoachExteriorPart[]
   private readonly farInstancedMeshes: THREE.InstancedMesh[] = []
+  private readonly restaurantFarExterior: THREE.Group
   private lastInstancedCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
   private readonly coachFrustum = new THREE.Frustum()
@@ -202,20 +199,19 @@ export class TrainConsist {
     const lounge = buildPanoramaLoungeCar(this.palette, assets)
     const sleeper = buildSleeperBerthCar(this.palette, assets)
     const bistro = buildDiningBistroCar(this.palette, assets)
-    const tail = buildRearTailCar(this.palette, assets)
+    const rearLoco = buildRearLocomotive(this.palette, assets)
 
-    this.carriages = [loco, lounge, sleeper, bistro, tail]
+    this.carriages = [loco, lounge, sleeper, bistro, rearLoco]
     this.heroByCarIndex.set(0, loco)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.lounge, lounge)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.sleeper, sleeper)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.bistro, bistro)
-    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.tail, tail)
+    this.heroByCarIndex.set(CAR_COUNT - 1, rearLoco)
 
     this.selectableCars = {
       lounge,
       sleeper,
-      bistro,
-      tail
+      bistro
     }
 
     // Detach per-car descriptor PointLights from `car.root` and drive ALL interior lighting through a
@@ -260,6 +256,9 @@ export class TrainConsist {
       this.farInstancedMeshes.push(im)
       this.instancedExteriorGroup.add(im)
     }
+    this.restaurantFarExterior = buildRestaurantFarExteriorGroup(this.palette)
+    this.restaurantFarExterior.visible = false
+    this.group.add(this.restaurantFarExterior)
     this.group.add(this.instancedExteriorGroup)
 
     this.palette.applyCabinTheme(this.activeTheme)
@@ -333,7 +332,6 @@ export class TrainConsist {
   public resolveCarriageId(id: CarriageId | string): CarriageId {
     if (id === 'sleeper') return 'sleeper'
     if (id === 'bistro' || id === 'cafe') return 'bistro'
-    if (id === 'tail') return 'tail'
     return 'lounge'
   }
 
@@ -447,9 +445,14 @@ export class TrainConsist {
       if (hero) {
         hero.root.position.copy(pos)
         hero.root.quaternion.copy(quat)
+        const wheelSign = hero.role === 'rear-loco' ? -1 : 1
         for (let w = 0; w < hero.wheelPivots.length; w++) {
-          hero.wheelPivots[w].rotation.x = this.wheelAngle
+          hero.wheelPivots[w].rotation.x = this.wheelAngle * wheelSign
         }
+      }
+      if (i === SELECTABLE_CAR_INDICES.bistro) {
+        this.restaurantFarExterior.position.copy(pos)
+        this.restaurantFarExterior.quaternion.copy(quat)
       }
     }
 
@@ -490,15 +493,39 @@ export class TrainConsist {
     const camPos = opts.cameraWorldPos
     const nearLodDistSq = 50.0 * 50.0
 
-    // Route distant non-selected Car 15 Tail (> 95m away, e.g. far end of 301m train in Platform view)
-    // into the existing lean 4-part farInstancedMeshes pool (saves ~25-30 draw calls & ~30k tris with 0 visual loss!)
+    // In wide `exterior` view, ALWAYS render the mirrored rear Giruno power car (`rearLoco`) cleanly when in frustum!
+    // In `platform` view (280m down the platform), frustum-cull / skip rear power car to keep platform draw calls lean!
     const tailPos = this.carPositions[CAR_COUNT - 1]
     const tailDx = tailPos.x - camPos.x
     const tailDy = tailPos.y + 2.1 - camPos.y
     const tailDz = tailPos.z - camPos.z
     const tailDistSq = tailDx * tailDx + tailDy * tailDy + tailDz * tailDz
-    const useFarProxyForTail =
-      useFrustum && !isInteriorView && activeCarIndex !== CAR_COUNT - 1 && tailDistSq > 95 * 95
+    let rearLocoInFrustum = true
+    if (useFrustum) {
+      this.coachSphere.center.set(tailPos.x, tailPos.y + 2.1, tailPos.z)
+      this.coachSphere.radius = 12.5
+      rearLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
+    }
+    const showRearLoco =
+      opts.cameraMode === 'exterior'
+        ? rearLocoInFrustum
+        : opts.cameraMode === 'platform' && rearLocoInFrustum && tailDistSq < 150 * 150
+
+    // In `exterior` view, show Car 07 (`SBB Restaurant`) with its bold wide SBB Signal Red exterior window band!
+    const bistroIdx = SELECTABLE_CAR_INDICES.bistro
+    const bistroHeroMounted = (isInteriorView || mountHeroForOpenDoors) && activeCarIndex === bistroIdx
+    let showBistroRedExterior = false
+    if (!bistroHeroMounted && opts.cameraMode === 'exterior') {
+      const bp = this.carPositions[bistroIdx]
+      if (useFrustum) {
+        this.coachSphere.center.set(bp.x, bp.y + 2.1, bp.z)
+        this.coachSphere.radius = 12.5
+        showBistroRedExterior = this.coachFrustum.intersectsSphere(this.coachSphere)
+      } else {
+        showBistroRedExterior = true
+      }
+    }
+    this.restaurantFarExterior.visible = showBistroRedExterior
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
@@ -507,6 +534,8 @@ export class TrainConsist {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
       if ((isInteriorView || mountHeroForOpenDoors) && i === activeCarIndex) continue
       totalInstancedLogical++
+      // When Car 07's bold red Restaurant exterior proxy is mounted in exterior view, skip duplicating a white coach there!
+      if (showBistroRedExterior && i === bistroIdx) continue
 
       const cp = this.carPositions[i]
       const dx = cp.x - camPos.x
@@ -532,17 +561,6 @@ export class TrainConsist {
       } else {
         for (let p = 0; p < this.farInstancedMeshes.length; p++) {
           this.farInstancedMeshes[p].setMatrixAt(farInstCount, m)
-        }
-        farInstCount++
-      }
-    }
-    if (useFarProxyForTail) {
-      this.coachSphere.center.set(tailPos.x, tailPos.y + 2.1, tailPos.z)
-      this.coachSphere.radius = 12.5
-      if (this.coachFrustum.intersectsSphere(this.coachSphere)) {
-        const tm = this.carMatrices[CAR_COUNT - 1]
-        for (let p = 0; p < this.farInstancedMeshes.length; p++) {
-          this.farInstancedMeshes[p].setMatrixAt(farInstCount, tm)
         }
         farInstCount++
       }
@@ -673,12 +691,16 @@ export class TrainConsist {
     )
     for (const car of this.carriages) {
       for (const cp of car.curtainPanels) {
-        cp.mesh.position.z = THREE.MathUtils.lerp(cp.openX, cp.closedX, this.curtainProgress)
-        cp.mesh.scale.z = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
+        if (cp.topDown) {
+          cp.mesh.scale.y = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
+        } else {
+          cp.mesh.position.z = THREE.MathUtils.lerp(cp.openX, cp.closedX, this.curtainProgress)
+          cp.mesh.scale.z = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
+        }
       }
     }
 
-    // 4. Visibility, Cutaway & Interior Lighting Discipline across all 5 Hero Carriages
+    // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
     const hideLocoWheels = opts.cameraMode === 'platform'
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
@@ -689,14 +711,21 @@ export class TrainConsist {
         }
         continue
       }
+      if (carIdx === CAR_COUNT - 1) {
+        car.root.visible = showRearLoco
+        const hideRearWheels = hideLocoWheels || tailDistSq > 55 * 55
+        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+          car.wheelPivots[wi].visible = !hideRearWheels
+        }
+        continue
+      }
 
-      const isTail = carIdx === CAR_COUNT - 1
       const isSelected = car === activeCar
 
       // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`
       // OR when their platform-side sliding plug doors are animated open in close-up `platform` view!
       const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
-      car.root.visible = (isTail && !useFarProxyForTail) || ((isInteriorView || mountHeroForOpenDoors) && isSelected)
+      car.root.visible = (isInteriorView || mountHeroForOpenDoors) && isSelected
 
       // In platform close-up view, wheels on the platform-adjacent car sit occluded behind the 0.96m concrete platform wall;
       // skipping them saves ~12 draw calls with zero visual impact!
@@ -901,6 +930,7 @@ export class TrainConsist {
       if (car.cutawayNodes.windowLeft) car.cutawayNodes.windowLeft.visible = true
       if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
     }
+    this.restaurantFarExterior.visible = true
     const m = this.carMatrices[2]
     for (const im of this.instancedMeshes) {
       im.setMatrixAt(0, m)

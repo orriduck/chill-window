@@ -115,6 +115,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     const loaded = await registry.loadAll()
     expect(loaded).toHaveLength(56)
     expect(registry.hasModel('locomotive')).toBe(true)
+    expect(registry.hasModel('bistro-bench')).toBe(true)
     expect(registry.hasModel('sleeper-berth')).toBe(true)
     expect(registry.hasModel('sleeper-minicabin')).toBe(true)
     expect(registry.hasModel('station-house')).toBe(true)

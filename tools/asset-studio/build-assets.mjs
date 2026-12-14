@@ -28,13 +28,13 @@ const BLENDER_DIR = resolve(__dirname, 'blender')
 const WAVE1_TRAIN_FILES = [
   'train/locomotive.glb',
   'train/coach-lounge.glb',
-  'train/coach-cafe.glb',
-  'train/coach-tail.glb'
+  'train/coach-cafe.glb'
 ]
 
 const WAVE1_INTERIOR_FILES = [
   'interior/armchair.glb',
   'interior/lounge-table.glb',
+  'interior/bistro-bench.glb',
   'interior/parlor-stove.glb',
   'interior/sleeper-berth.glb',
   'interior/sleeper-minicabin.glb',

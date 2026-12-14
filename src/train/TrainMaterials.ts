@@ -293,6 +293,9 @@ export class TrainMaterialPalette {
   public readonly bistroAubergine: THREE.MeshStandardNodeMaterial
   public readonly bistroGranite: THREE.MeshStandardNodeMaterial
   public readonly bistroTableWhite: THREE.MeshStandardNodeMaterial
+  public readonly bistroTableGrey: THREE.MeshStandardNodeMaterial
+  public readonly girunoTableGrey: THREE.MeshStandardNodeMaterial
+  public readonly bistroBenchAnthracite: THREE.MeshStandardNodeMaterial
   public readonly bistroChairCognac: THREE.MeshStandardNodeMaterial
   public readonly amberWindowLamp: THREE.MeshStandardNodeMaterial
   public readonly frostedGlass: THREE.MeshStandardNodeMaterial
@@ -620,6 +623,31 @@ export class TrainMaterialPalette {
       normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: mineralPbr.roughness,
       roughness: mineralPbr.roughness ? 0.76 : 0.36,
+      metalness: 0.02
+    })
+    this.bistroTableGrey = new THREE.MeshStandardNodeMaterial({
+      color: '#cfd4da',
+      map: mineralPbr.albedo,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.74 : 0.36,
+      metalness: 0.02
+    })
+    this.girunoTableGrey = new THREE.MeshStandardNodeMaterial({
+      color: '#9197a0',
+      map: mineralPbr.albedo,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.74 : 0.36,
+      metalness: 0.04
+    })
+    this.bistroBenchAnthracite = new THREE.MeshStandardNodeMaterial({
+      color: '#2b3038',
+      normalMap: woolPbr.normal,
+      normalScale: new THREE.Vector2(0.36, 0.36),
+      roughness: 0.54,
       metalness: 0.02
     })
     this.bistroChairCognac = new THREE.MeshStandardNodeMaterial({
@@ -951,6 +979,15 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else if (key === 'bistro_table_white') {
         obj.material = this.bistroTableWhite
+        obj.castShadow = false
+      } else if (key === 'bistro_table_grey') {
+        obj.material = this.bistroTableGrey
+        obj.castShadow = false
+      } else if (key === 'giruno_table_grey') {
+        obj.material = this.girunoTableGrey
+        obj.castShadow = false
+      } else if (key === 'bistro_bench_anthracite') {
+        obj.material = this.bistroBenchAnthracite
         obj.castShadow = false
       } else if (key === 'bistro_chair_cognac') {
         obj.material = this.bistroChairCognac
