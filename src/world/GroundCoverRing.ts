@@ -511,7 +511,8 @@ export class GroundCoverRing {
 
       const s = s0 + r1 * RING_STEP_M
       const side = r2 < 0.5 ? -1 : 1
-      const lateral = side * (4.4 + Math.pow(r3, 1.38) * 44.0)
+      const minLat = side > 0 ? 8.2 : 4.4
+      const lateral = side * (minLat + Math.pow(r3, 1.38) * 44.0)
 
       const fIdx = r1 * KNOTS
       const k0 = Math.min(KNOTS - 1, Math.floor(fIdx))
@@ -523,10 +524,10 @@ export class GroundCoverRing {
       const snowCover = kSnow[k0] + (kSnow[k0 + 1] - kSnow[k0]) * kt
 
       const platLat = lateral * -getStationPlatformSideAtS(s)
-      if (viaductFactor > 0.22 && Math.abs(lateral) < 28) continue
-      if (tunnelFactor > 0.14 && Math.abs(lateral) < 18) continue
-      if (snowShedFactor > 0.14 && Math.abs(lateral) < 14) continue
-      if (stationFactor > 0.14 && platLat > -16 && platLat < 72) continue
+      if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
+      if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
+      if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
+      if (stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
 
       const clumpField =

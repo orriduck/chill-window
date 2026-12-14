@@ -20,7 +20,12 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
-import type { SettlementScale, StationStyle } from './GlobalRailNetwork'
+import {
+  DOUBLE_TRACK_CENTER_LAT_M,
+  type SettlementScale,
+  type StationStyle,
+  type StationTier
+} from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
 
@@ -381,12 +386,12 @@ export function buildSteelTrussBridge(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
-  const deckGeom = new THREE.BoxGeometry(5.2, 0.55, 5.2)
-  const topChordGeom = new THREE.BoxGeometry(0.28, 0.32, 5.2)
-  const postGeom = new THREE.BoxGeometry(0.24, 5.4, 0.24)
-  const diagGeom = new THREE.BoxGeometry(0.20, 7.2, 0.20)
-  const crossBracingGeom = new THREE.BoxGeometry(5.1, 0.24, 0.24)
-  const pierGeom = new THREE.BoxGeometry(5.8, 22.0, 2.4)
+  const deckGeom = new THREE.BoxGeometry(9.6, 0.58, 5.2)
+  const topChordGeom = new THREE.BoxGeometry(0.32, 0.36, 5.2)
+  const postGeom = new THREE.BoxGeometry(0.28, 5.8, 0.28)
+  const diagGeom = new THREE.BoxGeometry(0.22, 7.6, 0.22)
+  const crossBracingGeom = new THREE.BoxGeometry(9.5, 0.28, 0.28)
+  const pierGeom = new THREE.BoxGeometry(10.2, 22.0, 2.6)
 
   for (let i = 0; i < rows - 1; i++) {
     const a = samples[i]
@@ -395,6 +400,8 @@ export function buildSteelTrussBridge(
     tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
+    // Center double-track Warren truss symmetrically over Track 1 (0) & Track 2 (+4.20 m flatRight)
+    midPos.addScaledVector(tmpLeft, -DOUBLE_TRACK_CENTER_LAT_M)
 
     const seg = new THREE.Group()
     seg.position.copy(midPos)
@@ -407,23 +414,23 @@ export function buildSteelTrussBridge(
     seg.add(deck)
 
     for (const side of [-1, 1]) {
-      const x = side * 2.52
+      const x = side * 4.72
       const topChord = new THREE.Mesh(topChordGeom, mats.steelBridgeMat)
-      topChord.position.set(x, 5.15, 0)
+      topChord.position.set(x, 5.55, 0)
       topChord.castShadow = true
       const botChord = new THREE.Mesh(topChordGeom, mats.steelBridgeMat)
       botChord.position.set(x, -0.15, 0)
       const post = new THREE.Mesh(postGeom, mats.steelBridgeMat)
-      post.position.set(x, 2.5, -2.4)
+      post.position.set(x, 2.7, -2.4)
       post.castShadow = false
       const diag = new THREE.Mesh(diagGeom, mats.steelBridgeMat)
-      diag.position.set(x, 2.5, 0)
+      diag.position.set(x, 2.7, 0)
       diag.rotation.x = i % 2 === 0 ? 0.72 : -0.72
       seg.add(topChord, botChord, post, diag)
     }
 
     const portalBar = new THREE.Mesh(crossBracingGeom, mats.steelBridgeMat)
-    portalBar.position.set(0, 5.15, -2.4)
+    portalBar.position.set(0, 5.55, -2.4)
     seg.add(portalBar)
 
     if (i % 3 === 0) {
@@ -435,10 +442,10 @@ export function buildSteelTrussBridge(
       // Cutwater waterline footing & subtle contact foam ring right at y = 0 when crossing water!
       if (midPos.y > 1.2) {
         const waterlineLocalY = -midPos.y
-        const cutwater = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.4, 3.2), mats.stoneMat)
+        const cutwater = new THREE.Mesh(new THREE.BoxGeometry(10.8, 2.4, 3.4), mats.stoneMat)
         cutwater.position.set(0, waterlineLocalY + 0.15, -2.4)
         seg.add(cutwater)
-        const foam = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 5.4), mats.pierFoamMat)
+        const foam = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 5.6), mats.pierFoamMat)
         foam.rotation.x = -Math.PI * 0.5
         foam.position.set(0, waterlineLocalY + 0.08, -2.4)
         seg.add(foam)
@@ -474,14 +481,17 @@ export function buildMountainTunnelSegment(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
+  // Double-track vaulted granite tunnel bore centered at localX = -2.10 m (+2.10 m flatRight), 11.1 m clear span!
+  const boreCenterLeftX = -DOUBLE_TRACK_CENTER_LAT_M
+  const boreHalfW = 5.55
   const archPts: [number, number][] = []
-  const segs = 12
-  archPts.push([-3.35, -0.3])
+  const segs = 14
+  archPts.push([boreCenterLeftX - boreHalfW, -0.3])
   for (let k = 0; k <= segs; k++) {
     const a = Math.PI - (k / segs) * Math.PI
-    archPts.push([Math.cos(a) * 3.35, 2.65 + Math.sin(a) * 3.25])
+    archPts.push([boreCenterLeftX + Math.cos(a) * boreHalfW, 2.75 + Math.sin(a) * 4.05])
   }
-  archPts.push([3.35, -0.3])
+  archPts.push([boreCenterLeftX + boreHalfW, -0.3])
 
   const rows = samples.length
   const cols = archPts.length
@@ -531,11 +541,12 @@ export function buildMountainTunnelSegment(
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
     for (const side of [-1, 1]) {
+      const latLeft = boreCenterLeftX + side * (boreHalfW - 0.18)
       const sconce = new THREE.Mesh(sconceGeom, mats.warmLampMat)
       sconce.position.set(
-        smp.pos.x + smp.flatLeft.x * (side * 3.16),
-        smp.pos.y + 2.45,
-        smp.pos.z + smp.flatLeft.z * (side * 3.16)
+        smp.pos.x + smp.flatLeft.x * latLeft,
+        smp.pos.y + 2.55,
+        smp.pos.z + smp.flatLeft.z * latLeft
       )
       sconce.quaternion.setFromRotationMatrix(basis)
       g.add(sconce)
@@ -554,17 +565,19 @@ export function buildMountainTunnelSegment(
     if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
+    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
 
     if (assets && assets.hasModel('tunnel-portal')) {
       const portal = assets.cloneModel('tunnel-portal', { cloneMaterials: false })
       bindWorldGlbMaterials(portal, mats, { hideSnow: portalSmp.snowCover < 0.3, castShadow: false })
       consolidateUntexturedStaticMeshes(portal)
-      portal.position.copy(portalSmp.pos)
+      portal.position.copy(portalCenter)
       portal.quaternion.setFromRotationMatrix(basis)
+      portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
     } else {
-      const portal = new THREE.Mesh(new THREE.BoxGeometry(12.4, 7.2, 1.5), mats.stoneMat)
-      portal.position.set(portalSmp.pos.x, portalSmp.pos.y + 3.4, portalSmp.pos.z)
+      const portal = new THREE.Mesh(new THREE.BoxGeometry(16.2, 8.2, 1.6), mats.stoneMat)
+      portal.position.set(portalCenter.x, portalCenter.y + 3.9, portalCenter.z)
       portal.quaternion.setFromRotationMatrix(basis)
       g.add(portal)
     }
@@ -590,10 +603,10 @@ export function buildSnowShedSegment(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
-  const colGeom = new THREE.BoxGeometry(0.32, 6.2, 0.32)
-  const roofGeom = new THREE.BoxGeometry(7.2, 0.38, 5.4)
-  const snowGeom = new THREE.BoxGeometry(7.0, 0.45, 5.4)
-  const backWallGeom = new THREE.BoxGeometry(0.45, 6.2, 5.4)
+  const colGeom = new THREE.BoxGeometry(0.36, 6.4, 0.36)
+  const roofGeom = new THREE.BoxGeometry(11.6, 0.42, 5.4)
+  const snowGeom = new THREE.BoxGeometry(11.4, 0.48, 5.4)
+  const backWallGeom = new THREE.BoxGeometry(0.48, 6.4, 5.4)
 
   for (let i = 0; i < samples.length - 1; i++) {
     const a = samples[i]
@@ -603,23 +616,24 @@ export function buildSnowShedSegment(
     tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
+    mid.addScaledVector(tmpLeft, -DOUBLE_TRACK_CENTER_LAT_M)
 
     const bay = new THREE.Group()
     bay.position.copy(mid)
     bay.quaternion.setFromRotationMatrix(basis)
 
     const wall = new THREE.Mesh(backWallGeom, mats.stoneMat)
-    wall.position.set(-3.2, 2.8, 0)
+    wall.position.set(-5.4, 2.9, 0)
     const col = new THREE.Mesh(colGeom, mats.timberMat)
-    col.position.set(3.1, 2.9, -2.2)
+    col.position.set(5.3, 3.0, -2.2)
     col.castShadow = false
     const roof = new THREE.Mesh(roofGeom, mats.timberMat)
-    roof.position.set(0, 6.0, 0)
-    roof.rotation.z = -0.18
+    roof.position.set(0, 6.2, 0)
+    roof.rotation.z = -0.15
     roof.castShadow = false
     const snowTop = new THREE.Mesh(snowGeom, mats.snowCapMat)
-    snowTop.position.set(0, 6.36, 0)
-    snowTop.rotation.z = -0.18
+    snowTop.position.set(0, 6.58, 0)
+    snowTop.rotation.z = -0.15
     bay.add(wall, col, roof, snowTop)
     g.add(bay)
   }
@@ -673,8 +687,9 @@ function buildContouredCountryLane(
     const absX = Math.abs(lx)
     // Smoothly feather far road ends into terrain so no crisp edge is ever visible!
     const endSink = absX > 44 ? ((absX - 44) / 18) * 0.22 : 0
-    // Keep track clearance flush beneath timber crossing deck (|lx| <= 3.6m)
-    const trackFlatten = 1.0 - Math.min(1.0, Math.max(0.0, (absX - 2.6) / 2.8))
+    // Keep double-track clearance flush beneath timber crossing deck (lx in [-6.4 .. +2.4])
+    const distFromTrackCenter = Math.abs(lx + DOUBLE_TRACK_CENTER_LAT_M)
+    const trackFlatten = 1.0 - Math.min(1.0, Math.max(0.0, (distFromTrackCenter - 4.4) / 2.8))
 
     for (let c = 0; c < cols; c++) {
       const [lz, crownDy] = zProfile[c]
@@ -812,8 +827,8 @@ export function buildLevelCrossing(
   staticCrossing.name = 'CrossingStaticMerged'
   g.add(staticCrossing)
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.4), mats.timberMat)
-  deck.position.set(0, -0.05, 0)
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 6.4), mats.timberMat)
+  deck.position.set(-DOUBLE_TRACK_CENTER_LAT_M, -0.05, 0)
   deck.receiveShadow = true
   staticCrossing.add(deck)
 
@@ -821,7 +836,7 @@ export function buildLevelCrossing(
   const stakeShaftGeom = new THREE.CylinderGeometry(0.036, 0.044, 1.34, 6)
   const stakeTipGeom = new THREE.CylinderGeometry(0.040, 0.040, 0.42, 6)
   const stakeCollarGeom = new THREE.CylinderGeometry(0.044, 0.044, 0.11, 6)
-  const stakeXs = [-44, -34, -24, -15, -8.5, 8.5, 16.5, 25, 34, 44]
+  const stakeXs = [-44, -34, -24, -15, -11.5, 8.5, 16.5, 25, 34, 44]
   for (const sx of stakeXs) {
     for (const szSign of [-1, 1]) {
       const sz = szSign * 3.45
@@ -930,7 +945,8 @@ export function buildLevelCrossing(
 
   const buildGateAssembly = (sideSign: 1 | -1): THREE.Object3D => {
     const holder = new THREE.Group()
-    holder.position.set(sideSign * 4.4, 0, sideSign * 3.6)
+    const gateX = -DOUBLE_TRACK_CENTER_LAT_M + sideSign * 6.4
+    holder.position.set(gateX, 0, sideSign * 3.6)
     if (sideSign < 0) holder.rotation.y = Math.PI
 
     if (assets && assets.hasModel('level-crossing')) {
@@ -951,7 +967,7 @@ export function buildLevelCrossing(
     }
 
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.1, 8), mats.steelBridgeMat)
-    mast.position.set(sideSign * 4.4, 2.0, sideSign * 3.6)
+    mast.position.set(gateX, 2.0, sideSign * 3.6)
     staticCrossing.add(mast)
     const pivot = new THREE.Group()
     pivot.position.set(0, 1.05, 0)
@@ -1173,8 +1189,8 @@ export function buildCableStayedBridge(
   const tmpLeft = new THREE.Vector3()
   const basis = new THREE.Matrix4()
 
-  const deckGeom = new THREE.BoxGeometry(6.6, 1.35, 5.4)
-  const parapetGeom = new THREE.BoxGeometry(0.28, 1.15, 5.4)
+  const deckGeom = new THREE.BoxGeometry(11.0, 1.42, 5.4)
+  const parapetGeom = new THREE.BoxGeometry(0.32, 1.18, 5.4)
   const lampHeadGeom = new THREE.BoxGeometry(0.16, 0.24, 0.32)
   const lampPostGeom = new THREE.BoxGeometry(0.10, 3.6, 0.10)
 
@@ -1189,27 +1205,29 @@ export function buildCableStayedBridge(
     tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
+    // Center double-track cable-stayed girder symmetrically over Track 1 (0) & Track 2 (+4.20 m flatRight)
+    midPos.addScaledVector(tmpLeft, -DOUBLE_TRACK_CENTER_LAT_M)
 
     const seg = new THREE.Group()
     seg.position.copy(midPos)
     seg.quaternion.setFromRotationMatrix(basis)
 
     const deck = new THREE.Mesh(deckGeom, mats.concreteMat)
-    deck.position.y = -0.88
+    deck.position.y = -0.90
     deck.receiveShadow = true
     deck.castShadow = false
     seg.add(deck)
 
     for (const side of [-1, 1]) {
       const parapet = new THREE.Mesh(parapetGeom, mats.steelBridgeMat)
-      parapet.position.set(side * 3.16, 0.34, 0)
+      parapet.position.set(side * 5.34, 0.35, 0)
       seg.add(parapet)
 
       if (i % 4 === 1) {
         const post = new THREE.Mesh(lampPostGeom, mats.steelBridgeMat)
-        post.position.set(side * 3.22, 1.85, 0)
+        post.position.set(side * 5.40, 1.85, 0)
         const lamp = new THREE.Mesh(lampHeadGeom, mats.warmLampMat)
-        lamp.position.set(side * 3.06, 3.55, 0)
+        lamp.position.set(side * 5.24, 3.55, 0)
         seg.add(post, lamp)
       }
     }
@@ -1223,24 +1241,25 @@ export function buildCableStayedBridge(
     basis.makeBasis(tmpLeft, up, tmpFwd)
 
     const pylonGroup = new THREE.Group()
-    pylonGroup.position.copy(midSmp.pos)
+    pylonGroup.position.copy(midSmp.pos).addScaledVector(tmpLeft, -DOUBLE_TRACK_CENTER_LAT_M)
     pylonGroup.quaternion.setFromRotationMatrix(basis)
 
     if (assets && assets.hasModel('cable-stayed-pylon')) {
       const glb = assets.cloneModel('cable-stayed-pylon', { cloneMaterials: false })
       bindWorldGlbMaterials(glb, mats, { hideSnow: true, castShadow: true })
+      glb.scale.set(1.52, 1.06, 1.04)
       pylonGroup.add(glb)
     } else {
-      const legGeom = new THREE.BoxGeometry(1.55, 58.0, 2.2)
-      const crossLowerGeom = new THREE.BoxGeometry(9.2, 1.8, 2.0)
-      const crossUpperGeom = new THREE.BoxGeometry(8.0, 1.6, 1.8)
-      const pierFootGeom = new THREE.BoxGeometry(10.8, 22.0, 4.4)
+      const legGeom = new THREE.BoxGeometry(1.65, 58.0, 2.2)
+      const crossLowerGeom = new THREE.BoxGeometry(13.6, 1.8, 2.0)
+      const crossUpperGeom = new THREE.BoxGeometry(12.2, 1.6, 1.8)
+      const pierFootGeom = new THREE.BoxGeometry(15.0, 22.0, 4.6)
       const marinePier = new THREE.Mesh(pierFootGeom, mats.concreteMat)
       marinePier.position.set(0, -12.2, 0)
       pylonGroup.add(marinePier)
       for (const side of [-1, 1]) {
         const leg = new THREE.Mesh(legGeom, mats.concreteMat)
-        leg.position.set(side * 4.2, 14.5, 0)
+        leg.position.set(side * 6.3, 14.5, 0)
         leg.rotation.z = side * 0.045
         pylonGroup.add(leg)
       }
@@ -1257,10 +1276,10 @@ export function buildCableStayedBridge(
 
     if (midSmp.pos.y > 1.5) {
       const waterlineLocalY = -midSmp.pos.y
-      const marineCollar = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.6, 5.2), mats.concreteMat)
+      const marineCollar = new THREE.Mesh(new THREE.BoxGeometry(15.8, 2.6, 5.4), mats.concreteMat)
       marineCollar.position.set(0, waterlineLocalY + 0.25, 0)
       pylonGroup.add(marineCollar)
-      const marineFoam = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 8.4), mats.pierFoamMat)
+      const marineFoam = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 8.8), mats.pierFoamMat)
       marineFoam.rotation.x = -Math.PI * 0.5
       marineFoam.position.set(0, waterlineLocalY + 0.08, 0)
       pylonGroup.add(marineFoam)
@@ -1292,7 +1311,8 @@ export function buildSettlementApproachCluster(
   lateralM: number,
   mats: StructureSharedMaterials,
   assets?: AssetRegistry | null,
-  seed = 1
+  seed = 1,
+  stationTier: StationTier = scale === 'city' ? 'hub' : scale === 'village' ? 'halt' : 'regional'
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = `SettlementApproach_${scale}_${style}`
@@ -1328,12 +1348,12 @@ export function buildSettlementApproachCluster(
     g.add(post, head)
   }
 
-  if (scale === 'city') {
+  if (scale === 'city' || stationTier === 'hub') {
     // Sculpted Wave 2 Contemporary Mid-Rise Urban Approach Buildings (`city-block-a/b/c.glb`) with Contact AO!
     const cityKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
-    const blockCount = 2
+    const blockCount = stationTier === 'hub' ? 3 : 2
     for (let i = 0; i < blockCount; i++) {
-      const dz = (i - 1) * 19.5
+      const dz = (i - (blockCount - 1) * 0.5) * 18.5
       const dx = (i % 2 === 0 ? 0 : -11.5) * Math.sign(lateralM)
       const localY = groundAt(lateralM - dx, dz) - anchorY
       const key = cityKeys[(seed + i) % cityKeys.length]
@@ -1359,12 +1379,14 @@ export function buildSettlementApproachCluster(
             obj.material = regMat
           }
         })
+        const scXZ = 0.96 + ((seed + i) % 3) * 0.06
+        const scY = stationTier === 'hub' ? 1.02 + ((seed + i * 2) % 4) * 0.12 : scXZ
         blk.position.set(dx, localY, dz)
-        blk.scale.setScalar(0.94 + ((seed + i) % 3) * 0.06)
+        blk.scale.set(scXZ, scY, scXZ)
         g.add(blk)
       } else {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(12, 14, 14), mats.urbanFacadeMat)
-        body.position.set(dx, localY + 7, dz)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(12, 16, 14), mats.urbanFacadeMat)
+        body.position.set(dx, localY + 8, dz)
         g.add(body)
       }
       addLampPost(dx + Math.sign(lateralM) * 9.5, localY, dz)
@@ -1403,11 +1425,11 @@ export function buildSettlementApproachCluster(
       addLampPost(Math.sign(lateralM) * (w * 0.5 + 3.6), localY, dz)
     }
   } else {
-    // Village or Town terraced hillside timber/stone homes using existing Wave 2 Blender GLBs!
-    const count = 2
+    // Regional town clusters (2-3 houses) vs sparse rural halt cabin (1 cabin, ZERO city blocks!)
+    const count = stationTier === 'halt' ? 1 : 3
     for (let i = 0; i < count; i++) {
-      const dz = (i - (count - 1) * 0.5) * 16.5
-      const dx = (i % 2 === 0 ? 0 : -6.5) * Math.sign(lateralM)
+      const dz = (i - (count - 1) * 0.5) * 15.5
+      const dx = (i % 2 === 0 ? 0 : -6.8) * Math.sign(lateralM)
       const localY = groundAt(lateralM - dx, dz) - anchorY
       const key: ModelKey = (seed + i) % 2 === 0 ? 'chalet-a' : 'chalet-b'
 

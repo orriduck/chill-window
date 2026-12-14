@@ -11,9 +11,10 @@ import {
   type BridgeVariant,
   type GlobalStationSpec,
   type SettlementScale,
-  type StationStyle
+  type StationStyle,
+  type StationTier
 } from './GlobalRailNetwork'
-export type { BiomeId, BridgeVariant }
+export type { BiomeId, BridgeVariant, StationTier }
 
 export const STATION_SPACING_M = GLOBAL_STATION_SPACING_M
 export const BIOME_TRANSITION_M = CORRIDOR_TRANSITION_M
@@ -42,6 +43,7 @@ export interface BiomeSpec {
   treeSpecies: readonly [TreeSpeciesId, number][]
   treeDensity: number
   stationHouseColorHex: string
+  stationTier: StationTier
   settlementScale: SettlementScale
   stationStyle: StationStyle
 }
@@ -87,6 +89,7 @@ function toBiomeSpec(st: GlobalStationSpec): BiomeSpec {
     treeSpecies: st.treeSpecies,
     treeDensity: st.treeDensity,
     stationHouseColorHex: st.houseColorHex,
+    stationTier: st.stationTier,
     settlementScale: st.settlementScale,
     stationStyle: st.stationStyle
   }
@@ -147,6 +150,7 @@ export interface StationDescriptor {
   houseColorHex: string
   snowCover: number
   autumnWeight: number
+  stationTier: StationTier
   settlementScale: SettlementScale
   stationStyle: StationStyle
   latDeg: number
@@ -171,6 +175,7 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
     houseColorHex: st.houseColorHex,
     snowCover: st.climate.snowTendency,
     autumnWeight: st.climate.autumnWeight,
+    stationTier: st.stationTier,
     settlementScale: st.settlementScale,
     stationStyle: st.stationStyle,
     latDeg: st.latDeg,

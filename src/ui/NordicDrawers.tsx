@@ -2,7 +2,7 @@ import React from 'react'
 import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
 import { CABIN_THEME_LIST } from '../train/cabinThemes'
 import { CABIN_PROP_CATALOG } from '../train/cabinProps'
-import { RADIO_CHANNELS } from '../audio/Soundscape'
+import { RADIO_CHANNELS } from '../audio/radioChannels'
 import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
 import { CARRIAGE_OPTIONS } from './nordicFormat'
 

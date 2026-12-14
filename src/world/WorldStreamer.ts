@@ -33,10 +33,15 @@ import {
 import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
+  evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS,
   type SplineSample
 } from './WorldSpline'
-import { getStationPlatformSideAtS } from './GlobalRailNetwork'
+import {
+  DOUBLE_TRACK_CENTER_LAT_M,
+  DOUBLE_TRACK_SPACING_M,
+  getStationPlatformSideAtS
+} from './GlobalRailNetwork'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
@@ -108,7 +113,7 @@ export function buildAdaptiveRailOffsets(): number[] {
 const ADAPTIVE_RAIL_OFFSETS: readonly number[] = buildAdaptiveRailOffsets()
 const ADAPTIVE_RAIL_ROWS = ADAPTIVE_RAIL_OFFSETS.length
 
-const MAX_SLEEPERS = 3000
+const MAX_SLEEPERS = 3400
 const MAX_MASTS = 140
 const MAX_SNOW_FENCES = 260
 const MAX_CRAGS_PER_VARIANT = 300
@@ -163,24 +168,66 @@ function buildFallbackCragGeometry(seed = 1): THREE.BufferGeometry {
   return geom
 }
 
+/**
+ * Authentic European Double-Track Steel Lattice Portal Gantry (`localX = +2.85 m` left of Track 1
+ * to `localX = -7.05 m` right of Track 2, spanning `4.20 m` double-track centerlines symmetrically
+ * with twin contact-wire registration arms at `localX = 0` and `localX = -4.20`).
+ */
 function buildMergedMastGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = []
-  const pole = new THREE.BoxGeometry(0.18, 7.2, 0.18)
-  pole.translate(0, 3.55, 0)
-  parts.push(pole)
+  const leftX = 2.85
+  const rightX = -DOUBLE_TRACK_SPACING_M - 2.85 // -7.05 m
+  const midX = (leftX + rightX) * 0.5 // -2.10 m
+  const spanW = leftX - rightX + 0.36 // 10.26 m
 
-  const arm = new THREE.BoxGeometry(3.6, 0.11, 0.11)
-  arm.translate(-1.85, 5.75, 0)
-  parts.push(arm)
+  // Twin vertical galvanized steel H-columns + concrete footings
+  for (const cx of [leftX, rightX]) {
+    const col = new THREE.BoxGeometry(0.22, 7.45, 0.22)
+    col.translate(cx, 3.62, 0)
+    parts.push(col)
+    const foot = new THREE.BoxGeometry(0.46, 0.45, 0.46)
+    foot.translate(cx, 0.08, 0)
+    parts.push(foot)
+  }
 
-  const brace = new THREE.BoxGeometry(2.1, 0.07, 0.07)
-  brace.rotateZ(0.36)
-  brace.translate(-1.05, 6.28, 0)
-  parts.push(brace)
+  // Twin horizontal portal truss chords spanning cleanly over BOTH tracks
+  const lowerChord = new THREE.BoxGeometry(spanW, 0.14, 0.16)
+  lowerChord.translate(midX, 6.38, 0)
+  parts.push(lowerChord)
+
+  const upperChord = new THREE.BoxGeometry(spanW, 0.12, 0.14)
+  upperChord.translate(midX, 6.96, 0)
+  parts.push(upperChord)
+
+  // Crisp Warren lattice truss verticals & diagonals along the cross-beam
+  const numBays = 8
+  const bayW = (leftX - rightX) / numBays
+  for (let bi = 0; bi <= numBays; bi++) {
+    const bx = rightX + bi * bayW
+    const vert = new THREE.BoxGeometry(0.06, 0.58, 0.08)
+    vert.translate(bx, 6.67, 0)
+    parts.push(vert)
+    if (bi < numBays) {
+      const diag = new THREE.BoxGeometry(Math.hypot(bayW, 0.58), 0.055, 0.06)
+      diag.rotateZ((bi % 2 === 0 ? 1 : -1) * Math.atan2(0.58, bayW))
+      diag.translate(bx + bayW * 0.5, 6.67, 0)
+      parts.push(diag)
+    }
+  }
+
+  // Twin vertical registration droppers + ceramic insulator stacks over Track 1 (0) and Track 2 (-4.20)
+  for (const tx of [0, -DOUBLE_TRACK_SPACING_M]) {
+    const dropper = new THREE.BoxGeometry(0.07, 0.78, 0.07)
+    dropper.translate(tx, 6.02, 0)
+    parts.push(dropper)
+    const steadyArm = new THREE.BoxGeometry(0.48, 0.055, 0.06)
+    steadyArm.translate(tx, 5.68, 0)
+    parts.push(steadyArm)
+  }
 
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
-  if (!merged) return new THREE.BoxGeometry(0.18, 7.2, 0.18)
+  if (!merged) return new THREE.BoxGeometry(0.22, 7.45, 0.22)
   return merged
 }
 
@@ -932,13 +979,31 @@ export class WorldStreamer {
     }
     this.pooledPropsGroup.position.sub(delta)
     this.pooledRailRibbonGroup.position.sub(delta)
-    this.pooledTerrainGroup.position.sub(delta)
-    this.waterMesh.position.x -= delta.x
-    this.waterMesh.position.z -= delta.z
+    // Shift pooled Ring 0 terrain vertices & cached spline samples in-place (~0.03 ms!) so
+    // `canSlidePlusOne` stays TRUE across every 400 m floating-origin recenter (zero 50 ms rebuild spikes!)
+    const tPosAttr = this.pooledTerrainMesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    const tArr = tPosAttr.array as Float32Array
+    const dx = delta.x
+    const dz = delta.z
+    for (let i = 0; i < tArr.length; i += 3) {
+      tArr[i] -= dx
+      tArr[i + 2] -= dz
+    }
+    tPosAttr.needsUpdate = true
+    this.pooledTerrainGroup.position.set(0, 0, 0)
+    for (let i = 0; i < this.cachedCorridorSamples.length; i++) {
+      this.cachedCorridorSamples[i].pos.sub(delta)
+    }
+    if (this.pendingCorridorMeta?.adaptiveSamples) {
+      const arr = this.pendingCorridorMeta.adaptiveSamples
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i]) arr[i].pos.sub(delta)
+      }
+    }
+    this.waterMesh.position.x -= dx
+    this.waterMesh.position.z -= dz
     this.lastCragCamPos.sub(delta)
     this.cragsNeedRepack = true
-    this.lastPooledMinChunk = Number.NaN
-    this.cachedCorridorSamples.length = 0
     this.concentricTerrain.applyOriginShift(delta)
     this.forestLod.applyOriginShift(delta)
     this.groundCover.applyOriginShift(delta)
@@ -1414,25 +1479,33 @@ export class WorldStreamer {
       const sEnd = sStart + CHUNK_LENGTH_M
       const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
 
-      // 1. Sleepers cached per chunk inside [-360m .. +600m] hero detail band
+      // 1. Double-Track Sleepers cached per chunk inside [-360m .. +600m] hero detail band (Track 1 + Track 2 -> 1 draw call!)
       if (idx >= sleeperMinChunk && idx <= sleeperMaxChunk) {
         let slCache = this.sleeperChunkCache.get(idx)
         if (!slCache) {
-          const nSleepers = Math.floor(CHUNK_LENGTH_M / sleeperSpacing)
-          const worldXYZ = new Float64Array(nSleepers * 3)
-          const basis9 = new Float32Array(nSleepers * 9)
-          for (let i = 0; i < nSleepers; i++) {
+          const nPairs = Math.floor(CHUNK_LENGTH_M / sleeperSpacing)
+          const totalSleepers = nPairs * 2
+          const worldXYZ = new Float64Array(totalSleepers * 3)
+          const basis9 = new Float32Array(totalSleepers * 9)
+          for (let i = 0; i < nPairs; i++) {
             const s = sStart + (i + 0.5) * sleeperSpacing
             const smp = this.spline.sampleLocal(s)
-            worldXYZ[i * 3] = smp.worldPos.x - smp.up.x * 0.17
-            worldXYZ[i * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17
-            worldXYZ[i * 3 + 2] = smp.worldPos.z - smp.up.z * 0.17
-            const bOff = i * 9
-            basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
-            basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
-            basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
+            const t2Lat = evaluateTrack2LateralOffset(s)
+            // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight/right)
+            const lats = [0, t2Lat]
+            for (let tr = 0; tr < 2; tr++) {
+              const outIdx = i * 2 + tr
+              const lat = lats[tr]
+              worldXYZ[outIdx * 3] = smp.worldPos.x + smp.right.x * lat - smp.up.x * 0.17
+              worldXYZ[outIdx * 3 + 1] = smp.worldPos.y + smp.right.y * lat - smp.up.y * 0.17
+              worldXYZ[outIdx * 3 + 2] = smp.worldPos.z + smp.right.z * lat - smp.up.z * 0.17
+              const bOff = outIdx * 9
+              basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
+              basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
+              basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
+            }
           }
-          slCache = { count: nSleepers, worldXYZ, basis9 }
+          slCache = { count: totalSleepers, worldXYZ, basis9 }
           this.sleeperChunkCache.set(idx, slCache)
         }
         const wxyz = slCache.worldXYZ
@@ -1448,7 +1521,7 @@ export class WorldStreamer {
         }
       }
 
-      // 2. Catenary Masts across full visible corridor (omitted inside tunnels, steel truss & cable-stayed bridges)
+      // 2. Double-Track Catenary Portal Gantries across full visible mainline (omitted inside stations, tunnels & closed bridges)
       const isClosedSpanBridge =
         midSmp.viaductFactor > 0.35 &&
         (midSmp.bridgeVariant === 'steel-truss' || midSmp.bridgeVariant === 'cable-stayed')
@@ -1461,19 +1534,16 @@ export class WorldStreamer {
         for (const ms of [sStart + 15, sStart + 45]) {
           if (mastCount >= MAX_MASTS) break
           const smp = this.spline.sampleLocal(ms)
-          if (smp.tunnelFactor > 0.25) continue
-          pos.set(
-            smp.pos.x - smp.flatRight.x * 3.35,
-            smp.pos.y - 0.3,
-            smp.pos.z - smp.flatRight.z * 3.35
-          )
+          // Omit mainline portal gantries inside station platforms/yards (where train sheds & wide yard portals take over!)
+          if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
+          pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
           fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
           leftFlat.crossVectors(up, fwdFlat).normalize()
           basis.makeBasis(leftFlat, up, fwdFlat)
           const mastMat = basis.clone().setPosition(pos)
           this.mastMesh.setMatrixAt(mastCount++, mastMat)
           this.mastInstances.push({
-            position: pos.clone(),
+            position: pos.clone().addScaledVector(smp.flatRight, DOUBLE_TRACK_CENTER_LAT_M),
             baseMatrix: mastMat,
             hidden: false
           })
@@ -1516,11 +1586,12 @@ export class WorldStreamer {
 
           const s = sStart + r1 * CHUNK_LENGTH_M
           const side = r2 < 0.5 ? -1 : 1
-          const lateral = side * (8.2 + Math.pow(r3, 1.32) * 125.0)
+          const minLat = side > 0 ? 11.4 : 8.2
+          const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
           const smp = this.spline.sampleLocal(s)
           const platLat = lateral * -getStationPlatformSideAtS(s)
-          if (smp.stationFactor > 0.14 && platLat > -16 && platLat < 76) continue
+          if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
           if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) continue
           const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
           const crS = getSegmentLevelCrossingS(segIdx)
@@ -1557,24 +1628,20 @@ export class WorldStreamer {
       }
     }
 
-    // Extend distant catenary masts out to +2,400m ahead of the chunk window!
+    // Extend distant double-track catenary portal gantries out to +2,400m ahead of the chunk window!
     for (let ms = (maxChunk + 1) * CHUNK_LENGTH_M + 15; ms <= centerChunk * CHUNK_LENGTH_M + ADAPTIVE_RAIL_AHEAD_M - 15; ms += 30) {
       if (mastCount >= MAX_MASTS) break
       const smp = this.spline.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
-      pos.set(
-        smp.pos.x - smp.flatRight.x * 3.35,
-        smp.pos.y - 0.3,
-        smp.pos.z - smp.flatRight.z * 3.35
-      )
+      pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
       leftFlat.crossVectors(up, fwdFlat).normalize()
       basis.makeBasis(leftFlat, up, fwdFlat)
       const mastMat = basis.clone().setPosition(pos)
       this.mastMesh.setMatrixAt(mastCount++, mastMat)
       this.mastInstances.push({
-        position: pos.clone(),
+        position: pos.clone().addScaledVector(smp.flatRight, DOUBLE_TRACK_CENTER_LAT_M),
         baseMatrix: mastMat,
         hidden: false
       })
@@ -1707,31 +1774,72 @@ export class WorldStreamer {
       crossings.push(built.animated)
     }
 
-    // 7. Distance-to-Station Settlement Progression (outskirts 1400..3200m, approach 350..1400m)
-    //    + Regional Coastal Landmarks (Lighthouse, Boathouse)
+    // 7. Station-Tier-Adaptive Distance-to-Station Settlement Progression
+    //    - hub (Tier 3): dense urban core (0-1.5 km) -> mid-rise suburbs (1.5-4.5 km) -> countryside (> 4.5 km)
+    //    - regional (Tier 2): Nordic/regional town (0-1.1 km) -> town edge (1.1-2.2 km) -> wilderness (> 2.2 km)
+    //    - halt (Tier 1): sparse rustic cabins (0-0.6 km) -> open wilderness (> 0.6 km), ZERO city blocks!
     const settlement = sampleSettlementDensity(midSample.s)
     const localS = ((midSample.s % STATION_SPACING_M) + STATION_SPACING_M) % STATION_SPACING_M
     const landW = sampleLandformWeights(midSample.s, -45)
 
     if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
-      if (settlement.zone === 'approach' && Math.abs(chunkIndex) % 6 === 0) {
-        const platSide = getStationPlatformSideAtS(midSample.s)
-        const approachSide =
-          landW.coast > 0.32 || landW.riverForest > 0.32 ? 1 : chunkIndex % 8 === 0 ? -platSide : platSide
-        const lateral = approachSide * (settlement.scale === 'city' ? 32 : 28)
-        const cluster = buildSettlementApproachCluster(
-          settlement.scale,
-          settlement.nearestStation.stationStyle,
-          midSample,
-          lateral,
-          this.structureMats,
-          this.assets,
-          Math.abs(chunkIndex)
-        )
-        group.add(cluster)
-      } else if (settlement.zone === 'outskirts' && Math.abs(chunkIndex) % 8 === 0) {
-        const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
-        group.add(fh.group)
+      const tier = settlement.stationTier
+      if (settlement.zone === 'approach') {
+        const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
+        if (Math.abs(chunkIndex) % cadence === 0) {
+          const platSide = getStationPlatformSideAtS(midSample.s)
+          const avoidWater = landW.coast > 0.32 || landW.riverForest > 0.32
+          const primarySide = avoidWater ? 1 : chunkIndex % 2 === 0 ? -platSide : platSide
+          const lateral = primarySide * (tier === 'hub' ? 34 : tier === 'regional' ? 30 : 28)
+          const cluster = buildSettlementApproachCluster(
+            settlement.scale,
+            settlement.nearestStation.stationStyle,
+            midSample,
+            lateral,
+            this.structureMats,
+            this.assets,
+            Math.abs(chunkIndex),
+            tier
+          )
+          group.add(cluster)
+          // For Tier 3 metropolitan hubs inside dense city core (< 1.2 km), frame BOTH sides with urban avenues!
+          if (tier === 'hub' && !avoidWater && settlement.distanceToStationM < 1200 && Math.abs(chunkIndex) % 6 === 0) {
+            const oppCluster = buildSettlementApproachCluster(
+              settlement.scale,
+              settlement.nearestStation.stationStyle,
+              midSample,
+              -primarySide * 38,
+              this.structureMats,
+              this.assets,
+              Math.abs(chunkIndex) + 17,
+              tier
+            )
+            group.add(oppCluster)
+          }
+        }
+      } else if (settlement.zone === 'outskirts') {
+        if (tier === 'hub' && Math.abs(chunkIndex) % 5 === 0) {
+          const avoidWater = landW.coast > 0.32 || landW.riverForest > 0.32
+          const subSide = avoidWater ? 1 : chunkIndex % 2 === 0 ? 1 : -1
+          // Mid-rise suburban edge tapering from city blocks (1.5-2.6 km) to town homes (2.6-4.5 km)
+          const subScale = settlement.distanceToStationM < 2600 ? 'city' : 'town'
+          const subTier = settlement.distanceToStationM < 2600 ? 'regional' : 'regional'
+          const cluster = buildSettlementApproachCluster(
+            subScale,
+            settlement.nearestStation.stationStyle,
+            midSample,
+            subSide * 36,
+            this.structureMats,
+            this.assets,
+            Math.abs(chunkIndex),
+            subTier
+          )
+          group.add(cluster)
+        } else if (tier === 'regional' && Math.abs(chunkIndex) % 8 === 0) {
+          const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
+          group.add(fh.group)
+        }
+        // Tier 1 halt outskirts stay strictly natural wilderness (0 urban blocks!)
       }
     }
 
@@ -1887,7 +1995,7 @@ export class WorldStreamer {
       }
     }
 
-    // Punch crisp 3D tunnel portal openings across the center ±4m bore columns (`c = 12, 13`)
+    // Punch crisp 3D double-track tunnel portal openings across columns `[-4.0..0, 0..+4.0, +4.0..+7.5]` (`c = 12, 13, 14`)
     // right where the mountain hood transitions from roadbed to overhead massif behind `tunnel-portal.glb`!
     const indexAttr = geom.getIndex()
     if (indexAttr) {
@@ -1895,12 +2003,13 @@ export class WorldStreamer {
       const quadsPerRow = cols - 1
       const cCenterLeft = 12 // LATERAL_OFFSETS[11] = -4.0 -> LATERAL_OFFSETS[12] = 0
       const cCenterRight = 13 // LATERAL_OFFSETS[12] = 0 -> LATERAL_OFFSETS[13] = +4.0
+      const cTrack2Right = 14 // LATERAL_OFFSETS[13] = +4.0 -> LATERAL_OFFSETS[14] = +7.5
       for (let r = 0; r < rows - 1; r++) {
         const tfA = samples[r].tunnelFactor
         const tfB = samples[r + 1].tunnelFactor
         // Open strictly the portal transition row-pair framed by `tunnel-portal.glb` (zero sagging snow veil inside arch!)
         const openPortal = (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
-        for (const c of [cCenterLeft, cCenterRight]) {
+        for (const c of [cCenterLeft, cCenterRight, cTrack2Right]) {
           const iPtr = (r * quadsPerRow + c) * 6
           const i0 = r * cols + c
           if (openPortal) {
@@ -2045,15 +2154,10 @@ export class WorldStreamer {
   }
 
   private updatePooledBallastGeometry(samples: SplineSample[]): void {
-    const profile: [number, number, number, number][] = [
-      [-3.4, -0.58, -0.325, 0.946],
-      [-2.15, -0.15, -0.165, 0.986],
-      [2.15, -0.15, 0.165, 0.986],
-      [3.4, -0.58, 0.325, 0.946]
-    ]
+    // Widened double-track crushed-granite ballast bed dynamically hugging Track 1 (0) & Track 2 (+track2Lat)
     const geom = this.pooledBallastMesh.geometry
     const rows = samples.length
-    const cols = profile.length
+    const cols = 4
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
@@ -2070,19 +2174,53 @@ export class WorldStreamer {
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
       const relS = smp.s - sOriginUv
+      const px = smp.pos.x, py = smp.pos.y, pz = smp.pos.z
       const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
       const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
-      for (let c = 0; c < cols; c++) {
-        const [lat, dy, nr, nu] = profile[c]
-        positions[pIdx++] = smp.pos.x + rx * lat + ux * dy
-        positions[pIdx++] = smp.pos.y + ry * lat + uy * dy
-        positions[pIdx++] = smp.pos.z + rz * lat + uz * dy
-        normals[nIdx++] = rx * nr + ux * nu
-        normals[nIdx++] = ry * nr + uy * nu
-        normals[nIdx++] = rz * nr + uz * nu
-        uvs[uvIdx++] = lat * 0.42
-        uvs[uvIdx++] = relS * 0.42
-      }
+      const t2Lat = evaluateTrack2LateralOffset(smp.s)
+
+      // Zero-allocation unrolled 4-column double-track ballast cross-section
+      // col 0: (-3.45, -0.58)
+      positions[pIdx++] = px + rx * -3.45 + ux * -0.58
+      positions[pIdx++] = py + ry * -3.45 + uy * -0.58
+      positions[pIdx++] = pz + rz * -3.45 + uz * -0.58
+      normals[nIdx++] = rx * -0.325 + ux * 0.946
+      normals[nIdx++] = ry * -0.325 + uy * 0.946
+      normals[nIdx++] = rz * -0.325 + uz * 0.946
+      uvs[uvIdx++] = -3.45 * 0.42
+      uvs[uvIdx++] = relS * 0.42
+
+      // col 1: (-2.20, -0.15)
+      positions[pIdx++] = px + rx * -2.20 + ux * -0.15
+      positions[pIdx++] = py + ry * -2.20 + uy * -0.15
+      positions[pIdx++] = pz + rz * -2.20 + uz * -0.15
+      normals[nIdx++] = rx * -0.165 + ux * 0.986
+      normals[nIdx++] = ry * -0.165 + uy * 0.986
+      normals[nIdx++] = rz * -0.165 + uz * 0.986
+      uvs[uvIdx++] = -2.20 * 0.42
+      uvs[uvIdx++] = relS * 0.42
+
+      // col 2: (t2Lat + 2.20, -0.15)
+      const rCrown = t2Lat + 2.20
+      positions[pIdx++] = px + rx * rCrown + ux * -0.15
+      positions[pIdx++] = py + ry * rCrown + uy * -0.15
+      positions[pIdx++] = pz + rz * rCrown + uz * -0.15
+      normals[nIdx++] = rx * 0.165 + ux * 0.986
+      normals[nIdx++] = ry * 0.165 + uy * 0.986
+      normals[nIdx++] = rz * 0.165 + uz * 0.986
+      uvs[uvIdx++] = rCrown * 0.42
+      uvs[uvIdx++] = relS * 0.42
+
+      // col 3: (t2Lat + 3.45, -0.58)
+      const rToe = t2Lat + 3.45
+      positions[pIdx++] = px + rx * rToe + ux * -0.58
+      positions[pIdx++] = py + ry * rToe + uy * -0.58
+      positions[pIdx++] = pz + rz * rToe + uz * -0.58
+      normals[nIdx++] = rx * 0.325 + ux * 0.946
+      normals[nIdx++] = ry * 0.325 + uy * 0.946
+      normals[nIdx++] = rz * 0.325 + uz * 0.946
+      uvs[uvIdx++] = rToe * 0.42
+      uvs[uvIdx++] = relS * 0.42
     }
 
     // Per-row viaduct abutment feathering (zero chunk-boundary ballast gaps!)
@@ -2112,15 +2250,17 @@ export class WorldStreamer {
   }
 
   private allocatePooledRailsMesh(): THREE.Mesh {
+    // 4 continuous steel rails (Track 1 + parallel Track 2) packed into ONE single draw call!
+    const railCount = 4
     const rows = ADAPTIVE_RAIL_ROWS
     const cols = 4
-    const vertCount = 2 * rows * cols
+    const vertCount = railCount * rows * cols
     const positions = new Float32Array(vertCount * 3)
     const normals = new Float32Array(vertCount * 3)
     const uvs = new Float32Array(vertCount * 2)
-    const indices = new Uint16Array(2 * (rows - 1) * (cols - 1) * 6)
+    const indices = new Uint16Array(railCount * (rows - 1) * (cols - 1) * 6)
     let iPtr = 0
-    for (let railIdx = 0; railIdx < 2; railIdx++) {
+    for (let railIdx = 0; railIdx < railCount; railIdx++) {
       const baseVert = railIdx * rows * cols
       for (let r = 0; r < rows - 1; r++) {
         for (let c = 0; c < cols - 1; c++) {
@@ -2151,7 +2291,7 @@ export class WorldStreamer {
     indexAttr.setUsage(THREE.DynamicDrawUsage)
     geom.setIndex(indexAttr)
     const mesh = new THREE.Mesh(geom, this.railMat)
-    mesh.name = 'PooledTwinRails'
+    mesh.name = 'PooledDoubleTrackRails'
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.castShadow = false
@@ -2159,7 +2299,6 @@ export class WorldStreamer {
   }
 
   private updatePooledRailsGeometry(samples: SplineSample[]): void {
-    const railOffsets = [-HALF_GAUGE_M, HALF_GAUGE_M]
     const hw = 0.045
     const railProfile: [number, number, number, number][] = [
       [-hw, -0.16, -1.0, 0.0],
@@ -2181,13 +2320,15 @@ export class WorldStreamer {
     let pIdx = 0
     let nIdx = 0
     let uvIdx = 0
-    for (let railIdx = 0; railIdx < railOffsets.length; railIdx++) {
-      const rOff = railOffsets[railIdx]
+    for (let railIdx = 0; railIdx < 4; railIdx++) {
+      const isTrack2 = railIdx >= 2
+      const gaugeOff = railIdx % 2 === 0 ? -HALF_GAUGE_M : HALF_GAUGE_M
       for (let r = 0; r < rows; r++) {
         const smp = samples[r]
         const relS = smp.s - sOriginUv
         const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
         const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
+        const rOff = (isTrack2 ? evaluateTrack2LateralOffset(smp.s) : 0) + gaugeOff
         for (let c = 0; c < cols; c++) {
           const [dx, dy, nr, nu] = railProfile[c]
           const lat = rOff + dx
@@ -2208,7 +2349,8 @@ export class WorldStreamer {
   }
 
   private allocatePooledWireMesh(): THREE.LineSegments {
-    const maxSegs = ADAPTIVE_RAIL_ROWS - 1
+    // 4 continuous overhead wires: Track 1 & Track 2 contact wires (5.65m) + messenger catenary wires (6.40m) -> 1 draw call!
+    const maxSegs = (ADAPTIVE_RAIL_ROWS - 1) * 4
     const positions = new Float32Array(maxSegs * 2 * 3)
     const geom = new THREE.BufferGeometry()
     const posA = new THREE.BufferAttribute(positions, 3)
@@ -2231,12 +2373,34 @@ export class WorldStreamer {
       const b = samples[i + 1]
       const isSteelTruss = a.viaductFactor > 0.35 && a.bridgeVariant === 'steel-truss'
       if (a.tunnelFactor > 0.28 || b.tunnelFactor > 0.28 || isSteelTruss) continue
-      arr[ptr++] = a.pos.x
-      arr[ptr++] = a.pos.y + 5.65
-      arr[ptr++] = a.pos.z
-      arr[ptr++] = b.pos.x
-      arr[ptr++] = b.pos.y + 5.65
-      arr[ptr++] = b.pos.z
+      const t2A = evaluateTrack2LateralOffset(a.s)
+      const t2B = evaluateTrack2LateralOffset(b.s)
+      const tracks: [number, number][] = [
+        [0, 0],
+        [t2A, t2B]
+      ]
+      for (let ti = 0; ti < 2; ti++) {
+        const latA = tracks[ti][0]
+        const latB = tracks[ti][1]
+        const ax = a.pos.x + a.flatRight.x * latA
+        const az = a.pos.z + a.flatRight.z * latA
+        const bx = b.pos.x + b.flatRight.x * latB
+        const bz = b.pos.z + b.flatRight.z * latB
+        // Contact wire at +5.65 m
+        arr[ptr++] = ax
+        arr[ptr++] = a.pos.y + 5.65
+        arr[ptr++] = az
+        arr[ptr++] = bx
+        arr[ptr++] = b.pos.y + 5.65
+        arr[ptr++] = bz
+        // Upper messenger wire at +6.38 m
+        arr[ptr++] = ax
+        arr[ptr++] = a.pos.y + 6.38
+        arr[ptr++] = az
+        arr[ptr++] = bx
+        arr[ptr++] = b.pos.y + 6.38
+        arr[ptr++] = bz
+      }
     }
     posAttr.needsUpdate = true
     const vertCount = ptr / 3
@@ -2248,19 +2412,21 @@ export class WorldStreamer {
     const g = new THREE.Group()
     g.name = 'StoneArchViaduct'
 
+    // Symmetric double-track stone-arch viaduct deck centered on DOUBLE_TRACK_CENTER_LAT_M (+2.10 m, width 10.5 m)
+    const cLat = DOUBLE_TRACK_CENTER_LAT_M
     const deckProfile: [number, number][] = [
-      [-2.85, -1.65],
-      [-2.85, 0.68],
-      [-2.98, 0.78],
-      [-2.35, 0.78],
-      [-2.42, 0.68],
-      [-2.42, -0.16],
-      [2.42, -0.16],
-      [2.42, 0.68],
-      [2.35, 0.78],
-      [2.98, 0.78],
-      [2.85, 0.68],
-      [2.85, -1.65]
+      [cLat - 5.25, -1.65],
+      [cLat - 5.25, 0.68],
+      [cLat - 5.38, 0.78],
+      [cLat - 4.72, 0.78],
+      [cLat - 4.80, 0.68],
+      [cLat - 4.80, -0.16],
+      [cLat + 4.80, -0.16],
+      [cLat + 4.80, 0.68],
+      [cLat + 4.72, 0.78],
+      [cLat + 5.38, 0.78],
+      [cLat + 5.25, 0.68],
+      [cLat + 5.25, -1.65]
     ]
     const rows = samples.length
     const cols = deckProfile.length
@@ -2301,10 +2467,10 @@ export class WorldStreamer {
 
     const spanCount = 4
     const stepIdx = Math.floor((rows - 1) / spanCount)
-    const pierGeom = new THREE.BoxGeometry(5.6, 28, 2.7)
-    const pierCapGeom = new THREE.BoxGeometry(6.1, 0.72, 3.2)
-    const pierCollarGeom = new THREE.BoxGeometry(6.4, 2.6, 3.5)
-    const pierFoamGeom = new THREE.PlaneGeometry(8.8, 5.8)
+    const pierGeom = new THREE.BoxGeometry(10.2, 28, 2.8)
+    const pierCapGeom = new THREE.BoxGeometry(10.8, 0.72, 3.3)
+    const pierCollarGeom = new THREE.BoxGeometry(11.2, 2.6, 3.6)
+    const pierFoamGeom = new THREE.PlaneGeometry(13.6, 6.2)
     pierFoamGeom.rotateX(-Math.PI * 0.5)
 
     const archSpanHalf = 6.4
@@ -2319,11 +2485,11 @@ export class WorldStreamer {
     spandrelShape.lineTo(-archSpanHalf, -archWallH)
     spandrelShape.closePath()
     const archWallGeom = new THREE.ExtrudeGeometry(spandrelShape, {
-      depth: 5.2,
+      depth: 9.8,
       bevelEnabled: false,
       curveSegments: 16
     })
-    archWallGeom.translate(0, 0, -2.6)
+    archWallGeom.translate(0, 0, -4.9)
     archWallGeom.rotateY(Math.PI / 2)
 
     const mat4 = new THREE.Matrix4()
@@ -2334,34 +2500,38 @@ export class WorldStreamer {
     for (let i = 0; i < spanCount; i++) {
       const smp = samples[i * stepIdx]
       const smpMid = samples[Math.min(rows - 1, i * stepIdx + Math.floor(stepIdx / 2))]
+      const cx = smp.pos.x + smp.flatRight.x * cLat
+      const cz = smp.pos.z + smp.flatRight.z * cLat
+      const cmx = smpMid.pos.x + smpMid.flatRight.x * cLat
+      const cmz = smpMid.pos.z + smpMid.flatRight.z * cLat
 
       const pier = new THREE.Mesh(pierGeom, this.viaductStoneMat)
       tmpFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
       tmpLeft.crossVectors(up, tmpFwd).normalize()
       mat4.makeBasis(tmpLeft, up, tmpFwd)
       pier.quaternion.setFromRotationMatrix(mat4)
-      pier.position.set(smp.pos.x, smp.pos.y - 15.2, smp.pos.z)
+      pier.position.set(cx, smp.pos.y - 15.2, cz)
       pier.castShadow = true
       pier.receiveShadow = true
       g.add(pier)
 
       const pierCap = new THREE.Mesh(pierCapGeom, this.viaductStoneMat)
       pierCap.quaternion.copy(pier.quaternion)
-      pierCap.position.set(smp.pos.x, smp.pos.y - 8.4, smp.pos.z)
+      pierCap.position.set(cx, smp.pos.y - 8.4, cz)
       g.add(pierCap)
 
       // Cutwater masonry plinth & subtle foam collar right at waterline (y = 0) when bridging river/fjord water!
       if (smp.pos.y > 1.5 && (smp.fjordWeight > 0.1 || smp.landformWeights.coast + smp.landformWeights.riverForest + smp.landformWeights.marsh > 0.12)) {
         const collar = new THREE.Mesh(pierCollarGeom, this.viaductStoneMat)
         collar.quaternion.copy(pier.quaternion)
-        collar.position.set(smp.pos.x, 0.18, smp.pos.z)
+        collar.position.set(cx, 0.18, cz)
         collar.receiveShadow = true
         g.add(collar)
 
         if (smp.frozenLake < 0.5) {
           const foam = new THREE.Mesh(pierFoamGeom, this.structureMats.pierFoamMat)
           foam.quaternion.copy(pier.quaternion)
-          foam.position.set(smp.pos.x, 0.08, smp.pos.z)
+          foam.position.set(cx, 0.08, cz)
           g.add(foam)
         }
       }
@@ -2371,7 +2541,7 @@ export class WorldStreamer {
       tmpLeft.crossVectors(up, tmpFwd).normalize()
       mat4.makeBasis(tmpLeft, up, tmpFwd)
       spandrel.quaternion.setFromRotationMatrix(mat4)
-      spandrel.position.set(smpMid.pos.x, smpMid.pos.y - 1.4, smpMid.pos.z)
+      spandrel.position.set(cmx, smpMid.pos.y - 1.4, cmz)
       spandrel.castShadow = true
       spandrel.receiveShadow = true
       g.add(spandrel)

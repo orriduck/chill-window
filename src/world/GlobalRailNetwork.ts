@@ -7,6 +7,15 @@ export const GLOBAL_LOOP_LENGTH_M = GLOBAL_STATION_SPACING_M * GLOBAL_STATION_CO
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
 
+/** Authentic European main-line double-track spacing (`双线轨`, 4.20 m track centers). */
+export const DOUBLE_TRACK_SPACING_M = 4.2
+/** Midpoint lateral offset (+flatRight) of the open double-track mainline between Track 1 (0) and Track 2 (+4.20 m). */
+export const DOUBLE_TRACK_CENTER_LAT_M = DOUBLE_TRACK_SPACING_M * 0.5
+/** Lateral offset (+flatRight) of Track 2 when fanning around an even-station 5.4 m island platform (`1.68 + 5.4 + 1.68 = 8.76 m`). */
+export const ISLAND_PLATFORM_TRACK2_LAT_M = 8.76
+
+export type StationTier = 'halt' | 'regional' | 'hub'
+
 /**
  * Deterministic alternating station platform side across the 12-station global loop:
  * - `+1` (+X left side, matching Car 02 Lounge default Window Armchair on Station 1 Zurich boot!)
@@ -64,6 +73,7 @@ export interface GlobalStationSpec {
   lonDeg: number
   timezoneOffsetHours: number
   elevationDisplayM: number
+  stationTier: StationTier
   settlementScale: SettlementScale
   stationStyle: StationStyle
   houseColorHex: string
@@ -96,8 +106,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 9.5,
     timezoneOffsetHours: 1,
     elevationDisplayM: 1140,
-    settlementScale: 'town',
-    stationStyle: 'nordic-timber',
+    stationTier: 'hub',
+    settlementScale: 'city',
+    stationStyle: 'european-grand',
     houseColorHex: '#843428',
     hasPier: false,
     specialLinkLabel: null,
@@ -145,8 +156,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 5.3,
     timezoneOffsetHours: 1,
     elevationDisplayM: 8,
+    stationTier: 'regional',
     settlementScale: 'town',
-    stationStyle: 'nordic-timber',
+    stationStyle: 'european-grand',
     houseColorHex: '#334d5e',
     hasPier: true,
     specialLinkLabel: null,
@@ -194,6 +206,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: -3.2,
     timezoneOffsetHours: 0,
     elevationDisplayM: 64,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'european-grand',
     houseColorHex: '#4f5a63',
@@ -243,6 +256,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: -74.0,
     timezoneOffsetHours: -5,
     elevationDisplayM: 18,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'metropolitan-artdeco',
     houseColorHex: '#7e4a38',
@@ -292,7 +306,8 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: -115.6,
     timezoneOffsetHours: -7,
     elevationDisplayM: 1383,
-    settlementScale: 'town',
+    stationTier: 'halt',
+    settlementScale: 'village',
     stationStyle: 'nordic-timber',
     houseColorHex: '#6c4230',
     hasPier: false,
@@ -341,6 +356,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: -168.5,
     timezoneOffsetHours: -11,
     elevationDisplayM: 48,
+    stationTier: 'regional',
     settlementScale: 'arctic-hub',
     stationStyle: 'arctic-modern',
     houseColorHex: '#2b3e50',
@@ -389,6 +405,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 158.0,
     timezoneOffsetHours: 11,
     elevationDisplayM: 210,
+    stationTier: 'halt',
     settlementScale: 'village',
     stationStyle: 'nordic-timber',
     houseColorHex: '#5e4532',
@@ -438,6 +455,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 141.3,
     timezoneOffsetHours: 9,
     elevationDisplayM: 28,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'east-asian-modern',
     houseColorHex: '#7d3a30',
@@ -487,6 +505,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 103.8,
     timezoneOffsetHours: 8,
     elevationDisplayM: 1518,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'east-asian-modern',
     houseColorHex: '#9d683b',
@@ -536,6 +555,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 67.0,
     timezoneOffsetHours: 5,
     elevationDisplayM: 705,
+    stationTier: 'regional',
     settlementScale: 'town',
     stationStyle: 'european-grand',
     houseColorHex: '#b37a3c',
@@ -585,6 +605,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 29.0,
     timezoneOffsetHours: 3,
     elevationDisplayM: 32,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'european-grand',
     houseColorHex: '#94483a',
@@ -634,6 +655,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     lonDeg: 16.4,
     timezoneOffsetHours: 1,
     elevationDisplayM: 171,
+    stationTier: 'hub',
     settlementScale: 'city',
     stationStyle: 'european-grand',
     houseColorHex: '#8d5b3e',
@@ -692,6 +714,7 @@ export interface GlobalLocationSample {
   corridorClimate: CorridorClimateSpec
   isMegaBridge: boolean
   isTunnelZone: boolean
+  stationTier: StationTier
   settlementScale: SettlementScale
 }
 
@@ -830,6 +853,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
     corridorClimate: effectiveClimate,
     isMegaBridge,
     isTunnelZone,
+    stationTier: nearestStation.stationTier,
     settlementScale: nearestStation.settlementScale
   }
 }
