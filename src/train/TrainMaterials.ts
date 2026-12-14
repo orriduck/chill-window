@@ -301,6 +301,7 @@ export class TrainMaterialPalette {
   public readonly frostedGlass: THREE.MeshStandardNodeMaterial
   public readonly nightjetCollarGrey: THREE.MeshStandardNodeMaterial
   public readonly nightjetWaterBlue: THREE.MeshStandardNodeMaterial
+  public readonly nightjetAlcoveLed: THREE.MeshStandardNodeMaterial
   public readonly cabConsoleGlow: THREE.MeshStandardNodeMaterial
   public readonly matteSlate: THREE.MeshStandardNodeMaterial
   public readonly pastryGolden: THREE.MeshStandardNodeMaterial
@@ -695,6 +696,14 @@ export class TrainMaterialPalette {
       depthWrite: false
     })
     this.nightjetWaterBlue.userData.alwaysTransparent = true
+    this.nightjetAlcoveLed = new THREE.MeshStandardNodeMaterial({
+      color: '#dce8ff',
+      roughness: 0.20,
+      metalness: 0.0
+    })
+    this.nightjetAlcoveLed.emissiveNode = color('#8eb4ff').mul(
+      this.shared.uInteriorGlow.mul(mix(float(2.4), float(1.15), this.shared.uDaylight))
+    )
     this.cabConsoleGlow = new THREE.MeshStandardNodeMaterial({
       color: '#88d2f4',
       roughness: 0.18,
@@ -1076,6 +1085,9 @@ export class TrainMaterialPalette {
       } else if (key === 'nightjet_water_blue') {
         obj.material = this.nightjetWaterBlue
         obj.castShadow = false
+      } else if (key === 'nightjet_alcove_led') {
+        obj.material = this.nightjetAlcoveLed
+        obj.castShadow = false
       } else if (key === 'cab_console_glow') {
         obj.material = this.cabConsoleGlow
         obj.castShadow = false
@@ -1253,6 +1265,10 @@ export class TrainMaterialPalette {
         const cutCoveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
         cutMat.emissiveNode = this.uCoveGlow.mul(
           this.shared.uInteriorGlow.mul(cutCoveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
+        )
+      } else if (key === 'nightjet_alcove_led') {
+        cutMat.emissiveNode = color('#8eb4ff').mul(
+          this.shared.uInteriorGlow.mul(mix(float(2.4), float(1.15), this.shared.uDaylight))
         )
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))

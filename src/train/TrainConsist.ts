@@ -483,6 +483,10 @@ export class TrainConsist {
     }
     // Only mount detailed hero shell for animated sliding plug doors in close-up `platform` view (keeps distant `exterior` draw calls lean!)
     const mountHeroForOpenDoors = this.doorOpenProgress > 0.01 && opts.cameraMode === 'platform'
+    // When Car 04 (`sleeper`) is explicitly selected in `exterior` view, mount its dedicated `coach-sleeper.glb` hero shell
+    // so the authentic two-tier stacked Mini Cabin windows & lower-level Abteil windows render on the `-X` flank with ZERO impact on Platform/Car 02 views!
+    const mountHeroForSleeperExterior =
+      opts.cameraMode === 'exterior' && activeCarIndex === SELECTABLE_CAR_INDICES.sleeper
 
     const useFrustum = Boolean(opts.camera)
     if (opts.camera) {
@@ -532,7 +536,7 @@ export class TrainConsist {
     let farInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
-      if ((isInteriorView || mountHeroForOpenDoors) && i === activeCarIndex) continue
+      if ((isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && i === activeCarIndex) continue
       totalInstancedLogical++
       // When Car 07's bold red Restaurant exterior proxy is mounted in exterior view, skip duplicating a white coach there!
       if (showBistroRedExterior && i === bistroIdx) continue
@@ -722,10 +726,11 @@ export class TrainConsist {
 
       const isSelected = car === activeCar
 
-      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`
-      // OR when their platform-side sliding plug doors are animated open in close-up `platform` view!
+      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`,
+      // when their platform-side sliding plug doors are animated open in close-up `platform` view,
+      // OR when Car 04 (`sleeper`) is selected in `exterior` view to showcase `coach-sleeper.glb`'s double-row windows!
       const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
-      car.root.visible = (isInteriorView || mountHeroForOpenDoors) && isSelected
+      car.root.visible = (isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && isSelected
 
       // In platform close-up view, wheels on the platform-adjacent car sit occluded behind the 0.96m concrete platform wall;
       // skipping them saves ~12 draw calls with zero visual impact!
@@ -750,7 +755,7 @@ export class TrainConsist {
         door.vestibuleGlow.visible = dp > 0.04
       }
 
-      const showDetailedInterior = isInteriorView && isSelected
+      const showDetailedInterior = (isInteriorView || mountHeroForSleeperExterior) && isSelected
       const showCurtains = showDetailedInterior
       if (car.interiorGroup) {
         car.interiorGroup.visible = showDetailedInterior

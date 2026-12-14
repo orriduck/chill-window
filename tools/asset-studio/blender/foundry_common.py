@@ -179,6 +179,7 @@ def get_foundry_materials():
         'nordic_charcoal_wool': make_pbr_material('nordic_charcoal_wool', '#3b444e', roughness=0.92, metallic=0.0),
         'nightjet_collar_grey': make_pbr_material('nightjet_collar_grey', '#7c848d', roughness=0.46, metallic=0.06),
         'nightjet_water_blue': make_pbr_material('nightjet_water_blue', '#52aedc', roughness=0.14, metallic=0.02, alpha=0.72),
+        'nightjet_alcove_led': make_pbr_material('nightjet_alcove_led', '#dce8ff', roughness=0.20, metallic=0.0, emissive_hex='#8cb4ff', emission_strength=2.4),
         'laptop_screen': make_pbr_material('laptop_screen', '#1e2c3a', roughness=0.14, metallic=0.06, emissive_hex='#6c96be', emission_strength=0.72),
         'graphite_pencil': make_pbr_material('graphite_pencil', '#242930', roughness=0.36, metallic=0.45),
     }
@@ -918,9 +919,23 @@ def add_wall_with_openings(
     Build a manifold solid wall in local XY plane (thickness along Z) with clean rectangular cutouts
     (no boolean artifacts!). Each hole is (cx, cy, w, h).
     """
-    hw, hh = width * 0.5, height * 0.5
-    xs = sorted(set([-hw, hw] + [v for (cx, cy, w, h) in holes for v in (cx - w * 0.5, cx + w * 0.5)]))
-    ys = sorted(set([-hh, hh] + [v for (cx, cy, w, h) in holes for v in (cy - h * 0.5, cy + h * 0.5)]))
+    hw, hh, ht = width * 0.5, height * 0.5, thickness * 0.5
+    raw_xs = sorted(
+        [-hw, hw]
+        + [max(-hw, min(hw, v)) for (cx, cy, w, h) in holes for v in (cx - w * 0.5, cx + w * 0.5)]
+    )
+    raw_ys = sorted(
+        [-hh, hh]
+        + [max(-hh, min(hh, v)) for (cx, cy, w, h) in holes for v in (cy - h * 0.5, cy + h * 0.5)]
+    )
+    xs = [raw_xs[0]]
+    for v in raw_xs[1:]:
+        if v - xs[-1] > 1e-4:
+            xs.append(v)
+    ys = [raw_ys[0]]
+    for v in raw_ys[1:]:
+        if v - ys[-1] > 1e-4:
+            ys.append(v)
 
     def is_hole(mx, my):
         for (cx, cy, w, h) in holes:
@@ -928,25 +943,50 @@ def add_wall_with_openings(
                 return True
         return False
 
-    bm = bmesh.new()
-    for ix in range(len(xs) - 1):
-        x0, x1 = xs[ix], xs[ix + 1]
-        if x1 - x0 < 1e-4:
-            continue
-        for iy in range(len(ys) - 1):
-            y0, y1 = ys[iy], ys[iy + 1]
-            if y1 - y0 < 1e-4:
-                continue
-            if is_hole((x0 + x1) * 0.5, (y0 + y1) * 0.5):
-                continue
-            ret = bmesh.ops.create_cube(bm, size=1.0)
-            m = Matrix.Translation(((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0.0)) @ Matrix.Diagonal((x1 - x0, y1 - y0, thickness, 1.0))
-            bmesh.ops.transform(bm, matrix=m, verts=ret['verts'])
+    nx = len(xs) - 1
+    ny = len(ys) - 1
+    solid = [
+        [not is_hole((xs[ix] + xs[ix + 1]) * 0.5, (ys[iy] + ys[iy + 1]) * 0.5) for iy in range(ny)]
+        for ix in range(nx)
+    ]
 
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    internal = [f for f in bm.faces if all(len(e.link_faces) >= 3 for e in f.edges)]
-    if internal:
-        bmesh.ops.delete(bm, geom=internal, context='FACES_ONLY')
+    bm = bmesh.new()
+    vcache = {}
+
+    def get_v(x, y, z):
+        key = (round(x, 5), round(y, 5), round(z, 5))
+        v = vcache.get(key)
+        if v is None:
+            v = bm.verts.new((x, y, z))
+            vcache[key] = v
+        return v
+
+    def add_quad(p0, p1, p2, p3):
+        try:
+            bm.faces.new((get_v(*p0), get_v(*p1), get_v(*p2), get_v(*p3)))
+        except ValueError:
+            pass
+
+    for ix in range(nx):
+        x0, x1 = xs[ix], xs[ix + 1]
+        for iy in range(ny):
+            if not solid[ix][iy]:
+                continue
+            y0, y1 = ys[iy], ys[iy + 1]
+            # Front (+Z) & Back (-Z) exterior faces
+            add_quad((x0, y0, ht), (x1, y0, ht), (x1, y1, ht), (x0, y1, ht))
+            add_quad((x1, y0, -ht), (x0, y0, -ht), (x0, y1, -ht), (x1, y1, -ht))
+            # Left (-X), Right (+X), Bottom (-Y), Top (+Y) boundary faces only where neighbor is empty/hole
+            if ix == 0 or not solid[ix - 1][iy]:
+                add_quad((x0, y0, -ht), (x0, y0, ht), (x0, y1, ht), (x0, y1, -ht))
+            if ix == nx - 1 or not solid[ix + 1][iy]:
+                add_quad((x1, y0, ht), (x1, y0, -ht), (x1, y1, -ht), (x1, y1, ht))
+            if iy == 0 or not solid[ix][iy - 1]:
+                add_quad((x0, y0, -ht), (x1, y0, -ht), (x1, y0, ht), (x0, y0, ht))
+            if iy == ny - 1 or not solid[ix][iy + 1]:
+                add_quad((x0, y1, ht), (x1, y1, ht), (x1, y1, -ht), (x0, y1, -ht))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
     bmesh.ops.transform(bm, matrix=_gltf_xform(pos, rot, (1, 1, 1)), verts=bm.verts)
     return finalize_bmesh(

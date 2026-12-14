@@ -545,6 +545,7 @@ export function consolidateUntexturedStaticMeshes(
 export type ModelKey =
   | 'locomotive'
   | 'coach-lounge'
+  | 'coach-sleeper'
   | 'coach-cafe'
   | 'armchair'
   | 'lounge-table'
@@ -608,9 +609,10 @@ export interface AssetManifestEntry {
 }
 
 export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
-  // Wave 1: Authentic Double-Ended SBB Giruno Train Shells
+  // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   locomotive: { url: '/models/train/locomotive.glb', wave: 1, category: 'train' },
   'coach-lounge': { url: '/models/train/coach-lounge.glb', wave: 1, category: 'train' },
+  'coach-sleeper': { url: '/models/train/coach-sleeper.glb', wave: 1, category: 'train' },
   'coach-cafe': { url: '/models/train/coach-cafe.glb', wave: 1, category: 'train' },
 
   // Wave 1: Authentic SBB Giruno & Nightjet Cabin Furniture, Sleeper Berth & Fittings
