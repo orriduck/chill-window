@@ -16,10 +16,10 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 export const WATER_LEVEL_Y = 0.0
 export const RING0_MAX_LATERAL_M = 220.0
 export const RING0_ROW_STEP_S_M = 6.0
-export const RING1_GRID_STEP_M = 24.0
-export const RING1_HALF_EXTENT_M = 1200.0
-export const RING2_GRID_STEP_M = 76.0
-export const RING2_HALF_EXTENT_M = 3800.0
+export const RING1_GRID_STEP_M = 32.0
+export const RING1_HALF_EXTENT_M = 1600.0
+export const RING2_GRID_STEP_M = 104.0
+export const RING2_HALF_EXTENT_M = 5200.0
 
 export const CORRIDOR_BLEND_INNER_M = 148.0
 export const CORRIDOR_BLEND_OUTER_M = 212.0
@@ -215,9 +215,10 @@ interface SplineCacheState {
   autumnArr: Float32Array
 }
 
-const CACHE_HALF_SPAN_S = 4600
 const CACHE_STEP_S = 24
-const CACHE_REBUILD_DRIFT_S = 650
+// Exact multiple of CACHE_STEP_S (267 * 24 = 6408) anchored to global s=0 modulo grid -> zero knot drift across rebuilds!
+const CACHE_HALF_SPAN_S = 6408
+const CACHE_REBUILD_DRIFT_S = 648
 
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
@@ -231,8 +232,8 @@ export class UnifiedWorldSurface {
   private cache: SplineCacheState | null = null
 
   // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
-  public ring0MinS = -360
-  public ring0MaxS = 660
+  public ring0MinS = -720
+  public ring0MaxS = 1440
   public ring1CenterWX = 0
   public ring1CenterWZ = 0
   public ring2CenterWX = 0
@@ -269,7 +270,8 @@ export class UnifiedWorldSurface {
     if (this.cache && Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S) {
       return
     }
-    const centerS = Math.round(focusS / CACHE_STEP_S) * CACHE_STEP_S
+    // Strictly snapped to fixed global 24m modulo grid (s = 0 origin) so spline projection never drifts across rebuilds!
+    const centerS = Math.floor(focusS / CACHE_STEP_S) * CACHE_STEP_S
     const minS = centerS - CACHE_HALF_SPAN_S
     const maxS = centerS + CACHE_HALF_SPAN_S
     const count = Math.floor((maxS - minS) / CACHE_STEP_S) + 1
@@ -368,10 +370,10 @@ export class UnifiedWorldSurface {
     const wxArr = c.wxArr
     const wzArr = c.wzArr
 
-    // Stage 1: Coarse scan (stride 8) across full cached span
+    // Stage 1: Coarse scan (stride 16) across full cached span
     let bestIdx = 0
     let bestDistSq = Number.POSITIVE_INFINITY
-    const stride = 8
+    const stride = 16
     for (let i = 0; i < n; i += stride) {
       const dx = wx - wxArr[i]
       const dz = wz - wzArr[i]
@@ -393,9 +395,20 @@ export class UnifiedWorldSurface {
       }
     }
 
-    // Stage 2: Fine scan around coarse minimum
-    const lo = Math.max(0, bestIdx - stride)
-    const hi = Math.min(n - 1, bestIdx + stride)
+    // Stage 2: Medium refine (stride 4) then fine scan around coarse minimum
+    const medLo = Math.max(0, bestIdx - stride)
+    const medHi = Math.min(n - 1, bestIdx + stride)
+    for (let i = medLo; i <= medHi; i += 4) {
+      const dx = wx - wxArr[i]
+      const dz = wz - wzArr[i]
+      const d2 = dx * dx + dz * dz
+      if (d2 < bestDistSq) {
+        bestDistSq = d2
+        bestIdx = i
+      }
+    }
+    const lo = Math.max(0, bestIdx - 4)
+    const hi = Math.min(n - 1, bestIdx + 4)
     for (let i = lo; i <= hi; i++) {
       const dx = wx - wxArr[i]
       const dz = wz - wzArr[i]

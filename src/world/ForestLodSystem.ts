@@ -31,6 +31,7 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
+import { getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
@@ -1001,10 +1002,11 @@ export class ForestLodSystem {
       const snowShedFactor = kShed[k0] + (kShed[k0 + 1] - kShed[k0]) * kt
       const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
 
+      const platLat = lateral * -getStationPlatformSideAtS(s)
       if (viaductFactor > 0.2 && Math.abs(lateral) < 34) continue
       if (tunnelFactor > 0.12 && Math.abs(lateral) < 22) continue
       if (snowShedFactor > 0.12 && Math.abs(lateral) < 18) continue
-      if (stationFactor > 0.12 && lateral > -18 && lateral < 82) continue
+      if (stationFactor > 0.12 && platLat > -18 && platLat < 84) continue
       if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
 
       const lw = sampleLandformWeights(s, Math.max(-220, Math.min(220, lateral)))
@@ -1032,28 +1034,24 @@ export class ForestLodSystem {
       const projLat = surface.lateralM
       const absProjLat = Math.abs(projLat)
 
-      // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops!)
+      // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops & alternating platform sides!)
+      const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 34) continue
-      if (surface.stationFactor > 0.12 && projLat > -18 && projLat < 82) continue
+      if (surface.stationFactor > 0.12 && projPlatLat > -18 && projPlatLat < 84) continue
 
-      // Anchor against the minimum of ALL rings that can ever render under `(wx, wz)` across the train's travel!
-      // Guarantees 100% mathematically ZERO floating trees without ever rebuilding cached slices!
+      // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
+      // Guarantees 100% mathematically ZERO floating trees across ALL 3 rings & all 420 km!
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
-      let anchorY = tri1.y
-      let effectiveSlope = tri1.slope
-      let isRing2Band = false
+      const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
+      let anchorY = Math.min(tri1.y, tri2.y)
+      let effectiveSlope = Math.max(tri1.slope, tri2.slope)
+      const isRing2Band = absProjLat >= 220.0
 
       if (absProjLat <= 220.0) {
         const tri0 = this.surface.sampleRing0TriangleHeight(surface.nearestS, projLat)
         anchorY = Math.min(anchorY, tri0.y)
         effectiveSlope = Math.max(effectiveSlope, tri0.slope)
-      }
-      if (absProjLat >= 220.0) {
-        const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
-        anchorY = Math.min(anchorY, tri2.y)
-        effectiveSlope = Math.max(effectiveSlope, tri2.slope)
-        isRing2Band = true
       }
 
       const hasWaterNearby = lw.coast + lw.riverForest + lw.marsh > 0.16

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import {
   MAX_CURVATURE,
+  MAX_TRACK_GRADE,
+  MIN_CURVE_RADIUS_M,
   WorldSpline,
   computeBridgeVariant,
   computeIsMegaBridge,
@@ -9,8 +11,15 @@ import {
   computeStationFactor,
   computeTunnelFactor,
   evaluateCurvature,
+  evaluateElevation,
   getSegmentLevelCrossingS
 } from '../world/WorldSpline'
+import {
+  ADAPTIVE_RAIL_AHEAD_M,
+  ADAPTIVE_RAIL_BACK_M,
+  ADAPTIVE_RAIL_TOTAL_SPAN_M,
+  buildAdaptiveRailOffsets
+} from '../world/WorldStreamer'
 import {
   BIOME_REGISTRY,
   STATION_SPACING_M,
@@ -19,19 +28,48 @@ import {
 } from '../world/BiomeRegistry'
 import { GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 
-describe('WorldSpline continuous 3D curved railway & floating origin', () => {
-  it('enforces minimum curve radius R >= 260m and straight station corridors', () => {
-    for (let s = 0; s <= 9500; s += 25) {
-      const k = evaluateCurvature(s)
-      expect(Math.abs(k)).toBeLessThanOrEqual(MAX_CURVATURE + 1e-9)
+describe('WorldSpline continuous C2 3D curved railway & floating origin', () => {
+  it('enforces minimum curve radius R >= 480m, gentle grades <= 1.8%, C2 smoothness, and 3.39 km adaptive rail span', () => {
+    expect(MIN_CURVE_RADIUS_M).toBeGreaterThanOrEqual(480)
+    expect(ADAPTIVE_RAIL_BACK_M).toBeGreaterThanOrEqual(950)
+    expect(ADAPTIVE_RAIL_AHEAD_M).toBeGreaterThanOrEqual(2400)
+    expect(ADAPTIVE_RAIL_TOTAL_SPAN_M).toBeGreaterThanOrEqual(3350)
+
+    const offsets = buildAdaptiveRailOffsets()
+    expect(offsets[0]).toBe(-ADAPTIVE_RAIL_BACK_M)
+    expect(offsets[offsets.length - 1]).toBe(ADAPTIVE_RAIL_AHEAD_M)
+    // Verify 2.0m fine longitudinal step throughout [-320..+420] around the 301m train!
+    for (let i = 1; i < offsets.length; i++) {
+      const mid = (offsets[i - 1] + offsets[i]) * 0.5
+      const step = offsets[i] - offsets[i - 1]
+      if (mid > -320 && mid < 420) {
+        expect(step).toBeCloseTo(2.0, 5)
+      }
     }
 
-    // Station stops at 3000m and 6000m must be strictly straight (kappa == 0)
+    // Check C2 smoothness & grade <= 1.8% across a full 70 km span including viaducts, tunnels & station approaches
+    const ds = 10
+    let prevK = evaluateCurvature(0)
+    let prevY = evaluateElevation(0)
+    for (let s = ds; s <= 70000; s += ds) {
+      const k = evaluateCurvature(s)
+      const y = evaluateElevation(s)
+      expect(Math.abs(k)).toBeLessThanOrEqual(MAX_CURVATURE + 1e-9)
+      // Smooth curvature rate |dk/ds| (no abrupt kinks!)
+      expect(Math.abs(k - prevK) / ds).toBeLessThan(0.00008)
+      // Gentle mainline vertical grade |dy/ds| <= 1.8%
+      const grade = Math.abs(y - prevY) / ds
+      expect(grade).toBeLessThanOrEqual(MAX_TRACK_GRADE + 0.001)
+      prevK = k
+      prevY = y
+    }
+
+    // Station stops at 35,000m and 70,000m must be strictly straight (kappa == 0) across the entire 310m platform!
     for (const stopS of [STATION_SPACING_M, STATION_SPACING_M * 2]) {
       expect(computeStationFactor(stopS)).toBeCloseTo(1.0, 5)
       expect(Math.abs(evaluateCurvature(stopS))).toBeLessThan(1e-7)
-      expect(Math.abs(evaluateCurvature(stopS - 60))).toBeLessThan(1e-7)
-      expect(Math.abs(evaluateCurvature(stopS + 60))).toBeLessThan(1e-7)
+      expect(Math.abs(evaluateCurvature(stopS - 275))).toBeLessThan(1e-7)
+      expect(Math.abs(evaluateCurvature(stopS + 35))).toBeLessThan(1e-7)
     }
   })
 
@@ -39,7 +77,7 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
     const spline = new WorldSpline()
     const mat = new THREE.Matrix4()
 
-    for (const s of [0, 350, 1100, 2100, 3000, 4200, 6000]) {
+    for (const s of [0, 3500, 11400, 21000, STATION_SPACING_M, STATION_SPACING_M + 12000, STATION_SPACING_M * 2]) {
       const smp = spline.sampleLocal(s)
       expect(smp.tangent.length()).toBeCloseTo(1.0, 4)
       expect(smp.left.length()).toBeCloseTo(1.0, 4)
@@ -55,7 +93,7 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
 
       // Bank angle stays realistic (<= 4.5 deg) and zero at stations
       expect(Math.abs(smp.bankRad)).toBeLessThanOrEqual(THREE.MathUtils.degToRad(4.5) + 1e-5)
-      if (s === 3000 || s === 6000) {
+      if (s === STATION_SPACING_M || s === STATION_SPACING_M * 2) {
         expect(Math.abs(smp.bankRad)).toBeLessThan(1e-6)
       }
     }
@@ -94,22 +132,22 @@ describe('WorldSpline continuous 3D curved railway & floating origin', () => {
       expect(atStop.primary.stationId).toBe(desc.stationId)
     }
 
-    // Smooth corridor transition after departing Zurich Alpenbahnhof (3000 + 160..680)
-    const midTransition = sampleBiomeAt(STATION_SPACING_M + 420)
+    // Smooth corridor transition after departing Zurich Alpenbahnhof (35000 + 420..2820)
+    const midTransition = sampleBiomeAt(STATION_SPACING_M + 1620)
     expect(midTransition.blend).toBeGreaterThan(0.1)
     expect(midTransition.snowCover).toBeGreaterThan(0.25)
     expect(midTransition.snowCover).toBeLessThan(0.85)
 
     // Zurich Alps (leg 0) features carved mountain tunnel & snow-shed
-    expect(computeTunnelFactor(1850)).toBeGreaterThan(0.95)
-    expect(computeSnowShedFactor(2095)).toBeGreaterThan(0.95)
+    expect(computeTunnelFactor(19690)).toBeGreaterThan(0.95)
+    expect(computeSnowShedFactor(21330)).toBeGreaterThan(0.95)
 
     // Bering Strait Crossing (leg 5) features contemporary cable-stayed mega-bridge
-    const beringMidS = 5 * STATION_SPACING_M + 1250
+    const beringMidS = 5 * STATION_SPACING_M + 13200
     expect(computeBridgeVariant(beringMidS)).toBe('cable-stayed')
     expect(computeIsMegaBridge(beringMidS)).toBe(true)
 
-    // Edinburgh Highlands (leg 2) features level crossing
-    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + 2180)
+    // Edinburgh Highlands (leg 2) features level crossing in rural outskirts
+    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + 32720)
   })
 })

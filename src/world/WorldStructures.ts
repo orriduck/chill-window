@@ -443,11 +443,14 @@ export function buildMountainTunnelSegment(
       positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
       positions[pIdx++] = smp.pos.y + dy
       positions[pIdx++] = smp.pos.z + smp.flatLeft.z * lat
-      uvs[uvIdx++] = smp.s * 0.22
+      uvs[uvIdx++] = (smp.s - samples[0].s) * 0.22
       uvs[uvIdx++] = (c / Math.max(1, cols - 1)) * 2.5
     }
   }
+  // Strictly clamp dark rock tunnel vault extrusion between entry and exit portals (tunnelFactor >= 0.45)!
+  // Prevents bare black tunnel tube from ever protruding out in front of `tunnel-portal.glb`!
   for (let r = 0; r < rows - 1; r++) {
+    if (samples[r].tunnelFactor < 0.45 || samples[r + 1].tunnelFactor < 0.45) continue
     for (let c = 0; c < cols - 1; c++) {
       const i0 = r * cols + c
       const i1 = i0 + 1
@@ -457,16 +460,19 @@ export function buildMountainTunnelSegment(
     }
   }
 
-  const vaultGeom = new THREE.BufferGeometry()
-  vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-  vaultGeom.setIndex(indices)
-  vaultGeom.computeVertexNormals()
-  g.add(new THREE.Mesh(vaultGeom, mats.tunnelRockMat))
+  if (indices.length > 0) {
+    const vaultGeom = new THREE.BufferGeometry()
+    vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+    vaultGeom.setIndex(indices)
+    vaultGeom.computeVertexNormals()
+    g.add(new THREE.Mesh(vaultGeom, mats.tunnelRockMat))
+  }
 
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
-  for (let i = 2; i < rows - 1; i += 3) {
+  for (let i = 2; i < rows - 1; i += 4) {
     const smp = samples[i]
+    if (smp.tunnelFactor < 0.55) continue
     tmpFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
@@ -489,21 +495,22 @@ export function buildMountainTunnelSegment(
     const exiting = smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45
     if (!entering && !exiting) continue
 
-    tmpFwd.set(smpB.tangent.x, 0, smpB.tangent.z).normalize()
+    const portalSmp = entering ? smpB : smpA
+    tmpFwd.set(portalSmp.tangent.x, 0, portalSmp.tangent.z).normalize()
     if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
 
     if (assets && assets.hasModel('tunnel-portal')) {
       const portal = assets.cloneModel('tunnel-portal', { cloneMaterials: false })
-      bindWorldGlbMaterials(portal, mats, { hideSnow: smpB.snowCover < 0.3, castShadow: false })
+      bindWorldGlbMaterials(portal, mats, { hideSnow: portalSmp.snowCover < 0.3, castShadow: false })
       consolidateUntexturedStaticMeshes(portal)
-      portal.position.copy(smpB.pos)
+      portal.position.copy(portalSmp.pos)
       portal.quaternion.setFromRotationMatrix(basis)
       g.add(portal)
     } else {
       const portal = new THREE.Mesh(new THREE.BoxGeometry(12.4, 7.2, 1.5), mats.stoneMat)
-      portal.position.set(smpB.pos.x, smpB.pos.y + 3.4, smpB.pos.z)
+      portal.position.set(portalSmp.pos.x, portalSmp.pos.y + 3.4, portalSmp.pos.z)
       portal.quaternion.setFromRotationMatrix(basis)
       g.add(portal)
     }

@@ -5,9 +5,10 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 
-export const APPROACH_TRIGGER_M = 520
-export const BRAKING_TRIGGER_M = 280
+export const APPROACH_TRIGGER_M = 850
+export const BRAKING_TRIGGER_M = 360
 export const DEFAULT_DWELL_SEC = 28
+export const INITIAL_BOOT_DWELL_SEC = 16
 export const DEPARTURE_CHIME_LEAD_SEC = 2.6
 
 export interface StationMotionEvents {
@@ -114,6 +115,24 @@ export class StationMotion {
     this.phase = 'braking'
     this.hold = false
     this.dwellRemainingSec = 0
+    this.approachNotifiedIdx = st.index
+    return st
+  }
+
+  /**
+   * Initialize the train calmly docked & dwelling at a station platform on fresh boot
+   * (`speedMs = 0`, `phase = 'dwelling'`, `dwellRemainingSec = 16s`, Hold & Depart immediately active).
+   */
+  public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC): StationDescriptor {
+    this.nextStationIndex = Math.max(1, Math.floor(stationIndex))
+    const st = this.getNextStation()
+    this.s = st.stopS
+    this.speedMs = 0
+    this.accelerationMs2 = 0
+    this.phase = 'dwelling'
+    this.hold = false
+    this.dwellRemainingSec = dwellSec
+    this.departureChimeFired = false
     this.approachNotifiedIdx = st.index
     return st
   }

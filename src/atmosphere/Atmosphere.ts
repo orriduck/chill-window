@@ -256,8 +256,8 @@ export class Atmosphere {
     this.scene = scene
     this.group.name = 'Atmosphere'
 
-    // 1. TSL SkyDome: Zenith/Horizon gradient + Mie sun + Cumulus clouds + Stars + Nordic Aurora
-    const skyGeom = new THREE.SphereGeometry(5600, 36, 22)
+    // 1. TSL SkyDome: Zenith/Horizon gradient + Mie sun + Cumulus clouds + Stars + Nordic Aurora (7,400m radius for 5.2km Ring 2!)
+    const skyGeom = new THREE.SphereGeometry(7400, 36, 22)
     const skyMat = new THREE.MeshBasicNodeMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -447,12 +447,12 @@ export class Atmosphere {
     const expVolumetricFog = float(1.0).sub(
       exp(distanceOpticalDepth.add(heightOpticalDepth).negate())
     )
-    // Smoothly dissolve Ring 2's outer mountain horizon (3,100–3,800m) into atmospheric sky perspective
-    const horizonMerge = smoothstep(float(1650.0), float(3650.0), viewDist).mul(0.96)
+    // Smoothly dissolve Ring 2's outer mountain horizon (3,200–5,050m) into atmospheric sky perspective
+    const horizonMerge = smoothstep(float(2600.0), float(5050.0), viewDist).mul(0.95)
     const farFogCeiling = mix(
       this.uMaxFogOpacity,
       float(0.995),
-      smoothstep(float(2800.0), float(3750.0), viewDist)
+      smoothstep(float(4150.0), float(5150.0), viewDist)
     )
     const fogFactor = expVolumetricFog.max(horizonMerge).clamp(0.0, 1.0).min(farFogCeiling)
 

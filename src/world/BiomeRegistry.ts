@@ -1,9 +1,11 @@
 import type { BiomeId } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import {
+  CORRIDOR_TRANSITION_M,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
+  getStationPlatformSide,
   getStationSpecByIndex,
   sampleGlobalLocation,
   type BridgeVariant,
@@ -14,7 +16,7 @@ import {
 export type { BiomeId, BridgeVariant }
 
 export const STATION_SPACING_M = GLOBAL_STATION_SPACING_M
-export const BIOME_TRANSITION_M = 520
+export const BIOME_TRANSITION_M = CORRIDOR_TRANSITION_M
 
 export interface BiomeSpec {
   id: BiomeId
@@ -150,6 +152,7 @@ export interface StationDescriptor {
   latDeg: number
   lonDeg: number
   timezoneOffsetHours: number
+  platformSide: 1 | -1
 }
 
 export function getStationDescriptor(stationIndex: number): StationDescriptor {
@@ -172,7 +175,8 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
     stationStyle: st.stationStyle,
     latDeg: st.latDeg,
     lonDeg: st.lonDeg,
-    timezoneOffsetHours: st.timezoneOffsetHours
+    timezoneOffsetHours: st.timezoneOffsetHours,
+    platformSide: getStationPlatformSide(safeIdx)
   }
 }
 
@@ -186,5 +190,5 @@ export function getBiomeShowcaseS(biomeId: BiomeId, landmark = false): number {
     const [v0, v1] = spec.viaductRangeInSegment
     return segBase + (v0 + v1) * 0.5
   }
-  return segBase + (spec.index === 0 ? 480 : 680)
+  return segBase + (spec.index === 0 ? 5400 : 6200)
 }

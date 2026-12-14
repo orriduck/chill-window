@@ -78,5 +78,8 @@ describe('Cutaway opaque-when-closed contract, light clearance & atmosphere opti
 
     const palette = new TrainMaterialPalette()
     expect(palette.shared.uInteriorGlow.value).toBe(1.0)
+    expect(palette.shared.uIsInteriorView.value).toBe(1.0)
+    expect(palette.shared.uRainGlass.value).toBe(0.0)
+    expect(palette.shared.uTunnelGlassMask.value).toBe(1.0)
   })
 })

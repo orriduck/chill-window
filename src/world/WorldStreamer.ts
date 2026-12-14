@@ -36,6 +36,7 @@ import {
   getSegmentLevelCrossingS,
   type SplineSample
 } from './WorldSpline'
+import { getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { STATION_SPACING_M, sampleBiomeAt } from './BiomeRegistry'
@@ -57,19 +58,54 @@ import {
 } from './WorldStructures'
 
 export const CHUNK_LENGTH_M = 60
-export const CHUNK_BACK_COUNT = 6
-export const CHUNK_AHEAD_COUNT = 10
+export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
+export const CHUNK_AHEAD_COUNT = 32 // +1,980m ahead of train
+export const RING0_BACK_CHUNKS = 12 // -720m Ring 0 high-detail corridor terrain
+export const RING0_AHEAD_CHUNKS = 23 // +1,440m Ring 0 high-detail corridor terrain
 export const RAIL_GAUGE_M = 1.435
 export const HALF_GAUGE_M = RAIL_GAUGE_M * 0.5
-const STRUCTURE_SHADOW_DIST_M = 65
+const STRUCTURE_SHADOW_DIST_M = 110
+
+export const ADAPTIVE_RAIL_BACK_M = 960
+export const ADAPTIVE_RAIL_AHEAD_M = 2432
+export const ADAPTIVE_RAIL_TOTAL_SPAN_M = ADAPTIVE_RAIL_BACK_M + ADAPTIVE_RAIL_AHEAD_M // 3,392 m (> 3.1 km!)
+
+/**
+ * Adaptive continuous longitudinal sampling offsets relative to anchorS:
+ * - [-960..-560]: 16.0m steps (far rear horizon)
+ * - [-560..-320]: 6.0m steps (mid rear)
+ * - [-320..+420]: 2.0m steps (silky-smooth C2 rails around the entire 301m train + close ahead/behind!)
+ * - [+420..+1152]: 6.0m steps (mid ahead)
+ * - [+1152..+2432]: 16.0m steps (far ahead horizon)
+ */
+export function buildAdaptiveRailOffsets(): number[] {
+  const offs: number[] = []
+  let cur = -ADAPTIVE_RAIL_BACK_M
+  offs.push(cur)
+  const addRange = (end: number, step: number) => {
+    while (cur < end - 1e-6) {
+      cur = Math.min(end, cur + step)
+      offs.push(cur)
+    }
+  }
+  addRange(-560, 16)
+  addRange(-320, 6)
+  addRange(420, 2)
+  addRange(1152, 6)
+  addRange(ADAPTIVE_RAIL_AHEAD_M, 16)
+  return offs
+}
+
+const ADAPTIVE_RAIL_OFFSETS: readonly number[] = buildAdaptiveRailOffsets()
+const ADAPTIVE_RAIL_ROWS = ADAPTIVE_RAIL_OFFSETS.length
 
 const MAX_SLEEPERS = 3000
-const MAX_MASTS = 80
+const MAX_MASTS = 140
 const MAX_SNOW_FENCES = 260
 const MAX_CRAGS_PER_VARIANT = 300
-const TOTAL_ACTIVE_CHUNKS = CHUNK_BACK_COUNT + CHUNK_AHEAD_COUNT + 1
+const TOTAL_RING0_CHUNKS = RING0_BACK_CHUNKS + RING0_AHEAD_CHUNKS + 1
 const STEPS_PER_CHUNK = 10
-const POOLED_CORRIDOR_ROWS = TOTAL_ACTIVE_CHUNKS * STEPS_PER_CHUNK + 1
+const POOLED_CORRIDOR_ROWS = TOTAL_RING0_CHUNKS * STEPS_PER_CHUNK + 1
 
 interface CachedCragItem {
   variant: 0 | 1
@@ -799,7 +835,7 @@ export class WorldStreamer {
   }
 
   private createWaterMesh(): THREE.Mesh {
-    const geom = new THREE.PlaneGeometry(7600, 7600, 1, 1)
+    const geom = new THREE.PlaneGeometry(10800, 10800, 1, 1)
     geom.rotateX(-Math.PI / 2)
 
     const mat = createCinematicWaterMaterial({
@@ -924,11 +960,11 @@ export class WorldStreamer {
     const wetSpillBoost = 1.0 + liveWetness * 0.45
     this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill * wetSpillBoost
 
-    // Update Concentric Outer Terrain Rings (Ring 1 ±1,200m + Ring 2 ±3,800m) FIRST so UnifiedWorldSurface bounds stay exact!
+    // Update Concentric Outer Terrain Rings (Ring 1 ±1,600m + Ring 2 ±5,200m) FIRST so UnifiedWorldSurface bounds stay exact!
     const t0 = performance.now()
     const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
-    const ring0MinS = (centerChunkNow - CHUNK_BACK_COUNT) * CHUNK_LENGTH_M
-    const ring0MaxS = (centerChunkNow + CHUNK_AHEAD_COUNT + 1) * CHUNK_LENGTH_M
+    const ring0MinS = (centerChunkNow - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
+    const ring0MaxS = (centerChunkNow + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M
     this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
     const t1 = performance.now()
 
@@ -983,8 +1019,8 @@ export class WorldStreamer {
         sh.castShadow = inShadowRange
       }
       for (const cr of chunk.crossings) {
-        const dist = Math.abs(trainS - cr.s)
-        const active = dist < 175
+        // Keep level crossing gates down across the ENTIRE 301m 16-car consist (Loco +45m .. Car 16 Tail -295m)!
+        const active = trainS + 180 >= cr.s && trainS - 305 <= cr.s
         const targetAngle = active ? 0 : Math.PI * 0.44
         cr.gateL.rotation.x = THREE.MathUtils.lerp(cr.gateL.rotation.x, -targetAngle, 0.08)
         cr.gateR.rotation.x = THREE.MathUtils.lerp(cr.gateR.rotation.x, targetAngle, 0.08)
@@ -1036,7 +1072,7 @@ export class WorldStreamer {
       }
 
       if (changed) {
-        this.rebuildPooledCorridorProps(minChunk, maxChunk, atmosphereInfo.camera)
+        this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, atmosphereInfo.camera)
         if (landmarksChanged) this.onChunksChanged?.()
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
@@ -1060,6 +1096,7 @@ export class WorldStreamer {
     this.chunks.clear()
     this.cragChunkCache.clear()
     this.sleeperChunkCache.clear()
+    this.sleeperChunkCache.clear()
     this.lastPooledMinChunk = Number.NaN
     this.cachedCorridorSamples.length = 0
     this.lastCenterChunk = Number.NaN
@@ -1068,8 +1105,8 @@ export class WorldStreamer {
     this.lastCenterChunk = centerChunk
     const minChunk = centerChunk - CHUNK_BACK_COUNT
     const maxChunk = centerChunk + CHUNK_AHEAD_COUNT
-    const ring0MinS = minChunk * CHUNK_LENGTH_M
-    const ring0MaxS = (maxChunk + 1) * CHUNK_LENGTH_M
+    const ring0MinS = (centerChunk - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
+    const ring0MaxS = (centerChunk + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M
     const focusSmp = this.spline.sampleLocal(trainS)
 
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
@@ -1081,7 +1118,7 @@ export class WorldStreamer {
       this.chunksGroup.add(chunk.group)
     }
 
-    this.rebuildPooledCorridorProps(minChunk, maxChunk, camera)
+    this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, camera)
 
     this.forestLod.rebuildAround(trainS, focusSmp.pos, camera)
     this.groundCover.rebuildAround(trainS, focusSmp.pos, camera)
@@ -1132,6 +1169,7 @@ export class WorldStreamer {
    * sculpted Blender granite crags A/B) in ONE clean pass whenever the chunk window steps!
    */
   private rebuildPooledCorridorProps(
+    centerChunk: number,
     minChunk: number,
     maxChunk: number,
     camera?: THREE.Camera
@@ -1157,44 +1195,53 @@ export class WorldStreamer {
     const originX = this.spline.originOffset.x
     const originZ = this.spline.originOffset.z
 
+    const sleeperMinChunk = centerChunk - 6
+    const sleeperMaxChunk = centerChunk + 9
+    const fenceMinChunk = centerChunk - 6
+    const fenceMaxChunk = centerChunk + 10
+    const cragMinChunk = centerChunk - 7
+    const cragMaxChunk = centerChunk + 11
+
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const sStart = idx * CHUNK_LENGTH_M
       const sEnd = sStart + CHUNK_LENGTH_M
       const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
 
-      // 1. Sleepers cached per chunk (only compute 76 new sleepers per 60m step instead of 1,292!)
-      let slCache = this.sleeperChunkCache.get(idx)
-      if (!slCache) {
-        const nSleepers = Math.floor(CHUNK_LENGTH_M / sleeperSpacing)
-        const worldXYZ = new Float64Array(nSleepers * 3)
-        const basis9 = new Float32Array(nSleepers * 9)
-        for (let i = 0; i < nSleepers; i++) {
-          const s = sStart + (i + 0.5) * sleeperSpacing
-          const smp = this.spline.sampleLocal(s)
-          worldXYZ[i * 3] = smp.worldPos.x - smp.up.x * 0.17
-          worldXYZ[i * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17
-          worldXYZ[i * 3 + 2] = smp.worldPos.z - smp.up.z * 0.17
-          const bOff = i * 9
-          basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
-          basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
-          basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
+      // 1. Sleepers cached per chunk inside [-360m .. +600m] hero detail band
+      if (idx >= sleeperMinChunk && idx <= sleeperMaxChunk) {
+        let slCache = this.sleeperChunkCache.get(idx)
+        if (!slCache) {
+          const nSleepers = Math.floor(CHUNK_LENGTH_M / sleeperSpacing)
+          const worldXYZ = new Float64Array(nSleepers * 3)
+          const basis9 = new Float32Array(nSleepers * 9)
+          for (let i = 0; i < nSleepers; i++) {
+            const s = sStart + (i + 0.5) * sleeperSpacing
+            const smp = this.spline.sampleLocal(s)
+            worldXYZ[i * 3] = smp.worldPos.x - smp.up.x * 0.17
+            worldXYZ[i * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17
+            worldXYZ[i * 3 + 2] = smp.worldPos.z - smp.up.z * 0.17
+            const bOff = i * 9
+            basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
+            basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
+            basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
+          }
+          slCache = { count: nSleepers, worldXYZ, basis9 }
+          this.sleeperChunkCache.set(idx, slCache)
         }
-        slCache = { count: nSleepers, worldXYZ, basis9 }
-        this.sleeperChunkCache.set(idx, slCache)
-      }
-      const wxyz = slCache.worldXYZ
-      const b9 = slCache.basis9
-      for (let i = 0; i < slCache.count && sleeperCount < MAX_SLEEPERS; i++) {
-        const o = sleeperCount++ * 16
-        const bOff = i * 9
-        const pOff = i * 3
-        sleeperArr[o] = b9[bOff]; sleeperArr[o + 1] = b9[bOff + 1]; sleeperArr[o + 2] = b9[bOff + 2]; sleeperArr[o + 3] = 0
-        sleeperArr[o + 4] = b9[bOff + 3]; sleeperArr[o + 5] = b9[bOff + 4]; sleeperArr[o + 6] = b9[bOff + 5]; sleeperArr[o + 7] = 0
-        sleeperArr[o + 8] = b9[bOff + 6]; sleeperArr[o + 9] = b9[bOff + 7]; sleeperArr[o + 10] = b9[bOff + 8]; sleeperArr[o + 11] = 0
-        sleeperArr[o + 12] = wxyz[pOff] - originX; sleeperArr[o + 13] = wxyz[pOff + 1]; sleeperArr[o + 14] = wxyz[pOff + 2] - originZ; sleeperArr[o + 15] = 1
+        const wxyz = slCache.worldXYZ
+        const b9 = slCache.basis9
+        for (let i = 0; i < slCache.count && sleeperCount < MAX_SLEEPERS; i++) {
+          const o = sleeperCount++ * 16
+          const bOff = i * 9
+          const pOff = i * 3
+          sleeperArr[o] = b9[bOff]; sleeperArr[o + 1] = b9[bOff + 1]; sleeperArr[o + 2] = b9[bOff + 2]; sleeperArr[o + 3] = 0
+          sleeperArr[o + 4] = b9[bOff + 3]; sleeperArr[o + 5] = b9[bOff + 4]; sleeperArr[o + 6] = b9[bOff + 5]; sleeperArr[o + 7] = 0
+          sleeperArr[o + 8] = b9[bOff + 6]; sleeperArr[o + 9] = b9[bOff + 7]; sleeperArr[o + 10] = b9[bOff + 8]; sleeperArr[o + 11] = 0
+          sleeperArr[o + 12] = wxyz[pOff] - originX; sleeperArr[o + 13] = wxyz[pOff + 1]; sleeperArr[o + 14] = wxyz[pOff + 2] - originZ; sleeperArr[o + 15] = 1
+        }
       }
 
-      // 2. Catenary Masts (omitted cleanly inside tunnels, steel truss & cable-stayed bridges)
+      // 2. Catenary Masts across full visible corridor (omitted inside tunnels, steel truss & cable-stayed bridges)
       const isClosedSpanBridge =
         midSmp.viaductFactor > 0.35 &&
         (midSmp.bridgeVariant === 'steel-truss' || midSmp.bridgeVariant === 'cable-stayed')
@@ -1228,7 +1275,14 @@ export class WorldStreamer {
 
       // 3. Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
       const isBridge = midSmp.viaductFactor > 0.35
-      if (!isBridge && !hasTunnel && midSmp.stationFactor < 0.2 && midSmp.snowCover > 0.55) {
+      if (
+        idx >= fenceMinChunk &&
+        idx <= fenceMaxChunk &&
+        !isBridge &&
+        !hasTunnel &&
+        midSmp.stationFactor < 0.2 &&
+        midSmp.snowCover > 0.55
+      ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
           const smp = this.spline.sampleLocal(s)
@@ -1244,11 +1298,9 @@ export class WorldStreamer {
       }
 
       // 4. Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
-      if (!this.cragChunkCache.has(idx)) {
+      if (idx >= cragMinChunk && idx <= cragMaxChunk && !this.cragChunkCache.has(idx)) {
         const items: CachedCragItem[] = []
         const candidateRocks = 22
-        const originX = this.spline.originOffset.x
-        const originZ = this.spline.originOffset.z
         for (let i = 0; i < candidateRocks; i++) {
           const r1 = hash2D(idx * 9.31 + i * 1.37, 21.1)
           const r2 = hash2D(idx * 4.17 + i * 2.29, 33.7)
@@ -1260,7 +1312,8 @@ export class WorldStreamer {
           const lateral = side * (8.2 + Math.pow(r3, 1.32) * 125.0)
 
           const smp = this.spline.sampleLocal(s)
-          if (smp.stationFactor > 0.14 && lateral > -16 && lateral < 76) continue
+          const platLat = lateral * -getStationPlatformSideAtS(s)
+          if (smp.stationFactor > 0.14 && platLat > -16 && platLat < 76) continue
           if (smp.viaductFactor > 0.25 && Math.abs(lateral) < 26) continue
           const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
           const crS = getSegmentLevelCrossingS(segIdx)
@@ -1297,6 +1350,29 @@ export class WorldStreamer {
       }
     }
 
+    // Extend distant catenary masts out to +2,400m ahead of the chunk window!
+    for (let ms = (maxChunk + 1) * CHUNK_LENGTH_M + 15; ms <= centerChunk * CHUNK_LENGTH_M + ADAPTIVE_RAIL_AHEAD_M - 15; ms += 30) {
+      if (mastCount >= MAX_MASTS) break
+      const smp = this.spline.sampleLocal(ms)
+      if (smp.tunnelFactor > 0.25) continue
+      if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
+      pos.set(
+        smp.pos.x - smp.flatRight.x * 3.35,
+        smp.pos.y - 0.3,
+        smp.pos.z - smp.flatRight.z * 3.35
+      )
+      fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
+      leftFlat.crossVectors(up, fwdFlat).normalize()
+      basis.makeBasis(leftFlat, up, fwdFlat)
+      const mastMat = basis.clone().setPosition(pos)
+      this.mastMesh.setMatrixAt(mastCount++, mastMat)
+      this.mastInstances.push({
+        position: pos.clone(),
+        baseMatrix: mastMat,
+        hidden: false
+      })
+    }
+
     this.sleeperMesh.count = sleeperCount
     this.sleeperMesh.visible = sleeperCount > 0
     if (sleeperCount > 0) this.sleeperMesh.instanceMatrix.needsUpdate = true
@@ -1312,10 +1388,10 @@ export class WorldStreamer {
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
 
-    // 5. Update pre-allocated corridor Terrain, Ballast, Twin Rails & Catenary Wire IN-PLACE (ZERO geometry allocations!)
-    //    On normal +1 chunk cruising steps, slide existing 161 rows via copyWithin and compute ONLY the 10 new rows (17x faster!)
+    // 5a. Update pre-allocated Ring 0 corridor terrain IN-PLACE ([-720m .. +1,440m]) with fast +1 sliding window!
+    const ring0MinChunk = centerChunk - RING0_BACK_CHUNKS
     const canSlidePlusOne =
-      minChunk === this.lastPooledMinChunk + 1 &&
+      ring0MinChunk === this.lastPooledMinChunk + 1 &&
       this.cachedCorridorSamples.length === POOLED_CORRIDOR_ROWS
     let allSamples: SplineSample[]
     if (canSlidePlusOne) {
@@ -1325,23 +1401,30 @@ export class WorldStreamer {
         allSamples[i] = allSamples[i + STEPS_PER_CHUNK]
       }
       for (let i = keepRows; i < POOLED_CORRIDOR_ROWS; i++) {
-        const s = minChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
+        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
         allSamples[i] = this.spline.sampleLocal(s)
       }
     } else {
       allSamples = new Array(POOLED_CORRIDOR_ROWS)
       for (let i = 0; i < POOLED_CORRIDOR_ROWS; i++) {
-        const s = minChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
+        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
         allSamples[i] = this.spline.sampleLocal(s)
       }
       this.cachedCorridorSamples = allSamples
     }
 
     this.updatePooledTerrainGeometry(allSamples, canSlidePlusOne)
-    this.updatePooledBallastGeometry(allSamples)
-    this.updatePooledRailsGeometry(allSamples)
-    this.updatePooledWireGeometry(allSamples)
-    this.lastPooledMinChunk = minChunk
+
+    // 5b. Update adaptive continuous 3.39 km railway ribbon ([-960m .. +2,432m], 2.0m fine near train -> 6m -> 16m)!
+    const railAnchorS = centerChunk * CHUNK_LENGTH_M
+    const adaptiveSamples: SplineSample[] = new Array(ADAPTIVE_RAIL_ROWS)
+    for (let i = 0; i < ADAPTIVE_RAIL_ROWS; i++) {
+      adaptiveSamples[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+    }
+    this.updatePooledBallastGeometry(adaptiveSamples)
+    this.updatePooledRailsGeometry(adaptiveSamples)
+    this.updatePooledWireGeometry(adaptiveSamples)
+    this.lastPooledMinChunk = ring0MinChunk
   }
 
   private packVisibleCrags(camera?: THREE.Camera): void {
@@ -1417,7 +1500,7 @@ export class WorldStreamer {
     const beacons: AnimatedBeacon[] = []
     const shadowTargets: THREE.Mesh[] = []
 
-    const longSteps = 12
+    const longSteps = 20 // Smooth 3.0m longitudinal steps for curved viaducts, bridges & tunnels
     const samples: SplineSample[] = []
     for (let i = 0; i <= longSteps; i++) {
       const s = sStart + (i / longSteps) * CHUNK_LENGTH_M
@@ -1461,20 +1544,17 @@ export class WorldStreamer {
       crossings.push(built.animated)
     }
 
-    // 7. Distance-to-Station Settlement Progression (`outskirts` 500..1100m, `approach` 180..500m)
+    // 7. Distance-to-Station Settlement Progression (outskirts 1400..3200m, approach 350..1400m)
     //    + Regional Coastal Landmarks (Lighthouse, Boathouse)
     const settlement = sampleSettlementDensity(midSample.s)
     const localS = ((midSample.s % STATION_SPACING_M) + STATION_SPACING_M) % STATION_SPACING_M
     const landW = sampleLandformWeights(midSample.s, -45)
 
     if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
-      if (
-        settlement.zone === 'approach' &&
-        localS >= 2520 &&
-        localS <= 2780 &&
-        Math.abs(chunkIndex) % 3 === 0
-      ) {
-        const approachSide = landW.coast > 0.32 || landW.riverForest > 0.32 ? 1 : chunkIndex % 8 === 0 ? -1 : 1
+      if (settlement.zone === 'approach' && Math.abs(chunkIndex) % 4 === 0) {
+        const platSide = getStationPlatformSideAtS(midSample.s)
+        const approachSide =
+          landW.coast > 0.32 || landW.riverForest > 0.32 ? 1 : chunkIndex % 8 === 0 ? -platSide : platSide
         const lateral = approachSide * (settlement.scale === 'city' ? 32 : 28)
         const cluster = buildSettlementApproachCluster(
           settlement.scale,
@@ -1486,19 +1566,20 @@ export class WorldStreamer {
           Math.abs(chunkIndex)
         )
         group.add(cluster)
-      } else if (settlement.zone === 'outskirts' && Math.abs(chunkIndex) % 6 === 0) {
+      } else if (settlement.zone === 'outskirts' && Math.abs(chunkIndex) % 8 === 0) {
         const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
         group.add(fh.group)
       }
     }
 
     if (landW.coast > 0.28 && settlement.zone === 'wilderness') {
-      if (localS >= 900 && localS < 960) {
+      const coastalPhase = localS % 6000
+      if (coastalPhase >= 2400 && coastalPhase < 2460) {
         const lm = buildBiomeLandmark('lighthouse', midSample, 52, this.structureMats, this.assets)
         group.add(lm.group)
         if (lm.beacon) beacons.push(lm.beacon)
       }
-      if (localS >= 600 && localS < 660) {
+      if (coastalPhase >= 4200 && coastalPhase < 4260) {
         const bh = buildBiomeLandmark('boathouse', midSample, -42, this.structureMats, this.assets)
         group.add(bh.group)
       }
@@ -1564,7 +1645,9 @@ export class WorldStreamer {
     geom.setAttribute('uv', uvA)
     geom.setAttribute('aBiomeData', bioA)
     geom.setAttribute('aPatchData', patA)
-    geom.setIndex(new THREE.BufferAttribute(indices, 1))
+    const indexAttr = new THREE.BufferAttribute(indices, 1)
+    indexAttr.setUsage(THREE.DynamicDrawUsage)
+    geom.setIndex(indexAttr)
     const mesh = new THREE.Mesh(geom, this.terrainMat)
     mesh.name = 'PooledCorridorTerrain'
     mesh.frustumCulled = false
@@ -1624,7 +1707,7 @@ export class WorldStreamer {
         positions[pIdx++] = pz
 
         uvs[uvIdx++] = lat * 0.24
-        uvs[uvIdx++] = smp.s * 0.24
+        uvs[uvIdx++] = (smp.s - Math.floor(samples[0].s / 1000) * 1000) * 0.24
 
         biomeData[bIdx++] = surf.snowCover
         biomeData[bIdx++] = surf.coast
@@ -1636,6 +1719,45 @@ export class WorldStreamer {
         patchData[paIdx++] = settleD
         patchData[paIdx++] = surf.mountain
       }
+    }
+
+    // Punch crisp 3D tunnel portal openings across the center ±4m bore columns (`c = 12, 13`)
+    // right where the mountain hood transitions from roadbed to overhead massif behind `tunnel-portal.glb`!
+    const indexAttr = geom.getIndex()
+    if (indexAttr) {
+      const idxArr = indexAttr.array as Uint16Array
+      const quadsPerRow = cols - 1
+      const cCenterLeft = 12 // LATERAL_OFFSETS[11] = -4.0 -> LATERAL_OFFSETS[12] = 0
+      const cCenterRight = 13 // LATERAL_OFFSETS[12] = 0 -> LATERAL_OFFSETS[13] = +4.0
+      for (let r = 0; r < rows - 1; r++) {
+        const tfA = samples[r].tunnelFactor
+        const tfB = samples[r + 1].tunnelFactor
+        // Open strictly the single 12m portal transition row-pair framed by `tunnel-portal.glb`!
+        const openPortal = (tfA < 0.50 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.50)
+        for (const c of [cCenterLeft, cCenterRight]) {
+          const iPtr = (r * quadsPerRow + c) * 6
+          const i0 = r * cols + c
+          if (openPortal) {
+            idxArr[iPtr] = i0
+            idxArr[iPtr + 1] = i0
+            idxArr[iPtr + 2] = i0
+            idxArr[iPtr + 3] = i0
+            idxArr[iPtr + 4] = i0
+            idxArr[iPtr + 5] = i0
+          } else {
+            const i1 = i0 + 1
+            const i2 = i0 + cols
+            const i3 = i2 + 1
+            idxArr[iPtr] = i0
+            idxArr[iPtr + 1] = i1
+            idxArr[iPtr + 2] = i2
+            idxArr[iPtr + 3] = i1
+            idxArr[iPtr + 4] = i3
+            idxArr[iPtr + 5] = i2
+          }
+        }
+      }
+      indexAttr.needsUpdate = true
     }
 
     posAttr.needsUpdate = true
@@ -1664,7 +1786,7 @@ export class WorldStreamer {
   }
 
   private allocatePooledBallastMesh(): THREE.Mesh {
-    const rows = POOLED_CORRIDOR_ROWS
+    const rows = ADAPTIVE_RAIL_ROWS
     const cols = 4
     const vertCount = rows * cols
     const positions = new Float32Array(vertCount * 3)
@@ -1709,40 +1831,38 @@ export class WorldStreamer {
     const positions = posAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
     const indices = idxAttr.array as Uint16Array
+    const sOriginUv = Math.floor(samples[0].s / 1000) * 1000
 
     let pIdx = 0
     let uvIdx = 0
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
+      const relS = smp.s - sOriginUv
       for (let c = 0; c < cols; c++) {
         const [lat, dy] = profile[c]
         positions[pIdx++] = smp.pos.x + smp.right.x * lat + smp.up.x * dy
         positions[pIdx++] = smp.pos.y + smp.right.y * lat + smp.up.y * dy
         positions[pIdx++] = smp.pos.z + smp.right.z * lat + smp.up.z * dy
         uvs[uvIdx++] = lat * 0.42
-        uvs[uvIdx++] = smp.s * 0.42
+        uvs[uvIdx++] = relS * 0.42
       }
     }
 
+    // Per-row viaduct abutment feathering (zero chunk-boundary ballast gaps!)
     let iPtr = 0
-    for (let cChunk = 0; cChunk < TOTAL_ACTIVE_CHUNKS; cChunk++) {
-      const rStart = cChunk * STEPS_PER_CHUNK
-      const rEnd = Math.min(rows - 1, rStart + STEPS_PER_CHUNK)
-      const mid = samples[Math.floor((rStart + rEnd) * 0.5)]
-      if (!mid || mid.viaductFactor > 0.35) continue
-      for (let r = rStart; r < rEnd; r++) {
-        for (let c = 0; c < cols - 1; c++) {
-          const i0 = r * cols + c
-          const i1 = i0 + 1
-          const i2 = i0 + cols
-          const i3 = i2 + 1
-          indices[iPtr++] = i0
-          indices[iPtr++] = i1
-          indices[iPtr++] = i2
-          indices[iPtr++] = i1
-          indices[iPtr++] = i3
-          indices[iPtr++] = i2
-        }
+    for (let r = 0; r < rows - 1; r++) {
+      if (samples[r].viaductFactor > 0.42 && samples[r + 1].viaductFactor > 0.42) continue
+      for (let c = 0; c < cols - 1; c++) {
+        const i0 = r * cols + c
+        const i1 = i0 + 1
+        const i2 = i0 + cols
+        const i3 = i2 + 1
+        indices[iPtr++] = i0
+        indices[iPtr++] = i1
+        indices[iPtr++] = i2
+        indices[iPtr++] = i1
+        indices[iPtr++] = i3
+        indices[iPtr++] = i2
       }
     }
 
@@ -1755,7 +1875,7 @@ export class WorldStreamer {
   }
 
   private allocatePooledRailsMesh(): THREE.Mesh {
-    const rows = POOLED_CORRIDOR_ROWS
+    const rows = ADAPTIVE_RAIL_ROWS
     const cols = 4
     const vertCount = 2 * rows * cols
     const positions = new Float32Array(vertCount * 3)
@@ -1790,7 +1910,9 @@ export class WorldStreamer {
     geom.setAttribute('position', posA)
     geom.setAttribute('normal', normA)
     geom.setAttribute('uv', uvA)
-    geom.setIndex(new THREE.BufferAttribute(indices, 1))
+    const indexAttr = new THREE.BufferAttribute(indices, 1)
+    indexAttr.setUsage(THREE.DynamicDrawUsage)
+    geom.setIndex(indexAttr)
     const mesh = new THREE.Mesh(geom, this.railMat)
     mesh.name = 'PooledTwinRails'
     mesh.frustumCulled = false
@@ -1815,6 +1937,7 @@ export class WorldStreamer {
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
     const positions = posAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
+    const sOriginUv = Math.floor(samples[0].s / 1000) * 1000
 
     let pIdx = 0
     let uvIdx = 0
@@ -1822,6 +1945,7 @@ export class WorldStreamer {
       const rOff = railOffsets[railIdx]
       for (let r = 0; r < rows; r++) {
         const smp = samples[r]
+        const relS = smp.s - sOriginUv
         for (let c = 0; c < cols; c++) {
           const [dx, dy] = railProfile[c]
           const lat = rOff + dx
@@ -1829,7 +1953,7 @@ export class WorldStreamer {
           positions[pIdx++] = smp.pos.y + smp.right.y * lat + smp.up.y * dy
           positions[pIdx++] = smp.pos.z + smp.right.z * lat + smp.up.z * dy
           uvs[uvIdx++] = c * 0.25
-          uvs[uvIdx++] = smp.s * 0.6
+          uvs[uvIdx++] = relS * 0.6
         }
       }
     }
@@ -1839,7 +1963,7 @@ export class WorldStreamer {
   }
 
   private allocatePooledWireMesh(): THREE.LineSegments {
-    const maxSegs = POOLED_CORRIDOR_ROWS - 1
+    const maxSegs = ADAPTIVE_RAIL_ROWS - 1
     const positions = new Float32Array(maxSegs * 2 * 3)
     const geom = new THREE.BufferGeometry()
     const posA = new THREE.BufferAttribute(positions, 3)
@@ -2004,6 +2128,7 @@ export class WorldStreamer {
     }
     this.chunks.clear()
     this.cragChunkCache.clear()
+    this.sleeperChunkCache.clear()
     this.pooledRailsMesh.geometry.dispose()
     this.pooledWireMesh.geometry.dispose()
     this.pooledTerrainMesh.geometry.dispose()

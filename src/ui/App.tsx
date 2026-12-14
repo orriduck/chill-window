@@ -20,6 +20,8 @@ export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
   const cameraMode = useTrainStore((s) => s.cameraMode)
+  const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
+  const seatCount = useTrainStore((s) => s.seatCount)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
@@ -146,11 +148,37 @@ export const App: React.FC = () => {
                 >
                   Depart
                 </button>
+                {cameraMode === 'window' && seatCount > 1 && (
+                  <>
+                    <span className="editorial-dot">·</span>
+                    <button
+                      className="editorial-btn subtle"
+                      onClick={() => actions.cycleSeat?.(1)}
+                      title="Switch seat ([ / ])"
+                    >
+                      Seat · {activeSeatLabel}
+                    </button>
+                  </>
+                )}
               </>
             ) : (
-              <span className="eta-whisper" aria-live="off">
-                Next Stop · {formatEtaShort(nextStationEtaSec)}
-              </span>
+              <>
+                <span className="eta-whisper" aria-live="off">
+                  Next Stop · {formatEtaShort(nextStationEtaSec)}
+                </span>
+                {cameraMode === 'window' && seatCount > 1 && (
+                  <>
+                    <span className="editorial-dot">·</span>
+                    <button
+                      className="editorial-btn subtle"
+                      onClick={() => actions.cycleSeat?.(1)}
+                      title="Switch seat ([ / ])"
+                    >
+                      Seat · {activeSeatLabel}
+                    </button>
+                  </>
+                )}
+              </>
             )}
           </div>
 
