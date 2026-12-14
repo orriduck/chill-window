@@ -2,7 +2,7 @@
 
 A serene, atmospheric 3D globe-trotting scenic railway focus experience built with **Three.js WebGPU / TSL**, **React 19**, **Zustand**, and **pure native Web Audio API**.
 
-Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monumental **16-car (~301 m) articulated GPU-instanced express** glides endlessly across a continuous **12-station, 36 km planetary circumnavigation loop** with **3-ring concentric terrain out to 3.8 km (zero floating trees)**, **shared high-resolution WebP PBR surfaces**, seeded multi-patch landforms, local solar longitude time, and regional stochastic weather — with zero manual world switching.
+Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monumental **16-car (~301 m) articulated GPU-instanced express** glides endlessly across a continuous **12-station, 420 km planetary circumnavigation loop** (~25 min/leg, 310 m full-consist platforms) with **3-ring concentric terrain out to 5.2 km (zero floating trees)**, **shared high-resolution WebP PBR surfaces**, seeded multi-patch landforms, authentic station timezones, and regional stochastic weather — with zero manual world switching.
 
 ## Highlights
 
@@ -13,14 +13,15 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 - **Monumental 16-Car GPU-Instanced Modern Nordic Express (`TrainConsist.ts`)**: 16 articulated cars (~`301 m`) — lead aerodynamic locomotive, panoramic lounge, salon, sleeper berth coaches, espresso bistro, study conservatory, and rear observation tail — batching all non-active passenger coach exteriors into GPU `InstancedMesh` pools alongside 216 m illuminated station platforms, keeping active draw calls `<= 175` at locked **~60 FPS**.
 - **Shared High-Resolution WebP PBR Material Library & 55-GLB Blender 5.3 Asset Foundry**: **55 Meshopt GLBs (`4.66 MB <= 10 MB`)** authored with **1 m metric UVs** plus **11 shared tileable WebP PBR material families (33 maps, `1.17 MB`)** (`scandi-oak`, `smoked-walnut`, `wool-felt`, `brushed-metal`, `satin-train-paint`, `ashlar-stone`, `arch-concrete`, `platform-deck`, `alpine-granite`, `snow-sastrugi`, `forest-duff`) and **15 botanical foliage/bark WebP maps** (`1.39 MB` total textures `<= 4 MB`), loaded once through a WebGPU-safe `SharedTextureCache` with zero extra draw calls.
 - **Overland-Grade Rendering Efficiency**: Locked **60 FPS** and **`<= 220` draw calls** via 3-tier GPU-instanced `ForestLodSystem` (`tslScreenIgn` dithered handoffs), pooled `GroundCoverRing` (with single-draw-call wetland marsh reeds), 1-draw-call `ValleyMistSystem`, 1-draw-call `ContactAOSystem`, and `consolidateUntexturedStaticMeshes` PBR trim batching.
-- **Zero-Switch Immersion & Read-Only Global Rail Atlas**: Zero manual biome/station-jump/time/weather switch controls in UI; read-only frosted **Global Rail Atlas** schematic showing live coordinates, solar time, weather, active landforms, and ETA alongside optional **Focus Journey** timer (`15m / 25m / 45m / 60m`) and pure native Web Audio **Cabin Radio**.
+- **Zero-Switch Immersion, Read-Only Global Rail Atlas & Focus Journey**: Zero manual biome/station-jump/time/weather switch controls in UI; read-only frosted **Global Rail Atlas** schematic showing live coordinates, authentic station timezones, weather, active landforms, visited station passport stamps, and smooth ETA alongside optional **Focus Journey** (`15m / 25m / 45m / 60m`) final-60s arrival speed pacing and pure native Web Audio **Cabin Radio** with separated interior/exterior acoustic filtering.
 
 ## Keyboard & Interaction
 
 | Key / Action | Effect |
 | --- | --- |
 | `1` / `2` / `3` / `4` | Switch view: **Window** · **Cabin** · **Exterior** · **Platform** |
-| Click interior object (`Window` / `Cabin`) | Toggle Table Lamps, Hearth Stove, Linen Curtains, or pour fresh Tea steam |
+| `[` / `]` | Cycle in-seat / berth / barstool viewpoints inside active carriage |
+| Click interior object (`Window` / `Cabin`) | Toggle Table Lamps, Hearth Stove, Linen Curtains, pour fresh Tea steam, or select a seat |
 | Drag / Scroll | Freelook (`Window`) or smooth orbital camera (`Cabin` / `Exterior` / `Platform`) |
 | `R` / Double-click | Recenter camera |
 | `M` | Toggle Sound |
@@ -47,7 +48,7 @@ node scripts/verify-visual.mjs # 8-shot headless WebGPU visual, ground-contact a
 
 ## Deployment (Cloudflare Workers Static Assets)
 
-Configured via [`wrangler.jsonc`](wrangler.jsonc) and [`public/_headers`](public/_headers) for Cloudflare Workers Static Assets (`assets.directory = "./dist"`, SPA routing, immutable `/assets/*` caching):
+Configured via [`wrangler.jsonc`](wrangler.jsonc) and [`public/_headers`](public/_headers) for Cloudflare Workers Static Assets (`assets.directory = "./dist"`, SPA routing, immutable `/assets/*`, `/models/*`, and `/textures/*` caching, plus graceful fatal WebGPU/WebGL boot recovery):
 
 ```bash
 npm run build

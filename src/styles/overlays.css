@@ -36,3 +36,42 @@
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
 }
+
+.boot-error-card {
+  width: min(440px, 90vw);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.boot-error-detail {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  max-width: 38ch;
+}
+
+.boot-retry-btn {
+  margin-top: 6px;
+  padding: 8px 20px;
+  border: 1px solid var(--accent-amber-line);
+  border-radius: 3px;
+  background: rgba(217, 165, 92, 0.12);
+  color: var(--accent-amber-bright);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.boot-retry-btn:hover {
+  background: rgba(217, 165, 92, 0.22);
+  border-color: var(--accent-amber);
+}

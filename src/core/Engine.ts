@@ -39,9 +39,9 @@ import { CameraRig } from '../camera/CameraRig'
 import { Soundscape, type RadioChannelId } from '../audio/Soundscape'
 import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInteraction'
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
-import { stepFocusJourney } from '../systems/focusJourney'
+import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { GLOBAL_STATION_SPACING_M, sampleGlobalLocation } from '../world/GlobalRailNetwork'
+import { GLOBAL_STATION_SPACING_M, getStationSpecByIndex, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import {
   formatActiveLandformLabel,
   sampleLandformWeights,
@@ -513,7 +513,8 @@ export class Engine {
       snap.phase,
       snap.nextStation.index,
       this.lastClimate.wetness,
-      this.lastClimate.snowCover
+      this.lastClimate.snowCover,
+      this.lastClimate.localSolarTime
     )
     this.valleyMist.rebuildAround(snap.s)
     this.valleyMist.update(snap.s, 0, this.lastClimate.dominantWeather, {
@@ -544,7 +545,10 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      stationPhase: snap.phase,
+      stationPlatformSide: snap.nextStation.platformSide,
+      doorsCommandOpen: snap.doorsOpen
     })
 
     this.syncSeatMetadata(store.activeCarriage, store.activeSeatIndex)
@@ -947,7 +951,8 @@ export class Engine {
       snap.phase,
       snap.nextStation.index,
       this.lastClimate.wetness,
-      this.lastClimate.snowCover
+      this.lastClimate.snowCover,
+      this.lastClimate.localSolarTime
     )
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
@@ -976,7 +981,10 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      stationPhase: snap.phase,
+      stationPlatformSide: snap.nextStation.platformSide,
+      doorsCommandOpen: snap.doorsOpen
     })
 
     this.cameraRig.setMode(
@@ -1011,7 +1019,10 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      stationPhase: snap.phase,
+      stationPlatformSide: snap.nextStation.platformSide,
+      doorsCommandOpen: snap.doorsOpen
     })
     const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
@@ -1130,11 +1141,18 @@ export class Engine {
       toggleAudio: () => {
         const s = useTrainStore.getState()
         if (s.audioMuted) {
-          s.setAudioMuted(false)
           this.soundscape.setRadioChannel(s.radioChannel)
           void this.soundscape.unlockAndUnmute(s.railsVolume, s.radioVolume).then((ok) => {
-            useTrainStore.getState().setAudioUnlocked(ok)
-            if (ok) this.soundscape.playStationChime('arrival')
+            const latest = useTrainStore.getState()
+            latest.setAudioUnlocked(ok)
+            if (ok) {
+              latest.setAudioMuted(false)
+              this.soundscape.playStationChime('arrival')
+            } else {
+              latest.setAudioMuted(true)
+              this.soundscape.setMuted(true)
+              latest.showToast('Audio unavailable — click Sound to retry')
+            }
           })
         } else {
           s.setAudioMuted(true)
@@ -1246,6 +1264,7 @@ export class Engine {
     store.updateTelemetry({
       timeOfDay: this.lastClimate.localSolarTime,
       timezoneOffsetHours: this.lastClimate.timezoneOffsetHours,
+      daylightFactor: this.atmosphere.daylightFactor,
       weather: this.lastClimate.dominantWeather,
       temperatureC: this.lastClimate.temperatureC,
       wetness: this.lastClimate.wetness,
@@ -1285,9 +1304,21 @@ export class Engine {
 
     const store = useTrainStore.getState()
 
-    // Optional Focus Journey timer coordination (gentle chime completion, zero world teleport!)
+    // Optional Focus Journey timer coordination:
+    // Gently paces cruise speed within [55..115 km/h] during the final 60s toward the upcoming station
+    // when within reasonable range, holds softly & rings warm completion chime on arrival, zero teleporting!
     if (store.focusJourney.active) {
       const { next: nextFocus, events: focusEv } = stepFocusJourney(store.focusJourney, dt)
+      const preSnap = this.stationMotion.getSnapshot()
+      const pacedKmh = computeFocusPacedCruiseKmh({
+        active: nextFocus.active,
+        remainingSec: nextFocus.remainingSec,
+        distanceToNextStationM: preSnap.distanceToNextStationM,
+        phase: preSnap.phase
+      })
+      if (pacedKmh !== null) {
+        this.stationMotion.setTargetCruiseKmh(pacedKmh)
+      }
       this.focusSyncAcc += dt
       const secChanged =
         Math.ceil(nextFocus.remainingSec) !== Math.ceil(store.focusJourney.remainingSec)
@@ -1301,9 +1332,19 @@ export class Engine {
         store.setFocusJourney(nextFocus)
       }
       if (focusEv.completed) {
+        this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
+        if (preSnap.phase === 'dwelling') {
+          this.stationMotion.setHold(true)
+        }
+        const stampSpec = getStationSpecByIndex(
+          preSnap.currentStation?.index ?? preSnap.nextStation.index
+        )
+        store.recordVisitedStation(stampSpec.id)
         this.soundscape.playStationChime('arrival')
-        store.showToast('Focus journey complete — well traveled')
+        store.showToast('Focus journey complete — station stamped in Atlas')
       }
+    } else if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
+      this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
 
     // 1. Advance live station stop-start kinematics
@@ -1314,6 +1355,8 @@ export class Engine {
       store.illuminatePlace(5500)
     }
     if (events.arrivedAtStation) {
+      const arrivedSpec = getStationSpecByIndex(events.arrivedAtStation.index)
+      store.recordVisitedStation(arrivedSpec.id)
       this.soundscape.playStationChime('arrival')
       this.soundscape.playAirBrakeRelease(0.12)
       store.showToast(`Arrived at ${events.arrivedAtStation.name}`)
@@ -1367,7 +1410,7 @@ export class Engine {
     const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     const tAtm1 = performance.now()
 
-    // 4. Update 16-car articulated consist, bogies, cutaway, props & dynamic interior-to-exterior lighting
+    // 4. Update 16-car articulated consist, bogies, cutaway, sliding doors, props & dynamic interior-to-exterior lighting
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -1387,7 +1430,10 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      stationPhase: snap.phase,
+      stationPlatformSide: snap.nextStation.platformSide,
+      doorsCommandOpen: snap.doorsOpen
     })
     const tTrain1 = performance.now()
 
@@ -1431,7 +1477,8 @@ export class Engine {
       snap.phase,
       snap.nextStation.index,
       this.lastClimate.wetness,
-      this.lastClimate.snowCover
+      this.lastClimate.snowCover,
+      this.lastClimate.localSolarTime
     )
     const tStation1 = performance.now()
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
@@ -1561,7 +1608,8 @@ export class Engine {
       snap.phase,
       snap.nextStation.index,
       this.lastClimate.wetness,
-      this.lastClimate.snowCover
+      this.lastClimate.snowCover,
+      this.lastClimate.localSolarTime
     )
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
@@ -1590,7 +1638,10 @@ export class Engine {
         stoveLit: s.stoveLit,
         curtainsClosed: s.curtainsClosed,
         enabledProps: this.getEnabledPropsSet(s.enabledProps),
-        radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+        radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+        stationPhase: snap.phase,
+        stationPlatformSide: snap.nextStation.platformSide,
+        doorsCommandOpen: snap.doorsOpen
       })
     }
     this.syncTelemetryToStore()
@@ -1789,7 +1840,10 @@ export class Engine {
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+            stationPhase: this.stationMotion.phase,
+            stationPlatformSide: this.stationMotion.getNextStation().platformSide,
+            doorsCommandOpen: this.stationMotion.getSnapshot().doorsOpen
           })
           const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
           this.worldStreamer.update(this.stationMotion.s, this.elapsed, {

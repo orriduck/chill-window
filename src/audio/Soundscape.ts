@@ -38,7 +38,15 @@ export interface TrainSoundMix {
   brakePulseInterval: number
   brakePulseGain: number
   windGain: number
+  /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `436 Hz` tunnel, `14.5 kHz` exterior) */
   cabinCutoffHz: number
+  exteriorCutoffHz: number
+  /** Low-pass cutoff for cabin radio & stove hearth (`12 kHz` crisp interior, `650 Hz` muffled exterior) */
+  interiorPresenceCutoffHz: number
+  /** Linear gain for cabin radio & hearth (`1.0` interior, `0.316` = `-10 dB` exterior) */
+  interiorPresenceGain: number
+  /** True when the parlor stove is lit and listener is inside the cabin */
+  stoveHearthActive: boolean
 }
 
 function clamp(v: number, lo = 0, hi = 1): number {
@@ -54,7 +62,9 @@ export function computeTrainSoundMix(motion: TrainAudioMotion): TrainSoundMix {
   const tunnel = clamp(motion.tunnelFactor ?? 0)
   const isInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
   const baseCutoff = isInterior ? 840 : 14500
-  const cabinCutoffHz = baseCutoff * (1 - tunnel * 0.48)
+  const exteriorCutoffHz = baseCutoff * (1 - tunnel * 0.48)
+  const interiorPresenceCutoffHz = isInterior ? 12000 : 650
+  const interiorPresenceGain = isInterior ? 1.0 : 0.3162 // -10 dB muffled exterior bleed
 
   const weatherWindBase =
     (motion.weather === 'rain'
@@ -77,7 +87,11 @@ export function computeTrainSoundMix(motion: TrainAudioMotion): TrainSoundMix {
     brakePulseInterval: 1.45 - braking * 0.55,
     brakePulseGain: braking * (0.032 + speed * 0.095),
     windGain: weatherWindBase + speed * 0.055,
-    cabinCutoffHz
+    cabinCutoffHz: exteriorCutoffHz,
+    exteriorCutoffHz,
+    interiorPresenceCutoffHz,
+    interiorPresenceGain,
+    stoveHearthActive: motion.stoveLit !== false && isInterior
   }
 }
 
@@ -92,6 +106,10 @@ const WARM_RHODES_CHORDS: readonly number[][] = [
   [164.81, 220.0, 277.18, 329.63] // A6/E
 ]
 
+// +9 dB makeup over legacy 0.56 base gain (0.56 * 10^(9/20) ≈ 1.58) paired with master DynamicsCompressorNode
+// so unmuted cruising sits around -28..-22 dBFS with clean headroom and zero digital clipping.
+const MASTER_ACTIVE_GAIN = 1.58
+
 /**
  * Pure native Web Audio scenic railway & generative cabin radio soundscape.
  * Zero external audio files. Strictly muted on boot until explicitly enabled by user click.
@@ -99,9 +117,13 @@ const WARM_RHODES_CHORDS: readonly number[][] = [
 export class Soundscape {
   private ctx: AudioContext | null = null
   private masterGain: GainNode | null = null
-  private cabinFilter: BiquadFilterNode | null = null
+  private compressor: DynamicsCompressorNode | null = null
+  private exteriorFilter: BiquadFilterNode | null = null
+  private interiorPresenceFilter: BiquadFilterNode | null = null
+  private interiorPresenceGainNode: GainNode | null = null
   private railsBus: GainNode | null = null
   private radioBus: GainNode | null = null
+  private hearthBus: GainNode | null = null
 
   private rollingGain: GainNode | null = null
   private tractionGain: GainNode | null = null
@@ -143,6 +165,28 @@ export class Soundscape {
     return this.radioChannel
   }
 
+  public getTopologyDiagnostics(): {
+    running: boolean
+    muted: boolean
+    hasCompressor: boolean
+    masterTargetGain: number
+    exteriorFilterHz: number
+    interiorPresenceFilterHz: number
+    interiorPresenceGain: number
+    hasHearthBus: boolean
+  } {
+    return {
+      running: this.running,
+      muted: this.muted,
+      hasCompressor: Boolean(this.compressor),
+      masterTargetGain: this.muted ? 0 : MASTER_ACTIVE_GAIN,
+      exteriorFilterHz: this.exteriorFilter?.frequency.value ?? 840,
+      interiorPresenceFilterHz: this.interiorPresenceFilter?.frequency.value ?? 12000,
+      interiorPresenceGain: this.interiorPresenceGainNode?.gain.value ?? 1.0,
+      hasHearthBus: Boolean(this.hearthBus)
+    }
+  }
+
   /**
    * Warm the browser/OS audio HAL device descriptor during boot splash with zero audio nodes
    * connected and immediately close the probe context (remains strictly muted & stopped on boot!).
@@ -161,17 +205,28 @@ export class Soundscape {
   public async unlockAndUnmute(railsVol = 0.76, radioVol = 0.56): Promise<boolean> {
     this.railsVolume = clamp(railsVol)
     this.radioVolume = clamp(radioVol)
-    this.muted = false
     if (!this.running) {
       this.startGraph()
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (!this.ctx || !this.running) {
+      this.muted = true
+      return false
+    }
+    if (this.ctx.state === 'suspended') {
       try {
         await this.ctx.resume()
       } catch {
+        this.muted = true
+        this.applyBusGains(0.05)
         return false
       }
     }
+    if (this.ctx.state !== 'running') {
+      this.muted = true
+      this.applyBusGains(0.05)
+      return false
+    }
+    this.muted = false
     this.applyBusGains(0.38)
     return true
   }
@@ -206,9 +261,12 @@ export class Soundscape {
   private applyBusGains(timeConstant: number): void {
     if (!this.ctx || !this.masterGain || !this.railsBus || !this.radioBus) return
     const now = this.ctx.currentTime
-    this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.56, now, timeConstant)
+    this.masterGain.gain.setTargetAtTime(this.muted ? 0 : MASTER_ACTIVE_GAIN, now, timeConstant)
     this.railsBus.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.radioBus.gain.setTargetAtTime(this.radioVolume, now, timeConstant)
+    if (this.hearthBus) {
+      this.hearthBus.gain.setTargetAtTime(Math.max(0.25, this.railsVolume * 0.72), now, timeConstant)
+    }
   }
 
   private startGraph(): void {
@@ -218,28 +276,59 @@ export class Soundscape {
     const ctx = new AudioContext({ latencyHint: 'playback' })
     const master = ctx.createGain()
     master.gain.value = 0
-    master.connect(ctx.destination)
 
-    // Shared interior cabin low-pass filter (muffled warm refuge inside vs crisp air outside)
-    const cabinFilter = ctx.createBiquadFilter()
-    cabinFilter.type = 'lowpass'
-    cabinFilter.frequency.value = 840
-    cabinFilter.Q.value = 0.7
-    cabinFilter.connect(master)
+    // Soft mastering DynamicsCompressorNode prevents peaks clipping after +9 dB makeup gain
+    let compressor: DynamicsCompressorNode | null = null
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      compressor = ctx.createDynamicsCompressor()
+      compressor.threshold.value = -18
+      compressor.knee.value = 18
+      compressor.ratio.value = 4
+      compressor.attack.value = 0.008
+      compressor.release.value = 0.22
+      master.connect(compressor)
+      compressor.connect(ctx.destination)
+    } else {
+      master.connect(ctx.destination)
+    }
+
+    // Exterior rails/wind/traction filter: warm muffled refuge inside (`840 Hz` / `436 Hz` tunnel) vs open air (`14.5 kHz`) outside!
+    const exteriorFilter = ctx.createBiquadFilter()
+    exteriorFilter.type = 'lowpass'
+    exteriorFilter.frequency.value = 840
+    exteriorFilter.Q.value = 0.7
+    exteriorFilter.connect(master)
+
+    // Cabin radio & parlor stove presence filter: crisp inside (`12 kHz`, 0 dB) vs softly muffled outside (`650 Hz`, -10 dB)!
+    const interiorPresenceFilter = ctx.createBiquadFilter()
+    interiorPresenceFilter.type = 'lowpass'
+    interiorPresenceFilter.frequency.value = 12000
+    interiorPresenceFilter.Q.value = 0.65
+    const interiorPresenceGainNode = ctx.createGain()
+    interiorPresenceGainNode.gain.value = 1.0
+    interiorPresenceFilter.connect(interiorPresenceGainNode).connect(master)
 
     const railsBus = ctx.createGain()
     railsBus.gain.value = this.railsVolume
-    railsBus.connect(cabinFilter)
+    railsBus.connect(exteriorFilter)
 
     const radioBus = ctx.createGain()
     radioBus.gain.value = this.radioVolume
-    radioBus.connect(cabinFilter)
+    radioBus.connect(interiorPresenceFilter)
+
+    const hearthBus = ctx.createGain()
+    hearthBus.gain.value = Math.max(0.25, this.railsVolume * 0.72)
+    hearthBus.connect(interiorPresenceFilter)
 
     this.ctx = ctx
     this.masterGain = master
-    this.cabinFilter = cabinFilter
+    this.compressor = compressor
+    this.exteriorFilter = exteriorFilter
+    this.interiorPresenceFilter = interiorPresenceFilter
+    this.interiorPresenceGainNode = interiorPresenceGainNode
     this.railsBus = railsBus
     this.radioBus = radioBus
+    this.hearthBus = hearthBus
     this.noiseBuffer = this.createNoiseBuffer(ctx)
 
     // --- Rails & Weather Bus ---
@@ -306,9 +395,10 @@ export class Soundscape {
     this.tractionHarm = tractionHarm
     this.steadySources.push(tractionOsc, tractionHarm)
 
+    // Connect regenerative brake inverter directly to railsBus (avoiding squared gain attenuation through brakeGain!)
     const brakeInvGain = ctx.createGain()
     brakeInvGain.gain.value = 0
-    brakeInvGain.connect(brakeGain)
+    brakeInvGain.connect(railsBus)
     const brakeOsc = ctx.createOscillator()
     brakeOsc.type = 'triangle'
     brakeOsc.frequency.value = 56
@@ -367,7 +457,9 @@ export class Soundscape {
     const now = this.ctx.currentTime
     this.speedRatio = clamp(motion.speedRatio)
 
-    this.cabinFilter?.frequency.setTargetAtTime(mix.cabinCutoffHz, now, 0.24)
+    this.exteriorFilter?.frequency.setTargetAtTime(mix.exteriorCutoffHz, now, 0.24)
+    this.interiorPresenceFilter?.frequency.setTargetAtTime(mix.interiorPresenceCutoffHz, now, 0.24)
+    this.interiorPresenceGainNode?.gain.setTargetAtTime(mix.interiorPresenceGain, now, 0.24)
     this.rollingGain?.gain.setTargetAtTime(mix.rollingGain, now, 0.26)
     this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, 0.16)
     this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.12)
@@ -389,10 +481,14 @@ export class Soundscape {
     } else if (this.radioChannel === 'fireside-cello') {
       const breath = 0.13 + 0.04 * Math.sin(now * 0.45)
       this.celloGain?.gain.setTargetAtTime(breath, now, 0.4)
-      if (motion.stoveLit !== false && now >= this.nextCrackleAt) {
-        this.emitHearthCrackle(now)
-        this.nextCrackleAt = now + 0.18 + Math.random() * 0.55
-      }
+    }
+
+    // Independent subtle stove hearth crackle whenever the parlor stove is lit inside the cabin
+    // (slightly livelier when Fireside Cello is active, gentle ambient embers on all channels!)
+    if (mix.stoveHearthActive && now >= this.nextCrackleAt) {
+      const isFireside = this.radioChannel === 'fireside-cello'
+      this.emitHearthCrackle(now, isFireside ? 1.0 : 0.48)
+      this.nextCrackleAt = now + (isFireside ? 0.18 + Math.random() * 0.55 : 0.45 + Math.random() * 1.15)
     }
 
     if (this.speedRatio < 0.05) {
@@ -473,8 +569,9 @@ export class Soundscape {
     }
   }
 
-  private emitHearthCrackle(time: number): void {
-    if (!this.ctx || !this.radioBus || !this.noiseBuffer) return
+  private emitHearthCrackle(time: number, intensityScale = 1.0): void {
+    const dest = this.hearthBus ?? this.radioBus
+    if (!this.ctx || !dest || !this.noiseBuffer) return
     const src = this.ctx.createBufferSource()
     src.buffer = this.noiseBuffer
     const bp = this.ctx.createBiquadFilter()
@@ -482,11 +579,11 @@ export class Soundscape {
     bp.frequency.value = 1800 + Math.random() * 2400
     bp.Q.value = 3.2
     const g = this.ctx.createGain()
-    const amp = 0.04 + Math.random() * 0.08
+    const amp = (0.04 + Math.random() * 0.08) * intensityScale
     g.gain.setValueAtTime(0.0005, time)
-    g.gain.exponentialRampToValueAtTime(amp, time + 0.004)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, amp), time + 0.004)
     g.gain.exponentialRampToValueAtTime(0.0005, time + 0.032)
-    src.connect(bp).connect(g).connect(this.radioBus)
+    src.connect(bp).connect(g).connect(dest)
     src.start(time, Math.random() * 2.0, 0.04)
   }
 
@@ -583,9 +680,13 @@ export class Soundscape {
     this.running = false
     this.ctx = null
     this.masterGain = null
-    this.cabinFilter = null
+    this.compressor = null
+    this.exteriorFilter = null
+    this.interiorPresenceFilter = null
+    this.interiorPresenceGainNode = null
     this.railsBus = null
     this.radioBus = null
+    this.hearthBus = null
     this.celloGain = null
     void ctx.close()
   }

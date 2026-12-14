@@ -9,7 +9,6 @@ import {
   mix,
   modelWorldMatrix,
   normalViewGeometry,
-  normalWorld,
   positionGeometry,
   positionLocal,
   positionWorld,
@@ -209,12 +208,13 @@ interface CardAcc {
   indices: number[]
 }
 
-function pushCard(
+function pushTaperedCard(
   acc: CardAcc,
   origin: [number, number, number],
   dir: [number, number, number],
   upHint: [number, number, number],
-  width: number,
+  baseWidth: number,
+  topWidth: number,
   length: number,
   droop: number,
   crownCenter: [number, number, number]
@@ -233,23 +233,24 @@ function pushCard(
   const uy = rz * fx - rx * fz
   const uz = rx * fy - ry * fx
 
-  const hw = width * 0.5
+  const hwBase = baseWidth * 0.5
+  const hwTop = topWidth * 0.5
   const baseIdx = acc.positions.length / 3
   const corners: [number, number, number, number, number][] = [
-    [origin[0] - rx * hw, origin[1] - ry * hw, origin[2] - rz * hw, 0, 1],
-    [origin[0] + rx * hw, origin[1] + ry * hw, origin[2] + rz * hw, 1, 1],
+    [origin[0] - rx * hwBase, origin[1] - ry * hwBase, origin[2] - rz * hwBase, 0, 1],
+    [origin[0] + rx * hwBase, origin[1] + ry * hwBase, origin[2] + rz * hwBase, 1, 1],
     [
-      origin[0] + fx * length - rx * hw - ux * droop,
-      origin[1] + fy * length - ry * hw - uy * droop,
-      origin[2] + fz * length - rz * hw - uz * droop,
-      0,
+      origin[0] + fx * length - rx * hwTop - ux * droop,
+      origin[1] + fy * length - ry * hwTop - uy * droop,
+      origin[2] + fz * length - rz * hwTop - uz * droop,
+      0.12,
       0
     ],
     [
-      origin[0] + fx * length + rx * hw - ux * droop,
-      origin[1] + fy * length + ry * hw - uy * droop,
-      origin[2] + fz * length + rz * hw - uz * droop,
-      1,
+      origin[0] + fx * length + rx * hwTop - ux * droop,
+      origin[1] + fy * length + ry * hwTop - uy * droop,
+      origin[2] + fz * length + rz * hwTop - uz * droop,
+      0.88,
       0
     ]
   ]
@@ -282,52 +283,66 @@ function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
   const rand = seededRand(spec.isConifer ? 4101 : 5201)
   const h = spec.heightM
   const r = spec.radiusM
-  const crownCenter: [number, number, number] = [0, h * (spec.isConifer ? 0.52 : 0.66), 0]
+  const crownCenter: [number, number, number] = [0, h * (spec.isConifer ? 0.50 : 0.64), 0]
 
   if (spec.isConifer) {
-    // 2 crossed full-height spire cards + 4 staggered tiers x 3 drooping bough cards = 14 cards (28 tris vs 52 tris!)
+    // 2 crossed tapered conical spire profiles (eliminating blocky rectangular toothpick pillars!)
+    // + 5 staggered conical bough whorls tapering naturally to the crown leader (14 cards = 28 tris!)
     for (let p = 0; p < 2; p++) {
       const a = (p / 2) * Math.PI + 0.35
-      pushCard(acc, [0, 1.2, 0], [0, 1, 0], [-Math.sin(a), 0.16, Math.cos(a)], r * 1.54, h * 0.88, 0, crownCenter)
+      pushTaperedCard(
+        acc,
+        [0, h * 0.12, 0],
+        [0, 1, 0],
+        [-Math.sin(a), 0.14, Math.cos(a)],
+        r * 1.62,
+        r * 0.20,
+        h * 0.88,
+        0,
+        crownCenter
+      )
     }
     const tiers = 4
     for (let ti = 0; ti < tiers; ti++) {
       const tt = ti / (tiers - 1)
-      const y = h * 0.17 + tt * (h * 0.66)
-      const envR = r * Math.pow(1 - tt * 0.76, 0.9)
+      const y = h * 0.16 + tt * (h * 0.62)
+      const envR = r * Math.pow(1 - tt * 0.74, 0.92)
       const count = 3
       for (let bi = 0; bi < count; bi++) {
         const a = ti * 2.15 + (bi / count) * Math.PI * 2 + (rand() - 0.5) * 0.25
-        pushCard(
+        pushTaperedCard(
           acc,
-          [Math.cos(a) * 0.12, y, Math.sin(a) * 0.12],
-          [Math.cos(a), -0.40, Math.sin(a)],
+          [Math.cos(a) * 0.08, y, Math.sin(a) * 0.08],
+          [Math.cos(a), -0.34 - tt * 0.08, Math.sin(a)],
           [0, 1, 0],
-          Math.max(1.65, envR * 1.38),
-          Math.max(1.8, envR * 1.26),
-          envR * 0.18,
+          Math.max(1.25, envR * 1.12),
+          Math.max(0.45, envR * 0.52),
+          Math.max(1.55, envR * 1.24),
+          envR * 0.16,
           crownCenter
         )
       }
     }
   } else {
-    // 7 volumetric broad-leaf canopy cards = 14 tris
-    for (let i = 0; i < 7; i++) {
-      const phi = (i / 7) * Math.PI * 2 + rand() * 0.4
-      const elev = 0.06 + (i % 3) * 0.34
+    // Fuller rounded 8-card volumetric deciduous canopy dome (eliminating flat starfish silhouettes!)
+    for (let i = 0; i < 8; i++) {
+      const phi = (i / 8) * Math.PI * 2 + rand() * 0.35
+      const ring = i % 2
+      const elev = ring === 0 ? 0.18 : 0.62
       const dir: [number, number, number] = [
         Math.cos(phi) * Math.cos(elev),
-        Math.sin(elev) + 0.32,
+        Math.sin(elev) + 0.26,
         Math.sin(phi) * Math.cos(elev)
       ]
-      pushCard(
+      pushTaperedCard(
         acc,
-        [Math.cos(phi) * 0.45, h * 0.46 + (i % 3) * 1.05, Math.sin(phi) * 0.45],
+        [Math.cos(phi) * (ring === 0 ? 0.36 : 0.20), h * (ring === 0 ? 0.44 : 0.58), Math.sin(phi) * (ring === 0 ? 0.36 : 0.20)],
         dir,
         [0, 1, 0],
-        r * 1.42,
-        r * 1.30,
-        0.22,
+        r * 1.38,
+        r * 0.96,
+        r * (ring === 0 ? 1.24 : 1.05),
+        0.18,
         crownCenter
       )
     }
@@ -338,18 +353,19 @@ function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
 function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
   const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
   const h = spec.heightM
-  const w = spec.radiusM * (spec.isConifer ? 1.92 : 2.22)
-  const crownCenter: [number, number, number] = [0, h * 0.55, 0]
-  // 2 orthogonal crossed foliage cards = 4 triangles per distant horizon tree (-33% far tris!)
+  const w = spec.radiusM * (spec.isConifer ? 1.88 : 2.18)
+  const crownCenter: [number, number, number] = [0, h * 0.52, 0]
+  // 2 orthogonal tapered foliage cards = 4 triangles per distant horizon tree!
   for (let i = 0; i < 2; i++) {
     const a = (i / 2) * Math.PI + 0.38
-    pushCard(
+    pushTaperedCard(
       acc,
-      [0, spec.isConifer ? 0.9 : h * 0.22, 0],
+      [0, spec.isConifer ? h * 0.10 : h * 0.22, 0],
       [0, 1, 0],
       [-Math.sin(a), 0.12, Math.cos(a)],
       w,
-      spec.isConifer ? h * 0.92 : h * 0.78,
+      spec.isConifer ? w * 0.18 : w * 0.72,
+      spec.isConifer ? h * 0.90 : h * 0.78,
       0.0,
       crownCenter
     )
@@ -594,7 +610,7 @@ export class ForestLodSystem {
         .add(vec3(float(0.0), float(spec.heightM * 0.16), float(0.0)))
         .normalize()
       const domeView = transformNormalByViewMatrix(domeVecWorld, cameraViewMatrix).normalize()
-      const domeBlend = tier === 'near' ? float(0.56) : tier === 'mid' ? float(0.78) : float(0.92)
+      const domeBlend = tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
       mat.normalNode = mix(normalViewGeometry, domeView, domeBlend).normalize()
 
       // Root-to-ground AO darkening so every tree sits deeply anchored into the slope
@@ -652,7 +668,7 @@ export class ForestLodSystem {
         baseCol = gradCol.mul(canopyAO)
       }
 
-      // Cohesive 3D crown lighting: sunlit tops & warm sun-facing sides vs cool deep alpine-blue shadowed undersides!
+      // Cohesive 3D crown lighting identical across Near/Mid/Far so LOD handoffs are visually invisible!
       const sunDot = domeVecWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
       const topLitFac = smoothstep(float(-0.42), float(0.75), domeVecWorld.y)
@@ -661,16 +677,17 @@ export class ForestLodSystem {
         color('#fff3db'),
         sunlitFac.mul(0.62).add(topLitFac.mul(0.38)).clamp(0.0, 1.0)
       )
-      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, tier === 'near' ? float(0.46) : float(0.66)))
+      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.56)))
 
-      // Crisp bright alpine snow cushions strictly on upper bough faces so deep emerald pine needles shine underneath!
-      const boughUp = mix(normalWorld.y, domeVecWorld.y, tier === 'near' ? float(0.28) : float(0.62))
-      const snowClump = tslNoise2D(positionWorld.xz.mul(0.35).add(vec2(positionGeometry.y.mul(0.4), float(0.0))))
-      const upSnow = smoothstep(float(0.50), float(0.82), boughUp.add(snowClump.mul(0.20).sub(0.08)))
-        .mul(smoothstep(float(2.8), float(spec.heightM * 0.82), positionGeometry.y).mul(0.62).add(0.38))
+      // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far) capped strictly at 0.55
+      // so spruce needles stay rich alpine conifer green with zero chalk-white "snow donut" LOD boundary!
+      const boughUp = domeVecWorld.y
+      const snowClump = tslNoise2D(positionWorld.xz.mul(0.30).add(vec2(positionGeometry.y.mul(0.36), float(0.0))))
+      const upSnow = smoothstep(float(0.14), float(0.72), boughUp.add(snowClump.mul(0.22).sub(0.06)))
+        .mul(smoothstep(float(2.2), float(spec.heightM * 0.80), positionGeometry.y).mul(0.58).add(0.42))
         .mul(this.uSnowCover)
         .mul(spec.snowRetention)
-        .clamp(0.0, tier === 'near' ? 0.72 : 0.64)
+        .clamp(0.0, 0.50)
       const snowShaded = mix(color('#c6d9ed'), color('#f3f8fe'), sunlitFac.mul(0.65).add(topLitFac.mul(0.35)))
       let finalCol = mix(baseCol, snowShaded, upSnow)
 

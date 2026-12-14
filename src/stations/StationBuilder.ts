@@ -137,28 +137,29 @@ function createStationSignTexture(stationName: string, subtitle: string): THREE.
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.flipY = false // glTF clock_face UVs expect flipY=false (prevents inverted 10:10 dial!)
+  tex.flipY = true // BoxGeometry UVs expect flipY=true so station enamel signs read right-side up!
   tex.anisotropy = 4
   tex.needsUpdate = true
   return tex
 }
 
-function createStationClockTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 512
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
+function drawStationClockDial(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  localSolarTime: number
+): void {
+  const half = size * 0.5
+  const s = size / 512
+  ctx.clearRect(0, 0, size, size)
 
   // Crisp Swiss / Nordic station clock dial (high-contrast cream face + jet-black markers & hands)
   ctx.fillStyle = '#f2ede1'
   ctx.beginPath()
-  ctx.arc(256, 256, 236, 0, Math.PI * 2)
+  ctx.arc(half, half, 236 * s, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.strokeStyle = '#181e24'
-  ctx.lineWidth = 18
+  ctx.lineWidth = 18 * s
   ctx.stroke()
 
   // Minute & bold hour radial ticks
@@ -166,55 +167,111 @@ function createStationClockTexture(): THREE.CanvasTexture | null {
     const a = (i / 60) * Math.PI * 2
     const isQuarter = i % 15 === 0
     const isHour = i % 5 === 0
-    const r0 = isQuarter ? 168 : isHour ? 182 : 206
-    const r1 = 220
+    const r0 = (isQuarter ? 168 : isHour ? 182 : 206) * s
+    const r1 = 220 * s
     ctx.strokeStyle = '#14191f'
-    ctx.lineWidth = isQuarter ? 14 : isHour ? 9 : 3
+    ctx.lineWidth = (isQuarter ? 14 : isHour ? 9 : 3) * s
     ctx.beginPath()
-    ctx.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0)
-    ctx.lineTo(256 + Math.cos(a) * r1, 256 + Math.sin(a) * r1)
+    ctx.moveTo(half + Math.cos(a) * r0, half + Math.sin(a) * r0)
+    ctx.lineTo(half + Math.cos(a) * r1, half + Math.sin(a) * r1)
     ctx.stroke()
   }
 
-  // Bold tapered hour hand (pointing ~10:10 iconic railway readability!)
+  const normHours = ((localSolarTime % 24) + 24) % 24
+  const h12 = normHours % 12
+  const mins = (normHours - Math.floor(normHours)) * 60
+  const secs = (mins - Math.floor(mins)) * 60
+
+  // With flipY = false on glTF clock_face UVs, canvas y < half is UP (12 o'clock)
+  const hourAngle = (h12 / 12) * Math.PI * 2 - Math.PI * 0.5
+  const minAngle = (mins / 60) * Math.PI * 2 - Math.PI * 0.5
+  const secAngle = (secs / 60) * Math.PI * 2 - Math.PI * 0.5
+
+  // Bold tapered hour hand
   ctx.strokeStyle = '#11151a'
   ctx.lineCap = 'round'
-  ctx.lineWidth = 20
+  ctx.lineWidth = 20 * s
   ctx.beginPath()
-  ctx.moveTo(256, 256)
-  ctx.lineTo(176, 198)
+  ctx.moveTo(half - Math.cos(hourAngle) * 26 * s, half - Math.sin(hourAngle) * 26 * s)
+  ctx.lineTo(half + Math.cos(hourAngle) * 124 * s, half + Math.sin(hourAngle) * 124 * s)
   ctx.stroke()
 
   // Bold minute hand
-  ctx.lineWidth = 14
+  ctx.lineWidth = 14 * s
   ctx.beginPath()
-  ctx.moveTo(256, 256)
-  ctx.lineTo(366, 174)
+  ctx.moveTo(half - Math.cos(minAngle) * 32 * s, half - Math.sin(minAngle) * 32 * s)
+  ctx.lineTo(half + Math.cos(minAngle) * 182 * s, half + Math.sin(minAngle) * 182 * s)
   ctx.stroke()
 
   // Iconic Swiss railway crimson second hand with circular lollipop tip!
   ctx.strokeStyle = '#c83424'
-  ctx.lineWidth = 6
+  ctx.lineWidth = 6 * s
   ctx.beginPath()
-  ctx.moveTo(256, 286)
-  ctx.lineTo(256, 118)
+  ctx.moveTo(half - Math.cos(secAngle) * 34 * s, half - Math.sin(secAngle) * 34 * s)
+  ctx.lineTo(half + Math.cos(secAngle) * 144 * s, half + Math.sin(secAngle) * 144 * s)
   ctx.stroke()
   ctx.fillStyle = '#c83424'
   ctx.beginPath()
-  ctx.arc(256, 128, 15, 0, Math.PI * 2)
+  ctx.arc(half + Math.cos(secAngle) * 134 * s, half + Math.sin(secAngle) * 134 * s, 15 * s, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.fillStyle = '#14191f'
   ctx.beginPath()
-  ctx.arc(256, 256, 14, 0, Math.PI * 2)
+  ctx.arc(half, half, 14 * s, 0, Math.PI * 2)
   ctx.fill()
+}
+
+function createStationClockTexture(initialSolarTime = 10.17): {
+  tex: THREE.CanvasTexture
+  ctx: CanvasRenderingContext2D
+  size: number
+} | null {
+  if (typeof document === 'undefined') return null
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+
+  drawStationClockDial(ctx, size, initialSolarTime)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.flipY = false // glTF clock_face UVs expect flipY=false (prevents inverted 10:10 dial!)
+  tex.flipY = false // glTF clock_face UVs expect flipY=false so 12 o'clock & hands read right-side up!
   tex.anisotropy = 4
   tex.needsUpdate = true
-  return tex
+  return { tex, ctx, size }
+}
+
+interface PooledTravelerSlot {
+  group: THREE.Group
+  coatMeshes: THREE.Mesh[]
+  phaseOffset: number
+}
+
+function computeStationTravelerLayout(
+  stationIndex: number,
+  sideSign: 1 | -1
+): { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] {
+  const innerEdgeX = sideSign * PLATFORM_INNER_EDGE_ABS_X
+  const baseFacing = sideSign > 0 ? -Math.PI * 0.5 : Math.PI * 0.5
+  const hash = (k: number) => {
+    const v = Math.sin(stationIndex * 19.37 + k * 73.13) * 43758.5453
+    return v - Math.floor(v)
+  }
+  const zBases = [6.4, 3.6, -5.8, -11.4]
+  return zBases.map((zb, i) => {
+    const rX = hash(i * 3 + 1)
+    const rZ = hash(i * 3 + 2)
+    const rY = hash(i * 3 + 3)
+    return {
+      localX: innerEdgeX + sideSign * (1.42 + rX * 1.15),
+      localZ: zb + (rZ - 0.5) * 3.4,
+      baseYaw: baseFacing + (rY - 0.5) * 0.52,
+      coatPaletteIdx: (stationIndex + i * 2) % 6
+    }
+  })
 }
 
 const STATION_STYLE_MODELS: Record<
@@ -241,7 +298,15 @@ export class StationManager {
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
   private readonly canopyLightPool: THREE.PointLight[] = []
+  private readonly travelerPool: PooledTravelerSlot[] = []
+  private readonly travelerPoolGroup = new THREE.Group()
+  private lastTravelerStationIdx = -1
+  private lastTravelerLayout: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
   private readonly tmpLightPos = new THREE.Vector3()
+  private readonly tmpTravPos = new THREE.Vector3()
+  private readonly tmpTravQuat = new THREE.Quaternion()
+  private readonly tmpTravYawQuat = new THREE.Quaternion()
+  private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
 
   private readonly uTime = uniform(0.0)
@@ -266,9 +331,15 @@ export class StationManager {
   private readonly villageWindowMat: THREE.MeshStandardNodeMaterial
   private readonly smokeMat: THREE.MeshBasicNodeMaterial
   private readonly chaletPalettes: THREE.MeshStandardNodeMaterial[]
+  private readonly urbanRegionalMats: THREE.MeshStandardNodeMaterial[]
+  private readonly travelerCoatMats: THREE.MeshStandardNodeMaterial[]
+  private readonly arcticPanelMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly clockMat: THREE.MeshStandardNodeMaterial
   private readonly clockTex: THREE.CanvasTexture | null
+  private readonly clockCtx: CanvasRenderingContext2D | null
+  private readonly clockSize: number
+  private lastClockMinuteKey = -1
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
     this.spline = spline
@@ -526,6 +597,50 @@ export class StationManager {
       makeClapboardMat('#dcd4c5') // Archival cream timber
     ]
 
+    // Regional urban facade palettes (Europe / Americas / East Asia / Silk Road) & insulated Arctic transit panels
+    const makeUrbanMat = (hex: string, rough = 0.84) =>
+      new THREE.MeshStandardNodeMaterial({
+        color: hex,
+        map: concretePbr.albedo ?? null,
+        normalMap: concretePbr.normal ?? null,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: concretePbr.roughness ?? null,
+        roughness: rough,
+        metalness: 0.04
+      })
+    this.urbanRegionalMats = [
+      makeUrbanMat('#c9baa3', 0.85), // Europe: warm historic sandstone/limestone
+      makeUrbanMat('#8b786c', 0.86), // Americas: brick-slate metropolitan brownstone
+      makeUrbanMat('#cfd6dd', 0.78), // East Asia: pale architectural mineral concrete
+      makeUrbanMat('#cea97c', 0.88) // Silk Road / Anatolia: sun-warmed ochre plaster
+    ]
+    this.arcticPanelMat = new THREE.MeshStandardNodeMaterial({
+      color: '#46586a',
+      map: metalPbr.albedo ?? null,
+      normalMap: metalPbr.normal ?? null,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: metalPbr.roughness ?? null,
+      roughness: 0.54,
+      metalness: 0.34
+    })
+
+    // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
+    this.travelerCoatMats = [
+      '#223449', // Nordic navy wool
+      '#7a2f2c', // Alpine burgundy overcoat
+      '#a88356', // Camel trench coat
+      '#2c4a3e', // Highland pine parka
+      '#464b54', // Charcoal wool pea coat
+      '#8f5b3a' // Warm sienna winter coat
+    ].map(
+      (hex) =>
+        new THREE.MeshStandardNodeMaterial({
+          color: hex,
+          roughness: 0.88,
+          metalness: 0.02
+        })
+    )
+
     this.smokeMat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
@@ -542,19 +657,69 @@ export class StationManager {
     this.smokeMat.colorNode = mix(color('#e4eaf2'), color('#f5e8d6'), float(1.0).sub(smUv.y).mul(0.35))
     this.smokeMat.opacityNode = fx.mul(fy).mul(puffNoise.mul(0.55).add(0.45)).mul(0.42)
 
-    const clockTex = createStationClockTexture()
-    this.clockTex = clockTex
+    const clockInit = createStationClockTexture(10.17)
+    this.clockTex = clockInit?.tex ?? null
+    this.clockCtx = clockInit?.ctx ?? null
+    this.clockSize = clockInit?.size ?? 256
     this.clockMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
       roughness: 0.42,
       metalness: 0.02
     })
-    if (clockTex) {
-      const cTex = texture(clockTex, uv())
+    if (this.clockTex) {
+      const cTex = texture(this.clockTex, uv())
       // Multiply backlit glow BY the dial texture so jet-black hands & ticks NEVER wash out at dusk/night!
       this.clockMat.colorNode = cTex.rgb
       this.clockMat.emissiveNode = cTex.rgb.mul(color('#ffe5b8')).mul(this.uLampGlow.mul(0.32))
     }
+
+    // Permanent 4-instance animated traveler pool (zero per-station geometry allocation, subtle idle breathing & head sway!)
+    this.travelerPoolGroup.name = 'AnimatedTravelerPool'
+    const poolKeys: ModelKey[] = ['passenger-a', 'passenger-b', 'passenger-c', 'passenger-a']
+    for (let ti = 0; ti < poolKeys.length; ti++) {
+      const slotGroup = new THREE.Group()
+      slotGroup.name = `PooledTraveler_${ti}`
+      slotGroup.visible = false
+      const coatMeshes: THREE.Mesh[] = []
+      const key = poolKeys[ti]
+      if (this.assets && this.assets.hasModel(key)) {
+        const p = this.assets.cloneModel(key, { cloneMaterials: false })
+        this.bindStationGlb(p, { castShadow: false })
+        p.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return
+          const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
+          const mk = (src?.name || '').toLowerCase().replace(/\.\d+$/, '')
+          if (mk.startsWith('coat_')) {
+            obj.material = this.travelerCoatMats[ti % this.travelerCoatMats.length]
+            coatMeshes.push(obj)
+          } else {
+            // Consolidate all non-coat traveler detail parts (hat, scarf, boots, luggage) into 1 lean draw call per traveler!
+            obj.material = this.ironMat
+          }
+        })
+        mergeStaticMeshesByMaterial(p)
+        // Re-collect merged coat mesh references after mergeStaticMeshesByMaterial
+        coatMeshes.length = 0
+        p.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.castShadow = false
+            obj.receiveShadow = true
+            const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+            if (m && this.travelerCoatMats.includes(m as THREE.MeshStandardNodeMaterial)) {
+              coatMeshes.push(obj)
+            }
+          }
+        })
+        slotGroup.add(p)
+      }
+      this.travelerPoolGroup.add(slotGroup)
+      this.travelerPool.push({
+        group: slotGroup,
+        coatMeshes,
+        phaseOffset: ti * 1.73 + 0.4
+      })
+    }
+    this.group.add(this.travelerPoolGroup)
 
     // Permanent fixed pool of 2 wide-radius canopy PointLights mounted directly on `this.group` (always visible = true):
     // Prevents WebGPU LightsNode shader recompilations when stations stream in/out while keeping fragment light cost lean!
@@ -585,7 +750,10 @@ export class StationManager {
       this.villageWindowMat,
       this.smokeMat,
       this.clockMat,
-      ...this.chaletPalettes
+      this.arcticPanelMat,
+      ...this.chaletPalettes,
+      ...this.urbanRegionalMats,
+      ...this.travelerCoatMats
     ]
   }
 
@@ -600,6 +768,9 @@ export class StationManager {
     }
     for (let i = 0; i < this.canopyLightPool.length; i++) {
       this.canopyLightPool[i].position.sub(delta)
+    }
+    for (let i = 0; i < this.travelerPool.length; i++) {
+      this.travelerPool[i].group.position.sub(delta)
     }
   }
 
@@ -620,11 +791,22 @@ export class StationManager {
     activePhase: StationPhase,
     activeStationIndex: number,
     wetness = 0.08,
-    snowCover = 0.6
+    snowCover = 0.6,
+    localSolarTime = 10.17
   ): void {
     this.uTime.value = elapsed
     this.uWetness.value = wetness
     this.uSnowCover.value = snowCover
+
+    // Redraw the 256px Swiss station clock canvas at most once per in-game minute (zero per-frame upload cost!)
+    if (this.clockCtx && this.clockTex) {
+      const minuteKey = Math.floor((((localSolarTime % 24) + 24) % 24) * 60)
+      if (minuteKey !== this.lastClockMinuteKey) {
+        this.lastClockMinuteKey = minuteKey
+        drawStationClockDial(this.clockCtx, this.clockSize, localSolarTime)
+        this.clockTex.needsUpdate = true
+      }
+    }
 
     const duskStrength = THREE.MathUtils.clamp((0.88 - daylightFactor) / 0.72, 0.25, 1.0)
     this.uLampGlow.value = THREE.MathUtils.lerp(0.52, 1.48, duskStrength)
@@ -666,7 +848,7 @@ export class StationManager {
       }
     }
 
-    // Position the permanent canopy PointLight pool at the nearest active station (intensity=0 when distant)
+    // Position the permanent canopy PointLight pool & 4-instance animated traveler pool at the nearest active station!
     if (nearestLitStation) {
       const activeLight = THREE.MathUtils.lerp(1.6, 7.0, duskStrength)
       const locs = nearestLitStation.canopyLightLocalPositions
@@ -683,9 +865,48 @@ export class StationManager {
           pt.intensity = 0
         }
       }
+
+      const stIdx = nearestLitStation.descriptor.index
+      if (this.lastTravelerStationIdx !== stIdx) {
+        this.lastTravelerStationIdx = stIdx
+        this.lastTravelerLayout = computeStationTravelerLayout(stIdx, nearestLitStation.descriptor.platformSide)
+        for (let ti = 0; ti < this.travelerPool.length; ti++) {
+          const slot = this.travelerPool[ti]
+          const spec = this.lastTravelerLayout[ti]
+          if (!spec) continue
+          const coatMat = this.travelerCoatMats[spec.coatPaletteIdx % this.travelerCoatMats.length]
+          for (let ci = 0; ci < slot.coatMeshes.length; ci++) {
+            slot.coatMeshes[ci].material = coatMat
+          }
+        }
+      }
+      for (let ti = 0; ti < this.travelerPool.length; ti++) {
+        const slot = this.travelerPool[ti]
+        const spec = this.lastTravelerLayout[ti]
+        if (!spec) {
+          slot.group.visible = false
+          continue
+        }
+        slot.group.visible = true
+        this.tmpTravPos
+          .set(spec.localX, PLATFORM_TOP_Y, spec.localZ)
+          .applyQuaternion(nearestLitStation.basisQuat)
+          .add(nearestLitStation.worldAnchor)
+        slot.group.position.copy(this.tmpTravPos)
+        // Subtle idle breathing & curious head-turn posture sway
+        const breathe = 1.0 + Math.sin(elapsed * 2.1 + slot.phaseOffset) * 0.008
+        const swayYaw = Math.sin(elapsed * 0.65 + slot.phaseOffset) * 0.11
+        slot.group.scale.set(1.0, breathe, 1.0)
+        this.tmpTravYawQuat.setFromAxisAngle(this.yAxis, spec.baseYaw + swayYaw)
+        this.tmpTravQuat.copy(nearestLitStation.basisQuat).multiply(this.tmpTravYawQuat)
+        slot.group.quaternion.copy(this.tmpTravQuat)
+      }
     } else {
       for (let i = 0; i < this.canopyLightPool.length; i++) {
         this.canopyLightPool[i].intensity = 0
+      }
+      for (let ti = 0; ti < this.travelerPool.length; ti++) {
+        this.travelerPool[ti].group.visible = false
       }
     }
   }
@@ -1105,7 +1326,9 @@ export class StationManager {
         if (clockNode) {
           clockNode.parent?.remove(clockNode)
           const clockHolder = new THREE.Group()
-          clockHolder.position.set(canopyColX, PLATFORM_TOP_Y, 4)
+          // Account for clockNode's internal z=+4.0m offset under flipYaw=Math.PI so ALL 12 stations hang the clock
+          // cleanly at z≈+7.6m slightly offset horizontally from the signboard (100% unobstructed sign & dial!)
+          clockHolder.position.set(canopyColX + sideSign * 0.42, PLATFORM_TOP_Y + 0.16, sideSign > 0 ? 11.6 : 3.6)
           clockHolder.rotation.y = flipYaw
           clockHolder.add(clockNode)
           staticRoot.add(clockHolder)
@@ -1230,25 +1453,14 @@ export class StationManager {
         staticRoot.add(c)
       }
 
-      const travelerPlacements: [ModelKey, number, number, number][] = [
-        ['passenger-a', innerEdgeX + sideSign * 1.55, 5.2, sideSign > 0 ? -Math.PI * 0.42 : Math.PI * 0.42],
-        ['passenger-b', innerEdgeX + sideSign * 2.08, 4.1, sideSign > 0 ? -Math.PI * 0.56 : Math.PI * 0.56],
-        ['passenger-c', innerEdgeX + sideSign * 1.65, -6.4, sideSign > 0 ? -Math.PI * 0.48 : Math.PI * 0.48],
-        ['passenger-a', innerEdgeX + sideSign * 2.30, -10.8, sideSign > 0 ? -Math.PI * 0.34 : Math.PI * 0.34]
-      ]
-      for (const [key, px, pz, yaw] of travelerPlacements) {
+      // Seeded Contact AO footprints matching the permanent 4-instance animated traveler pool!
+      const travelerLayout = computeStationTravelerLayout(desc.index, sideSign)
+      for (const spec of travelerLayout) {
         const holder = new THREE.Group()
-        holder.position.set(px, PLATFORM_TOP_Y, pz)
-        holder.rotation.y = yaw
+        holder.position.set(spec.localX, PLATFORM_TOP_Y, spec.localZ)
+        holder.rotation.y = spec.baseYaw
         holder.userData.contactAoFootprint = { width: 0.95, depth: 0.95, yOffset: 0.03 }
         group.add(holder)
-        if (this.assets && this.assets.hasModel(key)) {
-          const p = this.assets.cloneModel(key, { cloneMaterials: false })
-          this.bindStationGlb(p, { castShadow: false })
-          p.position.copy(holder.position)
-          p.rotation.y = yaw
-          staticRoot.add(p)
-        }
       }
 
       const houseX = sideSign * 12.2
@@ -1285,8 +1497,20 @@ export class StationManager {
     }
 
     if (job.stage === 3 || job.stage === 4) {
-      // Stage 3 & 4: Split village chalets / city blocks + waterfront pier across 2 frames!
+      // Stage 3 & 4: Split village chalets / city blocks / insulated Arctic transit modules + waterfront pier across 2 frames!
+      const isArcticHub = desc.settlementScale === 'arctic-hub'
       const cityBlockKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
+      // Distinct urban architectural palette per continent band (Europe / Americas / East Asia / Silk Road)
+      const stLoopIdx = ((desc.index - 1) % 12 + 12) % 12
+      const regionalUrbanMat =
+        stLoopIdx === 3 || stLoopIdx === 4
+          ? this.urbanRegionalMats[1] // Americas (NYC / Banff)
+          : stLoopIdx === 7 || stLoopIdx === 8
+            ? this.urbanRegionalMats[2] // East Asia (Sapporo / Lanzhou)
+            : stLoopIdx === 9 || stLoopIdx === 10
+              ? this.urbanRegionalMats[3] // Silk Road / Anatolia (Samarkand / Istanbul)
+              : this.urbanRegionalMats[0] // Europe (Zurich / Bergen / Edinburgh / Vienna)
+
       const mid = Math.ceil(job.villageSpecs.length / 2)
       const startI = job.stage === 3 ? 0 : mid
       const endI = job.stage === 3 ? mid : job.villageSpecs.length
@@ -1301,38 +1525,70 @@ export class StationManager {
         cAnchor.rotation.y = yaw
         cAnchor.scale.setScalar(sc)
         cAnchor.userData.contactAoFootprint = {
-          width: (job.isCityStation ? 12.8 : 9.2) * sc,
-          depth: (job.isCityStation ? 14.4 : 12.2) * sc,
+          width: (job.isCityStation || isArcticHub ? 12.8 : 9.2) * sc,
+          depth: (job.isCityStation || isArcticHub ? 14.4 : 12.2) * sc,
           yOffset: 0.08
         }
 
-        const key: ModelKey = job.isCityStation
-          ? cityBlockKeys[(desc.index + i) % cityBlockKeys.length]
-          : i % 2 === 0
-            ? 'chalet-a'
-            : 'chalet-b'
-        if (this.assets && this.assets.hasModel(key)) {
-          const ch = this.assets.cloneModel(key, { cloneMaterials: false })
-          const chaletMat = job.isCityStation
-            ? undefined
-            : pIdx % 2 === 0
-              ? job.stationHousePalette
-              : this.chaletPalettes[1]
-          this.bindStationGlb(ch, {
-            wallMat: chaletMat,
-            hideSnow: !isSnowy,
-            castShadow: false
-          })
-          staticRoot.add(ch)
-          ch.position.set(vx, vy, vz)
-          ch.rotation.y = yaw
-          ch.scale.setScalar(sc)
-        }
-        if (hasSmoke && !job.isCityStation) {
-          const sm = new THREE.Mesh(job.chaletSmokeGeom, this.smokeMat)
-          sm.position.set(vx + sideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
-          sm.rotation.y = Math.PI * 0.25
-          smokeGroup.add(sm)
+        if (isArcticHub) {
+          // Insulated Arctic steel-timber-glass transit modules instead of Swiss Alpine timber chalets!
+          const mod = new THREE.Group()
+          mod.position.set(vx, vy, vz)
+          mod.rotation.y = yaw
+          mod.scale.setScalar(sc)
+          const mw = 11.4
+          const mh = 5.8
+          const md = 14.2
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(mw + 0.7, 3.2, md + 0.7), this.concreteArchMat)
+          plinth.position.set(0, -0.9, 0)
+          const hall = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, md), this.arcticPanelMat)
+          hall.position.set(0, mh * 0.5 + 0.6, 0)
+          hall.receiveShadow = true
+          const cedarBand = new THREE.Mesh(new THREE.BoxGeometry(mw + 0.14, 1.9, md - 1.4), this.cedarSlatMat)
+          cedarBand.position.set(0, 1.95, 0)
+          const winBand = new THREE.Mesh(new THREE.BoxGeometry(mw + 0.16, 1.35, md - 2.2), this.villageWindowMat)
+          winBand.position.set(0, 4.35, 0)
+          const roofCap = new THREE.Mesh(new THREE.BoxGeometry(mw + 1.0, 0.65, md + 0.9), this.roofSnowMat)
+          roofCap.position.set(0, mh + 0.92, 0)
+          roofCap.rotation.z = 0.07 * sideSign
+          mod.add(plinth, hall, cedarBand, winBand, roofCap)
+          staticRoot.add(mod)
+        } else {
+          const key: ModelKey = job.isCityStation
+            ? cityBlockKeys[(desc.index + i) % cityBlockKeys.length]
+            : i % 2 === 0
+              ? 'chalet-a'
+              : 'chalet-b'
+          if (this.assets && this.assets.hasModel(key)) {
+            const ch = this.assets.cloneModel(key, { cloneMaterials: false })
+            const chaletMat = job.isCityStation
+              ? regionalUrbanMat
+              : pIdx % 2 === 0
+                ? job.stationHousePalette
+                : this.chaletPalettes[1]
+            this.bindStationGlb(ch, {
+              wallMat: chaletMat,
+              hideSnow: !isSnowy,
+              castShadow: false
+            })
+            if (job.isCityStation) {
+              ch.traverse((obj) => {
+                if (obj instanceof THREE.Mesh && obj.material === this.limestoneMat) {
+                  obj.material = regionalUrbanMat
+                }
+              })
+            }
+            staticRoot.add(ch)
+            ch.position.set(vx, vy, vz)
+            ch.rotation.y = yaw
+            ch.scale.setScalar(sc)
+          }
+          if (hasSmoke && !job.isCityStation) {
+            const sm = new THREE.Mesh(job.chaletSmokeGeom, this.smokeMat)
+            sm.position.set(vx + sideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
+            sm.rotation.y = Math.PI * 0.25
+            smokeGroup.add(sm)
+          }
         }
         group.add(cAnchor)
       }
@@ -1434,7 +1690,10 @@ export class StationManager {
       this.smokeMat,
       this.roadMat,
       this.clockMat,
-      ...this.chaletPalettes
+      this.arcticPanelMat,
+      ...this.chaletPalettes,
+      ...this.urbanRegionalMats,
+      ...this.travelerCoatMats
     ])
     const disposedGeoms = new Set<THREE.BufferGeometry>()
     const disposedMats = new Set<THREE.Material>()

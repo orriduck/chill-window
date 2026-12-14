@@ -12,7 +12,7 @@ import {
   createWindowGlazingMaterial,
   type CutawayPartUniforms
 } from './TrainMaterials'
-import { buildLoungeCabinProps, type MountedCabinProp } from './cabinProps'
+import { buildCarriageCabinProps, type MountedCabinProp } from './cabinProps'
 
 export type TrainCarRole = 'loco' | 'lounge' | 'sleeper' | 'bistro' | 'tail'
 
@@ -36,6 +36,18 @@ export interface CarriageSeatPose {
   maxPitchDeg?: number
 }
 
+export interface SlidingDoorPanel {
+  side: 1 | -1
+  leaf: THREE.Object3D
+  pane: THREE.Object3D | null
+  vestibuleGlow: THREE.Mesh
+  baseLeafX: number
+  baseLeafZ: number
+  basePaneX: number
+  basePaneZ: number
+  slideDirZ: number
+}
+
 export interface BuiltCarriage {
   role: TrainCarRole
   name: string
@@ -57,6 +69,7 @@ export interface BuiltCarriage {
     openScaleZ: number
     closedScaleZ: number
   }[]
+  slidingDoors: SlidingDoorPanel[]
   mountedProps: MountedCabinProp[]
   interiorGroup: THREE.Group | null
   propsRoot: THREE.Group | null
@@ -313,7 +326,8 @@ function mountCoachShellFromGlb(
   palette: TrainMaterialPalette,
   cutawayUniforms: CutawayPartUniforms,
   wheelPivots: THREE.Object3D[],
-  curtainPanels: BuiltCarriage['curtainPanels']
+  curtainPanels: BuiltCarriage['curtainPanels'],
+  slidingDoors: SlidingDoorPanel[]
 ): {
   shellRoot: THREE.Group
   cutawayNodes: BuiltCarriage['cutawayNodes']
@@ -327,6 +341,18 @@ function mountCoachShellFromGlb(
   const shellRoot = assets.cloneModel(modelKey, { cloneMaterials: false })
   collectWheelPivots(shellRoot, wheelPivots)
 
+  // Seal the faint dashed emissive cove-LED seam under the lower window sill (`int_sill_cove_led_*`)
+  // while preserving clean indirect overhead & roof-spine cove lighting!
+  const sillLedNodes: THREE.Object3D[] = []
+  shellRoot.traverse((obj) => {
+    if (/^int_sill_cove_led/i.test(obj.name || '')) {
+      sillLedNodes.push(obj)
+    }
+  })
+  for (const led of sillLedNodes) {
+    led.removeFromParent()
+  }
+
   const roof = shellRoot.getObjectByName('roof') ?? null
   const wallLeft = shellRoot.getObjectByName('wall_left') ?? null
   const wallRight = shellRoot.getObjectByName('wall_right') ?? null
@@ -335,6 +361,12 @@ function mountCoachShellFromGlb(
 
   // Bind & merge ALL non-cutaway, non-wheel structural parts in ONE pass by material!
   const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
+  // Keep front vestibule door (`_1` on lounge/cafe, `_0` on tail) unmerged for smooth sliding plug animation (saves 6 draw calls!)
+  const frontDoorSuffix = modelKey === 'coach-tail' ? '_0' : '_1'
+  const isSlidingDoorLeaf = (o: THREE.Object3D) =>
+    /^vest_door_leaf_/i.test(o.name || '') && (o.name || '').endsWith(frontDoorSuffix)
+  const isSlidingDoorPane = (o: THREE.Object3D) =>
+    /^pane_vest_door_/i.test(o.name || '') && (o.name || '').endsWith(frontDoorSuffix)
   const cutawaySet = new Set<THREE.Object3D | null>([
     roof,
     wallLeft,
@@ -372,8 +404,9 @@ function mountCoachShellFromGlb(
   mergeStaticMeshesByMaterial(shellRoot, (o) => cutawaySet.has(o) || isWheelNode(o))
   applyExteriorShadowDiscipline(shellRoot)
 
-  // Helper to preserve live-themeable cutaway materials while consolidating static exterior trim meshes!
-  const isThemeCutawayMat = (obj: THREE.Object3D): boolean => {
+  // Helper to preserve live-themeable cutaway materials & animated sliding vestibule doors!
+  const isThemeOrDoorMat = (obj: THREE.Object3D): boolean => {
+    if (isSlidingDoorLeaf(obj) || isSlidingDoorPane(obj)) return true
     if (!(obj instanceof THREE.Mesh)) return false
     const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
@@ -386,19 +419,69 @@ function mountCoachShellFromGlb(
       isSkylightGlass: modelKey !== 'coach-cafe'
     })
     consolidateUntexturedStaticMeshes(roof, {
-      skipNode: isThemeCutawayMat,
+      skipNode: isThemeOrDoorMat,
       cutawayOpacityUniform: cutawayUniforms.roof
     })
     mergeStaticMeshesByMaterial(roof)
     applyExteriorShadowDiscipline(roof)
   }
+
+  const collectDoorsForSide = (
+    wallNode: THREE.Object3D | null,
+    winNode: THREE.Object3D | null,
+    side: 1 | -1
+  ) => {
+    if (!wallNode) return
+    const leaves: THREE.Object3D[] = []
+    wallNode.traverse((obj) => {
+      if (isSlidingDoorLeaf(obj)) leaves.push(obj)
+    })
+    const panesBySuffix = new Map<string, THREE.Object3D>()
+    winNode?.traverse((obj) => {
+      if (isSlidingDoorPane(obj)) {
+        const suffix = (obj.name || '').replace(/^pane_vest_door_/i, '')
+        panesBySuffix.set(suffix, obj)
+      }
+    })
+    for (const leaf of leaves) {
+      const suffix = (leaf.name || '').replace(/^vest_door_leaf_/i, '')
+      const pane = panesBySuffix.get(suffix) ?? null
+      const box = new THREE.Box3().setFromObject(leaf)
+      const center = new THREE.Vector3()
+      box.getCenter(center)
+      // Slide plug doors smoothly inward along Z (toward car center) so they glide clear of the doorway!
+      const slideDirZ = center.z >= 0 ? -1 : 1
+      // Warm amber illuminated vestibule portal backing revealed cleanly behind the open sliding door!
+      const glowGeom = new THREE.BoxGeometry(0.06, 1.78, 0.70)
+      const glowMesh = new THREE.Mesh(glowGeom, palette.lampShadeWarm)
+      glowMesh.name = `VestibuleOpenPortal_${suffix}`
+      glowMesh.position.set(side * (CARRIAGE_HALF_W - 0.045), 2.04, center.z)
+      glowMesh.visible = false
+      glowMesh.castShadow = false
+      glowMesh.receiveShadow = false
+      wallNode.add(glowMesh)
+
+      slidingDoors.push({
+        side,
+        leaf,
+        pane,
+        vestibuleGlow: glowMesh,
+        baseLeafX: leaf.position.x,
+        baseLeafZ: leaf.position.z,
+        basePaneX: pane ? pane.position.x : 0,
+        basePaneZ: pane ? pane.position.z : 0,
+        slideDirZ
+      })
+    }
+  }
+
   if (wallLeft) {
     palette.bindCutawayGlbSubtree(wallLeft, cutawayUniforms.wallLeft)
     consolidateUntexturedStaticMeshes(wallLeft, {
-      skipNode: isThemeCutawayMat,
+      skipNode: isThemeOrDoorMat,
       cutawayOpacityUniform: cutawayUniforms.wallLeft
     })
-    mergeStaticMeshesByMaterial(wallLeft)
+    mergeStaticMeshesByMaterial(wallLeft, isSlidingDoorLeaf)
     if (modelKey === 'coach-cafe' || modelKey === 'coach-tail') {
       disableSubtreeShadowCasting(wallLeft)
     } else {
@@ -409,10 +492,10 @@ function mountCoachShellFromGlb(
   if (wallRight) {
     palette.bindCutawayGlbSubtree(wallRight, cutawayUniforms.wallRight)
     consolidateUntexturedStaticMeshes(wallRight, {
-      skipNode: isThemeCutawayMat,
+      skipNode: isThemeOrDoorMat,
       cutawayOpacityUniform: cutawayUniforms.wallRight
     })
-    mergeStaticMeshesByMaterial(wallRight)
+    mergeStaticMeshesByMaterial(wallRight, isSlidingDoorLeaf)
     if (modelKey === 'coach-cafe' || modelKey === 'coach-tail') {
       disableSubtreeShadowCasting(wallRight)
     } else {
@@ -422,14 +505,17 @@ function mountCoachShellFromGlb(
   }
   if (windowLeft) {
     palette.bindCutawayGlbSubtree(windowLeft, cutawayUniforms.wallLeft)
-    mergeStaticMeshesByMaterial(windowLeft)
+    mergeStaticMeshesByMaterial(windowLeft, isSlidingDoorPane)
     disableSubtreeShadowCasting(windowLeft)
   }
   if (windowRight) {
     palette.bindCutawayGlbSubtree(windowRight, cutawayUniforms.wallRight)
-    mergeStaticMeshesByMaterial(windowRight)
+    mergeStaticMeshesByMaterial(windowRight, isSlidingDoorPane)
     disableSubtreeShadowCasting(windowRight)
   }
+
+  collectDoorsForSide(wallLeft, windowLeft, 1)
+  collectDoorsForSide(wallRight, windowRight, -1)
 
   return {
     shellRoot,
@@ -509,6 +595,7 @@ export function buildLocomotive(
     cutawayNodes: { roof: null, wallLeft: null, wallRight: null, windowLeft: null, windowRight: null },
     cutawayUniforms,
     curtainPanels: [],
+    slidingDoors: [],
     mountedProps: [],
     interiorGroup: null,
     propsRoot: null,
@@ -544,6 +631,7 @@ export function buildPanoramaLoungeCar(
   root.name = 'Car_1_PanoramaLounge'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const slidingDoors: SlidingDoorPanel[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -556,7 +644,8 @@ export function buildPanoramaLoungeCar(
     palette,
     cutawayUniforms,
     wheelPivots,
-    curtainPanels
+    curtainPanels,
+    slidingDoors
   )
   root.add(shellRoot)
 
@@ -690,7 +779,7 @@ export function buildPanoramaLoungeCar(
 
   // Mount all 6 curated sculpted Blender cozy cabin props with spring-pop animation
   // plus golden sunbeams & floating dust motes strictly inside `propsRoot` (note `builtProps.root` ALREADY has y = CARRIAGE_FLOOR_Y!)
-  const builtProps = buildLoungeCabinProps(palette, assets)
+  const builtProps = buildCarriageCabinProps('lounge', palette, assets)
   interior.remove(sunbeamsGroup, motesGroup)
   builtProps.root.add(sunbeamsGroup, motesGroup)
   disableSubtreeShadowCasting(builtProps.root)
@@ -700,10 +789,10 @@ export function buildPanoramaLoungeCar(
   addSeatClickTrigger(interior, 0, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
   addSeatClickTrigger(interior, 1, [0.78, 0.95, 0.78], [-0.96, 0.50, -2.34])
 
-  // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.06m > 0 -> ZERO under-train leak!)
-  // lampLightA illuminates the hero passenger table (z = 0), mug, teapot & open book directly!
-  const lampLightA = new THREE.PointLight(0xffcb82, 2.4, 2.34, 1.8)
-  lampLightA.position.set(0.52, 2.40, 0.20)
+  // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.03m > 0 -> ZERO under-train leak!)
+  // lampLightA (2700K warm) bathes the hero passenger desk (z = 0), mug, teapot & open journal directly!
+  const lampLightA = new THREE.PointLight(0xffc374, 2.8, 2.35, 1.7)
+  lampLightA.position.set(0.55, 2.38, 0.25)
   const lampLightB = new THREE.PointLight(0xffcb82, 2.1, 2.42, 1.8)
   lampLightB.position.set(0, 2.58, -3.2)
   const stoveLight = new THREE.PointLight(0xff7828, 1.8, 1.55, 2.0)
@@ -715,9 +804,9 @@ export function buildPanoramaLoungeCar(
       id: 'lounge-window-armchair',
       label: 'Platform Window Seat',
       side: 'left',
-      // Seated INSIDE the +X armchair beside the oak table, lamp, mug & open book looking straight onto Station 1 Zurich platform!
-      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, -0.68),
-      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 0.35),
+      // Seated INSIDE the +X armchair framing the warm 2700K desk, mug, journal, lantern & panoramic window!
+      eye: new THREE.Vector3(0.62, CARRIAGE_FLOOR_Y + 1.06, -0.78),
+      look: new THREE.Vector3(5.8, CARRIAGE_FLOOR_Y + 0.80, 0.36),
       maxYawDeg: 78,
       maxPitchDeg: 22
     },
@@ -742,6 +831,7 @@ export function buildPanoramaLoungeCar(
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
+    slidingDoors,
     mountedProps: builtProps.props,
     interiorGroup: interior,
     propsRoot: builtProps.root,
@@ -1041,6 +1131,7 @@ export function buildSleeperBerthCar(
   root.name = 'Car_3_NordicSleeper'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const slidingDoors: SlidingDoorPanel[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -1053,7 +1144,8 @@ export function buildSleeperBerthCar(
     palette,
     cutawayUniforms,
     wheelPivots,
-    curtainPanels
+    curtainPanels,
+    slidingDoors
   )
   root.add(shellRoot)
 
@@ -1119,6 +1211,10 @@ export function buildSleeperBerthCar(
   addSeatClickTrigger(interior, 2, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
   root.add(interior)
 
+  const builtProps = buildCarriageCabinProps('sleeper', palette, assets)
+  disableSubtreeShadowCasting(builtProps.root)
+  root.add(builtProps.root)
+
   // Strictly floor-cleared warm interior PointLights (y - distance >= +0.10m > 0)
   const sleepLightA = new THREE.PointLight(0xffca80, 2.3, 2.34, 1.8)
   sleepLightA.position.set(-0.25, 2.44, 0.0)
@@ -1168,9 +1264,10 @@ export function buildSleeperBerthCar(
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
-    mountedProps: [],
+    slidingDoors,
+    mountedProps: builtProps.props,
     interiorGroup: interior,
-    propsRoot: null,
+    propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [sleepLightA, sleepLightB],
     stoveLight: null,
@@ -1198,6 +1295,7 @@ export function buildDiningBistroCar(
   root.name = 'Car_6_EspressoBistro'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const slidingDoors: SlidingDoorPanel[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -1210,7 +1308,8 @@ export function buildDiningBistroCar(
     palette,
     cutawayUniforms,
     wheelPivots,
-    curtainPanels
+    curtainPanels,
+    slidingDoors
   )
   root.add(shellRoot)
 
@@ -1332,6 +1431,10 @@ export function buildDiningBistroCar(
   addSeatClickTrigger(interior, 1, [0.78, 0.95, 0.78], [0.96, 0.50, 2.34])
   root.add(interior)
 
+  const builtProps = buildCarriageCabinProps('bistro', palette, assets)
+  disableSubtreeShadowCasting(builtProps.root)
+  root.add(builtProps.root)
+
   const cafeLightA = new THREE.PointLight(0xffcb82, 2.3, 2.34, 1.8)
   cafeLightA.position.set(0.25, 2.44, 2.8)
   const cafeLightB = new THREE.PointLight(0xffcb82, 2.4, 2.34, 1.8)
@@ -1370,9 +1473,10 @@ export function buildDiningBistroCar(
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
-    mountedProps: [],
+    slidingDoors,
+    mountedProps: builtProps.props,
     interiorGroup: interior,
-    propsRoot: null,
+    propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [cafeLightA, cafeLightB],
     stoveLight: null,
@@ -1402,6 +1506,7 @@ export function buildRearTailCar(
   root.name = 'Car_3_ObservationTail'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const slidingDoors: SlidingDoorPanel[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -1414,7 +1519,8 @@ export function buildRearTailCar(
     palette,
     cutawayUniforms,
     wheelPivots,
-    curtainPanels
+    curtainPanels,
+    slidingDoors
   )
   root.add(shellRoot)
 
@@ -1485,15 +1591,11 @@ export function buildRearTailCar(
     }
   }
 
-  // Natural 1:1 scale compact laptop/e-reader resting cleanly on the stern side table near the rear panorama glass
+  // Compact stern side table near the rear panorama glass (hosts toggleable Opal Lantern & Nordic Fern props cleanly!)
   const sternTable = cloneInteriorGlb(assets, 'lounge-table', palette)
   sternTable.position.set(-0.84, 0, -7.35)
-  sternTable.scale.set(0.74, 1.0, 0.74)
-  const spyglass = cloneInteriorGlb(assets, 'prop-spyglass', palette)
-  spyglass.position.set(-0.84, 0.718, -7.35)
-  spyglass.rotation.y = Math.PI + 0.16
-  spyglass.scale.setScalar(0.88)
-  staticFurniture.add(sternTable, spyglass)
+  sternTable.scale.set(0.78, 1.0, 0.78)
+  staticFurniture.add(sternTable)
 
   mergeStaticMeshesByMaterial(staticFurniture)
   mergeStaticMeshesByMaterial(lampsGroup)
@@ -1540,6 +1642,10 @@ export function buildRearTailCar(
   addSeatClickTrigger(interior, 1, [0.80, 0.95, 0.80], [-0.86, 0.50, -5.8])
   root.add(interior)
 
+  const builtProps = buildCarriageCabinProps('tail', palette, assets)
+  disableSubtreeShadowCasting(builtProps.root)
+  root.add(builtProps.root)
+
   const tailLightA = new THREE.PointLight(0xffcb82, 2.3, 2.40, 1.8)
   tailLightA.position.set(0, 2.52, -4.6)
   const tailLightB = new THREE.PointLight(0xffcb82, 2.0, 2.42, 1.8)
@@ -1577,9 +1683,10 @@ export function buildRearTailCar(
     cutawayNodes,
     cutawayUniforms,
     curtainPanels,
-    mountedProps: [],
+    slidingDoors,
+    mountedProps: builtProps.props,
     interiorGroup: interior,
-    propsRoot: null,
+    propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [tailLightA, tailLightB],
     stoveLight: null,

@@ -71,9 +71,10 @@ export function formatStationStatus(params: {
     }
   }
   if (params.phase === 'departing') {
+    const departedName = params.currentStationName ?? params.nextStationName
     return {
-      primary: params.currentStationName ?? params.nextStationName,
-      detail: `DEPARTING · ${(params.nextStationDistanceM / 1000).toFixed(1)} KM`
+      primary: `DEPARTING ${departedName}`,
+      detail: `NEXT · ${params.nextStationName}`
     }
   }
   const distStr =

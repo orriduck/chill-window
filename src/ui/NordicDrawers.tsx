@@ -64,7 +64,16 @@ export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose })
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Render Clarity</span>
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Render Clarity</span>
+          {renderQuality === 'ultra' &&
+            typeof window !== 'undefined' &&
+            (window.devicePixelRatio || 1) < 1.95 && (
+              <span className="clarity-cap-whisper">
+                Capped by screen ({(window.devicePixelRatio || 1).toFixed(1)}×)
+              </span>
+            )}
+        </div>
         <div className="text-option-row">
           {(
             [

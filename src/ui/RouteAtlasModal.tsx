@@ -43,10 +43,32 @@ const SCALE_LABELS: Record<SettlementScale, string> = {
 }
 
 /**
+ * Pure consistency helper ensuring SVG schematic and 12-station timetable highlight
+ * the exact same station during `dwelling` (`currentStation`) vs `cruising` (`nextStation`).
+ */
+export function resolveAtlasHighlightedStation(params: {
+  stationPhase: string
+  currentStationName: string | null
+  nextStationName: string
+  currentLegIndex: number
+}): { name: string; index: number } {
+  const name =
+    params.stationPhase === 'dwelling' && params.currentStationName
+      ? params.currentStationName
+      : params.nextStationName
+  const matched = GLOBAL_STATIONS.find((st) => st.name === name)
+  return {
+    name,
+    index: matched ? matched.index : params.currentLegIndex
+  }
+}
+
+/**
  * Strictly Read-Only Global Trans-Continental Rail Atlas:
  * Displays live 12-station planetary circuit, intercontinental civil-engineering links,
  * live LAT/LON, Local Solar Time + UTC, Regional Weather & Temp, Active Landform Mix,
- * Next Station ETA, and Total Journey Distance — zero manual teleport/jump controls!
+ * Next Station ETA, Visited Station Stamps, Completed Focus Sessions, and Total Journey Distance —
+ * zero manual teleport/jump controls!
  */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const distanceM = useTrainStore((s) => s.distanceM)
@@ -64,11 +86,18 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const currentStationName = useTrainStore((s) => s.currentStationName)
+  const visitedStationIds = useTrainStore((s) => s.visitedStationIds)
+  const focusCompletedCount = useTrainStore((s) => s.focusJourney.completedCount)
 
-  const highlightedStationName =
-    stationPhase === 'dwelling' && currentStationName ? currentStationName : nextStationName
-  const highlightedIndex =
-    GLOBAL_STATIONS.find((st) => st.name === highlightedStationName)?.index ?? currentLegIndex
+  const highlighted = resolveAtlasHighlightedStation({
+    stationPhase,
+    currentStationName,
+    nextStationName,
+    currentLegIndex
+  })
+  const highlightedStationName = highlighted.name
+  const highlightedIndex = highlighted.index
+  const visitedSet = new Set(visitedStationIds)
 
   const trainPt = computeAtlasPoint(distanceM)
   const distText =
@@ -121,7 +150,10 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Journey Logged</span>
-            <span className="atlas-stat-val">{totalJourneyKm.toFixed(1)} km</span>
+            <span className="atlas-stat-val">
+              {totalJourneyKm.toFixed(1)} km · {visitedStationIds.length}/12 Stamps
+              {focusCompletedCount > 0 ? ` · ${focusCompletedCount} Focus` : ''}
+            </span>
           </div>
         </div>
 
@@ -183,14 +215,25 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 const stopS = st.stationNumber * GLOBAL_STATION_SPACING_M
                 const pt = computeAtlasPoint(stopS)
                 const isNext = st.index === highlightedIndex
+                const isStamped = visitedSet.has(st.id)
                 return (
                   <g key={st.id} className="atlas-node-readonly">
+                    {isStamped && !isNext && (
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={5.8}
+                        fill="none"
+                        stroke="rgba(217,165,92,0.52)"
+                        strokeWidth="1"
+                      />
+                    )}
                     <circle
                       cx={pt.x}
                       cy={pt.y}
                       r={isNext ? 5.6 : 3.6}
-                      fill={isNext ? '#d9a55c' : '#161b20'}
-                      stroke={isNext ? '#f0c27a' : 'rgba(246,243,236,0.74)'}
+                      fill={isNext ? '#d9a55c' : isStamped ? '#8e6b3a' : '#161b20'}
+                      stroke={isNext || isStamped ? '#f0c27a' : 'rgba(246,243,236,0.74)'}
                       strokeWidth="1.4"
                     />
                   </g>
@@ -251,6 +294,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             </div>
             {GLOBAL_STATIONS.map((st) => {
               const isNext = st.index === highlightedIndex
+              const isStamped = visitedSet.has(st.id)
               return (
                 <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
                   <div className="atlas-row-info">
@@ -266,6 +310,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     </span>
                   </div>
                   <div className="atlas-row-meta">
+                    {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
                     <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
                     {isNext && (
                       <span className="atlas-live-tag">

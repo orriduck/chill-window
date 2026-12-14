@@ -870,9 +870,19 @@ export class Atmosphere {
     const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.24
     this.uStarVisibility.value = nightFactor * clearNightBoost
     const auroraBase = Math.max(0, (nightFactor - 0.16) / 0.84)
-    // High-latitude (|lat| >= 52°) aurora brilliance boost!
-    const highLatLift = Math.abs(latDeg) >= 52 ? 1.0 + Math.min(0.65, (Math.abs(latDeg) - 52) * 0.048) : 0.32
-    this.auroraVisibility = auroraBase * clearNightBoost * (0.45 + auroraBoost * 1.25) * highLatLift
+    // Strict Arctic Aurora latitude & sky clarity gate:
+    // Strictly ZERO below 58.0°N/S (no green aurora over 46.8°N Zurich or 55.9°N Edinburgh!)
+    // and strictly ZERO in overcast rain or dense mist — making Bergen (60.4°N), Bering (65.7°N) & Kamchatka genuinely special!
+    const absLat = Math.abs(latDeg)
+    const latGate =
+      absLat < 58.0 ? 0.0 : THREE.MathUtils.smoothstep(absLat, 58.0, 61.5)
+    const skyClearForAurora =
+      weather === 'rain' || weather === 'mist'
+        ? 0.0
+        : THREE.MathUtils.clamp(1.0 - rainMixW * 2.5 - mistMixW * 1.4, 0, 1)
+    const arcticBrilliance = 1.0 + Math.min(0.65, Math.max(0, absLat - 58.0) * 0.085)
+    this.auroraVisibility =
+      auroraBase * latGate * skyClearForAurora * (0.55 + auroraBoost * 1.25) * arcticBrilliance
     this.uAuroraVisibility.value = this.auroraVisibility
 
     // Cloud tint & coverage

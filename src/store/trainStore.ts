@@ -8,6 +8,7 @@ import {
 import type { RadioChannelId } from '../audio/Soundscape'
 import {
   INITIAL_FOCUS_JOURNEY,
+  appendUniqueStationStamp,
   startFocusJourney,
   stopFocusJourney,
   type FocusJourneyState,
@@ -43,6 +44,7 @@ export interface TrainActions {
 
 export interface TrainState {
   ready: boolean
+  bootError: string | null
   loadingStatus: string
   backendLabel: string
 
@@ -56,6 +58,7 @@ export interface TrainState {
   // Live Read-Only Planetary Atmosphere & Quality
   timeOfDay: number
   timezoneOffsetHours: number
+  daylightFactor: number
   weather: WeatherPreset
   temperatureC: number
   wetness: number
@@ -99,8 +102,9 @@ export interface TrainState {
   radioVolume: number
   radioChannel: RadioChannelId
 
-  // Optional Focus Journey Mode (strictly off on boot)
+  // Optional Focus Journey Mode & Read-Only Visited Station Passport Stamps (strictly off on boot)
   focusJourney: FocusJourneyState
+  visitedStationIds: string[]
 
   // UI Drawers & Modals (all strictly closed on boot)
   activeDrawer: ActiveDrawer
@@ -111,6 +115,7 @@ export interface TrainState {
 
   // Mutators
   setReady: (ready: boolean, backendLabel?: string) => void
+  setBootError: (message: string | null) => void
   setLoadingStatus: (status: string) => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
@@ -123,6 +128,7 @@ export interface TrainState {
         TrainState,
         | 'timeOfDay'
         | 'timezoneOffsetHours'
+        | 'daylightFactor'
         | 'weather'
         | 'temperatureC'
         | 'wetness'
@@ -164,6 +170,7 @@ export interface TrainState {
   startFocus: (minutes: FocusPresetMinutes) => void
   stopFocus: () => void
   setFocusJourney: (state: FocusJourneyState) => void
+  recordVisitedStation: (stationId: string) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
   toggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
   showToast: (msg: string | null) => void
@@ -175,6 +182,7 @@ const persistedCabin = loadPersistedCabinPrefs()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
+  bootError: null as string | null,
   loadingStatus: 'Preparing global scenic railway…',
   backendLabel: 'WebGPU',
   cameraMode: 'window' as CameraMode,
@@ -184,6 +192,7 @@ export const INITIAL_TRAIN_STATE = {
   seatCount: 2,
   timeOfDay: 16.48,
   timezoneOffsetHours: 1,
+  daylightFactor: 0.72,
   weather: 'snow' as WeatherPreset,
   temperatureC: -3,
   wetness: 0.16,
@@ -221,6 +230,7 @@ export const INITIAL_TRAIN_STATE = {
   radioVolume: 0.56,
   radioChannel: 'rails-only' as RadioChannelId,
   focusJourney: INITIAL_FOCUS_JOURNEY,
+  visitedStationIds: ['zurich-alpen'] as string[],
   activeDrawer: 'none' as ActiveDrawer,
   toastMessage: null as string | null,
   biomeIlluminatedUntil: 0
@@ -231,7 +241,8 @@ export const useTrainStore = create<TrainState>((set) => ({
   actions: {},
 
   setReady: (ready, backendLabel) =>
-    set((s) => ({ ready, backendLabel: backendLabel ?? s.backendLabel })),
+    set((s) => ({ ready, bootError: ready ? null : s.bootError, backendLabel: backendLabel ?? s.backendLabel })),
+  setBootError: (bootError) => set({ bootError }),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   setActiveCarriage: (activeCarriage) => set({ activeCarriage, activeSeatIndex: 0 }),
@@ -272,6 +283,8 @@ export const useTrainStore = create<TrainState>((set) => ({
     set((s) => ({ focusJourney: startFocusJourney(s.focusJourney, minutes) })),
   stopFocus: () => set((s) => ({ focusJourney: stopFocusJourney(s.focusJourney) })),
   setFocusJourney: (focusJourney) => set({ focusJourney }),
+  recordVisitedStation: (stationId) =>
+    set((s) => ({ visitedStationIds: appendUniqueStationStamp(s.visitedStationIds, stationId) })),
   setActiveDrawer: (activeDrawer) => set({ activeDrawer }),
   toggleDrawer: (drawer) =>
     set((s) => ({ activeDrawer: s.activeDrawer === drawer ? 'none' : drawer })),

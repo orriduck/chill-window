@@ -26,6 +26,8 @@ export interface StationMotionSnapshot {
   phase: StationPhase
   hold: boolean
   dwellRemainingSec: number
+  dwellElapsedSec: number
+  doorsOpen: boolean
   nextStation: StationDescriptor
   distanceToNextStationM: number
   currentStation: StationDescriptor | null
@@ -43,6 +45,7 @@ export class StationMotion {
   public phase: StationPhase = 'cruising'
   public hold = false
   public dwellRemainingSec = 0
+  public dwellElapsedSec = 0
   public nextStationIndex = 1
   public targetCruiseKmh = 85
   public dwellDurationSec = DEFAULT_DWELL_SEC
@@ -91,6 +94,7 @@ export class StationMotion {
     const departingStation = this.getNextStation()
     this.hold = false
     this.dwellRemainingSec = 0
+    this.dwellElapsedSec = 0
     this.phase = 'departing'
     this.nextStationIndex += 1
     this.departureChimeFired = false
@@ -132,6 +136,7 @@ export class StationMotion {
     this.phase = 'dwelling'
     this.hold = false
     this.dwellRemainingSec = dwellSec
+    this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
     this.departureChimeFired = false
     this.approachNotifiedIdx = st.index
     return st
@@ -150,6 +155,7 @@ export class StationMotion {
     this.accelerationMs2 = 0
     this.phase = 'dwelling'
     this.dwellRemainingSec = this.dwellDurationSec
+    this.dwellElapsedSec = 2.0
     this.departureChimeFired = false
     this.approachNotifiedIdx = st.index
     return st
@@ -184,6 +190,7 @@ export class StationMotion {
       this.s = nextSt.stopS
       this.speedMs = 0
       this.accelerationMs2 = 0
+      this.dwellElapsedSec += dt
 
       if (!this.hold) {
         this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
@@ -194,6 +201,7 @@ export class StationMotion {
         if (this.dwellRemainingSec <= 0) {
           this.phase = 'departing'
           this.nextStationIndex += 1
+          this.dwellElapsedSec = 0
           this.departureChimeFired = false
           events.departedFromStation = nextSt
         }
@@ -254,6 +262,7 @@ export class StationMotion {
         this.accelerationMs2 = 0
         this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
+        this.dwellElapsedSec = 0
         this.departureChimeFired = false
         events.arrivedAtStation = nextSt
         return events
@@ -279,6 +288,7 @@ export class StationMotion {
         this.accelerationMs2 = -prevSpeed / dt
         this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
+        this.dwellElapsedSec = 0
         this.departureChimeFired = false
         events.arrivedAtStation = nextSt
         return events
@@ -293,6 +303,10 @@ export class StationMotion {
 
   public getSnapshot(): StationMotionSnapshot {
     const nextStation = this.getNextStation()
+    const doorsOpen =
+      this.phase === 'dwelling' &&
+      this.dwellElapsedSec >= 0.8 &&
+      (this.hold || this.dwellRemainingSec > DEPARTURE_CHIME_LEAD_SEC)
     return {
       s: this.s,
       speedMs: this.speedMs,
@@ -301,6 +315,8 @@ export class StationMotion {
       phase: this.phase,
       hold: this.hold,
       dwellRemainingSec: this.dwellRemainingSec,
+      dwellElapsedSec: this.dwellElapsedSec,
+      doorsOpen,
       nextStation,
       distanceToNextStationM: Math.max(0, nextStation.stopS - this.s),
       currentStation: this.getCurrentStation()

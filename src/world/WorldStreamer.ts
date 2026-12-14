@@ -64,7 +64,16 @@ export const RING0_BACK_CHUNKS = 12 // -720m Ring 0 high-detail corridor terrain
 export const RING0_AHEAD_CHUNKS = 23 // +1,440m Ring 0 high-detail corridor terrain
 export const RAIL_GAUGE_M = 1.435
 export const HALF_GAUGE_M = RAIL_GAUGE_M * 0.5
-const STRUCTURE_SHADOW_DIST_M = 110
+const STRUCTURE_SHADOW_DIST_M = 150
+
+/**
+ * Full 301m 16-car consist level-crossing occupancy check:
+ * `trainS` is Car 02 Lounge (+18.85m behind Loco prow, +273m ahead of Car 16 Tail).
+ * Gates lower 180m ahead of Car 02 and stay down until Car 16 Tail clears the crossing (`trainS - 305 <= cr.s`)!
+ */
+export function isLevelCrossingActiveForConsist(trainS: number, crossingS: number): boolean {
+  return trainS + 180 >= crossingS && trainS - 305 <= crossingS
+}
 
 export const ADAPTIVE_RAIL_BACK_M = 960
 export const ADAPTIVE_RAIL_AHEAD_M = 2432
@@ -195,6 +204,45 @@ function buildMergedSnowFenceGeometry(): THREE.BufferGeometry {
   return merged
 }
 
+function smoothBoulderNormals(geom: THREE.BufferGeometry): void {
+  const pos = geom.getAttribute('position')
+  const norm = geom.getAttribute('normal')
+  if (!pos || !norm) {
+    geom.computeVertexNormals()
+    return
+  }
+  const accum = new Map<string, [number, number, number]>()
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 200)},${Math.round(pos.getY(i) * 200)},${Math.round(pos.getZ(i) * 200)}`
+    const cur = accum.get(key)
+    const nx = norm.getX(i)
+    const ny = norm.getY(i)
+    const nz = norm.getZ(i)
+    if (cur) {
+      cur[0] += nx
+      cur[1] += ny
+      cur[2] += nz
+    } else {
+      accum.set(key, [nx, ny, nz])
+    }
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 200)},${Math.round(pos.getY(i) * 200)},${Math.round(pos.getZ(i) * 200)}`
+    const cur = accum.get(key)
+    if (!cur) continue
+    const len = Math.hypot(cur[0], cur[1], cur[2]) || 1
+    const sx = cur[0] / len
+    const sy = cur[1] / len
+    const sz = cur[2] / len
+    const bx = norm.getX(i) * 0.22 + sx * 0.78
+    const by = norm.getY(i) * 0.22 + sy * 0.78
+    const bz = norm.getZ(i) * 0.22 + sz * 0.78
+    const bl = Math.hypot(bx, by, bz) || 1
+    norm.setXYZ(i, bx / bl, by / bl, bz / bl)
+  }
+  norm.needsUpdate = true
+}
+
 function extractFirstMeshGeometry(
   assets: AssetRegistry | null | undefined,
   key: ModelKey,
@@ -292,6 +340,8 @@ export class WorldStreamer {
   private readonly uTrainCenter = uniform(new THREE.Vector3())
   private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
   private readonly uTrainSpill = uniform(0.0)
+  private readonly uBridgeShadowActive = uniform(0.0)
+  private lastUpdateElapsed = -1
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
   private lastCenterChunk = Number.NaN
@@ -480,35 +530,35 @@ export class WorldStreamer {
       roughness: 0.2
     })
 
-    // 4. Stratified Granite Crag Material (1024px WebP Alpine Granite + triplanar rock strata + alpine moss + upper snow cap)
+    // 4. Weathered Granite Crag Material (softened vertex normals + 0.55 normalScale eliminating stark black/white wireframe boulders!)
     this.boulderMat = new THREE.MeshStandardNodeMaterial({
       color: '#67717c',
       normalMap: cragRockSet.normal ?? pbr?.ashlarStone.normal ?? null,
-      normalScale: new THREE.Vector2(1.12, 1.12),
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: cragRockSet.roughness,
-      roughness: 0.86,
-      metalness: 0.05
+      roughness: 0.88,
+      metalness: 0.03
     })
-    const rockPattern = tslTriplanarFbm(positionWorld, normalWorld, 0.34)
-    const rockStrata = sin(positionWorld.y.mul(1.85).add(rockPattern.mul(4.2))).mul(0.5).add(0.5)
+    const rockPattern = tslTriplanarFbm(positionWorld, normalWorld, 0.30)
+    const rockStrata = sin(positionWorld.y.mul(1.65).add(rockPattern.mul(3.6))).mul(0.5).add(0.5)
     const rockBaseProc = mix(
-      mix(color('#3d4652'), color('#7f8a98'), rockPattern),
-      color('#5c6670'),
-      rockStrata.mul(0.35)
+      mix(color('#49535f'), color('#7b8694'), rockPattern),
+      color('#626d78'),
+      rockStrata.mul(0.32)
     )
-    const rockUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.24), positionWorld.y.mul(0.28))
+    const rockUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.22), positionWorld.y.mul(0.24))
     const rockBase = cragRockSet.albedo
-      ? mix(rockBaseProc, rockBaseProc.mul(texture(cragRockSet.albedo, rockUv).rgb.mul(1.38)), float(0.68))
+      ? mix(rockBaseProc, rockBaseProc.mul(texture(cragRockSet.albedo, rockUv).rgb.mul(1.14)), float(0.42))
       : rockBaseProc
     const rockMoss = smoothstep(float(0.38), float(0.74), normalWorld.y).mul(
       float(1.0).sub(this.uGlobalSnowBoost.mul(0.85))
     )
-    const rockSnow = smoothstep(float(0.50), float(0.82), normalWorld.y)
+    const rockSnow = smoothstep(float(0.52), float(0.84), normalWorld.y)
       .mul(this.uGlobalSnowBoost)
-      .mul(0.88)
-    const rockWithMoss = mix(rockBase, color('#3b4e38'), rockMoss.mul(0.45))
-    const rockRainDark = mix(rockWithMoss, rockWithMoss.mul(0.62), this.uWetness.mul(0.65))
-    this.boulderMat.colorNode = mix(rockRainDark, color('#e6eff7'), rockSnow)
+      .mul(0.78)
+    const rockWithMoss = mix(rockBase, color('#3b4e38'), rockMoss.mul(0.42))
+    const rockRainDark = mix(rockWithMoss, rockWithMoss.mul(0.66), this.uWetness.mul(0.60))
+    this.boulderMat.colorNode = mix(rockRainDark, color('#dfe9f4'), rockSnow)
     const boulderBaseRough = cragRockSet.roughness ? texture(cragRockSet.roughness, rockUv).r : float(0.86)
     this.boulderMat.roughnessNode = mix(
       mix(boulderBaseRough, float(0.22), this.uWetness.mul(0.86)),
@@ -548,6 +598,8 @@ export class WorldStreamer {
 
     this.cragGeomA = extractFirstMeshGeometry(this.assets, 'boulder-crag-a', 1).geometry
     this.cragGeomB = extractFirstMeshGeometry(this.assets, 'boulder-crag-b', 2).geometry
+    smoothBoulderNormals(this.cragGeomA)
+    smoothBoulderNormals(this.cragGeomB)
     this.cragMeshA = new THREE.InstancedMesh(this.cragGeomA, this.boulderMat, MAX_CRAGS_PER_VARIANT)
     this.cragMeshA.name = 'PooledGraniteCragsA'
     this.cragMeshA.count = 0
@@ -859,7 +911,10 @@ export class WorldStreamer {
       uDaylight: this.uDaylight,
       uFrozenLake: this.uFrozenLake,
       uAuroraVisibility: this.uAuroraVisibility,
-      uMarshWater: this.uMarshWater
+      uMarshWater: this.uMarshWater,
+      uBridgeCenter: this.uTrainCenter,
+      uBridgeForward: this.uTrainForward,
+      uBridgeShadowActive: this.uBridgeShadowActive
     })
 
     const mesh = new THREE.Mesh(geom, mat)
@@ -923,7 +978,9 @@ export class WorldStreamer {
       sm.whitePaintMat,
       sm.windowGlowMat,
       sm.urbanFacadeMat,
+      ...sm.urbanRegionalMats,
       sm.urbanAccentMat,
+      sm.pierFoamMat,
       sm.beaconConeMat,
       ...sm.chaletWallMats
     ]
@@ -969,6 +1026,14 @@ export class WorldStreamer {
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
+    const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
+    const behindBridgeSmp = this.spline.sampleLocal(Math.max(0, trainS - 90))
+    const bridgeShadowLevel = Math.max(
+      trainSmp.viaductFactor,
+      aheadBridgeSmp.viaductFactor * 0.85,
+      behindBridgeSmp.viaductFactor * 0.85
+    )
+    this.uBridgeShadowActive.value = THREE.MathUtils.clamp(bridgeShadowLevel, 0, 1)
     const extLum = atmosphereInfo.exteriorLuminance ?? atmosphereInfo.daylightFactor
     const duskSpill = THREE.MathUtils.clamp((0.72 - extLum) / 0.52, 0, 1)
     const wetSpillBoost = 1.0 + liveWetness * 0.45
@@ -1025,7 +1090,13 @@ export class WorldStreamer {
       wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
     this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
 
-    // Animate crossings, lighthouse beacons, and enforce < 240m shadow-caster culling on chunk structures
+    // Animate crossings (framerate-independent 1 - exp(-4.5 * dt)), lighthouse beacons, and enforce < 150m shadow-caster culling
+    const dt =
+      this.lastUpdateElapsed >= 0
+        ? Math.min(0.1, Math.max(0.001, elapsed - this.lastUpdateElapsed))
+        : 1 / 60
+    this.lastUpdateElapsed = elapsed
+    const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
     for (const chunk of this.chunks.values()) {
       const inShadowRange = Math.abs(chunk.sMid - trainS) < STRUCTURE_SHADOW_DIST_M
@@ -1034,10 +1105,10 @@ export class WorldStreamer {
       }
       for (const cr of chunk.crossings) {
         // Keep level crossing gates down across the ENTIRE 301m 16-car consist (Loco +45m .. Car 16 Tail -295m)!
-        const active = trainS + 180 >= cr.s && trainS - 305 <= cr.s
+        const active = isLevelCrossingActiveForConsist(trainS, cr.s)
         const targetAngle = active ? 0 : Math.PI * 0.44
-        cr.gateL.rotation.x = THREE.MathUtils.lerp(cr.gateL.rotation.x, -targetAngle, 0.08)
-        cr.gateR.rotation.x = THREE.MathUtils.lerp(cr.gateR.rotation.x, targetAngle, 0.08)
+        cr.gateL.rotation.x = THREE.MathUtils.lerp(cr.gateL.rotation.x, -targetAngle, gateAlpha)
+        cr.gateR.rotation.x = THREE.MathUtils.lerp(cr.gateR.rotation.x, targetAngle, gateAlpha)
         cr.lampA.emissiveIntensity = active && flashA ? 4.2 : 0.08
         cr.lampB.emissiveIntensity = active && !flashA ? 4.2 : 0.08
       }
@@ -1827,8 +1898,8 @@ export class WorldStreamer {
       for (let r = 0; r < rows - 1; r++) {
         const tfA = samples[r].tunnelFactor
         const tfB = samples[r + 1].tunnelFactor
-        // Open strictly the single 12m portal transition row-pair framed by `tunnel-portal.glb`!
-        const openPortal = (tfA < 0.50 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.50)
+        // Open strictly the portal transition row-pair framed by `tunnel-portal.glb` (zero sagging snow veil inside arch!)
+        const openPortal = (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
         for (const c of [cCenterLeft, cCenterRight]) {
           const iPtr = (r * quadsPerRow + c) * 6
           const i0 = r * cols + c
@@ -2232,6 +2303,9 @@ export class WorldStreamer {
     const stepIdx = Math.floor((rows - 1) / spanCount)
     const pierGeom = new THREE.BoxGeometry(5.6, 28, 2.7)
     const pierCapGeom = new THREE.BoxGeometry(6.1, 0.72, 3.2)
+    const pierCollarGeom = new THREE.BoxGeometry(6.4, 2.6, 3.5)
+    const pierFoamGeom = new THREE.PlaneGeometry(8.8, 5.8)
+    pierFoamGeom.rotateX(-Math.PI * 0.5)
 
     const archSpanHalf = 6.4
     const archWallH = 7.2
@@ -2276,6 +2350,22 @@ export class WorldStreamer {
       pierCap.position.set(smp.pos.x, smp.pos.y - 8.4, smp.pos.z)
       g.add(pierCap)
 
+      // Cutwater masonry plinth & subtle foam collar right at waterline (y = 0) when bridging river/fjord water!
+      if (smp.pos.y > 1.5 && (smp.fjordWeight > 0.1 || smp.landformWeights.coast + smp.landformWeights.riverForest + smp.landformWeights.marsh > 0.12)) {
+        const collar = new THREE.Mesh(pierCollarGeom, this.viaductStoneMat)
+        collar.quaternion.copy(pier.quaternion)
+        collar.position.set(smp.pos.x, 0.18, smp.pos.z)
+        collar.receiveShadow = true
+        g.add(collar)
+
+        if (smp.frozenLake < 0.5) {
+          const foam = new THREE.Mesh(pierFoamGeom, this.structureMats.pierFoamMat)
+          foam.quaternion.copy(pier.quaternion)
+          foam.position.set(smp.pos.x, 0.08, smp.pos.z)
+          g.add(foam)
+        }
+      }
+
       const spandrel = new THREE.Mesh(archWallGeom, this.viaductStoneMat)
       tmpFwd.set(smpMid.tangent.x, 0, smpMid.tangent.z).normalize()
       tmpLeft.crossVectors(up, tmpFwd).normalize()
@@ -2287,11 +2377,13 @@ export class WorldStreamer {
       g.add(spandrel)
     }
 
-    // Merge all 13 viaduct pieces into 1 single draw call per viaduct chunk!
+    // Merge viaduct pieces by material (1 stone draw call + optional 1 waterline foam draw call!)
     mergeStaticMeshesByMaterial(g)
     deckGeom.dispose()
     pierGeom.dispose()
     pierCapGeom.dispose()
+    pierCollarGeom.dispose()
+    pierFoamGeom.dispose()
     archWallGeom.dispose()
     return g
   }

@@ -7,6 +7,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App'
 import { Engine } from './core/Engine'
+import { useTrainStore } from './store/trainStore'
 
 const uiRootEl = document.getElementById('ui-root')
 if (uiRootEl) {
@@ -20,7 +21,16 @@ if (uiRootEl) {
 const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement | null
 if (canvas) {
   const engine = new Engine(canvas)
+  const disposeOnHide = () => engine.dispose()
+  window.addEventListener('pagehide', disposeOnHide, { once: true })
   void engine.init().catch((err) => {
     console.error('[Chill Window] Engine boot error:', err)
+    const detail =
+      err instanceof Error && err.message
+        ? err.message
+        : 'Unable to initialize WebGPU or WebGL 2 graphics context.'
+    useTrainStore
+      .getState()
+      .setBootError(`Graphics initialization paused: ${detail}`)
   })
 }

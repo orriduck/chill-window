@@ -99,3 +99,36 @@ export function formatFocusCountdown(remainingSec: number): string {
   const secs = total % 60
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
+
+/**
+ * Gentle final-60s Focus Journey speed pacing:
+ * When the train is cruising or approaching within reasonable range of the upcoming station
+ * during the last 60s of a Focus Journey, softly modulates cruise speed within [55..115 km/h]
+ * so the train glides into the glowing station platform right as the timer reaches 0:00 (zero teleporting!).
+ * Returns `null` when out of pacing window or out of reasonable range.
+ */
+export function computeFocusPacedCruiseKmh(params: {
+  active: boolean
+  remainingSec: number
+  distanceToNextStationM: number
+  phase: 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
+}): number | null {
+  if (!params.active) return null
+  if (params.remainingSec <= 0 || params.remainingSec > 60) return null
+  if (params.phase !== 'cruising' && params.phase !== 'approaching') return null
+  // Reasonable reach within 60s at [55..115 km/h] (~15.3..31.9 m/s, accounting for ~16s braking curve)
+  if (params.distanceToNextStationM < 360 || params.distanceToNextStationM > 2100) return null
+
+  const effectiveTimeSec = Math.max(12, params.remainingSec - 10)
+  const desiredMs = params.distanceToNextStationM / effectiveTimeSec
+  const desiredKmh = desiredMs * 3.6
+  return Math.max(55, Math.min(115, Math.round(desiredKmh)))
+}
+
+export function appendUniqueStationStamp(
+  visitedIds: readonly string[],
+  stationId: string
+): string[] {
+  if (!stationId || visitedIds.includes(stationId)) return [...visitedIds]
+  return [...visitedIds, stationId]
+}
