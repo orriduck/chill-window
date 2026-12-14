@@ -4,9 +4,16 @@ import { linkAbortSignal } from '../core/disposeUtils'
 
 export type InteractiveCabinKind = 'lamp' | 'stove' | 'curtain' | 'tea'
 
+export type CabinHitResult =
+  | { type: 'prop'; kind: InteractiveCabinKind }
+  | { type: 'seat'; seatIndex: number }
+
 export interface CabinInteractionCallbacks {
   getCameraMode: () => CameraMode
+  getActiveCarriageRoot?: () => THREE.Object3D
   onInteract: (kind: InteractiveCabinKind) => void
+  onSelectSeat?: (seatIndex: number) => void
+  onEmptyClick?: () => void
 }
 
 /**
@@ -48,7 +55,16 @@ export class CabinInteraction {
     canvas.addEventListener('pointerup', this.onPointerUp, { signal })
   }
 
-  private getInteractiveKind(clientX: number, clientY: number): InteractiveCabinKind | null {
+  private isSubtreeVisible(obj: THREE.Object3D): boolean {
+    let cur: THREE.Object3D | null = obj
+    while (cur) {
+      if (!cur.visible) return false
+      cur = cur.parent
+    }
+    return true
+  }
+
+  private getInteractiveHit(clientX: number, clientY: number): CabinHitResult | null {
     const mode = this.callbacks.getCameraMode()
     if (mode !== 'window' && mode !== 'cabin') return null
 
@@ -59,15 +75,32 @@ export class CabinInteraction {
       -((clientY - rect.top) / rect.height) * 2 + 1
     )
     this.raycaster.setFromCamera(this.pointerNdc, this.camera)
-    const hits = this.raycaster.intersectObject(this.root, true)
+    const targetRoot = this.callbacks.getActiveCarriageRoot?.() ?? this.root
+    const hits = this.raycaster.intersectObject(targetRoot, true)
 
     for (let i = 0; i < hits.length; i++) {
-      let cur: THREE.Object3D | null = hits[i].object
+      const hitObj = hits[i].object
+      if (!this.isSubtreeVisible(hitObj)) continue
+
+      let cur: THREE.Object3D | null = hitObj
       while (cur) {
-        if (!cur.visible) break
+        const seatIdx = cur.userData?.interactiveSeatIndex
+        if (typeof seatIdx === 'number') {
+          return { type: 'seat', seatIndex: seatIdx }
+        }
         const kind = cur.userData?.interactiveKind as InteractiveCabinKind | undefined
-        if (kind) return kind
+        if (kind) {
+          return { type: 'prop', kind }
+        }
         cur = cur.parent
+      }
+
+      // Stop immediately at the first visible opaque non-interactive surface (never click through walls/floors!)
+      if (hitObj instanceof THREE.Mesh) {
+        const mat = Array.isArray(hitObj.material) ? hitObj.material[0] : hitObj.material
+        if (mat && mat.visible !== false && !mat.transparent) {
+          return null
+        }
       }
     }
     return null
@@ -87,8 +120,8 @@ export class CabinInteraction {
     if (now - this.hoverThrottle < 75) return
     this.hoverThrottle = now
 
-    const kind = this.getInteractiveKind(e.clientX, e.clientY)
-    this.canvas.style.cursor = kind ? 'pointer' : ''
+    const hit = this.getInteractiveHit(e.clientX, e.clientY)
+    this.canvas.style.cursor = hit ? 'pointer' : ''
   }
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -99,9 +132,13 @@ export class CabinInteraction {
     const dur = performance.now() - this.downTime
     if (dist > 6 || dur > 420) return
 
-    const kind = this.getInteractiveKind(e.clientX, e.clientY)
-    if (kind) {
-      this.callbacks.onInteract(kind)
+    const hit = this.getInteractiveHit(e.clientX, e.clientY)
+    if (hit?.type === 'prop') {
+      this.callbacks.onInteract(hit.kind)
+    } else if (hit?.type === 'seat') {
+      this.callbacks.onSelectSeat?.(hit.seatIndex)
+    } else {
+      this.callbacks.onEmptyClick?.()
     }
   }
 

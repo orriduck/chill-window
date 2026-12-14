@@ -22,6 +22,7 @@ import { tslNoise2D } from '../core/tslNoise'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { STATION_SPACING_M } from './BiomeRegistry'
+import { getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
@@ -521,10 +522,11 @@ export class GroundCoverRing {
       const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
       const snowCover = kSnow[k0] + (kSnow[k0 + 1] - kSnow[k0]) * kt
 
+      const platLat = lateral * -getStationPlatformSideAtS(s)
       if (viaductFactor > 0.22 && Math.abs(lateral) < 28) continue
       if (tunnelFactor > 0.14 && Math.abs(lateral) < 18) continue
       if (snowShedFactor > 0.14 && Math.abs(lateral) < 14) continue
-      if (stationFactor > 0.14 && lateral > -16 && lateral < 68) continue
+      if (stationFactor > 0.14 && platLat > -16 && platLat < 72) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
 
       const clumpField =

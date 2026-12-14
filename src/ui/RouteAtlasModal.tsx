@@ -17,7 +17,7 @@ import {
 
 /**
  * Pure geometry helper computing normalized loop angle & 2D SVG coordinates
- * for the 12-station, 36.0 km continuous global railway loop schematic.
+ * for the 12-station, 420.0 km continuous global railway loop schematic (~25 min/leg).
  */
 export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy = 158): {
   x: number
@@ -62,6 +62,13 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
   const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
+  const stationPhase = useTrainStore((s) => s.stationPhase)
+  const currentStationName = useTrainStore((s) => s.currentStationName)
+
+  const highlightedStationName =
+    stationPhase === 'dwelling' && currentStationName ? currentStationName : nextStationName
+  const highlightedIndex =
+    GLOBAL_STATIONS.find((st) => st.name === highlightedStationName)?.index ?? currentLegIndex
 
   const trainPt = computeAtlasPoint(distanceM)
   const distText =
@@ -82,7 +89,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       <div className="nordic-sheet atlas-modal atlas-modal-global">
         <div className="drawer-header">
           <div>
-            <div className="nordic-eyebrow">Global Circumnavigation Circuit · 12 Stations · 36.0 km</div>
+            <div className="nordic-eyebrow">Global Circumnavigation Circuit · 12 Stations · 420.0 km · ~25 min/leg</div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
           <button className="nordic-close-btn" onClick={onClose} aria-label="Close Global Rail Atlas">
@@ -175,7 +182,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
               {GLOBAL_STATIONS.map((st) => {
                 const stopS = st.stationNumber * GLOBAL_STATION_SPACING_M
                 const pt = computeAtlasPoint(stopS)
-                const isNext = st.index === currentLegIndex
+                const isNext = st.index === highlightedIndex
                 return (
                   <g key={st.id} className="atlas-node-readonly">
                     <circle
@@ -210,7 +217,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 fontSize="8"
                 letterSpacing="2.2"
               >
-                NEXT STATION
+                {stationPhase === 'dwelling' ? 'DWELLING AT' : 'NEXT STATION'}
               </text>
               <text
                 x="215"
@@ -220,7 +227,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 fontSize="11.2"
                 fontFamily="Iowan Old Style, Georgia, serif"
               >
-                {nextStationName}
+                {highlightedStationName}
               </text>
               <text
                 x="215"
@@ -230,7 +237,9 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 fontSize="8.8"
                 letterSpacing="1.2"
               >
-                {distText.toUpperCase()} · ETA {formatEtaShort(nextStationEtaSec)}
+                {stationPhase === 'dwelling'
+                  ? 'PLATFORM DOCKED'
+                  : `${distText.toUpperCase()} · ETA ${formatEtaShort(nextStationEtaSec)}`}
               </text>
             </svg>
           </div>
@@ -241,7 +250,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
               12-Station Planetary Timetable
             </div>
             {GLOBAL_STATIONS.map((st) => {
-              const isNext = st.index === currentLegIndex
+              const isNext = st.index === highlightedIndex
               return (
                 <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
                   <div className="atlas-row-info">
@@ -258,7 +267,11 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   </div>
                   <div className="atlas-row-meta">
                     <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
-                    {isNext && <span className="atlas-live-tag">En Route</span>}
+                    {isNext && (
+                      <span className="atlas-live-tag">
+                        {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+                      </span>
+                    )}
                   </div>
                 </div>
               )

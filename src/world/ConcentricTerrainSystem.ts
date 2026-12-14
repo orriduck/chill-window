@@ -10,6 +10,8 @@ import {
   UnifiedWorldSurface
 } from './UnifiedWorldSurface'
 
+export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint -> ZERO snow pokethrough on track cuts, Loco, or Car 16 Tail!
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
   return t * t * (3 - 2 * t)
@@ -28,11 +30,11 @@ interface ConcentricRingBuffer {
   biomeData: Float32Array
   patchData: Float32Array
   rawHeights: Float32Array
-  nearestSArr: Float32Array
+  nearestSArr: Float64Array
   lateralArr: Float32Array
   // Scratch swap arrays for zero-GC sliding-window incremental shifts
   tmpRawHeights: Float32Array
-  tmpNearestS: Float32Array
+  tmpNearestS: Float64Array
   tmpLateral: Float32Array
   tmpBiome: Float32Array
   tmpPatch: Float32Array
@@ -122,10 +124,10 @@ export class ConcentricTerrainSystem {
     const biomeData = new Float32Array(vertCount * 4)
     const patchData = new Float32Array(vertCount * 4)
     const rawHeights = new Float32Array(vertCount)
-    const nearestSArr = new Float32Array(vertCount)
+    const nearestSArr = new Float64Array(vertCount)
     const lateralArr = new Float32Array(vertCount)
     const tmpRawHeights = new Float32Array(vertCount)
-    const tmpNearestS = new Float32Array(vertCount)
+    const tmpNearestS = new Float64Array(vertCount)
     const tmpLateral = new Float32Array(vertCount)
     const tmpBiome = new Float32Array(vertCount * 4)
     const tmpPatch = new Float32Array(vertCount * 4)
@@ -186,7 +188,9 @@ export class ConcentricTerrainSystem {
     geom.setAttribute('uv', uvAttr)
     geom.setAttribute('aBiomeData', biomeAttr)
     geom.setAttribute('aPatchData', patchAttr)
-    geom.setIndex(new THREE.BufferAttribute(indices, 1))
+    const indexAttr = new THREE.BufferAttribute(indices, 1)
+    indexAttr.setUsage(THREE.DynamicDrawUsage)
+    geom.setIndex(indexAttr)
 
     const mesh = new THREE.Mesh(geom, material)
     mesh.name = name
@@ -340,6 +344,9 @@ export class ConcentricTerrainSystem {
     ring.built = true
 
     const halfCells = cells * 0.5
+    // Wrap world UVs by exact integer 1,000m tile period (1000 * 0.04 = 40.0) -> zero float32 UV jitter at 420 km!
+    const uvOriginX = Math.floor(centerWX / 1000) * 1000
+    const uvOriginZ = Math.floor(centerWZ / 1000) * 1000
 
     if (canSlide) {
       // Snapshot surviving interior cells into pre-allocated scratch buffers (zero GC!)
@@ -390,8 +397,8 @@ export class ConcentricTerrainSystem {
             lateralArr[vDst] = surf.lateralM
 
             const uvD = vDst * 2
-            uvs[uvD] = wx * 0.04
-            uvs[uvD + 1] = wz * 0.04
+            uvs[uvD] = (wx - uvOriginX) * 0.04
+            uvs[uvD + 1] = (wz - uvOriginZ) * 0.04
 
             const bD = vDst * 4
             biomeData[bD] = surf.snowCover
@@ -419,8 +426,8 @@ export class ConcentricTerrainSystem {
           lateralArr[vIdx] = surf.lateralM
 
           const uvOff = vIdx * 2
-          uvs[uvOff] = wx * 0.04
-          uvs[uvOff + 1] = wz * 0.04
+          uvs[uvOff] = (wx - uvOriginX) * 0.04
+          uvs[uvOff + 1] = (wz - uvOriginZ) * 0.04
 
           const bOff = vIdx * 4
           biomeData[bOff] = surf.snowCover
@@ -474,22 +481,22 @@ export class ConcentricTerrainSystem {
         if (kind === 'ring1') {
           const absLat = Math.abs(lateralArr[vIdx])
           if (absLat < RING0_MAX_LATERAL_M) {
-            const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 28.0, RING0_MAX_LATERAL_M - 4.0, absLat)
+            const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)
             const ns = nearestSArr[vIdx]
             const sInMask =
-              smoothstep(ring0MinS + 4.0, ring0MinS + 28.0, ns) *
-              (1.0 - smoothstep(ring0MaxS - 28.0, ring0MaxS - 4.0, ns))
-            renderedY -= latMask * sInMask * 1.85
+              smoothstep(ring0MinS + 8.0, ring0MinS + 56.0, ns) *
+              (1.0 - smoothstep(ring0MaxS - 56.0, ring0MaxS - 8.0, ns))
+            renderedY -= latMask * sInMask * RING1_INNER_RECESS_M
           }
           if (isOuterX || isOuterZ) {
-            renderedY -= 12.0
+            renderedY -= 16.0
           }
         } else {
           const wx = centerWX + (ix - halfCells) * gridStep
           const maxD1 = Math.max(Math.abs(wx - r1CX), Math.abs(wz - r1CZ))
           if (maxD1 < RING1_HALF_EXTENT_M) {
-            const innerMask = 1.0 - smoothstep(RING1_HALF_EXTENT_M - 160.0, RING1_HALF_EXTENT_M - 48.0, maxD1)
-            renderedY -= innerMask * 5.2
+            const innerMask = 1.0 - smoothstep(RING1_HALF_EXTENT_M - 220.0, RING1_HALF_EXTENT_M - 64.0, maxD1)
+            renderedY -= innerMask * 8.5
           }
         }
 
@@ -500,6 +507,102 @@ export class ConcentricTerrainSystem {
 
     const geom = ring.mesh.geometry
     ;(geom.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
+
+    // ART-02 Hard Guarantee: index-mask every Ring 1 quad completely inside Ring 0's active footprint
+    // so Ring 1 NEVER pokes up through track cuttings, mountain tunnel portals, Lead Locomotive, or Car 16 Tail!
+    if (kind === 'ring1') {
+      const idxAttr = geom.getIndex()
+      if (idxAttr) {
+        const idxArr = idxAttr.array as Uint16Array | Uint32Array
+        const maxMaskLat = RING0_MAX_LATERAL_M - 34.0
+        const minMaskS = ring0MinS + 34.0
+        const maxMaskS = ring0MaxS - 34.0
+        let iPtr = 0
+        for (let iz = 0; iz < cells; iz++) {
+          const row0 = iz * vertsPerSide
+          const row1 = row0 + vertsPerSide
+          for (let ix = 0; ix < cells; ix++) {
+            const i0 = row0 + ix
+            const i1 = i0 + 1
+            const i2 = row1 + ix
+            const i3 = i2 + 1
+            const allInsideRing0 =
+              Math.abs(lateralArr[i0]) < maxMaskLat &&
+              Math.abs(lateralArr[i1]) < maxMaskLat &&
+              Math.abs(lateralArr[i2]) < maxMaskLat &&
+              Math.abs(lateralArr[i3]) < maxMaskLat &&
+              nearestSArr[i0] > minMaskS &&
+              nearestSArr[i0] < maxMaskS &&
+              nearestSArr[i1] > minMaskS &&
+              nearestSArr[i1] < maxMaskS &&
+              nearestSArr[i2] > minMaskS &&
+              nearestSArr[i2] < maxMaskS &&
+              nearestSArr[i3] > minMaskS &&
+              nearestSArr[i3] < maxMaskS
+            if (allInsideRing0) {
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+            } else {
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i2
+              idxArr[iPtr++] = i1
+              idxArr[iPtr++] = i1
+              idxArr[iPtr++] = i2
+              idxArr[iPtr++] = i3
+            }
+          }
+        }
+        idxAttr.needsUpdate = true
+      }
+    } else {
+      // Also index-mask every Ring 2 quad completely inside Ring 1's active footprint (±1,440m)
+      // so coarse 104m Ring 2 mountain triangles NEVER poke through Ring 0/1 tunnel portals or track cuttings!
+      const idxAttr = geom.getIndex()
+      if (idxAttr) {
+        const idxArr = idxAttr.array as Uint16Array | Uint32Array
+        const innerCut = RING1_HALF_EXTENT_M - 160.0
+        let iPtr = 0
+        for (let iz = 0; iz < cells; iz++) {
+          const wz0 = centerWZ + (iz - halfCells) * gridStep
+          const wz1 = wz0 + gridStep
+          const zInside = Math.abs(wz0 - r1CZ) < innerCut && Math.abs(wz1 - r1CZ) < innerCut
+          const row0 = iz * vertsPerSide
+          const row1 = row0 + vertsPerSide
+          for (let ix = 0; ix < cells; ix++) {
+            const i0 = row0 + ix
+            const i1 = i0 + 1
+            const i2 = row1 + ix
+            const i3 = i2 + 1
+            let insideRing1 = false
+            if (zInside) {
+              const wx0 = centerWX + (ix - halfCells) * gridStep
+              const wx1 = wx0 + gridStep
+              insideRing1 = Math.abs(wx0 - r1CX) < innerCut && Math.abs(wx1 - r1CX) < innerCut
+            }
+            if (insideRing1) {
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i0
+            } else {
+              idxArr[iPtr++] = i0
+              idxArr[iPtr++] = i2
+              idxArr[iPtr++] = i1
+              idxArr[iPtr++] = i1
+              idxArr[iPtr++] = i2
+              idxArr[iPtr++] = i3
+            }
+          }
+        }
+        idxAttr.needsUpdate = true
+      }
+    }
 
     if (recomputeNormalsAndAttrs) {
       // Crisp analytic central-difference normals from `rawHeights` (zero seam lighting crease!)

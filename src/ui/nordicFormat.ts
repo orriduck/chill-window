@@ -72,7 +72,7 @@ export function formatStationStatus(params: {
   }
   if (params.phase === 'departing') {
     return {
-      primary: params.nextStationName,
+      primary: params.currentStationName ?? params.nextStationName,
       detail: `DEPARTING · ${(params.nextStationDistanceM / 1000).toFixed(1)} KM`
     }
   }
@@ -95,6 +95,7 @@ export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
 
 export const KEYBIND_HINTS: readonly [string, string][] = [
   ['1 – 4', 'Camera views'],
+  ['[ / ]', 'Switch seat'],
   ['Drag', 'Look / orbit'],
   ['Dbl-click', 'Recenter view'],
   ['R', 'Reset camera'],

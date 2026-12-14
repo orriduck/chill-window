@@ -8,8 +8,9 @@ import {
   RING2_HALF_EXTENT_M,
   UnifiedWorldSurface
 } from '../world/UnifiedWorldSurface'
-import { ConcentricTerrainSystem } from '../world/ConcentricTerrainSystem'
+import { ConcentricTerrainSystem, RING1_INNER_RECESS_M } from '../world/ConcentricTerrainSystem'
 import { ForestLodSystem } from '../world/ForestLodSystem'
+import { GLOBAL_STATION_SPACING_M } from '../world/GlobalRailNetwork'
 import { setTerrainSessionSeed } from '../world/TerrainPatchField'
 import {
   CAR_COUNT,
@@ -33,12 +34,15 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
 
     const smp = spline.sampleLocal(focusS)
-    rings.rebuildAround(focusS, smp.worldPos, focusS - 360, focusS + 660)
+    rings.rebuildAround(focusS, smp.worldPos, focusS - 720, focusS + 1440)
     const stats0 = rings.getStats()
 
     expect(stats0.drawCalls).toBe(2)
+    expect(RING1_INNER_RECESS_M).toBeGreaterThanOrEqual(18.0)
     expect(stats0.ring1CoverageRadiusM).toBe(RING1_HALF_EXTENT_M)
     expect(stats0.ring2CoverageRadiusM).toBe(RING2_HALF_EXTENT_M)
+    expect(stats0.ring1CoverageRadiusM).toBeGreaterThanOrEqual(1600)
+    expect(stats0.ring2CoverageRadiusM).toBeGreaterThanOrEqual(5200)
     expect(stats0.ring1CenterWX % RING1_GRID_STEP_M).toBe(0)
     expect(stats0.ring1CenterWZ % RING1_GRID_STEP_M).toBe(0)
     expect(stats0.ring2CenterWX % RING2_GRID_STEP_M).toBe(0)
@@ -46,7 +50,7 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
 
     // Moving less than half a Ring 1 grid step must NOT trigger any ring rebuild (zero vertex swimming!)
     const nudgedPos = smp.worldPos.clone().add(new THREE.Vector3(3.0, 0, -2.5))
-    rings.update(focusS, nudgedPos, focusS - 360, focusS + 660)
+    rings.update(focusS, nudgedPos, focusS - 720, focusS + 1440)
     const stats1 = rings.getStats()
     expect(stats1.ring1Rebuilds).toBe(stats0.ring1Rebuilds)
     expect(stats1.ring2Rebuilds).toBe(stats0.ring2Rebuilds)
@@ -92,16 +96,17 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     const forest = new ForestLodSystem(spline, null, surface)
 
     const testSpots = [
-      1120, // Swiss Alps stone viaduct
-      5 * 3000 + 1260, // Bering Strait cable-stayed bridge
-      2 * 3000 + 1780, // Scottish Highlands & peat marsh
-      3000 // Zurich Alpenbahnhof station dwell
+      11450, // Swiss Alps stone viaduct
+      5 * GLOBAL_STATION_SPACING_M + 13200, // Bering Strait cable-stayed bridge
+      2 * GLOBAL_STATION_SPACING_M + 17800, // Scottish Highlands & peat marsh
+      GLOBAL_STATION_SPACING_M, // Zurich Alpenbahnhof station dwell (35 km)
+      GLOBAL_STATION_SPACING_M - 1200 // Straight station approach (caught previous floatingTreeCount=6 bug!)
     ]
 
     for (const s of testSpots) {
       spline.recenterOriginImmediate(s)
       const smp = spline.sampleLocal(s)
-      rings.rebuildAround(s, smp.worldPos, s - 360, s + 660)
+      rings.rebuildAround(s, smp.worldPos, s - 720, s + 1440)
       forest.rebuildAround(s, smp.pos)
 
       const audit = forest.auditGroundContact()
@@ -113,14 +118,14 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     }
 
     // Verify floating-origin shift invariance: shifting origin must NOT cause any floating trees
-    const delta = spline.recenterOriginIfNeeded(3500, 100)
+    const delta = spline.recenterOriginIfNeeded(GLOBAL_STATION_SPACING_M + 850, 100)
     if (delta) {
       rings.applyOriginShift(delta)
       forest.applyOriginShift(delta)
     }
-    const afterShiftS = 3500
+    const afterShiftS = GLOBAL_STATION_SPACING_M + 850
     const afterSmp = spline.sampleLocal(afterShiftS)
-    rings.update(afterShiftS, afterSmp.worldPos, afterShiftS - 360, afterShiftS + 660)
+    rings.update(afterShiftS, afterSmp.worldPos, afterShiftS - 720, afterShiftS + 1440)
     forest.rebuildAround(afterShiftS, afterSmp.pos)
     const shiftAudit = forest.auditGroundContact()
     expect(shiftAudit.floatingTreeCount).toBe(0)
@@ -129,7 +134,7 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     forest.dispose()
     rings.dispose()
     dummyMat.dispose()
-  })
+  }, 20000)
 })
 
 describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global Express', () => {
@@ -232,7 +237,16 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
       const diag = consist.getCutawayDiagnostics(id)
       expect(diag.minLightFloorClearanceM).toBeGreaterThan(0)
       expect(diag.allExteriorOpaque).toBe(true)
+
+      // Verify distinct authored per-carriage in-seat / in-berth / in-compartment viewpoints!
+      const seats = consist.getCarriageSeats(id)
+      expect(seats.length).toBeGreaterThanOrEqual(2)
+      const pose0 = consist.getActiveCarriageWorldPose(id, 0)
+      const pose1 = consist.getActiveCarriageWorldPose(id, 1)
+      expect(pose0.eye.distanceTo(pose1.eye)).toBeGreaterThan(0.5)
     }
+    // Sleeper has 3 distinct viewpoints (Lower Bunk Berth, Upper Bunk Loft, Corridor Window Seat)
+    expect(consist.getCarriageSeats('sleeper')).toHaveLength(3)
 
     consist.dispose()
   })

@@ -26,6 +26,16 @@ export const WHEEL_RADIUS_M = 0.44
 export const BOGIE_OFFSET_Z = 6.2
 export const WINDOW_BAY_CENTERS: readonly number[] = [-6.4, -3.2, 0.0, 3.2, 6.4]
 
+export interface CarriageSeatPose {
+  id: string
+  label: string
+  side: 'left' | 'right' | 'rear'
+  eye: THREE.Vector3
+  look: THREE.Vector3
+  maxYawDeg?: number
+  maxPitchDeg?: number
+}
+
 export interface BuiltCarriage {
   role: TrainCarRole
   name: string
@@ -55,10 +65,29 @@ export interface BuiltCarriage {
   stoveLight: THREE.PointLight | null
   headlightCones: THREE.Mesh[]
   headlightSpot: THREE.SpotLight | null
-  /** Passenger seated eye & look target in carriage local coordinates */
+  /** Primary passenger seated eye & look target in carriage local coordinates (seatPoses[0]) */
   windowPose: { eye: THREE.Vector3; look: THREE.Vector3 }
+  /** Authored per-carriage diegetic first-person seat / berth / barstool viewpoints */
+  seatPoses: readonly CarriageSeatPose[]
   /** Cutaway orbital focus center in carriage local coordinates */
   cabinCenter: THREE.Vector3
+}
+
+/** Zero-draw-call invisible raycast trigger box so players can click seats/berths/barstools to sit in them! */
+function addSeatClickTrigger(
+  parent: THREE.Object3D,
+  seatIndex: number,
+  size: [number, number, number],
+  pos: [number, number, number]
+): void {
+  const hitMat = new THREE.MeshBasicNodeMaterial({ visible: false })
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), hitMat)
+  mesh.name = `SeatTrigger_${seatIndex}`
+  mesh.position.set(pos[0], pos[1], pos[2])
+  mesh.castShadow = false
+  mesh.receiveShadow = false
+  mesh.userData.interactiveSeatIndex = seatIndex
+  parent.add(mesh)
 }
 
 function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
@@ -489,6 +518,15 @@ export function buildLocomotive(
     headlightCones: [coneL, coneR],
     headlightSpot,
     windowPose: { eye: new THREE.Vector3(0, 2.75, 6.2), look: new THREE.Vector3(0, 2.35, 28) },
+    seatPoses: [
+      {
+        id: 'loco-cab',
+        label: 'Driver Cab',
+        side: 'left',
+        eye: new THREE.Vector3(0, 2.75, 6.2),
+        look: new THREE.Vector3(0, 2.35, 28)
+      }
+    ],
     cabinCenter: new THREE.Vector3(0, 2.1, 0)
   }
 }
@@ -651,23 +689,49 @@ export function buildPanoramaLoungeCar(
   root.add(interior)
 
   // Mount all 6 curated sculpted Blender cozy cabin props with spring-pop animation
-  // plus golden sunbeams & floating dust motes strictly inside `propsRoot` (visible in window/cabin only, 0 draws in platform/exterior!)
+  // plus golden sunbeams & floating dust motes strictly inside `propsRoot` (note `builtProps.root` ALREADY has y = CARRIAGE_FLOOR_Y!)
   const builtProps = buildLoungeCabinProps(palette, assets)
-  sunbeamsGroup.position.y = CARRIAGE_FLOOR_Y
-  motesGroup.position.y = CARRIAGE_FLOOR_Y
   interior.remove(sunbeamsGroup, motesGroup)
   builtProps.root.add(sunbeamsGroup, motesGroup)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
-  // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.10m > 0 -> ZERO under-train leak!)
-  const lampLightA = new THREE.PointLight(0xffcb82, 2.2, 2.42, 1.8)
-  lampLightA.position.set(0, 2.58, 3.2)
-  const lampLightB = new THREE.PointLight(0xffcb82, 2.2, 2.42, 1.8)
+  // Clickable in-seat posture triggers (0 draw calls: material.visible=false)
+  addSeatClickTrigger(interior, 0, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
+  addSeatClickTrigger(interior, 1, [0.78, 0.95, 0.78], [-0.96, 0.50, -2.34])
+
+  // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.06m > 0 -> ZERO under-train leak!)
+  // lampLightA illuminates the hero passenger table (z = 0), mug, teapot & open book directly!
+  const lampLightA = new THREE.PointLight(0xffcb82, 2.4, 2.34, 1.8)
+  lampLightA.position.set(0.52, 2.40, 0.20)
+  const lampLightB = new THREE.PointLight(0xffcb82, 2.1, 2.42, 1.8)
   lampLightB.position.set(0, 2.58, -3.2)
   const stoveLight = new THREE.PointLight(0xff7828, 1.8, 1.55, 2.0)
   stoveLight.position.set(-0.62, 1.68, 0.0)
   root.add(lampLightA, lampLightB, stoveLight)
+
+  const loungeSeats: readonly CarriageSeatPose[] = [
+    {
+      id: 'lounge-window-armchair',
+      label: 'Platform Window Seat',
+      side: 'left',
+      // Seated INSIDE the +X armchair beside the oak table, lamp, mug & open book looking straight onto Station 1 Zurich platform!
+      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, -0.68),
+      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 0.35),
+      maxYawDeg: 78,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'lounge-fireside-armchair',
+      label: 'Fireside Armchair',
+      side: 'right',
+      // Seated beside the cast-iron parlor stove looking across the warm hearth & out the -X panoramic window!
+      eye: new THREE.Vector3(-0.62, CARRIAGE_FLOOR_Y + 1.06, -2.18),
+      look: new THREE.Vector3(-6.2, CARRIAGE_FLOOR_Y + 0.98, -0.55),
+      maxYawDeg: 78,
+      maxPitchDeg: 22
+    }
+  ]
 
   return {
     role: 'lounge',
@@ -686,12 +750,11 @@ export function buildPanoramaLoungeCar(
     stoveLight,
     headlightCones: [],
     headlightSpot: null,
-    // Cozy Seated Window Seat Framing showcasing sculpted armchair, fiddle-rail table, pleated brass lamp,
-    // curved porcelain teacup, brass teapot, open book, draped curtain & beveled walnut window frame!
     windowPose: {
-      eye: new THREE.Vector3(-0.26, CARRIAGE_FLOOR_Y + 1.24, -0.58),
-      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.24, 0.34)
+      eye: loungeSeats[0].eye.clone(),
+      look: loungeSeats[0].look.clone()
     },
+    seatPoses: loungeSeats,
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0.0)
   }
 }
@@ -1011,8 +1074,8 @@ export function buildSleeperBerthCar(
   rug.receiveShadow = true
   interior.add(rug)
 
-  // 4 Authentic Modern Nordic Two-Bunk Oak Sleeper Berth Alcoves along -X corridor wall!
-  for (const bz of [-5.25, -1.75, 1.75, 5.25]) {
+  // 4 Authentic Modern Nordic Two-Bunk Oak Sleeper Berth Alcoves centered cleanly on panoramic window bays!
+  for (const bz of [-6.4, -3.2, 0.0, 3.2]) {
     const berth = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
     berth.position.set(-0.92, 0, bz)
     staticFurniture.add(berth)
@@ -1051,14 +1114,50 @@ export function buildSleeperBerthCar(
   })
 
   disableSubtreeShadowCasting(interior)
+  addSeatClickTrigger(interior, 0, [0.92, 0.72, 1.92], [-0.92, 0.72, 0.0])
+  addSeatClickTrigger(interior, 1, [0.92, 0.72, 1.92], [-0.92, 1.56, 0.0])
+  addSeatClickTrigger(interior, 2, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
   root.add(interior)
 
-  // Strictly floor-cleared warm interior PointLights (y - distance >= +0.16m > 0)
-  const sleepLightA = new THREE.PointLight(0xffca80, 2.2, 2.42, 1.8)
-  sleepLightA.position.set(0, 2.58, 3.2)
-  const sleepLightB = new THREE.PointLight(0xffca80, 2.2, 2.42, 1.8)
+  // Strictly floor-cleared warm interior PointLights (y - distance >= +0.10m > 0)
+  const sleepLightA = new THREE.PointLight(0xffca80, 2.3, 2.34, 1.8)
+  sleepLightA.position.set(-0.25, 2.44, 0.0)
+  const sleepLightB = new THREE.PointLight(0xffca80, 2.1, 2.42, 1.8)
   sleepLightB.position.set(0, 2.58, -3.2)
   root.add(sleepLightA, sleepLightB)
+
+  const sleeperSeats: readonly CarriageSeatPose[] = [
+    {
+      id: 'sleeper-lower-berth',
+      label: 'Lower Bunk Berth',
+      side: 'right',
+      // Seated/reclined INSIDE the lower oak sleeper berth at bz=0 framing the crisp white duvet, oak partition & alpine berth window!
+      eye: new THREE.Vector3(-0.62, CARRIAGE_FLOOR_Y + 0.88, -0.74),
+      look: new THREE.Vector3(-3.2, CARRIAGE_FLOOR_Y + 0.82, 1.28),
+      maxYawDeg: 72,
+      maxPitchDeg: 18
+    },
+    {
+      id: 'sleeper-upper-berth',
+      label: 'Upper Bunk Loft',
+      side: 'right',
+      // High intimate upper bunk perspective over the duvet & anodized safety rail out the upper berth window!
+      eye: new THREE.Vector3(-0.76, CARRIAGE_FLOOR_Y + 1.78, -0.56),
+      look: new THREE.Vector3(-5.5, CARRIAGE_FLOOR_Y + 1.62, 0.65),
+      maxYawDeg: 72,
+      maxPitchDeg: 16
+    },
+    {
+      id: 'sleeper-corridor-seat',
+      label: 'Corridor Window Seat',
+      side: 'left',
+      // Seated in the opposite +X reading armchair beside the tea service & brass lamp!
+      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, -0.68),
+      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 0.35),
+      maxYawDeg: 78,
+      maxPitchDeg: 22
+    }
+  ]
 
   return {
     role: 'sleeper',
@@ -1078,9 +1177,10 @@ export function buildSleeperBerthCar(
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
-      eye: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 1.24, -0.52),
-      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.22, 0.42)
+      eye: sleeperSeats[0].eye.clone(),
+      look: sleeperSeats[0].look.clone()
     },
+    seatPoses: sleeperSeats,
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
   }
 }
@@ -1143,11 +1243,23 @@ export function buildDiningBistroCar(
     staticFurniture.add(stool)
   }
 
-  // Two Authentic Modern Nordic Night-Train Sleeper Berth Alcoves (`sleeper-berth.glb`) along forward -X wall!
-  for (const bz of [1.25, 3.85]) {
-    const berth = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
-    berth.position.set(-0.90, 0, bz)
-    staticFurniture.add(berth)
+  // Complete forward -X Dining Booths (replacing the misplaced sleeper bunks so the Bistro is 100% authentic dining!)
+  for (const bz of [0.0, 3.2, 6.4]) {
+    const side = -1 as const
+    const table = cloneInteriorGlb(assets, 'lounge-table', palette)
+    table.position.set(side * 0.98, 0, bz)
+
+    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    lamp.position.set(side * 1.15, 0.718, bz + 0.16)
+
+    const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'primary' })
+    chairA.position.set(side * 0.96, 0, bz - 0.86)
+    const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'primary' })
+    chairB.position.set(side * 0.96, 0, bz + 0.86)
+    chairB.rotation.y = Math.PI
+
+    staticFurniture.add(table, chairA, chairB)
+    lampsGroup.add(lamp)
   }
 
   // Panoramic dining & lounge booths along +X window side
@@ -1216,13 +1328,38 @@ export function buildDiningBistroCar(
   interior.add(motesGroup)
 
   disableSubtreeShadowCasting(interior)
+  addSeatClickTrigger(interior, 0, [0.52, 0.96, 2.8], [-0.14, 0.50, -3.7])
+  addSeatClickTrigger(interior, 1, [0.78, 0.95, 0.78], [0.96, 0.50, 2.34])
   root.add(interior)
 
-  const cafeLightA = new THREE.PointLight(0xffcb82, 2.3, 2.42, 1.8)
-  cafeLightA.position.set(0, 2.58, 2.8)
-  const cafeLightB = new THREE.PointLight(0xffcb82, 2.3, 2.42, 1.8)
-  cafeLightB.position.set(0, 2.58, -2.8)
+  const cafeLightA = new THREE.PointLight(0xffcb82, 2.3, 2.34, 1.8)
+  cafeLightA.position.set(0.25, 2.44, 2.8)
+  const cafeLightB = new THREE.PointLight(0xffcb82, 2.4, 2.34, 1.8)
+  cafeLightB.position.set(-0.35, 2.44, -3.4)
   root.add(cafeLightA, cafeLightB)
+
+  const bistroSeats: readonly CarriageSeatPose[] = [
+    {
+      id: 'bistro-barstool',
+      label: 'Espresso Barstool',
+      side: 'right',
+      // Seated at the oak-slat espresso bar counter beside the pastry vitrine & espresso machine looking diagonally out the bistro window!
+      eye: new THREE.Vector3(-0.16, CARRIAGE_FLOOR_Y + 1.36, -2.72),
+      look: new THREE.Vector3(-5.2, CARRIAGE_FLOOR_Y + 1.18, -4.45),
+      maxYawDeg: 85,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'bistro-dining-booth',
+      label: 'Window Dining Booth',
+      side: 'left',
+      // Seated inside the +X dining booth beside the brass lamp & tea service looking out the panoramic window!
+      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, 2.52),
+      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 3.55),
+      maxYawDeg: 78,
+      maxPitchDeg: 22
+    }
+  ]
 
   return {
     role: 'bistro',
@@ -1242,9 +1379,10 @@ export function buildDiningBistroCar(
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
-      eye: new THREE.Vector3(-0.22, CARRIAGE_FLOOR_Y + 1.22, 2.65),
-      look: new THREE.Vector3(10.0, CARRIAGE_FLOOR_Y + 1.20, 3.55)
+      eye: bistroSeats[0].eye.clone(),
+      look: bistroSeats[0].look.clone()
     },
+    seatPoses: bistroSeats,
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
   }
 }
@@ -1330,14 +1468,31 @@ export function buildRearTailCar(
     lampsGroup.add(lamp)
   }
 
-  // Sculpted brass spotting spyglass resting on a side table near the grand rear panorama glass
+  // Furnish the forward half of Car 16 Tail cleanly as a quiet observation map/reading lounge (zero empty floorboards!)
+  for (const bz of [1.8, 5.2]) {
+    for (const side of [-1, 1] as const) {
+      const fwdTable = cloneInteriorGlb(assets, 'lounge-table', palette)
+      fwdTable.position.set(side * 0.98, 0, bz)
+      const fwdChairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
+      fwdChairA.position.set(side * 0.94, 0, bz - 0.84)
+      const fwdChairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'primary' })
+      fwdChairB.position.set(side * 0.94, 0, bz + 0.84)
+      fwdChairB.rotation.y = Math.PI
+      const fwdLamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+      fwdLamp.position.set(side * 1.14, 0.718, bz + 0.16)
+      staticFurniture.add(fwdTable, fwdChairA, fwdChairB)
+      lampsGroup.add(fwdLamp)
+    }
+  }
+
+  // Natural 1:1 scale compact laptop/e-reader resting cleanly on the stern side table near the rear panorama glass
   const sternTable = cloneInteriorGlb(assets, 'lounge-table', palette)
-  sternTable.position.set(-0.74, 0, -7.45)
-  sternTable.scale.set(0.76, 1.0, 0.76)
+  sternTable.position.set(-0.84, 0, -7.35)
+  sternTable.scale.set(0.74, 1.0, 0.74)
   const spyglass = cloneInteriorGlb(assets, 'prop-spyglass', palette)
-  spyglass.position.set(-0.74, 0.718, -7.45)
-  spyglass.rotation.y = Math.PI + 0.14
-  spyglass.scale.setScalar(1.35)
+  spyglass.position.set(-0.84, 0.718, -7.35)
+  spyglass.rotation.y = Math.PI + 0.16
+  spyglass.scale.setScalar(0.88)
   staticFurniture.add(sternTable, spyglass)
 
   mergeStaticMeshesByMaterial(staticFurniture)
@@ -1381,13 +1536,37 @@ export function buildRearTailCar(
   interior.add(motesGroup)
 
   disableSubtreeShadowCasting(interior)
+  addSeatClickTrigger(interior, 0, [0.80, 0.95, 0.80], [0.86, 0.50, -5.8])
+  addSeatClickTrigger(interior, 1, [0.80, 0.95, 0.80], [-0.86, 0.50, -5.8])
   root.add(interior)
 
-  const tailLightA = new THREE.PointLight(0xffcb82, 2.2, 2.42, 1.8)
-  tailLightA.position.set(0, 2.58, -4.2)
+  const tailLightA = new THREE.PointLight(0xffcb82, 2.3, 2.40, 1.8)
+  tailLightA.position.set(0, 2.52, -4.6)
   const tailLightB = new THREE.PointLight(0xffcb82, 2.0, 2.42, 1.8)
   tailLightB.position.set(0, 2.58, 2.6)
   root.add(tailLightA, tailLightB)
+
+  const tailSeats: readonly CarriageSeatPose[] = [
+    {
+      id: 'tail-stern-armchair',
+      label: 'Rear Observation Seat',
+      side: 'rear',
+      // Seated INSIDE the angled rear observation armchair facing the sweeping receding 3.39 km curved twin steel rails!
+      eye: new THREE.Vector3(0.64, CARRIAGE_FLOOR_Y + 1.08, -5.65),
+      look: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 0.96, -24.0),
+      maxYawDeg: 82,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'tail-opposite-armchair',
+      label: 'Left Stern Armchair',
+      side: 'rear',
+      eye: new THREE.Vector3(-0.64, CARRIAGE_FLOOR_Y + 1.08, -5.65),
+      look: new THREE.Vector3(0.18, CARRIAGE_FLOOR_Y + 0.96, -24.0),
+      maxYawDeg: 82,
+      maxPitchDeg: 22
+    }
+  ]
 
   return {
     role: 'tail',
@@ -1407,9 +1586,10 @@ export function buildRearTailCar(
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
-      eye: new THREE.Vector3(0.18, CARRIAGE_FLOOR_Y + 1.24, -4.8),
-      look: new THREE.Vector3(0.0, CARRIAGE_FLOOR_Y + 1.02, -24.0)
+      eye: tailSeats[0].eye.clone(),
+      look: tailSeats[0].look.clone()
     },
+    seatPoses: tailSeats,
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, -2.5)
   }
 }

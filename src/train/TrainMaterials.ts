@@ -35,6 +35,9 @@ export interface TrainSharedUniforms {
   uStoveGlow: THREE.UniformNode<'float', number>
   uFrostAmount: THREE.UniformNode<'float', number>
   uSnowFlecks: THREE.UniformNode<'float', number>
+  uRainGlass: THREE.UniformNode<'float', number>
+  uTunnelGlassMask: THREE.UniformNode<'float', number>
+  uIsInteriorView: THREE.UniformNode<'float', number>
   uSunbeamStrength: THREE.UniformNode<'float', number>
   uHeadlightBeam: THREE.UniformNode<'float', number>
   uSteamBoost: THREE.UniformNode<'float', number>
@@ -142,55 +145,86 @@ export function createWindowGlazingMaterial(
     .mul(shared.uFrostAmount)
     .clamp(0.0, 0.88)
 
-  // Tiny crisp glinting exterior snow/rain flecks clinging & slowly melting on the outer pane (ZERO large blobs!)
+  // Tiny crisp glinting exterior snow flecks (strictly during snowfall & outside tunnels)
   const fleckUv = vec2(paneUv.x.mul(135.0), paneUv.y.mul(72.0).add(shared.uTime.mul(0.18)))
-  const fleckA = smoothstep(float(0.915), float(0.985), tslNoise2D(fleckUv))
+  const fleckA = smoothstep(float(0.925), float(0.988), tslNoise2D(fleckUv))
   const fleckB = smoothstep(
-    float(0.925),
-    float(0.99),
+    float(0.935),
+    float(0.992),
     tslNoise2D(vec2(paneUv.x.mul(220.0).add(7.3), paneUv.y.mul(115.0).add(shared.uTime.mul(0.32))))
   )
-  const snowFlecks = fleckA.mul(0.55).add(fleckB.mul(0.85)).mul(shared.uSnowFlecks).clamp(0.0, 0.52)
+  const snowFlecks = fleckA
+    .mul(0.55)
+    .add(fleckB.mul(0.85))
+    .mul(shared.uSnowFlecks)
+    .mul(shared.uTunnelGlassMask)
+    .clamp(0.0, 0.45)
 
-  // Faint warm brass-lamp internal reflection ghosting near window margins
-  const lampGhostDist = paneUv.sub(vec2(0.78, 0.28)).mul(vec2(1.2, 1.5)).length()
-  const lampGhost = float(1.0)
-    .sub(smoothstep(float(0.04), float(0.32), lampGhostDist))
-    .mul(shared.uInteriorGlow)
-    .mul(isSkylight ? 0.0 : 0.22)
-  const edgeWarmReflect = smoothstep(float(0.68), float(1.0), edgeDist)
-    .mul(fresnel.mul(0.55).add(0.25))
-    .mul(shared.uInteriorGlow)
-    .mul(isSkylight ? 0.04 : 0.14)
+  // Subtle vertical animated raindrop streaks gliding down exterior glazing during rain (zero dots, zero inside tunnels!)
+  const rainUvA = vec2(paneUv.x.mul(86.0), paneUv.y.mul(11.0).add(shared.uTime.mul(1.75)))
+  const rainUvB = vec2(paneUv.x.mul(142.0).add(4.1), paneUv.y.mul(16.0).add(shared.uTime.mul(2.45)))
+  const rainStreakA = smoothstep(float(0.88), float(0.985), tslNoise2D(rainUvA))
+  const rainStreakB = smoothstep(float(0.90), float(0.99), tslNoise2D(rainUvB))
+  const rainStreaks = rainStreakA
+    .mul(0.55)
+    .add(rainStreakB.mul(0.75))
+    .mul(shared.uRainGlass)
+    .mul(shared.uTunnelGlassMask)
+    .clamp(0.0, 0.42)
 
-  const glassTint = mix(color('#1c2b38'), shared.uSkyHorizon, fresnel.mul(0.62).add(0.10))
+  // Separate interior (`window`) vs exterior (`exterior` / `platform` / `cabin`) optical behavior:
+  // Inside `window` view, center glass stays crystal-clear (`alpha <= 0.04`, `warmGlowStrength = 0`)
+  // with only delicate corner frost & faint edge-only warm lamp reflection (`<= 0.07`)!
+  const isInterior = shared.uIsInteriorView.clamp(0.0, 1.0)
+  const isExterior = float(1.0).sub(isInterior)
+
+  const edgeOnlyMask = smoothstep(float(0.68), float(0.98), edgeDist)
+  const lampGhostDist = paneUv.sub(vec2(0.84, 0.24)).mul(vec2(1.4, 1.6)).length()
+  const lampGhostRaw = float(1.0)
+    .sub(smoothstep(float(0.04), float(0.28), lampGhostDist))
+    .mul(edgeOnlyMask)
+    .mul(shared.uInteriorGlow)
+    .mul(isSkylight ? 0.0 : 0.065)
+  const edgeWarmReflect = smoothstep(float(0.76), float(1.0), edgeDist)
+    .mul(fresnel.mul(0.45).add(0.25))
+    .mul(shared.uInteriorGlow)
+    .mul(isSkylight ? 0.02 : 0.065)
+
+  const glassTint = mix(color('#1c2b38'), shared.uSkyHorizon, fresnel.mul(0.55).add(0.08))
   const frostTint = mix(color('#d2e4f4'), color('#eef6fc'), frostCrystal)
   let surfaceCol = mix(glassTint, frostTint, frostRing.mul(0.82))
-  surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.65))
+  surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.62))
+  surfaceCol = mix(surfaceCol, color('#cfe0ee'), rainStreaks.mul(0.50))
   mat.colorNode = surfaceCol
-  mat.roughnessNode = mix(float(0.06), float(0.54), frostRing.max(snowFlecks.mul(0.4)))
+  mat.roughnessNode = mix(float(0.06), float(0.52), frostRing.max(snowFlecks.mul(0.35)))
 
-  // Warm inviting amber glow visible across panes at dusk & night + delicate internal brass lamp ghost
+  // Warm inviting amber glow strictly on OUTWARD-FACING exterior panes (`isExterior`) at dusk & night!
   const duskMask = float(1.0).sub(shared.uDaylight).clamp(0.0, 1.0)
   const warmGlowStrength = shared.uInteriorGlow
     .mul(duskMask.mul(0.90).add(0.04))
     .mul(isSkylight ? 0.55 : 1.0)
-  const interiorGhostCol = color('#ffca78').mul(lampGhost.add(edgeWarmReflect))
-  const fleckGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.45)).mul(
-    snowFlecks.mul(0.28)
+    .mul(isExterior)
+  const interiorEdgeCol = color('#ffca78').mul(lampGhostRaw.add(edgeWarmReflect).mul(0.65))
+  const precipGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.35)).mul(
+    snowFlecks.mul(0.22).add(rainStreaks.mul(0.16))
   )
   mat.emissiveNode = color('#ffbc68')
     .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
-    .add(interiorGhostCol)
-    .add(fleckGlintCol)
+    .add(interiorEdgeCol)
+    .add(precipGlintCol)
 
-  // Keep central viewing window super clear while frost corners, reflections & flecks feel tactile!
-  const baseAlpha = isSkylight ? float(0.14) : float(0.10)
+  // Crystal-clear central window from inside (`baseAlpha = 0.015`, total center alpha <= 0.04 at midnight!)
+  // while exterior panes keep rich Fresnel + warm golden cabin glow!
+  const baseAlpha = mix(float(isSkylight ? 0.14 : 0.10), float(isSkylight ? 0.04 : 0.014), isInterior)
+  const fresnelAlpha = fresnel.mul(mix(float(0.32), float(0.022), isInterior))
+  const frostAlpha = frostRing.mul(mix(float(0.52), float(0.34), isInterior))
   const paneAlpha = baseAlpha
-    .add(fresnel.mul(0.32))
-    .add(frostRing.mul(0.52))
-    .add(snowFlecks.mul(0.16))
-    .add(lampGhost.mul(0.30))
+    .add(fresnelAlpha)
+    .add(frostAlpha)
+    .add(snowFlecks.mul(0.14))
+    .add(rainStreaks.mul(0.15))
+    .add(lampGhostRaw.mul(0.85))
+    .add(edgeWarmReflect.mul(0.65))
     .add(warmGlowStrength.mul(0.34))
     .clamp(0.0, 0.88)
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
@@ -283,6 +317,9 @@ export class TrainMaterialPalette {
       uStoveGlow: uniform(1.0),
       uFrostAmount: uniform(0.45),
       uSnowFlecks: uniform(0.8),
+      uRainGlass: uniform(0.0),
+      uTunnelGlassMask: uniform(1.0),
+      uIsInteriorView: uniform(1.0),
       uSunbeamStrength: uniform(0.65),
       uHeadlightBeam: uniform(0.0),
       uSteamBoost: uniform(0.0),

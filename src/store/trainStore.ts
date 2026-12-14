@@ -13,7 +13,7 @@ import {
   type FocusJourneyState,
   type FocusPresetMinutes
 } from '../systems/focusJourney'
-import type { StationStyle } from '../world/GlobalRailNetwork'
+import { GLOBAL_STATION_SPACING_M, type StationStyle } from '../world/GlobalRailNetwork'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
@@ -32,6 +32,8 @@ export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu'
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
   setActiveCarriage?: (carriage: CarriageId) => void
+  cycleSeat?: (delta?: 1 | -1) => void
+  setSeatIndex?: (seatIndex: number) => void
   toggleStationHold?: () => void
   departNow?: () => void
   resetCamera?: () => void
@@ -44,9 +46,12 @@ export interface TrainState {
   loadingStatus: string
   backendLabel: string
 
-  // Camera & Carriage
+  // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
   activeCarriage: CarriageId
+  activeSeatIndex: number
+  activeSeatLabel: string
+  seatCount: number
 
   // Live Read-Only Planetary Atmosphere & Quality
   timeOfDay: number
@@ -109,6 +114,7 @@ export interface TrainState {
   setLoadingStatus: (status: string) => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
+  setActiveSeat: (index: number, label: string, count: number) => void
   setRenderQuality: (tier: RenderQualityTier) => void
   setTargetCruiseKmh: (kmh: number) => void
   updateTelemetry: (
@@ -173,6 +179,9 @@ export const INITIAL_TRAIN_STATE = {
   backendLabel: 'WebGPU',
   cameraMode: 'window' as CameraMode,
   activeCarriage: 'lounge' as CarriageId,
+  activeSeatIndex: 0,
+  activeSeatLabel: 'Platform Window Seat',
+  seatCount: 2,
   timeOfDay: 16.48,
   timezoneOffsetHours: 1,
   weather: 'snow' as WeatherPreset,
@@ -181,12 +190,12 @@ export const INITIAL_TRAIN_STATE = {
   snowCover: 0.85,
   renderQuality: 'high' as RenderQualityTier,
   targetCruiseKmh: 85,
-  speedKmh: 85,
-  distanceM: 0,
+  speedKmh: 0,
+  distanceM: GLOBAL_STATION_SPACING_M,
   totalJourneyKm: 0,
-  stationPhase: 'cruising' as StationPhase,
+  stationPhase: 'dwelling' as StationPhase,
   stationHold: false,
-  dwellRemainingSec: 0,
+  dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,
   currentBiomeName: 'Swiss Alps Corridor',
   currentRegionSubtitle: 'Alpine Passes · Spruce Woodland',
@@ -195,11 +204,11 @@ export const INITIAL_TRAIN_STATE = {
   latitudeDeg: 46.8,
   longitudeDeg: 9.5,
   activeLandformLabel: 'Alpine Mountain · Woodland',
-  settlementZone: 'wilderness' as SettlementZone,
+  settlementZone: 'station-core' as SettlementZone,
   nextStationName: 'Zurich Alpenbahnhof',
-  nextStationDistanceM: 3000,
-  nextStationEtaSec: 127,
-  currentStationName: null as string | null,
+  nextStationDistanceM: 0,
+  nextStationEtaSec: 0,
+  currentStationName: 'Zurich Alpenbahnhof' as string | null,
   inTunnel: false,
   cabinLampsOn: true,
   stoveLit: true,
@@ -225,7 +234,9 @@ export const useTrainStore = create<TrainState>((set) => ({
     set((s) => ({ ready, backendLabel: backendLabel ?? s.backendLabel })),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
-  setActiveCarriage: (activeCarriage) => set({ activeCarriage }),
+  setActiveCarriage: (activeCarriage) => set({ activeCarriage, activeSeatIndex: 0 }),
+  setActiveSeat: (activeSeatIndex, activeSeatLabel, seatCount) =>
+    set({ activeSeatIndex, activeSeatLabel, seatCount }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   setTargetCruiseKmh: (kmh) =>
     set({ targetCruiseKmh: Math.max(30, Math.min(140, Math.round(kmh))) }),

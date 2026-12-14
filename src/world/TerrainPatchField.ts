@@ -4,6 +4,7 @@ import {
   GLOBAL_STATION_COUNT,
   GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
+  STATION_CORRIDOR_HOLD_M,
   sampleGlobalLocation,
   type GlobalStationSpec,
   type LandformId,
@@ -117,7 +118,7 @@ function getNoiseBank(seed?: number): NoiseBank {
  */
 function sampleCorridorAffinity(s: number): LandformWeights {
   const safeS = Math.max(0, s)
-  const shiftedS = Math.max(0, safeS - 160)
+  const shiftedS = Math.max(0, safeS - STATION_CORRIDOR_HOLD_M)
   const seg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
   const localS = shiftedS - seg * GLOBAL_STATION_SPACING_M
   const cur = GLOBAL_STATIONS[seg % GLOBAL_STATION_COUNT].landformAffinity
@@ -221,17 +222,17 @@ export function sampleLandformWeights(
 }
 
 /**
- * Smooth Distance-to-Station Settlement Progression:
- * - `d > 1100m`: Deep organic wilderness (`density = 0`)
- * - `500m < d <= 1100m`: Rural outskirts (`0..0.35`)
- * - `180m < d <= 500m`: Village / town / city / arctic-hub approach (`0.35..1.0`)
- * - `d <= 180m`: Grounded flat station terrace & yard (`1.0`)
+ * Smooth Distance-to-Station Settlement Progression (scaled for 35.0 km inter-station legs):
+ * - `d > 3,200 m`: Deep organic multi-patch wilderness (`density = 0`)
+ * - `1,400 m < d <= 3,200 m`: Rural outskirts (`0..0.35`)
+ * - `350 m < d <= 1,400 m`: Village / town / city / arctic-hub approach (`0.35..1.0`)
+ * - `d <= 350 m`: Grounded flat station terrace, 310m platform & yard (`1.0`)
  */
 export function sampleSettlementDensity(s: number): SettlementSample {
   const loc = sampleGlobalLocation(s)
   const d = loc.distToNearestStation
 
-  if (d > 1100) {
+  if (d > 3200) {
     return {
       density: 0,
       zone: 'wilderness',
@@ -240,8 +241,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
       nearestStation: loc.nearestStation
     }
   }
-  if (d > 500) {
-    const t = 1.0 - smoothstep(500, 1100, d)
+  if (d > 1400) {
+    const t = 1.0 - smoothstep(1400, 3200, d)
     return {
       density: t * 0.35,
       zone: 'outskirts',
@@ -250,8 +251,8 @@ export function sampleSettlementDensity(s: number): SettlementSample {
       nearestStation: loc.nearestStation
     }
   }
-  if (d > 180) {
-    const t = 1.0 - smoothstep(180, 500, d)
+  if (d > 350) {
+    const t = 1.0 - smoothstep(350, 1400, d)
     return {
       density: 0.35 + t * 0.65,
       zone: 'approach',

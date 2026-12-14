@@ -16,6 +16,7 @@ import {
   buildSleeperBerthCar,
   extractInstancedCoachExteriorParts,
   type BuiltCarriage,
+  type CarriageSeatPose,
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
@@ -99,6 +100,7 @@ export interface ConsistVisualOptions {
   daylightFactor: number
   exteriorLuminance?: number
   wetness?: number
+  tunnelFactor?: number
   weather: WeatherPreset
   skyHorizon: THREE.Color
   cameraMode: CameraMode
@@ -329,24 +331,46 @@ export class TrainConsist {
     return this.selectableCars[this.resolveCarriageId(id)]
   }
 
-  public getActiveCarriageWorldPose(id: CarriageId): {
+  public getActiveCarriageRoot(id: CarriageId | string): THREE.Group {
+    return this.getCarriageById(id).root
+  }
+
+  public getCarriageSeats(id: CarriageId | string): readonly CarriageSeatPose[] {
+    return this.getCarriageById(id).seatPoses
+  }
+
+  public getActiveCarriageWorldPose(
+    id: CarriageId,
+    seatIndex = 0
+  ): {
     eye: THREE.Vector3
     look: THREE.Vector3
     cabinCenter: THREE.Vector3
     carPos: THREE.Vector3
     carQuat: THREE.Quaternion
+    seat: CarriageSeatPose
   } {
     const car = this.getCarriageById(id)
+    const seats = car.seatPoses
+    const safeSeatIdx = seats.length > 0 ? ((Math.floor(seatIndex) % seats.length) + seats.length) % seats.length : 0
+    const seat = seats[safeSeatIdx] ?? {
+      id: 'default',
+      label: 'Window Seat',
+      side: 'left' as const,
+      eye: car.windowPose.eye,
+      look: car.windowPose.look
+    }
     car.root.updateMatrixWorld(true)
-    const eye = car.windowPose.eye.clone().applyMatrix4(car.root.matrixWorld)
-    const look = car.windowPose.look.clone().applyMatrix4(car.root.matrixWorld)
+    const eye = seat.eye.clone().applyMatrix4(car.root.matrixWorld)
+    const look = seat.look.clone().applyMatrix4(car.root.matrixWorld)
     const cabinCenter = car.cabinCenter.clone().applyMatrix4(car.root.matrixWorld)
     return {
       eye,
       look,
       cabinCenter,
       carPos: car.root.position.clone(),
-      carQuat: car.root.quaternion.clone()
+      carQuat: car.root.quaternion.clone(),
+      seat
     }
   }
 
@@ -392,9 +416,9 @@ export class TrainConsist {
       pos.copy(this.tmpCenter)
       quat.setFromRotationMatrix(this.tmpBasis)
 
-      // Gentle speed-proportional lateral sway & rail micro-cadence staggered along the 16-car consist
-      const swayPhase = elapsed * (1.85 + speedRatio * 1.45) + i * 0.92
-      const swayRoll = Math.sin(swayPhase) * 0.0055 * speedRatio
+      // Gentle speed-proportional lateral sway & silky Swiss/Nordic express air-suspension micro-cadence
+      const swayPhase = elapsed * (1.45 + speedRatio * 1.15) + i * 0.78
+      const swayRoll = Math.sin(swayPhase) * 0.0036 * speedRatio
       this.tmpSwayQuat.setFromAxisAngle(this.tmpZAxis, swayRoll)
       quat.multiply(this.tmpSwayQuat)
 
@@ -482,10 +506,14 @@ export class TrainConsist {
       if (farInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
 
-    // 3. Update shared TSL uniforms
+    // 3. Update shared TSL uniforms (separate crystal-clear interior glass vs glowing exterior windows!)
     this.palette.shared.uTime.value = elapsed
     this.palette.shared.uDaylight.value = opts.daylightFactor
     this.palette.shared.uSkyHorizon.value.copy(opts.skyHorizon)
+    this.palette.shared.uIsInteriorView.value = opts.cameraMode === 'window' ? 1.0 : 0.0
+    const liveTunnel = opts.tunnelFactor ?? 0.0
+    const tunnelClearMask = 1.0 - THREE.MathUtils.smoothstep(liveTunnel, 0.20, 0.35)
+    this.palette.shared.uTunnelGlassMask.value = tunnelClearMask
 
     const extLum = opts.exteriorLuminance ?? opts.daylightFactor
     const cozinessBoost = THREE.MathUtils.lerp(1.42, 0.86, THREE.MathUtils.clamp(extLum, 0, 1))
@@ -541,10 +569,16 @@ export class TrainConsist {
       Math.max(0.10, weatherFrost - stoveDefrost),
       Math.min(1, dt * 2.5)
     )
-    const targetFlecks = opts.weather === 'snow' ? 1.0 : opts.weather === 'rain' ? 0.72 : 0.0
+    const targetSnowFlecks = opts.weather === 'snow' ? 1.0 : 0.0
+    const targetRainGlass = opts.weather === 'rain' ? 1.0 : 0.0
     this.palette.shared.uSnowFlecks.value = THREE.MathUtils.lerp(
       this.palette.shared.uSnowFlecks.value,
-      targetFlecks,
+      targetSnowFlecks,
+      dt > 0 ? Math.min(1, dt * 3.0) : 1
+    )
+    this.palette.shared.uRainGlass.value = THREE.MathUtils.lerp(
+      this.palette.shared.uRainGlass.value,
+      targetRainGlass,
       dt > 0 ? Math.min(1, dt * 3.0) : 1
     )
     const sunbeamTarget =

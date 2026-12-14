@@ -78,12 +78,12 @@ export function computeAtmosphereLightingProfile(params: {
   const { daylightFactor, goldenFactor, twilightFactor, nightFactor } = solar
   const marshBoost = clamp01(params.marshHumidity ?? 0)
 
-  let fogDensity = lerp(0.00024, 0.00018, daylightFactor) + goldenFactor * 0.00006 + marshBoost * 0.00014
+  let fogDensity = lerp(0.00018, 0.00012, daylightFactor) + goldenFactor * 0.000045 + marshBoost * 0.00011
   let heightFogDensity =
-    lerp(0.00105, 0.00078, daylightFactor) + goldenFactor * 0.00056 + marshBoost * 0.00145
-  let fogHeightFalloff = lerp(0.032, 0.038, daylightFactor) - marshBoost * 0.004
-  let weatherMistFactor = marshBoost * 0.22
-  let maxFogOpacity = 0.90
+    lerp(0.00072, 0.00048, daylightFactor) + goldenFactor * 0.00038 + marshBoost * 0.00115
+  let fogHeightFalloff = lerp(0.034, 0.040, daylightFactor) - marshBoost * 0.004
+  let weatherMistFactor = marshBoost * 0.20
+  let maxFogOpacity = 0.88
 
   // Boosted Henyey-Greenstein warm sun-forward scattering during dawn/golden/mist/marsh scenes
   let mieG = lerp(0.60, 0.76, goldenFactor)

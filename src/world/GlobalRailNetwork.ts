@@ -1,10 +1,26 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 
-export const GLOBAL_STATION_SPACING_M = 3000
+export const GLOBAL_STATION_SPACING_M = 35000
 export const GLOBAL_STATION_COUNT = 12
-export const GLOBAL_LOOP_LENGTH_M = GLOBAL_STATION_SPACING_M * GLOBAL_STATION_COUNT // 36,000 m
-export const CORRIDOR_TRANSITION_M = 520
+export const GLOBAL_LOOP_LENGTH_M = GLOBAL_STATION_SPACING_M * GLOBAL_STATION_COUNT // 420,000 m (420 km)
+export const CORRIDOR_TRANSITION_M = 2400
+export const STATION_CORRIDOR_HOLD_M = 420
+
+/**
+ * Deterministic alternating station platform side across the 12-station global loop:
+ * - `+1` (+X left side, matching Car 02 Lounge default Window Armchair on Station 1 Zurich boot!)
+ * - `-1` (-X right side, matching Car 02 Fireside Seat & Car 04 Sleeper Berths, and landward on coastal piers!)
+ */
+export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
+  const safe = Math.max(1, Math.floor(stationIndex1Based))
+  return safe % 2 === 1 ? 1 : -1
+}
+
+export function getStationPlatformSideAtS(s: number): 1 | -1 {
+  const nearestIdx = Math.max(1, Math.round(Math.max(0, s) / GLOBAL_STATION_SPACING_M))
+  return getStationPlatformSide(nearestIdx)
+}
 
 export type SettlementScale = 'village' | 'town' | 'city' | 'arctic-hub'
 export type StationStyle =
@@ -89,9 +105,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 21.5,
     hillAmplitudeM: 76.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [920, 1320],
-    tunnelRangeInLeg: [1760, 1940],
-    snowShedRangeInLeg: [2040, 2150],
+    viaductRangeInLeg: [11200, 11740],
+    tunnelRangeInLeg: [19400, 19980],
+    snowShedRangeInLeg: [21200, 21460],
     levelCrossingLocalS: null,
     landformAffinity: {
       woodland: 0.34,
@@ -138,7 +154,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 9.8,
     hillAmplitudeM: 64.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [820, 1380],
+    viaductRangeInLeg: [9600, 10260],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -187,10 +203,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.6,
     hillAmplitudeM: 52.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [1120, 1480],
+    viaductRangeInLeg: [13400, 13920],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 2180,
+    levelCrossingLocalS: 32720,
     landformAffinity: {
       woodland: 0.16,
       mountain: 0.18,
@@ -236,10 +252,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 11.4,
     hillAmplitudeM: 48.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [1220, 1580],
-    tunnelRangeInLeg: [680, 900], // North Atlantic Subsea Tunnel emergence
+    viaductRangeInLeg: [14800, 15380],
+    tunnelRangeInLeg: [7800, 8420], // North Atlantic Subsea Tunnel emergence
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 2120,
+    levelCrossingLocalS: 32640,
     landformAffinity: {
       woodland: 0.26,
       mountain: 0.08,
@@ -285,9 +301,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 20.0,
     hillAmplitudeM: 82.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [980, 1360],
-    tunnelRangeInLeg: [1820, 2000],
-    snowShedRangeInLeg: [2080, 2200],
+    viaductRangeInLeg: [11800, 12360],
+    tunnelRangeInLeg: [21600, 22180],
+    snowShedRangeInLeg: [23200, 23480],
     levelCrossingLocalS: null,
     landformAffinity: {
       woodland: 0.28,
@@ -334,7 +350,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 15.8,
     hillAmplitudeM: 46.0,
     bridgeVariant: 'cable-stayed',
-    viaductRangeInLeg: [760, 1740],
+    viaductRangeInLeg: [12400, 14080],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -382,10 +398,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.8,
     hillAmplitudeM: 56.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [1120, 1440],
+    viaductRangeInLeg: [13200, 13680],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 2180,
+    levelCrossingLocalS: 32820,
     landformAffinity: {
       woodland: 0.34,
       mountain: 0.16,
@@ -431,10 +447,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 12.0,
     hillAmplitudeM: 64.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [740, 1260],
-    tunnelRangeInLeg: [1520, 1700],
-    snowShedRangeInLeg: [1780, 1900],
-    levelCrossingLocalS: 2240,
+    viaductRangeInLeg: [9200, 9840],
+    tunnelRangeInLeg: [18200, 18740],
+    snowShedRangeInLeg: [19800, 20060],
+    levelCrossingLocalS: 32940,
     landformAffinity: {
       woodland: 0.30,
       mountain: 0.24,
@@ -480,7 +496,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 15.6,
     hillAmplitudeM: 62.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [1080, 1440],
+    viaductRangeInLeg: [12600, 13120],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -529,10 +545,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 14.0,
     hillAmplitudeM: 44.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [1200, 1500],
+    viaductRangeInLeg: [14200, 14680],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 2140,
+    levelCrossingLocalS: 32780,
     landformAffinity: {
       woodland: 0.08,
       mountain: 0.18,
@@ -578,7 +594,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 12.8,
     hillAmplitudeM: 50.0,
     bridgeVariant: 'cable-stayed',
-    viaductRangeInLeg: [880, 1480],
+    viaductRangeInLeg: [13200, 14600],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -627,10 +643,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.4,
     hillAmplitudeM: 46.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [980, 1340],
+    viaductRangeInLeg: [11800, 12320],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 2220,
+    levelCrossingLocalS: 32880,
     landformAffinity: {
       woodland: 0.20,
       mountain: 0.08,
@@ -743,9 +759,13 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
 
   const lat = lerp(prevStation.latDeg, nextStation.latDeg, legProgress)
   const lon = interpolateLongitude(prevStation.lonDeg, nextStation.lonDeg, legProgress)
-  const timezoneOffsetHours = Math.max(-12, Math.min(12, Math.round(lon / 15)))
+  const tzDelta = ((((nextStation.timezoneOffsetHours - prevStation.timezoneOffsetHours) % 24) + 36) % 24) - 12
+  let tzRaw = Math.round(prevStation.timezoneOffsetHours + tzDelta * legProgress)
+  if (tzRaw > 12) tzRaw -= 24
+  if (tzRaw < -12) tzRaw += 24
+  const timezoneOffsetHours = Math.max(-12, Math.min(12, tzRaw))
 
-  // Distance to nearest station stop (stops sit at 1*3000, 2*3000, ..., 12*3000)
+  // Distance to nearest station stop (stops sit at 1*35000, 2*35000, ..., 12*35000)
   const distToNext = GLOBAL_STATION_SPACING_M - localS
   const distToPrev = localS
   const isCloserToNext = safeS < GLOBAL_STATION_SPACING_M * 0.5 ? true : distToNext <= distToPrev
@@ -755,9 +775,9 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
       ? Math.abs(safeS - GLOBAL_STATION_SPACING_M)
       : Math.min(distToNext, distToPrev)
 
-  // Corridor climate transitions smoothly over [160m .. 160 + 520m] after leaving `prevStation`
-  // so every station stop sits 100% anchored inside its native corridor!
-  const shiftedS = Math.max(0, safeS - 160)
+  // Corridor climate transitions smoothly over [420m .. 420 + 2400m] after leaving `prevStation`
+  // so every station stop + 310m platform sits 100% anchored inside its native corridor!
+  const shiftedS = Math.max(0, safeS - STATION_CORRIDOR_HOLD_M)
   const shiftedSeg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
   const shiftedLocal = shiftedS - shiftedSeg * GLOBAL_STATION_SPACING_M
   const activeCorridor = GLOBAL_STATIONS[shiftedSeg % GLOBAL_STATION_COUNT]

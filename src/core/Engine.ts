@@ -33,7 +33,7 @@ import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
-import { StationMotion } from '../stations/StationMotion'
+import { INITIAL_BOOT_DWELL_SEC, StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
 import { Soundscape, type RadioChannelId } from '../audio/Soundscape'
@@ -41,7 +41,7 @@ import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInter
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
 import { stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { sampleGlobalLocation } from '../world/GlobalRailNetwork'
+import { GLOBAL_STATION_SPACING_M, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import {
   formatActiveLandformLabel,
   sampleLandformWeights,
@@ -185,6 +185,7 @@ export interface ChillWindowEngineHandle {
   auditGroundContact: () => GroundContactAudit
   setCameraMode: (mode: CameraMode, immediate?: boolean) => void
   setCarriage: (carriage: CarriageId, immediate?: boolean) => void
+  setSeatIndex: (seatIndex: number, immediate?: boolean) => void
   setTimeOfDay: (hour: number) => void
   setWeather: (weather: WeatherPreset) => void
   setRouteDistanceForTest: (targetS: number) => void
@@ -241,7 +242,7 @@ export class Engine {
   private rafId = 0
   private lastFrameMs = 0
   private elapsed = 0
-  private initialStartS = 240
+  private initialStartS = GLOBAL_STATION_SPACING_M
   private telemetryTimer = 0
   private focusSyncAcc = 0
   private lastLegIndex = 0
@@ -333,7 +334,10 @@ export class Engine {
     this.atmosphere = new Atmosphere(this.scene)
 
     this.spline = new WorldSpline()
-    this.stationMotion = new StationMotion(240, store.targetCruiseKmh)
+    // Fresh boot starts calmly docked & dwelling at Station 1 (Zurich Alpenbahnhof, 0 km/h, 16s initial dwell)!
+    this.stationMotion = new StationMotion(GLOBAL_STATION_SPACING_M, store.targetCruiseKmh)
+    this.stationMotion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
+    this.initialStartS = this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
 
     this.contactAo = new ContactAOSystem()
@@ -360,6 +364,15 @@ export class Engine {
       window.innerWidth / Math.max(1, window.innerHeight),
       { signal: this.abortController.signal }
     )
+    this.cameraRig.onDoubleClickReset = () => {
+      this.cameraRig.resetCamera(
+        this.consist,
+        this.spline,
+        this.stationManager,
+        this.stationMotion.s,
+        this.worldStreamer.unifiedSurface
+      )
+    }
     this.atmosphere.setShadowCamera(this.cameraRig.camera)
 
     this.cabinInteraction = new CabinInteraction(
@@ -368,7 +381,15 @@ export class Engine {
       this.consist.group,
       {
         getCameraMode: () => useTrainStore.getState().cameraMode,
-        onInteract: (kind) => this.handleCabinInteraction(kind)
+        getActiveCarriageRoot: () => this.consist.getActiveCarriageRoot(useTrainStore.getState().activeCarriage),
+        onInteract: (kind) => this.handleCabinInteraction(kind),
+        onSelectSeat: (seatIdx) => this.selectSeat(seatIdx, false),
+        onEmptyClick: () => {
+          const s = useTrainStore.getState()
+          if (s.activeDrawer !== 'none' && s.activeDrawer !== 'route') {
+            s.setActiveDrawer('none')
+          }
+        }
       },
       { signal: this.abortController.signal }
     )
@@ -438,6 +459,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor,
       exteriorLuminance: initExtLum,
       wetness: this.lastClimate.wetness,
+      tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
@@ -446,10 +468,11 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
-      enabledProps: new Set(store.enabledProps),
+      enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
 
+    this.syncSeatMetadata(store.activeCarriage, store.activeSeatIndex)
     this.cameraRig.setMode(
       store.cameraMode,
       store.activeCarriage,
@@ -457,11 +480,13 @@ export class Engine {
       this.spline,
       this.stationManager,
       snap.s,
-      true
+      true,
+      store.activeSeatIndex,
+      this.worldStreamer.unifiedSurface
     )
 
     // Re-sync pole anti-occlusion with snapped initial camera pose
-    const initPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    const initPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -570,6 +595,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor,
       exteriorLuminance: initExtLum,
       wetness: this.lastClimate.wetness,
+      tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
@@ -815,6 +841,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor,
       exteriorLuminance: extLum,
       wetness: this.lastClimate.wetness,
+      tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
@@ -823,7 +850,7 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
-      enabledProps: new Set(store.enabledProps),
+      enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
 
@@ -834,7 +861,9 @@ export class Engine {
       this.spline,
       this.stationManager,
       snap.s,
-      immediateCamera
+      immediateCamera,
+      store.activeSeatIndex,
+      this.worldStreamer.unifiedSurface
     )
 
     // Re-sync cutaway & catenary pole occlusion once after camera snaps!
@@ -846,6 +875,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor,
       exteriorLuminance: extLum,
       wetness: this.lastClimate.wetness,
+      tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
@@ -858,7 +888,7 @@ export class Engine {
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
-    const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -878,6 +908,39 @@ export class Engine {
     })
 
     this.syncTelemetryToStore()
+  }
+
+  private syncSeatMetadata(carriage: CarriageId, seatIndex: number): number {
+    const seats = this.consist.getCarriageSeats(carriage)
+    const count = Math.max(1, seats.length)
+    const safeIdx = ((Math.floor(seatIndex) % count) + count) % count
+    const label = seats[safeIdx]?.label ?? 'Window Seat'
+    useTrainStore.getState().setActiveSeat(safeIdx, label, count)
+    return safeIdx
+  }
+
+  private selectSeat(seatIndex: number, immediate = false): void {
+    const s = useTrainStore.getState()
+    const safeIdx = this.syncSeatMetadata(s.activeCarriage, seatIndex)
+    const targetMode: CameraMode = 'window'
+    if (s.cameraMode !== targetMode) {
+      s.setCameraMode(targetMode)
+    }
+    this.cameraRig.setMode(
+      targetMode,
+      s.activeCarriage,
+      this.consist,
+      this.spline,
+      this.stationManager,
+      this.stationMotion.s,
+      immediate,
+      safeIdx,
+      this.worldStreamer.unifiedSurface
+    )
+    if (!immediate) {
+      const label = useTrainStore.getState().activeSeatLabel
+      useTrainStore.getState().showToast(label)
+    }
   }
 
   private handleCabinInteraction(kind: InteractiveCabinKind): void {
@@ -909,6 +972,13 @@ export class Engine {
       setActiveCarriage: (carriage: CarriageId) => {
         useTrainStore.getState().setActiveCarriage(carriage)
       },
+      cycleSeat: (delta: 1 | -1 = 1) => {
+        const s = useTrainStore.getState()
+        this.selectSeat(s.activeSeatIndex + delta, false)
+      },
+      setSeatIndex: (seatIndex: number) => {
+        this.selectSeat(seatIndex, false)
+      },
       toggleStationHold: () => {
         const holding = this.stationMotion.toggleHold()
         this.syncTelemetryToStore()
@@ -924,15 +994,12 @@ export class Engine {
         }
       },
       resetCamera: () => {
-        const s = useTrainStore.getState()
-        this.cameraRig.setMode(
-          s.cameraMode,
-          s.activeCarriage,
+        this.cameraRig.resetCamera(
           this.consist,
           this.spline,
           this.stationManager,
           this.stationMotion.s,
-          false
+          this.worldStreamer.unifiedSurface
         )
       },
       toggleAudio: () => {
@@ -961,6 +1028,10 @@ export class Engine {
 
     this.unsubStore = useTrainStore.subscribe((state, prev) => {
       if (state.cameraMode !== prev.cameraMode || state.activeCarriage !== prev.activeCarriage) {
+        const safeSeatIdx =
+          state.activeCarriage !== prev.activeCarriage
+            ? this.syncSeatMetadata(state.activeCarriage, 0)
+            : state.activeSeatIndex
         this.cameraRig.setMode(
           state.cameraMode,
           state.activeCarriage,
@@ -968,7 +1039,9 @@ export class Engine {
           this.spline,
           this.stationManager,
           this.stationMotion.s,
-          false
+          false,
+          safeSeatIdx,
+          this.worldStreamer.unifiedSurface
         )
       }
       if (state.targetCruiseKmh !== prev.targetCruiseKmh) {
@@ -1009,6 +1082,8 @@ export class Engine {
         else if (e.key === '2') s.setCameraMode('cabin')
         else if (e.key === '3') s.setCameraMode('exterior')
         else if (e.key === '4') s.setCameraMode('platform')
+        else if (e.key === '[') s.actions.cycleSeat?.(-1)
+        else if (e.key === ']') s.actions.cycleSeat?.(1)
         else if (e.key.toLowerCase() === 'r') s.actions.resetCamera?.()
         else if (e.key.toLowerCase() === 'm') s.actions.toggleAudio?.()
       },
@@ -1030,9 +1105,17 @@ export class Engine {
     }
 
     const smp = this.spline.sampleLocal(snap.s)
-    const speedMsEst = Math.max(4.0, snap.speedMs > 1 ? snap.speedMs : store.targetCruiseKmh / 3.6)
+    // Stable ETA using target cruise speed + braking ramp overhead (prevents wild departure jumps!)
+    const cruiseMs = Math.max(8.0, store.targetCruiseKmh / 3.6)
+    const effectiveSpeedMs =
+      snap.phase === 'braking' || snap.phase === 'approaching'
+        ? Math.max(4.5, snap.speedMs * 0.72)
+        : cruiseMs
+    const rampOverheadSec = snap.distanceToNextStationM > 900 ? 22 : 0
     const etaSec =
-      snap.phase === 'dwelling' ? 0 : Math.round(snap.distanceToNextStationM / speedMsEst)
+      snap.phase === 'dwelling'
+        ? 0
+        : Math.round(snap.distanceToNextStationM / effectiveSpeedMs + rampOverheadSec)
     const totalJourneyKm = Math.max(0, Math.round(((snap.s - this.initialStartS) / 1000) * 10) / 10)
 
     store.updateTelemetry({
@@ -1167,6 +1250,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor,
       exteriorLuminance: extLum,
       wetness: this.lastClimate.wetness,
+      tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
@@ -1181,7 +1265,7 @@ export class Engine {
     })
     const tTrain1 = performance.now()
 
-    // 5. Update 4-view CameraRig
+    // 5. Update 4-view CameraRig (with terrain clearance & tunnel-envelope protection)
     this.cameraRig.update(
       dt,
       this.elapsed,
@@ -1189,12 +1273,13 @@ export class Engine {
       this.consist,
       this.spline,
       this.stationManager,
-      snap.s
+      snap.s,
+      this.worldStreamer.unifiedSurface
     )
     const tCam1 = performance.now()
 
     // 6. Stream infinite curved world chunks, weather-reactive wetness/snow & living stations
-    const activeCarPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
+    const activeCarPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -1325,7 +1410,7 @@ export class Engine {
       this.bloomNode.strength.value = this.atmosphere.bloomStrength
     }
     const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
-    const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage)
+    const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
       sunDir: this.atmosphere.sunDirection,
       skyHorizon: this.atmosphere.skyHorizonColor,
@@ -1369,6 +1454,7 @@ export class Engine {
         daylightFactor: this.atmosphere.daylightFactor,
         exteriorLuminance: extLum,
         wetness: this.lastClimate.wetness,
+        tunnelFactor: smp.tunnelFactor,
         weather: this.lastClimate.dominantWeather,
         skyHorizon: this.atmosphere.skyHorizonColor,
         cameraMode: s.cameraMode,
@@ -1377,7 +1463,7 @@ export class Engine {
         cabinLampsOn: s.cabinLampsOn,
         stoveLit: s.stoveLit,
         curtainsClosed: s.curtainsClosed,
-        enabledProps: new Set(s.enabledProps),
+        enabledProps: this.getEnabledPropsSet(s.enabledProps),
         radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
       })
     }
@@ -1610,17 +1696,24 @@ export class Engine {
           this.spline,
           this.stationManager,
           this.stationMotion.s,
-          immediate
+          immediate,
+          s.activeSeatIndex,
+          this.worldStreamer.unifiedSurface
         )
         // Settle cutaway & pole anti-occlusion instantly when switching immediately
         if (immediate) {
+          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
           this.consist.update(this.spline, this.stationMotion.s, {
             dt: 0,
             elapsed: this.elapsed,
             speedMs: this.stationMotion.speedMs,
             accelerationMs2: this.stationMotion.accelerationMs2,
             daylightFactor: this.atmosphere.daylightFactor,
-            weather: s.weather,
+            exteriorLuminance: extLum,
+            wetness: this.lastClimate.wetness,
+            tunnelFactor: smp.tunnelFactor,
+            weather: this.lastClimate.dominantWeather,
             skyHorizon: this.atmosphere.skyHorizonColor,
             cameraMode: mode,
             cameraWorldPos: this.cameraRig.camera.position,
@@ -1632,14 +1725,16 @@ export class Engine {
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
           })
-          const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage)
-          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
           this.worldStreamer.update(this.stationMotion.s, this.elapsed, {
             sunDir: this.atmosphere.sunDirection,
             skyHorizon: this.atmosphere.skyHorizonColor,
             skyZenith: this.atmosphere.skyZenithColor,
             sunColor: this.atmosphere.sunLightColor,
             daylightFactor: this.atmosphere.daylightFactor,
+            exteriorLuminance: extLum,
+            wetness: this.lastClimate.wetness,
+            snowCover: this.lastClimate.snowCover,
             auroraVisibility: this.atmosphere.auroraVisibility,
             cabinLampsOn: s.cabinLampsOn,
             focusPos: smp.pos,
@@ -1653,6 +1748,7 @@ export class Engine {
       },
       setCarriage: (carriage: CarriageId, immediate = true) => {
         useTrainStore.getState().setActiveCarriage(carriage)
+        const safeSeatIdx = this.syncSeatMetadata(carriage, 0)
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
           s.cameraMode,
@@ -1661,7 +1757,9 @@ export class Engine {
           this.spline,
           this.stationManager,
           this.stationMotion.s,
-          immediate
+          immediate,
+          safeSeatIdx,
+          this.worldStreamer.unifiedSurface
         )
         if (immediate) {
           const smp = this.spline.sampleLocal(this.stationMotion.s)
@@ -1674,17 +1772,25 @@ export class Engine {
             daylightFactor: this.atmosphere.daylightFactor,
             exteriorLuminance: extLum,
             wetness: this.lastClimate.wetness,
+            tunnelFactor: smp.tunnelFactor,
             weather: this.lastClimate.dominantWeather,
             skyHorizon: this.atmosphere.skyHorizonColor,
             cameraMode: s.cameraMode,
             cameraWorldPos: this.cameraRig.camera.position,
+            camera: this.cameraRig.camera,
             activeCarriage: carriage,
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
-            enabledProps: new Set(s.enabledProps),
+            enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
           })
+          this.renderFrame()
+        }
+      },
+      setSeatIndex: (seatIndex: number, immediate = true) => {
+        this.selectSeat(seatIndex, immediate)
+        if (immediate) {
           this.renderFrame()
         }
       },

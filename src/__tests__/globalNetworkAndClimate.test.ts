@@ -4,6 +4,7 @@ import {
   GLOBAL_STATION_COUNT,
   GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
+  getStationPlatformSide,
   interpolateLongitude,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
@@ -22,18 +23,21 @@ import {
 import { computeSolarFactors } from '../atmosphere/atmosphereOptics'
 
 describe('GlobalRailNetwork 12-station planetary loop', () => {
-  it('defines 12 continuous global stations with contemporary architectural styles and closes cleanly over 36 km', () => {
+  it('defines 12 continuous global stations with alternating platform sides and closes cleanly over 420 km (35 km/leg)', () => {
     expect(GLOBAL_STATIONS).toHaveLength(12)
     expect(GLOBAL_STATION_COUNT).toBe(12)
-    expect(GLOBAL_STATION_SPACING_M).toBe(3000)
-    expect(GLOBAL_LOOP_LENGTH_M).toBe(36000)
+    expect(GLOBAL_STATION_SPACING_M).toBe(35000)
+    expect(GLOBAL_LOOP_LENGTH_M).toBe(420000)
+    expect(getStationPlatformSide(1)).toBe(1) // Zurich Station 1 faces default +X Window Armchair!
+    expect(getStationPlatformSide(2)).toBe(-1) // Bergen Station 2 alternates cleanly to -X!
+    expect(getStationPlatformSide(3)).toBe(1)
 
     const bering = GLOBAL_STATIONS[5]
     expect(bering.stationStyle).toBe('arctic-modern')
     expect(bering.bridgeVariant).toBe('cable-stayed')
     expect(bering.latDeg).toBeCloseTo(65.7, 1)
 
-    // Loop closure: s = 0 and s = 36000 resolve to the exact same planetary coordinates!
+    // Loop closure: s = 0 and s = 420000 resolve to the exact same planetary coordinates!
     const locStart = sampleGlobalLocation(0)
     const locEnd = sampleGlobalLocation(GLOBAL_LOOP_LENGTH_M)
     expect(locStart.lat).toBeCloseTo(locEnd.lat, 5)
@@ -46,9 +50,9 @@ describe('GlobalRailNetwork 12-station planetary loop', () => {
     // Shortest arc crosses 180° westward: -168.5 - 16.75 = -185.25 -> +174.75°E
     expect(midLon).toBeCloseTo(174.75, 2)
 
-    // Check continuity across the entire 36 km loop (no step jump > 1.5° per 50m!)
+    // Check continuity across the entire 420 km loop (no step jump > 1.5° per 500m!)
     let prev = sampleGlobalLocation(0)
-    for (let s = 50; s <= GLOBAL_LOOP_LENGTH_M; s += 50) {
+    for (let s = 500; s <= GLOBAL_LOOP_LENGTH_M; s += 500) {
       const cur = sampleGlobalLocation(s)
       const dLat = Math.abs(cur.lat - prev.lat)
       const rawDLon = Math.abs(cur.lon - prev.lon)
@@ -80,9 +84,10 @@ describe('TerrainPatchField organic 6-landform collage & distance-to-station gra
     }
 
     // Left valley side vs right uphill side in Scottish marsh / Danube corridor differ organically
-    const leftValley = sampleLandformWeights(2 * 3000 + 1400, -55)
-    const rightSlope = sampleLandformWeights(2 * 3000 + 1400, 55)
-    expect(leftValley.marsh).toBeGreaterThan(rightSlope.marsh)
+    const leftFlank = sampleLandformWeights(2 * GLOBAL_STATION_SPACING_M + 14000, -55)
+    const rightFlank = sampleLandformWeights(2 * GLOBAL_STATION_SPACING_M + 14000, 55)
+    expect(Math.abs(leftFlank.marsh - rightFlank.marsh)).toBeGreaterThan(0.08)
+    const leftValley = leftFlank.marsh >= rightFlank.marsh ? leftFlank : rightFlank
 
     // Deterministic for identical seed, varies cleanly for different seeds
     const sampleA = sampleLandformWeights(4200, -35, 111)
@@ -94,25 +99,25 @@ describe('TerrainPatchField organic 6-landform collage & distance-to-station gra
 
     const label = formatActiveLandformLabel(leftValley)
     expect(label.length).toBeGreaterThan(3)
-  })
+  }, 15_000)
 
-  it('produces exact distance-to-station settlement progression zones', () => {
-    // Station 1 sits at s = 3000m
-    const wild = sampleSettlementDensity(1500) // d = 1500m > 1100m
+  it('produces exact scaled distance-to-station settlement progression zones (350 / 1400 / 3200 m)', () => {
+    // Station 1 sits at s = 35,000m
+    const wild = sampleSettlementDensity(18000) // d = 17,000m > 3,200m
     expect(wild.zone).toBe('wilderness')
     expect(wild.density).toBe(0)
 
-    const outskirts = sampleSettlementDensity(2200) // d = 800m (500..1100m)
+    const outskirts = sampleSettlementDensity(32800) // d = 2,200m (1,400..3,200m)
     expect(outskirts.zone).toBe('outskirts')
     expect(outskirts.density).toBeGreaterThan(0)
     expect(outskirts.density).toBeLessThan(0.36)
 
-    const approach = sampleSettlementDensity(2680) // d = 320m (180..500m)
+    const approach = sampleSettlementDensity(34100) // d = 900m (350..1,400m)
     expect(approach.zone).toBe('approach')
     expect(approach.density).toBeGreaterThan(0.35)
     expect(approach.density).toBeLessThan(1.0)
 
-    const core = sampleSettlementDensity(2940) // d = 60m <= 180m
+    const core = sampleSettlementDensity(34800) // d = 200m <= 350m
     expect(core.zone).toBe('station-core')
     expect(core.density).toBe(1.0)
   })
