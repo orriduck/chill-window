@@ -174,6 +174,8 @@ def get_foundry_materials():
         'wool_stripe': make_pbr_material('wool_stripe', '#454e58', roughness=0.92, metallic=0.0),
         'nordic_duvet': make_pbr_material('nordic_duvet', '#f5f6f8', roughness=0.88, metallic=0.0),
         'nordic_charcoal_wool': make_pbr_material('nordic_charcoal_wool', '#3b444e', roughness=0.92, metallic=0.0),
+        'nightjet_collar_grey': make_pbr_material('nightjet_collar_grey', '#7c848d', roughness=0.46, metallic=0.06),
+        'nightjet_water_blue': make_pbr_material('nightjet_water_blue', '#52aedc', roughness=0.14, metallic=0.02, alpha=0.72),
         'laptop_screen': make_pbr_material('laptop_screen', '#1e2c3a', roughness=0.14, metallic=0.06, emissive_hex='#6c96be', emission_strength=0.72),
         'graphite_pencil': make_pbr_material('graphite_pencil', '#242930', roughness=0.36, metallic=0.45),
     }

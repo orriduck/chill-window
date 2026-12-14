@@ -551,6 +551,7 @@ export type ModelKey =
   | 'lounge-table'
   | 'parlor-stove'
   | 'sleeper-berth'
+  | 'sleeper-minicabin'
   | 'table-lamp'
   | 'tea-service'
   | 'cafe-counter'
@@ -618,6 +619,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'lounge-table': { url: '/models/interior/lounge-table.glb', wave: 1, category: 'interior' },
   'parlor-stove': { url: '/models/interior/parlor-stove.glb', wave: 1, category: 'interior' },
   'sleeper-berth': { url: '/models/interior/sleeper-berth.glb', wave: 1, category: 'interior' },
+  'sleeper-minicabin': { url: '/models/interior/sleeper-minicabin.glb', wave: 1, category: 'interior' },
   'table-lamp': { url: '/models/interior/table-lamp.glb', wave: 1, category: 'interior' },
   'tea-service': { url: '/models/interior/tea-service.glb', wave: 1, category: 'interior' },
   'cafe-counter': { url: '/models/interior/cafe-counter.glb', wave: 1, category: 'interior' },

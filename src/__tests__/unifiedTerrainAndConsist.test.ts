@@ -245,8 +245,15 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
       const pose1 = consist.getActiveCarriageWorldPose(id, 1)
       expect(pose0.eye.distanceTo(pose1.eye)).toBeGreaterThan(0.5)
     }
-    // Sleeper has 3 distinct viewpoints (Lower Bunk Berth, Upper Bunk Loft, Corridor Window Seat)
-    expect(consist.getCarriageSeats('sleeper')).toHaveLength(3)
+    // Car 04 Nightjet Sleeper & Mini Cabins has 4 authentic viewpoints
+    const sleeperSeats = consist.getCarriageSeats('sleeper')
+    expect(sleeperSeats).toHaveLength(4)
+    expect(sleeperSeats.map((s) => s.label)).toEqual([
+      'Compartment Lower Berth',
+      'Compartment Upper Berth',
+      'Mini Cabin Pod',
+      'Sleeper Corridor'
+    ])
 
     consist.dispose()
   })
