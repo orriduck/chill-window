@@ -17,6 +17,7 @@ export const BUDGET_LIMITS = {
     'interior/lounge-table.glb',
     'interior/parlor-stove.glb',
     'interior/sleeper-berth.glb',
+    'interior/sleeper-minicabin.glb',
     'interior/table-lamp.glb',
     'interior/tea-service.glb',
     'interior/cafe-counter.glb',

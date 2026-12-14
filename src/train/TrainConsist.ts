@@ -68,7 +68,7 @@ export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
   { index: 0, carNumber: 1, kind: 'loco', label: 'Car 01 · Lead Nordic Locomotive', selectableId: null },
   { index: 1, carNumber: 2, kind: 'lounge', label: 'Car 02 · Panoramic Lounge', selectableId: 'lounge' },
   { index: 2, carNumber: 3, kind: 'salon', label: 'Car 03 · Quiet Panoramic Salon', selectableId: null },
-  { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nordic Sleeper A', selectableId: 'sleeper' },
+  { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nightjet Sleeper & Mini Cabins', selectableId: 'sleeper' },
   { index: 4, carNumber: 5, kind: 'sleeper', label: 'Car 05 · Nordic Sleeper B', selectableId: null },
   { index: 5, carNumber: 6, kind: 'sleeper', label: 'Car 06 · Nordic Sleeper C', selectableId: null },
   { index: 6, carNumber: 7, kind: 'bistro', label: 'Car 07 · Espresso Bistro', selectableId: 'bistro' },

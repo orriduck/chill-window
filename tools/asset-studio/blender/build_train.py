@@ -185,31 +185,45 @@ def build_aero_underframe(mats, parent, length_m):
 
 
 def _giruno_cross_section(z, half_w, y_bot, y_belt, y_shoulder, y_roof, prow_curve=0.0, taper_top=1.0):
-    """16-point closed aerodynamic cross-section ring matching real SBB RABe 501 Giruno."""
-    w_bot = half_w * 0.92
+    """
+    16-point closed aerodynamic cross-section ring matching real SBB RABe 501 Giruno (`01-ext-giruno-rabe501.jpg`).
+    Strictly monotonic Y progression from y_bot -> y_belt -> y_shoulder -> y_roof with planar Z sections
+    on the bullet nose so the white lower chin forms a silky-smooth rounded ellipsoid dome with ZERO pinch crease!
+    """
+    w_bot = half_w * (0.92 - 0.14 * prow_curve)
     w_mid = half_w
-    w_sh = half_w * (0.97 - 0.05 * prow_curve)
+    w_sh = half_w * (0.97 - 0.06 * prow_curve)
     w_cant = half_w * (0.87 * taper_top)
-    w_crown = half_w * (0.58 * taper_top)
-    dz_nose = prow_curve * 0.32
-    dz_chin = prow_curve * 0.44
+    w_crown = half_w * (0.56 * taper_top)
+
+    dy_low = max(0.02, y_belt - y_bot)
+    dy_mid = max(0.02, y_shoulder - y_belt)
+    dy_top = max(0.02, y_roof - y_shoulder)
+
+    y_ch1 = y_bot + dy_low * 0.08
+    y_ch2 = y_bot + dy_low * 0.28
+    y_ch3 = y_bot + dy_low * 0.64
+    y_sh_lo = y_belt + dy_mid * 0.80
+    y_cant_y = y_shoulder + dy_top * 0.34
+    y_crown_y = y_roof - dy_top * 0.14
+
     return [
-        (0.0, y_bot, z + dz_chin),
-        (w_bot * 0.68, y_bot + 0.02, z + dz_chin * 0.65),
-        (w_bot, y_bot + 0.10, z + dz_chin * 0.20),
-        (w_mid, y_bot + 0.44, z),
-        (w_mid + 0.012 * (1.0 - prow_curve * 0.5), y_belt, z),
-        (w_sh, y_shoulder - 0.14, z),
-        (w_cant, y_shoulder + 0.12, z + dz_nose * 0.10),
-        (w_crown, y_roof - 0.05, z + dz_nose * 0.24),
-        (0.0, y_roof, z + dz_nose * 0.34),
-        (-w_crown, y_roof - 0.05, z + dz_nose * 0.24),
-        (-w_cant, y_shoulder + 0.12, z + dz_nose * 0.10),
-        (-w_sh, y_shoulder - 0.14, z),
-        (-(w_mid + 0.012 * (1.0 - prow_curve * 0.5)), y_belt, z),
-        (-w_mid, y_bot + 0.44, z),
-        (-w_bot, y_bot + 0.10, z + dz_chin * 0.20),
-        (-w_bot * 0.68, y_bot + 0.02, z + dz_chin * 0.65),
+        (0.0, y_bot, z),
+        (w_bot * 0.50, y_ch1, z),
+        (w_bot * 0.88, y_ch2, z),
+        (w_mid, y_ch3, z),
+        (w_mid + 0.008 * (1.0 - prow_curve), y_belt, z),
+        (w_sh, y_sh_lo, z),
+        (w_cant, y_cant_y, z),
+        (w_crown, y_crown_y, z),
+        (0.0, y_roof, z),
+        (-w_crown, y_crown_y, z),
+        (-w_cant, y_cant_y, z),
+        (-w_sh, y_sh_lo, z),
+        (-(w_mid + 0.008 * (1.0 - prow_curve)), y_belt, z),
+        (-w_mid, y_ch3, z),
+        (-w_bot * 0.88, y_ch2, z),
+        (-w_bot * 0.50, y_ch1, z),
     ]
 
 
@@ -253,17 +267,19 @@ def build_locomotive(out_dir):
         _giruno_cross_section(-8.36, 1.52, 1.04, 1.78, 3.10, 3.50, 0.00, 1.00),
         _giruno_cross_section(4.65, 1.52, 1.04, 1.78, 3.10, 3.50, 0.00, 1.00),
         _giruno_cross_section(5.45, 1.50, 1.02, 1.74, 2.94, 3.28, 0.08, 0.94),
-        _giruno_cross_section(6.30, 1.46, 1.00, 1.66, 2.50, 2.74, 0.22, 0.86),
-        _giruno_cross_section(7.15, 1.40, 0.98, 1.56, 2.08, 2.24, 0.40, 0.78),
-        _giruno_cross_section(7.95, 1.32, 0.96, 1.46, 1.76, 1.88, 0.58, 0.72),
-        _giruno_cross_section(8.60, 1.18, 0.96, 1.38, 1.54, 1.64, 0.74, 0.66),
-        _giruno_cross_section(9.12, 0.94, 0.98, 1.28, 1.38, 1.44, 0.88, 0.58),
-        _giruno_cross_section(9.46, 0.60, 1.02, 1.20, 1.28, 1.32, 0.96, 0.50),
-        _giruno_cross_section(9.60, 0.26, 1.08, 1.16, 1.20, 1.24, 1.00, 0.44),
+        _giruno_cross_section(6.30, 1.46, 1.00, 1.66, 2.50, 2.74, 0.20, 0.86),
+        _giruno_cross_section(7.15, 1.40, 0.98, 1.56, 2.08, 2.24, 0.36, 0.78),
+        _giruno_cross_section(7.95, 1.32, 0.96, 1.48, 1.76, 1.88, 0.52, 0.72),
+        _giruno_cross_section(8.55, 1.20, 0.96, 1.42, 1.58, 1.68, 0.64, 0.68),
+        _giruno_cross_section(9.00, 1.04, 0.97, 1.36, 1.49, 1.56, 0.74, 0.66),
+        _giruno_cross_section(9.35, 0.84, 0.99, 1.30, 1.41, 1.47, 0.82, 0.64),
+        _giruno_cross_section(9.60, 0.60, 1.02, 1.24, 1.34, 1.39, 0.89, 0.64),
+        _giruno_cross_section(9.76, 0.36, 1.07, 1.20, 1.27, 1.31, 0.95, 0.64),
+        _giruno_cross_section(9.84, 0.16, 1.13, 1.18, 1.22, 1.25, 1.00, 0.64),
     ]
     add_loft(
         'loco_main_hull', fuselage_stations, closed_ring=True, cap_start=True, cap_end=True,
-        material=hull_white, parent=chassis, smooth=True, smooth_angle_deg=60.0
+        material=hull_white, parent=chassis, smooth=True, smooth_angle_deg=85.0
     )
 
     # 2. Iconic SBB Giruno Exterior Livery (`01-ext-giruno-rabe501.jpg`):
@@ -377,11 +393,11 @@ def build_locomotive(out_dir):
 
     # 4. Iconic Bold SBB Signal Red Front Nose Smile Fascia Cap (completely flush with rounded white lower chin!)
     smile_z_specs = [
-        (7.85, 1.14, 2.08, 1.82, 0.34),
-        (8.35, 1.10, 1.92, 1.62, 0.37),
-        (8.85, 0.94, 1.74, 1.44, 0.38),
-        (9.20, 0.68, 1.56, 1.32, 0.34),
-        (9.38, 0.36, 1.42, 1.24, 0.28),
+        (7.85, 1.14, 2.08, 1.84, 0.34),
+        (8.35, 1.10, 1.92, 1.65, 0.36),
+        (8.85, 0.94, 1.74, 1.48, 0.36),
+        (9.20, 0.68, 1.58, 1.38, 0.30),
+        (9.38, 0.36, 1.46, 1.32, 0.22),
     ]
     smile_secs = []
     for sz, hw, y_top, y_bot, z_bow in smile_z_specs:
@@ -433,23 +449,20 @@ def build_locomotive(out_dir):
     add_box('top_led_housing', (0.72, 0.12, 0.16), (0, 3.40, 5.75), rot=(-0.48, 0, 0), material=graphite, parent=chassis, bevel=0.014)
     add_box('top_led_bar', (0.48, 0.048, 0.055), (0, 3.41, 5.82), rot=(-0.48, 0, 0), material=headlamp, parent=chassis, bevel=0.005)
 
-    # 6. Sleek White Lower Nose Chin + Flush Dark Snow-Deflector Under-Skirt & Coupler Seam
+    # 6. Sleek White Lower Nose Chin + Flush Dark Snow-Deflector Under-Skirt & Recessed Coupler Panel Seam
     plow_s0 = [
-        (0.0, 0.24, 9.70), (0.72, 0.24, 9.30), (1.34, 0.24, 8.54), (1.44, 0.24, 8.00),
-        (-1.44, 0.24, 8.00), (-1.34, 0.24, 8.54), (-0.72, 0.24, 9.30),
+        (0.0, 0.24, 9.66), (0.58, 0.24, 9.42), (1.16, 0.24, 8.86), (1.44, 0.24, 8.00),
+        (-1.44, 0.24, 8.00), (-1.16, 0.24, 8.86), (-0.58, 0.24, 9.42),
     ]
     plow_s1 = [
-        (0.0, 0.62, 9.62), (0.74, 0.62, 9.22), (1.38, 0.62, 8.46), (1.46, 0.62, 7.96),
-        (-1.46, 0.62, 7.96), (-1.38, 0.62, 8.46), (-0.74, 0.62, 9.22),
+        (0.0, 0.62, 9.62), (0.60, 0.62, 9.38), (1.20, 0.62, 8.80), (1.46, 0.62, 7.96),
+        (-1.46, 0.62, 7.96), (-1.20, 0.62, 8.80), (-0.60, 0.62, 9.38),
     ]
     plow_s2 = [
-        (0.0, 1.00, 9.44), (0.76, 1.00, 9.06), (1.40, 1.00, 8.38), (1.46, 1.00, 7.92),
-        (-1.46, 1.00, 7.92), (-1.40, 1.00, 8.38), (-0.76, 1.00, 9.06),
+        (0.0, 0.98, 9.48), (0.62, 0.98, 9.24), (1.24, 0.98, 8.68), (1.46, 0.98, 7.92),
+        (-1.46, 0.98, 7.92), (-1.24, 0.98, 8.68), (-0.62, 0.98, 9.24),
     ]
-    add_loft('snowplow_blade', [plow_s0, plow_s1, plow_s2], closed_ring=True, cap_start=True, cap_end=True, material=graphite, parent=chassis, smooth=True, smooth_angle_deg=44.0)
-    # Clean flush white lower coupler chin fairing (`01-ext-giruno-rabe501.jpg`)
-    add_box('coupler_hatch', (0.74, 0.28, 0.16), (0, 1.08, 9.48), rot=(-0.18, 0, 0), material=hull_white, parent=chassis, bevel=0.024)
-    add_box('coupler_seam', (0.014, 0.24, 0.04), (0, 1.08, 9.56), rot=(-0.18, 0, 0), material=graphite, parent=chassis, bevel=0.002)
+    add_loft('snowplow_blade', [plow_s0, plow_s1, plow_s2], closed_ring=True, cap_start=True, cap_end=True, material=graphite, parent=chassis, smooth=True, smooth_angle_deg=55.0)
 
     # 7. Dark Charcoal Aerodynamic Roof Shroud + Recessed HVAC Bays + Modern Single-Arm Pantograph
     add_box('roof_shroud', (2.38, 0.22, 13.8), (0, 3.53, -1.55), material=graphite, parent=chassis, bevel=0.070, bevel_segments=2)

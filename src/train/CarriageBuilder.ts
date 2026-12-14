@@ -332,7 +332,8 @@ function mountCoachShellFromGlb(
   cutawayUniforms: CutawayPartUniforms,
   wheelPivots: THREE.Object3D[],
   curtainPanels: BuiltCarriage['curtainPanels'],
-  slidingDoors: SlidingDoorPanel[]
+  slidingDoors: SlidingDoorPanel[],
+  options?: { skipCurtains?: boolean }
 ): {
   shellRoot: THREE.Group
   cutawayNodes: BuiltCarriage['cutawayNodes']
@@ -347,15 +348,15 @@ function mountCoachShellFromGlb(
   collectWheelPivots(shellRoot, wheelPivots)
 
   // Seal the faint dashed emissive cove-LED seam under the lower window sill (`int_sill_cove_led_*`)
-  // while preserving clean indirect overhead & roof-spine cove lighting!
-  const sillLedNodes: THREE.Object3D[] = []
+  const stripNodes: THREE.Object3D[] = []
   shellRoot.traverse((obj) => {
-    if (/^int_sill_cove_led/i.test(obj.name || '')) {
-      sillLedNodes.push(obj)
+    const n = obj.name || ''
+    if (/^int_sill_cove_led/i.test(n)) {
+      stripNodes.push(obj)
     }
   })
-  for (const led of sillLedNodes) {
-    led.removeFromParent()
+  for (const node of stripNodes) {
+    node.removeFromParent()
   }
 
   const roof = shellRoot.getObjectByName('roof') ?? null
@@ -510,7 +511,7 @@ function mountCoachShellFromGlb(
     } else {
       applyExteriorShadowDiscipline(wallLeft)
     }
-    if (modelKey !== 'coach-tail') {
+    if (modelKey !== 'coach-tail' && !options?.skipCurtains) {
       mountSculptedCurtains(assets, palette, wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
     }
   }
@@ -526,7 +527,7 @@ function mountCoachShellFromGlb(
     } else {
       applyExteriorShadowDiscipline(wallRight)
     }
-    if (modelKey !== 'coach-tail') {
+    if (modelKey !== 'coach-tail' && !options?.skipCurtains) {
       mountSculptedCurtains(assets, palette, wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
     }
   }
@@ -1204,16 +1205,26 @@ export function buildFarInstancedCoachParts(
 }
 
 /**
- * 3a. Car 3 — Nordic Sleeper Berth Coach A (`sleeper`)
- * Four authentic two-bunk Scandinavian pale-oak sleeper alcoves (`sleeper-berth.glb`) along -X,
- * panoramic side-window seating & reading tables with pleated brass lamps along +X.
+ * 3a. Car 04 — Authentic ÖBB/SBB Nightjet New Generation Sleeper & Mini Cabins (`sleeper`)
+ * Two real-world Nightjet zones along the 18m car (100% NON-WOOD!):
+ *   - Zone A (`z = -6.4, -3.2, 0.0`): 3 enclosed Private Sleeper Compartments (`Abteil`, `sleeper-berth.glb`)
+ *     separated from the `+X` corridor by a modern architectural sliding-glass corridor partition, with
+ *     facing lower & upper berths, sculpted curved matte-white upper-bunk safety rails, illuminated
+ *     recessed overhead power-socket alcoves, charcoal wool cushions & hanging fabric pockets, iconic
+ *     Nightjet Signal-Red folded blankets & white pillows, and cantilevered breakfast tables.
+ *   - Zone B (`z = +2.62, +4.58, +6.54`): 3 two-tier stacked Solo `Mini Cabins` + shoe/luggage locker &
+ *     pull-out stair columns (`sleeper-minicabin.glb`) with rounded matte-grey entry collars, black RFID
+ *     readers with glowing cyan LED dots, oval `13`/`14` badges, micro-perforated acoustic inner walls,
+ *     warm indirect ceiling LED strips, signal-red folded blankets & rounded folding breakfast trays!
+ *   - Side Corridor (`+X`): dark speckled carpet runner, continuous brushed-aluminum window handrail &
+ *     red corridor emergency hammer accents bound to `wallLeft` cutaway!
  */
 export function buildSleeperBerthCar(
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): BuiltCarriage {
   const root = new THREE.Group()
-  root.name = 'Car_3_NordicSleeper'
+  root.name = 'Car_4_NightjetSleeper'
   const wheelPivots: THREE.Object3D[] = []
   const curtainPanels: BuiltCarriage['curtainPanels'] = []
   const slidingDoors: SlidingDoorPanel[] = []
@@ -1224,15 +1235,116 @@ export function buildSleeperBerthCar(
   }
 
   const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
-    'coach-lounge',
+    'coach-cafe',
     assets,
     palette,
     cutawayUniforms,
     wheelPivots,
     curtainPanels,
-    slidingDoors
+    slidingDoors,
+    { skipCurtains: true }
   )
   root.add(shellRoot)
+
+  // Mount Nightjet Corridor Brushed-Aluminum Window Handrail + Red Emergency Hammers onto `wallLeft` cutaway
+  // so they frame the +X panoramic corridor windows in interior/corridor views and vanish cleanly in Cabin cutaway!
+  if (cutawayNodes.wallLeft) {
+    const corrFixtureGrp = new THREE.Group()
+    corrFixtureGrp.name = 'NightjetCorridorWallFixtures'
+    const railMat = createCutawayStandardMaterial(
+      { color: '#d0d8e0', roughness: 0.28, metalness: 0.84 },
+      cutawayUniforms.wallLeft
+    )
+    palette.registerThemeCutawayMaterials({ metal: railMat })
+    const brkMat = createCutawayStandardMaterial(
+      { color: '#242a32', roughness: 0.42, metalness: 0.24 },
+      cutawayUniforms.wallLeft
+    )
+    const hammerRedMat = createCutawayStandardMaterial(
+      { color: '#df001b', roughness: 0.26, metalness: 0.14 },
+      cutawayUniforms.wallLeft
+    )
+
+    // Continuous brushed-aluminum corridor window handrail along +X panoramic windows (`07-sleeper-nightjet-minicabins.jpg`)
+    const railBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 15.2, 10), railMat)
+    railBar.rotation.x = Math.PI * 0.5
+    railBar.position.set(1.24, CARRIAGE_FLOOR_Y + 0.94, 0.0)
+    corrFixtureGrp.add(railBar)
+
+    for (const pz of [-7.6, -4.8, -1.6, 1.6, 4.8, 7.6]) {
+      const brk = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.036), brkMat)
+      brk.position.set(1.32, CARRIAGE_FLOOR_Y + 0.94, pz)
+      corrFixtureGrp.add(brk)
+    }
+    // Red emergency hammer accents on the corridor window piers (`07-sleeper-nightjet-minicabins.jpg`)
+    for (const hz of [1.6, 4.8]) {
+      const hBase = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.13, 0.064), brkMat)
+      hBase.position.set(1.36, CARRIAGE_FLOOR_Y + 1.66, hz)
+      const hRed = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.115, 0.026), hammerRedMat)
+      hRed.position.set(1.345, CARRIAGE_FLOOR_Y + 1.65, hz)
+      const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.028, 0.066), hammerRedMat)
+      hHead.position.set(1.345, CARRIAGE_FLOOR_Y + 1.70, hz)
+      corrFixtureGrp.add(hBase, hRed, hHead)
+    }
+    mergeStaticMeshesByMaterial(corrFixtureGrp)
+    disableSubtreeShadowCasting(corrFixtureGrp)
+    cutawayNodes.wallLeft.add(corrFixtureGrp)
+  }
+
+  // Mount crisp glacier-white Nightjet ceiling liner + round recessed spotlights + corridor indirect cove LED
+  // onto `roof` cutaway so BOTH Compartment Upper Berth (`09`) and Sleeper Corridor (`07`) show a clean white Nightjet
+  // ceiling with ZERO horizontal luggage racks and ZERO dark bistro coves, while vanishing smoothly in Cabin cutaway!
+  if (cutawayNodes.roof) {
+    const ceilSpotGrp = new THREE.Group()
+    ceilSpotGrp.name = 'NightjetCompartmentCeilingSpots'
+    const ceilWhiteMat = createCutawayStandardMaterial(
+      { color: '#edf1f5', roughness: 0.48, metalness: 0.04 },
+      cutawayUniforms.roof
+    )
+    palette.registerThemeCutawayMaterials({ wainscot: ceilWhiteMat })
+    const ringMat = createCutawayStandardMaterial(
+      { color: '#6b737c', roughness: 0.44, metalness: 0.18 },
+      cutawayUniforms.roof
+    )
+    const ledMat = createCutawayStandardMaterial(
+      { color: '#fff5e4', roughness: 0.24, metalness: 0.0 },
+      cutawayUniforms.roof
+    )
+    ledMat.emissiveNode = color('#ffe0b4').mul(palette.shared.uInteriorGlow.mul(2.1))
+
+    // Clean matte-white Nightjet side ceiling shoulders covering the bistro cant coves (`y = 3.16`, world)
+    for (const s of [-1, 1] as const) {
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 16.4), ceilWhiteMat)
+      shoulder.position.set(s * 0.90, 3.15, 0)
+      shoulder.rotation.z = s * -0.09
+      ceilSpotGrp.add(shoulder)
+    }
+    // Warm continuous indirect corridor ceiling LED cove strip along the +X window side (`07-sleeper-nightjet-minicabins.jpg`)
+    const corrCoveLed = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 15.6), ledMat)
+    corrCoveLed.position.set(1.24, 3.095, 0)
+    ceilSpotGrp.add(corrCoveLed)
+
+    for (const bz of [-6.4, -3.2, 0.0]) {
+      for (const sz of [-0.84, -0.56, 0.56, 0.84]) {
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.012, 12), ringMat)
+        ring.position.set(-0.74, 3.16, bz + sz)
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.014, 10), ledMat)
+        lens.position.set(-0.74, 3.156, bz + sz)
+        ceilSpotGrp.add(ring, lens)
+      }
+    }
+    // Corridor ceiling round downlights along `+X` walkway (`07-sleeper-nightjet-minicabins.jpg`)
+    for (const cz of [-5.0, -2.0, 1.0, 3.4, 5.4, 7.0]) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 12), ringMat)
+      ring.position.set(0.88, 3.16, cz)
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 10), ledMat)
+      lens.position.set(0.88, 3.156, cz)
+      ceilSpotGrp.add(ring, lens)
+    }
+    mergeStaticMeshesByMaterial(ceilSpotGrp)
+    disableSubtreeShadowCasting(ceilSpotGrp)
+    cutawayNodes.roof.add(ceilSpotGrp)
+  }
 
   const interior = new THREE.Group()
   interior.name = 'SleeperInterior'
@@ -1240,109 +1352,101 @@ export function buildSleeperBerthCar(
   const staticFurniture = new THREE.Group()
   staticFurniture.name = 'SleeperStaticFurniture'
   interior.add(staticFurniture)
-  const lampsGroup = new THREE.Group()
-  lampsGroup.name = 'SleeperInteractiveLamps'
-  lampsGroup.userData.interactiveKind = 'lamp'
-  interior.add(lampsGroup)
 
-  // Warm Nordic corridor runner rug along sleeper aisle
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.015, 15.2), palette.rugNordic)
-  rug.position.set(0.12, 0.008, 0)
-  rug.receiveShadow = true
-  interior.add(rug)
+  // Sleek Dark Speckled Nightjet Corridor Carpet Runner along the `+X` side walkway (`x = +0.54 .. +1.36`)
+  const corridorCarpet = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.014, 15.6), palette.rugNordic)
+  corridorCarpet.position.set(0.96, 0.007, 0.0)
+  corridorCarpet.receiveShadow = true
+  staticFurniture.add(corridorCarpet)
 
-  // 4 Authentic Modern Nordic Two-Bunk Oak Sleeper Berth Alcoves centered cleanly on panoramic window bays!
-  for (const bz of [-6.4, -3.2, 0.0, 3.2]) {
-    const berth = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
-    berth.position.set(-0.92, 0, bz)
-    staticFurniture.add(berth)
+  // Zone A (Rear & Center, `z = -6.4, -3.2, 0.0`): 3 Enclosed Private Sleeper Compartments (`Abteil`, matching `09` & `10`!)
+  for (const bz of [-6.4, -3.2, 0.0]) {
+    const abteil = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
+    abteil.position.set(-0.42, 0, bz)
+    staticFurniture.add(abteil)
   }
 
-  // Panoramic reading & tea tables + armchairs along +X window side
-  for (let i = 0; i < WINDOW_BAY_CENTERS.length; i++) {
-    const bz = WINDOW_BAY_CENTERS[i]
-    const uphVariant = i % 2 === 0 ? 'secondary' : 'primary'
-    const table = cloneInteriorGlb(assets, 'lounge-table', palette)
-    table.position.set(1.0, 0, bz)
-
-    const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-    chairA.position.set(0.96, 0, bz - 0.86)
-    const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-    chairB.position.set(0.96, 0, bz + 0.86)
-    chairB.rotation.y = Math.PI
-
-    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-    lamp.position.set(1.15, 0.718, bz + 0.18)
-
-    staticFurniture.add(table, chairA, chairB)
-    lampsGroup.add(lamp)
-
-    if (bz === 0.0) {
-      const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-      tea.position.set(0.98, 0.718, -0.05)
-      interior.add(tea)
-    }
+  // Zone B (Forward, `z = +2.62, +4.58, +6.54`): 3 Two-Tier Stacked Solo `Mini Cabins` + Locker/Stair Modules (`07` & `08`!)
+  for (const mz of [2.62, 4.58, 6.54]) {
+    const miniCabin = cloneInteriorGlb(assets, 'sleeper-minicabin', palette, { upholsteryVariant: 'primary' })
+    miniCabin.position.set(-0.42, 0, mz)
+    staticFurniture.add(miniCabin)
   }
 
+  // Merge all static Nightjet compartment & Mini Cabin meshes cleanly by material (~14-18 draw calls total!)
   mergeStaticMeshesByMaterial(staticFurniture)
-  mergeStaticMeshesByMaterial(lampsGroup)
-  lampsGroup.traverse((o) => {
-    o.userData.interactiveKind = 'lamp'
-  })
-
   disableSubtreeShadowCasting(interior)
-  addSeatClickTrigger(interior, 0, [0.92, 0.72, 1.92], [-0.92, 0.72, 0.0])
-  addSeatClickTrigger(interior, 1, [0.92, 0.72, 1.92], [-0.92, 1.56, 0.0])
-  addSeatClickTrigger(interior, 2, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
+
+  // Clickable in-berth / in-pod / corridor viewpoint triggers (0 draw calls: material.visible = false)
+  addSeatClickTrigger(interior, 0, [1.60, 0.72, 0.80], [-0.42, 0.54, 1.06]) // Compartment Lower Berth
+  addSeatClickTrigger(interior, 1, [1.60, 0.68, 0.80], [-0.42, 1.56, 1.06]) // Compartment Upper Berth
+  addSeatClickTrigger(interior, 2, [1.68, 0.84, 1.18], [-0.42, 0.52, 6.22]) // Mini Cabin Pod #13
+  addSeatClickTrigger(interior, 3, [0.76, 1.60, 2.20], [0.96, 0.90, 4.60]) // Sleeper Corridor
   root.add(interior)
 
   const builtProps = buildCarriageCabinProps('sleeper', palette, assets)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
-  // Strictly floor-cleared warm interior PointLights (y - distance >= +0.10m > 0)
-  const sleepLightA = new THREE.PointLight(0xffca80, 2.3, 2.34, 1.8)
-  sleepLightA.position.set(-0.25, 2.44, 0.0)
-  const sleepLightB = new THREE.PointLight(0xffca80, 2.1, 2.42, 1.8)
-  sleepLightB.position.set(0, 2.58, -3.2)
+  // Strictly floor-cleared warm interior PointLights (y - distance >= +0.10m > 0 -> ZERO under-train leak!)
+  const sleepLightA = new THREE.PointLight(0xffe0b4, 2.6, 2.38, 1.7)
+  sleepLightA.position.set(-0.22, 2.48, 0.0)
+  const sleepLightB = new THREE.PointLight(0xffe0b4, 2.5, 2.38, 1.7)
+  sleepLightB.position.set(0.42, 2.48, 5.20)
   root.add(sleepLightA, sleepLightB)
 
   const sleeperSeats: readonly CarriageSeatPose[] = [
     {
-      id: 'sleeper-lower-berth',
-      label: 'Lower Bunk Berth',
+      id: 'sleeper-compartment-lower',
+      label: 'Compartment Lower Berth',
       side: 'right',
-      // Seated/reclined INSIDE the lower oak sleeper berth at bz=0 framing the crisp white duvet, oak partition & alpine berth window!
-      eye: new THREE.Vector3(-0.62, CARRIAGE_FLOOR_Y + 0.88, -0.74),
-      look: new THREE.Vector3(-3.2, CARRIAGE_FLOOR_Y + 0.82, 1.28),
-      maxYawDeg: 72,
+      // Seated on the -Z lower berth inside the Hero Private Compartment (`z = 0.0`) framing the cantilevered breakfast table,
+      // water bottle & glass, signal-red Nightjet blanket & crisp white pillow, curved white upper bunk guard (`44`), and wide panoramic alpine window (`10`)!
+      eye: new THREE.Vector3(0.08, CARRIAGE_FLOOR_Y + 1.08, -0.94),
+      look: new THREE.Vector3(-2.65, CARRIAGE_FLOOR_Y + 0.86, 0.72),
+      maxYawDeg: 78,
+      maxPitchDeg: 20
+    },
+    {
+      id: 'sleeper-compartment-upper',
+      label: 'Compartment Upper Berth',
+      side: 'right',
+      // Reclining in the -Z upper berth framing the sculpted curved matte-white safety rails, illuminated recessed overhead
+      // power-socket alcove, facing upper berth with signal-red blanket & charcoal wall pocket, perforated ceiling spotlights, and unobstructed panoramic alpine window (`09`)!
+      eye: new THREE.Vector3(0.14, CARRIAGE_FLOOR_Y + 1.72, -0.96),
+      look: new THREE.Vector3(-2.55, CARRIAGE_FLOOR_Y + 1.44, 0.56),
+      maxYawDeg: 76,
       maxPitchDeg: 18
     },
     {
-      id: 'sleeper-upper-berth',
-      label: 'Upper Bunk Loft',
-      side: 'right',
-      // Open upper bunk vista positioned cleanly ahead of the bedside tray & well below the upper valance!
-      eye: new THREE.Vector3(-0.96, CARRIAGE_FLOOR_Y + 1.66, -0.18),
-      look: new THREE.Vector3(-6.2, CARRIAGE_FLOOR_Y + 1.54, 0.72),
-      maxYawDeg: 72,
+      id: 'sleeper-mini-cabin',
+      label: 'Mini Cabin Pod',
+      side: 'left',
+      // Cozy inside Upper Solo Mini Cabin #14 (`z = +6.22`) framing the rounded-corner folding breakfast tray with lidded coffee cup
+      // & golden breakfast roll, signal-red folded blanket, crisp white sheet, warm indirect pod cove glow, rounded grey entry collar,
+      // and direct eye-level panoramic sightline across the corridor out the huge `+6.4` alpine window (`07` & `08`)!
+      eye: new THREE.Vector3(-1.02, CARRIAGE_FLOOR_Y + 1.62, 6.42),
+      look: new THREE.Vector3(2.80, CARRIAGE_FLOOR_Y + 1.40, 5.74),
+      maxYawDeg: 68,
       maxPitchDeg: 16
     },
     {
-      id: 'sleeper-corridor-seat',
-      label: 'Corridor Window Seat',
+      id: 'sleeper-corridor',
+      label: 'Sleeper Corridor',
       side: 'left',
-      // Seated in the opposite +X reading armchair beside the tea service & brass lamp!
-      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, -0.68),
-      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 0.35),
-      maxYawDeg: 78,
+      // Standing beside the brushed-aluminum corridor window handrail (`z = +6.10`) looking cleanly along the row of two-tier
+      // stacked Nightjet Mini Cabins (`#13`/`#14`), rounded matte-grey entry collars, glossy black RFID readers, unobstructed
+      // pull-out climbing steps & shoe/luggage lockers, and panoramic corridor windows (`07`)!
+      eye: new THREE.Vector3(1.06, CARRIAGE_FLOOR_Y + 1.44, 6.12),
+      look: new THREE.Vector3(-0.22, CARRIAGE_FLOOR_Y + 0.96, 2.20),
+      maxYawDeg: 82,
       maxPitchDeg: 22
     }
   ]
 
   return {
     role: 'sleeper',
-    name: 'Nordic Sleeper Berth Coach',
+    name: 'Nightjet Sleeper & Mini Cabins',
     root,
     usingBlenderAssets: usingBlender,
     wheelPivots,
@@ -1363,7 +1467,7 @@ export function buildSleeperBerthCar(
       look: sleeperSeats[0].look.clone()
     },
     seatPoses: sleeperSeats,
-    cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0)
+    cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 1.8)
   }
 }
 

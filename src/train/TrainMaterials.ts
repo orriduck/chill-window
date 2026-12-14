@@ -296,6 +296,11 @@ export class TrainMaterialPalette {
   public readonly bistroChairCognac: THREE.MeshStandardNodeMaterial
   public readonly amberWindowLamp: THREE.MeshStandardNodeMaterial
   public readonly frostedGlass: THREE.MeshStandardNodeMaterial
+  public readonly nightjetCollarGrey: THREE.MeshStandardNodeMaterial
+  public readonly nightjetWaterBlue: THREE.MeshStandardNodeMaterial
+  public readonly cabConsoleGlow: THREE.MeshStandardNodeMaterial
+  public readonly matteSlate: THREE.MeshStandardNodeMaterial
+  public readonly pastryGolden: THREE.MeshStandardNodeMaterial
 
   // Emissive & TSL animated materials
   public readonly lampShadeWarm: THREE.MeshStandardNodeMaterial
@@ -642,6 +647,42 @@ export class TrainMaterialPalette {
       side: THREE.DoubleSide
     })
     this.frostedGlass.userData.alwaysTransparent = true
+
+    // Authentic Nightjet New Generation Sleeper & Mini Cabin materials (`07`–`10`)
+    this.nightjetCollarGrey = new THREE.MeshStandardNodeMaterial({
+      color: '#7c848d',
+      map: mineralPbr.albedo,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.88 : 0.46,
+      metalness: 0.06
+    })
+    this.nightjetWaterBlue = new THREE.MeshStandardNodeMaterial({
+      color: '#52aedc',
+      roughness: 0.14,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    })
+    this.nightjetWaterBlue.userData.alwaysTransparent = true
+    this.cabConsoleGlow = new THREE.MeshStandardNodeMaterial({
+      color: '#88d2f4',
+      roughness: 0.18,
+      metalness: 0.0
+    })
+    this.cabConsoleGlow.emissiveNode = color('#74d4ff').mul(float(2.4))
+    this.matteSlate = new THREE.MeshStandardNodeMaterial({
+      color: '#242a32',
+      roughness: 0.40,
+      metalness: 0.16
+    })
+    this.pastryGolden = new THREE.MeshStandardNodeMaterial({
+      color: '#c48646',
+      roughness: 0.66,
+      metalness: 0.0
+    })
 
     // Warm frosted opal-glass table lamp shade & inner LED diffuser core
     this.lampShadeWarm = new THREE.MeshStandardNodeMaterial({
@@ -991,6 +1032,24 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else if (key === 'nordic_charcoal_wool' || key === 'wool_stripe') {
         obj.material = this.charcoalWool
+        obj.castShadow = false
+      } else if (key === 'nightjet_collar_grey') {
+        obj.material = this.nightjetCollarGrey
+        obj.castShadow = false
+      } else if (key === 'nightjet_water_blue') {
+        obj.material = this.nightjetWaterBlue
+        obj.castShadow = false
+      } else if (key === 'cab_console_glow') {
+        obj.material = this.cabConsoleGlow
+        obj.castShadow = false
+      } else if (key === 'matte_slate') {
+        obj.material = this.matteSlate
+        obj.castShadow = false
+      } else if (key === 'pastry_golden') {
+        obj.material = this.pastryGolden
+        obj.castShadow = false
+      } else if (key === 'ext_rubber') {
+        obj.material = this.rubberGangway
         obj.castShadow = false
       } else if (key === 'book_cover') {
         obj.material = this.bookCover
