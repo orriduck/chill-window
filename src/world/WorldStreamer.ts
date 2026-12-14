@@ -56,6 +56,7 @@ import {
   buildSettlementApproachCluster,
   buildSnowShedSegment,
   buildSteelTrussBridge,
+  buildSubseaTunnelSegment,
   createStructureMaterials,
   type AnimatedBeacon,
   type AnimatedCrossing,
@@ -141,6 +142,8 @@ interface StreamedChunk {
   shadowTargets: THREE.Mesh[]
   crossings: AnimatedCrossing[]
   beacons: AnimatedBeacon[]
+  hasSubseaTunnel: boolean
+  isTunnelPortalChunk: boolean
 }
 
 interface CatenaryMastInstance {
@@ -1038,6 +1041,9 @@ export class WorldStreamer {
       sm.timberMat,
       sm.snowCapMat,
       sm.tunnelRockMat,
+      sm.subseaConcreteMat,
+      sm.subseaLedStripMat,
+      sm.subseaExitGreenMat,
       sm.warmLampMat,
       sm.redPaintMat,
       sm.whitePaintMat,
@@ -1164,6 +1170,12 @@ export class WorldStreamer {
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
     for (const chunk of this.chunks.values()) {
+      if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
+        // Distance-cull non-portal interior subsea tunnel bore chunks beyond [-360m .. +480m]:
+        // keeps coastal portals visible out to 1.5+ km while capping subsea draw calls cleanly below 160!
+        const dTunnel = chunk.sMid - trainS
+        chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+      }
       const inShadowRange = Math.abs(chunk.sMid - trainS) < STRUCTURE_SHADOW_DIST_M
       for (const sh of chunk.shadowTargets) {
         sh.castShadow = inShadowRange
@@ -1284,6 +1296,10 @@ export class WorldStreamer {
       const nextIdx = meta.pendingBuildChunks.shift()
       if (typeof nextIdx === 'number' && !this.chunks.has(nextIdx)) {
         const chunk = this.buildChunk(nextIdx)
+        if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
+          const dTunnel = chunk.sMid - trainS
+          chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+        }
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
         this.chunksGroup.add(chunk.group)
@@ -1333,6 +1349,10 @@ export class WorldStreamer {
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const chunk = this.buildChunk(idx)
+      if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
+        const dTunnel = chunk.sMid - trainS
+        chunk.group.visible = dTunnel >= -360 && dTunnel <= 480
+      }
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
     }
@@ -1752,10 +1772,19 @@ export class WorldStreamer {
       group.add(bridge)
     }
 
-    // 3. Sculpted Blender Stone-Arch Mountain Tunnels & Timber Snow-Sheds!
+    // 3. Sculpted Mountain Tunnels, Modern Pressurized Subsea Bored Tunnels & Alpine Snow-Sheds!
     const hasTunnel = samples.some((sp) => sp.tunnelFactor > 0.32)
+    let hasSubseaTunnel = false
+    let isTunnelPortalChunk = false
     if (hasTunnel) {
-      group.add(buildMountainTunnelSegment(samples, this.structureMats, this.assets))
+      const isSubseaTunnel = samples.some((sp) => sp.tunnelStyle === 'subsea')
+      hasSubseaTunnel = isSubseaTunnel
+      isTunnelPortalChunk = samples.some((sp) => sp.tunnelFactor < 0.45)
+      group.add(
+        isSubseaTunnel
+          ? buildSubseaTunnelSegment(samples, this.structureMats)
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets)
+      )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
     if (hasSnowShed) {
@@ -1843,7 +1872,7 @@ export class WorldStreamer {
       }
     }
 
-    if (landW.coast > 0.28 && settlement.zone === 'wilderness') {
+    if (landW.coast > 0.28 && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
       const coastalPhase = localS % 6000
       if (coastalPhase >= 2400 && coastalPhase < 2460) {
         const lm = buildBiomeLandmark('lighthouse', midSample, 52, this.structureMats, this.assets)
@@ -1871,7 +1900,9 @@ export class WorldStreamer {
       group,
       shadowTargets,
       crossings,
-      beacons
+      beacons,
+      hasSubseaTunnel,
+      isTunnelPortalChunk
     }
   }
 
@@ -2004,15 +2035,20 @@ export class WorldStreamer {
       const cCenterLeft = 12 // LATERAL_OFFSETS[11] = -4.0 -> LATERAL_OFFSETS[12] = 0
       const cCenterRight = 13 // LATERAL_OFFSETS[12] = 0 -> LATERAL_OFFSETS[13] = +4.0
       const cTrack2Right = 14 // LATERAL_OFFSETS[13] = +4.0 -> LATERAL_OFFSETS[14] = +7.5
+      const cSubseaRight = 15 // LATERAL_OFFSETS[14] = +7.5 -> LATERAL_OFFSETS[15] = +11.5
       for (let r = 0; r < rows - 1; r++) {
         const tfA = samples[r].tunnelFactor
         const tfB = samples[r + 1].tunnelFactor
-        // Open strictly the portal transition row-pair framed by `tunnel-portal.glb` (zero sagging snow veil inside arch!)
+        const isSubseaRow = samples[r].tunnelStyle === 'subsea' || samples[r + 1].tunnelStyle === 'subsea'
+        // Open strictly the portal transition row-pair framed by tunnel portal (zero sagging snow veil inside arch!)
         const openPortal = (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
-        for (const c of [cCenterLeft, cCenterRight, cTrack2Right]) {
+        const portalCols = isSubseaRow
+          ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
+          : [cCenterLeft, cCenterRight, cTrack2Right]
+        for (const c of [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]) {
           const iPtr = (r * quadsPerRow + c) * 6
           const i0 = r * cols + c
-          if (openPortal) {
+          if (openPortal && portalCols.includes(c)) {
             idxArr[iPtr] = i0
             idxArr[iPtr + 1] = i0
             idxArr[iPtr + 2] = i0

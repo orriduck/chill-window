@@ -94,7 +94,7 @@ interface PendingStationBuild {
   chaletSmokeGeom: THREE.PlaneGeometry
 }
 
-function createStationSignTexture(stationName: string, subtitle: string): THREE.CanvasTexture | null {
+function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
   canvas.width = 1024
@@ -102,51 +102,196 @@ function createStationSignTexture(stationName: string, subtitle: string): THREE.
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  // Deep glossy Prussian-slate Nordic railway enamel background
-  const grad = ctx.createLinearGradient(0, 0, 0, 256)
-  grad.addColorStop(0, '#182a3a')
-  grad.addColorStop(0.5, '#12202d')
-  grad.addColorStop(1, '#0e1924')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 1024, 256)
+  const style = desc.stationStyle
+  const titleText = desc.signTitle || desc.name.toUpperCase()
+  const subText = `${desc.operator} · ${desc.country}`.toUpperCase()
 
-  // Crisp double warm-brass hairline enamel border + corner rivets
-  ctx.strokeStyle = '#d9ae63'
-  ctx.lineWidth = 7
-  ctx.strokeRect(14, 14, 996, 228)
-  ctx.strokeStyle = 'rgba(217, 174, 99, 0.55)'
-  ctx.lineWidth = 2.5
-  ctx.strokeRect(26, 26, 972, 204)
+  if (style === 'cn-hsr-canopy') {
+    // Authentic China Railway HSR royal-blue backlit hanging station board (`07-shanghai-hongqiao.jpg`)
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#224f9c')
+    grad.addColorStop(0.5, '#1b4182')
+    grad.addColorStop(1, '#15346b')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
 
-  ctx.fillStyle = '#e5be75'
-  for (const [rx, ry] of [
-    [40, 40],
-    [984, 40],
-    [40, 216],
-    [984, 216]
-  ]) {
-    ctx.beginPath()
-    ctx.arc(rx, ry, 5.5, 0, Math.PI * 2)
-    ctx.fill()
+    // Crisp silver aluminum edge bezel
+    ctx.strokeStyle = '#d7e2f0'
+    ctx.lineWidth = 6
+    ctx.strokeRect(10, 10, 1004, 236)
+
+    // Top big bold Chinese station name (`上海虹桥站` / `北京南站` / `兰州西站` / `哈尔滨西站`)
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '700 84px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif'
+    ctx.fillText(desc.localName, 512, 96)
+
+    // Crisp bilingual English + Chinese subtitle (`SHANGHAI HONGQIAO · 上海虹桥`)
+    ctx.fillStyle = '#e2eefc'
+    let enFontPx = 38
+    ctx.font = `600 ${enFontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
+    while (enFontPx > 24 && ctx.measureText(titleText).width > 920) {
+      enFontPx -= 2
+      ctx.font = `600 ${enFontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
+    }
+    ctx.fillText(titleText, 512, 186)
+  } else if (style === 'jp-concourse') {
+    // Authentic JR Hokkaido bilingual concourse board (`04-sapporo-station-platforms.jpg`)
+    ctx.fillStyle = '#132238'
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.fillStyle = '#3ba64a' // JR Hokkaido emerald accent bar
+    ctx.fillRect(14, 14, 996, 18)
+    ctx.strokeStyle = '#6b87ae'
+    ctx.lineWidth = 4
+    ctx.strokeRect(14, 14, 996, 228)
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '700 72px "Hiragino Sans", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(titleText, 512, 114)
+
+    ctx.fillStyle = '#f2c938'
+    ctx.font = '700 28px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText('JR HOKKAIDO · PLATFORM 1 / 2 · 札幌駅', 512, 192)
+  } else if (style === 'swiss-gleishalle') {
+    // Classic SBB/ÖBB deep cobalt railway board with SBB signal-red left accent bar
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#183b75')
+    grad.addColorStop(1, '#102954')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.fillStyle = '#df001b'
+    ctx.fillRect(14, 14, 24, 228)
+    ctx.strokeStyle = '#d4dfee'
+    ctx.lineWidth = 5
+    ctx.strokeRect(14, 14, 996, 228)
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 74
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    while (titleFontPx > 36 && ctx.measureText(titleText).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    }
+    ctx.fillText(titleText, 524, 106)
+
+    ctx.fillStyle = '#c9dbf5'
+    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(subText, 524, 186)
+  } else if (style === 'paris-vault') {
+    // Classic SNCF Parisian Hall 1 navy & warm amber station board (`08-paris-gare-de-lyon.jpg`)
+    ctx.fillStyle = '#14233d'
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.fillStyle = '#eab238'
+    ctx.fillRect(14, 212, 996, 30)
+    ctx.strokeStyle = '#c8d4e6'
+    ctx.lineWidth = 5
+    ctx.strokeRect(14, 14, 996, 228)
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 68
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    while (titleFontPx > 36 && ctx.measureText(titleText).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    }
+    ctx.fillText(titleText, 512, 96)
+
+    ctx.fillStyle = '#d4e2f4'
+    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText('HALL 1 · SNCF · TGV LYRIA', 512, 168)
+  } else if (style === 'na-brick-hub') {
+    // Classic North American Amtrak / Northeast Corridor dark charcoal station board (`09-seattle` & `10-boston`)
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#202833')
+    grad.addColorStop(1, '#141a22')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.fillStyle = '#1e5aa8'
+    ctx.fillRect(14, 14, 996, 14)
+    ctx.fillStyle = '#c76846'
+    ctx.fillRect(14, 228, 996, 14)
+    ctx.strokeStyle = '#b9c3ce'
+    ctx.lineWidth = 4
+    ctx.strokeRect(14, 14, 996, 228)
+
+    ctx.fillStyle = '#f8f5ef'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 66
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    while (titleFontPx > 34 && ctx.measureText(titleText).width > 910) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+    }
+    ctx.fillText(titleText, 512, 106)
+
+    ctx.fillStyle = '#d9b078'
+    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(subText, 512, 182)
+  } else if (style === 'alpine-halt') {
+    // Iconic Rhaetian/Bernina-Hospiz enamel dark-navy board with crisp double white frame (`06-alpine-halt-ospizio.jpg`)
+    ctx.fillStyle = '#0e1b33'
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 8
+    ctx.strokeRect(14, 14, 996, 228)
+    ctx.strokeStyle = 'rgba(244, 247, 251, 0.55)'
+    ctx.lineWidth = 3
+    ctx.strokeRect(28, 28, 968, 200)
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 68
+    ctx.font = `700 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
+    while (titleFontPx > 34 && ctx.measureText(titleText).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
+    }
+    ctx.fillText(titleText, 512, 108)
+
+    ctx.fillStyle = '#c8d6eb'
+    ctx.font = '600 25px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(desc.subtitle.toUpperCase(), 512, 184)
+  } else {
+    // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
+    const isVictorian = style === 'victorian-iron'
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, isVictorian ? '#192b27' : '#182a3a')
+    grad.addColorStop(0.5, isVictorian ? '#13221f' : '#12202d')
+    grad.addColorStop(1, isVictorian ? '#0d1917' : '#0e1924')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.strokeStyle = isVictorian ? '#e5dec9' : '#d9ae63'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+    ctx.strokeStyle = isVictorian ? 'rgba(229, 222, 201, 0.5)' : 'rgba(217, 174, 99, 0.55)'
+    ctx.lineWidth = 2.5
+    ctx.strokeRect(26, 26, 972, 204)
+
+    ctx.fillStyle = '#fbf7ee'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 66
+    ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, "PingFang SC", sans-serif`
+    while (titleFontPx > 32 && ctx.measureText(titleText).width > 910) {
+      titleFontPx -= 4
+      ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, "PingFang SC", sans-serif`
+    }
+    ctx.fillText(titleText, 512, 108)
+
+    ctx.fillStyle = isVictorian ? '#d6d0be' : '#e3b366'
+    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+    ctx.fillText(subText, 512, 184)
   }
-
-  // Bold high-contrast ivory editorial serif station title (auto-fitted inside brass frame!)
-  ctx.fillStyle = '#fbf7ee'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const upperName = stationName.toUpperCase()
-  let titleFontPx = 70
-  ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
-  while (titleFontPx > 34 && ctx.measureText(upperName).width > 910) {
-    titleFontPx -= 4
-    ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
-  }
-  ctx.fillText(upperName, 512, 108)
-
-  // Spaced warm-gold regional line subtitle
-  ctx.fillStyle = '#e3b366'
-  ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-  ctx.fillText(subtitle.toUpperCase(), 512, 184)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -291,11 +436,14 @@ const STATION_STYLE_MODELS: Record<
   StationDescriptor['stationStyle'],
   { house: ModelKey; canopy: ModelKey }
 > = {
-  'nordic-timber': { house: 'station-house', canopy: 'station-canopy-bay' },
-  'european-grand': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
-  'metropolitan-artdeco': { house: 'station-metro-terminal', canopy: 'canopy-metro-modern' },
-  'east-asian-modern': { house: 'station-eastasian-modern', canopy: 'canopy-eastasian' },
-  'arctic-modern': { house: 'station-arctic-modern', canopy: 'canopy-arctic-modern' }
+  'swiss-gleishalle': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
+  'cn-hsr-canopy': { house: 'station-eastasian-modern', canopy: 'canopy-eastasian' },
+  'jp-concourse': { house: 'station-eastasian-modern', canopy: 'canopy-eastasian' },
+  'na-brick-hub': { house: 'station-metro-terminal', canopy: 'canopy-metro-modern' },
+  'victorian-iron': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
+  'paris-vault': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
+  'granite-terminal': { house: 'station-european-stone', canopy: 'canopy-european-arch' },
+  'alpine-halt': { house: 'station-house', canopy: 'station-canopy-bay' }
 }
 
 /**
@@ -349,6 +497,9 @@ export class StationManager {
   private readonly urbanRegionalMats: THREE.MeshStandardNodeMaterial[]
   private readonly travelerCoatMats: THREE.MeshStandardNodeMaterial[]
   private readonly arcticPanelMat: THREE.MeshStandardNodeMaterial
+  private readonly brickFacadeMat: THREE.MeshStandardNodeMaterial
+  private readonly cnCanopyWhiteMat: THREE.MeshStandardNodeMaterial
+  private readonly parisSteelMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly swissRedMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
@@ -652,6 +803,33 @@ export class StationManager {
       roughness: 0.54,
       metalness: 0.34
     })
+    this.brickFacadeMat = new THREE.MeshStandardNodeMaterial({
+      color: '#883e30',
+      map: ashlarPbr.albedo ?? null,
+      normalMap: ashlarPbr.normal ?? pbr?.ashlarStone.normal ?? null,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: ashlarPbr.roughness ?? null,
+      roughness: 0.84,
+      metalness: 0.04
+    })
+    this.cnCanopyWhiteMat = new THREE.MeshStandardNodeMaterial({
+      color: '#e5ebf2',
+      map: metalPbr.albedo ?? null,
+      normalMap: metalPbr.normal ?? null,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: metalPbr.roughness ?? null,
+      roughness: 0.42,
+      metalness: 0.36
+    })
+    this.parisSteelMat = new THREE.MeshStandardNodeMaterial({
+      color: '#6b7580',
+      map: metalPbr.albedo ?? null,
+      normalMap: metalPbr.normal ?? null,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      roughnessMap: metalPbr.roughness ?? null,
+      roughness: 0.46,
+      metalness: 0.66
+    })
 
     // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
     // vertexColors: true lets coat vertices stay white (full coat color) while hat/boots/luggage bake charcoal -> 1 draw call per traveler!
@@ -794,6 +972,9 @@ export class StationManager {
       this.smokeMat,
       this.clockMat,
       this.arcticPanelMat,
+      this.brickFacadeMat,
+      this.cnCanopyWhiteMat,
+      this.parisSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats
@@ -1224,7 +1405,10 @@ export class StationManager {
     smokeGroup.name = 'StationChimneySmoke'
     group.add(smokeGroup)
 
-    const styleModels = STATION_STYLE_MODELS[desc.stationStyle] ?? STATION_STYLE_MODELS['nordic-timber']
+    const styleModels =
+      desc.settlementScale === 'arctic-hub'
+        ? { house: 'station-arctic-modern' as ModelKey, canopy: 'canopy-arctic-modern' as ModelKey }
+        : (STATION_STYLE_MODELS[desc.stationStyle] ?? STATION_STYLE_MODELS['alpine-halt'])
     const canopyKey: ModelKey =
       this.assets && this.assets.hasModel(styleModels.canopy) ? styleModels.canopy : 'station-canopy-bay'
     const houseKey: ModelKey =
@@ -1238,11 +1422,11 @@ export class StationManager {
     signalRed.userData.chunkOwned = true
 
     const stationHousePalette =
-      desc.stationStyle === 'arctic-modern'
+      desc.settlementScale === 'arctic-hub'
         ? this.chaletPalettes[2]
-        : desc.stationStyle === 'east-asian-modern' || desc.stationStyle === 'metropolitan-artdeco'
+        : desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse' || desc.stationStyle === 'na-brick-hub'
           ? this.chaletPalettes[3]
-          : desc.stationStyle === 'european-grand'
+          : desc.stationStyle === 'swiss-gleishalle' || desc.stationStyle === 'paris-vault' || desc.stationStyle === 'victorian-iron'
             ? this.chaletPalettes[1]
             : desc.biomeId === 'fjord-coast'
               ? this.chaletPalettes[2]
@@ -1382,8 +1566,10 @@ export class StationManager {
       const { yardLayout } = job
       const platCenterX = innerEdgeX + sideSign * (PLATFORM_WIDTH_M * 0.5)
       const isModernConcrete =
-        desc.stationStyle === 'east-asian-modern' || desc.stationStyle === 'metropolitan-artdeco'
-      const isEdinburgh = desc.stationId === 'edinburgh-waverley'
+        desc.stationStyle === 'cn-hsr-canopy' ||
+        desc.stationStyle === 'jp-concourse' ||
+        desc.stationStyle === 'na-brick-hub'
+      const isEdinburgh = desc.stationStyle === 'victorian-iron' || desc.stationId === 'edinburgh-waverley'
       const platBodyMat = isModernConcrete ? this.concreteArchMat : this.stoneMat
       const platDeckMat = isModernConcrete ? this.concreteArchMat : this.timberDeckMat
       const platEdgeMat = isEdinburgh ? this.limestoneMat : this.safetyYellowMat
@@ -1436,13 +1622,12 @@ export class StationManager {
       }
 
       // Multi-Track Yard Architecture (Tracks 3..6, Platforms 2..3, Grand Train Shed, Parked SBB Trainset!)
-      const stLoopIdx0 = ((desc.index - 1) % 12 + 12) % 12
       const regUrbanMat0 =
-        stLoopIdx0 === 3 || stLoopIdx0 === 4
+        desc.stationStyle === 'na-brick-hub'
           ? this.urbanRegionalMats[1]
-          : stLoopIdx0 === 7 || stLoopIdx0 === 8
+          : desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse'
             ? this.urbanRegionalMats[2]
-            : stLoopIdx0 === 9 || stLoopIdx0 === 10
+            : desc.stationStyle === 'granite-terminal'
               ? this.urbanRegionalMats[3]
               : this.urbanRegionalMats[0]
       const yardMats: YardArchitectMaterials = {
@@ -1462,7 +1647,10 @@ export class StationManager {
         roadMat: this.roadMat,
         clockMat: this.clockMat,
         swissRedMat: this.swissRedMat,
-        urbanRegionalMat: regUrbanMat0
+        urbanRegionalMat: regUrbanMat0,
+        brickFacadeMat: this.brickFacadeMat,
+        cnCanopyWhiteMat: this.cnCanopyWhiteMat,
+        parisSteelMat: this.parisSteelMat
       }
 
       buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
@@ -1472,9 +1660,9 @@ export class StationManager {
         buildParkedNeighborTrain(staticRoot, yardLayout.parkedTrainTrackLocalX, yardMats)
       }
 
-      // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo & Lanzhou modern hubs!
-      if (desc.stationStyle === 'east-asian-modern' && yardLayout.hasGrandTrainShed) {
-        for (const bz of [5.8, -28.0]) {
+      // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo JR Hokkaido hub!
+      if (desc.stationStyle === 'jp-concourse' && yardLayout.hasGrandTrainShed) {
+        for (const bz of [-14.0, -44.0]) {
           const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.28, 0.18), this.sapporoBoardMat)
           boardMesh.position.set(platCenterX, PLATFORM_TOP_Y + 3.88, bz)
           staticRoot.add(boardMesh)
@@ -1539,9 +1727,13 @@ export class StationManager {
         const clockNode = bayTpl.getObjectByName('clock_node')
         if (clockNode) {
           clockNode.parent?.remove(clockNode)
-          // East-Asian modern hubs (Sapporo / Lanzhou) already feature an integrated central clock on their
-          // backlit bilingual departure board (`04-sapporo-station-platforms.jpg`), so keep the board 100% unobstructed!
-          if (!(desc.stationStyle === 'east-asian-modern' && yardLayout.hasGrandTrainShed)) {
+          // Japanese concourse (Sapporo) & China HSR hubs have clean overhead bilingual boards, so keep them unobstructed!
+          if (
+            !(
+              (desc.stationStyle === 'jp-concourse' || desc.stationStyle === 'cn-hsr-canopy') &&
+              yardLayout.hasGrandTrainShed
+            )
+          ) {
             const clockHolder = new THREE.Group()
             // Account for clockNode's internal z=+4.0m offset under flipYaw=Math.PI so ALL 12 stations hang the clock
             // cleanly at z≈+7.6m slightly offset horizontally from the signboard (100% unobstructed sign & dial!)
@@ -1615,36 +1807,40 @@ export class StationManager {
       haloInst.instanceMatrix.needsUpdate = true
       group.add(haloInst)
 
-      const signTex = createStationSignTexture(desc.name, desc.subtitle)
+      const signTex = createStationSignTexture(desc)
       job.signTexture = signTex
-      // Use standard map + emissiveMap (ZERO per-station custom TSL node graph!) so ALL 12 stations
+      // Use standard map + emissiveMap (ZERO per-station custom TSL node graph!) so ALL 23 stations
       // hit the exact same WebGPU shader pipeline compiled at boot -> ZERO 300ms mid-cruise stalls!
       const signMat = new THREE.MeshStandardNodeMaterial({
         color: '#ffffff',
         map: signTex,
         emissive: '#ffffff',
         emissiveMap: signTex,
-        emissiveIntensity: this.uLampGlow.value * 0.36,
+        emissiveIntensity: desc.stationStyle === 'cn-hsr-canopy' ? 0.58 : this.uLampGlow.value * 0.36,
         roughness: 0.24,
         metalness: 0.14
       })
       signMat.userData.chunkOwned = true
       job.signMat = signMat
-      const signX = canopyColX - sideSign * 1.84
-      const signY = PLATFORM_TOP_Y + 2.84
+      const isLargeBoard = desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse'
+      const signW = isLargeBoard ? 2.86 : 2.18
+      const signH = isLargeBoard ? 0.72 : 0.54
+      const signX = isLargeBoard ? innerEdgeX + sideSign * 2.15 : canopyColX - sideSign * 1.84
+      const signY = PLATFORM_TOP_Y + (isLargeBoard ? 3.12 : 2.84)
       const signZ = 0.6
-      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.52, 0.08), signMat)
+      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(signW, signH, 0.08), signMat)
       signBoard.position.set(signX, signY, signZ)
       group.add(signBoard)
 
-      const signFrameTop = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.055, 0.11), this.ironMat)
-      signFrameTop.position.set(signX, signY + 0.275, signZ)
-      const signFrameBot = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.055, 0.11), this.ironMat)
-      signFrameBot.position.set(signX, signY - 0.275, signZ)
+      const signFrameTop = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.10, 0.055, 0.11), this.ironMat)
+      signFrameTop.position.set(signX, signY + signH * 0.5 + 0.015, signZ)
+      const signFrameBot = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.10, 0.055, 0.11), this.ironMat)
+      signFrameBot.position.set(signX, signY - signH * 0.5 - 0.015, signZ)
       staticRoot.add(signFrameTop, signFrameBot)
-      for (const rx of [-0.78, 0.78]) {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.86, 6), this.ironMat)
-        rod.position.set(signX + rx, signY + 0.70, signZ)
+      const rodH = isLargeBoard ? 3.1 : 0.86
+      for (const rx of [-signW * 0.38, signW * 0.38]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 6), this.ironMat)
+        rod.position.set(signX + rx, signY + signH * 0.5 + rodH * 0.5, signZ)
         staticRoot.add(rod)
       }
 
@@ -1704,8 +1900,8 @@ export class StationManager {
       houseAnchor.position.set(houseX, houseGroundY, -3.5)
       houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
 
-      if (desc.stationId === 'bergen-fjord') {
-        // Real-photo Bergen Granite Stone Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
+      if (desc.stationStyle === 'granite-terminal' && desc.stationTier === 'regional' && desc.settlementScale !== 'arctic-hub') {
+        // Real-photo Granite Stone Regional Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
         buildBergenGraniteTerminal(staticRoot, houseX, houseGroundY, {
           stoneMat: this.stoneMat,
           safetyYellowMat: this.safetyYellowMat,
@@ -1723,12 +1919,15 @@ export class StationManager {
           roadMat: this.roadMat,
           clockMat: this.clockMat,
           swissRedMat: this.swissRedMat,
-          urbanRegionalMat: this.urbanRegionalMats[0]
+          urbanRegionalMat: this.urbanRegionalMats[0],
+          brickFacadeMat: this.brickFacadeMat,
+          cnCanopyWhiteMat: this.cnCanopyWhiteMat,
+          parisSteelMat: this.parisSteelMat
         })
       } else if (this.assets && this.assets.hasModel(job.houseKey)) {
         const sh = this.assets.cloneModel(job.houseKey, { cloneMaterials: false })
         this.bindStationGlb(sh, {
-          wallMat: desc.stationStyle === 'nordic-timber' ? job.stationHousePalette : undefined,
+          wallMat: desc.stationStyle === 'alpine-halt' ? job.stationHousePalette : undefined,
           hideSnow: !isSnowy,
           castShadow: true
         })
@@ -1739,7 +1938,7 @@ export class StationManager {
         }
         staticRoot.add(sh)
       }
-      if (desc.stationStyle === 'nordic-timber') {
+      if (desc.stationStyle === 'alpine-halt') {
         const smokeGeom = new THREE.PlaneGeometry(2.2, 6.8)
         for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
           const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
@@ -1759,16 +1958,15 @@ export class StationManager {
       // Stage 3 & 4: Split station-tier-adaptive city blocks / regional houses / halt cabins + waterfront pier across 2 frames!
       const isArcticHub = desc.settlementScale === 'arctic-hub'
       const cityBlockKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
-      // Distinct urban architectural palette per continent band (Europe / Americas / East Asia / Silk Road)
-      const stLoopIdx = ((desc.index - 1) % 12 + 12) % 12
+      // Distinct urban architectural palette per regional style (Europe / Americas / East Asia / Eurasia)
       const regionalUrbanMat =
-        stLoopIdx === 3 || stLoopIdx === 4
-          ? this.urbanRegionalMats[1] // Americas (NYC / Banff)
-          : stLoopIdx === 7 || stLoopIdx === 8
-            ? this.urbanRegionalMats[2] // East Asia (Sapporo / Lanzhou)
-            : stLoopIdx === 9 || stLoopIdx === 10
-              ? this.urbanRegionalMats[3] // Silk Road / Anatolia (Samarkand / Istanbul)
-              : this.urbanRegionalMats[0] // Europe (Zurich / Bergen / Edinburgh / Vienna)
+        desc.stationStyle === 'na-brick-hub'
+          ? this.urbanRegionalMats[1] // North America: brick-slate metropolitan brownstone
+          : desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse'
+            ? this.urbanRegionalMats[2] // East Asia: pale architectural mineral concrete
+            : desc.stationStyle === 'granite-terminal'
+              ? this.urbanRegionalMats[3] // Anatolia / Silk Road / Eurasia: warm mineral plaster
+              : this.urbanRegionalMats[0] // Europe: historic sandstone/limestone
 
       const mid = Math.ceil(job.villageSpecs.length / 2)
       const startI = job.stage === 3 ? 0 : mid
@@ -1952,6 +2150,9 @@ export class StationManager {
       this.sapporoBoardMat,
       this.clockMat,
       this.arcticPanelMat,
+      this.brickFacadeMat,
+      this.cnCanopyWhiteMat,
+      this.parisSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats

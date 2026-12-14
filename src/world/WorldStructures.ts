@@ -9,6 +9,7 @@ import {
   positionViewDirection,
   positionWorld,
   pow,
+  sin,
   smoothstep,
   texture,
   uniform,
@@ -48,6 +49,9 @@ export interface StructureSharedMaterials {
   timberMat: THREE.MeshStandardNodeMaterial
   snowCapMat: THREE.MeshStandardNodeMaterial
   tunnelRockMat: THREE.MeshStandardNodeMaterial
+  subseaConcreteMat: THREE.MeshStandardNodeMaterial
+  subseaLedStripMat: THREE.MeshStandardNodeMaterial
+  subseaExitGreenMat: THREE.MeshStandardNodeMaterial
   warmLampMat: THREE.MeshStandardNodeMaterial
   redPaintMat: THREE.MeshStandardNodeMaterial
   whitePaintMat: THREE.MeshStandardNodeMaterial
@@ -233,6 +237,62 @@ export function createStructureMaterials(
     side: THREE.DoubleSide
   })
 
+  // Modern pressurized precast concrete TBM subsea tunnel lining with recessed ring joints,
+  // subtle damp specular sheen, and indirect cool-white walkway/crown LED bounce so rings read crisply inside the bore!
+  const subseaConcreteMat = new THREE.MeshStandardNodeMaterial({
+    color: '#8e98a2',
+    normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: concreteSet.roughness,
+    roughness: 0.66,
+    metalness: 0.06,
+    side: THREE.DoubleSide
+  })
+  const subseaUv = uv()
+  const ringJointWave = abs(sin(subseaUv.x.mul(Math.PI * 1.15)))
+  const ringJointGroove = smoothstep(float(0.92), float(0.992), float(1.0).sub(ringJointWave))
+  const segJointWave = abs(sin(subseaUv.y.mul(Math.PI * 4.0)))
+  const segJointGroove = smoothstep(float(0.94), float(0.995), float(1.0).sub(segJointWave)).mul(0.62)
+  const jointMask = ringJointGroove.max(segJointGroove)
+  const dampLowerBand = float(1.0).sub(
+    smoothstep(float(0.08), float(0.32), float(1.0).sub(abs(subseaUv.y.sub(0.5)).mul(2.0)))
+  )
+  const subTex = concreteSet.albedo
+    ? texture(concreteSet.albedo, vec2(subseaUv.x.mul(0.35), subseaUv.y.mul(0.65))).rgb.mul(color('#a4aeb8').rgb)
+    : color('#8f99a3').rgb
+  const subJointed = subTex.mul(mix(float(1.0), float(0.42), jointMask))
+  subseaConcreteMat.colorNode = mix(subJointed, subJointed.mul(0.76), dampLowerBand.mul(0.42))
+  // Indirect cool-white tunnel LED bounce strongest near flank safety walkway strips (uv.y ~ 0.14 / 0.86) and crown (uv.y ~ 0.5)
+  const wallLedBounce = smoothstep(float(0.30), float(0.04), abs(subseaUv.y.sub(0.14))).max(
+    smoothstep(float(0.30), float(0.04), abs(subseaUv.y.sub(0.86)))
+  )
+  const crownLedBounce = smoothstep(float(0.24), float(0.0), abs(subseaUv.y.sub(0.5)))
+  const indirectBounce = wallLedBounce.mul(0.34).add(crownLedBounce.mul(0.18)).add(0.11)
+  subseaConcreteMat.emissiveNode = subTex
+    .mul(color('#bed7ee').rgb)
+    .mul(indirectBounce)
+    .mul(mix(float(1.0), float(0.18), jointMask))
+  const subBaseRough = concreteSet.roughness
+    ? texture(concreteSet.roughness, vec2(subseaUv.x.mul(0.35), subseaUv.y.mul(0.65))).r
+    : float(0.66)
+  subseaConcreteMat.roughnessNode = mix(subBaseRough.mul(0.86), float(0.26), dampLowerBand.mul(0.75))
+
+  const subseaLedStripMat = new THREE.MeshStandardNodeMaterial({
+    color: '#f2f7ff',
+    emissive: '#dfeeff',
+    emissiveIntensity: 2.35,
+    roughness: 0.18,
+    metalness: 0.05
+  })
+
+  const subseaExitGreenMat = new THREE.MeshStandardNodeMaterial({
+    color: '#18c97a',
+    emissive: '#18c97a',
+    emissiveIntensity: 2.85,
+    roughness: 0.22,
+    metalness: 0.06
+  })
+
   const redPaintMat = new THREE.MeshStandardNodeMaterial({
     color: '#a82c26',
     roughness: 0.68,
@@ -295,6 +355,9 @@ export function createStructureMaterials(
     timberMat,
     snowCapMat,
     tunnelRockMat,
+    subseaConcreteMat,
+    subseaLedStripMat,
+    subseaExitGreenMat,
     warmLampMat,
     redPaintMat,
     whitePaintMat,
@@ -585,6 +648,327 @@ export function buildMountainTunnelSegment(
 
   mergeStaticMeshesByMaterial(g)
   sconceGeom.dispose()
+  return g
+}
+
+/**
+ * Modern Pressurized Double-Track Subsea Bored Rail Tunnel (Channel Tunnel / Seikan / Marmaray / Bering Strait):
+ * - Circular/horseshoe segmented precast concrete lining rings with recessed TBM joint ribs & subtle damp sheen
+ * - Continuous recessed cool-white/warm-amber LED safety walkway strips along BOTH flanks
+ * - Periodic emerald-green (`#18c97a`) illuminated emergency cross-passage exit doors/alcoves every ~180 m
+ * - Overhead rigid aluminum catenary conductor beams & periodic subsea kilometer markers
+ * - Monumental reinforced concrete coastal dive portals with flared coastal retaining walls
+ * Merged strictly by material for ~5 draw calls per 60 m chunk and ZERO Z-fighting!
+ */
+export function buildSubseaTunnelSegment(
+  samples: SplineSample[],
+  mats: StructureSharedMaterials
+): THREE.Group {
+  const g = new THREE.Group()
+  g.name = 'SubseaBoredTunnel'
+
+  const up = new THREE.Vector3(0, 1, 0)
+  const tmpFwd = new THREE.Vector3()
+  const tmpLeft = new THREE.Vector3()
+  const basis = new THREE.Matrix4()
+
+  const boreCenterLeftX = -DOUBLE_TRACK_CENTER_LAT_M // -2.10 m (+2.10 m flatRight)
+  const boreRadius = 5.95
+  const boreCenterY = 2.35
+  const ringSegs = 20
+  const archPts: [number, number][] = []
+  // Horseshoe/circular precast bore spanning cleanly down to -0.58m invert beneath double-track ballast
+  archPts.push([boreCenterLeftX - boreRadius, -0.58])
+  for (let k = 0; k <= ringSegs; k++) {
+    const a = Math.PI - (k / ringSegs) * Math.PI
+    archPts.push([
+      boreCenterLeftX + Math.cos(a) * boreRadius,
+      boreCenterY + Math.sin(a) * boreRadius
+    ])
+  }
+  archPts.push([boreCenterLeftX + boreRadius, -0.58])
+
+  const rows = samples.length
+  const cols = archPts.length
+  const positions = new Float32Array(rows * cols * 3)
+  const uvs = new Float32Array(rows * cols * 2)
+  const indices: number[] = []
+  let pIdx = 0
+  let uvIdx = 0
+  for (let r = 0; r < rows; r++) {
+    const smp = samples[r]
+    for (let c = 0; c < cols; c++) {
+      const [lat, dy] = archPts[c]
+      positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
+      positions[pIdx++] = smp.pos.y + dy
+      positions[pIdx++] = smp.pos.z + smp.flatLeft.z * lat
+      uvs[uvIdx++] = smp.s * 0.25
+      uvs[uvIdx++] = c / Math.max(1, cols - 1)
+    }
+  }
+  for (let r = 0; r < rows - 1; r++) {
+    if (samples[r].tunnelFactor < 0.45 || samples[r + 1].tunnelFactor < 0.45) continue
+    for (let c = 0; c < cols - 1; c++) {
+      const i0 = r * cols + c
+      const i1 = i0 + 1
+      const i2 = i0 + cols
+      const i3 = i2 + 1
+      indices.push(i0, i2, i1, i1, i2, i3)
+    }
+  }
+
+  if (indices.length > 0) {
+    const vaultGeom = new THREE.BufferGeometry()
+    vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+    vaultGeom.setIndex(indices)
+    vaultGeom.computeVertexNormals()
+    g.add(new THREE.Mesh(vaultGeom, mats.subseaConcreteMat))
+  }
+
+  // Reusable small segment geometries (ALL disposed cleanly AFTER mergeStaticMeshesByMaterial!)
+  const tempGeoms: THREE.BufferGeometry[] = []
+  const trackGeom = <T extends THREE.BufferGeometry>(geom: T): T => {
+    tempGeoms.push(geom)
+    return geom
+  }
+  const walkGeom = trackGeom(new THREE.BoxGeometry(0.92, 0.96, 3.18))
+  const railBarGeom = trackGeom(new THREE.BoxGeometry(0.06, 0.06, 3.18))
+  const ledStripGeom = trackGeom(new THREE.BoxGeometry(0.12, 0.14, 3.18))
+  const curbLedGeom = trackGeom(new THREE.BoxGeometry(0.08, 0.07, 3.18))
+  const conductorBeamGeom = trackGeom(new THREE.BoxGeometry(0.16, 0.14, 3.18))
+  const bracketGeom = trackGeom(new THREE.BoxGeometry(0.14, 2.25, 0.18))
+  const ringRibSegGeom = trackGeom(new THREE.BoxGeometry(1.18, 0.14, 0.28))
+  const markerPlaqueGeom = trackGeom(new THREE.BoxGeometry(0.08, 0.44, 0.72))
+
+  // Continuous raised safety walkways, recessed LED safety strips, overhead rigid aluminum conductor beams & precast ring ribs
+  // Consolidated onto strictly 3 bore materials (`subseaConcreteMat`, `steelBridgeMat`, `subseaLedStripMat`) + optional emerald exit alcoves!
+  for (let i = 0; i < rows - 1; i++) {
+    const a = samples[i]
+    const b = samples[i + 1]
+    if (a.tunnelFactor < 0.46 || b.tunnelFactor < 0.46) continue
+    const mid = a.pos.clone().add(b.pos).multiplyScalar(0.5)
+    tmpFwd.subVectors(b.pos, a.pos).setY(0).normalize()
+    tmpLeft.crossVectors(up, tmpFwd).normalize()
+    basis.makeBasis(tmpLeft, up, tmpFwd)
+
+    const seg = new THREE.Group()
+    seg.position.copy(mid)
+    seg.quaternion.setFromRotationMatrix(basis)
+
+    // Raised concrete emergency walkways + handrails + continuous recessed cool-white LED safety strips on BOTH sides
+    for (const side of [-1, 1]) {
+      const wallX = boreCenterLeftX + side * (boreRadius - 0.56)
+      const curbX = boreCenterLeftX + side * (boreRadius - 0.98)
+
+      const walk = new THREE.Mesh(walkGeom, mats.subseaConcreteMat)
+      walk.position.set(wallX, 0.36, 0)
+      walk.receiveShadow = true
+      seg.add(walk)
+
+      const handrail = new THREE.Mesh(railBarGeom, mats.steelBridgeMat)
+      handrail.position.set(boreCenterLeftX + side * (boreRadius - 0.34), 1.48, 0)
+      seg.add(handrail)
+
+      // Continuous recessed cool-white upper safety walkway LED strip (crisp modern subsea lighting!)
+      const led = new THREE.Mesh(ledStripGeom, mats.subseaLedStripMat)
+      led.position.set(boreCenterLeftX + side * (boreRadius - 0.26), 1.96, 0)
+      seg.add(led)
+
+      // Continuous lower walkway curb LED guide strip (merged into subseaLedStripMat for 0 extra draw calls!)
+      const curbLed = new THREE.Mesh(curbLedGeom, mats.subseaLedStripMat)
+      curbLed.position.set(curbX, 0.86, 0)
+      seg.add(curbLed)
+    }
+
+    // Twin overhead rigid aluminum catenary conductor beams (Track 1 at x = 0, Track 2 at x = -4.20)
+    for (const tx of [0, -DOUBLE_TRACK_CENTER_LAT_M * 2]) {
+      const beam = new THREE.Mesh(conductorBeamGeom, mats.steelBridgeMat)
+      beam.position.set(tx, 5.64, 0)
+      seg.add(beam)
+    }
+
+    // Ceiling insulator drop brackets & subtle crown LED strip every 4 steps (~12 m)
+    if (i % 4 === 0) {
+      for (const tx of [0, -DOUBLE_TRACK_CENTER_LAT_M * 2]) {
+        const br = new THREE.Mesh(bracketGeom, mats.steelBridgeMat)
+        br.position.set(tx, 6.72, 0)
+        seg.add(br)
+      }
+      const crownLed = new THREE.Mesh(ledStripGeom, mats.subseaLedStripMat)
+      crownLed.position.set(boreCenterLeftX, boreCenterY + boreRadius - 0.16, 0)
+      crownLed.scale.set(2.2, 0.8, 0.72)
+      seg.add(crownLed)
+    }
+
+    // Physical segmented precast concrete ring ribs every 2 steps (~6 m) — merged directly into subseaConcreteMat!
+    if (i % 2 === 0) {
+      const ribSegs = 12
+      for (let k = 0; k < ribSegs; k++) {
+        const ang = Math.PI - ((k + 0.5) / ribSegs) * Math.PI
+        const rx = boreCenterLeftX + Math.cos(ang) * (boreRadius - 0.20)
+        const ry = boreCenterY + Math.sin(ang) * (boreRadius - 0.20)
+        const rib = new THREE.Mesh(ringRibSegGeom, mats.subseaConcreteMat)
+        rib.position.set(rx, ry, 0)
+        rib.rotation.z = ang - Math.PI * 0.5
+        seg.add(rib)
+      }
+    }
+
+    g.add(seg)
+  }
+
+  // Periodic backlit subsea kilometer marker plaques (every 60 m chunk) & emerald-green emergency cross-passage exit alcoves (every ~180 m)!
+  const midIdx = Math.floor(rows / 2)
+  const midSmp = samples[midIdx]
+  if (midSmp && midSmp.tunnelFactor >= 0.62) {
+    tmpFwd.set(midSmp.tangent.x, 0, midSmp.tangent.z).normalize()
+    tmpLeft.crossVectors(up, tmpFwd).normalize()
+    basis.makeBasis(tmpLeft, up, tmpFwd)
+
+    // Backlit kilometer marker plaque on both walls (merged into subseaLedStripMat -> 0 extra draws!)
+    for (const side of [-1, 1]) {
+      const mk = new THREE.Mesh(markerPlaqueGeom, mats.subseaLedStripMat)
+      const latX = boreCenterLeftX + side * (boreRadius - 0.24)
+      mk.position.set(
+        midSmp.pos.x + midSmp.flatLeft.x * latX,
+        midSmp.pos.y + 2.48,
+        midSmp.pos.z + midSmp.flatLeft.z * latX
+      )
+      mk.quaternion.setFromRotationMatrix(basis)
+      g.add(mk)
+    }
+
+    // Emerald-green illuminated emergency cross-passage exit alcove every ~180 m (3 chunks)!
+    const chunkIdx = Math.floor(midSmp.s / 60)
+    if (Math.abs(chunkIdx) % 3 === 0) {
+      const alcoveFrameGeom = trackGeom(new THREE.BoxGeometry(0.52, 2.75, 2.65))
+      const pressureDoorGeom = trackGeom(new THREE.BoxGeometry(0.18, 2.28, 1.56))
+      const exitSignGeom = trackGeom(new THREE.BoxGeometry(0.16, 0.42, 1.98))
+      const exitPillarGeom = trackGeom(new THREE.BoxGeometry(0.14, 2.42, 0.16))
+      const exitSillGeom = trackGeom(new THREE.BoxGeometry(0.28, 0.10, 2.10))
+
+      for (const side of [-1, 1]) {
+        const alc = new THREE.Group()
+        const wallX = boreCenterLeftX + side * (boreRadius - 0.42)
+        alc.position.set(
+          midSmp.pos.x + midSmp.flatLeft.x * wallX,
+          midSmp.pos.y + 0.84,
+          midSmp.pos.z + midSmp.flatLeft.z * wallX
+        )
+        alc.quaternion.setFromRotationMatrix(basis)
+
+        const frame = new THREE.Mesh(alcoveFrameGeom, mats.subseaConcreteMat)
+        frame.position.set(0, 1.38, 0)
+        const door = new THREE.Mesh(pressureDoorGeom, mats.steelBridgeMat)
+        door.position.set(-side * 0.18, 1.18, 0)
+        const exitSign = new THREE.Mesh(exitSignGeom, mats.subseaExitGreenMat)
+        exitSign.position.set(-side * 0.28, 2.54, 0)
+        const barA = new THREE.Mesh(exitPillarGeom, mats.subseaExitGreenMat)
+        barA.position.set(-side * 0.28, 1.24, -0.94)
+        const barB = new THREE.Mesh(exitPillarGeom, mats.subseaExitGreenMat)
+        barB.position.set(-side * 0.28, 1.24, 0.94)
+        const sill = new THREE.Mesh(exitSillGeom, mats.subseaExitGreenMat)
+        sill.position.set(-side * 0.34, 0.08, 0)
+
+        alc.add(frame, door, exitSign, barA, barB, sill)
+        g.add(alc)
+      }
+    }
+  }
+
+  // Monumental Reinforced Concrete Coastal Dive Portals with Flared Retaining Walls & Green Portal Beacons
+  for (let i = 0; i < rows - 1; i++) {
+    const smpA = samples[i]
+    const smpB = samples[i + 1]
+    const entering = smpA.tunnelFactor < 0.45 && smpB.tunnelFactor >= 0.45
+    const exiting = smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45
+    if (!entering && !exiting) continue
+
+    const portalSmp = entering ? smpB : smpA
+    tmpFwd.set(portalSmp.tangent.x, 0, portalSmp.tangent.z).normalize()
+    // Orient portal local +Z outward toward the open coastal approach!
+    if (entering) tmpFwd.negate()
+    tmpLeft.crossVectors(up, tmpFwd).normalize()
+    basis.makeBasis(tmpLeft, up, tmpFwd)
+    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
+
+    const portalGroup = new THREE.Group()
+    portalGroup.position.copy(portalCenter)
+    portalGroup.quaternion.setFromRotationMatrix(basis)
+
+    // True arched reinforced-concrete coastal portal headwall (zero bore occlusion!)
+    const hwHalfW = 9.4
+    const hwTopY = 9.65
+    const hwBotY = -2.2
+    const archR = 5.88
+    const headShape = new THREE.Shape()
+    headShape.moveTo(-hwHalfW, hwBotY)
+    headShape.lineTo(-archR, hwBotY)
+    headShape.lineTo(-archR, boreCenterY)
+    headShape.absarc(0, boreCenterY, archR, Math.PI, 0, true)
+    headShape.lineTo(archR, hwBotY)
+    headShape.lineTo(hwHalfW, hwBotY)
+    headShape.lineTo(hwHalfW, hwTopY)
+    headShape.lineTo(-hwHalfW, hwTopY)
+    headShape.closePath()
+
+    const headwallGeom = trackGeom(
+      new THREE.ExtrudeGeometry(headShape, {
+        depth: 2.6,
+        bevelEnabled: false,
+        curveSegments: 20
+      })
+    )
+    headwallGeom.translate(0, 0, -1.3)
+    const headwall = new THREE.Mesh(headwallGeom, mats.concreteMat)
+    headwall.castShadow = false
+    headwall.receiveShadow = true
+    portalGroup.add(headwall)
+
+    // Top concrete safety parapet cornice + brushed-steel balustrade
+    const capGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.8, 0.58, 3.1))
+    const cap = new THREE.Mesh(capGeom, mats.concreteMat)
+    cap.position.set(0, hwTopY + 0.28, 0)
+    const railTopGeom = trackGeom(new THREE.BoxGeometry(hwHalfW * 2 + 0.4, 0.12, 0.12))
+    const railTop = new THREE.Mesh(railTopGeom, mats.steelBridgeMat)
+    railTop.position.set(0, hwTopY + 1.35, 1.32)
+    portalGroup.add(cap, railTop)
+
+    // Emerald-green subsea portal entry beacons & brushed-steel ventilation grille crown
+    const ventGeom = trackGeom(new THREE.BoxGeometry(4.4, 0.68, 0.24))
+    const vent = new THREE.Mesh(ventGeom, mats.steelBridgeMat)
+    vent.position.set(0, 8.85, 1.36)
+    portalGroup.add(vent)
+
+    const beaconGeom = trackGeom(new THREE.BoxGeometry(0.42, 0.42, 0.18))
+    for (const bx of [-3.2, 3.2]) {
+      const bcn = new THREE.Mesh(beaconGeom, mats.subseaExitGreenMat)
+      bcn.position.set(bx, 8.85, 1.38)
+      portalGroup.add(bcn)
+    }
+
+    // Flared reinforced concrete coastal retaining wing walls extending 26 m into the coastal dive cutting!
+    const wingNearGeom = trackGeom(new THREE.BoxGeometry(1.4, 8.6, 13.5))
+    const wingFarGeom = trackGeom(new THREE.BoxGeometry(1.25, 5.4, 14.0))
+    const wingLedGeom = trackGeom(new THREE.BoxGeometry(0.12, 0.14, 24.0))
+    for (const side of [-1, 1]) {
+      const wingNear = new THREE.Mesh(wingNearGeom, mats.concreteMat)
+      wingNear.position.set(side * (archR + 1.35), 2.8, 7.6)
+      wingNear.rotation.y = side * 0.10
+      const wingFar = new THREE.Mesh(wingFarGeom, mats.concreteMat)
+      wingFar.position.set(side * (archR + 2.85), 1.2, 20.6)
+      wingFar.rotation.y = side * 0.14
+      const wingLed = new THREE.Mesh(wingLedGeom, mats.subseaLedStripMat)
+      wingLed.position.set(side * (archR + 0.55), 1.85, 12.6)
+      portalGroup.add(wingNear, wingFar, wingLed)
+    }
+
+    g.add(portalGroup)
+  }
+
+  mergeStaticMeshesByMaterial(g)
+  for (const geom of tempGeoms) geom.dispose()
   return g
 }
 
@@ -1366,11 +1750,11 @@ export function buildSettlementApproachCluster(
       if (assets && assets.hasModel(key)) {
         const blk = assets.cloneModel(key, { cloneMaterials: false })
         const regMat =
-          style === 'metropolitan-artdeco'
+          style === 'na-brick-hub'
             ? mats.urbanRegionalMats[1]
-            : style === 'east-asian-modern'
+            : style === 'cn-hsr-canopy' || style === 'jp-concourse'
               ? mats.urbanRegionalMats[2]
-              : style === 'european-grand'
+              : style === 'swiss-gleishalle' || style === 'paris-vault' || style === 'victorian-iron'
                 ? mats.urbanRegionalMats[0]
                 : mats.urbanRegionalMats[3]
         bindWorldGlbMaterials(blk, mats, { wallMat: regMat, hideSnow, castShadow: false })

@@ -13,7 +13,8 @@ import {
   ISLAND_PLATFORM_TRACK2_LAT_M,
   getStationPlatformSide,
   getStationPlatformSideAtS,
-  type LandformWeights
+  type LandformWeights,
+  type TunnelStyle
 } from './GlobalRailNetwork'
 import { sampleLandformWeights } from './TerrainPatchField'
 
@@ -89,6 +90,7 @@ export interface SplineSample {
   bridgeVariant: BridgeVariant
   isMegaBridge: boolean
   tunnelFactor: number
+  tunnelStyle: TunnelStyle | null
   snowShedFactor: number
   stationFactor: number
   biomeId: BiomeId
@@ -213,6 +215,17 @@ export function computeTunnelFactor(s: number): number {
   return enter * exit
 }
 
+/**
+ * Return the tunnel architecture style (`'mountain' | 'subsea'`) for the segment containing `s`,
+ * or `null` if the leg has no tunnel.
+ */
+export function computeTunnelStyle(s: number): TunnelStyle | null {
+  if (s < 0) return null
+  const segIdx = Math.floor(s / STATION_SPACING_M)
+  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
+  return st.tunnelRangeInLeg ? (st.tunnelStyle ?? 'mountain') : null
+}
+
 function computeTunnelInnerMassif(s: number): number {
   if (s < 0) return 0
   const segIdx = Math.floor(s / STATION_SPACING_M)
@@ -233,7 +246,8 @@ function computeTunnelSoftGate(s: number): number {
   const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
   if (!st.tunnelRangeInLeg) return 0
   const [tStart, tEnd] = st.tunnelRangeInLeg
-  return smootherstep(tStart - 700, tStart + 40, localS) * (1.0 - smootherstep(tEnd - 40, tEnd + 700, localS))
+  const rampM = st.tunnelStyle === 'subsea' ? 760 : 700
+  return smootherstep(tStart - rampM, tStart + 40, localS) * (1.0 - smootherstep(tEnd - 40, tEnd + rampM, localS))
 }
 
 /**
@@ -311,7 +325,12 @@ export function evaluateElevation(s: number): number {
   const segIdx = Math.floor(safeS / STATION_SPACING_M)
   const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
   const viaductLift = viaductElevRamp * (st.isMegaBridgeLeg ? 4.4 : biome.fjordWeight > 0.45 ? 3.2 : 2.4)
-  return baseElev + undulation + viaductLift
+  // Smooth C2 coastal dive approach into pressurized subsea bored tunnels (grade strictly <= 1.5%, floor >= +5.2m above sea plane!)
+  const subseaDive =
+    st.tunnelStyle === 'subsea'
+      ? tunnelSoft * Math.min(5.4, Math.max(0, baseElev - 5.2))
+      : 0
+  return baseElev + undulation + viaductLift - subseaDive
 }
 
 export class WorldSpline {
@@ -476,6 +495,7 @@ export class WorldSpline {
     const bridgeVariant = computeBridgeVariant(s)
     const isMegaBridge = computeIsMegaBridge(s)
     const tunnelFactor = computeTunnelFactor(s)
+    const tunnelStyle = tunnelFactor > 0.001 ? computeTunnelStyle(s) : null
     const snowShedFactor = computeSnowShedFactor(s)
     const stationFactor = computeStationFactor(s)
     const landformWeights = sampleLandformWeights(s, 0)
@@ -498,6 +518,7 @@ export class WorldSpline {
       bridgeVariant,
       isMegaBridge,
       tunnelFactor,
+      tunnelStyle,
       snowShedFactor,
       stationFactor,
       biomeId: biome.primary.id,
@@ -620,13 +641,16 @@ export function sampleCorridorTerrainHeight(
     (1.0 - smoothstep(4.8, 14.5, latFromDoubleTrack)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
   const trackCrownY = trackElev - 0.22
 
-  // Mountain massif hood rising cleanly above double-track `tunnel-portal.glb` cornice (+8.2m) and climbing to +38m deeper inside!
+  // Mountain / coastal headland massif hood rising cleanly above tunnel portal cornice (+8.2m mountain, +9.1m subsea)
   if (tunnelFactor > 0.001) {
     const innerMassif = computeTunnelInnerMassif(s)
+    const isSubsea = computeTunnelStyle(s) === 'subsea'
     const flankWeight = smoothstep(5.8, 13.5, Math.abs(lateralM - DOUBLE_TRACK_SPACING_M * 0.5))
     const hoodLip = Math.max(tunnelBoreRoofClose, tunnelFactor * flankWeight)
+    const baseHoodClearance = isSubsea ? 9.15 : 8.15
+    const massifExtra = isSubsea ? 18 + ridge * 16 : 28 + ridge * 24
     const massifHeight =
-      8.15 * hoodLip + (28 + ridge * 24) * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
+      baseHoodClearance * hoodLip + massifExtra * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
     naturalY = Math.max(naturalY, trackElev + massifHeight)
   }
 

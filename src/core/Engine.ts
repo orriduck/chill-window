@@ -36,7 +36,7 @@ import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
 import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
-import { StationManager } from '../stations/StationBuilder'
+import type { StationManager } from '../stations/StationBuilder'
 import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
 import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
 import type {
@@ -338,6 +338,7 @@ export class Engine {
     weather: 'clear',
     cameraMode: 'window',
     tunnelFactor: 0,
+    tunnelStyle: null,
     stoveLit: true,
     stationPhase: 'dwelling',
     speedKmh: 0,
@@ -418,6 +419,7 @@ export class Engine {
     const store = useTrainStore.getState()
     const soundscapeModulePromise = import('../audio/Soundscape')
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
+    const stationBuilderModulePromise = import('../stations/StationBuilder')
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -478,7 +480,7 @@ export class Engine {
 
     store.setLoadingProgress(
       72,
-      'Building 864 km alpine corridor & forests…',
+      'Building 1,656 km global rail corridor & forests…',
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
@@ -501,7 +503,9 @@ export class Engine {
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
 
-    this.stationManager = new StationManager(this.spline, this.assets)
+    const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
+    if (this.disposed) return
+    this.stationManager = new StationManagerCtor(this.spline, this.assets)
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.scene.add(this.stationManager.group)
 
@@ -1806,6 +1810,7 @@ export class Engine {
     audioMotion.weather = this.lastClimate.dominantWeather
     audioMotion.cameraMode = store.cameraMode
     audioMotion.tunnelFactor = focusSmp.tunnelFactor
+    audioMotion.tunnelStyle = focusSmp.tunnelStyle
     audioMotion.stoveLit = store.stoveLit
     audioMotion.stationPhase = snap.phase
     audioMotion.speedKmh = snap.speedKmh

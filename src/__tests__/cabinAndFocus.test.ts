@@ -156,14 +156,14 @@ describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas
     s.dispose()
   })
 
-  it('places all 12 Global Rail Atlas stations cleanly around the closed 36 km planetary loop', () => {
-    expect(GLOBAL_STATIONS).toHaveLength(12)
+  it('places all 23 Global Rail Atlas stations cleanly around the closed 1,656 km planetary loop', () => {
+    expect(GLOBAL_STATIONS).toHaveLength(23)
     const start = computeAtlasPoint(0)
     const end = computeAtlasPoint(GLOBAL_LOOP_LENGTH_M)
     expect(start.x).toBeCloseTo(end.x, 4)
     expect(start.y).toBeCloseTo(end.y, 4)
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 23; i++) {
       const p = computeAtlasPoint(i * GLOBAL_STATION_SPACING_M)
       expect(p.x).toBeGreaterThan(20)
       expect(p.x).toBeLessThan(320)

@@ -52,7 +52,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
       <div className="loading-frame-bar loading-frame-top" aria-hidden="true">
         <span>SBB · CFF · FFS // EC 01</span>
-        <span>864.0 KM GLOBAL CIRCUIT</span>
+        <span>1,656.0 KM · 23-STATION GLOBAL CIRCUIT</span>
       </div>
 
       <div className="loading-centerpiece">
@@ -129,7 +129,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
         </div>
         <h1 className="loading-title">Chill Window</h1>
         <div className="loading-boarding-line">
-          01 · ZURICH ALPENBAHNHOF · PLATFORM DWELL
+          01 · ZÜRICH HB · PLATFORM DWELL
         </div>
 
         {/* Slender Hairline Horizon Track with SBB Signal-Red Pulse */}

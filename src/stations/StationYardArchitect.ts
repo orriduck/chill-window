@@ -243,6 +243,9 @@ export interface YardArchitectMaterials {
   clockMat: THREE.MeshStandardNodeMaterial
   swissRedMat: THREE.MeshStandardNodeMaterial
   urbanRegionalMat: THREE.MeshStandardNodeMaterial
+  brickFacadeMat: THREE.MeshStandardNodeMaterial
+  cnCanopyWhiteMat: THREE.MeshStandardNodeMaterial
+  parisSteelMat: THREE.MeshStandardNodeMaterial
 }
 
 /**
@@ -275,13 +278,14 @@ export function buildStationYardTracksAndGantries(
   // 2. Twin brushed-steel rails & sleepers along every extra track (Tracks 3..6)
   //    Inner tracks (3..4) extend further into the yard approach throat (`~530m`), outer tracks (5..6) taper earlier!
   const railGeomLong = new THREE.BoxGeometry(0.09, 0.16, yardLen - 28)
-  const railGeomShort = new THREE.BoxGeometry(0.09, 0.16, yardLen - 110)
+  const railGeomShort =
+    layout.extraTrackLocalXs.length > 2 ? new THREE.BoxGeometry(0.09, 0.16, yardLen - 110) : null
   const sleeperGeom = new THREE.BoxGeometry(2.38, 0.11, 0.26)
   const wireGeom = new THREE.BoxGeometry(0.035, 0.035, yardLen - 40)
 
   for (let ti = 0; ti < layout.extraTrackLocalXs.length; ti++) {
     const tx = layout.extraTrackLocalXs[ti]
-    const isOuterSiding = ti >= 2
+    const isOuterSiding = ti >= 2 && railGeomShort !== null
     const rGeom = isOuterSiding ? railGeomShort : railGeomLong
     const trackLen = isOuterSiding ? yardLen - 110 : yardLen - 28
     const zStart = yardMidZ - trackLen * 0.5
@@ -373,8 +377,10 @@ export function buildExtraPlatforms(
   desc: StationDescriptor
 ): void {
   const isModernConcrete =
-    desc.stationStyle === 'east-asian-modern' || desc.stationStyle === 'metropolitan-artdeco'
-  const isEdinburgh = desc.stationId === 'edinburgh-waverley'
+    desc.stationStyle === 'cn-hsr-canopy' ||
+    desc.stationStyle === 'jp-concourse' ||
+    desc.stationStyle === 'na-brick-hub'
+  const isEdinburgh = desc.stationStyle === 'victorian-iron' || desc.stationId === 'edinburgh-waverley'
   const bodyMat = isModernConcrete ? mats.concreteArchMat : mats.stoneMat
   const deckMat = isModernConcrete ? mats.concreteArchMat : mats.timberDeckMat
   const edgeMat = isEdinburgh ? mats.limestoneMat : mats.safetyYellowMat
@@ -469,8 +475,91 @@ export function buildGrandTrainShed(
   const spanW = maxX - minX
   const midX = (minX + maxX) * 0.5
 
-  if (desc.stationStyle === 'east-asian-modern') {
-    // SAPPORO STATION (`04-sapporo-station-platforms.jpg`) & LANZHOU:
+  if (desc.stationStyle === 'cn-hsr-canopy') {
+    // CHINA RAILWAY HSR HUB (`07-shanghai-hongqiao.jpg`: Shanghai Hongqiao, Beijing South, Lanzhou West, Harbin West):
+    // Wide, bright white/silver modern arched steel-truss & skylight-strip HSR canopy, sleek high-ceiling
+    // ribbed acoustic soffits, bright recessed LED light strips & slender paired silver columns!
+    const fullMinX = Math.min(minX, layout.yardMinX + 1.0)
+    const fullMaxX = Math.max(maxX, layout.yardMaxX - 0.2)
+    const fullW = fullMaxX - fullMinX
+    const fullMidX = (fullMinX + fullMaxX) * 0.5
+    const eaveY = 7.4
+    const archRise = 3.8
+    const halfSpan = fullW * 0.5
+    const segs = 10
+
+    // Soaring bright silver-white shallow-arched steel space-frame trusses every 14 m
+    for (let gz = zMin; gz <= zMax; gz += 14) {
+      for (let s = 0; s < segs; s++) {
+        const a0 = Math.PI - (s / segs) * Math.PI
+        const a1 = Math.PI - ((s + 1) / segs) * Math.PI
+        const x0 = fullMidX + Math.cos(a0) * halfSpan
+        const y0 = eaveY + Math.sin(a0) * archRise
+        const x1 = fullMidX + Math.cos(a1) * halfSpan
+        const y1 = eaveY + Math.sin(a1) * archRise
+        const segLen = Math.hypot(x1 - x0, y1 - y0)
+        const angle = Math.atan2(y1 - y0, x1 - x0)
+
+        const topChord = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.14, 0.26, 0.34), mats.cnCanopyWhiteMat)
+        topChord.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.32, gz)
+        topChord.rotation.z = angle
+        const botChord = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.12, 0.22, 0.26), mats.brushedSteelMat)
+        botChord.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.36, gz)
+        botChord.rotation.z = angle
+        staticRoot.add(topChord, botChord)
+      }
+
+      // Slender architectural silver-white V-columns along Platform 1 & extra platforms (offset cleanly off camera lane!)
+      const p1ColX = layout.platformSide * (1.68 + 3.45)
+      const colXs = [p1ColX, ...layout.extraPlatforms.map((p) => p.centerX)]
+      for (const cx of colXs) {
+        const normX = Math.max(-0.96, Math.min(0.96, (cx - fullMidX) / Math.max(1, halfSpan)))
+        const roofY = eaveY + Math.sqrt(Math.max(0, 1 - normX * normX)) * archRise - 0.32
+        const colH = roofY - YARD_PLATFORM_TOP_Y
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, colH, 10), mats.cnCanopyWhiteMat)
+        col.position.set(cx, YARD_PLATFORM_TOP_Y + colH * 0.5, gz)
+        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.65, 0.76), mats.concreteArchMat)
+        basePlinth.position.set(cx, YARD_PLATFORM_TOP_Y + 0.32, gz)
+        staticRoot.add(col, basePlinth)
+      }
+    }
+
+    // Bright alternating white aluminum cladding & wide daylight skylight strips along the arched roof
+    for (let s = 0; s < segs; s++) {
+      const a0 = Math.PI - (s / segs) * Math.PI
+      const a1 = Math.PI - ((s + 1) / segs) * Math.PI
+      const x0 = fullMidX + Math.cos(a0) * halfSpan
+      const y0 = eaveY + Math.sin(a0) * archRise
+      const x1 = fullMidX + Math.cos(a1) * halfSpan
+      const y1 = eaveY + Math.sin(a1) * archRise
+      const segLen = Math.hypot(x1 - x0, y1 - y0)
+      const angle = Math.atan2(y1 - y0, x1 - x0)
+
+      const isSkylight = s === 2 || s === 4 || s === 5 || s === 7
+      const roofPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(segLen + 0.10, 0.10, shedLen),
+        isSkylight ? mats.glassCanopyMat : mats.cnCanopyWhiteMat
+      )
+      roofPanel.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.48, shedMidZ)
+      roofPanel.rotation.z = angle
+      staticRoot.add(roofPanel)
+    }
+
+    // Bright continuous longitudinal HSR LED light ribbons suspended over every platform
+    const p1LightX = layout.platformSide * (1.68 + 2.70)
+    const platXs = [p1LightX, ...layout.extraPlatforms.map((p) => p.centerX)]
+    for (const px of platXs) {
+      const lightRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, shedLen - 10), mats.lampBulbMat)
+      lightRibbon.position.set(px, eaveY - 0.15, shedMidZ)
+      const fasciaBeam = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, shedLen - 8), mats.cnCanopyWhiteMat)
+      fasciaBeam.position.set(px, eaveY + 0.02, shedMidZ)
+      staticRoot.add(lightRibbon, fasciaBeam)
+    }
+    return
+  }
+
+  if (desc.stationStyle === 'jp-concourse') {
+    // SAPPORO STATION (`04-sapporo-station-platforms.jpg`):
     // Elevated square light-grey concrete column grid, dark ribbed concourse roof deck,
     // crisp linear fluorescent ceiling light strips & yellow column safety bands!
     const deckY = 6.25
@@ -523,15 +612,90 @@ export function buildGrandTrainShed(
     return
   }
 
-  if (desc.stationId === 'edinburgh-waverley') {
+  if (desc.stationStyle === 'na-brick-hub') {
+    // NORTH AMERICAN BRICK & STEEL-CANOPY HUB (`09-seattle-king-street.jpg` & `10-boston-south-station.jpg`):
+    // Warm brick/masonry concourse facade header wall + optional King Street/South Station brick clocktower,
+    // bold brick-red/burgundy steel H-columns supporting corrugated dark-steel platform canopies & linear fluorescent troughs!
+    const canopyY = 5.35
+    const p1CenterX = layout.platformSide * (1.68 + 2.7)
+    const platXs = [p1CenterX, ...layout.extraPlatforms.map((p) => p.centerX)]
+
+    for (const px of platXs) {
+      const isP1 = px === p1CenterX
+      const colX = isP1 ? px + layout.platformSide * 0.52 : px
+      // Corrugated steel/concrete platform umbrella canopy roof over each platform
+      const canopyRoof = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.26, shedLen), mats.brushedSteelMat)
+      canopyRoof.position.set(px, canopyY + 0.16, shedMidZ)
+      const fasciaTrim = new THREE.Mesh(new THREE.BoxGeometry(5.65, 0.32, shedLen), mats.ironMat)
+      fasciaTrim.position.set(px, canopyY + 0.34, shedMidZ)
+      const lightTrough = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, shedLen - 10), mats.lampBulbMat)
+      lightTrough.position.set(px - (isP1 ? layout.platformSide * 0.55 : 0), canopyY - 0.02, shedMidZ)
+      staticRoot.add(canopyRoof, fasciaTrim, lightTrough)
+
+      // Signature burgundy/brick-red steel H-columns with flared haunch brackets (`10-boston-south-station.jpg`!)
+      for (let cz = zMin + 6; cz <= zMax - 6; cz += 12) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.36, canopyY - YARD_PLATFORM_TOP_Y, 0.36), mats.brickFacadeMat)
+        col.position.set(colX, YARD_PLATFORM_TOP_Y + (canopyY - YARD_PLATFORM_TOP_Y) * 0.5, cz)
+        const capCollar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), mats.limestoneMat)
+        capCollar.position.set(colX, canopyY - 0.65, cz)
+        const crossArm = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 0.26), mats.brushedSteelMat)
+        crossArm.position.set(px, canopyY - 0.14, cz)
+        staticRoot.add(col, capCollar, crossArm)
+      }
+    }
+
+    // Monumental warm-brick concourse header wall & classic North American brick clocktower (`09-seattle-king-street.jpg`!)
+    const hSign = Math.sign(layout.houseLocalX) || layout.platformSide
+    const headerX = layout.houseLocalX - hSign * 2.2
+    const brickConcourse = new THREE.Mesh(new THREE.BoxGeometry(4.6, 10.2, 68.0), mats.brickFacadeMat)
+    brickConcourse.position.set(headerX, 5.1, -18.0)
+    brickConcourse.receiveShadow = true
+    const stoneCornice = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.72, 68.6), mats.limestoneMat)
+    stoneCornice.position.set(headerX, 10.35, -18.0)
+    staticRoot.add(brickConcourse, stoneCornice)
+
+    // Illuminated arched concourse windows along the brick headhouse facade
+    for (let wz = -44; wz <= 8; wz += 10.4) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(4.82, 3.2, 3.6), mats.villageWindowMat)
+      win.position.set(headerX, 5.2, wz)
+      staticRoot.add(win)
+    }
+
+    // Iconic tall brick clocktower framing the platform skyline (`09-seattle-king-street.jpg`!)
+    const towerX = headerX + hSign * 2.4
+    const towerZ = -6.0
+    const towerShaft = new THREE.Mesh(new THREE.BoxGeometry(5.6, 26.0, 5.6), mats.brickFacadeMat)
+    towerShaft.position.set(towerX, 13.0, towerZ)
+    const towerTrim = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.65, 6.1), mats.limestoneMat)
+    towerTrim.position.set(towerX, 22.8, towerZ)
+    const towerSpire = new THREE.Mesh(new THREE.ConeGeometry(4.3, 8.2, 4), mats.ironMat)
+    towerSpire.rotation.y = Math.PI * 0.25
+    towerSpire.position.set(towerX, 30.0, towerZ)
+    staticRoot.add(towerShaft, towerTrim, towerSpire)
+
+    // Clock dials facing both platform side and track axis
+    const faceOffset = 2.86
+    const faceToTrack = new THREE.Mesh(new THREE.CircleGeometry(1.45, 20), mats.clockMat)
+    faceToTrack.position.set(towerX - hSign * faceOffset, 21.0, towerZ)
+    faceToTrack.rotation.y = hSign > 0 ? -Math.PI * 0.5 : Math.PI * 0.5
+    const faceFront = new THREE.Mesh(new THREE.CircleGeometry(1.45, 20), mats.clockMat)
+    faceFront.position.set(towerX, 21.0, towerZ + faceOffset)
+    staticRoot.add(faceToTrack, faceFront)
+    return
+  }
+
+  if (desc.stationStyle === 'victorian-iron') {
     // EDINBURGH WAVERLEY (`02-edinburgh-waverley-platforms.jpg`):
     // Wide dark Victorian iron-and-glass ridge-and-furrow valley train shed spanning ALL 6 tracks
-    // + towering dark Scottish sandstone valley retaining walls!
+    // + towering dark Scottish sandstone valley retaining walls (side-symmetric for ANY platformSide!)
     const fullMinX = layout.yardMinX + 0.8
     const fullMaxX = layout.yardMaxX - 0.2
     const fullW = fullMaxX - fullMinX
     const fullMidX = (fullMinX + fullMaxX) * 0.5
     const trussY = 8.4
+
+    const p1EdgeX = layout.platformSide > 0 ? fullMaxX - 0.4 : fullMinX + 0.4
+    const colXs = [p1EdgeX, ...layout.extraPlatforms.map((p) => p.centerX), layout.platformSide > 0 ? fullMinX + 0.4 : fullMaxX - 0.4]
 
     // Transverse Victorian iron truss beams every 14 m
     for (let gz = zMin; gz <= zMax; gz += 14) {
@@ -549,7 +713,6 @@ export function buildGrandTrainShed(
       }
 
       // Slender cast-iron support columns on Platform 1 outer edge & Island Platforms 2 & 3
-      const colXs = [fullMaxX - 0.4, -8.58, -21.44, fullMinX + 0.4]
       for (const cx of colXs) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, trussY - YARD_PLATFORM_TOP_Y + 0.9, 8), mats.ironMat)
         col.position.set(cx, (trussY + 0.3) * 0.5, gz)
@@ -575,7 +738,7 @@ export function buildGrandTrainShed(
     }
 
     // Iconic Scottish sandstone valley retaining walls framing BOTH sides of Waverley Valley!
-    for (const wallX of [21.5, -36.5]) {
+    for (const wallX of [layout.yardMaxX + 12.5, layout.yardMinX - 4.2]) {
       const retWall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 13.5, shedLen + 70), mats.stoneMat)
       retWall.position.set(wallX, 5.8, shedMidZ - 10)
       retWall.receiveShadow = true
@@ -586,15 +749,15 @@ export function buildGrandTrainShed(
     return
   }
 
-  // ZÜRICH HB `Gleishalle` (`01-zurich-hb-perronhalle.jpg`), NYC HUDSON CENTRAL, VIENNA, ISTANBUL:
+  // ZÜRICH HB / WIEN / BUDAPEST `swiss-gleishalle`, PARIS GARE DE LYON `paris-vault`, & REGIONAL HUBS (`granite-terminal`):
   // Soaring vaulted steel-and-glass parabolic barrel arch train shed spanning Platforms 1..2 & Tracks 1..4!
-  const isArtDeco = desc.stationStyle === 'metropolitan-artdeco'
-  const springY = 5.6
-  const archRise = isArtDeco ? 6.2 : 7.0
+  const isParis = desc.stationStyle === 'paris-vault'
+  const springY = isParis ? 6.4 : 5.6
+  const archRise = isParis ? 8.4 : 7.0
   const halfSpan = spanW * 0.5
-  const archSegs = 10
-  const ribMat = isArtDeco ? mats.brushedSteelMat : mats.ironMat
-  const pierMat = isArtDeco ? mats.limestoneMat : mats.stoneMat
+  const archSegs = 12
+  const ribMat = isParis ? mats.parisSteelMat : mats.ironMat
+  const pierMat = isParis ? mats.limestoneMat : mats.stoneMat
 
   // Outer stone/limestone flank colonnade piers along the vault springlines (keeping Platform 1 completely open!)
   const ribZs: number[] = []
@@ -609,7 +772,7 @@ export function buildGrandTrainShed(
       staticRoot.add(pier)
     }
 
-    // Segmented parabolic steel arch rib + horizontal tension tie-rod
+    // Segmented parabolic steel arch rib (Paris Gare de Lyon uses deeper double-chord lattice iron arches!)
     for (let s = 0; s < archSegs; s++) {
       const a0 = Math.PI - (s / archSegs) * Math.PI
       const a1 = Math.PI - ((s + 1) / archSegs) * Math.PI
@@ -620,13 +783,20 @@ export function buildGrandTrainShed(
       const segLen = Math.hypot(x1 - x0, y1 - y0)
       const angle = Math.atan2(y1 - y0, x1 - x0)
 
-      const ribSeg = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.14, 0.34, 0.28), ribMat)
+      const ribSeg = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.14, isParis ? 0.42 : 0.34, 0.28), ribMat)
       ribSeg.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, gz)
       ribSeg.rotation.z = angle
       staticRoot.add(ribSeg)
+
+      if (isParis && s >= 1 && s <= archSegs - 2) {
+        const innerChord = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.10, 0.20, 0.22), ribMat)
+        innerChord.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.72, gz)
+        innerChord.rotation.z = angle
+        staticRoot.add(innerChord)
+      }
     }
 
-    // Slender horizontal iron tension tie-rod & vertical king-post every 2nd rib
+    // Slender horizontal iron tension tie-rod
     const tieRod = new THREE.Mesh(new THREE.BoxGeometry(spanW - 0.8, 0.08, 0.08), ribMat)
     tieRod.position.set(midX, springY + 1.25, gz)
     staticRoot.add(tieRod)
@@ -643,10 +813,10 @@ export function buildGrandTrainShed(
     const segLen = Math.hypot(x1 - x0, y1 - y0)
     const angle = Math.atan2(y1 - y0, x1 - x0)
 
-    const isSkylight = s >= 2 && s <= archSegs - 3
+    const isSkylight = isParis ? s >= 2 && s <= archSegs - 3 : s >= 3 && s <= archSegs - 4
     const roofPanel = new THREE.Mesh(
       new THREE.BoxGeometry(segLen + 0.12, 0.09, shedLen),
-      isSkylight ? mats.glassCanopyMat : mats.roofSnowMat
+      isSkylight ? mats.glassCanopyMat : isParis ? mats.parisSteelMat : mats.roofSnowMat
     )
     roofPanel.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 0.18, shedMidZ)
     roofPanel.rotation.z = angle
@@ -658,7 +828,7 @@ export function buildGrandTrainShed(
     staticRoot.add(purlin)
   }
 
-  // Iconic grand arched glazed end-gable fanlight screens at zMax (+28) and zMin (-152) + hanging Swiss clocks!
+  // Iconic grand arched glazed end-gable fanlight screens at zMax (+28) and zMin (-152) + hanging clocks!
   for (const endZ of [zMax, zMin]) {
     const transom = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.34, 0.30), ribMat)
     transom.position.set(midX, springY + 0.1, endZ)
@@ -677,18 +847,21 @@ export function buildGrandTrainShed(
     }
   }
 
-  // Iconic illuminated hanging Swiss station clock right under the Gleishalle front arch (z = +20, clear of track!)
+  // Iconic illuminated hanging station clock right under the front arch (z = +20, clear of track!)
+  // At Paris Gare de Lyon (`08-paris-gare-de-lyon.jpg`), mount an ornate larger hall clock + warm amber Hall 1 accent!
   const clockX = layout.platformSide * 4.35
-  const clockPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6), mats.ironMat)
-  clockPole.position.set(clockX, 7.6, 20.0)
-  const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.24, 18), mats.ironMat)
+  const clockR = isParis ? 0.88 : 0.68
+  const clockY = isParis ? 6.45 : 6.0
+  const clockPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 6), ribMat)
+  clockPole.position.set(clockX, clockY + 1.8, 20.0)
+  const clockCase = new THREE.Mesh(new THREE.CylinderGeometry(clockR, clockR, 0.24, 18), ribMat)
   clockCase.rotation.x = Math.PI * 0.5
-  clockCase.position.set(clockX, 6.0, 20.0)
-  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.60, 18), mats.clockMat)
-  clockFace.position.set(clockX, 6.0, 20.13)
-  const clockFaceBack = new THREE.Mesh(new THREE.CircleGeometry(0.60, 18), mats.clockMat)
+  clockCase.position.set(clockX, clockY, 20.0)
+  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(clockR * 0.88, 18), mats.clockMat)
+  clockFace.position.set(clockX, clockY, 20.13)
+  const clockFaceBack = new THREE.Mesh(new THREE.CircleGeometry(clockR * 0.88, 18), mats.clockMat)
   clockFaceBack.rotation.y = Math.PI
-  clockFaceBack.position.set(clockX, 6.0, 19.87)
+  clockFaceBack.position.set(clockX, clockY, 19.87)
   staticRoot.add(clockPole, clockCase, clockFace, clockFaceBack)
 }
 
@@ -704,8 +877,12 @@ export function buildBergenGraniteTerminal(
   mats: YardArchitectMaterials
 ): void {
   const bldg = new THREE.Group()
-  bldg.position.set(localX, groundY, -8.0)
-  // Face +X toward the 4 parallel tracks & fjord!
+  const facingSign = localX > 0 ? -1 : 1
+  bldg.position.set(localX + (localX > 0 ? 3.2 : 0), groundY, -8.0)
+  // Face toward the parallel tracks (`+X` when on `-X` side, `-X` when on `+X` side)!
+  if (facingSign < 0) {
+    bldg.rotation.y = Math.PI
+  }
 
   // 1. Main rough-dressed dark Norwegian granite body (36 m long along tracks × 11.5 m deep × 8.8 m tall)
   const mainWall = new THREE.Mesh(new THREE.BoxGeometry(11.0, 8.8, 36.0), mats.stoneMat)

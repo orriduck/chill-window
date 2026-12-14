@@ -101,9 +101,11 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
 
     const testSpots = [
       11450, // Swiss Alps stone viaduct
-      5 * GLOBAL_STATION_SPACING_M + 25440, // Bering Strait cable-stayed bridge (>= 60°N Arctic span)
-      2 * GLOBAL_STATION_SPACING_M + 17800, // Scottish Highlands & peat marsh
-      GLOBAL_STATION_SPACING_M, // Zurich Alpenbahnhof station dwell (35 km)
+      12 * GLOBAL_STATION_SPACING_M + 34000, // Uninhabited Kolyma/Chukotka tundra wilderness (Leg 12)
+      13 * GLOBAL_STATION_SPACING_M + 29600, // Bering Strait subsea tunnel coastal portal approach (Leg 13)
+      14 * GLOBAL_STATION_SPACING_M + 32000, // Uninhabited Yukon–BC Coastal Rockies wilderness (Leg 14)
+      2 * GLOBAL_STATION_SPACING_M + 17800, // Danube Floodplains & Pannonian Marshes
+      GLOBAL_STATION_SPACING_M, // Zürich HB station dwell (72 km)
       GLOBAL_STATION_SPACING_M - 1200 // Straight station approach (caught previous floatingTreeCount=6 bug!)
     ]
 

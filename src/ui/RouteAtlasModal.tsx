@@ -2,6 +2,7 @@ import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import {
   GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_STATION_COUNT,
   GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
   formatLatLon,
@@ -119,7 +120,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         <div className="drawer-header">
           <div>
             <div className="nordic-eyebrow">
-              Global Circumnavigation Circuit · 12 Stations · {(GLOBAL_LOOP_LENGTH_M / 1000).toFixed(1)} km · ~25 min/leg
+              Global Circumnavigation Circuit · {GLOBAL_STATION_COUNT} Stations · {(GLOBAL_LOOP_LENGTH_M / 1000).toFixed(1)} km · ~25 min/leg
             </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
@@ -153,7 +154,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Journey Logged</span>
             <span className="atlas-stat-val">
-              {totalJourneyKm.toFixed(1)} km · {visitedStationIds.length}/12 Stamps
+              {totalJourneyKm.toFixed(1)} km · {visitedStationIds.length}/{GLOBAL_STATION_COUNT} Stamps
               {focusCompletedCount > 0 ? ` · ${focusCompletedCount} Focus` : ''}
             </span>
           </div>
@@ -165,7 +166,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             <svg
               viewBox="0 0 440 316"
               className="atlas-svg"
-              aria-label="12-Station Global Railway Loop Schematic"
+              aria-label="23-Station Global Railway Loop Schematic"
             >
               {/* Subtle planetary graticule rings */}
               <circle
@@ -292,7 +293,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           {/* 12-Station Read-Only Global Timetable Directory */}
           <div className="atlas-timetable-col">
             <div className="nordic-eyebrow atlas-timetable-head">
-              12-Station Planetary Timetable
+              {GLOBAL_STATION_COUNT}-Station Planetary Timetable
             </div>
             <div className="atlas-list atlas-station-list atlas-station-scroll">
               {GLOBAL_STATIONS.map((st) => {

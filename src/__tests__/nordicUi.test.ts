@@ -138,7 +138,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     const loadingHtml = renderToStaticMarkup(React.createElement(App))
     expect(loadingHtml).toContain('TRANSCONTINENTAL EXPRESS · 16-CAR SBB GIRUNO')
     expect(loadingHtml).toContain('Chill Window')
-    expect(loadingHtml).toContain('01 · ZURICH ALPENBAHNHOF · PLATFORM DWELL')
+    expect(loadingHtml).toContain('01 · ZÜRICH HB · PLATFORM DWELL')
     expect(loadingHtml).toContain('role="progressbar"')
     expect(loadingHtml).toContain('aria-valuenow="46"')
     expect(loadingHtml).toContain('46%')
@@ -153,11 +153,11 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(readyHtml).toContain('hud-edge-scrim-top')
   })
 
-  it('displays accurate 864.0 km circuit in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
+  it('displays accurate 1656.0 km circuit in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
     const atlasHtml = renderToStaticMarkup(
       React.createElement(RouteAtlasModal, { onClose: () => {} })
     )
-    expect(atlasHtml).toContain('12 Stations · 864.0 km · ~25 min/leg')
+    expect(atlasHtml).toContain('23 Stations · 1656.0 km · ~25 min/leg')
     expect(atlasHtml).not.toContain('420.0 km')
     expect(atlasHtml).toContain('atlas-list')
 
