@@ -1,7 +1,27 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { INITIAL_TRAIN_STATE } from '../store/trainStore'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('zustand', async () => {
+  const actual = await vi.importActual<typeof import('zustand')>('zustand')
+  return {
+    ...actual,
+    create: <T,>(createState: import('zustand').StateCreator<T, [], []>) => {
+      const store = actual.create<T>(createState)
+      const wrapped = ((selector?: (s: T) => unknown) =>
+        selector ? selector(store.getState()) : store.getState()) as typeof store
+      Object.assign(wrapped, store)
+      return wrapped
+    }
+  }
+})
+import {
+  INITIAL_TRAIN_STATE,
+  resolveInitialDebugMode,
+  useTrainStore
+} from '../store/trainStore'
 import { computeTrainSoundMix } from '../audio/Soundscape'
 import {
   CARRIAGE_OPTIONS,
@@ -9,8 +29,18 @@ import {
   formatSolarWeatherReadout,
   formatStationStatus
 } from '../ui/nordicFormat'
+import { App } from '../ui/App'
+import { MenuSheet } from '../ui/NordicDrawers'
+import { RouteAtlasModal } from '../ui/RouteAtlasModal'
 
 const ROOT = resolve(process.cwd())
+
+afterEach(() => {
+  useTrainStore.setState({
+    ...INITIAL_TRAIN_STATE,
+    actions: {}
+  })
+})
 
 describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () => {
   it('contains zero Google Fonts CDN references in index.html or CSS', () => {
@@ -27,11 +57,14 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     }
   })
 
-  it('boots strictly muted with all drawers closed, Focus off, and lean UI component files (<= 800 lines)', () => {
+  it('boots strictly muted with all drawers closed, debugMode off, Focus off, and lean UI component files (<= 800 lines)', () => {
     expect(INITIAL_TRAIN_STATE.audioMuted).toBe(true)
     expect(INITIAL_TRAIN_STATE.activeDrawer).toBe('none')
     expect(INITIAL_TRAIN_STATE.cameraMode).toBe('window')
     expect(INITIAL_TRAIN_STATE.focusJourney.active).toBe(false)
+    expect(INITIAL_TRAIN_STATE.debugMode).toBe(false)
+    expect(INITIAL_TRAIN_STATE.loadingProgress).toBeGreaterThanOrEqual(0)
+    expect(INITIAL_TRAIN_STATE.loadingProgress).toBeLessThanOrEqual(100)
     expect(CARRIAGE_OPTIONS).toEqual([
       { id: 'lounge', label: 'Car 02 · 1st Class' },
       { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
@@ -47,6 +80,90 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       const lines = readFileSync(resolve(ROOT, rel), 'utf8').split('\n').length
       expect(lines).toBeLessThanOrEqual(800)
     }
+  })
+
+  it('gates developer controls strictly behind ?debug=1 and strips redundant diegetic toggles from normal Cabin Drawer', () => {
+    expect(resolveInitialDebugMode('')).toBe(false)
+    expect(resolveInitialDebugMode('?foo=1')).toBe(false)
+    expect(resolveInitialDebugMode('?debug=0')).toBe(false)
+    expect(resolveInitialDebugMode('?debug=true')).toBe(false)
+    expect(resolveInitialDebugMode('?debug=1')).toBe(true)
+    expect(resolveInitialDebugMode('?carriage=sleeper&debug=1')).toBe(true)
+
+    // Normal mode: ready=true, Menu open, debugMode=false
+    useTrainStore.setState({
+      ...INITIAL_TRAIN_STATE,
+      ready: true,
+      debugMode: false,
+      activeDrawer: 'menu'
+    })
+    const normalAppHtml = renderToStaticMarkup(React.createElement(App))
+    expect(normalAppHtml).not.toMatch(/Display Clarity/i)
+    expect(normalAppHtml).not.toMatch(/Cruise Speed/i)
+    expect(normalAppHtml).not.toMatch(/Developer/i)
+    expect(normalAppHtml).not.toMatch(/Cabin Lamps/i)
+    expect(normalAppHtml).not.toMatch(/Ambient Glow/i)
+    expect(normalAppHtml).not.toMatch(/Window Shades/i)
+    expect(normalAppHtml).not.toMatch(/Reset Camera/i)
+    expect(normalAppHtml).not.toMatch(/Shortcuts/i)
+
+    // Streamlined 4 passenger sections + 1-line diegetic footer hint present
+    expect(normalAppHtml).toContain('Carriage')
+    expect(normalAppHtml).toContain('Atmosphere')
+    expect(normalAppHtml).toContain('Cabin Props')
+    expect(normalAppHtml).toContain('Focus Journey')
+    expect(normalAppHtml).toContain('Click cabin lights, shades &amp; props directly · [ / ] seat · R recenter')
+
+    // Debug mode: debugMode=true reveals Display Clarity & Cruise Speed inside Developer section
+    useTrainStore.setState({
+      ...INITIAL_TRAIN_STATE,
+      ready: true,
+      debugMode: true,
+      activeDrawer: 'menu'
+    })
+    const debugMenuHtml = renderToStaticMarkup(
+      React.createElement(MenuSheet, { onClose: () => {} })
+    )
+    expect(debugMenuHtml).toContain('Developer')
+    expect(debugMenuHtml).toContain('Display Clarity')
+    expect(debugMenuHtml).toContain('1.0×')
+    expect(debugMenuHtml).toContain('1.5×')
+    expect(debugMenuHtml).toContain('2.0×')
+    expect(debugMenuHtml).toContain('Cruise Speed')
+    expect(debugMenuHtml).toContain('Target Cruise Speed')
+  })
+
+  it('renders Swiss / Nordic editorial loading curtain with live progress and transitions cleanly on ready', () => {
+    useTrainStore.getState().setLoadingProgress(46, 'Loading sculpted 3D assets (26/57)…', 'ASSET FOUNDRY')
+    const loadingHtml = renderToStaticMarkup(React.createElement(App))
+    expect(loadingHtml).toContain('TRANSCONTINENTAL EXPRESS · 16-CAR SBB GIRUNO')
+    expect(loadingHtml).toContain('Chill Window')
+    expect(loadingHtml).toContain('01 · ZURICH ALPENBAHNHOF · PLATFORM DWELL')
+    expect(loadingHtml).toContain('role="progressbar"')
+    expect(loadingHtml).toContain('aria-valuenow="46"')
+    expect(loadingHtml).toContain('46%')
+    expect(loadingHtml).toContain('ASSET FOUNDRY')
+    expect(loadingHtml).toContain('Loading sculpted 3D assets (26/57)…')
+
+    useTrainStore.getState().setReady(true, 'WebGPU')
+    expect(useTrainStore.getState().ready).toBe(true)
+    expect(useTrainStore.getState().loadingProgress).toBe(100)
+    const readyHtml = renderToStaticMarkup(React.createElement(App))
+    expect(readyHtml).toContain('hud-shell')
+    expect(readyHtml).toContain('hud-edge-scrim-top')
+  })
+
+  it('displays accurate 864.0 km circuit in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
+    const atlasHtml = renderToStaticMarkup(
+      React.createElement(RouteAtlasModal, { onClose: () => {} })
+    )
+    expect(atlasHtml).toContain('12 Stations · 864.0 km · ~25 min/leg')
+    expect(atlasHtml).not.toContain('420.0 km')
+    expect(atlasHtml).toContain('atlas-list')
+
+    const hudCss = readFileSync(resolve(ROOT, 'src/styles/hud.css'), 'utf8')
+    expect(hudCss).toMatch(/\.atlas-list[\s\S]*scrollbar-width:\s*thin/)
+    expect(hudCss).toMatch(/\.atlas-list::-webkit-scrollbar/)
   })
 
   it('strictly enforces ZERO manual biome, station-jump, time, or weather switch controls in the UI', () => {

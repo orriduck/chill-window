@@ -295,11 +295,6 @@ async function run() {
       { name: 'Camera: Exterior', selector: 'button[role="tab"]', text: 'Exterior' },
       { name: 'Camera: Platform', selector: 'button[role="tab"]', text: 'Platform' },
       { name: 'Camera: Window', selector: 'button[role="tab"]', text: 'Window' },
-      { name: 'Open Display Clarity', selector: 'button.time-trigger', text: 'Display Clarity' },
-      { name: 'Clarity: 1.0x', selector: '.time-popover button', text: '1.0×' },
-      { name: 'Clarity: 2.0x', selector: '.time-popover button', text: '2.0×' },
-      { name: 'Clarity: 1.5x', selector: '.time-popover button', text: '1.5×' },
-      { name: 'Close Display Clarity', selector: '.time-popover button.nordic-close-btn', text: '×' },
       { name: 'Open Sound', selector: '.whisper-links button', text: 'Sound' },
       { name: 'Radio: Nordic Piano', selector: '.sound-drawer button[role="radio"]', text: 'Nordic Piano' },
       { name: 'Radio: Warm Rhodes', selector: '.sound-drawer button[role="radio"]', text: 'Warm Rhodes' },
@@ -310,24 +305,17 @@ async function run() {
       { name: 'Open Route Atlas', selector: '.whisper-links button', text: 'Route' },
       { name: 'Close Route Atlas', selector: '.atlas-modal button.nordic-close-btn', text: '×' },
       { name: 'Open Menu', selector: '.whisper-links button', text: 'Menu' },
-      { name: 'Carriage: Sleeper', selector: '.menu-drawer button', text: 'Sleeper' },
-      { name: 'Carriage: Bistro', selector: '.menu-drawer button', text: 'Bistro' },
-      { name: 'Carriage: Tail', selector: '.menu-drawer button', text: 'Tail' },
-      { name: 'Carriage: Lounge', selector: '.menu-drawer button', text: 'Lounge' },
-      { name: 'Theme: Fjord Graphite', selector: '.menu-drawer button', text: 'Fjord Graphite' },
-      { name: 'Theme: Nordic Sand', selector: '.menu-drawer button', text: 'Nordic Sand' },
-      { name: 'Theme: Alpine Glacier', selector: '.menu-drawer button', text: 'Alpine Glacier' },
-      { name: 'Prop: Hi-Fi Speaker', selector: '.menu-drawer .props-row button', text: 'Hi-Fi Speaker' },
-      { name: 'Prop: Hi-Fi Speaker (restore)', selector: '.menu-drawer .props-row button', text: 'Hi-Fi Speaker' },
-      { name: 'Toggle: Cabin Lamps Off', selector: '.menu-drawer button', text: 'Cabin Lamps' },
-      { name: 'Toggle: Cabin Lamps On', selector: '.menu-drawer button', text: 'Cabin Lamps' },
-      { name: 'Toggle: Ambient Glow Off', selector: '.menu-drawer button', text: 'Ambient Glow' },
-      { name: 'Toggle: Ambient Glow On', selector: '.menu-drawer button', text: 'Ambient Glow' },
-      { name: 'Toggle: Window Shades Closed', selector: '.menu-drawer button', text: 'Window Shades' },
-      { name: 'Toggle: Window Shades Open', selector: '.menu-drawer button', text: 'Window Shades' },
+      { name: 'Carriage: Sleeper', selector: '.menu-drawer button', text: 'Nightjet Sleeper' },
+      { name: 'Carriage: Bistro', selector: '.menu-drawer button', text: 'SBB Restaurant' },
+      { name: 'Carriage: 1st Class', selector: '.menu-drawer button', text: '1st Class' },
+      { name: 'Theme: Nightjet Midnight', selector: '.menu-drawer button', text: 'Nightjet Midnight' },
+      { name: 'Theme: Glacier Sand', selector: '.menu-drawer button', text: 'Glacier Sand' },
+      { name: 'Theme: SBB Giruno', selector: '.menu-drawer button', text: 'SBB Giruno' },
+      { name: 'Prop: Hi-Fi Speaker', selector: '.menu-drawer .props-pill-grid button', text: 'Hi-Fi Speaker' },
+      { name: 'Prop: Hi-Fi Speaker (restore)', selector: '.menu-drawer .props-pill-grid button', text: 'Hi-Fi Speaker' },
       { name: 'Focus: 15m', selector: '.menu-drawer button', text: '15m' },
       { name: 'Focus: Stop', selector: '.menu-drawer button', text: 'Stop' },
-      { name: 'Reset Camera', selector: '.menu-drawer button', text: 'Reset Camera' }
+      { name: 'Close Menu', selector: '.menu-drawer button.nordic-close-btn', text: '×' }
     ]
     let uiStressWorstMaxMs = 0
     let uiStressWorstStep = ''
@@ -540,28 +528,27 @@ async function run() {
       'Read-Only 12-Station Global Rail Atlas Modal (Zero Manual World/Time/Weather Switch Controls)'
     )
 
-    // Verify in live DOM that ZERO manual switch buttons exist in Atlas or Display Clarity popover
+    // Verify in live DOM that ZERO manual switch buttons or developer knobs exist in normal mode
     const uiSwitchAudit = await page.evaluate(() => {
       const atlasButtons = Array.from(document.querySelectorAll('.atlas-modal button')).map(
         (b) => b.textContent?.trim() || b.getAttribute('aria-label') || ''
       )
-      window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('time')
+      window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('menu')
       return { atlasButtons }
     })
     await page.waitForTimeout(100)
-    const clarityAudit = await page.evaluate(() => {
-      const clarityInputs = document.querySelectorAll('.time-popover input').length
-      const clarityButtons = Array.from(document.querySelectorAll('.time-popover button')).map(
-        (b) => b.textContent?.trim() || ''
-      )
-      return { clarityInputs, clarityButtons }
+    const menuAudit = await page.evaluate(() => {
+      const menuInputs = document.querySelectorAll('.menu-drawer input').length
+      const hasDisplayClarity = /Display Clarity/i.test(document.body.innerText)
+      const hasCruiseSpeed = /Cruise Speed/i.test(document.body.innerText)
+      return { menuInputs, hasDisplayClarity, hasCruiseSpeed }
     })
-    console.log('[UX-AUDIT]', JSON.stringify({ ...uiSwitchAudit, ...clarityAudit }))
+    console.log('[UX-AUDIT]', JSON.stringify({ ...uiSwitchAudit, ...menuAudit }))
     if (uiSwitchAudit.atlasButtons.length !== 1) {
       assertionFailures.push(`Atlas should have only 1 button (close), found: ${uiSwitchAudit.atlasButtons.join(', ')}`)
     }
-    if (clarityAudit.clarityInputs !== 0) {
-      assertionFailures.push(`Display Clarity popover should have 0 range inputs, found ${clarityAudit.clarityInputs}`)
+    if (menuAudit.menuInputs !== 0 || menuAudit.hasDisplayClarity || menuAudit.hasCruiseSpeed) {
+      assertionFailures.push(`Normal mode leaked debug controls: ${JSON.stringify(menuAudit)}`)
     }
 
     await browser.close()

@@ -382,6 +382,8 @@ export class Engine {
   // Low-overhead rolling performance profiler (up to 600 frames)
   private perfSamples: FrameTimingSample[] = []
   private perfMemStart = { geometries: 0, textures: 0 }
+  private bootSteadyFrames = 0
+  private bootRevealed = false
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -400,7 +402,7 @@ export class Engine {
   public async init(): Promise<void> {
     if (this.disposed) return
     const store = useTrainStore.getState()
-    store.setLoadingStatus('Initializing WebGPU renderer…')
+    store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
     const gpuApi = (navigator as unknown as { gpu?: { requestAdapter?: () => Promise<unknown> } })?.gpu
@@ -434,11 +436,20 @@ export class Engine {
     const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
 
-    store.setLoadingStatus('Loading sculpted Blender GLBs & shared WebP PBR materials…')
+    store.setLoadingProgress(
+      14,
+      'Loading 3D assets & WebP PBR library…',
+      'ASSET FOUNDRY'
+    )
     this.assets = new AssetRegistry()
     const [, pbrLib] = await Promise.all([
       this.assets.loadAll((loaded, total) => {
-        store.setLoadingStatus(`Loading sculpted 3D assets (${loaded}/${total})…`)
+        const pct = 14 + (loaded / Math.max(1, total)) * 54
+        store.setLoadingProgress(
+          pct,
+          `Loading 3D assets (${loaded}/${total})…`,
+          'ASSET FOUNDRY'
+        )
       }),
       loadSharedPbrLibrary(this.assets.getTextureCache())
     ])
@@ -449,7 +460,11 @@ export class Engine {
       return
     }
 
-    store.setLoadingStatus('Building infinite railway, 3-tier forests & alpine world…')
+    store.setLoadingProgress(
+      72,
+      'Building 864 km alpine corridor & forests…',
+      'WORLD CORRIDOR'
+    )
     this.scene = new THREE.Scene()
     this.atmosphere = new Atmosphere(this.scene)
 
@@ -474,7 +489,11 @@ export class Engine {
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.scene.add(this.stationManager.group)
 
-    store.setLoadingStatus('Assembling 16-car Modern Nordic Express & interiors…')
+    store.setLoadingProgress(
+      79,
+      'Assembling 16-car SBB Giruno consist…',
+      'ROLLING STOCK'
+    )
     this.consist = new TrainConsist(this.assets)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
@@ -650,7 +669,11 @@ export class Engine {
       carriagePos: initPose.cabinCenter
     })
 
-    store.setLoadingStatus('Compiling WebGPU/TSL shaders…')
+    store.setLoadingProgress(
+      86,
+      'Warming WebGPU/TSL shaders…',
+      'TSL PIPELINES'
+    )
     this.setupPostProcessing()
 
     // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
@@ -722,6 +745,7 @@ export class Engine {
         'tunnel-portal',
         'level-crossing',
         'nordic-car',
+        'marsh-reeds',
         'cable-stayed-pylon'
       ] as const
       for (const glbKey of deferredGlbKeys) {
@@ -750,6 +774,11 @@ export class Engine {
       this.atmosphere.setPrecipWarmupVisible(false)
 
       this.consist.setWarmupVisibility('cutaway-mid')
+      store.setLoadingProgress(
+        93,
+        'Compiling cabin cutaway shaders…',
+        'TSL PIPELINES'
+      )
       await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
       if (this.disposed) return
       this.renderFrame()
@@ -827,7 +856,7 @@ export class Engine {
       carriagePos: initPose.cabinCenter
     })
 
-    // Render one clean warmed frame before dismissing loading screen
+    // Render one clean warmed frame, then let 3 steady RAF frames settle before dissolving the loading curtain
     this.soundscape.prewarmAudioDevice()
     this.renderFrame()
     this.registerStoreActionsAndSubscriptions()
@@ -835,9 +864,14 @@ export class Engine {
     this.exposeDiagnosticsHandle()
 
     this.syncTelemetryToStore()
-    store.setReady(true, this.backendLabel)
-    store.illuminatePlace(5000)
+    store.setLoadingProgress(
+      98,
+      'Stabilizing Zurich platform view…',
+      'READY FOR BOARDING'
+    )
 
+    this.bootSteadyFrames = 0
+    this.bootRevealed = false
     this.lastFrameMs = performance.now()
     this.rafId = requestAnimationFrame(this.tick)
   }
@@ -1738,6 +1772,17 @@ export class Engine {
     // 9. Render frame via WebGPU TSL RenderPipeline
     this.renderFrame()
     const tRender1 = performance.now()
+
+    if (!this.bootRevealed) {
+      this.bootSteadyFrames++
+      if (this.bootSteadyFrames >= 3) {
+        this.bootRevealed = true
+        const liveStore = useTrainStore.getState()
+        liveStore.setLoadingProgress(100, 'Platform 01 · Boarding open', 'READY FOR BOARDING')
+        liveStore.setReady(true, this.backendLabel)
+        liveStore.illuminatePlace(5000)
+      }
+    }
 
     const renderInfo = this.renderer.info.render as {
       drawCalls?: number

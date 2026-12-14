@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
-import { MenuSheet, SoundPopover, TimeLightPopover } from './NordicDrawers'
+import { MenuSheet, SoundPopover } from './NordicDrawers'
 import { RouteAtlasModal } from './RouteAtlasModal'
 import { formatFocusCountdown } from '../systems/focusJourney'
 import {
@@ -16,10 +16,167 @@ const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
   { id: 'platform', label: 'Platform' }
 ] as const
 
+const DIAL_TICKS = Array.from({ length: 12 }, (_, idx) => idx)
+const DIAL_RADIUS = 26
+const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS
+
+interface EditorialLoadingCurtainProps {
+  loadingProgress: number
+  loadingStage: string
+  loadingStatus: string
+  backendLabel: string
+  revealing: boolean
+}
+
+const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
+  loadingProgress,
+  loadingStage,
+  loadingStatus,
+  backendLabel,
+  revealing
+}) => {
+  const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
+  const strokeOffset = DIAL_CIRCUMFERENCE * (1 - clampedPct / 100)
+
+  return (
+    <div
+      className={`loading-screen ${revealing ? 'is-revealing' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-hidden={revealing}
+    >
+      <div className="loading-grain" aria-hidden="true" />
+
+      <div className="loading-frame-bar loading-frame-top" aria-hidden="true">
+        <span>SBB · CFF · FFS // EC 01</span>
+        <span>864.0 KM GLOBAL CIRCUIT</span>
+      </div>
+
+      <div className="loading-centerpiece">
+        {/* Precision Swiss Railway 12-Station Hairline Dial */}
+        <div className="loading-dial-wrap" aria-hidden="true">
+          <svg
+            viewBox="0 0 68 68"
+            className="loading-dial-svg"
+            width="68"
+            height="68"
+          >
+            <circle
+              cx="34"
+              cy="34"
+              r={DIAL_RADIUS}
+              fill="none"
+              stroke="rgba(246, 243, 236, 0.14)"
+              strokeWidth="0.9"
+            />
+            {DIAL_TICKS.map((idx) => {
+              const angle = (idx / 12) * Math.PI * 2 - Math.PI / 2
+              const isCardinal = idx % 3 === 0
+              const r0 = isCardinal ? 21.5 : 23.2
+              const r1 = 26
+              return (
+                <line
+                  key={idx}
+                  x1={34 + Math.cos(angle) * r0}
+                  y1={34 + Math.sin(angle) * r0}
+                  x2={34 + Math.cos(angle) * r1}
+                  y2={34 + Math.sin(angle) * r1}
+                  stroke={
+                    idx === 0
+                      ? 'rgba(214, 11, 34, 0.92)'
+                      : isCardinal
+                        ? 'rgba(246, 243, 236, 0.46)'
+                        : 'rgba(246, 243, 236, 0.22)'
+                  }
+                  strokeWidth={isCardinal ? '1.15' : '0.8'}
+                />
+              )
+            })}
+            <circle
+              cx="34"
+              cy="34"
+              r={DIAL_RADIUS}
+              fill="none"
+              stroke="#d9a55c"
+              strokeWidth="1.25"
+              strokeLinecap="round"
+              strokeDasharray={DIAL_CIRCUMFERENCE}
+              strokeDashoffset={strokeOffset}
+              transform="rotate(-90 34 34)"
+              className="loading-dial-arc"
+            />
+            <g className="loading-dial-hand">
+              <line
+                x1="34"
+                y1="34"
+                x2="34"
+                y2="13.5"
+                stroke="rgba(246, 243, 236, 0.72)"
+                strokeWidth="0.9"
+                strokeLinecap="round"
+              />
+              <circle cx="34" cy="14" r="2.1" fill="#d60b22" />
+            </g>
+            <circle cx="34" cy="34" r="1.8" fill="#f6f3ec" />
+          </svg>
+        </div>
+
+        <div className="loading-eyebrow">
+          TRANSCONTINENTAL EXPRESS · 16-CAR SBB GIRUNO
+        </div>
+        <h1 className="loading-title">Chill Window</h1>
+        <div className="loading-boarding-line">
+          01 · ZURICH ALPENBAHNHOF · PLATFORM DWELL
+        </div>
+
+        {/* Slender Hairline Horizon Track with SBB Signal-Red Pulse */}
+        <div className="loading-horizon-track" aria-hidden="true">
+          <span className="loading-horizon-rail" />
+          <span className="loading-horizon-pulse" />
+        </div>
+
+        {/* Real Stage Progress Bar & Tabular Telemetry */}
+        <div className="loading-meter-wrap">
+          <div
+            className="loading-meter-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={clampedPct}
+            aria-label="Journey boot progress"
+          >
+            <div
+              className="loading-meter-fill"
+              style={{ width: `${clampedPct}%` }}
+            />
+          </div>
+          <div className="loading-meter-meta">
+            <span className="loading-stage-text">
+              <span className="loading-stage-pill">{loadingStage}</span>
+              <span className="loading-stage-sep">·</span>
+              <span className="loading-progress">{loadingStatus}</span>
+            </span>
+            <span className="loading-pct">{clampedPct}%</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="loading-frame-bar loading-frame-bottom" aria-hidden="true">
+        <span>46.8°N · 9.5°E · ALPINE CORRIDOR</span>
+        <span>{backendLabel.toUpperCase()} · AGX</span>
+      </div>
+    </div>
+  )
+}
+
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const bootError = useTrainStore((s) => s.bootError)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
+  const loadingStage = useTrainStore((s) => s.loadingStage)
+  const loadingProgress = useTrainStore((s) => s.loadingProgress)
+  const backendLabel = useTrainStore((s) => s.backendLabel)
+  const debugMode = useTrainStore((s) => s.debugMode)
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
   const seatCount = useTrainStore((s) => s.seatCount)
@@ -51,9 +208,36 @@ export const App: React.FC = () => {
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
   const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const toggleDrawer = useTrainStore((s) => s.toggleDrawer)
+  const toggleDebugMode = useTrainStore((s) => s.toggleDebugMode)
   const showToast = useTrainStore((s) => s.showToast)
 
   const [placeIlluminated, setPlaceIlluminated] = useState(false)
+  const [showLoadingCurtain, setShowLoadingCurtain] = useState(!ready)
+
+  // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.shiftKey && e.altKey && (e.code === 'KeyD' || e.key.toLowerCase() === 'd')) {
+        e.preventDefault()
+        const next = !useTrainStore.getState().debugMode
+        toggleDebugMode()
+        showToast(next ? 'Developer mode enabled' : 'Developer mode hidden')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [toggleDebugMode, showToast])
+
+  // Silky 680ms dissolve reveal once WebGPU pipelines & first 3 steady frames settle
+  useEffect(() => {
+    if (!ready) {
+      setShowLoadingCurtain(true)
+      return
+    }
+    const timer = window.setTimeout(() => setShowLoadingCurtain(false), 720)
+    return () => window.clearTimeout(timer)
+  }, [ready])
 
   useEffect(() => {
     if (!toastMessage) return
@@ -76,7 +260,7 @@ export const App: React.FC = () => {
     return (
       <div className="loading-screen" role="alert" aria-live="assertive">
         <div className="nordic-sheet boot-error-card">
-          <div className="loading-sub">Renderer Unavailable</div>
+          <div className="loading-eyebrow">Renderer Unavailable</div>
           <h1 className="loading-title">Chill Window</h1>
           <p className="boot-error-detail">{bootError}</p>
           <button
@@ -90,18 +274,9 @@ export const App: React.FC = () => {
     )
   }
 
-  if (!ready) {
-    return (
-      <div className="loading-screen" role="status" aria-live="polite">
-        <div className="loading-sub">Global Scenic Railway</div>
-        <h1 className="loading-title">Chill Window</h1>
-        <div className="loading-progress">{loadingStatus}</div>
-      </div>
-    )
-  }
-
-  const topScrimOpacity = Math.min(1, Math.max(0.18, daylightFactor * snowCover))
-  const bottomScrimOpacity = Math.min(1, Math.max(0.42, daylightFactor * snowCover))
+  // Soft restrained top scrim stays legible over BOTH bright snow and white Nightjet Mini Cabin walls
+  const topScrimOpacity = Math.min(1, Math.max(0.84, 0.84 + daylightFactor * snowCover * 0.16))
+  const bottomScrimOpacity = Math.min(1, Math.max(0.56, daylightFactor * snowCover))
   const stationInfo = formatStationStatus({
     phase: stationPhase,
     hold: stationHold,
@@ -129,196 +304,207 @@ export const App: React.FC = () => {
     : 0
 
   return (
-    <div className="hud-shell">
-      <div
-        className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
-        aria-hidden="true"
-      />
-      {showHoverTag && hoveredInteractable && (
-        <div
-          className="diegetic-hover-tag"
-          style={{ left: `${hoverTagX}px`, top: `${hoverTagY}px` }}
-          aria-live="off"
-        >
-          <span className="diegetic-hover-label">{hoveredInteractable.label}</span>
-          {hoveredInteractable.stateText && (
-            <>
-              <span className="diegetic-hover-dot">·</span>
-              <span className="diegetic-hover-state">{hoveredInteractable.stateText}</span>
-            </>
-          )}
-        </div>
-      )}
-      <div className="hud-edge-scrim hud-edge-scrim-top" style={{ opacity: topScrimOpacity }} />
-      <div className="hud-edge-scrim hud-edge-scrim-bottom" style={{ opacity: bottomScrimOpacity }} />
-      {toastMessage && <div className="toast-banner">{toastMessage}</div>}
-
-      {activeDrawer === 'route' && (
-        <RouteAtlasModal onClose={() => setActiveDrawer('none')} />
-      )}
-
-      {/* Top Row: Pure Borderless Floating Editorial Typography */}
-      <div className="hud-top">
-        <div className={`place-whisper ${placeIlluminated ? 'illuminated' : ''}`}>
-          <span className="place-eyebrow">{currentBiomeName}</span>
-          <span className="place-title">{placeTitle}</span>
-        </div>
-
-        <div className="top-right-wrap">
-          <button
-            className={`time-trigger ${activeDrawer === 'time' ? 'active' : ''}`}
-            onClick={() => toggleDrawer('time')}
-            aria-expanded={activeDrawer === 'time'}
-          >
-            <span className="time-trigger-clock">
-              {formatSolarWeatherReadout(timeOfDay, timezoneOffsetHours, weather, temperatureC)}
-            </span>
-            <span className="time-trigger-meta">Display Clarity</span>
-          </button>
-
-          {activeDrawer === 'time' && (
-            <TimeLightPopover onClose={() => setActiveDrawer('none')} />
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Row: Speed | View Switcher + Dwelling Action | Route / Sound / Menu */}
-      <div className="hud-bottom">
-        <div className="speed-cluster">
-          <div className="station-whisper">
-            <span>{stationInfo.primary}</span>
-            <span className="editorial-dot">·</span>
-            <span className="station-whisper-accent">{stationInfo.detail}</span>
-          </div>
-          <div className="speed-readout-row">
-            <span className="speed-num">{speedKmh}</span>
-            <span className="speed-unit">KM/H</span>
-            {focusJourney.active && (
-              <span className="focus-whisper">
-                FOCUS · {formatFocusCountdown(focusJourney.remainingSec)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="center-nav-wrap">
+    <>
+      {ready && (
+        <div className="hud-shell is-entered">
           <div
-            className={`contextual-station-row ${
-              activeDrawer === 'menu' || activeDrawer === 'sound' ? 'drawer-hidden' : ''
-            }`}
-          >
-            {stationPhase === 'dwelling' ? (
-              <>
+            className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
+            aria-hidden="true"
+          />
+          {showHoverTag && hoveredInteractable && (
+            <div
+              className="diegetic-hover-tag"
+              style={{ left: `${hoverTagX}px`, top: `${hoverTagY}px` }}
+              aria-live="off"
+            >
+              <span className="diegetic-hover-label">{hoveredInteractable.label}</span>
+              {hoveredInteractable.stateText && (
+                <>
+                  <span className="diegetic-hover-dot">·</span>
+                  <span className="diegetic-hover-state">{hoveredInteractable.stateText}</span>
+                </>
+              )}
+            </div>
+          )}
+          <div
+            className="hud-edge-scrim hud-edge-scrim-top"
+            style={{ opacity: topScrimOpacity }}
+            aria-hidden="true"
+          />
+          <div
+            className="hud-edge-scrim hud-edge-scrim-bottom"
+            style={{ opacity: bottomScrimOpacity }}
+            aria-hidden="true"
+          />
+          {toastMessage && <div className="toast-banner">{toastMessage}</div>}
+
+          {activeDrawer === 'route' && (
+            <RouteAtlasModal onClose={() => setActiveDrawer('none')} />
+          )}
+
+          {/* Top Row: Pure Borderless Floating Editorial Typography */}
+          <div className="hud-top">
+            <div className={`place-whisper ${placeIlluminated ? 'illuminated' : ''}`}>
+              <span className="place-eyebrow">{currentBiomeName}</span>
+              <span className="place-title">{placeTitle}</span>
+            </div>
+
+            <div className="top-right-wrap">
+              <div className="solar-weather-whisper" aria-label="Local solar time and weather">
+                <span className="solar-weather-clock">
+                  {formatSolarWeatherReadout(timeOfDay, timezoneOffsetHours, weather, temperatureC)}
+                </span>
+                {debugMode && <span className="debug-corner-tag">Developer Mode</span>}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Row: Speed | View Switcher + Dwelling Action | Route / Sound / Menu */}
+          <div className="hud-bottom">
+            <div className="speed-cluster">
+              <div className="station-whisper">
+                <span>{stationInfo.primary}</span>
+                <span className="editorial-dot">·</span>
+                <span className="station-whisper-accent">{stationInfo.detail}</span>
+              </div>
+              <div className="speed-readout-row">
+                <span className="speed-num">{speedKmh}</span>
+                <span className="speed-unit">KM/H</span>
+                {focusJourney.active && (
+                  <span className="focus-whisper">
+                    FOCUS · {formatFocusCountdown(focusJourney.remainingSec)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="center-nav-wrap">
+              <div
+                className={`contextual-station-row ${
+                  activeDrawer === 'menu' || activeDrawer === 'sound' ? 'drawer-hidden' : ''
+                }`}
+              >
+                {stationPhase === 'dwelling' ? (
+                  <>
+                    <button
+                      className={`editorial-btn subtle ${stationHold ? 'active' : ''}`}
+                      onClick={() => actions.toggleStationHold?.()}
+                    >
+                      {stationHold ? 'Held' : 'Hold'}
+                    </button>
+                    <span className="editorial-dot">·</span>
+                    <button
+                      className="editorial-btn subtle"
+                      onClick={() => actions.departNow?.()}
+                    >
+                      Depart
+                    </button>
+                    {cameraMode === 'window' && seatCount > 1 && (
+                      <>
+                        <span className="editorial-dot">·</span>
+                        <button
+                          className="editorial-btn subtle"
+                          onClick={() => actions.cycleSeat?.(1)}
+                          title="Switch seat ([ / ])"
+                        >
+                          Seat · {activeSeatLabel}
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="eta-whisper" aria-live="off">
+                      Next Stop · {formatEtaShort(nextStationEtaSec)}
+                    </span>
+                    {cameraMode === 'window' && seatCount > 1 && (
+                      <>
+                        <span className="editorial-dot">·</span>
+                        <button
+                          className="editorial-btn subtle"
+                          onClick={() => actions.cycleSeat?.(1)}
+                          title="Switch seat ([ / ])"
+                        >
+                          Seat · {activeSeatLabel}
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
+                {VIEW_MODES.map((vm, idx) => (
+                  <React.Fragment key={vm.id}>
+                    {idx > 0 && <span className="editorial-dot">·</span>}
+                    <button
+                      role="tab"
+                      aria-selected={cameraMode === vm.id}
+                      className={`editorial-btn ${cameraMode === vm.id ? 'active' : ''}`}
+                      onClick={() => setCameraMode(vm.id)}
+                    >
+                      {vm.label}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+
+            <div className="bottom-right-wrap">
+              {activeDrawer === 'sound' && (
+                <SoundPopover onClose={() => setActiveDrawer('none')} />
+              )}
+              {activeDrawer === 'menu' && (
+                <MenuSheet onClose={() => setActiveDrawer('none')} />
+              )}
+
+              <div
+                className={`whisper-links ${
+                  activeDrawer === 'menu' || activeDrawer === 'sound' || activeDrawer === 'route'
+                    ? 'open'
+                    : ''
+                }`}
+              >
                 <button
-                  className={`editorial-btn subtle ${stationHold ? 'active' : ''}`}
-                  onClick={() => actions.toggleStationHold?.()}
+                  className={`whisper-link ${activeDrawer === 'route' ? 'active' : ''}`}
+                  onClick={() => toggleDrawer('route')}
+                  aria-expanded={activeDrawer === 'route'}
                 >
-                  {stationHold ? 'Held' : 'Hold'}
+                  Route
                 </button>
                 <span className="editorial-dot">·</span>
                 <button
-                  className="editorial-btn subtle"
-                  onClick={() => actions.departNow?.()}
+                  className={`whisper-link ${
+                    activeDrawer === 'sound' || !audioMuted ? 'active' : ''
+                  }`}
+                  onClick={() => toggleDrawer('sound')}
+                  aria-expanded={activeDrawer === 'sound'}
                 >
-                  Depart
+                  {audioMuted ? 'Sound' : 'Sound On'}
                 </button>
-                {cameraMode === 'window' && seatCount > 1 && (
-                  <>
-                    <span className="editorial-dot">·</span>
-                    <button
-                      className="editorial-btn subtle"
-                      onClick={() => actions.cycleSeat?.(1)}
-                      title="Switch seat ([ / ])"
-                    >
-                      Seat · {activeSeatLabel}
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="eta-whisper" aria-live="off">
-                  Next Stop · {formatEtaShort(nextStationEtaSec)}
-                </span>
-                {cameraMode === 'window' && seatCount > 1 && (
-                  <>
-                    <span className="editorial-dot">·</span>
-                    <button
-                      className="editorial-btn subtle"
-                      onClick={() => actions.cycleSeat?.(1)}
-                      title="Switch seat ([ / ])"
-                    >
-                      Seat · {activeSeatLabel}
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
-            {VIEW_MODES.map((vm, idx) => (
-              <React.Fragment key={vm.id}>
-                {idx > 0 && <span className="editorial-dot">·</span>}
+                <span className="editorial-dot">·</span>
                 <button
-                  role="tab"
-                  aria-selected={cameraMode === vm.id}
-                  className={`editorial-btn ${cameraMode === vm.id ? 'active' : ''}`}
-                  onClick={() => setCameraMode(vm.id)}
+                  className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
+                  onClick={() => toggleDrawer('menu')}
+                  aria-expanded={activeDrawer === 'menu'}
                 >
-                  {vm.label}
+                  Menu
                 </button>
-              </React.Fragment>
-            ))}
+              </div>
+            </div>
           </div>
         </div>
+      )}
 
-        <div className="bottom-right-wrap">
-          {activeDrawer === 'sound' && (
-            <SoundPopover onClose={() => setActiveDrawer('none')} />
-          )}
-          {activeDrawer === 'menu' && (
-            <MenuSheet
-              onClose={() => setActiveDrawer('none')}
-              onOpenAtlas={() => setActiveDrawer('route')}
-            />
-          )}
-
-          <div
-            className={`whisper-links ${
-              activeDrawer === 'menu' || activeDrawer === 'sound' || activeDrawer === 'route'
-                ? 'open'
-                : ''
-            }`}
-          >
-            <button
-              className={`whisper-link ${activeDrawer === 'route' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('route')}
-              aria-expanded={activeDrawer === 'route'}
-            >
-              Route
-            </button>
-            <span className="editorial-dot">·</span>
-            <button
-              className={`whisper-link ${
-                activeDrawer === 'sound' || !audioMuted ? 'active' : ''
-              }`}
-              onClick={() => toggleDrawer('sound')}
-              aria-expanded={activeDrawer === 'sound'}
-            >
-              {audioMuted ? 'Sound' : 'Sound On'}
-            </button>
-            <span className="editorial-dot">·</span>
-            <button
-              className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('menu')}
-              aria-expanded={activeDrawer === 'menu'}
-            >
-              Menu
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      {showLoadingCurtain && (
+        <EditorialLoadingCurtain
+          loadingProgress={loadingProgress}
+          loadingStage={loadingStage}
+          loadingStatus={loadingStatus}
+          backendLabel={backendLabel}
+          revealing={ready}
+        />
+      )}
+    </>
   )
 }

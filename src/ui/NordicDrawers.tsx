@@ -4,97 +4,7 @@ import { CABIN_THEME_LIST } from '../train/cabinThemes'
 import { CABIN_PROP_CATALOG } from '../train/cabinProps'
 import { RADIO_CHANNELS } from '../audio/Soundscape'
 import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
-import { formatLatLon, formatUtcOffset } from '../world/GlobalRailNetwork'
-import {
-  CARRIAGE_OPTIONS,
-  KEYBIND_HINTS,
-  formatClock12,
-  formatTemperatureC,
-  formatWeatherLabel
-} from './nordicFormat'
-
-/**
- * Featherweight Display Clarity popover (strictly read-only planetary climate telemetry;
- * zero manual time-of-day or weather override controls!).
- */
-export const TimeLightPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const timeOfDay = useTrainStore((s) => s.timeOfDay)
-  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
-  const weather = useTrainStore((s) => s.weather)
-  const temperatureC = useTrainStore((s) => s.temperatureC)
-  const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
-  const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
-  const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
-  const renderQuality = useTrainStore((s) => s.renderQuality)
-  const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
-
-  return (
-    <div className="nordic-sheet time-popover" role="dialog" aria-label="Display Clarity">
-      <div className="drawer-header">
-        <div>
-          <div className="nordic-eyebrow">Live Conditions</div>
-          <h3 className="drawer-title">Display Clarity</h3>
-        </div>
-        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Display Clarity">
-          ×
-        </button>
-      </div>
-
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Local Solar</span>
-          <span className="drawer-readout">
-            {formatClock12(timeOfDay)} {formatUtcOffset(timezoneOffsetHours)}
-          </span>
-        </div>
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Regional Weather</span>
-          <span className="drawer-readout">
-            {formatWeatherLabel(weather)} · {formatTemperatureC(temperatureC)}
-          </span>
-        </div>
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Position</span>
-          <span className="drawer-readout">{formatLatLon(latitudeDeg, longitudeDeg)}</span>
-        </div>
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Terrain</span>
-          <span className="drawer-readout">{activeLandformLabel}</span>
-        </div>
-      </div>
-
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Render Clarity</span>
-          {renderQuality === 'ultra' &&
-            typeof window !== 'undefined' &&
-            (window.devicePixelRatio || 1) < 1.95 && (
-              <span className="clarity-cap-whisper">
-                Capped by screen ({(window.devicePixelRatio || 1).toFixed(1)}×)
-              </span>
-            )}
-        </div>
-        <div className="text-option-row">
-          {(
-            [
-              ['eco', '1.0×'],
-              ['high', '1.5×'],
-              ['ultra', '2.0×']
-            ] as [RenderQualityTier, string][]
-          ).map(([qKey, label]) => (
-            <button
-              key={qKey}
-              className={`nordic-link ${renderQuality === qKey ? 'active' : ''}`}
-              onClick={() => setRenderQuality(qKey)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
+import { CARRIAGE_OPTIONS } from './nordicFormat'
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const audioMuted = useTrainStore((s) => s.audioMuted)
@@ -182,35 +92,34 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   )
 }
 
-export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void }> = ({
-  onClose,
-  onOpenAtlas
-}) => {
+/**
+ * Streamlined Passenger Cabin Drawer:
+ * Strictly 4 serene sections (Carriage, Atmosphere, Cabin Props, Focus Journey)
+ * plus a whisper-quiet 1-line diegetic hint. Developer controls (`Display Clarity` &
+ * `Cruise Speed`) are gated exclusively behind `?debug=1` or `Shift+Alt+D`.
+ */
+export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const cabinTheme = useTrainStore((s) => s.cabinTheme)
   const enabledProps = useTrainStore((s) => s.enabledProps)
-  const cabinLampsOn = useTrainStore((s) => s.cabinLampsOn)
-  const stoveLit = useTrainStore((s) => s.stoveLit)
-  const curtainsClosed = useTrainStore((s) => s.curtainsClosed)
-  const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
   const focusJourney = useTrainStore((s) => s.focusJourney)
-  const actions = useTrainStore((s) => s.actions)
+  const debugMode = useTrainStore((s) => s.debugMode)
+  const renderQuality = useTrainStore((s) => s.renderQuality)
+  const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
 
   const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
   const setCabinTheme = useTrainStore((s) => s.setCabinTheme)
   const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
-  const setCabinLampsOn = useTrainStore((s) => s.setCabinLampsOn)
-  const setStoveLit = useTrainStore((s) => s.setStoveLit)
-  const setCurtainsClosed = useTrainStore((s) => s.setCurtainsClosed)
-  const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
   const startFocus = useTrainStore((s) => s.startFocus)
   const stopFocus = useTrainStore((s) => s.stopFocus)
+  const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
+  const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
   return (
-    <div className="nordic-sheet menu-drawer" role="dialog" aria-label="Carriage and Journey Menu">
+    <div className="nordic-sheet menu-drawer" role="dialog" aria-label="Living Cabin Menu">
       <div className="drawer-header">
         <div>
-          <div className="nordic-eyebrow">Global Rail Express</div>
+          <div className="nordic-eyebrow">16-Car SBB Giruno</div>
           <h3 className="drawer-title">Living Cabin</h3>
         </div>
         <button className="nordic-close-btn" onClick={onClose} aria-label="Close Menu">
@@ -219,8 +128,8 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Active Carriage</span>
-        <div className="text-option-row">
+        <span className="nordic-eyebrow">Carriage</span>
+        <div className="text-option-row carriage-option-row">
           {CARRIAGE_OPTIONS.map((c) => (
             <button
               key={c.id}
@@ -234,7 +143,7 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Interior Theme</span>
+        <span className="nordic-eyebrow">Atmosphere</span>
         <div className="text-option-row">
           {CABIN_THEME_LIST.map((t) => (
             <button
@@ -250,14 +159,14 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Cozy Props</span>
-        <div className="text-option-row props-row">
+        <span className="nordic-eyebrow">Cabin Props</span>
+        <div className="props-pill-grid">
           {CABIN_PROP_CATALOG.map((p) => {
             const on = enabledProps.includes(p.id)
             return (
               <button
                 key={p.id}
-                className={`nordic-link ${on ? 'active' : ''}`}
+                className={`prop-pill ${on ? 'active' : ''}`}
                 aria-pressed={on}
                 onClick={() => toggleCabinProp(p.id)}
               >
@@ -268,57 +177,6 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
         </div>
       </div>
 
-      <div className="menu-list">
-        <button
-          className="menu-row"
-          onClick={() => setCabinLampsOn(!cabinLampsOn)}
-          aria-pressed={cabinLampsOn}
-        >
-          <span>Cabin Lamps</span>
-          <span className={`menu-row-meta ${cabinLampsOn ? 'on' : ''}`}>
-            {cabinLampsOn ? 'On' : 'Off'}
-          </span>
-        </button>
-
-        <button
-          className="menu-row"
-          onClick={() => setStoveLit(!stoveLit)}
-          aria-pressed={stoveLit}
-        >
-          <span>Ambient Glow</span>
-          <span className={`menu-row-meta ${stoveLit ? 'on' : ''}`}>
-            {stoveLit ? 'On' : 'Off'}
-          </span>
-        </button>
-
-        <button
-          className="menu-row"
-          onClick={() => setCurtainsClosed(!curtainsClosed)}
-          aria-pressed={curtainsClosed}
-        >
-          <span>Window Shades</span>
-          <span className={`menu-row-meta ${curtainsClosed ? 'on' : ''}`}>
-            {curtainsClosed ? 'Closed' : 'Open'}
-          </span>
-        </button>
-
-        <button className="menu-row" onClick={onOpenAtlas}>
-          <span>Global Rail Atlas</span>
-          <span className="menu-row-meta">12 Stations</span>
-        </button>
-
-        <button
-          className="menu-row"
-          onClick={() => {
-            actions.resetCamera?.()
-            onClose()
-          }}
-        >
-          <span>Reset Camera</span>
-          <span className="menu-row-meta">R</span>
-        </button>
-      </div>
-
       <div className="drawer-section">
         <div className="drawer-section-head">
           <span className="nordic-eyebrow">Focus Journey</span>
@@ -326,7 +184,7 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
             {focusJourney.active ? formatFocusCountdown(focusJourney.remainingSec) : 'Off'}
           </span>
         </div>
-        <div className="text-option-row">
+        <div className="text-option-row focus-option-row">
           {FOCUS_PRESET_MINUTES.map((mins) => (
             <button
               key={mins}
@@ -346,33 +204,64 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
         </div>
       </div>
 
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Cruise Speed</span>
-          <span className="drawer-readout">{targetCruiseKmh} km/h</span>
-        </div>
-        <input
-          className="nordic-slider"
-          type="range"
-          min={60}
-          max={200}
-          step={5}
-          value={targetCruiseKmh}
-          aria-label="Target Cruise Speed"
-          onChange={(e) => setTargetCruiseKmh(parseFloat(e.target.value))}
-        />
-      </div>
+      {debugMode && (
+        <div className="drawer-section developer-section" data-testid="developer-section">
+          <div className="drawer-section-head">
+            <span className="nordic-eyebrow developer-eyebrow">Developer</span>
+            <span className="developer-badge">Debug</span>
+          </div>
 
-      <div className="drawer-section">
-        <span className="nordic-eyebrow">Shortcuts</span>
-        <div className="keybind-grid">
-          {KEYBIND_HINTS.map(([kbd, desc]) => (
-            <div key={kbd} className="keybind-item">
-              <span className="keybind-kbd">{kbd}</span>
-              <span className="keybind-desc">{desc}</span>
+          <div className="developer-control">
+            <div className="drawer-section-head">
+              <span className="developer-label">Display Clarity</span>
+              {renderQuality === 'ultra' &&
+                typeof window !== 'undefined' &&
+                (window.devicePixelRatio || 1) < 1.95 && (
+                  <span className="clarity-cap-whisper">
+                    Capped ({(window.devicePixelRatio || 1).toFixed(1)}×)
+                  </span>
+                )}
             </div>
-          ))}
+            <div className="text-option-row">
+              {(
+                [
+                  ['eco', '1.0×'],
+                  ['high', '1.5×'],
+                  ['ultra', '2.0×']
+                ] as [RenderQualityTier, string][]
+              ).map(([qKey, label]) => (
+                <button
+                  key={qKey}
+                  className={`nordic-link ${renderQuality === qKey ? 'active' : ''}`}
+                  onClick={() => setRenderQuality(qKey)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="developer-control">
+            <div className="drawer-section-head">
+              <span className="developer-label">Cruise Speed</span>
+              <span className="drawer-readout">{targetCruiseKmh} km/h</span>
+            </div>
+            <input
+              className="nordic-slider"
+              type="range"
+              min={60}
+              max={200}
+              step={5}
+              value={targetCruiseKmh}
+              aria-label="Target Cruise Speed"
+              onChange={(e) => setTargetCruiseKmh(parseFloat(e.target.value))}
+            />
+          </div>
         </div>
+      )}
+
+      <div className="drawer-footer-hint">
+        Click cabin lights, shades &amp; props directly · [ / ] seat · R recenter
       </div>
     </div>
   )
