@@ -2,12 +2,14 @@ import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import {
   GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
-  GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
   formatLatLon,
   formatUtcOffset,
-  type SettlementScale
+  sampleGlobalLocation,
+  type LegKind,
+  type StationTier
 } from '../world/GlobalRailNetwork'
 import {
   formatClock12,
@@ -15,10 +17,22 @@ import {
   formatTemperatureC,
   formatWeatherLabel
 } from './nordicFormat'
+import {
+  MAJOR_HUB_LABELS,
+  NATURAL_EARTH_LAND_PATHS,
+  SHORT_STATION_LABELS,
+  WORLD_GRATICULES,
+  WORLD_MAP_HEIGHT,
+  WORLD_MAP_WIDTH,
+  WORLD_RENDERED_LEGS,
+  WORLD_SUBSEA_OVERLAYS,
+  formatSvgPolylinePath,
+  interpolateLegGeoPosition,
+  projectLonLat
+} from './worldMapData'
 
 /**
- * Pure geometry helper computing normalized loop angle & 2D SVG coordinates
- * for the 12-station, 864.0 km continuous global railway loop schematic (~25 min/leg).
+ * Legacy circular-loop geometry helper preserved for unit-test compatibility.
  */
 export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy = 158): {
   x: number
@@ -36,15 +50,29 @@ export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy =
   }
 }
 
-const SCALE_LABELS: Record<SettlementScale, string> = {
-  village: 'Village',
-  town: 'Town',
-  city: 'City',
-  'arctic-hub': 'Arctic Hub'
+const TIER_LABELS: Record<StationTier, string> = {
+  hub: 'HUB',
+  regional: 'REGIONAL',
+  halt: 'HALT'
+}
+
+const LEG_KIND_LABELS: Record<LegKind, string> = {
+  'real-osm': 'OSM TRUNK',
+  'subsea-tunnel': 'SUBSEA TUNNEL',
+  'wilderness-overland': 'WILDERNESS'
+}
+
+const MAJOR_HUB_LABEL_BY_ID = new Map(MAJOR_HUB_LABELS.map((spec) => [spec.stationId, spec]))
+const SUBSEA_TUNNEL_COUNT = GLOBAL_STATIONS.filter((st) => st.tunnelStyle === 'subsea').length
+const NON_ASCII_RE = /[^\x00-\x7F]/
+
+function formatBilingualLocalSuffix(name: string, localName: string): string | null {
+  if (!localName || localName === name) return null
+  return NON_ASCII_RE.test(localName) ? localName : null
 }
 
 /**
- * Pure consistency helper ensuring SVG schematic and 12-station timetable highlight
+ * Pure consistency helper ensuring the world map and 23-station timetable highlight
  * the exact same station during `dwelling` (`currentStation`) vs `cruising` (`nextStation`).
  */
 export function resolveAtlasHighlightedStation(params: {
@@ -65,11 +93,11 @@ export function resolveAtlasHighlightedStation(params: {
 }
 
 /**
- * Strictly Read-Only Global Trans-Continental Rail Atlas:
- * Displays live 12-station planetary circuit, intercontinental civil-engineering links,
- * live LAT/LON, Local Solar Time + UTC, Regional Weather & Temp, Active Landform Mix,
- * Next Station ETA, Visited Station Stamps, Completed Focus Sessions, and Total Journey Distance —
- * zero manual teleport/jump controls!
+ * Strictly Read-Only Global Rail Atlas:
+ * Renders a live Natural Earth 110m equirectangular vector world map with all 23 OSM stations,
+ * antimeridian-safe polylines, 6 pressurized subsea tunnels, 2 uninhabited wilderness corridors,
+ * a live pulsing express beacon, and a scrollable read-only 23-station planetary timetable.
+ * Zero station jump, biome, time, or weather override controls.
  */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const distanceM = useTrainStore((s) => s.distanceM)
@@ -100,11 +128,16 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const highlightedIndex = highlighted.index
   const visitedSet = new Set(visitedStationIds)
 
-  const trainPt = computeAtlasPoint(distanceM)
+  const loc = sampleGlobalLocation(distanceM)
+  const activeLegIndex = loc.currentLeg
+  const trainGeo = interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
+
   const distText =
     nextStationDistanceM >= 1000
       ? `${(nextStationDistanceM / 1000).toFixed(1)} km`
       : `${nextStationDistanceM} m`
+
+  const scaledLoopKm = Math.round(GLOBAL_LOOP_LENGTH_M / 1000)
 
   return (
     <div
@@ -117,16 +150,37 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       }}
     >
       <div className="nordic-sheet atlas-modal atlas-modal-global">
-        <div className="drawer-header">
-          <div>
+        <div className="drawer-header atlas-header">
+          <div className="atlas-header-title">
             <div className="nordic-eyebrow">
-              Global Circumnavigation Circuit · {GLOBAL_STATION_COUNT} Stations · {(GLOBAL_LOOP_LENGTH_M / 1000).toFixed(1)} km · ~25 min/leg
+              {GLOBAL_STATION_COUNT} Stations · {GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km Real Rail ·{' '}
+              {scaledLoopKm.toLocaleString('en-US')} km Scaled Loop · {SUBSEA_TUNNEL_COUNT} Subsea Tunnels
             </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
-          <button className="nordic-close-btn" onClick={onClose} aria-label="Close Global Rail Atlas">
-            ×
-          </button>
+          <div className="atlas-header-right">
+            <div className="atlas-live-pill">
+              <span className="atlas-live-pill-dot" aria-hidden="true" />
+              <span className="atlas-live-pill-phase">
+                {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+              </span>
+              <span className="atlas-live-pill-sep">·</span>
+              <span className="atlas-live-pill-station">{highlightedStationName}</span>
+              <span className="atlas-live-pill-sep atlas-live-pill-eta-sep">·</span>
+              <span className="atlas-live-pill-eta">
+                {stationPhase === 'dwelling'
+                  ? 'Platform Docked'
+                  : `${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`}
+              </span>
+            </div>
+            <button
+              className="nordic-close-btn"
+              onClick={onClose}
+              aria-label="Close Global Rail Atlas"
+            >
+              ×
+            </button>
+          </div>
         </div>
 
         {/* Live Planetary Telemetry Strip (100% Read-Only) */}
@@ -160,167 +214,316 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </div>
         </div>
 
-        <div className="atlas-body">
-          {/* Minimalist Read-Only 12-Station SVG Schematic */}
-          <div className="atlas-map-wrap">
-            <svg
-              viewBox="0 0 440 316"
-              className="atlas-svg"
-              aria-label="23-Station Global Railway Loop Schematic"
-            >
-              {/* Subtle planetary graticule rings */}
-              <circle
-                cx="215"
-                cy="158"
-                r="86"
-                fill="none"
-                stroke="rgba(246,243,236,0.24)"
-                strokeWidth="1.5"
-                strokeDasharray="3 5"
-              />
-              <circle
-                cx="215"
-                cy="158"
-                r="62"
-                fill="none"
-                stroke="rgba(246,243,236,0.08)"
-                strokeWidth="1"
-              />
+        <div className="atlas-body atlas-body-world">
+          {/* Natural Earth 110m Equirectangular Global Rail Vector Map */}
+          <div className="atlas-world-col">
+            <div className="atlas-world-frame">
+              <svg
+                viewBox={`0 0 ${WORLD_MAP_WIDTH} ${WORLD_MAP_HEIGHT}`}
+                className="atlas-svg atlas-world-svg"
+                role="img"
+                aria-label="Natural Earth 110m 23-Station Global Railway Circuit Map"
+              >
+                <defs>
+                  <linearGradient id="atlas-ocean-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0a121c" />
+                    <stop offset="52%" stopColor="#0e1927" />
+                    <stop offset="100%" stopColor="#091018" />
+                  </linearGradient>
+                  <radialGradient id="atlas-beacon-glow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="rgba(240, 194, 122, 0.72)" />
+                    <stop offset="55%" stopColor="rgba(240, 194, 122, 0.22)" />
+                    <stop offset="100%" stopColor="rgba(240, 194, 122, 0)" />
+                  </radialGradient>
+                </defs>
 
-              {/* Highlight intercontinental engineering link arcs (generously padded inside 440x316 viewBox!) */}
-              {GLOBAL_STATIONS.map((st) => {
-                if (!st.specialLinkLabel) return null
-                const midLegS = st.index * GLOBAL_STATION_SPACING_M + GLOBAL_STATION_SPACING_M * 0.5
-                const dotPt = computeAtlasPoint(midLegS, 86, 215, 158)
-                const labelPt = computeAtlasPoint(midLegS, 102, 215, 158)
-                const dx = labelPt.x - 215
-                const anchor = Math.abs(dx) < 28 ? 'middle' : dx > 0 ? 'start' : 'end'
-                const padX = anchor === 'start' ? 4 : anchor === 'end' ? -4 : 0
-                return (
-                  <g key={`link-${st.id}`}>
-                    <circle cx={dotPt.x} cy={dotPt.y} r="2.2" fill="rgba(240,194,122,0.78)" />
-                    <text
-                      x={labelPt.x + padX}
-                      y={labelPt.y + (labelPt.y > 240 ? 10 : 0)}
-                      textAnchor={anchor}
-                      fill="rgba(240,194,122,0.78)"
-                      fontSize="6.6"
-                      letterSpacing="0.6"
-                    >
-                      {st.specialLinkLabel.toUpperCase()}
-                    </text>
-                  </g>
-                )
-              })}
+                {/* Ocean Canvas */}
+                <rect
+                  x="0"
+                  y="0"
+                  width={WORLD_MAP_WIDTH}
+                  height={WORLD_MAP_HEIGHT}
+                  fill="url(#atlas-ocean-grad)"
+                />
 
-              {/* 12 Read-Only Station Nodes (zero click/teleport handlers) */}
-              {GLOBAL_STATIONS.map((st) => {
-                const stopS = st.stationNumber * GLOBAL_STATION_SPACING_M
-                const pt = computeAtlasPoint(stopS)
-                const isNext = st.index === highlightedIndex
-                const isStamped = visitedSet.has(st.id)
-                return (
-                  <g key={st.id} className="atlas-node-readonly">
-                    {isStamped && !isNext && (
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={5.8}
-                        fill="none"
-                        stroke="rgba(217,165,92,0.52)"
-                        strokeWidth="1"
-                      />
-                    )}
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={isNext ? 5.6 : 3.6}
-                      fill={isNext ? '#d9a55c' : isStamped ? '#8e6b3a' : '#161b20'}
-                      stroke={isNext || isStamped ? '#f0c27a' : 'rgba(246,243,236,0.74)'}
-                      strokeWidth="1.4"
+                {/* Latitude & Longitude Graticules */}
+                <g className="atlas-graticule-layer" aria-hidden="true">
+                  {WORLD_GRATICULES.map((g) => {
+                    if (g.kind === 'lat') {
+                      const { y } = projectLonLat(0, g.deg)
+                      const isArctic = g.emphasis === 'arctic'
+                      const isEq = g.emphasis === 'equator'
+                      return (
+                        <g key={g.id}>
+                          <line
+                            x1="0"
+                            y1={y}
+                            x2={WORLD_MAP_WIDTH}
+                            y2={y}
+                            stroke={
+                              isArctic
+                                ? 'rgba(125, 211, 252, 0.26)'
+                                : isEq
+                                  ? 'rgba(246, 243, 236, 0.16)'
+                                  : 'rgba(246, 243, 236, 0.08)'
+                            }
+                            strokeWidth={isEq ? 0.9 : 0.75}
+                            strokeDasharray={isArctic ? '6 5' : isEq ? undefined : '2 6'}
+                          />
+                          <text
+                            x="10"
+                            y={y - 4}
+                            className={`atlas-grat-label ${isArctic ? 'is-arctic' : ''}`}
+                          >
+                            {g.label}
+                          </text>
+                        </g>
+                      )
+                    }
+                    const { x } = projectLonLat(g.deg, 0)
+                    return (
+                      <g key={g.id}>
+                        <line
+                          x1={x}
+                          y1="0"
+                          x2={x}
+                          y2={WORLD_MAP_HEIGHT}
+                          stroke="rgba(246, 243, 236, 0.07)"
+                          strokeWidth="0.7"
+                          strokeDasharray="2 6"
+                        />
+                        <text
+                          x={x + 4}
+                          y={WORLD_MAP_HEIGHT - 8}
+                          className="atlas-grat-label"
+                        >
+                          {g.label}
+                        </text>
+                      </g>
+                    )
+                  })}
+                </g>
+
+                {/* Natural Earth 110m Landmasses */}
+                <g className="atlas-land-layer">
+                  {NATURAL_EARTH_LAND_PATHS.map((d, idx) => (
+                    <path
+                      key={idx}
+                      d={d}
+                      className="atlas-land-poly"
                     />
-                  </g>
-                )
-              })}
+                  ))}
+                </g>
 
-              {/* Live Glowing Amber Express Marker */}
-              <circle cx={trainPt.x} cy={trainPt.y} r="9.5" fill="rgba(217,165,92,0.24)" />
-              <circle
-                cx={trainPt.x}
-                cy={trainPt.y}
-                r="4.2"
-                fill="#f0c27a"
-                stroke="#14191d"
-                strokeWidth="1.4"
-              />
+                {/* 23 Global Rail Legs (antimeridian-split, color-coded by legKind) */}
+                <g className="atlas-legs-layer">
+                  {WORLD_RENDERED_LEGS.map((leg) => {
+                    const isActive = leg.legIndex === activeLegIndex
+                    const kindClass =
+                      leg.legKind === 'subsea-tunnel'
+                        ? 'is-subsea'
+                        : leg.legKind === 'wilderness-overland'
+                          ? 'is-wilderness'
+                          : 'is-osm'
+                    return (
+                      <g key={`leg-${leg.legIndex}`} data-leg-index={leg.legIndex} data-leg-kind={leg.legKind}>
+                        {isActive &&
+                          leg.svgPaths.map((d, segIdx) => (
+                            <path
+                              key={`glow-${segIdx}`}
+                              d={d}
+                              className={`atlas-leg-glow ${kindClass}`}
+                            />
+                          ))}
+                        {leg.svgPaths.map((d, segIdx) => (
+                          <path
+                            key={`seg-${segIdx}`}
+                            d={d}
+                            className={`atlas-leg-path ${kindClass} ${isActive ? 'is-active' : ''}`}
+                          />
+                        ))}
+                      </g>
+                    )
+                  })}
 
-              {/* Center Live Next-Stop Readout */}
-              <text
-                x="215"
-                y="141"
-                textAnchor="middle"
-                fill="rgba(246,243,236,0.52)"
-                fontSize="8"
-                letterSpacing="2.2"
-              >
-                {stationPhase === 'dwelling' ? 'DWELLING AT' : 'NEXT STATION'}
-              </text>
-              <text
-                x="215"
-                y="160"
-                textAnchor="middle"
-                fill="#f6f3ec"
-                fontSize="11.2"
-                fontFamily="Iowan Old Style, Georgia, serif"
-              >
-                {highlightedStationName}
-              </text>
-              <text
-                x="215"
-                y="177"
-                textAnchor="middle"
-                fill="#d9a55c"
-                fontSize="8.8"
-                letterSpacing="1.2"
-              >
-                {stationPhase === 'dwelling'
-                  ? 'PLATFORM DOCKED'
-                  : `${distText.toUpperCase()} · ETA ${formatEtaShort(nextStationEtaSec)}`}
-              </text>
-            </svg>
+                  {/* Embedded Real-World Subsea Bores (Bosphorus Marmaray & Eurostar Channel Tunnel) */}
+                  {WORLD_SUBSEA_OVERLAYS.map((ov) => (
+                    <path
+                      key={ov.id}
+                      d={formatSvgPolylinePath(ov.points)}
+                      className={`atlas-leg-path is-subsea ${ov.legIndex === activeLegIndex ? 'is-active' : ''}`}
+                    />
+                  ))}
+                </g>
+
+                {/* All 23 Read-Only Station Nodes + Curated Non-Overlapping Hub Labels */}
+                <g className="atlas-stations-layer">
+                  {GLOBAL_STATIONS.map((st) => {
+                    const pt = projectLonLat(st.lonDeg, st.latDeg)
+                    const isHighlighted = st.index === highlightedIndex
+                    const isStamped = visitedSet.has(st.id)
+                    const baseR = st.stationTier === 'hub' ? 4.9 : st.stationTier === 'regional' ? 3.8 : 3.0
+                    const r = isHighlighted ? baseR + 1.5 : baseR
+                    const hubLabel = MAJOR_HUB_LABEL_BY_ID.get(st.id)
+                    const fallbackLabel =
+                      !hubLabel && isHighlighted
+                        ? {
+                            label: SHORT_STATION_LABELS[st.id] ?? st.name,
+                            dx: pt.x > WORLD_MAP_WIDTH - 120 ? -10 : 10,
+                            dy: -9,
+                            anchor: (pt.x > WORLD_MAP_WIDTH - 120 ? 'end' : 'start') as
+                              | 'start'
+                              | 'middle'
+                              | 'end'
+                          }
+                        : null
+                    const labelSpec = hubLabel ?? fallbackLabel
+
+                    return (
+                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id}>
+                        {isHighlighted && (
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={r + 5.2}
+                            fill="rgba(240, 194, 122, 0.22)"
+                            stroke="rgba(240, 194, 122, 0.75)"
+                            strokeWidth="1.2"
+                          />
+                        )}
+                        {isStamped && !isHighlighted && (
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={r + 2.8}
+                            fill="none"
+                            stroke="rgba(217, 165, 92, 0.62)"
+                            strokeWidth="1.1"
+                          />
+                        )}
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={r}
+                          className={`atlas-station-dot tier-${st.stationTier} ${isHighlighted ? 'is-highlighted' : ''} ${isStamped ? 'is-stamped' : ''}`}
+                        />
+                        {labelSpec && (
+                          <text
+                            x={pt.x + labelSpec.dx}
+                            y={pt.y + labelSpec.dy}
+                            textAnchor={labelSpec.anchor}
+                            className={`atlas-hub-label ${isHighlighted ? 'is-highlighted' : ''}`}
+                          >
+                            {labelSpec.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  })}
+                </g>
+
+                {/* Live Pulsing Express Beacon interpolated along real OSM polyline */}
+                <g
+                  className="atlas-train-beacon"
+                  transform={`translate(${trainGeo.x.toFixed(1)}, ${trainGeo.y.toFixed(1)})`}
+                  aria-label="Live Express Position"
+                >
+                  <circle cx="0" cy="0" r="18" fill="url(#atlas-beacon-glow)" />
+                  <circle cx="0" cy="0" r="9.5" className="atlas-beacon-pulse" />
+                  <circle cx="0" cy="0" r="4.6" className="atlas-beacon-core" />
+                </g>
+              </svg>
+            </div>
+
+            {/* Compact Cartographic Legend */}
+            <div className="atlas-legend-bar">
+              <div className="atlas-legend-group">
+                <span className="atlas-legend-item">
+                  <span className="atlas-swatch swatch-osm" />
+                  Real OSM Trunk
+                </span>
+                <span className="atlas-legend-item">
+                  <span className="atlas-swatch swatch-subsea" />
+                  Subsea Tunnel ({SUBSEA_TUNNEL_COUNT})
+                </span>
+                <span className="atlas-legend-item">
+                  <span className="atlas-swatch swatch-wilderness" />
+                  Wilderness (2)
+                </span>
+              </div>
+              <div className="atlas-legend-group">
+                <span className="atlas-legend-item">
+                  <span className="atlas-dot-swatch dot-hub" />
+                  Hub
+                </span>
+                <span className="atlas-legend-item">
+                  <span className="atlas-dot-swatch dot-regional" />
+                  Regional
+                </span>
+                <span className="atlas-legend-item">
+                  <span className="atlas-dot-swatch dot-halt" />
+                  Halt
+                </span>
+                <span className="atlas-legend-item">
+                  <span className="atlas-dot-swatch dot-train" />
+                  Express
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* 12-Station Read-Only Global Timetable Directory */}
+          {/* 23-Station Read-Only Planetary Timetable Directory */}
           <div className="atlas-timetable-col">
-            <div className="nordic-eyebrow atlas-timetable-head">
-              {GLOBAL_STATION_COUNT}-Station Planetary Timetable
+            <div className="atlas-timetable-head">
+              <span className="nordic-eyebrow">
+                {GLOBAL_STATION_COUNT}-Station Planetary Timetable
+              </span>
+              <span className="atlas-readonly-tag">Read-Only</span>
             </div>
             <div className="atlas-list atlas-station-list atlas-station-scroll">
               {GLOBAL_STATIONS.map((st) => {
-                const isNext = st.index === highlightedIndex
+                const isHighlighted = st.index === highlightedIndex
                 const isStamped = visitedSet.has(st.id)
+                const localSuffix = formatBilingualLocalSuffix(st.name, st.localName)
+                const legKindClass =
+                  st.legKind === 'subsea-tunnel'
+                    ? 'kind-subsea'
+                    : st.legKind === 'wilderness-overland'
+                      ? 'kind-wilderness'
+                      : 'kind-osm'
                 return (
-                  <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
+                  <div
+                    key={st.id}
+                    className={`atlas-row ${isHighlighted ? 'active' : ''}`}
+                    data-station-row={st.id}
+                  >
                     <div className="atlas-row-info">
                       <span className="atlas-row-name">
                         <span className="atlas-row-num">
                           {String(st.stationNumber).padStart(2, '0')}
-                        </span>{' '}
-                        {st.name}
+                        </span>
+                        <span className="atlas-row-title">{st.name}</span>
+                        {localSuffix && (
+                          <span className="atlas-row-local"> · {localSuffix}</span>
+                        )}
                       </span>
                       <span className="atlas-row-sub">
-                        {formatLatLon(st.latDeg, st.lonDeg)} · {formatUtcOffset(st.timezoneOffsetHours)}
-                        {st.specialLinkLabel ? ` · ${st.specialLinkLabel}` : ''}
+                        {st.country} · {st.operator} · {st.trunkName}
                       </span>
-                    </div>
-                    <div className="atlas-row-meta">
-                      {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
-                      <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
-                      {isNext && (
-                        <span className="atlas-live-tag">
-                          {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+                      <div className="atlas-row-tags">
+                        <span className={`atlas-tier-badge tier-${st.stationTier}`}>
+                          {TIER_LABELS[st.stationTier]}
                         </span>
-                      )}
+                        <span className={`atlas-kind-badge ${legKindClass}`}>
+                          {LEG_KIND_LABELS[st.legKind]}
+                        </span>
+                        {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
+                        {isHighlighted && (
+                          <span className="atlas-live-tag">
+                            {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )
