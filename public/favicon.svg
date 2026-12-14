@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#19242e" />
+      <stop offset="68%" stop-color="#273847" />
+      <stop offset="100%" stop-color="#3c464a" />
+    </linearGradient>
+    <linearGradient id="railGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d9a55c" stop-opacity="0.72" />
+      <stop offset="50%" stop-color="#efc178" stop-opacity="1" />
+      <stop offset="100%" stop-color="#d9a55c" stop-opacity="0.72" />
+    </linearGradient>
+    <clipPath id="pane">
+      <rect x="11" y="15" width="42" height="34" rx="6.5" />
+    </clipPath>
+  </defs>
+
+  <!-- Deep Nordic slate tile -->
+  <rect x="0" y="0" width="64" height="64" rx="15" fill="#14191d" />
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#f6f3ec" stroke-opacity="0.1" stroke-width="1" />
+
+  <!-- Panoramic carriage window interior -->
+  <g clip-path="url(#pane)">
+    <rect x="11" y="15" width="42" height="34" fill="url(#sky)" />
+    <!-- Subtle alpine ridge silhouette -->
+    <path d="M11 38 L22 29.5 L31.5 35 L43 26.5 L53 34.5 L53 49 L11 49 Z" fill="#18222a" />
+    <!-- Lower dusk basin -->
+    <rect x="11" y="39" width="42" height="10" fill="#131a20" />
+    <!-- Warm amber horizon rail line -->
+    <rect x="11" y="38.2" width="42" height="2.6" fill="url(#railGlow)" />
+  </g>
+
+  <!-- Subtle archival ivory panoramic window frame -->
+  <rect x="11" y="15" width="42" height="34" rx="6.5" fill="none" stroke="#f6f3ec" stroke-opacity="0.9" stroke-width="2.75" />
+</svg>

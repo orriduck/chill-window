@@ -241,16 +241,18 @@ export function evaluateBudgets(rootDir = process.cwd()) {
   const distAssetsDir = join(distDir, 'assets')
   const indexHtmlPath = join(distDir, 'index.html')
   const headersPath = join(distDir, '_headers')
-  const faviconPath = join(distDir, 'favicon-32.png')
-  const icon192Path = join(distDir, 'icons', 'window-seat-192.png')
+  const faviconSvgPath = join(distDir, 'favicon.svg')
+  const faviconPngPath = join(distDir, 'favicon-32.png')
+  const appleTouchIconPath = join(distDir, 'apple-touch-icon.png')
 
   addCheck(
     'dist required artifacts',
     existsSync(indexHtmlPath) &&
       existsSync(headersPath) &&
-      existsSync(faviconPath) &&
-      existsSync(icon192Path),
-    `index.html=${existsSync(indexHtmlPath)}, _headers=${existsSync(headersPath)}, favicon=${existsSync(faviconPath)}, icon192=${existsSync(icon192Path)}`
+      existsSync(faviconSvgPath) &&
+      existsSync(faviconPngPath) &&
+      existsSync(appleTouchIconPath),
+    `index.html=${existsSync(indexHtmlPath)}, _headers=${existsSync(headersPath)}, favicon.svg=${existsSync(faviconSvgPath)}, favicon-32.png=${existsSync(faviconPngPath)}, apple-touch-icon.png=${existsSync(appleTouchIconPath)}`
   )
 
   // 4. Initial JS bundle budget
