@@ -10,7 +10,7 @@ import {
 } from '../world/UnifiedWorldSurface'
 import { ConcentricTerrainSystem, RING1_INNER_RECESS_M } from '../world/ConcentricTerrainSystem'
 import { ForestLodSystem } from '../world/ForestLodSystem'
-import { GLOBAL_STATION_SPACING_M } from '../world/GlobalRailNetwork'
+import { getGlobalStationById } from '../world/GlobalRailNetwork'
 import { setTerrainSessionSeed } from '../world/TerrainPatchField'
 import {
   CAR_COUNT,
@@ -99,17 +99,27 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
     const forest = new ForestLodSystem(spline, null, surface)
 
+    const suzhouS = getGlobalStationById('suzhou-north').stationDistanceM
+    const bostonS = getGlobalStationById('boston-south').stationDistanceM
+    const anadyrS = getGlobalStationById('anadyr-boreal').stationDistanceM
+    const whitehorseS = getGlobalStationById('whitehorse-depot').stationDistanceM
+    const budapestS = getGlobalStationById('budapest-keleti').stationDistanceM
+    expect(suzhouS).toBeGreaterThan(12_000_000)
+    expect(bostonS).toBeGreaterThan(32_000_000)
+
     const testSpots = [
+      0, // Zürich HB station dwell (s = 0)
       11450, // Swiss Alps stone viaduct
-      12 * GLOBAL_STATION_SPACING_M + 34000, // Uninhabited Kolyma/Chukotka tundra wilderness (Leg 12)
-      13 * GLOBAL_STATION_SPACING_M + 29600, // Bering Strait subsea tunnel coastal portal approach (Leg 13)
-      14 * GLOBAL_STATION_SPACING_M + 32000, // Uninhabited Yukon–BC Coastal Rockies wilderness (Leg 14)
-      2 * GLOBAL_STATION_SPACING_M + 17800, // Danube Floodplains & Pannonian Marshes
-      GLOBAL_STATION_SPACING_M, // Zürich HB station dwell (72 km)
-      GLOBAL_STATION_SPACING_M - 1200 // Straight station approach (caught previous floatingTreeCount=6 bug!)
+      suzhouS, // Mid-route China HSR (> 12,000 km)
+      anadyrS - 14000, // Uninhabited Kolyma/Chukotka tundra wilderness
+      whitehorseS + 14000, // Uninhabited Yukon–BC Coastal Rockies wilderness
+      budapestS + 17800, // Danube Floodplains & Pannonian Marshes
+      bostonS, // Far-route North America (> 32,000 km -> float32 precision audit!)
+      bostonS - 1200 // Far-route straight station approach (> 32,000 km!)
     ]
 
     for (const s of testSpots) {
+      spline.rebaseToS(s)
       spline.recenterOriginImmediate(s)
       const smp = spline.sampleLocal(s)
       rings.rebuildAround(s, smp.worldPos, s - 720, s + 1440)
@@ -123,19 +133,47 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
       expect(audit.byTier.near + audit.byTier.mid + audit.byTier.far).toBeGreaterThan(200)
     }
 
-    // Verify floating-origin shift invariance: shifting origin must NOT cause any floating trees
-    const delta = spline.recenterOriginIfNeeded(GLOBAL_STATION_SPACING_M + 850, 100)
+    // Verify floating-origin shift invariance even at far-route s > 32,000 km!
+    const farFocusS = bostonS + 850
+    const delta = spline.recenterOriginIfNeeded(farFocusS, 100)
     if (delta) {
       rings.applyOriginShift(delta)
       forest.applyOriginShift(delta)
     }
-    const afterShiftS = GLOBAL_STATION_SPACING_M + 850
-    const afterSmp = spline.sampleLocal(afterShiftS)
-    rings.update(afterShiftS, afterSmp.worldPos, afterShiftS - 720, afterShiftS + 1440)
-    forest.rebuildAround(afterShiftS, afterSmp.pos)
+    const afterSmp = spline.sampleLocal(farFocusS)
+    rings.update(farFocusS, afterSmp.worldPos, farFocusS - 720, farFocusS + 1440)
+    forest.rebuildAround(farFocusS, afterSmp.pos)
     const shiftAudit = forest.auditGroundContact()
     expect(shiftAudit.floatingTreeCount).toBe(0)
     expect(shiftAudit.outOfTerrainBoundsTrees).toBe(0)
+
+    // Verify continuous streaming across 3.3 km with floating-origin shifts across multiple seeds (exact 65s soak reproduction!)
+    for (const seed of [20261213, 1734213949, 987654321, 42, 13371337]) {
+      setTerrainSessionSeed(seed)
+      const sStart = 4200
+      spline.rebaseToS(sStart)
+      spline.recenterOriginImmediate(sStart)
+      const smpStart = spline.sampleLocal(sStart)
+      const c0 = Math.floor(sStart / 60)
+      rings.rebuildAround(sStart, smpStart.worldPos, (c0 - 12) * 60, (c0 + 24) * 60)
+      forest.rebuildAround(sStart, smpStart.pos)
+      const sky = new THREE.Color('#88aacc')
+      for (let s = sStart; s <= 7520; s += 12) {
+        const originDelta = spline.recenterOriginIfNeeded(s, 240)
+        if (originDelta) {
+          rings.applyOriginShift(originDelta)
+          forest.applyOriginShift(originDelta)
+        }
+        const smp = spline.sampleLocal(s)
+        const c = Math.floor(s / 60)
+        rings.update(s, smp.worldPos, (c - 12) * 60, (c + 24) * 60)
+        forest.update(s, s * 0.02, 0, smp.pos, sky)
+      }
+      const streamAudit = forest.auditGroundContact()
+      expect(streamAudit.floatingTreeCount, `seed=${seed} maxGap=${streamAudit.maxTreeGapM}`).toBe(0)
+      expect(streamAudit.outOfTerrainBoundsTrees, `seed=${seed}`).toBe(0)
+    }
+    setTerrainSessionSeed(20261213)
 
     forest.dispose()
     rings.dispose()

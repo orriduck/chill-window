@@ -1,16 +1,18 @@
 import * as THREE from 'three/webgpu'
 import {
   BIOME_REGISTRY,
-  STATION_SPACING_M,
   sampleBiomeAt,
   type BiomeId,
   type BridgeVariant
 } from './BiomeRegistry'
 import {
   DOUBLE_TRACK_SPACING_M,
+  GLOBAL_LEGS,
+  GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATION_COUNT,
-  GLOBAL_STATIONS,
   ISLAND_PLATFORM_TRACK2_LAT_M,
+  getLegAtDistance,
+  getNearestStationAtDistance,
   getStationPlatformSide,
   getStationPlatformSideAtS,
   type LandformWeights,
@@ -46,6 +48,10 @@ class KnotArray {
     this.y = new Float64Array(initialCap)
     this.z = new Float64Array(initialCap)
     this.theta = new Float64Array(initialCap)
+  }
+
+  public reset(): void {
+    this.length = 0
   }
 
   public push(s: number, x: number, y: number, z: number, theta: number): void {
@@ -115,26 +121,22 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 export function distanceToNearestStation(s: number): number {
-  if (s <= STATION_SPACING_M * 0.5) return Math.abs(s - STATION_SPACING_M)
-  const nearestIdx = Math.max(1, Math.round(s / STATION_SPACING_M))
-  return Math.abs(s - nearestIdx * STATION_SPACING_M)
+  return getNearestStationAtDistance(s).distanceM
 }
 
 /**
  * Signed C2-smooth lateral offset (+flatRight, meters) of parallel Track 2 relative to Track 1 (`0`):
  * - Open mainline & odd stations (`platformSide = +1`): exact European `4.20 m` double-track spacing.
- * - Even stations (`platformSide = -1`, e.g., Bergen, NYC, Bering, Sapporo, Samarkand, Vienna):
- *   smoothly S-curves via 1:20 high-speed station-throat turnouts to `8.76 m` across the full 310 m
- *   platform envelope (`dz in [-295..+55]`) so Platform 1 sits cleanly as an island platform between
- *   Track 1 (`0 m`) and Track 2 (`+8.76 m`).
+ * - Even stations (`platformSide = -1`): smoothly S-curves via 1:20 high-speed station-throat turnouts
+ *   to `8.76 m` across the full 310 m platform envelope (`dz in [-295..+55]`) so Platform 1 sits cleanly
+ *   as an island platform between Track 1 (`0 m`) and Track 2 (`+8.76 m`).
  */
 export function evaluateTrack2LateralOffset(s: number): number {
-  const nearestIdx = Math.max(1, Math.round(Math.max(0, s) / STATION_SPACING_M))
-  if (getStationPlatformSide(nearestIdx) !== -1) {
+  const nearest = getNearestStationAtDistance(s)
+  if (getStationPlatformSide(nearest.stationIndex1Based) !== -1) {
     return DOUBLE_TRACK_SPACING_M
   }
-  const stopS = nearestIdx * STATION_SPACING_M
-  const dz = s - stopS
+  const dz = s - nearest.stopS
   if (dz <= -520 || dz >= 280) {
     return DOUBLE_TRACK_SPACING_M
   }
@@ -151,52 +153,39 @@ export function computeStationFactor(s: number): number {
 }
 
 export function computeViaductFactor(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  const [vStart, vEnd] = st.viaductRangeInLeg
+  const { leg, localS } = getLegAtDistance(s)
+  const [vStart, vEnd] = leg.viaductRangeInLeg
   const enter = smootherstep(vStart - 35, vStart + 25, localS)
   const exit = 1.0 - smootherstep(vEnd - 25, vEnd + 35, localS)
   return enter * exit
 }
 
 /**
- * Long C2-smooth vertical approach ramp for bridge/viaduct lift (560m–680m approach -> grade strictly <= 1.65%!).
+ * Long C2-smooth vertical approach ramp for bridge/viaduct lift (740m approach -> grade strictly <= 1.65%!).
  */
 function computeViaductElevationRamp(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  const [vStart, vEnd] = st.viaductRangeInLeg
-  const rampM = st.isMegaBridgeLeg ? 920 : 740
+  const { leg, localS } = getLegAtDistance(s)
+  const [vStart, vEnd] = leg.viaductRangeInLeg
+  const rampM = leg.isMegaBridgeLeg ? 920 : 740
   const enter = smootherstep(vStart - rampM, vStart + 40, localS)
   const exit = 1.0 - smootherstep(vEnd - 40, vEnd + rampM, localS)
   return enter * exit
 }
 
 export function computeBridgeVariant(s: number): BridgeVariant {
-  if (s < 0) return 'stone-viaduct'
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  return GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT].bridgeVariant
+  return getLegAtDistance(s).leg.bridgeVariant
 }
 
 function computeMegaBridgeWeight(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.isMegaBridgeLeg) return 0
-  const localS = s - segIdx * STATION_SPACING_M
-  const [vStart, vEnd] = st.viaductRangeInLeg
+  const { leg, localS } = getLegAtDistance(s)
+  if (!leg.isMegaBridgeLeg) return 0
+  const [vStart, vEnd] = leg.viaductRangeInLeg
   return smootherstep(vStart - 220, vStart + 60, localS) * (1.0 - smootherstep(vEnd - 60, vEnd + 220, localS))
 }
 
 export function computeIsMegaBridge(s: number): boolean {
-  if (s < 0) return false
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.isMegaBridgeLeg) return false
+  const { leg } = getLegAtDistance(s)
+  if (!leg.isMegaBridgeLeg) return false
   return computeViaductFactor(s) > 0.25
 }
 
@@ -204,49 +193,38 @@ export function computeIsMegaBridge(s: number): boolean {
  * Smooth [0..1] tunnel enclosure factor (strictly > 0.5 inside carved granite mountain tunnels & subsea portals).
  */
 export function computeTunnelFactor(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.tunnelRangeInLeg) return 0
-  const [tStart, tEnd] = st.tunnelRangeInLeg
+  const { leg, localS } = getLegAtDistance(s)
+  if (!leg.tunnelRangeInLeg) return 0
+  const [tStart, tEnd] = leg.tunnelRangeInLeg
   const enter = smootherstep(tStart - 20, tStart + 12, localS)
   const exit = 1.0 - smootherstep(tEnd - 12, tEnd + 20, localS)
   return enter * exit
 }
 
 /**
- * Return the tunnel architecture style (`'mountain' | 'subsea'`) for the segment containing `s`,
+ * Return the tunnel architecture style (`'mountain' | 'subsea'`) for the leg containing `s`,
  * or `null` if the leg has no tunnel.
  */
 export function computeTunnelStyle(s: number): TunnelStyle | null {
-  if (s < 0) return null
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  return st.tunnelRangeInLeg ? (st.tunnelStyle ?? 'mountain') : null
+  const { leg } = getLegAtDistance(s)
+  return leg.tunnelRangeInLeg ? (leg.tunnelStyle ?? 'mountain') : null
 }
 
 function computeTunnelInnerMassif(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.tunnelRangeInLeg) return 0
-  const [tStart, tEnd] = st.tunnelRangeInLeg
+  const { leg, localS } = getLegAtDistance(s)
+  if (!leg.tunnelRangeInLeg) return 0
+  const [tStart, tEnd] = leg.tunnelRangeInLeg
   return smootherstep(tStart + 4, tStart + 68, localS) * (1.0 - smootherstep(tEnd - 68, tEnd - 4, localS))
 }
 
 /**
- * Long C2-smooth gate for tunnel curvature & vertical grade softening (520m ramp -> grade strictly <= 1.5%!).
+ * Long C2-smooth gate for tunnel curvature & vertical grade softening (700m+ ramp -> grade strictly <= 1.5%!).
  */
 function computeTunnelSoftGate(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.tunnelRangeInLeg) return 0
-  const [tStart, tEnd] = st.tunnelRangeInLeg
-  const rampM = st.tunnelStyle === 'subsea' ? 760 : 700
+  const { leg, localS } = getLegAtDistance(s)
+  if (!leg.tunnelRangeInLeg) return 0
+  const [tStart, tEnd] = leg.tunnelRangeInLeg
+  const rampM = leg.tunnelStyle === 'subsea' ? 760 : 700
   return smootherstep(tStart - rampM, tStart + 40, localS) * (1.0 - smootherstep(tEnd - 40, tEnd + rampM, localS))
 }
 
@@ -254,12 +232,9 @@ function computeTunnelSoftGate(s: number): number {
  * Smooth [0..1] timber alpine snow-shed gallery factor.
  */
 export function computeSnowShedFactor(s: number): number {
-  if (s < 0) return 0
-  const segIdx = Math.floor(s / STATION_SPACING_M)
-  const localS = s - segIdx * STATION_SPACING_M
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (!st.snowShedRangeInLeg) return 0
-  const [sStart, sEnd] = st.snowShedRangeInLeg
+  const { leg, localS } = getLegAtDistance(s)
+  if (!leg.snowShedRangeInLeg) return 0
+  const [sStart, sEnd] = leg.snowShedRangeInLeg
   const enter = smootherstep(sStart - 14, sStart + 10, localS)
   const exit = 1.0 - smootherstep(sEnd - 10, sEnd + 14, localS)
   return enter * exit
@@ -269,23 +244,24 @@ export function computeSnowShedFactor(s: number): number {
  * Return exact world arc-length `s` of the railway level crossing in segment `segIdx`, if any.
  */
 export function getSegmentLevelCrossingS(segIdx: number): number | null {
-  if (segIdx < 0) return null
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  if (st.levelCrossingLocalS === null) return null
-  return segIdx * STATION_SPACING_M + st.levelCrossingLocalS
+  if (!Number.isFinite(segIdx)) return null
+  const lap = Math.floor(segIdx / GLOBAL_STATION_COUNT)
+  const legIdx = ((segIdx % GLOBAL_STATION_COUNT) + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT
+  const leg = GLOBAL_LEGS[legIdx]
+  if (leg.levelCrossingLocalS === null) return null
+  return lap * GLOBAL_LOOP_LENGTH_M + leg.startS + leg.levelCrossingLocalS
 }
 
 /**
  * Strictly C2-continuous mainline railway curvature `kappa(s)`:
  * - Generous realistic curve radii (`R >= 480m`, `|kappa| <= MAX_CURVATURE`)
  * - Soft `tanh` bounding (zero hard-clamp kinks!)
- * - Quintic smootherstep gates at stations, tunnels, and cable-stayed mega-bridges!
+ * - Quintic smootherstep gates at stations, tunnels, and mega-bridges!
  */
 export function evaluateCurvature(s: number): number {
   const stationGate = 1.0 - computeStationFactor(s)
   const tunnelGate = 1.0 - computeTunnelSoftGate(s) * 0.72
   const megaBridgeGate = 1.0 - computeMegaBridgeWeight(s) * 0.78
-  const startGate = smootherstep(-80, 180, s)
 
   const raw =
     Math.sin(s * 0.00105) * 0.00118 +
@@ -294,60 +270,94 @@ export function evaluateCurvature(s: number): number {
 
   const maxSoft = MAX_CURVATURE * 0.92
   const softBounded = maxSoft * Math.tanh(raw / maxSoft)
-  return softBounded * stationGate * tunnelGate * megaBridgeGate * startGate
+  return softBounded * stationGate * tunnelGate * megaBridgeGate
 }
 
 /**
  * Strictly C2-continuous mainline vertical profile `y(s)`:
- * - Gentle realistic mainline grades (`|dy/ds| <= 1.8%` everywhere across the 420 km loop!)
- * - Long 420m–560m C2 viaduct approaches (zero rollercoaster bumps!)
+ * - Gentle realistic mainline grades (`|dy/ds| <= 1.8%` everywhere across the 1:1 planetary loop!)
+ * - Long 740m+ C2 viaduct & subsea dive approaches (zero rollercoaster bumps!)
  * - Dead-level station platforms across `[-300m .. +300m]`
  */
 export function evaluateElevation(s: number): number {
-  const safeS = Math.max(0, s)
-  const biome = sampleBiomeAt(safeS)
+  const biome = sampleBiomeAt(s)
   const baseElev =
     biome.primary.baseTrackElevationM * (1 - biome.blend) +
     biome.secondary.baseTrackElevationM * biome.blend
 
-  const dStation = distanceToNearestStation(safeS)
-  // Wide 780m C2 station elevation leveling ramp -> guaranteed |dy/ds| <= 1.65% everywhere (zero station-approach bump!)
+  const dStation = distanceToNearestStation(s)
+  // Wide 780m C2 station elevation leveling ramp -> guaranteed |dy/ds| <= 1.65% everywhere!
   const stationElevFlat = 1.0 - smootherstep(300, 1080, dStation)
-  const viaductElevRamp = computeViaductElevationRamp(safeS)
-  const tunnelSoft = computeTunnelSoftGate(safeS)
+  const viaductElevRamp = computeViaductElevationRamp(s)
+  const tunnelSoft = computeTunnelSoftGate(s)
 
   const undulation =
-    (Math.sin(safeS * 0.00095) * 2.1 + Math.cos(safeS * 0.00052 + 0.8) * 1.4) *
+    (Math.sin(s * 0.00095) * 2.1 + Math.cos(s * 0.00052 + 0.8) * 1.4) *
     (1 - stationElevFlat) *
     (1 - viaductElevRamp * 0.82) *
     (1 - tunnelSoft * 0.85)
 
-  const segIdx = Math.floor(safeS / STATION_SPACING_M)
-  const st = GLOBAL_STATIONS[segIdx % GLOBAL_STATION_COUNT]
-  const viaductLift = viaductElevRamp * (st.isMegaBridgeLeg ? 4.4 : biome.fjordWeight > 0.45 ? 3.2 : 2.4)
-  // Smooth C2 coastal dive approach into pressurized subsea bored tunnels (grade strictly <= 1.5%, floor >= +5.2m above sea plane!)
+  const { leg } = getLegAtDistance(s)
+  const viaductLift = viaductElevRamp * (leg.isMegaBridgeLeg ? 4.4 : biome.fjordWeight > 0.45 ? 3.2 : 2.4)
+  // Smooth C2 coastal dive approach into pressurized subsea bored tunnels (grade <= 1.5%, floor >= +5.2m!)
   const subseaDive =
-    st.tunnelStyle === 'subsea'
+    leg.tunnelStyle === 'subsea'
       ? tunnelSoft * Math.min(5.4, Math.max(0, baseElev - 5.2))
       : 0
   return baseElev + undulation + viaductLift - subseaDive
 }
 
+const AUTO_REBASE_JUMP_M = 120_000
+
 export class WorldSpline {
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)
+  private anchorS = 0
   public readonly originOffset = new THREE.Vector3(0, 0, 0)
   public originShiftCount = 0
 
-  constructor() {
-    const startElev = evaluateElevation(0)
-    this.positiveKnots.push(0, 0, startElev, 0, 0)
-    this.negativeKnots.push(0, 0, startElev, 0, 0)
-    this.ensureCoverage(-1200, 4200)
+  constructor(initialS = 0) {
+    this.rebaseToS(initialS)
+  }
+
+  /**
+   * Rebase the float64 RK4 knot window around `targetS` so jumping anywhere along the
+   * 44,000+ km 1:1 planetary loop (including `s > 30,000,000 m`) stays O(1) memory & sub-millisecond
+   * with zero float32 drift!
+   */
+  public rebaseToS(targetS: number): void {
+    const safeTarget = Number.isFinite(targetS) ? targetS : 0
+    this.anchorS = Math.floor(safeTarget / STEP_M) * STEP_M
+    this.positiveKnots.reset()
+    this.negativeKnots.reset()
+    const startElev = evaluateElevation(this.anchorS)
+    this.positiveKnots.push(this.anchorS, 0, startElev, 0, 0)
+    this.negativeKnots.push(this.anchorS, 0, startElev, 0, 0)
+    this.originOffset.set(0, 0, 0)
+    this.ensureCoverage(this.anchorS - 1400, this.anchorS + 4200)
+  }
+
+  public getAnchorS(): number {
+    return this.anchorS
   }
 
   public ensureCoverage(minS: number, maxS: number): void {
     const pos = this.positiveKnots
+    const neg = this.negativeKnots
+    const curPosMax = pos.s[pos.length - 1]
+    const curNegMin = neg.s[neg.length - 1]
+
+    if (minS > curPosMax + AUTO_REBASE_JUMP_M || maxS < curNegMin - AUTO_REBASE_JUMP_M) {
+      const center = (minS + maxS) * 0.5
+      this.anchorS = Math.floor(center / STEP_M) * STEP_M
+      pos.reset()
+      neg.reset()
+      const startElev = evaluateElevation(this.anchorS)
+      pos.push(this.anchorS, 0, startElev, 0, 0)
+      neg.push(this.anchorS, 0, startElev, 0, 0)
+      this.originOffset.set(0, 0, 0)
+    }
+
     while (pos.s[pos.length - 1] < maxS) {
       const i = pos.length - 1
       const s0 = pos.s[i]
@@ -367,7 +377,6 @@ export class WorldSpline {
       pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
     }
 
-    const neg = this.negativeKnots
     while (neg.s[neg.length - 1] > minS) {
       const i = neg.length - 1
       const s0 = neg.s[i]
@@ -411,13 +420,14 @@ export class WorldSpline {
 
   /**
    * Cubic Hermite interpolation in float64 using exact knot tangents `(sin(theta), cos(theta))`:
-   * eliminates any 2m piecewise-linear tangent jitter and guarantees silky C2 track motion!
+   * eliminates any piecewise-linear tangent jitter and guarantees silky C2 track motion even at s > 40,000 km!
    */
   public sampleWorldPosition(s: number, out = new THREE.Vector3()): THREE.Vector3 {
-    if (s >= 0) {
-      this.ensureCoverage(0, s + STEP_M * 2)
+    this.ensureCoverage(s - STEP_M * 2, s + STEP_M * 2)
+    const relS = s - this.anchorS
+    if (relS >= 0) {
       const pos = this.positiveKnots
-      const idx = Math.floor(s / STEP_M)
+      const idx = Math.max(0, Math.min(pos.length - 2, Math.floor(relS / STEP_M)))
       const t = (s - pos.s[idx]) / STEP_M
       const t2 = t * t
       const t3 = t2 * t
@@ -438,9 +448,8 @@ export class WorldSpline {
       out.set(x, evaluateElevation(s), z)
       return out
     } else {
-      this.ensureCoverage(s - STEP_M * 2, 0)
       const neg = this.negativeKnots
-      const idx = Math.floor(-s / STEP_M)
+      const idx = Math.max(0, Math.min(neg.length - 2, Math.floor(-relS / STEP_M)))
       const t = (neg.s[idx] - s) / STEP_M
       const t2 = t * t
       const t3 = t2 * t

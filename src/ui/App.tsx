@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
 import { formatFocusCountdown } from '../systems/focusJourney'
+import { GLOBAL_REAL_CIRCUIT_KM, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
 import {
   formatEtaShort,
   formatSolarWeatherReadout,
@@ -52,7 +53,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
       <div className="loading-frame-bar loading-frame-top" aria-hidden="true">
         <span>SBB · CFF · FFS // EC 01</span>
-        <span>1,656.0 KM · 23-STATION GLOBAL CIRCUIT</span>
+        <span>{GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} KM · {GLOBAL_STATION_COUNT}-STATION 1:1 GLOBAL CIRCUIT</span>
       </div>
 
       <div className="loading-centerpiece">
@@ -165,7 +166,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       </div>
 
       <div className="loading-frame-bar loading-frame-bottom" aria-hidden="true">
-        <span>46.8°N · 9.5°E · ALPINE CORRIDOR</span>
+        <span>47.4°N · 8.5°E · ZÜRICH HB</span>
         <span>{backendLabel.toUpperCase()} · AGX</span>
       </div>
     </div>
@@ -184,6 +185,8 @@ export const App: React.FC = () => {
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
   const seatCount = useTrainStore((s) => s.seatCount)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
+  const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const daylightFactor = useTrainStore((s) => s.daylightFactor)
   const snowCover = useTrainStore((s) => s.snowCover)
@@ -355,9 +358,16 @@ export const App: React.FC = () => {
             </div>
 
             <div className="top-right-wrap">
-              <div className="solar-weather-whisper" aria-label="Local solar time and weather">
+              <div className="solar-weather-whisper" aria-label="Local time and weather">
                 <span className="solar-weather-clock">
-                  {formatSolarWeatherReadout(timeOfDay, timezoneOffsetHours, weather, temperatureC)}
+                  {formatSolarWeatherReadout(
+                    timeOfDay,
+                    timezoneOffsetHours,
+                    weather,
+                    temperatureC,
+                    localTimeLabel,
+                    localZoneLabel
+                  )}
                 </span>
                 {debugMode && <span className="debug-corner-tag">Developer Mode</span>}
               </div>

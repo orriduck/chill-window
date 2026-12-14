@@ -5,8 +5,8 @@ import { TrainConsist } from '../train/TrainConsist'
 import { WorldSpline } from '../world/WorldSpline'
 import { CabinInteraction } from '../train/CabinInteraction'
 import {
-  GLOBAL_STATION_SPACING_M,
-  GLOBAL_STATIONS,
+  GLOBAL_LEGS,
+  getGlobalStationById,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
 import { useTrainStore } from '../store/trainStore'
@@ -15,7 +15,7 @@ import { KEYBIND_HINTS } from '../ui/nordicFormat'
 describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude, Active-Seat Raycast & UX Polish', () => {
   it('locks lastDoorPlatformSide to +1 while Zurich doors close on departure and never hides platform-facing wallLeft', () => {
     const spline = new WorldSpline()
-    const motion = new StationMotion(GLOBAL_STATION_SPACING_M, 85)
+    const motion = new StationMotion(0, 85)
     const zurich = motion.startAtStationDwell(1, 16)
     expect(zurich.name).toBe('Zürich HB')
     expect(zurich.platformSide).toBe(1)
@@ -55,11 +55,11 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
     expect(consist.getDoorDiagnostics().lastDoorPlatformSide).toBe(1)
     expect(lounge.cutawayNodes.wallLeft?.visible).toBe(true)
 
-    // 2. Trigger Depart -> nextStation flips to Wien Hauptbahnhof (platformSide = -1), currentStation remains Zürich HB (+1)
+    // 2. Trigger Depart -> nextStation flips to Sargans (platformSide = -1), currentStation remains Zürich HB (+1)
     motion.departNow()
     const depSnap0 = motion.getSnapshot()
     expect(depSnap0.phase).toBe('departing')
-    expect(depSnap0.nextStation.name).toBe('Wien Hauptbahnhof')
+    expect(depSnap0.nextStation.name).toBe('Sargans')
     expect(depSnap0.nextStation.platformSide).toBe(-1)
     expect(depSnap0.currentStation?.name).toBe('Zürich HB')
     expect(depSnap0.currentStation?.platformSide).toBe(1)
@@ -102,30 +102,30 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
     consist.dispose()
   })
 
-  it('places Bering Strait subsea tunnel above 61°N with full Arctic aurora while keeping Edinburgh strictly below 58°N', () => {
-    const bering = GLOBAL_STATIONS[13]
-    expect(bering.id).toBe('anchorage-depot')
-    expect(bering.tunnelStyle).toBe('subsea')
-    const [tStart, tEnd] = bering.tunnelRangeInLeg!
-    const midS = bering.index * GLOBAL_STATION_SPACING_M + (tStart + tEnd) * 0.5
-    const startS = bering.index * GLOBAL_STATION_SPACING_M + tStart
-    const endS = bering.index * GLOBAL_STATION_SPACING_M + tEnd
+  it('places Bering Strait subsea tunnel above 64°N with full Arctic aurora while keeping Edinburgh strictly below 58°N', () => {
+    const beringLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'wales-nome-portal')!
+    expect(beringLeg).toBeDefined()
+    expect(beringLeg.tunnelStyle).toBe('subsea')
+    const [tStart, tEnd] = beringLeg.tunnelRangeInLeg!
+    const midS = beringLeg.startS + (tStart + tEnd) * 0.5
+    const startS = beringLeg.startS + tStart
+    const endS = beringLeg.startS + tEnd
 
     const midLoc = sampleGlobalLocation(midS)
     const startLoc = sampleGlobalLocation(startS)
     const endLoc = sampleGlobalLocation(endS)
 
-    expect(startLoc.lat).toBeGreaterThanOrEqual(61.0)
-    expect(midLoc.lat).toBeGreaterThanOrEqual(61.0)
-    expect(endLoc.lat).toBeGreaterThanOrEqual(61.0)
+    expect(startLoc.lat).toBeGreaterThanOrEqual(64.0)
+    expect(midLoc.lat).toBeGreaterThanOrEqual(64.0)
+    expect(endLoc.lat).toBeGreaterThanOrEqual(64.0)
     expect(midLoc.isTunnelZone).toBe(true)
     expect(midLoc.tunnelStyle).toBe('subsea')
     expect(midLoc.corridorClimate.auroraFactor).toBeGreaterThanOrEqual(0.85)
 
-    const edinburgh = GLOBAL_STATIONS[21]
+    const edinburgh = getGlobalStationById('edinburgh-waverley')
     expect(edinburgh.id).toBe('edinburgh-waverley')
     expect(edinburgh.latDeg).toBeLessThan(58.0)
-    const edinLoc = sampleGlobalLocation(22 * GLOBAL_STATION_SPACING_M)
+    const edinLoc = sampleGlobalLocation(edinburgh.stationDistanceM)
     expect(edinLoc.lat).toBeLessThan(58.0)
     expect(edinLoc.corridorClimate.auroraFactor).toBe(0)
   })

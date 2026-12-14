@@ -2,11 +2,13 @@ import type { BiomeId } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import {
   CORRIDOR_TRANSITION_M,
+  GLOBAL_LEGS,
   GLOBAL_STATION_COUNT,
-  GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
+  getLegAtDistance,
   getStationPlatformSide,
   getStationSpecByIndex,
+  getStationStopS,
   sampleGlobalLocation,
   type BridgeVariant,
   type GlobalStationSpec,
@@ -18,7 +20,6 @@ import {
 } from './GlobalRailNetwork'
 export type { BiomeId, BridgeVariant, LegKind, StationTier, TunnelStyle }
 
-export const STATION_SPACING_M = GLOBAL_STATION_SPACING_M
 export const BIOME_TRANSITION_M = CORRIDOR_TRANSITION_M
 
 export interface BiomeSpec {
@@ -126,10 +127,11 @@ export function getBiomeById(id: BiomeId): BiomeSpec {
 }
 
 /**
- * Sample smoothly blended corridor parameters across the 12-station global rail network.
+ * Sample smoothly blended corridor parameters across the 1:1 global rail network in O(log N).
  */
 export function sampleBiomeAt(s: number): BiomeSample {
   const loc = sampleGlobalLocation(s)
+  const legLookup = getLegAtDistance(s)
   const primary = BIOME_REGISTRY[loc.corridorStation.index]
   const secondary = BIOME_REGISTRY[loc.blendStation.index]
   const t = loc.corridorBlend
@@ -144,7 +146,7 @@ export function sampleBiomeAt(s: number): BiomeSample {
     autumnWeight: loc.corridorClimate.autumnWeight,
     auroraBoost: loc.corridorClimate.auroraFactor,
     frozenLake: loc.corridorClimate.frozenWater,
-    segmentIndex: Math.floor(Math.max(0, s) / GLOBAL_STATION_SPACING_M),
+    segmentIndex: legLookup.segIndex,
     localS: loc.localS
   }
 }
@@ -170,6 +172,10 @@ export interface StationDescriptor {
   stationTier: StationTier
   settlementScale: SettlementScale
   stationStyle: StationStyle
+  isAnchorHub: boolean
+  isWildernessHalt: boolean
+  legKind: LegKind
+  ianaTimeZone: string
   latDeg: number
   lonDeg: number
   timezoneOffsetHours: number
@@ -183,7 +189,7 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
   return {
     index: safeIdx,
     stationId: st.id,
-    stopS: safeIdx * GLOBAL_STATION_SPACING_M,
+    stopS: getStationStopS(safeIdx),
     name: st.name,
     localName: st.localName,
     signTitle: st.signTitle,
@@ -201,6 +207,10 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
     stationTier: st.stationTier,
     settlementScale: st.settlementScale,
     stationStyle: st.stationStyle,
+    isAnchorHub: st.isAnchorHub,
+    isWildernessHalt: st.isWildernessHalt,
+    legKind: st.legKind,
+    ianaTimeZone: st.ianaTimeZone,
     latDeg: st.latDeg,
     lonDeg: st.lonDeg,
     timezoneOffsetHours: st.timezoneOffsetHours,
@@ -213,10 +223,11 @@ export function getStationDescriptor(stationIndex: number): StationDescriptor {
  */
 export function getBiomeShowcaseS(biomeId: BiomeId, landmark = false): number {
   const spec = getBiomeById(biomeId)
-  const segBase = spec.index * GLOBAL_STATION_SPACING_M
+  const leg = GLOBAL_LEGS[spec.index]
   if (landmark) {
-    const [v0, v1] = spec.viaductRangeInSegment
-    return segBase + (v0 + v1) * 0.5
+    const [v0, v1] = leg.viaductRangeInLeg
+    return leg.startS + (v0 + v1) * 0.5
   }
-  return segBase + (spec.index === 0 ? 11200 : 12800)
+  const offset = Math.min(leg.lengthM * 0.35, spec.index === 0 ? 11200 : 12800)
+  return leg.startS + offset
 }

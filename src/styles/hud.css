@@ -972,8 +972,18 @@
   stroke-width: 1.5;
 }
 
+.atlas-station-dot.is-intermediate {
+  stroke-width: 0.7;
+  opacity: 0.86;
+}
+
+.atlas-station-dot.is-anchor,
 .atlas-station-dot.tier-hub {
   fill: #f6f3ec;
+}
+
+.atlas-station-dot.is-intermediate.tier-hub {
+  fill: #dbeafe;
 }
 
 .atlas-station-dot.tier-regional {
@@ -1201,9 +1211,40 @@
   border-radius: 3px;
 }
 
+.atlas-row.is-anchor-hub {
+  border-left: 2px solid rgba(246, 243, 236, 0.34);
+  padding-left: 8px;
+}
+
 .atlas-row.active {
   background: rgba(240, 194, 122, 0.08);
   border-bottom-color: rgba(240, 194, 122, 0.22);
+  border-left: 2px solid var(--accent-amber-bright);
+  padding-left: 8px;
+}
+
+.atlas-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.atlas-leg-meta {
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: rgba(246, 243, 236, 0.62);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atlas-tier-badge.tier-anchor {
+  color: #f6f3ec;
+  background: rgba(246, 243, 236, 0.14);
+  border: 1px solid rgba(246, 243, 236, 0.28);
 }
 
 .atlas-row:last-child {

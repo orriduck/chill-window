@@ -5,7 +5,7 @@
  * Strictly imported ONLY by the lazy-loaded `RouteAtlasModal.tsx` chunk so 0 KB is added
  * to the initial boot JS bundle.
  */
-import { GLOBAL_STATIONS, type LegKind } from '../world/GlobalRailNetwork'
+import { GLOBAL_LEGS, GLOBAL_STATIONS, type LegKind } from '../world/GlobalRailNetwork'
 
 export const WORLD_MAP_WIDTH = 1200
 export const WORLD_MAP_HEIGHT = 580
@@ -133,77 +133,38 @@ export const WORLD_GRATICULES: readonly WorldGraticuleLine[] = [
 ]
 
 /**
- * Authoritative 23-leg geographic waypoints indexed by `GlobalRailNetwork` `legIndex` (0..22),
- * where leg `k` departs `GLOBAL_STATIONS[(k + 22) % 23]` and arrives at `GLOBAL_STATIONS[k]`.
+ * Authoritative 1:1 dense global railway leg polylines indexed by `GlobalRailNetwork` `legIndex`
+ * (`0 .. GLOBAL_LEGS.length - 1`), derived directly from the ~190 real station coordinates so
+ * every intermediate station and subsea crossing renders along its exact geographic corridor!
  */
-export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = [
-  // Leg 0: Paris Gare de Lyon -> Zürich HB (LGV Sud-Est / TGV Lyria)
-  [[2.37, 48.84], [5.04, 47.31], [7.60, 47.56], [8.54, 47.38]],
-  // Leg 1: Zürich HB -> Wien Hauptbahnhof (Arlberg–Westbahn)
-  [[8.54, 47.38], [11.41, 47.25], [13.03, 47.81], [14.29, 48.28], [16.38, 48.19]],
-  // Leg 2: Wien Hauptbahnhof -> Budapest-Keleti (Danube Mainline)
-  [[16.38, 48.19], [17.64, 47.69], [19.08, 47.50]],
-  // Leg 3: Budapest-Keleti -> İstanbul Marmaray (Balkan Orient)
-  [[19.08, 47.50], [20.45, 44.80], [23.33, 42.70], [26.57, 41.67], [28.98, 41.02]],
-  // Leg 4: İstanbul Marmaray -> Tbilisi Central (Bosphorus Marmaray + Ankara–Kars)
-  [[28.98, 41.02], [30.25, 40.66], [32.83, 39.94], [37.01, 39.75], [43.09, 40.60], [44.80, 41.72]],
-  // Leg 5: Tbilisi Central -> Almaty-2 (Caspian Subsea Tunnel + Trans-Kazakhstan)
-  [[44.80, 41.72], [49.86, 40.41], [51.16, 43.64], [57.20, 45.30], [65.48, 44.80], [69.59, 42.33], [76.94, 43.27]],
-  // Leg 6: Almaty-2 -> Lanzhou West (Khorgos + China Lanxin HSR)
-  [[76.94, 43.27], [80.42, 44.21], [87.62, 43.83], [89.21, 42.95], [98.28, 39.78], [103.75, 36.07]],
-  // Leg 7: Lanzhou West -> Shanghai Hongqiao (Xulan + Yangtze HSR)
-  [[103.75, 36.07], [108.94, 34.33], [113.65, 34.74], [117.18, 34.26], [118.80, 32.07], [121.32, 31.19]],
-  // Leg 8: Shanghai Hongqiao -> Beijing South (Beijing–Shanghai HSR 京沪高铁)
-  [[121.32, 31.19], [118.80, 32.07], [117.00, 36.65], [117.22, 39.13], [116.38, 39.87]],
-  // Leg 9: Beijing South -> Harbin West (Jingha HSR 京哈高铁)
-  [[116.38, 39.87], [123.44, 41.79], [125.32, 43.89], [126.57, 45.71]],
-  // Leg 10: Harbin West -> Khabarovsk-1 (Sino-Russian East / Trans-Siberian)
-  [[126.57, 45.71], [131.15, 44.40], [133.49, 46.81], [135.07, 48.49]],
-  // Leg 11: Khabarovsk-1 -> Sapporo Station (Tartary & Soya Subsea Straits)
-  [[135.07, 48.49], [140.26, 49.10], [142.74, 46.97], [141.70, 45.40], [141.35, 43.07]],
-  // Leg 12: Sapporo Station -> Anadyr Boreal Halt (Kolyma–Chukotka Wilderness)
-  [[141.35, 43.07], [142.74, 49.51], [143.21, 53.80], [150.80, 59.58], [164.02, 63.21], [177.50, 64.73]],
-  // Leg 13: Anadyr Boreal Halt -> Anchorage Depot (Bering Strait Subsea Tunnel — crosses ±180°!)
-  [[177.50, 64.73], [-168.01, 65.69], [-165.38, 64.50], [-147.71, 64.84], [-149.89, 61.22]],
-  // Leg 14: Anchorage Depot -> Vancouver Pacific Central (Yukon–BC Coastal Rockies Wilderness)
-  [[-149.89, 61.22], [-141.01, 62.40], [-135.04, 60.74], [-128.02, 56.50], [-122.76, 53.93], [-123.10, 49.27]],
-  // Leg 15: Vancouver Pacific Central -> Seattle King Street (Amtrak Cascades)
-  [[-123.10, 49.27], [-122.47, 48.75], [-122.33, 47.60]],
-  // Leg 16: Seattle King Street -> San Francisco Bay (Amtrak Coast Starlight)
-  [[-122.33, 47.60], [-122.69, 45.52], [-123.08, 44.05], [-122.40, 40.60], [-121.50, 38.59], [-122.29, 37.84]],
-  // Leg 17: San Francisco Bay -> Truckee Sierra Halt (California Zephyr / Donner Pass)
-  [[-122.29, 37.84], [-121.50, 38.59], [-120.18, 39.33]],
-  // Leg 18: Truckee Sierra Halt -> Chicago Union Station (California Zephyr Rockies–Plains)
-  [[-120.18, 39.33], [-119.81, 39.53], [-111.89, 40.76], [-104.98, 39.75], [-95.94, 41.26], [-87.64, 41.88]],
-  // Leg 19: Chicago Union Station -> New York Moynihan / Penn (Lake Shore Limited)
-  [[-87.64, 41.88], [-81.68, 41.51], [-78.88, 42.89], [-73.76, 42.64], [-73.99, 40.75]],
-  // Leg 20: New York Moynihan / Penn -> Boston South Station (Amtrak Acela NEC)
-  [[-73.99, 40.75], [-72.94, 41.29], [-71.42, 41.82], [-71.06, 42.35]],
-  // Leg 21: Boston South Station -> Edinburgh Waverley (North Atlantic Subsea Tunnel)
-  [[-71.06, 42.35], [-63.58, 44.65], [-52.70, 47.56], [-51.73, 64.19], [-21.92, 64.15], [-6.77, 62.02], [-3.19, 55.95]],
-  // Leg 22: Edinburgh Waverley -> Paris Gare de Lyon (ECML + Eurostar Channel Tunnel)
-  [[-3.19, 55.95], [-1.08, 53.96], [-0.14, 51.51], [1.40, 51.04], [2.37, 48.84]]
-]
+export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
+  const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
+  const toSt = GLOBAL_STATIONS[leg.toStationIndex]
+  return [
+    [fromSt.lonDeg, fromSt.latDeg],
+    [toSt.lonDeg, toSt.latDeg]
+  ] as const
+})
 
 /**
- * Real-world subsea rail tunnel overlays embedded inside overland OSM trunk legs
- * (Bosphorus Marmaray on Leg 4 & Eurostar Channel Tunnel on Leg 22) so all 6 subsea
- * bores render in crisp SBB signal-red dashed strokes on the world map.
+ * Dedicated subsea overlay list (derived directly from all subsea-tunnel legs in `GLOBAL_LEGS`
+ * so subsea bores are cleanly queryable and rendered in crisp SBB signal-red dashed strokes).
  */
-export const WORLD_SUBSEA_OVERLAYS: readonly WorldSubseaOverlay[] = [
-  {
-    id: 'subsea-bosphorus',
-    legIndex: 4,
-    label: 'Bosphorus Marmaray',
-    points: [[28.98, 41.02], [30.25, 40.66]]
-  },
-  {
-    id: 'subsea-eurostar',
-    legIndex: 22,
-    label: 'Eurostar Channel Tunnel',
-    points: [[-0.14, 51.51], [1.40, 51.04]]
-  }
-]
+export const WORLD_SUBSEA_OVERLAYS: readonly WorldSubseaOverlay[] = GLOBAL_LEGS
+  .filter((leg) => leg.legKind === 'subsea-tunnel')
+  .map((leg) => {
+    const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
+    const toSt = GLOBAL_STATIONS[leg.toStationIndex]
+    return {
+      id: `subsea-${leg.fromStationId}-${leg.toStationId}`,
+      legIndex: leg.index,
+      label: leg.specialLinkLabel ?? `${fromSt.name} – ${toSt.name} Subsea Tunnel`,
+      points: [
+        [fromSt.lonDeg, fromSt.latDeg],
+        [toSt.lonDeg, toSt.latDeg]
+      ] as const
+    }
+  })
 
 /**
  * Non-overlapping curated world hub labels across the 1200x580 canvas.
@@ -263,15 +224,13 @@ export interface RenderedWorldLeg {
 
 export const WORLD_RENDERED_LEGS: readonly RenderedWorldLeg[] = WORLD_LEG_WAYPOINTS.map(
   (waypoints, legIndex) => {
-    const count = GLOBAL_STATIONS.length
-    const fromStation = GLOBAL_STATIONS[(legIndex + count - 1) % count]
-    const toStation = GLOBAL_STATIONS[legIndex]
+    const leg = GLOBAL_LEGS[legIndex]
     const segments = splitAntimeridianPolyline(waypoints)
     return {
       legIndex,
-      fromStationId: fromStation.id,
-      toStationId: toStation.id,
-      legKind: toStation.legKind,
+      fromStationId: leg.fromStationId,
+      toStationId: leg.toStationId,
+      legKind: leg.legKind,
       segments,
       svgPaths: segments.map((seg) => formatSvgPolylinePath(seg))
     }

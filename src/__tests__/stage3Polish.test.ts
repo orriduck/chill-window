@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { Soundscape, computeTrainSoundMix } from '../audio/Soundscape'
 import { formatStationStatus } from '../ui/nordicFormat'
 import { resolveAtlasHighlightedStation } from '../ui/RouteAtlasModal'
-import { GLOBAL_STATION_SPACING_M, sampleGlobalLocation } from '../world/GlobalRailNetwork'
+import { getGlobalStationById, getStationStopS, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import { isLevelCrossingActiveForConsist } from '../world/WorldStreamer'
 import { CabinInteraction } from '../train/CabinInteraction'
 import {
@@ -100,27 +100,28 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     expect(dwellingHighlight.name).toBe('Zürich HB')
     expect(dwellingHighlight.index).toBe(0)
 
+    const wien = getGlobalStationById('wien-hbf')
     const cruisingHighlight = resolveAtlasHighlightedStation({
       stationPhase: 'cruising',
       currentStationName: null,
       nextStationName: 'Wien Hauptbahnhof',
-      currentLegIndex: 1
+      currentLegIndex: wien.index
     })
     expect(cruisingHighlight.name).toBe('Wien Hauptbahnhof')
-    expect(cruisingHighlight.index).toBe(1)
+    expect(cruisingHighlight.index).toBe(wien.index)
   })
 
-  it('interpolates real authored station timezoneOffsetHours (Zürich UTC+1, Shanghai UTC+8, Sapporo UTC+9, NYC UTC-5, Edinburgh UTC+0)', () => {
-    // Station 1 Zürich HB = 1 * spacing -> UTC+1
-    expect(sampleGlobalLocation(1 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(1)
-    // Station 8 Shanghai Hongqiao = 8 * spacing -> UTC+8
-    expect(sampleGlobalLocation(8 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(8)
-    // Station 12 Sapporo Station = 12 * spacing -> UTC+9
-    expect(sampleGlobalLocation(12 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(9)
-    // Station 20 New York Penn = 20 * spacing -> UTC-5
-    expect(sampleGlobalLocation(20 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(-5)
-    // Station 22 Edinburgh Waverley = 22 * spacing -> UTC+0
-    expect(sampleGlobalLocation(22 * GLOBAL_STATION_SPACING_M).timezoneOffsetHours).toBe(0)
+  it('resolves real authored station timezoneOffsetHours & IANA zones (Zürich UTC+1, Shanghai UTC+8, Sapporo UTC+9, NYC UTC-5, Edinburgh UTC+0)', () => {
+    expect(sampleGlobalLocation(getGlobalStationById('zurich-hb').stationDistanceM).timezoneOffsetHours).toBe(1)
+    expect(sampleGlobalLocation(getGlobalStationById('zurich-hb').stationDistanceM).ianaTimeZone).toBe('Europe/Zurich')
+    expect(sampleGlobalLocation(getGlobalStationById('shanghai-hongqiao').stationDistanceM).timezoneOffsetHours).toBe(8)
+    expect(sampleGlobalLocation(getGlobalStationById('shanghai-hongqiao').stationDistanceM).ianaTimeZone).toBe('Asia/Shanghai')
+    expect(sampleGlobalLocation(getGlobalStationById('sapporo-station').stationDistanceM).timezoneOffsetHours).toBe(9)
+    expect(sampleGlobalLocation(getGlobalStationById('sapporo-station').stationDistanceM).ianaTimeZone).toBe('Asia/Tokyo')
+    expect(sampleGlobalLocation(getGlobalStationById('new-york-penn').stationDistanceM).timezoneOffsetHours).toBe(-5)
+    expect(sampleGlobalLocation(getGlobalStationById('new-york-penn').stationDistanceM).ianaTimeZone).toBe('America/New_York')
+    expect(sampleGlobalLocation(getGlobalStationById('edinburgh-waverley').stationDistanceM).timezoneOffsetHours).toBe(0)
+    expect(sampleGlobalLocation(getGlobalStationById('edinburgh-waverley').stationDistanceM).ianaTimeZone).toBe('Europe/London')
   })
 
   it('keeps level-crossing gates lowered across the full 301m 16-car consist clearance interval', () => {
@@ -272,8 +273,9 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     atm.dispose()
 
     // Sliding door timing: closed during braking/first 0.7s of dwell, open after 0.8s, closes on departure chime!
-    const motion = new StationMotion(GLOBAL_STATION_SPACING_M - 8, 60)
-    motion.jumpToStationApproach(1)
+    const st2StopS = getStationStopS(2)
+    const motion = new StationMotion(st2StopS - 8, 60)
+    motion.jumpToStationApproach(2)
     motion.s = motion.getNextStation().stopS - 0.05
     motion.step(0.05) // arrives -> dwellElapsedSec = 0
     expect(motion.getSnapshot().phase).toBe('dwelling')

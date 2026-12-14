@@ -1,10 +1,9 @@
 import { createNoise2D, type NoiseFunction2D } from 'simplex-noise'
 import {
   CORRIDOR_TRANSITION_M,
-  GLOBAL_STATION_COUNT,
-  GLOBAL_STATION_SPACING_M,
   GLOBAL_STATIONS,
   STATION_CORRIDOR_HOLD_M,
+  getLegAtDistance,
   sampleGlobalLocation,
   type GlobalStationSpec,
   type LandformId,
@@ -163,12 +162,12 @@ export function sampleLandformWeightsInto(
   out: LandformWeights,
   seed?: number
 ): LandformWeights {
-  const safeS = Math.max(0, s)
-  const shiftedS = Math.max(0, safeS - STATION_CORRIDOR_HOLD_M)
-  const seg = Math.floor(shiftedS / GLOBAL_STATION_SPACING_M)
-  const localS = shiftedS - seg * GLOBAL_STATION_SPACING_M
-  const cur = GLOBAL_STATIONS[seg % GLOBAL_STATION_COUNT].landformAffinity
-  const prev = GLOBAL_STATIONS[(seg + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT].landformAffinity
+  const { leg, localS } = getLegAtDistance(s)
+  const prev = GLOBAL_STATIONS[leg.fromStationIndex].landformAffinity
+  const cur = GLOBAL_STATIONS[leg.toStationIndex].landformAffinity
+
+  const holdM = STATION_CORRIDOR_HOLD_M
+  const transSpan = Math.min(CORRIDOR_TRANSITION_M, Math.max(1200, leg.lengthM - holdM * 2))
 
   let bWood = cur.woodland
   let bMtn = cur.mountain
@@ -176,8 +175,15 @@ export function sampleLandformWeightsInto(
   let bRiver = cur.riverForest
   let bSteppe = cur.steppe
   let bCoast = cur.coast
-  if (seg >= 1 && localS < CORRIDOR_TRANSITION_M) {
-    const t = smoothstep(0, CORRIDOR_TRANSITION_M, localS)
+  if (localS <= holdM) {
+    bWood = prev.woodland
+    bMtn = prev.mountain
+    bMarsh = prev.marsh
+    bRiver = prev.riverForest
+    bSteppe = prev.steppe
+    bCoast = prev.coast
+  } else if (localS < holdM + transSpan) {
+    const t = smoothstep(holdM, holdM + transSpan, localS)
     bWood = prev.woodland + (cur.woodland - prev.woodland) * t
     bMtn = prev.mountain + (cur.mountain - prev.mountain) * t
     bMarsh = prev.marsh + (cur.marsh - prev.marsh) * t
@@ -265,16 +271,22 @@ export function sampleSettlementDensity(s: number): SettlementSample {
   const d = loc.distToNearestStation
   const tier = loc.stationTier
   const isWildernessCorridor = loc.legKind === 'wilderness-overland'
-  const baseRadii = STATION_TIER_SCENERY_RADII[tier]
-  // On uninhabited fictional overland wilderness corridors (Kolyma/Chukotka & Yukon–BC Rockies),
-  // enforce strictly settlementDensity = 0 across the entire corridor away from the immediate station yard!
-  const radii = isWildernessCorridor
-    ? {
-        coreM: Math.min(baseRadii.coreM, tier === 'halt' ? 220 : 320),
-        approachM: Math.min(baseRadii.approachM, tier === 'halt' ? 320 : 800),
-        outskirtsM: Math.min(baseRadii.outskirtsM, tier === 'halt' ? 420 : 1200)
-      }
-    : baseRadii
+
+  // On uninhabited overland wilderness corridors (Kolyma/Chukotka & Yukon–BC Coastal Rockies),
+  // strictly enforce settlementDensity === 0 across the entire wilderness corridor (zero towns/suburbs)!
+  if (isWildernessCorridor) {
+    return {
+      density: 0,
+      zone: 'wilderness',
+      scale: loc.settlementScale,
+      stationTier: tier,
+      distanceToStationM: d,
+      nearestStation: loc.nearestStation,
+      isWildernessCorridor: true
+    }
+  }
+
+  const radii = STATION_TIER_SCENERY_RADII[tier]
 
   if (d > radii.outskirtsM) {
     return {

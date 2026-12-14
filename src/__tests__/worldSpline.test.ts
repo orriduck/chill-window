@@ -23,11 +23,15 @@ import {
 } from '../world/WorldStreamer'
 import {
   BIOME_REGISTRY,
-  STATION_SPACING_M,
   getStationDescriptor,
   sampleBiomeAt
 } from '../world/BiomeRegistry'
-import { GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import {
+  GLOBAL_LEGS,
+  GLOBAL_STATION_COUNT,
+  GLOBAL_STATIONS,
+  getStationStopS
+} from '../world/GlobalRailNetwork'
 
 describe('WorldSpline continuous C2 3D curved railway & floating origin', () => {
   it('enforces minimum curve radius R >= 480m, gentle grades <= 1.8%, C2 smoothness, and 3.39 km adaptive rail span', () => {
@@ -65,8 +69,8 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
       prevY = y
     }
 
-    // Station stops at 35,000m and 70,000m must be strictly straight (kappa == 0) across the entire 310m platform!
-    for (const stopS of [STATION_SPACING_M, STATION_SPACING_M * 2]) {
+    // Station stops at Zürich HB (0 m) and Sargans (stopS[2]) must be strictly straight (kappa == 0) across the entire 310m platform!
+    for (const stopS of [getStationStopS(1), getStationStopS(2)]) {
       expect(computeStationFactor(stopS)).toBeCloseTo(1.0, 5)
       expect(Math.abs(evaluateCurvature(stopS))).toBeLessThan(1e-7)
       expect(Math.abs(evaluateCurvature(stopS - 275))).toBeLessThan(1e-7)
@@ -74,11 +78,12 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     }
   })
 
-  it('produces proper right-handed orthonormal [left, up, tangent] frames with smooth banking', () => {
+  it('produces proper right-handed orthonormal [left, up, tangent] frames with smooth banking including far-route s > 32,000 km', () => {
     const spline = new WorldSpline()
     const mat = new THREE.Matrix4()
+    const st2 = getStationStopS(2)
 
-    for (const s of [0, 3500, 11400, 21000, STATION_SPACING_M, STATION_SPACING_M + 12000, STATION_SPACING_M * 2]) {
+    for (const s of [0, 3500, 11400, 21000, st2, st2 + 12000, 32_500_000]) {
       const smp = spline.sampleLocal(s)
       expect(smp.tangent.length()).toBeCloseTo(1.0, 4)
       expect(smp.left.length()).toBeCloseTo(1.0, 4)
@@ -94,7 +99,7 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
 
       // Bank angle stays realistic (<= 4.5 deg) and zero at stations
       expect(Math.abs(smp.bankRad)).toBeLessThanOrEqual(THREE.MathUtils.degToRad(4.5) + 1e-5)
-      if (s === STATION_SPACING_M || s === STATION_SPACING_M * 2) {
+      if (s === 0 || s === st2) {
         expect(Math.abs(smp.bankRad)).toBeLessThan(1e-6)
       }
     }
@@ -122,50 +127,55 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(relAfter.distanceTo(relBefore)).toBeLessThan(1e-5)
   })
 
-  it('cycles seamlessly across all 23 global railway stations with mountain tunnels, 6 subsea bored tunnels, snow-sheds & crossings', () => {
+  it('cycles seamlessly across all ~190 1:1 global railway stations with mountain tunnels, subsea bored tunnels, snow-sheds & crossings', () => {
     expect(BIOME_REGISTRY.length).toBe(GLOBAL_STATION_COUNT)
-    expect(GLOBAL_STATIONS.length).toBe(23)
+    expect(GLOBAL_STATIONS.length).toBeGreaterThanOrEqual(160)
 
-    for (let i = 1; i <= 23; i++) {
+    for (let i = 1; i <= GLOBAL_STATION_COUNT; i++) {
       const desc = getStationDescriptor(i)
       expect(desc.name).toBe(GLOBAL_STATIONS[i - 1].name)
       const atStop = sampleBiomeAt(desc.stopS)
       expect(atStop.primary.stationId).toBe(desc.stationId)
     }
 
-    // Smooth corridor transition after departing Zürich HB (72000 + 480..4080)
-    const midTransition = sampleBiomeAt(STATION_SPACING_M + 1620)
+    // Smooth corridor transition after departing a station into a different climate corridor (Linz -> Wien / Salzburg -> Linz)
+    const salzburgLeg = GLOBAL_LEGS.find((l) => l.fromStationId === 'salzburg-hbf')!
+    const midTransition = sampleBiomeAt(salzburgLeg.startS + 1800)
     expect(midTransition.blend).toBeGreaterThan(0.1)
-    expect(midTransition.snowCover).toBeGreaterThan(0.25)
-    expect(midTransition.snowCover).toBeLessThan(0.9)
+    expect(midTransition.snowCover).toBeGreaterThan(0.2)
+    expect(midTransition.snowCover).toBeLessThan(0.86)
 
-    // Zürich Alps (leg 0) features carved mountain tunnel & snow-shed
-    const [zurichT0, zurichT1] = GLOBAL_STATIONS[0].tunnelRangeInLeg!
-    const [zurichS0, zurichS1] = GLOBAL_STATIONS[0].snowShedRangeInLeg!
+    // Zürich Alps (leg 0: Zürich -> Sargans) features carved mountain tunnel & snow-shed
+    const [zurichT0, zurichT1] = GLOBAL_LEGS[0].tunnelRangeInLeg!
+    const [zurichS0, zurichS1] = GLOBAL_LEGS[0].snowShedRangeInLeg!
     expect(computeTunnelFactor((zurichT0 + zurichT1) * 0.5)).toBeGreaterThan(0.95)
     expect(computeTunnelStyle((zurichT0 + zurichT1) * 0.5)).toBe('mountain')
     expect(computeSnowShedFactor((zurichS0 + zurichS1) * 0.5)).toBeGreaterThan(0.95)
 
-    // Bering Strait (leg 13: Anadyr -> Anchorage) features pressurized subsea tunnel above 61°N with gentle <= 1.8% coastal dive!
-    const [beringT0, beringT1] = GLOBAL_STATIONS[13].tunnelRangeInLeg!
-    const beringMidS = 13 * STATION_SPACING_M + (beringT0 + beringT1) * 0.5
+    // Bering Strait subsea leg features pressurized subsea tunnel above 65°N with gentle <= 1.8% coastal dive!
+    const beringLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'wales-nome-portal')!
+    const [beringT0, beringT1] = beringLeg.tunnelRangeInLeg!
+    const beringMidS = beringLeg.startS + (beringT0 + beringT1) * 0.5
     expect(computeTunnelFactor(beringMidS)).toBeGreaterThan(0.95)
     expect(computeTunnelStyle(beringMidS)).toBe('subsea')
     expect(computeIsMegaBridge(beringMidS)).toBe(false)
-    // Verify coastal dive ramp grade stays strictly <= 1.8% and track stays above y = +5.0m (zero sea-plane clipping!)
-    let prevY = evaluateElevation(13 * STATION_SPACING_M + beringT0 - 900)
+    let prevY = evaluateElevation(beringLeg.startS + beringT0 - 900)
     for (let ds = -890; ds <= beringT1 - beringT0 + 900; ds += 10) {
-      const y = evaluateElevation(13 * STATION_SPACING_M + beringT0 + ds)
+      const y = evaluateElevation(beringLeg.startS + beringT0 + ds)
       expect(y).toBeGreaterThanOrEqual(5.0)
       expect(Math.abs(y - prevY) / 10).toBeLessThanOrEqual(MAX_TRACK_GRADE + 0.001)
       prevY = y
     }
 
-    // Shanghai Hongqiao (leg 7) uses cable-stayed Yangtze river bridge
-    const [shV0, shV1] = GLOBAL_STATIONS[7].viaductRangeInLeg
-    expect(computeBridgeVariant(7 * STATION_SPACING_M + (shV0 + shV1) * 0.5)).toBe('cable-stayed')
+    // Shanghai Hongqiao inbound leg uses cable-stayed Yangtze river bridge
+    const shanghaiLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'shanghai-hongqiao')!
+    const [shV0, shV1] = shanghaiLeg.viaductRangeInLeg
+    expect(computeBridgeVariant(shanghaiLeg.startS + (shV0 + shV1) * 0.5)).toBe('cable-stayed')
 
-    // Budapest Danube (leg 2) features level crossing in rural outskirts
-    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + GLOBAL_STATIONS[2].levelCrossingLocalS!)
+    // Budapest Danube leg features level crossing in rural outskirts
+    const budapestLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'budapest-keleti')!
+    expect(getSegmentLevelCrossingS(budapestLeg.index)).toBe(
+      budapestLeg.startS + budapestLeg.levelCrossingLocalS!
+    )
   })
 })

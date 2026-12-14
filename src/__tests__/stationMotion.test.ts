@@ -4,15 +4,16 @@ import {
   INITIAL_BOOT_DWELL_SEC,
   StationMotion
 } from '../stations/StationMotion'
-import { STATION_SPACING_M } from '../world/BiomeRegistry'
+import { getStationStopS } from '../world/GlobalRailNetwork'
 import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 import { PLATFORM_CENTER_Z, PLATFORM_LENGTH_M } from '../stations/StationBuilder'
 import { CONSIST_TOTAL_LENGTH_M } from '../train/TrainConsist'
 
 describe('StationMotion live stop-start choreography', () => {
-  it('boots calmly dwelling at Station 1 (Zürich HB) with 0 km/h and 16s initial dwell, and covers 72 km leg in ~25 min', () => {
+  it('boots calmly dwelling at Station 1 (Zürich HB, s = 0) with 0 km/h and 16s initial dwell, and covers real 1:1 leg to Sargans cleanly', () => {
     expect(INITIAL_TRAIN_STATE.stationPhase).toBe('dwelling')
     expect(INITIAL_TRAIN_STATE.speedKmh).toBe(0)
+    expect(INITIAL_TRAIN_STATE.distanceM).toBe(0)
     expect(INITIAL_TRAIN_STATE.dwellRemainingSec).toBe(INITIAL_BOOT_DWELL_SEC)
     expect(INITIAL_TRAIN_STATE.currentStationName).toBe('Zürich HB')
     expect(PLATFORM_LENGTH_M).toBeGreaterThanOrEqual(310)
@@ -23,20 +24,21 @@ describe('StationMotion live stop-start choreography', () => {
     expect(platMaxZ).toBeGreaterThan(28.5)
     expect(PLATFORM_LENGTH_M).toBeGreaterThan(CONSIST_TOTAL_LENGTH_M)
 
-    const motion = new StationMotion(STATION_SPACING_M, DEFAULT_CRUISE_KMH)
+    const motion = new StationMotion(0, DEFAULT_CRUISE_KMH)
     const bootSt = motion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
     expect(bootSt.name).toBe('Zürich HB')
+    expect(bootSt.stopS).toBe(0)
     expect(motion.phase).toBe('dwelling')
     expect(motion.speedMs).toBe(0)
     expect(motion.dwellRemainingSec).toBe(16)
 
-    // Depart Zürich HB and measure full 72 km inter-station leg time at default high-speed express cruise!
+    // Depart Zürich HB and measure full real 1:1 Zürich -> Sargans leg (~91 km) at express cruise!
     const depEv = motion.departNow()
     expect(depEv.departedFromStation?.name).toBe('Zürich HB')
     let legTimeSec = 0
     let arrivedName: string | null = null
     const dt = 0.1
-    for (let i = 0; i < 25000; i++) {
+    for (let i = 0; i < 30000; i++) {
       const ev = motion.step(dt)
       legTimeSec += dt
       if (ev.arrivedAtStation) {
@@ -44,14 +46,15 @@ describe('StationMotion live stop-start choreography', () => {
         break
       }
     }
-    expect(arrivedName).toBe('Wien Hauptbahnhof')
+    expect(arrivedName).toBe('Sargans')
     const legMinutes = legTimeSec / 60
-    expect(legMinutes).toBeGreaterThanOrEqual(23.5)
-    expect(legMinutes).toBeLessThanOrEqual(26.5)
+    expect(legMinutes).toBeGreaterThanOrEqual(24)
+    expect(legMinutes).toBeLessThanOrEqual(42)
   })
 
   it('completes full cruising -> approaching -> braking -> dwelling -> departing -> cruising cycle with exact stop alignment', () => {
-    const motion = new StationMotion(STATION_SPACING_M - 3800, DEFAULT_CRUISE_KMH)
+    const sargansStopS = getStationStopS(2)
+    const motion = new StationMotion(sargansStopS - 3800, DEFAULT_CRUISE_KMH)
     motion.dwellDurationSec = 4.0 // accelerated dwell for unit test
 
     const seenPhases = new Set<string>([motion.phase])
@@ -67,7 +70,7 @@ describe('StationMotion live stop-start choreography', () => {
       if (ev.arrivedAtStation) {
         arrivedStationName = ev.arrivedAtStation.name
         // Exact stop alignment at station platform center with zero overshoot
-        expect(motion.s).toBe(STATION_SPACING_M)
+        expect(motion.s).toBe(sargansStopS)
         expect(motion.speedMs).toBe(0)
       }
       if (ev.departureChimeFor) {
@@ -86,10 +89,10 @@ describe('StationMotion live stop-start choreography', () => {
     expect(seenPhases.has('braking')).toBe(true)
     expect(seenPhases.has('dwelling')).toBe(true)
     expect(seenPhases.has('departing')).toBe(true)
-    expect(arrivedStationName).toBe('Zürich HB')
+    expect(arrivedStationName).toBe('Sargans')
     expect(departureChimeFired).toBe(true)
-    expect(departedStationName).toBe('Zürich HB')
-    expect(motion.getNextStation().name).toBe('Wien Hauptbahnhof')
+    expect(departedStationName).toBe('Sargans')
+    expect(motion.getNextStation().name).toBe('Innsbruck Hbf')
   })
 
   it('supports hold at platform and immediate departNow override', () => {
@@ -97,7 +100,7 @@ describe('StationMotion live stop-start choreography', () => {
     const st = motion.jumpToStationDwell(1)
     expect(st.name).toBe('Zürich HB')
     expect(motion.phase).toBe('dwelling')
-    expect(motion.s).toBe(STATION_SPACING_M)
+    expect(motion.s).toBe(0)
     expect(motion.speedMs).toBe(0)
 
     motion.setHold(true)

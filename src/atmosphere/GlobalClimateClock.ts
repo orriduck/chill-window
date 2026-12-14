@@ -1,9 +1,11 @@
 import type { WeatherPreset } from '../store/trainStore'
-import type { GlobalLocationSample } from '../world/GlobalRailNetwork'
-import type { LandformWeights } from '../world/GlobalRailNetwork'
+import {
+  formatUtcOffset,
+  type GlobalLocationSample,
+  type LandformWeights
+} from '../world/GlobalRailNetwork'
+import { computeEquationOfTimeMinutes, getUtcDayOfYear } from './atmosphereOptics'
 
-export const SOLAR_DAY_DURATION_SEC = 20 * 60 // 20 real minutes per 24h UTC planetary cycle
-export const SOLAR_HOURS_PER_SEC = 24 / SOLAR_DAY_DURATION_SEC // 0.02 hr/s
 export const WEATHER_TRANSITION_DURATION_SEC = 16.0
 
 export interface WeatherMix {
@@ -13,9 +15,34 @@ export interface WeatherMix {
   snow: number
 }
 
+export interface CivilClockSample {
+  /** Formatted 12-hour regional civil clock string, e.g. `"10:42 PM"`. */
+  timeLabel: string
+  /** Regional civil timezone label/offset, e.g. `"UTC+1"` or `"UTC+8"`. */
+  zoneLabel: string
+  /** Numeric local civil hour in [0, 24) for station clocks & PID displays. */
+  civilHours: number
+  /** Effective live UTC offset in hours (DST-aware via IANA zone). */
+  utcOffsetHours: number
+  /** Real IANA timezone identifier, e.g. `"Europe/Zurich"` or `"Asia/Shanghai"`. */
+  ianaTimeZone: string
+}
+
 export interface PlanetaryClimateSnapshot {
+  /** Real UTC hours [0, 24) derived from live wall-clock `Date.now()` (or debug override). */
   utcHour: number
+  /** Real UTC day of year (1..366) for seasonal astronomical solar declination. */
+  dayOfYear: number
+  /** True astronomical local solar time [0, 24) from `(utcHour, lonDeg, dayOfYear)` — drives sky/sun lighting! */
   localSolarTime: number
+  /** Real IANA regional civil time [0, 24) — drives HUD & Atlas clock readout! */
+  localCivilTime: number
+  /** Pre-formatted 12-hour IANA civil clock string (e.g. `"10:42 PM"`). */
+  localTimeLabel: string
+  /** Pre-formatted IANA offset/zone label (e.g. `"UTC+1"`, `"UTC+8"`, `"UTC-3:30"`). */
+  localZoneLabel: string
+  /** Active IANA timezone identifier (e.g. `"Europe/Zurich"`, `"Asia/Shanghai"`). */
+  ianaTimeZone: string
   timezoneOffsetHours: number
   latDeg: number
   lonDeg: number
@@ -36,6 +63,7 @@ export interface ClimateTestOverride {
   wetness?: number
   snowCover?: number
   freezeClock?: boolean
+  nowMs?: number
 }
 
 const WEATHER_ORDER: readonly WeatherPreset[] = ['clear', 'mist', 'rain', 'snow']
@@ -61,13 +89,152 @@ function wrapHour24(h: number): number {
   return ((h % 24) + 24) % 24
 }
 
-export function computeLocalSolarTime(utcHour: number, lonDeg: number): number {
-  return wrapHour24(utcHour + lonDeg / 15.0)
+export function getRealUtcTimeInfo(nowMs = Date.now()): {
+  utcHours: number
+  dayOfYear: number
+} {
+  const d = new Date(nowMs)
+  const utcHours =
+    d.getUTCHours() +
+    d.getUTCMinutes() / 60 +
+    d.getUTCSeconds() / 3600 +
+    d.getUTCMilliseconds() / 3600000
+  return {
+    utcHours: wrapHour24(utcHours),
+    dayOfYear: getUtcDayOfYear(nowMs)
+  }
+}
+
+/**
+ * True physical local solar time [0, 24) from UTC hours and Earth longitude (`lonDeg / 15`).
+ * When `dayOfYear` is provided, applies the astronomical Equation of Time correction.
+ */
+export function computeLocalSolarTime(
+  utcHour: number,
+  lonDeg: number,
+  dayOfYear?: number
+): number {
+  const eotHours = typeof dayOfYear === 'number' ? computeEquationOfTimeMinutes(dayOfYear) / 60 : 0
+  return wrapHour24(utcHour + lonDeg / 15.0 + eotHours)
+}
+
+interface CachedZoneFormatters {
+  clock12: Intl.DateTimeFormat
+  parts24: Intl.DateTimeFormat
+  offsetFmt: Intl.DateTimeFormat
+}
+
+const zoneFormatterCache = new Map<string, CachedZoneFormatters>()
+
+function getZoneFormatters(ianaTimeZone: string): CachedZoneFormatters | null {
+  let cached = zoneFormatterCache.get(ianaTimeZone)
+  if (cached) return cached
+  try {
+    cached = {
+      clock12: new Intl.DateTimeFormat('en-US', {
+        timeZone: ianaTimeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }),
+      parts24: new Intl.DateTimeFormat('en-GB', {
+        timeZone: ianaTimeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      }),
+      offsetFmt: new Intl.DateTimeFormat('en-US', {
+        timeZone: ianaTimeZone,
+        timeZoneName: 'shortOffset',
+        hour: '2-digit'
+      })
+    }
+    zoneFormatterCache.set(ianaTimeZone, cached)
+    return cached
+  } catch {
+    return null
+  }
+}
+
+function parseShortOffsetHours(rawZoneName: string, fallbackOffsetHours: number): number {
+  if (!rawZoneName) return fallbackOffsetHours
+  if (rawZoneName === 'GMT' || rawZoneName === 'UTC') return 0
+  const m = rawZoneName.match(/(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?/)
+  if (!m) return fallbackOffsetHours
+  const sign = m[1] === '-' ? -1 : 1
+  const hrs = Number.parseInt(m[2], 10)
+  const mins = m[3] ? Number.parseInt(m[3], 10) : 0
+  return sign * (hrs + mins / 60)
+}
+
+function formatHour12Fallback(hourFloat: number): string {
+  const norm = wrapHour24(hourFloat)
+  const h24 = Math.floor(norm)
+  const mins = Math.floor((norm - h24) * 60)
+  const suffix = h24 >= 12 ? 'PM' : 'AM'
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return `${h12}:${String(mins).padStart(2, '0')} ${suffix}`
+}
+
+/**
+ * Format real-world regional civil time via `Intl.DateTimeFormat` for any IANA timezone
+ * (e.g. `Europe/Zurich`, `Asia/Shanghai`, `America/New_York`, `America/St_Johns`),
+ * automatically reflecting real-world DST rules and half-hour offsets.
+ */
+export function formatCivilTimeInZone(
+  nowMs: number,
+  ianaTimeZone: string,
+  fallbackOffsetHours = 0
+): CivilClockSample {
+  const fmts = getZoneFormatters(ianaTimeZone)
+  if (!fmts) {
+    const { utcHours } = getRealUtcTimeInfo(nowMs)
+    const civilHours = wrapHour24(utcHours + fallbackOffsetHours)
+    return {
+      timeLabel: formatHour12Fallback(civilHours),
+      zoneLabel: formatUtcOffset(fallbackOffsetHours),
+      civilHours,
+      utcOffsetHours: fallbackOffsetHours,
+      ianaTimeZone
+    }
+  }
+
+  const date = new Date(nowMs)
+  const timeLabel = fmts.clock12.format(date).replace(/\u202f/g, ' ')
+
+  let hh = 0
+  let mm = 0
+  let ss = 0
+  for (const part of fmts.parts24.formatToParts(date)) {
+    if (part.type === 'hour') hh = Number.parseInt(part.value, 10) % 24
+    else if (part.type === 'minute') mm = Number.parseInt(part.value, 10)
+    else if (part.type === 'second') ss = Number.parseInt(part.value, 10)
+  }
+  const civilHours = wrapHour24(hh + mm / 60 + ss / 3600)
+
+  let tzPart = ''
+  for (const part of fmts.offsetFmt.formatToParts(date)) {
+    if (part.type === 'timeZoneName') {
+      tzPart = part.value
+      break
+    }
+  }
+  const utcOffsetHours = parseShortOffsetHours(tzPart, fallbackOffsetHours)
+  const zoneLabel = formatUtcOffset(utcOffsetHours)
+
+  return {
+    timeLabel,
+    zoneLabel,
+    civilHours,
+    utcOffsetHours,
+    ianaTimeZone
+  }
 }
 
 export class GlobalClimateClock {
-  private utcHour: number
   private rngState: number
+  private clockProvider: () => number
 
   private fromWeather: WeatherPreset = 'snow'
   private targetWeather: WeatherPreset = 'snow'
@@ -79,12 +246,20 @@ export class GlobalClimateClock {
   private snowCover = 0.85
   private override: ClimateTestOverride | null = null
 
-  constructor(options?: { initialUtcHour?: number; initialWeather?: WeatherPreset; seed?: number }) {
-    // 15.85 UTC at Zurich (9.5°E) -> 16:29 local solar time (rich late-afternoon golden light!)
-    this.utcHour = wrapHour24(options?.initialUtcHour ?? 15.85)
+  // Cache IANA Intl formatting once per second / zone change (zero per-frame Intl churn!)
+  private cachedCivilSec = -1
+  private cachedCivilZone = ''
+  private cachedCivilSample: CivilClockSample | null = null
+
+  constructor(options?: {
+    initialWeather?: WeatherPreset
+    seed?: number
+    clockProvider?: () => number
+  }) {
     const initW = options?.initialWeather ?? 'snow'
     this.fromWeather = initW
     this.targetWeather = initW
+    this.clockProvider = options?.clockProvider ?? (() => Date.now())
     this.rngState =
       ((options?.seed ??
         (typeof window !== 'undefined' ? Math.floor(Math.random() * 0x7fffffff) : 20261213)) >>>
@@ -101,17 +276,16 @@ export class GlobalClimateClock {
   }
 
   /**
-   * Strictly programmatic test override hook (NEVER exposed in UI).
+   * Strictly programmatic debug/test override hook (NEVER exposed in normal UI).
    */
-  public setOverride(patch: ClimateTestOverride | null, loc?: GlobalLocationSample): void {
+  public setOverride(patch: ClimateTestOverride | null, _loc?: GlobalLocationSample): void {
     if (patch === null) {
       this.override = null
+      this.cachedCivilSec = -1
       return
     }
     this.override = { ...(this.override ?? {}), ...patch }
-    if (typeof patch.localSolarTime === 'number' && loc) {
-      this.utcHour = wrapHour24(patch.localSolarTime - loc.lon / 15.0)
-    }
+    this.cachedCivilSec = -1
     if (patch.weather) {
       this.fromWeather = patch.weather
       this.targetWeather = patch.weather
@@ -123,6 +297,28 @@ export class GlobalClimateClock {
     if (typeof patch.snowCover === 'number') {
       this.snowCover = clamp01(patch.snowCover)
     }
+  }
+
+  /**
+   * Convenience debug/test time override:
+   * - `setDebugTimeOverride(13.5)` pins local solar & displayed clock to `1:30 PM` for deterministic testing.
+   * - `setDebugTimeOverride(null)` clears the time override and restores live real-world `Date.now()` clock!
+   */
+  public setDebugTimeOverride(localHours: number | null): void {
+    if (localHours === null) {
+      if (this.override) {
+        const { localSolarTime: _ignored, freezeClock: _ignoredFreeze, ...rest } = this.override
+        this.override = Object.keys(rest).length > 0 ? rest : null
+      }
+      this.cachedCivilSec = -1
+      return
+    }
+    this.override = {
+      ...(this.override ?? {}),
+      localSolarTime: wrapHour24(localHours),
+      freezeClock: true
+    }
+    this.cachedCivilSec = -1
   }
 
   private pickNextWeather(loc: GlobalLocationSample): WeatherPreset {
@@ -155,15 +351,44 @@ export class GlobalClimateClock {
   ): PlanetaryClimateSnapshot {
     const dt = Math.max(0, Math.min(0.25, rawDt))
 
-    // 1. Advance planetary UTC clock (unless frozen by deterministic test override)
-    if (!this.override?.freezeClock) {
-      this.utcHour = wrapHour24(this.utcHour + dt * SOLAR_HOURS_PER_SEC)
-    }
+    // 1. Real 1:1 wall-clock UTC time (zero synthetic acceleration!)
+    const nowMs = typeof this.override?.nowMs === 'number' ? this.override.nowMs : this.clockProvider()
+    const { utcHours: realUtcHour, dayOfYear } = getRealUtcTimeInfo(nowMs)
 
-    const localSolarTime =
-      typeof this.override?.localSolarTime === 'number'
-        ? wrapHour24(this.override.localSolarTime)
-        : computeLocalSolarTime(this.utcHour, loc.lon)
+    const hasTimeOverride = typeof this.override?.localSolarTime === 'number'
+    const localSolarTime = hasTimeOverride
+      ? wrapHour24(this.override!.localSolarTime!)
+      : computeLocalSolarTime(realUtcHour, loc.lon, dayOfYear)
+    const utcHour = hasTimeOverride
+      ? wrapHour24(localSolarTime - loc.lon / 15.0)
+      : realUtcHour
+
+    // 1b. Real regional IANA civil clock for UI display (distinct from physical solar longitude!)
+    let civilSample: CivilClockSample
+    if (hasTimeOverride) {
+      const overrideCivil = wrapHour24(this.override!.localSolarTime!)
+      civilSample = {
+        timeLabel: formatHour12Fallback(overrideCivil),
+        zoneLabel: formatUtcOffset(loc.timezoneOffsetHours),
+        civilHours: overrideCivil,
+        utcOffsetHours: loc.timezoneOffsetHours,
+        ianaTimeZone: loc.ianaTimeZone
+      }
+    } else {
+      const wholeSec = Math.floor(nowMs / 1000)
+      if (
+        this.cachedCivilSample &&
+        this.cachedCivilSec === wholeSec &&
+        this.cachedCivilZone === loc.ianaTimeZone
+      ) {
+        civilSample = this.cachedCivilSample
+      } else {
+        civilSample = formatCivilTimeInZone(nowMs, loc.ianaTimeZone, loc.timezoneOffsetHours)
+        this.cachedCivilSec = wholeSec
+        this.cachedCivilZone = loc.ianaTimeZone
+        this.cachedCivilSample = civilSample
+      }
+    }
 
     // 2. Smooth Markov regional weather evolution (12-20s smooth cross-transitions, zero popping!)
     if (!this.override?.weather) {
@@ -175,7 +400,6 @@ export class GlobalClimateClock {
       } else {
         this.dwellTimerSec -= dt
         const curWeight = loc.corridorClimate.weatherWeights[this.targetWeather]
-        // Gently accelerate transition when entering an incompatible climate (e.g. snow -> dry warm steppe)
         if (curWeight < 0.03) {
           this.dwellTimerSec = Math.min(this.dwellTimerSec, 2.5)
         }
@@ -246,14 +470,19 @@ export class GlobalClimateClock {
       this.snowCover = lerp(this.snowCover, targetSnow, smoothAlpha)
     }
 
-    // 5. High-latitude aurora brilliance boost (|lat| >= 52° intensifies aurora organically at night!)
-    const latAurora = smoothstep(50.0, 65.0, Math.abs(loc.lat))
+    // 5. High-latitude aurora brilliance boost (|lat| >= 58° intensifies aurora organically at night!)
+    const latAurora = smoothstep(58.0, 65.0, Math.abs(loc.lat))
     const auroraBoost = Math.max(loc.corridorClimate.auroraFactor, latAurora)
 
     return {
-      utcHour: this.utcHour,
+      utcHour,
+      dayOfYear,
       localSolarTime,
-      timezoneOffsetHours: loc.timezoneOffsetHours,
+      localCivilTime: civilSample.civilHours,
+      localTimeLabel: civilSample.timeLabel,
+      localZoneLabel: civilSample.zoneLabel,
+      ianaTimeZone: civilSample.ianaTimeZone,
+      timezoneOffsetHours: civilSample.utcOffsetHours,
       latDeg: loc.lat,
       lonDeg: loc.lon,
       dominantWeather,

@@ -159,10 +159,11 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
   it('populates 3-tier ForestLodSystem, GroundCoverRing, ValleyMistSystem & ContactAOSystem cleanly', () => {
     const spline = new WorldSpline()
     spline.recenterOriginImmediate(240)
-    const smp = spline.sampleLocal(240)
+    const probeS = 12000
+    const smp = spline.sampleLocal(probeS)
 
     const forest = new ForestLodSystem(spline, null)
-    forest.rebuildAround(240, smp.pos)
+    forest.rebuildAround(probeS, smp.pos)
     const fStats = forest.getStats()
     expect(fStats.near + fStats.mid + fStats.far).toBeGreaterThan(250)
     expect(fStats.near).toBeGreaterThan(0)
@@ -171,11 +172,11 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     expect(fStats.shadowCasting).toBeLessThanOrEqual(fStats.near)
 
     const groundCover = new GroundCoverRing(spline)
-    groundCover.rebuildAround(240, smp.pos)
+    groundCover.rebuildAround(probeS, smp.pos)
     expect(groundCover.getInstanceCount()).toBeGreaterThan(150)
 
     const mist = new ValleyMistSystem(spline)
-    mist.rebuildAround(240)
+    mist.rebuildAround(probeS)
     expect(mist.group.children.length).toBe(1)
 
     const ao = new ContactAOSystem()

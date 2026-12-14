@@ -561,7 +561,7 @@ export class TrainConsist {
 
       if (useFrustum) {
         this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
-        this.coachSphere.radius = 12.5
+        this.coachSphere.radius = isInteriorView ? 8.2 : 12.5
         if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
           // Keep adjacent coach within 32m only if in exterior/platform shadow range; in window/cabin cull fully!
           if (isInteriorView || distSq > 34 * 34) continue
@@ -718,10 +718,17 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels = opts.cameraMode === 'platform'
+    const hideLocoWheels = opts.cameraMode === 'platform' || isInteriorView
+    const headPos = this.carPositions[0]
+    let frontLocoInFrustum = true
+    if (isInteriorView && useFrustum) {
+      this.coachSphere.center.set(headPos.x, headPos.y + 2.1, headPos.z)
+      this.coachSphere.radius = 13.5
+      frontLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
+    }
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
       if (carIdx === 0) {
-        car.root.visible = true
+        car.root.visible = !isInteriorView || frontLocoInFrustum
         for (let wi = 0; wi < car.wheelPivots.length; wi++) {
           car.wheelPivots[wi].visible = !hideLocoWheels
         }
@@ -744,10 +751,10 @@ export class TrainConsist {
       const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
       car.root.visible = (isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && isSelected
 
-      // In platform close-up view, wheels on the platform-adjacent car sit occluded behind the 0.96m concrete platform wall;
-      // skipping them saves ~12 draw calls with zero visual impact!
+      // In interior views (`window`/`cabin`) wheels sit underneath the solid carriage floor; in `platform` view
+      // they sit occluded behind the 0.96m concrete platform wall. Skipping them saves ~12 draw calls cleanly!
       for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-        car.wheelPivots[wi].visible = !isPlatformDoorHeroOnly
+        car.wheelPivots[wi].visible = !isPlatformDoorHeroOnly && !isInteriorView
       }
 
       // Update sliding plug doors on this hero car (only active car's platform side opens!)
