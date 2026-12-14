@@ -1,12 +1,22 @@
-# Chill Window
+# Chill Window 2.0 — Engineering Guidelines
 
-这是一个以列车侧窗风景为核心的专注应用：用户坐在车厢内，看着随列车前进的自然与沿线景观。
+Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built with **Three.js WebGPU/TSL**, **React 19**, **Zustand**, and **pure native Web Audio API**, deployed to **Cloudflare Workers Static Assets**.
 
-## 开发规约
+## Architecture & Rendering Invariants
 
-1. **以视觉检查为主。** 不要求为常规视觉开发编写或运行测试；变更后在浏览器中直接检查实际画面、运动和交互，并如实记录已检查与未检查的状态。
-2. **先研究，再实现。** 开始视觉功能前，先查找相关的实景照片、卫星图、街景、YouTube 车窗/铁路视频和同类项目；从中提炼可观察的比例、材质、植被、光线或运动规律，不凭印象编造。
-3. **所有主要参考都要留档。** 在 [REFERENCES.md](REFERENCES.md) 记录来源链接、具体借鉴点以及受影响的代码。已有参考包括 Slow Roads；新增的视频或图片必须带 URL，以及适用的时间戳/画面说明。不要伪造或模糊引用。
-4. **先完善调试模式，再做视觉检查。** 每次要评估新的场景能力时，先扩展 Debug Mode 及其 UI，使其可以快速进入、隔离和对比相关状态（例如相机位置、速度、时段、天气、路线片段或对象开关）；随后才进行浏览器视觉检查。
+1. **WebGPU/TSL Only**: Import exclusively from `three/webgpu` and `three/tsl`. Never introduce legacy GLSL `ShaderMaterial` or `RawShaderMaterial`. Preserve `WebGPURenderer` with automatic `forceWebGL` fallback, `AgXToneMapping`, and the 3-tier `RenderPipeline` fallback ladder.
+2. **Permanent Light Pool & Cutaway Contract**: Keep the permanent 5-`PointLight` interior light pool mounted for the entire session (zero runtime `scene.add` / `scene.remove` of lights) with strict floor clearance (`lightY - distance > 0`) to prevent under-chassis light leaks. Dynamic cutaway materials must obey the opaque-when-closed contract (`opacity >= 0.99 => transparent = false, depthWrite = true`).
+3. **16-Car Modern Nordic Express & 12-Station Global Network**: Maintain the 16-car (`~301 m`) GPU-instanced Modern Nordic Express (`src/train/TrainConsist.ts`) on the continuous 12-station, 36 km planetary loop (`src/world/GlobalRailNetwork.ts`) backed by the unified 3-ring concentric terrain (`UnifiedWorldSurface.ts`, `ConcentricTerrainSystem.ts`) with the hard invariant `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0`.
+4. **Zero-Switch Immersion UX**: Never add manual biome, station-jump, time-of-day, or weather override controls to the UI. Keep the Global Rail Atlas read-only, keep `>95%` of the viewport unobstructed, use system typography (zero Google Fonts CDN), and keep pure native Web Audio strictly muted on boot.
+5. **Blender 5.3 + Meshopt/WebP PBR Asset Foundry**: Author 3D assets via `tools/asset-studio/` (Blender 5.3 `bpy`/`bmesh` with 1 m metric UVs, `@gltf-transform` `dedup`/`prune`/`meshopt`, `cwebp` encoding) and share the 11-family tileable WebP PBR material library (`public/textures/pbr/`) + foliage/bark maps (`public/textures/foliage/`) through `SharedTextureCache`. Stay within CI budgets (`<= 10 MB` GLBs, `<= 4 MB` textures, `<= 550 KB` initial JS gzip).
 
-只改当前任务相关的文件，保留工作区已有的无关改动。
+## Performance & Verification Gates
+
+- **Locked 60 FPS Retina Target**: Maintain `<= 220` active draw calls, zero UI/mode-switch WebGPU stalls, zero console/page errors, and locked 60 FPS cruising verified via `node scripts/verify-visual.mjs`.
+- **Mandatory Local Gates Before Commit/Push**:
+  - `npm run typecheck`
+  - `npm run build`
+  - `npm test`
+  - `npm run check:budgets`
+  - `npx wrangler deploy --dry-run`
+- **Scope & Hygiene**: Edit only files relevant to the current task. Document major architectural or visual references in [`REFERENCES.md`](REFERENCES.md). Do not reintroduce retired libraries (`howler`, `@react-three/*`, `three-stdlib`, `tailwindcss`).

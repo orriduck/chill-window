@@ -686,7 +686,7 @@ export function buildPanoramaLoungeCar(
     stoveLight,
     headlightCones: [],
     headlightSpot: null,
-    // Cozy Seated Window-Seat Framing showcasing sculpted armchair, fiddle-rail table, pleated brass lamp,
+    // Cozy Seated Window Seat Framing showcasing sculpted armchair, fiddle-rail table, pleated brass lamp,
     // curved porcelain teacup, brass teapot, open book, draped curtain & beveled walnut window frame!
     windowPose: {
       eye: new THREE.Vector3(-0.26, CARRIAGE_FLOOR_Y + 1.24, -0.58),
