@@ -176,6 +176,23 @@ const MAX_SHRUB_INSTANCES = 640
 const MAX_REED_INSTANCES = 420
 const RING_STEP_M = 12
 
+interface CachedCoverSubBucket {
+  kind: Uint8Array // 0 = grass, 1 = shrub, 2 = reed
+  worldXYZ: Float64Array // [wx, y, wz] * count
+  basis9: Float32Array // column-major 3x3 * count
+  count: number
+  sphereWX: number
+  sphereWY: number
+  sphereWZ: number
+  sphereRadius: number
+}
+
+interface CachedCoverStep {
+  stepIdx: number
+  left: CachedCoverSubBucket
+  right: CachedCoverSubBucket
+}
+
 /**
  * Overland-Grade Streaming Near-Field Ground Cover Ring (`GroundCoverRing`):
  * Populates lush alpine grass tufts, coastal heather, autumn ferns, frost-tipped snow sedge,
@@ -205,8 +222,16 @@ export class GroundCoverRing {
   private readonly uMarshReed = uniform(0.0)
   private readonly uSteppeGold = uniform(0.0)
 
+  private readonly stepCache = new Map<number, CachedCoverStep>()
   private lastRingStep = Number.NaN
   private activeCount = 0
+  private needsRepack = true
+  private readonly frustum = new THREE.Frustum()
+  private readonly projScreen = new THREE.Matrix4()
+  private readonly tmpSphere = new THREE.Sphere()
+  private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
+  private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
+  private readonly tmpCamDir = new THREE.Vector3()
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
     this.spline = spline
@@ -361,16 +386,25 @@ export class GroundCoverRing {
   public applyOriginShift(delta: THREE.Vector3): void {
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
+    this.lastPackCamPos.sub(delta)
+    this.needsRepack = true
   }
 
   public getInstanceCount(): number {
     return this.activeCount
   }
 
-  public rebuildAround(trainS: number, focusPos: THREE.Vector3): void {
+  public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
-    this.lastRingStep = Number.NaN
-    this.populateRing(trainS, focusPos)
+    this.uFocusPos.value.copy(focusPos)
+    this.stepCache.clear()
+    const centerStep = Math.floor(trainS / RING_STEP_M)
+    this.lastRingStep = centerStep
+    for (let st = centerStep - 5; st <= centerStep + 6; st++) {
+      this.stepCache.set(st, this.buildStep(st))
+    }
+    this.needsRepack = true
+    this.packVisibleInstances(focusPos, camera)
   }
 
   public update(
@@ -378,7 +412,8 @@ export class GroundCoverRing {
     elapsed: number,
     snowCover: number,
     autumnWeight: number,
-    focusPos: THREE.Vector3
+    focusPos: THREE.Vector3,
+    camera?: THREE.Camera
   ): void {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
@@ -388,117 +423,290 @@ export class GroundCoverRing {
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    const stepIdx = Math.floor(trainS / RING_STEP_M)
-    if (stepIdx !== this.lastRingStep) {
-      this.populateRing(trainS, focusPos)
+    const centerStep = Math.floor(trainS / RING_STEP_M)
+    if (centerStep !== this.lastRingStep) {
+      this.lastRingStep = centerStep
+      const minSt = centerStep - 5
+      const maxSt = centerStep + 6
+      for (const st of this.stepCache.keys()) {
+        if (st < minSt || st > maxSt) {
+          this.stepCache.delete(st)
+          this.needsRepack = true
+        }
+      }
+      for (let st = minSt; st <= maxSt; st++) {
+        if (!this.stepCache.has(st)) {
+          this.stepCache.set(st, this.buildStep(st))
+          this.needsRepack = true
+        }
+      }
+    }
+
+    if (!this.needsRepack && camera) {
+      camera.getWorldDirection(this.tmpCamDir)
+      if (
+        camera.position.distanceToSquared(this.lastPackCamPos) > 4.0 ||
+        this.tmpCamDir.dot(this.lastPackCamDir) < 0.999
+      ) {
+        this.needsRepack = true
+      }
+    }
+
+    if (this.needsRepack) {
+      this.packVisibleInstances(focusPos, camera)
     }
   }
 
-  private populateRing(trainS: number, focusPos: THREE.Vector3): void {
+  private buildStep(st: number): CachedCoverStep {
+    const s0 = st * RING_STEP_M
+    const grassPerStep = 210
+    const shrubPerStep = 48
+    const segIdx = Math.floor(Math.max(0, s0 + RING_STEP_M * 0.5) / STATION_SPACING_M)
+    const crS = getSegmentLevelCrossingS(segIdx)
+
+    // Pre-sample spline 7 times across this 12m step (37x fewer spline allocations!)
+    const KNOTS = 6
+    const knotStep = RING_STEP_M / KNOTS
+    const kWX = new Float64Array(KNOTS + 1)
+    const kWZ = new Float64Array(KNOTS + 1)
+    const kRX = new Float32Array(KNOTS + 1)
+    const kRZ = new Float32Array(KNOTS + 1)
+    const kViad = new Float32Array(KNOTS + 1)
+    const kTun = new Float32Array(KNOTS + 1)
+    const kShed = new Float32Array(KNOTS + 1)
+    const kStat = new Float32Array(KNOTS + 1)
+    const kSnow = new Float32Array(KNOTS + 1)
+    for (let k = 0; k <= KNOTS; k++) {
+      const smp = this.spline.sampleLocal(s0 + k * knotStep)
+      kWX[k] = smp.worldPos.x
+      kWZ[k] = smp.worldPos.z
+      kRX[k] = smp.flatRight.x
+      kRZ[k] = smp.flatRight.z
+      kViad[k] = smp.viaductFactor
+      kTun[k] = smp.tunnelFactor
+      kShed[k] = smp.snowShedFactor
+      kStat[k] = smp.stationFactor
+      kSnow[k] = smp.snowCover
+    }
+
+    const kinds: [number[], number[]] = [[], []]
+    const wxyzs: [number[], number[]] = [[], []]
+    const bases: [number[], number[]] = [[], []]
+
+    const up = new THREE.Vector3(0, 1, 0)
+    const normal = new THREE.Vector3()
+    const tiltQ = new THREE.Quaternion()
+    const yawQ = new THREE.Quaternion()
+    const scaleV = new THREE.Vector3()
+    const zeroPos = new THREE.Vector3()
+    const mat4 = new THREE.Matrix4()
+
+    for (let i = 0; i < grassPerStep + shrubPerStep; i++) {
+      const isShrub = i >= grassPerStep
+      const r1 = hash2D(st * 4.13 + i * 0.67, isShrub ? 31.7 : 7.3)
+      const r2 = hash2D(st * 7.29 + i * 1.19, isShrub ? 47.1 : 19.9)
+      const r3 = hash2D(st * 2.83 + i * 1.71, isShrub ? 61.3 : 29.1)
+      const r4 = hash2D(st * 9.17 + i * 0.53, isShrub ? 73.9 : 41.7)
+
+      const s = s0 + r1 * RING_STEP_M
+      const side = r2 < 0.5 ? -1 : 1
+      const lateral = side * (4.4 + Math.pow(r3, 1.38) * 44.0)
+
+      const fIdx = r1 * KNOTS
+      const k0 = Math.min(KNOTS - 1, Math.floor(fIdx))
+      const kt = fIdx - k0
+      const viaductFactor = kViad[k0] + (kViad[k0 + 1] - kViad[k0]) * kt
+      const tunnelFactor = kTun[k0] + (kTun[k0 + 1] - kTun[k0]) * kt
+      const snowShedFactor = kShed[k0] + (kShed[k0 + 1] - kShed[k0]) * kt
+      const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
+      const snowCover = kSnow[k0] + (kSnow[k0 + 1] - kSnow[k0]) * kt
+
+      if (viaductFactor > 0.22 && Math.abs(lateral) < 28) continue
+      if (tunnelFactor > 0.14 && Math.abs(lateral) < 18) continue
+      if (snowShedFactor > 0.14 && Math.abs(lateral) < 14) continue
+      if (stationFactor > 0.14 && lateral > -16 && lateral < 68) continue
+      if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
+
+      const clumpField =
+        0.5 +
+        0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
+        0.22 * Math.cos(s * 0.27 - lateral * 0.23)
+      if (snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
+
+      const lw = sampleLandformWeights(s, lateral)
+      const settle = sampleSettlementDensity(s)
+      if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
+
+      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
+      const y = groundTri.y
+      const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
+      if (isWetlandEdge) {
+        if (y < 0.04) continue
+      } else if (lw.coast > 0.20 && y < 1.35) {
+        continue
+      }
+
+      const slopeApprox = groundTri.slope
+      if (slopeApprox > 0.78) continue
+
+      const rx = kRX[k0] + (kRX[k0 + 1] - kRX[k0]) * kt
+      const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
+      const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
+      const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
+
+      normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
+      tiltQ.setFromUnitVectors(up, normal)
+      yawQ.setFromAxisAngle(up, r4 * Math.PI * 2)
+      tiltQ.multiply(yawQ)
+
+      const isReed =
+        Boolean(this.reedMesh) &&
+        !isShrub &&
+        lw.marsh + lw.riverForest > 0.22 &&
+        y <= 3.2 &&
+        r4 > 0.54
+
+      if (isReed) {
+        const rScale = 0.78 + r1 * 0.62
+        scaleV.set(rScale, rScale * (0.85 + r2 * 0.45), rScale)
+      } else {
+        const reedBoost = isWetlandEdge && y < 2.4 && !isShrub ? 1.85 : 1.0
+        const scale = isShrub ? 0.58 + r4 * 0.88 : 0.48 + Math.pow(r4, 1.35) * 0.92
+        const heightMult = (0.68 + r2 * 0.56) * reedBoost
+        scaleV.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))
+      }
+
+      mat4.compose(zeroPos, tiltQ, scaleV)
+      const me = mat4.elements
+      const bIdx = side < 0 ? 0 : 1
+      kinds[bIdx].push(isReed ? 2 : isShrub ? 1 : 0)
+      wxyzs[bIdx].push(wx, y - 0.04, wz)
+      bases[bIdx].push(me[0], me[1], me[2], me[4], me[5], me[6], me[8], me[9], me[10])
+    }
+
+    const finalize = (bIdx: number): CachedCoverSubBucket => {
+      const kArr = kinds[bIdx]
+      const count = kArr.length
+      const kind = new Uint8Array(kArr)
+      const worldXYZ = new Float64Array(wxyzs[bIdx])
+      const basis9 = new Float32Array(bases[bIdx])
+      if (count === 0) {
+        return { kind, worldXYZ, basis9, count: 0, sphereWX: 0, sphereWY: 0, sphereWZ: 0, sphereRadius: 0 }
+      }
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
+      for (let i = 0; i < count; i++) {
+        const x = worldXYZ[i * 3]
+        const y = worldXYZ[i * 3 + 1]
+        const z = worldXYZ[i * 3 + 2]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+      const cx = (minX + maxX) * 0.5
+      const cy = (minY + maxY) * 0.5 + 0.5
+      const cz = (minZ + maxZ) * 0.5
+      const radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz) + 4.0
+      return { kind, worldXYZ, basis9, count, sphereWX: cx, sphereWY: cy, sphereWZ: cz, sphereRadius: radius }
+    }
+
+    return { stepIdx: st, left: finalize(0), right: finalize(1) }
+  }
+
+  private packVisibleInstances(focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
-    const centerStep = Math.floor(trainS / RING_STEP_M)
-    this.lastRingStep = centerStep
+    this.needsRepack = false
+
+    const useFrustum = Boolean(camera)
+    if (camera) {
+      camera.updateMatrixWorld()
+      this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      this.frustum.setFromProjectionMatrix(this.projScreen)
+      this.lastPackCamPos.copy(camera.position)
+      camera.getWorldDirection(this.lastPackCamDir)
+    }
+
+    const originX = this.spline.originOffset.x
+    const originZ = this.spline.originOffset.z
+    const focusX = focusPos.x
+    const focusZ = focusPos.z
+    const maxDistSq = 68 * 68
+
+    const gArr = this.grassMesh.instanceMatrix.array as Float32Array
+    const sArr = this.shrubMesh.instanceMatrix.array as Float32Array
+    const rArr = this.reedMesh ? (this.reedMesh.instanceMatrix.array as Float32Array) : null
 
     let gCount = 0
     let sCount = 0
     let rCount = 0
 
-    const dummy = new THREE.Object3D()
-    const up = new THREE.Vector3(0, 1, 0)
-    const normal = new THREE.Vector3()
-    const tiltQ = new THREE.Quaternion()
-    const yawQ = new THREE.Quaternion()
+    const writeM = (
+      dst: Float32Array,
+      idx: number,
+      basis: Float32Array,
+      bOff: number,
+      lx: number,
+      ly: number,
+      lz: number
+    ) => {
+      const o = idx * 16
+      dst[o] = basis[bOff]
+      dst[o + 1] = basis[bOff + 1]
+      dst[o + 2] = basis[bOff + 2]
+      dst[o + 3] = 0
+      dst[o + 4] = basis[bOff + 3]
+      dst[o + 5] = basis[bOff + 4]
+      dst[o + 6] = basis[bOff + 5]
+      dst[o + 7] = 0
+      dst[o + 8] = basis[bOff + 6]
+      dst[o + 9] = basis[bOff + 7]
+      dst[o + 10] = basis[bOff + 8]
+      dst[o + 11] = 0
+      dst[o + 12] = lx
+      dst[o + 13] = ly
+      dst[o + 14] = lz
+      dst[o + 15] = 1
+    }
 
-    // Cover -5 steps (-60m) behind to +6 steps (+72m) ahead of train
-    for (let st = centerStep - 5; st <= centerStep + 6; st++) {
-      const s0 = st * RING_STEP_M
-      const grassPerStep = 210
-      const shrubPerStep = 48
+    for (const step of this.stepCache.values()) {
+      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+        const sub = sideIdx === 0 ? step.left : step.right
+        if (sub.count === 0) continue
 
-      for (let i = 0; i < grassPerStep + shrubPerStep; i++) {
-        const isShrub = i >= grassPerStep
-        if (isShrub && sCount >= MAX_SHRUB_INSTANCES) continue
-        if (!isShrub && gCount >= MAX_GRASS_INSTANCES) continue
-
-        const r1 = hash2D(st * 4.13 + i * 0.67, isShrub ? 31.7 : 7.3)
-        const r2 = hash2D(st * 7.29 + i * 1.19, isShrub ? 47.1 : 19.9)
-        const r3 = hash2D(st * 2.83 + i * 1.71, isShrub ? 61.3 : 29.1)
-        const r4 = hash2D(st * 9.17 + i * 0.53, isShrub ? 73.9 : 41.7)
-
-        const s = s0 + r1 * RING_STEP_M
-        const side = r2 < 0.5 ? -1 : 1
-        // Concentrate lush tufts right along ballast embankments (4.5m..22m) tapering naturally to 48m!
-        const lateral = side * (4.4 + Math.pow(r3, 1.38) * 44.0)
-
-        const smp = this.spline.sampleLocal(s)
-        if (smp.viaductFactor > 0.22 && Math.abs(lateral) < 28) continue
-        if (smp.tunnelFactor > 0.14 && Math.abs(lateral) < 18) continue
-        if (smp.snowShedFactor > 0.14 && Math.abs(lateral) < 14) continue
-        if (smp.stationFactor > 0.14 && lateral > -16 && lateral < 68) continue
-        const segIdx = Math.floor(Math.max(0, s) / STATION_SPACING_M)
-        const crS = getSegmentLevelCrossingS(segIdx)
-        if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
-
-        // Organic natural clumping: snowfield sedge & heather cluster in sheltered drift pockets
-        // instead of uniform evenly-scattered spikes across open snow!
-        const clumpField =
-          0.5 +
-          0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
-          0.22 * Math.cos(s * 0.27 - lateral * 0.23)
-        if (smp.snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
-
-        const lw = sampleLandformWeights(s, lateral)
-        const settle = sampleSettlementDensity(s)
-        if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
-
-        const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
-        const y = groundTri.y
-        const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
-        // Marsh & riverbanks sprout tall dense reed/sedge clusters right down to water's edge (y >= 0.05m)!
-        if (isWetlandEdge) {
-          if (y < 0.04) continue
-        } else if (lw.coast > 0.20 && y < 1.35) {
-          continue
+        if (useFrustum) {
+          this.tmpSphere.center.set(sub.sphereWX - originX, sub.sphereWY, sub.sphereWZ - originZ)
+          this.tmpSphere.radius = sub.sphereRadius + 6.0
+          if (!this.frustum.intersectsSphere(this.tmpSphere)) continue
         }
 
-        const yLat = this.surface.sampleRing0TriangleHeight(s, lateral + 1.5).y
-        const slopeLat = (yLat - y) / 1.5
-        if (Math.abs(slopeLat) > 0.78) continue
+        const wxyz = sub.worldXYZ
+        const basis = sub.basis9
+        const kind = sub.kind
+        for (let i = 0; i < sub.count; i++) {
+          const pOff = i * 3
+          const lx = wxyz[pOff] - originX
+          const ly = wxyz[pOff + 1]
+          const lz = wxyz[pOff + 2] - originZ
+          const dx = lx - focusX
+          const dz = lz - focusZ
+          if (dx * dx + dz * dz > maxDistSq) continue
 
-        const wx = smp.pos.x + smp.flatRight.x * lateral
-        const wz = smp.pos.z + smp.flatRight.z * lateral
-        const dSq = (wx - focusPos.x) ** 2 + (wz - focusPos.z) ** 2
-        if (dSq > 68 * 68) continue
-
-        normal.set(-smp.flatRight.x * slopeLat * 0.55, 1.0, -smp.flatRight.z * slopeLat * 0.55).normalize()
-        tiltQ.setFromUnitVectors(up, normal)
-        yawQ.setFromAxisAngle(up, r4 * Math.PI * 2)
-
-        // Taller graceful wetland reeds along marsh & riverbank margins, lush wind-rippled tufts on steppe!
-        const reedBoost = isWetlandEdge && y < 2.4 && !isShrub ? 1.85 : 1.0
-        const scale = isShrub ? 0.58 + r4 * 0.88 : 0.48 + Math.pow(r4, 1.35) * 0.92
-        const heightMult = (0.68 + r2 * 0.56) * reedBoost
-        dummy.position.set(wx, y - 0.04, wz)
-        dummy.quaternion.copy(tiltQ).multiply(yawQ)
-        dummy.scale.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))
-        dummy.updateMatrix()
-
-        if (
-          this.reedMesh &&
-          rCount < MAX_REED_INSTANCES &&
-          !isShrub &&
-          lw.marsh + lw.riverForest > 0.22 &&
-          y <= 3.2 &&
-          r4 > 0.54
-        ) {
-          const rScale = 0.78 + r1 * 0.62
-          dummy.scale.set(rScale, rScale * (0.85 + r2 * 0.45), rScale)
-          dummy.updateMatrix()
-          this.reedMesh.setMatrixAt(rCount++, dummy.matrix)
-        } else if (isShrub) {
-          this.shrubMesh.setMatrixAt(sCount++, dummy.matrix)
-        } else {
-          this.grassMesh.setMatrixAt(gCount++, dummy.matrix)
+          const k = kind[i]
+          const bOff = i * 9
+          if (k === 2 && rArr && rCount < MAX_REED_INSTANCES) {
+            writeM(rArr, rCount++, basis, bOff, lx, ly, lz)
+          } else if (k === 1 && sCount < MAX_SHRUB_INSTANCES) {
+            writeM(sArr, sCount++, basis, bOff, lx, ly, lz)
+          } else if (k === 0 && gCount < MAX_GRASS_INSTANCES) {
+            writeM(gArr, gCount++, basis, bOff, lx, ly, lz)
+          }
         }
       }
     }
@@ -521,6 +729,7 @@ export class GroundCoverRing {
   }
 
   public dispose(): void {
+    this.stepCache.clear()
     this.grassGeom.dispose()
     this.shrubGeom.dispose()
     this.reedGeom?.dispose()

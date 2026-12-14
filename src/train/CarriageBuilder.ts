@@ -122,6 +122,30 @@ function cloneInteriorGlb(
   if (assets && assets.hasModel(key)) {
     const model = assets.cloneModel(key, { cloneMaterials: false })
     palette.bindGlbMaterials(model, options)
+    // Right-size overly-subdivided micro headrest bolsters (>1,000 tris for a 15cm pillow -> smooth 96-tri bolster!)
+    if (key === 'armchair') {
+      model.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+        if (!/headrest_bolster/i.test(obj.name || '')) return
+        const triCount = obj.geometry.index
+          ? obj.geometry.index.count / 3
+          : (obj.geometry.getAttribute('position')?.count ?? 0) / 3
+        if (triCount <= 1000) return
+        obj.geometry.computeBoundingBox()
+        const bb = obj.geometry.boundingBox
+        if (!bb) return
+        const size = new THREE.Vector3()
+        const center = new THREE.Vector3()
+        bb.getSize(size)
+        bb.getCenter(center)
+        const radius = Math.max(0.03, Math.min(size.y, size.z) * 0.48)
+        const length = Math.max(0.05, size.x - radius * 2)
+        const leanGeom = new THREE.CapsuleGeometry(radius, length, 4, 12)
+        leanGeom.rotateZ(Math.PI * 0.5)
+        leanGeom.translate(center.x, center.y, center.z)
+        obj.geometry = leanGeom
+      })
+    }
     return model
   }
   // Minimal placeholder for synchronous Node unit tests without HTTP asset loading
@@ -712,23 +736,37 @@ export function extractInstancedCoachExteriorParts(
 
   if (assets && assets.hasModel('coach-lounge')) {
     const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
+
+    // Strip internal wainscot/floor/ceiling/cove LED meshes BEFORE bindGlbMaterials overwrites material names!
+    const removeInteriorNodes: THREE.Object3D[] = []
+    shell.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+      const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+      if (
+        k === 'theme_wainscot' ||
+        k === 'theme_ceiling' ||
+        k === 'theme_floor' ||
+        k === 'cove_led_warm'
+      ) {
+        removeInteriorNodes.push(obj)
+      }
+    })
+    for (const r of removeInteriorNodes) {
+      r.parent?.remove(r)
+    }
+
     palette.bindGlbMaterials(shell)
 
     // Replace window glazing meshes with non-cutaway shared panoramic glazing
     const opaqueUnit = uniform(1.0)
     const instGlassMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, false)
     const instSkylightMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, true)
-    const removeInteriorNodes: THREE.Object3D[] = []
 
     shell.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
       const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
       const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
-      // Cull internal wainscot/floor/ceiling liners from distant instanced exterior shells (replaced by 1 glow box)
-      if (k === 'theme_wainscot' || k === 'theme_ceiling' || k === 'theme_floor' || k === 'cove_led_warm') {
-        removeInteriorNodes.push(obj)
-        return
-      }
       // Bind window panes & roof skylights cleanly
       let cur: THREE.Object3D | null = obj
       let isWindow = false
@@ -743,9 +781,6 @@ export function extractInstancedCoachExteriorParts(
         obj.castShadow = false
       }
     })
-    for (const r of removeInteriorNodes) {
-      r.parent?.remove(r)
-    }
 
     const preserveMats = new Set<THREE.Material>([
       instGlassMat,
@@ -804,6 +839,130 @@ export function extractInstancedCoachExteriorParts(
     }
   )
   return parts
+}
+
+/**
+ * Lean 3-draw-call LOD1 Exterior Coach Proxy (~96 tris total per car vs ~48,000 tris for Near GLB!)
+ * rendered for distant coaches (`> 68m` from camera) in exterior & platform views. Matches exact
+ * Modern Nordic Express slate-blue hull, warm ivory window fascia, warm backlit window ribbon,
+ * roof vault, twin bogies & gangway bellows silhouette!
+ */
+export function buildFarInstancedCoachParts(
+  palette: TrainMaterialPalette
+): InstancedCoachExteriorPart[] {
+  const hullGroup = new THREE.Group()
+  // Lower slate hull
+  const lowerBody = new THREE.Mesh(
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.04, 1.05, CARRIAGE_LENGTH_M - 0.06),
+    palette.bodySlate
+  )
+  lowerBody.position.set(0, CARRIAGE_FLOOR_Y + 0.45, 0)
+  // Beveled slate roof crown
+  const roofLower = new THREE.Mesh(
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.14, 0.34, CARRIAGE_LENGTH_M - 0.10),
+    palette.bodySlate
+  )
+  roofLower.position.set(0, CARRIAGE_FLOOR_Y + 2.48, 0)
+  const roofCap = new THREE.Mesh(
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 0.20, CARRIAGE_LENGTH_M - 0.32),
+    palette.bodySlate
+  )
+  roofCap.position.set(0, CARRIAGE_FLOOR_Y + 2.74, 0)
+  hullGroup.add(lowerBody, roofLower, roofCap)
+  mergeStaticMeshesByMaterial(hullGroup)
+
+  const fasciaGroup = new THREE.Group()
+  // Warm cream/ivory window pier mullions & upper band framing the panoramic window ribbon
+  const upperStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.22, CARRIAGE_LENGTH_M - 0.08),
+    palette.bodyIvory
+  )
+  upperStripe.position.set(0, CARRIAGE_FLOOR_Y + 2.20, 0)
+  const lowerStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.14, CARRIAGE_LENGTH_M - 0.08),
+    palette.bodyIvory
+  )
+  lowerStripe.position.set(0, CARRIAGE_FLOOR_Y + 1.02, 0)
+  for (const mz of [-8.4, -4.8, -1.6, 1.6, 4.8, 8.4]) {
+    const mullion = new THREE.Mesh(
+      new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 1.10, mz === -8.4 || mz === 8.4 ? 1.05 : 0.42),
+      palette.bodyIvory
+    )
+    mullion.position.set(0, CARRIAGE_FLOOR_Y + 1.62, mz)
+    fasciaGroup.add(mullion)
+  }
+  fasciaGroup.add(upperStripe, lowerStripe)
+  mergeStaticMeshesByMaterial(fasciaGroup)
+
+  // Glowing recessed panoramic window ribbon (replaces glass + interior liner in 1 draw call!)
+  const winGlowMat = new THREE.MeshStandardNodeMaterial({
+    color: '#1b2834',
+    roughness: 0.14,
+    metalness: 0.25
+  })
+  winGlowMat.emissiveNode = color('#ffb85c').mul(palette.shared.uInteriorGlow.mul(0.88))
+  const winRibbonGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.10, 1.04, CARRIAGE_LENGTH_M - 0.65)
+  winRibbonGeom.translate(0, CARRIAGE_FLOOR_Y + 1.62, 0)
+
+  // Undercarriage bogie frames + gangway bellows merged into 1 draw call
+  const bogieGroup = new THREE.Group()
+  for (const bz of [-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z]) {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.72, 3.15), palette.darkSteel)
+    bogie.position.set(0, 0.56, bz)
+    bogieGroup.add(bogie)
+  }
+  const underbelly = new THREE.Mesh(
+    new THREE.BoxGeometry(2.15, 0.48, CARRIAGE_LENGTH_M - 8.2),
+    palette.darkSteel
+  )
+  underbelly.position.set(0, 0.68, 0)
+  for (const gz of [-CARRIAGE_LENGTH_M * 0.5 - 0.22, CARRIAGE_LENGTH_M * 0.5 + 0.22]) {
+    const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.18, 2.32, 0.48), palette.darkSteel)
+    gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.24, gz)
+    bogieGroup.add(gangway)
+  }
+  bogieGroup.add(underbelly)
+  mergeStaticMeshesByMaterial(bogieGroup)
+
+  const extractFirst = (g: THREE.Group, fallback: THREE.BufferGeometry): THREE.BufferGeometry => {
+    let found: THREE.BufferGeometry | null = null
+    g.traverse((o) => {
+      if (!found && o instanceof THREE.Mesh && o.geometry) found = o.geometry
+    })
+    return found ?? fallback
+  }
+
+  return [
+    {
+      name: 'InstancedCoachFar_Hull',
+      geometry: extractFirst(hullGroup, new THREE.BoxGeometry(3, 2, 18)),
+      material: palette.bodySlate,
+      castShadow: false,
+      receiveShadow: true
+    },
+    {
+      name: 'InstancedCoachFar_Fascia',
+      geometry: extractFirst(fasciaGroup, new THREE.BoxGeometry(3, 1, 18)),
+      material: palette.bodyIvory,
+      castShadow: false,
+      receiveShadow: true
+    },
+    {
+      name: 'InstancedCoachFar_Windows',
+      geometry: winRibbonGeom,
+      material: winGlowMat,
+      castShadow: false,
+      receiveShadow: false,
+      ownedMaterial: true
+    },
+    {
+      name: 'InstancedCoachFar_Bogies',
+      geometry: extractFirst(bogieGroup, new THREE.BoxGeometry(2.2, 0.7, 16)),
+      material: palette.darkSteel,
+      castShadow: false,
+      receiveShadow: true
+    }
+  ]
 }
 
 /**

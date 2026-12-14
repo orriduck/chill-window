@@ -43,15 +43,15 @@ body {
   padding: 28px 36px;
 }
 
-/* Unified Nordic Frosted-Glass Sheet (Strictly Secondary Drawers ONLY) */
+/* Unified Nordic Translucent Editorial Sheet (Zero GPU backdrop-filter readback over Retina WebGPU!) */
 .nordic-sheet {
   pointer-events: auto;
-  background: var(--surface-glass);
-  backdrop-filter: var(--blur-glass);
-  -webkit-backdrop-filter: var(--blur-glass);
+  background: linear-gradient(162deg, rgba(18, 23, 29, 0.89) 0%, rgba(12, 16, 21, 0.85) 100%);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sheet);
-  box-shadow: 0 24px 64px rgba(8, 11, 14, 0.36);
+  box-shadow:
+    0 24px 64px rgba(8, 11, 14, 0.46),
+    inset 0 1px 0 rgba(246, 243, 236, 0.09);
 }
 
 .nordic-eyebrow {

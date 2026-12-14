@@ -43,7 +43,9 @@ interface BuiltStation {
   signalGreen: THREE.MeshStandardNodeMaterial
   signalAmber: THREE.MeshStandardNodeMaterial
   signalRed: THREE.MeshStandardNodeMaterial
-  canopyLights: THREE.PointLight[]
+  signTexture: THREE.CanvasTexture | null
+  canopyLightLocalPositions: THREE.Vector3[]
+  shadowCasters: THREE.Mesh[]
   worldAnchor: THREE.Vector3
   basisQuat: THREE.Quaternion
 }
@@ -204,6 +206,8 @@ export class StationManager {
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
   private readonly stations = new Map<number, BuiltStation>()
+  private readonly canopyLightPool: THREE.PointLight[] = []
+  private readonly tmpLightPos = new THREE.Vector3()
   public onStationsChanged?: () => void
 
   private readonly uTime = uniform(0.0)
@@ -230,6 +234,7 @@ export class StationManager {
   private readonly chaletPalettes: THREE.MeshStandardNodeMaterial[]
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly clockMat: THREE.MeshStandardNodeMaterial
+  private readonly clockTex: THREE.CanvasTexture | null
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
     this.spline = spline
@@ -503,6 +508,7 @@ export class StationManager {
     this.smokeMat.opacityNode = fx.mul(fy).mul(puffNoise.mul(0.55).add(0.45)).mul(0.42)
 
     const clockTex = createStationClockTexture()
+    this.clockTex = clockTex
     this.clockMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
       roughness: 0.42,
@@ -514,12 +520,24 @@ export class StationManager {
       this.clockMat.colorNode = cTex.rgb
       this.clockMat.emissiveNode = cTex.rgb.mul(color('#ffe5b8')).mul(this.uLampGlow.mul(0.32))
     }
+
+    // Permanent fixed pool of 2 wide-radius canopy PointLights mounted directly on `this.group` (always visible = true):
+    // Prevents WebGPU LightsNode shader recompilations when stations stream in/out while keeping fragment light cost lean!
+    for (let i = 0; i < 2; i++) {
+      const pt = new THREE.PointLight(0xffc168, 0, 38, 1.35)
+      pt.position.set(0, -100, 0)
+      this.group.add(pt)
+      this.canopyLightPool.push(pt)
+    }
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
     for (const st of this.stations.values()) {
       st.group.position.sub(delta)
       st.worldAnchor.sub(delta)
+    }
+    for (let i = 0; i < this.canopyLightPool.length; i++) {
+      this.canopyLightPool[i].position.sub(delta)
     }
   }
 
@@ -551,6 +569,9 @@ export class StationManager {
 
     this.ensureStationsNear(trainS)
 
+    let nearestLitStation: BuiltStation | null = null
+    let nearestLitDist = Number.POSITIVE_INFINITY
+
     for (const st of this.stations.values()) {
       const isTarget = st.descriptor.index === activeStationIndex
       const isDwelling = isTarget && activePhase === 'dwelling'
@@ -568,17 +589,38 @@ export class StationManager {
       // Cull distant stations beyond 680m (obscured by valley fog & forests)
       st.group.visible = distToTrain < 680
       if (!st.group.visible) continue
-      const activeLight = distToTrain < 240 ? THREE.MathUtils.lerp(1.6, 7.0, duskStrength) : 0
-      for (const l of st.canopyLights) {
-        l.intensity = activeLight
+      if (distToTrain < 240 && distToTrain < nearestLitDist) {
+        nearestLitDist = distToTrain
+        nearestLitStation = st
       }
       // Strict shadow-caster distance culling: disable distant station shadows beyond 240m!
       const allowShadows = distToTrain < 240
-      st.group.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.userData.baseCastShadow) {
-          obj.castShadow = allowShadows
+      for (let si = 0; si < st.shadowCasters.length; si++) {
+        st.shadowCasters[si].castShadow = allowShadows
+      }
+    }
+
+    // Position the permanent canopy PointLight pool at the nearest active station (intensity=0 when distant)
+    if (nearestLitStation) {
+      const activeLight = THREE.MathUtils.lerp(1.6, 7.0, duskStrength)
+      const locs = nearestLitStation.canopyLightLocalPositions
+      for (let i = 0; i < this.canopyLightPool.length; i++) {
+        const pt = this.canopyLightPool[i]
+        if (i < locs.length) {
+          this.tmpLightPos
+            .copy(locs[i])
+            .applyQuaternion(nearestLitStation.basisQuat)
+            .add(nearestLitStation.worldAnchor)
+          pt.position.copy(this.tmpLightPos)
+          pt.intensity = activeLight
+        } else {
+          pt.intensity = 0
         }
-      })
+      }
+    } else {
+      for (let i = 0; i < this.canopyLightPool.length; i++) {
+        this.canopyLightPool[i].intensity = 0
+      }
     }
   }
 
@@ -776,7 +818,7 @@ export class StationManager {
     const canopyColX = PLATFORM_INNER_EDGE_X - 2.95
     const haloConeGeom = new THREE.CylinderGeometry(0.16, 2.25, 3.25, 16, 1, true)
     haloConeGeom.translate(0, -1.62, 0)
-    const canopyLights: THREE.PointLight[] = []
+    const canopyLightLocalPositions: THREE.Vector3[] = []
 
     const smokeGroup = new THREE.Group()
     smokeGroup.name = 'StationChimneySmoke'
@@ -846,11 +888,8 @@ export class StationManager {
       const cz = bayZPositions[bi]
       haloMat4.makeTranslation(canopyColX + 1.32, PLATFORM_TOP_Y + 2.94, cz)
       haloInst.setMatrixAt(bi, haloMat4)
-      if (cz === -60 || cz === -12 || cz === 4 || cz === 20) {
-        const pt = new THREE.PointLight(0xffc168, 5.2, 26, 1.5)
-        pt.position.set(canopyColX + 1.32, PLATFORM_TOP_Y + 2.75, cz)
-        group.add(pt)
-        canopyLights.push(pt)
+      if (cz === -20 || cz === 12) {
+        canopyLightLocalPositions.push(new THREE.Vector3(canopyColX + 1.32, PLATFORM_TOP_Y + 2.75, cz))
       }
     }
     haloInst.instanceMatrix.needsUpdate = true
@@ -1046,6 +1085,7 @@ export class StationManager {
           [-47.5, -2.0, 1.06, 1, -0.06, true],
           [-45.5, 20.0, 0.92, 2, 0.09, false]
         ]
+    const chaletSmokeGeom = new THREE.PlaneGeometry(1.5, 5.0)
     for (let i = 0; i < villageSpecs.length; i++) {
       const [vx, vz, sc, pIdx, yaw, hasSmoke] = villageSpecs[i]
       const vy = sampleLocalGroundY(vx, vz)
@@ -1082,7 +1122,7 @@ export class StationManager {
         ch.scale.setScalar(sc)
       }
       if (hasSmoke && !isCityStation) {
-        const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 5.0), this.smokeMat)
+        const sm = new THREE.Mesh(chaletSmokeGeom, this.smokeMat)
         sm.position.set(vx - 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
         sm.rotation.y = Math.PI * 0.25
         smokeGroup.add(sm)
@@ -1118,6 +1158,8 @@ export class StationManager {
     consolidateUntexturedStaticMeshes(staticRoot)
     mergeStaticMeshesByMaterial(staticRoot)
     mergeStaticMeshesByMaterial(smokeGroup)
+    chaletSmokeGeom.dispose()
+    rampGeom.dispose()
 
     // Keep shadow casting strictly on primary canopy timber (station house & chalets have grounded Contact AO!)
     const shadowAllowedMats = new Set<THREE.Material>([this.timberDarkMat])
@@ -1129,6 +1171,12 @@ export class StationManager {
         obj.userData.baseCastShadow = allow
       }
     })
+    const shadowCasters: THREE.Mesh[] = []
+    group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData.baseCastShadow) {
+        shadowCasters.push(obj)
+      }
+    })
 
     return {
       descriptor: desc,
@@ -1136,13 +1184,22 @@ export class StationManager {
       signalGreen,
       signalAmber,
       signalRed,
-      canopyLights,
+      signTexture: signTex,
+      canopyLightLocalPositions,
+      shadowCasters,
       worldAnchor: smp.pos.clone(),
       basisQuat: group.quaternion.clone()
     }
   }
 
+  public forceAllVisibleForWarmup(): void {
+    for (const st of this.stations.values()) {
+      st.group.visible = true
+    }
+  }
+
   private disposeStation(st: BuiltStation): void {
+    st.signTexture?.dispose()
     const sharedMats = new Set<THREE.Material>([
       this.stoneMat,
       this.safetyYellowMat,
@@ -1181,6 +1238,7 @@ export class StationManager {
       this.disposeStation(st)
     }
     this.stations.clear()
+    this.clockTex?.dispose()
     disposeObject3D(this.group)
   }
 }

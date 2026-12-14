@@ -758,6 +758,11 @@ export class Atmosphere {
     return this.csmShadowNode.getDiagnostics()
   }
 
+  public setPrecipWarmupVisible(visible: boolean): void {
+    this.rainMesh.visible = visible
+    this.snowMesh.visible = visible
+  }
+
   public update(
     elapsed: number,
     timeOfDay: number,

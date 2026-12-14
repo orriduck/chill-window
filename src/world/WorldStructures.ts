@@ -432,8 +432,10 @@ export function buildMountainTunnelSegment(
   const rows = samples.length
   const cols = archPts.length
   const positions = new Float32Array(rows * cols * 3)
+  const uvs = new Float32Array(rows * cols * 2)
   const indices: number[] = []
   let pIdx = 0
+  let uvIdx = 0
   for (let r = 0; r < rows; r++) {
     const smp = samples[r]
     for (let c = 0; c < cols; c++) {
@@ -441,6 +443,8 @@ export function buildMountainTunnelSegment(
       positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
       positions[pIdx++] = smp.pos.y + dy
       positions[pIdx++] = smp.pos.z + smp.flatLeft.z * lat
+      uvs[uvIdx++] = smp.s * 0.22
+      uvs[uvIdx++] = (c / Math.max(1, cols - 1)) * 2.5
     }
   }
   for (let r = 0; r < rows - 1; r++) {
@@ -455,6 +459,7 @@ export function buildMountainTunnelSegment(
 
   const vaultGeom = new THREE.BufferGeometry()
   vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
   vaultGeom.setIndex(indices)
   vaultGeom.computeVertexNormals()
   g.add(new THREE.Mesh(vaultGeom, mats.tunnelRockMat))
