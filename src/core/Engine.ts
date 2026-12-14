@@ -36,7 +36,12 @@ import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
-import { Soundscape, type RadioChannelId } from '../audio/Soundscape'
+import {
+  Soundscape,
+  type RadioChannelId,
+  type SoundscapeTopologyDiagnostics,
+  type TrainAudioMotion
+} from '../audio/Soundscape'
 import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInteraction'
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
 import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
@@ -239,6 +244,7 @@ export interface SceneTriangleEntry {
 
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
+  getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
   getPerfProfile: () => PerfProfileReport
   resetPerfProfile: () => void
   getSceneTriangleBreakdown: () => {
@@ -304,6 +310,17 @@ export class Engine {
   private cameraRig!: CameraRig
   private cabinInteraction: CabinInteraction | null = null
   private soundscape = new Soundscape()
+  private readonly audioMotionScratch: TrainAudioMotion = {
+    speedRatio: 0,
+    acceleration: 0,
+    weather: 'clear',
+    cameraMode: 'window',
+    tunnelFactor: 0,
+    stoveLit: true,
+    stationPhase: 'dwelling',
+    speedKmh: 0,
+    doorOpenProgress: 1
+  }
 
   private renderPipeline: THREE.RenderPipeline | null = null
   private bloomNode: BloomNode | null = null
@@ -1078,6 +1095,7 @@ export class Engine {
       this.worldStreamer.unifiedSurface
     )
     if (!immediate) {
+      this.soundscape.playInteractionFoley('seat')
       const label = useTrainStore.getState().activeSeatLabel
       useTrainStore.getState().showToast(label)
     }
@@ -1099,6 +1117,7 @@ export class Engine {
       s.showToast(next ? 'Window shades lowered' : 'Window shades open')
     } else if (kind === 'tea') {
       this.consist.triggerTeaSteamRitual()
+      this.soundscape.playInteractionFoley('prop')
       s.showToast('Fresh tea poured')
     }
   }
@@ -1175,6 +1194,9 @@ export class Engine {
 
     this.unsubStore = useTrainStore.subscribe((state, prev) => {
       if (state.cameraMode !== prev.cameraMode || state.activeCarriage !== prev.activeCarriage) {
+        if (state.activeCarriage !== prev.activeCarriage) {
+          this.soundscape.playInteractionFoley('seat')
+        }
         const safeSeatIdx =
           state.activeCarriage !== prev.activeCarriage
             ? this.syncSeatMetadata(state.activeCarriage, 0)
@@ -1190,6 +1212,15 @@ export class Engine {
           safeSeatIdx,
           this.worldStreamer.unifiedSurface
         )
+      }
+      if (state.cabinLampsOn !== prev.cabinLampsOn || state.stoveLit !== prev.stoveLit) {
+        this.soundscape.playInteractionFoley('switch')
+      }
+      if (state.curtainsClosed !== prev.curtainsClosed) {
+        this.soundscape.playInteractionFoley('shade')
+      }
+      if (state.enabledProps !== prev.enabledProps) {
+        this.soundscape.playInteractionFoley('prop')
       }
       if (state.targetCruiseKmh !== prev.targetCruiseKmh) {
         this.stationMotion.setTargetCruiseKmh(state.targetCruiseKmh)
@@ -1495,15 +1526,18 @@ export class Engine {
     this.contactAo.setDaylight(this.atmosphere.daylightFactor)
     const tMist1 = performance.now()
 
-    // 7. Update pure native Web Audio soundscape & generative cabin radio
-    this.soundscape.update({
-      speedRatio: Math.min(1, snap.speedMs / (130 / 3.6)),
-      acceleration: snap.accelerationMs2,
-      weather: this.lastClimate.dominantWeather,
-      cameraMode: store.cameraMode,
-      tunnelFactor: focusSmp.tunnelFactor,
-      stoveLit: store.stoveLit
-    })
+    // 7. Update pure native Web Audio soundscape & generative cabin radio (zero per-frame allocations)
+    const audioMotion = this.audioMotionScratch
+    audioMotion.speedRatio = Math.min(1, snap.speedMs / (130 / 3.6))
+    audioMotion.acceleration = snap.accelerationMs2
+    audioMotion.weather = this.lastClimate.dominantWeather
+    audioMotion.cameraMode = store.cameraMode
+    audioMotion.tunnelFactor = focusSmp.tunnelFactor
+    audioMotion.stoveLit = store.stoveLit
+    audioMotion.stationPhase = snap.phase
+    audioMotion.speedKmh = snap.speedKmh
+    audioMotion.doorOpenProgress = this.consist.getDoorDiagnostics().doorOpenProgress
+    this.soundscape.update(audioMotion)
 
     // 8. Throttled HUD telemetry sync (~6 Hz)
     const tStore0 = performance.now()
@@ -1720,6 +1754,7 @@ export class Engine {
           webglFallback: this.backendLabel !== 'WebGPU'
         }
       },
+      getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
       getPerfProfile: () => {
         const memEnd = this.renderer.info.memory as { geometries?: number; textures?: number }
         return computePerfProfileReport(this.perfSamples, this.perfMemStart, {
