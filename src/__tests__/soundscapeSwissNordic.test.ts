@@ -1,10 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  FOCUS_SCHEDULER_INTERVAL_MS,
+  FOCUS_SCHEDULER_LOOKAHEAD_SEC,
+  RADIO_CHANNELS,
   SWISS_CHIME_FREQUENCIES,
   Soundscape,
   computeTrainSoundMix,
-  type CabinFoleyKind
+  resolveRadioChannelId,
+  type CabinFoleyKind,
+  type PassingWhooshKind,
+  type RadioChannelId
 } from '../audio/Soundscape'
+import { loadPersistedRadioChannel } from '../store/trainStore'
 
 interface FakeAudioParam {
   value: number
@@ -95,6 +102,18 @@ class FakeAudioContext {
     })
   }
 
+  public createDelay(_maxDelayTime = 1) {
+    return Object.assign(new FakeAudioNode(), {
+      delayTime: createFakeParam(0.1)
+    })
+  }
+
+  public createStereoPanner() {
+    return Object.assign(new FakeAudioNode(), {
+      pan: createFakeParam(0)
+    })
+  }
+
   public createDynamicsCompressor() {
     const comp = Object.assign(new FakeAudioNode(), {
       threshold: createFakeParam(-24),
@@ -167,24 +186,56 @@ class FakeAudioContext {
 }
 
 const origWindow = (globalThis as Record<string, unknown>).window
+const origDocument = (globalThis as Record<string, unknown>).document
 const origAudioContext = (globalThis as Record<string, unknown>).AudioContext
 
-function installFakeWebAudio(): { getLastCtx: () => FakeAudioContext | null } {
+function installFakeWebAudio(): {
+  getLastCtx: () => FakeAudioContext | null
+  setDocumentHidden: (hidden: boolean) => void
+  getVisibilityListenersCount: () => number
+} {
   let lastCtx: FakeAudioContext | null = null
+  const visListeners = new Set<() => void>()
+  const fakeDoc = {
+    hidden: false,
+    addEventListener(type: string, fn: () => void) {
+      if (type === 'visibilitychange') visListeners.add(fn)
+    },
+    removeEventListener(type: string, fn: () => void) {
+      if (type === 'visibilitychange') visListeners.delete(fn)
+    }
+  }
   const Ctor = function (this: unknown) {
     lastCtx = new FakeAudioContext()
     return lastCtx
   } as unknown as typeof AudioContext
-  ;(globalThis as Record<string, unknown>).window = {}
+  ;(globalThis as Record<string, unknown>).window = {
+    setInterval: globalThis.setInterval.bind(globalThis),
+    clearInterval: globalThis.clearInterval.bind(globalThis)
+  }
+  ;(globalThis as Record<string, unknown>).document = fakeDoc
   ;(globalThis as Record<string, unknown>).AudioContext = Ctor
-  return { getLastCtx: () => lastCtx }
+  return {
+    getLastCtx: () => lastCtx,
+    setDocumentHidden(hidden: boolean) {
+      fakeDoc.hidden = hidden
+      for (const fn of visListeners) fn()
+    },
+    getVisibilityListenersCount: () => visListeners.size
+  }
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   if (origWindow === undefined) {
     delete (globalThis as Record<string, unknown>).window
   } else {
     ;(globalThis as Record<string, unknown>).window = origWindow
+  }
+  if (origDocument === undefined) {
+    delete (globalThis as Record<string, unknown>).document
+  } else {
+    ;(globalThis as Record<string, unknown>).document = origDocument
   }
   if (origAudioContext === undefined) {
     delete (globalThis as Record<string, unknown>).AudioContext
@@ -441,5 +492,197 @@ describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
     // Post-dispose calls remain completely safe
     expect(() => s.playInteractionFoley('shade')).not.toThrow()
     expect(() => s.playStationChime('arrival')).not.toThrow()
+  })
+
+  it('keeps pressurized-cabin traction inverter strictly subdued under hero rail bed, responds to tractionEffort, and fades cleanly during isCoasting', () => {
+    const cruisePull = computeTrainSoundMix({
+      speedRatio: 190 / 200,
+      speedKmh: 190,
+      acceleration: 0.25,
+      weather: 'clear',
+      cameraMode: 'window',
+      stationPhase: 'cruising',
+      tractionEffort: 0.72,
+      isCoasting: false,
+      dragDecelMps2: 0.21,
+      gradePct: 0.6
+    })
+    const cruiseLowPull = computeTrainSoundMix({
+      speedRatio: 190 / 200,
+      speedKmh: 190,
+      acceleration: 0.08,
+      weather: 'clear',
+      cameraMode: 'window',
+      stationPhase: 'cruising',
+      tractionEffort: 0.25,
+      isCoasting: false,
+      dragDecelMps2: 0.21,
+      gradePct: 0
+    })
+    const cruiseCoast = computeTrainSoundMix({
+      speedRatio: 190 / 200,
+      speedKmh: 190,
+      acceleration: -0.22,
+      weather: 'clear',
+      cameraMode: 'window',
+      stationPhase: 'cruising',
+      tractionEffort: 0.04,
+      isCoasting: true,
+      dragDecelMps2: 0.22,
+      gradePct: 0
+    })
+    const cruisePureCoast = computeTrainSoundMix({
+      speedRatio: 190 / 200,
+      speedKmh: 190,
+      acceleration: -0.22,
+      weather: 'clear',
+      cameraMode: 'window',
+      stationPhase: 'cruising',
+      tractionEffort: 0,
+      isCoasting: true,
+      dragDecelMps2: 0.22,
+      gradePct: 0
+    })
+
+    // Hero rolling body + steel rail sing dominate pressurized cabin (tractionGain << railBodyGain)
+    expect(cruisePull.railBodyGain).toBeGreaterThan(0.28)
+    expect(cruisePull.railSingGain).toBeGreaterThan(0.1)
+    expect(cruisePull.tractionGain).toBeGreaterThan(0)
+    expect(cruisePull.tractionGain).toBeLessThan(cruisePull.railBodyGain * 0.08)
+
+    // Responds smoothly to tractionEffort & grade
+    expect(cruisePull.tractionGain).toBeGreaterThan(cruiseLowPull.tractionGain)
+
+    // Fades smoothly to near-zero during isCoasting under dragDecelMps2
+    expect(cruiseCoast.tractionGain).toBeLessThan(0.001)
+    expect(cruisePureCoast.tractionGain).toBe(0)
+    // Natural aerodynamic coasting breath stays rich while traction fades away
+    expect(cruisePureCoast.windGain).toBeGreaterThan(cruisePull.windGain)
+
+    // Rain glazing patter & exposed viaduct crosswind shimmer presence
+    const rainBridge = computeTrainSoundMix({
+      speedRatio: 165 / 200,
+      speedKmh: 165,
+      acceleration: 0,
+      weather: 'rain',
+      cameraMode: 'window',
+      stationPhase: 'cruising',
+      viaductFactor: 0.9,
+      tunnelFactor: 0
+    })
+    expect(rainBridge.rainPatterGain).toBeGreaterThan(0.05)
+    expect(rainBridge.windGain).toBeGreaterThan(cruisePull.windGain)
+    expect(rainBridge.bridgeOrStationJointAccent).toBeGreaterThan(0.7)
+  })
+
+  it('triggers passing-object Doppler whooshes for all 5 kinds with strict rate-limiting/debouncing', async () => {
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute(0.8, 0.5)
+    const ctx = getLastCtx()!
+
+    const kinds: PassingWhooshKind[] = ['mast', 'bridge', 'tunnel', 'canopy', 'oncoming-train']
+    for (const k of kinds) {
+      expect(s.triggerPassingWhoosh(k, 0.9)).toBe(true)
+      // Immediate repeat within cooldown is debounced (zero spam / zero clipping)
+      expect(s.triggerPassingWhoosh(k, 0.9)).toBe(false)
+    }
+
+    const diag1 = s.getTopologyDiagnostics()
+    expect(diag1.passingWhooshCount).toBe(5)
+    expect(diag1.tunnelWhooshCount).toBe(1)
+    expect(diag1.lastPassingWhooshKind).toBe('oncoming-train')
+    for (const k of kinds) {
+      expect(diag1.passingWhooshByKind[k]).toBe(1)
+    }
+
+    // Advance AudioContext clock past cooldown -> mast & oncoming-train fire again cleanly
+    ctx.currentTime += 2.5
+    expect(s.triggerPassingWhoosh('mast', 0.85)).toBe(true)
+    expect(s.triggerPassingWhoosh('oncoming-train', 1.1)).toBe(true)
+    expect(s.getTopologyDiagnostics().passingWhooshCount).toBe(7)
+    expect(s.getTopologyDiagnostics().clipped).toBe(false)
+
+    s.dispose()
+  })
+
+  it('schedules all 4 Focus Music channels via 2.5s background-tab lookahead without rAF, migrates legacy IDs, avoids return bursts, and cleans up on switch & dispose', async () => {
+    vi.useFakeTimers()
+    const { getLastCtx, setDocumentHidden, getVisibilityListenersCount } = installFakeWebAudio()
+
+    // 1. Legacy channel ID migration (store helper + resolver)
+    const memMap = new Map<string, string>([['chill-window:radio-channel:v1', 'ambient-piano']])
+    const fakeStore = {
+      getItem: (k: string) => memMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        memMap.set(k, v)
+      }
+    }
+    expect(loadPersistedRadioChannel(fakeStore)).toBe('felt-piano')
+    expect(memMap.get('chill-window:radio-channel:v1')).toBe('felt-piano')
+    expect(resolveRadioChannelId('warm-rhodes')).toBe('alpine-rhodes')
+    expect(resolveRadioChannelId('fireside-cello')).toBe('nocturne-strings')
+    expect(resolveRadioChannelId('minimalist-pulse')).toBe('minimalist-pulse')
+
+    const s = new Soundscape()
+    await s.unlockAndUnmute(0.76, 0.56)
+    const ctx = getLastCtx()!
+    expect(s.getTopologyDiagnostics().hasReverb).toBe(true)
+    expect(s.getTopologyDiagnostics().focusMusicSchedulerActive).toBe(true)
+    expect(s.getTopologyDiagnostics().focusMusicLookaheadSec).toBe(FOCUS_SCHEDULER_LOOKAHEAD_SEC)
+    expect(getVisibilityListenersCount()).toBe(1)
+
+    // 2. Verify all 4 Focus Music channels schedule real notes cleanly and stop previous channel's future voices on switch
+    const channels: RadioChannelId[] = RADIO_CHANNELS.map((c) => c.id)
+    expect(channels).toEqual(['felt-piano', 'alpine-rhodes', 'nocturne-strings', 'minimalist-pulse'])
+
+    let prevNoteCount = s.getTopologyDiagnostics().focusMusicNoteCount
+    expect(prevNoteCount).toBeGreaterThan(0)
+
+    for (const ch of channels.slice(1)) {
+      const oscBeforeSwitch = ctx.createdOscillators.length
+      s.setRadioChannel(ch)
+      const diagAfter = s.getTopologyDiagnostics()
+      expect(diagAfter.radioChannel).toBe(ch)
+      expect(diagAfter.focusMusicNoteCount).toBeGreaterThan(prevNoteCount)
+      expect(ctx.createdOscillators.length).toBeGreaterThan(oscBeforeSwitch)
+      prevNoteCount = diagAfter.focusMusicNoteCount
+    }
+
+    // 3. P0 Background-tab resilience: stop calling update()/rAF completely, mark document.hidden = true,
+    //    and advance clock + interval ticks (even simulating 1 Hz browser throttling) -> AudioContext stays running
+    //    and Focus Music keeps scheduling seamlessly ahead into ctx.currentTime + 2.5s!
+    s.setRadioChannel('felt-piano')
+    setDocumentHidden(true)
+    expect(ctx.state).toBe('running')
+    expect(s.isMuted).toBe(false)
+
+    const notesWhenHidden = s.getTopologyDiagnostics().focusMusicNoteCount
+    for (let sec = 0; sec < 6; sec++) {
+      ctx.currentTime += 1.0
+      vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS * 3)
+    }
+    const notesAfterHidden = s.getTopologyDiagnostics().focusMusicNoteCount
+    expect(notesAfterHidden).toBeGreaterThan(notesWhenHidden + 4)
+
+    // 4. Return to foreground after a huge 120s jump (e.g. laptop wake / tab return):
+    //    MUST clamp cursor cleanly (no burst of dozens of missed notes!)
+    ctx.currentTime += 120.0
+    const oscBeforeReturn = ctx.createdOscillators.length
+    setDocumentHidden(false)
+    vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS)
+    const oscScheduledOnReturn = ctx.createdOscillators.length - oscBeforeReturn
+    expect(oscScheduledOnReturn).toBeLessThan(28)
+
+    // 5. Dispose stops interval, removes visibility listener, and stops all oscillators cleanly
+    s.dispose()
+    expect(s.getTopologyDiagnostics().focusMusicSchedulerActive).toBe(false)
+    expect(getVisibilityListenersCount()).toBe(0)
+    expect(ctx.closed).toBe(true)
+
+    const notesAtDispose = s.getTopologyDiagnostics().focusMusicNoteCount
+    ctx.currentTime += 5.0
+    vi.advanceTimersByTime(2000)
+    expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(notesAtDispose)
   })
 })

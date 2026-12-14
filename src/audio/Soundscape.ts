@@ -1,8 +1,9 @@
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 
-export type RadioChannelId = 'rails-only' | 'nordic-piano' | 'warm-rhodes' | 'fireside-cello'
+export type RadioChannelId = 'felt-piano' | 'alpine-rhodes' | 'nocturne-strings' | 'minimalist-pulse'
 export type CabinFoleyKind = 'shade' | 'switch' | 'prop' | 'seat'
 export type DoorFoleyKind = 'open' | 'close'
+export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy' | 'oncoming-train'
 
 export interface RadioChannelMeta {
   id: RadioChannelId
@@ -11,11 +12,54 @@ export interface RadioChannelMeta {
 }
 
 export const RADIO_CHANNELS: readonly RadioChannelMeta[] = [
-  { id: 'rails-only', label: 'Rails Only', tagline: 'Pure rail, traction & weather' },
-  { id: 'nordic-piano', label: 'Nordic Piano', tagline: 'Sparse generative felt piano' },
-  { id: 'warm-rhodes', label: 'Warm Rhodes', tagline: 'Slow twilight electric chords' },
-  { id: 'fireside-cello', label: 'Fireside Cello', tagline: 'Warm low drone & hearth crackle' }
+  { id: 'felt-piano', label: 'Felt Piano', tagline: 'Nordic solo felt piano · warm hall' },
+  { id: 'alpine-rhodes', label: 'Alpine Rhodes', tagline: 'Warm electric piano · twilight pad' },
+  { id: 'nocturne-strings', label: 'Nocturne Strings', tagline: 'Slow chamber cello · glass bloom' },
+  { id: 'minimalist-pulse', label: 'Minimalist Pulse', tagline: '68 BPM muted marimba · focus flow' }
 ] as const
+
+export const DEFAULT_RADIO_CHANNEL: RadioChannelId = 'felt-piano'
+
+/**
+ * Safely resolve any persisted or legacy radio channel ID into one of the 4 generative
+ * Focus Music channels (`felt-piano`, `alpine-rhodes`, `nocturne-strings`, `minimalist-pulse`).
+ */
+export function resolveRadioChannelId(raw: unknown): RadioChannelId {
+  if (typeof raw !== 'string') return DEFAULT_RADIO_CHANNEL
+  const key = raw.trim().toLowerCase()
+  switch (key) {
+    case 'felt-piano':
+    case 'nordic-piano':
+    case 'ambient-piano':
+    case 'piano':
+    case 'rails-only':
+      return 'felt-piano'
+    case 'alpine-rhodes':
+    case 'warm-rhodes':
+    case 'rhodes':
+      return 'alpine-rhodes'
+    case 'nocturne-strings':
+    case 'fireside-cello':
+    case 'strings':
+    case 'cello':
+      return 'nocturne-strings'
+    case 'minimalist-pulse':
+    case 'marimba':
+    case 'kalimba':
+    case 'pulse':
+      return 'minimalist-pulse'
+    default:
+      return DEFAULT_RADIO_CHANNEL
+  }
+}
+
+export function getRadioChannelLabel(channel: RadioChannelId): string {
+  return RADIO_CHANNELS.find((c) => c.id === channel)?.label ?? 'Felt Piano'
+}
+
+/** Background-tab resilient Web Audio lookahead cadence (survives 1 Hz browser background throttling). */
+export const FOCUS_SCHEDULER_INTERVAL_MS = 350
+export const FOCUS_SCHEDULER_LOOKAHEAD_SEC = 2.5
 
 /** Authentic Swiss / Nordic 3-tone harmonic station chime pitches (Hz). */
 export const SWISS_CHIME_FREQUENCIES = {
@@ -34,15 +78,37 @@ export interface TrainAudioMotion {
   stoveLit?: boolean
   /** Current station phase for Giruno/Stadler traction & regen brake phrasing */
   stationPhase?: StationPhase
-  /** Actual forward speed in km/h (optional; inferred from speedRatio * 130 when omitted) */
+  /** Actual forward speed in km/h (optional; inferred from speedRatio * 200 when omitted) */
   speedKmh?: number
   /** Smooth [0..1] sliding plug-door opening progress for edge-triggered pneumatic foley */
   doorOpenProgress?: number
+  /** Normalized electric drive effort from StationMotion (`-1` full regen brake, `0` coasting, `+1` full pull) */
+  tractionEffort?: number
+  /** True during natural aerodynamic/rolling coast phases between traction pulls */
+  isCoasting?: boolean
+  /** Instantaneous Davis aerodynamic + rolling resistance deceleration magnitude (m/s^2, >= 0) */
+  dragDecelMps2?: number
+  /** Local railway vertical grade in percent (`+` uphill, `-` downhill) */
+  gradePct?: number
+  /** Smooth [0..1] bridge / viaduct exposure factor */
+  viaductFactor?: number
+  /** Smooth [0..1] alpine snow-shed enclosure factor */
+  snowShedFactor?: number
+  /** Distance to upcoming station (m) for subtle turnout/frog accents near stations */
+  distanceToNextStationM?: number
 }
 
 export interface TrainSoundMix {
+  /** Hero warm air-suspension rolling & ballast bed gain (alias of railBodyGain) */
   rollingGain: number
+  /** Semantic alias of rollingGain representing deep air-suspension rolling body (42-180 Hz) */
+  railBodyGain: number
   rollingCutoffHz: number
+  /** Continuous damped steel-on-steel rail sing bed (240-760 Hz) */
+  railSingGain: number
+  railSingFreqHz: number
+  railSingQ: number
+  /** Subtle deeply damped underfloor electric traction purr (subdued << railBodyGain inside cabins) */
   tractionGain: number
   brakeGain: number
   tractionHz: number
@@ -55,9 +121,14 @@ export interface TrainSoundMix {
   railGain: number
   railFreqHz: number
   railQ: number
+  /** [0..1] metallic expansion-joint / station-frog clack accent on bridges & approaches */
+  bridgeOrStationJointAccent: number
   brakePulseInterval: number
   brakePulseGain: number
   windGain: number
+  windCutoffHz: number
+  /** Panoramic glazing raindrop patter bed when weather === 'rain' */
+  rainPatterGain: number
   /** Pressurized-cabin HVAC airflow shimmer gain (present even at 0 km/h inside window/cabin) */
   hvacGain: number
   /** Enclosed tunnel cavity resonance gain */
@@ -65,9 +136,9 @@ export interface TrainSoundMix {
   /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `436 Hz` tunnel, `14.5 kHz` exterior) */
   cabinCutoffHz: number
   exteriorCutoffHz: number
-  /** Low-pass cutoff for cabin radio, HVAC & foley (`12 kHz` crisp interior, `650 Hz` muffled exterior) */
+  /** Low-pass cutoff for cabin focus music, HVAC & foley (`12 kHz` crisp interior, `650 Hz` muffled exterior) */
   interiorPresenceCutoffHz: number
-  /** Linear gain for cabin radio & cabin presence (`1.0` interior, `0.316` = `-10 dB` exterior) */
+  /** Linear gain for cabin focus music & cabin presence (`1.0` interior, `0.316` = `-10 dB` exterior) */
   interiorPresenceGain: number
   /** True when the cabin ambient glow / stove hearth is active and listener is inside */
   stoveHearthActive: boolean
@@ -81,13 +152,18 @@ export interface SoundscapeTopologyDiagnostics {
   hasCompressor: boolean
   hasLimiter: boolean
   hasAnalyser: boolean
+  hasReverb: boolean
   masterTargetGain: number
+  radioChannel: RadioChannelId
   exteriorFilterHz: number
   interiorPresenceFilterHz: number
   interiorPresenceGain: number
   hasHearthBus: boolean
   hasHvacBus: boolean
   hasFoleyBus: boolean
+  railBodyGain: number
+  railSingGain: number
+  rainPatterGain: number
   tractionHz: number
   tractionGain: number
   brakeHz: number
@@ -101,6 +177,12 @@ export interface SoundscapeTopologyDiagnostics {
   foleyTriggerCount: number
   lastFoleyKind: CabinFoleyKind | null
   tunnelWhooshCount: number
+  passingWhooshCount: number
+  passingWhooshByKind: Record<PassingWhooshKind, number>
+  lastPassingWhooshKind: PassingWhooshKind | null
+  focusMusicNoteCount: number
+  focusMusicSchedulerActive: boolean
+  focusMusicLookaheadSec: number
   /** Live AnalyserNode telemetry (only computed on demand when requested) */
   analyserRms: number
   analyserRmsDb: number
@@ -108,6 +190,13 @@ export interface SoundscapeTopologyDiagnostics {
   analyserPeakDb: number
   analyserDominantHz: number
   clipped: boolean
+}
+
+interface TrackedScheduledVoice {
+  source: AudioScheduledSourceNode
+  startTime: number
+  endTime: number
+  generation: number
 }
 
 function clamp(v: number, lo = 0, hi = 1): number {
@@ -128,29 +217,36 @@ function computeTractionInverterHz(speedKmh: number, pulling: number): number {
   // Strictly monotonic gear-stepped curve (derivative stays in [0.48..1.52]):
   // produces 3 subtle musical PWM converter steps between 0 and 58 km/h.
   const stepped = s - (0.52 / (6 * Math.PI)) * Math.sin(6 * Math.PI * s)
-  const highCrawl = clamp((speedKmh - 58) / 72, 0, 1)
-  return 78 + stepped * 236 + highCrawl * 44 + pulling * 18
+  const highCrawl = clamp((speedKmh - 58) / 142, 0, 1)
+  return 78 + stepped * 236 + highCrawl * 48 + pulling * 14
 }
 
 function createEmptyMix(): TrainSoundMix {
   return {
     rollingGain: 0,
-    rollingCutoffHz: 115,
+    railBodyGain: 0,
+    rollingCutoffHz: 95,
+    railSingGain: 0,
+    railSingFreqHz: 240,
+    railSingQ: 1.4,
     tractionGain: 0,
     brakeGain: 0,
     tractionHz: 78,
     tractionFifthHz: 116.84,
     tractionOctaveHz: 156,
-    tractionFilterHz: 620,
+    tractionFilterHz: 340,
     brakeHz: 56,
     brakeInverterGain: 0,
-    railInterval: 1,
+    railInterval: 1.2,
     railGain: 0,
-    railFreqHz: 240,
+    railFreqHz: 210,
     railQ: 1.2,
+    bridgeOrStationJointAccent: 0,
     brakePulseInterval: 1.45,
     brakePulseGain: 0,
     windGain: 0,
+    windCutoffHz: 540,
+    rainPatterGain: 0,
     hvacGain: 0,
     tunnelCavityGain: 0,
     cabinCutoffHz: 840,
@@ -163,89 +259,167 @@ function createEmptyMix(): TrainSoundMix {
 
 export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSoundMix): TrainSoundMix {
   const speed = clamp(motion.speedRatio)
-  const speedKmh = motion.speedKmh !== undefined ? Math.max(0, motion.speedKmh) : speed * 130
+  const speedKmh = motion.speedKmh !== undefined ? Math.max(0, motion.speedKmh) : speed * 200
+  const speed200 = clamp(speedKmh / 200, 0, 1)
   const accel = clamp(motion.acceleration / 1.4, -1, 1)
   const rawPulling = Math.max(0, accel)
   const rawBraking = Math.max(0, -accel)
   const phase = motion.stationPhase
 
   const tunnel = clamp(motion.tunnelFactor ?? 0)
+  const viaduct = clamp(motion.viaductFactor ?? 0)
+  const snowShed = clamp(motion.snowShedFactor ?? 0)
+  const enclosedFactor = clamp(Math.max(tunnel, snowShed * 0.52))
   const isInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
+
+  // Preserve exact pressurized-cabin vs tunnel vs exterior acoustic filter contract
   const baseCutoff = isInterior ? 840 : 14500
   const exteriorCutoffHz = baseCutoff * (1 - tunnel * 0.48)
   const interiorPresenceCutoffHz = isInterior ? 12000 : 650
   const interiorPresenceGain = isInterior ? 1.0 : 0.3162 // -10 dB muffled exterior bleed
 
-  // Swiss / Nordic EMU electric traction inverter:
-  // Active during acceleration & departing ramp (0 -> 58 km/h); quiet at steady dwell (0 km/h).
+  // --- Subdued Underfloor Electric Traction Purr (Swiss Nightjet / SBB Pressurized Cabin Balance) ---
+  // Strictly subordinate to the hero rolling rail/environment bed inside cabins, driven smoothly by
+  // tractionEffort, fading cleanly to near-zero during isCoasting under Davis aerodynamic/rolling drag!
   const isDwellingStop = phase === 'dwelling' && speedKmh < 0.25 && Math.abs(motion.acceleration) < 0.02
-  const pullingDrive = isDwellingStop
-    ? 0
-    : Math.max(rawPulling, phase === 'departing' ? 0.62 : 0)
+  const dragDecel = Math.max(0, motion.dragDecelMps2 ?? 0)
+  const dragNorm = clamp(dragDecel / 0.26, 0, 1)
+  const gradeScale = 1 + clamp((motion.gradePct ?? 0) * 0.075, -0.14, 0.22)
+  const hasExplicitEffort = typeof motion.tractionEffort === 'number'
+
+  let pullingDrive = 0
+  let brakingDrive = 0
+  if (!isDwellingStop) {
+    if (hasExplicitEffort) {
+      const effPull = Math.max(0, motion.tractionEffort ?? 0)
+      const effBrake = Math.max(0, -(motion.tractionEffort ?? 0))
+      if (motion.isCoasting) {
+        // Coasting taper: aerodynamic & rolling drag naturally replace inverter thrust -> near-zero purr
+        const coastFade = clamp(1 - dragNorm * 0.88, 0.04, 0.24)
+        pullingDrive = effPull * 0.09 * coastFade
+        brakingDrive = effBrake * 0.32
+      } else {
+        // Soft drag taper at high cruise speeds so inverter stays whisper-soft under the rail bed
+        const dragTaper = 1 - dragNorm * 0.18
+        pullingDrive = clamp(effPull * gradeScale * dragTaper, 0, 1)
+        brakingDrive = Math.max(effBrake, phase === 'braking' ? 0.52 : 0)
+      }
+    } else if (motion.isCoasting) {
+      const coastFade = clamp(1 - dragNorm * 0.88, 0.04, 0.22)
+      pullingDrive = rawPulling * 0.08 * coastFade
+      brakingDrive = 0
+    } else {
+      const dragTaper = 1 - dragNorm * 0.16
+      pullingDrive = clamp(
+        Math.max(rawPulling, phase === 'departing' ? 0.62 : 0) * gradeScale * dragTaper,
+        0,
+        1
+      )
+      brakingDrive = Math.max(
+        rawBraking,
+        phase === 'braking' ? 0.56 : phase === 'approaching' ? 0.26 : 0
+      )
+    }
+  }
+
   const speedNorm65 = clamp(speedKmh / 65, 0, 1)
-  const inverterViewScale = isInterior ? 0.66 : 1.0
+  // Deeply attenuated inside pressurized double-glazed cabins (0.20x vs 0.64x open exterior)
+  const inverterViewScale = isInterior ? 0.20 : 0.64
   const tractionHz = computeTractionInverterHz(speedKmh, pullingDrive)
   const tractionOnset = 0.42 + 0.58 * smoothstep(0, 10, speedKmh)
   const tractionGain =
     pullingDrive > 0.001
-      ? pullingDrive * tractionOnset * (0.042 + speedNorm65 * 0.148) * inverterViewScale
+      ? pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
       : 0
 
-  // Regenerative braking inverter:
-  // Smooth descending harmonic glide during approaching/braking (65 -> 0 km/h), tapering cleanly to 0 at 0 km/h.
-  const brakingDrive = isDwellingStop
-    ? 0
-    : Math.max(
-        rawBraking,
-        phase === 'braking' ? 0.56 : phase === 'approaching' ? 0.26 : 0
-      )
+  // Smooth regenerative braking harmonic glide -> 0 at 0 km/h (also deeply refined inside cabin)
   const regenZeroFade = smoothstep(0, 5.5, speedKmh)
-  const brakeHz = 56 + speedNorm65 * 212 + brakingDrive * 18
+  const brakeHz = 56 + speedNorm65 * 212 + brakingDrive * 16
   const brakeInverterGain =
     brakingDrive > 0.001
-      ? brakingDrive * regenZeroFade * (0.026 + speedNorm65 * 0.088) * inverterViewScale
+      ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale
       : 0
 
+  // --- Hero Bed 1: Warm Air-Suspension Welded-Rail & Ballast Rolling Body (42–180 Hz) ---
+  const railBodyGain =
+    (0.018 + Math.pow(speed200, 0.88) * 0.34) * (1 + enclosedFactor * 0.46 + viaduct * 0.14)
+  const rollingCutoffHz = isInterior ? 74 + speed200 * 106 : 185 + speed200 * 155
+
+  // --- Hero Bed 2: Continuous Damped Steel-on-Steel Rail Sing (240–760 Hz) ---
+  const railSingGain =
+    Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32 + enclosedFactor * 0.22)
+  const railSingFreqHz = 240 + speed200 * 520
+  const railSingQ = isInterior ? 1.35 + viaduct * 0.45 : 2.1 + viaduct * 0.65
+
+  // --- Hero Bed 3: Rhythmic Double-Bogie `ba-dum ... ba-dum` Welded-Rail / Bridge / Station-Frog Clacks ---
+  const nearStationFactor =
+    typeof motion.distanceToNextStationM === 'number'
+      ? 1 - smoothstep(140, 480, Math.abs(motion.distanceToNextStationM))
+      : phase === 'approaching' || phase === 'braking' || phase === 'departing'
+        ? 0.45
+        : 0
+  const bridgeOrStationJointAccent = clamp(Math.max(viaduct * 0.92, nearStationFactor * 0.78))
+  // Welded rail joint spacing ~25–38m mapped to natural double-bogie cadence across 15 -> 200 km/h
+  const railInterval = 1 / (0.68 + Math.pow(speed200, 0.92) * 1.48 + bridgeOrStationJointAccent * 0.28)
+  const railGain =
+    Math.pow(speed200, 0.82) *
+    (isInterior ? 0.145 : 0.215) *
+    (1 + bridgeOrStationJointAccent * 0.42 + enclosedFactor * 0.18)
+  const railFreqHz = isInterior
+    ? 175 + speed200 * 145 + bridgeOrStationJointAccent * 95
+    : 460 + speed200 * 440 + bridgeOrStationJointAccent * 190
+  const railQ = isInterior ? 1.25 + bridgeOrStationJointAccent * 0.65 : 2.15 + bridgeOrStationJointAccent * 0.8
+
+  // --- Weather, Exposed-Bridge Crosswind & Panoramic Rain Glazing Presence ---
   const weatherWindBase =
     (motion.weather === 'rain'
-      ? 0.14
+      ? 0.135
       : motion.weather === 'snow'
-        ? 0.085
+        ? 0.088
         : motion.weather === 'mist'
-          ? 0.055
-          : 0.032) * (1 - tunnel * 0.75)
+          ? 0.056
+          : 0.036) * (1 - tunnel * 0.72)
+  const coastAeroBreath = motion.isCoasting ? clamp(dragDecel * 0.15, 0, 0.038) : 0
+  const bridgeCrosswind = viaduct * (1 - tunnel * 0.8) * (0.045 + speed200 * 0.085)
+  const windGain = weatherWindBase + Math.pow(speed200, 1.18) * 0.088 + bridgeCrosswind + coastAeroBreath
+  const windCutoffHz = (isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360
 
-  // Pressurized-cabin HVAC airflow bed: cozy, subtle, always gently present inside window/cabin even at 0 km/h.
-  const hvacGain = isInterior ? 0.032 + speed * 0.01 : 0
+  // Subtle panoramic-glass raindrop patter when raining outside tunnels
+  const rainPatterGain =
+    motion.weather === 'rain'
+      ? (1 - enclosedFactor * 0.86) * (isInterior ? 0.072 + speed200 * 0.028 : 0.125 + speed200 * 0.04)
+      : 0
 
-  // Tunnel enclosed cavity resonance bed (low-mid pressure body around 115 Hz).
-  const tunnelCavityGain = tunnel * (0.035 + speed * 0.19) * (isInterior ? 0.85 : 1.0)
+  // Pressurized-cabin HVAC airflow bed: cozy, subtle, gently present inside window/cabin even at 0 km/h.
+  const hvacGain = isInterior ? 0.032 + speed200 * 0.012 : 0
 
-  // Welded-rail bogie cadence: deeply muffled low thump inside pressurized cabin vs crisper metallic texture outside.
-  const speedForCadence = clamp(speedKmh / 130, 0, 1)
-  const railInterval = 1 / (0.85 + speedForCadence * 3.75)
-  const railGain = speedForCadence * (isInterior ? 0.105 : 0.165)
-  const railFreqHz = isInterior ? 195 + speedForCadence * 125 : 490 + speedForCadence * 420
-  const railQ = isInterior ? 1.15 : 2.15
+  // Enclosed mountain tunnel & snow-shed cavity resonance bed (~112 Hz low-mid pressure body).
+  const tunnelCavityGain = enclosedFactor * (0.042 + speed200 * 0.22) * (isInterior ? 0.88 : 1.0)
 
-  out.rollingGain = (0.012 + speed * 0.22) * (1 + tunnel * 0.55)
-  // Sealed-cabin 45-125 Hz warm air-suspension rumble inside vs wider rolling body outside
-  out.rollingCutoffHz = isInterior ? 95 + speed * 30 : 185 + speed * 75
+  out.rollingGain = railBodyGain
+  out.railBodyGain = railBodyGain
+  out.rollingCutoffHz = rollingCutoffHz
+  out.railSingGain = railSingGain
+  out.railSingFreqHz = railSingFreqHz
+  out.railSingQ = railSingQ
   out.tractionGain = tractionGain
-  out.brakeGain = brakingDrive * regenZeroFade * (0.024 + speed * 0.14)
+  out.brakeGain = brakingDrive * regenZeroFade * (0.022 + speed200 * 0.12)
   out.tractionHz = tractionHz
   out.tractionFifthHz = tractionHz * 1.498
   out.tractionOctaveHz = tractionHz * 2.0
-  out.tractionFilterHz = isInterior ? 560 + speedNorm65 * 220 : 880 + speedNorm65 * 420
+  out.tractionFilterHz = isInterior ? 310 + speedNorm65 * 140 : 660 + speedNorm65 * 340
   out.brakeHz = brakeHz
   out.brakeInverterGain = brakeInverterGain
   out.railInterval = railInterval
   out.railGain = railGain
   out.railFreqHz = railFreqHz
   out.railQ = railQ
+  out.bridgeOrStationJointAccent = bridgeOrStationJointAccent
   out.brakePulseInterval = 1.45 - brakingDrive * 0.55
-  out.brakePulseGain = brakingDrive * regenZeroFade * (0.028 + speed * 0.088)
-  out.windGain = weatherWindBase + speed * 0.055
+  out.brakePulseGain = brakingDrive * regenZeroFade * (0.026 + speed200 * 0.082)
+  out.windGain = windGain
+  out.windCutoffHz = windCutoffHz
+  out.rainPatterGain = rainPatterGain
   out.hvacGain = hvacGain
   out.tunnelCavityGain = tunnelCavityGain
   out.cabinCutoffHz = exteriorCutoffHz
@@ -260,24 +434,80 @@ export function computeTrainSoundMix(motion: TrainAudioMotion): TrainSoundMix {
   return computeTrainSoundMixInto(motion, createEmptyMix())
 }
 
-// D-major / B-minor Nordic pentatonic scale (Hz) for sparse felt-piano notes
-const NORDIC_PIANO_NOTES = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99]
+function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12)
+}
 
-// Warm Rhodes twilight chord voicings (Hz)
-const WARM_RHODES_CHORDS: readonly number[][] = [
-  [146.83, 220.0, 277.18, 329.63, 369.99], // Dmaj9
-  [123.47, 185.0, 220.0, 277.18, 293.66], // Bm9
-  [196.0, 246.94, 293.66, 369.99], // Gmaj7
-  [164.81, 220.0, 277.18, 329.63] // A6/E
+// --- Musical Focus Composer Tables (Compact MIDI Note Numbers -> Pure Web Audio Synthesis) ---
+// 1. Felt Piano (D major / B minor Nordic solo piano — [bass2, chord4, melody4])
+const FELT_PIANO_BARS: readonly (readonly [readonly [number, number], readonly number[], readonly number[]])[] = [
+  [[38, 45], [54, 57, 61, 64], [66, 69, 64, 62]], // Dmaj9
+  [[35, 42], [50, 54, 57, 61], [64, 62, 61, 57]], // Bm9
+  [[43, 50], [54, 57, 59, 64], [66, 64, 62, 59]], // Gmaj9
+  [[45, 52], [57, 59, 61, 66], [69, 66, 64, 61]], // A6add9
+  [[42, 49], [52, 56, 57, 61], [64, 66, 64, 61]], // F#m9
+  [[43, 50], [54, 59, 61, 64], [66, 69, 66, 62]], // Gmaj7#11
+  [[40, 47], [50, 54, 55, 59], [62, 64, 62, 59]], // Em9
+  [[45, 52], [55, 59, 62, 64], [62, 61, 57, 64]] // Asus4 -> Aadd9
 ]
 
-// +9 dB makeup over legacy 0.56 base gain (0.56 * 10^(9/20) ≈ 1.58) paired with master
-// DynamicsCompressorNode + -1.5 dBFS headroom limiter so unmuted cruising has warm presence and zero clipping.
+// 2. Alpine Rhodes (F major / D minor silky Fender Rhodes + sub-octave pad — [sub, voicing5, motif3])
+const ALPINE_RHODES_BARS: readonly (readonly [number, readonly number[], readonly number[]])[] = [
+  [41, [53, 57, 60, 64, 67], [72, 69, 67]], // Fmaj9
+  [38, [50, 57, 60, 64, 65], [69, 67, 65]], // Dm9
+  [46, [53, 57, 60, 62, 65], [74, 72, 69]], // Bbmaj9
+  [36, [53, 57, 58, 62, 67], [69, 67, 64]], // C13sus4
+  [45, [52, 55, 59, 60, 64], [72, 71, 67]], // Am9
+  [38, [50, 55, 57, 60, 64], [67, 69, 72]], // Dm11
+  [43, [53, 55, 57, 62, 65], [69, 65, 67]], // Gm9
+  [36, [52, 55, 58, 62, 65], [67, 65, 64]] // C9sus4
+]
+
+// 3. Nocturne Strings (C minor / Eb major slow chamber cello & glass harmonics — [cello2, viola2, glass2])
+const NOCTURNE_STRINGS_BARS: readonly (readonly [readonly [number, number], readonly [number, number], readonly [number, number]])[] = [
+  [[36, 43], [51, 58], [74, 79]], // Cm9
+  [[44, 51], [55, 60], [75, 82]], // Abmaj7
+  [[39, 46], [53, 58], [74, 77]], // Ebmaj9
+  [[46, 53], [58, 60], [77, 82]], // Bbadd9
+  [[41, 48], [55, 58], [72, 79]], // Fm9
+  [[36, 46], [53, 58], [75, 79]], // Cm11
+  [[44, 51], [55, 58], [74, 80]], // Abmaj9
+  [[43, 50], [55, 60], [74, 79]] // Gsus4
+]
+
+// 4. Minimalist Pulse (68 BPM muted wooden marimba / kalimba in E major / C# minor — [drone2, ostinato6, accent3])
+const MINIMALIST_PULSE_EIGHTH_SEC = 60 / 68 / 2 // 0.44118s per 8th note at 68 BPM
+const MINIMALIST_PULSE_BARS: readonly (readonly [readonly [number, number], readonly number[], readonly number[]])[] = [
+  [[40, 47], [64, 66, 71, 68, 71, 75], [76, 71, 78]], // Emaj9
+  [[37, 44], [61, 64, 68, 66, 71, 68], [75, 71, 76]], // C#m9
+  [[45, 52], [64, 68, 71, 69, 71, 76], [78, 76, 71]], // Amaj9
+  [[47, 54], [66, 68, 71, 64, 71, 73], [76, 73, 71]], // B6add9
+  [[44, 51], [63, 66, 71, 68, 71, 75], [78, 75, 71]], // G#m7
+  [[37, 44], [61, 66, 68, 64, 71, 73], [76, 73, 71]], // C#m9
+  [[42, 49], [61, 64, 68, 66, 69, 71], [76, 71, 73]], // F#m9
+  [[47, 54], [64, 66, 71, 69, 71, 76], [78, 76, 71]] // Bsus4
+]
+
+// Per-kind minimum cooldown (seconds) for aerodynamic passing Doppler impulses (prevents spam & clipping)
+const PASSING_WHOOSH_COOLDOWNS: Record<PassingWhooshKind, number> = {
+  mast: 0.52,
+  bridge: 0.72,
+  canopy: 0.85,
+  tunnel: 1.55,
+  'oncoming-train': 2.1
+}
+
+// +9 dB makeup over legacy 0.56 base gain paired with master DynamicsCompressorNode + -1.5 dBFS
+// brickwall headroom limiter so unmuted cruising has warm presence and zero digital clipping.
 const MASTER_ACTIVE_GAIN = 1.58
 
 /**
- * Pure native Web Audio scenic railway & generative cabin radio soundscape.
- * Tailored for the Contemporary Swiss / Nordic High-Speed Panoramic Express.
+ * Pure native Web Audio scenic railway & generative Focus Music soundscape.
+ * Tailored for the Contemporary Swiss / Nordic High-Speed Panoramic Express:
+ * - Hero welded-rail, air-suspension rolling body, rail sing & real passing-object Doppler whooshes
+ * - Subdued distant underfloor electric traction purr (fading cleanly on aerodynamic coast)
+ * - 4 evolving pure-Web-Audio Focus Music composers with shared algorithmic stereo hall reverb
+ * - Background-tab immune 2.5-second lookahead scheduler driven by setInterval (never rAF!)
  * Zero external audio files. Strictly muted on boot until explicitly enabled by user click.
  */
 export class Soundscape {
@@ -294,21 +524,29 @@ export class Soundscape {
   private interiorPresenceGainNode: GainNode | null = null
   private railsBus: GainNode | null = null
   private radioBus: GainNode | null = null
+  private musicDryBus: GainNode | null = null
+  private musicReverbSend: GainNode | null = null
+  private activeMusicGenGain: GainNode | null = null
+  private hasReverb = false
   private hearthBus: GainNode | null = null
   private hvacBus: GainNode | null = null
   private foleyBus: GainNode | null = null
   private chimeFilter: BiquadFilterNode | null = null
 
+  // Continuous environment & propulsion nodes
   private rollingLp: BiquadFilterNode | null = null
   private rollingGain: GainNode | null = null
+  private railSingBp: BiquadFilterNode | null = null
+  private railSingGain: GainNode | null = null
   private tractionFilter: BiquadFilterNode | null = null
   private tractionGain: GainNode | null = null
   private brakeGain: GainNode | null = null
   private brakeInverterGain: GainNode | null = null
+  private windBp: BiquadFilterNode | null = null
   private windGain: GainNode | null = null
+  private rainPatterGain: GainNode | null = null
   private hvacGain: GainNode | null = null
   private tunnelCavityGain: GainNode | null = null
-  private celloGain: GainNode | null = null
 
   private tractionOsc: OscillatorNode | null = null
   private tractionFifthOsc: OscillatorNode | null = null
@@ -318,27 +556,46 @@ export class Soundscape {
   private brakeHarm: OscillatorNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private steadySources: AudioScheduledSourceNode[] = []
+  private scheduledMusicVoices: TrackedScheduledVoice[] = []
+  private musicGeneration = 0
+
+  // Independent background-tab resilient lookahead scheduler timer (NEVER rAF!)
+  private schedulerTimer: ReturnType<typeof setInterval> | null = null
+  private visibilityListenerBound = false
 
   private muted = true
   private railsVolume = 0.76
   private radioVolume = 0.56
-  private radioChannel: RadioChannelId = 'rails-only'
+  private radioChannel: RadioChannelId = DEFAULT_RADIO_CHANNEL
   private running = false
 
+  // Scheduler cursors (in AudioContext seconds)
   private nextRailPulseAt = 0
   private nextBrakePulseAt = 0
-  private nextRadioNoteAt = 0
+  private nextMusicEventAt = 0
   private nextCrackleAt = 0
-  private nextTunnelWhooshAt = 0
-  private chordIndex = 0
-  private pianoStep = 0
+  private nextRainDropAt = 0
+
+  // Musical composer state (zero-allocation deterministic stepping)
+  private musicBarIndex = 0
+  private musicStepIndex = 0
   private speedRatio = 0
+  private lastCameraIsInterior = true
 
   // Reusable zero-allocation mix buffer & edge-detection latches
   private readonly cachedMix: TrainSoundMix = createEmptyMix()
   private lastDoorState: 'open' | 'closed' | null = null
   private lastDoorProgress: number | null = null
   private lastTunnelZone: 'outside' | 'inside' | null = null
+
+  // Passing Doppler per-kind rate limiters (in ctx.currentTime seconds)
+  private readonly lastWhooshAt: Record<PassingWhooshKind, number> = {
+    mast: -10,
+    bridge: -10,
+    tunnel: -10,
+    canopy: -10,
+    'oncoming-train': -10
+  }
 
   // Lightweight diagnostic counters (zero allocations)
   private chimeTriggerCount = 0
@@ -348,6 +605,16 @@ export class Soundscape {
   private foleyTriggerCount = 0
   private lastFoleyKind: CabinFoleyKind | null = null
   private tunnelWhooshCount = 0
+  private passingWhooshCount = 0
+  private readonly passingWhooshByKind: Record<PassingWhooshKind, number> = {
+    mast: 0,
+    bridge: 0,
+    tunnel: 0,
+    canopy: 0,
+    'oncoming-train': 0
+  }
+  private lastPassingWhooshKind: PassingWhooshKind | null = null
+  private focusMusicNoteCount = 0
 
   public get isRunning(): boolean {
     return this.running
@@ -408,13 +675,18 @@ export class Soundscape {
       hasCompressor: Boolean(this.compressor),
       hasLimiter: Boolean(this.limiter),
       hasAnalyser: Boolean(this.analyser),
+      hasReverb: this.hasReverb,
       masterTargetGain: this.muted ? 0 : MASTER_ACTIVE_GAIN,
+      radioChannel: this.radioChannel,
       exteriorFilterHz: Math.round((this.exteriorFilter?.frequency.value ?? 840) * 10) / 10,
       interiorPresenceFilterHz: Math.round((this.interiorPresenceFilter?.frequency.value ?? 12000) * 10) / 10,
       interiorPresenceGain: Math.round((this.interiorPresenceGainNode?.gain.value ?? 1.0) * 1000) / 1000,
       hasHearthBus: Boolean(this.hearthBus),
       hasHvacBus: Boolean(this.hvacBus),
       hasFoleyBus: Boolean(this.foleyBus),
+      railBodyGain: Math.round(this.cachedMix.railBodyGain * 10000) / 10000,
+      railSingGain: Math.round(this.cachedMix.railSingGain * 10000) / 10000,
+      rainPatterGain: Math.round(this.cachedMix.rainPatterGain * 10000) / 10000,
       tractionHz: Math.round(this.cachedMix.tractionHz * 10) / 10,
       tractionGain: Math.round(this.cachedMix.tractionGain * 10000) / 10000,
       brakeHz: Math.round(this.cachedMix.brakeHz * 10) / 10,
@@ -428,6 +700,12 @@ export class Soundscape {
       foleyTriggerCount: this.foleyTriggerCount,
       lastFoleyKind: this.lastFoleyKind,
       tunnelWhooshCount: this.tunnelWhooshCount,
+      passingWhooshCount: this.passingWhooshCount,
+      passingWhooshByKind: { ...this.passingWhooshByKind },
+      lastPassingWhooshKind: this.lastPassingWhooshKind,
+      focusMusicNoteCount: this.focusMusicNoteCount,
+      focusMusicSchedulerActive: this.schedulerTimer !== null,
+      focusMusicLookaheadSec: FOCUS_SCHEDULER_LOOKAHEAD_SEC,
       analyserRms: Math.round(rms * 100000) / 100000,
       analyserRmsDb: rmsDb,
       analyserPeak: Math.round(peak * 100000) / 100000,
@@ -478,13 +756,19 @@ export class Soundscape {
     }
     this.muted = false
     this.applyBusGains(0.32)
+    this.syncScheduleCursorsToNow(this.ctx.currentTime, 0.08)
+    this.runLookaheadScheduler()
     return true
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted
-    if (this.running) {
+    if (this.running && this.ctx) {
       this.applyBusGains(0.22)
+      if (!muted) {
+        this.syncScheduleCursorsToNow(this.ctx.currentTime, 0.08)
+        this.runLookaheadScheduler()
+      }
     }
   }
 
@@ -495,17 +779,91 @@ export class Soundscape {
 
   public setRadioVolume(vol: number): void {
     this.radioVolume = clamp(vol)
-    if (this.running) this.applyBusGains(0.16)
+    if (this.running) {
+      this.applyBusGains(0.16)
+      if (!this.muted && this.radioVolume > 0.005 && this.ctx) {
+        this.runLookaheadScheduler()
+      }
+    }
   }
 
-  public setRadioChannel(channel: RadioChannelId): void {
-    this.radioChannel = channel
-    if (this.ctx && this.running) {
+  public setRadioChannel(channel: RadioChannelId | string): void {
+    const resolved = resolveRadioChannelId(channel)
+    const changed = resolved !== this.radioChannel
+    this.radioChannel = resolved
+    if (this.ctx && this.running && changed) {
       const now = this.ctx.currentTime
-      this.nextRadioNoteAt = now + 0.35
-      this.nextCrackleAt = now + 0.25
-      this.celloGain?.gain.setTargetAtTime(channel === 'fireside-cello' ? 0.16 : 0.0, now, 0.55)
+      this.rotateMusicChannelGeneration(now)
+      this.musicBarIndex = 0
+      this.musicStepIndex = 0
+      this.nextMusicEventAt = now + 0.08
+      if (!this.muted) {
+        this.runLookaheadScheduler()
+      }
     }
+  }
+
+  private rotateMusicChannelGeneration(now: number): void {
+    if (!this.ctx || !this.musicDryBus) return
+    const prevGen = this.musicGeneration
+    this.musicGeneration += 1
+
+    // Smoothly fade out currently sounding notes of the previous channel and cancel unstarted future notes
+    if (this.activeMusicGenGain) {
+      this.activeMusicGenGain.gain.setTargetAtTime(0.0001, now, 0.1)
+    }
+    const surviving: TrackedScheduledVoice[] = []
+    for (let i = 0; i < this.scheduledMusicVoices.length; i++) {
+      const v = this.scheduledMusicVoices[i]
+      if (v.generation <= prevGen) {
+        if (v.startTime > now + 0.04) {
+          try {
+            v.source.stop(now + 0.01)
+          } catch {
+            // already stopped
+          }
+        } else if (v.endTime > now + 0.35) {
+          try {
+            v.source.stop(now + 0.35)
+          } catch {
+            // already stopped
+          }
+        }
+      } else if (v.endTime > now) {
+        surviving.push(v)
+      }
+    }
+    this.scheduledMusicVoices = surviving
+
+    const nextGain = this.ctx.createGain()
+    nextGain.gain.setValueAtTime(0.0001, now)
+    nextGain.gain.linearRampToValueAtTime(1.0, now + 0.14)
+    nextGain.connect(this.musicDryBus)
+    if (this.musicReverbSend) {
+      nextGain.connect(this.musicReverbSend)
+    }
+    this.activeMusicGenGain = nextGain
+  }
+
+  private registerMusicVoice(source: AudioScheduledSourceNode, startTime: number, endTime: number): void {
+    this.scheduledMusicVoices.push({
+      source,
+      startTime,
+      endTime,
+      generation: this.musicGeneration
+    })
+  }
+
+  private pruneExpiredMusicVoices(now: number): void {
+    if (this.scheduledMusicVoices.length < 32) return
+    let write = 0
+    for (let i = 0; i < this.scheduledMusicVoices.length; i++) {
+      const v = this.scheduledMusicVoices[i]
+      if (v.endTime > now - 0.1) {
+        this.scheduledMusicVoices[write++] = v
+      }
+    }
+    this.scheduledMusicVoices.length = write
   }
 
   private applyBusGains(timeConstant: number): void {
@@ -515,13 +873,116 @@ export class Soundscape {
     this.railsBus.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.radioBus.gain.setTargetAtTime(this.radioVolume, now, timeConstant)
     if (this.hearthBus) {
-      this.hearthBus.gain.setTargetAtTime(Math.max(0.25, this.railsVolume * 0.72), now, timeConstant)
+      this.hearthBus.gain.setTargetAtTime(Math.max(0.22, this.railsVolume * 0.65), now, timeConstant)
     }
     if (this.hvacBus) {
-      this.hvacBus.gain.setTargetAtTime(Math.max(0.35, this.railsVolume * 0.9), now, timeConstant)
+      this.hvacBus.gain.setTargetAtTime(Math.max(0.32, this.railsVolume * 0.88), now, timeConstant)
     }
     if (this.foleyBus) {
       this.foleyBus.gain.setTargetAtTime(Math.max(0.45, this.railsVolume * 0.85), now, timeConstant)
+    }
+  }
+
+  private syncScheduleCursorsToNow(now: number, leadSec = 0.06): void {
+    const minNext = now + leadSec
+    if (this.nextMusicEventAt < now + 0.02) this.nextMusicEventAt = minNext
+    if (this.nextRailPulseAt < now + 0.02) this.nextRailPulseAt = minNext + 0.08
+    if (this.nextBrakePulseAt < now + 0.02) this.nextBrakePulseAt = minNext + 0.12
+    if (this.nextCrackleAt < now + 0.02) this.nextCrackleAt = minNext + 0.2
+    if (this.nextRainDropAt < now + 0.02) this.nextRainDropAt = minNext + 0.1
+  }
+
+  private readonly onVisibilityChange = (): void => {
+    if (!this.running || !this.ctx) return
+    // P0 Invariant: NEVER suspend or mute AudioContext when document.hidden === true!
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (!this.muted) {
+        // Proactively top up the full 2.5s lookahead buffer right as the tab transitions to background
+        this.runLookaheadScheduler()
+      }
+      return
+    }
+    // Returning to foreground: clamp stale cursors cleanly so ZERO missed-note burst can occur
+    const now = this.ctx.currentTime
+    this.syncScheduleCursorsToNow(now, 0.05)
+    if (!this.muted && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {})
+    }
+  }
+
+  /**
+   * Independent 2.5-second lookahead scheduler driven by setInterval(350ms).
+   * Survives browser background-tab 1 Hz timer throttling with zero Focus Music or rail cadence underruns!
+   */
+  public runLookaheadScheduler(): void {
+    if (!this.running || !this.ctx || this.muted) return
+    const now = this.ctx.currentTime
+    const horizon = now + FOCUS_SCHEDULER_LOOKAHEAD_SEC
+    this.pruneExpiredMusicVoices(now)
+
+    // Always clamp cursors forward so pause/sleep/tab-return never burst-schedules stale events
+    this.syncScheduleCursorsToNow(now, 0.05)
+
+    // 1. Focus Music Composer Lookahead (always active across background tabs when radioVolume > 0)
+    if (this.radioVolume > 0.005) {
+      let guard = 0
+      while (this.nextMusicEventAt < horizon && guard < 18) {
+        guard += 1
+        const stepDur = this.scheduleNextFocusMusicEvent(this.nextMusicEventAt)
+        this.nextMusicEventAt += Math.max(0.18, stepDur)
+      }
+    } else {
+      this.nextMusicEventAt = Math.max(this.nextMusicEventAt, horizon - 0.1)
+    }
+
+    // 2. Continuous Welded-Rail Double-Bogie `ba-dum ... ba-dum` Cadence (continues smoothly in background!)
+    if (this.speedRatio >= 0.04 && this.cachedMix.railGain > 0.002) {
+      let railGuard = 0
+      const interval = Math.max(0.28, Math.min(2.2, this.cachedMix.railInterval))
+      while (this.nextRailPulseAt < horizon && railGuard < 10) {
+        railGuard += 1
+        this.emitRailClack(this.cachedMix, this.nextRailPulseAt)
+        this.nextRailPulseAt += interval
+      }
+    } else {
+      this.nextRailPulseAt = Math.max(this.nextRailPulseAt, now + 0.3)
+    }
+
+    // 3. Regenerative / Pneumatic Air Brake Pulses
+    if (this.speedRatio >= 0.04 && this.cachedMix.brakePulseGain > 0.005) {
+      let brakeGuard = 0
+      const interval = Math.max(0.55, this.cachedMix.brakePulseInterval)
+      while (this.nextBrakePulseAt < horizon && brakeGuard < 6) {
+        brakeGuard += 1
+        this.emitAirBrakeHiss(this.cachedMix.brakePulseGain, this.nextBrakePulseAt)
+        this.nextBrakePulseAt += interval
+      }
+    } else {
+      this.nextBrakePulseAt = Math.max(this.nextBrakePulseAt, now + 0.35)
+    }
+
+    // 4. Subtle Panoramic-Glazing Raindrop Patter (when raining outside tunnels)
+    if (this.cachedMix.rainPatterGain > 0.004) {
+      let rainGuard = 0
+      while (this.nextRainDropAt < horizon && rainGuard < 14) {
+        rainGuard += 1
+        this.emitRaindropTick(this.nextRainDropAt, this.cachedMix.rainPatterGain)
+        this.nextRainDropAt += 0.14 + Math.random() * 0.34
+      }
+    } else {
+      this.nextRainDropAt = Math.max(this.nextRainDropAt, now + 0.4)
+    }
+
+    // 5. Independent Subtle Cabin Ambient Hearth Warmth
+    if (this.cachedMix.stoveHearthActive) {
+      let crackleGuard = 0
+      while (this.nextCrackleAt < horizon && crackleGuard < 6) {
+        crackleGuard += 1
+        this.emitHearthCrackle(this.nextCrackleAt, 0.38)
+        this.nextCrackleAt += 0.65 + Math.random() * 1.45
+      }
+    } else {
+      this.nextCrackleAt = Math.max(this.nextCrackleAt, now + 0.5)
     }
   }
 
@@ -575,7 +1036,7 @@ export class Soundscape {
     exteriorFilter.Q.value = 0.7
     exteriorFilter.connect(master)
 
-    // Cabin radio, HVAC & tactile foley presence filter: crisp inside (`12 kHz`, 0 dB) vs softly muffled outside (`650 Hz`, -10 dB)!
+    // Cabin Focus Music, HVAC & tactile foley presence filter: crisp inside (`12 kHz`, 0 dB) vs softly muffled outside (`650 Hz`, -10 dB)!
     const interiorPresenceFilter = ctx.createBiquadFilter()
     interiorPresenceFilter.type = 'lowpass'
     interiorPresenceFilter.frequency.value = 12000
@@ -590,14 +1051,76 @@ export class Soundscape {
 
     const radioBus = ctx.createGain()
     radioBus.gain.value = this.radioVolume
-    radioBus.connect(interiorPresenceFilter)
+    const radioWarmHp = ctx.createBiquadFilter()
+    radioWarmHp.type = 'highpass'
+    radioWarmHp.frequency.value = 34
+    radioWarmHp.Q.value = 0.65
+    const radioWarmLp = ctx.createBiquadFilter()
+    radioWarmLp.type = 'lowpass'
+    radioWarmLp.frequency.value = 7600
+    radioWarmLp.Q.value = 0.6
+    radioBus.connect(radioWarmHp).connect(radioWarmLp).connect(interiorPresenceFilter)
+
+    // Shared lush algorithmic stereo hall reverb for Focus Music (4-tap prime FDN-lite: <0.1ms init, zero IR bloat!)
+    const musicDryBus = ctx.createGain()
+    musicDryBus.gain.value = 0.86
+    musicDryBus.connect(radioBus)
+
+    let musicReverbSend: GainNode | null = null
+    let hasReverb = false
+    if (typeof ctx.createDelay === 'function') {
+      musicReverbSend = ctx.createGain()
+      musicReverbSend.gain.value = 0.36
+
+      const wetOut = ctx.createGain()
+      wetOut.gain.value = 0.56
+      wetOut.connect(radioBus)
+
+      const tapTimes = [0.067, 0.113, 0.173, 0.251]
+      const tapPans = [-0.62, 0.58, -0.35, 0.42]
+      const delays: DelayNode[] = []
+      const damps: BiquadFilterNode[] = []
+      for (let i = 0; i < tapTimes.length; i++) {
+        const d = ctx.createDelay(0.5)
+        d.delayTime.value = tapTimes[i]
+        const damp = ctx.createBiquadFilter()
+        damp.type = 'lowpass'
+        damp.frequency.value = 1950 - i * 160
+        damp.Q.value = 0.55
+        musicReverbSend.connect(d)
+        d.connect(damp)
+        if (typeof ctx.createStereoPanner === 'function') {
+          const pan = ctx.createStereoPanner()
+          pan.pan.value = tapPans[i]
+          damp.connect(pan).connect(wetOut)
+        } else {
+          damp.connect(wetOut)
+        }
+        delays.push(d)
+        damps.push(damp)
+      }
+      // Gentle cross-coupled feedback ring (strictly < 0.42 so tail decays silkily over ~2.8s with zero buildup)
+      for (let i = 0; i < delays.length; i++) {
+        const fb = ctx.createGain()
+        fb.gain.value = 0.36
+        damps[i].connect(fb).connect(delays[(i + 1) % delays.length])
+      }
+      hasReverb = true
+    }
+
+    const activeMusicGenGain = ctx.createGain()
+    activeMusicGenGain.gain.value = 1.0
+    activeMusicGenGain.connect(musicDryBus)
+    if (musicReverbSend) {
+      activeMusicGenGain.connect(musicReverbSend)
+    }
 
     const hearthBus = ctx.createGain()
-    hearthBus.gain.value = Math.max(0.25, this.railsVolume * 0.72)
+    hearthBus.gain.value = Math.max(0.22, this.railsVolume * 0.65)
     hearthBus.connect(interiorPresenceFilter)
 
     const hvacBus = ctx.createGain()
-    hvacBus.gain.value = Math.max(0.35, this.railsVolume * 0.9)
+    hvacBus.gain.value = Math.max(0.32, this.railsVolume * 0.88)
     hvacBus.connect(interiorPresenceFilter)
 
     const foleyBus = ctx.createGain()
@@ -620,50 +1143,69 @@ export class Soundscape {
     this.interiorPresenceGainNode = interiorPresenceGainNode
     this.railsBus = railsBus
     this.radioBus = radioBus
+    this.musicDryBus = musicDryBus
+    this.musicReverbSend = musicReverbSend
+    this.activeMusicGenGain = activeMusicGenGain
+    this.hasReverb = hasReverb
     this.hearthBus = hearthBus
     this.hvacBus = hvacBus
     this.foleyBus = foleyBus
     this.chimeFilter = chimeFilter
     this.noiseBuffer = this.createNoiseBuffer(ctx)
 
-    // --- Rails, Suspension, Tunnel Cavity & Weather Bus ---
+    // --- Hero Track, Air-Suspension Rolling Body, Rail Sing, Weather & Tunnel Bus ---
     const rollingGain = ctx.createGain()
+    const railSingGain = ctx.createGain()
     const tractionGain = ctx.createGain()
     const brakeGain = ctx.createGain()
     const windGain = ctx.createGain()
+    const rainPatterGain = ctx.createGain()
     const tunnelCavityGain = ctx.createGain()
     rollingGain.gain.value = 0
+    railSingGain.gain.value = 0
     tractionGain.gain.value = 0
     brakeGain.gain.value = 0
     windGain.gain.value = 0
+    rainPatterGain.gain.value = 0
     tunnelCavityGain.gain.value = 0
 
     rollingGain.connect(railsBus)
+    railSingGain.connect(railsBus)
     tractionGain.connect(railsBus)
     brakeGain.connect(railsBus)
     windGain.connect(railsBus)
+    rainPatterGain.connect(railsBus)
     tunnelCavityGain.connect(railsBus)
 
     this.rollingGain = rollingGain
+    this.railSingGain = railSingGain
     this.tractionGain = tractionGain
     this.brakeGain = brakeGain
     this.windGain = windGain
+    this.rainPatterGain = rainPatterGain
     this.tunnelCavityGain = tunnelCavityGain
 
     const noise = ctx.createBufferSource()
     noise.buffer = this.noiseBuffer
     noise.loop = true
 
-    // Sealed-cabin air-suspension rolling rumble (45-125 Hz warm damped bed inside)
+    // 1. Sealed-cabin warm air-suspension rolling & ballast body (42–180 Hz)
     const rollingHp = ctx.createBiquadFilter()
     rollingHp.type = 'highpass'
     rollingHp.frequency.value = 42
     rollingHp.Q.value = 0.65
     const rollingLp = ctx.createBiquadFilter()
     rollingLp.type = 'lowpass'
-    rollingLp.frequency.value = 115
+    rollingLp.frequency.value = 108
     rollingLp.Q.value = 0.72
     this.rollingLp = rollingLp
+
+    // 2. Continuous damped steel-on-steel welded rail sing (240–760 Hz)
+    const railSingBp = ctx.createBiquadFilter()
+    railSingBp.type = 'bandpass'
+    railSingBp.frequency.value = 340
+    railSingBp.Q.value = 1.4
+    this.railSingBp = railSingBp
 
     const brakeHp = ctx.createBiquadFilter()
     brakeHp.type = 'highpass'
@@ -675,17 +1217,28 @@ export class Soundscape {
     const windBp = ctx.createBiquadFilter()
     windBp.type = 'bandpass'
     windBp.frequency.value = 540
-    windBp.Q.value = 0.65
+    windBp.Q.value = 0.68
+    this.windBp = windBp
 
-    // Enclosed mountain tunnel cavity resonance (~115 Hz low-mid pressure body)
+    // 3. Soft rain-on-panoramic-glazing atmospheric wash (paired with discrete raindrop ticks)
+    const rainHp = ctx.createBiquadFilter()
+    rainHp.type = 'highpass'
+    rainHp.frequency.value = 1400
+    const rainLp = ctx.createBiquadFilter()
+    rainLp.type = 'lowpass'
+    rainLp.frequency.value = 4600
+
+    // 4. Enclosed mountain tunnel cavity resonance (~112 Hz low-mid pressure body)
     const tunnelResBp = ctx.createBiquadFilter()
     tunnelResBp.type = 'bandpass'
-    tunnelResBp.frequency.value = 115
-    tunnelResBp.Q.value = 2.4
+    tunnelResBp.frequency.value = 112
+    tunnelResBp.Q.value = 2.35
 
     noise.connect(rollingHp).connect(rollingLp).connect(rollingGain)
+    noise.connect(railSingBp).connect(railSingGain)
     noise.connect(brakeHp).connect(brakeLp).connect(brakeGain)
     noise.connect(windBp).connect(windGain)
+    noise.connect(rainHp).connect(rainLp).connect(rainPatterGain)
     noise.connect(tunnelResBp).connect(tunnelCavityGain)
 
     // Pressurized-cabin HVAC airflow shimmer (present inside window/cabin even at 0 km/h)
@@ -710,12 +1263,11 @@ export class Soundscape {
     noise.start()
     this.steadySources.push(noise)
 
-    // --- Swiss / Nordic EMU Electric Traction Inverter (SBB Giruno / Stadler Signature) ---
-    // Warm low-pass filtered fundamental sine + gentle triangle 5th + soft sine octave
+    // --- Deeply Damped Distant Underfloor Electric Traction Purr ---
     const tractionFilter = ctx.createBiquadFilter()
     tractionFilter.type = 'lowpass'
-    tractionFilter.frequency.value = 620
-    tractionFilter.Q.value = 0.6
+    tractionFilter.frequency.value = 340
+    tractionFilter.Q.value = 0.55
     tractionFilter.connect(tractionGain)
     this.tractionFilter = tractionFilter
 
@@ -730,7 +1282,7 @@ export class Soundscape {
     tractionFifthOsc.frequency.value = 78 * 1.498
     tractionFifthOsc.detune.value = 3
     const fifthGain = ctx.createGain()
-    fifthGain.gain.value = 0.24
+    fifthGain.gain.value = 0.16
     tractionFifthOsc.connect(fifthGain).connect(tractionFilter)
     tractionFifthOsc.start()
 
@@ -739,7 +1291,7 @@ export class Soundscape {
     tractionHarm.detune.value = 5
     tractionHarm.frequency.value = 156
     const harmGain = ctx.createGain()
-    harmGain.gain.value = 0.22
+    harmGain.gain.value = 0.12
     tractionHarm.connect(harmGain).connect(tractionFilter)
     tractionHarm.start()
 
@@ -754,8 +1306,8 @@ export class Soundscape {
     brakeInvGain.connect(railsBus)
     const brakeInvFilter = ctx.createBiquadFilter()
     brakeInvFilter.type = 'lowpass'
-    brakeInvFilter.frequency.value = 640
-    brakeInvFilter.Q.value = 0.6
+    brakeInvFilter.frequency.value = 460
+    brakeInvFilter.Q.value = 0.55
     brakeInvFilter.connect(brakeInvGain)
 
     const brakeOsc = ctx.createOscillator()
@@ -768,7 +1320,7 @@ export class Soundscape {
     brakeFifthOsc.type = 'triangle'
     brakeFifthOsc.frequency.value = 56 * 1.498
     const brakeFifthGain = ctx.createGain()
-    brakeFifthGain.gain.value = 0.2
+    brakeFifthGain.gain.value = 0.15
     brakeFifthOsc.connect(brakeFifthGain).connect(brakeInvFilter)
     brakeFifthOsc.start()
 
@@ -776,7 +1328,7 @@ export class Soundscape {
     brakeHarm.type = 'sine'
     brakeHarm.frequency.value = 112
     const brakeHarmGain = ctx.createGain()
-    brakeHarmGain.gain.value = 0.18
+    brakeHarmGain.gain.value = 0.12
     brakeHarm.connect(brakeHarmGain).connect(brakeInvFilter)
     brakeHarm.start()
 
@@ -786,39 +1338,25 @@ export class Soundscape {
     this.brakeHarm = brakeHarm
     this.steadySources.push(brakeOsc, brakeFifthOsc, brakeHarm)
 
-    // --- Fireside Cello Drone Voice (modulated smoothly by active radio channel) ---
-    const celloGain = ctx.createGain()
-    celloGain.gain.value = this.radioChannel === 'fireside-cello' ? 0.16 : 0.0
-    const celloFilter = ctx.createBiquadFilter()
-    celloFilter.type = 'lowpass'
-    celloFilter.frequency.value = 420
-    celloFilter.Q.value = 1.4
-    celloFilter.connect(celloGain).connect(radioBus)
-
-    for (const [freq, det] of [
-      [73.42, 0], // D2
-      [110.0, 4], // A2
-      [185.0, -3] // F#3
-    ] as const) {
-      const osc = ctx.createOscillator()
-      osc.type = 'sawtooth'
-      osc.frequency.value = freq
-      osc.detune.value = det
-      const g = ctx.createGain()
-      g.gain.value = freq < 100 ? 0.45 : 0.26
-      osc.connect(g).connect(celloFilter)
-      osc.start()
-      this.steadySources.push(osc)
-    }
-    this.celloGain = celloGain
-
     this.running = true
     const now = ctx.currentTime
-    this.nextRailPulseAt = now + 0.5
-    this.nextBrakePulseAt = now + 0.5
-    this.nextRadioNoteAt = now + 0.8
+    this.nextRailPulseAt = now + 0.35
+    this.nextBrakePulseAt = now + 0.45
+    this.nextMusicEventAt = now + 0.12
     this.nextCrackleAt = now + 0.4
-    this.nextTunnelWhooshAt = now
+    this.nextRainDropAt = now + 0.25
+
+    // Launch independent background-tab immune lookahead scheduler (setInterval, NEVER rAF!)
+    const setInt =
+      typeof window !== 'undefined' && typeof window.setInterval === 'function'
+        ? window.setInterval.bind(window)
+        : globalThis.setInterval.bind(globalThis)
+    this.schedulerTimer = setInt(() => this.runLookaheadScheduler(), FOCUS_SCHEDULER_INTERVAL_MS)
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange)
+      this.visibilityListenerBound = true
+    }
   }
 
   public update(motion: TrainAudioMotion): void {
@@ -855,6 +1393,7 @@ export class Soundscape {
     }
 
     const mix = computeTrainSoundMixInto(motion, this.cachedMix)
+    this.lastCameraIsInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     this.speedRatio = clamp(motion.speedRatio)
@@ -862,19 +1401,27 @@ export class Soundscape {
     this.exteriorFilter?.frequency.setTargetAtTime(mix.exteriorCutoffHz, now, 0.22)
     this.interiorPresenceFilter?.frequency.setTargetAtTime(mix.interiorPresenceCutoffHz, now, 0.22)
     this.interiorPresenceGainNode?.gain.setTargetAtTime(mix.interiorPresenceGain, now, 0.22)
+
     this.rollingLp?.frequency.setTargetAtTime(mix.rollingCutoffHz, now, 0.24)
     this.rollingGain?.gain.setTargetAtTime(mix.rollingGain, now, 0.24)
+    this.railSingBp?.frequency.setTargetAtTime(mix.railSingFreqHz, now, 0.22)
+    this.railSingBp?.Q.setTargetAtTime(mix.railSingQ, now, 0.24)
+    this.railSingGain?.gain.setTargetAtTime(mix.railSingGain, now, 0.24)
+
     this.tractionFilter?.frequency.setTargetAtTime(mix.tractionFilterHz, now, 0.18)
-    this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, 0.14)
-    this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.12)
-    this.brakeInverterGain?.gain.setTargetAtTime(mix.brakeInverterGain, now, 0.12)
+    this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, 0.18)
+    this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.14)
+    this.brakeInverterGain?.gain.setTargetAtTime(mix.brakeInverterGain, now, 0.14)
+
+    this.windBp?.frequency.setTargetAtTime(mix.windCutoffHz, now, 0.28)
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.32)
+    this.rainPatterGain?.gain.setTargetAtTime(mix.rainPatterGain, now, 0.3)
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
     this.tunnelCavityGain?.gain.setTargetAtTime(mix.tunnelCavityGain, now, 0.22)
 
-    this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.15)
-    this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.15)
-    this.tractionHarm?.frequency.setTargetAtTime(mix.tractionOctaveHz, now, 0.15)
+    this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
+    this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.16)
+    this.tractionHarm?.frequency.setTargetAtTime(mix.tractionOctaveHz, now, 0.16)
     this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.14)
     this.brakeFifthOsc?.frequency.setTargetAtTime(mix.brakeHz * 1.498, now, 0.14)
     this.brakeHarm?.frequency.setTargetAtTime(mix.brakeHz * 2.0, now, 0.14)
@@ -883,106 +1430,618 @@ export class Soundscape {
       this.playDoorFoley(doorEvent)
     }
 
-    if (tunnelTransition && this.speedRatio > 0.08 && now >= this.nextTunnelWhooshAt) {
-      this.emitTunnelPressureWhoosh(now, this.lastTunnelZone === 'inside')
-      this.nextTunnelWhooshAt = now + 1.8
-    }
-
-    // Generative Cabin Radio scheduler
-    if (this.radioChannel === 'nordic-piano' && now >= this.nextRadioNoteAt) {
-      this.emitNordicPianoNote(now)
-      this.nextRadioNoteAt = now + 1.85 + Math.random() * 2.2
-    } else if (this.radioChannel === 'warm-rhodes' && now >= this.nextRadioNoteAt) {
-      this.emitWarmRhodesChord(now)
-      this.nextRadioNoteAt = now + 5.6
-    } else if (this.radioChannel === 'fireside-cello') {
-      const breath = 0.13 + 0.04 * Math.sin(now * 0.45)
-      this.celloGain?.gain.setTargetAtTime(breath, now, 0.4)
-    }
-
-    // Independent subtle ambient glow / hearth warmth whenever active inside the cabin
-    if (mix.stoveHearthActive && now >= this.nextCrackleAt) {
-      const isFireside = this.radioChannel === 'fireside-cello'
-      this.emitHearthCrackle(now, isFireside ? 1.0 : 0.44)
-      this.nextCrackleAt = now + (isFireside ? 0.18 + Math.random() * 0.55 : 0.52 + Math.random() * 1.25)
-    }
-
-    if (this.speedRatio < 0.05) {
-      this.nextRailPulseAt = now + 0.3
-      this.nextBrakePulseAt = now + 0.3
-      return
-    }
-
-    if (now >= this.nextRailPulseAt) {
-      this.emitRailClack(mix, now)
-      this.nextRailPulseAt = now + mix.railInterval
-    }
-
-    if (mix.brakePulseGain > 0.005 && now >= this.nextBrakePulseAt) {
-      this.emitAirBrakeHiss(mix.brakePulseGain, now)
-      this.nextBrakePulseAt = now + mix.brakePulseInterval
+    if (tunnelTransition && this.speedRatio > 0.08) {
+      this.triggerPassingWhoosh('tunnel', 0.65 + this.speedRatio * 0.45)
     }
   }
 
-  private emitNordicPianoNote(time: number): void {
-    if (!this.ctx || !this.radioBus) return
-    const idx = (this.pianoStep * 3 + Math.floor(Math.random() * 3)) % NORDIC_PIANO_NOTES.length
-    this.pianoStep += 1
-    const freq = NORDIC_PIANO_NOTES[idx]
+  /**
+   * Real passing-object aerodynamic Doppler whoosh (`fwshh / whoosh`) fired from world geometry:
+   * - `'mast'`: catenary masts (~55–60m spacing -> gentle ~1.0s aerodynamic flutter at 190 km/h)
+   * - `'bridge'`: viaduct piers, snow sheds & level crossings (deeper resonant pressure thump + airy tail)
+   * - `'canopy'`: station canopy bays & platform overhangs
+   * - `'tunnel'`: mountain tunnel portal compression / decompression boom
+   * - `'oncoming-train'`: dramatic dual-wave Doppler bow/wake whoosh for Phase B oncoming double-track trains!
+   * Strictly rate-limited per kind so it never spams or clips.
+   */
+  public triggerPassingWhoosh(kind: PassingWhooshKind, intensity = 1.0): boolean {
+    if (!this.running || !this.ctx || !this.railsBus || !this.noiseBuffer || this.muted) return false
+    const now = this.ctx.currentTime
+    const cooldown = PASSING_WHOOSH_COOLDOWNS[kind]
+    if (now - this.lastWhooshAt[kind] < cooldown) return false
 
+    this.lastWhooshAt[kind] = now
+    const ampScale = clamp(intensity, 0.08, 1.45) * (this.lastCameraIsInterior ? 0.68 : 1.05)
+
+    this.passingWhooshCount += 1
+    this.passingWhooshByKind[kind] += 1
+    this.lastPassingWhooshKind = kind
+    if (kind === 'tunnel') {
+      this.tunnelWhooshCount += 1
+    }
+
+    if (kind === 'mast') {
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      const hiHz = this.lastCameraIsInterior ? 460 : 940
+      const loHz = this.lastCameraIsInterior ? 175 : 330
+      bp.frequency.setValueAtTime(hiHz, now)
+      bp.frequency.exponentialRampToValueAtTime(loHz, now + 0.21)
+      bp.Q.value = 1.35
+
+      const g = this.ctx.createGain()
+      const peak = 0.068 * ampScale
+      g.gain.setValueAtTime(0.0005, now)
+      g.gain.linearRampToValueAtTime(peak, now + 0.052)
+      g.gain.exponentialRampToValueAtTime(0.0006, now + 0.23)
+
+      src.connect(bp).connect(g).connect(this.railsBus)
+      src.start(now, (now * 0.37) % 0.9, 0.26)
+      return true
+    }
+
+    if (kind === 'bridge' || kind === 'canopy') {
+      const isCanopy = kind === 'canopy'
+      const dur = isCanopy ? 0.38 : 0.42
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.setValueAtTime(isCanopy ? 380 : 440, now)
+      bp.frequency.exponentialRampToValueAtTime(isCanopy ? 160 : 135, now + dur * 0.9)
+      bp.Q.value = isCanopy ? 1.4 : 1.15
+
+      const g = this.ctx.createGain()
+      const peak = (isCanopy ? 0.082 : 0.098) * ampScale
+      g.gain.setValueAtTime(0.0005, now)
+      g.gain.linearRampToValueAtTime(peak, now + 0.08)
+      g.gain.exponentialRampToValueAtTime(0.0006, now + dur)
+      src.connect(bp).connect(g).connect(this.railsBus)
+      src.start(now, (now * 0.51) % 0.8, dur + 0.04)
+
+      // Subtle low-frequency structural pressure thump (pier / snow-shed rib / canopy portal)
+      const thump = this.ctx.createOscillator()
+      thump.type = 'sine'
+      thump.frequency.setValueAtTime(isCanopy ? 102 : 118, now)
+      thump.frequency.exponentialRampToValueAtTime(52, now + 0.18)
+      const tEnv = this.ctx.createGain()
+      tEnv.gain.setValueAtTime(0.0004, now)
+      tEnv.gain.linearRampToValueAtTime((isCanopy ? 0.042 : 0.058) * ampScale, now + 0.032)
+      tEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.22)
+      thump.connect(tEnv).connect(this.railsBus)
+      thump.start(now)
+      thump.stop(now + 0.24)
+      return true
+    }
+
+    if (kind === 'tunnel') {
+      const entering = this.lastTunnelZone !== 'outside'
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.setValueAtTime(entering ? 135 : 290, now)
+      bp.frequency.exponentialRampToValueAtTime(entering ? 330 : 125, now + 0.22)
+      bp.frequency.exponentialRampToValueAtTime(92, now + 0.56)
+      bp.Q.value = 1.25
+
+      const g = this.ctx.createGain()
+      const peak = (0.095 + this.speedRatio * 0.09) * ampScale
+      g.gain.setValueAtTime(0.0006, now)
+      g.gain.linearRampToValueAtTime(peak, now + 0.14)
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.58)
+      src.connect(bp).connect(g).connect(this.railsBus)
+      src.start(now, 0.15, 0.62)
+
+      // Deep tunnel portal pressure thump
+      const boom = this.ctx.createOscillator()
+      boom.type = 'sine'
+      boom.frequency.setValueAtTime(84, now)
+      boom.frequency.exponentialRampToValueAtTime(40, now + 0.28)
+      const bEnv = this.ctx.createGain()
+      bEnv.gain.setValueAtTime(0.0004, now)
+      bEnv.gain.linearRampToValueAtTime(0.088 * ampScale, now + 0.05)
+      bEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.34)
+      boom.connect(bEnv).connect(this.railsBus)
+      boom.start(now)
+      boom.stop(now + 0.36)
+      return true
+    }
+
+    // 'oncoming-train': Dramatic dual-wave Doppler pressure whoosh (bow wave + slipstream + tail wake)
+    const dest = this.createOptionalPanner(now, -0.58, 0.58, 1.35, this.railsBus)
+    // Wave 1: Bow-wave pressure punch + steep Doppler rush
+    const bowSrc = this.ctx.createBufferSource()
+    bowSrc.buffer = this.noiseBuffer
+    const bowBp = this.ctx.createBiquadFilter()
+    bowBp.type = 'bandpass'
+    bowBp.frequency.setValueAtTime(560, now)
+    bowBp.frequency.exponentialRampToValueAtTime(185, now + 0.52)
+    bowBp.Q.value = 1.05
+    const bowEnv = this.ctx.createGain()
+    bowEnv.gain.setValueAtTime(0.0006, now)
+    bowEnv.gain.linearRampToValueAtTime(0.185 * ampScale, now + 0.085)
+    bowEnv.gain.exponentialRampToValueAtTime(0.036 * ampScale, now + 0.42)
+    bowEnv.gain.exponentialRampToValueAtTime(0.0008, now + 1.15)
+    bowSrc.connect(bowBp).connect(bowEnv).connect(dest)
+    bowSrc.start(now, 0.05, 1.2)
+
+    const bowSub = this.ctx.createOscillator()
+    bowSub.type = 'sine'
+    bowSub.frequency.setValueAtTime(78, now)
+    bowSub.frequency.exponentialRampToValueAtTime(36, now + 0.24)
+    const bowSubEnv = this.ctx.createGain()
+    bowSubEnv.gain.setValueAtTime(0.0004, now)
+    bowSubEnv.gain.linearRampToValueAtTime(0.125 * ampScale, now + 0.035)
+    bowSubEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.3)
+    bowSub.connect(bowSubEnv).connect(dest)
+    bowSub.start(now)
+    bowSub.stop(now + 0.32)
+
+    // Wave 2: Tail decompression wake
+    const wakeT = now + 0.88
+    const wakeSrc = this.ctx.createBufferSource()
+    wakeSrc.buffer = this.noiseBuffer
+    const wakeBp = this.ctx.createBiquadFilter()
+    wakeBp.type = 'bandpass'
+    wakeBp.frequency.setValueAtTime(340, wakeT)
+    wakeBp.frequency.exponentialRampToValueAtTime(118, wakeT + 0.56)
+    wakeBp.Q.value = 1.15
+    const wakeEnv = this.ctx.createGain()
+    wakeEnv.gain.setValueAtTime(0.0005, wakeT)
+    wakeEnv.gain.linearRampToValueAtTime(0.115 * ampScale, wakeT + 0.09)
+    wakeEnv.gain.exponentialRampToValueAtTime(0.0006, wakeT + 0.62)
+    wakeSrc.connect(wakeBp).connect(wakeEnv).connect(dest)
+    wakeSrc.start(wakeT, 0.35, 0.66)
+    return true
+  }
+
+  private createOptionalPanner(
+    startTime: number,
+    panStart: number,
+    panEnd: number,
+    dur: number,
+    destination: AudioNode
+  ): AudioNode {
+    if (!this.ctx || typeof this.ctx.createStereoPanner !== 'function') return destination
+    const pan = this.ctx.createStereoPanner()
+    pan.pan.setValueAtTime(clamp(panStart, -1, 1), startTime)
+    if (Math.abs(panEnd - panStart) > 0.01 && dur > 0.01) {
+      pan.pan.linearRampToValueAtTime(clamp(panEnd, -1, 1), startTime + dur)
+    }
+    pan.connect(destination)
+    return pan
+  }
+
+  // --- 4 Pure-Web-Audio Musical Focus Composers ---
+
+  private scheduleNextFocusMusicEvent(time: number): number {
+    switch (this.radioChannel) {
+      case 'felt-piano':
+        return this.scheduleFeltPianoPhrase(time)
+      case 'alpine-rhodes':
+        return this.scheduleAlpineRhodesPhrase(time)
+      case 'nocturne-strings':
+        return this.scheduleNocturneStringsPhrase(time)
+      case 'minimalist-pulse':
+        return this.scheduleMinimalistPulseStep(time)
+    }
+  }
+
+  /**
+   * Composer 1: Felt Piano — Nordic Solo Upright Felt Piano with slow maj9/add9/min9 progressions
+   * and breathing natural rubato phrasing.
+   */
+  private scheduleFeltPianoPhrase(time: number): number {
+    const [bass, chord, melody] = FELT_PIANO_BARS[this.musicBarIndex % FELT_PIANO_BARS.length]
+    const subStep = this.musicStepIndex % 4
+
+    if (subStep === 0) {
+      // Warm left-hand open-fifth bass + gently rolled felt chord
+      this.emitFeltPianoNote(midiToHz(bass[0]), time, 0.072, 4.4, -0.26)
+      this.emitFeltPianoNote(midiToHz(bass[1]), time + 0.24, 0.056, 4.0, -0.18)
+      for (let i = 0; i < chord.length; i++) {
+        this.emitFeltPianoNote(midiToHz(chord[i]), time + 0.48 + i * 0.14, 0.042, 3.6, -0.08 + i * 0.1)
+      }
+      this.musicStepIndex += 1
+      return 1.65 + (this.musicBarIndex % 3) * 0.14
+    }
+
+    // Sparse right-hand breathing melodic figures (natural rubato contour)
+    const melIdx = (subStep - 1) % melody.length
+    const melFreq = midiToHz(melody[melIdx])
+    const velocity = subStep === 2 ? 0.054 : 0.044
+    this.emitFeltPianoNote(melFreq, time, velocity, 3.2, 0.18 + (subStep - 2) * 0.08)
+
+    // Occasional delicate octave-higher shimmer note on beat 3
+    if (subStep === 2 && this.musicBarIndex % 2 === 1) {
+      this.emitFeltPianoNote(midiToHz(melody[0] + 12), time + 0.62, 0.022, 2.8, 0.32)
+    }
+
+    this.musicStepIndex += 1
+    if (this.musicStepIndex % 4 === 0) {
+      this.musicBarIndex += 1
+      // Gentle rubato breath before the next harmonic bar resolves
+      return 2.05 + (this.musicBarIndex % 2) * 0.28
+    }
+    return 1.25 + (subStep % 2) * 0.32
+  }
+
+  private emitFeltPianoNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
+
+    // Warm felt-muted lowpass sweeping swiftly from strike bloom down to muted wool body
     const lp = this.ctx.createBiquadFilter()
     lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(1450, time)
-    lp.frequency.exponentialRampToValueAtTime(420, time + 2.6)
+    const peakCut = Math.min(1850, Math.max(520, freq * 3.4))
+    const tailCut = Math.min(540, Math.max(240, freq * 1.15))
+    lp.frequency.setValueAtTime(peakCut, time)
+    lp.frequency.exponentialRampToValueAtTime(tailCut, time + Math.min(2.1, duration * 0.55))
+    lp.Q.value = 0.6
 
     const env = this.ctx.createGain()
     env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(0.14, time + 0.045)
-    env.gain.exponentialRampToValueAtTime(0.0008, time + 3.4)
+    env.gain.linearRampToValueAtTime(amp, time + 0.032)
+    env.gain.exponentialRampToValueAtTime(amp * 0.42, time + duration * 0.35)
+    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
+    lp.connect(env).connect(dest)
 
-    const osc = this.ctx.createOscillator()
-    osc.type = 'triangle'
-    osc.frequency.value = freq
+    // Fundamental warm triangle + soft 2nd harmonic sine
+    const fund = this.ctx.createOscillator()
+    fund.type = 'triangle'
+    fund.frequency.value = freq
 
     const over = this.ctx.createOscillator()
     over.type = 'sine'
     over.frequency.value = freq * 2.0
+    over.detune.value = 2.5
     const overG = this.ctx.createGain()
-    overG.gain.value = 0.18
+    overG.gain.setValueAtTime(0.22, time)
+    overG.gain.exponentialRampToValueAtTime(0.03, time + duration * 0.45)
 
-    osc.connect(lp)
+    fund.connect(lp)
     over.connect(overG).connect(lp)
-    lp.connect(env).connect(this.radioBus)
-    osc.start(time)
+
+    const end = time + duration + 0.08
+    fund.start(time)
     over.start(time)
-    osc.stop(time + 3.6)
-    over.stop(time + 3.6)
+    fund.stop(end)
+    over.stop(end)
+    this.registerMusicVoice(fund, time, end)
+    this.registerMusicVoice(over, time, end)
+    this.focusMusicNoteCount += 1
+
+    // Whisper-soft upright felt-hammer transient
+    if (this.noiseBuffer && amp >= 0.04) {
+      const hammer = this.ctx.createBufferSource()
+      hammer.buffer = this.noiseBuffer
+      const hBp = this.ctx.createBiquadFilter()
+      hBp.type = 'bandpass'
+      hBp.frequency.value = 290
+      hBp.Q.value = 1.2
+      const hEnv = this.ctx.createGain()
+      hEnv.gain.setValueAtTime(0.0002, time)
+      hEnv.gain.linearRampToValueAtTime(0.011, time + 0.006)
+      hEnv.gain.exponentialRampToValueAtTime(0.0002, time + 0.024)
+      hammer.connect(hBp).connect(hEnv).connect(dest)
+      hammer.start(time, (freq * 0.01) % 0.8, 0.03)
+    }
   }
 
-  private emitWarmRhodesChord(time: number): void {
-    if (!this.ctx || !this.radioBus) return
-    const chord = WARM_RHODES_CHORDS[this.chordIndex % WARM_RHODES_CHORDS.length]
-    this.chordIndex += 1
+  /**
+   * Composer 2: Alpine Rhodes — Silky Fender Rhodes bell-tine chords, warm sub-octave pad &
+   * sparse pentatonic deep-work motifs.
+   */
+  private scheduleAlpineRhodesPhrase(time: number): number {
+    const [sub, voicing, motif] = ALPINE_RHODES_BARS[this.musicBarIndex % ALPINE_RHODES_BARS.length]
+    const subStep = this.musicStepIndex % 3
+
+    if (subStep === 0) {
+      // Warm sub-octave root pad cradling the harmonic bar
+      this.emitSubPadVoice(midiToHz(sub), time, 0.068, 6.2)
+      // Silky rolled Rhodes maj9/m9 voicing with gentle stereo spread
+      for (let i = 0; i < voicing.length; i++) {
+        const pan = -0.34 + (i / Math.max(1, voicing.length - 1)) * 0.68
+        this.emitRhodesTineNote(midiToHz(voicing[i]), time + i * 0.075, 0.036, 5.2, pan)
+      }
+      this.musicStepIndex += 1
+      return 2.3
+    }
+
+    // Sparse silky pentatonic motif answering the chord
+    const motifNote = midiToHz(motif[(subStep - 1 + this.musicBarIndex) % motif.length])
+    const pan = subStep === 1 ? 0.24 : -0.22
+    this.emitRhodesTineNote(motifNote, time, 0.034, 2.9, pan)
+
+    this.musicStepIndex += 1
+    if (this.musicStepIndex % 3 === 0) {
+      this.musicBarIndex += 1
+      return 2.2
+    }
+    return 1.55
+  }
+
+  private emitRhodesTineNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const dest = this.createOptionalPanner(time, pan, -pan * 0.5, duration, this.activeMusicGenGain)
 
     const lp = this.ctx.createBiquadFilter()
     lp.type = 'lowpass'
-    lp.frequency.value = 980
+    lp.frequency.setValueAtTime(1650, time)
+    lp.frequency.exponentialRampToValueAtTime(720, time + duration * 0.7)
+    lp.Q.value = 0.7
 
     const env = this.ctx.createGain()
     env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(0.085, time + 0.95)
-    env.gain.exponentialRampToValueAtTime(0.0008, time + 5.8)
-    lp.connect(env).connect(this.radioBus)
+    env.gain.linearRampToValueAtTime(amp, time + 0.045)
+    env.gain.exponentialRampToValueAtTime(amp * 0.45, time + duration * 0.45)
+    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
+    lp.connect(env).connect(dest)
 
-    for (let i = 0; i < chord.length; i++) {
-      const osc = this.ctx.createOscillator()
-      osc.type = i % 2 === 0 ? 'sine' : 'triangle'
-      osc.frequency.value = chord[i]
-      osc.detune.value = (i - 2) * 3.5
-      osc.connect(lp)
-      osc.start(time + i * 0.06)
-      osc.stop(time + 6.0)
+    // Warm dual-detuned sine chorus body
+    const bodyA = this.ctx.createOscillator()
+    bodyA.type = 'sine'
+    bodyA.frequency.value = freq
+    bodyA.detune.value = -3.2
+
+    const bodyB = this.ctx.createOscillator()
+    bodyB.type = 'sine'
+    bodyB.frequency.value = freq
+    bodyB.detune.value = 3.2
+    const bodyBGain = this.ctx.createGain()
+    bodyBGain.gain.value = 0.65
+
+    // Characteristic Rhodes bell-tine transient (3x harmonic with fast glassy decay)
+    const tine = this.ctx.createOscillator()
+    tine.type = 'sine'
+    tine.frequency.value = freq * 3.0
+    const tineEnv = this.ctx.createGain()
+    tineEnv.gain.setValueAtTime(0.0001, time)
+    tineEnv.gain.linearRampToValueAtTime(0.11, time + 0.012)
+    tineEnv.gain.exponentialRampToValueAtTime(0.0005, time + 0.32)
+
+    bodyA.connect(lp)
+    bodyB.connect(bodyBGain).connect(lp)
+    tine.connect(tineEnv).connect(lp)
+
+    const end = time + duration + 0.08
+    bodyA.start(time)
+    bodyB.start(time)
+    tine.start(time)
+    bodyA.stop(end)
+    bodyB.stop(end)
+    tine.stop(time + 0.36)
+    this.registerMusicVoice(bodyA, time, end)
+    this.registerMusicVoice(bodyB, time, end)
+    this.registerMusicVoice(tine, time, time + 0.36)
+    this.focusMusicNoteCount += 1
+  }
+
+  private emitSubPadVoice(freq: number, time: number, amp: number, duration: number): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 230
+    lp.Q.value = 0.6
+
+    const env = this.ctx.createGain()
+    env.gain.setValueAtTime(0.0001, time)
+    env.gain.linearRampToValueAtTime(amp, time + 1.35)
+    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
+    lp.connect(env).connect(this.activeMusicGenGain)
+
+    const osc = this.ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    osc.connect(lp)
+    const end = time + duration + 0.1
+    osc.start(time)
+    osc.stop(end)
+    this.registerMusicVoice(osc, time, end)
+  }
+
+  /**
+   * Composer 3: Nocturne Strings — Slow-attack bowed chamber cello & viola fifth harmonies
+   * with delicate high glass harmonic blooms.
+   */
+  private scheduleNocturneStringsPhrase(time: number): number {
+    const [cello, viola, glass] = NOCTURNE_STRINGS_BARS[this.musicBarIndex % NOCTURNE_STRINGS_BARS.length]
+    const subStep = this.musicStepIndex % 2
+
+    if (subStep === 0) {
+      // Bowed chamber cello open fifth (slow 2.1s swell, lush 7.2s breath)
+      this.emitBowedStringVoice(midiToHz(cello[0]), time, 0.056, 7.2, -0.28, 420)
+      this.emitBowedStringVoice(midiToHz(cello[1]), time + 0.35, 0.044, 6.8, -0.1, 480)
+      // Warm inner viola harmony
+      this.emitBowedStringVoice(midiToHz(viola[0]), time + 0.85, 0.036, 6.0, 0.16, 620)
+      this.emitBowedStringVoice(midiToHz(viola[1]), time + 1.25, 0.03, 5.6, 0.3, 660)
+      this.musicStepIndex += 1
+      return 3.4
     }
+
+    // Delicate ethereal glass harmonic bloom drifting over the chamber chords
+    this.emitGlassHarmonicBloom(midiToHz(glass[0]), time, 0.024, 4.4, -0.32)
+    this.emitGlassHarmonicBloom(midiToHz(glass[1]), time + 0.95, 0.019, 4.2, 0.36)
+
+    this.musicStepIndex += 1
+    this.musicBarIndex += 1
+    return 3.6
+  }
+
+  private emitBowedStringVoice(
+    freq: number,
+    time: number,
+    amp: number,
+    duration: number,
+    pan: number,
+    cutoffHz: number
+  ): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
+
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(cutoffHz * 0.72, time)
+    lp.frequency.linearRampToValueAtTime(cutoffHz, time + duration * 0.38)
+    lp.frequency.exponentialRampToValueAtTime(cutoffHz * 0.65, time + duration)
+    lp.Q.value = 1.05
+
+    const env = this.ctx.createGain()
+    env.gain.setValueAtTime(0.0001, time)
+    env.gain.linearRampToValueAtTime(amp, time + Math.min(2.1, duration * 0.34))
+    env.gain.exponentialRampToValueAtTime(amp * 0.65, time + duration * 0.68)
+    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
+    lp.connect(env).connect(dest)
+
+    // Warm dual-detuned bowed string pair (sawtooth + triangle blend, deeply filtered -> silky cello body)
+    const bowA = this.ctx.createOscillator()
+    bowA.type = 'sawtooth'
+    bowA.frequency.value = freq
+    bowA.detune.value = -4.5
+    const bowAGain = this.ctx.createGain()
+    bowAGain.gain.value = 0.42
+
+    const bowB = this.ctx.createOscillator()
+    bowB.type = 'triangle'
+    bowB.frequency.value = freq
+    bowB.detune.value = 4.5
+    const bowBGain = this.ctx.createGain()
+    bowBGain.gain.value = 0.58
+
+    bowA.connect(bowAGain).connect(lp)
+    bowB.connect(bowBGain).connect(lp)
+
+    const end = time + duration + 0.1
+    bowA.start(time)
+    bowB.start(time)
+    bowA.stop(end)
+    bowB.stop(end)
+    this.registerMusicVoice(bowA, time, end)
+    this.registerMusicVoice(bowB, time, end)
+    this.focusMusicNoteCount += 1
+  }
+
+  private emitGlassHarmonicBloom(freq: number, time: number, amp: number, duration: number, pan: number): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const dest = this.createOptionalPanner(time, pan, -pan * 0.6, duration, this.activeMusicGenGain)
+
+    const env = this.ctx.createGain()
+    env.gain.setValueAtTime(0.0001, time)
+    env.gain.linearRampToValueAtTime(amp, time + 0.95)
+    env.gain.exponentialRampToValueAtTime(0.0003, time + duration)
+    env.connect(dest)
+
+    const osc = this.ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    osc.connect(env)
+
+    const end = time + duration + 0.08
+    osc.start(time)
+    osc.stop(end)
+    this.registerMusicVoice(osc, time, end)
+    this.focusMusicNoteCount += 1
+  }
+
+  /**
+   * Composer 4: Minimalist Pulse — Calm 68 BPM muted wooden marimba / kalimba polyrhythmic
+   * ostinato over a warm harmonic drone for sustained cognitive flow.
+   */
+  private scheduleMinimalistPulseStep(time: number): number {
+    const [drone, ostinato, accent] = MINIMALIST_PULSE_BARS[this.musicBarIndex % MINIMALIST_PULSE_BARS.length]
+    const step = this.musicStepIndex % 16
+
+    // Warm harmonic drone pad renewed smoothly every 16 eighth-note steps (~7.06s)
+    if (step === 0) {
+      this.emitSubPadVoice(midiToHz(drone[0]), time, 0.056, MINIMALIST_PULSE_EIGHTH_SEC * 16.5)
+      this.emitSubPadVoice(midiToHz(drone[1]), time + 0.12, 0.036, MINIMALIST_PULSE_EIGHTH_SEC * 16.0)
+    }
+
+    // 6-note polymetric wooden marimba cycle across 16-step bar (gentle non-fatiguing phase drift!)
+    const restPattern = step === 7 || step === 15
+    if (!restPattern) {
+      const noteFreq = midiToHz(ostinato[(step + this.musicBarIndex) % ostinato.length])
+      const isDownbeat = step % 4 === 0
+      const vel = isDownbeat ? 0.052 : step % 2 === 0 ? 0.038 : 0.028
+      const pan = step % 2 === 0 ? -0.26 : 0.26
+      this.emitMarimbaNote(noteFreq, time, vel, isDownbeat ? 0.62 : 0.44, pan)
+    }
+
+    // Gentle 3-against-4 kalimba upper bloom on steps 3, 9, 13
+    if (step === 3 || step === 9 || step === 13) {
+      const accIdx = step === 3 ? 0 : step === 9 ? 1 : 2
+      this.emitMarimbaNote(midiToHz(accent[accIdx]), time, 0.025, 0.72, step === 9 ? 0.38 : -0.34)
+    }
+
+    this.musicStepIndex += 1
+    if (this.musicStepIndex % 16 === 0) {
+      this.musicBarIndex += 1
+    }
+    return MINIMALIST_PULSE_EIGHTH_SEC
+  }
+
+  private emitMarimbaNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
+    if (!this.ctx || !this.activeMusicGenGain) return
+    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
+
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 1850
+    lp.Q.value = 0.65
+
+    const env = this.ctx.createGain()
+    env.gain.setValueAtTime(0.0001, time)
+    env.gain.linearRampToValueAtTime(amp, time + 0.007)
+    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
+    lp.connect(env).connect(dest)
+
+    // Warm rosewood marimba fundamental
+    const fund = this.ctx.createOscillator()
+    fund.type = 'sine'
+    fund.frequency.value = freq
+
+    // Classic marimba 4th-partial woody mallet strike (very brief)
+    const mallet = this.ctx.createOscillator()
+    mallet.type = 'triangle'
+    mallet.frequency.value = freq * 4.0
+    const malletEnv = this.ctx.createGain()
+    malletEnv.gain.setValueAtTime(0.0001, time)
+    malletEnv.gain.linearRampToValueAtTime(0.11, time + 0.004)
+    malletEnv.gain.exponentialRampToValueAtTime(0.0004, time + 0.068)
+
+    fund.connect(lp)
+    mallet.connect(malletEnv).connect(lp)
+
+    const end = time + duration + 0.05
+    fund.start(time)
+    mallet.start(time)
+    fund.stop(end)
+    mallet.stop(time + 0.08)
+    this.registerMusicVoice(fund, time, end)
+    this.registerMusicVoice(mallet, time, time + 0.08)
+    this.focusMusicNoteCount += 1
+  }
+
+  private emitRaindropTick(time: number, intensity: number): void {
+    if (!this.ctx || !this.railsBus || !this.noiseBuffer) return
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = this.lastCameraIsInterior
+      ? 1900 + Math.random() * 1400
+      : 2800 + Math.random() * 2200
+    bp.Q.value = 4.2
+    const g = this.ctx.createGain()
+    const amp = clamp(intensity * (0.28 + Math.random() * 0.42), 0.003, 0.065)
+    g.gain.setValueAtTime(0.0003, time)
+    g.gain.linearRampToValueAtTime(amp, time + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0003, time + 0.024)
+    src.connect(bp).connect(g).connect(this.railsBus)
+    src.start(time, Math.random() * 1.3, 0.03)
   }
 
   private emitHearthCrackle(time: number, intensityScale = 1.0): void {
@@ -1123,7 +2182,6 @@ export class Soundscape {
     this.lastFoleyKind = kind
 
     if (kind === 'shade') {
-      // Motorized pleated sunshade soft low whir
       const motor = this.ctx.createOscillator()
       motor.type = 'triangle'
       motor.frequency.setValueAtTime(245, now)
@@ -1139,7 +2197,6 @@ export class Soundscape {
       motor.start(now)
       motor.stop(now + 0.3)
 
-      // Gentle pleated fabric stop whisper
       if (this.noiseBuffer) {
         const src = this.ctx.createBufferSource()
         src.buffer = this.noiseBuffer
@@ -1158,7 +2215,6 @@ export class Soundscape {
     }
 
     if (kind === 'switch') {
-      // Crisp damped architectural toggle click (high transient + warm housing body)
       const clickOsc = this.ctx.createOscillator()
       clickOsc.type = 'sine'
       clickOsc.frequency.setValueAtTime(2200, now)
@@ -1186,7 +2242,6 @@ export class Soundscape {
     }
 
     if (kind === 'prop') {
-      // Warm subtle ceramic/anodized tactile tap
       const tap1 = this.ctx.createOscillator()
       tap1.type = 'sine'
       tap1.frequency.setValueAtTime(680, now)
@@ -1235,49 +2290,32 @@ export class Soundscape {
     this.emitAirBrakeHiss(strength, this.ctx.currentTime)
   }
 
-  private emitTunnelPressureWhoosh(time: number, entering: boolean): void {
-    if (!this.ctx || !this.railsBus || !this.noiseBuffer) return
-    this.tunnelWhooshCount += 1
-    const src = this.ctx.createBufferSource()
-    src.buffer = this.noiseBuffer
-    const bp = this.ctx.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.setValueAtTime(entering ? 130 : 280, time)
-    bp.frequency.exponentialRampToValueAtTime(entering ? 320 : 120, time + 0.22)
-    bp.frequency.exponentialRampToValueAtTime(95, time + 0.54)
-    bp.Q.value = 1.25
-
-    const g = this.ctx.createGain()
-    const peak = 0.075 + this.speedRatio * 0.085
-    g.gain.setValueAtTime(0.0006, time)
-    g.gain.linearRampToValueAtTime(peak, time + 0.14)
-    g.gain.exponentialRampToValueAtTime(0.0008, time + 0.56)
-    src.connect(bp).connect(g).connect(this.railsBus)
-    src.start(time, 0.15, 0.6)
-  }
-
+  /**
+   * Authentic double-bogie welded-rail / expansion-joint / station-frog cadence (`ba-dum ... ba-dum`).
+   */
   private emitRailClack(mix: TrainSoundMix, time: number): void {
     if (!this.ctx || !this.railsBus || !this.noiseBuffer) return
-    // Continuous welded-rail bogie cadence: gentle double-beat 'ta-dum' scaled to speedKmh
-    const secondOffset = Math.max(0.075, Math.min(0.145, 0.135 - this.speedRatio * 0.05))
-    for (let i = 0; i < 2; i++) {
-      const offset = i === 0 ? 0 : secondOffset
-      const t = time + offset
+    const axleGap = Math.max(0.052, Math.min(0.115, 0.11 - this.speedRatio * 0.052))
+    const bogieGap = Math.max(0.19, Math.min(0.42, 0.39 - this.speedRatio * 0.18))
+    const accent = mix.bridgeOrStationJointAccent
+
+    // Double-bogie pair: leading bogie (ba-dum) + trailing bogie (ba-dum)
+    const offsets = [0, axleGap, bogieGap, bogieGap + axleGap]
+    const weights = [1.0, 0.74, 0.82, 0.62]
+    for (let i = 0; i < offsets.length; i++) {
+      const t = time + offsets[i]
       const src = this.ctx.createBufferSource()
       src.buffer = this.noiseBuffer
       const bp = this.ctx.createBiquadFilter()
       bp.type = 'bandpass'
-      bp.frequency.value = mix.railFreqHz * (i === 0 ? 1.0 : 0.92)
+      bp.frequency.value = mix.railFreqHz * (i % 2 === 0 ? 1.0 : 0.88) * (i >= 2 ? 0.95 : 1.0)
       bp.Q.value = mix.railQ
       const g = this.ctx.createGain()
-      g.gain.setValueAtTime(0.001, t)
-      g.gain.exponentialRampToValueAtTime(
-        Math.max(0.002, mix.railGain * (i === 0 ? 1.0 : 0.72)),
-        t + 0.008
-      )
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.072)
+      g.gain.setValueAtTime(0.0008, t)
+      g.gain.exponentialRampToValueAtTime(Math.max(0.002, mix.railGain * weights[i]), t + 0.007)
+      g.gain.exponentialRampToValueAtTime(0.0008, t + (accent > 0.35 ? 0.082 : 0.068))
       src.connect(bp).connect(g).connect(this.railsBus)
-      src.start(t, (i * 0.37) % 1.2, 0.082)
+      src.start(t, (i * 0.31) % 1.2, 0.09)
     }
   }
 
@@ -1318,6 +2356,23 @@ export class Soundscape {
   }
 
   public dispose(): void {
+    if (this.schedulerTimer !== null) {
+      const clearInt =
+        typeof window !== 'undefined' && typeof window.clearInterval === 'function'
+          ? window.clearInterval.bind(window)
+          : globalThis.clearInterval.bind(globalThis)
+      clearInt(this.schedulerTimer)
+      this.schedulerTimer = null
+    }
+    if (
+      this.visibilityListenerBound &&
+      typeof document !== 'undefined' &&
+      typeof document.removeEventListener === 'function'
+    ) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+      this.visibilityListenerBound = false
+    }
+
     if (!this.running || !this.ctx) return
     const ctx = this.ctx
     for (const s of this.steadySources) {
@@ -1327,7 +2382,15 @@ export class Soundscape {
         // already stopped
       }
     }
+    for (const v of this.scheduledMusicVoices) {
+      try {
+        v.source.stop()
+      } catch {
+        // already stopped
+      }
+    }
     this.steadySources = []
+    this.scheduledMusicVoices = []
     this.running = false
     this.ctx = null
     this.masterGain = null
@@ -1341,17 +2404,25 @@ export class Soundscape {
     this.interiorPresenceGainNode = null
     this.railsBus = null
     this.radioBus = null
+    this.musicDryBus = null
+    this.musicReverbSend = null
+    this.activeMusicGenGain = null
+    this.hasReverb = false
     this.hearthBus = null
     this.hvacBus = null
     this.foleyBus = null
     this.chimeFilter = null
     this.rollingLp = null
     this.rollingGain = null
+    this.railSingBp = null
+    this.railSingGain = null
     this.tractionFilter = null
     this.tractionGain = null
     this.brakeGain = null
     this.brakeInverterGain = null
+    this.windBp = null
     this.windGain = null
+    this.rainPatterGain = null
     this.hvacGain = null
     this.tunnelCavityGain = null
     this.tractionOsc = null
@@ -1360,7 +2431,6 @@ export class Soundscape {
     this.brakeOsc = null
     this.brakeFifthOsc = null
     this.brakeHarm = null
-    this.celloGain = null
     this.noiseBuffer = null
     this.lastDoorState = null
     this.lastDoorProgress = null

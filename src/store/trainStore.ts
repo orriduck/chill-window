@@ -5,7 +5,11 @@ import {
   type CabinPropId,
   type CabinThemeId
 } from '../train/cabinThemes'
-import type { RadioChannelId } from '../audio/Soundscape'
+import {
+  DEFAULT_RADIO_CHANNEL,
+  resolveRadioChannelId,
+  type RadioChannelId
+} from '../audio/Soundscape'
 import {
   INITIAL_FOCUS_JOURNEY,
   appendUniqueStationStamp,
@@ -28,6 +32,38 @@ export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'sleeper' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
+const RADIO_CHANNEL_STORAGE_KEY = 'chill-window:radio-channel:v1'
+
+export function loadPersistedRadioChannel(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+): RadioChannelId {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return DEFAULT_RADIO_CHANNEL
+  try {
+    const raw = store.getItem(RADIO_CHANNEL_STORAGE_KEY)
+    if (!raw) return DEFAULT_RADIO_CHANNEL
+    const resolved = resolveRadioChannelId(raw)
+    if (raw !== resolved) {
+      store.setItem(RADIO_CHANNEL_STORAGE_KEY, resolved)
+    }
+    return resolved
+  } catch {
+    return DEFAULT_RADIO_CHANNEL
+  }
+}
+
+export function savePersistedRadioChannel(
+  channel: RadioChannelId,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return
+  try {
+    store.setItem(RADIO_CHANNEL_STORAGE_KEY, resolveRadioChannelId(channel))
+  } catch {
+    // Ignore privacy/quota storage errors
+  }
+}
 
 /**
  * Safely resolve any persisted or programmatic carriage ID into one of the 3 authentic SBB/Nightjet
@@ -252,6 +288,7 @@ export interface TrainState {
 
 const persistedCabin = loadPersistedCabinPrefs()
 const persistedCarriage = loadPersistedCarriageId()
+const persistedRadioChannel = loadPersistedRadioChannel()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
@@ -304,7 +341,7 @@ export const INITIAL_TRAIN_STATE = {
   audioUnlocked: false,
   railsVolume: 0.76,
   radioVolume: 0.56,
-  radioChannel: 'rails-only' as RadioChannelId,
+  radioChannel: persistedRadioChannel,
   focusJourney: INITIAL_FOCUS_JOURNEY,
   visitedStationIds: ['zurich-alpen'] as string[],
   activeDrawer: 'none' as ActiveDrawer,
@@ -385,7 +422,11 @@ export const useTrainStore = create<TrainState>((set) => ({
   setAudioUnlocked: (audioUnlocked) => set({ audioUnlocked }),
   setRailsVolume: (vol) => set({ railsVolume: Math.max(0, Math.min(1, vol)) }),
   setRadioVolume: (vol) => set({ radioVolume: Math.max(0, Math.min(1, vol)) }),
-  setRadioChannel: (radioChannel) => set({ radioChannel }),
+  setRadioChannel: (radioChannel) => {
+    const resolved = resolveRadioChannelId(radioChannel)
+    savePersistedRadioChannel(resolved)
+    set({ radioChannel: resolved })
+  },
   startFocus: (minutes) =>
     set((s) => ({ focusJourney: startFocusJourney(s.focusJourney, minutes) })),
   stopFocus: () => set((s) => ({ focusJourney: stopFocusJourney(s.focusJourney) })),

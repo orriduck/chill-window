@@ -28,7 +28,7 @@ import {
 } from '../atmosphere/GlobalClimateClock'
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
-import { WorldSpline } from '../world/WorldSpline'
+import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
@@ -39,6 +39,8 @@ import { StationManager } from '../stations/StationBuilder'
 import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
 import {
   Soundscape,
+  getRadioChannelLabel,
+  type PassingWhooshKind,
   type RadioChannelId,
   type SoundscapeTopologyDiagnostics,
   type TrainAudioMotion
@@ -254,6 +256,7 @@ export interface SceneTriangleEntry {
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
+  triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
   getMotionDiagnostics: () => StationMotionSnapshot
   getPerfProfile: () => PerfProfileReport
@@ -335,8 +338,16 @@ export class Engine {
     stoveLit: true,
     stationPhase: 'dwelling',
     speedKmh: 0,
-    doorOpenProgress: 1
+    doorOpenProgress: 1,
+    tractionEffort: 0,
+    isCoasting: false,
+    dragDecelMps2: 0,
+    gradePct: 0,
+    viaductFactor: 0,
+    snowShedFactor: 0,
+    distanceToNextStationM: 0
   }
+  private lastAudioS: number | null = null
   private readonly pidRouteScratch: SbbPidRouteState = {
     currentStationIndex: 0,
     nextStationIndex: 1,
@@ -623,7 +634,7 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
@@ -825,7 +836,7 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
@@ -1093,7 +1104,7 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
@@ -1139,7 +1150,7 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
@@ -1172,6 +1183,7 @@ export class Engine {
     })
 
     this.syncTelemetryToStore()
+    this.lastAudioS = snap.s
   }
 
   private syncSeatMetadata(carriage: CarriageId, seatIndex: number): number {
@@ -1274,7 +1286,11 @@ export class Engine {
         s.setStoveLit(next)
         s.showToast(next ? 'Opal Lantern · Warm glow on' : 'Opal Lantern · Dimmed')
       } else if (propId === 'gramophone') {
-        s.showToast(s.audioMuted ? 'Hi-Fi Speaker · Open Sound to listen' : `Hi-Fi Speaker · ${s.radioChannel}`)
+        s.showToast(
+          s.audioMuted
+            ? 'Hi-Fi Speaker · Open Sound to listen'
+            : `Hi-Fi Speaker · ${getRadioChannelLabel(s.radioChannel)}`
+        )
       } else {
         s.showToast(propLabel)
       }
@@ -1345,7 +1361,7 @@ export class Engine {
         const s = useTrainStore.getState()
         s.setRadioChannel(channel)
         this.soundscape.setRadioChannel(channel)
-        if (s.audioMuted && channel !== 'rails-only') {
+        if (s.audioMuted) {
           s.actions.toggleAudio?.()
         }
       }
@@ -1459,6 +1475,16 @@ export class Engine {
   private setupResizeAndShortcuts(): void {
     const { signal } = this.abortController
     window.addEventListener('resize', () => this.applyDisplayResolution(), { signal })
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (!document.hidden) {
+          // Reset frame clock on tab return so dt clamps cleanly with zero physics jump or audio burst
+          this.lastFrameMs = performance.now()
+        }
+      },
+      { signal }
+    )
 
     window.addEventListener(
       'keydown',
@@ -1684,7 +1710,7 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
@@ -1747,7 +1773,7 @@ export class Engine {
     this.contactAo.setDaylight(this.atmosphere.daylightFactor)
     const tMist1 = performance.now()
 
-    // 7. Update pure native Web Audio soundscape & generative cabin radio (zero per-frame allocations)
+    // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
     const audioMotion = this.audioMotionScratch
     audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
     audioMotion.acceleration = snap.accelerationMs2
@@ -1758,7 +1784,61 @@ export class Engine {
     audioMotion.stationPhase = snap.phase
     audioMotion.speedKmh = snap.speedKmh
     audioMotion.doorOpenProgress = this.consist.getDoorDiagnostics().doorOpenProgress
+    audioMotion.tractionEffort = snap.tractionEffort
+    audioMotion.isCoasting = snap.isCoasting
+    audioMotion.dragDecelMps2 = snap.dragDecelMps2
+    audioMotion.gradePct = snap.gradePct
+    audioMotion.viaductFactor = focusSmp.viaductFactor
+    audioMotion.snowShedFactor = focusSmp.snowShedFactor
+    audioMotion.distanceToNextStationM = snap.distanceToNextStationM
     this.soundscape.update(audioMotion)
+
+    // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry
+    if (this.lastAudioS === null) {
+      this.lastAudioS = snap.s
+    } else {
+      const prevS = this.lastAudioS
+      const curS = snap.s
+      const deltaS = curS - prevS
+      this.lastAudioS = curS
+      if (snap.speedMs >= 4.5 && deltaS > 0.01 && deltaS <= 120) {
+        const speedIntensity = Math.min(1.25, 0.35 + (snap.speedKmh / 195) * 0.85)
+        const isClosedBridge =
+          focusSmp.viaductFactor > 0.35 &&
+          (focusSmp.bridgeVariant === 'steel-truss' || focusSmp.bridgeVariant === 'cable-stayed')
+
+        // Catenary masts aligned with WorldStreamer chunk masts (~60m spacing -> ~1.1s gentle flutter at 190 km/h)
+        if (focusSmp.tunnelFactor < 0.25 && !isClosedBridge) {
+          if (Math.floor((prevS - 15) / 60) !== Math.floor((curS - 15) / 60)) {
+            this.soundscape.triggerPassingWhoosh('mast', speedIntensity)
+          }
+        }
+
+        // Bridge / viaduct piers & truss portals
+        if (focusSmp.viaductFactor > 0.32 && Math.floor(prevS / 42) !== Math.floor(curS / 42)) {
+          this.soundscape.triggerPassingWhoosh('bridge', speedIntensity * 1.05)
+        }
+
+        // Alpine snow-shed rib portals
+        if (focusSmp.snowShedFactor > 0.35 && Math.floor(prevS / 28) !== Math.floor(curS / 28)) {
+          this.soundscape.triggerPassingWhoosh('bridge', speedIntensity * 0.92)
+        }
+
+        // Rural level-crossing gatehouses & road crossings
+        const segIdx = Math.floor(curS / GLOBAL_STATION_SPACING_M)
+        const crossingS = getSegmentLevelCrossingS(segIdx)
+        if (crossingS !== null && prevS < crossingS && curS >= crossingS) {
+          this.soundscape.triggerPassingWhoosh('bridge', Math.max(0.82, speedIntensity))
+        }
+
+        // Station canopy bays while entering / passing / departing platforms
+        const nearNext = Math.abs(snap.distanceToNextStationM) <= 85
+        const nearPrev = curS % GLOBAL_STATION_SPACING_M <= 85
+        if ((nearNext || nearPrev) && Math.floor(prevS / 24) !== Math.floor(curS / 24)) {
+          this.soundscape.triggerPassingWhoosh('canopy', speedIntensity * 0.88)
+        }
+      }
+    }
 
     // 8. Throttled HUD telemetry sync (~6 Hz)
     const tStore0 = performance.now()
@@ -1908,7 +1988,7 @@ export class Engine {
         stoveLit: s.stoveLit,
         curtainsClosed: s.curtainsClosed,
         enabledProps: this.getEnabledPropsSet(s.enabledProps),
-        radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+        radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
         stationPhase: snap.phase,
         stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
         doorsCommandOpen: snap.doorsOpen,
@@ -1998,6 +2078,8 @@ export class Engine {
         }
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
+      triggerPassingWhoosh: (kind: PassingWhooshKind, intensity = 1.0) =>
+        this.soundscape.triggerPassingWhoosh(kind, intensity),
       getCameraDiagnostics: () => this.cameraRig.getDiagnostics(),
       getMotionDiagnostics: () => this.stationMotion.getSnapshot(),
       departNow: () => {
@@ -2203,7 +2285,7 @@ export class Engine {
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+            radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
             stationPhase: snap.phase,
             stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
             doorsCommandOpen: snap.doorsOpen
@@ -2270,7 +2352,7 @@ export class Engine {
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+            radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
             stationPhase: snap.phase,
             stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
             doorsCommandOpen: snap.doorsOpen
@@ -2346,7 +2428,7 @@ export class Engine {
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+            radioPlaying: !s.audioMuted && s.radioVolume > 0.02
           })
         }
         this.renderFrame()
@@ -2402,7 +2484,7 @@ export class Engine {
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
           enabledProps: this.getEnabledPropsSet(s.enabledProps),
-          radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+          radioPlaying: !s.audioMuted && s.radioVolume > 0.02
         })
         const lp = this.consist.getLocomotiveWorldPose()
         // Crisp 3/4 hero exterior close-up framing prow, recessed windshield, headlamps, V-snowplow, bogies & pantograph!
@@ -2451,7 +2533,7 @@ export class Engine {
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
           enabledProps: this.getEnabledPropsSet(s.enabledProps),
-          radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+          radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
           stationPhase: snap.phase,
           stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
           doorsCommandOpen: snap.doorsOpen
