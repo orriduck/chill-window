@@ -349,10 +349,53 @@ export function mergeStaticMeshesByMaterial(
     mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
     root.add(mergedMesh)
 
+    const disposedOrigGeoms = new Set<THREE.BufferGeometry>()
     for (const orig of bucket.meshes) {
       orig.parent?.remove(orig)
+      if (orig.geometry && !orig.userData?.sharedAssetGeom && !disposedOrigGeoms.has(orig.geometry)) {
+        disposedOrigGeoms.add(orig.geometry)
+        orig.geometry.dispose()
+      }
     }
   }
+}
+
+const TRIM_CLASS_PARAMS: Record<StaticTrimMaterialClass, { roughness: number; metalness: number }> = {
+  'matte-dielectric': { roughness: 0.84, metalness: 0.04 },
+  'gloss-dielectric': { roughness: 0.36, metalness: 0.08 },
+  'semi-metallic': { roughness: 0.34, metalness: 0.44 },
+  metallic: { roughness: 0.28, metalness: 0.86 }
+}
+
+const sharedConsolidatedTrimMaterials = new Map<StaticTrimMaterialClass, THREE.MeshStandardNodeMaterial>()
+
+/**
+ * Shared singleton vertex-colored PBR trim materials for static consolidated world & station meshes.
+ * Reusing these 4 immutable materials across all chunks & stations prevents per-chunk material leaks
+ * AND eliminates mid-cruise WebGPU render-pipeline shader compilation stalls!
+ */
+export function getSharedConsolidatedTrimMaterial(cls: StaticTrimMaterialClass): THREE.MeshStandardNodeMaterial {
+  let mat = sharedConsolidatedTrimMaterials.get(cls)
+  if (!mat) {
+    const p = TRIM_CLASS_PARAMS[cls]
+    mat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: p.roughness,
+      metalness: p.metalness,
+      transparent: false,
+      depthWrite: true
+    })
+    mat.name = `Consolidated_${cls}`
+    sharedConsolidatedTrimMaterials.set(cls, mat)
+  }
+  return mat
+}
+
+export function getAllSharedConsolidatedTrimMaterials(): THREE.MeshStandardNodeMaterial[] {
+  return (Object.keys(TRIM_CLASS_PARAMS) as StaticTrimMaterialClass[]).map((cls) =>
+    getSharedConsolidatedTrimMaterial(cls)
+  )
 }
 
 /**
@@ -384,12 +427,7 @@ export function consolidateUntexturedStaticMeshes(
     return false
   }
 
-  const classParams: Record<StaticTrimMaterialClass, { roughness: number; metalness: number }> = {
-    'matte-dielectric': { roughness: 0.84, metalness: 0.04 },
-    'gloss-dielectric': { roughness: 0.36, metalness: 0.08 },
-    'semi-metallic': { roughness: 0.34, metalness: 0.44 },
-    metallic: { roughness: 0.28, metalness: 0.86 }
-  }
+  const classParams = TRIM_CLASS_PARAMS
 
   type TrimBucket = {
     cls: StaticTrimMaterialClass
@@ -469,19 +507,23 @@ export function consolidateUntexturedStaticMeshes(
     merged.computeBoundingBox()
     merged.computeBoundingSphere()
 
-    const p = classParams[bucket.cls]
-    const mat = new THREE.MeshStandardNodeMaterial({
-      color: '#ffffff',
-      vertexColors: true,
-      roughness: p.roughness,
-      metalness: p.metalness,
-      transparent: false,
-      depthWrite: true
-    })
+    let mat: THREE.MeshStandardNodeMaterial
     if (options?.cutawayOpacityUniform) {
+      const p = classParams[bucket.cls]
+      mat = new THREE.MeshStandardNodeMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: p.roughness,
+        metalness: p.metalness,
+        transparent: false,
+        depthWrite: true
+      })
       mat.opacityNode = options.cutawayOpacityUniform
+      mat.name = `Consolidated_${bucket.cls}`
+      mat.userData.chunkOwned = true
+    } else {
+      mat = getSharedConsolidatedTrimMaterial(bucket.cls)
     }
-    mat.name = `Consolidated_${bucket.cls}`
     const mergedMesh = new THREE.Mesh(merged, mat)
     mergedMesh.name = `Consolidated_${bucket.cls}_${bucket.castShadow ? 'Shadow' : 'Trim'}`
     mergedMesh.castShadow = bucket.castShadow
@@ -489,8 +531,13 @@ export function consolidateUntexturedStaticMeshes(
     mergedMesh.userData.baseCastShadow = bucket.castShadow
     root.add(mergedMesh)
 
+    const disposedOrigGeoms = new Set<THREE.BufferGeometry>()
     for (const orig of bucket.meshes) {
       orig.parent?.remove(orig)
+      if (orig.geometry && !orig.userData?.sharedAssetGeom && !disposedOrigGeoms.has(orig.geometry)) {
+        disposedOrigGeoms.add(orig.geometry)
+        orig.geometry.dispose()
+      }
     }
   }
 }
