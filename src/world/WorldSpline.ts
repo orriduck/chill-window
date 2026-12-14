@@ -530,27 +530,28 @@ export function sampleCorridorTerrainHeight(
   const marshTableY = 0.18 + bogPocket * 0.72 + n3 * 0.35 + marshDistantRim
   const marshY = (trackElev - 0.45) * (1.0 - marshDrop) + marshTableY * marshDrop
 
-  // 4. Riparian River-Forest (河林): winding valley river channel dipping to -3.2m flanked by lush wet banks!
-  const riverCenter = -52 + Math.sin(s * 0.0046) * 24 + Math.cos(s * 0.0021) * 10
-  const distToRiver = Math.abs(lateralM - riverCenter)
-  const riverChannelMask = 1.0 - smoothstep(14, 42, distToRiver)
-  const riverBankMask = 1.0 - smoothstep(34, 88, distToRiver)
-  const riverDrop = smoothstep(9, 30, absLat)
+  // 4. Riparian River-Forest (河林): organically meandering valley river channel dipping to -3.2m with smoothly feathered banks!
+  const riverCenter = -56 + Math.sin(s * 0.0046) * 24 + Math.cos(s * 0.0021) * 10
+  const distToRiver = Math.abs(lateralM - riverCenter) + n2 * 5.2
+  const riverChannelMask = 1.0 - smoothstep(12, 54, distToRiver)
+  const riverBankMask = 1.0 - smoothstep(38, 102, distToRiver)
+  const riverDrop = smoothstep(9, 34, absLat)
   const riverOuterSlope = Math.pow(Math.max(0, (absLat - 55) / 225), 1.30) * (36 + ridge * 44)
   const riverFloorY =
     riverChannelMask * -3.4 +
-    (1.0 - riverChannelMask) * (1.15 + n2 * 1.1 + (1.0 - riverBankMask) * riverOuterSlope)
-  const riverForestY =
-    lateralM < 12
-      ? (trackElev - 0.45) * (1.0 - riverDrop) + riverFloorY * riverDrop
-      : trackElev - 0.45 + Math.pow(Math.max(0, (absLat - 12) / 245), 1.30) * (34 + ridge * 42) + fineRoll * 0.72
+    (1.0 - riverChannelMask) * (1.25 + n2 * 1.05 + (1.0 - riverBankMask) * riverOuterSlope)
+  const riverSideBlend = smoothstep(24, -12, lateralM)
+  const riverLeftY = (trackElev - 0.45) * (1.0 - riverDrop) + riverFloorY * riverDrop
+  const riverRightY =
+    trackElev - 0.45 + Math.pow(Math.max(0, (absLat - 12) / 245), 1.30) * (34 + ridge * 42) + fineRoll * 0.72
+  const riverForestY = riverRightY * (1.0 - riverSideBlend) + riverLeftY * riverSideBlend
 
   // 5. Open Steppe (草原): broad wind-rippled low sweeping hills & expansive sky vistas
   const steppeRise = Math.pow(Math.max(0, (absLat - 15) / 252), 1.24) * (22 + ridge * 26)
   const steppeY = trackElev - 0.45 + steppeRise + (n1 * 5.0 + n2 * 2.2) * rollMask
 
-  // 6. Coastal Strait / Fjord (海岸): open sea basin on -lateralM side, coastal cliffs on +lateralM side
-  const waterSide = lateralM < 0 ? 1.0 : 0.0
+  // 6. Coastal Strait / Fjord (海岸): smoothly feathered sea basin on -lateralM side, coastal cliffs on +lateralM side
+  const waterSide = smoothstep(12, -16, lateralM)
   const shoreDrop = smoothstep(8, 38, absLat) * (trackElev + 11.2)
   const farCoastIsland = smoothstep(160, 252, absLat) * (26 + ridge * 48)
   const coastWaterY =
@@ -562,7 +563,7 @@ export function sampleCorridorTerrainHeight(
     0.45 +
     Math.pow(Math.max(0, (absLat - 13) / 242), 1.34) * (54 + ridge * 68) +
     (n1 * 5.4 + n3 * 2.4) * rollMask
-  const coastY = waterSide > 0.5 ? coastWaterY : coastCliffY
+  const coastY = coastCliffY * (1.0 - waterSide) + coastWaterY * waterSide
 
   // C1-smooth weighted blend of all 6 natural landforms!
   let naturalY =
@@ -582,18 +583,19 @@ export function sampleCorridorTerrainHeight(
   }
 
   // Trackbed embankment crown (strictly graded flat at trackElev - 0.22 inside ±6.2m right up to the tunnel portal arch!)
-  const tunnelBoreRoofClose = smoothstep(0.46, 0.78, tunnelFactor)
+  // Reach full roof hood clearance BEFORE the portal row (`tunnelFactor >= 0.45`) so Ring 0 terrain NEVER sags into the 5.9m arch opening!
+  const tunnelBoreRoofClose = smoothstep(0.36, 0.46, tunnelFactor)
   const roadbedFlat =
     (1.0 - smoothstep(6.2, 16.5, absLat)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
   const trackCrownY = trackElev - 0.22
 
-  // Mountain massif hood rising flush behind `tunnel-portal.glb` cornice (+6.8m) and climbing gracefully to +38m deeper inside!
+  // Mountain massif hood rising cleanly above `tunnel-portal.glb` cornice (+7.45m) and climbing gracefully to +38m deeper inside!
   if (tunnelFactor > 0.001) {
     const innerMassif = computeTunnelInnerMassif(s)
     const flankWeight = smoothstep(4.2, 11.5, absLat)
     const hoodLip = Math.max(tunnelBoreRoofClose, tunnelFactor * flankWeight)
     const massifHeight =
-      6.8 * hoodLip + (28 + ridge * 24) * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
+      7.45 * hoodLip + (28 + ridge * 24) * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
     naturalY = Math.max(naturalY, trackElev + massifHeight)
   }
 

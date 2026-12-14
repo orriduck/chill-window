@@ -118,7 +118,9 @@ export function loadPersistedCabinPrefs(storage?: Pick<Storage, 'getItem'> | nul
       'spyglass'
     ])
     const enabledProps = Array.isArray(parsed.enabledProps)
-      ? parsed.enabledProps.filter((p): p is CabinPropId => validProps.has(p as CabinPropId))
+      ? Array.from(
+          new Set(parsed.enabledProps.filter((p): p is CabinPropId => validProps.has(p as CabinPropId)))
+        )
       : [...DEFAULT_ENABLED_PROPS]
     return { theme, enabledProps }
   } catch {

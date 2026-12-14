@@ -796,11 +796,11 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
     corridorClimate = blendClimate(prevCorridor.climate, activeCorridor.climate, t)
   }
 
-  // High-latitude physical aurora boost (|lat| >= 52° intensifies aurora organically!)
-  const latAurora = smoothstep(50.0, 65.0, Math.abs(lat))
+  // Strict Arctic aurora latitude gate (|lat| >= 58° -> Bergen, Bering Strait & Kamchatka; zero below 58°!)
+  const latAurora = Math.abs(lat) < 58.0 ? 0.0 : smoothstep(58.0, 65.0, Math.abs(lat))
   const effectiveClimate: CorridorClimateSpec = {
     ...corridorClimate,
-    auroraFactor: Math.max(corridorClimate.auroraFactor, latAurora * 0.95)
+    auroraFactor: Math.abs(lat) < 58.0 ? 0.0 : Math.max(corridorClimate.auroraFactor, latAurora * 0.95)
   }
 
   const [v0, v1] = nextStation.viaductRangeInLeg

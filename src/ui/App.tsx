@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover, TimeLightPopover } from './NordicDrawers'
 import { RouteAtlasModal } from './RouteAtlasModal'
@@ -18,12 +18,15 @@ const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
 
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
+  const bootError = useTrainStore((s) => s.bootError)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
   const seatCount = useTrainStore((s) => s.seatCount)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
+  const daylightFactor = useTrainStore((s) => s.daylightFactor)
+  const snowCover = useTrainStore((s) => s.snowCover)
   const weather = useTrainStore((s) => s.weather)
   const temperatureC = useTrainStore((s) => s.temperatureC)
   const speedKmh = useTrainStore((s) => s.speedKmh)
@@ -48,11 +51,42 @@ export const App: React.FC = () => {
   const toggleDrawer = useTrainStore((s) => s.toggleDrawer)
   const showToast = useTrainStore((s) => s.showToast)
 
+  const [placeIlluminated, setPlaceIlluminated] = useState(false)
+
   useEffect(() => {
     if (!toastMessage) return
     const timer = window.setTimeout(() => showToast(null), 3200)
     return () => window.clearTimeout(timer)
   }, [toastMessage, showToast])
+
+  useEffect(() => {
+    const remainingMs = biomeIlluminatedUntil - Date.now()
+    if (remainingMs <= 0) {
+      setPlaceIlluminated(false)
+      return
+    }
+    setPlaceIlluminated(true)
+    const timer = window.setTimeout(() => setPlaceIlluminated(false), remainingMs)
+    return () => window.clearTimeout(timer)
+  }, [biomeIlluminatedUntil])
+
+  if (bootError) {
+    return (
+      <div className="loading-screen" role="alert" aria-live="assertive">
+        <div className="nordic-sheet boot-error-card">
+          <div className="loading-sub">Renderer Unavailable</div>
+          <h1 className="loading-title">Chill Window</h1>
+          <p className="boot-error-detail">{bootError}</p>
+          <button
+            className="boot-retry-btn"
+            onClick={() => window.location.reload()}
+          >
+            Retry Journey
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (!ready) {
     return (
@@ -64,7 +98,7 @@ export const App: React.FC = () => {
     )
   }
 
-  const placeIlluminated = Date.now() < biomeIlluminatedUntil
+  const scrimOpacity = Math.min(1, Math.max(0.18, daylightFactor * snowCover))
   const stationInfo = formatStationStatus({
     phase: stationPhase,
     hold: stationHold,
@@ -81,6 +115,8 @@ export const App: React.FC = () => {
 
   return (
     <div className="hud-shell">
+      <div className="hud-edge-scrim hud-edge-scrim-top" style={{ opacity: scrimOpacity }} />
+      <div className="hud-edge-scrim hud-edge-scrim-bottom" style={{ opacity: scrimOpacity }} />
       {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
       {activeDrawer === 'route' && (

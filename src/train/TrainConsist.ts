@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import type { CameraMode, CarriageId, WeatherPreset } from '../store/trainStore'
+import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline } from '../world/WorldSpline'
@@ -112,6 +112,9 @@ export interface ConsistVisualOptions {
   curtainsClosed: boolean
   enabledProps?: ReadonlySet<CabinPropId>
   radioPlaying?: boolean
+  stationPhase?: StationPhase
+  stationPlatformSide?: 1 | -1
+  doorsCommandOpen?: boolean
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
@@ -162,6 +165,8 @@ export class TrainConsist {
 
   private wheelAngle = 0
   private curtainProgress = 0
+  private doorOpenProgress = 0
+  private lastDoorPlatformSide: 1 | -1 = 1
   private brakePitchRad = 0
   private teaSteamTimer = 0
   private activeTheme: CabinThemeId = 'nordic-birch'
@@ -447,6 +452,23 @@ export class TrainConsist {
     this.lastActiveCarIndex = activeCarIndex
     const isInteriorView = opts.cameraMode === 'window' || opts.cameraMode === 'cabin'
 
+    // Animate platform-side sliding plug doors on the active hero carriage during station dwell!
+    const targetDoorsOpen = opts.doorsCommandOpen ? 1.0 : 0.0
+    if (opts.stationPlatformSide === 1 || opts.stationPlatformSide === -1) {
+      this.lastDoorPlatformSide = opts.stationPlatformSide
+    }
+    if (dt <= 0) {
+      this.doorOpenProgress = targetDoorsOpen
+    } else {
+      const doorAlpha = 1 - Math.exp(-5.0 * Math.min(dt, 0.1))
+      this.doorOpenProgress = THREE.MathUtils.lerp(this.doorOpenProgress, targetDoorsOpen, doorAlpha)
+      if (Math.abs(this.doorOpenProgress - targetDoorsOpen) < 0.004) {
+        this.doorOpenProgress = targetDoorsOpen
+      }
+    }
+    // Only mount detailed hero shell for animated sliding plug doors in close-up `platform` view (keeps distant `exterior` draw calls lean!)
+    const mountHeroForOpenDoors = this.doorOpenProgress > 0.01 && opts.cameraMode === 'platform'
+
     const useFrustum = Boolean(opts.camera)
     if (opts.camera) {
       opts.camera.updateMatrixWorld()
@@ -460,8 +482,8 @@ export class TrainConsist {
     let nearInstCount = 0
     let farInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
-      // Skip the active intermediate hero car ONLY when its cutaway/interior model is mounted!
-      if (isInteriorView && i === activeCarIndex) continue
+      // Skip the active intermediate hero car when its detailed/animated shell is mounted!
+      if ((isInteriorView || mountHeroForOpenDoors) && i === activeCarIndex) continue
       totalInstancedLogical++
 
       const cp = this.carPositions[i]
@@ -634,9 +656,33 @@ export class TrainConsist {
       const isTail = carIdx === CAR_COUNT - 1
       const isSelected = car === activeCar
 
-      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) only mount their full mesh when active in `window` / `cabin`!
-      // Otherwise they are rendered via the lean GPU InstancedMesh exterior pools!
-      car.root.visible = isTail || (isInteriorView && isSelected)
+      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`
+      // OR when their platform-side sliding plug doors are animated open in close-up `platform` view!
+      const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
+      car.root.visible = isTail || ((isInteriorView || mountHeroForOpenDoors) && isSelected)
+
+      // In platform close-up view, wheels on the platform-adjacent car sit occluded behind the 0.96m concrete platform wall;
+      // skipping them saves ~12 draw calls with zero visual impact!
+      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+        car.wheelPivots[wi].visible = !isPlatformDoorHeroOnly
+      }
+
+      // Update sliding plug doors on this hero car (only active car's platform side opens!)
+      const activeDoorSide = this.lastDoorPlatformSide
+      const p = isSelected ? this.doorOpenProgress : 0.0
+      for (let di = 0; di < car.slidingDoors.length; di++) {
+        const door = car.slidingDoors[di]
+        const dp = door.side === activeDoorSide ? p : 0.0
+        const kickX = Math.min(1, dp * 3.0) * 0.056 * door.side
+        const slideZ = Math.max(0, (dp - 0.14) / 0.86) * 0.72 * door.slideDirZ
+        door.leaf.position.x = door.baseLeafX + kickX
+        door.leaf.position.z = door.baseLeafZ + slideZ
+        if (door.pane) {
+          door.pane.position.x = door.basePaneX + kickX
+          door.pane.position.z = door.basePaneZ + slideZ
+        }
+        door.vestibuleGlow.visible = dp > 0.04
+      }
 
       const showDetailedInterior = isInteriorView && isSelected
       const showCurtains = showDetailedInterior
@@ -674,11 +720,17 @@ export class TrainConsist {
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, targetRoof, dt)
       applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, targetWallL, dt)
       applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, targetWallR, dt)
+      if (isPlatformDoorHeroOnly) {
+        if (activeDoorSide > 0 && car.cutawayNodes.wallRight) car.cutawayNodes.wallRight.visible = false
+        if (activeDoorSide < 0 && car.cutawayNodes.wallLeft) car.cutawayNodes.wallLeft.visible = false
+      }
       if (car.cutawayNodes.windowLeft) {
-        car.cutawayNodes.windowLeft.visible = car.cutawayUniforms.wallLeft.value > 0.05
+        car.cutawayNodes.windowLeft.visible =
+          car.cutawayUniforms.wallLeft.value > 0.05 && !(isPlatformDoorHeroOnly && activeDoorSide < 0)
       }
       if (car.cutawayNodes.windowRight) {
-        car.cutawayNodes.windowRight.visible = car.cutawayUniforms.wallRight.value > 0.05
+        car.cutawayNodes.windowRight.visible =
+          car.cutawayUniforms.wallRight.value > 0.05 && !(isPlatformDoorHeroOnly && activeDoorSide > 0)
       }
 
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!

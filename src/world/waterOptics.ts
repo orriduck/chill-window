@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import {
+  abs,
   cameraPosition,
   color,
   cos,
@@ -26,6 +27,9 @@ export interface WaterOpticsUniforms {
   uFrozenLake: THREE.UniformNode<'float', number>
   uAuroraVisibility: THREE.UniformNode<'float', number>
   uMarshWater: THREE.UniformNode<'float', number>
+  uBridgeCenter?: THREE.UniformNode<'vec3', THREE.Vector3>
+  uBridgeForward?: THREE.UniformNode<'vec3', THREE.Vector3>
+  uBridgeShadowActive?: THREE.UniformNode<'float', number>
 }
 
 /**
@@ -136,14 +140,26 @@ export function createCinematicWaterMaterial(
     .mul(mix(float(0.26), float(0.95), u.uDaylight))
   const liquidBody = mix(fjordWithFoam, marshBogTint, u.uMarshWater.mul(0.88))
 
-  // Frozen Arctic Mirror Lake glacial ice sheet: dark sapphire-ice + crystalline pressure cracks + wind-dusted snow shelf!
-  const iceCrack = tslRidgedFbm2(wPos.xz.mul(0.052))
-  const iceSnowPatch = tslFbm3(wPos.xz.mul(0.026).add(vec2(4.2, -2.7)))
-  const crackMask = smoothstep(float(0.62), float(0.88), iceCrack)
-  const snowDriftMask = smoothstep(float(0.54), float(0.76), iceSnowPatch).mul(0.65)
-  const frozenBase = mix(color('#1d344c'), color('#89acc9'), crackMask.mul(0.72))
-  const frozenIce = mix(frozenBase, color('#d4e3f2'), snowDriftMask)
-    .mul(mix(float(0.36), float(1.02), u.uDaylight))
+  // Fractured Arctic sea-ice floe field: crisp multi-octave polygonal pressure ridges + dark sapphire open leads + wind-swept snow drift striations!
+  const floeWarp = tslFbm3(wPos.xz.mul(0.015).add(vec2(1.9, -3.4)))
+  const floeUv = wPos.xz.add(vec2(floeWarp.sub(0.5).mul(16.0), floeWarp.sub(0.5).mul(-12.0)))
+  const ridgeMacro = tslRidgedFbm2(floeUv.mul(0.022))
+  const ridgeMid = tslRidgedFbm2(floeUv.mul(0.068).add(vec2(5.1, -2.3)))
+  const ridgeFine = tslRidgedFbm2(wPos.xz.mul(0.18).add(vec2(-3.7, 6.2)))
+  // Crisp dark sapphire open-water lead seams between fractured angular floe plates
+  const leadSeam = float(1.0).sub(smoothstep(float(0.06), float(0.19), float(1.0).sub(ridgeMacro)))
+  const pressureRidge = smoothstep(float(0.74), float(0.93), ridgeMid.mul(0.68).add(ridgeFine.mul(0.32)))
+  // Anisotropic wind-swept snow sastrugi streaks across floe interiors (zero blobby cow spots!)
+  const driftUv = vec2(wPos.x.mul(0.055).add(wPos.z.mul(0.018)), wPos.z.mul(0.095).sub(wPos.x.mul(0.024)))
+  const snowDriftMask = smoothstep(float(0.42), float(0.78), tslFbm3(driftUv))
+    .mul(float(1.0).sub(leadSeam.mul(0.92)))
+    .mul(0.72)
+  const leadWaterCol = color('#0c1f33')
+  const plateIceCol = mix(color('#2a4864'), color('#84a9c7'), ridgeMid.mul(0.62))
+  const fracturedPlate = mix(plateIceCol, leadWaterCol, leadSeam.mul(0.82))
+  const ridgeFrost = mix(fracturedPlate, color('#d8e7f4'), snowDriftMask)
+  const frozenIce = mix(ridgeFrost, color('#eef5fc'), pressureRidge.mul(0.78))
+    .mul(mix(float(0.38), float(1.04), u.uDaylight))
 
   const waterBody = mix(liquidBody, frozenIce, u.uFrozenLake)
 
@@ -207,7 +223,27 @@ export function createCinematicWaterMaterial(
     .clamp(0.0, 1.4)
 
   const reflBlend = mix(fresnel, fresnel.mul(float(1.0).sub(snowDriftMask.mul(0.68))), u.uFrozenLake)
-  mat.colorNode = mix(waterBody, skyReflect, reflBlend).add(sunSpec).add(moonSpec)
+  let finalWater = mix(waterBody, skyReflect, reflBlend).add(sunSpec).add(moonSpec)
+
+  // Analytical soft bridge-deck shadow darkening band cast onto water & sea ice beneath active viaducts/bridges!
+  if (u.uBridgeCenter && u.uBridgeForward && u.uBridgeShadowActive) {
+    const sunY = u.uSunDir.y.max(float(0.24))
+    const deckH = u.uBridgeCenter.y.clamp(float(3.0), float(28.0))
+    const shadowShiftX = u.uSunDir.x.negate().div(sunY).mul(deckH).clamp(float(-26.0), float(26.0))
+    const shadowShiftZ = u.uSunDir.z.negate().div(sunY).mul(deckH).clamp(float(-26.0), float(26.0))
+    const relX = wPos.x.sub(u.uBridgeCenter.x.add(shadowShiftX))
+    const relZ = wPos.z.sub(u.uBridgeCenter.z.add(shadowShiftZ))
+    const along = relX.mul(u.uBridgeForward.x).add(relZ.mul(u.uBridgeForward.z))
+    const rightX = u.uBridgeForward.z.negate()
+    const rightZ = u.uBridgeForward.x
+    const perp = abs(relX.mul(rightX).add(relZ.mul(rightZ)))
+    const deckBand = float(1.0).sub(smoothstep(float(3.4), float(10.5), perp))
+    const spanFade = float(1.0).sub(smoothstep(float(140.0), float(280.0), abs(along)))
+    const bridgeShadowMask = deckBand.mul(spanFade).mul(u.uBridgeShadowActive).mul(mix(float(0.25), float(0.56), u.uDaylight))
+    finalWater = finalWater.mul(float(1.0).sub(bridgeShadowMask))
+  }
+
+  mat.colorNode = finalWater
 
   return mat
 }

@@ -48,7 +48,9 @@ export interface StructureSharedMaterials {
   whitePaintMat: THREE.MeshStandardNodeMaterial
   windowGlowMat: THREE.MeshStandardNodeMaterial
   urbanFacadeMat: THREE.MeshStandardNodeMaterial
+  urbanRegionalMats: THREE.MeshStandardNodeMaterial[]
   urbanAccentMat: THREE.MeshStandardNodeMaterial
+  pierFoamMat: THREE.MeshBasicNodeMaterial
   beaconConeMat: THREE.MeshBasicNodeMaterial
   chaletWallMats: THREE.MeshStandardNodeMaterial[]
   uWetness: THREE.UniformNode<'float', number>
@@ -103,12 +105,18 @@ export function createStructureMaterials(
   const concTex = concreteSet.albedo
     ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#b7bfc8'))
     : color('#969fa8')
-  const concBase = mix(concTex, concTex.mul(0.62), uWetness.mul(0.46))
-  concreteMat.colorNode = mix(concBase, color('#e6eef6'), concSnowTop)
+  const concWetBand = float(1.0).sub(smoothstep(float(0.05), float(2.85), positionWorld.y)).clamp(0.0, 1.0)
+  const concRain = mix(concTex, concTex.mul(0.62), uWetness.mul(0.46))
+  const concBase = mix(concRain, concTex.mul(0.32), concWetBand.mul(0.92))
+  concreteMat.colorNode = mix(concBase, color('#e6eef6'), concSnowTop.mul(float(1.0).sub(concWetBand)))
   const concBaseRough = concreteSet.roughness
     ? texture(concreteSet.roughness, concreteWallUv).r
     : float(0.82)
-  concreteMat.roughnessNode = mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
+  concreteMat.roughnessNode = mix(
+    mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop),
+    float(0.14),
+    concWetBand.mul(0.92)
+  )
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
     color: '#886044',
@@ -164,6 +172,39 @@ export function createStructureMaterials(
     ? texture(concreteSet.roughness, urbanWallUv).r
     : float(0.78)
   urbanFacadeMat.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
+
+  const urbanRegionalMats = ['#c9baa3', '#8c796c', '#ced5dc', '#cfa97c'].map((hex) => {
+    const m = new THREE.MeshStandardNodeMaterial({
+      color: hex,
+      normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
+      normalScale: new THREE.Vector2(0.70, 0.70),
+      roughnessMap: concreteSet.roughness,
+      roughness: 0.82,
+      metalness: 0.04
+    })
+    const regTex = concreteSet.albedo
+      ? texture(concreteSet.albedo, urbanWallUv).rgb.mul(color(hex))
+      : color(hex)
+    const regWall = mix(regTex, regTex.mul(0.68), uWetness.mul(0.42))
+    m.colorNode = mix(regWall, color('#e8eff7'), urbanSnowTop)
+    m.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
+    return m
+  })
+
+  // Subtle waterline contact foam collar around river/fjord bridge piers (y = 0.06m)
+  const pierFoamMat = new THREE.MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  })
+  const foamUv = uv().sub(0.5).mul(2.0)
+  const foamR = foamUv.length()
+  const foamNoise = tslFbm3(positionWorld.xz.mul(0.65))
+  const foamBand = smoothstep(float(0.32), float(0.62), foamR).mul(
+    float(1.0).sub(smoothstep(float(0.68), float(0.98), foamR))
+  )
+  pierFoamMat.colorNode = color('#dbe9f4')
+  pierFoamMat.opacityNode = foamBand.mul(foamNoise.mul(0.55).add(0.45)).mul(0.42).clamp(0.0, 0.45)
 
   const urbanAccentMat = new THREE.MeshStandardNodeMaterial({
     color: '#465460',
@@ -254,7 +295,9 @@ export function createStructureMaterials(
     whitePaintMat,
     windowGlowMat,
     urbanFacadeMat,
+    urbanRegionalMats,
     urbanAccentMat,
+    pierFoamMat,
     beaconConeMat,
     chaletWallMats,
     uWetness,
@@ -389,6 +432,17 @@ export function buildSteelTrussBridge(
       pier.castShadow = false
       pier.receiveShadow = true
       seg.add(pier)
+      // Cutwater waterline footing & subtle contact foam ring right at y = 0 when crossing water!
+      if (midPos.y > 1.2) {
+        const waterlineLocalY = -midPos.y
+        const cutwater = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.4, 3.2), mats.stoneMat)
+        cutwater.position.set(0, waterlineLocalY + 0.15, -2.4)
+        seg.add(cutwater)
+        const foam = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 5.4), mats.pierFoamMat)
+        foam.rotation.x = -Math.PI * 0.5
+        foam.position.set(0, waterlineLocalY + 0.08, -2.4)
+        seg.add(foam)
+      }
     }
     g.add(seg)
   }
@@ -1201,11 +1255,22 @@ export function buildCableStayedBridge(
       pierFootGeom.dispose()
     }
 
+    if (midSmp.pos.y > 1.5) {
+      const waterlineLocalY = -midSmp.pos.y
+      const marineCollar = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.6, 5.2), mats.concreteMat)
+      marineCollar.position.set(0, waterlineLocalY + 0.25, 0)
+      pylonGroup.add(marineCollar)
+      const marineFoam = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 8.4), mats.pierFoamMat)
+      marineFoam.rotation.x = -Math.PI * 0.5
+      marineFoam.position.set(0, waterlineLocalY + 0.08, 0)
+      pylonGroup.add(marineFoam)
+    }
+
     g.add(pylonGroup)
   }
 
   consolidateUntexturedStaticMeshes(g, {
-    preserveMaterials: new Set([mats.concreteMat, mats.steelBridgeMat, mats.warmLampMat])
+    preserveMaterials: new Set([mats.concreteMat, mats.steelBridgeMat, mats.warmLampMat, mats.pierFoamMat])
   })
   mergeStaticMeshesByMaterial(g)
   deckGeom.dispose()
@@ -1280,7 +1345,20 @@ export function buildSettlementApproachCluster(
 
       if (assets && assets.hasModel(key)) {
         const blk = assets.cloneModel(key, { cloneMaterials: false })
-        bindWorldGlbMaterials(blk, mats, { hideSnow, castShadow: false })
+        const regMat =
+          style === 'metropolitan-artdeco'
+            ? mats.urbanRegionalMats[1]
+            : style === 'east-asian-modern'
+              ? mats.urbanRegionalMats[2]
+              : style === 'european-grand'
+                ? mats.urbanRegionalMats[0]
+                : mats.urbanRegionalMats[3]
+        bindWorldGlbMaterials(blk, mats, { wallMat: regMat, hideSnow, castShadow: false })
+        blk.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.material === mats.urbanFacadeMat) {
+            obj.material = regMat
+          }
+        })
         blk.position.set(dx, localY, dz)
         blk.scale.setScalar(0.94 + ((seed + i) % 3) * 0.06)
         g.add(blk)
