@@ -17,11 +17,11 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const setRadioVolume = useTrainStore((s) => s.setRadioVolume)
 
   return (
-    <div className="nordic-sheet sound-drawer" role="dialog" aria-label="Soundscape and Cabin Radio">
+    <div className="nordic-sheet sound-drawer" role="dialog" aria-label="Soundscape and Focus Music">
       <div className="drawer-header">
         <div>
           <div className="nordic-eyebrow">Web Audio</div>
-          <h3 className="drawer-title">Sound &amp; Radio</h3>
+          <h3 className="drawer-title">Sound &amp; Focus</h3>
         </div>
         <button className="nordic-close-btn" onClick={onClose} aria-label="Close Sound">
           ×
@@ -43,7 +43,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
       <div className="drawer-section">
         <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Rails &amp; Weather</span>
+          <span className="nordic-eyebrow">Rails &amp; Environment</span>
           <span className="drawer-readout">{Math.round(railsVolume * 100)}%</span>
         </div>
         <input
@@ -53,14 +53,14 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={railsVolume}
-          aria-label="Rails and Weather Volume"
+          aria-label="Rails and Environment Volume"
           onChange={(e) => setRailsVolume(parseFloat(e.target.value))}
         />
       </div>
 
       <div className="drawer-section">
         <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Cabin Radio</span>
+          <span className="nordic-eyebrow">Focus Music</span>
           <span className="drawer-readout">{Math.round(radioVolume * 100)}%</span>
         </div>
         <input
@@ -70,10 +70,10 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={radioVolume}
-          aria-label="Cabin Radio Volume"
+          aria-label="Focus Music Volume"
           onChange={(e) => setRadioVolume(parseFloat(e.target.value))}
         />
-        <div className="radio-channel-list" role="radiogroup" aria-label="Cabin Radio Channel">
+        <div className="radio-channel-list" role="radiogroup" aria-label="Focus Music Channel">
           {RADIO_CHANNELS.map((ch) => (
             <button
               key={ch.id}

@@ -12,7 +12,7 @@ import {
   updateCabinPropsAnimation
 } from '../train/cabinProps'
 import { TrainConsist } from '../train/TrainConsist'
-import { RADIO_CHANNELS, Soundscape } from '../audio/Soundscape'
+import { RADIO_CHANNELS, Soundscape, resolveRadioChannelId } from '../audio/Soundscape'
 import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATION_SPACING_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { computeAtlasPoint } from '../ui/RouteAtlasModal'
 import {
@@ -132,19 +132,26 @@ describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas
     consist.dispose()
   })
 
-  it('defines 4 pure Web Audio cabin radio channels and boots Soundscape strictly muted', () => {
+  it('defines 4 pure Web Audio Focus Music channels, migrates legacy IDs, and boots Soundscape strictly muted', () => {
     expect(RADIO_CHANNELS.map((c) => c.id)).toEqual([
-      'rails-only',
-      'nordic-piano',
-      'warm-rhodes',
-      'fireside-cello'
+      'felt-piano',
+      'alpine-rhodes',
+      'nocturne-strings',
+      'minimalist-pulse'
     ])
+    expect(resolveRadioChannelId('ambient-piano')).toBe('felt-piano')
+    expect(resolveRadioChannelId('nordic-piano')).toBe('felt-piano')
+    expect(resolveRadioChannelId('rails-only')).toBe('felt-piano')
+    expect(resolveRadioChannelId('warm-rhodes')).toBe('alpine-rhodes')
+    expect(resolveRadioChannelId('fireside-cello')).toBe('nocturne-strings')
+    expect(resolveRadioChannelId('unknown-legacy')).toBe('felt-piano')
+
     const s = new Soundscape()
     expect(s.isMuted).toBe(true)
     expect(s.isRunning).toBe(false)
-    expect(s.getRadioChannel()).toBe('rails-only')
-    s.setRadioChannel('nordic-piano')
-    expect(s.getRadioChannel()).toBe('nordic-piano')
+    expect(s.getRadioChannel()).toBe('felt-piano')
+    s.setRadioChannel('alpine-rhodes')
+    expect(s.getRadioChannel()).toBe('alpine-rhodes')
     expect(s.isMuted).toBe(true)
     s.dispose()
   })
