@@ -1092,11 +1092,11 @@ export class Engine {
     } else if (kind === 'stove') {
       const next = !s.stoveLit
       s.setStoveLit(next)
-      s.showToast(next ? 'Parlor stove lit — melting window frost' : 'Parlor stove banked')
+      s.showToast(next ? 'Ambient glow on — clearing window frost' : 'Ambient glow off')
     } else if (kind === 'curtain') {
       const next = !s.curtainsClosed
       s.setCurtainsClosed(next)
-      s.showToast(next ? 'Linen curtains drawn' : 'Linen curtains opened')
+      s.showToast(next ? 'Window shades lowered' : 'Window shades open')
     } else if (kind === 'tea') {
       this.consist.triggerTeaSteamRitual()
       s.showToast('Fresh tea poured')

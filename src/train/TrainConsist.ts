@@ -20,7 +20,12 @@ import {
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
-import type { CabinPropId, CabinThemeId } from './cabinThemes'
+import {
+  DEFAULT_CABIN_THEME_ID,
+  resolveCabinThemeId,
+  type CabinPropId,
+  type CabinThemeId
+} from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 
 export const CAR_COUNT = 16
@@ -170,7 +175,7 @@ export class TrainConsist {
   private lastDoorPlatformSide: 1 | -1 = 1
   private brakePitchRad = 0
   private teaSteamTimer = 0
-  private activeTheme: CabinThemeId = 'nordic-birch'
+  private activeTheme: CabinThemeId = DEFAULT_CABIN_THEME_ID
 
   // Scratch vectors/matrices for zero-GC articulation
   private readonly tmpFront = new THREE.Vector3()
@@ -306,10 +311,11 @@ export class TrainConsist {
     return { prowPos, centerPos, forward, left }
   }
 
-  public applyCabinTheme(theme: CabinThemeId): void {
-    if (this.activeTheme === theme) return
-    this.activeTheme = theme
-    this.palette.applyCabinTheme(theme)
+  public applyCabinTheme(theme: CabinThemeId | string): void {
+    const resolved = resolveCabinThemeId(theme)
+    if (this.activeTheme === resolved) return
+    this.activeTheme = resolved
+    this.palette.applyCabinTheme(resolved)
   }
 
   public getCabinTheme(): CabinThemeId {

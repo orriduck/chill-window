@@ -43,44 +43,69 @@ function createMemoryStorage(): Storage {
 }
 
 describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas & Focus Journey', () => {
-  it('persists and sanitizes cabin theme & 6 cozy props cleanly', () => {
+  it('persists, migrates legacy wood IDs, and sanitizes non-wood Swiss/Nordic themes & 6 cozy props cleanly', () => {
     expect(Object.keys(CABIN_THEMES)).toEqual([
-      'nordic-birch',
-      'orient-walnut',
-      'alpine-slate'
+      'alpine-glacier',
+      'fjord-graphite',
+      'nordic-sand'
     ])
     expect(CABIN_PROP_CATALOG).toHaveLength(6)
 
+    // Verify all 3 themes are strictly non-wood contemporary Swiss/Nordic palettes
+    for (const spec of Object.values(CABIN_THEMES)) {
+      expect(spec.label).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
+      expect(spec.subtitle).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
+    }
+
     const mem = createMemoryStorage()
     const defaults = loadPersistedCabinPrefs(mem)
-    expect(defaults.theme).toBe('nordic-birch')
+    expect(defaults.theme).toBe('alpine-glacier')
     expect(defaults.enabledProps).toEqual(DEFAULT_ENABLED_PROPS)
 
     const customProps: CabinPropId[] = ['gramophone', 'fern', 'spyglass', 'lantern']
-    savePersistedCabinPrefs({ theme: 'orient-walnut', enabledProps: customProps }, mem)
+    savePersistedCabinPrefs({ theme: 'fjord-graphite', enabledProps: customProps }, mem)
 
     const restored = loadPersistedCabinPrefs(mem)
-    expect(restored.theme).toBe('orient-walnut')
+    expect(restored.theme).toBe('fjord-graphite')
     expect(restored.enabledProps).toEqual(customProps)
+
+    // Graceful migration of all legacy saved wood theme IDs
+    for (const [legacyId, expectedId] of [
+      ['nordic-birch', 'alpine-glacier'],
+      ['nordic-oak', 'alpine-glacier'],
+      ['alpine-slate', 'fjord-graphite'],
+      ['midnight-slate', 'fjord-graphite'],
+      ['orient-walnut', 'nordic-sand'],
+      ['mahogany-velvet', 'nordic-sand']
+    ] as const) {
+      mem.setItem('chill-window:cabin-prefs:v1', JSON.stringify({ theme: legacyId, enabledProps: customProps }))
+      expect(loadPersistedCabinPrefs(mem).theme).toBe(expectedId)
+    }
 
     // Corrupt storage falls back cleanly without throwing
     mem.setItem('chill-window:cabin-prefs:v1', '{not valid json')
-    expect(loadPersistedCabinPrefs(mem).theme).toBe('nordic-birch')
+    expect(loadPersistedCabinPrefs(mem).theme).toBe('alpine-glacier')
   })
 
-  it('switches all 3 live interior themes and animates 6 cozy props smoothly', () => {
+  it('switches all 3 live non-wood interior themes and animates 6 cozy props smoothly', () => {
     const consist = new TrainConsist()
     const initialUpholstery = consist.palette.velvetTerracotta.color.getHex()
-    expect(consist.getCabinTheme()).toBe('nordic-birch')
+    const initialAcoustic = consist.palette.acousticPanel.color.getHex()
+    expect(consist.getCabinTheme()).toBe('alpine-glacier')
 
-    consist.applyCabinTheme('orient-walnut')
-    expect(consist.getCabinTheme()).toBe('orient-walnut')
-    const walnutUpholstery = consist.palette.velvetTerracotta.color.getHex()
-    expect(walnutUpholstery).not.toBe(initialUpholstery)
+    consist.applyCabinTheme('fjord-graphite')
+    expect(consist.getCabinTheme()).toBe('fjord-graphite')
+    const graphiteUpholstery = consist.palette.velvetTerracotta.color.getHex()
+    expect(graphiteUpholstery).not.toBe(initialUpholstery)
+    expect(consist.palette.acousticPanel.color.getHex()).not.toBe(initialAcoustic)
 
-    consist.applyCabinTheme('alpine-slate')
-    expect(consist.getCabinTheme()).toBe('alpine-slate')
-    expect(consist.palette.velvetTerracotta.color.getHex()).not.toBe(walnutUpholstery)
+    consist.applyCabinTheme('nordic-sand')
+    expect(consist.getCabinTheme()).toBe('nordic-sand')
+    expect(consist.palette.velvetTerracotta.color.getHex()).not.toBe(graphiteUpholstery)
+
+    // Legacy ID passed directly to applyCabinTheme migrates gracefully
+    consist.applyCabinTheme('nordic-oak')
+    expect(consist.getCabinTheme()).toBe('alpine-glacier')
 
     consist.triggerTeaSteamRitual()
     expect(consist.palette.shared.uSteamBoost.value).toBeGreaterThanOrEqual(1.0)

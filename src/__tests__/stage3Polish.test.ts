@@ -236,7 +236,7 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     const fakeStorage = {
       getItem: () =>
         JSON.stringify({
-          theme: 'nordic-birch',
+          theme: 'alpine-glacier',
           enabledProps: ['fern', 'lantern', 'fern', 'bogus-id', 'lantern']
         })
     }

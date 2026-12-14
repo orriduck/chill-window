@@ -285,9 +285,9 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
           onClick={() => setStoveLit(!stoveLit)}
           aria-pressed={stoveLit}
         >
-          <span>Parlor Stove</span>
+          <span>Ambient Glow</span>
           <span className={`menu-row-meta ${stoveLit ? 'on' : ''}`}>
-            {stoveLit ? 'Lit' : 'Off'}
+            {stoveLit ? 'On' : 'Off'}
           </span>
         </button>
 
@@ -296,9 +296,9 @@ export const MenuSheet: React.FC<{ onClose: () => void; onOpenAtlas: () => void 
           onClick={() => setCurtainsClosed(!curtainsClosed)}
           aria-pressed={curtainsClosed}
         >
-          <span>Linen Curtains</span>
+          <span>Window Shades</span>
           <span className={`menu-row-meta ${curtainsClosed ? 'on' : ''}`}>
-            {curtainsClosed ? 'Drawn' : 'Open'}
+            {curtainsClosed ? 'Closed' : 'Open'}
           </span>
         </button>
 

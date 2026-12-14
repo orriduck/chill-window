@@ -2,11 +2,14 @@ import * as THREE from 'three/webgpu'
 import { SharedTextureCache } from './Assets'
 
 export const PBR_FAMILY_IDS = [
+  'brushed-aluminum',
+  'mineral-composite',
+  'kvadrat-wool',
+  'acoustic-terrazzo',
+  'perforated-ceiling',
+  'exterior-composite',
   'scandi-oak',
   'smoked-walnut',
-  'wool-felt',
-  'brushed-metal',
-  'satin-train-paint',
   'ashlar-stone',
   'arch-concrete',
   'platform-deck',
@@ -25,10 +28,19 @@ export interface PbrTextureSet {
 }
 
 export interface PbrMaterialLibrary {
+  brushedAluminum: PbrTextureSet
+  mineralComposite: PbrTextureSet
+  kvadratWool: PbrTextureSet
+  acousticTerrazzo: PbrTextureSet
+  perforatedCeiling: PbrTextureSet
+  exteriorComposite: PbrTextureSet
   scandiOak: PbrTextureSet
   smokedWalnut: PbrTextureSet
+  /** Alias to `kvadratWool` for shared callers */
   woolFelt: PbrTextureSet
+  /** Alias to `brushedAluminum` for shared world/station steel callers */
   brushedMetal: PbrTextureSet
+  /** Alias to `exteriorComposite` for shared callers */
   satinTrainPaint: PbrTextureSet
   ashlarStone: PbrTextureSet
   archConcrete: PbrTextureSet
@@ -56,7 +68,9 @@ function configureLoadedPbrTexture(
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(repeatX, repeatY)
-  tex.anisotropy = 4
+  tex.anisotropy = 8
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
   tex.needsUpdate = true
   return tex
 }
@@ -137,11 +151,17 @@ export async function loadSharedPbrLibrary(
   }
 
   const lib: PbrMaterialLibrary = {
+    brushedAluminum: byId['brushed-aluminum'],
+    mineralComposite: byId['mineral-composite'],
+    kvadratWool: byId['kvadrat-wool'],
+    acousticTerrazzo: byId['acoustic-terrazzo'],
+    perforatedCeiling: byId['perforated-ceiling'],
+    exteriorComposite: byId['exterior-composite'],
     scandiOak: byId['scandi-oak'],
     smokedWalnut: byId['smoked-walnut'],
-    woolFelt: byId['wool-felt'],
-    brushedMetal: byId['brushed-metal'],
-    satinTrainPaint: byId['satin-train-paint'],
+    woolFelt: byId['kvadrat-wool'],
+    brushedMetal: byId['brushed-aluminum'],
+    satinTrainPaint: byId['exterior-composite'],
     ashlarStone: byId['ashlar-stone'],
     archConcrete: byId['arch-concrete'],
     platformDeck: byId['platform-deck'],
