@@ -43,6 +43,7 @@ from foundry_common import (
     add_sphere,
     add_torus,
     add_tube,
+    add_wall_with_openings,
     export_glb,
     get_foundry_materials,
     make_group,
@@ -272,220 +273,261 @@ def build_parlor_stove(out_dir):
 def build_sleeper_berth(out_dir):
     """
     Authentic ÖBB/SBB Nightjet New Generation Private Sleeper Compartment (`Abteil`, `sleeper-berth.glb`, 100% NON-WOOD!):
-    Faithfully modeled from `09-compartment-nightjet-new.jpg` & `10-compartment-oebb-abteil.jpg`:
-      - Occupies ONE full 3.12m panoramic window bay (`lz = -1.56 .. +1.56`, `lx = -0.96 .. +0.96`, mounted at `x = -0.42`):
-        - `lx = -0.96` aligns flush with the `-X` panoramic coach window (`x = -1.38`)
-        - `lx = +0.96` forms the modern Architectural Glass Corridor Partition (`x = +0.54`) separating the private
-          compartment from the `+X` side walkway!
-      - Facing Lower Berths (`y = 0.42`, mattress top `0.52`) & Facing Upper Berths (`y = 1.34`, mattress top `1.44`)
-        flanking the wide unobstructed `-X` panoramic window!
-      - Sculpted curved matte-white composite upper-bunk safety rails (`09` & `10`) sweeping gracefully up toward
-        the illuminated recessed white overhead power-socket & reading-lamp alcove, with dark lower trim & round
-        charcoal berth badges (`44`, `83`, `84`).
-      - Dark charcoal Kvadrat wool mattresses, side backrest bolsters & hanging charcoal fabric bedside storage pockets!
-      - Iconic Nightjet Signal-Red folded blankets (`theme_headrest_accent` — live-themeable!) + crisp white pillows
-        + neatly folded crisp white sheets (`nordic_duvet`) on every berth!
-      - Cantilevered window-side breakfast table with recessed cupholders, alpine mineral water bottle & drinking glass!
+    Faithfully modeled from `08-nightjet-liegewagen-angle1.jpg`, `09-compartment-nightjet-new.jpg` & `10-compartment-oebb-abteil.jpg`:
+      - Occupies ONE exact `2.20m` Nightjet bay (`lz = -1.10 .. +1.10`, `lx = -0.96 .. +0.96`, mounted at `x = -0.42`):
+        - `lx = -0.96` aligns flush with `coach-sleeper.glb`'s `-X` wall (centered lower rectangular window `1.08m x 0.66m`,
+          `y = 0.72 .. 1.38m`, flanked by solid white piers and topped by a 100% SOLID curved white upper wall!)
+        - `lx = +0.96` forms the architectural sliding-glass corridor partition (`x = +0.54`)!
+      - Facing lower berths (`y_top = 0.48`) & facing upper berths (`y_top = 1.40`) flanking the central pedestal breakfast table!
+      - **Continuous Sculpted Curved Matte-White Upper-Bunk Arch Bridge** sweeping seamlessly from the left upper berth
+        across the top of the `y = 1.38m` window frame into the right upper berth (`08` & `09`)!
+      - **Recessed Illuminated Curved Overhead Alcove** recessed into the 100% SOLID curved upper wall above the arch bridge,
+        with curved white center shelf, dual Swiss Type J power outlets & soft indirect cool-blue/white cove LED glow (`08` & `09`)!
+      - Vertical Swiss power sockets + light switches + phone holders on BOTH solid white piers flanking the lower window (`08`)!
+      - Wraparound dark-charcoal Kvadrat-wool bolsters, hanging bedside pockets, Nightjet Signal-Red blankets, white pillows & red emergency hammer!
     """
     reset_scene()
     mats = get_foundry_materials()
     root = make_group('SleeperBerthRoot', (0, 0, 0))
 
-    wall_white = mats['theme_wainscot']          # Crisp matte glacier-white composite walls & curved upper guards
-    comp_trim = mats['theme_wood']               # Architectural mineral-composite trim & bunk substructure
-    collar_grey = mats['nightjet_collar_grey']   # Cool matte-grey composite table rim & shelf brackets
-    charcoal = mats['nordic_charcoal_wool']      # Dark charcoal Kvadrat wool mattresses & bolsters
-    pocket_wool = mats['theme_acoustic_panel']   # Dark charcoal wool-felt wall cushions & hanging storage pockets
+    wall_white = mats['theme_wainscot']          # Crisp matte glacier-white composite walls, curved upper wall & arch bridge
+    collar_grey = mats['nightjet_collar_grey']   # Cool matte-grey composite table rim, shelf lip & arch accents
+    charcoal = mats['nordic_charcoal_wool']      # Dark charcoal Kvadrat wool mattresses & wraparound bolsters
+    pocket_wool = mats['theme_acoustic_panel']   # Dark charcoal wool-felt hanging storage pockets
     blanket_red = mats['theme_headrest_accent']  # Iconic Nightjet Signal-Red folded blanket (live-themeable!)
     duvet_white = mats['nordic_duvet']           # Crisp hotel-white folded sheet & plump pillow
-    table_white = mats['bistro_table_white']     # Matte light-stone cantilevered breakfast tabletop
-    alu = mats['theme_brass']                    # Brushed anodized aluminum mullions, pocket rods & handles
-    slate = mats['matte_slate']                  # Dark charcoal berth badges, cupholders & rubber rail trim
+    table_white = mats['bistro_table_white']     # Matte light-stone pedestal tabletop & overhead shelf
+    alu = mats['theme_brass']                    # Brushed anodized aluminum mullions, pocket rods & pedestal base
+    slate = mats['matte_slate']                  # Dark charcoal berth badges, cupholders, pedestal column & socket faces
     swiss_white = mats['ext_swiss_white']        # Power socket faces & crisp numeral marks on dark badges
     swiss_red = mats['ext_swiss_red']            # Red emergency hammer accent (`10-compartment-oebb-abteil.jpg`)
-    cove = mats['cove_led_warm']                 # Warm indirect recessed overhead alcove & reading spotlights
+    cove = mats['cove_led_warm']                 # Warm under-bunk & under-shelf spotlights
+    alcove_led = mats['nightjet_alcove_led']     # Signature soft Nightjet indirect overhead alcove LED glow (`08` & `09`)
     glass = mats['glass_clear']                  # Tall clear sliding glass corridor partition & drinking glass
     frosted = mats['frosted_glass']              # Subtle etched privacy band on corridor glass door
     water_blue = mats['nightjet_water_blue']     # Alpine mineral water bottle cap & water tint
-    perf_ceil = mats['theme_ceiling']            # Perforated acoustic ceiling insert with recessed spotlights
+    perf_wall = mats['theme_ceiling']            # Subtle micro-perforated acoustic side-wall accent (`08`)
 
-    # 1. Transverse Matte-White Compartment Partition Bulkheads (`lz = -1.54` & `+1.54`, aligning cleanly on coach piers!)
+    # 1. Transverse Matte-White Compartment Partition Bulkheads (`lz = -1.08` & `+1.08`, exact 2.20m Nightjet bay pitch!)
     for s_z in (-1, 1):
-        wz = s_z * 1.54
-        in_z = wz - s_z * 0.036
-        add_box(f'abteil_wall_{s_z:+.0f}', (1.92, 2.12, 0.056), (0.0, 1.06, wz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-        # Subtle charcoal baseboard strip
-        add_box(f'abteil_base_{s_z:+.0f}', (1.88, 0.065, 0.020), (0.0, 0.033, in_z), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+        wz = s_z * 1.08
+        in_z = wz - s_z * 0.024
+        add_box(f'abteil_wall_{s_z:+.0f}', (1.92, 2.12, 0.044), (0.0, 1.06, wz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'abteil_base_{s_z:+.0f}', (1.88, 0.060, 0.018), (0.0, 0.030, in_z), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+        # Subtle micro-perforated lower acoustic trim band along side wall (`08-nightjet-liegewagen-angle1.jpg`)
+        add_box(f'abteil_perf_panel_{s_z:+.0f}', (1.56, 0.42, 0.008), (-0.08, 0.98, in_z - s_z * 0.004), material=perf_wall, parent=root, bevel=0.002, bevel_segments=1)
 
-        # Lower & Upper Charcoal Wool Wall Backrest Bolsters wrapping cleanly along each berth wall (`09` & `10`!)
-        # Lower backrest bolster + window-end bolster cheek
-        add_box(f'low_back_pad_{s_z:+.0f}', (1.76, 0.34, 0.048), (-0.02, 0.68, in_z - s_z * 0.018), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
-        add_box(f'low_win_cheek_{s_z:+.0f}', (0.052, 0.34, 0.66), (-0.91, 0.68, s_z * 1.15), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
-        # Upper backrest bolster + window-end charcoal wrap cushion (`09-compartment-nightjet-new.jpg`!)
-        add_box(f'up_back_pad_{s_z:+.0f}', (1.76, 0.30, 0.046), (-0.02, 1.58, in_z - s_z * 0.018), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
-        add_box(f'up_win_cheek_{s_z:+.0f}', (0.052, 0.30, 0.64), (-0.91, 1.58, s_z * 1.15), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
+        # Wraparound Dark Charcoal Kvadrat-Wool Backrest Bolsters (`08` & `09`!)
+        add_box(f'low_back_pad_{s_z:+.0f}', (1.76, 0.34, 0.046), (-0.02, 0.65, in_z - s_z * 0.022), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
+        add_box(f'low_win_cheek_{s_z:+.0f}', (0.052, 0.34, 0.68), (-0.91, 0.65, s_z * 0.72), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
+        # Upper backrest bolster + window-end wrap bolster (`09-compartment-nightjet-new.jpg`!)
+        add_box(f'up_back_pad_{s_z:+.0f}', (1.76, 0.28, 0.044), (-0.02, 1.54, in_z - s_z * 0.022), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
+        add_box(f'up_win_cheek_{s_z:+.0f}', (0.050, 0.28, 0.56), (-0.91, 1.54, s_z * 0.78), material=charcoal, parent=root, bevel=0.014, bevel_segments=1)
 
-        # Hanging Charcoal Wool-Felt Bedside Storage Pockets on thin brushed-aluminum wall rods (`09` & `10`!)
-        for p_idx, py in enumerate((0.96, 1.86)):
-            px = -0.34 if p_idx == 0 else -0.44
-            add_box(f'pocket_body_{s_z:+.0f}_{p_idx}', (0.34, 0.24, 0.028), (px, py, in_z - s_z * 0.014), material=pocket_wool, parent=root, bevel=0.008, bevel_segments=1)
-            add_box(f'pocket_flap_{s_z:+.0f}_{p_idx}', (0.32, 0.12, 0.016), (px, py - 0.05, in_z - s_z * 0.028), material=charcoal, parent=root, bevel=0.005, bevel_segments=1)
-            add_cylinder(f'pocket_rod_{s_z:+.0f}_{p_idx}', 0.006, 0.36, (px, py + 0.12, in_z - s_z * 0.012), rot=(0, 0, math.pi * 0.5), segments=8, material=alu, parent=root)
+        # Hanging Charcoal Wool-Felt Bedside Storage Pockets on brushed-aluminum wall rods (`08`, `09`, `10`!)
+        for p_idx, py in enumerate((0.94, 1.84)):
+            px = -0.34 if p_idx == 0 else -0.40
+            add_box(f'pocket_body_{s_z:+.0f}_{p_idx}', (0.34, 0.22, 0.026), (px, py, in_z - s_z * 0.014), material=pocket_wool, parent=root, bevel=0.008, bevel_segments=1)
+            add_box(f'pocket_flap_{s_z:+.0f}_{p_idx}', (0.32, 0.11, 0.014), (px, py - 0.045, in_z - s_z * 0.026), material=charcoal, parent=root, bevel=0.005, bevel_segments=1)
+            add_cylinder(f'pocket_rod_{s_z:+.0f}_{p_idx}', 0.006, 0.36, (px, py + 0.11, in_z - s_z * 0.012), rot=(0, 0, math.pi * 0.5), segments=8, material=alu, parent=root)
 
-        # Round Dark-Charcoal Berth-Number Badges (`83` / `84` beside upper pockets)
-        add_cylinder(f'up_badge_{s_z:+.0f}', 0.028, 0.008, (-0.70, 1.88, in_z - s_z * 0.004), rot=(math.pi * 0.5, 0, 0), segments=12, material=slate, parent=root)
-        add_box(f'up_badge_num_{s_z:+.0f}', (0.024, 0.014, 0.004), (-0.70, 1.88, in_z - s_z * 0.009), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        # Round Dark-Charcoal Berth-Number Badges (`91`/`92` lower, `83`/`84` upper)
+        for b_idx, by_b in enumerate((1.02, 1.86)):
+            add_cylinder(f'badge_{s_z:+.0f}_{b_idx}', 0.026, 0.008, (-0.64, by_b, in_z - s_z * 0.004), rot=(math.pi * 0.5, 0, 0), segments=12, material=slate, parent=root)
+            add_box(f'badge_num_{s_z:+.0f}_{b_idx}', (0.022, 0.012, 0.004), (-0.64, by_b, in_z - s_z * 0.009), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
 
-    # Signature Red Emergency Hammer Accent mounted cleanly on the +Z white wall beside the window (`10-compartment-oebb-abteil.jpg`)
-    add_box('hammer_mount', (0.068, 0.145, 0.024), (-0.72, 1.14, 1.495), material=slate, parent=root, bevel=0.004, bevel_segments=1)
-    add_box('hammer_handle_red', (0.024, 0.132, 0.020), (-0.71, 1.13, 1.482), material=swiss_red, parent=root, bevel=0.004, bevel_segments=1)
-    add_box('hammer_head_red', (0.072, 0.026, 0.022), (-0.72, 1.19, 1.482), material=swiss_red, parent=root, bevel=0.004, bevel_segments=1)
+        # Vertical Swiss Power Socket + Light-Switch + Phone-Holder Consoles on BOTH Solid Matte-White Window Piers (`08`!)
+        pz_sock = s_z * 0.78
+        add_box(f'pier_sock_plate_{s_z:+.0f}', (0.024, 0.34, 0.135), (-0.938, 1.04, pz_sock), material=swiss_white, parent=root, bevel=0.005, bevel_segments=1)
+        add_box(f'pier_phone_cradle_{s_z:+.0f}', (0.028, 0.125, 0.095), (-0.922, 1.14, pz_sock), material=collar_grey, parent=root, bevel=0.004, bevel_segments=1)
+        add_box(f'pier_phone_slot_{s_z:+.0f}', (0.016, 0.092, 0.070), (-0.910, 1.14, pz_sock), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+        add_box(f'pier_swiss_outlet_{s_z:+.0f}', (0.016, 0.115, 0.088), (-0.924, 0.96, pz_sock), material=collar_grey, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'pier_outlet_recess_{s_z:+.0f}', (0.010, 0.072, 0.056), (-0.916, 0.96, pz_sock), material=slate, parent=root, bevel=0.002, bevel_segments=1)
 
-    # 2. Facing Lower Berths (`lz = -1.10` & `+1.10`, mattress top `y = 0.50`) + Iconic Nightjet Red Blankets & White Pillows
+    # Signature Upright Soft Charcoal Corner Backrest Cushion on `+Z` lower berth (`08-nightjet-liegewagen-angle1.jpg`!)
+    add_sculpted_cushion(
+        'low_corner_backrest', (0.12, 0.38, 0.28),
+        pos=(-0.83, 0.67, 0.44), crown=0.016, material=charcoal, parent=root, subsurf=0
+    )
+
+    # Signature Red Emergency Hammer mounted cleanly on the `+Z` white wall beside the window (`10-compartment-oebb-abteil.jpg`)
+    add_box('hammer_mount', (0.068, 0.145, 0.024), (-0.78, 1.14, 1.042), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('hammer_handle_red', (0.024, 0.132, 0.020), (-0.77, 1.13, 1.028), material=swiss_red, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('hammer_head_red', (0.072, 0.026, 0.022), (-0.78, 1.19, 1.028), material=swiss_red, parent=root, bevel=0.004, bevel_segments=1)
+
+    # 2. Facing Lower Berths (`lz = -0.71` & `+0.71`, width `0.68m`, mattress top `y = 0.48`) + Iconic Nightjet Red Blankets & Pillows
     for s_z in (-1, 1):
-        bz = s_z * 1.10
-        inner_edge_z = s_z * 0.70
-        # Recessed under-berth luggage plinth + matte-white front bunk fascia
-        add_box(f'low_plinth_{s_z:+.0f}', (1.76, 0.34, 0.72), (-0.02, 0.17, bz + s_z * 0.04), material=slate, parent=root, bevel=0.006, bevel_segments=1)
-        add_box(f'low_deck_{s_z:+.0f}', (1.84, 0.072, 0.80), (-0.02, 0.376, bz), material=wall_white, parent=root, bevel=0.012, bevel_segments=1)
-        add_box(f'low_trim_{s_z:+.0f}', (1.84, 0.018, 0.020), (-0.02, 0.342, inner_edge_z), material=collar_grey, parent=root, bevel=0.003, bevel_segments=1)
+        bz = s_z * 0.71
+        inner_edge_z = s_z * 0.37
+        add_box(f'low_plinth_{s_z:+.0f}', (1.76, 0.32, 0.64), (-0.02, 0.16, bz + s_z * 0.02), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'low_deck_{s_z:+.0f}', (1.82, 0.062, 0.68), (-0.02, 0.352, bz), material=wall_white, parent=root, bevel=0.010, bevel_segments=1)
+        add_box(f'low_trim_{s_z:+.0f}', (1.82, 0.016, 0.018), (-0.02, 0.322, inner_edge_z), material=collar_grey, parent=root, bevel=0.003, bevel_segments=1)
 
-        # Tailored Dark-Charcoal Kvadrat Wool Mattress (top y = 0.50)
-        add_box(f'low_mattress_{s_z:+.0f}', (1.80, 0.115, 0.76), (-0.02, 0.455, bz), material=charcoal, parent=root, bevel=0.028, bevel_segments=2)
+        # Tailored Dark-Charcoal Kvadrat Wool Mattress (top y = 0.48)
+        add_box(f'low_mattress_{s_z:+.0f}', (1.78, 0.105, 0.66), (-0.02, 0.430, bz), material=charcoal, parent=root, bevel=0.024, bevel_segments=2)
 
         # Iconic Nightjet Signal-Red Folded Blanket + Neatly Folded Crisp White Sheet + Plump White Pillow (`10-compartment-oebb-abteil.jpg`!)
         add_sculpted_cushion(
-            f'low_red_blanket_{s_z:+.0f}', (0.94, 0.046, 0.68),
-            pos=(-0.38, 0.530, bz), crown=0.012, material=blanket_red, parent=root, subsurf=0
+            f'low_red_blanket_{s_z:+.0f}', (0.86, 0.042, 0.56),
+            pos=(-0.34, 0.500, bz + s_z * 0.02), crown=0.011, material=blanket_red, parent=root, subsurf=0
         )
         add_sculpted_cushion(
-            f'low_white_sheet_{s_z:+.0f}', (0.48, 0.036, 0.44),
-            pos=(-0.22, 0.562, bz - s_z * 0.04), crown=0.008, material=duvet_white, parent=root, subsurf=0
+            f'low_white_sheet_{s_z:+.0f}', (0.44, 0.032, 0.38),
+            pos=(-0.16, 0.530, bz), crown=0.007, material=duvet_white, parent=root, subsurf=0
         )
         add_sculpted_cushion(
-            f'low_pillow_{s_z:+.0f}', (0.46, 0.115, 0.36),
-            pos=(-0.54, 0.595, bz + s_z * 0.12), rot=(s_z * -0.22, 0, -0.14),
-            crown=0.026, material=duvet_white, parent=root, subsurf=0
+            f'low_pillow_{s_z:+.0f}', (0.40, 0.105, 0.30),
+            pos=(-0.54, 0.565, bz + s_z * 0.12), rot=(s_z * -0.20, 0, -0.14),
+            crown=0.022, material=duvet_white, parent=root, subsurf=0
         )
 
-    # 3. Facing Upper Berths (`lz = -1.10` & `+1.10`, deck `y = 1.34`, mattress top `y = 1.46`) + Sculpted Curved Matte-White Safety Rails!
-    #    Sculpted 2D profile in (X, Y) extruded along Z (via add_extruded_polygon_x rotated 90 deg around Y):
-    #    Rises gracefully near the window end (`lx = -0.92 .. -0.34`) to cradle the illuminated center shelf (`09` & `10`!)
-    rail_poly = [
-        (-0.92, 1.32),
-        (-0.92, 1.72),
-        (-0.82, 1.72),
-        (-0.74, 1.70),
-        (-0.66, 1.65),
-        (-0.58, 1.59),
-        (-0.50, 1.54),
-        (-0.40, 1.51),
-        (0.86, 1.51),
-        (0.88, 1.48),
-        (0.88, 1.32),
+    # 3. Facing Upper Berths (`lz = -0.71` & `+0.71`, deck `y = 1.29`, mattress top `y = 1.40`)
+    #    + CONTINUOUS SCULPTED CURVED MATTE-WHITE UPPER-BUNK ARCH BRIDGE (`08-nightjet-liegewagen-angle1.jpg` & `09`!)
+    arch_bridge_poly = [
+        (-1.05, 1.28),
+        (-0.58, 1.28),
+        (-0.50, 1.33),
+        (-0.43, 1.38),
+        (-0.34, 1.41),
+        (0.34, 1.41),
+        (0.43, 1.38),
+        (0.50, 1.33),
+        (0.58, 1.28),
+        (1.05, 1.28),
+        (1.05, 1.43),
+        (0.54, 1.43),
+        (0.46, 1.46),
+        (0.41, 1.52),
+        (0.37, 1.60),
+        (0.33, 1.66),
+        (-0.33, 1.66),
+        (-0.37, 1.60),
+        (-0.41, 1.52),
+        (-0.46, 1.46),
+        (-0.54, 1.43),
+        (-1.05, 1.43),
     ]
+    # Continuous curved matte-white arch bridge sweeping over the y=1.38m window top (`lx = -0.94 .. -0.56`)!
+    add_extruded_polygon_x(
+        'up_continuous_arch_bridge', arch_bridge_poly, 0.38,
+        pos=(-0.75, 0.0, 0.0), material=wall_white, parent=root, bevel=0.010, bevel_segments=1
+    )
+    # Dark charcoal lower arch rubber lip & center window-head vertical housing under the arch bridge (`08` & `09`!)
+    add_box('arch_center_column', (0.14, 0.25, 0.22), (-0.78, 1.52, 0.0), material=collar_grey, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('arch_window_dark_trim', (0.06, 0.022, 0.84), (-0.60, 1.395, 0.0), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+    # Dark round accent grommets on left/right cheeks of the sculpted arch bridge (`08` & `09`!)
     for s_z in (-1, 1):
-        bz = s_z * 1.10
-        rail_z = s_z * 0.70
+        add_cylinder(f'arch_cheek_dot_{s_z:+.0f}', 0.018, 0.012, (-0.56, 1.58, s_z * 0.36), rot=(0, 0, math.pi * 0.5), segments=10, material=slate, parent=root)
+
+    for s_z in (-1, 1):
+        bz = s_z * 0.71
+        rail_z = s_z * 0.37
         # Upper berth platform deck
-        add_box(f'up_deck_{s_z:+.0f}', (1.84, 0.068, 0.78), (-0.02, 1.344, bz), material=wall_white, parent=root, bevel=0.010, bevel_segments=1)
-        # Signature Sculpted Curved Matte-White Upper-Bunk Safety Rail (`09` & `10`!)
-        # Note: add_extruded_polygon_x extrudes (z, y) along X; rotating rot=(0, -pi/2, 0) maps local +Z -> +X!
-        # Let's check: Rx/Ry rotation of (0, y, z) by Ry(-pi/2): x' = -z, z' = x; by Ry(+pi/2): x' = +z, z' = -x!
-        add_extruded_polygon_x(
-            f'up_curved_rail_{s_z:+.0f}', rail_poly, 0.036,
-            pos=(0.0, 0.0, rail_z), rot=(0, math.pi * 0.5, 0),
-            material=wall_white, parent=root, bevel=0.008, bevel_segments=1
-        )
-        # Dark matte anodized rubber bottom lip rail beneath the curved white guard (`10-compartment-oebb-abteil.jpg`)
+        add_box(f'up_deck_{s_z:+.0f}', (1.82, 0.062, 0.68), (-0.02, 1.305, bz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+        # Continuous matte-white safety rail fascia running from arch bridge (`lx = -0.56`) to corridor (`lx = +0.86`)
+        add_box(f'up_rail_fascia_{s_z:+.0f}', (1.44, 0.145, 0.034), (0.15, 1.358, rail_z), material=wall_white, parent=root, bevel=0.007, bevel_segments=1)
+        # Dark anodized bottom rubber lip beneath the white safety rail (`08`, `09`, `10`)
         add_cylinder(
-            f'up_rail_lip_{s_z:+.0f}', 0.014, 1.80,
-            (-0.02, 1.318, rail_z - s_z * 0.010), rot=(0, 0, math.pi * 0.5),
+            f'up_rail_lip_{s_z:+.0f}', 0.013, 1.80,
+            (-0.02, 1.280, rail_z - s_z * 0.008), rot=(0, 0, math.pi * 0.5),
             segments=10, material=slate, parent=root
         )
-        # Round charcoal berth-number badge `44` centered cleanly on the white safety rail face!
+        # Round charcoal berth-number badge `44` on white safety rail face
         add_cylinder(
-            f'rail_badge_{s_z:+.0f}', 0.036, 0.008,
-            (-0.14, 1.415, rail_z - s_z * 0.020), rot=(math.pi * 0.5, 0, 0),
-            segments=14, material=slate, parent=root
+            f'rail_badge_{s_z:+.0f}', 0.032, 0.008,
+            (-0.06, 1.365, rail_z - s_z * 0.019), rot=(math.pi * 0.5, 0, 0),
+            segments=12, material=slate, parent=root
         )
         add_box(
-            f'rail_badge_num_{s_z:+.0f}', (0.034, 0.016, 0.004),
-            (-0.14, 1.415, rail_z - s_z * 0.025), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1
+            f'rail_badge_num_{s_z:+.0f}', (0.028, 0.014, 0.004),
+            (-0.06, 1.365, rail_z - s_z * 0.024), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1
         )
 
-        # Dark charcoal wool mattress + Nightjet Signal-Red folded blanket + white sheet + crisp white pillow!
-        add_box(f'up_mattress_{s_z:+.0f}', (1.78, 0.105, 0.74), (-0.02, 1.425, bz), material=charcoal, parent=root, bevel=0.026, bevel_segments=2)
+        # Dark charcoal wool mattress + Nightjet Signal-Red folded blanket + crisp white sheet + plump white pillow (`09`)
+        add_box(f'up_mattress_{s_z:+.0f}', (1.76, 0.095, 0.64), (-0.02, 1.378, bz), material=charcoal, parent=root, bevel=0.022, bevel_segments=2)
         add_sculpted_cushion(
-            f'up_red_blanket_{s_z:+.0f}', (1.14, 0.044, 0.64),
-            pos=(-0.20, 1.495, bz), crown=0.011, material=blanket_red, parent=root, subsurf=0
+            f'up_red_blanket_{s_z:+.0f}', (1.06, 0.042, 0.56),
+            pos=(-0.22, 1.442, bz), crown=0.011, material=blanket_red, parent=root, subsurf=0
         )
         add_sculpted_cushion(
-            f'up_white_sheet_{s_z:+.0f}', (0.58, 0.034, 0.42),
-            pos=(-0.08, 1.525, bz - s_z * 0.04), crown=0.008, material=duvet_white, parent=root, subsurf=0
+            f'up_white_sheet_{s_z:+.0f}', (0.54, 0.032, 0.38),
+            pos=(-0.10, 1.472, bz - s_z * 0.02), crown=0.007, material=duvet_white, parent=root, subsurf=0
         )
         add_sculpted_cushion(
-            f'up_pillow_{s_z:+.0f}', (0.44, 0.115, 0.34),
-            pos=(0.56, 1.545, bz + s_z * 0.08), rot=(s_z * -0.18, 0, 0.24),
-            crown=0.024, material=duvet_white, parent=root, subsurf=0
+            f'up_pillow_{s_z:+.0f}', (0.38, 0.105, 0.30),
+            pos=(0.56, 1.490, bz + s_z * 0.06), rot=(s_z * -0.18, 0, 0.24),
+            crown=0.022, material=duvet_white, parent=root, subsurf=0
         )
 
-        # Warm recessed under-bunk reading glow strip lighting the lower berth cleanly (`10-compartment-oebb-abteil.jpg`)
-        add_box(f'low_reading_led_{s_z:+.0f}', (0.64, 0.014, 0.024), (-0.36, 1.304, bz + s_z * 0.28), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+        # Warm recessed under-bunk reading glow strip lighting the lower berth cleanly (`10`)
+        add_box(f'low_reading_led_{s_z:+.0f}', (0.62, 0.014, 0.022), (-0.34, 1.268, bz + s_z * 0.20), material=cove, parent=root, bevel=0.002, bevel_segments=1)
 
-    # 4. Cantilevered Window-Side Breakfast Table (`lx = -0.58, lz = 0.0, top y = 0.68`) + Cupholders, Water Bottle & Glass (`10`)!
-    add_box('abteil_table_top', (0.62, 0.028, 0.56), (-0.58, 0.666, 0.0), material=table_white, parent=root, bevel=0.010, bevel_segments=2)
-    add_box('abteil_table_rim', (0.638, 0.022, 0.582), (-0.58, 0.656, 0.0), material=collar_grey, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('abteil_table_bracket', (0.44, 0.042, 0.12), (-0.72, 0.628, 0.0), material=collar_grey, parent=root, bevel=0.006, bevel_segments=1)
-    # Recessed dark-grey circular cupholders near the outer edge
-    for cz in (-0.17, 0.17):
-        add_cylinder(f'table_cupholder_{cz:+.2f}', 0.040, 0.005, (-0.76, 0.680, cz), segments=14, material=collar_grey, parent=root)
-        add_cylinder(f'table_cupwell_{cz:+.2f}', 0.034, 0.006, (-0.76, 0.681, cz), segments=14, material=slate, parent=root)
-    # Alpine mineral water bottle + clear tumbler glass sitting cleanly on the breakfast table (`10-compartment-oebb-abteil.jpg`!)
+    # 4. Central Pedestal Breakfast Table (`08-nightjet-liegewagen-angle1.jpg`!) + Cupholder, Water Bottle & Glass
+    add_box('abteil_table_top', (0.56, 0.026, 0.40), (-0.46, 0.668, 0.0), material=table_white, parent=root, bevel=0.012, bevel_segments=2)
+    add_box('abteil_table_rim', (0.576, 0.020, 0.418), (-0.46, 0.658, 0.0), material=collar_grey, parent=root, bevel=0.006, bevel_segments=1)
+    # Sculpted central dark-slate pedestal column + brushed-aluminum floor flange (`08-nightjet-liegewagen-angle1.jpg`!)
+    add_cylinder('abteil_table_pedestal', 0.066, 0.64, (-0.46, 0.33, 0.0), segments=14, material=slate, parent=root)
+    add_cylinder('abteil_table_flange', 0.118, 0.024, (-0.46, 0.012, 0.0), radius_top=0.088, segments=14, material=alu, parent=root)
+    # Recessed dark-grey circular cupholders near window edge
+    for cz in (-0.11, 0.11):
+        add_cylinder(f'table_cupholder_{cz:+.2f}', 0.036, 0.005, (-0.64, 0.681, cz), segments=12, material=collar_grey, parent=root)
+        add_cylinder(f'table_cupwell_{cz:+.2f}', 0.030, 0.006, (-0.64, 0.682, cz), segments=12, material=slate, parent=root)
+    # Alpine mineral water bottle + clear tumbler glass sitting neatly at the window end of the table (`10`)
     bottle_prof = [
-        (0.001, 0.0), (0.030, 0.0), (0.032, 0.012), (0.031, 0.115),
-        (0.026, 0.155), (0.014, 0.182), (0.014, 0.198), (0.001, 0.198),
+        (0.001, 0.0), (0.028, 0.0), (0.030, 0.012), (0.029, 0.112),
+        (0.024, 0.150), (0.013, 0.178), (0.013, 0.194), (0.001, 0.194),
     ]
-    add_lathe('water_bottle', bottle_prof, segments=14, pos=(-0.76, 0.682, 0.17), material=glass, parent=root, smooth=True)
-    add_cylinder('water_bottle_fill', 0.028, 0.105, (-0.76, 0.738, 0.17), segments=12, material=water_blue, parent=root)
-    add_cylinder('water_bottle_cap', 0.016, 0.018, (-0.76, 0.884, 0.17), segments=12, material=water_blue, parent=root)
-    add_cylinder('water_glass', 0.028, 0.082, (-0.76, 0.723, -0.17), radius_top=0.032, segments=14, material=glass, parent=root)
-    # Window-sill Swiss power-outlet strip (`10-compartment-oebb-abteil.jpg`)
-    add_box('low_socket_strip', (0.055, 0.068, 0.22), (-0.91, 0.76, 0.62), material=swiss_white, parent=root, bevel=0.004, bevel_segments=1)
-    add_box('low_socket_recess', (0.012, 0.042, 0.16), (-0.88, 0.76, 0.62), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+    add_lathe('water_bottle', bottle_prof, segments=12, pos=(-0.64, 0.682, 0.11), material=glass, parent=root, smooth=True)
+    add_cylinder('water_bottle_fill', 0.026, 0.102, (-0.64, 0.736, 0.11), segments=12, material=water_blue, parent=root)
+    add_cylinder('water_bottle_cap', 0.015, 0.018, (-0.64, 0.880, 0.11), segments=10, material=water_blue, parent=root)
+    add_cylinder('water_glass', 0.026, 0.078, (-0.64, 0.721, -0.11), radius_top=0.030, segments=12, material=glass, parent=root)
 
-    # 5. Illuminated Recessed White Overhead Power-Socket & Reading-Lamp Alcove (`09-compartment-nightjet-new.jpg`!)
-    #    Positioned cleanly above the panoramic window upper rim (`y = 1.66 .. 2.08`, compact Z span `-0.42 .. +0.42`)
-    #    so BOTH Lower & Upper Berth vistas have huge unobstructed alpine panoramic views!
-    add_box('alcove_center_shelf', (0.34, 0.032, 0.88), (-0.78, 1.676, 0.0), material=table_white, parent=root, bevel=0.008, bevel_segments=1)
-    add_box('alcove_shelf_rim', (0.355, 0.024, 0.90), (-0.78, 1.668, 0.0), material=collar_grey, parent=root, bevel=0.005, bevel_segments=1)
-    # Recessed warm spotlight under the overhead window shelf (`10-compartment-oebb-abteil.jpg`!)
-    add_cylinder('alcove_under_spot_ring', 0.038, 0.008, (-0.74, 1.656, 0.0), segments=12, material=alu, parent=root)
-    add_cylinder('alcove_under_spot_led', 0.028, 0.010, (-0.74, 1.654, 0.0), segments=12, material=cove, parent=root)
-    # Sculpted curved white upper alcove fascia & illuminated top light wash (`09-compartment-nightjet-new.jpg`)
-    add_box('alcove_back_white', (0.045, 0.36, 0.96), (-0.93, 1.92, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('alcove_top_brow', (0.28, 0.055, 1.12), (-0.82, 2.08, 0.0), material=wall_white, parent=root, bevel=0.010, bevel_segments=1)
-    add_box('alcove_indirect_led', (0.042, 0.022, 0.78), (-0.84, 2.045, 0.0), material=cove, parent=root, bevel=0.002, bevel_segments=1)
-    # Dual Swiss power-outlet blocks resting right above the center shelf!
-    for sz in (-0.16, 0.16):
-        add_box(f'up_socket_box_{sz:+.2f}', (0.042, 0.072, 0.14), (-0.89, 1.73, sz), material=swiss_white, parent=root, bevel=0.005, bevel_segments=1)
-        add_box(f'up_socket_face_{sz:+.2f}', (0.010, 0.042, 0.088), (-0.866, 1.73, sz), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+    # 5. RECESSED ILLUMINATED CURVED OVERHEAD ALCOVE + CURVED SHELF & DUAL SWISS OUTLETS (`08` & `09`!)
+    #    100% SOLID matte-white canted upper outer wall behind the alcove — ZERO open glass above y = 1.38m!
+    #    Curved matte-white overhead shelf resting seamlessly atop the continuous arch bridge (`y = 1.67m`)!
+    add_box('alcove_center_shelf', (0.34, 0.028, 0.62), (-0.75, 1.674, 0.0), material=table_white, parent=root, bevel=0.009, bevel_segments=2)
+    add_box('alcove_shelf_rim', (0.354, 0.020, 0.636), (-0.75, 1.666, 0.0), material=collar_grey, parent=root, bevel=0.005, bevel_segments=1)
+    # Recessed warm spotlight under the center arch bridge (`10`)
+    add_cylinder('alcove_under_spot_ring', 0.032, 0.008, (-0.74, 1.396, 0.0), segments=10, material=alu, parent=root)
+    add_cylinder('alcove_under_spot_led', 0.022, 0.010, (-0.74, 1.394, 0.0), segments=10, material=cove, parent=root)
 
-    # 6. Architectural Glass Corridor Partition (`lx = +0.96`, separating Private Compartment from `+X` side corridor!)
-    #    Tall clear/frosted architectural sliding glass door + sidelights so BOTH interior compartment & Cabin cutaway look authentic!
+    # Solid Matte-White Canted Upper Wall Flanks surrounding the Recessed Illuminated Alcove (`lz = -1.06 .. -0.50` & `+0.50 .. +1.06`)
+    for s_z in (-1, 1):
+        add_box(
+            f'upper_solid_canted_flank_{s_z:+.0f}', (0.068, 0.74, 0.58),
+            (-0.87, 1.77, s_z * 0.78), rot=(0, 0, -0.14),
+            material=wall_white, parent=root, bevel=0.008, bevel_segments=1
+        )
+    # Sculpted Rounded-Corner Matte-White Recessed Alcove Surround (`08-nightjet-liegewagen-angle1.jpg` & `09`!)
+    add_rounded_frame(
+        'alcove_rounded_niche_frame', inner_w=0.94, inner_h=0.35,
+        frame_w=0.075, depth=0.14, corner_r=0.088, corner_seg=4,
+        pos=(-0.875, 1.845, 0.0), rot=(0, math.pi * 0.5, 0),
+        material=wall_white, parent=root, bevel=0.006
+    )
+    # Solid curved upper brow header above the recessed alcove (`y = 2.02 .. 2.13`)
+    add_box('alcove_upper_brow', (0.20, 0.12, 2.12), (-0.84, 2.075, 0.0), rot=(0, 0, -0.10), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+    # 100% Solid Matte-White Recessed Alcove Back Wall (`lx = -0.945`, `y = 1.62 .. 2.06`, `lz = -0.56 .. +0.56`)
+    add_box('alcove_back_solid_white', (0.048, 0.46, 1.14), (-0.945, 1.84, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    # Signature Indirect Cool-Blue / Soft-White Nightjet Recessed Alcove LED Cove Strip tucked neatly inside upper rounded lip (`08` & `09`!)
+    add_box('alcove_indirect_led_bar', (0.042, 0.022, 0.80), (-0.895, 2.008, 0.0), material=alcove_led, parent=root, bevel=0.004, bevel_segments=1)
+
+    # Rounded White Dual Swiss Type J Power-Socket Boss right behind the curved center shelf (`09-compartment-nightjet-new.jpg`!)
+    add_box('up_socket_boss', (0.056, 0.088, 0.40), (-0.905, 1.725, 0.0), material=wall_white, parent=root, bevel=0.014, bevel_segments=2)
+    for sz in (-0.11, 0.11):
+        add_box(f'up_socket_box_{sz:+.2f}', (0.018, 0.058, 0.13), (-0.876, 1.725, sz), material=swiss_white, parent=root, bevel=0.004, bevel_segments=1)
+        add_box(f'up_socket_face_{sz:+.2f}', (0.010, 0.036, 0.084), (-0.866, 1.725, sz), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+
+    # 6. Architectural Sliding-Glass Corridor Partition (`lx = +0.94`, `lz = -1.08 .. +1.08`)
     part_x = 0.94
-    add_box('corr_part_header', (0.056, 0.14, 3.12), (part_x, 2.05, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('corr_part_base', (0.052, 0.34, 3.12), (part_x, 0.17, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    # Brushed-aluminum vertical mullions framing left/right sidelights & center sliding glass door (`lz = -0.46 .. +0.46`)
-    for mz in (-1.52, -0.48, 0.48, 1.52):
-        add_box(f'corr_mullion_{mz:+.2f}', (0.046, 2.08, 0.042), (part_x, 1.04, mz), material=alu, parent=root, bevel=0.004, bevel_segments=1)
-    # Tall clear architectural glass panes (full visibility in Cabin cutaway + bright natural corridor light!)
-    add_box('corr_glass_main', (0.012, 1.62, 3.00), (part_x, 1.16, 0.0), material=glass, parent=root, bevel=0.0, smooth=False)
-    # Subtle etched frosted-glass privacy band at mid-height (`y = 0.88 .. 1.24`)
-    add_box('corr_glass_frost_band', (0.016, 0.34, 2.96), (part_x, 1.06, 0.0), material=frosted, parent=root, bevel=0.0, smooth=False)
-    # Sleek vertical brushed-aluminum sliding door pull handle on both sides of the corridor door
-    for hx_off in (-0.036, 0.036):
-        add_cylinder(f'corr_door_handle_{hx_off:+.3f}', 0.010, 0.46, (part_x + hx_off, 1.12, 0.36), segments=8, material=alu, parent=root)
+    add_box('corr_part_header', (0.054, 0.14, 2.16), (part_x, 2.05, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('corr_part_base', (0.050, 0.34, 2.16), (part_x, 0.17, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    for mz in (-1.06, -0.42, 0.42, 1.06):
+        add_box(f'corr_mullion_{mz:+.2f}', (0.044, 2.08, 0.040), (part_x, 1.04, mz), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('corr_glass_main', (0.012, 1.62, 2.08), (part_x, 1.16, 0.0), material=glass, parent=root, bevel=0.0, smooth=False)
+    add_box('corr_glass_frost_band', (0.016, 0.34, 2.04), (part_x, 1.06, 0.0), material=frosted, parent=root, bevel=0.0, smooth=False)
+    for hx_off in (-0.034, 0.034):
+        add_cylinder(f'corr_door_handle_{hx_off:+.3f}', 0.010, 0.46, (part_x + hx_off, 1.12, 0.32), segments=8, material=alu, parent=root)
 
     export_glb(os.path.join(out_dir, 'interior', 'sleeper-berth.glb'))
 
@@ -493,66 +535,64 @@ def build_sleeper_berth(out_dir):
 def build_sleeper_minicabin(out_dir):
     """
     Authentic ÖBB/SBB Nightjet New Generation Two-Tier Stacked Solo `Mini Cabins` + Locker/Stair Column
-    (`sleeper-minicabin.glb`, 1.96m along Z, 1.92m along X, 2.08m tall, 100% NON-WOOD!):
-    Faithfully modeled from `07-sleeper-nightjet-minicabins.jpg` & `08-sleeper-nightjet-minicabin-inside.jpg`:
-      - Local footprint: `lx = -0.96 .. +0.96` (mounted at `x = -0.42` -> spans `x = -1.38 .. +0.54`, corridor on `+X`!),
-        `lz = -0.98 .. +0.98`:
-        - Stacked Capsule Pod Pair (`lz = -0.98 .. +0.34`, clear portal opening ~1.00m wide):
-          * Signature **rounded matte-grey composite entry collars** (`nightjet_collar_grey`) wrapping the lower & upper pod entrances!
-          * Sleek light matte-composite outer trim cheek (ZERO wood!), dark vertical sliding door tracks, matte-black grab handles,
-            **glossy black RFID keycard readers** with glowing cyan/white status LED dot (`cab_console_glow`) & tap outline,
-            and **dark charcoal oval cabin number badges (`13`, `14`)**!
-          * Inside BOTH Lower (`y = 0.06..1.00`) & Upper (`y = 1.08..2.04`) Mini Cabins:
-            - Micro-perforated crisp white acoustic inner walls (`theme_ceiling`), recessed fluted light-grey privacy shade,
-              glowing warm recessed indirect ceiling LED bar (`cove_led_warm`),
-            - Dark charcoal wool mattress (`nordic_charcoal_wool`) + charcoal backrest bolster (`theme_acoustic_panel`),
-            - Iconic **Nightjet Signal-Red folded blanket** (`theme_headrest_accent` — live-themeable!) + folded crisp white sheet + plump white pillow (`nordic_duvet`),
-            - **Rounded-corner cantilevered folding breakfast tray** (`08-sleeper-nightjet-minicabin-inside.jpg`) with matte-grey rim,
-              recessed dark circular cupholder, white serving tray, **white lidded travel coffee cup**, and **golden breakfast roll**!
-        - Between-Capsule Locker & Pull-Out Stair Column (`lz = +0.34 .. +0.98`, width 0.64m):
-          * Sculpted matte-white shoe/luggage locker doors (`13`, `14`) with curved matte-grey grab rails,
-          * **3 staggered dark non-slip rubber-tread pull-out climbing steps** stepping up to the upper Mini Cabin,
-          * Matte-black angled stair entry handrail!
+    (`sleeper-minicabin.glb`, exact `2.20m` pitch `lz = -1.10 .. +1.10`, `lx = -0.96 .. +0.96`, 100% NON-WOOD!):
+    Faithfully modeled from `06-nightjet-minicabin-blue-inside.jpg`, `07-sleeper-nightjet-minicabins.jpg` & `08-sleeper-nightjet-minicabin-inside.jpg`:
+      - Pod Pair (`lz = -1.08 .. +0.36`, interior `lz = -1.02 .. +0.30`, Lower `y = 0.06..1.10`, Upper `y = 1.16..2.12`):
+        * **100% Solid Enclosed White Capsule Outer `-X` End Wall (`lx = -0.935`)** with exact small vertical rounded-rectangle
+          private window cutouts (`0.44m x 0.48m` at `lz = -0.14`: Lower `y = 0.50..0.98`, Upper `y = 1.48..1.96`) aligned
+          to the millimeter with `coach-sleeper.glb`!
+        * Flush rounded-rectangle interior window bezel, slim roll-down blind cassette, and **RED EMERGENCY HAMMER mounted
+          horizontally directly above each small window** (`06-nightjet-minicabin-blue-inside.jpg`)!
+        * **Black Illuminated Digital Climate/Light Control Touch Panel** on upper-left (`+Z`) wall (`06`)!
+        * **Micro-Perforated Alpine-Mountain-Peak Silhouette** sculpted on the white right (`-Z`) inner capsule wall (`06` & `07`)!
+        * **Continuous Indirect Ceiling LED Cove Strip** running cleanly along the upper-right ceiling edge + ceiling vents/downlights (`06`)!
+        * **Swiss Power Socket Console + Dark Charcoal Fabric Storage Pouch** near the window end on the right wall (`06`)!
+        * Dark charcoal wool mattress & wraparound bolster, recessed light-stone left floor strip with circular service caps,
+          Nightjet Signal-Red folded blanket + crisp white sheet + plump white pillow, and **rounded-corner folding breakfast tray**
+          with recessed cupholder, white lidded travel coffee cup & golden breakfast roll (`08-sleeper-nightjet-minicabin-inside.jpg`)!
+        * Corridor-facing `+X` portal (`07`): rounded matte-grey entry collars, glossy black RFID readers with cyan LED dot & oval
+          `13`/`14` badges, sliding privacy door handles & recessed fluted shutter!
+      - Locker & Pull-Out Stair Column (`lz = +0.36 .. +1.08`, width `0.72m`, center `lz = +0.72`):
+        * Twin upper shoe lockers (`13`/`14`), twin luggage lockers, curved matte-grey grab rails, 3 staggered black-tread
+          pull-out climbing steps & matte-black vertical climbing handrail (`07`)!
     """
     reset_scene()
     mats = get_foundry_materials()
     root = make_group('SleeperMiniCabinRoot', (0, 0, 0))
 
-    wall_white = mats['theme_wainscot']          # Crisp matte glacier-white capsule & locker shell
+    wall_white = mats['theme_wainscot']          # Crisp matte glacier-white enclosed capsule & locker shell
     comp_trim = mats['theme_wood']               # Cool off-white architectural composite outer cheek trim (NON-WOOD!)
-    collar_grey = mats['nightjet_collar_grey']   # Signature rounded matte-grey Nightjet entry collars!
-    perf_wall = mats['theme_ceiling']            # Micro-perforated white acoustic inner capsule walls
-    charcoal = mats['nordic_charcoal_wool']      # Charcoal wool mattress
-    bolster = mats['theme_acoustic_panel']       # Dark charcoal acoustic backrest bolster
+    collar_grey = mats['nightjet_collar_grey']   # Signature rounded matte-grey Nightjet entry collars
+    perf_wall = mats['theme_ceiling']            # Micro-perforated white acoustic alpine-peak silhouette accent
+    charcoal = mats['nordic_charcoal_wool']      # Dark charcoal wool mattress & wraparound corner bolster
+    bolster = mats['theme_acoustic_panel']       # Dark charcoal acoustic backrest bolster & hanging wall pouch
     blanket_red = mats['theme_headrest_accent']  # Iconic Nightjet Signal-Red folded blanket (live-themeable!)
     duvet_white = mats['nordic_duvet']           # Crisp hotel-white folded sheet & plump pillow
-    table_white = mats['bistro_table_white']     # Rounded-corner folding breakfast tray top
-    alu = mats['theme_brass']                    # Brushed aluminum sliding door tracks & locker trim
-    slate = mats['matte_slate']                  # Glossy black RFID reader, grab handles, oval `13`/`14` badges
+    table_white = mats['bistro_table_white']     # Rounded-corner folding breakfast tray top & recessed left floor strip
+    alu = mats['theme_brass']                    # Brushed aluminum sliding door tracks & window blind cassette
+    slate = mats['matte_slate']                  # Glossy black RFID reader, digital touch panel, handles, oval badges
     rubber = mats['ext_rubber']                  # Dark non-slip rubber climbing step treads
-    swiss_white = mats['ext_swiss_white']        # Travel coffee cup + lid, serving tray, RFID tap icon, badge numbers
+    swiss_white = mats['ext_swiss_white']        # Travel coffee cup + lid, serving tray, Swiss sockets, badge numbers
+    swiss_red = mats['ext_swiss_red']            # Red emergency hammer mounted directly above each small capsule window!
     pastry = mats['pastry_golden']               # Crusty golden Austrian/Swiss breakfast roll (`08`!)
-    cove = mats['cove_led_warm']                 # Warm indirect recessed ceiling LED strip inside each pod
-    rfid_led = mats['cab_console_glow']          # Soft cyan/white RFID keycard reader status LED dot (`07`!)
+    cove = mats['cove_led_warm']                 # Warm downlight & indirect accent
+    alcove_led = mats['nightjet_alcove_led']     # Luminous Nightjet continuous ceiling cove LED strip (`06`!)
+    rfid_led = mats['cab_console_glow']          # Soft cyan/white RFID & digital touch-panel status indicators
 
-    # Helper: sculpted rounded-corner matte-grey Nightjet entry collar wrapping the corridor portal (`lx = +0.94`, `lz = -0.94 .. +0.32`)
+    # Helper: sculpted rounded-corner matte-grey Nightjet entry collar wrapping the corridor portal (`lx = +0.94`, `lz = -1.06 .. +0.34`)
     def add_rounded_collar(name_prefix, y_bot, y_top):
-        h = y_top - y_bot
         yc = (y_bot + y_top) * 0.5
-        # Smooth rounded corner loft along corridor face: curves cleanly from lz=-0.94 (x=+0.66) around corner (x=+0.94, z=-0.76)
-        # across the corridor sill (x=+0.94, z=-0.76..+0.20) and curves neatly into the stair column (x=+0.76, z=+0.32)!
         path_xz = [
-            (0.42, -0.94),
-            (0.74, -0.94),
-            (0.86, -0.90),
-            (0.92, -0.82),
-            (0.94, -0.70),
-            (0.94, 0.14),
-            (0.91, 0.24),
-            (0.84, 0.31),
-            (0.72, 0.34),
+            (0.42, -1.06),
+            (0.74, -1.06),
+            (0.86, -1.02),
+            (0.92, -0.94),
+            (0.94, -0.82),
+            (0.94, 0.16),
+            (0.91, 0.26),
+            (0.84, 0.33),
+            (0.72, 0.36),
         ]
-        # Build inner offset so collar is a solid 0.095m thick curved composite bumper band
         secs = []
         n = len(path_xz)
         for i, (px, pz) in enumerate(path_xz):
@@ -563,7 +603,6 @@ def build_sleeper_minicabin(out_dir):
             else:
                 tx, tz = path_xz[i + 1][0] - path_xz[i - 1][0], path_xz[i + 1][1] - path_xz[i - 1][1]
             tlen = max(1e-5, math.hypot(tx, tz))
-            # Inward normal pointing into the pod (-X / +Z interior)
             nx, nz = -tz / tlen, tx / tlen
             thick = 0.085
             ix, iz = px + nx * thick, pz + nz * thick
@@ -579,139 +618,201 @@ def build_sleeper_minicabin(out_dir):
             material=collar_grey, parent=root, smooth=True, smooth_angle_deg=55.0
         )
 
-    # 1. Outer Capsule Shell Structure (Rear -Z wall, divider wall at +0.34, top crown, rear -X acoustic backing)
-    add_box('pod_wall_neg_z', (1.84, 2.08, 0.048), (-0.02, 1.04, -0.956), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-    add_box('pod_wall_pos_z', (1.86, 2.08, 0.048), (-0.01, 1.04, 0.336), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-    # Outer -X side wall framing a cozy interior window recess (keeps light coming in without ugly solid slab)
-    add_box('pod_back_lower', (0.048, 0.84, 1.32), (-0.935, 0.42, -0.31), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('pod_back_mid', (0.048, 0.36, 1.32), (-0.935, 1.04, -0.31), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('pod_back_top', (0.048, 0.24, 1.32), (-0.935, 1.96, -0.31), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    # Pod decks (lower base floor, mid separator deck, upper roof cap)
-    add_box('pod_deck_lower', (1.82, 0.070, 1.26), (-0.01, 0.045, -0.31), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-    add_box('pod_deck_mid', (1.84, 0.092, 1.26), (-0.01, 1.036, -0.31), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-    add_box('pod_roof_cap', (1.84, 0.068, 1.30), (-0.01, 2.048, -0.31), material=wall_white, parent=root, bevel=0.010, bevel_segments=1)
+    # 1. Enclosed Solid White Capsule Shell Structure (`lz = -1.08 .. +0.36`, center `-0.36`, width `1.44m`)
+    add_box('pod_wall_neg_z', (1.88, 2.12, 0.048), (-0.01, 1.06, -1.056), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('pod_wall_pos_z', (1.88, 2.12, 0.048), (-0.01, 1.06, 0.336), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+
+    # 100% SOLID Enclosed Outer `-X` Capsule End Wall (`lx = -0.935`) with EXACT small vertical window openings (`0.44m x 0.48m` at `lz = -0.14`)!
+    # Wall center `world_z = -0.36`, `rot_y = +pi/2` => hole `cx = -0.36 - (-0.14) = -0.22`!
+    pod_outer_holes = [
+        (-0.22, 0.74 - 1.06, 0.44, 0.48),  # Lower Mini Cabin window (`y = 0.50 .. 0.98`)
+        (-0.22, 1.72 - 1.06, 0.44, 0.48),  # Upper Mini Cabin window (`y = 1.48 .. 1.96`)
+    ]
+    add_wall_with_openings(
+        'pod_outer_solid_wall', 1.44, 2.12, 0.048, pod_outer_holes,
+        pos=(-0.935, 1.06, -0.36), rot=(0, math.pi * 0.5, 0),
+        material=wall_white, parent=root, uv_scale=0.5, bevel=0.006
+    )
+
+    # Pod horizontal decks (lower floor `0.00..0.06`, mid separator `1.08..1.16`, upper roof `2.10..2.15`)
+    add_box('pod_deck_lower', (1.86, 0.060, 1.38), (-0.01, 0.030, -0.36), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('pod_deck_mid', (1.86, 0.072, 1.38), (-0.01, 1.124, -0.36), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('pod_roof_cap', (1.86, 0.052, 1.42), (-0.01, 2.126, -0.36), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
 
     # Signature Rounded Matte-Grey Composite Entry Collars (`07-sleeper-nightjet-minicabins.jpg`!)
-    add_rounded_collar('collar_lower', 0.008, 0.145)
-    add_rounded_collar('collar_mid', 0.965, 1.138)
-    add_rounded_collar('collar_top', 2.012, 2.082)
+    add_rounded_collar('collar_lower', 0.006, 0.130)
+    add_rounded_collar('collar_mid', 1.045, 1.205)
+    add_rounded_collar('collar_top', 2.065, 2.135)
 
-    # Sleek Light-Composite Outer Vertical Trim Cheeks + Anodized Sliding Door Tracks + RFID Readers + Oval `13`/`14` Badges!
-    # Vertical front-right anodized door frame column (at `lz = +0.29`, `lx = +0.88`)
-    add_box('pod_door_track_posz', (0.14, 2.04, 0.056), (0.85, 1.04, 0.29), material=alu, parent=root, bevel=0.006, bevel_segments=1)
-    # Outer vertical light-composite fascia panel (100% NON-WOOD!) on `-Z` flank (`lz = -0.94`, `lx = +0.84`) hosting RFID + oval badge!
-    add_box('pod_outer_fascia_negz', (0.24, 2.02, 0.048), (0.81, 1.04, -0.935), material=comp_trim, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('pod_outer_alu_edge', (0.024, 2.02, 0.056), (0.932, 1.04, -0.935), material=alu, parent=root, bevel=0.003, bevel_segments=1)
+    # Corridor-Facing `+X` Portal Frame, Anodized Sliding Tracks, Grab Handles, Glossy Black RFID Readers & Oval `13`/`14` Badges!
+    add_box('pod_door_track_posz', (0.14, 2.08, 0.056), (0.85, 1.06, 0.30), material=alu, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('pod_outer_fascia_negz', (0.24, 2.06, 0.048), (0.81, 1.06, -1.045), material=comp_trim, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('pod_outer_alu_edge', (0.024, 2.06, 0.056), (0.932, 1.06, -1.045), material=alu, parent=root, bevel=0.003, bevel_segments=1)
 
-    # Slim vertical matte-black sliding door grab handles on both lower & upper portals (`07`)
-    for h_idx, hy in enumerate((0.54, 1.56)):
-        add_cylinder(f'pod_door_handle_{h_idx}', 0.010, 0.42, (0.932, hy, 0.235), segments=8, material=slate, parent=root)
+    for h_idx, hy in enumerate((0.56, 1.62)):
+        add_cylinder(f'pod_door_handle_{h_idx}', 0.010, 0.42, (0.932, hy, 0.245), segments=8, material=slate, parent=root)
         for dy in (-0.18, 0.18):
-            add_box(f'pod_door_hbrk_{h_idx}_{dy:+.2f}', (0.036, 0.018, 0.018), (0.914, hy + dy, 0.235), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+            add_box(f'pod_door_hbrk_{h_idx}_{dy:+.2f}', (0.036, 0.018, 0.018), (0.914, hy + dy, 0.245), material=slate, parent=root, bevel=0.002, bevel_segments=1)
 
-    # Glossy Black RFID Keycard Readers (with cyan LED dot & white tap square) + Oval Dark Charcoal `13` / `14` Badges!
-    # Mounted SOLIDLY on the corridor-facing `+X` outer fascia post (`lx = +0.942, lz = -0.91`) — ZERO floating in portal & clearly visible down the corridor (`07`!)
-    for r_idx, ry in enumerate((0.68, 1.42)):
-        add_box(f'rfid_reader_{r_idx}', (0.026, 0.165, 0.068), (0.942, ry, -0.915), material=slate, parent=root, bevel=0.005, bevel_segments=1)
-        # Soft glowing cyan/white status LED dot at top of RFID reader (`07-sleeper-nightjet-minicabins.jpg`)
-        add_box(f'rfid_led_{r_idx}', (0.010, 0.010, 0.018), (0.954, ry + 0.064, -0.915), material=rfid_led, parent=root, bevel=0.001, bevel_segments=1)
-        # Small white tap icon square at bottom of RFID reader
-        add_box(f'rfid_icon_{r_idx}', (0.008, 0.022, 0.022), (0.954, ry - 0.048, -0.915), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
-        # Oval Dark Charcoal Cabin Number Badge (`13` / `14`) cleanly tucked below RFID reader on the outer corridor post
-        add_cylinder(f'pod_oval_badge_{r_idx}', 0.036, 0.010, (0.944, ry - 0.132, -0.915), rot=(0, 0, math.pi * 0.5), segments=14, material=slate, parent=root)
-        add_box(f'pod_oval_num_{r_idx}', (0.006, 0.022, 0.036), (0.950, ry - 0.132, -0.915), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+    for r_idx, ry in enumerate((0.70, 1.48)):
+        add_box(f'rfid_reader_{r_idx}', (0.026, 0.165, 0.068), (0.942, ry, -1.025), material=slate, parent=root, bevel=0.005, bevel_segments=1)
+        add_box(f'rfid_led_{r_idx}', (0.010, 0.010, 0.018), (0.954, ry + 0.064, -1.025), material=rfid_led, parent=root, bevel=0.001, bevel_segments=1)
+        add_box(f'rfid_icon_{r_idx}', (0.008, 0.022, 0.022), (0.954, ry - 0.048, -1.025), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        add_cylinder(f'pod_oval_badge_{r_idx}', 0.036, 0.010, (0.944, ry - 0.132, -1.025), rot=(0, 0, math.pi * 0.5), segments=14, material=slate, parent=root)
+        add_box(f'pod_oval_num_{r_idx}', (0.006, 0.022, 0.036), (0.950, ry - 0.132, -1.025), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
 
-    # 2. Inside BOTH Lower (`by = 0.08`) & Upper (`by = 1.08`) Solo Mini Cabins (`07` & `08`!)
-    for p_idx, by in enumerate((0.08, 1.08)):
-        ceil_y = by + 0.90
-        # Sleek crisp glacier-white acoustic inner wall panels + subtle anodized horizontal acoustic reveal strips (`07` & `08`!)
-        add_box(f'pod_inner_negz_{p_idx}', (1.70, 0.80, 0.014), (-0.02, by + 0.45, -0.922), material=wall_white, parent=root, bevel=0.003, bevel_segments=1)
-        add_box(f'pod_inner_posz_{p_idx}', (1.70, 0.80, 0.014), (-0.02, by + 0.45, 0.302), material=wall_white, parent=root, bevel=0.003, bevel_segments=1)
-        # Subtle recessed acoustic dado strip along inner walls
-        add_box(f'pod_dado_negz_{p_idx}', (1.64, 0.014, 0.010), (-0.02, by + 0.32, -0.912), material=collar_grey, parent=root, bevel=0.002, bevel_segments=1)
-        add_box(f'pod_dado_posz_{p_idx}', (1.64, 0.014, 0.010), (-0.02, by + 0.32, 0.292), material=collar_grey, parent=root, bevel=0.002, bevel_segments=1)
-        # Recessed fluted/slatted light-grey sliding privacy shade parked cleanly near the portal corner (`08`)
+    # 2. Inside BOTH Lower (`by = 0.06`, `ceil_y = 1.088`, `win_cy = 0.74`) & Upper (`by = 1.16`, `ceil_y = 2.100`, `win_cy = 1.72`) Mini Cabins (`06` & `08-inside`!)
+    # Sculpted Alpine-Mountain-Peak Silhouette profile in local `(X, Y)` (extruded along Z via `add_extruded_polygon_x` rotated +90 deg around Y!)
+    # Note: with `rot = (0, +pi/2, 0)`, local `(z_poly, y_poly)` maps to `x = +z_poly, y = y_poly`!
+    alpine_peak_poly_rel = [
+        (-0.84, 0.00),
+        (-0.84, 0.24),
+        (-0.62, 0.44),
+        (-0.46, 0.30),
+        (-0.24, 0.56),
+        (-0.04, 0.36),
+        (0.18, 0.48),
+        (0.42, 0.26),
+        (0.64, 0.38),
+        (0.78, 0.22),
+        (0.78, 0.00),
+    ]
+
+    for p_idx, (by, ceil_y, win_cy) in enumerate(((0.06, 1.088, 0.74), (1.16, 2.100, 1.72))):
+        win_top = win_cy + 0.24
+        # Flush matte-white rounded-rectangle interior window bezel around the small vertical capsule window (`0.44m x 0.48m` at `lz = -0.14`)
+        add_rounded_frame(
+            f'pod_win_bezel_{p_idx}', inner_w=0.43, inner_h=0.47,
+            frame_w=0.030, depth=0.034, corner_r=0.055, corner_seg=3,
+            pos=(-0.916, win_cy, -0.14), rot=(0, math.pi * 0.5, 0),
+            material=wall_white, parent=root, bevel=0.003
+        )
+        # Slim roll-down blind cassette right above the small window (`06-nightjet-minicabin-blue-inside.jpg`)
+        add_box(f'pod_blind_cassette_{p_idx}', (0.038, 0.030, 0.48), (-0.905, win_top + 0.016, -0.14), material=collar_grey, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'pod_blind_pull_{p_idx}', (0.022, 0.012, 0.44), (-0.892, win_top - 0.002, -0.14), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+
+        # RED EMERGENCY HAMMER MOUNTED HORIZONTALLY DIRECTLY ABOVE THE SMALL WINDOW (`06-nightjet-minicabin-blue-inside.jpg`!)
+        hy_ham = win_top + 0.058
+        add_box(f'pod_ham_cradle_{p_idx}', (0.024, 0.044, 0.165), (-0.905, hy_ham, -0.15), material=slate, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'pod_ham_handle_{p_idx}', (0.022, 0.024, 0.145), (-0.890, hy_ham + 0.004, -0.14), material=swiss_red, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'pod_ham_head_{p_idx}', (0.024, 0.056, 0.028), (-0.890, hy_ham - 0.006, -0.075), material=swiss_red, parent=root, bevel=0.003, bevel_segments=1)
+        # Tiny dark emergency instruction pictogram strip right beside window (`06`)
+        add_box(f'pod_safety_sign_{p_idx}', (0.008, 0.14, 0.046), (-0.908, win_cy + 0.12, -0.43), material=slate, parent=root, bevel=0.001, bevel_segments=1)
+
+        # BLACK ILLUMINATED DIGITAL CLIMATE/LIGHT CONTROL TOUCH PANEL on Upper-Left (`+Z`) Wall (`06-nightjet-minicabin-blue-inside.jpg`!)
+        add_box(f'pod_touch_panel_{p_idx}', (0.175, 0.088, 0.018), (-0.76, ceil_y - 0.082, 0.296), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+        for ic_i, ix in enumerate((-0.80, -0.76, -0.72)):
+            add_box(f'pod_touch_led_{p_idx}_{ic_i}', (0.016, 0.016, 0.006), (ix, ceil_y - 0.082, 0.285), material=rfid_led if ic_i < 2 else swiss_red, parent=root, bevel=0.001, bevel_segments=1)
+
+        # Solid Stepped Left (`+Z`) Privacy Cabinet Cheek (`06-nightjet-minicabin-blue-inside.jpg`!)
+        add_box(f'pod_left_step_cabinet_{p_idx}', (0.64, ceil_y - by - 0.01, 0.115), (0.34, (by + ceil_y) * 0.5, 0.252), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+
+        # MICRO-PERFORATED ALPINE-MOUNTAIN-PEAK SILHOUETTE on White Right (`-Z`) Inner Wall (`06` & `07`!)
+        peak_pts = [(x_p, by + 0.14 + y_p) for (x_p, y_p) in alpine_peak_poly_rel]
+        add_extruded_polygon_x(
+            f'pod_alpine_peaks_{p_idx}', peak_pts, 0.008,
+            pos=(0.0, 0.0, -1.024), rot=(0, math.pi * 0.5, 0),
+            material=perf_wall, parent=root, bevel=0.001, bevel_segments=1
+        )
+        # Subtle recessed brushed-aluminum horizontal trim strip along right bolster edge (`06`!)
+        add_box(f'pod_right_trim_rail_{p_idx}', (1.56, 0.022, 0.018), (-0.06, by + 0.29, -1.016), material=alu, parent=root, bevel=0.002, bevel_segments=1)
+
+        # CONTINUOUS INDIRECT CEILING LED COVE STRIP running lengthwise along upper-right (`-Z`) ceiling edge (`06`!)
+        add_box(f'pod_cove_led_housing_{p_idx}', (1.68, 0.024, 0.048), (-0.06, ceil_y - 0.012, -0.995), material=alu, parent=root, bevel=0.002, bevel_segments=1)
+        add_box(f'pod_cove_led_strip_{p_idx}', (1.64, 0.018, 0.032), (-0.06, ceil_y - 0.022, -0.975), material=alcove_led, parent=root, bevel=0.002, bevel_segments=1)
+        # Warm portal cove lip on `+X` corridor edge (`07`!)
+        add_box(f'pod_cove_led_front_{p_idx}', (0.026, 0.016, 1.12), (0.78, ceil_y - 0.014, -0.36), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+        # 3 small recessed circular ceiling vent/downlight discs + warm pin spotlight (`06`)
+        for v_i, (vx, vz) in enumerate(((-0.74, 0.08), (-0.64, -0.24), (-0.54, -0.58))):
+            add_cylinder(f'pod_ceil_disc_{p_idx}_{v_i}', 0.036, 0.008, (vx, ceil_y - 0.006, vz), segments=10, material=collar_grey, parent=root)
+        add_cylinder(f'pod_ceil_spot_{p_idx}', 0.018, 0.008, (-0.78, ceil_y - 0.006, -0.06), segments=10, material=cove, parent=root)
+
+        # SWISS POWER SOCKETS (outer `-X` wall right of window) & DARK CHARCOAL FABRIC STORAGE POUCH (right `-Z` wall) (`06`!)
+        add_box(f'pod_socket_plate_{p_idx}', (0.018, 0.145, 0.074), (-0.908, by + 0.50, -0.66), material=swiss_white, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'pod_socket_face_{p_idx}', (0.010, 0.105, 0.048), (-0.898, by + 0.50, -0.66), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+        add_box(f'pod_fabric_pouch_{p_idx}', (0.26, 0.19, 0.022), (-0.79, by + 0.62, -1.012), material=bolster, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'pod_pouch_rim_{p_idx}', (0.27, 0.014, 0.024), (-0.79, by + 0.715, -1.012), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+
+        # Recessed Light-Stone Left Floor Strip with 2 Dark Circular Service Caps (`06-nightjet-minicabin-blue-inside.jpg`!)
+        add_box(f'pod_left_floor_{p_idx}', (1.72, 0.020, 0.34), (-0.04, by + 0.010, 0.12), material=table_white, parent=root, bevel=0.003, bevel_segments=1)
+        for cap_x in (-0.64, -0.28):
+            add_cylinder(f'pod_floor_cap_{p_idx}_{cap_x:+.2f}', 0.032, 0.006, (cap_x, by + 0.022, 0.08), segments=10, material=slate, parent=root)
+
+        # Recessed fluted light-grey sliding privacy shade parked cleanly near portal corner (`08`)
         for fl in range(4):
-            add_box(f'pod_shade_flute_{p_idx}_{fl}', (0.028, 0.80, 0.018), (0.76 - fl * 0.036, by + 0.44, 0.285), material=collar_grey, parent=root, bevel=0.002, bevel_segments=1)
+            add_box(f'pod_shade_flute_{p_idx}_{fl}', (0.026, ceil_y - by - 0.10, 0.016), (0.78 - fl * 0.034, (by + ceil_y) * 0.5, 0.292), material=collar_grey, parent=root, bevel=0.002, bevel_segments=1)
 
-        # Warm recessed indirect ceiling LED cove strip running cleanly along the front top inner lip (`07`!)
-        add_box(f'pod_cove_led_front_{p_idx}', (0.028, 0.016, 1.04), (0.78, ceil_y - 0.012, -0.31), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+        # Charcoal Wool Mattress (`lz = -1.00 .. -0.06`, top `by + 0.11`) + Wraparound Corner Backrest Bolster (`06`!)
+        add_box(f'pod_mattress_{p_idx}', (1.68, 0.105, 0.92), (-0.04, by + 0.056, -0.54), material=charcoal, parent=root, bevel=0.024, bevel_segments=2)
+        # Low charcoal window-sill bench bolster resting FLUSH on floor directly beneath the small window (`06-nightjet-minicabin-blue-inside.jpg`!)
+        add_box(f'pod_win_sill_bolster_{p_idx}', (0.14, 0.24, 0.48), (-0.84, by + 0.125, -0.14), material=bolster, parent=root, bevel=0.016, bevel_segments=1)
+        # Tall charcoal corner bolster on right of window wrapping onto right wall (`06`!)
+        add_box(f'pod_corner_bolster_x_{p_idx}', (0.11, 0.34, 0.56), (-0.85, by + 0.24, -0.72), material=bolster, parent=root, bevel=0.016, bevel_segments=1)
+        add_box(f'pod_side_bolster_{p_idx}', (1.62, 0.20, 0.048), (-0.04, by + 0.18, -0.996), material=bolster, parent=root, bevel=0.012, bevel_segments=1)
 
-        # Charcoal Wool Mattress (`top = by + 0.13`) + Dark Charcoal Backrest Bolsters
-        add_box(f'pod_mattress_{p_idx}', (1.76, 0.125, 1.14), (-0.02, by + 0.068, -0.31), material=charcoal, parent=root, bevel=0.028, bevel_segments=2)
-        add_box(f'pod_head_bolster_{p_idx}', (0.065, 0.28, 1.08), (-0.87, by + 0.26, -0.31), material=bolster, parent=root, bevel=0.014, bevel_segments=1)
-        add_box(f'pod_side_bolster_{p_idx}', (1.58, 0.22, 0.048), (-0.04, by + 0.23, 0.265), material=bolster, parent=root, bevel=0.012, bevel_segments=1)
-
-        # Iconic Nightjet Signal-Red Folded Blanket + Folded Crisp White Sheet + Plump White Pillow (`07`!)
+        # Iconic Nightjet Signal-Red Folded Blanket + Crisp White Sheet + Plump White Pillow (`07`!)
         add_sculpted_cushion(
-            f'pod_red_blanket_{p_idx}', (1.06, 0.044, 0.86),
-            pos=(0.24, by + 0.145, -0.24), crown=0.011, material=blanket_red, parent=root, subsurf=0
+            f'pod_red_blanket_{p_idx}', (0.94, 0.042, 0.74),
+            pos=(0.24, by + 0.128, -0.52), crown=0.010, material=blanket_red, parent=root, subsurf=0
         )
         add_sculpted_cushion(
-            f'pod_white_sheet_{p_idx}', (0.46, 0.034, 0.48),
-            pos=(0.38, by + 0.178, -0.18), crown=0.008, material=duvet_white, parent=root, subsurf=0
+            f'pod_white_sheet_{p_idx}', (0.44, 0.032, 0.44),
+            pos=(0.38, by + 0.158, -0.48), crown=0.007, material=duvet_white, parent=root, subsurf=0
         )
-        # Plump white Nightjet pillow propped neatly against the rear-right bolster (clearly visible in Corridor `07` & clear of Pod camera!)
         add_sculpted_cushion(
-            f'pod_pillow_{p_idx}', (0.30, 0.30, 0.38),
-            pos=(-0.38, by + 0.26, 0.04), rot=(-0.20, 0.22, 0.18),
-            crown=0.024, material=duvet_white, parent=root, subsurf=0
+            f'pod_pillow_{p_idx}', (0.28, 0.26, 0.34),
+            pos=(0.48, by + 0.23, -0.78), rot=(0.18, -0.22, -0.18),
+            crown=0.022, material=duvet_white, parent=root, subsurf=0
         )
 
         # Rounded-Corner Folding Breakfast Tray (`08-sleeper-nightjet-minicabin-inside.jpg`!)
-        tx, ty, tz = 0.22, by + 0.34, -0.64
-        add_box(f'pod_tray_top_{p_idx}', (0.44, 0.018, 0.36), (tx, ty, tz), material=table_white, parent=root, bevel=0.009, bevel_segments=2)
-        add_box(f'pod_tray_rim_{p_idx}', (0.456, 0.014, 0.376), (tx, ty - 0.004, tz), material=collar_grey, parent=root, bevel=0.005, bevel_segments=1)
-        # Folding wall slide rail behind tray
-        add_box(f'pod_tray_rail_{p_idx}', (0.46, 0.034, 0.024), (tx, ty - 0.012, -0.90), material=slate, parent=root, bevel=0.004, bevel_segments=1)
-        # Recessed circular dark cupholder on front corner of tray
-        add_cylinder(f'pod_cup_ring_{p_idx}', 0.036, 0.005, (tx + 0.14, ty + 0.009, tz + 0.10), segments=14, material=collar_grey, parent=root)
-        add_cylinder(f'pod_cup_well_{p_idx}', 0.030, 0.006, (tx + 0.14, ty + 0.010, tz + 0.10), segments=14, material=slate, parent=root)
+        # Mounted cleanly along right (`-Z`) wall rail at `lx = -0.16, tz = -0.74` so it frames cozily in lower-right foreground
+        # of `Mini Cabin Pod` view WITHOUT ever overlapping the window (`lz = -0.14`) or fabric pouch (`lx = -0.79`)!
+        tx, ty, tz = -0.16, by + 0.28, -0.74
+        add_box(f'pod_tray_top_{p_idx}', (0.42, 0.016, 0.34), (tx, ty, tz), material=table_white, parent=root, bevel=0.009, bevel_segments=2)
+        add_box(f'pod_tray_rim_{p_idx}', (0.436, 0.012, 0.356), (tx, ty - 0.004, tz), material=collar_grey, parent=root, bevel=0.005, bevel_segments=1)
+        add_box(f'pod_tray_rail_{p_idx}', (0.44, 0.030, 0.022), (tx, ty - 0.010, -1.00), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+        # Recessed circular dark cupholder on outer corner of tray (`08-inside`)
+        add_cylinder(f'pod_cup_ring_{p_idx}', 0.034, 0.005, (tx - 0.13, ty + 0.008, tz + 0.10), segments=12, material=collar_grey, parent=root)
+        add_cylinder(f'pod_cup_well_{p_idx}', 0.028, 0.006, (tx - 0.13, ty + 0.009, tz + 0.10), segments=12, material=slate, parent=root)
         # Crisp white rectangular serving tray (`08-sleeper-nightjet-minicabin-inside.jpg`)
-        add_box(f'pod_serving_tray_{p_idx}', (0.28, 0.008, 0.20), (tx - 0.04, ty + 0.013, tz - 0.02), material=swiss_white, parent=root, bevel=0.002, bevel_segments=1)
+        add_box(f'pod_serving_tray_{p_idx}', (0.26, 0.007, 0.19), (tx + 0.03, ty + 0.012, tz - 0.02), material=swiss_white, parent=root, bevel=0.002, bevel_segments=1)
         # White lidded travel coffee cup (`08`)
         cup_prof = [
-            (0.001, 0.0), (0.026, 0.0), (0.035, 0.098), (0.039, 0.104),
-            (0.038, 0.114), (0.032, 0.118), (0.001, 0.118),
+            (0.001, 0.0), (0.025, 0.0), (0.034, 0.095), (0.038, 0.101),
+            (0.037, 0.111), (0.031, 0.115), (0.001, 0.115),
         ]
-        add_lathe(f'pod_coffee_cup_{p_idx}', cup_prof, segments=14, pos=(tx - 0.08, ty + 0.017, tz - 0.02), material=swiss_white, parent=root, smooth=True)
+        add_lathe(f'pod_coffee_cup_{p_idx}', cup_prof, segments=12, pos=(tx + 0.06, ty + 0.015, tz - 0.03), material=swiss_white, parent=root, smooth=True)
         # Crusty golden breakfast roll (`Semmel`, `08-sleeper-nightjet-minicabin-inside.jpg`)
         add_sculpted_cushion(
-            f'pod_breakfast_roll_{p_idx}', (0.105, 0.052, 0.088),
-            pos=(tx + 0.04, ty + 0.044, tz - 0.02), crown=0.016, material=pastry, parent=root, subsurf=0
+            f'pod_breakfast_roll_{p_idx}', (0.098, 0.048, 0.084),
+            pos=(tx - 0.04, ty + 0.040, tz - 0.02), crown=0.015, material=pastry, parent=root, subsurf=0
         )
 
-    # 3. Between-Capsule Locker & Pull-Out Stair Column (`lz = +0.34 .. +0.98`, width `0.64m`, matching `07`!)
-    #    Completely OPEN on `+X` corridor face so all 3 pull-out climbing steps & shoe/luggage lockers (`13`/`14`) are crystal clear!
-    col_cz = 0.66
-    # Main recessed matte-white locker tower housing
-    add_box('locker_tower_back', (1.42, 2.08, 0.60), (-0.22, 1.04, col_cz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-    # Recessed side frame trim only (never jutting past the steps!)
-    add_box('locker_cheek_posz', (0.14, 2.08, 0.036), (0.48, 1.04, 0.96), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    # 3. Between-Capsule Locker & Pull-Out Stair Column (`lz = +0.36 .. +1.08`, width `0.72m`, center `lz = +0.72`, matching `07`!)
+    col_cz = 0.72
+    add_box('locker_tower_back', (1.44, 2.12, 0.68), (-0.22, 1.06, col_cz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('locker_cheek_posz', (0.14, 2.12, 0.036), (0.48, 1.06, 1.06), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
 
-    # Upper Twin Shoe Locker Doors (`y = 1.48 .. 1.82`) with dark charcoal `13` / `14` oval badges
-    for l_idx, lz in enumerate((0.50, 0.80)):
-        add_box(f'shoe_locker_{l_idx}', (0.044, 0.30, 0.27), (0.52, 1.64, lz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-        add_box(f'shoe_badge_{l_idx}', (0.012, 0.036, 0.078), (0.545, 1.54, lz), material=slate, parent=root, bevel=0.003, bevel_segments=1)
-        add_box(f'shoe_badge_num_{l_idx}', (0.006, 0.016, 0.034), (0.552, 1.54, lz), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+    for l_idx, lz in enumerate((0.55, 0.88)):
+        add_box(f'shoe_locker_{l_idx}', (0.044, 0.30, 0.29), (0.52, 1.66, lz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'shoe_badge_{l_idx}', (0.012, 0.036, 0.078), (0.545, 1.56, lz), material=slate, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'shoe_badge_num_{l_idx}', (0.006, 0.016, 0.034), (0.552, 1.56, lz), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
 
-    # Lower Twin Luggage Locker Doors (`y = 0.84 .. 1.40`)
-    add_box('luggage_locker_top', (0.044, 0.26, 0.56), (0.52, 1.26, col_cz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('luggage_locker_bot', (0.044, 0.28, 0.56), (0.52, 0.96, col_cz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('luggage_badge_13', (0.012, 0.036, 0.078), (0.545, 0.88, 0.50), material=slate, parent=root, bevel=0.003, bevel_segments=1)
-    add_box('luggage_badge_13_n', (0.006, 0.016, 0.034), (0.552, 0.88, 0.50), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('luggage_locker_top', (0.044, 0.26, 0.62), (0.52, 1.28, col_cz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('luggage_locker_bot', (0.044, 0.28, 0.62), (0.52, 0.98, col_cz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('luggage_badge_13', (0.012, 0.036, 0.078), (0.545, 0.90, 0.55), material=slate, parent=root, bevel=0.003, bevel_segments=1)
+    add_box('luggage_badge_13_n', (0.006, 0.016, 0.034), (0.552, 0.90, 0.55), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
 
-    # Sculpted Curved Matte-Grey Grab Rails above the shoe & luggage lockers (`07-sleeper-nightjet-minicabins.jpg`)
-    for gy in (1.82, 1.44):
+    for gy in (1.84, 1.46):
         grab_pts = [
-            (0.52, gy, 0.39),
-            (0.60, gy, 0.42),
-            (0.60, gy, 0.90),
-            (0.52, gy, 0.93),
+            (0.52, gy, 0.41),
+            (0.60, gy, 0.44),
+            (0.60, gy, 1.00),
+            (0.52, gy, 1.03),
         ]
         add_tube(f'locker_grab_bar_{gy:.2f}', grab_pts, radius=0.016, radial_segments=8, material=collar_grey, parent=root)
 
-    # 3 Staggered Pull-Out Climbing Steps (`y = 0.22, 0.48, 0.74`) with Dark Non-Slip Rubber Treads & Crisp White Edges (`07`!)
     step_specs = [
         (0.22, 0.84, 0.26),
         (0.48, 0.76, 0.24),
@@ -719,17 +820,14 @@ def build_sleeper_minicabin(out_dir):
     ]
     for st_i, (sy, sx_front, s_depth) in enumerate(step_specs):
         sx_c = sx_front - s_depth * 0.5
-        # Crisp matte-white/grey sculpted step riser & surround
-        add_box(f'step_shell_{st_i}', (s_depth, 0.044, 0.54), (sx_c, sy - 0.018, col_cz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
-        # Non-slip black rubber step tread pad on top
-        add_box(f'step_tread_{st_i}', (s_depth - 0.036, 0.012, 0.48), (sx_c, sy + 0.006, col_cz), material=rubber, parent=root, bevel=0.003, bevel_segments=1)
+        add_box(f'step_shell_{st_i}', (s_depth, 0.044, 0.60), (sx_c, sy - 0.018, col_cz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
+        add_box(f'step_tread_{st_i}', (s_depth - 0.036, 0.012, 0.54), (sx_c, sy + 0.006, col_cz), material=rubber, parent=root, bevel=0.003, bevel_segments=1)
 
-    # Angled Matte-Black Vertical Corridor Climbing Handrail beside the steps (`07-sleeper-nightjet-minicabins.jpg`)
     stair_hdl_pts = [
-        (0.84, 1.24, 0.92),
-        (0.92, 1.26, 0.92),
-        (0.92, 1.62, 0.92),
-        (0.84, 1.64, 0.92),
+        (0.84, 1.24, 1.02),
+        (0.92, 1.26, 1.02),
+        (0.92, 1.64, 1.02),
+        (0.84, 1.66, 1.02),
     ]
     add_tube('stair_black_handrail', stair_hdl_pts, radius=0.012, radial_segments=8, material=slate, parent=root)
 

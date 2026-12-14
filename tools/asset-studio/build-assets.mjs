@@ -28,6 +28,7 @@ const BLENDER_DIR = resolve(__dirname, 'blender')
 const WAVE1_TRAIN_FILES = [
   'train/locomotive.glb',
   'train/coach-lounge.glb',
+  'train/coach-sleeper.glb',
   'train/coach-cafe.glb'
 ]
 

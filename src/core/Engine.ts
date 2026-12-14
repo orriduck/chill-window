@@ -283,6 +283,7 @@ export interface ChillWindowEngineHandle {
   jumpToBiome: (biomeId: BiomeId, viaduct?: boolean) => void
   jumpToS: (targetS: number) => void
   focusLocomotiveCloseup: () => void
+  focusCarriageExteriorCloseup: (carriage: CarriageId, side?: 1 | -1) => void
   captureFrame: () => string | null
 }
 
@@ -2144,6 +2145,49 @@ export class Engine {
           .addScaledVector(lp.forward, 8.2)
           .add(new THREE.Vector3(0, 1.55, 0))
         this.cameraRig.setDirectLookAt(eye, target, 40)
+        this.renderFrame()
+      },
+      focusCarriageExteriorCloseup: (carriage: CarriageId, side: 1 | -1 = -1) => {
+        useTrainStore.getState().setActiveCarriage(carriage)
+        useTrainStore.getState().setCameraMode('exterior')
+        const s = useTrainStore.getState()
+        const snap = this.stationMotion.getSnapshot()
+        const smp = this.spline.sampleLocal(snap.s)
+        const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+        const carPose = this.consist.getActiveCarriageWorldPose(carriage, 0)
+        const carLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(carPose.carQuat).normalize()
+        const carFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(carPose.carQuat).normalize()
+        const target = carPose.carPos.clone().add(new THREE.Vector3(0, 2.22, 0)).addScaledVector(carFwd, 1.4)
+        const eye = target
+          .clone()
+          .addScaledVector(carLeft, side * 12.6)
+          .addScaledVector(carFwd, 5.2)
+          .add(new THREE.Vector3(0, 0.55, 0))
+        this.cameraRig.setDirectLookAt(eye, target, 38)
+        this.consist.update(this.spline, snap.s, {
+          dt: 0,
+          elapsed: this.elapsed,
+          speedMs: snap.speedMs,
+          accelerationMs2: snap.accelerationMs2,
+          daylightFactor: this.atmosphere.daylightFactor,
+          exteriorLuminance: extLum,
+          wetness: this.lastClimate.wetness,
+          tunnelFactor: smp.tunnelFactor,
+          weather: this.lastClimate.dominantWeather,
+          skyHorizon: this.atmosphere.skyHorizonColor,
+          cameraMode: 'exterior',
+          cameraWorldPos: this.cameraRig.camera.position,
+          camera: this.cameraRig.camera,
+          activeCarriage: carriage,
+          cabinLampsOn: s.cabinLampsOn,
+          stoveLit: s.stoveLit,
+          curtainsClosed: s.curtainsClosed,
+          enabledProps: this.getEnabledPropsSet(s.enabledProps),
+          radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+          stationPhase: snap.phase,
+          stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+          doorsCommandOpen: snap.doorsOpen
+        })
         this.renderFrame()
       },
       captureFrame: () => {

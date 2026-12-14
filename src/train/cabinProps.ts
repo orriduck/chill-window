@@ -60,18 +60,18 @@ const LOUNGE_PROP_PLACEMENTS: readonly PropPlacement[] = [
 ]
 
 const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside Car 04 Hero Private Compartment (`z = 0.0`):
-  // Travel Journal on the cantilevered window-side breakfast table (`x = -1.00, y = 0.682, z = 0.0`)
-  { id: 'sketchbook', pos: [-0.90, 0.682, -0.02], rotY: -0.28, scale: 0.72 },
-  // Opal Lantern on the illuminated overhead center shelf (`x = -1.20, y = 1.694, z = 0.0`, visible from Upper & Lower Berth!)
-  { id: 'lantern', pos: [-1.14, 1.694, 0.0], rotY: 0.18, scale: 0.56 },
-  // Merino Throw neatly draped at foot of the +Z lower berth (`x = +0.18, y = 0.525, z = +1.08`)
-  { id: 'blanket', pos: [0.18, 0.525, 1.08], rotY: -0.14, scale: 0.84 },
-  // Hi-Fi Speaker tucked inside Upper Mini Cabin #14 (`z = +6.54`, pod center `z = +6.22`)
-  { id: 'gramophone', pos: [-0.98, 1.215, 6.46], rotY: 0.42, scale: 0.70 },
-  // Rear Private Compartment (`z = -3.2`) breakfast table & lower berth (visible in Cabin cutaway):
-  { id: 'fern', pos: [-0.98, 0.682, -3.20], rotY: 0.45, scale: 0.68 },
-  { id: 'spyglass', pos: [-0.28, 0.520, -2.14], rotY: 0.82, scale: 0.86 }
+  // Directly inside Car 04 Hero Private Compartment (`z = 0.0`, 2.20m pitch):
+  // Travel Journal centered on the pedestal table (`x = -0.82, y = 0.682, z = 0.0`)
+  { id: 'sketchbook', pos: [-0.82, 0.682, 0.0], rotY: -0.24, scale: 0.68 },
+  // Opal Lantern resting on the curved overhead arch-bridge shelf (`x = -1.12, y = 1.688, z = 0.0`)
+  { id: 'lantern', pos: [-1.12, 1.688, 0.0], rotY: 0.18, scale: 0.48 },
+  // Merino Throw neatly draped at corridor foot of the `+Z` lower berth (`x = +0.08, y = 0.485, z = +0.72`)
+  { id: 'blanket', pos: [0.08, 0.485, 0.72], rotY: -0.14, scale: 0.78 },
+  // Hi-Fi Speaker tucked neatly inside Zone B Upper Mini Cabin (`z = +4.40` bay -> `z = +3.88`)
+  { id: 'gramophone', pos: [-0.94, 1.275, 3.88], rotY: 0.42, scale: 0.66 },
+  // Adjacent Private Compartment (`z = -2.20`) pedestal table & lower berth (visible in Cabin cutaway):
+  { id: 'fern', pos: [-0.86, 0.682, -2.20], rotY: 0.45, scale: 0.66 },
+  { id: 'spyglass', pos: [-0.36, 0.485, -2.90], rotY: 0.82, scale: 0.82 }
 ]
 
 const BISTRO_PROP_PLACEMENTS: readonly PropPlacement[] = [
