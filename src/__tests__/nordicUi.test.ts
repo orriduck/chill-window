@@ -153,12 +153,13 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(readyHtml).toContain('hud-edge-scrim-top')
   })
 
-  it('displays accurate 1656.0 km circuit in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
+  it('displays accurate 23-station real-rail & 1,656 km scaled circuit in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
     const atlasHtml = renderToStaticMarkup(
       React.createElement(RouteAtlasModal, { onClose: () => {} })
     )
-    expect(atlasHtml).toContain('23 Stations · 1656.0 km · ~25 min/leg')
+    expect(atlasHtml).toContain('23 Stations · 37,343 km Real Rail · 1,656 km Scaled Loop · 6 Subsea Tunnels')
     expect(atlasHtml).not.toContain('420.0 km')
+    expect(atlasHtml).toContain('viewBox="0 0 1200 580"')
     expect(atlasHtml).toContain('atlas-list')
 
     const hudCss = readFileSync(resolve(ROOT, 'src/styles/hud.css'), 'utf8')
