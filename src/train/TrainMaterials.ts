@@ -299,6 +299,7 @@ export class TrainMaterialPalette {
   public readonly bistroChairCognac: THREE.MeshStandardNodeMaterial
   public readonly amberWindowLamp: THREE.MeshStandardNodeMaterial
   public readonly frostedGlass: THREE.MeshStandardNodeMaterial
+  public readonly clearPartitionGlass: THREE.MeshStandardNodeMaterial
   public readonly nightjetCollarGrey: THREE.MeshStandardNodeMaterial
   public readonly nightjetWaterBlue: THREE.MeshStandardNodeMaterial
   public readonly nightjetAlcoveLed: THREE.MeshStandardNodeMaterial
@@ -675,7 +676,20 @@ export class TrainMaterialPalette {
       depthWrite: false,
       side: THREE.DoubleSide
     })
+    this.frostedGlass.name = 'frosted_glass'
     this.frostedGlass.userData.alwaysTransparent = true
+
+    this.clearPartitionGlass = new THREE.MeshStandardNodeMaterial({
+      color: '#dcebf5',
+      roughness: 0.08,
+      metalness: 0.14,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+    this.clearPartitionGlass.name = 'glass_clear'
+    this.clearPartitionGlass.userData.alwaysTransparent = true
 
     // Authentic Nightjet New Generation Sleeper & Mini Cabin materials (`07`–`10`)
     this.nightjetCollarGrey = new THREE.MeshStandardNodeMaterial({
@@ -1106,11 +1120,7 @@ export class TrainMaterialPalette {
         obj.material = this.bookCover
         obj.castShadow = false
       } else if (key === 'glass_clear') {
-        const gm = src as THREE.MeshStandardNodeMaterial
-        gm.transparent = true
-        gm.depthWrite = false
-        gm.opacity = 0.24
-        gm.userData.alwaysTransparent = true
+        obj.material = this.clearPartitionGlass
         obj.castShadow = false
       } else {
         obj.castShadow = false

@@ -130,13 +130,15 @@ function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
     if (!(obj instanceof THREE.Mesh)) return
     const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    const isExtDestLed = /^ext_dest_led/i.test(obj.name || '')
     if (
       k === 'theme_wainscot' ||
       k === 'theme_ceiling' ||
       k === 'theme_floor' ||
       k === 'theme_acoustic_panel' ||
       k === 'frosted_glass' ||
-      k === 'cove_led_warm' ||
+      k === 'glass_clear' ||
+      (k === 'cove_led_warm' && !isExtDestLed) ||
       k === 'floor_led_dot'
     ) {
       out.push(obj)
@@ -469,6 +471,7 @@ function mountCoachShellFromGlb(
     palette.linenCream,
     palette.creamCeiling,
     palette.frostedGlass,
+    palette.clearPartitionGlass,
     palette.floorLedDot,
     palette.swissRed,
     palette.swissWhite,
@@ -497,6 +500,7 @@ function mountCoachShellFromGlb(
       k === 'ext_swiss_red' ||
       k === 'ext_swiss_white' ||
       k === 'frosted_glass' ||
+      k === 'glass_clear' ||
       k === 'door_ready_led'
     )
   }
@@ -1041,19 +1045,21 @@ export function extractInstancedCoachExteriorParts(
   if (assets && assets.hasModel('coach-lounge')) {
     const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
 
-    // Strip internal wainscot/floor/ceiling/cove LED meshes BEFORE bindGlbMaterials overwrites material names!
+    // Strip internal wainscot/floor/ceiling/cove LED/partition glass meshes BEFORE bindGlbMaterials overwrites material names!
     const removeInteriorNodes: THREE.Object3D[] = []
     shell.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
       const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
       const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+      const isExtDestLed = /^ext_dest_led/i.test(obj.name || '')
       if (
         k === 'theme_wainscot' ||
         k === 'theme_ceiling' ||
         k === 'theme_floor' ||
         k === 'theme_acoustic_panel' ||
         k === 'frosted_glass' ||
-        k === 'cove_led_warm' ||
+        k === 'glass_clear' ||
+        (k === 'cove_led_warm' && !isExtDestLed) ||
         k === 'floor_led_dot'
       ) {
         removeInteriorNodes.push(obj)
@@ -1231,7 +1237,7 @@ export function buildFarInstancedCoachParts(
   const winRibbonGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.12, 0.98, CARRIAGE_LENGTH_M - 0.65)
   winRibbonGeom.translate(0, CARRIAGE_FLOOR_Y + 1.56, 0)
 
-  // Undercarriage bogie frames + gangway bellows merged into 1 draw call
+  // Undercarriage bogie frames + full-profile corrugated Jacobs gangway bellows + rooftop HVAC pods merged into 1 draw call
   const bogieGroup = new THREE.Group()
   for (const bz of [-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z]) {
     const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.72, 3.15), palette.darkSteel)
@@ -1239,16 +1245,18 @@ export function buildFarInstancedCoachParts(
     bogieGroup.add(bogie)
   }
   const underbelly = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, 0.48, CARRIAGE_LENGTH_M - 8.2),
+    new THREE.BoxGeometry(2.26, 0.52, CARRIAGE_LENGTH_M - 8.0),
     palette.darkSteel
   )
   underbelly.position.set(0, 0.68, 0)
-  for (const gz of [-CARRIAGE_LENGTH_M * 0.5 - 0.22, CARRIAGE_LENGTH_M * 0.5 + 0.22]) {
-    const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.18, 2.32, 0.48), palette.darkSteel)
-    gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.24, gz)
+  for (const gz of [-CARRIAGE_LENGTH_M * 0.5 - 0.24, CARRIAGE_LENGTH_M * 0.5 + 0.24]) {
+    const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.68, 2.42, 0.56), palette.darkSteel)
+    gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.22, gz)
     bogieGroup.add(gangway)
   }
-  bogieGroup.add(underbelly)
+  const roofHvacWell = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.16, 13.8), palette.darkSteel)
+  roofHvacWell.position.set(0, 3.60, 0)
+  bogieGroup.add(underbelly, roofHvacWell)
   mergeStaticMeshesByMaterial(bogieGroup)
 
   // Authentic SBB Giruno Signal Red accents merged into 1 single instanced draw call:
@@ -1744,9 +1752,9 @@ export function buildRestaurantFarExteriorGroup(palette: TrainMaterialPalette): 
     palette.bodySlateDark
   )
   underbelly.position.set(0, 0.68, 0)
-  for (const gz of [-CARRIAGE_LENGTH_M * 0.5 - 0.22, CARRIAGE_LENGTH_M * 0.5 + 0.22]) {
-    const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.18, 2.32, 0.48), palette.bodySlateDark)
-    gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.24, gz)
+  for (const gz of [-CARRIAGE_LENGTH_M * 0.5 - 0.24, CARRIAGE_LENGTH_M * 0.5 + 0.24]) {
+    const gangway = new THREE.Mesh(new THREE.BoxGeometry(2.68, 2.42, 0.56), palette.bodySlateDark)
+    gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.22, gz)
     darkGroup.add(gangway)
   }
   darkGroup.add(underbelly)
@@ -2036,20 +2044,24 @@ export function buildDiningBistroCar(
     railBot.position.set(sx * 0.23, 0.045, bhZ - 0.01)
     const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.034), palette.espressoChrome)
     railTop.position.set(sx * 0.23, 1.87, bhZ - 0.01)
-    const pullHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), palette.espressoChrome)
-    pullHandle.position.set(sx * 0.50, 1.06, bhZ - 0.06)
-    staticFurniture.add(stileOuter, stileInner, railBot, railTop, pullHandle)
+    const pullHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.52, 8), palette.espressoChrome)
+    pullHandle.position.set(sx * 0.14, 1.06, bhZ - 0.048)
+    const pullStandoffA = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.042), palette.espressoChrome)
+    pullStandoffA.position.set(sx * 0.14, 0.84, bhZ - 0.026)
+    const pullStandoffB = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.042), palette.espressoChrome)
+    pullStandoffB.position.set(sx * 0.14, 1.28, bhZ - 0.026)
+    staticFurniture.add(stileOuter, stileInner, railBot, railTop, pullHandle, pullStandoffA, pullStandoffB)
   }
   const doorGlassGroup = new THREE.Group()
   doorGlassGroup.name = 'RestaurantBulkheadGlass'
-  const doorGlassClear = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.80, 0.014), palette.frostedGlass)
+  const doorGlassClear = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.80, 0.014), palette.clearPartitionGlass)
   doorGlassClear.position.set(0, 0.95, bhZ - 0.01)
-  const doorFrostMid = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.018), palette.frostedGlass)
-  doorFrostMid.position.set(0, 1.02, bhZ - 0.015)
+  const doorFrostMid = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.018), palette.frostedGlass)
+  doorFrostMid.position.set(0, 1.08, bhZ - 0.015)
   // Rear bulkhead architectural glass corridor door at `z = -8.78` so Espresso Bar view has a crisp finished vestibule door (zero black void!)
   const rearDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.88, 0.032), palette.walnut)
   rearDoorFrame.position.set(0, 0.95, -8.80)
-  const rearDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.72, 0.022), palette.frostedGlass)
+  const rearDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.72, 0.022), palette.clearPartitionGlass)
   rearDoorGlass.position.set(0, 0.96, -8.78)
   const rearDoorMullion = new THREE.Mesh(new THREE.BoxGeometry(0.026, 1.82, 0.036), palette.espressoChrome)
   rearDoorMullion.position.set(0, 0.96, -8.77)

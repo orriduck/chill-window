@@ -93,11 +93,15 @@ def build_armchair(out_dir):
     add_box('seat_cushion_front_roll', (0.46, 0.095, 0.11), (0, 0.372, 0.258), rot=(0.14, 0, 0), material=uph, parent=root, bevel=0.032, bevel_segments=2)
     add_box('back_cushion_main', (0.44, 0.62, 0.088), (0, 0.69, -0.152), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.024, bevel_segments=2)
     for sx in (-1, 1):
-        add_box(f'back_bolster_{sx:+.0f}', (0.062, 0.56, 0.072), (sx * 0.194, 0.68, -0.130), rot=(back_tilt, sx * -0.16, 0), material=uph, parent=root, bevel=0.016, bevel_segments=1)
+        add_box(f'back_bolster_{sx:+.0f}', (0.062, 0.56, 0.072), (sx * 0.194, 0.68, -0.130), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.016, bevel_segments=1)
 
     # 4. TRUE TRAPEZOIDAL SBB SIGNAL RED HEADREST ANTIMACASSAR COVER (`02-giruno-1st-seat-sockets-2.jpg`!)
-    # Wide upper band tapering cleanly to chamfered lower corners, extruded along X then rotated Ry(+pi/2) to face +Z!
-    trap_poly = [
+    # Built directly in XY facing +Z and pitched cleanly around world +X (`head_pitch = back_tilt * 0.55`)
+    # so the top & bottom edges stay 100% level (ZERO gimbal-lock roll!) and flush with the backrest!
+    head_pitch = back_tilt * 0.55
+    cp, sp = math.cos(head_pitch), math.sin(head_pitch)
+    hy0, hz0 = 1.072, -0.172
+    trap_xy = [
         (-0.190, 0.092),
         (0.190, 0.092),
         (0.190, -0.005),
@@ -105,10 +109,23 @@ def build_armchair(out_dir):
         (-0.132, -0.090),
         (-0.190, -0.005),
     ]
-    add_extruded_polygon_x(
-        'headrest_antimacassar_trap', trap_poly, 0.032,
-        pos=(0, 1.072, -0.172), rot=(back_tilt * 0.55, math.pi * 0.5, 0),
-        material=headrest_red, parent=root, bevel=0.008, bevel_segments=1
+    def _headrest_ring(lz, inset=0.0):
+        ring = []
+        for lx, ly in trap_xy:
+            sx_l = lx - math.copysign(inset, lx) if abs(lx) > inset else 0.0
+            sy_l = ly - math.copysign(inset, ly) if abs(ly) > inset else 0.0
+            ring.append((sx_l, hy0 + sy_l * cp - lz * sp, hz0 + sy_l * sp + lz * cp))
+        return ring
+
+    headrest_secs = [
+        _headrest_ring(-0.016, 0.004),
+        _headrest_ring(-0.011, 0.000),
+        _headrest_ring(0.011, 0.000),
+        _headrest_ring(0.016, 0.006),
+    ]
+    add_loft(
+        'headrest_antimacassar_trap', headrest_secs, closed_ring=True, cap_start=True, cap_end=True,
+        material=headrest_red, parent=root, smooth=False
     )
     add_box('headrest_antimacassar_top', (0.38, 0.024, 0.104), (0, 1.168, -0.220), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.006, bevel_segments=1)
     # Crisp white SBB 1st Class "1" numeral (viewer's top-left -> -X!) + subtle white SBB emblem bar (viewer's bottom-right -> +X)!

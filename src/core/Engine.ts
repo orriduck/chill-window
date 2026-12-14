@@ -899,6 +899,7 @@ export class Engine {
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
+      lodState: this.renderFoundation.getLodState(),
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
@@ -1221,6 +1222,7 @@ export class Engine {
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
+      lodState: this.renderFoundation.getLodState(),
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
@@ -1799,6 +1801,7 @@ export class Engine {
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
+      lodState: this.renderFoundation.getLodState(),
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
@@ -1811,12 +1814,17 @@ export class Engine {
       pidRoute: this.pidRouteScratch,
       cutawayBlend: this.cameraRig.getCutawayBlend()
     })
+    const nearestCorridor = getNearestStationAtDistance(snap.s).station
     const passingRes = this.passingTrain.update(
       this.spline,
       snap.s,
       dt,
       snap.speedMs,
-      snap.phase
+      snap.phase,
+      {
+        stationCountry: nearestCorridor.country,
+        continentBand: nearestCorridor.continentBand
+      }
     )
     if (passingRes.triggeredWhoosh) {
       this.soundscape.triggerPassingWhoosh('oncoming-train', passingRes.whooshIntensity)
@@ -2206,7 +2214,11 @@ export class Engine {
       getPassingTrainDiagnostics: () => this.passingTrain.getSnapshot(),
       spawnPassingTrainForTest: (leadAheadM = 65) => {
         const snap = this.stationMotion.getSnapshot()
-        this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM)
+        const st = getNearestStationAtDistance(snap.s).station
+        this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM, {
+          stationCountry: st.country,
+          continentBand: st.continentBand
+        })
         this.renderFrame()
         return this.passingTrain.getSnapshot()
       },
@@ -2735,6 +2747,7 @@ export class Engine {
           cameraMode: 'exterior',
           cameraWorldPos: this.cameraRig.camera.position,
           camera: this.cameraRig.camera,
+          lodState: rf.lodState,
           activeCarriage: s.activeCarriage,
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
