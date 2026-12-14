@@ -17,7 +17,7 @@ import {
 
 /**
  * Pure geometry helper computing normalized loop angle & 2D SVG coordinates
- * for the 12-station, 420.0 km continuous global railway loop schematic (~25 min/leg).
+ * for the 12-station, 864.0 km continuous global railway loop schematic (~25 min/leg).
  */
 export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy = 158): {
   x: number
@@ -118,7 +118,9 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       <div className="nordic-sheet atlas-modal atlas-modal-global">
         <div className="drawer-header">
           <div>
-            <div className="nordic-eyebrow">Global Circumnavigation Circuit · 12 Stations · 420.0 km · ~25 min/leg</div>
+            <div className="nordic-eyebrow">
+              Global Circumnavigation Circuit · 12 Stations · {(GLOBAL_LOOP_LENGTH_M / 1000).toFixed(1)} km · ~25 min/leg
+            </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
           <button className="nordic-close-btn" onClick={onClose} aria-label="Close Global Rail Atlas">
@@ -288,39 +290,41 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </div>
 
           {/* 12-Station Read-Only Global Timetable Directory */}
-          <div className="atlas-station-list atlas-station-scroll">
-            <div className="nordic-eyebrow" style={{ marginBottom: 4 }}>
+          <div className="atlas-timetable-col">
+            <div className="nordic-eyebrow atlas-timetable-head">
               12-Station Planetary Timetable
             </div>
-            {GLOBAL_STATIONS.map((st) => {
-              const isNext = st.index === highlightedIndex
-              const isStamped = visitedSet.has(st.id)
-              return (
-                <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
-                  <div className="atlas-row-info">
-                    <span className="atlas-row-name">
-                      <span className="atlas-row-num">
-                        {String(st.stationNumber).padStart(2, '0')}
-                      </span>{' '}
-                      {st.name}
-                    </span>
-                    <span className="atlas-row-sub">
-                      {formatLatLon(st.latDeg, st.lonDeg)} · {formatUtcOffset(st.timezoneOffsetHours)}
-                      {st.specialLinkLabel ? ` · ${st.specialLinkLabel}` : ''}
-                    </span>
-                  </div>
-                  <div className="atlas-row-meta">
-                    {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
-                    <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
-                    {isNext && (
-                      <span className="atlas-live-tag">
-                        {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+            <div className="atlas-list atlas-station-list atlas-station-scroll">
+              {GLOBAL_STATIONS.map((st) => {
+                const isNext = st.index === highlightedIndex
+                const isStamped = visitedSet.has(st.id)
+                return (
+                  <div key={st.id} className={`atlas-row ${isNext ? 'active' : ''}`}>
+                    <div className="atlas-row-info">
+                      <span className="atlas-row-name">
+                        <span className="atlas-row-num">
+                          {String(st.stationNumber).padStart(2, '0')}
+                        </span>{' '}
+                        {st.name}
                       </span>
-                    )}
+                      <span className="atlas-row-sub">
+                        {formatLatLon(st.latDeg, st.lonDeg)} · {formatUtcOffset(st.timezoneOffsetHours)}
+                        {st.specialLinkLabel ? ` · ${st.specialLinkLabel}` : ''}
+                      </span>
+                    </div>
+                    <div className="atlas-row-meta">
+                      {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
+                      <span className="atlas-scale-badge">{SCALE_LABELS[st.settlementScale]}</span>
+                      {isNext && (
+                        <span className="atlas-live-tag">
+                          {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>

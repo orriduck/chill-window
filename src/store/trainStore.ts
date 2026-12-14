@@ -70,6 +70,17 @@ export function savePersistedCarriageId(
     // Ignore privacy/quota storage errors
   }
 }
+export function resolveInitialDebugMode(search?: string): boolean {
+  const query =
+    typeof search === 'string'
+      ? search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : ''
+  if (!query) return false
+  return new URLSearchParams(query).get('debug') === '1'
+}
+
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
@@ -97,7 +108,10 @@ export interface TrainState {
   ready: boolean
   bootError: string | null
   loadingStatus: string
+  loadingStage: string
+  loadingProgress: number
   backendLabel: string
+  debugMode: boolean
 
   // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
@@ -170,6 +184,9 @@ export interface TrainState {
   setReady: (ready: boolean, backendLabel?: string) => void
   setBootError: (message: string | null) => void
   setLoadingStatus: (status: string) => void
+  setLoadingProgress: (progress: number, status?: string, stage?: string) => void
+  setDebugMode: (enabled: boolean) => void
+  toggleDebugMode: () => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
   setActiveSeat: (index: number, label: string, count: number) => void
@@ -239,8 +256,11 @@ const persistedCarriage = loadPersistedCarriageId()
 export const INITIAL_TRAIN_STATE = {
   ready: false,
   bootError: null as string | null,
-  loadingStatus: 'Preparing global scenic railway…',
+  loadingStatus: 'Initializing WebGPU renderer…',
+  loadingStage: 'GRAPHICS ENGINE',
+  loadingProgress: 4,
   backendLabel: 'WebGPU',
+  debugMode: false,
   cameraMode: 'window' as CameraMode,
   activeCarriage: persistedCarriage,
   activeSeatIndex: 0,
@@ -296,12 +316,37 @@ export const INITIAL_TRAIN_STATE = {
 
 export const useTrainStore = create<TrainState>((set) => ({
   ...INITIAL_TRAIN_STATE,
+  debugMode: resolveInitialDebugMode(),
   actions: {},
 
   setReady: (ready, backendLabel) =>
-    set((s) => ({ ready, bootError: ready ? null : s.bootError, backendLabel: backendLabel ?? s.backendLabel })),
+    set((s) => ({
+      ready,
+      loadingProgress: ready ? 100 : s.loadingProgress,
+      bootError: ready ? null : s.bootError,
+      backendLabel: backendLabel ?? s.backendLabel
+    })),
   setBootError: (bootError) => set({ bootError }),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
+  setLoadingProgress: (progress, status, stage) =>
+    set((s) => ({
+      loadingProgress: Math.max(0, Math.min(100, Math.round(progress))),
+      loadingStatus: status ?? s.loadingStatus,
+      loadingStage: stage ?? s.loadingStage
+    })),
+  setDebugMode: (debugMode) =>
+    set((s) => ({
+      debugMode,
+      activeDrawer: !debugMode && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
+    })),
+  toggleDebugMode: () =>
+    set((s) => {
+      const next = !s.debugMode
+      return {
+        debugMode: next,
+        activeDrawer: !next && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
+      }
+    }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   setActiveCarriage: (activeCarriage) => {
     const resolved = resolveCarriageId(activeCarriage)
