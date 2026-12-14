@@ -33,17 +33,17 @@ import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
+import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
-import {
+import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
+import type {
+  PassingWhooshKind,
   Soundscape,
-  getRadioChannelLabel,
-  type PassingWhooshKind,
-  type RadioChannelId,
-  type SoundscapeTopologyDiagnostics,
-  type TrainAudioMotion
+  SoundscapeTopologyDiagnostics,
+  TrainAudioMotion
 } from '../audio/Soundscape'
 import {
   CabinInteraction,
@@ -256,6 +256,8 @@ export interface SceneTriangleEntry {
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
+  getPassingTrainDiagnostics: () => PassingTrainStateSnapshot
+  spawnPassingTrainForTest: (leadAheadM?: number) => PassingTrainStateSnapshot
   triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
   getMotionDiagnostics: () => StationMotionSnapshot
@@ -324,11 +326,12 @@ export class Engine {
   private assets!: AssetRegistry
   private pbrLibrary: PbrMaterialLibrary | null = null
   private consist!: TrainConsist
+  private passingTrain!: PassingTrainSystem
   private stationMotion!: StationMotion
   private stationManager!: StationManager
   private cameraRig!: CameraRig
   private cabinInteraction: CabinInteraction | null = null
-  private soundscape = new Soundscape()
+  private soundscape!: Soundscape
   private readonly audioMotionScratch: TrainAudioMotion = {
     speedRatio: 0,
     acceleration: 0,
@@ -413,6 +416,8 @@ export class Engine {
   public async init(): Promise<void> {
     if (this.disposed) return
     const store = useTrainStore.getState()
+    const soundscapeModulePromise = import('../audio/Soundscape')
+    const passingTrainModulePromise = import('../train/PassingTrainSystem')
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -508,6 +513,11 @@ export class Engine {
     this.consist = new TrainConsist(this.assets)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
+
+    const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
+    if (this.disposed) return
+    this.passingTrain = new PassingTrainCtor(this.consist.palette, this.assets)
+    this.scene.add(this.passingTrain.group)
 
     this.cameraRig = new CameraRig(
       this.canvas,
@@ -712,6 +722,7 @@ export class Engine {
       this.cameraRig.camera.updateMatrixWorld()
 
       this.consist.setWarmupVisibility('opaque-all')
+      this.passingTrain.spawnNow(this.spline, snap.s, 45)
       this.stationManager.forceAllVisibleForWarmup()
       this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
       this.atmosphere.setPrecipWarmupVisible(true)
@@ -783,6 +794,7 @@ export class Engine {
       proxyGeom.dispose()
       vcProxyGeom.dispose()
       this.atmosphere.setPrecipWarmupVisible(false)
+      this.passingTrain.reset()
 
       this.consist.setWarmupVisibility('cutaway-mid')
       store.setLoadingProgress(
@@ -868,6 +880,9 @@ export class Engine {
     })
 
     // Render one clean warmed frame, then let 3 steady RAF frames settle before dissolving the loading curtain
+    const { Soundscape: SoundscapeCtor } = await soundscapeModulePromise
+    if (this.disposed) return
+    this.soundscape = new SoundscapeCtor()
     this.soundscape.prewarmAudioDevice()
     this.renderFrame()
     this.registerStoreActionsAndSubscriptions()
@@ -1030,6 +1045,7 @@ export class Engine {
     this.worldStreamer.rebuildAround(snap.s)
     this.stationManager.rebuildAround(snap.s)
     this.valleyMist.rebuildAround(snap.s)
+    this.passingTrain?.reset()
 
     const focusSmp = this.spline.sampleLocal(snap.s)
     const loc = sampleGlobalLocation(snap.s)
@@ -1717,6 +1733,16 @@ export class Engine {
       pidRoute: this.pidRouteScratch,
       cutawayBlend: this.cameraRig.getCutawayBlend()
     })
+    const passingRes = this.passingTrain.update(
+      this.spline,
+      snap.s,
+      dt,
+      snap.speedMs,
+      snap.phase
+    )
+    if (passingRes.triggeredWhoosh) {
+      this.soundscape.triggerPassingWhoosh('oncoming-train', passingRes.whooshIntensity)
+    }
     const tTrain1 = performance.now()
 
     // 5. Update 4-view CameraRig (with terrain clearance & tunnel-envelope protection)
@@ -2078,6 +2104,13 @@ export class Engine {
         }
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
+      getPassingTrainDiagnostics: () => this.passingTrain.getSnapshot(),
+      spawnPassingTrainForTest: (leadAheadM = 65) => {
+        const snap = this.stationMotion.getSnapshot()
+        this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM)
+        this.renderFrame()
+        return this.passingTrain.getSnapshot()
+      },
       triggerPassingWhoosh: (kind: PassingWhooshKind, intensity = 1.0) =>
         this.soundscape.triggerPassingWhoosh(kind, intensity),
       getCameraDiagnostics: () => this.cameraRig.getDiagnostics(),
@@ -2569,6 +2602,7 @@ export class Engine {
     this.cabinInteraction?.dispose()
     this.cameraRig?.dispose()
     this.consist?.dispose()
+    this.passingTrain?.dispose()
     this.pbrLibrary?.dispose()
     this.pbrLibrary = null
     this.assets?.dispose()
@@ -2577,7 +2611,7 @@ export class Engine {
     this.valleyMist?.dispose()
     this.contactAo?.dispose()
     this.atmosphere?.dispose()
-    this.soundscape.dispose()
+    this.soundscape?.dispose()
     this.renderer?.dispose()
     if (typeof window !== 'undefined' && window.__CHILL_WINDOW_ENGINE__) {
       delete window.__CHILL_WINDOW_ENGINE__

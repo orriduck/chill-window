@@ -30,6 +30,17 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
+import {
+  buildBergenGraniteTerminal,
+  buildExtraPlatforms,
+  buildGrandTrainShed,
+  buildParkedNeighborTrain,
+  buildStationYardTracksAndGantries,
+  computeStationYardLayout,
+  createSapporoDepartureBoardTexture,
+  type StationYardLayout,
+  type YardArchitectMaterials
+} from './StationYardArchitect'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
@@ -76,7 +87,9 @@ interface PendingStationBuild {
   canopyLightLocalPositions: THREE.Vector3[]
   worldAnchor: THREE.Vector3
   basisQuat: THREE.Quaternion
-  villageSpecs: [number, number, number, number, number, boolean][]
+  yardLayout: StationYardLayout
+  /** Signed localX, localZ, scaleXZ, paletteIdx, yawOff, hasSmoke, scaleY */
+  villageSpecs: [number, number, number, number, number, boolean, number][]
   isCityStation: boolean
   chaletSmokeGeom: THREE.PlaneGeometry
 }
@@ -337,6 +350,9 @@ export class StationManager {
   private readonly travelerCoatMats: THREE.MeshStandardNodeMaterial[]
   private readonly arcticPanelMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
+  private readonly swissRedMat: THREE.MeshStandardNodeMaterial
+  private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
+  private readonly sapporoBoardTex: THREE.CanvasTexture | null
   private readonly clockMat: THREE.MeshStandardNodeMaterial
   private readonly clockTex: THREE.CanvasTexture | null
   private readonly clockCtx: CanvasRenderingContext2D | null
@@ -552,6 +568,17 @@ export class StationManager {
       metalness: 0.80
     })
     this.roadMat = new THREE.MeshStandardNodeMaterial({ color: '#454c54', roughness: 0.92, metalness: 0.02 })
+    this.swissRedMat = new THREE.MeshStandardNodeMaterial({ color: '#c81d25', roughness: 0.36, metalness: 0.14 })
+    this.sapporoBoardTex = createSapporoDepartureBoardTexture()
+    this.sapporoBoardMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      map: this.sapporoBoardTex,
+      emissive: '#ffffff',
+      emissiveMap: this.sapporoBoardTex,
+      emissiveIntensity: 0.85,
+      roughness: 0.22,
+      metalness: 0.08
+    })
 
     this.lampBulbMat = new THREE.MeshStandardNodeMaterial({ color: '#fff3d6', roughness: 0.22, metalness: 0.02 })
     this.lampBulbMat.emissiveNode = color('#ffc46b').mul(this.uLampGlow.mul(3.8))
@@ -759,6 +786,8 @@ export class StationManager {
       this.glassCanopyMat,
       this.ironMat,
       this.roadMat,
+      this.swissRedMat,
+      this.sapporoBoardMat,
       this.lampBulbMat,
       this.lampHaloMat,
       this.villageWindowMat,
@@ -1219,23 +1248,72 @@ export class StationManager {
               ? this.chaletPalettes[2]
               : this.chaletPalettes[0]
 
-    const isCityStation = desc.settlementScale === 'city'
-    const villageSpecs: [number, number, number, number, number, boolean][] = isCityStation
-      ? [
-          [32.5, -34.0, 0.96, 0, 0.02, false],
-          [34.0, -14.0, 1.04, 1, 0.0, false],
-          [32.0, 8.5, 0.94, 2, -0.02, false],
-          [35.0, 29.0, 1.00, 0, 0.03, false],
-          [49.0, -22.0, 1.08, 1, 0.0, false],
-          [50.5, 2.0, 1.02, 2, 0.02, false]
+    const yardLayout = computeStationYardLayout(desc.stationTier, sideSign)
+    const isCityStation = desc.stationTier === 'hub' || desc.settlementScale === 'city'
+    // Station-scale-adaptive surrounding scenery:
+    // - Tier 3 Hub: dense 12-block metropolitan city framing BOTH sides of the 6-track station yard!
+    // - Tier 2 Regional: 7 clustered Nordic/regional town houses rising behind the terminal building
+    // - Tier 1 Halt: strictly 2 sparse rustic cabins in open wilderness (ZERO city blocks!)
+    const villageSpecs: [number, number, number, number, number, boolean, number][] = []
+    if (desc.stationTier === 'hub') {
+      const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
+      // Keep generous European station forecourt plaza between terminal building & tall city blocks
+      // so Exterior camera orbits cleanly without clipping behind urban blocks!
+      const nearBaseX = Math.abs(yardLayout.houseLocalX) + 23.0
+      const farBaseX = nearBaseX + 17.0
+      const primaryRows: [number, number, number, number, number][] = [
+        [nearBaseX, -46.0, 1.02, 0, 1.18],
+        [nearBaseX + 2.0, -20.0, 1.06, 1, 1.32],
+        [nearBaseX, 8.0, 0.98, 2, 1.12],
+        [nearBaseX + 2.5, 34.0, 1.04, 0, 1.26],
+        [farBaseX, -34.0, 1.10, 1, 1.38],
+        [farBaseX + 1.5, -4.0, 1.08, 2, 1.28],
+        [farBaseX, 24.0, 1.04, 0, 1.20]
+      ]
+      for (const [ax, vz, sc, pIdx, scY] of primaryRows) {
+        villageSpecs.push([hSign * ax, vz, sc, pIdx, 0.02, false, scY])
+      }
+      // Opposite urban skyline flank across the 6-track yard (skip pier water side on coastal hubs!)
+      const oppSign = -hSign
+      const oppBaseX =
+        oppSign < 0
+          ? Math.abs(yardLayout.yardMinX) + 12.0
+          : Math.abs(yardLayout.yardMaxX) + 14.0
+      if (!desc.hasPier || oppSign < 0) {
+        const oppRows: [number, number, number, number, number][] = [
+          [oppBaseX, -48.0, 1.00, 1, 1.24],
+          [oppBaseX + 2.0, -22.0, 1.08, 0, 1.36],
+          [oppBaseX, 4.0, 1.02, 2, 1.18],
+          [oppBaseX + 1.5, 28.0, 0.98, 1, 1.22],
+          [oppBaseX + 16.0, -12.0, 1.12, 2, 1.42]
         ]
-      : [
-          [28.5, -34.0, 0.98, 1, 0.08, true],
-          [32.0, -16.5, 1.04, 2, -0.05, true],
-          [29.5, 6.0, 0.94, 3, 0.12, false],
-          [33.5, 26.0, 1.00, 0, -0.10, true],
-          [46.5, -6.0, 1.04, 1, -0.06, true]
-        ]
+        for (const [ax, vz, sc, pIdx, scY] of oppRows) {
+          villageSpecs.push([oppSign * ax, vz, sc, pIdx, -0.02, false, scY])
+        }
+      }
+    } else if (desc.stationTier === 'regional') {
+      const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
+      const baseX = Math.abs(yardLayout.houseLocalX) + 14.0
+      const regionalRows: [number, number, number, number, number, boolean][] = [
+        [baseX, -36.0, 1.00, 1, 0.08, true],
+        [baseX + 3.0, -16.0, 1.06, 2, -0.05, true],
+        [baseX + 1.0, 8.0, 0.96, 3, 0.10, false],
+        [baseX + 4.0, 28.0, 1.02, 0, -0.08, true],
+        [baseX + 16.5, -26.0, 1.06, 0, 0.06, true],
+        [baseX + 18.0, -2.0, 1.04, 1, -0.06, true],
+        [baseX + 16.0, 20.0, 0.98, 2, 0.04, false]
+      ]
+      for (const [ax, vz, sc, pIdx, yawOff, hasSmoke] of regionalRows) {
+        villageSpecs.push([hSign * ax, vz, sc, pIdx, yawOff, hasSmoke, sc])
+      }
+    } else {
+      // Tier 1 Rural Halt: only 2 sparse rustic cabins nestled in open wilderness!
+      const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
+      villageSpecs.push(
+        [hSign * 26.0, -22.0, 0.92, 0, 0.14, true, 0.92],
+        [hSign * 31.0, 14.0, 0.88, 1, -0.12, true, 0.88]
+      )
+    }
 
     return {
       index: desc.index,
@@ -1261,6 +1339,7 @@ export class StationManager {
       canopyLightLocalPositions: [],
       worldAnchor: smp.pos.clone(),
       basisQuat: group.quaternion.clone(),
+      yardLayout,
       villageSpecs,
       isCityStation,
       chaletSmokeGeom: new THREE.PlaneGeometry(1.5, 5.0)
@@ -1298,11 +1377,20 @@ export class StationManager {
     } = job
 
     if (job.stage === 0) {
-      // Stage 0: Extended 310m platform body, deck, safety edge, ramps, signal gantry & approach lane
+      // Stage 0: Platform 1, Multi-Track Station Yard (2/4/6 tracks + 1/2/3 platforms), Grand Train Shed,
+      // Parked Neighbor Trainset at Hubs, Signal Gantry & Approach Avenue!
+      const { yardLayout } = job
       const platCenterX = innerEdgeX + sideSign * (PLATFORM_WIDTH_M * 0.5)
+      const isModernConcrete =
+        desc.stationStyle === 'east-asian-modern' || desc.stationStyle === 'metropolitan-artdeco'
+      const isEdinburgh = desc.stationId === 'edinburgh-waverley'
+      const platBodyMat = isModernConcrete ? this.concreteArchMat : this.stoneMat
+      const platDeckMat = isModernConcrete ? this.concreteArchMat : this.timberDeckMat
+      const platEdgeMat = isEdinburgh ? this.limestoneMat : this.safetyYellowMat
+
       const platBody = new THREE.Mesh(
         new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, PLATFORM_LENGTH_M),
-        this.stoneMat
+        platBodyMat
       )
       platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, PLATFORM_CENTER_Z)
       platBody.receiveShadow = true
@@ -1312,22 +1400,32 @@ export class StationManager {
 
       const deckPlanks = new THREE.Mesh(
         new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, PLATFORM_LENGTH_M - 1.0),
-        this.timberDeckMat
+        platDeckMat
       )
-      deckPlanks.position.set(platCenterX + sideSign * 0.20, PLATFORM_TOP_Y + 0.015, PLATFORM_CENTER_Z)
+      deckPlanks.position.set(platCenterX + (sideSign > 0 ? 0.20 : 0), PLATFORM_TOP_Y + 0.015, PLATFORM_CENTER_Z)
       deckPlanks.receiveShadow = true
       staticRoot.add(deckPlanks)
 
       const safetyEdge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.20, 0.035, PLATFORM_LENGTH_M - 0.6),
-        this.safetyYellowMat
+        new THREE.BoxGeometry(0.22, 0.035, PLATFORM_LENGTH_M - 0.6),
+        platEdgeMat
       )
       safetyEdge.position.set(innerEdgeX + sideSign * 0.26, PLATFORM_TOP_Y + 0.02, PLATFORM_CENTER_Z)
       staticRoot.add(safetyEdge)
 
+      // On even stations (`sideSign === -1`), Platform 1 is a true Island Platform between Track 1 (0) & Track 2 (-8.76)!
+      if (sideSign === -1) {
+        const outerEdge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.035, PLATFORM_LENGTH_M - 0.6),
+          platEdgeMat
+        )
+        outerEdge.position.set(innerEdgeX + sideSign * (PLATFORM_WIDTH_M - 0.26), PLATFORM_TOP_Y + 0.02, PLATFORM_CENTER_Z)
+        staticRoot.add(outerEdge)
+      }
+
       const rampGeom = new THREE.BoxGeometry(PLATFORM_WIDTH_M, 0.25, 5.4)
       for (const endSign of [-1, 1]) {
-        const ramp = new THREE.Mesh(rampGeom, this.stoneMat)
+        const ramp = new THREE.Mesh(rampGeom, platBodyMat)
         ramp.position.set(
           platCenterX,
           PLATFORM_TOP_Y * 0.45,
@@ -1335,6 +1433,57 @@ export class StationManager {
         )
         ramp.rotation.x = endSign * 0.20
         staticRoot.add(ramp)
+      }
+
+      // Multi-Track Yard Architecture (Tracks 3..6, Platforms 2..3, Grand Train Shed, Parked SBB Trainset!)
+      const stLoopIdx0 = ((desc.index - 1) % 12 + 12) % 12
+      const regUrbanMat0 =
+        stLoopIdx0 === 3 || stLoopIdx0 === 4
+          ? this.urbanRegionalMats[1]
+          : stLoopIdx0 === 7 || stLoopIdx0 === 8
+            ? this.urbanRegionalMats[2]
+            : stLoopIdx0 === 9 || stLoopIdx0 === 10
+              ? this.urbanRegionalMats[3]
+              : this.urbanRegionalMats[0]
+      const yardMats: YardArchitectMaterials = {
+        stoneMat: this.stoneMat,
+        safetyYellowMat: this.safetyYellowMat,
+        timberDarkMat: this.timberDarkMat,
+        cedarSlatMat: this.cedarSlatMat,
+        limestoneMat: this.limestoneMat,
+        concreteArchMat: this.concreteArchMat,
+        brushedSteelMat: this.brushedSteelMat,
+        timberDeckMat: this.timberDeckMat,
+        roofSnowMat: this.roofSnowMat,
+        glassCanopyMat: this.glassCanopyMat,
+        ironMat: this.ironMat,
+        lampBulbMat: this.lampBulbMat,
+        villageWindowMat: this.villageWindowMat,
+        roadMat: this.roadMat,
+        clockMat: this.clockMat,
+        swissRedMat: this.swissRedMat,
+        urbanRegionalMat: regUrbanMat0
+      }
+
+      buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
+      buildStationYardTracksAndGantries(staticRoot, yardLayout, yardMats)
+      buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
+      if (yardLayout.parkedTrainTrackLocalX !== null) {
+        buildParkedNeighborTrain(staticRoot, yardLayout.parkedTrainTrackLocalX, yardMats)
+      }
+
+      // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo & Lanzhou modern hubs!
+      if (desc.stationStyle === 'east-asian-modern' && yardLayout.hasGrandTrainShed) {
+        for (const bz of [5.8, -28.0]) {
+          const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.28, 0.18), this.sapporoBoardMat)
+          boardMesh.position.set(platCenterX, PLATFORM_TOP_Y + 3.88, bz)
+          staticRoot.add(boardMesh)
+          for (const rx of [-1.25, 1.25]) {
+            const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6), this.ironMat)
+            hanger.position.set(platCenterX + rx, PLATFORM_TOP_Y + 5.15, bz)
+            staticRoot.add(hanger)
+          }
+        }
       }
 
       // 3-Aspect Trackside Signal Gantry (+44.0m ahead of platform)
@@ -1357,16 +1506,20 @@ export class StationManager {
       sigGroup.add(lRed, lAmber, lGreen)
       group.add(sigGroup)
 
-      // Village Approach Lane + Streetlamps
-      const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 164), this.roadMat)
-      road.position.set(sideSign * 20.0, -0.08, -16.0)
+      // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
+      const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
+      const roadX = yardLayout.houseLocalX + hSign * 8.2
+      const roadLen = desc.stationTier === 'hub' ? 210 : desc.stationTier === 'regional' ? 160 : 90
+      const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, roadLen), this.roadMat)
+      road.position.set(roadX, -0.08, -16.0)
       road.receiveShadow = true
       staticRoot.add(road)
-      for (let lz = -64; lz <= 44; lz += 16) {
+      const lampRange = desc.stationTier === 'halt' ? 24 : 64
+      for (let lz = -lampRange; lz <= Math.min(44, lampRange); lz += 16) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 4.7, 8), this.ironMat)
-        pole.position.set(sideSign * 16.6, 2.25, lz)
+        pole.position.set(roadX - hSign * 3.4, 2.25, lz)
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), this.lampBulbMat)
-        head.position.set(sideSign * 16.6, 4.65, lz)
+        head.position.set(roadX - hSign * 3.4, 4.65, lz)
         staticRoot.add(pole, head)
       }
 
@@ -1375,26 +1528,28 @@ export class StationManager {
     }
 
     if (job.stage === 1) {
-      // Stage 1: GPU-Instanced Extended Station Canopy Bays (37 bays) + Lamp Halos + Enamel Signboard
-      const bayZPositions: number[] = []
-      for (let cz = -260; cz <= 28; cz += 8) {
-        bayZPositions.push(cz)
-      }
+      // Stage 1: GPU-Instanced Tier-Adaptive Canopy Bays (across Platforms 1/2/3 in ONE InstancedMesh!) + Lamp Halos + Enamel Signboard
+      const { yardLayout } = job
+      const baySlots = yardLayout.canopyBaySlots
 
-      if (this.assets && this.assets.hasModel(job.canopyKey)) {
+      if (this.assets && this.assets.hasModel(job.canopyKey) && baySlots.length > 0) {
         const bayTpl = this.assets.cloneModel(job.canopyKey, { cloneMaterials: false })
         this.bindStationGlb(bayTpl, { hideSnow: !isSnowy, castShadow: true })
 
         const clockNode = bayTpl.getObjectByName('clock_node')
         if (clockNode) {
           clockNode.parent?.remove(clockNode)
-          const clockHolder = new THREE.Group()
-          // Account for clockNode's internal z=+4.0m offset under flipYaw=Math.PI so ALL 12 stations hang the clock
-          // cleanly at z≈+7.6m slightly offset horizontally from the signboard (100% unobstructed sign & dial!)
-          clockHolder.position.set(canopyColX + sideSign * 0.42, PLATFORM_TOP_Y + 0.16, sideSign > 0 ? 11.6 : 3.6)
-          clockHolder.rotation.y = flipYaw
-          clockHolder.add(clockNode)
-          staticRoot.add(clockHolder)
+          // East-Asian modern hubs (Sapporo / Lanzhou) already feature an integrated central clock on their
+          // backlit bilingual departure board (`04-sapporo-station-platforms.jpg`), so keep the board 100% unobstructed!
+          if (!(desc.stationStyle === 'east-asian-modern' && yardLayout.hasGrandTrainShed)) {
+            const clockHolder = new THREE.Group()
+            // Account for clockNode's internal z=+4.0m offset under flipYaw=Math.PI so ALL 12 stations hang the clock
+            // cleanly at z≈+7.6m slightly offset horizontally from the signboard (100% unobstructed sign & dial!)
+            clockHolder.position.set(canopyColX + sideSign * 0.42, PLATFORM_TOP_Y + 0.16, sideSign > 0 ? 11.6 : 3.6)
+            clockHolder.rotation.y = flipYaw
+            clockHolder.add(clockNode)
+            staticRoot.add(clockHolder)
+          }
         }
 
         consolidateUntexturedStaticMeshes(bayTpl)
@@ -1402,7 +1557,7 @@ export class StationManager {
         bayTpl.updateMatrixWorld(true)
 
         const bayMat4 = new THREE.Matrix4()
-        const bayRotY = new THREE.Matrix4().makeRotationY(flipYaw)
+        const bayRotY = new THREE.Matrix4()
         const tempGeomsToDispose = new Set<THREE.BufferGeometry>()
         bayTpl.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh) || !obj.geometry || !obj.visible) return
@@ -1410,7 +1565,7 @@ export class StationManager {
           if (!mat) return
           const instGeom = obj.geometry.clone()
           instGeom.applyMatrix4(obj.matrixWorld)
-          const instMesh = new THREE.InstancedMesh(instGeom, mat, bayZPositions.length)
+          const instMesh = new THREE.InstancedMesh(instGeom, mat, baySlots.length)
           instMesh.name = `InstancedCanopyBay_${obj.name || 'part'}`
           instMesh.userData.sharedAssetGeom = false // Station-owned cloned geometry -> MUST dispose on station evict!
           instMesh.frustumCulled = false
@@ -1418,8 +1573,10 @@ export class StationManager {
           instMesh.castShadow = allowShadow
           instMesh.userData.baseCastShadow = allowShadow
           instMesh.receiveShadow = true
-          for (let bi = 0; bi < bayZPositions.length; bi++) {
-            bayMat4.copy(bayRotY).setPosition(canopyColX, PLATFORM_TOP_Y, bayZPositions[bi])
+          for (let bi = 0; bi < baySlots.length; bi++) {
+            const slot = baySlots[bi]
+            bayRotY.makeRotationY(slot.yaw)
+            bayMat4.copy(bayRotY).setPosition(slot.colX, PLATFORM_TOP_Y, slot.z)
             instMesh.setMatrixAt(bi, bayMat4)
           }
           instMesh.instanceMatrix.needsUpdate = true
@@ -1431,23 +1588,30 @@ export class StationManager {
         for (const g of tempGeomsToDispose) g.dispose()
       }
 
+      const haloZs: number[] = []
+      const haloStart = desc.stationTier === 'halt' ? -28 : -252
+      const haloStep = desc.stationTier === 'halt' ? 8 : 12
+      for (let cz = haloStart; cz <= 28; cz += haloStep) {
+        haloZs.push(cz)
+      }
       const haloConeGeom = new THREE.CylinderGeometry(0.16, 2.25, 3.25, 16, 1, true)
       haloConeGeom.translate(0, -1.62, 0)
-      const haloInst = new THREE.InstancedMesh(haloConeGeom, this.lampHaloMat, bayZPositions.length)
+      const haloInst = new THREE.InstancedMesh(haloConeGeom, this.lampHaloMat, haloZs.length)
       haloInst.name = 'StationInstancedLampHalos'
       haloInst.userData.sharedAssetGeom = false
       haloInst.frustumCulled = false
       haloInst.castShadow = false
       haloInst.receiveShadow = false
       const haloMat4 = new THREE.Matrix4()
-      for (let bi = 0; bi < bayZPositions.length; bi++) {
-        const cz = bayZPositions[bi]
+      for (let bi = 0; bi < haloZs.length; bi++) {
+        const cz = haloZs[bi]
         haloMat4.makeTranslation(canopyColX - sideSign * 1.32, PLATFORM_TOP_Y + 2.94, cz)
         haloInst.setMatrixAt(bi, haloMat4)
-        if (cz === -20 || cz === 12) {
-          job.canopyLightLocalPositions.push(new THREE.Vector3(canopyColX - sideSign * 1.32, PLATFORM_TOP_Y + 2.75, cz))
-        }
       }
+      job.canopyLightLocalPositions.push(
+        new THREE.Vector3(canopyColX - sideSign * 1.32, PLATFORM_TOP_Y + 2.75, -20),
+        new THREE.Vector3(canopyColX - sideSign * 1.32, PLATFORM_TOP_Y + 2.75, 12)
+      )
       haloInst.instanceMatrix.needsUpdate = true
       group.add(haloInst)
 
@@ -1489,8 +1653,13 @@ export class StationManager {
     }
 
     if (job.stage === 2) {
-      // Stage 2: Sculpted Benches, Luggage Trolley, 4 Editorial Travelers & Hero Station House
-      for (const bz of [-230, -172, -118, -68, -14, -4, 12]) {
+      // Stage 2: Sculpted Benches, Luggage Trolley, 4 Editorial Travelers & Hero Station House (incl. Bergen Granite Terminal!)
+      const { yardLayout } = job
+      const benchZs =
+        desc.stationTier === 'halt'
+          ? [-12, 8]
+          : [-230, -172, -118, -68, -14, -4, 12]
+      for (const bz of benchZs) {
         const benchAnchor = new THREE.Group()
         benchAnchor.position.set(canopyColX + sideSign * 0.55, PLATFORM_TOP_Y, bz)
         benchAnchor.userData.contactAoFootprint = { width: 1.15, depth: 2.65, yOffset: 0.03 }
@@ -1504,16 +1673,18 @@ export class StationManager {
         }
       }
 
-      const cartAnchor = new THREE.Group()
-      cartAnchor.position.set(canopyColX + sideSign * 0.35, PLATFORM_TOP_Y, 1.8)
-      cartAnchor.userData.contactAoFootprint = { width: 1.35, depth: 2.0, yOffset: 0.03 }
-      group.add(cartAnchor)
-      if (this.assets && this.assets.hasModel('luggage-cart')) {
-        const c = this.assets.cloneModel('luggage-cart', { cloneMaterials: false })
-        this.bindStationGlb(c, { castShadow: false })
-        c.position.copy(cartAnchor.position)
-        c.rotation.y = flipYaw
-        staticRoot.add(c)
+      if (desc.stationTier !== 'halt') {
+        const cartAnchor = new THREE.Group()
+        cartAnchor.position.set(canopyColX + sideSign * 0.35, PLATFORM_TOP_Y, 1.8)
+        cartAnchor.userData.contactAoFootprint = { width: 1.35, depth: 2.0, yOffset: 0.03 }
+        group.add(cartAnchor)
+        if (this.assets && this.assets.hasModel('luggage-cart')) {
+          const c = this.assets.cloneModel('luggage-cart', { cloneMaterials: false })
+          this.bindStationGlb(c, { castShadow: false })
+          c.position.copy(cartAnchor.position)
+          c.rotation.y = flipYaw
+          staticRoot.add(c)
+        }
       }
 
       // Seeded Contact AO footprints matching the permanent 4-instance animated traveler pool!
@@ -1526,13 +1697,35 @@ export class StationManager {
         group.add(holder)
       }
 
-      const houseX = sideSign * 12.2
+      const houseX = yardLayout.houseLocalX
       const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
       const houseAnchor = new THREE.Group()
       houseAnchor.name = 'HeroStationHouse'
       houseAnchor.position.set(houseX, houseGroundY, -3.5)
       houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
-      if (this.assets && this.assets.hasModel(job.houseKey)) {
+
+      if (desc.stationId === 'bergen-fjord') {
+        // Real-photo Bergen Granite Stone Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
+        buildBergenGraniteTerminal(staticRoot, houseX, houseGroundY, {
+          stoneMat: this.stoneMat,
+          safetyYellowMat: this.safetyYellowMat,
+          timberDarkMat: this.timberDarkMat,
+          cedarSlatMat: this.cedarSlatMat,
+          limestoneMat: this.limestoneMat,
+          concreteArchMat: this.concreteArchMat,
+          brushedSteelMat: this.brushedSteelMat,
+          timberDeckMat: this.timberDeckMat,
+          roofSnowMat: this.roofSnowMat,
+          glassCanopyMat: this.glassCanopyMat,
+          ironMat: this.ironMat,
+          lampBulbMat: this.lampBulbMat,
+          villageWindowMat: this.villageWindowMat,
+          roadMat: this.roadMat,
+          clockMat: this.clockMat,
+          swissRedMat: this.swissRedMat,
+          urbanRegionalMat: this.urbanRegionalMats[0]
+        })
+      } else if (this.assets && this.assets.hasModel(job.houseKey)) {
         const sh = this.assets.cloneModel(job.houseKey, { cloneMaterials: false })
         this.bindStationGlb(sh, {
           wallMat: desc.stationStyle === 'nordic-timber' ? job.stationHousePalette : undefined,
@@ -1541,6 +1734,9 @@ export class StationManager {
         })
         sh.position.copy(houseAnchor.position)
         sh.rotation.y = flipYaw
+        if (desc.stationTier === 'halt') {
+          sh.scale.setScalar(0.76)
+        }
         staticRoot.add(sh)
       }
       if (desc.stationStyle === 'nordic-timber') {
@@ -1548,7 +1744,7 @@ export class StationManager {
         for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
           const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
           smoke.name = 'ChimneySmoke'
-          smoke.position.set(houseX - sideSign * 1.35, houseGroundY + 12.6, -3.5 + (sideSign > 0 ? -3.8 : 3.8))
+          smoke.position.set(houseX - sideSign * 1.35, houseGroundY + (desc.stationTier === 'halt' ? 9.8 : 12.6), -3.5 + (sideSign > 0 ? -3.8 : 3.8))
           smoke.rotation.y = rotY
           smokeGroup.add(smoke)
         }
@@ -1560,7 +1756,7 @@ export class StationManager {
     }
 
     if (job.stage === 3 || job.stage === 4) {
-      // Stage 3 & 4: Split village chalets / city blocks / insulated Arctic transit modules + waterfront pier across 2 frames!
+      // Stage 3 & 4: Split station-tier-adaptive city blocks / regional houses / halt cabins + waterfront pier across 2 frames!
       const isArcticHub = desc.settlementScale === 'arctic-hub'
       const cityBlockKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
       // Distinct urban architectural palette per continent band (Europe / Americas / East Asia / Silk Road)
@@ -1579,14 +1775,14 @@ export class StationManager {
       const endI = job.stage === 3 ? mid : job.villageSpecs.length
 
       for (let i = startI; i < endI; i++) {
-        const [vxAbs, vz, sc, pIdx, yawOff, hasSmoke] = job.villageSpecs[i]
-        const vx = sideSign * vxAbs
-        const yaw = flipYaw + yawOff
+        const [vx, vz, sc, pIdx, yawOff, hasSmoke, scY] = job.villageSpecs[i]
+        const blockSideSign = Math.sign(vx) || sideSign
+        const yaw = (blockSideSign > 0 ? Math.PI : 0) + yawOff
         const vy = this.sampleJobLocalGroundY(job, vx, vz)
         const cAnchor = new THREE.Group()
         cAnchor.position.set(vx, vy, vz)
         cAnchor.rotation.y = yaw
-        cAnchor.scale.setScalar(sc)
+        cAnchor.scale.set(sc, scY, sc)
         cAnchor.userData.contactAoFootprint = {
           width: (job.isCityStation || isArcticHub ? 12.8 : 9.2) * sc,
           depth: (job.isCityStation || isArcticHub ? 14.4 : 12.2) * sc,
@@ -1613,7 +1809,7 @@ export class StationManager {
           winBand.position.set(0, 4.35, 0)
           const roofCap = new THREE.Mesh(new THREE.BoxGeometry(mw + 1.0, 0.65, md + 0.9), this.roofSnowMat)
           roofCap.position.set(0, mh + 0.92, 0)
-          roofCap.rotation.z = 0.07 * sideSign
+          roofCap.rotation.z = 0.07 * blockSideSign
           mod.add(plinth, hall, cedarBand, winBand, roofCap)
           staticRoot.add(mod)
         } else {
@@ -1644,11 +1840,11 @@ export class StationManager {
             staticRoot.add(ch)
             ch.position.set(vx, vy, vz)
             ch.rotation.y = yaw
-            ch.scale.setScalar(sc)
+            ch.scale.set(sc, scY, sc)
           }
           if (hasSmoke && !job.isCityStation) {
             const sm = new THREE.Mesh(job.chaletSmokeGeom, this.smokeMat)
-            sm.position.set(vx + sideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
+            sm.position.set(vx + blockSideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
             sm.rotation.y = Math.PI * 0.25
             smokeGroup.add(sm)
           }
@@ -1752,6 +1948,8 @@ export class StationManager {
       this.villageWindowMat,
       this.smokeMat,
       this.roadMat,
+      this.swissRedMat,
+      this.sapporoBoardMat,
       this.clockMat,
       this.arcticPanelMat,
       ...this.chaletPalettes,
@@ -1791,6 +1989,7 @@ export class StationManager {
     }
     this.stations.clear()
     this.clockTex?.dispose()
+    this.sapporoBoardTex?.dispose()
     disposeObject3D(this.group)
   }
 }

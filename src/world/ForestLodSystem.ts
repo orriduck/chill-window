@@ -1003,7 +1003,8 @@ export class ForestLodSystem {
 
       const s = sStart + r1 * TREE_SLICE_STEP_M
       const side = r2 < 0.5 ? -1 : 1
-      const lateral = side * (13.0 + Math.pow(r3, 1.55) * 507.0)
+      const minLat = side > 0 ? 16.5 : 13.0
+      const lateral = side * (minLat + Math.pow(r3, 1.55) * 504.0)
 
       const grove =
         0.56 +
@@ -1020,10 +1021,11 @@ export class ForestLodSystem {
       const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
 
       const platLat = lateral * -getStationPlatformSideAtS(s)
-      if (viaductFactor > 0.2 && Math.abs(lateral) < 34) continue
-      if (tunnelFactor > 0.12 && Math.abs(lateral) < 22) continue
-      if (snowShedFactor > 0.12 && Math.abs(lateral) < 18) continue
-      if (stationFactor > 0.12 && platLat > -18 && platLat < 84) continue
+      if (viaductFactor > 0.2 && Math.abs(lateral) < 38) continue
+      if (tunnelFactor > 0.12 && Math.abs(lateral) < 26) continue
+      if (snowShedFactor > 0.12 && Math.abs(lateral) < 22) continue
+      // Clear multi-track station yards (up to 6 tracks + 3 platforms + surrounding city blocks)
+      if (stationFactor > 0.10 && (Math.abs(lateral) < 46 || (platLat > -46 && platLat < 86))) continue
       if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
 
       const lw = sampleLandformWeights(s, Math.max(-220, Math.min(220, lateral)))
@@ -1054,8 +1056,8 @@ export class ForestLodSystem {
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops & alternating platform sides!)
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
-      if (surface.viaductFactor > 0.2 && absProjLat < 34) continue
-      if (surface.stationFactor > 0.12 && projPlatLat > -18 && projPlatLat < 84) continue
+      if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
+      if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 
       // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
       // Guarantees 100% mathematically ZERO floating trees across ALL 3 rings & all 420 km!

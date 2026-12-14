@@ -9,7 +9,8 @@ import {
   type GlobalStationSpec,
   type LandformId,
   type LandformWeights,
-  type SettlementScale
+  type SettlementScale,
+  type StationTier
 } from './GlobalRailNetwork'
 
 export const LANDFORM_IDS: readonly LandformId[] = [
@@ -36,8 +37,24 @@ export interface SettlementSample {
   density: number // 0..1 smooth progression
   zone: SettlementZone
   scale: SettlementScale
+  stationTier: StationTier
   distanceToStationM: number
   nearestStation: GlobalStationSpec
+}
+
+export interface StationTierSceneryRadii {
+  coreM: number
+  approachM: number
+  outskirtsM: number
+}
+
+export const STATION_TIER_SCENERY_RADII: Record<StationTier, StationTierSceneryRadii> = {
+  // Tier 3 Hub: dense city core (0-1.5 km) -> mid-rise suburbs (1.5-4.5 km) -> countryside (> 4.5 km)
+  hub: { coreM: 350, approachM: 1500, outskirtsM: 4500 },
+  // Tier 2 Regional: town clusters (0-1.1 km) -> town edge (1.1-2.2 km) -> wilderness (> 2.2 km)
+  regional: { coreM: 300, approachM: 1100, outskirtsM: 2200 },
+  // Tier 1 Halt: compact stop (0-220 m) -> sparse rustic cabins (220-600 m) -> open wilderness (> 600 m)
+  halt: { coreM: 220, approachM: 420, outskirtsM: 600 }
 }
 
 function mulberry32(seed: number): () => number {
@@ -237,41 +254,48 @@ export function sampleLandformWeightsInto(
 }
 
 /**
- * Smooth Distance-to-Station Settlement Progression (scaled for 35.0 km inter-station legs):
- * - `d > 3,200 m`: Deep organic multi-patch wilderness (`density = 0`)
- * - `1,400 m < d <= 3,200 m`: Rural outskirts (`0..0.35`)
- * - `350 m < d <= 1,400 m`: Village / town / city / arctic-hub approach (`0.35..1.0`)
- * - `d <= 350 m`: Grounded flat station terrace, 310m platform & yard (`1.0`)
+ * Station-Tier-Adaptive Distance-to-Station Settlement Progression:
+ * - `hub` (Tier 3): dense urban core (0-1.5 km) -> mid-rise suburbs (1.5-4.5 km) -> open countryside (> 4.5 km)
+ * - `regional` (Tier 2): Nordic/regional town (0-1.1 km) -> town edge (1.1-2.2 km) -> wilderness (> 2.2 km)
+ * - `halt` (Tier 1): compact alpine/boreal stop (0-220 m) -> sparse cabins (220-600 m) -> wilderness (> 600 m)
  */
 export function sampleSettlementDensity(s: number): SettlementSample {
   const loc = sampleGlobalLocation(s)
   const d = loc.distToNearestStation
+  const tier = loc.stationTier
+  const radii = STATION_TIER_SCENERY_RADII[tier]
 
-  if (d > 3200) {
+  if (d > radii.outskirtsM) {
     return {
       density: 0,
       zone: 'wilderness',
       scale: loc.settlementScale,
+      stationTier: tier,
       distanceToStationM: d,
       nearestStation: loc.nearestStation
     }
   }
-  if (d > 1400) {
-    const t = 1.0 - smoothstep(1400, 3200, d)
+  if (d > radii.approachM) {
+    const t = 1.0 - smoothstep(radii.approachM, radii.outskirtsM, d)
+    const maxOutskirtsDensity = tier === 'halt' ? 0.18 : 0.35
     return {
-      density: t * 0.35,
+      density: t * maxOutskirtsDensity,
       zone: 'outskirts',
       scale: loc.settlementScale,
+      stationTier: tier,
       distanceToStationM: d,
       nearestStation: loc.nearestStation
     }
   }
-  if (d > 350) {
-    const t = 1.0 - smoothstep(350, 1400, d)
+  if (d > radii.coreM) {
+    const t = 1.0 - smoothstep(radii.coreM, radii.approachM, d)
+    const minApproachDensity = tier === 'halt' ? 0.18 : 0.35
+    const maxApproachDensity = tier === 'halt' ? 0.55 : 1.0
     return {
-      density: 0.35 + t * 0.65,
+      density: minApproachDensity + t * (maxApproachDensity - minApproachDensity),
       zone: 'approach',
       scale: loc.settlementScale,
+      stationTier: tier,
       distanceToStationM: d,
       nearestStation: loc.nearestStation
     }
@@ -280,6 +304,7 @@ export function sampleSettlementDensity(s: number): SettlementSample {
     density: 1.0,
     zone: 'station-core',
     scale: loc.settlementScale,
+    stationTier: tier,
     distanceToStationM: d,
     nearestStation: loc.nearestStation
   }

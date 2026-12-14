@@ -9,7 +9,7 @@ import {
   DEFAULT_RADIO_CHANNEL,
   resolveRadioChannelId,
   type RadioChannelId
-} from '../audio/Soundscape'
+} from '../audio/radioChannels'
 import {
   INITIAL_FOCUS_JOURNEY,
   appendUniqueStationStamp,

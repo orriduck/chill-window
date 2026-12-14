@@ -7,8 +7,11 @@ import {
   type BridgeVariant
 } from './BiomeRegistry'
 import {
+  DOUBLE_TRACK_SPACING_M,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
+  ISLAND_PLATFORM_TRACK2_LAT_M,
+  getStationPlatformSide,
   getStationPlatformSideAtS,
   type LandformWeights
 } from './GlobalRailNetwork'
@@ -113,6 +116,30 @@ export function distanceToNearestStation(s: number): number {
   if (s <= STATION_SPACING_M * 0.5) return Math.abs(s - STATION_SPACING_M)
   const nearestIdx = Math.max(1, Math.round(s / STATION_SPACING_M))
   return Math.abs(s - nearestIdx * STATION_SPACING_M)
+}
+
+/**
+ * Signed C2-smooth lateral offset (+flatRight, meters) of parallel Track 2 relative to Track 1 (`0`):
+ * - Open mainline & odd stations (`platformSide = +1`): exact European `4.20 m` double-track spacing.
+ * - Even stations (`platformSide = -1`, e.g., Bergen, NYC, Bering, Sapporo, Samarkand, Vienna):
+ *   smoothly S-curves via 1:20 high-speed station-throat turnouts to `8.76 m` across the full 310 m
+ *   platform envelope (`dz in [-295..+55]`) so Platform 1 sits cleanly as an island platform between
+ *   Track 1 (`0 m`) and Track 2 (`+8.76 m`).
+ */
+export function evaluateTrack2LateralOffset(s: number): number {
+  const nearestIdx = Math.max(1, Math.round(Math.max(0, s) / STATION_SPACING_M))
+  if (getStationPlatformSide(nearestIdx) !== -1) {
+    return DOUBLE_TRACK_SPACING_M
+  }
+  const stopS = nearestIdx * STATION_SPACING_M
+  const dz = s - stopS
+  if (dz <= -520 || dz >= 280) {
+    return DOUBLE_TRACK_SPACING_M
+  }
+  const enter = smootherstep(-520, -295, dz)
+  const exit = 1.0 - smootherstep(55, 280, dz)
+  const islandBlend = enter * exit
+  return DOUBLE_TRACK_SPACING_M + (ISLAND_PLATFORM_TRACK2_LAT_M - DOUBLE_TRACK_SPACING_M) * islandBlend
 }
 
 export function computeStationFactor(s: number): number {
@@ -582,48 +609,65 @@ export function sampleCorridorTerrainHeight(
     naturalY -= gorgeDepth * viaductFactor * gorgeMask
   }
 
-  // Trackbed embankment crown (strictly graded flat at trackElev - 0.22 inside ±6.2m right up to the tunnel portal arch!)
-  // Reach full roof hood clearance BEFORE the portal row (`tunnelFactor >= 0.45`) so Ring 0 terrain NEVER sags into the 5.9m arch opening!
+  // Trackbed embankment crown covering BOTH parallel tracks (Track 1 at 0, Track 2 at +track2Lat)
+  // Reach full roof hood clearance BEFORE the portal row (`tunnelFactor >= 0.45`) so Ring 0 terrain NEVER sags into the arch!
+  const track2Lat = evaluateTrack2LateralOffset(s)
+  const doubleCenterLat = track2Lat * 0.5
+  const doubleHalfSpan = track2Lat * 0.5
+  const latFromDoubleTrack = Math.max(0, Math.abs(lateralM - doubleCenterLat) - doubleHalfSpan)
   const tunnelBoreRoofClose = smoothstep(0.36, 0.46, tunnelFactor)
   const roadbedFlat =
-    (1.0 - smoothstep(6.2, 16.5, absLat)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
+    (1.0 - smoothstep(4.8, 14.5, latFromDoubleTrack)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
   const trackCrownY = trackElev - 0.22
 
-  // Mountain massif hood rising cleanly above `tunnel-portal.glb` cornice (+7.45m) and climbing gracefully to +38m deeper inside!
+  // Mountain massif hood rising cleanly above double-track `tunnel-portal.glb` cornice (+8.2m) and climbing to +38m deeper inside!
   if (tunnelFactor > 0.001) {
     const innerMassif = computeTunnelInnerMassif(s)
-    const flankWeight = smoothstep(4.2, 11.5, absLat)
+    const flankWeight = smoothstep(5.8, 13.5, Math.abs(lateralM - DOUBLE_TRACK_SPACING_M * 0.5))
     const hoodLip = Math.max(tunnelBoreRoofClose, tunnelFactor * flankWeight)
     const massifHeight =
-      7.45 * hoodLip + (28 + ridge * 24) * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
+      8.15 * hoodLip + (28 + ridge * 24) * Math.max(innerMassif, tunnelFactor * flankWeight * 0.65) * (1.0 - smoothstep(42, 145, absLat) * 0.35)
     naturalY = Math.max(naturalY, trackElev + massifHeight)
   }
 
-  // Gentle approach settlement shelf (350..1400m from station) so approaching village/town/city blocks sit grounded!
+  // Gentle approach settlement shelf scaled to hub/regional stations so city blocks & town clusters sit grounded!
   const distSt = distanceToNearestStation(s)
   const platSide = getStationPlatformSideAtS(s)
   // Convert lateralM (-localX) into platform-relative outward coordinate (`platLat > 0` on the station platform side!)
   const platLat = lateralM * -platSide
-  if (distSt < 1400 && stationFactor < 0.99) {
-    const approachBlend = (1.0 - smoothstep(350, 1400, distSt)) * 0.45
+  if (distSt < 1800 && stationFactor < 0.99) {
+    const approachBlend = (1.0 - smoothstep(350, 1800, distSt)) * 0.45
+    const absShelfLat = Math.abs(lateralM)
     const shelfMask =
-      platLat >= 14 && platLat <= 76
-        ? smoothstep(12, 22, platLat) * (1.0 - smoothstep(56, 82, platLat))
+      absShelfLat >= 14 && absShelfLat <= 78
+        ? smoothstep(12, 22, absShelfLat) * (1.0 - smoothstep(58, 84, absShelfLat))
         : 0
-    const approachTargetY = trackElev - 0.25 + smoothstep(18, 66, platLat) * 4.2
+    const approachTargetY = trackElev - 0.25 + smoothstep(18, 68, absShelfLat) * 4.2
     const b = approachBlend * shelfMask * (1.0 - viaductFactor)
-    naturalY = naturalY * (1.0 - b) + approachTargetY * b
+    naturalY = naturalY * (1 - b) + approachTargetY * b
   }
 
-  // Station core terrace on the active alternating platform/village side (zero cliff clipping on +X OR -X stations!)
+  // Station core terrace covering multi-track yard (lateralM in [-18..+44]) AND surrounding urban blocks!
   if (stationFactor > 0.001) {
-    const villageMask =
-      platLat >= -16 && platLat <= 78
-        ? (1.0 - smoothstep(-16, -24, platLat)) * (1.0 - smoothstep(56, 86, platLat))
+    // Flat level yard pad covering Tracks 1..6 & Platforms 1..3 (lateralM in [-16 .. +40])
+    const yardPadMask =
+      lateralM >= -20 && lateralM <= 46
+        ? smoothstep(-24, -14, lateralM) * (1.0 - smoothstep(38, 48, lateralM))
         : 0
-    const villageStep = platLat > 22 ? smoothstep(22, 64, platLat) * 4.6 : 0
+    const outerSideMask =
+      Math.abs(lateralM) <= 84
+        ? 1.0 - smoothstep(58, 86, Math.abs(lateralM))
+        : 0
+    const villageStep =
+      yardPadMask > 0.5
+        ? 0
+        : platLat > 26
+          ? smoothstep(26, 68, platLat) * 4.6
+          : platLat < -38
+            ? smoothstep(-38, -72, platLat) * 4.2
+            : 0
     const stationGradeY = trackElev - 0.22 + villageStep
-    const blendStation = stationFactor * villageMask
+    const blendStation = stationFactor * Math.max(yardPadMask, outerSideMask * 0.92)
     naturalY = naturalY * (1 - blendStation) + stationGradeY * blendStation
   }
 

@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
-import { RouteAtlasModal } from './RouteAtlasModal'
 import { formatFocusCountdown } from '../systems/focusJourney'
 import {
   formatEtaShort,
   formatSolarWeatherReadout,
   formatStationStatus
 } from './nordicFormat'
+
+const LazyRouteAtlasModal = lazy(() =>
+  import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
+)
 
 const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
   { id: 'window', label: 'Window' },
@@ -339,7 +342,9 @@ export const App: React.FC = () => {
           {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
           {activeDrawer === 'route' && (
-            <RouteAtlasModal onClose={() => setActiveDrawer('none')} />
+            <Suspense fallback={null}>
+              <LazyRouteAtlasModal onClose={() => setActiveDrawer('none')} />
+            </Suspense>
           )}
 
           {/* Top Row: Pure Borderless Floating Editorial Typography */}
