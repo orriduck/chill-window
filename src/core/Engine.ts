@@ -109,8 +109,79 @@ export interface VisualDiagnostics {
   webglFallback: boolean
 }
 
+export interface FrameTimingSample {
+  frameDeltaMs: number
+  cpuTotalMs: number
+  motionMs: number
+  atmosphereMs: number
+  trainMs: number
+  cameraMs: number
+  worldStreamMs: number
+  concentricTerrainMs: number
+  forestLodMs: number
+  groundCoverMs: number
+  chunkRebuildMs: number
+  stationMs: number
+  valleyMistMs: number
+  reactStoreMs: number
+  renderSubmitMs: number
+  trainS: number
+  cameraMode: CameraMode
+  geometries: number
+  textures: number
+  triangles: number
+  drawCalls: number
+}
+
+export interface PerfPhaseStats {
+  avg: number
+  p50: number
+  p95: number
+  max: number
+}
+
+export interface PerfProfileReport {
+  frameCount: number
+  elapsedSec: number
+  realFps: number
+  phases: Record<string, PerfPhaseStats>
+  worstSpikes: FrameTimingSample[]
+  memStart: { geometries: number; textures: number }
+  memEnd: { geometries: number; textures: number }
+}
+
+export interface SceneTriangleEntry {
+  name: string
+  type: string
+  count: number
+  trisPerUnit: number
+  totalTris: number
+  castShadow: boolean
+  hasUv: boolean
+  materialType: string
+}
+
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
+  getPerfProfile: () => PerfProfileReport
+  resetPerfProfile: () => void
+  getSceneTriangleBreakdown: () => {
+    totalVisibleTris: number
+    missingUvMeshes: string[]
+    topEntries: SceneTriangleEntry[]
+  }
+  setDebugIsolation: (flags: {
+    forest?: boolean
+    terrain?: boolean
+    groundCover?: boolean
+    train?: boolean
+    stations?: boolean
+    valleyMist?: boolean
+    water?: boolean
+    shadows?: boolean
+    postProcess?: boolean
+    skipRender?: boolean
+  }) => void
   auditGroundContact: () => GroundContactAudit
   setCameraMode: (mode: CameraMode, immediate?: boolean) => void
   setCarriage: (carriage: CarriageId, immediate?: boolean) => void
@@ -161,6 +232,8 @@ export class Engine {
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
   private pipelineFxaaActive = false
+  private debugDisablePostProcess = false
+  private debugSkipRender = false
   private backendLabel: 'WebGPU' | 'WebGL 2' = 'WebGPU'
 
   private readonly abortController = new AbortController()
@@ -173,6 +246,21 @@ export class Engine {
   private focusSyncAcc = 0
   private lastLegIndex = 0
   private disposed = false
+  private cachedPropsRef: readonly CabinPropId[] | null = null
+  private cachedPropsSet = new Set<CabinPropId>()
+
+  private getEnabledPropsSet(props: readonly CabinPropId[]): ReadonlySet<CabinPropId> {
+    if (this.cachedPropsRef !== props) {
+      this.cachedPropsRef = props
+      this.cachedPropsSet = new Set(props)
+    }
+    return this.cachedPropsSet
+  }
+
+  // Low-overhead rolling performance profiler (up to 600 frames)
+  private perfSamples: FrameTimingSample[] = []
+  private perfStartMs = 0
+  private perfMemStart = { geometries: 0, textures: 0 }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -394,14 +482,126 @@ export class Engine {
     store.setLoadingStatus('Compiling WebGPU/TSL shaders…')
     this.setupPostProcessing()
 
+    // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
+    // stations, and opaque + cutaway-transparent material variants) ONCE at boot with frustum culling
+    // temporarily disabled so EVERY mesh & texture uploads on boot (ZERO mid-journey mode-switch stalls or geo/tex climbs!).
     try {
+      const savedCull = new Map<THREE.Object3D, boolean>()
+      const disableCullSubtree = (root: THREE.Object3D) => {
+        root.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            savedCull.set(obj, obj.frustumCulled)
+            obj.frustumCulled = false
+          }
+        })
+      }
+      disableCullSubtree(this.consist.group)
+      disableCullSubtree(this.stationManager.group)
+
+      // Pull warmup camera to an elevated 3/4 overview so every car, coach & cutaway wall renders into the MSAA+CSM pass
+      const savedCamPos = this.cameraRig.camera.position.clone()
+      const savedCamQuat = this.cameraRig.camera.quaternion.clone()
+      const savedCamFov = this.cameraRig.camera.fov
+      this.cameraRig.camera.position.copy(focusSmp.pos).add(new THREE.Vector3(28, 16, 22))
+      this.cameraRig.camera.lookAt(focusSmp.pos)
+      this.cameraRig.camera.updateMatrixWorld()
+
+      this.consist.setWarmupVisibility('opaque-all')
+      this.stationManager.forceAllVisibleForWarmup()
+      this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
+      this.atmosphere.setPrecipWarmupVisible(true)
+
+      // Mount tiny 1-quad warmup proxies for deferred corridor structure materials (viaducts, bridges, tunnels, chalets)
+      const deferredMats = this.worldStreamer.getDeferredWarmupMaterials()
+      const warmupProxyGroup = new THREE.Group()
+      warmupProxyGroup.name = 'DeferredMaterialWarmupProxies'
+      const proxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
+      for (let i = 0; i < deferredMats.length; i++) {
+        const m = new THREE.Mesh(proxyGeom, deferredMats[i])
+        m.position.copy(focusSmp.pos).add(new THREE.Vector3(0, 1.5, 0))
+        m.frustumCulled = false
+        m.castShadow = true
+        m.receiveShadow = true
+        warmupProxyGroup.add(m)
+      }
+      this.scene.add(warmupProxyGroup)
+
       await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
+      if (this.disposed) return
+      this.renderFrame()
+
+      this.scene.remove(warmupProxyGroup)
+      proxyGeom.dispose()
+      this.atmosphere.setPrecipWarmupVisible(false)
+
+      this.consist.setWarmupVisibility('cutaway-mid')
+      await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
+      if (this.disposed) return
+      this.renderFrame()
+
+      for (const [obj, origCull] of savedCull.entries()) {
+        obj.frustumCulled = origCull
+      }
+      this.cameraRig.camera.position.copy(savedCamPos)
+      this.cameraRig.camera.quaternion.copy(savedCamQuat)
+      this.cameraRig.camera.fov = savedCamFov
+      this.cameraRig.camera.updateProjectionMatrix()
+      this.cameraRig.camera.updateMatrixWorld()
     } catch {
       // Non-fatal fallback
     }
     if (this.disposed) return
 
+    // Restore exact initial camera mode, visibility & frustum-culled instances before dismissing loading screen
+    this.stationManager.update(
+      snap.s,
+      0,
+      this.atmosphere.daylightFactor,
+      snap.phase,
+      snap.nextStation.index,
+      this.lastClimate.wetness,
+      this.lastClimate.snowCover
+    )
+    this.consist.update(this.spline, snap.s, {
+      dt: 0,
+      elapsed: 0,
+      speedMs: snap.speedMs,
+      accelerationMs2: 0,
+      daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: initExtLum,
+      wetness: this.lastClimate.wetness,
+      weather: this.lastClimate.dominantWeather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: store.cameraMode,
+      cameraWorldPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
+      activeCarriage: store.activeCarriage,
+      cabinLampsOn: store.cabinLampsOn,
+      stoveLit: store.stoveLit,
+      curtainsClosed: store.curtainsClosed,
+      enabledProps: this.getEnabledPropsSet(store.enabledProps),
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+    })
+    this.worldStreamer.update(snap.s, 0, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: initExtLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: store.cabinLampsOn,
+      focusPos: focusSmp.pos,
+      cameraMode: store.cameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
+      carriagePos: initPose.cabinCenter
+    })
+
     // Render one clean warmed frame before dismissing loading screen
+    this.soundscape.prewarmAudioDevice()
     this.renderFrame()
     this.registerStoreActionsAndSubscriptions()
     this.setupResizeAndShortcuts()
@@ -481,8 +681,9 @@ export class Engine {
   }
 
   private renderFrame(): void {
+    if (this.debugSkipRender) return
     this.renderer.info.reset()
-    if (this.renderPipeline) {
+    if (this.renderPipeline && !this.debugDisablePostProcess) {
       try {
         this.renderPipeline.render()
         return
@@ -649,11 +850,12 @@ export class Engine {
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
-      enabledProps: new Set(store.enabledProps),
+      enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
     const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
@@ -671,6 +873,7 @@ export class Engine {
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
       carriagePos: jumpedPose.cabinCenter
     })
 
@@ -866,7 +1069,9 @@ export class Engine {
     if (this.disposed) return
     this.rafId = requestAnimationFrame(this.tick)
 
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000))
+    const tickStartMs = performance.now()
+    const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
+    const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000))
     this.lastFrameMs = nowMs
     this.elapsed += dt
 
@@ -894,6 +1099,7 @@ export class Engine {
     }
 
     // 1. Advance live station stop-start kinematics
+    const tMotion0 = performance.now()
     const events = this.stationMotion.step(dt)
     if (events.approachingStation) {
       store.showToast(`Approaching ${events.approachingStation.name}`)
@@ -924,6 +1130,7 @@ export class Engine {
       this.contactAo.applyOriginShift(originDelta)
       this.cameraRig.applyOriginShift(originDelta)
     }
+    const tMotion1 = performance.now()
 
     // 3. Planetary Solar Clock, Regional Stochastic Weather, Atmosphere, IBL, Fog & Dynamic Bloom
     const focusSmp = this.spline.sampleLocal(snap.s)
@@ -949,8 +1156,9 @@ export class Engine {
     }
 
     const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
+    const tAtm1 = performance.now()
 
-    // 4. Update 4-car articulated consist, bogies, cutaway, props & dynamic interior-to-exterior lighting
+    // 4. Update 16-car articulated consist, bogies, cutaway, props & dynamic interior-to-exterior lighting
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -963,13 +1171,15 @@ export class Engine {
       skyHorizon: this.atmosphere.skyHorizonColor,
       cameraMode: store.cameraMode,
       cameraWorldPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
       activeCarriage: store.activeCarriage,
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
-      enabledProps: new Set(store.enabledProps),
+      enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
     })
+    const tTrain1 = performance.now()
 
     // 5. Update 4-view CameraRig
     this.cameraRig.update(
@@ -981,6 +1191,7 @@ export class Engine {
       this.stationManager,
       snap.s
     )
+    const tCam1 = performance.now()
 
     // 6. Stream infinite curved world chunks, weather-reactive wetness/snow & living stations
     const activeCarPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage)
@@ -998,8 +1209,10 @@ export class Engine {
       focusPos: focusSmp.pos,
       cameraMode: store.cameraMode,
       cameraPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
       carriagePos: activeCarPose.cabinCenter
     })
+    const tWorld1 = performance.now()
     this.stationManager.update(
       snap.s,
       this.elapsed,
@@ -1009,6 +1222,7 @@ export class Engine {
       this.lastClimate.wetness,
       this.lastClimate.snowCover
     )
+    const tStation1 = performance.now()
     this.valleyMist.update(snap.s, this.elapsed, this.lastClimate.dominantWeather, {
       sunDir: this.atmosphere.sunDirection,
       sunColor: this.atmosphere.sunLightColor,
@@ -1017,6 +1231,7 @@ export class Engine {
       daylightFactor: this.atmosphere.daylightFactor
     })
     this.contactAo.setDaylight(this.atmosphere.daylightFactor)
+    const tMist1 = performance.now()
 
     // 7. Update pure native Web Audio soundscape & generative cabin radio
     this.soundscape.update({
@@ -1029,14 +1244,60 @@ export class Engine {
     })
 
     // 8. Throttled HUD telemetry sync (~6 Hz)
+    const tStore0 = performance.now()
     this.telemetryTimer += dt
     if (this.telemetryTimer >= 0.16) {
       this.telemetryTimer = 0
       this.syncTelemetryToStore()
     }
+    const tStore1 = performance.now()
 
     // 9. Render frame via WebGPU TSL RenderPipeline
     this.renderFrame()
+    const tRender1 = performance.now()
+
+    const renderInfo = this.renderer.info.render as {
+      drawCalls?: number
+      calls?: number
+      triangles?: number
+    }
+    const memInfo = this.renderer.info.memory as {
+      geometries?: number
+      textures?: number
+    }
+    if (this.perfSamples.length === 0) {
+      this.perfStartMs = tRender1
+      this.perfMemStart = {
+        geometries: memInfo.geometries ?? 0,
+        textures: memInfo.textures ?? 0
+      }
+    }
+    if (this.perfSamples.length >= 600) {
+      this.perfSamples.shift()
+    }
+    this.perfSamples.push({
+      frameDeltaMs: rawDeltaMs,
+      cpuTotalMs: tRender1 - tickStartMs,
+      motionMs: tMotion1 - tMotion0,
+      atmosphereMs: tAtm1 - tMotion1,
+      trainMs: tTrain1 - tAtm1,
+      cameraMs: tCam1 - tTrain1,
+      worldStreamMs: tWorld1 - tCam1,
+      concentricTerrainMs: this.worldStreamer.lastTimings.concentricTerrainMs,
+      forestLodMs: this.worldStreamer.lastTimings.forestLodMs,
+      groundCoverMs: this.worldStreamer.lastTimings.groundCoverMs,
+      chunkRebuildMs: this.worldStreamer.lastTimings.chunkRebuildMs,
+      stationMs: tStation1 - tWorld1,
+      valleyMistMs: tMist1 - tStation1,
+      reactStoreMs: tStore1 - tStore0,
+      renderSubmitMs: tRender1 - tStore1,
+      trainS: Math.round(snap.s * 10) / 10,
+      cameraMode: store.cameraMode,
+      geometries: memInfo.geometries ?? 0,
+      textures: memInfo.textures ?? 0,
+      triangles: renderInfo.triangles ?? 0,
+      drawCalls: renderInfo.drawCalls ?? renderInfo.calls ?? 0
+    })
   }
 
   private applyTestClimateImmediate(): void {
@@ -1079,6 +1340,7 @@ export class Engine {
       focusPos: smp.pos,
       cameraMode: s.cameraMode,
       cameraPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
       carriagePos: pose.cabinCenter
     })
     this.stationManager.update(
@@ -1191,6 +1453,152 @@ export class Engine {
           webglFallback: this.backendLabel !== 'WebGPU'
         }
       },
+      getPerfProfile: () => {
+        const samples = this.perfSamples
+        const n = samples.length
+        const now = performance.now()
+        const elapsedSec = n > 1 ? Math.max(0.001, (now - this.perfStartMs) / 1000) : 0
+        const keys = [
+          'frameDeltaMs',
+          'cpuTotalMs',
+          'motionMs',
+          'atmosphereMs',
+          'trainMs',
+          'cameraMs',
+          'worldStreamMs',
+          'concentricTerrainMs',
+          'forestLodMs',
+          'groundCoverMs',
+          'chunkRebuildMs',
+          'stationMs',
+          'valleyMistMs',
+          'reactStoreMs',
+          'renderSubmitMs'
+        ] as const
+        const phases: Record<string, PerfPhaseStats> = {}
+        const round2 = (v: number) => Math.round(v * 100) / 100
+        for (const k of keys) {
+          if (n === 0) {
+            phases[k] = { avg: 0, p50: 0, p95: 0, max: 0 }
+            continue
+          }
+          const arr = samples.map((s) => s[k]).sort((a, b) => a - b)
+          const sum = arr.reduce((a, b) => a + b, 0)
+          phases[k] = {
+            avg: round2(sum / n),
+            p50: round2(arr[Math.floor(n * 0.5)]),
+            p95: round2(arr[Math.min(n - 1, Math.floor(n * 0.95))]),
+            max: round2(arr[n - 1])
+          }
+        }
+        const worstSpikes = [...samples]
+          .sort((a, b) => b.frameDeltaMs - a.frameDeltaMs)
+          .slice(0, 8)
+          .map((s) => ({
+            ...s,
+            frameDeltaMs: round2(s.frameDeltaMs),
+            cpuTotalMs: round2(s.cpuTotalMs),
+            concentricTerrainMs: round2(s.concentricTerrainMs),
+            forestLodMs: round2(s.forestLodMs),
+            groundCoverMs: round2(s.groundCoverMs),
+            chunkRebuildMs: round2(s.chunkRebuildMs),
+            renderSubmitMs: round2(s.renderSubmitMs),
+            trainMs: round2(s.trainMs),
+            stationMs: round2(s.stationMs)
+          }))
+        const memEnd = this.renderer.info.memory as { geometries?: number; textures?: number }
+        return {
+          frameCount: n,
+          elapsedSec: round2(elapsedSec),
+          realFps: elapsedSec > 0 ? round2((n - 1) / elapsedSec) : 0,
+          phases,
+          worstSpikes,
+          memStart: { ...this.perfMemStart },
+          memEnd: {
+            geometries: memEnd.geometries ?? 0,
+            textures: memEnd.textures ?? 0
+          }
+        }
+      },
+      resetPerfProfile: () => {
+        this.perfSamples = []
+        this.perfStartMs = performance.now()
+        const mem = this.renderer.info.memory as { geometries?: number; textures?: number }
+        this.perfMemStart = {
+          geometries: mem.geometries ?? 0,
+          textures: mem.textures ?? 0
+        }
+      },
+      getSceneTriangleBreakdown: () => {
+        const entries: SceneTriangleEntry[] = []
+        const missingUvMeshes: string[] = []
+        let totalVisibleTris = 0
+        const walk = (obj: THREE.Object3D, parentVisible: boolean): void => {
+          const vis = parentVisible && obj.visible
+          if (obj instanceof THREE.Mesh && obj.geometry) {
+            const g = obj.geometry
+            const hasUv = Boolean(g.getAttribute('uv'))
+            if (!hasUv) {
+              missingUvMeshes.push(`${obj.name || '(unnamed)'} [parent=${obj.parent?.name || ''}]`)
+            }
+            if (vis) {
+              const index = g.index
+              const pos = g.getAttribute('position')
+              const trisPerUnit = index
+                ? Math.floor(index.count / 3)
+                : pos
+                  ? Math.floor(pos.count / 3)
+                  : 0
+              const count = obj instanceof THREE.InstancedMesh ? obj.count : 1
+              const totalTris = trisPerUnit * count
+              if (totalTris > 0) {
+                totalVisibleTris += totalTris
+                const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+                entries.push({
+                  name: obj.name || `${obj.parent?.name || 'Group'}/${obj.type}`,
+                  type: obj instanceof THREE.InstancedMesh ? 'InstancedMesh' : 'Mesh',
+                  count,
+                  trisPerUnit,
+                  totalTris,
+                  castShadow: obj.castShadow,
+                  hasUv,
+                  materialType: mat?.type ?? 'unknown'
+                })
+              }
+            }
+          }
+          for (let i = 0; i < obj.children.length; i++) {
+            walk(obj.children[i], vis)
+          }
+        }
+        walk(this.scene, true)
+        entries.sort((a, b) => b.totalTris - a.totalTris)
+        return {
+          totalVisibleTris,
+          missingUvMeshes: Array.from(new Set(missingUvMeshes)).slice(0, 30),
+          topEntries: entries.slice(0, 30)
+        }
+      },
+      setDebugIsolation: (flags) => {
+        if (typeof flags.forest === 'boolean') this.worldStreamer.forestLod.group.visible = flags.forest
+        if (typeof flags.terrain === 'boolean') {
+          this.worldStreamer.concentricTerrain.group.visible = flags.terrain
+        }
+        if (typeof flags.groundCover === 'boolean') this.worldStreamer.groundCover.group.visible = flags.groundCover
+        if (typeof flags.train === 'boolean') this.consist.group.visible = flags.train
+        if (typeof flags.stations === 'boolean') this.stationManager.group.visible = flags.stations
+        if (typeof flags.valleyMist === 'boolean') this.valleyMist.group.visible = flags.valleyMist
+        if (typeof flags.shadows === 'boolean') {
+          this.renderer.shadowMap.enabled = flags.shadows
+          this.atmosphere.sunLight.castShadow = flags.shadows
+        }
+        if (typeof flags.postProcess === 'boolean') {
+          this.debugDisablePostProcess = !flags.postProcess
+        }
+        if (typeof flags.skipRender === 'boolean') {
+          this.debugSkipRender = flags.skipRender
+        }
+      },
       auditGroundContact: () => this.worldStreamer.auditGroundContact(),
       setCameraMode: (mode: CameraMode, immediate = true) => {
         useTrainStore.getState().setCameraMode(mode)
@@ -1216,11 +1624,12 @@ export class Engine {
             skyHorizon: this.atmosphere.skyHorizonColor,
             cameraMode: mode,
             cameraWorldPos: this.cameraRig.camera.position,
+            camera: this.cameraRig.camera,
             activeCarriage: s.activeCarriage,
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
-            enabledProps: new Set(s.enabledProps),
+            enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
           })
           const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage)
@@ -1236,6 +1645,7 @@ export class Engine {
             focusPos: smp.pos,
             cameraMode: mode,
             cameraPos: this.cameraRig.camera.position,
+            camera: this.cameraRig.camera,
             carriagePos: pose.cabinCenter
           })
           this.renderFrame()

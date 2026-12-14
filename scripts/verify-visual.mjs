@@ -5,10 +5,13 @@ import { chromium } from 'playwright-core'
 
 const OUT_DIR =
   process.env.CHILL_VISUAL_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/waveB-pbr-final'
+  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/perf-60fps-verify'
 
-const MAX_DRAW_CALLS = 220
+const MAX_DRAW_CALLS = 200
+const MAX_TRIANGLES = 850000
 const MAX_AVG_FRAME_MS = 18.0
+const MAX_CRUISE_P95_MS = 18.0
+const MAX_CRUISE_SPIKE_MS = 35.0
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -46,6 +49,7 @@ async function run() {
   })
 
   const consoleErrors = []
+  const consoleWarnings = []
   const pageErrors = []
 
   try {
@@ -61,19 +65,24 @@ async function run() {
         '--use-gl=angle',
         '--use-angle=metal',
         '--ignore-gpu-blocklist',
-        '--window-size=1280,800'
+        '--disable-background-timer-throttling',
+        '--disable-renderer-backgrounding',
+        '--disable-backgrounding-occluded-windows',
+        '--window-size=1322,1216'
       ]
     })
 
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
-      deviceScaleFactor: 1
+      viewport: { width: 1322, height: 1216 },
+      deviceScaleFactor: 2
     })
     const page = await context.newPage()
 
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         consoleErrors.push(msg.text())
+      } else if (msg.type() === 'warning') {
+        consoleWarnings.push(msg.text())
       }
     })
     page.on('pageerror', (err) => {
@@ -182,6 +191,198 @@ async function run() {
     await page.evaluate(() => {
       window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
     })
+
+    // 0. 120-Frame Continuous Moving Cruise Benchmark across ALL 4 camera modes (Retina 1.5x WebGPU!)
+    const cruiseModes = ['window', 'cabin', 'exterior', 'platform']
+    const cruiseBench = []
+    await page.evaluate(() => {
+      window.__CHILL_WINDOW_ENGINE__.setRouteDistanceForTest(240)
+    })
+    const cruiseStartMeta = await page.evaluate(() => {
+      const d = window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics()
+      return { trainS: d.trainS, geo: d.geometries, tex: d.textures, dpr: d.dpr, viewport: d.viewport }
+    })
+
+    for (const mode of cruiseModes) {
+      await page.evaluate((m) => {
+        window.__CHILL_WINDOW_ENGINE__.setCameraMode(m, false)
+      }, mode)
+      const res = await page.evaluate(
+        () =>
+          new Promise((resolveCruise) => {
+            const e = window.__CHILL_WINDOW_ENGINE__
+            // Wait 4 frames for mode transition settle, then record 120 continuous moving frames
+            let warm = 0
+            const waitWarm = () => {
+              if (++warm < 4) {
+                requestAnimationFrame(waitWarm)
+                return
+              }
+              e.resetPerfProfile()
+              let count = 0
+              const step = () => {
+                if (++count >= 120) {
+                  const prof = e.getPerfProfile()
+                  const diag = e.getVisualDiagnostics()
+                  resolveCruise({ prof, diag })
+                  return
+                }
+                requestAnimationFrame(step)
+              }
+              requestAnimationFrame(step)
+            }
+            requestAnimationFrame(waitWarm)
+          })
+      )
+      const p = res.prof.phases
+      const d = res.diag
+      const row = {
+        mode,
+        frames: res.prof.frameCount,
+        realFps: res.prof.realFps,
+        avgMs: p.frameDeltaMs.avg,
+        p50Ms: p.frameDeltaMs.p50,
+        p95Ms: p.frameDeltaMs.p95,
+        maxMs: p.frameDeltaMs.max,
+        cpuAvgMs: p.cpuTotalMs.avg,
+        cpuMaxMs: p.cpuTotalMs.max,
+        renderMaxMs: p.renderSubmitMs.max,
+        triangles: d.triangles,
+        drawCalls: d.drawCalls,
+        geoDelta: res.prof.memEnd.geometries - res.prof.memStart.geometries,
+        texDelta: res.prof.memEnd.textures - res.prof.memStart.textures,
+        geometries: res.prof.memEnd.geometries,
+        textures: res.prof.memEnd.textures,
+        trainS: d.trainS
+      }
+      cruiseBench.push(row)
+      console.log(
+        `[CRUISE-120f] ${mode.padEnd(8)} | fps=${row.realFps} | avg=${row.avgMs}ms p50=${row.p50Ms}ms p95=${row.p95Ms}ms max=${row.maxMs}ms | ` +
+          `cpu(avg=${row.cpuAvgMs},max=${row.cpuMaxMs}) renderMax=${row.renderMaxMs}ms | ` +
+          `tris=${row.triangles} draws=${row.drawCalls} geoΔ=${row.geoDelta} texΔ=${row.texDelta} s=${row.trainS}`
+      )
+      if (row.triangles > MAX_TRIANGLES) {
+        assertionFailures.push(`cruise[${mode}]: triangles=${row.triangles} exceeded ${MAX_TRIANGLES}`)
+      }
+      if (row.drawCalls > MAX_DRAW_CALLS) {
+        assertionFailures.push(`cruise[${mode}]: drawCalls=${row.drawCalls} exceeded ${MAX_DRAW_CALLS}`)
+      }
+      if (row.p95Ms > MAX_CRUISE_P95_MS) {
+        assertionFailures.push(`cruise[${mode}]: p95Ms=${row.p95Ms}ms exceeded ${MAX_CRUISE_P95_MS}ms`)
+      }
+      if (row.maxMs > MAX_CRUISE_SPIKE_MS) {
+        assertionFailures.push(`cruise[${mode}]: maxMs=${row.maxMs}ms exceeded ${MAX_CRUISE_SPIKE_MS}ms`)
+      }
+    }
+    const cruiseEndMeta = await page.evaluate(() => {
+      const d = window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics()
+      return { trainS: d.trainS, geo: d.geometries, tex: d.textures }
+    })
+    const totalGeoDelta = cruiseEndMeta.geo - cruiseStartMeta.geo
+    const totalTexDelta = cruiseEndMeta.tex - cruiseStartMeta.tex
+    console.log(
+      `[CRUISE-MEM] traveled=${Math.round((cruiseEndMeta.trainS - cruiseStartMeta.trainS) * 10) / 10}m | ` +
+        `geo: ${cruiseStartMeta.geo}->${cruiseEndMeta.geo} (Δ=${totalGeoDelta}) | ` +
+        `tex: ${cruiseStartMeta.tex}->${cruiseEndMeta.tex} (Δ=${totalTexDelta})`
+    )
+    if (Math.abs(totalGeoDelta) > 2 || Math.abs(totalTexDelta) > 2) {
+      assertionFailures.push(`GPU resource leak during cruise: geoΔ=${totalGeoDelta}, texΔ=${totalTexDelta}`)
+    }
+
+    // 0b. Exhaustive UI Option Click-Through Stress Test (ZERO hangs, maxFrameMs <= 50ms across EVERY UI toggle!)
+    const uiStressSteps = [
+      { name: 'Camera: Cabin', selector: 'button[role="tab"]', text: 'Cabin' },
+      { name: 'Camera: Exterior', selector: 'button[role="tab"]', text: 'Exterior' },
+      { name: 'Camera: Platform', selector: 'button[role="tab"]', text: 'Platform' },
+      { name: 'Camera: Window', selector: 'button[role="tab"]', text: 'Window' },
+      { name: 'Open Display Clarity', selector: 'button.time-trigger', text: 'Display Clarity' },
+      { name: 'Clarity: 1.0x', selector: '.time-popover button', text: '1.0×' },
+      { name: 'Clarity: 2.0x', selector: '.time-popover button', text: '2.0×' },
+      { name: 'Clarity: 1.5x', selector: '.time-popover button', text: '1.5×' },
+      { name: 'Close Display Clarity', selector: '.time-popover button.nordic-close-btn', text: '×' },
+      { name: 'Open Sound', selector: '.whisper-links button', text: 'Sound' },
+      { name: 'Radio: Nordic Piano', selector: '.sound-drawer button[role="radio"]', text: 'Nordic Piano' },
+      { name: 'Radio: Warm Rhodes', selector: '.sound-drawer button[role="radio"]', text: 'Warm Rhodes' },
+      { name: 'Radio: Fireside Cello', selector: '.sound-drawer button[role="radio"]', text: 'Fireside Cello' },
+      { name: 'Radio: Rails Only', selector: '.sound-drawer button[role="radio"]', text: 'Rails Only' },
+      { name: 'Audio: Mute', selector: '.sound-drawer button', text: 'Master Audio' },
+      { name: 'Close Sound', selector: '.sound-drawer button.nordic-close-btn', text: '×' },
+      { name: 'Open Route Atlas', selector: '.whisper-links button', text: 'Route' },
+      { name: 'Close Route Atlas', selector: '.atlas-modal button.nordic-close-btn', text: '×' },
+      { name: 'Open Menu', selector: '.whisper-links button', text: 'Menu' },
+      { name: 'Carriage: Sleeper', selector: '.menu-drawer button', text: 'Sleeper' },
+      { name: 'Carriage: Bistro', selector: '.menu-drawer button', text: 'Bistro' },
+      { name: 'Carriage: Tail', selector: '.menu-drawer button', text: 'Tail' },
+      { name: 'Carriage: Lounge', selector: '.menu-drawer button', text: 'Lounge' },
+      { name: 'Theme: Smoked Walnut', selector: '.menu-drawer button', text: 'Smoked Walnut' },
+      { name: 'Theme: Charcoal Ash', selector: '.menu-drawer button', text: 'Charcoal Ash' },
+      { name: 'Theme: Nordic Oak', selector: '.menu-drawer button', text: 'Nordic Oak' },
+      { name: 'Prop: Hi-Fi Speaker', selector: '.menu-drawer .props-row button', text: 'Hi-Fi Speaker' },
+      { name: 'Prop: Hi-Fi Speaker (restore)', selector: '.menu-drawer .props-row button', text: 'Hi-Fi Speaker' },
+      { name: 'Toggle: Cabin Lamps Off', selector: '.menu-drawer button', text: 'Cabin Lamps' },
+      { name: 'Toggle: Cabin Lamps On', selector: '.menu-drawer button', text: 'Cabin Lamps' },
+      { name: 'Toggle: Parlor Stove Off', selector: '.menu-drawer button', text: 'Parlor Stove' },
+      { name: 'Toggle: Parlor Stove On', selector: '.menu-drawer button', text: 'Parlor Stove' },
+      { name: 'Toggle: Curtains Drawn', selector: '.menu-drawer button', text: 'Linen Curtains' },
+      { name: 'Toggle: Curtains Open', selector: '.menu-drawer button', text: 'Linen Curtains' },
+      { name: 'Focus: 15m', selector: '.menu-drawer button', text: '15m' },
+      { name: 'Focus: Stop', selector: '.menu-drawer button', text: 'Stop' },
+      { name: 'Reset Camera', selector: '.menu-drawer button', text: 'Reset Camera' }
+    ]
+    let uiStressWorstMaxMs = 0
+    let uiStressWorstStep = ''
+    for (const step of uiStressSteps) {
+      const res = await page.evaluate(
+        (st) =>
+          new Promise((resolveStep) => {
+            const e = window.__CHILL_WINDOW_ENGINE__
+            const btns = Array.from(document.querySelectorAll(st.selector))
+            const btn = btns.find((b) => (b.textContent || '').trim().includes(st.text))
+            if (!btn) {
+              resolveStep({ found: false })
+              return
+            }
+            e.resetPerfProfile()
+            const t0 = performance.now()
+            btn.click()
+            const clickMs = Math.round((performance.now() - t0) * 100) / 100
+            let frames = 0
+            const tick = () => {
+              if (++frames >= 12) {
+                const prof = e.getPerfProfile()
+                resolveStep({
+                  found: true,
+                  clickMs,
+                  frames: prof.frameCount,
+                  maxMs: prof.phases.frameDeltaMs?.max ?? 0,
+                  cpuMax: prof.phases.cpuTotalMs?.max ?? 0,
+                  renderMax: prof.phases.renderSubmitMs?.max ?? 0
+                })
+                return
+              }
+              requestAnimationFrame(tick)
+            }
+            requestAnimationFrame(tick)
+          }),
+        step
+      )
+      if (!res.found) {
+        assertionFailures.push(`ui-stress[${step.name}]: button not found`)
+      } else {
+        if (res.maxMs > uiStressWorstMaxMs) {
+          uiStressWorstMaxMs = res.maxMs
+          uiStressWorstStep = step.name
+        }
+        if (res.maxMs > 50 || res.renderMax > 45) {
+          assertionFailures.push(
+            `ui-stress[${step.name}]: maxMs=${res.maxMs}ms, renderMax=${res.renderMax}ms exceeded 50ms`
+          )
+        }
+      }
+    }
+    console.log(
+      `[UI-STRESS] ${uiStressSteps.length} UI toggles clicked in sequence | worstMaxMs=${uiStressWorstMaxMs}ms (${uiStressWorstStep})`
+    )
 
     // 1. Seated Window View — Modern Nordic Lounge (quarter-sawn oak grain, wool fabric, stoneware mug, linen curtain & marsh horizon)
     await page.evaluate(() => {
@@ -400,14 +601,23 @@ async function run() {
       totalOutOfBoundsTrees,
       maxTreeGapM,
       consoleErrorCount: consoleErrors.length,
+      consoleWarningCount: consoleWarnings.length,
       pageErrorCount: pageErrors.length,
+      cruiseBench,
+      cruiseMem: {
+        traveledM: Math.round((cruiseEndMeta.trainS - cruiseStartMeta.trainS) * 10) / 10,
+        geoStart: cruiseStartMeta.geo,
+        geoEnd: cruiseEndMeta.geo,
+        texStart: cruiseStartMeta.tex,
+        texEnd: cruiseEndMeta.tex
+      },
       assertionFailures
     }
 
     const reportPath = resolve(OUT_DIR, 'visual-report.json')
     writeFileSync(
       reportPath,
-      JSON.stringify({ summary, consoleErrors, pageErrors, shots }, null, 2),
+      JSON.stringify({ summary, consoleErrors, consoleWarnings, pageErrors, cruiseBench, shots }, null, 2),
       'utf8'
     )
 
@@ -416,13 +626,14 @@ async function run() {
       `Performance summary: avgDrawCalls=${avgDrawCalls}, maxDrawCalls=${maxDrawCalls} (limit <= ${MAX_DRAW_CALLS}), ` +
         `maxTris=${maxTriangles}, avgFrame=${avgFrameMsOverall}ms, worstP95=${p95FrameMsWorst}ms (~${avgFpsOverall} FPS)`
     )
-    console.log(`Console errors: ${consoleErrors.length}, Page errors: ${pageErrors.length}`)
+    console.log(`Console errors: ${consoleErrors.length}, Console warnings: ${consoleWarnings.length}, Page errors: ${pageErrors.length}`)
     if (consoleErrors.length > 0) console.error('Console errors:', consoleErrors)
+    if (consoleWarnings.length > 0) console.error('Console warnings:', consoleWarnings)
     if (pageErrors.length > 0) console.error('Page errors:', pageErrors)
     if (assertionFailures.length > 0) {
       console.error('Efficiency/Quality assertion failures:', assertionFailures)
     }
-    if (consoleErrors.length > 0 || pageErrors.length > 0 || assertionFailures.length > 0) {
+    if (consoleErrors.length > 0 || consoleWarnings.length > 0 || pageErrors.length > 0 || assertionFailures.length > 0) {
       process.exitCode = 1
     }
   } finally {

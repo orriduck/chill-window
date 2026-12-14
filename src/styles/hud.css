@@ -530,9 +530,7 @@
   inset: 0;
   z-index: 35;
   pointer-events: auto;
-  background: rgba(10, 14, 18, 0.42);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(9, 13, 18, 0.54);
   display: flex;
   align-items: center;
   justify-content: center;

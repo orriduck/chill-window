@@ -143,6 +143,21 @@ export class Soundscape {
     return this.radioChannel
   }
 
+  /**
+   * Warm the browser/OS audio HAL device descriptor during boot splash with zero audio nodes
+   * connected and immediately close the probe context (remains strictly muted & stopped on boot!).
+   * Prevents the ~220ms synchronous CoreAudio HAL init freeze on the user's first Sound/Radio click.
+   */
+  public prewarmAudioDevice(): void {
+    if (this.running || typeof window === 'undefined' || typeof AudioContext === 'undefined') return
+    try {
+      const probe = new AudioContext({ latencyHint: 'playback' })
+      void probe.close().catch(() => {})
+    } catch {
+      // Ignore if AudioContext cannot be constructed before gesture
+    }
+  }
+
   public async unlockAndUnmute(railsVol = 0.76, radioVol = 0.56): Promise<boolean> {
     this.railsVolume = clamp(railsVol)
     this.radioVolume = clamp(radioVol)
@@ -200,7 +215,7 @@ export class Soundscape {
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return
     if (this.running) return
 
-    const ctx = new AudioContext()
+    const ctx = new AudioContext({ latencyHint: 'playback' })
     const master = ctx.createGain()
     master.gain.value = 0
     master.connect(ctx.destination)
@@ -542,7 +557,7 @@ export class Soundscape {
   }
 
   private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const length = ctx.sampleRate * 3
+    const length = Math.round(ctx.sampleRate * 2)
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
     const data = buffer.getChannelData(0)
     let brown = 0

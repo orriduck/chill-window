@@ -79,8 +79,9 @@ export function applyCutawayOpacityState(
         return
       }
       if (m.transparent !== wantTransparent) {
+        // Three.js WebGPU keys render pipelines on `transparent` directly;
+        // do NOT set `m.needsUpdate = true` or WebGPU will discard & recompile WGSL every switch!
         m.transparent = wantTransparent
-        m.needsUpdate = true
       }
       m.depthWrite = next >= 0.94
       c.castShadow = next > 0.55 && c.userData.baseCastShadow !== false

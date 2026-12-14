@@ -28,6 +28,15 @@ interface ConcentricRingBuffer {
   biomeData: Float32Array
   patchData: Float32Array
   rawHeights: Float32Array
+  nearestSArr: Float32Array
+  lateralArr: Float32Array
+  // Scratch swap arrays for zero-GC sliding-window incremental shifts
+  tmpRawHeights: Float32Array
+  tmpNearestS: Float32Array
+  tmpLateral: Float32Array
+  tmpBiome: Float32Array
+  tmpPatch: Float32Array
+  tmpUvs: Float32Array
   centerWX: number
   centerWZ: number
   built: boolean
@@ -113,6 +122,14 @@ export class ConcentricTerrainSystem {
     const biomeData = new Float32Array(vertCount * 4)
     const patchData = new Float32Array(vertCount * 4)
     const rawHeights = new Float32Array(vertCount)
+    const nearestSArr = new Float32Array(vertCount)
+    const lateralArr = new Float32Array(vertCount)
+    const tmpRawHeights = new Float32Array(vertCount)
+    const tmpNearestS = new Float32Array(vertCount)
+    const tmpLateral = new Float32Array(vertCount)
+    const tmpBiome = new Float32Array(vertCount * 4)
+    const tmpPatch = new Float32Array(vertCount * 4)
+    const tmpUvs = new Float32Array(vertCount * 2)
 
     // Pre-populate static local X/Z offsets & CCW upward-facing triangle indices
     // Diagonal runs from (1,0) to (0,1) matching `UnifiedWorldSurface.sampleGridTriangleHeight` bit-for-bit!
@@ -190,6 +207,14 @@ export class ConcentricTerrainSystem {
       biomeData,
       patchData,
       rawHeights,
+      nearestSArr,
+      lateralArr,
+      tmpRawHeights,
+      tmpNearestS,
+      tmpLateral,
+      tmpBiome,
+      tmpPatch,
+      tmpUvs,
       centerWX: Number.NaN,
       centerWZ: Number.NaN,
       built: false
@@ -241,28 +266,25 @@ export class ConcentricTerrainSystem {
     const ring0WindowChanged =
       ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS
 
-    const needRing1 =
-      force ||
-      !this.ring1.built ||
-      r1CX !== this.ring1.centerWX ||
-      r1CZ !== this.ring1.centerWZ ||
-      ring0WindowChanged
+    const ring1Shifted =
+      force || !this.ring1.built || r1CX !== this.ring1.centerWX || r1CZ !== this.ring1.centerWZ
+    const ring2Shifted =
+      force || !this.ring2.built || r2CX !== this.ring2.centerWX || r2CZ !== this.ring2.centerWZ
 
-    const needRing2 =
-      force ||
-      !this.ring2.built ||
-      r2CX !== this.ring2.centerWX ||
-      r2CZ !== this.ring2.centerWZ ||
-      r1CX !== this.ring1.centerWX ||
-      r1CZ !== this.ring1.centerWZ
-
-    if (needRing1) {
-      this.fillRing(this.ring1, r1CX, r1CZ, 'ring1', ring0MinS, ring0MaxS, r1CX, r1CZ)
+    if (ring1Shifted) {
+      this.fillRingIncremental(this.ring1, r1CX, r1CZ, 'ring1', ring0MinS, ring0MaxS, r1CX, r1CZ, force)
       this.ring1Rebuilds++
+    } else if (ring0WindowChanged) {
+      // Fast O(N) recess-only update (zero surface evaluations -> ~0.12ms!)
+      this.applyRecessAndMarkDirty(this.ring1, 'ring1', ring0MinS, ring0MaxS, r1CX, r1CZ, false)
     }
-    if (needRing2) {
-      this.fillRing(this.ring2, r2CX, r2CZ, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ)
+
+    if (ring2Shifted) {
+      this.fillRingIncremental(this.ring2, r2CX, r2CZ, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, force)
       this.ring2Rebuilds++
+    } else if (ring1Shifted) {
+      // Fast O(N) recess-only update for Ring 2 inner seam (zero surface evaluations -> ~0.10ms!)
+      this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, false)
     }
 
     this.lastRing0MinS = ring0MinS
@@ -275,7 +297,7 @@ export class ConcentricTerrainSystem {
     this.ring2.mesh.position.set(this.ring2.centerWX - ox, 0, this.ring2.centerWZ - oz)
   }
 
-  private fillRing(
+  private fillRingIncremental(
     ring: ConcentricRingBuffer,
     centerWX: number,
     centerWZ: number,
@@ -283,111 +305,240 @@ export class ConcentricTerrainSystem {
     ring0MinS: number,
     ring0MaxS: number,
     r1CX: number,
-    r1CZ: number
+    r1CZ: number,
+    forceFull: boolean
   ): void {
+    const {
+      vertsPerSide,
+      cells,
+      gridStep,
+      uvs,
+      biomeData,
+      patchData,
+      rawHeights,
+      nearestSArr,
+      lateralArr,
+      tmpRawHeights,
+      tmpNearestS,
+      tmpLateral,
+      tmpBiome,
+      tmpPatch,
+      tmpUvs
+    } = ring
+
+    const dxCells = ring.built && !forceFull ? Math.round((centerWX - ring.centerWX) / gridStep) : vertsPerSide
+    const dzCells = ring.built && !forceFull ? Math.round((centerWZ - ring.centerWZ) / gridStep) : vertsPerSide
+    const canSlide =
+      ring.built &&
+      !forceFull &&
+      Math.abs(dxCells) < vertsPerSide &&
+      Math.abs(dzCells) < vertsPerSide &&
+      (dxCells !== 0 || dzCells !== 0)
+
     ring.centerWX = centerWX
     ring.centerWZ = centerWZ
     ring.built = true
 
-    const { vertsPerSide, cells, gridStep, positions, normals, uvs, biomeData, patchData, rawHeights } =
-      ring
     const halfCells = cells * 0.5
 
-    // Pass 1: Evaluate canonical world surface height, biome/landform weights, and inner recessing
+    if (canSlide) {
+      // Snapshot surviving interior cells into pre-allocated scratch buffers (zero GC!)
+      tmpRawHeights.set(rawHeights)
+      tmpNearestS.set(nearestSArr)
+      tmpLateral.set(lateralArr)
+      tmpBiome.set(biomeData)
+      tmpPatch.set(patchData)
+      tmpUvs.set(uvs)
+
+      for (let iz = 0; iz < vertsPerSide; iz++) {
+        const srcZ = iz + dzCells
+        const zValid = srcZ >= 0 && srcZ < vertsPerSide
+        const wz = centerWZ + (iz - halfCells) * gridStep
+        const rowDst = iz * vertsPerSide
+        const rowSrc = srcZ * vertsPerSide
+
+        for (let ix = 0; ix < vertsPerSide; ix++) {
+          const srcX = ix + dxCells
+          const vDst = rowDst + ix
+          if (zValid && srcX >= 0 && srcX < vertsPerSide) {
+            const vSrc = rowSrc + srcX
+            rawHeights[vDst] = tmpRawHeights[vSrc]
+            nearestSArr[vDst] = tmpNearestS[vSrc]
+            lateralArr[vDst] = tmpLateral[vSrc]
+
+            const uvD = vDst * 2
+            const uvS = vSrc * 2
+            uvs[uvD] = tmpUvs[uvS]
+            uvs[uvD + 1] = tmpUvs[uvS + 1]
+
+            const bD = vDst * 4
+            const bS = vSrc * 4
+            biomeData[bD] = tmpBiome[bS]
+            biomeData[bD + 1] = tmpBiome[bS + 1]
+            biomeData[bD + 2] = tmpBiome[bS + 2]
+            biomeData[bD + 3] = tmpBiome[bS + 3]
+
+            patchData[bD] = tmpPatch[bS]
+            patchData[bD + 1] = tmpPatch[bS + 1]
+            patchData[bD + 2] = tmpPatch[bS + 2]
+            patchData[bD + 3] = tmpPatch[bS + 3]
+          } else {
+            const wx = centerWX + (ix - halfCells) * gridStep
+            const surf = this.surface.evaluateWorldSurface(wx, wz)
+            rawHeights[vDst] = surf.height
+            nearestSArr[vDst] = surf.nearestS
+            lateralArr[vDst] = surf.lateralM
+
+            const uvD = vDst * 2
+            uvs[uvD] = wx * 0.04
+            uvs[uvD + 1] = wz * 0.04
+
+            const bD = vDst * 4
+            biomeData[bD] = surf.snowCover
+            biomeData[bD + 1] = surf.coast
+            biomeData[bD + 2] = surf.autumnWeight
+            biomeData[bD + 3] = surf.marsh
+
+            patchData[bD] = surf.riverForest
+            patchData[bD + 1] = surf.steppe
+            patchData[bD + 2] = surf.settlementDensity
+            patchData[bD + 3] = surf.mountain
+          }
+        }
+      }
+    } else {
+      // Full grid population (boot & teleport jumps only!)
+      let vIdx = 0
+      for (let iz = 0; iz < vertsPerSide; iz++) {
+        const wz = centerWZ + (iz - halfCells) * gridStep
+        for (let ix = 0; ix < vertsPerSide; ix++) {
+          const wx = centerWX + (ix - halfCells) * gridStep
+          const surf = this.surface.evaluateWorldSurface(wx, wz)
+          rawHeights[vIdx] = surf.height
+          nearestSArr[vIdx] = surf.nearestS
+          lateralArr[vIdx] = surf.lateralM
+
+          const uvOff = vIdx * 2
+          uvs[uvOff] = wx * 0.04
+          uvs[uvOff + 1] = wz * 0.04
+
+          const bOff = vIdx * 4
+          biomeData[bOff] = surf.snowCover
+          biomeData[bOff + 1] = surf.coast
+          biomeData[bOff + 2] = surf.autumnWeight
+          biomeData[bOff + 3] = surf.marsh
+
+          patchData[bOff] = surf.riverForest
+          patchData[bOff + 1] = surf.steppe
+          patchData[bOff + 2] = surf.settlementDensity
+          patchData[bOff + 3] = surf.mountain
+          vIdx++
+        }
+      }
+    }
+
+    this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
+  }
+
+  private applyRecessAndMarkDirty(
+    ring: ConcentricRingBuffer,
+    kind: 'ring1' | 'ring2',
+    ring0MinS: number,
+    ring0MaxS: number,
+    r1CX: number,
+    r1CZ: number,
+    recomputeNormalsAndAttrs: boolean
+  ): void {
+    const {
+      vertsPerSide,
+      cells,
+      gridStep,
+      positions,
+      normals,
+      rawHeights,
+      nearestSArr,
+      lateralArr,
+      centerWX,
+      centerWZ
+    } = ring
+    const halfCells = cells * 0.5
+
     let vIdx = 0
     for (let iz = 0; iz < vertsPerSide; iz++) {
-      const lz = (iz - halfCells) * gridStep
-      const wz = centerWZ + lz
       const isOuterZ = iz === 0 || iz === vertsPerSide - 1
-
+      const wz = centerWZ + (iz - halfCells) * gridStep
       for (let ix = 0; ix < vertsPerSide; ix++) {
-        const lx = (ix - halfCells) * gridStep
-        const wx = centerWX + lx
         const isOuterX = ix === 0 || ix === vertsPerSide - 1
+        let renderedY = rawHeights[vIdx]
 
-        const surf = this.surface.evaluateWorldSurface(wx, wz)
-        rawHeights[vIdx] = surf.height
-
-        let renderedY = surf.height
         if (kind === 'ring1') {
-          // Smoothly recess Ring 1 strictly inside Ring 0's active footprint so Ring 0 sits cleanly on top
-          // with zero Z-fighting and zero seam cracks!
-          const absLat = Math.abs(surf.lateralM)
-          const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 28.0, RING0_MAX_LATERAL_M - 4.0, absLat)
-          const sInMask =
-            smoothstep(ring0MinS + 4.0, ring0MinS + 28.0, surf.nearestS) *
-            (1.0 - smoothstep(ring0MaxS - 28.0, ring0MaxS - 4.0, surf.nearestS))
-          const recess = latMask * sInMask * 1.85
-          renderedY -= recess
-
-          // Outer downward skirt (-12m) on Ring 1 perimeter seals cleanly into Ring 2
+          const absLat = Math.abs(lateralArr[vIdx])
+          if (absLat < RING0_MAX_LATERAL_M) {
+            const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 28.0, RING0_MAX_LATERAL_M - 4.0, absLat)
+            const ns = nearestSArr[vIdx]
+            const sInMask =
+              smoothstep(ring0MinS + 4.0, ring0MinS + 28.0, ns) *
+              (1.0 - smoothstep(ring0MaxS - 28.0, ring0MaxS - 4.0, ns))
+            renderedY -= latMask * sInMask * 1.85
+          }
           if (isOuterX || isOuterZ) {
             renderedY -= 12.0
           }
         } else {
-          // Smoothly recess Ring 2 strictly inside Ring 1's active footprint so Ring 1 sits cleanly on top!
+          const wx = centerWX + (ix - halfCells) * gridStep
           const maxD1 = Math.max(Math.abs(wx - r1CX), Math.abs(wz - r1CZ))
-          const innerMask = 1.0 - smoothstep(RING1_HALF_EXTENT_M - 160.0, RING1_HALF_EXTENT_M - 48.0, maxD1)
-          renderedY -= innerMask * 5.2
+          if (maxD1 < RING1_HALF_EXTENT_M) {
+            const innerMask = 1.0 - smoothstep(RING1_HALF_EXTENT_M - 160.0, RING1_HALF_EXTENT_M - 48.0, maxD1)
+            renderedY -= innerMask * 5.2
+          }
         }
 
-        const pOff = vIdx * 3
-        positions[pOff + 1] = renderedY
-
-        const uvOff = vIdx * 2
-        uvs[uvOff] = wx * 0.04
-        uvs[uvOff + 1] = wz * 0.04
-
-        const bOff = vIdx * 4
-        biomeData[bOff] = surf.snowCover
-        biomeData[bOff + 1] = surf.coast
-        biomeData[bOff + 2] = surf.autumnWeight
-        biomeData[bOff + 3] = surf.marsh
-
-        patchData[bOff] = surf.riverForest
-        patchData[bOff + 1] = surf.steppe
-        patchData[bOff + 2] = surf.settlementDensity
-        patchData[bOff + 3] = surf.mountain
-
+        positions[vIdx * 3 + 1] = renderedY
         vIdx++
-      }
-    }
-
-    // Pass 2: Crisp analytic central-difference normals from `rawHeights` (zero seam lighting crease!)
-    const invTwoStep = 1.0 / (2.0 * gridStep)
-    for (let iz = 0; iz < vertsPerSide; iz++) {
-      const izPrev = iz > 0 ? iz - 1 : 0
-      const izNext = iz < vertsPerSide - 1 ? iz + 1 : vertsPerSide - 1
-      const zScale = iz === 0 || iz === vertsPerSide - 1 ? 1.0 / gridStep : invTwoStep
-
-      for (let ix = 0; ix < vertsPerSide; ix++) {
-        const ixPrev = ix > 0 ? ix - 1 : 0
-        const ixNext = ix < vertsPerSide - 1 ? ix + 1 : vertsPerSide - 1
-        const xScale = ix === 0 || ix === vertsPerSide - 1 ? 1.0 / gridStep : invTwoStep
-
-        const hL = rawHeights[iz * vertsPerSide + ixPrev]
-        const hR = rawHeights[iz * vertsPerSide + ixNext]
-        const hU = rawHeights[izPrev * vertsPerSide + ix]
-        const hD = rawHeights[izNext * vertsPerSide + ix]
-
-        const nx = -(hR - hL) * xScale
-        const ny = 1.0
-        const nz = -(hD - hU) * zScale
-        const invLen = 1.0 / Math.hypot(nx, ny, nz)
-
-        const nOff = (iz * vertsPerSide + ix) * 3
-        normals[nOff] = nx * invLen
-        normals[nOff + 1] = ny * invLen
-        normals[nOff + 2] = nz * invLen
       }
     }
 
     const geom = ring.mesh.geometry
     ;(geom.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
-    ;(geom.getAttribute('normal') as THREE.BufferAttribute).needsUpdate = true
-    ;(geom.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true
-    ;(geom.getAttribute('aBiomeData') as THREE.BufferAttribute).needsUpdate = true
-    ;(geom.getAttribute('aPatchData') as THREE.BufferAttribute).needsUpdate = true
+
+    if (recomputeNormalsAndAttrs) {
+      // Crisp analytic central-difference normals from `rawHeights` (zero seam lighting crease!)
+      const invTwoStep = 1.0 / (2.0 * gridStep)
+      const invStep = 1.0 / gridStep
+      for (let iz = 0; iz < vertsPerSide; iz++) {
+        const izPrev = iz > 0 ? iz - 1 : 0
+        const izNext = iz < vertsPerSide - 1 ? iz + 1 : vertsPerSide - 1
+        const zScale = iz === 0 || iz === vertsPerSide - 1 ? invStep : invTwoStep
+        const rowOff = iz * vertsPerSide
+        const rowPrev = izPrev * vertsPerSide
+        const rowNext = izNext * vertsPerSide
+
+        for (let ix = 0; ix < vertsPerSide; ix++) {
+          const ixPrev = ix > 0 ? ix - 1 : 0
+          const ixNext = ix < vertsPerSide - 1 ? ix + 1 : vertsPerSide - 1
+          const xScale = ix === 0 || ix === vertsPerSide - 1 ? invStep : invTwoStep
+
+          const hL = rawHeights[rowOff + ixPrev]
+          const hR = rawHeights[rowOff + ixNext]
+          const hU = rawHeights[rowPrev + ix]
+          const hD = rawHeights[rowNext + ix]
+
+          const nx = -(hR - hL) * xScale
+          const nz = -(hD - hU) * zScale
+          const invLen = 1.0 / Math.sqrt(nx * nx + 1.0 + nz * nz)
+
+          const nOff = (rowOff + ix) * 3
+          normals[nOff] = nx * invLen
+          normals[nOff + 1] = invLen
+          normals[nOff + 2] = nz * invLen
+        }
+      }
+
+      ;(geom.getAttribute('normal') as THREE.BufferAttribute).needsUpdate = true
+      ;(geom.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true
+      ;(geom.getAttribute('aBiomeData') as THREE.BufferAttribute).needsUpdate = true
+      ;(geom.getAttribute('aPatchData') as THREE.BufferAttribute).needsUpdate = true
+    }
   }
 
   public getStats(): ConcentricTerrainStats {

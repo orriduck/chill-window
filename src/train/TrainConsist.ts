@@ -9,6 +9,7 @@ import {
   CARRIAGE_PITCH_M,
   WHEEL_RADIUS_M,
   buildDiningBistroCar,
+  buildFarInstancedCoachParts,
   buildLocomotive,
   buildPanoramaLoungeCar,
   buildRearTailCar,
@@ -102,6 +103,7 @@ export interface ConsistVisualOptions {
   skyHorizon: THREE.Color
   cameraMode: CameraMode
   cameraWorldPos: THREE.Vector3
+  camera?: THREE.Camera
   activeCarriage: CarriageId
   cabinLampsOn: boolean
   stoveLit: boolean
@@ -118,6 +120,10 @@ export class TrainConsist {
   /** Hero built carriages: [Car 0 Loco, Car 1 Lounge, Car 3 Sleeper, Car 6 Bistro, Car 15 Tail] */
   public readonly carriages: readonly BuiltCarriage[]
   private readonly heroByCarIndex = new Map<number, BuiltCarriage>()
+  private readonly activeInteriorLightRig = new THREE.Group()
+  private readonly rigLampA = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
+  private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
+  private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
   private readonly selectableCars: Record<CarriageId, BuiltCarriage>
 
   /** Arc-length offsets of all 16 cars relative to `trainS` (trainS = Car 1 Lounge center!) */
@@ -126,12 +132,17 @@ export class TrainConsist {
     (_, i) => CARRIAGE_PITCH_M * (1 - i)
   )
 
-  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14 -> ~6-8 draw calls total!)
+  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14 -> Near GLB <=68m + Far LOD1 >68m!)
   private readonly instancedExteriorGroup = new THREE.Group()
   private readonly instancedParts: InstancedCoachExteriorPart[]
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
+  private readonly farInstancedParts: InstancedCoachExteriorPart[]
+  private readonly farInstancedMeshes: THREE.InstancedMesh[] = []
   private lastInstancedCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
+  private readonly coachFrustum = new THREE.Frustum()
+  private readonly coachProjScreen = new THREE.Matrix4()
+  private readonly coachSphere = new THREE.Sphere()
 
   // Pre-allocated per-car 3D spline articulation state (16 cars, zero GC per frame!)
   private readonly carPositions: THREE.Vector3[] = Array.from(
@@ -192,7 +203,21 @@ export class TrainConsist {
       tail
     }
 
+    // Detach per-car descriptor PointLights from `car.root` and drive ALL interior lighting through a
+    // SINGLE permanent 3-light rig (`rigLampA`, `rigLampB`, `rigStoveLight`) on `this.group`:
+    // 1. Fixed light count = 3 (vs 9!) -> slashes WebGPU PBR fragment shader light loop cost by 3x!
+    // 2. Always visible = true -> ZERO WebGPU LightsNode shader recompilations on mode/carriage switch!
+    this.activeInteriorLightRig.name = 'ActiveCarriageInteriorLightRig'
+    this.activeInteriorLightRig.add(this.rigLampA, this.rigLampB, this.rigStoveLight)
+    this.group.add(this.activeInteriorLightRig)
+
     for (const car of this.carriages) {
+      for (const l of car.interiorLights) {
+        l.removeFromParent()
+      }
+      if (car.stoveLight) {
+        car.stoveLight.removeFromParent()
+      }
       this.group.add(car.root)
     }
 
@@ -207,6 +232,17 @@ export class TrainConsist {
       im.castShadow = part.castShadow
       im.receiveShadow = part.receiveShadow
       this.instancedMeshes.push(im)
+      this.instancedExteriorGroup.add(im)
+    }
+    this.farInstancedParts = buildFarInstancedCoachParts(this.palette)
+    for (const part of this.farInstancedParts) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
+      im.name = part.name
+      im.count = 0
+      im.frustumCulled = false
+      im.castShadow = false
+      im.receiveShadow = part.receiveShadow
+      this.farInstancedMeshes.push(im)
       this.instancedExteriorGroup.add(im)
     }
     this.group.add(this.instancedExteriorGroup)
@@ -380,28 +416,70 @@ export class TrainConsist {
     }
 
     // 2. Mount full detailed Blender interior ONLY on the active selectable car in `window` / `cabin` modes;
-    //    batch ALL other passenger coaches (Cars 1..14) into the GPU InstancedMesh exterior pools!
+    //    frustum-cull + distance-LOD all other passenger coaches (Cars 1..14):
+    //    <= 68m from camera -> full sculpted Blender GLB; > 68m -> lean 4-part LOD1 exterior coach proxy!
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     this.lastActiveCarIndex = activeCarIndex
     const isInteriorView = opts.cameraMode === 'window' || opts.cameraMode === 'cabin'
 
-    let instCount = 0
+    const useFrustum = Boolean(opts.camera)
+    if (opts.camera) {
+      opts.camera.updateMatrixWorld()
+      this.coachProjScreen.multiplyMatrices(opts.camera.projectionMatrix, opts.camera.matrixWorldInverse)
+      this.coachFrustum.setFromProjectionMatrix(this.coachProjScreen)
+    }
+    const camPos = opts.cameraWorldPos
+    const nearLodDistSq = 50.0 * 50.0
+
+    let totalInstancedLogical = 0
+    let nearInstCount = 0
+    let farInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car ONLY when its cutaway/interior model is mounted!
       if (isInteriorView && i === activeCarIndex) continue
-      const m = this.carMatrices[i]
-      for (let p = 0; p < this.instancedMeshes.length; p++) {
-        this.instancedMeshes[p].setMatrixAt(instCount, m)
+      totalInstancedLogical++
+
+      const cp = this.carPositions[i]
+      const dx = cp.x - camPos.x
+      const dy = cp.y + 2.1 - camPos.y
+      const dz = cp.z - camPos.z
+      const distSq = dx * dx + dy * dy + dz * dz
+
+      if (useFrustum) {
+        this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
+        this.coachSphere.radius = 12.5
+        if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
+          // Keep adjacent coach within 32m only if in exterior/platform shadow range; in window/cabin cull fully!
+          if (isInteriorView || distSq > 34 * 34) continue
+        }
       }
-      instCount++
+
+      const m = this.carMatrices[i]
+      if (!useFrustum || distSq <= nearLodDistSq) {
+        for (let p = 0; p < this.instancedMeshes.length; p++) {
+          this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
+        }
+        nearInstCount++
+      } else {
+        for (let p = 0; p < this.farInstancedMeshes.length; p++) {
+          this.farInstancedMeshes[p].setMatrixAt(farInstCount, m)
+        }
+        farInstCount++
+      }
     }
-    this.lastInstancedCount = instCount
+    this.lastInstancedCount = totalInstancedLogical
     for (let p = 0; p < this.instancedMeshes.length; p++) {
       const im = this.instancedMeshes[p]
-      im.count = instCount
-      im.visible = instCount > 0
-      if (instCount > 0) im.instanceMatrix.needsUpdate = true
+      im.count = nearInstCount
+      im.visible = nearInstCount > 0
+      if (nearInstCount > 0) im.instanceMatrix.needsUpdate = true
+    }
+    for (let p = 0; p < this.farInstancedMeshes.length; p++) {
+      const im = this.farInstancedMeshes[p]
+      im.count = farInstCount
+      im.visible = farInstCount > 0
+      if (farInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
 
     // 3. Update shared TSL uniforms
@@ -569,17 +647,50 @@ export class TrainConsist {
         car.cutawayNodes.windowRight.visible = car.cutawayUniforms.wallRight.value > 0.05
       }
 
-      // Activate practical interior PointLights ONLY on the active mounted interior car (0 lighting overhead on other 15 cars!)
-      const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
-      const lampIntensity = showDetailedInterior && opts.cabinLampsOn ? 2.25 * nightLampBoost : 0.0
-      for (const l of car.interiorLights) {
-        l.intensity = lampIntensity
-      }
-      if (car.stoveLight) {
-        const flicker = 0.88 + 0.12 * Math.sin(elapsed * 7.5)
-        const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
-        car.stoveLight.intensity =
-          showDetailedInterior && opts.stoveLit ? 2.2 * flicker * hearthBoost : 0.0
+      // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
+      if (isSelected) {
+        const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
+        const lampIntensity = showDetailedInterior && opts.cabinLampsOn ? 2.25 * nightLampBoost : 0.0
+        this.activeInteriorLightRig.position.copy(car.root.position)
+        this.activeInteriorLightRig.quaternion.copy(car.root.quaternion)
+
+        const lA = car.interiorLights[0]
+        if (lA) {
+          this.rigLampA.position.copy(lA.position)
+          this.rigLampA.color.copy(lA.color)
+          this.rigLampA.distance = lA.distance
+          this.rigLampA.decay = lA.decay
+          this.rigLampA.intensity = lampIntensity
+          lA.intensity = lampIntensity
+        } else {
+          this.rigLampA.intensity = 0
+        }
+
+        const lB = car.interiorLights[1]
+        if (lB) {
+          this.rigLampB.position.copy(lB.position)
+          this.rigLampB.color.copy(lB.color)
+          this.rigLampB.distance = lB.distance
+          this.rigLampB.decay = lB.decay
+          this.rigLampB.intensity = lampIntensity
+          lB.intensity = lampIntensity
+        } else {
+          this.rigLampB.intensity = 0
+        }
+
+        if (car.stoveLight) {
+          const flicker = 0.88 + 0.12 * Math.sin(elapsed * 7.5)
+          const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
+          const stoveInt = showDetailedInterior && opts.stoveLit ? 2.2 * flicker * hearthBoost : 0.0
+          this.rigStoveLight.position.copy(car.stoveLight.position)
+          this.rigStoveLight.color.copy(car.stoveLight.color)
+          this.rigStoveLight.distance = car.stoveLight.distance
+          this.rigStoveLight.decay = car.stoveLight.decay
+          this.rigStoveLight.intensity = stoveInt
+          car.stoveLight.intensity = stoveInt
+        } else {
+          this.rigStoveLight.intensity = 0
+        }
       }
     }
   }
@@ -629,8 +740,51 @@ export class TrainConsist {
     }
   }
 
+  /**
+   * Temporarily reveal all hero cars, near & far instanced coaches, interiors, props, and
+   * cutaway opaque/transparent states during Engine boot warmup so WebGPU compiles every
+   * shader pipeline ONCE at startup (ZERO mid-journey mode-switch stalls!).
+   */
+  public setWarmupVisibility(mode: 'opaque-all' | 'cutaway-mid'): void {
+    const targetOp = mode === 'cutaway-mid' ? 0.5 : 1.0
+    for (const car of this.carriages) {
+      car.root.visible = true
+      if (car.interiorGroup) car.interiorGroup.visible = true
+      if (car.propsRoot) car.propsRoot.visible = true
+      for (let ci = 0; ci < car.curtainPanels.length; ci++) {
+        car.curtainPanels[ci].mesh.visible = true
+      }
+      for (let ii = 0; ii < car.interiorOnlyMeshes.length; ii++) {
+        car.interiorOnlyMeshes[ii].visible = true
+      }
+      for (const cone of car.headlightCones) cone.visible = true
+      applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, targetOp, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, targetOp, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, targetOp, 0)
+      if (car.cutawayNodes.windowLeft) car.cutawayNodes.windowLeft.visible = true
+      if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
+    }
+    const m = this.carMatrices[2]
+    for (const im of this.instancedMeshes) {
+      im.setMatrixAt(0, m)
+      im.count = Math.max(1, im.count)
+      im.visible = true
+      im.instanceMatrix.needsUpdate = true
+    }
+    for (const im of this.farInstancedMeshes) {
+      im.setMatrixAt(0, m)
+      im.count = Math.max(1, im.count)
+      im.visible = true
+      im.instanceMatrix.needsUpdate = true
+    }
+  }
+
   public dispose(): void {
     for (const part of this.instancedParts) {
+      part.geometry.dispose()
+      if (part.ownedMaterial) part.material.dispose()
+    }
+    for (const part of this.farInstancedParts) {
       part.geometry.dispose()
       if (part.ownedMaterial) part.material.dispose()
     }
