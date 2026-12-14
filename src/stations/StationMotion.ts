@@ -4,9 +4,19 @@ import {
   getStationDescriptor,
   type StationDescriptor
 } from '../world/BiomeRegistry'
+import {
+  computeTunnelFactor,
+  computeViaductFactor,
+  evaluateCurvature,
+  evaluateElevation
+} from '../world/WorldSpline'
 
-export const APPROACH_TRIGGER_M = 850
-export const BRAKING_TRIGGER_M = 360
+export const DEFAULT_CRUISE_KMH = 192
+export const MIN_CRUISE_KMH = 60
+export const MAX_CRUISE_KMH = 200
+
+export const APPROACH_TRIGGER_M = 3400
+export const BRAKING_TRIGGER_M = 1650
 export const DEFAULT_DWELL_SEC = 28
 export const INITIAL_BOOT_DWELL_SEC = 16
 export const DEPARTURE_CHIME_LEAD_SEC = 2.6
@@ -23,6 +33,16 @@ export interface StationMotionSnapshot {
   speedMs: number
   speedKmh: number
   accelerationMs2: number
+  /** Normalized electric drive effort: `-1` full regenerative brake, `0` coasting, `+1` full traction */
+  tractionEffort: number
+  /** True during natural aerodynamic/rolling coast phases between traction pulls */
+  isCoasting: boolean
+  /** Instantaneous Davis aerodynamic + rolling resistance deceleration magnitude (m/s^2, >= 0) */
+  dragDecelMps2: number
+  /** Local mainline railway vertical grade in percent (`+` uphill, `-` downhill) */
+  gradePct: number
+  /** Track-aware target speed envelope (km/h) accounting for curves, viaducts & tunnels */
+  effectiveTargetKmh: number
   phase: StationPhase
   hold: boolean
   dwellRemainingSec: number
@@ -33,31 +53,130 @@ export interface StationMotionSnapshot {
   currentStation: StationDescriptor | null
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / Math.max(1e-6, edge1 - edge0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
 /**
- * Deterministic smooth S-curve railway stop-start kinematics:
+ * Compute Davis aerodynamic + rolling resistance deceleration (m/s^2) for a 16-car SBB Giruno express.
+ * Includes mild tunnel aerodynamic piston resistance (+24% aero drag inside mountain tunnels).
+ */
+export function computeDavisDragMps2(speedMs: number, tunnelFactor = 0): number {
+  const v = Math.max(0, speedMs)
+  if (v < 0.01) return 0
+  const tunnelAeroScale = 1 + clamp(tunnelFactor, 0, 1) * 0.24
+  return 0.014 + 0.00028 * v + 0.000068 * tunnelAeroScale * v * v
+}
+
+/**
+ * Maximum available electric EMU traction acceleration (m/s^2) as a function of speed:
+ * gentle passenger-comfort launch off the platform transitioning into a high-speed constant-power curve.
+ */
+function computeMaxTractionAccelMps2(speedMs: number): number {
+  const v = Math.max(0, speedMs)
+  const launchEnvelope = 0.56 + 0.44 * smoothstep(0, 10, v)
+  const powerTaper = 1.14 / (1 + Math.pow(v / 62, 1.15))
+  return powerTaper * launchEnvelope
+}
+
+/**
+ * Deterministic SBB Giruno high-speed railway kinematics (`160–200 km/h`) with realistic
+ * Davis aerodynamic/rolling drag, grade gravity, natural power -> coast -> re-power cruise cycles,
+ * curve/viaduct/tunnel speed moderation, and exact S-curve regenerative braking alignment:
  * `cruising -> approaching -> braking -> dwelling -> departing -> cruising`
- * Guarantees exact stop alignment at `s === nextStation.stopS` with zero overshoot or creep.
  */
 export class StationMotion {
-  public s = 220 // Start 220m into Nordic Alpine Glacier so curved track & viaduct lie ahead
-  public speedMs = 85 / 3.6
+  public s = 220
+  public speedMs = DEFAULT_CRUISE_KMH / 3.6
   public accelerationMs2 = 0
+  public tractionEffort = 0
+  public isCoasting = false
+  public dragDecelMps2 = 0
+  public gradePct = 0
+  public effectiveTargetKmh = DEFAULT_CRUISE_KMH
   public phase: StationPhase = 'cruising'
   public hold = false
   public dwellRemainingSec = 0
   public dwellElapsedSec = 0
   public nextStationIndex = 1
-  public targetCruiseKmh = 85
+  public targetCruiseKmh = DEFAULT_CRUISE_KMH
   public dwellDurationSec = DEFAULT_DWELL_SEC
 
   private departureChimeFired = false
   private approachNotifiedIdx = -1
 
-  constructor(initialS = 220, initialCruiseKmh = 85) {
+  constructor(initialS = 220, initialCruiseKmh = DEFAULT_CRUISE_KMH) {
     this.s = Math.max(0, initialS)
-    this.targetCruiseKmh = initialCruiseKmh
-    this.speedMs = initialCruiseKmh / 3.6
+    this.targetCruiseKmh = clamp(initialCruiseKmh, MIN_CRUISE_KMH, MAX_CRUISE_KMH)
+    this.speedMs = this.targetCruiseKmh / 3.6
+    this.effectiveTargetKmh = this.targetCruiseKmh
     this.nextStationIndex = Math.max(1, Math.floor(this.s / STATION_SPACING_M) + 1)
+    this.refreshTrackTelemetry()
+  }
+
+  private sampleTrackContext(atS: number): {
+    grade: number
+    tunnelFactor: number
+    viaductFactor: number
+    localTargetKmh: number
+  } {
+    const yPrev = evaluateElevation(Math.max(0, atS - 8))
+    const yNext = evaluateElevation(atS + 8)
+    const grade = clamp((yNext - yPrev) / 16, -0.025, 0.025)
+
+    const curCurv = Math.abs(evaluateCurvature(atS))
+    const aheadCurv = Math.abs(evaluateCurvature(atS + 260))
+    const absCurv = Math.max(curCurv, aheadCurv * 0.88)
+
+    const viaductFactor = Math.max(
+      computeViaductFactor(atS),
+      computeViaductFactor(atS + 280) * 0.86
+    )
+    const tunnelFactor = Math.max(
+      computeTunnelFactor(atS),
+      computeTunnelFactor(atS + 320) * 0.90
+    )
+
+    // Open valley / straight mainline cruise targets 185–200 km/h (centered on user's targetCruiseKmh,
+    // breathing naturally up to 198 km/h on straight open stretches when set near default 192 km/h).
+    const openBonus = this.targetCruiseKmh >= 184 ? Math.min(6, MAX_CRUISE_KMH - this.targetCruiseKmh) : 0
+    const straightFactor = 1.0 - smoothstep(0.00055, 0.00175, absCurv)
+    let envKmh = this.targetCruiseKmh + openBonus * straightFactor
+
+    // Moderate curves smoothly trim target into ~156–170 km/h
+    const curveSlow = smoothstep(0.00075, 0.00192, absCurv)
+    const curveLimitKmh = 196 - curveSlow * 34 // 196 -> 162 km/h
+    envKmh = Math.min(envKmh, curveLimitKmh)
+
+    // Viaducts & mountain tunnels smoothly moderate target into 148–168 km/h
+    if (viaductFactor > 0.02) {
+      const viaductLimitKmh = 196 - smoothstep(0.02, 0.55, viaductFactor) * 30 // -> 166 km/h
+      envKmh = Math.min(envKmh, viaductLimitKmh)
+    }
+    if (tunnelFactor > 0.02) {
+      const tunnelLimitKmh = 196 - smoothstep(0.02, 0.45, tunnelFactor) * 42 // -> 154 km/h
+      envKmh = Math.min(envKmh, tunnelLimitKmh)
+    }
+
+    const localTargetKmh = clamp(
+      Math.min(envKmh, Math.min(MAX_CRUISE_KMH, this.targetCruiseKmh + openBonus)),
+      MIN_CRUISE_KMH,
+      MAX_CRUISE_KMH
+    )
+
+    return { grade, tunnelFactor, viaductFactor, localTargetKmh }
+  }
+
+  private refreshTrackTelemetry(): void {
+    const ctx = this.sampleTrackContext(this.s)
+    this.gradePct = ctx.grade * 100
+    this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
+    this.effectiveTargetKmh = ctx.localTargetKmh
   }
 
   public getNextStation(): StationDescriptor {
@@ -73,7 +192,7 @@ export class StationMotion {
   }
 
   public setTargetCruiseKmh(kmh: number): void {
-    this.targetCruiseKmh = Math.max(30, Math.min(140, kmh))
+    this.targetCruiseKmh = clamp(kmh, MIN_CRUISE_KMH, MAX_CRUISE_KMH)
   }
 
   public setHold(hold: boolean): void {
@@ -96,6 +215,8 @@ export class StationMotion {
     this.dwellRemainingSec = 0
     this.dwellElapsedSec = 0
     this.phase = 'departing'
+    this.isCoasting = false
+    this.tractionEffort = 0.12
     this.nextStationIndex += 1
     this.departureChimeFired = false
     events.departedFromStation = departingStation
@@ -104,7 +225,7 @@ export class StationMotion {
 
   /**
    * Jump cleanly onto the approach of the next station (or a specific station index)
-   * at 230m before the platform so the user can watch the smooth braking glide into the stop.
+   * at 620m before the platform so the user can watch the smooth braking glide into the stop.
    */
   public jumpToStationApproach(stationIndex?: number): StationDescriptor {
     if (typeof stationIndex === 'number') {
@@ -113,13 +234,16 @@ export class StationMotion {
       this.nextStationIndex += 1
     }
     const st = this.getNextStation()
-    this.s = st.stopS - 230
-    this.speedMs = Math.min(this.targetCruiseKmh / 3.6, 62 / 3.6)
-    this.accelerationMs2 = -0.65
+    this.s = st.stopS - 620
+    this.speedMs = Math.min(this.targetCruiseKmh / 3.6, 92 / 3.6)
+    this.accelerationMs2 = -0.52
+    this.tractionEffort = -0.42
+    this.isCoasting = false
     this.phase = 'braking'
     this.hold = false
     this.dwellRemainingSec = 0
     this.approachNotifiedIdx = st.index
+    this.refreshTrackTelemetry()
     return st
   }
 
@@ -133,12 +257,15 @@ export class StationMotion {
     this.s = st.stopS
     this.speedMs = 0
     this.accelerationMs2 = 0
+    this.tractionEffort = 0
+    this.isCoasting = false
     this.phase = 'dwelling'
     this.hold = false
     this.dwellRemainingSec = dwellSec
     this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
     this.departureChimeFired = false
     this.approachNotifiedIdx = st.index
+    this.refreshTrackTelemetry()
     return st
   }
 
@@ -153,11 +280,14 @@ export class StationMotion {
     this.s = st.stopS
     this.speedMs = 0
     this.accelerationMs2 = 0
+    this.tractionEffort = 0
+    this.isCoasting = false
     this.phase = 'dwelling'
     this.dwellRemainingSec = this.dwellDurationSec
     this.dwellElapsedSec = 2.0
     this.departureChimeFired = false
     this.approachNotifiedIdx = st.index
+    this.refreshTrackTelemetry()
     return st
   }
 
@@ -167,13 +297,24 @@ export class StationMotion {
   public jumpToCruisingS(targetS: number): void {
     this.s = Math.max(0, targetS)
     this.nextStationIndex = Math.max(1, Math.floor(this.s / STATION_SPACING_M) + 1)
-    this.speedMs = this.targetCruiseKmh / 3.6
+    const ctx = this.sampleTrackContext(this.s)
+    this.speedMs = Math.min(this.targetCruiseKmh, ctx.localTargetKmh) / 3.6
     this.accelerationMs2 = 0
+    this.tractionEffort = 0.25
+    this.isCoasting = false
     this.phase = 'cruising'
     this.hold = false
     this.dwellRemainingSec = 0
     this.departureChimeFired = false
     this.approachNotifiedIdx = -1
+    this.refreshTrackTelemetry()
+  }
+
+  private slewEffort(desired: number, dt: number, slewRate = 0.72): number {
+    const maxStep = slewRate * dt
+    const next = this.tractionEffort + clamp(desired - this.tractionEffort, -maxStep, maxStep)
+    this.tractionEffort = clamp(next, -1, 1)
+    return this.tractionEffort
   }
 
   public step(rawDt: number): StationMotionEvents {
@@ -182,14 +323,24 @@ export class StationMotion {
     if (dt <= 0) return events
 
     const prevSpeed = this.speedMs
-    const cruiseMs = this.targetCruiseKmh / 3.6
     const nextSt = this.getNextStation()
     const dist = nextSt.stopS - this.s
+    const ctx = this.sampleTrackContext(this.s)
+    const localTargetMs = ctx.localTargetKmh / 3.6
+    const dragMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
+    const gradeMps2 = 9.81 * ctx.grade
+
+    this.gradePct = ctx.grade * 100
+    this.dragDecelMps2 = dragMps2
+    this.effectiveTargetKmh = ctx.localTargetKmh
 
     if (this.phase === 'dwelling') {
       this.s = nextSt.stopS
       this.speedMs = 0
       this.accelerationMs2 = 0
+      this.tractionEffort = 0
+      this.isCoasting = false
+      this.dragDecelMps2 = 0
       this.dwellElapsedSec += dt
 
       if (!this.hold) {
@@ -200,6 +351,8 @@ export class StationMotion {
         }
         if (this.dwellRemainingSec <= 0) {
           this.phase = 'departing'
+          this.isCoasting = false
+          this.tractionEffort = 0.12
           this.nextStationIndex += 1
           this.dwellElapsedSec = 0
           this.departureChimeFired = false
@@ -210,13 +363,21 @@ export class StationMotion {
     }
 
     if (this.phase === 'departing') {
-      // Smooth electric EMU traction curve (0 -> cruiseMs)
-      const accel = 0.52 + 0.35 * Math.min(1, this.speedMs / 6.0)
-      this.speedMs = Math.min(cruiseMs, this.speedMs + accel * dt)
+      // Progressive SBB Giruno electric EMU launch curve (0 -> high-speed cruise, zero sudden jerk!)
+      const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+      const speedFrac = clamp(this.speedMs / Math.max(8, localTargetMs), 0, 1)
+      const desiredEffort = clamp(0.45 + 0.50 * smoothstep(0, 0.14, speedFrac) * (1 - 0.20 * speedFrac), 0.35, 0.96)
+      const effort = this.slewEffort(desiredEffort, dt, 0.65)
+      this.isCoasting = false
+
+      const netAccel = effort * maxTraction - dragMps2 - gradeMps2
+      const safeAccel = Math.max(0.18, netAccel)
+      this.speedMs = Math.min(localTargetMs, this.speedMs + safeAccel * dt)
       this.s += this.speedMs * dt
       this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
+      this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
 
-      if (this.speedMs >= cruiseMs * 0.72) {
+      if (this.speedMs >= localTargetMs * 0.88) {
         this.phase = 'cruising'
       }
       return events
@@ -225,6 +386,7 @@ export class StationMotion {
     // Check transitions into approaching / braking
     if (dist <= BRAKING_TRIGGER_M) {
       this.phase = 'braking'
+      this.isCoasting = false
       if (this.approachNotifiedIdx !== nextSt.index) {
         this.approachNotifiedIdx = nextSt.index
         events.approachingStation = nextSt
@@ -240,26 +402,87 @@ export class StationMotion {
     }
 
     if (this.phase === 'cruising') {
-      const diff = cruiseMs - this.speedMs
-      const maxAccel = diff >= 0 ? 0.75 : 1.05
-      const delta = Math.max(-maxAccel * dt, Math.min(maxAccel * dt, diff))
-      this.speedMs = Math.max(0, this.speedMs + delta)
+      // Authentic power -> coast -> re-power high-speed cruising cycle!
+      const upperCoastMs = localTargetMs - 0.18
+      const coastBandKmh = ctx.grade > 0.005 ? 10.5 : 14.5
+      const lowerCoastMs = Math.max(MIN_CRUISE_KMH / 3.6, localTargetMs - coastBandKmh / 3.6)
+
+      if (!this.isCoasting && this.speedMs >= upperCoastMs) {
+        this.isCoasting = true
+      } else if (this.isCoasting && this.speedMs <= lowerCoastMs) {
+        this.isCoasting = false
+      }
+
+      const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+      const maxRegenDecel = 0.82
+
+      if (this.isCoasting) {
+        // Pure coasting under Davis aero/rolling drag + grade; gently feather regen brake ONLY if overspeeding a curve/tunnel!
+        const overspeedMs = this.speedMs - (localTargetMs + 2.4 / 3.6)
+        const desiredEffort =
+          overspeedMs > 0 ? -clamp(0.10 + overspeedMs * 0.075, 0.10, 0.42) : 0
+        const effort = this.slewEffort(desiredEffort, dt, 0.78)
+        const driveAccel = effort >= 0 ? effort * maxTraction : effort * maxRegenDecel
+        const netAccel = driveAccel - dragMps2 - gradeMps2
+        this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+      } else {
+        const deficitMs = localTargetMs - this.speedMs
+        if (deficitMs < -2.4 / 3.6) {
+          // Entered a lower-speed curve, viaduct or tunnel: ease into coast / light regen trim
+          this.isCoasting = true
+          const desiredEffort = -clamp(0.12 + (-deficitMs) * 0.065, 0.12, 0.45)
+          const effort = this.slewEffort(desiredEffort, dt, 0.72)
+          const netAccel = effort * maxRegenDecel - dragMps2 - gradeMps2
+          this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+        } else {
+          // Smooth electric traction pull to climb back up toward upper coast threshold
+          const gradeComp = Math.max(0, ctx.grade) * 22
+          const desiredEffort = clamp(0.42 + Math.max(0, deficitMs) * 0.095 + gradeComp, 0.36, 0.95)
+          const effort = this.slewEffort(desiredEffort, dt, 0.62)
+          const netAccel = effort * maxTraction - dragMps2 - gradeMps2
+          this.speedMs = Math.max(4.0, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
+        }
+      }
+
       this.s += this.speedMs * dt
     } else if (this.phase === 'approaching') {
-      // Gently bleed down toward 75% cruise or 66 km/h before final braking curve
-      const approachCap = Math.min(cruiseMs, 66 / 3.6)
-      const t = Math.max(0, Math.min(1, (APPROACH_TRIGGER_M - dist) / (APPROACH_TRIGGER_M - BRAKING_TRIGGER_M)))
-      const targetV = cruiseMs + (approachCap - cruiseMs) * (t * t * (3 - 2 * t))
+      // Smooth pre-station glide (3,400m -> 1,650m): bleed speed gracefully toward ~106 km/h before final braking curve
+      const approachCapMs = Math.min(localTargetMs, 106 / 3.6)
+      const t = clamp(
+        (APPROACH_TRIGGER_M - dist) / Math.max(1, APPROACH_TRIGGER_M - BRAKING_TRIGGER_M),
+        0,
+        1
+      )
+      const targetV = localTargetMs + (approachCapMs - localTargetMs) * (t * t * (3 - 2 * t))
       const diff = targetV - this.speedMs
-      const maxDelta = 1.15 * dt
-      this.speedMs = Math.max(2.0, this.speedMs + Math.max(-maxDelta, Math.min(maxDelta, diff)))
+
+      if (diff >= -0.35 && diff <= 0.35) {
+        this.isCoasting = true
+        this.slewEffort(0, dt, 0.75)
+        this.speedMs = Math.max(3.0, this.speedMs + (-dragMps2 - gradeMps2) * dt)
+      } else if (diff < 0) {
+        this.isCoasting = false
+        const desiredEffort = -clamp(Math.abs(diff) * 0.16, 0.08, 0.62)
+        const effort = this.slewEffort(desiredEffort, dt, 0.75)
+        const brakeAccel = effort * 0.85 - dragMps2 - gradeMps2
+        this.speedMs = Math.max(approachCapMs * 0.85, this.speedMs + brakeAccel * dt)
+      } else {
+        this.isCoasting = false
+        const desiredEffort = clamp(diff * 0.18, 0.12, 0.55)
+        const effort = this.slewEffort(desiredEffort, dt, 0.7)
+        const pullAccel = effort * computeMaxTractionAccelMps2(this.speedMs) - dragMps2 - gradeMps2
+        this.speedMs = Math.min(targetV, Math.max(3.0, this.speedMs + pullAccel * dt))
+      }
       this.s += this.speedMs * dt
     } else if (this.phase === 'braking') {
-      // Exact S-curve braking envelope targeting v = 0 at exact dist = 0 with zero overshoot!
+      this.isCoasting = false
+      // Exact S-curve regenerative braking envelope targeting v = 0 at exact dist = 0 with zero overshoot!
       if (dist <= 0.12) {
         this.s = nextSt.stopS
         this.speedMs = 0
         this.accelerationMs2 = 0
+        this.tractionEffort = 0
+        this.dragDecelMps2 = 0
         this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
@@ -268,17 +491,21 @@ export class StationMotion {
         return events
       }
 
-      // Kinematical envelope v_env = sqrt(2 * a_comfort * dist) with soft final feathering
-      const aComfort = 0.62
+      // Comfortable high-speed regenerative braking envelope v_env = sqrt(2 * a_comfort * dist)
+      const aComfort = 0.52
       const rawEnv = Math.sqrt(2 * aComfort * Math.max(0, dist))
-      const feather = dist < 18 ? 0.62 + 0.38 * (dist / 18) : 1.0
-      const desiredV = Math.min(cruiseMs, Math.max(0.45, rawEnv * feather))
+      const feather = dist < 28 ? 0.58 + 0.42 * (dist / 28) : 1.0
+      const desiredV = Math.min(localTargetMs, Math.max(0.42, rawEnv * feather))
 
-      const maxBrakeRate = 1.45
+      const maxBrakeRate = 1.18
       if (this.speedMs > desiredV) {
+        const neededDecel = Math.min(maxBrakeRate, (this.speedMs - desiredV) / dt)
+        const desiredEffort = -clamp((neededDecel - dragMps2) / 1.05, 0.08, 1.0)
+        this.slewEffort(desiredEffort, dt, 1.4)
         this.speedMs = Math.max(desiredV, this.speedMs - maxBrakeRate * dt)
       } else {
-        this.speedMs = Math.min(desiredV, this.speedMs + 0.45 * dt)
+        this.slewEffort(0.08, dt, 0.9)
+        this.speedMs = Math.min(desiredV, this.speedMs + 0.35 * dt)
       }
 
       const stepDist = this.speedMs * dt
@@ -286,6 +513,8 @@ export class StationMotion {
         this.s = nextSt.stopS
         this.speedMs = 0
         this.accelerationMs2 = -prevSpeed / dt
+        this.tractionEffort = 0
+        this.dragDecelMps2 = 0
         this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
@@ -298,6 +527,7 @@ export class StationMotion {
     }
 
     this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
+    this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
     return events
   }
 
@@ -312,6 +542,11 @@ export class StationMotion {
       speedMs: this.speedMs,
       speedKmh: this.speedMs * 3.6,
       accelerationMs2: this.accelerationMs2,
+      tractionEffort: this.tractionEffort,
+      isCoasting: this.isCoasting,
+      dragDecelMps2: this.dragDecelMps2,
+      gradePct: this.gradePct,
+      effectiveTargetKmh: this.effectiveTargetKmh,
       phase: this.phase,
       hold: this.hold,
       dwellRemainingSec: this.dwellRemainingSec,

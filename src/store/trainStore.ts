@@ -17,6 +17,13 @@ import {
 import { GLOBAL_STATION_SPACING_M, type StationStyle } from '../world/GlobalRailNetwork'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
+export interface HoveredInteractableState {
+  label: string
+  stateText?: string
+  screenX: number
+  screenY: number
+}
+
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'sleeper' | 'bistro'
 
@@ -150,10 +157,12 @@ export interface TrainState {
   focusJourney: FocusJourneyState
   visitedStationIds: string[]
 
-  // UI Drawers & Modals (all strictly closed on boot)
+  // UI Drawers, Spatial Micro-Cue & Editorial Transitions (all strictly closed on boot)
   activeDrawer: ActiveDrawer
   toastMessage: string | null
   biomeIlluminatedUntil: number
+  hoveredInteractable: HoveredInteractableState | null
+  carriageTransitionActive: boolean
 
   actions: TrainActions
 
@@ -219,6 +228,8 @@ export interface TrainState {
   toggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
   showToast: (msg: string | null) => void
   illuminatePlace: (durationMs?: number) => void
+  setHoveredInteractable: (hover: HoveredInteractableState | null) => void
+  setCarriageTransitionActive: (active: boolean) => void
   registerActions: (actions: TrainActions) => void
 }
 
@@ -243,7 +254,7 @@ export const INITIAL_TRAIN_STATE = {
   wetness: 0.16,
   snowCover: 0.85,
   renderQuality: 'high' as RenderQualityTier,
-  targetCruiseKmh: 85,
+  targetCruiseKmh: 192,
   speedKmh: 0,
   distanceM: GLOBAL_STATION_SPACING_M,
   totalJourneyKm: 0,
@@ -278,7 +289,9 @@ export const INITIAL_TRAIN_STATE = {
   visitedStationIds: ['zurich-alpen'] as string[],
   activeDrawer: 'none' as ActiveDrawer,
   toastMessage: null as string | null,
-  biomeIlluminatedUntil: 0
+  biomeIlluminatedUntil: 0,
+  hoveredInteractable: null as HoveredInteractableState | null,
+  carriageTransitionActive: false
 }
 
 export const useTrainStore = create<TrainState>((set) => ({
@@ -299,7 +312,7 @@ export const useTrainStore = create<TrainState>((set) => ({
     set({ activeSeatIndex, activeSeatLabel, seatCount }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   setTargetCruiseKmh: (kmh) =>
-    set({ targetCruiseKmh: Math.max(30, Math.min(140, Math.round(kmh))) }),
+    set({ targetCruiseKmh: Math.max(60, Math.min(200, Math.round(kmh))) }),
   updateTelemetry: (patch) => set((s) => ({ ...s, ...patch })),
   setCabinLampsOn: (cabinLampsOn) => set({ cabinLampsOn }),
   setStoveLit: (stoveLit) => set({ stoveLit }),
@@ -340,5 +353,7 @@ export const useTrainStore = create<TrainState>((set) => ({
   showToast: (toastMessage) => set({ toastMessage }),
   illuminatePlace: (durationMs = 4500) =>
     set({ biomeIlluminatedUntil: Date.now() + durationMs }),
+  setHoveredInteractable: (hoveredInteractable) => set({ hoveredInteractable }),
+  setCarriageTransitionActive: (carriageTransitionActive) => set({ carriageTransitionActive }),
   registerActions: (actions) => set((s) => ({ actions: { ...s.actions, ...actions } }))
 }))

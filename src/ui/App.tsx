@@ -44,6 +44,8 @@ export const App: React.FC = () => {
   const activeDrawer = useTrainStore((s) => s.activeDrawer)
   const toastMessage = useTrainStore((s) => s.toastMessage)
   const biomeIlluminatedUntil = useTrainStore((s) => s.biomeIlluminatedUntil)
+  const hoveredInteractable = useTrainStore((s) => s.hoveredInteractable)
+  const carriageTransitionActive = useTrainStore((s) => s.carriageTransitionActive)
   const actions = useTrainStore((s) => s.actions)
 
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
@@ -114,8 +116,39 @@ export const App: React.FC = () => {
       ? currentStationName
       : activeLandformLabel
 
+  const showHoverTag =
+    hoveredInteractable !== null && (cameraMode === 'window' || cameraMode === 'cabin')
+  const hoverTagX = hoveredInteractable
+    ? Math.min(
+        (typeof window !== 'undefined' ? window.innerWidth : 1440) - 210,
+        Math.max(18, hoveredInteractable.screenX + 14)
+      )
+    : 0
+  const hoverTagY = hoveredInteractable
+    ? Math.max(18, hoveredInteractable.screenY - 28)
+    : 0
+
   return (
     <div className="hud-shell">
+      <div
+        className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
+        aria-hidden="true"
+      />
+      {showHoverTag && hoveredInteractable && (
+        <div
+          className="diegetic-hover-tag"
+          style={{ left: `${hoverTagX}px`, top: `${hoverTagY}px` }}
+          aria-live="off"
+        >
+          <span className="diegetic-hover-label">{hoveredInteractable.label}</span>
+          {hoveredInteractable.stateText && (
+            <>
+              <span className="diegetic-hover-dot">·</span>
+              <span className="diegetic-hover-state">{hoveredInteractable.stateText}</span>
+            </>
+          )}
+        </div>
+      )}
       <div className="hud-edge-scrim hud-edge-scrim-top" style={{ opacity: topScrimOpacity }} />
       <div className="hud-edge-scrim hud-edge-scrim-bottom" style={{ opacity: bottomScrimOpacity }} />
       {toastMessage && <div className="toast-banner">{toastMessage}</div>}

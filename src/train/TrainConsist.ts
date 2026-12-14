@@ -118,6 +118,8 @@ export interface ConsistVisualOptions {
   stationPlatformSide?: 1 | -1
   doorsCommandOpen?: boolean
   pidRoute?: SbbPidRouteState
+  /** Optional synchronized cutaway opening `[0..1]` from `CameraRig.getCutawayBlend()` */
+  cutawayBlend?: number
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
@@ -327,6 +329,16 @@ export class TrainConsist {
   public triggerTeaSteamRitual(): void {
     this.teaSteamTimer = 6.5
     this.palette.shared.uSteamBoost.value = 1.0
+  }
+
+  /** Trigger a subtle tactile spring-bounce pulse on a clicked cozy cabin prop */
+  public pulseCabinProp(carriage: CarriageId | string, propId: CabinPropId): void {
+    const car = this.getCarriageById(carriage)
+    for (const p of car.mountedProps) {
+      if (p.id === propId) {
+        p.velocity = Math.max(p.velocity, 2.8)
+      }
+    }
   }
 
   public resolveCarriageId(id: CarriageId | string): CarriageId {
@@ -774,17 +786,25 @@ export class TrainConsist {
       let targetWallL = 1.0
       let targetWallR = 1.0
 
-      if (opts.cameraMode === 'cabin' && isSelected) {
-        targetRoof = 0.0
+      const cutawayOpen =
+        typeof opts.cutawayBlend === 'number'
+          ? THREE.MathUtils.clamp(opts.cutawayBlend, 0, 1)
+          : opts.cameraMode === 'cabin'
+            ? 1.0
+            : 0.0
+
+      if (cutawayOpen > 0.004 && isSelected) {
+        const closedVal = 1.0 - cutawayOpen
+        targetRoof = closedVal
         car.root.updateMatrixWorld()
         this.tmpLocalCam.copy(opts.cameraWorldPos)
         car.root.worldToLocal(this.tmpLocalCam)
         if (this.tmpLocalCam.x >= 0) {
-          targetWallL = 0.0
+          targetWallL = closedVal
           targetWallR = 1.0
         } else {
           targetWallL = 1.0
-          targetWallR = 0.0
+          targetWallR = closedVal
         }
       }
 

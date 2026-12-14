@@ -1,25 +1,46 @@
 import * as THREE from 'three/webgpu'
 import type { CameraMode } from '../store/trainStore'
+import type { CabinPropId } from './cabinThemes'
 import { linkAbortSignal } from '../core/disposeUtils'
 
-export type InteractiveCabinKind = 'lamp' | 'stove' | 'curtain' | 'tea'
+export type InteractiveCabinKind = 'lamp' | 'stove' | 'curtain' | 'tea' | 'prop'
 
 export type CabinHitResult =
-  | { type: 'prop'; kind: InteractiveCabinKind }
-  | { type: 'seat'; seatIndex: number }
+  | { type: 'prop'; kind: InteractiveCabinKind; propId?: CabinPropId; label?: string }
+  | { type: 'seat'; seatIndex: number; label?: string }
+
+export interface HoveredInteractable {
+  label: string
+  stateText?: string
+  screenX: number
+  screenY: number
+  hit: CabinHitResult
+}
 
 export interface CabinInteractionCallbacks {
   getCameraMode: () => CameraMode
   getActiveCarriageRoot?: () => THREE.Object3D
   getActiveSeatIndex?: () => number
-  onInteract: (kind: InteractiveCabinKind) => void
+  resolveHoverMeta?: (hit: CabinHitResult) => { label: string; stateText?: string }
+  onHoverChange?: (hover: HoveredInteractable | null) => void
+  onInteract: (kind: InteractiveCabinKind, propId?: CabinPropId) => void
   onSelectSeat?: (seatIndex: number) => void
   onEmptyClick?: () => void
 }
 
+const DEFAULT_KIND_LABELS: Record<InteractiveCabinKind, string> = {
+  lamp: 'Cabin Lights',
+  stove: 'Ambient Cove',
+  curtain: 'Window Shade',
+  tea: 'Tea Service',
+  prop: 'Cabin Prop'
+}
+
 /**
- * Direct 3D raycast click & hover interaction inside `window` and `cabin` views.
- * Strictly distinguishes crisp clicks (< 6px drag) from `camera-controls` & freelook drags.
+ * Direct 3D diegetic raycast click & hover interaction inside `window` and `cabin` views.
+ * - Strictly distinguishes crisp clicks (< 6px drag) from `camera-controls` & freelook drags.
+ * - Zero-allocation hit buffer throttled cleanly on `pointermove` (never raycasts when pointer is idle!).
+ * - Preserves occupied `SeatTrigger` skip in `window` mode so hovering bare sills never fires false seat cues.
  */
 export class CabinInteraction {
   private readonly canvas: HTMLCanvasElement
@@ -29,12 +50,14 @@ export class CabinInteraction {
   private readonly abortController = new AbortController()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointerNdc = new THREE.Vector2()
+  private readonly hitBuffer: THREE.Intersection[] = []
 
   private downX = 0
   private downY = 0
   private downTime = 0
   private pointerActive = false
   private hoverThrottle = 0
+  private currentHover: HoveredInteractable | null = null
   private disposed = false
 
   constructor(
@@ -54,6 +77,19 @@ export class CabinInteraction {
     canvas.addEventListener('pointerdown', this.onPointerDown, { signal })
     canvas.addEventListener('pointermove', this.onPointerMove, { signal })
     canvas.addEventListener('pointerup', this.onPointerUp, { signal })
+    canvas.addEventListener('pointerleave', this.onPointerLeave, { signal })
+  }
+
+  public getHoveredInteractable(): HoveredInteractable | null {
+    return this.currentHover
+  }
+
+  public clearHover(): void {
+    if (this.currentHover !== null) {
+      this.currentHover = null
+      this.canvas.style.cursor = ''
+      this.callbacks.onHoverChange?.(null)
+    }
   }
 
   private isSubtreeVisible(obj: THREE.Object3D): boolean {
@@ -65,7 +101,7 @@ export class CabinInteraction {
     return true
   }
 
-  private getInteractiveHit(clientX: number, clientY: number): CabinHitResult | null {
+  public hitTestAtClient(clientX: number, clientY: number): CabinHitResult | null {
     const mode = this.callbacks.getCameraMode()
     if (mode !== 'window' && mode !== 'cabin') return null
 
@@ -77,11 +113,12 @@ export class CabinInteraction {
     )
     this.raycaster.setFromCamera(this.pointerNdc, this.camera)
     const targetRoot = this.callbacks.getActiveCarriageRoot?.() ?? this.root
-    const hits = this.raycaster.intersectObject(targetRoot, true)
+    this.hitBuffer.length = 0
+    this.raycaster.intersectObject(targetRoot, true, this.hitBuffer)
 
     const currentSeatIndex = this.callbacks.getActiveSeatIndex?.()
-    for (let i = 0; i < hits.length; i++) {
-      const hitObj = hits[i].object
+    for (let i = 0; i < this.hitBuffer.length; i++) {
+      const hitObj = this.hitBuffer[i].object
       if (!this.isSubtreeVisible(hitObj)) continue
 
       let cur: THREE.Object3D | null = hitObj
@@ -93,11 +130,20 @@ export class CabinInteraction {
             skippedOccupiedSeat = true
             break
           }
-          return { type: 'seat', seatIndex: seatIdx }
+          const seatLabel =
+            typeof cur.userData?.interactiveLabel === 'string'
+              ? (cur.userData.interactiveLabel as string)
+              : undefined
+          return { type: 'seat', seatIndex: seatIdx, label: seatLabel }
         }
         const kind = cur.userData?.interactiveKind as InteractiveCabinKind | undefined
         if (kind) {
-          return { type: 'prop', kind }
+          const propId = cur.userData?.interactivePropId as CabinPropId | undefined
+          const label =
+            typeof cur.userData?.interactiveLabel === 'string'
+              ? (cur.userData.interactiveLabel as string)
+              : undefined
+          return { type: 'prop', kind, propId, label }
         }
         cur = cur.parent
       }
@@ -114,6 +160,28 @@ export class CabinInteraction {
     return null
   }
 
+  private emitHoverForHit(hit: CabinHitResult | null, clientX: number, clientY: number): void {
+    if (!hit) {
+      this.clearHover()
+      return
+    }
+    const meta = this.callbacks.resolveHoverMeta?.(hit) ?? {
+      label:
+        hit.label ??
+        (hit.type === 'seat' ? `Seat ${hit.seatIndex + 1}` : DEFAULT_KIND_LABELS[hit.kind])
+    }
+    const next: HoveredInteractable = {
+      label: meta.label,
+      stateText: meta.stateText,
+      screenX: Math.round(clientX),
+      screenY: Math.round(clientY),
+      hit
+    }
+    this.currentHover = next
+    this.canvas.style.cursor = 'pointer'
+    this.callbacks.onHoverChange?.(next)
+  }
+
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0) return
     this.pointerActive = true
@@ -123,13 +191,23 @@ export class CabinInteraction {
   }
 
   private readonly onPointerMove = (e: PointerEvent): void => {
-    if (this.pointerActive) return
+    if (this.pointerActive) {
+      const dragDist = Math.hypot(e.clientX - this.downX, e.clientY - this.downY)
+      if (dragDist > 6) {
+        this.clearHover()
+      }
+      return
+    }
     const now = performance.now()
-    if (now - this.hoverThrottle < 75) return
+    if (now - this.hoverThrottle < 55) return
     this.hoverThrottle = now
 
-    const hit = this.getInteractiveHit(e.clientX, e.clientY)
-    this.canvas.style.cursor = hit ? 'pointer' : ''
+    const hit = this.hitTestAtClient(e.clientX, e.clientY)
+    this.emitHoverForHit(hit, e.clientX, e.clientY)
+  }
+
+  private readonly onPointerLeave = (): void => {
+    this.clearHover()
   }
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -140,12 +218,41 @@ export class CabinInteraction {
     const dur = performance.now() - this.downTime
     if (dist > 6 || dur > 420) return
 
-    const hit = this.getInteractiveHit(e.clientX, e.clientY)
+    let hit = this.hitTestAtClient(e.clientX, e.clientY)
+    // Gentle ±6px click-forgiveness probe on moving-train slim fixtures (sill lamps, wall switches, shade rails)
+    if (!hit) {
+      const offsets: ReadonlyArray<readonly [number, number]> = [
+        [0, -5],
+        [0, 5],
+        [-5, 0],
+        [5, 0]
+      ]
+      for (let i = 0; i < offsets.length; i++) {
+        const probe = this.hitTestAtClient(e.clientX + offsets[i][0], e.clientY + offsets[i][1])
+        if (probe) {
+          hit = probe
+          break
+        }
+      }
+    }
+    if (!hit && this.currentHover) {
+      const hoverDist = Math.hypot(
+        e.clientX - this.currentHover.screenX,
+        e.clientY - this.currentHover.screenY
+      )
+      if (hoverDist <= 5) {
+        hit = this.currentHover.hit
+      }
+    }
     if (hit?.type === 'prop') {
-      this.callbacks.onInteract(hit.kind)
+      this.callbacks.onInteract(hit.kind, hit.propId)
+      // Refresh hover state text immediately after toggle (e.g., ON -> OFF)
+      this.emitHoverForHit(hit, e.clientX, e.clientY)
     } else if (hit?.type === 'seat') {
+      this.clearHover()
       this.callbacks.onSelectSeat?.(hit.seatIndex)
     } else {
+      this.clearHover()
       this.callbacks.onEmptyClick?.()
     }
   }
@@ -154,6 +261,7 @@ export class CabinInteraction {
     if (this.disposed) return
     this.disposed = true
     this.abortController.abort()
+    this.currentHover = null
     this.canvas.style.cursor = ''
   }
 }

@@ -139,8 +139,10 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(midTransition.snowCover).toBeLessThan(0.85)
 
     // Zurich Alps (leg 0) features carved mountain tunnel & snow-shed
-    expect(computeTunnelFactor(19690)).toBeGreaterThan(0.95)
-    expect(computeSnowShedFactor(21330)).toBeGreaterThan(0.95)
+    const [zurichT0, zurichT1] = GLOBAL_STATIONS[0].tunnelRangeInLeg!
+    const [zurichS0, zurichS1] = GLOBAL_STATIONS[0].snowShedRangeInLeg!
+    expect(computeTunnelFactor((zurichT0 + zurichT1) * 0.5)).toBeGreaterThan(0.95)
+    expect(computeSnowShedFactor((zurichS0 + zurichS1) * 0.5)).toBeGreaterThan(0.95)
 
     // Bering Strait Crossing (leg 5) features contemporary cable-stayed mega-bridge above 60°N
     const [beringV0, beringV1] = GLOBAL_STATIONS[5].viaductRangeInLeg
@@ -149,6 +151,6 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(computeIsMegaBridge(beringMidS)).toBe(true)
 
     // Edinburgh Highlands (leg 2) features level crossing in rural outskirts
-    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + 32720)
+    expect(getSegmentLevelCrossingS(2)).toBe(2 * STATION_SPACING_M + GLOBAL_STATIONS[2].levelCrossingLocalS!)
   })
 })

@@ -11,7 +11,7 @@ import {
   type SplineSample
 } from './WorldSpline'
 import { sampleBiomeAt } from './BiomeRegistry'
-import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+import { sampleLandformWeights, sampleLandformWeightsInto, sampleSettlementDensity } from './TerrainPatchField'
 
 export const WATER_LEVEL_Y = 0.0
 export const RING0_MAX_LATERAL_M = 220.0
@@ -242,6 +242,27 @@ export class UnifiedWorldSurface {
   private readonly tmpWorldPos = new THREE.Vector3()
   private readonly tmpPrev = new THREE.Vector3()
   private readonly tmpNext = new THREE.Vector3()
+  private readonly tmpProjScratch = {
+    s: 0,
+    lateralM: 0,
+    trackElev: 0,
+    viaductFactor: 0,
+    isMegaBridge: false,
+    stationFactor: 0,
+    tunnelFactor: 0,
+    fjordWeight: 0,
+    frozenLake: 0,
+    snowCover: 0,
+    autumnWeight: 0
+  }
+  private readonly tmpLandformScratch = {
+    woodland: 0,
+    mountain: 0,
+    marsh: 0,
+    riverForest: 0,
+    steppe: 0,
+    coast: 0
+  }
 
   constructor(spline: WorldSpline) {
     this.spline = spline
@@ -365,6 +386,37 @@ export class UnifiedWorldSurface {
     snowCover: number
     autumnWeight: number
   } {
+    const res = this.projectWorldXZToSplineInto(wx, wz, {
+      s: 0,
+      lateralM: 0,
+      trackElev: 0,
+      viaductFactor: 0,
+      isMegaBridge: false,
+      stationFactor: 0,
+      tunnelFactor: 0,
+      fjordWeight: 0,
+      frozenLake: 0,
+      snowCover: 0,
+      autumnWeight: 0
+    })
+    return res
+  }
+
+  private projectWorldXZToSplineInto<
+    T extends {
+      s: number
+      lateralM: number
+      trackElev: number
+      viaductFactor: number
+      isMegaBridge: boolean
+      stationFactor: number
+      tunnelFactor: number
+      fjordWeight: number
+      frozenLake: number
+      snowCover: number
+      autumnWeight: number
+    }
+  >(wx: number, wz: number, out: T): T {
     const c = this.cache!
     const n = c.count
     const wxArr = c.wxArr
@@ -424,17 +476,35 @@ export class UnifiedWorldSurface {
     let segT = 0
     let minSegDistSq = Number.POSITIVE_INFINITY
 
-    const testSegment = (i0: number, i1: number) => {
+    if (bestIdx > 0) {
+      const i0 = bestIdx - 1
+      const i1 = bestIdx
       const ax = wxArr[i0]
       const az = wzArr[i0]
       const abx = wxArr[i1] - ax
       const abz = wzArr[i1] - az
       const abLenSq = abx * abx + abz * abz
       const t = abLenSq > 1e-6 ? clamp(((wx - ax) * abx + (wz - az) * abz) / abLenSq, 0, 1) : 0
-      const px = ax + abx * t
-      const pz = az + abz * t
-      const dx = wx - px
-      const dz = wz - pz
+      const dx = wx - (ax + abx * t)
+      const dz = wz - (az + abz * t)
+      const d2 = dx * dx + dz * dz
+      if (d2 < minSegDistSq) {
+        minSegDistSq = d2
+        segIdx = i0
+        segT = t
+      }
+    }
+    if (bestIdx < n - 1) {
+      const i0 = bestIdx
+      const i1 = bestIdx + 1
+      const ax = wxArr[i0]
+      const az = wzArr[i0]
+      const abx = wxArr[i1] - ax
+      const abz = wzArr[i1] - az
+      const abLenSq = abx * abx + abz * abz
+      const t = abLenSq > 1e-6 ? clamp(((wx - ax) * abx + (wz - az) * abz) / abLenSq, 0, 1) : 0
+      const dx = wx - (ax + abx * t)
+      const dz = wz - (az + abz * t)
       const d2 = dx * dx + dz * dz
       if (d2 < minSegDistSq) {
         minSegDistSq = d2
@@ -443,44 +513,65 @@ export class UnifiedWorldSurface {
       }
     }
 
-    if (bestIdx > 0) testSegment(bestIdx - 1, bestIdx)
-    if (bestIdx < n - 1) testSegment(bestIdx, bestIdx + 1)
-
     const i0 = segIdx
     const i1 = Math.min(n - 1, segIdx + 1)
-    const lerp = (a: number, b: number) => a + (b - a) * segT
 
-    const px = lerp(wxArr[i0], wxArr[i1])
-    const pz = lerp(wzArr[i0], wzArr[i1])
-    const rx = lerp(c.rxArr[i0], c.rxArr[i1])
-    const rz = lerp(c.rzArr[i0], c.rzArr[i1])
+    const px = wxArr[i0] + (wxArr[i1] - wxArr[i0]) * segT
+    const pz = wzArr[i0] + (wzArr[i1] - wzArr[i0]) * segT
+    const rx = c.rxArr[i0] + (c.rxArr[i1] - c.rxArr[i0]) * segT
+    const rz = c.rzArr[i0] + (c.rzArr[i1] - c.rzArr[i0]) * segT
     const rLen = Math.hypot(rx, rz) || 1
-    const lateralM = ((wx - px) * rx + (wz - pz) * rz) / rLen
+    out.lateralM = ((wx - px) * rx + (wz - pz) * rz) / rLen
+    out.s = c.sArr[i0] + (c.sArr[i1] - c.sArr[i0]) * segT
+    out.trackElev = c.elevArr[i0] + (c.elevArr[i1] - c.elevArr[i0]) * segT
+    out.viaductFactor = c.viaductArr[i0] + (c.viaductArr[i1] - c.viaductArr[i0]) * segT
+    out.isMegaBridge = (segT < 0.5 ? c.megaArr[i0] : c.megaArr[i1]) === 1
+    out.stationFactor = c.stationArr[i0] + (c.stationArr[i1] - c.stationArr[i0]) * segT
+    out.tunnelFactor = c.tunnelArr[i0] + (c.tunnelArr[i1] - c.tunnelArr[i0]) * segT
+    out.fjordWeight = c.fjordArr[i0] + (c.fjordArr[i1] - c.fjordArr[i0]) * segT
+    out.frozenLake = c.frozenArr[i0] + (c.frozenArr[i1] - c.frozenArr[i0]) * segT
+    out.snowCover = c.snowArr[i0] + (c.snowArr[i1] - c.snowArr[i0]) * segT
+    out.autumnWeight = c.autumnArr[i0] + (c.autumnArr[i1] - c.autumnArr[i0]) * segT
+    return out
+  }
 
-    const s = lerp(c.sArr[i0], c.sArr[i1])
-    const trackElev = lerp(c.elevArr[i0], c.elevArr[i1])
-    const viaductFactor = lerp(c.viaductArr[i0], c.viaductArr[i1])
-    const isMegaBridge = (segT < 0.5 ? c.megaArr[i0] : c.megaArr[i1]) === 1
-    const stationFactor = lerp(c.stationArr[i0], c.stationArr[i1])
-    const tunnelFactor = lerp(c.tunnelArr[i0], c.tunnelArr[i1])
-    const fjordWeight = lerp(c.fjordArr[i0], c.fjordArr[i1])
-    const frozenLake = lerp(c.frozenArr[i0], c.frozenArr[i1])
-    const snowCover = lerp(c.snowArr[i0], c.snowArr[i1])
-    const autumnWeight = lerp(c.autumnArr[i0], c.autumnArr[i1])
+  /**
+   * Zero-allocation fast terrain height sampler at global `(wx, wz)` used every frame
+   * by `CameraRig` multi-point & ray line-of-sight obstacle avoidance!
+   */
+  public sampleTerrainHeight(wx: number, wz: number): number {
+    if (!this.cache) this.ensureCacheAround(0)
+    const proj = this.projectWorldXZToSplineInto(wx, wz, this.tmpProjScratch)
+    const absLat = Math.abs(proj.lateralM)
+    const clampedLat = clamp(proj.lateralM, -220, 220)
+    const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
+    const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    return {
-      s,
-      lateralM,
-      trackElev,
-      viaductFactor,
-      isMegaBridge,
-      stationFactor,
-      tunnelFactor,
-      fjordWeight,
-      frozenLake,
-      snowCover,
-      autumnWeight
+    const macroY = evaluateMacroWorldHeight(
+      wx,
+      wz,
+      proj.lateralM,
+      proj.trackElev,
+      lw,
+      proj.isMegaBridge,
+      proj.frozenLake,
+      proj.viaductFactor
+    )
+
+    if (corridorBlend <= 0.0001) {
+      return macroY
     }
+    const corridorY = sampleCorridorTerrainHeight(
+      proj.s,
+      proj.lateralM,
+      proj.trackElev,
+      proj.viaductFactor,
+      proj.stationFactor,
+      proj.fjordWeight,
+      proj.tunnelFactor,
+      proj.frozenLake
+    )
+    return corridorY * corridorBlend + macroY * (1.0 - corridorBlend)
   }
 
   /**

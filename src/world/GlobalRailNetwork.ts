@@ -1,11 +1,11 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 
-export const GLOBAL_STATION_SPACING_M = 35000
+export const GLOBAL_STATION_SPACING_M = 72000
 export const GLOBAL_STATION_COUNT = 12
-export const GLOBAL_LOOP_LENGTH_M = GLOBAL_STATION_SPACING_M * GLOBAL_STATION_COUNT // 420,000 m (420 km)
-export const CORRIDOR_TRANSITION_M = 2400
-export const STATION_CORRIDOR_HOLD_M = 420
+export const GLOBAL_LOOP_LENGTH_M = GLOBAL_STATION_SPACING_M * GLOBAL_STATION_COUNT // 864,000 m (864 km)
+export const CORRIDOR_TRANSITION_M = 3600
+export const STATION_CORRIDOR_HOLD_M = 480
 
 /**
  * Deterministic alternating station platform side across the 12-station global loop:
@@ -105,9 +105,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 21.5,
     hillAmplitudeM: 76.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [11200, 11740],
-    tunnelRangeInLeg: [19400, 19980],
-    snowShedRangeInLeg: [21200, 21460],
+    viaductRangeInLeg: [23040, 23680],
+    tunnelRangeInLeg: [39900, 40580],
+    snowShedRangeInLeg: [43600, 43920],
     levelCrossingLocalS: null,
     landformAffinity: {
       woodland: 0.34,
@@ -154,7 +154,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 9.8,
     hillAmplitudeM: 64.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [9600, 10260],
+    viaductRangeInLeg: [19740, 20460],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -203,10 +203,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.6,
     hillAmplitudeM: 52.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [13400, 13920],
+    viaductRangeInLeg: [27560, 28160],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 32720,
+    levelCrossingLocalS: 69720,
     landformAffinity: {
       woodland: 0.16,
       mountain: 0.18,
@@ -252,10 +252,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 11.4,
     hillAmplitudeM: 48.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [14800, 15380],
-    tunnelRangeInLeg: [7800, 8420], // North Atlantic Subsea Tunnel emergence
+    viaductRangeInLeg: [30440, 31100],
+    tunnelRangeInLeg: [16040, 16740], // North Atlantic Subsea Tunnel emergence
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 32640,
+    levelCrossingLocalS: 69640,
     landformAffinity: {
       woodland: 0.26,
       mountain: 0.08,
@@ -301,9 +301,9 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 20.0,
     hillAmplitudeM: 82.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [11800, 12360],
-    tunnelRangeInLeg: [21600, 22180],
-    snowShedRangeInLeg: [23200, 23480],
+    viaductRangeInLeg: [24280, 24920],
+    tunnelRangeInLeg: [44440, 45120],
+    snowShedRangeInLeg: [47720, 48040],
     levelCrossingLocalS: null,
     landformAffinity: {
       woodland: 0.28,
@@ -350,7 +350,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 15.8,
     hillAmplitudeM: 46.0,
     bridgeVariant: 'cable-stayed',
-    viaductRangeInLeg: [24600, 26280],
+    viaductRangeInLeg: [50600, 52400],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -398,10 +398,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.8,
     hillAmplitudeM: 56.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [13200, 13680],
+    viaductRangeInLeg: [27160, 27720],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 32820,
+    levelCrossingLocalS: 69820,
     landformAffinity: {
       woodland: 0.34,
       mountain: 0.16,
@@ -447,10 +447,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 12.0,
     hillAmplitudeM: 64.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [9200, 9840],
-    tunnelRangeInLeg: [18200, 18740],
-    snowShedRangeInLeg: [19800, 20060],
-    levelCrossingLocalS: 32940,
+    viaductRangeInLeg: [18920, 19640],
+    tunnelRangeInLeg: [37440, 38080],
+    snowShedRangeInLeg: [40720, 41020],
+    levelCrossingLocalS: 69940,
     landformAffinity: {
       woodland: 0.30,
       mountain: 0.24,
@@ -496,7 +496,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 15.6,
     hillAmplitudeM: 62.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [12600, 13120],
+    viaductRangeInLeg: [25920, 26520],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -545,10 +545,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 14.0,
     hillAmplitudeM: 44.0,
     bridgeVariant: 'stone-viaduct',
-    viaductRangeInLeg: [14200, 14680],
+    viaductRangeInLeg: [29200, 29760],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 32780,
+    levelCrossingLocalS: 69780,
     landformAffinity: {
       woodland: 0.08,
       mountain: 0.18,
@@ -594,7 +594,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 12.8,
     hillAmplitudeM: 50.0,
     bridgeVariant: 'cable-stayed',
-    viaductRangeInLeg: [13200, 14600],
+    viaductRangeInLeg: [27160, 28660],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,
@@ -643,10 +643,10 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 10.4,
     hillAmplitudeM: 46.0,
     bridgeVariant: 'steel-truss',
-    viaductRangeInLeg: [11800, 12320],
+    viaductRangeInLeg: [24280, 24880],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
-    levelCrossingLocalS: 32880,
+    levelCrossingLocalS: 69880,
     landformAffinity: {
       woodland: 0.20,
       mountain: 0.08,
@@ -765,7 +765,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
   if (tzRaw < -12) tzRaw += 24
   const timezoneOffsetHours = Math.max(-12, Math.min(12, tzRaw))
 
-  // Distance to nearest station stop (stops sit at 1*35000, 2*35000, ..., 12*35000)
+  // Distance to nearest station stop (stops sit at 1*72000, 2*72000, ..., 12*72000)
   const distToNext = GLOBAL_STATION_SPACING_M - localS
   const distToPrev = localS
   const isCloserToNext = safeS < GLOBAL_STATION_SPACING_M * 0.5 ? true : distToNext <= distToPrev

@@ -34,16 +34,21 @@ import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSyste
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
-import { INITIAL_BOOT_DWELL_SEC, StationMotion } from '../stations/StationMotion'
+import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
-import { CameraRig } from '../camera/CameraRig'
+import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
 import {
   Soundscape,
   type RadioChannelId,
   type SoundscapeTopologyDiagnostics,
   type TrainAudioMotion
 } from '../audio/Soundscape'
-import { CabinInteraction, type InteractiveCabinKind } from '../train/CabinInteraction'
+import {
+  CabinInteraction,
+  type CabinHitResult,
+  type InteractiveCabinKind
+} from '../train/CabinInteraction'
+import { CABIN_PROP_CATALOG } from '../train/cabinProps'
 import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
 import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
@@ -98,6 +103,9 @@ export interface VisualDiagnostics {
   wetness: number
   snowCover: number
   activeLandformLabel: string
+  cabinLampsOn: boolean
+  stoveLit: boolean
+  curtainsClosed: boolean
   loadedModelsCount: number
   blenderAssetsActive: boolean
   drawCalls: number
@@ -246,7 +254,13 @@ export interface SceneTriangleEntry {
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
+  getCameraDiagnostics: () => CameraRigDiagnostics
+  getMotionDiagnostics: () => StationMotionSnapshot
   getPerfProfile: () => PerfProfileReport
+  departNow: () => void
+  findInteractiveFixtureScreenPoint: (
+    kind: InteractiveCabinKind
+  ) => { x: number; y: number; label: string } | null
   resetPerfProfile: () => void
   getSceneTriangleBreakdown: () => {
     totalVisibleTris: number
@@ -350,6 +364,10 @@ export class Engine {
   private focusSyncAcc = 0
   private lastLegIndex = 0
   private disposed = false
+  private carriageSwapTimer: number | null = null
+  private carriageFadeTimer: number | null = null
+  private suppressNextCarriageVeil = false
+  private suppressNextCameraModeSub = false
   private cachedPropsRef: readonly CabinPropId[] | null = null
   private cachedPropsSet = new Set<CabinPropId>()
 
@@ -485,7 +503,20 @@ export class Engine {
         getCameraMode: () => useTrainStore.getState().cameraMode,
         getActiveCarriageRoot: () => this.consist.getActiveCarriageRoot(useTrainStore.getState().activeCarriage),
         getActiveSeatIndex: () => useTrainStore.getState().activeSeatIndex,
-        onInteract: (kind) => this.handleCabinInteraction(kind),
+        resolveHoverMeta: (hit) => this.resolveCabinHoverMeta(hit),
+        onHoverChange: (hover) => {
+          useTrainStore.getState().setHoveredInteractable(
+            hover
+              ? {
+                  label: hover.label,
+                  stateText: hover.stateText,
+                  screenX: hover.screenX,
+                  screenY: hover.screenY
+                }
+              : null
+          )
+        },
+        onInteract: (kind, propId) => this.handleCabinInteraction(kind, propId),
         onSelectSeat: (seatIdx) => this.selectSeat(seatIdx, false),
         onEmptyClick: () => {
           const s = useTrainStore.getState()
@@ -1123,7 +1154,9 @@ export class Engine {
     const safeIdx = this.syncSeatMetadata(s.activeCarriage, seatIndex)
     const targetMode: CameraMode = 'window'
     if (s.cameraMode !== targetMode) {
+      this.suppressNextCameraModeSub = true
       s.setCameraMode(targetMode)
+      this.suppressNextCameraModeSub = false
     }
     this.cameraRig.setMode(
       targetMode,
@@ -1143,24 +1176,74 @@ export class Engine {
     }
   }
 
-  private handleCabinInteraction(kind: InteractiveCabinKind): void {
+  private resolveCabinHoverMeta(hit: CabinHitResult): { label: string; stateText?: string } {
+    const s = useTrainStore.getState()
+    if (hit.type === 'seat') {
+      const seats = this.consist.getCarriageSeats(s.activeCarriage)
+      return {
+        label: hit.label ?? seats[hit.seatIndex]?.label ?? `Seat ${hit.seatIndex + 1}`
+      }
+    }
+    if (hit.kind === 'lamp') {
+      return {
+        label: hit.label ?? 'Cabin Lights',
+        stateText: s.cabinLampsOn ? 'ON' : 'OFF'
+      }
+    }
+    if (hit.kind === 'stove') {
+      return {
+        label: hit.label ?? 'Ambient Cove',
+        stateText: s.stoveLit ? 'ON' : 'OFF'
+      }
+    }
+    if (hit.kind === 'curtain') {
+      return {
+        label: hit.label ?? 'Window Shade',
+        stateText: s.curtainsClosed ? 'CLOSED' : 'OPEN'
+      }
+    }
+    if (hit.kind === 'tea') {
+      return {
+        label: hit.label ?? 'Tea Service',
+        stateText: 'POUR'
+      }
+    }
+    const propLabel =
+      hit.label ?? CABIN_PROP_CATALOG.find((p) => p.id === hit.propId)?.label ?? 'Cabin Prop'
+    return { label: propLabel }
+  }
+
+  private handleCabinInteraction(kind: InteractiveCabinKind, propId?: CabinPropId): void {
     const s = useTrainStore.getState()
     if (kind === 'lamp') {
       const next = !s.cabinLampsOn
       s.setCabinLampsOn(next)
-      s.showToast(next ? 'Cabin lamps glowing' : 'Cabin lamps dimmed')
+      s.showToast(next ? 'Cabin lights on' : 'Cabin lights dimmed')
     } else if (kind === 'stove') {
       const next = !s.stoveLit
       s.setStoveLit(next)
-      s.showToast(next ? 'Ambient glow on — clearing window frost' : 'Ambient glow off')
+      s.showToast(next ? 'Ambient cove on' : 'Ambient cove off')
     } else if (kind === 'curtain') {
       const next = !s.curtainsClosed
       s.setCurtainsClosed(next)
-      s.showToast(next ? 'Window shades lowered' : 'Window shades open')
+      s.showToast(next ? 'Window shades closed' : 'Window shades open')
     } else if (kind === 'tea') {
       this.consist.triggerTeaSteamRitual()
       this.soundscape.playInteractionFoley('prop')
       s.showToast('Fresh tea poured')
+    } else if (kind === 'prop' && propId) {
+      this.consist.pulseCabinProp(s.activeCarriage, propId)
+      this.soundscape.playInteractionFoley('prop')
+      const propLabel = CABIN_PROP_CATALOG.find((p) => p.id === propId)?.label ?? 'Cabin Prop'
+      if (propId === 'lantern') {
+        const next = !s.stoveLit
+        s.setStoveLit(next)
+        s.showToast(next ? 'Opal Lantern · Warm glow on' : 'Opal Lantern · Dimmed')
+      } else if (propId === 'gramophone') {
+        s.showToast(s.audioMuted ? 'Hi-Fi Speaker · Open Sound to listen' : `Hi-Fi Speaker · ${s.radioChannel}`)
+      } else {
+        s.showToast(propLabel)
+      }
     }
   }
 
@@ -1235,25 +1318,79 @@ export class Engine {
     })
 
     this.unsubStore = useTrainStore.subscribe((state, prev) => {
-      if (state.cameraMode !== prev.cameraMode || state.activeCarriage !== prev.activeCarriage) {
-        if (state.activeCarriage !== prev.activeCarriage) {
-          this.soundscape.playInteractionFoley('seat')
+      if (state.cameraMode !== prev.cameraMode) {
+        this.cabinInteraction?.clearHover()
+      }
+      if (state.activeCarriage !== prev.activeCarriage) {
+        this.cabinInteraction?.clearHover()
+        if (this.carriageSwapTimer !== null) {
+          window.clearTimeout(this.carriageSwapTimer)
+          this.carriageSwapTimer = null
         }
-        const safeSeatIdx =
-          state.activeCarriage !== prev.activeCarriage
-            ? this.syncSeatMetadata(state.activeCarriage, 0)
-            : state.activeSeatIndex
-        this.cameraRig.setMode(
-          state.cameraMode,
-          state.activeCarriage,
-          this.consist,
-          this.spline,
-          this.stationManager,
-          this.stationMotion.s,
-          false,
-          safeSeatIdx,
-          this.worldStreamer.unifiedSurface
-        )
+        if (this.carriageFadeTimer !== null) {
+          window.clearTimeout(this.carriageFadeTimer)
+          this.carriageFadeTimer = null
+        }
+
+        const safeSeatIdx = this.syncSeatMetadata(state.activeCarriage, 0)
+        if (this.suppressNextCarriageVeil) {
+          this.suppressNextCarriageVeil = false
+          useTrainStore.getState().setCarriageTransitionActive(false)
+          this.cameraRig.setMode(
+            state.cameraMode,
+            state.activeCarriage,
+            this.consist,
+            this.spline,
+            this.stationManager,
+            this.stationMotion.s,
+            true,
+            safeSeatIdx,
+            this.worldStreamer.unifiedSurface
+          )
+        } else {
+          // Tasteful ~220ms dark-slate editorial cross-breath synced cleanly with carriage swap + seat settle
+          this.soundscape.playInteractionFoley('seat')
+          useTrainStore.getState().setCarriageTransitionActive(true)
+          const targetCarriage = state.activeCarriage
+          this.carriageSwapTimer = window.setTimeout(() => {
+            this.carriageSwapTimer = null
+            if (this.disposed) return
+            const latest = useTrainStore.getState()
+            this.cameraRig.setMode(
+              latest.cameraMode,
+              targetCarriage,
+              this.consist,
+              this.spline,
+              this.stationManager,
+              this.stationMotion.s,
+              true,
+              latest.activeSeatIndex,
+              this.worldStreamer.unifiedSurface
+            )
+            this.carriageFadeTimer = window.setTimeout(() => {
+              this.carriageFadeTimer = null
+              if (!this.disposed) {
+                useTrainStore.getState().setCarriageTransitionActive(false)
+              }
+            }, 32)
+          }, 108)
+        }
+      } else if (state.cameraMode !== prev.cameraMode) {
+        if (this.suppressNextCameraModeSub) {
+          this.suppressNextCameraModeSub = false
+        } else {
+          this.cameraRig.setMode(
+            state.cameraMode,
+            state.activeCarriage,
+            this.consist,
+            this.spline,
+            this.stationManager,
+            this.stationMotion.s,
+            false,
+            state.activeSeatIndex,
+            this.worldStreamer.unifiedSurface
+          )
+        }
       }
       if (state.cabinLampsOn !== prev.cabinLampsOn || state.stoveLit !== prev.stoveLit) {
         this.soundscape.playInteractionFoley('switch')
@@ -1325,13 +1462,13 @@ export class Engine {
     }
 
     const smp = this.spline.sampleLocal(snap.s)
-    // Stable ETA using target cruise speed + braking ramp overhead (prevents wild departure jumps!)
-    const cruiseMs = Math.max(8.0, store.targetCruiseKmh / 3.6)
+    // Stable ETA using effective high-speed cruise average (~93% of target incl. coasting & curves) + braking overhead
+    const effectiveCruiseMs = Math.max(12.0, (store.targetCruiseKmh * 0.93) / 3.6)
     const effectiveSpeedMs =
       snap.phase === 'braking' || snap.phase === 'approaching'
-        ? Math.max(4.5, snap.speedMs * 0.72)
-        : cruiseMs
-    const rampOverheadSec = snap.distanceToNextStationM > 900 ? 22 : 0
+        ? Math.max(5.5, snap.speedMs * 0.72)
+        : effectiveCruiseMs
+    const rampOverheadSec = snap.distanceToNextStationM > 3400 ? 48 : 0
     const etaSec =
       snap.phase === 'dwelling'
         ? 0
@@ -1517,7 +1654,8 @@ export class Engine {
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
-      pidRoute: this.pidRouteScratch
+      pidRoute: this.pidRouteScratch,
+      cutawayBlend: this.cameraRig.getCutawayBlend()
     })
     const tTrain1 = performance.now()
 
@@ -1577,7 +1715,7 @@ export class Engine {
 
     // 7. Update pure native Web Audio soundscape & generative cabin radio (zero per-frame allocations)
     const audioMotion = this.audioMotionScratch
-    audioMotion.speedRatio = Math.min(1, snap.speedMs / (130 / 3.6))
+    audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
     audioMotion.acceleration = snap.accelerationMs2
     audioMotion.weather = this.lastClimate.dominantWeather
     audioMotion.cameraMode = store.cameraMode
@@ -1794,6 +1932,9 @@ export class Engine {
           wetness: Math.round(this.lastClimate.wetness * 100) / 100,
           snowCover: Math.round(this.lastClimate.snowCover * 100) / 100,
           activeLandformLabel: s.activeLandformLabel,
+          cabinLampsOn: s.cabinLampsOn,
+          stoveLit: s.stoveLit,
+          curtainsClosed: s.curtainsClosed,
           loadedModelsCount: this.assets.getStats().loadedCount,
           blenderAssetsActive: this.consist.isUsingBlenderAssets(),
           drawCalls,
@@ -1812,6 +1953,64 @@ export class Engine {
         }
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
+      getCameraDiagnostics: () => this.cameraRig.getDiagnostics(),
+      getMotionDiagnostics: () => this.stationMotion.getSnapshot(),
+      departNow: () => {
+        useTrainStore.getState().actions.departNow?.()
+      },
+      findInteractiveFixtureScreenPoint: (kind: InteractiveCabinKind) => {
+        const s = useTrainStore.getState()
+        const root = this.consist.getActiveCarriageRoot(s.activeCarriage)
+        root.updateMatrixWorld(true)
+        this.cameraRig.camera.updateMatrixWorld(true)
+        const rect = this.canvas.getBoundingClientRect()
+        if (rect.width <= 0 || rect.height <= 0) return null
+
+        const candidates: Array<{ x: number; y: number; dist: number; label: string }> = []
+        const worldPt = new THREE.Vector3()
+        const ndc = new THREE.Vector3()
+        const box = new THREE.Box3()
+        const camPos = this.cameraRig.camera.position
+
+        root.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh) || !obj.visible) return
+          if (obj.userData?.interactiveKind !== kind) return
+          const posAttr = obj.geometry?.getAttribute('position')
+          if (!posAttr || posAttr.count === 0) return
+          // Probe mesh bounding box center AND sampled vertex locations (works for merged fixture groups!)
+          box.setFromObject(obj)
+          const samples: THREE.Vector3[] = []
+          if (!box.isEmpty()) {
+            const c = new THREE.Vector3()
+            box.getCenter(c)
+            samples.push(c)
+          }
+          const stride = Math.max(1, Math.floor(posAttr.count / 120))
+          for (let i = 0; i < posAttr.count; i += stride) {
+            worldPt.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).applyMatrix4(obj.matrixWorld)
+            samples.push(worldPt.clone())
+          }
+          for (const sp of samples) {
+            ndc.copy(sp).project(this.cameraRig.camera)
+            if (ndc.z < -1 || ndc.z > 1) continue
+            if (ndc.x < -0.92 || ndc.x > 0.92 || ndc.y < -0.88 || ndc.y > 0.88) continue
+            const sx = rect.left + (ndc.x * 0.5 + 0.5) * rect.width
+            const sy = rect.top + (-ndc.y * 0.5 + 0.5) * rect.height
+            const hit = this.cabinInteraction?.hitTestAtClient(sx, sy)
+            if (hit?.type === 'prop' && hit.kind === kind) {
+              candidates.push({
+                x: Math.round(sx),
+                y: Math.round(sy),
+                dist: sp.distanceTo(camPos),
+                label: hit.label ?? kind
+              })
+            }
+          }
+        })
+        if (candidates.length === 0) return null
+        candidates.sort((a, b) => a.dist - b.dist)
+        return { x: candidates[0].x, y: candidates[0].y, label: candidates[0].label }
+      },
       getPerfProfile: () => {
         const memEnd = this.renderer.info.memory as { geometries?: number; textures?: number }
         return computePerfProfileReport(this.perfSamples, this.perfMemStart, {
@@ -1899,7 +2098,29 @@ export class Engine {
       },
       auditGroundContact: () => this.worldStreamer.auditGroundContact(),
       setCameraMode: (mode: CameraMode, immediate = true) => {
+        if (!immediate) {
+          const prevMode = useTrainStore.getState().cameraMode
+          if (prevMode !== mode) {
+            useTrainStore.getState().setCameraMode(mode)
+          } else {
+            const s = useTrainStore.getState()
+            this.cameraRig.setMode(
+              mode,
+              s.activeCarriage,
+              this.consist,
+              this.spline,
+              this.stationManager,
+              this.stationMotion.s,
+              false,
+              s.activeSeatIndex,
+              this.worldStreamer.unifiedSurface
+            )
+          }
+          return
+        }
+        this.suppressNextCameraModeSub = true
         useTrainStore.getState().setCameraMode(mode)
+        this.suppressNextCameraModeSub = false
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
           mode,
@@ -1908,7 +2129,7 @@ export class Engine {
           this.spline,
           this.stationManager,
           this.stationMotion.s,
-          immediate,
+          true,
           s.activeSeatIndex,
           this.worldStreamer.unifiedSurface
         )
@@ -1964,7 +2185,9 @@ export class Engine {
         }
       },
       setCarriage: (carriage: CarriageId, immediate = true) => {
+        if (immediate) this.suppressNextCarriageVeil = true
         useTrainStore.getState().setActiveCarriage(carriage)
+        this.suppressNextCarriageVeil = false
         const safeSeatIdx = this.syncSeatMetadata(carriage, 0)
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
@@ -2206,6 +2429,14 @@ export class Engine {
     if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.rafId)
+    if (this.carriageSwapTimer !== null) {
+      window.clearTimeout(this.carriageSwapTimer)
+      this.carriageSwapTimer = null
+    }
+    if (this.carriageFadeTimer !== null) {
+      window.clearTimeout(this.carriageFadeTimer)
+      this.carriageFadeTimer = null
+    }
     this.unsubStore?.()
     this.abortController.abort()
     this.cabinInteraction?.dispose()

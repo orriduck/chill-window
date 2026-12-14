@@ -75,3 +75,18 @@
   background: rgba(217, 165, 92, 0.22);
   border-color: var(--accent-amber);
 }
+
+/* Tasteful Dark-Slate Editorial Cross-Breath Veil for Carriage-to-Carriage Switches (~220ms, zero white flash) */
+.carriage-transition-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: rgba(12, 16, 22, 0.90);
+  opacity: 0;
+  transition: opacity 108ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.carriage-transition-veil.active {
+  opacity: 1;
+}
