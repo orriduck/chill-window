@@ -381,6 +381,69 @@ function genKvadratWool(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 2.5), roughness: bakeRoughnessRgb(rough, size) }
 }
 
+/** 3b. Authentic SBB Giruno Dotted Technical Rail Wool Upholstery (tight dark twill + crisp woven micro-dot grid) */
+function genSbbDottedFabric(size) {
+  const albedo = new Uint8Array(size * size * 3)
+  const height = new Float32Array(size * size)
+  const rough = new Float32Array(size * size)
+
+  // Match real SBB Giruno 1st/2nd class seat textile (03 & 04):
+  // Fine dense technical twill weave overlaid with a crisp regular staggered matrix of small light-heathered dots!
+  const yarns = 96
+  const dotsU = 18
+  const dotsV = 18
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+
+      // Tight technical railway twill weave
+      const gx = u * yarns
+      const gy = v * yarns
+      const ix = Math.floor(gx)
+      const iy = Math.floor(gy)
+      const fx = gx - ix
+      const fy = gy - iy
+      const warp = Math.sin(fx * Math.PI)
+      const weft = Math.sin(fy * Math.PI)
+      const twill = ((ix + iy) & 3) < 2 ? 1.0 : 0.0
+      const weaveH = twill > 0.5 ? warp * (0.76 + 0.24 * weft) : weft * (0.76 + 0.24 * warp)
+
+      // Crisp staggered woven micro-dot matrix (authentic SBB Giruno dotted fabric pattern!)
+      const row = Math.floor(v * dotsV)
+      const du = ((u * dotsU + (row & 1) * 0.5) % 1) - 0.5
+      const dv = ((v * dotsV) % 1) - 0.5
+      const dotDist = Math.hypot(du, dv)
+      const dotMask = 1.0 - smoothstep(0.11, 0.20, dotDist)
+      // Subtle micro-weave interruption across each woven dot so it looks truly Jacquard-woven, never printed!
+      const wovenDot = dotMask * (0.78 + 0.22 * weaveH)
+
+      const yarnVar = (hashInt2(ix % yarns, iy % yarns, 1811) - 0.5) * 0.06
+      const melange = (periodicFbm(u, v, 16, 16, 3, 1823) - 0.5) * 0.07
+      const cavityAo = 0.78 + 0.22 * smoothstep(0.08, 0.55, weaveH)
+
+      // Base woven field (~0.62..0.72) with crisp bright woven technical dots (~0.98) so dark charcoal & navy themes
+      // show unmistakably legible SBB dot texture at close-up Window seat & cutaway Cabin distance!
+      const baseVal = (0.64 + weaveH * 0.12 + yarnVar + melange) * cavityAo
+      const dotVal = 0.98 - (1.0 - weaveH) * 0.06
+      const lum = lerp(baseVal, dotVal, wovenDot * 0.88)
+
+      // Subtle cool-neutral textile sheen on dots
+      setRgb(
+        albedo,
+        (y * size + x) * 3,
+        clamp(lum * (0.99 + wovenDot * 0.02), 0, 1),
+        clamp(lum * (0.995 + wovenDot * 0.005), 0, 1),
+        clamp(lum * (1.015 + wovenDot * 0.015), 0, 1)
+      )
+      height[y * size + x] = clamp(weaveH * 0.56 + wovenDot * 0.34 + (melange + 0.04) * 0.8, 0, 1)
+      rough[y * size + x] = clamp(0.86 - wovenDot * 0.08 + (1.0 - weaveH) * 0.06, 0.78, 0.94)
+    }
+  }
+  return { albedo, normal: bakeNormalRgb(height, size, 2.7), roughness: bakeRoughnessRgb(rough, size) }
+}
+
 /** 4. Fine Directional Brushed Anodized Aluminum (Swiss architectural satin hairline micro-grain) */
 function genBrushedAluminum(size) {
   const albedo = new Uint8Array(size * size * 3)
@@ -476,13 +539,13 @@ function genAcousticTerrazzo(size) {
       const chipFine = smoothstep(0.26, 0.10, wFine.d1)
       const chipDark = smoothstep(0.26, 0.12, wCoarse.d1) * (cellIdA < 0.28 ? 1.0 : 0.0)
 
-      // Neutral-luminous terrazzo base so theme floor tint multiplies cleanly while preserving crisp mineral speckles
-      let lum = 0.66 + (binderGrain - 0.5) * 0.08 + (antiSlip - 0.5) * 0.04
-      lum = lerp(lum, 0.96, chipLight * 0.85)
-      lum = lerp(lum, 0.84, chipMid * 0.58)
-      lum = lerp(lum, 0.90, chipFine * 0.34)
-      lum = lerp(lum, 0.44, chipDark * 0.65)
-      lum *= 0.80 + 0.20 * seam
+      // Neutral-luminous fine dark speckled SBB railway composite/carpet base so theme floor tint multiplies cleanly!
+      let lum = 0.58 + (binderGrain - 0.5) * 0.09 + (antiSlip - 0.5) * 0.06
+      lum = lerp(lum, 0.94, chipLight * 0.82)
+      lum = lerp(lum, 0.82, chipMid * 0.56)
+      lum = lerp(lum, 0.88, chipFine * 0.42)
+      lum = lerp(lum, 0.38, chipDark * 0.68)
+      lum *= 0.82 + 0.18 * seam
 
       // Subtle cool-quartz vs warm-feldspar micro-hue variation on chips
       const coolTint = chipLight * 0.025
@@ -803,6 +866,7 @@ const FAMILIES = [
   { id: 'brushed-aluminum', size: 512, gen: genBrushedAluminum },
   { id: 'mineral-composite', size: 1024, gen: genMineralComposite },
   { id: 'kvadrat-wool', size: 512, gen: genKvadratWool },
+  { id: 'sbb-dotted-fabric', size: 512, gen: genSbbDottedFabric },
   { id: 'acoustic-terrazzo', size: 1024, gen: genAcousticTerrazzo },
   { id: 'perforated-ceiling', size: 512, gen: genPerforatedCeiling },
   { id: 'exterior-composite', size: 1024, gen: genExteriorComposite },

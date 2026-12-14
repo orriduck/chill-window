@@ -104,29 +104,38 @@ def get_foundry_materials():
     frost/glow, indirect cove LEDs, and cutaway binding.
     """
     return {
-        # Contemporary Swiss / Nordic High-Speed Panoramic Express Exterior (SBB Giruno / Stadler SMILE / Glacier Express)
-        'ext_slate': make_pbr_material('ext_slate', '#e4e9ee', roughness=0.24, metallic=0.36, coat_weight=0.38),
-        'ext_slate_dark': make_pbr_material('ext_slate_dark', '#1b2028', roughness=0.30, metallic=0.20, coat_weight=0.14),
+        # Authentic SBB Giruno (RABe 501) & SBB EC Apm Panorama Exterior
+        'ext_slate': make_pbr_material('ext_slate', '#eef2f6', roughness=0.22, metallic=0.28, coat_weight=0.45),
+        'ext_slate_dark': make_pbr_material('ext_slate_dark', '#14181e', roughness=0.26, metallic=0.18, coat_weight=0.18),
         'ext_ivory': make_pbr_material('ext_ivory', '#cfd7df', roughness=0.28, metallic=0.82, coat_weight=0.12),
-        'ext_swiss_red': make_pbr_material('ext_swiss_red', '#c6282e', roughness=0.24, metallic=0.28, coat_weight=0.36),
-        'ext_champagne': make_pbr_material('ext_champagne', '#c6282e', roughness=0.24, metallic=0.28, coat_weight=0.36),
-        'ext_dark_steel': make_pbr_material('ext_dark_steel', '#20252c', roughness=0.46, metallic=0.84),
+        'ext_swiss_red': make_pbr_material('ext_swiss_red', '#df001b', roughness=0.22, metallic=0.18, coat_weight=0.45),
+        'ext_swiss_white': make_pbr_material('ext_swiss_white', '#f7f9fb', roughness=0.20, metallic=0.04, coat_weight=0.35),
+        'ext_champagne': make_pbr_material('ext_champagne', '#df001b', roughness=0.22, metallic=0.18, coat_weight=0.45),
+        'ext_dark_steel': make_pbr_material('ext_dark_steel', '#1e232a', roughness=0.46, metallic=0.84),
         'ext_wheel_steel': make_pbr_material('ext_wheel_steel', '#5a6470', roughness=0.28, metallic=0.92),
-        'ext_rubber': make_pbr_material('ext_rubber', '#171a1f', roughness=0.90, metallic=0.0),
+        'ext_rubber': make_pbr_material('ext_rubber', '#15181d', roughness=0.90, metallic=0.0),
         'ext_ceramic': make_pbr_material('ext_ceramic', '#e2e6ea', roughness=0.22, metallic=0.0),
         'ext_copper': make_pbr_material('ext_copper', '#b86b43', roughness=0.32, metallic=0.90),
 
-        # Live-themeable 100% NON-WOOD Swiss / Nordic Interior Architectural Materials (Default: Alpine Glacier)
-        'theme_wood': make_pbr_material('theme_wood', '#dde3e9', roughness=0.52, metallic=0.02),
-        'theme_wainscot': make_pbr_material('theme_wainscot', '#eaEEF2', roughness=0.56, metallic=0.02),
-        'theme_floor': make_pbr_material('theme_floor', '#30363e', roughness=0.48, metallic=0.04),
-        'theme_rug': make_pbr_material('theme_rug', '#3b434d', roughness=0.90, metallic=0.0),
-        'theme_upholstery_primary': make_pbr_material('theme_upholstery_primary', '#6b7580', roughness=0.90, metallic=0.0),
-        'theme_upholstery_secondary': make_pbr_material('theme_upholstery_secondary', '#47525d', roughness=0.90, metallic=0.0),
-        'theme_acoustic_panel': make_pbr_material('theme_acoustic_panel', '#5c6670', roughness=0.92, metallic=0.0),
-        'theme_brass': make_pbr_material('theme_brass', '#c8d1da', roughness=0.28, metallic=0.84),
-        'theme_curtain': make_pbr_material('theme_curtain', '#dde2e7', roughness=0.84, metallic=0.0, double_sided=True),
-        'theme_ceiling': make_pbr_material('theme_ceiling', '#dfe5ec', roughness=0.42, metallic=0.45),
+        # Live-themeable 100% NON-WOOD SBB Giruno Interior Architectural Materials (Default: SBB Giruno)
+        'theme_wood': make_pbr_material('theme_wood', '#e2e7ed', roughness=0.50, metallic=0.02),
+        'theme_wainscot': make_pbr_material('theme_wainscot', '#edf1f5', roughness=0.54, metallic=0.02),
+        'theme_floor': make_pbr_material('theme_floor', '#252a32', roughness=0.52, metallic=0.03),
+        'theme_rug': make_pbr_material('theme_rug', '#2c323b', roughness=0.90, metallic=0.0),
+        'theme_upholstery_primary': make_pbr_material('theme_upholstery_primary', '#464e5a', roughness=0.88, metallic=0.0),
+        'theme_upholstery_secondary': make_pbr_material('theme_upholstery_secondary', '#38404b', roughness=0.88, metallic=0.0),
+        'theme_headrest_accent': make_pbr_material('theme_headrest_accent', '#d60b22', roughness=0.82, metallic=0.0),
+        'theme_acoustic_panel': make_pbr_material('theme_acoustic_panel', '#56606b', roughness=0.92, metallic=0.0),
+        'theme_brass': make_pbr_material('theme_brass', '#cfd7e0', roughness=0.26, metallic=0.86),
+        'theme_curtain': make_pbr_material('theme_curtain', '#e4e8ed', roughness=0.84, metallic=0.0, double_sided=True),
+        'theme_ceiling': make_pbr_material('theme_ceiling', '#e6ebf0', roughness=0.40, metallic=0.42),
+
+        # Authentic SBB Giruno Bistro & IC2000 Speisewagen Materials
+        'bistro_aubergine': make_pbr_material('bistro_aubergine', '#4d2d40', roughness=0.54, metallic=0.04),
+        'bistro_granite': make_pbr_material('bistro_granite', '#16191e', roughness=0.14, metallic=0.06, coat_weight=0.50),
+        'bistro_table_white': make_pbr_material('bistro_table_white', '#f0f2f5', roughness=0.38, metallic=0.02),
+        'bistro_chair_cognac': make_pbr_material('bistro_chair_cognac', '#8f4a2e', roughness=0.58, metallic=0.02),
+        'amber_window_lamp': make_pbr_material('amber_window_lamp', '#ffb84a', roughness=0.22, metallic=0.0, emissive_hex='#ff9a24', emission_strength=2.8, double_sided=True),
 
         # Glazing & Emissive TSL-bound slots
         'glass_window': make_pbr_material('glass_window', '#1a2632', roughness=0.06, metallic=0.06, alpha=0.24, double_sided=True),

@@ -268,12 +268,13 @@ export class TrainMaterialPalette {
   public readonly bodySlateDark: THREE.MeshStandardNodeMaterial
   public readonly bodyIvory: THREE.MeshStandardNodeMaterial
   public readonly swissRed: THREE.MeshStandardNodeMaterial
+  public readonly swissWhite: THREE.MeshStandardNodeMaterial
   public readonly brass: THREE.MeshStandardNodeMaterial
   public readonly darkSteel: THREE.MeshStandardNodeMaterial
   public readonly wheelSteel: THREE.MeshStandardNodeMaterial
   public readonly rubberGangway: THREE.MeshStandardNodeMaterial
 
-  // 100% Non-Wood Contemporary Swiss/Nordic interior materials
+  // 100% Non-Wood Authentic SBB Giruno & Speisewagen interior materials
   public readonly walnut: THREE.MeshStandardNodeMaterial
   public readonly oakFloor: THREE.MeshStandardNodeMaterial
   public readonly creamCeiling: THREE.MeshStandardNodeMaterial
@@ -281,6 +282,7 @@ export class TrainMaterialPalette {
   public readonly rugNordic: THREE.MeshStandardNodeMaterial
   public readonly velvetTerracotta: THREE.MeshStandardNodeMaterial
   public readonly velvetForest: THREE.MeshStandardNodeMaterial
+  public readonly headrestAccent: THREE.MeshStandardNodeMaterial
   public readonly linenCream: THREE.MeshStandardNodeMaterial
   public readonly nordicDuvet: THREE.MeshStandardNodeMaterial
   public readonly charcoalWool: THREE.MeshStandardNodeMaterial
@@ -288,6 +290,11 @@ export class TrainMaterialPalette {
   public readonly ceramicCream: THREE.MeshStandardNodeMaterial
   public readonly bookCover: THREE.MeshStandardNodeMaterial
   public readonly espressoChrome: THREE.MeshStandardNodeMaterial
+  public readonly bistroAubergine: THREE.MeshStandardNodeMaterial
+  public readonly bistroGranite: THREE.MeshStandardNodeMaterial
+  public readonly bistroTableWhite: THREE.MeshStandardNodeMaterial
+  public readonly bistroChairCognac: THREE.MeshStandardNodeMaterial
+  public readonly amberWindowLamp: THREE.MeshStandardNodeMaterial
   public readonly frostedGlass: THREE.MeshStandardNodeMaterial
 
   // Emissive & TSL animated materials
@@ -342,29 +349,30 @@ export class TrainMaterialPalette {
     const terrazzoPbr = clonePbrSetWithRepeat(pbr?.acousticTerrazzo, 1.45, 1.45)
     const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
     const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
+    const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 3.4, 3.4)
     const shadePbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 2.2, 2.2)
 
-    // Contemporary Swiss / Nordic Glacier-White Aluminum Composite Hull (SBB Giruno / Glacier Express)
+    // Authentic SBB Giruno Glacier-White Aluminum Composite Hull (`01-ext-giruno-rabe501.jpg`)
     this.bodySlate = new THREE.MeshStandardNodeMaterial({
-      color: '#e5ebf0',
+      color: '#eef2f6',
       map: extPbr.albedo,
       normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 1.0 : 0.24,
-      metalness: 0.38
+      roughness: extPbr.roughness ? 0.92 : 0.22,
+      metalness: 0.28
     })
-    // Matte-Graphite Continuous Panoramic Window Band, Ceramic Frit & Roof Shroud
+    // Jet-Black Continuous Panoramic Window Band, Ceramic Frit & Roof Shroud
     this.bodySlateDark = new THREE.MeshStandardNodeMaterial({
-      color: '#1b2028',
+      color: '#14181e',
       map: extPbr.albedo,
       normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.42, 0.42),
+      normalScale: new THREE.Vector2(0.38, 0.38),
       roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 1.1 : 0.30,
-      metalness: 0.22
+      roughness: extPbr.roughness ? 1.05 : 0.26,
+      metalness: 0.18
     })
-    // Brushed Satin Anodized Aluminum Exterior Trim & Skirts
+    // Brushed Satin Anodized Aluminum Exterior Trim
     this.bodyIvory = new THREE.MeshStandardNodeMaterial({
       color: '#cfd7df',
       map: aluPbr.albedo,
@@ -374,15 +382,21 @@ export class TrainMaterialPalette {
       roughness: aluPbr.roughness ? 1.0 : 0.28,
       metalness: 0.82
     })
-    // Understated Swiss Signal-Red Livery Accent Pinstripe
+    // Iconic SBB Signal Red (#DF001B) Roof-to-Nose Smile & Full-Height Plug Doors!
     this.swissRed = new THREE.MeshStandardNodeMaterial({
-      color: '#c8292f',
+      color: '#df001b',
       map: extPbr.albedo,
       normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.35, 0.35),
+      normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 0.92 : 0.24,
-      metalness: 0.30
+      roughness: extPbr.roughness ? 0.88 : 0.22,
+      metalness: 0.16
+    })
+    // Pure White Swiss Cross Nose Emblem & Crisp White `1` Headrest Class Numeral
+    this.swissWhite = new THREE.MeshStandardNodeMaterial({
+      color: '#f7f9fb',
+      roughness: 0.24,
+      metalness: 0.04
     })
     // Interior Brushed Satin Anodized Aluminum / Titanium / Champagne Trim (live themeable!)
     this.brass = new THREE.MeshStandardNodeMaterial({
@@ -451,15 +465,6 @@ export class TrainMaterialPalette {
     } else {
       this.oakFloor.colorNode = themedTerrazzoBase
     }
-    // Soft warm architectural ambient glow pool cast across terrazzo floor beside the light console (-0.78, 0.0)
-    const consoleRelX = positionLocal.x.add(0.78)
-    const consoleRelZ = positionLocal.z
-    const consoleDist = consoleRelX.mul(consoleRelX).add(consoleRelZ.mul(consoleRelZ)).sqrt()
-    const glowPool = float(1.0).sub(smoothstep(float(0.22), float(2.45), consoleDist))
-    const glowBreath = sin(this.shared.uTime.mul(3.2)).mul(0.08).add(0.94)
-    this.oakFloor.emissiveNode = color('#ff9844').mul(
-      glowPool.mul(glowPool).mul(glowBreath).mul(this.shared.uStoveGlow).mul(0.52)
-    )
 
     // Micro-Perforated Acoustic Aluminum Ceiling Panels (live themeable!)
     this.creamCeiling = new THREE.MeshStandardNodeMaterial({
@@ -500,23 +505,32 @@ export class TrainMaterialPalette {
       this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.32))
     }
 
-    // Tactile Kvadrat Woven Nordic Wool Upholstery, Motorized Architectural Sunshades & Crisp Hotel Bedding
+    // Authentic SBB Giruno Dotted Technical Rail Wool Upholstery & Signature SBB Red Headrest Antimacassar!
     this.velvetTerracotta = new THREE.MeshStandardNodeMaterial({
-      color: '#6a747f',
-      map: woolPbr.albedo,
-      normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(1.0, 1.0),
-      roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.89,
+      color: '#464e5a',
+      map: sbbDotPbr.albedo ?? woolPbr.albedo,
+      normalMap: sbbDotPbr.normal ?? woolPbr.normal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: sbbDotPbr.roughness ?? woolPbr.roughness,
+      roughness: sbbDotPbr.roughness ? 1.0 : 0.88,
       metalness: 0.0
     })
     this.velvetForest = new THREE.MeshStandardNodeMaterial({
-      color: '#475461',
+      color: '#38404b',
+      map: sbbDotPbr.albedo ?? woolPbr.albedo,
+      normalMap: sbbDotPbr.normal ?? woolPbr.normal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: sbbDotPbr.roughness ?? woolPbr.roughness,
+      roughness: sbbDotPbr.roughness ? 1.0 : 0.88,
+      metalness: 0.0
+    })
+    this.headrestAccent = new THREE.MeshStandardNodeMaterial({
+      color: '#d60b22',
       map: woolPbr.albedo,
       normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(1.0, 1.0),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.89,
+      roughness: woolPbr.roughness ? 0.94 : 0.82,
       metalness: 0.0
     })
     this.linenCream = new THREE.MeshStandardNodeMaterial({
@@ -577,6 +591,47 @@ export class TrainMaterialPalette {
       roughness: aluPbr.roughness ? 0.72 : 0.18,
       metalness: 0.94
     })
+    // Authentic SBB Giruno Bistro & IC2000 Speisewagen Materials (`05` & `06`)
+    this.bistroAubergine = new THREE.MeshStandardNodeMaterial({
+      color: '#4f2f42',
+      map: mineralPbr.albedo,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.95 : 0.54,
+      metalness: 0.04
+    })
+    this.bistroGranite = new THREE.MeshStandardNodeMaterial({
+      color: '#171b20',
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughness: 0.14,
+      metalness: 0.08
+    })
+    this.bistroTableWhite = new THREE.MeshStandardNodeMaterial({
+      color: '#f2f4f7',
+      map: mineralPbr.albedo,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.76 : 0.36,
+      metalness: 0.02
+    })
+    this.bistroChairCognac = new THREE.MeshStandardNodeMaterial({
+      color: '#934c2e',
+      map: woolPbr.albedo,
+      normalMap: woolPbr.normal,
+      normalScale: new THREE.Vector2(0.60, 0.60),
+      roughness: 0.56,
+      metalness: 0.02
+    })
+    this.amberWindowLamp = new THREE.MeshStandardNodeMaterial({
+      color: '#ffb948',
+      roughness: 0.24,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    })
+    this.amberWindowLamp.emissiveNode = color('#ff9820').mul(this.shared.uInteriorGlow.mul(2.8))
     this.frostedGlass = new THREE.MeshStandardNodeMaterial({
       color: '#dce6ee',
       roughness: 0.34,
@@ -604,14 +659,15 @@ export class TrainMaterialPalette {
     })
     this.lampFilament.emissiveNode = color('#ffdfa0').mul(this.shared.uInteriorGlow.mul(3.8))
 
-    // Recessed 2700K–3000K indirect linear architectural cove LED strips (theme-calibrated warmth!)
+    // Recessed 2700K–3000K indirect linear architectural cove LED strips (modulated by Lamps + Ambient Glow!)
     this.coveLedWarm = new THREE.MeshStandardNodeMaterial({
       color: '#fff5e4',
       roughness: 0.24,
       metalness: 0.0
     })
+    const coveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
     this.coveLedWarm.emissiveNode = this.uCoveGlow.mul(
-      this.shared.uInteriorGlow.mul(mix(float(2.3), float(0.82), this.shared.uDaylight))
+      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
     )
 
     // Subtle floor-level aisle pathway guidance LED dots
@@ -621,7 +677,7 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
     this.floorLedDot.emissiveNode = this.uCoveGlow.mul(
-      this.shared.uInteriorGlow.mul(mix(float(1.9), float(0.65), this.shared.uDaylight))
+      this.shared.uInteriorGlow.mul(coveBoost).mul(mix(float(1.9), float(0.72), this.shared.uDaylight))
     )
 
     // Subtle Swiss illuminated door-ready status strip
@@ -785,6 +841,7 @@ export class TrainMaterialPalette {
 
     this.velvetTerracotta.color.set(spec.upholsteryPrimary)
     this.velvetForest.color.set(spec.upholsterySecondary)
+    this.headrestAccent.color.set(spec.headrestAccent)
     this.acousticPanel.color.set(spec.acousticPanel)
     this.creamCeiling.color.set(spec.ceilingPanel)
     this.brass.color.set(spec.metalTrim)
@@ -842,6 +899,24 @@ export class TrainMaterialPalette {
       } else if (key === 'theme_upholstery_secondary') {
         obj.material = this.velvetForest
         obj.castShadow = false
+      } else if (key === 'theme_headrest_accent') {
+        obj.material = this.headrestAccent
+        obj.castShadow = false
+      } else if (key === 'bistro_aubergine') {
+        obj.material = this.bistroAubergine
+        obj.castShadow = false
+      } else if (key === 'bistro_granite') {
+        obj.material = this.bistroGranite
+        obj.castShadow = false
+      } else if (key === 'bistro_table_white') {
+        obj.material = this.bistroTableWhite
+        obj.castShadow = false
+      } else if (key === 'bistro_chair_cognac') {
+        obj.material = this.bistroChairCognac
+        obj.castShadow = false
+      } else if (key === 'amber_window_lamp') {
+        obj.material = this.amberWindowLamp
+        obj.castShadow = false
       } else if (key === 'theme_acoustic_panel') {
         obj.material = this.acousticPanel
         obj.castShadow = false
@@ -895,6 +970,9 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else if (key === 'ext_swiss_red' || key === 'ext_champagne') {
         obj.material = this.swissRed
+        obj.castShadow = false
+      } else if (key === 'ext_swiss_white') {
+        obj.material = this.swissWhite
         obj.castShadow = false
       } else if (key === 'ext_ivory' || key === 'matte_aluminum') {
         obj.material = this.bodyIvory
@@ -1025,10 +1103,13 @@ export class TrainMaterialPalette {
           const s = clonePbrSetWithRepeat(pbr.exteriorComposite, 0.55, 0.55)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.55, 0.55)
+          cutMat.normalScale = new THREE.Vector2(0.45, 0.45)
           cutMat.roughnessMap = s.roughness
-          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 1.1 : 1.0
-          cutMat.metalness = key === 'ext_slate_dark' ? 0.22 : key === 'ext_slate' ? 0.38 : 0.30
+          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 1.05 : key === 'ext_swiss_red' ? 0.88 : 0.92
+          cutMat.metalness = key === 'ext_slate_dark' ? 0.18 : key === 'ext_slate' ? 0.28 : 0.16
+          if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.set('#df001b')
+          if (key === 'ext_slate') cutMat.color.set('#eef2f6')
+          if (key === 'ext_slate_dark') cutMat.color.set('#14181e')
         } else if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
           const s = clonePbrSetWithRepeat(pbr.brushedAluminum, 1.6, 1.6)
           if (key === 'ext_ivory' || key === 'theme_brass') cutMat.map = s.albedo
@@ -1073,8 +1154,9 @@ export class TrainMaterialPalette {
       }
 
       if (key === 'cove_led_warm') {
+        const cutCoveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
         cutMat.emissiveNode = this.uCoveGlow.mul(
-          this.shared.uInteriorGlow.mul(mix(float(2.3), float(0.82), this.shared.uDaylight))
+          this.shared.uInteriorGlow.mul(cutCoveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
         )
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))

@@ -1,4 +1,4 @@
-export type CabinThemeId = 'alpine-glacier' | 'fjord-graphite' | 'nordic-sand'
+export type CabinThemeId = 'sbb-giruno' | 'nightjet-midnight' | 'glacier-sand'
 
 export type CabinPropId =
   | 'gramophone'
@@ -21,6 +21,7 @@ export interface CabinThemeSpec {
   floorLight: string
   upholsteryPrimary: string
   upholsterySecondary: string
+  headrestAccent: string
   metalTrim: string
   rugDark: string
   rugLight: string
@@ -28,86 +29,93 @@ export interface CabinThemeSpec {
   coveGlow: string
 }
 
-export const DEFAULT_CABIN_THEME_ID: CabinThemeId = 'alpine-glacier'
+export const DEFAULT_CABIN_THEME_ID: CabinThemeId = 'sbb-giruno'
 
 /**
- * Legacy saved theme ID migration table so existing users with persisted wood-theme IDs
- * (`nordic-birch`, `nordic-oak`, `orient-walnut`, `mahogany-velvet`, `alpine-slate`, `midnight-slate`)
- * seamlessly upgrade into the corresponding Contemporary Swiss / Nordic non-wood palette.
+ * Legacy saved theme ID migration table so existing users with persisted theme IDs
+ * (`alpine-glacier`, `fjord-graphite`, `nordic-sand`, `nordic-birch`, `nordic-oak`,
+ * `orient-walnut`, `mahogany-velvet`, `alpine-slate`, `midnight-slate`)
+ * seamlessly upgrade into the corresponding authentic Swiss / European non-wood rail palette.
  */
 const LEGACY_THEME_MIGRATION: Readonly<Record<string, CabinThemeId>> = {
-  'nordic-birch': 'alpine-glacier',
-  'nordic-oak': 'alpine-glacier',
-  'alpine-slate': 'fjord-graphite',
-  'midnight-slate': 'fjord-graphite',
-  'orient-walnut': 'nordic-sand',
-  'mahogany-velvet': 'nordic-sand'
+  'alpine-glacier': 'sbb-giruno',
+  'nordic-birch': 'sbb-giruno',
+  'nordic-oak': 'sbb-giruno',
+  'fjord-graphite': 'nightjet-midnight',
+  'alpine-slate': 'nightjet-midnight',
+  'midnight-slate': 'nightjet-midnight',
+  'nordic-sand': 'glacier-sand',
+  'orient-walnut': 'glacier-sand',
+  'mahogany-velvet': 'glacier-sand'
 }
 
 export const CABIN_THEMES: Record<CabinThemeId, CabinThemeSpec> = {
-  'alpine-glacier': {
-    id: 'alpine-glacier',
-    label: 'Alpine Glacier',
-    subtitle: 'Glacier-white mineral composite, satin brushed aluminum & heather wool',
-    mineralDark: '#cfd6de',
-    mineralLight: '#eef2f6',
-    wallComposite: '#e7ecf1',
-    acousticPanel: '#626d78',
-    ceilingPanel: '#e3e8ee',
-    floorDark: '#2c323a',
-    floorLight: '#434b56',
-    upholsteryPrimary: '#6a747f',
-    upholsterySecondary: '#475461',
-    metalTrim: '#cdd5de',
-    rugDark: '#363f49',
-    rugLight: '#4f5a67',
-    shade: '#e2e6eb',
-    coveGlow: '#ffd496'
+  'sbb-giruno': {
+    id: 'sbb-giruno',
+    label: 'SBB Giruno',
+    subtitle: 'Glacier-white composite, anthracite dotted wool, SBB signal-red headrests & brushed aluminum',
+    mineralDark: '#d8dfe6',
+    mineralLight: '#f1f4f8',
+    wallComposite: '#edf1f5',
+    acousticPanel: '#56606b',
+    ceilingPanel: '#e6ebf0',
+    floorDark: '#20242b',
+    floorLight: '#313741',
+    upholsteryPrimary: '#464e5a',
+    upholsterySecondary: '#38404b',
+    headrestAccent: '#d60b22',
+    metalTrim: '#d0d8e0',
+    rugDark: '#262b33',
+    rugLight: '#363d47',
+    shade: '#e4e8ed',
+    coveGlow: '#ffe0b4'
   },
-  'fjord-graphite': {
-    id: 'fjord-graphite',
-    label: 'Fjord Graphite',
-    subtitle: 'Matte charcoal-graphite composite, satin titanium & petrol-slate wool',
-    mineralDark: '#2a313a',
-    mineralLight: '#3f4854',
-    wallComposite: '#323a44',
-    acousticPanel: '#283640',
-    ceilingPanel: '#48525e',
-    floorDark: '#1f242a',
-    floorLight: '#323942',
-    upholsteryPrimary: '#365664',
-    upholsterySecondary: '#47535e',
-    metalTrim: '#9ea8b4',
-    rugDark: '#24343c',
-    rugLight: '#374c56',
-    shade: '#4a535e',
-    coveGlow: '#ffc274'
+  'nightjet-midnight': {
+    id: 'nightjet-midnight',
+    label: 'Nightjet Midnight',
+    subtitle: 'Deep navy-slate dotted rail fabric, matte graphite composite & brushed titanium',
+    mineralDark: '#2a313b',
+    mineralLight: '#3f4855',
+    wallComposite: '#323a46',
+    acousticPanel: '#253547',
+    ceilingPanel: '#4a5462',
+    floorDark: '#1b2028',
+    floorLight: '#2c3440',
+    upholsteryPrimary: '#3c5674',
+    upholsterySecondary: '#2d445f',
+    headrestAccent: '#3c628c',
+    metalTrim: '#a4aeb9',
+    rugDark: '#1f2b3a',
+    rugLight: '#304156',
+    shade: '#4b5562',
+    coveGlow: '#ffc578'
   },
-  'nordic-sand': {
-    id: 'nordic-sand',
-    label: 'Nordic Sand',
-    subtitle: 'Architectural limestone-greige composite, champagne aluminum & oatmeal boucle',
-    mineralDark: '#c7c0b4',
-    mineralLight: '#e3ddd2',
-    wallComposite: '#dad3c7',
+  'glacier-sand': {
+    id: 'glacier-sand',
+    label: 'Glacier Sand',
+    subtitle: 'Warm alpine stone composite, satin champagne aluminum & oatmeal woven wool',
+    mineralDark: '#c9c1b5',
+    mineralLight: '#e6e0d6',
+    wallComposite: '#ddd6ca',
     acousticPanel: '#867e72',
-    ceilingPanel: '#e2dcd2',
-    floorDark: '#3c3935',
-    floorLight: '#54504a',
-    upholsteryPrimary: '#a99f8e',
-    upholsterySecondary: '#746f66',
-    metalTrim: '#cfc2a8',
-    rugDark: '#4f4a43',
-    rugLight: '#6b645b',
-    shade: '#e6e0d5',
-    coveGlow: '#ffcf88'
+    ceilingPanel: '#e5dfd5',
+    floorDark: '#383531',
+    floorLight: '#504c46',
+    upholsteryPrimary: '#9f9584',
+    upholsterySecondary: '#736c62',
+    headrestAccent: '#a9483b',
+    metalTrim: '#d2c5ab',
+    rugDark: '#4a453e',
+    rugLight: '#665f56',
+    shade: '#e8e2d7',
+    coveGlow: '#ffd088'
   }
 }
 
 export const CABIN_THEME_LIST: readonly CabinThemeSpec[] = [
-  CABIN_THEMES['alpine-glacier'],
-  CABIN_THEMES['fjord-graphite'],
-  CABIN_THEMES['nordic-sand']
+  CABIN_THEMES['sbb-giruno'],
+  CABIN_THEMES['nightjet-midnight'],
+  CABIN_THEMES['glacier-sand']
 ]
 
 export const DEFAULT_ENABLED_PROPS: readonly CabinPropId[] = [
