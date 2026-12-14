@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import type { AssetRegistry, ModelKey } from '../core/Assets'
+import { mergeStaticMeshesByMaterial, type AssetRegistry, type ModelKey } from '../core/Assets'
 import type { CabinPropId } from './cabinThemes'
 import type { TrainMaterialPalette } from './TrainMaterials'
 import { CARRIAGE_FLOOR_Y } from './CarriageBuilder'
@@ -149,6 +149,7 @@ export function buildCarriageCabinProps(
     if (assets && assets.hasModel(modelKey)) {
       const glb = assets.cloneModel(modelKey, { cloneMaterials: false })
       palette.bindGlbMaterials(glb)
+      mergeStaticMeshesByMaterial(glb, (o) => o.name === 'turntable')
       if (spec.scale && spec.scale !== 1) {
         glb.scale.setScalar(spec.scale)
       }

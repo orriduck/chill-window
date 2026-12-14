@@ -113,7 +113,10 @@ function collectInteriorOnlyMeshes(root: THREE.Object3D): THREE.Object3D[] {
       k === 'theme_wainscot' ||
       k === 'theme_ceiling' ||
       k === 'theme_floor' ||
-      k === 'cove_led_warm'
+      k === 'theme_acoustic_panel' ||
+      k === 'frosted_glass' ||
+      k === 'cove_led_warm' ||
+      k === 'floor_led_dot'
     ) {
       out.push(obj)
     }
@@ -393,9 +396,14 @@ function mountCoachShellFromGlb(
     palette.oakFloor,
     palette.velvetTerracotta,
     palette.velvetForest,
+    palette.acousticPanel,
     palette.brass,
     palette.linenCream,
-    palette.creamCeiling
+    palette.creamCeiling,
+    palette.frostedGlass,
+    palette.floorLedDot,
+    palette.swissRed,
+    palette.doorReadyLed
   ])
   consolidateUntexturedStaticMeshes(shellRoot, {
     skipNode: (o) => cutawaySet.has(o) || isWheelNode(o),
@@ -410,7 +418,16 @@ function mountCoachShellFromGlb(
     if (!(obj instanceof THREE.Mesh)) return false
     const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
-    return k === 'theme_wainscot' || k === 'theme_wood' || k === 'theme_brass' || k === 'theme_curtain'
+    return (
+      k === 'theme_wainscot' ||
+      k === 'theme_wood' ||
+      k === 'theme_brass' ||
+      k === 'theme_curtain' ||
+      k === 'theme_acoustic_panel' ||
+      k === 'theme_ceiling' ||
+      k === 'frosted_glass' ||
+      k === 'door_ready_led'
+    )
   }
 
   // Bind cutaway structural subtrees with strict opaque-when-closed opacity uniforms & consolidate static trims!
@@ -721,9 +738,9 @@ export function buildPanoramaLoungeCar(
     }
   }
 
-  // Hero Sculpted Nordic Cast-Iron Parlor Stove Alcove (direct click toggles firelight & frost melt!)
+  // Hero Contemporary Swiss Ambient Glow Light Console (direct click toggles warm glow & frost melt!)
   const stove = cloneInteriorGlb(assets, 'parlor-stove', palette, { interactiveKind: 'stove' })
-  stove.name = 'ParlorStove'
+  stove.name = 'AmbientGlowConsole'
   stove.position.set(-1.02, 0, 0.0)
   consolidateUntexturedStaticMeshes(stove, {
     preserveMaterials: new Set([palette.brass, palette.stoveEmber])
@@ -812,9 +829,9 @@ export function buildPanoramaLoungeCar(
     },
     {
       id: 'lounge-fireside-armchair',
-      label: 'Fireside Armchair',
+      label: 'Lounge Alcove Seat',
       side: 'right',
-      // Seated beside the cast-iron parlor stove looking across the warm hearth & out the -X panoramic window!
+      // Seated beside the architectural ambient light console looking out the -X panoramic window!
       eye: new THREE.Vector3(-0.62, CARRIAGE_FLOOR_Y + 1.06, -2.18),
       look: new THREE.Vector3(-6.2, CARRIAGE_FLOOR_Y + 0.98, -0.55),
       maxYawDeg: 78,
@@ -900,7 +917,10 @@ export function extractInstancedCoachExteriorParts(
         k === 'theme_wainscot' ||
         k === 'theme_ceiling' ||
         k === 'theme_floor' ||
-        k === 'cove_led_warm'
+        k === 'theme_acoustic_panel' ||
+        k === 'frosted_glass' ||
+        k === 'cove_led_warm' ||
+        k === 'floor_led_dot'
       ) {
         removeInteriorNodes.push(obj)
       }
@@ -929,7 +949,7 @@ export function extractInstancedCoachExteriorParts(
         if (cur.name === 'roof') isRoof = true
         cur = cur.parent
       }
-      if (isWindow || k.includes('glass') || k.includes('window')) {
+      if (isWindow || (k.includes('glass') && k !== 'frosted_glass') || k.includes('window')) {
         obj.material = isRoof ? instSkylightMat : instGlassMat
         obj.castShadow = false
       }
@@ -939,7 +959,10 @@ export function extractInstancedCoachExteriorParts(
       instGlassMat,
       instSkylightMat,
       palette.bodySlate,
+      palette.bodySlateDark,
       palette.bodyIvory,
+      palette.swissRed,
+      palette.doorReadyLed,
       palette.brass,
       palette.darkSteel,
       palette.wheelSteel,
@@ -1025,21 +1048,21 @@ export function buildFarInstancedCoachParts(
   mergeStaticMeshesByMaterial(hullGroup)
 
   const fasciaGroup = new THREE.Group()
-  // Warm cream/ivory window pier mullions & upper band framing the panoramic window ribbon
+  // Continuous deep matte-graphite panoramic window ribbon & piers matching the Swiss/Nordic exterior!
   const upperStripe = new THREE.Mesh(
     new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.22, CARRIAGE_LENGTH_M - 0.08),
-    palette.bodyIvory
+    palette.bodySlateDark
   )
   upperStripe.position.set(0, CARRIAGE_FLOOR_Y + 2.20, 0)
   const lowerStripe = new THREE.Mesh(
     new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.02, 0.14, CARRIAGE_LENGTH_M - 0.08),
-    palette.bodyIvory
+    palette.bodySlateDark
   )
   lowerStripe.position.set(0, CARRIAGE_FLOOR_Y + 1.02, 0)
   for (const mz of [-8.4, -4.8, -1.6, 1.6, 4.8, 8.4]) {
     const mullion = new THREE.Mesh(
       new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.01, 1.10, mz === -8.4 || mz === 8.4 ? 1.05 : 0.42),
-      palette.bodyIvory
+      palette.bodySlateDark
     )
     mullion.position.set(0, CARRIAGE_FLOOR_Y + 1.62, mz)
     fasciaGroup.add(mullion)
@@ -1096,7 +1119,7 @@ export function buildFarInstancedCoachParts(
     {
       name: 'InstancedCoachFar_Fascia',
       geometry: extractFirst(fasciaGroup, new THREE.BoxGeometry(3, 1, 18)),
-      material: palette.bodyIvory,
+      material: palette.bodySlateDark,
       castShadow: false,
       receiveShadow: true
     },

@@ -21,7 +21,7 @@ import {
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
-import { CABIN_THEMES, type CabinThemeId } from './cabinThemes'
+import { CABIN_THEMES, resolveCabinThemeId, type CabinThemeId } from './cabinThemes'
 
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
@@ -258,7 +258,7 @@ export function createCutawayStandardMaterial(
 }
 
 /**
- * Shared warm Nordic palette & procedural TSL wood/fabric/ember materials for the 4-car express.
+ * Shared Contemporary Swiss / Nordic Non-Wood PBR palette & TSL materials for the 16-car express.
  */
 export class TrainMaterialPalette {
   public readonly shared: TrainSharedUniforms
@@ -267,15 +267,17 @@ export class TrainMaterialPalette {
   public readonly bodySlate: THREE.MeshStandardNodeMaterial
   public readonly bodySlateDark: THREE.MeshStandardNodeMaterial
   public readonly bodyIvory: THREE.MeshStandardNodeMaterial
+  public readonly swissRed: THREE.MeshStandardNodeMaterial
   public readonly brass: THREE.MeshStandardNodeMaterial
   public readonly darkSteel: THREE.MeshStandardNodeMaterial
   public readonly wheelSteel: THREE.MeshStandardNodeMaterial
   public readonly rubberGangway: THREE.MeshStandardNodeMaterial
 
-  // Warm living interior materials
+  // 100% Non-Wood Contemporary Swiss/Nordic interior materials
   public readonly walnut: THREE.MeshStandardNodeMaterial
   public readonly oakFloor: THREE.MeshStandardNodeMaterial
   public readonly creamCeiling: THREE.MeshStandardNodeMaterial
+  public readonly acousticPanel: THREE.MeshStandardNodeMaterial
   public readonly rugNordic: THREE.MeshStandardNodeMaterial
   public readonly velvetTerracotta: THREE.MeshStandardNodeMaterial
   public readonly velvetForest: THREE.MeshStandardNodeMaterial
@@ -286,11 +288,14 @@ export class TrainMaterialPalette {
   public readonly ceramicCream: THREE.MeshStandardNodeMaterial
   public readonly bookCover: THREE.MeshStandardNodeMaterial
   public readonly espressoChrome: THREE.MeshStandardNodeMaterial
+  public readonly frostedGlass: THREE.MeshStandardNodeMaterial
 
   // Emissive & TSL animated materials
   public readonly lampShadeWarm: THREE.MeshStandardNodeMaterial
   public readonly lampFilament: THREE.MeshStandardNodeMaterial
   public readonly coveLedWarm: THREE.MeshStandardNodeMaterial
+  public readonly floorLedDot: THREE.MeshStandardNodeMaterial
+  public readonly doorReadyLed: THREE.MeshStandardNodeMaterial
   public readonly headlampLens: THREE.MeshStandardNodeMaterial
   public readonly tailLampLens: THREE.MeshStandardNodeMaterial
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
@@ -299,16 +304,19 @@ export class TrainMaterialPalette {
   public readonly sunbeamMat: THREE.MeshBasicNodeMaterial
   public readonly dustMoteMat: THREE.MeshBasicNodeMaterial
 
-  // Live themeable TSL wood/floor/rug gradient uniforms + cutaway interior material registry
-  private readonly uWoodDark = uniform(new THREE.Color('#472a18'))
-  private readonly uWoodLight = uniform(new THREE.Color('#6e462c'))
-  private readonly uFloorDark = uniform(new THREE.Color('#6b472b'))
-  private readonly uFloorLight = uniform(new THREE.Color('#8d6542'))
-  private readonly uRugDark = uniform(new THREE.Color('#7b3429'))
-  private readonly uRugLight = uniform(new THREE.Color('#b56c4c'))
+  // Live themeable non-wood mineral/terrazzo/rug/cove uniforms + cutaway interior material registry
+  private readonly uMineralDark = uniform(new THREE.Color('#cfd6de'))
+  private readonly uMineralLight = uniform(new THREE.Color('#eef2f6'))
+  private readonly uFloorDark = uniform(new THREE.Color('#2c323a'))
+  private readonly uFloorLight = uniform(new THREE.Color('#434b56'))
+  private readonly uRugDark = uniform(new THREE.Color('#363f49'))
+  private readonly uRugLight = uniform(new THREE.Color('#4f5a67'))
+  private readonly uCoveGlow = uniform(new THREE.Color('#ffd496'))
   private readonly themeWainscotMats: THREE.MeshStandardNodeMaterial[] = []
   private readonly themeMetalMats: THREE.MeshStandardNodeMaterial[] = []
   private readonly themeCurtainMats: THREE.MeshStandardNodeMaterial[] = []
+  private readonly themeAcousticMats: THREE.MeshStandardNodeMaterial[] = []
+  private readonly themeCeilingMats: THREE.MeshStandardNodeMaterial[] = []
 
   constructor() {
     this.shared = {
@@ -328,279 +336,328 @@ export class TrainMaterialPalette {
     }
 
     const pbr = getLoadedPbrLibrary()
-    const trainPaintPbr = clonePbrSetWithRepeat(pbr?.satinTrainPaint, 0.42, 0.42)
-    const metalPbr = clonePbrSetWithRepeat(pbr?.brushedMetal, 1.4, 1.4)
-    const oakPbr = clonePbrSetWithRepeat(pbr?.scandiOak, 1.15, 1.15)
-    const woolPbr = clonePbrSetWithRepeat(pbr?.woolFelt, 3.0, 3.0)
-    const linenPbr = clonePbrSetWithRepeat(pbr?.woolFelt, 2.4, 2.4)
+    const extPbr = clonePbrSetWithRepeat(pbr?.exteriorComposite, 0.55, 0.55)
+    const aluPbr = clonePbrSetWithRepeat(pbr?.brushedAluminum, 1.6, 1.6)
+    const mineralPbr = clonePbrSetWithRepeat(pbr?.mineralComposite, 1.0, 1.0)
+    const terrazzoPbr = clonePbrSetWithRepeat(pbr?.acousticTerrazzo, 1.45, 1.45)
+    const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
+    const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
+    const shadePbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 2.2, 2.2)
 
-    // Modern Nordic Slate-Blue livery with architectural satin train paint PBR (panel seams + micro-coat relief)
+    // Contemporary Swiss / Nordic Glacier-White Aluminum Composite Hull (SBB Giruno / Glacier Express)
     this.bodySlate = new THREE.MeshStandardNodeMaterial({
-      color: '#253543',
-      map: trainPaintPbr.albedo,
-      normalMap: trainPaintPbr.normal,
-      normalScale: new THREE.Vector2(0.52, 0.52),
-      roughnessMap: trainPaintPbr.roughness,
-      roughness: trainPaintPbr.roughness ? 1.0 : 0.30,
-      metalness: 0.24
+      color: '#e5ebf0',
+      map: extPbr.albedo,
+      normalMap: extPbr.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: extPbr.roughness,
+      roughness: extPbr.roughness ? 1.0 : 0.24,
+      metalness: 0.38
     })
+    // Matte-Graphite Continuous Panoramic Window Band, Ceramic Frit & Roof Shroud
     this.bodySlateDark = new THREE.MeshStandardNodeMaterial({
-      color: '#19212a',
-      map: trainPaintPbr.albedo,
-      normalMap: trainPaintPbr.normal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: trainPaintPbr.roughness,
-      roughness: trainPaintPbr.roughness ? 1.0 : 0.34,
+      color: '#1b2028',
+      map: extPbr.albedo,
+      normalMap: extPbr.normal,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      roughnessMap: extPbr.roughness,
+      roughness: extPbr.roughness ? 1.1 : 0.30,
       metalness: 0.22
     })
-    // Brushed anodized titanium livery band & window mullions
+    // Brushed Satin Anodized Aluminum Exterior Trim & Skirts
     this.bodyIvory = new THREE.MeshStandardNodeMaterial({
-      color: '#d6dde3',
-      map: metalPbr.albedo,
-      normalMap: metalPbr.normal,
-      normalScale: new THREE.Vector2(0.44, 0.44),
-      roughnessMap: metalPbr.roughness,
-      roughness: metalPbr.roughness ? 1.0 : 0.30,
-      metalness: 0.72
+      color: '#cfd7df',
+      map: aluPbr.albedo,
+      normalMap: aluPbr.normal,
+      normalScale: new THREE.Vector2(0.52, 0.52),
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 1.0 : 0.28,
+      metalness: 0.82
     })
+    // Understated Swiss Signal-Red Livery Accent Pinstripe
+    this.swissRed = new THREE.MeshStandardNodeMaterial({
+      color: '#c8292f',
+      map: extPbr.albedo,
+      normalMap: extPbr.normal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: extPbr.roughness,
+      roughness: extPbr.roughness ? 0.92 : 0.24,
+      metalness: 0.30
+    })
+    // Interior Brushed Satin Anodized Aluminum / Titanium / Champagne Trim (live themeable!)
     this.brass = new THREE.MeshStandardNodeMaterial({
-      color: '#d6ac62',
-      normalMap: metalPbr.normal,
-      normalScale: new THREE.Vector2(0.36, 0.36),
-      roughnessMap: metalPbr.roughness,
-      roughness: metalPbr.roughness ? 0.92 : 0.24,
-      metalness: 0.88
+      color: '#cdd5de',
+      map: aluPbr.albedo,
+      normalMap: aluPbr.normal,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 1.0 : 0.28,
+      metalness: 0.84
     })
     this.darkSteel = new THREE.MeshStandardNodeMaterial({
-      color: '#252b32',
-      normalMap: metalPbr.normal,
-      normalScale: new THREE.Vector2(0.58, 0.58),
-      roughnessMap: metalPbr.roughness,
-      roughness: metalPbr.roughness ? 1.2 : 0.56,
-      metalness: 0.72
+      color: '#232931',
+      normalMap: aluPbr.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 1.3 : 0.48,
+      metalness: 0.78
     })
     this.wheelSteel = new THREE.MeshStandardNodeMaterial({
-      color: '#525b66',
-      normalMap: metalPbr.normal,
+      color: '#58626e',
+      normalMap: aluPbr.normal,
       normalScale: new THREE.Vector2(0.42, 0.42),
-      roughnessMap: metalPbr.roughness,
-      roughness: metalPbr.roughness ? 0.96 : 0.32,
-      metalness: 0.88
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 0.96 : 0.30,
+      metalness: 0.90
     })
     this.rubberGangway = new THREE.MeshStandardNodeMaterial({
-      color: '#1b1f24',
-      roughness: 0.92,
+      color: '#171b20',
+      roughness: 0.90,
       metalness: 0.04
     })
 
-    // Quarter-Sawn Scandinavian Oak / Smoked Walnut cabinetry & tables with real WebP wood PBR + live theme tinting!
+    // Matte Architectural Mineral-Composite Cladding, Tables, Shells & Sleeping Pods (100% NON-WOOD!)
     this.walnut = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
-      normalMap: oakPbr.normal,
-      normalScale: new THREE.Vector2(0.92, 0.92),
-      roughnessMap: oakPbr.roughness,
-      roughness: oakPbr.roughness ? 1.0 : 0.46,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.62, 0.62),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 1.0 : 0.56,
       metalness: 0.02
     })
-    const walnutGrain = tslFbm3(vec2(positionLocal.z.mul(3.6), positionLocal.y.mul(14.0)))
-    const fineGrain = tslFbm3(vec2(positionLocal.x.mul(12.0), positionLocal.z.mul(10.0)))
-    const woodTone = walnutGrain.mul(0.68).add(fineGrain.mul(0.32))
-    const themedWoodTint = mix(this.uWoodDark, this.uWoodLight, woodTone)
-    if (pbr?.scandiOak.albedo) {
-      const oakSample = texture(pbr.scandiOak.albedo, uv().mul(vec2(1.15, 1.15))).rgb
-      this.walnut.colorNode = themedWoodTint.mul(oakSample.mul(1.16))
+    const mineralCloud = tslFbm3(vec2(positionLocal.z.mul(1.8), positionLocal.y.mul(2.4)))
+    const themedMineral = mix(this.uMineralDark, this.uMineralLight, mineralCloud.mul(0.65).add(0.2))
+    if (pbr?.mineralComposite.albedo) {
+      const mineralSample = texture(pbr.mineralComposite.albedo, uv().mul(vec2(1.0, 1.0))).rgb
+      this.walnut.colorNode = themedMineral.mul(mineralSample.mul(1.08))
     } else {
-      this.walnut.colorNode = themedWoodTint
-      this.walnut.roughnessNode = mix(float(0.38), float(0.58), woodTone)
+      this.walnut.colorNode = themedMineral
     }
 
-    // Warm Satin-Oiled Oak floor planks + real WebP grain normal + animated hearth firelight glow!
+    // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
     this.oakFloor = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
-      normalMap: oakPbr.normal,
-      normalScale: new THREE.Vector2(1.05, 1.05),
-      roughnessMap: oakPbr.roughness,
-      roughness: oakPbr.roughness ? 1.05 : 0.50,
-      metalness: 0.02
+      normalMap: terrazzoPbr.normal,
+      normalScale: new THREE.Vector2(0.78, 0.78),
+      roughnessMap: terrazzoPbr.roughness,
+      roughness: terrazzoPbr.roughness ? 1.0 : 0.50,
+      metalness: 0.04
     })
-    const plankGrain = tslFbm3(vec2(positionLocal.x.mul(12.0), positionLocal.z.mul(1.6)))
-    const plankSeam = smoothstep(float(0.86), float(0.98), sin(positionLocal.x.mul(26.0)).mul(0.5).add(0.5))
-    const themedFloorBase = mix(this.uFloorDark, this.uFloorLight, plankGrain).mul(
-      mix(float(1.0), float(0.80), plankSeam)
-    )
-    if (pbr?.scandiOak.albedo) {
-      const floorSample = texture(pbr.scandiOak.albedo, uv().mul(vec2(1.25, 1.25))).rgb
-      this.oakFloor.colorNode = themedFloorBase.mul(floorSample.mul(1.14))
+    const floorSubtle = tslFbm3(vec2(positionLocal.x.mul(2.2), positionLocal.z.mul(1.4)))
+    const themedTerrazzoBase = mix(this.uFloorDark, this.uFloorLight, floorSubtle.mul(0.55).add(0.25))
+    if (pbr?.acousticTerrazzo.albedo) {
+      const terrazzoSample = texture(pbr.acousticTerrazzo.albedo, uv().mul(vec2(1.45, 1.45))).rgb
+      this.oakFloor.colorNode = themedTerrazzoBase.mul(terrazzoSample.mul(1.38))
     } else {
-      this.oakFloor.colorNode = themedFloorBase
-      this.oakFloor.roughnessNode = mix(float(0.40), float(0.62), plankGrain.max(plankSeam))
+      this.oakFloor.colorNode = themedTerrazzoBase
     }
-    // Animated warm hearth glow pool cast across floorboards surrounding the parlor stove (-0.82, 0.0)
-    const stoveRelX = positionLocal.x.add(0.78)
-    const stoveRelZ = positionLocal.z
-    const stoveDist = stoveRelX.mul(stoveRelX).add(stoveRelZ.mul(stoveRelZ)).sqrt()
-    const hearthPool = float(1.0).sub(smoothstep(float(0.22), float(2.55), stoveDist))
-    const hearthFlicker = sin(this.shared.uTime.mul(5.4))
-      .mul(0.14)
-      .add(sin(this.shared.uTime.mul(11.2).add(positionLocal.z.mul(3.5))).mul(0.08))
-      .add(0.92)
-    this.oakFloor.emissiveNode = color('#ff7e2c').mul(
-      hearthPool.mul(hearthPool).mul(hearthFlicker).mul(this.shared.uStoveGlow).mul(0.68)
+    // Soft warm architectural ambient glow pool cast across terrazzo floor beside the light console (-0.78, 0.0)
+    const consoleRelX = positionLocal.x.add(0.78)
+    const consoleRelZ = positionLocal.z
+    const consoleDist = consoleRelX.mul(consoleRelX).add(consoleRelZ.mul(consoleRelZ)).sqrt()
+    const glowPool = float(1.0).sub(smoothstep(float(0.22), float(2.45), consoleDist))
+    const glowBreath = sin(this.shared.uTime.mul(3.2)).mul(0.08).add(0.94)
+    this.oakFloor.emissiveNode = color('#ff9844').mul(
+      glowPool.mul(glowPool).mul(glowBreath).mul(this.shared.uStoveGlow).mul(0.52)
     )
 
+    // Micro-Perforated Acoustic Aluminum Ceiling Panels (live themeable!)
     this.creamCeiling = new THREE.MeshStandardNodeMaterial({
-      color: '#ece2d0',
-      normalMap: linenPbr.normal,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      roughness: 0.80,
-      metalness: 0.0
+      color: '#e3e8ee',
+      map: ceilingPbr.albedo,
+      normalMap: ceilingPbr.normal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: ceilingPbr.roughness,
+      roughness: ceilingPbr.roughness ? 1.0 : 0.42,
+      metalness: 0.45
     })
 
-    // Woven Nordic runner rug with real woven wool normal & live themeable weave
-    this.rugNordic = new THREE.MeshStandardNodeMaterial({
-      color: '#8f3f32',
+    // Micro-Ribbed Kvadrat Wool-Felt Acoustic Wall Baffles (live themeable!)
+    this.acousticPanel = new THREE.MeshStandardNodeMaterial({
+      color: '#626d78',
+      map: woolPbr.albedo,
       normalMap: woolPbr.normal,
       normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.92,
+      roughness: woolPbr.roughness ? 1.0 : 0.90,
       metalness: 0.0
     })
-    const rugWeave = sin(positionLocal.z.mul(16.0)).mul(0.5).add(0.5)
-    if (pbr?.woolFelt.albedo) {
-      const rugTex = texture(pbr.woolFelt.albedo, uv().mul(vec2(3.0, 3.0))).rgb
-      this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.38)).mul(rugTex.mul(1.14))
+
+    // Technical Woven Acoustic Aisle Runner Rug (live themeable Kvadrat wool weave)
+    this.rugNordic = new THREE.MeshStandardNodeMaterial({
+      color: '#3f4854',
+      normalMap: woolPbr.normal,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: woolPbr.roughness,
+      roughness: woolPbr.roughness ? 1.0 : 0.90,
+      metalness: 0.0
+    })
+    const rugWeave = sin(positionLocal.z.mul(18.0)).mul(0.5).add(0.5)
+    if (pbr?.kvadratWool.albedo) {
+      const rugTex = texture(pbr.kvadratWool.albedo, uv().mul(vec2(3.0, 3.0))).rgb
+      this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.32)).mul(rugTex.mul(1.16))
     } else {
-      this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.38))
+      this.rugNordic.colorNode = mix(this.uRugDark, this.uRugLight, rugWeave.mul(0.32))
     }
 
-    // Tactile Woven Nordic Wool Upholstery, Linen Curtains & Sleeper Bedding (ZERO plastic CG look!)
+    // Tactile Kvadrat Woven Nordic Wool Upholstery, Motorized Architectural Sunshades & Crisp Hotel Bedding
     this.velvetTerracotta = new THREE.MeshStandardNodeMaterial({
-      color: '#9c4c38',
+      color: '#6a747f',
       map: woolPbr.albedo,
       normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.88,
+      roughness: woolPbr.roughness ? 1.0 : 0.89,
       metalness: 0.0
     })
     this.velvetForest = new THREE.MeshStandardNodeMaterial({
-      color: '#2c4f44',
+      color: '#475461',
       map: woolPbr.albedo,
       normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.88,
+      roughness: woolPbr.roughness ? 1.0 : 0.89,
       metalness: 0.0
     })
     this.linenCream = new THREE.MeshStandardNodeMaterial({
-      color: '#eae0ce',
-      map: linenPbr.albedo,
-      normalMap: linenPbr.normal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: linenPbr.roughness,
-      roughness: linenPbr.roughness ? 1.0 : 0.90,
+      color: '#e2e6eb',
+      map: shadePbr.albedo,
+      normalMap: shadePbr.normal,
+      normalScale: new THREE.Vector2(0.70, 0.70),
+      roughnessMap: shadePbr.roughness,
+      roughness: shadePbr.roughness ? 0.96 : 0.84,
       metalness: 0.0,
       side: THREE.DoubleSide
     })
     this.nordicDuvet = new THREE.MeshStandardNodeMaterial({
-      color: '#f2efe8',
-      map: linenPbr.albedo,
-      normalMap: linenPbr.normal,
-      normalScale: new THREE.Vector2(0.82, 0.82),
-      roughnessMap: linenPbr.roughness,
-      roughness: linenPbr.roughness ? 1.0 : 0.90,
+      color: '#f5f6f8',
+      map: shadePbr.albedo,
+      normalMap: shadePbr.normal,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: shadePbr.roughness,
+      roughness: shadePbr.roughness ? 0.96 : 0.88,
       metalness: 0.0
     })
     this.charcoalWool = new THREE.MeshStandardNodeMaterial({
-      color: '#3b434b',
+      color: '#39424b',
       map: woolPbr.albedo,
       normalMap: woolPbr.normal,
-      normalScale: new THREE.Vector2(0.92, 0.92),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: woolPbr.roughness,
-      roughness: woolPbr.roughness ? 1.0 : 0.92,
+      roughness: woolPbr.roughness ? 1.0 : 0.90,
       metalness: 0.0
     })
     this.castIron = new THREE.MeshStandardNodeMaterial({
-      color: '#23262b',
-      normalMap: metalPbr.normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.68,
-      metalness: 0.62
+      color: '#22272f',
+      normalMap: aluPbr.normal,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 1.3 : 0.46,
+      metalness: 0.72
     })
     this.ceramicCream = new THREE.MeshStandardNodeMaterial({
-      color: '#f2ece1',
-      roughness: 0.26,
+      color: '#eff1f4',
+      roughness: 0.30,
       metalness: 0.02
     })
     this.bookCover = new THREE.MeshStandardNodeMaterial({
-      color: '#344c63',
-      map: linenPbr.albedo,
-      normalMap: linenPbr.normal,
+      color: '#2e3c48',
+      map: shadePbr.albedo,
+      normalMap: shadePbr.normal,
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughness: 0.78,
       metalness: 0.02
     })
     this.espressoChrome = new THREE.MeshStandardNodeMaterial({
-      color: '#ced6de',
-      normalMap: metalPbr.normal,
-      normalScale: new THREE.Vector2(0.25, 0.25),
-      roughnessMap: metalPbr.roughness,
-      roughness: metalPbr.roughness ? 0.68 : 0.18,
-      metalness: 0.92
+      color: '#d4dce4',
+      map: aluPbr.albedo,
+      normalMap: aluPbr.normal,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughnessMap: aluPbr.roughness,
+      roughness: aluPbr.roughness ? 0.72 : 0.18,
+      metalness: 0.94
     })
+    this.frostedGlass = new THREE.MeshStandardNodeMaterial({
+      color: '#dce6ee',
+      roughness: 0.34,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+    this.frostedGlass.userData.alwaysTransparent = true
 
-    // Warm brass table / pendant lamp pleated fabric shade & inner filament bulb
+    // Warm frosted opal-glass table lamp shade & inner LED diffuser core
     this.lampShadeWarm = new THREE.MeshStandardNodeMaterial({
-      color: '#f7e5c2',
-      roughness: 0.48,
+      color: '#faf4ea',
+      roughness: 0.36,
       metalness: 0.0,
       side: THREE.DoubleSide
     })
-    this.lampShadeWarm.emissiveNode = color('#ffbe64').mul(this.shared.uInteriorGlow.mul(2.4))
+    this.lampShadeWarm.emissiveNode = color('#ffca78').mul(this.shared.uInteriorGlow.mul(2.3))
 
     this.lampFilament = new THREE.MeshStandardNodeMaterial({
-      color: '#fff5dc',
+      color: '#fff6e4',
       roughness: 0.15,
       metalness: 0.0
     })
-    this.lampFilament.emissiveNode = color('#ffd990').mul(this.shared.uInteriorGlow.mul(4.0))
+    this.lampFilament.emissiveNode = color('#ffdfa0').mul(this.shared.uInteriorGlow.mul(3.8))
 
-    // Recessed 2700K Nordic indirect linear cove LED strips (airy in daylight, cozy amber at dusk/rain/night!)
+    // Recessed 2700K–3000K indirect linear architectural cove LED strips (theme-calibrated warmth!)
     this.coveLedWarm = new THREE.MeshStandardNodeMaterial({
-      color: '#fff3dd',
-      roughness: 0.28,
+      color: '#fff5e4',
+      roughness: 0.24,
       metalness: 0.0
     })
-    this.coveLedWarm.emissiveNode = color('#ffc978').mul(
-      this.shared.uInteriorGlow.mul(mix(float(2.4), float(0.75), this.shared.uDaylight))
+    this.coveLedWarm.emissiveNode = this.uCoveGlow.mul(
+      this.shared.uInteriorGlow.mul(mix(float(2.3), float(0.82), this.shared.uDaylight))
     )
 
-    // Locomotive warm headlamps & Rear crimson tail lanterns
-    this.headlampLens = new THREE.MeshStandardNodeMaterial({
-      color: '#fff6de',
-      roughness: 0.15,
-      metalness: 0.1
-    })
-    this.headlampLens.emissiveNode = color('#ffe3a6').mul(float(3.4))
-
-    this.tailLampLens = new THREE.MeshStandardNodeMaterial({
-      color: '#b82525',
-      roughness: 0.2,
-      metalness: 0.1
-    })
-    this.tailLampLens.emissiveNode = color('#ff3828').mul(float(2.8))
-
-    // Animated pulsing cast-iron parlor stove embers
-    this.stoveEmber = new THREE.MeshStandardNodeMaterial({
-      color: '#2a160c',
-      roughness: 0.8,
+    // Subtle floor-level aisle pathway guidance LED dots
+    this.floorLedDot = new THREE.MeshStandardNodeMaterial({
+      color: '#fff5e4',
+      roughness: 0.20,
       metalness: 0.0
     })
-    const emberPulse = sin(this.shared.uTime.mul(4.6))
-      .mul(0.18)
-      .add(sin(this.shared.uTime.mul(9.2).add(positionLocal.x.mul(18.0))).mul(0.12))
-      .add(0.85)
-    this.stoveEmber.emissiveNode = color('#ff6e1e').mul(emberPulse.mul(this.shared.uStoveGlow).mul(4.5))
+    this.floorLedDot.emissiveNode = this.uCoveGlow.mul(
+      this.shared.uInteriorGlow.mul(mix(float(1.9), float(0.65), this.shared.uDaylight))
+    )
+
+    // Subtle Swiss illuminated door-ready status strip
+    this.doorReadyLed = new THREE.MeshStandardNodeMaterial({
+      color: '#dcf8e4',
+      roughness: 0.20,
+      metalness: 0.0
+    })
+    this.doorReadyLed.emissiveNode = color('#7cf2a8').mul(float(1.8))
+
+    // Crisp contemporary Swiss LED DRL / headlamps & crimson horizontal tail lightbar
+    this.headlampLens = new THREE.MeshStandardNodeMaterial({
+      color: '#f6f9ff',
+      roughness: 0.10,
+      metalness: 0.10
+    })
+    this.headlampLens.emissiveNode = color('#f4f7ff').mul(float(3.8))
+
+    this.tailLampLens = new THREE.MeshStandardNodeMaterial({
+      color: '#c22026',
+      roughness: 0.16,
+      metalness: 0.10
+    })
+    this.tailLampLens.emissiveNode = color('#ff3026').mul(float(3.0))
+
+    // Warm pulsing architectural vapor/linear ambient light console glow
+    this.stoveEmber = new THREE.MeshStandardNodeMaterial({
+      color: '#2e221b',
+      roughness: 0.45,
+      metalness: 0.0
+    })
+    const emberPulse = sin(this.shared.uTime.mul(3.4))
+      .mul(0.14)
+      .add(sin(this.shared.uTime.mul(7.2).add(positionLocal.z.mul(10.0))).mul(0.08))
+      .add(0.90)
+    this.stoveEmber.emissiveNode = color('#ff8a36').mul(emberPulse.mul(this.shared.uStoveGlow).mul(4.0))
 
     // Delicate rising coffee/tea steam wisps
     this.steamMat = new THREE.MeshBasicNodeMaterial({
@@ -700,33 +757,44 @@ export class TrainMaterialPalette {
     wainscot?: THREE.MeshStandardNodeMaterial
     metal?: THREE.MeshStandardNodeMaterial
     curtain?: THREE.MeshStandardNodeMaterial
+    acoustic?: THREE.MeshStandardNodeMaterial
+    ceiling?: THREE.MeshStandardNodeMaterial
   }): void {
     if (mats.wainscot) this.themeWainscotMats.push(mats.wainscot)
     if (mats.metal) this.themeMetalMats.push(mats.metal)
     if (mats.curtain) this.themeCurtainMats.push(mats.curtain)
+    if (mats.acoustic) this.themeAcousticMats.push(mats.acoustic)
+    if (mats.ceiling) this.themeCeilingMats.push(mats.ceiling)
   }
 
   /**
-   * Instantly update all interior wood, upholstery, metal trim, curtain & rug materials
+   * Instantly update all interior mineral composite, acoustic felt, perforated ceiling,
+   * terrazzo floor, Kvadrat wool upholstery, brushed aluminum trim, sunshade & runner materials
    * across every passenger carriage with zero mesh rebuilds or WebGPU pipeline stalls.
    */
-  public applyCabinTheme(themeId: CabinThemeId): void {
-    const spec = CABIN_THEMES[themeId] ?? CABIN_THEMES['nordic-birch']
-    this.uWoodDark.value.set(spec.woodDark)
-    this.uWoodLight.value.set(spec.woodLight)
+  public applyCabinTheme(themeId: CabinThemeId | string): void {
+    const resolved = resolveCabinThemeId(themeId)
+    const spec = CABIN_THEMES[resolved]
+    this.uMineralDark.value.set(spec.mineralDark)
+    this.uMineralLight.value.set(spec.mineralLight)
     this.uFloorDark.value.set(spec.floorDark)
     this.uFloorLight.value.set(spec.floorLight)
     this.uRugDark.value.set(spec.rugDark)
     this.uRugLight.value.set(spec.rugLight)
+    this.uCoveGlow.value.set(spec.coveGlow)
 
     this.velvetTerracotta.color.set(spec.upholsteryPrimary)
     this.velvetForest.color.set(spec.upholsterySecondary)
+    this.acousticPanel.color.set(spec.acousticPanel)
+    this.creamCeiling.color.set(spec.ceilingPanel)
     this.brass.color.set(spec.metalTrim)
-    this.linenCream.color.set(spec.curtain)
+    this.linenCream.color.set(spec.shade)
 
-    for (const m of this.themeWainscotMats) m.color.set(spec.wainscot)
+    for (const m of this.themeWainscotMats) m.color.set(spec.wallComposite)
     for (const m of this.themeMetalMats) m.color.set(spec.metalTrim)
-    for (const m of this.themeCurtainMats) m.color.set(spec.curtain)
+    for (const m of this.themeCurtainMats) m.color.set(spec.shade)
+    for (const m of this.themeAcousticMats) m.color.set(spec.acousticPanel)
+    for (const m of this.themeCeilingMats) m.color.set(spec.ceilingPanel)
   }
 
   /**
@@ -774,6 +842,9 @@ export class TrainMaterialPalette {
       } else if (key === 'theme_upholstery_secondary') {
         obj.material = this.velvetForest
         obj.castShadow = false
+      } else if (key === 'theme_acoustic_panel') {
+        obj.material = this.acousticPanel
+        obj.castShadow = false
       } else if (key === 'theme_brass') {
         obj.material = this.brass
         obj.castShadow = false
@@ -783,6 +854,9 @@ export class TrainMaterialPalette {
       } else if (key === 'theme_ceiling') {
         obj.material = this.creamCeiling
         obj.castShadow = false
+      } else if (key === 'frosted_glass') {
+        obj.material = this.frostedGlass
+        obj.castShadow = false
       } else if (key === 'lamp_shade_warm') {
         obj.material = this.lampShadeWarm
         obj.castShadow = false
@@ -791,6 +865,12 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else if (key === 'cove_led_warm') {
         obj.material = this.coveLedWarm
+        obj.castShadow = false
+      } else if (key === 'floor_led_dot') {
+        obj.material = this.floorLedDot
+        obj.castShadow = false
+      } else if (key === 'door_ready_led') {
+        obj.material = this.doorReadyLed
         obj.castShadow = false
       } else if (key === 'stove_ember') {
         obj.material = this.stoveEmber
@@ -812,6 +892,9 @@ export class TrainMaterialPalette {
         obj.castShadow = true
       } else if (key === 'ext_slate_dark') {
         obj.material = this.bodySlateDark
+        obj.castShadow = false
+      } else if (key === 'ext_swiss_red' || key === 'ext_champagne') {
+        obj.material = this.swissRed
         obj.castShadow = false
       } else if (key === 'ext_ivory' || key === 'matte_aluminum') {
         obj.material = this.bodyIvory
@@ -879,7 +962,7 @@ export class TrainMaterialPalette {
       if (!src) return
       const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
 
-      if (key === 'glass_skylight' || (options?.isSkylightGlass && key.includes('glass'))) {
+      if (key === 'glass_skylight' || (options?.isSkylightGlass && key.includes('glass') && key !== 'frosted_glass')) {
         obj.material = skyMat
         obj.castShadow = false
         obj.userData.baseCastShadow = false
@@ -887,6 +970,29 @@ export class TrainMaterialPalette {
       }
       if (key === 'glass_window') {
         obj.material = winMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+        return
+      }
+      if (key === 'frosted_glass') {
+        const existingFrosted = cache.get('frosted_glass')
+        if (existingFrosted) {
+          obj.material = existingFrosted
+        } else {
+          const fm = new THREE.MeshStandardNodeMaterial({
+            color: '#dce6ee',
+            roughness: 0.34,
+            metalness: 0.06,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+          fm.name = 'frosted_glass'
+          fm.userData.alwaysTransparent = true
+          fm.opacityNode = float(0.36).mul(uOpacity)
+          cache.set('frosted_glass', fm)
+          obj.material = fm
+        }
         obj.castShadow = false
         obj.userData.baseCastShadow = false
         return
@@ -905,7 +1011,7 @@ export class TrainMaterialPalette {
       const cutMat = createCutawayStandardMaterial(
         {
           color: `#${(src.color ? src.color.getHexString() : 'ffffff')}`,
-          roughness: src.roughness ?? 0.55,
+          roughness: src.roughness ?? 0.52,
           metalness: src.metalness ?? 0.0,
           side: key === 'theme_curtain' ? THREE.DoubleSide : src.side
         },
@@ -913,49 +1019,75 @@ export class TrainMaterialPalette {
       )
       cutMat.name = src.name
 
-      // Attach shared WebP PBR normal/roughness/albedo maps onto cutaway structural walls, roofs & curtains!
+      // Attach shared non-wood Swiss/Nordic WebP PBR maps onto cutaway structural walls, roofs, baffles & sunshades!
       if (pbr) {
-        if (key === 'ext_slate' || key === 'ext_slate_dark') {
-          const s = clonePbrSetWithRepeat(pbr.satinTrainPaint, 0.42, 0.42)
+        if (key === 'ext_slate' || key === 'ext_slate_dark' || key === 'ext_swiss_red' || key === 'ext_champagne') {
+          const s = clonePbrSetWithRepeat(pbr.exteriorComposite, 0.55, 0.55)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.52, 0.52)
+          cutMat.normalScale = new THREE.Vector2(0.55, 0.55)
           cutMat.roughnessMap = s.roughness
-          if (s.roughness) cutMat.roughness = 1.0
+          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 1.1 : 1.0
+          cutMat.metalness = key === 'ext_slate_dark' ? 0.22 : key === 'ext_slate' ? 0.38 : 0.30
         } else if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
-          const s = clonePbrSetWithRepeat(pbr.brushedMetal, 1.4, 1.4)
-          if (key === 'ext_ivory') cutMat.map = s.albedo
+          const s = clonePbrSetWithRepeat(pbr.brushedAluminum, 1.6, 1.6)
+          if (key === 'ext_ivory' || key === 'theme_brass') cutMat.map = s.albedo
           cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.42, 0.42)
+          cutMat.normalScale = new THREE.Vector2(0.50, 0.50)
           cutMat.roughnessMap = s.roughness
           if (s.roughness) cutMat.roughness = 1.0
+          cutMat.metalness = 0.84
         } else if (key === 'theme_wainscot' || key === 'theme_wood') {
-          const s = clonePbrSetWithRepeat(pbr.scandiOak, 1.15, 1.15)
+          const s = clonePbrSetWithRepeat(pbr.mineralComposite, 1.0, 1.0)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.90, 0.90)
+          cutMat.normalScale = new THREE.Vector2(0.62, 0.62)
           cutMat.roughnessMap = s.roughness
           if (s.roughness) cutMat.roughness = 1.0
+          cutMat.metalness = 0.02
+        } else if (key === 'theme_acoustic_panel') {
+          const s = clonePbrSetWithRepeat(pbr.kvadratWool, 3.0, 3.0)
+          cutMat.map = s.albedo
+          cutMat.normalMap = s.normal
+          cutMat.normalScale = new THREE.Vector2(1.0, 1.0)
+          cutMat.roughnessMap = s.roughness
+          if (s.roughness) cutMat.roughness = 1.0
+          cutMat.metalness = 0.0
+        } else if (key === 'theme_ceiling') {
+          const s = clonePbrSetWithRepeat(pbr.perforatedCeiling, 1.4, 1.4)
+          cutMat.map = s.albedo
+          cutMat.normalMap = s.normal
+          cutMat.normalScale = new THREE.Vector2(0.85, 0.85)
+          cutMat.roughnessMap = s.roughness
+          if (s.roughness) cutMat.roughness = 1.0
+          cutMat.metalness = 0.45
         } else if (key === 'theme_curtain') {
-          const s = clonePbrSetWithRepeat(pbr.woolFelt, 2.4, 2.4)
+          const s = clonePbrSetWithRepeat(pbr.kvadratWool, 2.2, 2.2)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.75, 0.75)
+          cutMat.normalScale = new THREE.Vector2(0.70, 0.70)
           cutMat.roughnessMap = s.roughness
-          if (s.roughness) cutMat.roughness = 1.0
+          if (s.roughness) cutMat.roughness = 0.96
+          cutMat.metalness = 0.0
         }
       }
 
       if (key === 'cove_led_warm') {
-        cutMat.emissiveNode = color('#ffc978').mul(
-          this.shared.uInteriorGlow.mul(mix(float(2.4), float(0.75), this.shared.uDaylight))
+        cutMat.emissiveNode = this.uCoveGlow.mul(
+          this.shared.uInteriorGlow.mul(mix(float(2.3), float(0.82), this.shared.uDaylight))
         )
+      } else if (key === 'door_ready_led') {
+        cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
       } else if (key === 'theme_wainscot' || key === 'theme_wood') {
         this.registerThemeCutawayMaterials({ wainscot: cutMat })
       } else if (key === 'theme_brass') {
         this.registerThemeCutawayMaterials({ metal: cutMat })
       } else if (key === 'theme_curtain') {
         this.registerThemeCutawayMaterials({ curtain: cutMat })
+      } else if (key === 'theme_acoustic_panel') {
+        this.registerThemeCutawayMaterials({ acoustic: cutMat })
+      } else if (key === 'theme_ceiling') {
+        this.registerThemeCutawayMaterials({ ceiling: cutMat })
       }
       cache.set(key || src.uuid, cutMat)
       obj.material = cutMat

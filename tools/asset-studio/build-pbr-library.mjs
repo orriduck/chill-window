@@ -337,8 +337,8 @@ function genSmokedWalnut(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 3.2), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 3. Woven Nordic Wool Felt & Heavy Linen Upholstery (kills flat CG plastic!) */
-function genWoolFelt(size) {
+/** 3. Kvadrat Woven Nordic Wool Textile (crisp warp/weft yarn relief + heathered melange fuzz) */
+function genKvadratWool(size) {
   const albedo = new Uint8Array(size * size * 3)
   const height = new Float32Array(size * size)
   const rough = new Float32Array(size * size)
@@ -347,28 +347,42 @@ function genWoolFelt(size) {
     const v = y / size
     for (let x = 0; x < size; x++) {
       const u = x / size
-      // Fine 2x2 diagonal Nordic herringbone/twill weave + organic melange fuzz
-      const wx = u * 96
-      const wy = v * 96
-      const warp = Math.sin(wx * Math.PI * 2) * 0.5 + 0.5
-      const weft = Math.sin(wy * Math.PI * 2) * 0.5 + 0.5
-      const twillPhase = ((Math.floor(wx) + Math.floor(wy)) & 3) < 2 ? 1.0 : 0.0
-      const weave = lerp(weft, warp, twillPhase)
+      // Crisp 2x2 Kvadrat Remix / Hallingdal basket-twill weave (72 yarns per tile)
+      const yarns = 72
+      const gx = u * yarns
+      const gy = v * yarns
+      const ix = Math.floor(gx)
+      const iy = Math.floor(gy)
+      const fx = gx - ix
+      const fy = gy - iy
 
-      const melange = periodicFbm(u, v, 16, 16, 4, 307)
-      const microFuzz = periodicValue2D(u, v, 128, 128, 353)
-      const val = 0.78 + weave * 0.13 + (melange - 0.5) * 0.14 + (microFuzz - 0.5) * 0.07
+      // Rounded yarn cross-section profile (raised crown, recessed inter-yarn pocket)
+      const warpCrown = Math.sin(fx * Math.PI)
+      const weftCrown = Math.sin(fy * Math.PI)
+      const warpAlong = 0.72 + 0.28 * Math.sin(fy * Math.PI)
+      const weftAlong = 0.72 + 0.28 * Math.sin(fx * Math.PI)
 
-      setRgb(albedo, (y * size + x) * 3, val * 1.0, val * 0.99, val * 0.97)
-      height[y * size + x] = weave * 0.65 + melange * 0.20 + microFuzz * 0.15
-      rough[y * size + x] = clamp(0.78 + (1.0 - weave) * 0.10 + (melange - 0.5) * 0.08, 0.78, 0.93)
+      const twillPhase = ((ix + iy) & 3) < 2 ? 1.0 : 0.0
+      const yarnH = twillPhase > 0.5 ? warpCrown * warpAlong : weftCrown * weftAlong
+      const yarnSeed = hashInt2(ix % yarns, iy % yarns, 311)
+      const strandTwist = Math.sin(((twillPhase > 0.5 ? gy : gx) * 3.0 + yarnSeed * 6.0) * Math.PI * 2) * 0.5 + 0.5
+
+      const melange = periodicFbm(u, v, 14, 14, 4, 307)
+      const microFuzz = periodicValue2D(u, v, 144, 144, 353)
+      const cavityAo = 0.76 + 0.24 * smoothstep(0.08, 0.58, yarnH)
+      const heatherShift = (yarnSeed - 0.5) * 0.09 + (melange - 0.5) * 0.10
+
+      const val = clamp((0.83 + yarnH * 0.14 + strandTwist * 0.04 + heatherShift + (microFuzz - 0.5) * 0.05) * cavityAo, 0.45, 0.99)
+      setRgb(albedo, (y * size + x) * 3, val * 1.0, val * 0.995, val * 0.985)
+      height[y * size + x] = clamp(yarnH * 0.68 + strandTwist * 0.14 + melange * 0.10 + microFuzz * 0.08, 0, 1)
+      rough[y * size + x] = clamp(0.84 + (1.0 - yarnH) * 0.08 + (melange - 0.5) * 0.04, 0.84, 0.94)
     }
   }
-  return { albedo, normal: bakeNormalRgb(height, size, 1.9), roughness: bakeRoughnessRgb(rough, size) }
+  return { albedo, normal: bakeNormalRgb(height, size, 2.5), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 4. Fine Directional Brushed Anodized Aluminum / Titanium / Steel */
-function genBrushedMetal(size) {
+/** 4. Fine Directional Brushed Anodized Aluminum (Swiss architectural satin hairline micro-grain) */
+function genBrushedAluminum(size) {
   const albedo = new Uint8Array(size * size * 3)
   const height = new Float32Array(size * size)
   const rough = new Float32Array(size * size)
@@ -377,24 +391,154 @@ function genBrushedMetal(size) {
     const v = y / size
     for (let x = 0; x < size; x++) {
       const u = x / size
-      // Anisotropic horizontal hairline brush streaks (low freq X, high freq Y)
-      const streakA = periodicFbm(u, v, 4, 96, 3, 409)
-      const streakB = periodicValue2D(u, v, 8, 192, 433)
+      // Crisp horizontal directional satin-anodized brush streaks (low freq X, ultra-fine Y)
+      const streakA = periodicFbm(u, v, 4, 128, 3, 409)
+      const streakB = periodicValue2D(u, v, 8, 256, 433)
+      const streakC = periodicValue2D(u, v, 2, 192, 449)
       const macroSheen = periodicFbm(u, v, 4, 4, 3, 461)
 
-      const brush = streakA * 0.65 + streakB * 0.35
-      const val = 0.80 + (brush - 0.5) * 0.16 + (macroSheen - 0.5) * 0.08
-      setRgb(albedo, (y * size + x) * 3, val * 0.97, val * 0.99, val * 1.02)
+      const brush = streakA * 0.52 + streakB * 0.30 + streakC * 0.18
+      const val = clamp(0.87 + (brush - 0.5) * 0.13 + (macroSheen - 0.5) * 0.06, 0.68, 0.99)
+      setRgb(albedo, (y * size + x) * 3, val * 0.98, val * 0.995, Math.min(1.0, val * 1.015))
 
-      height[y * size + x] = 0.5 + (brush - 0.5) * 0.38
-      rough[y * size + x] = clamp(0.24 + (1.0 - brush) * 0.14 + (macroSheen - 0.5) * 0.06, 0.24, 0.42)
+      height[y * size + x] = 0.5 + (brush - 0.5) * 0.44
+      rough[y * size + x] = clamp(0.24 + (1.0 - brush) * 0.11 + (macroSheen - 0.5) * 0.04, 0.24, 0.36)
     }
   }
-  return { albedo, normal: bakeNormalRgb(height, size, 1.45), roughness: bakeRoughnessRgb(rough, size) }
+  return { albedo, normal: bakeNormalRgb(height, size, 1.7), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 5. Satin Architectural Train Hull Paint (faint vertical panel seams + subtle micro-coat texture) */
-function genSatinTrainPaint(size) {
+/** 5. Swiss/Nordic Architectural Matte Mineral-Composite Cladding (Corian-style fine silica micro-grain + crisp panel reveal seams) */
+function genMineralComposite(size) {
+  const albedo = new Uint8Array(size * size * 3)
+  const height = new Float32Array(size * size)
+  const rough = new Float32Array(size * size)
+  const panelsU = 2
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+      const localU = (u * panelsU) % 1
+      const vSeamDist = Math.min(localU, 1.0 - localU)
+      const hSeamDist = Math.min(v, 1.0 - v)
+      // Crisp hairline recessed architectural shadow-gap reveal channel
+      const vSeam = smoothstep(0.003, 0.0095, vSeamDist)
+      const hSeam = smoothstep(0.0025, 0.0075, hSeamDist)
+      const seam = Math.min(vSeam, 0.32 + 0.68 * hSeam)
+
+      // Authentic Corian fine satin mineral micro-grain (high-frequency silica dust, zero polka-dots!)
+      const macroCloud = periodicFbm(u, v, 6, 6, 3, 1409)
+      const fineTooth = periodicFbm(u, v, 64, 64, 3, 1427)
+      const silicaFine = periodicValue2D(u, v, 192, 192, 1447)
+      const silicaMicro = periodicValue2D(u, v, 256, 256, 1471)
+      const microSpeck = (silicaFine > 0.86 ? 0.028 : 0.0) - (silicaMicro > 0.89 ? 0.024 : 0.0)
+
+      const baseLum = 0.92 + (macroCloud - 0.5) * 0.032 + (fineTooth - 0.5) * 0.028 + (silicaFine - 0.5) * 0.018 + microSpeck
+      const seamAo = 0.78 + 0.22 * seam
+      const val = clamp(baseLum * seamAo, 0.58, 0.99)
+      setRgb(albedo, (y * size + x) * 3, val, val, val * 0.996)
+
+      height[y * size + x] = seam * (0.82 + (fineTooth - 0.5) * 0.09 + (silicaFine - 0.5) * 0.07)
+      rough[y * size + x] = clamp(0.54 + (1.0 - fineTooth) * 0.08 + (1.0 - silicaFine) * 0.04 + (1.0 - seam) * 0.14, 0.52, 0.68)
+    }
+  }
+  return { albedo, normal: bakeNormalRgb(height, size, 1.65), roughness: bakeRoughnessRgb(rough, size) }
+}
+
+/** 6. Dark Architectural Acoustic Quartz-Terrazzo Composite Train Flooring (fine multi-tone mineral aggregate) */
+function genAcousticTerrazzo(size) {
+  const albedo = new Uint8Array(size * size * 3)
+  const height = new Float32Array(size * size)
+  const rough = new Float32Array(size * size)
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+      // Subtle floor tile seam every 1m
+      const tileU = Math.min(u, 1.0 - u)
+      const tileV = Math.min(v, 1.0 - v)
+      const seam = Math.min(smoothstep(0.002, 0.006, tileU), smoothstep(0.002, 0.006, tileV))
+
+      // Three-tier mineral quartz/feldspar/basalt aggregate speckles
+      const wCoarse = periodicWorley(u, v, 28, 28, 1511)
+      const wMed = periodicWorley(u, v, 56, 56, 1543)
+      const wFine = periodicWorley(u, v, 96, 96, 1579)
+      const binderGrain = periodicFbm(u, v, 64, 64, 3, 1601)
+      const antiSlip = periodicValue2D(u, v, 160, 160, 1621)
+
+      const cellIdA = hashInt2(Math.floor(u * 28), Math.floor(v * 28), 1637)
+      const cellIdB = hashInt2(Math.floor(u * 56), Math.floor(v * 56), 1657)
+
+      const chipLight = smoothstep(0.24, 0.11, wCoarse.d1) * (cellIdA > 0.62 ? 1.0 : 0.0)
+      const chipMid = smoothstep(0.28, 0.12, wMed.d1) * (cellIdB > 0.45 ? 1.0 : 0.0)
+      const chipFine = smoothstep(0.26, 0.10, wFine.d1)
+      const chipDark = smoothstep(0.26, 0.12, wCoarse.d1) * (cellIdA < 0.28 ? 1.0 : 0.0)
+
+      // Neutral-luminous terrazzo base so theme floor tint multiplies cleanly while preserving crisp mineral speckles
+      let lum = 0.66 + (binderGrain - 0.5) * 0.08 + (antiSlip - 0.5) * 0.04
+      lum = lerp(lum, 0.96, chipLight * 0.85)
+      lum = lerp(lum, 0.84, chipMid * 0.58)
+      lum = lerp(lum, 0.90, chipFine * 0.34)
+      lum = lerp(lum, 0.44, chipDark * 0.65)
+      lum *= 0.80 + 0.20 * seam
+
+      // Subtle cool-quartz vs warm-feldspar micro-hue variation on chips
+      const coolTint = chipLight * 0.025
+      const warmTint = chipMid * 0.020
+      setRgb(albedo, (y * size + x) * 3, clamp(lum * (0.99 + warmTint), 0, 1), clamp(lum * 1.0, 0, 1), clamp(lum * (1.01 + coolTint), 0, 1))
+
+      height[y * size + x] = seam * (0.62 + binderGrain * 0.14 + antiSlip * 0.12 + chipLight * 0.08 + chipMid * 0.06)
+      rough[y * size + x] = clamp(0.54 - chipLight * 0.11 - chipMid * 0.06 + (1.0 - binderGrain) * 0.05 + (1.0 - seam) * 0.16, 0.42, 0.62)
+    }
+  }
+  return { albedo, normal: bakeNormalRgb(height, size, 1.75), roughness: bakeRoughnessRgb(rough, size) }
+}
+
+/** 7. Micro-Perforated Acoustic Aluminum Ceiling Panel (uniform staggered dot-grid AO + fine brushed metal lands) */
+function genPerforatedCeiling(size) {
+  const albedo = new Uint8Array(size * size * 3)
+  const height = new Float32Array(size * size)
+  const rough = new Float32Array(size * size)
+  const panels = 2
+  const holes = 44
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+      const pu = (u * panels) % 1
+      const pv = (v * panels) % 1
+      const edgeU = Math.min(pu, 1.0 - pu)
+      const edgeV = Math.min(pv, 1.0 - pv)
+      const panelEdge = Math.min(edgeU, edgeV)
+      const panelSeam = smoothstep(0.008, 0.022, panelEdge)
+      // Solid unperforated acoustic margin frame around each ceiling cassette
+      const inPerfField = smoothstep(0.045, 0.075, panelEdge)
+
+      // Staggered circular micro-perforations
+      const row = Math.floor(v * holes)
+      const hx = ((u * holes + (row & 1) * 0.5) % 1) - 0.5
+      const hy = ((v * holes) % 1) - 0.5
+      const r = Math.hypot(hx, hy)
+      const holeMask = (1.0 - smoothstep(0.18, 0.29, r)) * inPerfField
+
+      const brush = periodicFbm(u, v, 4, 96, 2, 1709)
+      const metalLand = (0.90 + (brush - 0.5) * 0.05) * (0.72 + 0.28 * panelSeam)
+      const holeCore = 0.34
+      const val = lerp(metalLand, holeCore, holeMask)
+      setRgb(albedo, (y * size + x) * 3, val * 0.99, val * 0.995, Math.min(1.0, val * 1.01))
+
+      height[y * size + x] = panelSeam * (1.0 - holeMask * 0.85) * (0.78 + (brush - 0.5) * 0.08)
+      rough[y * size + x] = clamp(lerp(0.37 + (1.0 - brush) * 0.08 + (1.0 - panelSeam) * 0.16, 0.78, holeMask), 0.36, 0.80)
+    }
+  }
+  return { albedo, normal: bakeNormalRgb(height, size, 2.7), roughness: bakeRoughnessRgb(rough, size) }
+}
+
+/** 8. Swiss/Nordic Exterior Composite Cladding (sleek painted aluminum skin, modular panel joints & metallic clearcoat) */
+function genExteriorComposite(size) {
   const albedo = new Uint8Array(size * size * 3)
   const height = new Float32Array(size * size)
   const rough = new Float32Array(size * size)
@@ -406,21 +550,22 @@ function genSatinTrainPaint(size) {
       const u = x / size
       const localU = (u * panels) % 1
       const seamDist = Math.min(localU, 1.0 - localU)
-      const panelSeam = smoothstep(0.005, 0.016, seamDist)
-      const horizSeam = smoothstep(0.004, 0.012, Math.min(v, 1.0 - v))
-      const seam = Math.min(panelSeam, 0.35 + 0.65 * horizSeam)
+      const panelSeam = smoothstep(0.0035, 0.011, seamDist)
+      const horizSeam = smoothstep(0.003, 0.0095, Math.min(v, 1.0 - v))
+      const seam = Math.min(panelSeam, 0.30 + 0.70 * horizSeam)
 
-      // Subtle architectural satin orange-peel + faint rain-streak patina
-      const orangePeel = periodicFbm(u, v, 32, 32, 3, 503)
+      // Subtle architectural metallic clearcoat micro-flake + faint directional sheen
+      const microCoat = periodicFbm(u, v, 40, 40, 3, 503)
       const sheenCloud = periodicFbm(u, v, 6, 6, 3, 521)
-      const val = (0.86 + (sheenCloud - 0.5) * 0.08 + (orangePeel - 0.5) * 0.04) * (0.76 + 0.24 * seam)
+      const subtleBrush = periodicFbm(u, v, 4, 64, 2, 547)
+      const val = (0.91 + (sheenCloud - 0.5) * 0.05 + (microCoat - 0.5) * 0.025 + (subtleBrush - 0.5) * 0.025) * (0.74 + 0.26 * seam)
 
-      setRgb(albedo, (y * size + x) * 3, val * 0.98, val * 0.99, val * 1.01)
-      height[y * size + x] = seam * (0.68 + (orangePeel - 0.5) * 0.12)
-      rough[y * size + x] = clamp(0.23 + (1.0 - sheenCloud) * 0.09 + (1.0 - seam) * 0.34, 0.22, 0.58)
+      setRgb(albedo, (y * size + x) * 3, clamp(val * 0.99, 0, 1), clamp(val * 0.995, 0, 1), clamp(val * 1.005, 0, 1))
+      height[y * size + x] = seam * (0.72 + (microCoat - 0.5) * 0.08 + (subtleBrush - 0.5) * 0.08)
+      rough[y * size + x] = clamp(0.21 + (1.0 - sheenCloud) * 0.08 + (1.0 - subtleBrush) * 0.03 + (1.0 - seam) * 0.32, 0.20, 0.56)
     }
   }
-  return { albedo, normal: bakeNormalRgb(height, size, 1.8), roughness: bakeRoughnessRgb(rough, size) }
+  return { albedo, normal: bakeNormalRgb(height, size, 2.0), roughness: bakeRoughnessRgb(rough, size) }
 }
 
 /** 6. Weathered European & Alpine Ashlar Stone Masonry (1024px crisp recessed mortar + dressed faces) */
@@ -654,11 +799,16 @@ function genForestDuff(size) {
 }
 
 const FAMILIES = [
+  // Contemporary Swiss/Nordic Non-Wood Train & Luxury Interior PBR Suite
+  { id: 'brushed-aluminum', size: 512, gen: genBrushedAluminum },
+  { id: 'mineral-composite', size: 1024, gen: genMineralComposite },
+  { id: 'kvadrat-wool', size: 512, gen: genKvadratWool },
+  { id: 'acoustic-terrazzo', size: 1024, gen: genAcousticTerrazzo },
+  { id: 'perforated-ceiling', size: 512, gen: genPerforatedCeiling },
+  { id: 'exterior-composite', size: 1024, gen: genExteriorComposite },
+  // Regional World, Station & Terrain PBR Families (preserved intact)
   { id: 'scandi-oak', size: 512, gen: genScandiOak },
   { id: 'smoked-walnut', size: 512, gen: genSmokedWalnut },
-  { id: 'wool-felt', size: 512, gen: genWoolFelt },
-  { id: 'brushed-metal', size: 512, gen: genBrushedMetal },
-  { id: 'satin-train-paint', size: 512, gen: genSatinTrainPaint },
   { id: 'ashlar-stone', size: 1024, gen: genAshlarStone },
   { id: 'arch-concrete', size: 1024, gen: genArchConcrete },
   { id: 'platform-deck', size: 1024, gen: genPlatformDeck },

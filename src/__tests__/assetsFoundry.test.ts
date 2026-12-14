@@ -187,8 +187,18 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     ao.dispose()
   })
 
-  it('ships all 11 shared WebP PBR material families (33 maps) within 4 MB total texture budget and guards null-image clones', () => {
-    expect(PBR_FAMILY_IDS).toHaveLength(11)
+  it('ships all 14 shared WebP PBR material families (42 maps, incl. 6 non-wood Swiss/Nordic train PBR sets) within budget and guards null-image clones', () => {
+    expect(PBR_FAMILY_IDS).toHaveLength(14)
+    for (const nonWoodId of [
+      'brushed-aluminum',
+      'mineral-composite',
+      'kvadrat-wool',
+      'acoustic-terrazzo',
+      'perforated-ceiling',
+      'exterior-composite'
+    ] as const) {
+      expect(PBR_FAMILY_IDS).toContain(nonWoodId)
+    }
 
     let pbrBytes = 0
     for (const family of PBR_FAMILY_IDS) {

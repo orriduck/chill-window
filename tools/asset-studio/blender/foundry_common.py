@@ -96,69 +96,77 @@ def make_pbr_material(
 
 def get_foundry_materials():
     """
-    Canonical named material palette shared across all Wave 1 train & interior GLBs.
-    Runtime `CarriageBuilder` / `TrainMaterials` recognizes `theme_*`, `glass_*`,
-    `cove_led_warm`, `lamp_shade_warm`, `stove_ember`, `headlamp_lens`, `taillamp_lens`
-    for live theme tinting, TSL window frost/glow, indirect cove LEDs, and cutaway binding.
+    Canonical named material palette shared across all Wave 1 Contemporary Swiss / Nordic
+    train & interior GLBs (STRICTLY NON-WOOD inside the train!).
+    Runtime `CarriageBuilder` / `TrainMaterials` recognizes `theme_*`, `glass_*`, `frosted_glass`,
+    `cove_led_warm`, `floor_led_dot`, `door_ready_led`, `lamp_shade_warm`, `stove_ember`,
+    `headlamp_lens`, `taillamp_lens`, and `ext_swiss_red` for live theme tinting, TSL window
+    frost/glow, indirect cove LEDs, and cutaway binding.
     """
     return {
-        # Contemporary Modern Nordic Express Livery (SJ / Vy / Nightjet NextGen / Stadler Giruno)
-        'ext_slate': make_pbr_material('ext_slate', '#1d2d3b', roughness=0.32, metallic=0.14, coat_weight=0.32),
-        'ext_slate_dark': make_pbr_material('ext_slate_dark', '#161c23', roughness=0.34, metallic=0.15),
-        'ext_ivory': make_pbr_material('ext_ivory', '#cfd6dc', roughness=0.28, metallic=0.72, coat_weight=0.14),
-        'ext_champagne': make_pbr_material('ext_champagne', '#c9ae7d', roughness=0.26, metallic=0.84),
-        'ext_dark_steel': make_pbr_material('ext_dark_steel', '#22272e', roughness=0.50, metallic=0.82),
-        'ext_wheel_steel': make_pbr_material('ext_wheel_steel', '#56606b', roughness=0.30, metallic=0.92),
-        'ext_rubber': make_pbr_material('ext_rubber', '#1a1d22', roughness=0.92, metallic=0.0),
-        'ext_ceramic': make_pbr_material('ext_ceramic', '#dfd8cc', roughness=0.22, metallic=0.0),
+        # Contemporary Swiss / Nordic High-Speed Panoramic Express Exterior (SBB Giruno / Stadler SMILE / Glacier Express)
+        'ext_slate': make_pbr_material('ext_slate', '#e4e9ee', roughness=0.24, metallic=0.36, coat_weight=0.38),
+        'ext_slate_dark': make_pbr_material('ext_slate_dark', '#1b2028', roughness=0.30, metallic=0.20, coat_weight=0.14),
+        'ext_ivory': make_pbr_material('ext_ivory', '#cfd7df', roughness=0.28, metallic=0.82, coat_weight=0.12),
+        'ext_swiss_red': make_pbr_material('ext_swiss_red', '#c6282e', roughness=0.24, metallic=0.28, coat_weight=0.36),
+        'ext_champagne': make_pbr_material('ext_champagne', '#c6282e', roughness=0.24, metallic=0.28, coat_weight=0.36),
+        'ext_dark_steel': make_pbr_material('ext_dark_steel', '#20252c', roughness=0.46, metallic=0.84),
+        'ext_wheel_steel': make_pbr_material('ext_wheel_steel', '#5a6470', roughness=0.28, metallic=0.92),
+        'ext_rubber': make_pbr_material('ext_rubber', '#171a1f', roughness=0.90, metallic=0.0),
+        'ext_ceramic': make_pbr_material('ext_ceramic', '#e2e6ea', roughness=0.22, metallic=0.0),
         'ext_copper': make_pbr_material('ext_copper', '#b86b43', roughness=0.32, metallic=0.90),
 
-        # Live-themeable interior materials (Default preview: Nordic Oak & Oat Linen)
-        'theme_wood': make_pbr_material('theme_wood', '#b69268', roughness=0.48, metallic=0.0),
-        'theme_wainscot': make_pbr_material('theme_wainscot', '#c4a278', roughness=0.52, metallic=0.0),
-        'theme_floor': make_pbr_material('theme_floor', '#967c5c', roughness=0.56, metallic=0.0),
-        'theme_rug': make_pbr_material('theme_rug', '#5a6168', roughness=0.94, metallic=0.0),
-        'theme_upholstery_primary': make_pbr_material('theme_upholstery_primary', '#4b5a63', roughness=0.90, metallic=0.0),
-        'theme_upholstery_secondary': make_pbr_material('theme_upholstery_secondary', '#6c756b', roughness=0.90, metallic=0.0),
-        'theme_brass': make_pbr_material('theme_brass', '#b9a074', roughness=0.28, metallic=0.88),
-        'theme_curtain': make_pbr_material('theme_curtain', '#ede6d8', roughness=0.92, metallic=0.0, double_sided=True),
-        'theme_ceiling': make_pbr_material('theme_ceiling', '#f0ece4', roughness=0.78, metallic=0.0),
+        # Live-themeable 100% NON-WOOD Swiss / Nordic Interior Architectural Materials (Default: Alpine Glacier)
+        'theme_wood': make_pbr_material('theme_wood', '#dde3e9', roughness=0.52, metallic=0.02),
+        'theme_wainscot': make_pbr_material('theme_wainscot', '#eaEEF2', roughness=0.56, metallic=0.02),
+        'theme_floor': make_pbr_material('theme_floor', '#30363e', roughness=0.48, metallic=0.04),
+        'theme_rug': make_pbr_material('theme_rug', '#3b434d', roughness=0.90, metallic=0.0),
+        'theme_upholstery_primary': make_pbr_material('theme_upholstery_primary', '#6b7580', roughness=0.90, metallic=0.0),
+        'theme_upholstery_secondary': make_pbr_material('theme_upholstery_secondary', '#47525d', roughness=0.90, metallic=0.0),
+        'theme_acoustic_panel': make_pbr_material('theme_acoustic_panel', '#5c6670', roughness=0.92, metallic=0.0),
+        'theme_brass': make_pbr_material('theme_brass', '#c8d1da', roughness=0.28, metallic=0.84),
+        'theme_curtain': make_pbr_material('theme_curtain', '#dde2e7', roughness=0.84, metallic=0.0, double_sided=True),
+        'theme_ceiling': make_pbr_material('theme_ceiling', '#dfe5ec', roughness=0.42, metallic=0.45),
 
         # Glazing & Emissive TSL-bound slots
-        'glass_window': make_pbr_material('glass_window', '#1c2b38', roughness=0.08, metallic=0.05, alpha=0.26, double_sided=True),
-        'glass_skylight': make_pbr_material('glass_skylight', '#1c2b38', roughness=0.08, metallic=0.05, alpha=0.20, double_sided=True),
-        'glass_clear': make_pbr_material('glass_clear', '#d8e4ec', roughness=0.08, metallic=0.0, alpha=0.24, double_sided=True),
-        'cove_led_warm': make_pbr_material('cove_led_warm', '#fff1d6', roughness=0.30, metallic=0.0, emissive_hex='#ffc876', emission_strength=2.2),
-        'lamp_shade_warm': make_pbr_material('lamp_shade_warm', '#fbf4e6', roughness=0.28, metallic=0.0, emissive_hex='#ffc874', emission_strength=1.9, double_sided=True),
-        'lamp_filament': make_pbr_material('lamp_filament', '#fff6e0', roughness=0.14, metallic=0.0, emissive_hex='#ffda92', emission_strength=3.0),
-        'stove_ember': make_pbr_material('stove_ember', '#2a160c', roughness=0.82, metallic=0.0, emissive_hex='#ff6e1e', emission_strength=3.4),
-        'headlamp_lens': make_pbr_material('headlamp_lens', '#f4f8ff', roughness=0.10, metallic=0.05, emissive_hex='#fff2d8', emission_strength=3.4),
-        'taillamp_lens': make_pbr_material('taillamp_lens', '#b82525', roughness=0.16, metallic=0.05, emissive_hex='#ff3828', emission_strength=2.8),
-        'cab_console_glow': make_pbr_material('cab_console_glow', '#88c0dc', roughness=0.26, metallic=0.0, emissive_hex='#78b6d6', emission_strength=1.4),
+        'glass_window': make_pbr_material('glass_window', '#1a2632', roughness=0.06, metallic=0.06, alpha=0.24, double_sided=True),
+        'glass_skylight': make_pbr_material('glass_skylight', '#1a2632', roughness=0.06, metallic=0.06, alpha=0.18, double_sided=True),
+        'glass_clear': make_pbr_material('glass_clear', '#d8e6f0', roughness=0.06, metallic=0.02, alpha=0.24, double_sided=True),
+        'frosted_glass': make_pbr_material('frosted_glass', '#d8e3ec', roughness=0.34, metallic=0.04, alpha=0.36, double_sided=True),
+        'cove_led_warm': make_pbr_material('cove_led_warm', '#fff4e0', roughness=0.28, metallic=0.0, emissive_hex='#ffd28e', emission_strength=2.2),
+        'floor_led_dot': make_pbr_material('floor_led_dot', '#fff5e4', roughness=0.20, metallic=0.0, emissive_hex='#ffda9e', emission_strength=2.0),
+        'door_ready_led': make_pbr_material('door_ready_led', '#dcf8e4', roughness=0.18, metallic=0.0, emissive_hex='#7af0a8', emission_strength=2.2),
+        'lamp_shade_warm': make_pbr_material('lamp_shade_warm', '#faf5ec', roughness=0.26, metallic=0.0, emissive_hex='#ffd086', emission_strength=1.9, double_sided=True),
+        'lamp_filament': make_pbr_material('lamp_filament', '#fff7e6', roughness=0.14, metallic=0.0, emissive_hex='#ffe0a4', emission_strength=3.0),
+        'stove_ember': make_pbr_material('stove_ember', '#281d18', roughness=0.45, metallic=0.0, emissive_hex='#ff9248', emission_strength=3.2),
+        'headlamp_lens': make_pbr_material('headlamp_lens', '#f4f8ff', roughness=0.08, metallic=0.06, emissive_hex='#f4f7ff', emission_strength=3.8),
+        'taillamp_lens': make_pbr_material('taillamp_lens', '#c22026', roughness=0.14, metallic=0.06, emissive_hex='#ff2e28', emission_strength=3.0),
+        'cab_console_glow': make_pbr_material('cab_console_glow', '#88c4e4', roughness=0.22, metallic=0.0, emissive_hex='#74bce0', emission_strength=1.5),
 
-        # Specialized Contemporary Nordic Interior & Prop Materials
-        'cast_iron': make_pbr_material('cast_iron', '#1e2228', roughness=0.58, metallic=0.72),
-        'matte_aluminum': make_pbr_material('matte_aluminum', '#bcc4cc', roughness=0.26, metallic=0.88),
-        'matte_slate': make_pbr_material('matte_slate', '#2a3038', roughness=0.44, metallic=0.12),
-        'hearth_tile': make_pbr_material('hearth_tile', '#353a40', roughness=0.44, metallic=0.0),
-        'firewood_char': make_pbr_material('firewood_char', '#d8cfc0', roughness=0.88, metallic=0.0),
-        'ceramic_cream': make_pbr_material('ceramic_cream', '#eee8dd', roughness=0.38, metallic=0.0),
-        'ceramic_stoneware': make_pbr_material('ceramic_stoneware', '#4e555b', roughness=0.48, metallic=0.0),
-        'ceramic_tea': make_pbr_material('ceramic_tea', '#5d311a', roughness=0.14, metallic=0.0),
-        'espresso_chrome': make_pbr_material('espresso_chrome', '#d4dce4', roughness=0.16, metallic=0.94),
-        'stone_top': make_pbr_material('stone_top', '#e4dfd6', roughness=0.36, metallic=0.0),
-        'book_cover': make_pbr_material('book_cover', '#364652', roughness=0.82, metallic=0.0),
-        'book_pages': make_pbr_material('book_pages', '#f4efe4', roughness=0.90, metallic=0.0),
-        'terracotta': make_pbr_material('terracotta', '#d8d0c4', roughness=0.52, metallic=0.0),
-        'soil_dark': make_pbr_material('soil_dark', '#35261c', roughness=0.96, metallic=0.0),
-        'fern_foliage': make_pbr_material('fern_foliage', '#346344', roughness=0.68, metallic=0.0, double_sided=True),
-        'vinyl_black': make_pbr_material('vinyl_black', '#1a1e24', roughness=0.32, metallic=0.42),
-        'wool_cream': make_pbr_material('wool_cream', '#e6dfd3', roughness=0.94, metallic=0.0),
-        'wool_stripe': make_pbr_material('wool_stripe', '#49525a', roughness=0.94, metallic=0.0),
-        'nordic_duvet': make_pbr_material('nordic_duvet', '#f2efe8', roughness=0.90, metallic=0.0),
-        'nordic_charcoal_wool': make_pbr_material('nordic_charcoal_wool', '#373e46', roughness=0.94, metallic=0.0),
-        'laptop_screen': make_pbr_material('laptop_screen', '#243240', roughness=0.16, metallic=0.05, emissive_hex='#7292b2', emission_strength=0.65),
-        'graphite_pencil': make_pbr_material('graphite_pencil', '#282d34', roughness=0.44, metallic=0.22),
+        # Specialized Contemporary Swiss / Nordic Non-Wood Interior & Prop Materials
+        'cast_iron': make_pbr_material('cast_iron', '#1f242b', roughness=0.46, metallic=0.76),
+        'matte_aluminum': make_pbr_material('matte_aluminum', '#c6cfd8', roughness=0.26, metallic=0.86),
+        'matte_slate': make_pbr_material('matte_slate', '#262c34', roughness=0.42, metallic=0.16),
+        'hearth_tile': make_pbr_material('hearth_tile', '#30363e', roughness=0.44, metallic=0.04),
+        'firewood_char': make_pbr_material('firewood_char', '#c2cbd4', roughness=0.36, metallic=0.55),
+        'ceramic_cream': make_pbr_material('ceramic_cream', '#eef0f2', roughness=0.34, metallic=0.0),
+        'ceramic_stoneware': make_pbr_material('ceramic_stoneware', '#434b54', roughness=0.46, metallic=0.0),
+        'ceramic_tea': make_pbr_material('ceramic_tea', '#5a301a', roughness=0.12, metallic=0.0),
+        'pastry_golden': make_pbr_material('pastry_golden', '#c48646', roughness=0.66, metallic=0.0),
+        'espresso_chrome': make_pbr_material('espresso_chrome', '#d6dee6', roughness=0.16, metallic=0.94),
+        'stone_top': make_pbr_material('stone_top', '#2c323a', roughness=0.38, metallic=0.04),
+        'book_cover': make_pbr_material('book_cover', '#2e3c48', roughness=0.78, metallic=0.0),
+        'book_pages': make_pbr_material('book_pages', '#f4f2ec', roughness=0.88, metallic=0.0),
+        'terracotta': make_pbr_material('terracotta', '#dfe3e6', roughness=0.48, metallic=0.0),
+        'soil_dark': make_pbr_material('soil_dark', '#2e2925', roughness=0.95, metallic=0.0),
+        'fern_foliage': make_pbr_material('fern_foliage', '#2f6142', roughness=0.66, metallic=0.0, double_sided=True),
+        'vinyl_black': make_pbr_material('vinyl_black', '#181c22', roughness=0.30, metallic=0.48),
+        'wool_cream': make_pbr_material('wool_cream', '#e6e8ea', roughness=0.92, metallic=0.0),
+        'wool_stripe': make_pbr_material('wool_stripe', '#454e58', roughness=0.92, metallic=0.0),
+        'nordic_duvet': make_pbr_material('nordic_duvet', '#f5f6f8', roughness=0.88, metallic=0.0),
+        'nordic_charcoal_wool': make_pbr_material('nordic_charcoal_wool', '#3b444e', roughness=0.92, metallic=0.0),
+        'laptop_screen': make_pbr_material('laptop_screen', '#1e2c3a', roughness=0.14, metallic=0.06, emissive_hex='#6c96be', emission_strength=0.72),
+        'graphite_pencil': make_pbr_material('graphite_pencil', '#242930', roughness=0.36, metallic=0.45),
     }
 
 
