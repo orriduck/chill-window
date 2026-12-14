@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, uniform } from 'three/tsl'
+import { color, float, uniform } from 'three/tsl'
 import {
   consolidateUntexturedStaticMeshes,
   mergeStaticMeshesByMaterial,
@@ -13,6 +13,7 @@ import {
   type CutawayPartUniforms
 } from './TrainMaterials'
 import { buildCarriageCabinProps, type MountedCabinProp } from './cabinProps'
+import { SbbPidDisplay } from './SbbPidDisplay'
 
 export type TrainCarRole = 'loco' | 'lounge' | 'sleeper' | 'bistro' | 'tail'
 
@@ -76,6 +77,7 @@ export interface BuiltCarriage {
   interiorOnlyMeshes: THREE.Object3D[]
   interiorLights: THREE.PointLight[]
   stoveLight: THREE.PointLight | null
+  pidDisplay?: SbbPidDisplay | null
   headlightCones: THREE.Mesh[]
   headlightSpot: THREE.SpotLight | null
   /** Primary passenger seated eye & look target in carriage local coordinates (seatPoses[0]) */
@@ -396,6 +398,7 @@ function mountCoachShellFromGlb(
     palette.oakFloor,
     palette.velvetTerracotta,
     palette.velvetForest,
+    palette.headrestAccent,
     palette.acousticPanel,
     palette.brass,
     palette.linenCream,
@@ -403,6 +406,7 @@ function mountCoachShellFromGlb(
     palette.frostedGlass,
     palette.floorLedDot,
     palette.swissRed,
+    palette.swissWhite,
     palette.doorReadyLed
   ])
   consolidateUntexturedStaticMeshes(shellRoot, {
@@ -425,6 +429,8 @@ function mountCoachShellFromGlb(
       k === 'theme_curtain' ||
       k === 'theme_acoustic_panel' ||
       k === 'theme_ceiling' ||
+      k === 'ext_swiss_red' ||
+      k === 'ext_swiss_white' ||
       k === 'frosted_glass' ||
       k === 'door_ready_led'
     )
@@ -504,7 +510,9 @@ function mountCoachShellFromGlb(
     } else {
       applyExteriorShadowDiscipline(wallLeft)
     }
-    mountSculptedCurtains(assets, palette, wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
+    if (modelKey !== 'coach-tail') {
+      mountSculptedCurtains(assets, palette, wallLeft, cutawayUniforms.wallLeft, 1, curtainPanels)
+    }
   }
   if (wallRight) {
     palette.bindCutawayGlbSubtree(wallRight, cutawayUniforms.wallRight)
@@ -518,7 +526,9 @@ function mountCoachShellFromGlb(
     } else {
       applyExteriorShadowDiscipline(wallRight)
     }
-    mountSculptedCurtains(assets, palette, wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
+    if (modelKey !== 'coach-tail') {
+      mountSculptedCurtains(assets, palette, wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
+    }
   }
   if (windowLeft) {
     palette.bindCutawayGlbSubtree(windowLeft, cutawayUniforms.wallLeft)
@@ -568,7 +578,15 @@ export function buildLocomotive(
       disableSubtreeShadowCasting(axle)
     }
     consolidateUntexturedStaticMeshes(locoGlb, {
-      skipNode: (o) => /^wheel_axle_\d+$/i.test(o.name || '')
+      skipNode: (o) => /^wheel_axle_\d+$/i.test(o.name || ''),
+      preserveMaterials: new Set<THREE.Material>([
+        palette.bodySlate,
+        palette.bodySlateDark,
+        palette.bodyIvory,
+        palette.swissRed,
+        palette.swissWhite,
+        palette.headlampLens
+      ])
     })
     mergeStaticMeshesByMaterial(locoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
     applyExteriorShadowDiscipline(locoGlb)
@@ -682,74 +700,82 @@ export function buildPanoramaLoungeCar(
   lampsGroup.userData.interactiveKind = 'lamp'
   interior.add(lampsGroup)
 
-  // Woven Nordic aisle runner rug (live themeable TSL weave)
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.016, 15.2), palette.rugNordic)
-  rug.position.set(0, 0.008, 0)
+  // Center aisle runner carpet centered cleanly in the SBB 2+1 aisle (x = +0.18, between -0.22 and +0.58 plinths!)
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.014, 14.8), palette.rugNordic)
+  rug.position.set(0.18, 0.007, 0)
   rug.receiveShadow = true
   interior.add(rug)
 
-  // 5 panoramic seating bays aligned cleanly with the 5 rounded-corner windows (z = -6.4, -3.2, 0.0, 3.2, 6.4)
+  // Authentic SBB Giruno 1st Class 2+1 facing bays across ALL 5 panoramic windows (z = -6.4, -3.2, 0.0, 3.2, 6.4)
+  // Mounted cleanly on the 0.065m raised window seating plinths (`03-seat-giruno-1st-class.jpg`, NO fireplace!)
+  const PLINTH_H = 0.065
   for (let i = 0; i < WINDOW_BAY_CENTERS.length; i++) {
     const bz = WINDOW_BAY_CENTERS[i]
-    for (const side of [-1, 1] as const) {
-      // Reserve center-right alcove (-X, z = 0.0) for the sculpted cast-iron parlor stove!
-      if (i === 2 && side === -1) continue
-      const seatX = side * 0.96
-      const uphVariant = i % 2 === 0 ? 'primary' : 'secondary'
+    const uphVariant = i % 2 === 0 ? 'primary' : 'secondary'
 
-      // Facing pair of sculpted bent-walnut & tufted club armchairs
-      const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-      chairA.position.set(seatX, 0, bz - 0.86)
-      chairA.rotation.y = 0 // faces +Z toward table
+    // +X Side: 1 wide solo SBB 1st Class facing bay (Platform Window Seat side!)
+    const soloA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+    soloA.position.set(0.98, PLINTH_H, bz - 0.86)
+    soloA.rotation.y = 0
 
-      const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-      chairB.position.set(seatX, 0, bz + 0.86)
-      chairB.rotation.y = Math.PI // faces -Z toward table
+    const soloB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+    soloB.position.set(0.98, PLINTH_H, bz + 0.86)
+    soloB.rotation.y = Math.PI
 
-      // Sculpted fiddle-rail hardwood lounge table (top surface at y = 0.715)
-      const table = cloneInteriorGlb(assets, 'lounge-table', palette)
-      table.position.set(side * 1.00, 0, bz)
+    const soloTable = cloneInteriorGlb(assets, 'lounge-table', palette)
+    soloTable.position.set(1.00, PLINTH_H, bz)
 
-      staticFurniture.add(chairA, chairB, table)
+    const soloLamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    soloLamp.position.set(1.18, PLINTH_H + 0.718, bz + 0.21)
 
-      // Interactive sculpted pleated-shade brass table lamp
-      const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-      lamp.position.set(side * 1.16, 0.718, bz + 0.21)
-      lampsGroup.add(lamp)
+    staticFurniture.add(soloA, soloB, soloTable)
+    lampsGroup.add(soloLamp)
 
-      // Hero tabletop vignette on the center passenger window table (+X, z = 0.0):
-      // Interactive sculpted porcelain teacup + brass teapot + open arched book + rising TSL tea steam!
-      if (side === 1 && bz === 0.0) {
-        const teaGroup = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-        teaGroup.name = 'InteractiveTeaService'
-        teaGroup.position.set(1.00, 0.718, -0.05)
-        consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
-        mergeStaticMeshesByMaterial(teaGroup)
-        teaGroup.traverse((o) => {
-          o.userData.interactiveKind = 'tea'
-        })
+    // -X Side: 2 side-by-side SBB 1st Class seats facing across cantilevered split-leaf table (authentic 2+1!)
+    for (const pairX of [-1.10, -0.52]) {
+      const pairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+      pairA.position.set(pairX, PLINTH_H, bz - 0.86)
+      pairA.rotation.y = 0
 
-        const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.34), palette.steamMat)
-        steam.position.set(-0.06, 0.26, -0.06)
-        steam.rotation.y = Math.PI * 0.44
-        teaGroup.add(steam)
-        interior.add(teaGroup)
-      }
+      const pairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+      pairB.position.set(pairX, PLINTH_H, bz + 0.86)
+      pairB.rotation.y = Math.PI
+
+      staticFurniture.add(pairA, pairB)
+    }
+
+    const pairTable = cloneInteriorGlb(assets, 'lounge-table', palette)
+    pairTable.position.set(-0.84, PLINTH_H, bz)
+    pairTable.scale.set(1.16, 1.0, 1.0)
+    staticFurniture.add(pairTable)
+
+    const pairLamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    pairLamp.position.set(-1.18, PLINTH_H + 0.718, bz + 0.21)
+    lampsGroup.add(pairLamp)
+
+    // Hero tabletop vignette on the center solo window table (+X, z = 0.0):
+    if (bz === 0.0) {
+      const teaGroup = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+      teaGroup.name = 'InteractiveTeaService'
+      teaGroup.position.set(1.00, PLINTH_H + 0.718, -0.05)
+      consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
+      mergeStaticMeshesByMaterial(teaGroup)
+      teaGroup.traverse((o) => {
+        o.userData.interactiveKind = 'tea'
+      })
+
+      const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.34), palette.steamMat)
+      steam.position.set(-0.06, 0.26, -0.06)
+      steam.rotation.y = Math.PI * 0.44
+      teaGroup.add(steam)
+      interior.add(teaGroup)
     }
   }
 
-  // Hero Contemporary Swiss Ambient Glow Light Console (direct click toggles warm glow & frost melt!)
-  const stove = cloneInteriorGlb(assets, 'parlor-stove', palette, { interactiveKind: 'stove' })
-  stove.name = 'AmbientGlowConsole'
-  stove.position.set(-1.02, 0, 0.0)
-  consolidateUntexturedStaticMeshes(stove, {
-    preserveMaterials: new Set([palette.brass, palette.stoveEmber])
-  })
-  mergeStaticMeshesByMaterial(stove)
-  stove.traverse((o) => {
-    o.userData.interactiveKind = 'stove'
-  })
-  interior.add(stove)
+  // Live Ceiling-Mounted SBB Blue/White PID Route Display (`03` & `04`, 1 draw call for live screen!)
+  const pidDisplay = new SbbPidDisplay(palette.bodySlateDark, palette.brass)
+  pidDisplay.group.position.set(-0.26, 1.66, 1.65)
+  interior.add(pidDisplay.group)
 
   mergeStaticMeshesByMaterial(staticFurniture)
   mergeStaticMeshesByMaterial(lampsGroup)
@@ -803,17 +829,18 @@ export function buildPanoramaLoungeCar(
   root.add(builtProps.root)
 
   // Clickable in-seat posture triggers (0 draw calls: material.visible=false)
-  addSeatClickTrigger(interior, 0, [0.78, 0.95, 0.78], [0.96, 0.50, -0.86])
-  addSeatClickTrigger(interior, 1, [0.78, 0.95, 0.78], [-0.96, 0.50, -2.34])
+  addSeatClickTrigger(interior, 0, [0.78, 1.05, 0.78], [0.98, 0.56, -0.86])
+  addSeatClickTrigger(interior, 1, [1.10, 1.05, 0.78], [-0.82, 0.56, -0.86])
 
   // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.03m > 0 -> ZERO under-train leak!)
   // lampLightA (2700K warm) bathes the hero passenger desk (z = 0), mug, teapot & open journal directly!
-  const lampLightA = new THREE.PointLight(0xffc374, 2.8, 2.35, 1.7)
+  const lampLightA = new THREE.PointLight(0xffcb82, 2.8, 2.35, 1.7)
   lampLightA.position.set(0.55, 2.38, 0.25)
-  const lampLightB = new THREE.PointLight(0xffcb82, 2.1, 2.42, 1.8)
-  lampLightB.position.set(0, 2.58, -3.2)
-  const stoveLight = new THREE.PointLight(0xff7828, 1.8, 1.55, 2.0)
-  stoveLight.position.set(-0.62, 1.68, 0.0)
+  const lampLightB = new THREE.PointLight(0xffd292, 2.2, 2.42, 1.8)
+  lampLightB.position.set(-0.15, 2.58, -3.2)
+  // Indirect ceiling cove / under-sill Ambient Glow fill light (modulated smoothly by `Ambient Glow` toggle!)
+  const stoveLight = new THREE.PointLight(0xffb664, 1.5, 2.10, 1.8)
+  stoveLight.position.set(0.0, 2.46, 2.4)
   root.add(lampLightA, lampLightB, stoveLight)
 
   const loungeSeats: readonly CarriageSeatPose[] = [
@@ -821,19 +848,19 @@ export function buildPanoramaLoungeCar(
       id: 'lounge-window-armchair',
       label: 'Platform Window Seat',
       side: 'left',
-      // Seated INSIDE the +X armchair framing the warm 2700K desk, mug, journal, lantern & panoramic window!
-      eye: new THREE.Vector3(0.62, CARRIAGE_FLOOR_Y + 1.06, -0.78),
-      look: new THREE.Vector3(5.8, CARRIAGE_FLOOR_Y + 0.80, 0.36),
+      // Seated INSIDE the +X solo SBB 1st Class window seat framing the dark cantilevered table, dotted fabric, red headrest, aluminum sill & Zurich platform!
+      eye: new THREE.Vector3(0.84, CARRIAGE_FLOOR_Y + 1.12, -0.96),
+      look: new THREE.Vector3(3.4, CARRIAGE_FLOOR_Y + 0.84, 0.82),
       maxYawDeg: 78,
       maxPitchDeg: 22
     },
     {
       id: 'lounge-fireside-armchair',
-      label: 'Lounge Alcove Seat',
+      label: 'Aisle / Opposite Bay Seat',
       side: 'right',
-      // Seated beside the architectural ambient light console looking out the -X panoramic window!
-      eye: new THREE.Vector3(-0.62, CARRIAGE_FLOOR_Y + 1.06, -2.18),
-      look: new THREE.Vector3(-6.2, CARRIAGE_FLOOR_Y + 0.98, -0.55),
+      // Seated inside the -X 2-seat facing bay looking across the cantilevered split-leaf table & out the -X alpine window!
+      eye: new THREE.Vector3(-0.78, CARRIAGE_FLOOR_Y + 1.12, -0.96),
+      look: new THREE.Vector3(-3.8, CARRIAGE_FLOOR_Y + 0.86, 0.82),
       maxYawDeg: 78,
       maxPitchDeg: 22
     }
@@ -841,7 +868,7 @@ export function buildPanoramaLoungeCar(
 
   return {
     role: 'lounge',
-    name: 'Panorama Observation Lounge',
+    name: 'SBB 1st Class Saloon',
     root,
     usingBlenderAssets: usingBlender,
     wheelPivots,
@@ -855,6 +882,7 @@ export function buildPanoramaLoungeCar(
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
     interiorLights: [lampLightA, lampLightB],
     stoveLight,
+    pidDisplay,
     headlightCones: [],
     headlightSpot: null,
     windowPose: {
@@ -886,13 +914,16 @@ export function extractInstancedCoachExteriorParts(
 ): InstancedCoachExteriorPart[] {
   const parts: InstancedCoachExteriorPart[] = []
 
-  // Lightweight warm interior glow liner visible cleanly through panoramic glass on all 14 coaches
+  // Sleek jet-black daytime window backing that warms softly into amber interior glow at dusk/night (`01-ext-giruno-rabe501.jpg`!)
+  const duskLiner = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
   const linerMat = new THREE.MeshStandardNodeMaterial({
-    color: '#2b2016',
-    roughness: 0.92,
+    color: '#12161c',
+    roughness: 0.88,
     metalness: 0.0
   })
-  linerMat.emissiveNode = color('#ffbd6a').mul(palette.shared.uInteriorGlow.mul(0.72))
+  linerMat.emissiveNode = color('#ffbd6a').mul(
+    palette.shared.uInteriorGlow.mul(duskLiner.mul(0.82).add(0.03))
+  )
   const linerGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 1.48, CARRIAGE_LENGTH_M - 1.45)
   linerGeom.translate(0, CARRIAGE_FLOOR_Y + 0.98, 0)
   parts.push({
@@ -1070,13 +1101,16 @@ export function buildFarInstancedCoachParts(
   fasciaGroup.add(upperStripe, lowerStripe)
   mergeStaticMeshesByMaterial(fasciaGroup)
 
-  // Glowing recessed panoramic window ribbon (replaces glass + interior liner in 1 draw call!)
+  // Continuous jet-black daytime panoramic window band warming smoothly at dusk/night (`01-ext-giruno-rabe501.jpg`!)
+  const duskRibbon = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
   const winGlowMat = new THREE.MeshStandardNodeMaterial({
-    color: '#1b2834',
+    color: '#10151c',
     roughness: 0.14,
-    metalness: 0.25
+    metalness: 0.28
   })
-  winGlowMat.emissiveNode = color('#ffb85c').mul(palette.shared.uInteriorGlow.mul(0.88))
+  winGlowMat.emissiveNode = color('#ffb85c').mul(
+    palette.shared.uInteriorGlow.mul(duskRibbon.mul(0.88).add(0.02))
+  )
   const winRibbonGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.10, 1.04, CARRIAGE_LENGTH_M - 0.65)
   winRibbonGeom.translate(0, CARRIAGE_FLOOR_Y + 1.62, 0)
 
@@ -1100,6 +1134,27 @@ export function buildFarInstancedCoachParts(
   bogieGroup.add(underbelly)
   mergeStaticMeshesByMaterial(bogieGroup)
 
+  // Authentic SBB Giruno Signal Red accents merged into 1 single instanced draw call:
+  // Continuous upper roof-edge red cant stripe + full-height red plug doors on BOTH sides of all 14 distant coaches!
+  const swissRedGroup = new THREE.Group()
+  for (const side of [-1, 1] as const) {
+    const cantRed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.18, CARRIAGE_LENGTH_M - 0.04),
+      palette.swissRed
+    )
+    cantRed.position.set(side * (CARRIAGE_HALF_W - 0.015), 3.18, 0)
+    swissRedGroup.add(cantRed)
+    for (const dz of [-8.3, 8.3]) {
+      const redDoor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 1.90, 0.84),
+        palette.swissRed
+      )
+      redDoor.position.set(side * (CARRIAGE_HALF_W - 0.01), 2.09, dz)
+      swissRedGroup.add(redDoor)
+    }
+  }
+  mergeStaticMeshesByMaterial(swissRedGroup)
+
   const extractFirst = (g: THREE.Group, fallback: THREE.BufferGeometry): THREE.BufferGeometry => {
     let found: THREE.BufferGeometry | null = null
     g.traverse((o) => {
@@ -1120,6 +1175,13 @@ export function buildFarInstancedCoachParts(
       name: 'InstancedCoachFar_Fascia',
       geometry: extractFirst(fasciaGroup, new THREE.BoxGeometry(3, 1, 18)),
       material: palette.bodySlateDark,
+      castShadow: false,
+      receiveShadow: true
+    },
+    {
+      name: 'InstancedCoachFar_SwissRed',
+      geometry: extractFirst(swissRedGroup, new THREE.BoxGeometry(3, 0.2, 18)),
+      material: palette.swissRed,
       castShadow: false,
       receiveShadow: true
     },
@@ -1365,42 +1427,87 @@ export function buildDiningBistroCar(
     staticFurniture.add(stool)
   }
 
-  // Complete forward -X Dining Booths (replacing the misplaced sleeper bunks so the Bistro is 100% authentic dining!)
+  // Helper to style Speisewagen dining tables crisp matte-white & dining chairs warm cognac-saddle (`06-bistro-ic2000-speisewagen.jpg`!)
+  const styleSpeisewagenTable = (tbl: THREE.Group) => {
+    const whiteTop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.668, 0.016, 0.742),
+      palette.bistroTableWhite
+    )
+    whiteTop.position.set(0, 0.710, 0)
+    tbl.add(whiteTop)
+  }
+  const styleSpeisewagenChair = (ch: THREE.Group) => {
+    ch.scale.set(0.94, 0.84, 0.92)
+    ch.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      if (o.material === palette.velvetTerracotta || o.material === palette.velvetForest || o.material === palette.headrestAccent) {
+        o.material = palette.bistroChairCognac
+      } else if (o.material === palette.swissWhite) {
+        o.visible = false
+      }
+    })
+  }
+  // Glowing warm amber rectangular Speisewagen window table lamp seated right beside each window (`06-bistro-ic2000-speisewagen.jpg`!)
+  const addSpeisewagenWindowLamp = (side: 1 | -1, bz: number) => {
+    const lampGrp = new THREE.Group()
+    lampGrp.userData.interactiveKind = 'lamp'
+    const baseClip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.022, 0.116), palette.espressoChrome)
+    baseClip.position.set(side * 1.24, 0.728, bz)
+    const amberDiffuser = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.168, 0.104), palette.amberWindowLamp)
+    amberDiffuser.position.set(side * 1.24, 0.822, bz)
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.012, 0.110), palette.espressoChrome)
+    topCap.position.set(side * 1.24, 0.910, bz)
+    lampGrp.add(baseClip, amberDiffuser, topCap)
+    lampsGroup.add(lampGrp)
+  }
+  // Slender brushed-steel vertical Speisewagen coat-rail stanchion framing each dining booth (`06-bistro-ic2000-speisewagen.jpg`!)
+  const addSpeisewagenStanchion = (side: 1 | -1, bz: number) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 2.08, 8), palette.espressoChrome)
+    post.position.set(side * 0.56, 1.04, bz - 1.48)
+    const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.64, 8), palette.espressoChrome)
+    crossBar.rotation.z = Math.PI * 0.5
+    crossBar.position.set(side * 0.88, 1.78, bz - 1.48)
+    staticFurniture.add(post, crossBar)
+  }
+
+  // Forward -X Speisewagen Dining Booths (crisp white window tables, cognac dining chairs, glowing amber window lamps & steel stanchions!)
   for (const bz of [0.0, 3.2, 6.4]) {
     const side = -1 as const
     const table = cloneInteriorGlb(assets, 'lounge-table', palette)
     table.position.set(side * 0.98, 0, bz)
-
-    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-    lamp.position.set(side * 1.15, 0.718, bz + 0.16)
+    styleSpeisewagenTable(table)
 
     const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'primary' })
     chairA.position.set(side * 0.96, 0, bz - 0.86)
+    styleSpeisewagenChair(chairA)
     const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'primary' })
     chairB.position.set(side * 0.96, 0, bz + 0.86)
     chairB.rotation.y = Math.PI
+    styleSpeisewagenChair(chairB)
 
     staticFurniture.add(table, chairA, chairB)
-    lampsGroup.add(lamp)
+    addSpeisewagenWindowLamp(side, bz)
+    addSpeisewagenStanchion(side, bz)
   }
 
-  // Panoramic dining & lounge booths along +X window side
+  // Panoramic +X Speisewagen Window Dining Booths
   for (const bz of WINDOW_BAY_CENTERS) {
     const side = 1 as const
     const table = cloneInteriorGlb(assets, 'lounge-table', palette)
     table.position.set(side * 0.98, 0, bz)
-
-    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-    lamp.position.set(side * 1.15, 0.718, bz + 0.16)
+    styleSpeisewagenTable(table)
 
     const chairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
     chairA.position.set(side * 0.96, 0, bz - 0.86)
+    styleSpeisewagenChair(chairA)
     const chairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: 'secondary' })
     chairB.position.set(side * 0.96, 0, bz + 0.86)
     chairB.rotation.y = Math.PI
+    styleSpeisewagenChair(chairB)
 
     staticFurniture.add(table, chairA, chairB)
-    lampsGroup.add(lamp)
+    addSpeisewagenWindowLamp(side, bz)
+    if (bz >= 0) addSpeisewagenStanchion(side, bz)
 
     if (bz === 3.2) {
       const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
@@ -1469,9 +1576,9 @@ export function buildDiningBistroCar(
       id: 'bistro-barstool',
       label: 'Espresso Barstool',
       side: 'right',
-      // Seated at the oak-slat espresso bar counter beside the pastry vitrine & espresso machine looking diagonally out the bistro window!
-      eye: new THREE.Vector3(-0.16, CARRIAGE_FLOOR_Y + 1.36, -2.72),
-      look: new THREE.Vector3(-5.2, CARRIAGE_FLOOR_Y + 1.18, -4.45),
+      // Seated at the glossy black granite SBB Bistro counter framing the stainless gallery rail, snack baskets, aubergine galley alcove & espresso machine!
+      eye: new THREE.Vector3(0.16, CARRIAGE_FLOOR_Y + 1.34, -2.26),
+      look: new THREE.Vector3(-2.6, CARRIAGE_FLOOR_Y + 1.12, -4.55),
       maxYawDeg: 85,
       maxPitchDeg: 22
     },
@@ -1479,9 +1586,9 @@ export function buildDiningBistroCar(
       id: 'bistro-dining-booth',
       label: 'Window Dining Booth',
       side: 'left',
-      // Seated inside the +X dining booth beside the brass lamp & tea service looking out the panoramic window!
-      eye: new THREE.Vector3(0.68, CARRIAGE_FLOOR_Y + 1.08, 2.52),
-      look: new THREE.Vector3(6.5, CARRIAGE_FLOOR_Y + 1.02, 3.55),
+      // Seated inside the +X SBB Speisewagen dining booth framing the crisp white table, glowing amber window lamp, cognac dining chair & brushed-steel stanchion!
+      eye: new THREE.Vector3(0.74, CARRIAGE_FLOOR_Y + 1.10, 2.16),
+      look: new THREE.Vector3(2.35, CARRIAGE_FLOOR_Y + 0.82, 3.96),
       maxYawDeg: 78,
       maxPitchDeg: 22
     }
@@ -1680,9 +1787,9 @@ export function buildRearTailCar(
       id: 'tail-stern-armchair',
       label: 'Rear Observation Seat',
       side: 'rear',
-      // Seated INSIDE the angled rear observation armchair facing the sweeping receding 3.39 km curved twin steel rails!
-      eye: new THREE.Vector3(0.64, CARRIAGE_FLOOR_Y + 1.08, -5.65),
-      look: new THREE.Vector3(-0.18, CARRIAGE_FLOOR_Y + 0.96, -24.0),
+      // Framed cleanly behind the angled SBB 1st Class panorama seats & beneath the sweeping curved Apm dome arches looking down the receding 3.39 km curved rails!
+      eye: new THREE.Vector3(0.56, CARRIAGE_FLOOR_Y + 1.18, -4.15),
+      look: new THREE.Vector3(-0.14, CARRIAGE_FLOOR_Y + 1.02, -22.0),
       maxYawDeg: 82,
       maxPitchDeg: 22
     },
@@ -1690,8 +1797,8 @@ export function buildRearTailCar(
       id: 'tail-opposite-armchair',
       label: 'Left Stern Armchair',
       side: 'rear',
-      eye: new THREE.Vector3(-0.64, CARRIAGE_FLOOR_Y + 1.08, -5.65),
-      look: new THREE.Vector3(0.18, CARRIAGE_FLOOR_Y + 0.96, -24.0),
+      eye: new THREE.Vector3(-0.56, CARRIAGE_FLOOR_Y + 1.18, -4.15),
+      look: new THREE.Vector3(0.14, CARRIAGE_FLOOR_Y + 1.02, -22.0),
       maxYawDeg: 82,
       maxPitchDeg: 22
     }

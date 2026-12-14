@@ -48,14 +48,14 @@ interface PropPlacement {
  * zero overlap against table lamps, tea service, espresso bar equipment, or walls!
  */
 const LOUNGE_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside primary Lounge Window Armchair view (hero desk at x=1.00, z=0.0; tea at z=-0.05; lamp at x=1.16, z=+0.21):
-  { id: 'sketchbook', pos: [0.84, 0.718, -0.18], rotY: -0.34, scale: 0.84 },
-  { id: 'lantern', pos: [0.82, 0.718, 0.28], rotY: 0.25, scale: 0.76 }, // 35cm clear of bay table lamp at (1.16, 0.718, 0.21)!
-  { id: 'fern', pos: [1.26, 0.718, 0.42], rotY: 0.42, scale: 0.54 }, // Far corner tabletop fern, never blocking the lens!
-  { id: 'blanket', pos: [0.96, 0.445, 0.84], rotY: 0.06 },
-  // Adjacent bays visible in Fireside Seat & Cabin cutaway views:
-  { id: 'gramophone', pos: [-0.98, 0.718, 3.20], rotY: 0.42 },
-  { id: 'spyglass', pos: [0.98, 0.718, 3.16], rotY: 0.95 }
+  // Directly inside primary SBB 1st Class Window Seat view (raised 0.065m plinth + desk at x=1.00, z=0.0; tea at z=-0.05; lamp at x=1.18, z=+0.21):
+  { id: 'sketchbook', pos: [0.84, 0.783, -0.18], rotY: -0.34, scale: 0.84 },
+  { id: 'lantern', pos: [0.82, 0.783, 0.28], rotY: 0.25, scale: 0.76 },
+  { id: 'fern', pos: [1.24, 0.783, 0.40], rotY: 0.42, scale: 0.52 },
+  { id: 'blanket', pos: [0.98, 0.525, 0.86], rotY: 0.06 },
+  // Adjacent bays visible in Opposite Bay Seat & Cabin cutaway views:
+  { id: 'gramophone', pos: [-0.84, 0.783, 3.20], rotY: 0.42 },
+  { id: 'spyglass', pos: [0.98, 0.783, 3.16], rotY: 0.95 }
 ]
 
 const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [

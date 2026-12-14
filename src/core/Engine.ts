@@ -33,6 +33,7 @@ import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
+import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion } from '../stations/StationMotion'
 import { StationManager } from '../stations/StationBuilder'
 import { CameraRig } from '../camera/CameraRig'
@@ -321,6 +322,14 @@ export class Engine {
     speedKmh: 0,
     doorOpenProgress: 1
   }
+  private readonly pidRouteScratch: SbbPidRouteState = {
+    currentStationIndex: 0,
+    nextStationIndex: 1,
+    nextStationDistanceM: 0,
+    speedMs: 0,
+    localSolarTime: 16.48,
+    phase: 'dwelling'
+  }
 
   private renderPipeline: THREE.RenderPipeline | null = null
   private bloomNode: BloomNode | null = null
@@ -566,7 +575,15 @@ export class Engine {
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-      doorsCommandOpen: snap.doorsOpen
+      doorsCommandOpen: snap.doorsOpen,
+      pidRoute: {
+        currentStationIndex: snap.currentStation?.index ?? null,
+        nextStationIndex: snap.nextStation.index,
+        nextStationDistanceM: snap.distanceToNextStationM,
+        speedMs: snap.speedMs,
+        localSolarTime: this.lastClimate.localSolarTime,
+        phase: snap.phase
+      }
     })
 
     this.syncSeatMetadata(store.activeCarriage, store.activeSeatIndex)
@@ -750,7 +767,15 @@ export class Engine {
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-      doorsCommandOpen: snap.doorsOpen
+      doorsCommandOpen: snap.doorsOpen,
+      pidRoute: {
+        currentStationIndex: snap.currentStation?.index ?? null,
+        nextStationIndex: snap.nextStation.index,
+        nextStationDistanceM: snap.distanceToNextStationM,
+        speedMs: snap.speedMs,
+        localSolarTime: this.lastClimate.localSolarTime,
+        phase: snap.phase
+      }
     })
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
@@ -1005,7 +1030,15 @@ export class Engine {
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-      doorsCommandOpen: snap.doorsOpen
+      doorsCommandOpen: snap.doorsOpen,
+      pidRoute: {
+        currentStationIndex: snap.currentStation?.index ?? null,
+        nextStationIndex: snap.nextStation.index,
+        nextStationDistanceM: snap.distanceToNextStationM,
+        speedMs: snap.speedMs,
+        localSolarTime: this.lastClimate.localSolarTime,
+        phase: snap.phase
+      }
     })
 
     this.cameraRig.setMode(
@@ -1043,7 +1076,15 @@ export class Engine {
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-      doorsCommandOpen: snap.doorsOpen
+      doorsCommandOpen: snap.doorsOpen,
+      pidRoute: {
+        currentStationIndex: snap.currentStation?.index ?? null,
+        nextStationIndex: snap.nextStation.index,
+        nextStationDistanceM: snap.distanceToNextStationM,
+        speedMs: snap.speedMs,
+        localSolarTime: this.lastClimate.localSolarTime,
+        phase: snap.phase
+      }
     })
     const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
@@ -1446,6 +1487,12 @@ export class Engine {
     const tAtm1 = performance.now()
 
     // 4. Update 16-car articulated consist, bogies, cutaway, sliding doors, props & dynamic interior-to-exterior lighting
+    this.pidRouteScratch.currentStationIndex = snap.currentStation?.index ?? null
+    this.pidRouteScratch.nextStationIndex = snap.nextStation.index
+    this.pidRouteScratch.nextStationDistanceM = snap.distanceToNextStationM
+    this.pidRouteScratch.speedMs = snap.speedMs
+    this.pidRouteScratch.localSolarTime = this.lastClimate.localSolarTime
+    this.pidRouteScratch.phase = snap.phase
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -1468,7 +1515,8 @@ export class Engine {
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-      doorsCommandOpen: snap.doorsOpen
+      doorsCommandOpen: snap.doorsOpen,
+      pidRoute: this.pidRouteScratch
     })
     const tTrain1 = performance.now()
 
@@ -1679,7 +1727,15 @@ export class Engine {
         radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
         stationPhase: snap.phase,
         stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-        doorsCommandOpen: snap.doorsOpen
+        doorsCommandOpen: snap.doorsOpen,
+        pidRoute: {
+          currentStationIndex: snap.currentStation?.index ?? null,
+          nextStationIndex: snap.nextStation.index,
+          nextStationDistanceM: snap.distanceToNextStationM,
+          speedMs: snap.speedMs,
+          localSolarTime: this.lastClimate.localSolarTime,
+          phase: snap.phase
+        }
       })
     }
     this.syncTelemetryToStore()

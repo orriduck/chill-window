@@ -27,6 +27,7 @@ import {
   type CabinThemeId
 } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
+import type { SbbPidRouteState } from './SbbPidDisplay'
 
 export const CAR_COUNT = 16
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
@@ -120,6 +121,7 @@ export interface ConsistVisualOptions {
   stationPhase?: StationPhase
   stationPlatformSide?: 1 | -1
   doorsCommandOpen?: boolean
+  pidRoute?: SbbPidRouteState
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
@@ -812,6 +814,10 @@ export class TrainConsist {
         } else {
           this.rigStoveLight.intensity = 0
         }
+
+        if (car.pidDisplay && opts.pidRoute && showDetailedInterior) {
+          car.pidDisplay.update(opts.pidRoute)
+        }
       }
     }
   }
@@ -918,6 +924,9 @@ export class TrainConsist {
     for (const part of this.farInstancedParts) {
       part.geometry.dispose()
       if (part.ownedMaterial) part.material.dispose()
+    }
+    for (const car of this.carriages) {
+      car.pidDisplay?.dispose()
     }
     disposeObject3D(this.group)
   }

@@ -51,127 +51,117 @@ from foundry_common import (
 
 def build_armchair(out_dir):
     """
-    Contemporary Swiss/Nordic First-Class Panoramic Lounge Armchair (facing +Z):
-    - Sculpted matte mineral-composite outer shell with contoured privacy headrest wings
-    - Slim cantilevered brushed-aluminum armrests & tapered matte-graphite architectural legs
-    - Tailored Kvadrat woven wool seat, ergonomic lumbar backrest & sculpted headrest bolster
-    - Lean triangle count (~3.5k tris vs ~7.9k legacy) via clean subsurf=1!
+    Authentic SBB Giruno 1st Class High-Back Ergonomic Railway Seat (`armchair.glb`, facing +Z, 100% NON-WOOD!):
+    Matches `03-seat-giruno-1st-class.jpg`, `04-seat-giruno-2nd-class.jpg` & `11-panorama-sbb-apm.jpg`:
+      - Tall sculpted ergonomic railway backrest & contoured seat pan in SBB dotted technical wool (`theme_upholstery_primary`)
+      - Iconic SBB Signal Red headrest antimacassar drape (`theme_headrest_accent`) with crisp white `1` badge
+      - Contoured matte architectural mineral-composite rear seat shell (`theme_wood`, strictly NON-WOOD!)
+      - Brushed satin-aluminum D-shaped aisle shoulder grab-handles (`theme_brass`)
+      - Slim dark matte armrests with brushed-aluminum rail & integrated under-arm power-outlet bezel
+      - Ultra-lean triangle budget (~1,600 tris) so 2+1 bays (30 seats/car) stay locked at 60 FPS!
     """
     reset_scene()
     mats = get_foundry_materials()
     root = make_group('ArmchairRoot', (0, 0, 0))
 
-    shell_comp = mats['theme_wood']         # Contoured matte mineral-composite outer shell (NON-WOOD!)
-    trim_alu = mats['theme_brass']          # Brushed anodized aluminum armrests & feet
-    slate = mats['matte_slate']             # Matte-graphite architectural base frame
-    uph = mats['theme_upholstery_primary']  # Kvadrat woven wool seat & backrest
-    uph_head = mats['theme_curtain']        # Crisp contrasting wool/shade headrest pillow
+    shell_comp = mats['theme_wood']             # Contoured matte architectural composite rear seat shell (NON-WOOD!)
+    trim_alu = mats['theme_brass']              # Brushed satin-aluminum D-grab handles & armrest trim
+    slate = mats['matte_slate']                 # Matte-graphite cantilevered seat pedestal & slim armrests
+    uph = mats['theme_upholstery_primary']      # SBB Giruno dark dotted technical wool fabric
+    headrest_red = mats['theme_headrest_accent'] # Iconic SBB Signal Red headrest antimacassar (live-themeable!)
+    swiss_white = mats['ext_swiss_white']       # Crisp white "1" class numeral on the red antimacassar
 
-    # 1. Sleek tapered dark-anodized architectural legs + brushed-aluminum foot ferrules
+    # 1. Clean SBB Matte-Graphite Cantilevered Seat Pedestal & Side Frame Rails
+    add_box('seat_pedestal_base', (0.40, 0.04, 0.36), (0, 0.02, -0.04), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('seat_pedestal_col', (0.34, 0.28, 0.22), (0, 0.17, -0.06), material=slate, parent=root, bevel=0.010, bevel_segments=1)
+    add_box('seat_subframe', (0.48, 0.048, 0.48), (0, 0.325, 0.01), material=slate, parent=root, bevel=0.008, bevel_segments=1)
+    # Brushed-aluminum lower side trim blades flanking the seat base (matching `03-seat-giruno-1st-class.jpg`!)
     for sx in (-1, 1):
-        for sz in (-1, 1):
-            x_top, z_top = sx * 0.25, sz * 0.22
-            x_bot, z_bot = sx * 0.285, sz * 0.255
-            add_tube(f'leg_frame_{sx:+.0f}_{sz:+.0f}', [(x_bot, 0.025, z_bot), (x_top, 0.29, z_top)], radii=[0.013, 0.019], radial_segments=8, material=slate, parent=root)
-            add_cylinder(f'leg_ferrule_{sx:+.0f}_{sz:+.0f}', 0.015, 0.028, (x_bot, 0.014, z_bot), segments=8, material=trim_alu, parent=root)
+        add_box(f'seat_side_cheek_{sx:+.0f}', (0.026, 0.11, 0.44), (sx * 0.252, 0.375, 0.02), material=shell_comp, parent=root, bevel=0.006, bevel_segments=1)
 
-    # Clean matte-graphite architectural chassis frame
-    add_box('seat_subframe', (0.52, 0.042, 0.48), (0, 0.285, -0.01), material=slate, parent=root, bevel=0.008)
-
-    # 2. Sculpted Matte Mineral-Composite Outer Shell with Contoured Headrest Wings
-    shell_sections = []
-    n_arc = 16
-    for y_frac, y_val, rx, rz, z_shift in (
-        (0.00, 0.27, 0.340, 0.295, -0.02),
-        (0.32, 0.47, 0.352, 0.315, -0.04),
-        (0.68, 0.72, 0.344, 0.325, -0.08),
-        (1.00, 0.94, 0.326, 0.312, -0.11),
-    ):
-        ring = []
-        for i in range(n_arc + 1):
-            t = i / n_arc
-            # Contoured ergonomic headrest wings flare slightly forward near top corners!
-            edge_dist = abs(t - 0.5) * 2.0
-            wing_drop = 0.26 * (edge_dist ** 1.8) * y_frac * (1.0 - 0.35 * (y_frac ** 2))
-            ang = -0.14 * math.pi + t * (1.28 * math.pi)
-            px = math.cos(ang) * rx
-            pz = -math.sin(ang) * rz + z_shift
-            py = max(0.27, y_val - wing_drop)
-            ring.append((px, py, pz))
-        shell_sections.append(ring)
-
-    add_loft(
-        'composite_shell', shell_sections, closed_ring=False, cap_start=False, cap_end=False,
-        material=shell_comp, parent=root, solidify=0.024, smooth=True, smooth_angle_deg=60.0
-    )
-
-    # Slim sculpted brushed-aluminum cantilevered armrests along left & right flanks!
+    # 2. Contoured Tall SBB 1st Class Matte Composite Outer Rear Shell (100% NON-WOOD, sleek architectural bevel!)
+    # Tilted back 12 deg cleanly from y=0.34 to y=1.10
+    back_tilt = -0.20
+    add_box('seat_back_shell_main', (0.50, 0.74, 0.042), (0, 0.72, -0.215), rot=(back_tilt, 0, 0), material=shell_comp, parent=root, bevel=0.014, bevel_segments=1)
+    # Contoured upper headrest housing shell wrap
+    add_box('seat_head_shell', (0.49, 0.22, 0.115), (0, 1.075, -0.242), rot=(back_tilt * 0.65, 0, 0), material=uph, parent=root, bevel=0.024, bevel_segments=1)
+    # Slim vertical anodized side spine rails along the backrest flanks
     for sx in (-1, 1):
-        arm_pts = [
-            (sx * 0.315, 0.30, 0.16),
-            (sx * 0.342, 0.50, 0.18),
-            (sx * 0.345, 0.545, 0.08),
-            (sx * 0.340, 0.545, -0.14),
-            (sx * 0.325, 0.520, -0.22),
+        add_box(f'seat_back_spine_{sx:+.0f}', (0.036, 0.62, 0.064), (sx * 0.248, 0.68, -0.192), rot=(back_tilt, 0, 0), material=shell_comp, parent=root, bevel=0.008, bevel_segments=1)
+
+    # 3. Tailored SBB Dotted Technical Wool Seat Pan & Tall Ergonomic Backrest Cushion (crisp, zero excessive subsurf!)
+    add_box('seat_cushion_pan', (0.49, 0.115, 0.50), (0, 0.395, 0.045), rot=(-0.05, 0, 0), material=uph, parent=root, bevel=0.032, bevel_segments=2)
+    add_box('seat_cushion_front_roll', (0.48, 0.095, 0.11), (0, 0.382, 0.265), rot=(0.15, 0, 0), material=uph, parent=root, bevel=0.034, bevel_segments=2)
+    add_box('back_cushion_main', (0.46, 0.64, 0.088), (0, 0.71, -0.165), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.026, bevel_segments=2)
+    # Side lumbar bolsters flanking the backrest
+    for sx in (-1, 1):
+        add_box(f'back_bolster_{sx:+.0f}', (0.068, 0.58, 0.075), (sx * 0.205, 0.70, -0.140), rot=(back_tilt, sx * -0.18, 0), material=uph, parent=root, bevel=0.018, bevel_segments=1)
+
+    # 4. ICONIC SBB SIGNAL RED HEADREST ANTIMACASSAR COVER (`03-seat-giruno-1st-class.jpg`!)
+    # Sculpted trapezoid/rectangular draped red headrest pad mounted cleanly across the upper front headrest
+    add_box('headrest_antimacassar_front', (0.37, 0.185, 0.036), (0, 1.072, -0.182), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.012, bevel_segments=1)
+    add_box('headrest_antimacassar_top', (0.37, 0.028, 0.105), (0, 1.168, -0.232), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.008, bevel_segments=1)
+    # Subtle crisp white SBB 1st Class "1" numeral tucked on upper-left of the red headrest antimacassar!
+    add_box('headrest_class1_stem', (0.010, 0.046, 0.008), (0.115, 1.115, -0.160), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('headrest_class1_serif', (0.018, 0.009, 0.008), (0.121, 1.132, -0.158), rot=(back_tilt * 0.55, 0, -0.35), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+
+    # 5. ICONIC BRUSHED SATIN-ALUMINUM D-SHAPED SHOULDER GRAB HANDLES (`03` & `04`!)
+    for sx in (-1, 1):
+        handle_pts = [
+            (sx * 0.242, 0.88, -0.215),
+            (sx * 0.305, 0.88, -0.195),
+            (sx * 0.305, 0.72, -0.165),
+            (sx * 0.242, 0.72, -0.185),
         ]
-        add_tube(f'armrest_alu_{sx:+.0f}', arm_pts, radius=0.016, radial_segments=8, material=trim_alu, parent=root)
-        # Soft matte-graphite armrest top pad
-        add_box(f'armpad_{sx:+.0f}', (0.044, 0.016, 0.28), (sx * 0.342, 0.558, -0.02), material=slate, parent=root, bevel=0.005)
+        add_tube(f'sbb_grab_handle_{sx:+.0f}', handle_pts, radius=0.011, radial_segments=7, material=trim_alu, parent=root)
 
-    # 3. Tailored Kvadrat Woven Wool Seat, Backrest & Contoured Headrest Bolster (subsurf=1 -> crisp & lean!)
-    add_sculpted_cushion(
-        'seat_cushion', (0.55, 0.125, 0.54), pos=(0, 0.365, 0.04),
-        crown=0.022, tuft_points=[], tuft_depth=0.0, material=uph, parent=root, subsurf=1
-    )
-    add_sculpted_cushion(
-        'back_cushion', (0.50, 0.105, 0.56), pos=(0, 0.660, -0.185),
-        rot=(math.pi * 0.5 - 0.19, 0, 0), crown=0.024,
-        tuft_points=[], tuft_depth=0.0, material=uph, parent=root, subsurf=1
-    )
-    add_sculpted_cushion(
-        'headrest_bolster', (0.36, 0.064, 0.145), pos=(0, 0.918, -0.220),
-        rot=(0.24, 0, 0), crown=0.018,
-        tuft_points=[], tuft_depth=0.0, material=uph_head, parent=root, subsurf=1
-    )
+    # 6. Slim Dark Matte Armrests + Brushed-Aluminum Arm Pivot + Integrated Power-Outlet Bezel
+    for sx in (-1, 1):
+        add_box(f'armrest_strut_{sx:+.0f}', (0.036, 0.056, 0.34), (sx * 0.268, 0.565, -0.02), material=slate, parent=root, bevel=0.009, bevel_segments=1)
+        add_box(f'armrest_alu_cap_{sx:+.0f}', (0.042, 0.048, 0.055), (sx * 0.268, 0.565, -0.18), material=trim_alu, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'armrest_pad_{sx:+.0f}', (0.048, 0.024, 0.31), (sx * 0.268, 0.598, 0.00), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+    # Recessed under-arm power outlet console panel on lower flank
+    add_box('power_outlet_bezel', (0.052, 0.068, 0.085), (0.260, 0.445, -0.12), material=trim_alu, parent=root, bevel=0.004, bevel_segments=1)
 
     export_glb(os.path.join(out_dir, 'interior', 'armchair.glb'))
 
 
 def build_lounge_table(out_dir):
     """
-    Contemporary Swiss / Nordic Cantilevered Lounge Table (`0.68m x 0.74m`, top at `y = 0.715m`):
-    - Smooth matte architectural mineral-composite desktop with dark-anodized perimeter bevel trim
-    - Brushed-aluminum underside reveal lip & flush recessed inductive wireless charger puck
-    - Sleek brushed-aluminum & matte-graphite architectural pedestal column
+    Authentic SBB Giruno Cantilevered Split-Leaf Folding Window Table (`0.66m x 0.74m`, top at `y = 0.715m`):
+    Matches `03-seat-giruno-1st-class.jpg`:
+      - Matte charcoal-slate split-leaf cantilevered tabletop with subtle center folding leaf seam
+      - Brushed anodized aluminum perimeter edge rail & flush recessed inductive charger puck
+      - Slim cantilevered wall-side dark-anodized bracket & minimalist pedestal leg
     """
     reset_scene()
     mats = get_foundry_materials()
     root = make_group('LoungeTableRoot', (0, 0, 0))
 
-    mineral = mats['theme_wood']    # Matte mineral composite top (NON-WOOD!)
-    slate = mats['matte_slate']     # Dark anodized bevel trim & charger puck
-    alu = mats['theme_brass']       # Brushed anodized aluminum trim & column accent
+    slate = mats['matte_slate']     # Matte charcoal-slate folding tabletop leaves (`03-seat-giruno-1st-class.jpg`!)
+    mineral = mats['theme_wood']    # Accent architectural underside trim
+    alu = mats['theme_brass']       # Brushed anodized aluminum edge rail & hinge spine
     led = mats['cove_led_warm']
 
-    # Thin precision-chamfered matte mineral-composite tabletop (y = 0.686 .. 0.715)
-    add_box('tabletop_mineral', (0.68, 0.028, 0.74), (0, 0.701, 0), material=mineral, parent=root, bevel=0.010, bevel_segments=2)
-    # Dark-anodized architectural bevel sub-chassis & brushed-aluminum edge reveal
-    add_box('tabletop_anodized_bevel', (0.692, 0.012, 0.752), (0, 0.690, 0), material=slate, parent=root, bevel=0.004)
-    add_box('tabletop_alu_reveal', (0.64, 0.010, 0.70), (0, 0.681, 0), material=alu, parent=root, bevel=0.003)
+    # Split-leaf folding dark-grey SBB window table (two crisp chamfered leaves with center anodized fold seam, top y = 0.715!)
+    add_box('tabletop_leaf_a', (0.66, 0.026, 0.358), (0, 0.702, -0.184), material=slate, parent=root, bevel=0.008, bevel_segments=2)
+    add_box('tabletop_leaf_b', (0.66, 0.026, 0.358), (0, 0.702, 0.184), material=slate, parent=root, bevel=0.008, bevel_segments=2)
+    # Central brushed-aluminum folding hinge spine & perimeter edge rail
+    add_box('tabletop_hinge_alu', (0.65, 0.022, 0.014), (0, 0.702, 0.0), material=alu, parent=root, bevel=0.002)
+    add_box('tabletop_alu_rim', (0.674, 0.014, 0.738), (0, 0.692, 0), material=alu, parent=root, bevel=0.004)
+    add_box('tabletop_under_chassis', (0.58, 0.016, 0.66), (0, 0.680, 0), material=mineral, parent=root, bevel=0.003)
 
-    # Flush recessed wireless inductive charger puck (mounted neatly at +0.20, -0.24 clear of tea & props!)
-    add_cylinder('charger_puck', 0.044, 0.004, (0.20, 0.716, -0.24), segments=18, material=slate, parent=root)
-    add_torus('charger_ring', 0.045, 0.0025, (0.20, 0.717, -0.24), major_seg=18, minor_seg=6, material=alu, parent=root)
-    add_cylinder('charger_led', 0.004, 0.004, (0.20, 0.717, -0.192), segments=8, material=led, parent=root)
+    # Flush recessed inductive wireless charger puck (+0.20, -0.24 clear of tea & props!)
+    add_cylinder('charger_puck', 0.042, 0.004, (0.20, 0.716, -0.24), segments=16, material=slate, parent=root)
+    add_torus('charger_ring', 0.043, 0.0025, (0.20, 0.717, -0.24), major_seg=16, minor_seg=6, material=alu, parent=root)
+    add_cylinder('charger_led', 0.004, 0.004, (0.20, 0.717, -0.194), segments=8, material=led, parent=root)
 
-    # Sleek tapered matte-graphite & brushed-aluminum architectural pedestal column
-    ped_prof = [
-        (0.20, 0.0), (0.20, 0.012), (0.17, 0.022), (0.046, 0.036),
-        (0.036, 0.655), (0.092, 0.672), (0.11, 0.680), (0.001, 0.680),
-    ]
-    add_lathe('pedestal_modern', ped_prof, segments=20, pos=(0, 0, 0), material=slate, parent=root, smooth=True, smooth_angle_deg=52.0)
-    add_torus('pedestal_alu_ring', 0.188, 0.005, (0, 0.016, 0), major_seg=20, minor_seg=6, material=alu, parent=root)
-    add_cylinder('pedestal_alu_collar', 0.044, 0.06, (0, 0.64, 0), segments=16, material=alu, parent=root)
+    # Sleek minimalist dark-anodized cantilevered pedestal column tucked toward window side
+    add_box('pedestal_wall_beam', (0.36, 0.044, 0.075), (0.04, 0.652, 0), material=slate, parent=root, bevel=0.008)
+    add_cylinder('pedestal_post', 0.036, 0.65, (0.08, 0.325, 0), segments=14, material=slate, parent=root)
+    add_cylinder('pedestal_base_disc', 0.16, 0.018, (0.08, 0.009, 0), segments=16, material=slate, parent=root, bevel=0.004)
+    add_torus('pedestal_alu_ring', 0.158, 0.004, (0.08, 0.014, 0), major_seg=16, minor_seg=6, material=alu, parent=root)
+    add_cylinder('pedestal_alu_collar', 0.042, 0.055, (0.08, 0.625, 0), segments=14, material=alu, parent=root)
 
     export_glb(os.path.join(out_dir, 'interior', 'lounge-table.glb'))
 
@@ -428,68 +418,105 @@ def build_tea_service(out_dir):
 
 def build_cafe_counter(out_dir):
     """
-    Contemporary Swiss Panoramic Bistro Bar (`cafe-counter.glb`, 3.8m along Z, facing +X, ZERO WOOD!):
-    - Matte dark-slate & brushed-stainless monolith espresso counter with recessed architectural metal reveals & 3000K under-bar LED
-    - Sculpted modern dual-group brushed-stainless-steel espresso machine (La Marzocco / Dalla Corte Swiss style)
-    - Crisp frameless glass pastry vitrine on chilled brushed-steel display base
+    Authentic SBB Giruno Bistro Galley & L-Counter (`cafe-counter.glb`, 3.9m along Z, facing +X, ZERO WOOD!):
+    Matches `05-bistro-giruno-dining.jpg`:
+      - Glossy black granite/stone L-countertop (`bistro_granite`, top surface y = 1.009m)
+      - Continuous brushed stainless-steel tubular gallery guard rail (`espresso_chrome`) in front of counter
+      - Deep aubergine/plum-anthracite recessed service galley alcove (`bistro_aubergine`) on rear galley side
+        (clear of the front window sightline!) with overhead downlights, illuminated menu header strip,
+        3-tier chrome wire snack/pastry racks, and commercial brushed-stainless-steel espresso machine
+      - 3 dark woven snack/pastry display baskets + frameless glass pastry vitrine along the granite counter!
     """
     reset_scene()
     mats = get_foundry_materials()
     root = make_group('CafeCounterRoot', (0, 0, 0))
 
-    mineral = mats['theme_wainscot']
     slate = mats['matte_slate']
-    stone = mats['stone_top']          # Honed dark-slate architectural countertop
-    chrome = mats['espresso_chrome']   # Brushed stainless steel
-    alu = mats['theme_brass']          # Satin anodized aluminum trim
+    granite = mats['bistro_granite']         # Glossy jet-black granite L-counter (`05-bistro-giruno-dining.jpg`!)
+    aubergine = mats['bistro_aubergine']     # Deep SBB Giruno Bistro aubergine recessed galley alcove!
+    chrome = mats['espresso_chrome']         # Brushed stainless steel gallery rail, espresso machine & wire racks
+    alu = mats['theme_brass']                # Satin anodized aluminum trim
     ceramic = mats['ceramic_cream']
     pastry_tone = mats['pastry_golden']
     glass = mats['glass_clear']
     cove = mats['cove_led_warm']
 
-    # 1. Contemporary Matte Dark-Slate & Brushed-Aluminum Architectural Bar Core (ZERO wooden slats!)
-    add_box('counter_core', (0.66, 0.96, 3.84), (0, 0.48, 0), material=slate, parent=root, bevel=0.014)
-    add_box('counter_plinth', (0.60, 0.10, 3.78), (-0.03, 0.05, 0), material=chrome, parent=root, bevel=0.005)
-    # Recessed matte mineral-composite front fascia cassettes with crisp brushed-aluminum horizontal reveal strips
-    for kz in (-1.24, 0.0, 1.24):
-        add_box(f'bar_cassette_{kz:+.2f}', (0.028, 0.78, 1.14), (0.336, 0.52, kz), material=mineral, parent=root, bevel=0.006)
+    # 1. Anthracite Matte Architectural Counter Cabinet Core + Recessed Brushed-Steel Reveals
+    add_box('counter_core', (0.68, 0.96, 3.86), (0, 0.48, 0), material=slate, parent=root, bevel=0.014)
+    add_box('counter_plinth', (0.62, 0.10, 3.80), (-0.03, 0.05, 0), material=chrome, parent=root, bevel=0.005)
     for ry in (0.16, 0.52, 0.88):
-        add_box(f'bar_alu_reveal_{ry:.2f}', (0.032, 0.016, 3.80), (0.340, ry, 0), material=alu, parent=root, bevel=0.002)
-    # Continuous recessed 3000K warm indirect under-counter LED strip
-    add_box('counter_cove_led', (0.024, 0.018, 3.76), (0.355, 0.955, 0), material=cove, parent=root, bevel=0.002)
+        add_box(f'bar_steel_reveal_{ry:.2f}', (0.026, 0.014, 3.82), (0.344, ry, 0), material=alu, parent=root, bevel=0.002)
+    # Continuous warm indirect under-counter LED strip
+    add_box('counter_cove_led', (0.024, 0.018, 3.78), (0.360, 0.955, 0), material=cove, parent=root, bevel=0.002)
 
-    # 2. Honed Matte Dark-Slate Countertop with Brushed-Stainless Edge Trim & Architectural Footrail
-    add_box('counter_stone_top', (0.80, 0.048, 3.96), (0.04, 0.985, 0), material=stone, parent=root, bevel=0.010, bevel_segments=2)
-    add_box('counter_steel_edge', (0.016, 0.046, 3.96), (0.440, 0.985, 0), material=chrome, parent=root, bevel=0.003)
-    add_cylinder('footrail_bar', 0.018, 3.60, (0.46, 0.18, 0), rot=(math.pi * 0.5, 0, 0), segments=12, material=chrome, parent=root)
-    for bz in (-1.65, 0.0, 1.65):
-        add_tube(f'footrail_brkt_{bz:+.2f}', [(0.32, 0.18, bz), (0.46, 0.18, bz), (0.46, 0.0, bz)], radius=0.013, radial_segments=8, material=chrome, parent=root)
+    # 2. Glossy Black Granite L-Countertop (y = 0.961 .. 1.009) + Continuous Brushed-Stainless Tubular Gallery Guard Rail!
+    add_box('counter_granite_top', (0.82, 0.048, 3.96), (0.05, 0.985, 0), material=granite, parent=root, bevel=0.009, bevel_segments=2)
+    # Front L-return granite bar shelf (z = +1.86) matching the L-turn in `05-bistro-giruno-dining.jpg`!
+    add_box('counter_granite_L_return', (0.42, 0.048, 0.46), (0.28, 0.985, 1.75), material=granite, parent=root, bevel=0.009, bevel_segments=2)
+    add_box('counter_steel_edge', (0.014, 0.046, 3.96), (0.460, 0.985, 0), material=chrome, parent=root, bevel=0.003)
 
-    # 3. Sculpted Modern Dual-Group Brushed-Stainless-Steel Espresso Machine
-    ez = -0.35
-    add_box('esp_chassis_steel', (0.42, 0.34, 0.74), (-0.06, 1.22, ez), material=chrome, parent=root, bevel=0.020, bevel_segments=2)
-    add_box('esp_side_cheek_l', (0.36, 0.26, 0.028), (-0.06, 1.22, ez - 0.372), material=slate, parent=root, bevel=0.008)
-    add_box('esp_side_cheek_r', (0.36, 0.26, 0.028), (-0.06, 1.22, ez + 0.372), material=slate, parent=root, bevel=0.008)
-    add_box('esp_side_trim_r', (0.32, 0.022, 0.016), (-0.06, 1.22, ez + 0.388), material=chrome, parent=root, bevel=0.003)
-    add_box('esp_front_fascia', (0.04, 0.14, 0.68), (0.15, 1.32, ez), material=slate, parent=root, bevel=0.006)
-    add_box('esp_drip_tray', (0.24, 0.042, 0.68), (0.14, 1.030, ez), material=chrome, parent=root, bevel=0.006)
-    # Brushed-steel cup warmer railing & porcelain espresso cups
-    add_box('esp_cup_rail', (0.36, 0.022, 0.66), (-0.06, 1.405, ez), material=chrome, parent=root, bevel=0.003)
+    # Signature SBB Giruno Brushed-Stainless Tubular Gallery Guard Rail wrapping along the front counter!
+    rail_pts = [
+        (0.49, 0.0, -1.84),
+        (0.49, 0.82, -1.84),
+        (0.51, 0.82, 1.66),
+        (0.51, 0.82, 1.98),
+        (0.18, 0.82, 1.98),
+        (0.18, 0.0, 1.98),
+    ]
+    add_tube('bistro_gallery_rail', rail_pts, radius=0.018, radial_segments=10, material=chrome, parent=root)
+    for bz in (-0.95, 0.0, 0.95):
+        add_cylinder(f'gallery_post_{bz:+.2f}', 0.014, 0.82, (0.50, 0.41, bz), segments=10, material=chrome, parent=root)
+        add_tube(f'gallery_tie_{bz:+.2f}', [(0.34, 0.82, bz), (0.50, 0.82, bz)], radius=0.012, radial_segments=8, material=chrome, parent=root)
+    # Stainless footrail along bottom
+    add_cylinder('footrail_bar', 0.016, 3.60, (0.46, 0.18, 0), rot=(math.pi * 0.5, 0, 0), segments=10, material=chrome, parent=root)
+
+    # 3. Deep Aubergine/Plum-Anthracite Recessed Service Galley Alcove (`05-bistro-giruno-dining.jpg`!)
+    # Positioned cleanly along the rear half (z = -1.96 .. -0.30) so the front bistro window stays wide open!
+    add_box('galley_aubergine_side_r', (0.46, 1.24, 0.075), (-0.12, 1.62, -1.92), material=aubergine, parent=root, bevel=0.008)
+    add_box('galley_aubergine_side_f', (0.46, 1.24, 0.075), (-0.12, 1.62, -0.26), material=aubergine, parent=root, bevel=0.008)
+    add_box('galley_aubergine_back', (0.065, 1.24, 1.72), (-0.34, 1.62, -1.09), material=aubergine, parent=root, bevel=0.008)
+    add_box('galley_aubergine_header', (0.50, 0.14, 1.76), (-0.10, 2.24, -1.09), material=aubergine, parent=root, bevel=0.010)
+    # Illuminated SBB Bistro Menu Header Strip + recessed galley alcove downlights!
+    add_box('galley_menu_board', (0.022, 0.12, 1.56), (0.148, 2.24, -1.09), material=slate, parent=root, bevel=0.004)
+    add_box('galley_menu_glow', (0.016, 0.032, 1.44), (0.156, 2.24, -1.09), material=cove, parent=root, bevel=0.002)
+    for dl_z in (-1.56, -1.09, -0.62):
+        add_cylinder(f'galley_downlight_{dl_z:+.2f}', 0.036, 0.012, (-0.06, 2.165, dl_z), segments=10, material=cove, parent=root)
+
+    # 3-Tier Chrome Wire Snack/Pastry Wall Racks mounted inside the front aubergine alcove jamb (`05-bistro-giruno-dining.jpg`!)
+    for ry in (1.28, 1.54, 1.80):
+        add_box(f'wire_rack_shelf_{ry:.2f}', (0.28, 0.012, 0.095), (-0.08, ry, -0.34), material=chrome, parent=root, bevel=0.002)
+        add_box(f'wire_rack_bar_{ry:.2f}', (0.28, 0.010, 0.010), (-0.08, ry + 0.055, -0.39), material=chrome, parent=root, bevel=0.001)
+        # Packaged Swiss snacks/pastries neatly stacked inside each wire basket
+        for sx_off in (-0.08, 0.0, 0.08):
+            add_box(f'snack_pack_{ry:.2f}_{sx_off:+.2f}', (0.065, 0.095, 0.058), (-0.08 + sx_off, ry + 0.054, -0.34), material=pastry_tone if sx_off >= 0 else ceramic, parent=root, bevel=0.006, bevel_segments=1)
+
+    # 4. Commercial Brushed-Stainless-Steel SBB Espresso Machine tucked neatly inside the aubergine galley alcove (z = -1.18)
+    ez = -1.18
+    add_box('esp_chassis_steel', (0.42, 0.36, 0.74), (-0.06, 1.24, ez), material=chrome, parent=root, bevel=0.018, bevel_segments=2)
+    add_box('esp_side_cheek_l', (0.36, 0.28, 0.028), (-0.06, 1.24, ez - 0.372), material=slate, parent=root, bevel=0.008)
+    add_box('esp_side_cheek_r', (0.36, 0.28, 0.028), (-0.06, 1.24, ez + 0.372), material=slate, parent=root, bevel=0.008)
+    add_box('esp_front_fascia', (0.04, 0.15, 0.68), (0.15, 1.34, ez), material=slate, parent=root, bevel=0.006)
+    add_box('esp_drip_tray', (0.24, 0.042, 0.68), (0.14, 1.032, ez), material=chrome, parent=root, bevel=0.006)
+    add_box('esp_cup_rail', (0.36, 0.022, 0.66), (-0.06, 1.425, ez), material=chrome, parent=root, bevel=0.003)
     for cz_off in (-0.21, -0.07, 0.07, 0.21):
-        add_cylinder(f'esp_cup_{cz_off:+.2f}', 0.030, 0.054, (-0.06, 1.440, ez + cz_off), radius_top=0.034, segments=12, material=ceramic, parent=root)
-    # Dual precision chrome group heads + matte-black anodized portafilter handles + twin steam wands
+        add_cylinder(f'esp_cup_{cz_off:+.2f}', 0.030, 0.054, (-0.06, 1.460, ez + cz_off), radius_top=0.034, segments=12, material=ceramic, parent=root)
     for gz in (ez - 0.18, ez + 0.18):
-        add_cylinder(f'group_head_{gz:+.2f}', 0.048, 0.076, (0.17, 1.23, gz), segments=14, material=chrome, parent=root)
-        add_cylinder(f'portafilter_handle_{gz:+.2f}', 0.014, 0.135, (0.25, 1.175, gz), rot=(0, 0, math.pi * 0.5), segments=10, material=slate, parent=root)
+        add_cylinder(f'group_head_{gz:+.2f}', 0.048, 0.076, (0.17, 1.25, gz), segments=14, material=chrome, parent=root)
+        add_cylinder(f'portafilter_handle_{gz:+.2f}', 0.014, 0.135, (0.25, 1.195, gz), rot=(0, 0, math.pi * 0.5), segments=10, material=slate, parent=root)
     for sw_z in (ez - 0.30, ez + 0.30):
-        add_tube(f'steam_wand_{sw_z:+.2f}', [(0.15, 1.28, sw_z), (0.21, 1.19, sw_z), (0.22, 1.10, sw_z)], radius=0.006, radial_segments=6, material=chrome, parent=root)
+        add_tube(f'steam_wand_{sw_z:+.2f}', [(0.15, 1.30, sw_z), (0.21, 1.21, sw_z), (0.22, 1.12, sw_z)], radius=0.006, radial_segments=6, material=chrome, parent=root)
 
-    # 4. Crisp Frameless Glass Pastry Vitrine on Chilled Brushed-Stainless Display Tray at z = +1.05
-    dz = 1.05
+    # 5. Dark Woven Counter Snack Baskets & Frameless Glass Pastry Vitrine on the Open Granite Front Counter (`z = +0.05 .. +1.55`)
+    for bz in (0.18, 0.52):
+        add_box(f'snack_basket_{bz:.2f}', (0.26, 0.095, 0.28), (-0.04, 1.056, bz), material=slate, parent=root, bevel=0.010, bevel_segments=1)
+        for px, pz in ((-0.05, -0.06), (0.05, 0.04), (-0.02, 0.07)):
+            add_sphere(f'basket_pastry_{bz:.2f}_{px:+.2f}', 0.038, (-0.04 + px, 1.112, bz + pz), scale=(1.1, 0.65, 0.9), segments=8, rings=5, material=pastry_tone, parent=root)
+
+    dz = 1.18
     add_box('vitrine_steel_base', (0.42, 0.026, 0.64), (0.02, 1.022, dz), material=chrome, parent=root, bevel=0.004)
     add_box('vitrine_slate_deck', (0.36, 0.010, 0.58), (0.02, 1.038, dz), material=slate, parent=root, bevel=0.002)
     add_box('vitrine_glass', (0.38, 0.26, 0.60), (0.02, 1.168, dz), material=glass, parent=root, bevel=0.004)
-    # Crisp porcelain display plates with Swiss croissants / pastries inside vitrine
     for px, pz in ((-0.06, -0.14), (0.06, -0.10), (-0.04, 0.08), (0.07, 0.14)):
         add_cylinder(f'pastry_plate_{px:+.2f}_{pz:+.2f}', 0.054, 0.006, (0.02 + px, 1.046, dz + pz), segments=12, material=ceramic, parent=root)
         add_sphere(f'pastry_{px:+.2f}_{pz:+.2f}', 0.036, (0.02 + px, 1.068, dz + pz), scale=(1.15, 0.65, 0.88), segments=10, rings=6, material=pastry_tone, parent=root)
