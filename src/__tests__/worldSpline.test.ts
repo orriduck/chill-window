@@ -142,8 +142,9 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(computeTunnelFactor(19690)).toBeGreaterThan(0.95)
     expect(computeSnowShedFactor(21330)).toBeGreaterThan(0.95)
 
-    // Bering Strait Crossing (leg 5) features contemporary cable-stayed mega-bridge
-    const beringMidS = 5 * STATION_SPACING_M + 13200
+    // Bering Strait Crossing (leg 5) features contemporary cable-stayed mega-bridge above 60°N
+    const [beringV0, beringV1] = GLOBAL_STATIONS[5].viaductRangeInLeg
+    const beringMidS = 5 * STATION_SPACING_M + (beringV0 + beringV1) * 0.5
     expect(computeBridgeVariant(beringMidS)).toBe('cable-stayed')
     expect(computeIsMegaBridge(beringMidS)).toBe(true)
 

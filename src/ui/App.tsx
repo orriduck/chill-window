@@ -98,7 +98,8 @@ export const App: React.FC = () => {
     )
   }
 
-  const scrimOpacity = Math.min(1, Math.max(0.18, daylightFactor * snowCover))
+  const topScrimOpacity = Math.min(1, Math.max(0.18, daylightFactor * snowCover))
+  const bottomScrimOpacity = Math.min(1, Math.max(0.42, daylightFactor * snowCover))
   const stationInfo = formatStationStatus({
     phase: stationPhase,
     hold: stationHold,
@@ -115,8 +116,8 @@ export const App: React.FC = () => {
 
   return (
     <div className="hud-shell">
-      <div className="hud-edge-scrim hud-edge-scrim-top" style={{ opacity: scrimOpacity }} />
-      <div className="hud-edge-scrim hud-edge-scrim-bottom" style={{ opacity: scrimOpacity }} />
+      <div className="hud-edge-scrim hud-edge-scrim-top" style={{ opacity: topScrimOpacity }} />
+      <div className="hud-edge-scrim hud-edge-scrim-bottom" style={{ opacity: bottomScrimOpacity }} />
       {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
       {activeDrawer === 'route' && (
@@ -168,7 +169,11 @@ export const App: React.FC = () => {
         </div>
 
         <div className="center-nav-wrap">
-          <div className="contextual-station-row">
+          <div
+            className={`contextual-station-row ${
+              activeDrawer === 'menu' || activeDrawer === 'sound' ? 'drawer-hidden' : ''
+            }`}
+          >
             {stationPhase === 'dwelling' ? (
               <>
                 <button

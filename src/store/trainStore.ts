@@ -245,7 +245,7 @@ export const useTrainStore = create<TrainState>((set) => ({
   setBootError: (bootError) => set({ bootError }),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
-  setActiveCarriage: (activeCarriage) => set({ activeCarriage, activeSeatIndex: 0 }),
+  setActiveCarriage: (activeCarriage) => set({ activeCarriage, activeSeatIndex: 0, toastMessage: null }),
   setActiveSeat: (activeSeatIndex, activeSeatLabel, seatCount) =>
     set({ activeSeatIndex, activeSeatLabel, seatCount }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),

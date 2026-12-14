@@ -457,6 +457,7 @@ export class Engine {
       {
         getCameraMode: () => useTrainStore.getState().cameraMode,
         getActiveCarriageRoot: () => this.consist.getActiveCarriageRoot(useTrainStore.getState().activeCarriage),
+        getActiveSeatIndex: () => useTrainStore.getState().activeSeatIndex,
         onInteract: (kind) => this.handleCabinInteraction(kind),
         onSelectSeat: (seatIdx) => this.selectSeat(seatIdx, false),
         onEmptyClick: () => {
@@ -547,7 +548,7 @@ export class Engine {
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
-      stationPlatformSide: snap.nextStation.platformSide,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen
     })
 
@@ -729,7 +730,10 @@ export class Engine {
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
-      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only'
+      radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
+      stationPhase: snap.phase,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+      doorsCommandOpen: snap.doorsOpen
     })
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
@@ -983,7 +987,7 @@ export class Engine {
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
-      stationPlatformSide: snap.nextStation.platformSide,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen
     })
 
@@ -1021,7 +1025,7 @@ export class Engine {
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
-      stationPlatformSide: snap.nextStation.platformSide,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen
     })
     const jumpedPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
@@ -1432,7 +1436,7 @@ export class Engine {
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioChannel !== 'rails-only',
       stationPhase: snap.phase,
-      stationPlatformSide: snap.nextStation.platformSide,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen
     })
     const tTrain1 = performance.now()
@@ -1640,7 +1644,7 @@ export class Engine {
         enabledProps: this.getEnabledPropsSet(s.enabledProps),
         radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
         stationPhase: snap.phase,
-        stationPlatformSide: snap.nextStation.platformSide,
+        stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
         doorsCommandOpen: snap.doorsOpen
       })
     }
@@ -1819,13 +1823,14 @@ export class Engine {
         // Settle cutaway & pole anti-occlusion instantly when switching immediately
         if (immediate) {
           this.atmosphere.csmShadowNode.forceUpdateAllCascades()
-          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          const snap = this.stationMotion.getSnapshot()
+          const smp = this.spline.sampleLocal(snap.s)
           const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
-          this.consist.update(this.spline, this.stationMotion.s, {
+          this.consist.update(this.spline, snap.s, {
             dt: 0,
             elapsed: this.elapsed,
-            speedMs: this.stationMotion.speedMs,
-            accelerationMs2: this.stationMotion.accelerationMs2,
+            speedMs: snap.speedMs,
+            accelerationMs2: snap.accelerationMs2,
             daylightFactor: this.atmosphere.daylightFactor,
             exteriorLuminance: extLum,
             wetness: this.lastClimate.wetness,
@@ -1841,9 +1846,9 @@ export class Engine {
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
-            stationPhase: this.stationMotion.phase,
-            stationPlatformSide: this.stationMotion.getNextStation().platformSide,
-            doorsCommandOpen: this.stationMotion.getSnapshot().doorsOpen
+            stationPhase: snap.phase,
+            stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+            doorsCommandOpen: snap.doorsOpen
           })
           const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
           this.worldStreamer.update(this.stationMotion.s, this.elapsed, {
@@ -1883,13 +1888,14 @@ export class Engine {
         )
         if (immediate) {
           this.atmosphere.csmShadowNode.forceUpdateAllCascades()
-          const smp = this.spline.sampleLocal(this.stationMotion.s)
+          const snap = this.stationMotion.getSnapshot()
+          const smp = this.spline.sampleLocal(snap.s)
           const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
-          this.consist.update(this.spline, this.stationMotion.s, {
+          this.consist.update(this.spline, snap.s, {
             dt: 0,
             elapsed: this.elapsed,
-            speedMs: this.stationMotion.speedMs,
-            accelerationMs2: this.stationMotion.accelerationMs2,
+            speedMs: snap.speedMs,
+            accelerationMs2: snap.accelerationMs2,
             daylightFactor: this.atmosphere.daylightFactor,
             exteriorLuminance: extLum,
             wetness: this.lastClimate.wetness,
@@ -1904,7 +1910,10 @@ export class Engine {
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
+            radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only',
+            stationPhase: snap.phase,
+            stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+            doorsCommandOpen: snap.doorsOpen
           })
           this.renderFrame()
         }

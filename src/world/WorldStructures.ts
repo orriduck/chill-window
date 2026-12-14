@@ -1331,7 +1331,7 @@ export function buildSettlementApproachCluster(
   if (scale === 'city') {
     // Sculpted Wave 2 Contemporary Mid-Rise Urban Approach Buildings (`city-block-a/b/c.glb`) with Contact AO!
     const cityKeys: ModelKey[] = ['city-block-a', 'city-block-b', 'city-block-c']
-    const blockCount = 3
+    const blockCount = 2
     for (let i = 0; i < blockCount; i++) {
       const dz = (i - 1) * 19.5
       const dx = (i % 2 === 0 ? 0 : -11.5) * Math.sign(lateralM)
@@ -1403,8 +1403,8 @@ export function buildSettlementApproachCluster(
       addLampPost(Math.sign(lateralM) * (w * 0.5 + 3.6), localY, dz)
     }
   } else {
-    // Village (2 chalets) or Town (3 terraced hillside timber/stone homes) using existing Wave 2 Blender GLBs!
-    const count = scale === 'town' ? 3 : 2
+    // Village or Town terraced hillside timber/stone homes using existing Wave 2 Blender GLBs!
+    const count = 2
     for (let i = 0; i < count; i++) {
       const dz = (i - (count - 1) * 0.5) * 16.5
       const dx = (i % 2 === 0 ? 0 : -6.5) * Math.sign(lateralM)

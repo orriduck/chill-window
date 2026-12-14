@@ -625,6 +625,7 @@ export class StationManager {
     })
 
     // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
+    // vertexColors: true lets coat vertices stay white (full coat color) while hat/boots/luggage bake charcoal -> 1 draw call per traveler!
     this.travelerCoatMats = [
       '#223449', // Nordic navy wool
       '#7a2f2c', // Alpine burgundy overcoat
@@ -636,6 +637,7 @@ export class StationManager {
       (hex) =>
         new THREE.MeshStandardNodeMaterial({
           color: hex,
+          vertexColors: true,
           roughness: 0.88,
           metalness: 0.02
         })
@@ -685,29 +687,39 @@ export class StationManager {
       if (this.assets && this.assets.hasModel(key)) {
         const p = this.assets.cloneModel(key, { cloneMaterials: false })
         this.bindStationGlb(p, { castShadow: false })
+        const slotMat = this.travelerCoatMats[ti % this.travelerCoatMats.length]
         p.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh)) return
+          if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
           const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
           const mk = (src?.name || '').toLowerCase().replace(/\.\d+$/, '')
-          if (mk.startsWith('coat_')) {
-            obj.material = this.travelerCoatMats[ti % this.travelerCoatMats.length]
-            coatMeshes.push(obj)
-          } else {
-            // Consolidate all non-coat traveler detail parts (hat, scarf, boots, luggage) into 1 lean draw call per traveler!
-            obj.material = this.ironMat
+          const isCoat = mk.startsWith('coat_')
+          const posAttr = obj.geometry.getAttribute('position')
+          if (posAttr) {
+            const geomCopy = obj.geometry.clone()
+            const cols = new Float32Array(posAttr.count * 3)
+            const r = isCoat ? 1.0 : 0.16
+            const g = isCoat ? 1.0 : 0.17
+            const b = isCoat ? 1.0 : 0.20
+            for (let vi = 0; vi < posAttr.count; vi++) {
+              cols[vi * 3] = r
+              cols[vi * 3 + 1] = g
+              cols[vi * 3 + 2] = b
+            }
+            geomCopy.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+            obj.geometry = geomCopy
+            obj.userData.sharedAssetGeom = false
           }
+          // Unify coat & detail meshes onto 1 single material so mergeStaticMeshesByMaterial collapses each traveler to 1 draw call!
+          obj.material = slotMat
         })
         mergeStaticMeshesByMaterial(p)
-        // Re-collect merged coat mesh references after mergeStaticMeshesByMaterial
+        // Collect single merged traveler mesh reference after mergeStaticMeshesByMaterial
         coatMeshes.length = 0
         p.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = false
             obj.receiveShadow = true
-            const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
-            if (m && this.travelerCoatMats.includes(m as THREE.MeshStandardNodeMaterial)) {
-              coatMeshes.push(obj)
-            }
+            coatMeshes.push(obj)
           }
         })
         slotGroup.add(p)
@@ -1169,9 +1181,7 @@ export class StationManager {
           [32.0, -16.5, 1.04, 2, -0.05, true],
           [29.5, 6.0, 0.94, 3, 0.12, false],
           [33.5, 26.0, 1.00, 0, -0.10, true],
-          [45.0, -24.0, 0.96, 3, 0.14, true],
-          [47.5, -2.0, 1.06, 1, -0.06, true],
-          [45.5, 20.0, 0.92, 2, 0.09, false]
+          [46.5, -6.0, 1.04, 1, -0.06, true]
         ]
 
     return {

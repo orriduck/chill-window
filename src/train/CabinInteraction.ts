@@ -11,6 +11,7 @@ export type CabinHitResult =
 export interface CabinInteractionCallbacks {
   getCameraMode: () => CameraMode
   getActiveCarriageRoot?: () => THREE.Object3D
+  getActiveSeatIndex?: () => number
   onInteract: (kind: InteractiveCabinKind) => void
   onSelectSeat?: (seatIndex: number) => void
   onEmptyClick?: () => void
@@ -78,14 +79,20 @@ export class CabinInteraction {
     const targetRoot = this.callbacks.getActiveCarriageRoot?.() ?? this.root
     const hits = this.raycaster.intersectObject(targetRoot, true)
 
+    const currentSeatIndex = this.callbacks.getActiveSeatIndex?.()
     for (let i = 0; i < hits.length; i++) {
       const hitObj = hits[i].object
       if (!this.isSubtreeVisible(hitObj)) continue
 
       let cur: THREE.Object3D | null = hitObj
+      let skippedOccupiedSeat = false
       while (cur) {
         const seatIdx = cur.userData?.interactiveSeatIndex
         if (typeof seatIdx === 'number') {
+          if (mode === 'window' && seatIdx === currentSeatIndex) {
+            skippedOccupiedSeat = true
+            break
+          }
           return { type: 'seat', seatIndex: seatIdx }
         }
         const kind = cur.userData?.interactiveKind as InteractiveCabinKind | undefined
@@ -94,6 +101,7 @@ export class CabinInteraction {
         }
         cur = cur.parent
       }
+      if (skippedOccupiedSeat) continue
 
       // Stop immediately at the first visible opaque non-interactive surface (never click through walls/floors!)
       if (hitObj instanceof THREE.Mesh) {

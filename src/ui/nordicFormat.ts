@@ -98,7 +98,7 @@ export const KEYBIND_HINTS: readonly [string, string][] = [
   ['1 – 4', 'Camera views'],
   ['[ / ]', 'Switch seat'],
   ['Drag', 'Look / orbit'],
-  ['Dbl-click', 'Recenter view'],
+  ['Dbl-click', 'Recenter'],
   ['R', 'Reset camera'],
   ['M', 'Toggle sound'],
   ['Esc', 'Close drawer']
