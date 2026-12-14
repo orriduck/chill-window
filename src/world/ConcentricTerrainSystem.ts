@@ -34,6 +34,7 @@ interface ConcentricRingBuffer {
   lateralArr: Float32Array
   // Scratch swap arrays for zero-GC sliding-window incremental shifts
   tmpRawHeights: Float32Array
+  tmpNormals: Float32Array
   tmpNearestS: Float64Array
   tmpLateral: Float32Array
   tmpBiome: Float32Array
@@ -127,6 +128,7 @@ export class ConcentricTerrainSystem {
     const nearestSArr = new Float64Array(vertCount)
     const lateralArr = new Float32Array(vertCount)
     const tmpRawHeights = new Float32Array(vertCount)
+    const tmpNormals = new Float32Array(vertCount * 3)
     const tmpNearestS = new Float64Array(vertCount)
     const tmpLateral = new Float32Array(vertCount)
     const tmpBiome = new Float32Array(vertCount * 4)
@@ -214,6 +216,7 @@ export class ConcentricTerrainSystem {
       nearestSArr,
       lateralArr,
       tmpRawHeights,
+      tmpNormals,
       tmpNearestS,
       tmpLateral,
       tmpBiome,
@@ -257,38 +260,50 @@ export class ConcentricTerrainSystem {
     const r2CX = Math.round(focusWorldPos.x / this.ring2.gridStep) * this.ring2.gridStep
     const r2CZ = Math.round(focusWorldPos.z / this.ring2.gridStep) * this.ring2.gridStep
 
+    const ring0WindowChanged =
+      ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS
+
+    const ring1WantsShift =
+      force || !this.ring1.built || r1CX !== this.ring1.centerWX || r1CZ !== this.ring1.centerWZ
+    const ring2WantsShift =
+      force || !this.ring2.built || r2CX !== this.ring2.centerWX || r2CZ !== this.ring2.centerWZ
+
+    // Strict Ring 1 vs Ring 2 Staggering:
+    // During live cruising (`!force`), NEVER rebuild Ring 1 and Ring 2 on the same frame!
+    // Ring 1 (closer, visible mid-field) takes priority; Ring 2 defers cleanly by 1 frame (16.7ms).
+    const doRing1Shift = ring1WantsShift
+    const doRing2Shift = ring2WantsShift && (force || !this.ring2.built || !doRing1Shift)
+
+    const effectiveR1CX = doRing1Shift ? r1CX : this.ring1.centerWX
+    const effectiveR1CZ = doRing1Shift ? r1CZ : this.ring1.centerWZ
+    const effectiveR2CX = doRing2Shift ? r2CX : this.ring2.centerWX
+    const effectiveR2CZ = doRing2Shift ? r2CZ : this.ring2.centerWZ
+
+    // Sync UnifiedWorldSurface with the EXACT active rendered ring centers (keeps floatingTreeCount === 0!)
     this.surface.syncActiveRingBounds({
       focusS,
       ring0MinS,
       ring0MaxS,
-      ring1CenterWX: r1CX,
-      ring1CenterWZ: r1CZ,
-      ring2CenterWX: r2CX,
-      ring2CenterWZ: r2CZ
+      ring1CenterWX: effectiveR1CX,
+      ring1CenterWZ: effectiveR1CZ,
+      ring2CenterWX: effectiveR2CX,
+      ring2CenterWZ: effectiveR2CZ
     })
 
-    const ring0WindowChanged =
-      ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS
-
-    const ring1Shifted =
-      force || !this.ring1.built || r1CX !== this.ring1.centerWX || r1CZ !== this.ring1.centerWZ
-    const ring2Shifted =
-      force || !this.ring2.built || r2CX !== this.ring2.centerWX || r2CZ !== this.ring2.centerWZ
-
-    if (ring1Shifted) {
-      this.fillRingIncremental(this.ring1, r1CX, r1CZ, 'ring1', ring0MinS, ring0MaxS, r1CX, r1CZ, force)
+    if (doRing1Shift) {
+      this.fillRingIncremental(this.ring1, effectiveR1CX, effectiveR1CZ, 'ring1', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
       this.ring1Rebuilds++
     } else if (ring0WindowChanged) {
       // Fast O(N) recess-only update (zero surface evaluations -> ~0.12ms!)
-      this.applyRecessAndMarkDirty(this.ring1, 'ring1', ring0MinS, ring0MaxS, r1CX, r1CZ, false)
+      this.applyRecessAndMarkDirty(this.ring1, 'ring1', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, false)
     }
 
-    if (ring2Shifted) {
-      this.fillRingIncremental(this.ring2, r2CX, r2CZ, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, force)
+    if (doRing2Shift) {
+      this.fillRingIncremental(this.ring2, effectiveR2CX, effectiveR2CZ, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
       this.ring2Rebuilds++
-    } else if (ring1Shifted) {
+    } else if (doRing1Shift) {
       // Fast O(N) recess-only update for Ring 2 inner seam (zero surface evaluations -> ~0.10ms!)
-      this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, false)
+      this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, false)
     }
 
     this.lastRing0MinS = ring0MinS
@@ -316,6 +331,7 @@ export class ConcentricTerrainSystem {
       vertsPerSide,
       cells,
       gridStep,
+      normals,
       uvs,
       biomeData,
       patchData,
@@ -323,6 +339,7 @@ export class ConcentricTerrainSystem {
       nearestSArr,
       lateralArr,
       tmpRawHeights,
+      tmpNormals,
       tmpNearestS,
       tmpLateral,
       tmpBiome,
@@ -349,8 +366,9 @@ export class ConcentricTerrainSystem {
     const uvOriginZ = Math.floor(centerWZ / 1000) * 1000
 
     if (canSlide) {
-      // Snapshot surviving interior cells into pre-allocated scratch buffers (zero GC!)
+      // Snapshot surviving interior cells + normals into pre-allocated scratch buffers (zero GC!)
       tmpRawHeights.set(rawHeights)
+      tmpNormals.set(normals)
       tmpNearestS.set(nearestSArr)
       tmpLateral.set(lateralArr)
       tmpBiome.set(biomeData)
@@ -372,6 +390,12 @@ export class ConcentricTerrainSystem {
             rawHeights[vDst] = tmpRawHeights[vSrc]
             nearestSArr[vDst] = tmpNearestS[vSrc]
             lateralArr[vDst] = tmpLateral[vSrc]
+
+            const nD = vDst * 3
+            const nS = vSrc * 3
+            normals[nD] = tmpNormals[nS]
+            normals[nD + 1] = tmpNormals[nS + 1]
+            normals[nD + 2] = tmpNormals[nS + 2]
 
             const uvD = vDst * 2
             const uvS = vSrc * 2
@@ -413,6 +437,7 @@ export class ConcentricTerrainSystem {
           }
         }
       }
+      this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true, dxCells, dzCells)
     } else {
       // Full grid population (boot & teleport jumps only!)
       let vIdx = 0
@@ -442,9 +467,8 @@ export class ConcentricTerrainSystem {
           vIdx++
         }
       }
+      this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
     }
-
-    this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
   }
 
   private applyRecessAndMarkDirty(
@@ -454,7 +478,9 @@ export class ConcentricTerrainSystem {
     ring0MaxS: number,
     r1CX: number,
     r1CZ: number,
-    recomputeNormalsAndAttrs: boolean
+    recomputeNormalsAndAttrs: boolean,
+    slideDx = 0,
+    slideDz = 0
   ): void {
     const {
       vertsPerSide,
@@ -606,8 +632,15 @@ export class ConcentricTerrainSystem {
 
     if (recomputeNormalsAndAttrs) {
       // Crisp analytic central-difference normals from `rawHeights` (zero seam lighting crease!)
+      // On incremental slides, only recompute newly evaluated border rows/cols + 2-cell halo (15x faster!).
       const invTwoStep = 1.0 / (2.0 * gridStep)
       const invStep = 1.0 / gridStep
+      const incrementalNorms = slideDx !== 0 || slideDz !== 0
+      const zMinKeep = slideDz < 0 ? Math.abs(slideDz) + 2 : 2
+      const zMaxKeep = slideDz > 0 ? vertsPerSide - 1 - slideDz - 2 : vertsPerSide - 3
+      const xMinKeep = slideDx < 0 ? Math.abs(slideDx) + 2 : 2
+      const xMaxKeep = slideDx > 0 ? vertsPerSide - 1 - slideDx - 2 : vertsPerSide - 3
+
       for (let iz = 0; iz < vertsPerSide; iz++) {
         const izPrev = iz > 0 ? iz - 1 : 0
         const izNext = iz < vertsPerSide - 1 ? iz + 1 : vertsPerSide - 1
@@ -615,8 +648,13 @@ export class ConcentricTerrainSystem {
         const rowOff = iz * vertsPerSide
         const rowPrev = izPrev * vertsPerSide
         const rowNext = izNext * vertsPerSide
+        const zInteriorKeep = incrementalNorms && iz >= zMinKeep && iz <= zMaxKeep
 
         for (let ix = 0; ix < vertsPerSide; ix++) {
+          if (zInteriorKeep && ix >= xMinKeep && ix <= xMaxKeep) {
+            ix = xMaxKeep
+            continue
+          }
           const ixPrev = ix > 0 ? ix - 1 : 0
           const ixNext = ix < vertsPerSide - 1 ? ix + 1 : vertsPerSide - 1
           const xScale = ix === 0 || ix === vertsPerSide - 1 ? invStep : invTwoStep

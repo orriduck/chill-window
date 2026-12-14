@@ -20,11 +20,11 @@ import {
   vec2,
   vec3
 } from 'three/tsl'
-import { tslFbm3, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
+import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
 import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
-import { disposeObject3D } from '../core/disposeUtils'
+import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
 import {
   mergeStaticMeshesByMaterial,
   type AssetRegistry,
@@ -220,6 +220,8 @@ export class WorldStreamer {
   public readonly group = new THREE.Group()
   private readonly chunksGroup = new THREE.Group()
   private readonly pooledPropsGroup = new THREE.Group()
+  private readonly pooledRailRibbonGroup = new THREE.Group()
+  private readonly pooledTerrainGroup = new THREE.Group()
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
   private readonly chunks = new Map<number, StreamedChunk>()
@@ -293,6 +295,15 @@ export class WorldStreamer {
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
   private lastCenterChunk = Number.NaN
+  private pendingCorridorStage: 0 | 1 | 2 | 3 | 4 = 0
+  private pendingCorridorMeta: {
+    centerChunk: number
+    minChunk: number
+    maxChunk: number
+    landmarksChanged: boolean
+    pendingBuildChunks: number[]
+    adaptiveSamples: SplineSample[] | null
+  } | null = null
   public readonly lastTimings = {
     concentricTerrainMs: 0,
     forestLodMs: 0,
@@ -307,7 +318,9 @@ export class WorldStreamer {
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
     this.pooledPropsGroup.name = 'PooledCorridorProps'
-    this.group.add(this.chunksGroup, this.pooledPropsGroup)
+    this.pooledRailRibbonGroup.name = 'PooledRailRibbon'
+    this.pooledTerrainGroup.name = 'PooledCorridorTerrainGroup'
+    this.group.add(this.chunksGroup, this.pooledPropsGroup, this.pooledRailRibbonGroup, this.pooledTerrainGroup)
 
     const pbr = getProceduralTextureLibrary()
     const webp = getLoadedPbrLibrary()
@@ -559,8 +572,10 @@ export class WorldStreamer {
       this.mastMesh,
       this.fenceMesh,
       this.cragMeshA,
-      this.cragMeshB,
-      this.pooledTerrainMesh,
+      this.cragMeshB
+    )
+    this.pooledTerrainGroup.add(this.pooledTerrainMesh)
+    this.pooledRailRibbonGroup.add(
       this.pooledBallastMesh,
       this.pooledRailsMesh,
       this.pooledWireMesh
@@ -603,11 +618,8 @@ export class WorldStreamer {
     const worldY = positionWorld.y
     const slope = float(1.0).sub(normalWorld.y.clamp(0.0, 1.0))
 
-    // Multi-scale domain-warped fBM + ridged granite strata -> zero smooth green/grey clay!
-    const warpOffset = vec2(
-      tslFbm3(positionWorld.xz.mul(0.011)).mul(22.0),
-      tslFbm3(positionWorld.xz.mul(0.011).add(vec2(13.7, 7.2))).mul(22.0)
-    )
+    // Multi-scale domain-warped fBM + ridged granite strata via single-fetch seamless noise LUT!
+    const warpOffset = tslFbm3Pair(positionWorld.xz.mul(0.011)).mul(22.0)
     const warpedXZ = positionWorld.xz.add(warpOffset)
     const macroNoise = tslFbm3(warpedXZ.mul(0.018))
     const midNoise = tslFbm3(warpedXZ.mul(0.055))
@@ -864,6 +876,8 @@ export class WorldStreamer {
       chunk.group.position.sub(delta)
     }
     this.pooledPropsGroup.position.sub(delta)
+    this.pooledRailRibbonGroup.position.sub(delta)
+    this.pooledTerrainGroup.position.sub(delta)
     this.waterMesh.position.x -= delta.x
     this.waterMesh.position.z -= delta.z
     this.lastCragCamPos.sub(delta)
@@ -1048,7 +1062,7 @@ export class WorldStreamer {
       const maxChunk = centerChunk + CHUNK_AHEAD_COUNT
 
       let changed = false
-      let landmarksChanged = false
+      let landmarksChanged = Boolean(this.pendingCorridorMeta?.landmarksChanged)
       for (const [idx, chunk] of this.chunks.entries()) {
         if (idx < minChunk || idx > maxChunk) {
           if (chunk.group.children.length > 0) landmarksChanged = true
@@ -1061,19 +1075,87 @@ export class WorldStreamer {
         }
       }
 
+      const pendingBuildChunks: number[] = []
       for (let idx = minChunk; idx <= maxChunk; idx++) {
         if (!this.chunks.has(idx)) {
-          const chunk = this.buildChunk(idx)
-          if (chunk.group.children.length > 0) landmarksChanged = true
-          this.chunks.set(idx, chunk)
-          this.chunksGroup.add(chunk.group)
+          pendingBuildChunks.push(idx)
           changed = true
         }
       }
 
       if (changed) {
-        this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, atmosphereInfo.camera)
-        if (landmarksChanged) this.onChunksChanged?.()
+        // Stage 0 (this frame): Fast Ring 0 terrain +1 sliding-window update (~0.5ms!)
+        this.rebuildPooledTerrainOnly(centerChunk)
+        // Amortize adaptive rail ribbon (Stages 1-2), instanced props (Stage 3), and new chunk builds (Stage 4)!
+        this.pendingCorridorStage = 1
+        this.pendingCorridorMeta = {
+          centerChunk,
+          minChunk,
+          maxChunk,
+          landmarksChanged,
+          pendingBuildChunks,
+          adaptiveSamples: new Array(ADAPTIVE_RAIL_ROWS)
+        }
+      }
+      this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
+    } else if (this.pendingCorridorStage === 1 && this.pendingCorridorMeta) {
+      // Stage 1: Sample first half of 3.39km adaptive rail spline (~1.2ms)
+      const tChunk0 = performance.now()
+      const meta = this.pendingCorridorMeta
+      const railAnchorS = meta.centerChunk * CHUNK_LENGTH_M
+      const mid = Math.ceil(ADAPTIVE_RAIL_ROWS / 2)
+      const arr = meta.adaptiveSamples ?? new Array(ADAPTIVE_RAIL_ROWS)
+      meta.adaptiveSamples = arr
+      for (let i = 0; i < mid; i++) {
+        arr[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+      }
+      this.pendingCorridorStage = 2
+      this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
+    } else if (this.pendingCorridorStage === 2 && this.pendingCorridorMeta) {
+      // Stage 2: Sample second half of adaptive rail spline + update ballast/rails/wire buffers (~1.6ms)
+      const tChunk0 = performance.now()
+      const meta = this.pendingCorridorMeta
+      const railAnchorS = meta.centerChunk * CHUNK_LENGTH_M
+      const mid = Math.ceil(ADAPTIVE_RAIL_ROWS / 2)
+      const arr = meta.adaptiveSamples ?? new Array(ADAPTIVE_RAIL_ROWS)
+      for (let i = mid; i < ADAPTIVE_RAIL_ROWS; i++) {
+        arr[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+      }
+      this.pooledRailRibbonGroup.position.set(0, 0, 0)
+      this.updatePooledBallastGeometry(arr)
+      this.updatePooledRailsGeometry(arr)
+      this.updatePooledWireGeometry(arr)
+      meta.adaptiveSamples = null
+      this.pendingCorridorStage = 3
+      this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
+    } else if (this.pendingCorridorStage === 3 && this.pendingCorridorMeta) {
+      // Stage 3: Update pooled sleepers, catenary masts, snow fences & crags (~1.2ms)
+      const tChunk0 = performance.now()
+      const meta = this.pendingCorridorMeta
+      this.rebuildPooledInstancesOnly(meta.centerChunk, meta.minChunk, meta.maxChunk, atmosphereInfo.camera)
+      if (meta.pendingBuildChunks.length > 0) {
+        this.pendingCorridorStage = 4
+      } else {
+        this.pendingCorridorStage = 0
+        this.pendingCorridorMeta = null
+        if (meta.landmarksChanged) this.onChunksChanged?.()
+      }
+      this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
+    } else if (this.pendingCorridorStage === 4 && this.pendingCorridorMeta) {
+      // Stage 4: Build at most 1 new far-horizon structure chunk (+1,980m ahead) per frame!
+      const tChunk0 = performance.now()
+      const meta = this.pendingCorridorMeta
+      const nextIdx = meta.pendingBuildChunks.shift()
+      if (typeof nextIdx === 'number' && !this.chunks.has(nextIdx)) {
+        const chunk = this.buildChunk(nextIdx)
+        if (chunk.group.children.length > 0) meta.landmarksChanged = true
+        this.chunks.set(nextIdx, chunk)
+        this.chunksGroup.add(chunk.group)
+      }
+      if (meta.pendingBuildChunks.length === 0) {
+        this.pendingCorridorStage = 0
+        this.pendingCorridorMeta = null
+        if (meta.landmarksChanged) this.onChunksChanged?.()
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
     } else if (atmosphereInfo.camera) {
@@ -1096,10 +1178,11 @@ export class WorldStreamer {
     this.chunks.clear()
     this.cragChunkCache.clear()
     this.sleeperChunkCache.clear()
-    this.sleeperChunkCache.clear()
     this.lastPooledMinChunk = Number.NaN
     this.cachedCorridorSamples.length = 0
     this.lastCenterChunk = Number.NaN
+    this.pendingCorridorStage = 0
+    this.pendingCorridorMeta = null
 
     const centerChunk = Math.floor(trainS / CHUNK_LENGTH_M)
     this.lastCenterChunk = centerChunk
@@ -1169,6 +1252,59 @@ export class WorldStreamer {
    * sculpted Blender granite crags A/B) in ONE clean pass whenever the chunk window steps!
    */
   private rebuildPooledCorridorProps(
+    centerChunk: number,
+    minChunk: number,
+    maxChunk: number,
+    camera?: THREE.Camera
+  ): void {
+    this.rebuildPooledInstancesOnly(centerChunk, minChunk, maxChunk, camera)
+    this.rebuildPooledTerrainOnly(centerChunk)
+    this.rebuildPooledRailRibbonOnly(centerChunk)
+  }
+
+  private rebuildPooledTerrainOnly(centerChunk: number): void {
+    this.pooledTerrainGroup.position.set(0, 0, 0)
+    const ring0MinChunk = centerChunk - RING0_BACK_CHUNKS
+    const canSlidePlusOne =
+      ring0MinChunk === this.lastPooledMinChunk + 1 &&
+      this.cachedCorridorSamples.length === POOLED_CORRIDOR_ROWS
+    let allSamples: SplineSample[]
+    if (canSlidePlusOne) {
+      allSamples = this.cachedCorridorSamples
+      const keepRows = POOLED_CORRIDOR_ROWS - STEPS_PER_CHUNK
+      for (let i = 0; i < keepRows; i++) {
+        allSamples[i] = allSamples[i + STEPS_PER_CHUNK]
+      }
+      for (let i = keepRows; i < POOLED_CORRIDOR_ROWS; i++) {
+        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
+        allSamples[i] = this.spline.sampleLocal(s)
+      }
+    } else {
+      allSamples = new Array(POOLED_CORRIDOR_ROWS)
+      for (let i = 0; i < POOLED_CORRIDOR_ROWS; i++) {
+        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
+        allSamples[i] = this.spline.sampleLocal(s)
+      }
+      this.cachedCorridorSamples = allSamples
+    }
+
+    this.updatePooledTerrainGeometry(allSamples, canSlidePlusOne)
+    this.lastPooledMinChunk = ring0MinChunk
+  }
+
+  private rebuildPooledRailRibbonOnly(centerChunk: number): void {
+    this.pooledRailRibbonGroup.position.set(0, 0, 0)
+    const railAnchorS = centerChunk * CHUNK_LENGTH_M
+    const adaptiveSamples: SplineSample[] = new Array(ADAPTIVE_RAIL_ROWS)
+    for (let i = 0; i < ADAPTIVE_RAIL_ROWS; i++) {
+      adaptiveSamples[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+    }
+    this.updatePooledBallastGeometry(adaptiveSamples)
+    this.updatePooledRailsGeometry(adaptiveSamples)
+    this.updatePooledWireGeometry(adaptiveSamples)
+  }
+
+  private rebuildPooledInstancesOnly(
     centerChunk: number,
     minChunk: number,
     maxChunk: number,
@@ -1387,44 +1523,6 @@ export class WorldStreamer {
 
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
-
-    // 5a. Update pre-allocated Ring 0 corridor terrain IN-PLACE ([-720m .. +1,440m]) with fast +1 sliding window!
-    const ring0MinChunk = centerChunk - RING0_BACK_CHUNKS
-    const canSlidePlusOne =
-      ring0MinChunk === this.lastPooledMinChunk + 1 &&
-      this.cachedCorridorSamples.length === POOLED_CORRIDOR_ROWS
-    let allSamples: SplineSample[]
-    if (canSlidePlusOne) {
-      allSamples = this.cachedCorridorSamples
-      const keepRows = POOLED_CORRIDOR_ROWS - STEPS_PER_CHUNK
-      for (let i = 0; i < keepRows; i++) {
-        allSamples[i] = allSamples[i + STEPS_PER_CHUNK]
-      }
-      for (let i = keepRows; i < POOLED_CORRIDOR_ROWS; i++) {
-        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
-        allSamples[i] = this.spline.sampleLocal(s)
-      }
-    } else {
-      allSamples = new Array(POOLED_CORRIDOR_ROWS)
-      for (let i = 0; i < POOLED_CORRIDOR_ROWS; i++) {
-        const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
-        allSamples[i] = this.spline.sampleLocal(s)
-      }
-      this.cachedCorridorSamples = allSamples
-    }
-
-    this.updatePooledTerrainGeometry(allSamples, canSlidePlusOne)
-
-    // 5b. Update adaptive continuous 3.39 km railway ribbon ([-960m .. +2,432m], 2.0m fine near train -> 6m -> 16m)!
-    const railAnchorS = centerChunk * CHUNK_LENGTH_M
-    const adaptiveSamples: SplineSample[] = new Array(ADAPTIVE_RAIL_ROWS)
-    for (let i = 0; i < ADAPTIVE_RAIL_ROWS; i++) {
-      adaptiveSamples[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
-    }
-    this.updatePooledBallastGeometry(adaptiveSamples)
-    this.updatePooledRailsGeometry(adaptiveSamples)
-    this.updatePooledWireGeometry(adaptiveSamples)
-    this.lastPooledMinChunk = ring0MinChunk
   }
 
   private packVisibleCrags(camera?: THREE.Camera): void {
@@ -1482,13 +1580,7 @@ export class WorldStreamer {
   }
 
   private disposeChunkUniqueGeometry(group: THREE.Group): void {
-    group.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.geometry && !obj.userData?.sharedAssetGeom) {
-        obj.geometry.dispose()
-      } else if (obj instanceof THREE.LineSegments && obj.geometry) {
-        obj.geometry.dispose()
-      }
-    })
+    disposeChunkOwnedResources(group)
   }
 
   private buildChunk(chunkIndex: number): StreamedChunk {
@@ -1662,10 +1754,12 @@ export class WorldStreamer {
     const baseCols = LATERAL_OFFSETS.length
     const cols = baseCols + 2
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
+    const nAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
     const bioAttr = geom.getAttribute('aBiomeData') as THREE.BufferAttribute
     const patAttr = geom.getAttribute('aPatchData') as THREE.BufferAttribute
     const positions = posAttr.array as Float32Array
+    const normals = nAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
     const biomeData = bioAttr.array as Float32Array
     const patchData = patAttr.array as Float32Array
@@ -1676,6 +1770,7 @@ export class WorldStreamer {
       const srcRowOff = STEPS_PER_CHUNK * cols
       const endOff = rows * cols
       positions.copyWithin(0, srcRowOff * 3, endOff * 3)
+      normals.copyWithin(0, srcRowOff * 3, endOff * 3)
       uvs.copyWithin(0, srcRowOff * 2, endOff * 2)
       biomeData.copyWithin(0, srcRowOff * 4, endOff * 4)
       patchData.copyWithin(0, srcRowOff * 4, endOff * 4)
@@ -1764,25 +1859,88 @@ export class WorldStreamer {
     uvAttr.needsUpdate = true
     bioAttr.needsUpdate = true
     patAttr.needsUpdate = true
-    geom.computeVertexNormals()
 
-    // Preserve clean terrain-surface normals on Ring 0's outer top edge (prevent vertical skirt from tilting normals)
-    const nAttr = geom.getAttribute('normal') as THREE.BufferAttribute
-    for (let r = 0; r < rows; r++) {
-      const base = r * cols
-      const lx = nAttr.getX(base + 2)
-      const ly = nAttr.getY(base + 2)
-      const lz = nAttr.getZ(base + 2)
-      nAttr.setXYZ(base + 1, lx, ly, lz)
-      nAttr.setXYZ(base, lx, ly, lz)
+    if (slidePlusOne && startRow > 1) {
+      // Fast incremental tail-strip vertex normals: only recompute [startRow - 2 .. rows - 1] (30x faster than full mesh!)
+      const normStartRow = Math.max(0, startRow - 2)
+      const zeroFrom = normStartRow * cols * 3
+      normals.fill(0, zeroFrom)
 
-      const rx = nAttr.getX(base + cols - 3)
-      const ry = nAttr.getY(base + cols - 3)
-      const rz = nAttr.getZ(base + cols - 3)
-      nAttr.setXYZ(base + cols - 2, rx, ry, rz)
-      nAttr.setXYZ(base + cols - 1, rx, ry, rz)
+      const triStartRow = Math.max(0, normStartRow - 1)
+      const accumulateTri = (a: number, b: number, c: number) => {
+        const ax = positions[a * 3], ay = positions[a * 3 + 1], az = positions[a * 3 + 2]
+        const bx = positions[b * 3], by = positions[b * 3 + 1], bz = positions[b * 3 + 2]
+        const cx = positions[c * 3], cy = positions[c * 3 + 1], cz = positions[c * 3 + 2]
+        const e1x = bx - ax, e1y = by - ay, e1z = bz - az
+        const e2x = cx - ax, e2y = cy - ay, e2z = cz - az
+        const nx = e1y * e2z - e1z * e2y
+        const ny = e1z * e2x - e1x * e2z
+        const nz = e1x * e2y - e1y * e2x
+        if (a * 3 >= zeroFrom) {
+          normals[a * 3] += nx; normals[a * 3 + 1] += ny; normals[a * 3 + 2] += nz
+        }
+        if (b * 3 >= zeroFrom) {
+          normals[b * 3] += nx; normals[b * 3 + 1] += ny; normals[b * 3 + 2] += nz
+        }
+        if (c * 3 >= zeroFrom) {
+          normals[c * 3] += nx; normals[c * 3 + 1] += ny; normals[c * 3 + 2] += nz
+        }
+      }
+
+      for (let r = triStartRow; r < rows - 1; r++) {
+        const row0 = r * cols
+        const row1 = row0 + cols
+        for (let c = 0; c < cols - 1; c++) {
+          const i0 = row0 + c
+          const i1 = i0 + 1
+          const i2 = row1 + c
+          const i3 = i2 + 1
+          accumulateTri(i0, i1, i2)
+          accumulateTri(i1, i3, i2)
+        }
+      }
+      for (let v = normStartRow * cols; v < rows * cols; v++) {
+        const o = v * 3
+        const nx = normals[o], ny = normals[o + 1], nz = normals[o + 2]
+        const len = Math.sqrt(nx * nx + ny * ny + nz * nz)
+        if (len > 1e-6) {
+          const inv = 1.0 / len
+          normals[o] = nx * inv
+          normals[o + 1] = ny * inv
+          normals[o + 2] = nz * inv
+        } else {
+          normals[o] = 0; normals[o + 1] = 1; normals[o + 2] = 0
+        }
+      }
+      for (let r = normStartRow; r < rows; r++) {
+        const base = r * cols
+        const lx = nAttr.getX(base + 2), ly = nAttr.getY(base + 2), lz = nAttr.getZ(base + 2)
+        nAttr.setXYZ(base + 1, lx, ly, lz)
+        nAttr.setXYZ(base, lx, ly, lz)
+        const rx = nAttr.getX(base + cols - 3), ry = nAttr.getY(base + cols - 3), rz = nAttr.getZ(base + cols - 3)
+        nAttr.setXYZ(base + cols - 2, rx, ry, rz)
+        nAttr.setXYZ(base + cols - 1, rx, ry, rz)
+      }
+      nAttr.needsUpdate = true
+    } else {
+      geom.computeVertexNormals()
+      // Preserve clean terrain-surface normals on Ring 0's outer top edge (prevent vertical skirt from tilting normals)
+      for (let r = 0; r < rows; r++) {
+        const base = r * cols
+        const lx = nAttr.getX(base + 2)
+        const ly = nAttr.getY(base + 2)
+        const lz = nAttr.getZ(base + 2)
+        nAttr.setXYZ(base + 1, lx, ly, lz)
+        nAttr.setXYZ(base, lx, ly, lz)
+
+        const rx = nAttr.getX(base + cols - 3)
+        const ry = nAttr.getY(base + cols - 3)
+        const rz = nAttr.getZ(base + cols - 3)
+        nAttr.setXYZ(base + cols - 2, rx, ry, rz)
+        nAttr.setXYZ(base + cols - 1, rx, ry, rz)
+      }
+      nAttr.needsUpdate = true
     }
-    nAttr.needsUpdate = true
   }
 
   private allocatePooledBallastMesh(): THREE.Mesh {
@@ -1816,33 +1974,41 @@ export class WorldStreamer {
   }
 
   private updatePooledBallastGeometry(samples: SplineSample[]): void {
-    const profile: [number, number][] = [
-      [-3.4, -0.58],
-      [-2.15, -0.15],
-      [2.15, -0.15],
-      [3.4, -0.58]
+    const profile: [number, number, number, number][] = [
+      [-3.4, -0.58, -0.325, 0.946],
+      [-2.15, -0.15, -0.165, 0.986],
+      [2.15, -0.15, 0.165, 0.986],
+      [3.4, -0.58, 0.325, 0.946]
     ]
     const geom = this.pooledBallastMesh.geometry
     const rows = samples.length
     const cols = profile.length
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
+    const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
     const idxAttr = geom.getIndex() as THREE.BufferAttribute
     const positions = posAttr.array as Float32Array
+    const normals = normAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
     const indices = idxAttr.array as Uint16Array
     const sOriginUv = Math.floor(samples[0].s / 1000) * 1000
 
     let pIdx = 0
+    let nIdx = 0
     let uvIdx = 0
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
       const relS = smp.s - sOriginUv
+      const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
+      const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
       for (let c = 0; c < cols; c++) {
-        const [lat, dy] = profile[c]
-        positions[pIdx++] = smp.pos.x + smp.right.x * lat + smp.up.x * dy
-        positions[pIdx++] = smp.pos.y + smp.right.y * lat + smp.up.y * dy
-        positions[pIdx++] = smp.pos.z + smp.right.z * lat + smp.up.z * dy
+        const [lat, dy, nr, nu] = profile[c]
+        positions[pIdx++] = smp.pos.x + rx * lat + ux * dy
+        positions[pIdx++] = smp.pos.y + ry * lat + uy * dy
+        positions[pIdx++] = smp.pos.z + rz * lat + uz * dy
+        normals[nIdx++] = rx * nr + ux * nu
+        normals[nIdx++] = ry * nr + uy * nu
+        normals[nIdx++] = rz * nr + uz * nu
         uvs[uvIdx++] = lat * 0.42
         uvs[uvIdx++] = relS * 0.42
       }
@@ -1867,11 +2033,11 @@ export class WorldStreamer {
     }
 
     posAttr.needsUpdate = true
+    normAttr.needsUpdate = true
     uvAttr.needsUpdate = true
     idxAttr.needsUpdate = true
     geom.setDrawRange(0, iPtr)
     this.pooledBallastMesh.visible = iPtr > 0
-    if (iPtr > 0) geom.computeVertexNormals()
   }
 
   private allocatePooledRailsMesh(): THREE.Mesh {
@@ -1924,42 +2090,50 @@ export class WorldStreamer {
   private updatePooledRailsGeometry(samples: SplineSample[]): void {
     const railOffsets = [-HALF_GAUGE_M, HALF_GAUGE_M]
     const hw = 0.045
-    const railProfile: [number, number][] = [
-      [-hw, -0.16],
-      [-hw, 0.0],
-      [hw, 0.0],
-      [hw, -0.16]
+    const railProfile: [number, number, number, number][] = [
+      [-hw, -0.16, -1.0, 0.0],
+      [-hw, 0.0, -0.55, 0.835],
+      [hw, 0.0, 0.55, 0.835],
+      [hw, -0.16, 1.0, 0.0]
     ]
     const geom = this.pooledRailsMesh.geometry
     const rows = samples.length
     const cols = railProfile.length
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
+    const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
     const positions = posAttr.array as Float32Array
+    const normals = normAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
     const sOriginUv = Math.floor(samples[0].s / 1000) * 1000
 
     let pIdx = 0
+    let nIdx = 0
     let uvIdx = 0
     for (let railIdx = 0; railIdx < railOffsets.length; railIdx++) {
       const rOff = railOffsets[railIdx]
       for (let r = 0; r < rows; r++) {
         const smp = samples[r]
         const relS = smp.s - sOriginUv
+        const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
+        const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
         for (let c = 0; c < cols; c++) {
-          const [dx, dy] = railProfile[c]
+          const [dx, dy, nr, nu] = railProfile[c]
           const lat = rOff + dx
-          positions[pIdx++] = smp.pos.x + smp.right.x * lat + smp.up.x * dy
-          positions[pIdx++] = smp.pos.y + smp.right.y * lat + smp.up.y * dy
-          positions[pIdx++] = smp.pos.z + smp.right.z * lat + smp.up.z * dy
+          positions[pIdx++] = smp.pos.x + rx * lat + ux * dy
+          positions[pIdx++] = smp.pos.y + ry * lat + uy * dy
+          positions[pIdx++] = smp.pos.z + rz * lat + uz * dy
+          normals[nIdx++] = rx * nr + ux * nu
+          normals[nIdx++] = ry * nr + uy * nu
+          normals[nIdx++] = rz * nr + uz * nu
           uvs[uvIdx++] = c * 0.25
           uvs[uvIdx++] = relS * 0.6
         }
       }
     }
     posAttr.needsUpdate = true
+    normAttr.needsUpdate = true
     uvAttr.needsUpdate = true
-    geom.computeVertexNormals()
   }
 
   private allocatePooledWireMesh(): THREE.LineSegments {

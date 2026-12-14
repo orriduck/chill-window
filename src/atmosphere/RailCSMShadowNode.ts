@@ -145,6 +145,8 @@ export class RailCSMShadowNode extends CSMShadowNode {
 
   private lastAspect = -1
   private lastFov = -1
+  private frameCounter = 0
+  private forceFarCascadeUpdate = true
 
   constructor(light: THREE.DirectionalLight, mainCamera?: THREE.PerspectiveCamera) {
     super(light, {
@@ -175,6 +177,14 @@ export class RailCSMShadowNode extends CSMShadowNode {
     }
   }
 
+  public forceUpdateAllCascades(): void {
+    this.forceFarCascadeUpdate = true
+    for (let i = 0; i < this.lights.length; i++) {
+      const lShadow = this.lights[i]?.shadow
+      if (lShadow) lShadow.needsUpdate = true
+    }
+  }
+
   public _init(builder: { camera: THREE.Camera; renderer: THREE.WebGPURenderer }): void {
     const boundCamera = this.mainCamera ?? builder.camera
     ;(CSMShadowNode.prototype as unknown as {
@@ -194,6 +204,11 @@ export class RailCSMShadowNode extends CSMShadowNode {
       lShadow.camera.near = tuning.cameraNear
       lShadow.camera.far = tuning.cameraFar
       lShadow.camera.updateProjectionMatrix()
+      // Cascade 2 (far 120-300m): explicit half-rate cadence (every 2nd frame) with stable texel-snapped matrix!
+      if (i === 2) {
+        lShadow.autoUpdate = false
+        lShadow.needsUpdate = true
+      }
     }
 
     if (boundCamera instanceof THREE.PerspectiveCamera) {
@@ -314,10 +329,22 @@ export class RailCSMShadowNode extends CSMShadowNode {
     camera.updateMatrixWorld()
     _csmCameraToLight.multiplyMatrices(_csmLightOrientInv, camera.matrixWorld)
 
+    const updateFarCascadeThisFrame = this.forceFarCascadeUpdate || (this.frameCounter & 1) === 0
+    this.frameCounter++
+    this.forceFarCascadeUpdate = false
+
     for (let i = 0; i < this.frustums.length; i++) {
       const lwLight = this.lights[i]
       const lShadow = lwLight.shadow
       if (!lShadow) continue
+      // Cascade 2 (120-300m) refreshes every 2nd frame; keep light matrix frozen on skipped frames for zero shimmer!
+      if (i === 2) {
+        if (!updateFarCascadeThisFrame) {
+          lShadow.needsUpdate = false
+          continue
+        }
+        lShadow.needsUpdate = true
+      }
       const shadowCam = lShadow.camera
       const texelWidth = (shadowCam.right - shadowCam.left) / Math.max(1, lShadow.mapSize.width)
       const texelHeight = (shadowCam.top - shadowCam.bottom) / Math.max(1, lShadow.mapSize.height)

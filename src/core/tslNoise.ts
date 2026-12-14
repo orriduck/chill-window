@@ -1,47 +1,125 @@
-import { abs, dot, float, floor, fract, mix, pow, sin, vec2 } from 'three/tsl'
+import * as THREE from 'three/webgpu'
+import { abs, dot, float, fract, sin, texture, vec2 } from 'three/tsl'
+
+const NOISE_TEX_SIZE = 256
+const NOISE_BASE_PERIOD = 16
+const INV_NOISE_PERIOD = 1.0 / NOISE_BASE_PERIOD
+
+let cachedNoiseTexture: THREE.DataTexture | null = null
+
+function hashGridPeriodic(ix: number, iy: number, period: number, seed: number): number {
+  const wx = ((ix % period) + period) % period
+  const wy = ((iy % period) + period) % period
+  const h = Math.sin(wx * 127.1 + wy * 311.7 + seed * 74.7) * 43758.5453123
+  return h - Math.floor(h)
+}
+
+function periodicValueNoise(x: number, y: number, period: number, seed: number): number {
+  const ix = Math.floor(x)
+  const iy = Math.floor(y)
+  const fx = x - ix
+  const fy = y - iy
+  const ux = fx * fx * (3.0 - 2.0 * fx)
+  const uy = fy * fy * (3.0 - 2.0 * fy)
+
+  const a = hashGridPeriodic(ix, iy, period, seed)
+  const b = hashGridPeriodic(ix + 1, iy, period, seed)
+  const c = hashGridPeriodic(ix, iy + 1, period, seed)
+  const d = hashGridPeriodic(ix + 1, iy + 1, period, seed)
+
+  const ab = a + (b - a) * ux
+  const cd = c + (d - c) * ux
+  return ab + (cd - ab) * uy
+}
+
+function bakeSeamlessNoiseTexture(): THREE.DataTexture {
+  const data = new Uint8Array(NOISE_TEX_SIZE * NOISE_TEX_SIZE * 4)
+  const p0 = NOISE_BASE_PERIOD
+  const p1 = p0 * 2
+  const p2 = p0 * 4
+
+  let ptr = 0
+  for (let py = 0; py < NOISE_TEX_SIZE; py++) {
+    const v = py / NOISE_TEX_SIZE
+    for (let px = 0; px < NOISE_TEX_SIZE; px++) {
+      const u = px / NOISE_TEX_SIZE
+      const nx = u * p0
+      const ny = v * p0
+
+      // R: Single-octave smooth value noise (matches tslNoise2D frequency 1:1)
+      const val = periodicValueNoise(nx, ny, p0, 17.0)
+
+      // G: 3-octave seamless fBM (weights 0.55 / 0.30 / 0.15)
+      const fbmA =
+        periodicValueNoise(nx, ny, p0, 31.0) * 0.55 +
+        periodicValueNoise(nx * 2.0, ny * 2.0, p1, 73.0) * 0.30 +
+        periodicValueNoise(nx * 4.0, ny * 4.0, p2, 139.0) * 0.15
+
+      // B: 2-octave seamless ridged fBM (matches tslRidgedFbm2 for granite strata & glacial cracks)
+      const r1 = Math.pow(Math.max(0, 1.0 - Math.abs(periodicValueNoise(nx, ny, p0, 193.0) * 2.0 - 1.0)), 1.5)
+      const r2 = Math.pow(
+        Math.max(0, 1.0 - Math.abs(periodicValueNoise(nx * 2.0, ny * 2.0, p1, 257.0) * 2.0 - 1.0)),
+        1.6
+      )
+      const ridged = r1 * 0.66 + r2 * 0.34
+
+      // A: Independent 3-octave seamless fBM (second channel for 1-fetch domain warping!)
+      const fbmB =
+        periodicValueNoise(nx, ny, p0, 311.0) * 0.55 +
+        periodicValueNoise(nx * 2.0, ny * 2.0, p1, 389.0) * 0.30 +
+        periodicValueNoise(nx * 4.0, ny * 4.0, p2, 463.0) * 0.15
+
+      data[ptr++] = Math.max(0, Math.min(255, Math.round(val * 255)))
+      data[ptr++] = Math.max(0, Math.min(255, Math.round(fbmA * 255)))
+      data[ptr++] = Math.max(0, Math.min(255, Math.round(ridged * 255)))
+      data[ptr++] = Math.max(0, Math.min(255, Math.round(fbmB * 255)))
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, NOISE_TEX_SIZE, NOISE_TEX_SIZE, THREE.RGBAFormat)
+  tex.name = 'SharedSeamlessTslNoiseLUT'
+  tex.colorSpace = THREE.NoColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Shared 256x256 seamless mipmapped RGBA noise lookup texture:
+ * Replaces 12-36 transcendental `sin()` ALU ops per procedural fBM call with a SINGLE
+ * hardware-filtered bilinear/trilinear texture fetch across terrain, water, sky, glass & rock!
+ */
+export function getSharedTslNoiseTexture(): THREE.DataTexture {
+  if (!cachedNoiseTexture) {
+    cachedNoiseTexture = bakeSeamlessNoiseTexture()
+  }
+  return cachedNoiseTexture
+}
 
 export function tslHash2(p: any): any {
   return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123))
 }
 
 export function tslNoise2D(p: any): any {
-  const i: any = floor(p)
-  const f: any = fract(p)
-  const u: any = f.mul(f).mul(f.mul(-2.0).add(3.0))
-
-  const a = tslHash2(i)
-  const b = tslHash2(i.add(vec2(1.0, 0.0)))
-  const c = tslHash2(i.add(vec2(0.0, 1.0)))
-  const d = tslHash2(i.add(vec2(1.0, 1.0)))
-
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y)
+  return texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD)).r
 }
 
 export function tslFbm3(p: any): any {
-  const n1: any = tslNoise2D(p).mul(0.55)
-  const p2: any = vec2(
-    p.x.mul(1.62).sub(p.y.mul(1.22)),
-    p.x.mul(1.22).add(p.y.mul(1.62))
-  ).add(vec2(17.3, 9.2))
-  const n2: any = tslNoise2D(p2).mul(0.30)
+  return texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD)).g
+}
 
-  const p3: any = vec2(
-    p2.x.mul(1.64).sub(p2.y.mul(1.20)),
-    p2.x.mul(1.20).add(p2.y.mul(1.64))
-  ).add(vec2(31.7, 23.1))
-  const n3: any = tslNoise2D(p3).mul(0.15)
-
-  return n1.add(n2).add(n3)
+/** Returns two independent 3-octave fBM channels (g, a) from ONE texture fetch for fast domain warping. */
+export function tslFbm3Pair(p: any): any {
+  const s = texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD))
+  return vec2(s.g, s.a)
 }
 
 export function tslRidgedFbm2(p: any): any {
-  const r1: any = float(1.0).sub(abs(tslNoise2D(p).mul(2.0).sub(1.0)))
-  const p2: any = vec2(
-    p.x.mul(1.72).sub(p.y.mul(1.18)),
-    p.x.mul(1.18).add(p.y.mul(1.72))
-  ).add(vec2(11.4, 27.9))
-  const r2: any = float(1.0).sub(abs(tslNoise2D(p2).mul(2.0).sub(1.0)))
-  return pow(r1, float(1.5)).mul(0.66).add(pow(r2, float(1.6)).mul(0.34))
+  return texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD)).b
 }
 
 export function tslTriplanarFbm(worldPos: any, worldNormal: any, scale: number): any {
@@ -51,10 +129,11 @@ export function tslTriplanarFbm(worldPos: any, worldNormal: any, scale: number):
   const wy: any = blend.y.div(wSum)
   const wz: any = blend.z.div(wSum)
 
-  const s = float(scale)
-  const nx = tslFbm3(vec2(worldPos.z.mul(s), worldPos.y.mul(s).mul(2.1)))
-  const ny = tslFbm3(worldPos.xz.mul(s))
-  const nz = tslFbm3(vec2(worldPos.x.mul(s), worldPos.y.mul(s).mul(2.1)))
+  const s = float(scale * INV_NOISE_PERIOD)
+  const tex = getSharedTslNoiseTexture()
+  const nx = texture(tex, vec2(worldPos.z.mul(s), worldPos.y.mul(s).mul(2.1))).g
+  const ny = texture(tex, worldPos.xz.mul(s)).g
+  const nz = texture(tex, vec2(worldPos.x.mul(s), worldPos.y.mul(s).mul(2.1))).g
 
   return nx.mul(wx).add(ny.mul(wy)).add(nz.mul(wz))
 }

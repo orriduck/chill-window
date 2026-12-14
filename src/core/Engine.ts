@@ -18,7 +18,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
-import { AssetRegistry } from './Assets'
+import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import { Atmosphere } from '../atmosphere/Atmosphere'
 import {
@@ -110,6 +110,7 @@ export interface VisualDiagnostics {
 }
 
 export interface FrameTimingSample {
+  timestampMs: number
   frameDeltaMs: number
   cpuTotalMs: number
   motionMs: number
@@ -148,6 +149,81 @@ export interface PerfProfileReport {
   worstSpikes: FrameTimingSample[]
   memStart: { geometries: number; textures: number }
   memEnd: { geometries: number; textures: number }
+}
+
+const PERF_PHASE_KEYS = [
+  'frameDeltaMs',
+  'cpuTotalMs',
+  'motionMs',
+  'atmosphereMs',
+  'trainMs',
+  'cameraMs',
+  'worldStreamMs',
+  'concentricTerrainMs',
+  'forestLodMs',
+  'groundCoverMs',
+  'chunkRebuildMs',
+  'stationMs',
+  'valleyMistMs',
+  'reactStoreMs',
+  'renderSubmitMs'
+] as const
+
+/**
+ * Pure rolling-window profiler aggregation (`computePerfProfileReport`):
+ * Computes `elapsedSec` and `realFps` strictly across `[samples[0].timestampMs .. samples[n-1].timestampMs]`
+ * so FPS remains exact even after 10+ hours of continuous riding past the 600-sample ring cap!
+ */
+export function computePerfProfileReport(
+  samples: readonly FrameTimingSample[],
+  memStart: { geometries: number; textures: number },
+  memEnd: { geometries: number; textures: number }
+): PerfProfileReport {
+  const n = samples.length
+  const elapsedSec =
+    n > 1
+      ? Math.max(0.001, (samples[n - 1].timestampMs - samples[0].timestampMs) / 1000)
+      : 0
+  const phases: Record<string, PerfPhaseStats> = {}
+  const round2 = (v: number) => Math.round(v * 100) / 100
+  for (const k of PERF_PHASE_KEYS) {
+    if (n === 0) {
+      phases[k] = { avg: 0, p50: 0, p95: 0, max: 0 }
+      continue
+    }
+    const arr = samples.map((s) => s[k]).sort((a, b) => a - b)
+    const sum = arr.reduce((a, b) => a + b, 0)
+    phases[k] = {
+      avg: round2(sum / n),
+      p50: round2(arr[Math.floor(n * 0.5)]),
+      p95: round2(arr[Math.min(n - 1, Math.floor(n * 0.95))]),
+      max: round2(arr[n - 1])
+    }
+  }
+  const worstSpikes = [...samples]
+    .sort((a, b) => b.frameDeltaMs - a.frameDeltaMs)
+    .slice(0, 8)
+    .map((s) => ({
+      ...s,
+      frameDeltaMs: round2(s.frameDeltaMs),
+      cpuTotalMs: round2(s.cpuTotalMs),
+      concentricTerrainMs: round2(s.concentricTerrainMs),
+      forestLodMs: round2(s.forestLodMs),
+      groundCoverMs: round2(s.groundCoverMs),
+      chunkRebuildMs: round2(s.chunkRebuildMs),
+      renderSubmitMs: round2(s.renderSubmitMs),
+      trainMs: round2(s.trainMs),
+      stationMs: round2(s.stationMs)
+    }))
+  return {
+    frameCount: n,
+    elapsedSec: round2(elapsedSec),
+    realFps: elapsedSec > 0 ? round2((n - 1) / elapsedSec) : 0,
+    phases,
+    worstSpikes,
+    memStart: { ...memStart },
+    memEnd: { ...memEnd }
+  }
 }
 
 export interface SceneTriangleEntry {
@@ -260,7 +336,6 @@ export class Engine {
 
   // Low-overhead rolling performance profiler (up to 600 frames)
   private perfSamples: FrameTimingSample[] = []
-  private perfStartMs = 0
   private perfMemStart = { geometries: 0, textures: 0 }
 
   constructor(canvas: HTMLCanvasElement) {
@@ -536,18 +611,61 @@ export class Engine {
       this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
       this.atmosphere.setPrecipWarmupVisible(true)
 
-      // Mount tiny 1-quad warmup proxies for deferred corridor structure materials (viaducts, bridges, tunnels, chalets)
-      const deferredMats = this.worldStreamer.getDeferredWarmupMaterials()
+      // Mount tiny 1-quad warmup proxies for deferred corridor, station & consolidated vertex-color PBR materials
+      const deferredMats = [
+        ...this.worldStreamer.getDeferredWarmupMaterials(),
+        ...this.stationManager.getDeferredWarmupMaterials(),
+        ...getAllSharedConsolidatedTrimMaterials()
+      ]
       const warmupProxyGroup = new THREE.Group()
       warmupProxyGroup.name = 'DeferredMaterialWarmupProxies'
       const proxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
+      const vcProxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
+      vcProxyGeom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vcProxyGeom.attributes.position.count * 3).fill(1), 3))
       for (let i = 0; i < deferredMats.length; i++) {
-        const m = new THREE.Mesh(proxyGeom, deferredMats[i])
+        const dMat = deferredMats[i]
+        const usesVC = Boolean((dMat as THREE.MeshStandardNodeMaterial).vertexColors)
+        const m = new THREE.Mesh(usesVC ? vcProxyGeom : proxyGeom, dMat)
         m.position.copy(focusSmp.pos).add(new THREE.Vector3(0, 1.5, 0))
         m.frustumCulled = false
         m.castShadow = true
         m.receiveShadow = true
         warmupProxyGroup.add(m)
+      }
+      // Also upload shared regional station & landmark GLB geometries ONCE at boot (zero mid-cruise GPU buffer climbs!)
+      const deferredGlbKeys = [
+        'station-european-stone',
+        'canopy-european-arch',
+        'station-metro-terminal',
+        'canopy-metro-modern',
+        'station-eastasian-modern',
+        'canopy-eastasian',
+        'station-arctic-modern',
+        'canopy-arctic-modern',
+        'city-block-a',
+        'city-block-b',
+        'city-block-c',
+        'boathouse',
+        'lighthouse',
+        'observatory',
+        'tunnel-portal',
+        'level-crossing',
+        'nordic-car',
+        'cable-stayed-pylon'
+      ] as const
+      for (const glbKey of deferredGlbKeys) {
+        if (!this.assets.hasModel(glbKey)) continue
+        const tpl = this.assets.cloneModel(glbKey, { cloneMaterials: false })
+        tpl.position.copy(focusSmp.pos).add(new THREE.Vector3(0, 1.5, 0))
+        tpl.scale.setScalar(0.001)
+        tpl.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.frustumCulled = false
+            o.castShadow = false
+            o.receiveShadow = false
+          }
+        })
+        warmupProxyGroup.add(tpl)
       }
       this.scene.add(warmupProxyGroup)
 
@@ -557,6 +675,7 @@ export class Engine {
 
       this.scene.remove(warmupProxyGroup)
       proxyGeom.dispose()
+      vcProxyGeom.dispose()
       this.atmosphere.setPrecipWarmupVisible(false)
 
       this.consist.setWarmupVisibility('cutaway-mid')
@@ -700,8 +819,13 @@ export class Engine {
   }
 
   private setupPostProcessing(): void {
-    // 3-tier graceful fallback ladder: 4x MSAA + Bloom + FXAA -> Bloom + FXAA -> Bloom only
-    if (this.buildRenderPipeline(4, true)) return
+    // Retina-aware 3-tier graceful fallback ladder:
+    // - On Retina displays (dpr >= 1.5, e.g. 2160x1350+): skip redundant 4x MSAA on top of FXAA
+    //   (WebGPU only supports 1x or 4x MSAA; 0x MSAA + post-tonemap FXAA eliminates 11.7M-sample resolve
+    //   stalls while preserving crisp Retina edges!).
+    // - On non-Retina 1.0x displays: keep full 4x MSAA + Bloom + FXAA.
+    const dpr = this.renderer?.getPixelRatio() ?? 1
+    if (dpr < 1.5 && this.buildRenderPipeline(4, true)) return
     if (this.buildRenderPipeline(0, true)) return
     this.buildRenderPipeline(0, false)
   }
@@ -775,6 +899,7 @@ export class Engine {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
     this.spline.recenterOriginImmediate(snap.s)
+    this.atmosphere.csmShadowNode.forceUpdateAllCascades()
     this.worldStreamer.rebuildAround(snap.s)
     this.stationManager.rebuildAround(snap.s)
     this.valleyMist.rebuildAround(snap.s)
@@ -1212,6 +1337,7 @@ export class Engine {
       this.valleyMist.applyOriginShift(originDelta)
       this.contactAo.applyOriginShift(originDelta)
       this.cameraRig.applyOriginShift(originDelta)
+      this.atmosphere.csmShadowNode.forceUpdateAllCascades()
     }
     const tMotion1 = performance.now()
 
@@ -1351,7 +1477,6 @@ export class Engine {
       textures?: number
     }
     if (this.perfSamples.length === 0) {
-      this.perfStartMs = tRender1
       this.perfMemStart = {
         geometries: memInfo.geometries ?? 0,
         textures: memInfo.textures ?? 0
@@ -1361,6 +1486,7 @@ export class Engine {
       this.perfSamples.shift()
     }
     this.perfSamples.push({
+      timestampMs: tRender1,
       frameDeltaMs: rawDeltaMs,
       cpuTotalMs: tRender1 - tickStartMs,
       motionMs: tMotion1 - tMotion0,
@@ -1540,75 +1666,14 @@ export class Engine {
         }
       },
       getPerfProfile: () => {
-        const samples = this.perfSamples
-        const n = samples.length
-        const now = performance.now()
-        const elapsedSec = n > 1 ? Math.max(0.001, (now - this.perfStartMs) / 1000) : 0
-        const keys = [
-          'frameDeltaMs',
-          'cpuTotalMs',
-          'motionMs',
-          'atmosphereMs',
-          'trainMs',
-          'cameraMs',
-          'worldStreamMs',
-          'concentricTerrainMs',
-          'forestLodMs',
-          'groundCoverMs',
-          'chunkRebuildMs',
-          'stationMs',
-          'valleyMistMs',
-          'reactStoreMs',
-          'renderSubmitMs'
-        ] as const
-        const phases: Record<string, PerfPhaseStats> = {}
-        const round2 = (v: number) => Math.round(v * 100) / 100
-        for (const k of keys) {
-          if (n === 0) {
-            phases[k] = { avg: 0, p50: 0, p95: 0, max: 0 }
-            continue
-          }
-          const arr = samples.map((s) => s[k]).sort((a, b) => a - b)
-          const sum = arr.reduce((a, b) => a + b, 0)
-          phases[k] = {
-            avg: round2(sum / n),
-            p50: round2(arr[Math.floor(n * 0.5)]),
-            p95: round2(arr[Math.min(n - 1, Math.floor(n * 0.95))]),
-            max: round2(arr[n - 1])
-          }
-        }
-        const worstSpikes = [...samples]
-          .sort((a, b) => b.frameDeltaMs - a.frameDeltaMs)
-          .slice(0, 8)
-          .map((s) => ({
-            ...s,
-            frameDeltaMs: round2(s.frameDeltaMs),
-            cpuTotalMs: round2(s.cpuTotalMs),
-            concentricTerrainMs: round2(s.concentricTerrainMs),
-            forestLodMs: round2(s.forestLodMs),
-            groundCoverMs: round2(s.groundCoverMs),
-            chunkRebuildMs: round2(s.chunkRebuildMs),
-            renderSubmitMs: round2(s.renderSubmitMs),
-            trainMs: round2(s.trainMs),
-            stationMs: round2(s.stationMs)
-          }))
         const memEnd = this.renderer.info.memory as { geometries?: number; textures?: number }
-        return {
-          frameCount: n,
-          elapsedSec: round2(elapsedSec),
-          realFps: elapsedSec > 0 ? round2((n - 1) / elapsedSec) : 0,
-          phases,
-          worstSpikes,
-          memStart: { ...this.perfMemStart },
-          memEnd: {
-            geometries: memEnd.geometries ?? 0,
-            textures: memEnd.textures ?? 0
-          }
-        }
+        return computePerfProfileReport(this.perfSamples, this.perfMemStart, {
+          geometries: memEnd.geometries ?? 0,
+          textures: memEnd.textures ?? 0
+        })
       },
       resetPerfProfile: () => {
         this.perfSamples = []
-        this.perfStartMs = performance.now()
         const mem = this.renderer.info.memory as { geometries?: number; textures?: number }
         this.perfMemStart = {
           geometries: mem.geometries ?? 0,
@@ -1702,6 +1767,7 @@ export class Engine {
         )
         // Settle cutaway & pole anti-occlusion instantly when switching immediately
         if (immediate) {
+          this.atmosphere.csmShadowNode.forceUpdateAllCascades()
           const smp = this.spline.sampleLocal(this.stationMotion.s)
           const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
           this.consist.update(this.spline, this.stationMotion.s, {
@@ -1762,6 +1828,7 @@ export class Engine {
           this.worldStreamer.unifiedSurface
         )
         if (immediate) {
+          this.atmosphere.csmShadowNode.forceUpdateAllCascades()
           const smp = this.spline.sampleLocal(this.stationMotion.s)
           const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
           this.consist.update(this.spline, this.stationMotion.s, {
@@ -1835,6 +1902,8 @@ export class Engine {
       setEnabledProps: (props: CabinPropId[]) => {
         useTrainStore.getState().setEnabledProps(props)
         const s = useTrainStore.getState()
+        const smp = this.spline.sampleLocal(this.stationMotion.s)
+        const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
         for (let i = 0; i < 12; i++) {
           this.consist.update(this.spline, this.stationMotion.s, {
             dt: 0.12,
@@ -1842,7 +1911,10 @@ export class Engine {
             speedMs: this.stationMotion.speedMs,
             accelerationMs2: this.stationMotion.accelerationMs2,
             daylightFactor: this.atmosphere.daylightFactor,
-            weather: s.weather,
+            exteriorLuminance: extLum,
+            wetness: this.lastClimate.wetness,
+            tunnelFactor: smp.tunnelFactor,
+            weather: this.lastClimate.dominantWeather,
             skyHorizon: this.atmosphere.skyHorizonColor,
             cameraMode: s.cameraMode,
             cameraWorldPos: this.cameraRig.camera.position,
@@ -1850,7 +1922,7 @@ export class Engine {
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
-            enabledProps: new Set(s.enabledProps),
+            enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
           })
         }
@@ -1887,13 +1959,18 @@ export class Engine {
         useTrainStore.getState().setCameraMode('exterior')
         const s = useTrainStore.getState()
         const snap = this.stationMotion.getSnapshot()
+        const smp = this.spline.sampleLocal(snap.s)
+        const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
         this.consist.update(this.spline, snap.s, {
           dt: 0,
           elapsed: this.elapsed,
           speedMs: snap.speedMs,
           accelerationMs2: snap.accelerationMs2,
           daylightFactor: this.atmosphere.daylightFactor,
-          weather: s.weather,
+          exteriorLuminance: extLum,
+          wetness: this.lastClimate.wetness,
+          tunnelFactor: smp.tunnelFactor,
+          weather: this.lastClimate.dominantWeather,
           skyHorizon: this.atmosphere.skyHorizonColor,
           cameraMode: 'exterior',
           cameraWorldPos: this.cameraRig.camera.position,
@@ -1901,7 +1978,7 @@ export class Engine {
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
-          enabledProps: new Set(s.enabledProps),
+          enabledProps: this.getEnabledPropsSet(s.enabledProps),
           radioPlaying: !s.audioMuted && s.radioChannel !== 'rails-only'
         })
         const lp = this.consist.getLocomotiveWorldPose()

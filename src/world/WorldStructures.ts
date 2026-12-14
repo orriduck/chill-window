@@ -731,6 +731,7 @@ export function buildLevelCrossing(
     roughness: 0.88,
     metalness: 0.03
   })
+  roadMat.userData.chunkOwned = true
   roadMat.colorNode = mix(roadCore, laneSnowCol, totalSnowBlend)
   roadMat.roughnessNode = mix(float(0.86), float(0.36), rutMask.mul(0.85))
 
@@ -864,12 +865,14 @@ export function buildLevelCrossing(
     emissiveIntensity: 3.6,
     roughness: 0.2
   })
+  lampA.userData.chunkOwned = true
   const lampB = new THREE.MeshStandardNodeMaterial({
     color: '#6b1414',
     emissive: '#ff2820',
     emissiveIntensity: 0.1,
     roughness: 0.2
   })
+  lampB.userData.chunkOwned = true
 
   const buildGateAssembly = (sideSign: 1 | -1): THREE.Object3D => {
     const holder = new THREE.Group()
