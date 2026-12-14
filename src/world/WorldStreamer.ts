@@ -1714,7 +1714,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
 
     if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
-      if (settlement.zone === 'approach' && Math.abs(chunkIndex) % 4 === 0) {
+      if (settlement.zone === 'approach' && Math.abs(chunkIndex) % 6 === 0) {
         const platSide = getStationPlatformSideAtS(midSample.s)
         const approachSide =
           landW.coast > 0.32 || landW.riverForest > 0.32 ? 1 : chunkIndex % 8 === 0 ? -platSide : platSide

@@ -350,7 +350,7 @@ export const GLOBAL_STATIONS: readonly GlobalStationSpec[] = [
     baseTrackElevationM: 15.8,
     hillAmplitudeM: 46.0,
     bridgeVariant: 'cable-stayed',
-    viaductRangeInLeg: [12400, 14080],
+    viaductRangeInLeg: [24600, 26280],
     tunnelRangeInLeg: null,
     snowShedRangeInLeg: null,
     levelCrossingLocalS: null,

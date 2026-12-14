@@ -1237,9 +1237,9 @@ export function buildSleeperBerthCar(
       id: 'sleeper-upper-berth',
       label: 'Upper Bunk Loft',
       side: 'right',
-      // High intimate upper bunk perspective over the duvet & anodized safety rail out the upper berth window!
-      eye: new THREE.Vector3(-0.76, CARRIAGE_FLOOR_Y + 1.78, -0.56),
-      look: new THREE.Vector3(-5.5, CARRIAGE_FLOOR_Y + 1.62, 0.65),
+      // Open upper bunk vista positioned cleanly ahead of the bedside tray & well below the upper valance!
+      eye: new THREE.Vector3(-0.96, CARRIAGE_FLOOR_Y + 1.66, -0.18),
+      look: new THREE.Vector3(-6.2, CARRIAGE_FLOOR_Y + 1.54, 0.72),
       maxYawDeg: 72,
       maxPitchDeg: 16
     },

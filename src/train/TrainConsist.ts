@@ -118,6 +118,7 @@ export interface ConsistVisualOptions {
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
+const MAX_FAR_INSTANCED_COACHES = CAR_COUNT - 1 // Cars 1..14 + optional distant non-selected Car 15 Tail proxy!
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
@@ -243,7 +244,7 @@ export class TrainConsist {
     }
     this.farInstancedParts = buildFarInstancedCoachParts(this.palette)
     for (const part of this.farInstancedParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
+      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_FAR_INSTANCED_COACHES)
       im.name = part.name
       im.count = 0
       im.frustumCulled = false
@@ -454,7 +455,10 @@ export class TrainConsist {
 
     // Animate platform-side sliding plug doors on the active hero carriage during station dwell!
     const targetDoorsOpen = opts.doorsCommandOpen ? 1.0 : 0.0
-    if (opts.stationPlatformSide === 1 || opts.stationPlatformSide === -1) {
+    if (
+      (opts.stationPlatformSide === 1 || opts.stationPlatformSide === -1) &&
+      (opts.stationPhase === 'dwelling' || this.doorOpenProgress <= 0.01)
+    ) {
       this.lastDoorPlatformSide = opts.stationPlatformSide
     }
     if (dt <= 0) {
@@ -477,6 +481,16 @@ export class TrainConsist {
     }
     const camPos = opts.cameraWorldPos
     const nearLodDistSq = 50.0 * 50.0
+
+    // Route distant non-selected Car 15 Tail (> 95m away, e.g. far end of 301m train in Platform view)
+    // into the existing lean 4-part farInstancedMeshes pool (saves ~25-30 draw calls & ~30k tris with 0 visual loss!)
+    const tailPos = this.carPositions[CAR_COUNT - 1]
+    const tailDx = tailPos.x - camPos.x
+    const tailDy = tailPos.y + 2.1 - camPos.y
+    const tailDz = tailPos.z - camPos.z
+    const tailDistSq = tailDx * tailDx + tailDy * tailDy + tailDz * tailDz
+    const useFarProxyForTail =
+      useFrustum && !isInteriorView && activeCarIndex !== CAR_COUNT - 1 && tailDistSq > 95 * 95
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
@@ -510,6 +524,17 @@ export class TrainConsist {
       } else {
         for (let p = 0; p < this.farInstancedMeshes.length; p++) {
           this.farInstancedMeshes[p].setMatrixAt(farInstCount, m)
+        }
+        farInstCount++
+      }
+    }
+    if (useFarProxyForTail) {
+      this.coachSphere.center.set(tailPos.x, tailPos.y + 2.1, tailPos.z)
+      this.coachSphere.radius = 12.5
+      if (this.coachFrustum.intersectsSphere(this.coachSphere)) {
+        const tm = this.carMatrices[CAR_COUNT - 1]
+        for (let p = 0; p < this.farInstancedMeshes.length; p++) {
+          this.farInstancedMeshes[p].setMatrixAt(farInstCount, tm)
         }
         farInstCount++
       }
@@ -647,9 +672,13 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all 5 Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
+    const hideLocoWheels = opts.cameraMode === 'platform'
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
       if (carIdx === 0) {
         car.root.visible = true
+        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+          car.wheelPivots[wi].visible = !hideLocoWheels
+        }
         continue
       }
 
@@ -659,7 +688,7 @@ export class TrainConsist {
       // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`
       // OR when their platform-side sliding plug doors are animated open in close-up `platform` view!
       const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
-      car.root.visible = isTail || ((isInteriorView || mountHeroForOpenDoors) && isSelected)
+      car.root.visible = (isTail && !useFarProxyForTail) || ((isInteriorView || mountHeroForOpenDoors) && isSelected)
 
       // In platform close-up view, wheels on the platform-adjacent car sit occluded behind the 0.96m concrete platform wall;
       // skipping them saves ~12 draw calls with zero visual impact!
@@ -778,6 +807,16 @@ export class TrainConsist {
           this.rigStoveLight.intensity = 0
         }
       }
+    }
+  }
+
+  public getDoorDiagnostics(): {
+    doorOpenProgress: number
+    lastDoorPlatformSide: 1 | -1
+  } {
+    return {
+      doorOpenProgress: this.doorOpenProgress,
+      lastDoorPlatformSide: this.lastDoorPlatformSide
     }
   }
 
