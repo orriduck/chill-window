@@ -1254,8 +1254,8 @@ export function buildFarInstancedCoachParts(
     gangway.position.set(0, CARRIAGE_FLOOR_Y + 1.22, gz)
     bogieGroup.add(gangway)
   }
-  const roofHvacWell = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.16, 13.8), palette.darkSteel)
-  roofHvacWell.position.set(0, 3.60, 0)
+  const roofHvacWell = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.12, 17.4), palette.darkSteel)
+  roofHvacWell.position.set(0, 3.55, 0)
   bogieGroup.add(underbelly, roofHvacWell)
   mergeStaticMeshesByMaterial(bogieGroup)
 
