@@ -89,7 +89,13 @@ export function landmarksFromFeatures(feats, frame, rMin, rMax, cap = 30) {
       ll: frame.fromEN(e, n).map((v) => round(v, 6))
     })
   }
-  return out.sort((x, y) => (x.wd ? 0 : 1) - (y.wd ? 0 : 1) || (y.hEst > 0 ? y.hEst : 0) - (x.hEst > 0 ? x.hEst : 0) || x.distM - y.distM).slice(0, cap)
+  out.sort((x, y) => (x.wd ? 0 : 1) - (y.wd ? 0 : 1) || (y.hEst > 0 ? y.hEst : 0) - (x.hEst > 0 ? x.hEst : 0) || x.distM - y.distM)
+  const kept = []
+  for (const l of out) {
+    const same = (k) => (l.wd && k.wd === l.wd) || (l.n && k.n === l.n && Math.hypot(k.c[0] - l.c[0], k.c[1] - l.c[1]) < 300)
+    if (!kept.some(same)) kept.push(l)
+  }
+  return kept.slice(0, cap)
 }
 
 export function farLandmarks(farRaw, frame) {
