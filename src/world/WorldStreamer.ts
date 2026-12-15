@@ -65,6 +65,7 @@ import {
   type StructureSharedMaterials
 } from './WorldStructures'
 import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
+import { REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
 
 export const CHUNK_LENGTH_M = 60
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
@@ -830,7 +831,7 @@ export class WorldStreamer {
       .mul(smoothstep(float(0.28), float(0.68), midNoise))
       .mul(float(1.0).sub(snowCover.mul(0.82)))
       .mul(float(1.0).sub(farContinuity.mul(0.42)))
-    const graniteCliff = mix(graniteCliffBase, color('#2a422b'), ledgeMossMask.mul(0.48))
+    const graniteCliff = mix(graniteCliffBase, color('#2a422b'), ledgeMossMask.mul(0.48)).mul(REGION_PALETTE_UNIFORMS.uRockTint)
 
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
     const cliffMask = smoothstep(
@@ -858,8 +859,8 @@ export class WorldStreamer {
     const duffDetailMod = duffAlbedoTex
       ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
       : vec3(1.0, 1.0, 1.0)
-    const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40)))
-    const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42)))
+    const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+    const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const coastalMeadow = mix(
       mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroNoise)),
       color('#3e4750'),
@@ -868,7 +869,7 @@ export class WorldStreamer {
 
     // Rich Karelia Autumn Forest Floor: dark humus forest-duff, vibrant fallen crimson/russet/amber leaf-litter,
     // deep emerald boreal moss patches & exposed mossy slate rock outcrops (ZERO flat tan-beige clay!)
-    const humusDuff = mix(color('#23160f'), color('#3e2315'), midNoise.mul(0.65).add(litterSpeck.mul(0.35)))
+    const humusDuff = mix(color('#23160f'), color('#3e2315'), midNoise.mul(0.65).add(litterSpeck.mul(0.35))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
     const leafLitter = mix(
       mix(color('#6b1f10'), color('#a33f14'), microFleck),
       color('#be721e'),
@@ -893,7 +894,7 @@ export class WorldStreamer {
     )
 
     // Wetland Marsh (沼泽): dark saturated peat humus, olive-ochre bog moss & standing bog rims!
-    const marshPeat = mix(color('#181f17'), color('#2f3923'), midNoise.mul(0.60).add(microFleck.mul(0.40)))
+    const marshPeat = mix(color('#181f17'), color('#2f3923'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
     const marshMoss = mix(color('#3d4c26'), color('#666c32'), detailNoise.mul(0.65).add(litterSpeck.mul(0.35)))
     const marshFloor = mix(marshPeat, marshMoss, smoothstep(float(0.32), float(0.78), macroNoise))
 
@@ -1188,6 +1189,7 @@ export class WorldStreamer {
     this.uGlobalSnowBoost.value = liveSnow
     this.uWetness.value = liveWetness
     this.uFrozenLake.value = biomeNow.frozenLake
+    updateRegionPaletteUniforms(trainS)
 
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)

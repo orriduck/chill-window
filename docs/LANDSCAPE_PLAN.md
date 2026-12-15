@@ -1,6 +1,6 @@
 # Landscape Plan — Per-Region Art Along the Global Loop
 
-Status: proposal (plan only, no product code). Source: the art row "跨洲核心城市与区域地貌精细化" in
+Status: phase 0 (foundation) in progress; decisions in section 6. Source: the art row "跨洲核心城市与区域地貌精细化" in
 [issue #204](https://github.com/orriduck/chill-window/issues/204).
 
 **Goal.** A rider looks out of the window and can tell the country or region from the scenery alone:
@@ -123,8 +123,12 @@ flowchart LR
 - **Discrete choices** (which tree species, which house) use a seeded per-placement random number `u`.
   The placement takes region B when `u < weightB`. The same seed always gives the same pick, so the
   rendering-stability tests stay valid. At the border, kits mix like real towns do.
-- **Hard borders are allowed** where the world already has one: the 11 subsea tunnels and the two
-  wilderness corridors. Example: Sakhalin to Hokkaido changes inside the Soya Strait tunnel.
+- **Hard borders** only inside the 11 subsea tunnels (decision 4). Example: Sakhalin to Hokkaido
+  changes inside the Soya Strait tunnel.
+- **Palette uniforms (phase 0).** `REGION_PALETTE_UNIFORMS` holds one linear-space tint per channel
+  (grass, soil, rock, foliage), set each frame from the region weights at the train. The tint is the
+  region palette divided by `BASE_GROUND_PALETTE`, so the current look gives exactly `1.0` and no
+  visual change. A per-vertex region weight can replace the per-train value when art regions need it.
 - **Stations never blend.** A station and its 4.5 km hub radius take 100 % of their own region.
 
 ### 2.4 Candidate regions
@@ -412,17 +416,24 @@ tests/baselines/regions/<region>/*.webp
 
 ---
 
-## 6. Open questions for Chen
+## 6. Decisions (Chen, 2026-12-14)
 
-1. **Pilot.** Jiangnan (bigger proof, more work) or Hokkaido (cheaper, proves less)?
-2. **Budgets.** Keep the 10 MB GLB / 4 MB texture totals and fit all regions inside, or allow a
-   separate, lazily loaded region asset budget (for example +6 MB GLB, +2 MB texture)?
-3. **Season.** Should regions follow the real season now (snow in Hokkaido only in winter, autumn
-   colour in New England in October), or keep the fixed per-region climate until the #204
-   "real weather and season" row?
-4. **Blind review.** Is Chen the only reviewer, or should a second person also take the review page?
-   Is an optional vision-model pre-check welcome?
-5. **Region borders.** Is a gradual 25 km blend right, or should some borders be sharp (for example at
-   a national border crossing)?
-6. **Real landmarks.** Use recognisable silhouettes (Shanghai Tower, Empire State, Mt Rainier) as far
-   skyline cards, or keep them generic "in the style of"?
+These replace the open questions of the first draft.
+
+1. **Pilot region: Jiangnan** (stations 61–66).
+2. **Size budget: per-region lazy loading.** Each region loads its own assets when the train gets near
+   and releases them after it leaves. The initial boot (`<= 550 KB` JS gzip, the boot GLB set) and the
+   global totals (`<= 10 MB` GLB, `<= 4 MB` textures) stay within today's budgets. Each region also has
+   its own budget (section 3.3), and `check:regions` fails the build when a region goes over it.
+3. **Review: an AI image pre-check first, then Chen as the only blind reviewer.** The pre-check is a
+   cheap early signal on the same shuffled page; it never replaces Chen's answers.
+4. **Borders: a gradual 25 km blend** (or 40 % of the leg, whichever is shorter), **sharp at subsea
+   tunnels.** A subsea border switches at the middle of the bore. Wilderness corridors blend like any
+   other leg.
+5. **Skylines: a mixture of real landmark shapes and generic region-flavoured ones.** Real shapes come
+   from OpenStreetMap data (building footprints and heights, ODbL, with attribution) and from
+   street-level or map imagery used as reference only. Photos from Google Street View or similar must
+   not be copied into textures. Openly licensed sources (for example Mapillary CC-BY-SA or Wikimedia
+   Commons) may be used only within their licence. Every source is listed in `REFERENCES.md` and in
+   `docs/landscape/<region>.md`.
+6. **Real seasons wait until after the pilot.** Regions keep the fixed per-profile climate until then.

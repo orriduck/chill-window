@@ -1,5 +1,6 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
+import type { RegionId } from './regions/RegionSpec'
 
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
@@ -104,6 +105,7 @@ export interface GlobalStationSpec {
   treeSpecies: readonly [TreeSpeciesId, number][]
   treeDensity: number
   climate: CorridorClimateSpec
+  region: RegionId
 }
 
 export interface GlobalLegSpec {
@@ -189,6 +191,7 @@ type ProfileId =
   | 'eurostar-france'
 
 interface CorridorProfile {
+  region: RegionId
   operator: string
   trunkName: string
   climateZone: string
@@ -211,6 +214,7 @@ interface CorridorProfile {
 
 const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
   'swiss-alps': {
+    region: 'alps',
     operator: 'SBB / ÖBB Railjet',
     trunkName: 'Arlberg–Alpine Mainline',
     climateZone: 'Alpine Temperate',
@@ -239,6 +243,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'austria-danube': {
+    region: 'danube',
     operator: 'ÖBB / MÁV',
     trunkName: 'Westbahn–Danube Mainline',
     climateZone: 'Pannonian Basin',
@@ -267,6 +272,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'balkan-orient': {
+    region: 'balkans',
     operator: 'MÁV / BDŽ / TCDD',
     trunkName: 'Balkan Orient Mainline',
     climateZone: 'Balkan Continental',
@@ -295,6 +301,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'anatolia-highland': {
+    region: 'anatolia',
     operator: 'TCDD YHT',
     trunkName: 'Anatolian High-Speed & Eastern Express',
     climateZone: 'Anatolian Plateau',
@@ -323,6 +330,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   caucasus: {
+    region: 'caucasus',
     operator: 'GR / ADY',
     trunkName: 'Baku–Tbilisi–Kars Corridor',
     climateZone: 'Transcaucasian Mountain',
@@ -351,6 +359,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'caspian-steppe': {
+    region: 'kazakh-steppe',
     operator: 'KTZ Silk Road',
     trunkName: 'Trans-Kazakhstan Silk Road Mainline',
     climateZone: 'Eurasian Steppe',
@@ -379,6 +388,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'lanxin-hsr': {
+    region: 'hexi-desert',
     operator: 'China Railway HSR',
     trunkName: 'Lanxin High-Speed Railway (兰新高铁)',
     climateZone: 'Hexi Desert & Qilian Highland',
@@ -407,6 +417,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'yangtze-hsr': {
+    region: 'central-china',
     operator: 'China Railway HSR',
     trunkName: 'Xulan–Yangtze High-Speed Corridor',
     climateZone: 'Subtropical Monsoon',
@@ -435,6 +446,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'jinghu-hsr': {
+    region: 'north-china-plain',
     operator: 'China Railway HSR',
     trunkName: 'Beijing–Shanghai HSR (京沪高铁)',
     climateZone: 'North China Plain',
@@ -463,6 +475,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'northeast-hsr': {
+    region: 'manchuria',
     operator: 'China Railway HSR',
     trunkName: 'Jingha–Heilongjiang HSR (京哈高铁)',
     climateZone: 'Manchurian Boreal',
@@ -491,6 +504,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'amur-sakhalin': {
+    region: 'russian-far-east',
     operator: 'RZD Far East',
     trunkName: 'Amur–Sakhalin Strait Line',
     climateZone: 'Far East Taiga',
@@ -519,6 +533,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'hokkaido-jp': {
+    region: 'hokkaido',
     operator: 'JR Hokkaido',
     trunkName: 'Soya–Hakodate Mainline (宗谷本線)',
     climateZone: 'Hokkaido Maritime Snow',
@@ -547,6 +562,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'kolyma-wilderness': {
+    region: 'subarctic-wild',
     operator: 'Trans-Bering Boreal',
     trunkName: 'Kamchatka–Chukotka Wilderness Corridor',
     climateZone: 'Subarctic Boreal Tundra',
@@ -575,6 +591,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'bering-arctic': {
+    region: 'subarctic-wild',
     operator: 'Bering Intercontinental',
     trunkName: 'Bering Strait Subsea Link',
     climateZone: 'Arctic Strait',
@@ -603,6 +620,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'alaska-interior': {
+    region: 'subarctic-wild',
     operator: 'Alaska Railroad',
     trunkName: 'Denali–Alaska Mainline',
     climateZone: 'Subarctic Alpine',
@@ -631,6 +649,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'yukon-wilderness': {
+    region: 'subarctic-wild',
     operator: 'Yukon–BC Boreal',
     trunkName: 'Yukon–Stikine Coastal Rockies Corridor',
     climateZone: 'Boreal Rockies Wilderness',
@@ -659,6 +678,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'bc-rockies': {
+    region: 'canadian-rockies',
     operator: 'VIA Rail / CN',
     trunkName: 'Canadian Rockies–Fraser Corridor',
     climateZone: 'Temperate Mountain',
@@ -687,6 +707,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'pacific-coast': {
+    region: 'pacific-northwest',
     operator: 'Amtrak Cascades / Coast Starlight',
     trunkName: 'Pacific Northwest & Shasta Corridor',
     climateZone: 'Pacific Marine',
@@ -715,6 +736,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'sierra-zephyr': {
+    region: 'great-basin-rockies',
     operator: 'Amtrak California Zephyr',
     trunkName: 'California Zephyr · Donner Pass & Rockies',
     climateZone: 'High Sierra & Great Basin',
@@ -743,6 +765,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'rockies-plains': {
+    region: 'great-plains',
     operator: 'Amtrak California Zephyr',
     trunkName: 'California Zephyr · Great Plains',
     climateZone: 'Continental Prairie',
@@ -771,6 +794,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'great-lakes-nec': {
+    region: 'great-lakes',
     operator: 'Amtrak Lake Shore / Acela NEC',
     trunkName: 'Lake Shore Limited & Northeast Corridor',
     climateZone: 'Great Lakes & New England',
@@ -799,6 +823,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'maritime-atlantic': {
+    region: 'maritimes',
     operator: 'Amtrak / VIA Ocean',
     trunkName: 'Maritime Atlantic & Newfoundland Line',
     climateZone: 'North Atlantic Maritime',
@@ -827,6 +852,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'north-atlantic': {
+    region: 'north-atlantic',
     operator: 'North Atlantic Subsea Rail',
     trunkName: 'Greenland–Iceland–Faroe Subsea Link',
     climateZone: 'Subarctic Maritime',
@@ -855,6 +881,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'scotland-uk': {
+    region: 'britain',
     operator: 'Network Rail / LNER',
     trunkName: 'Highland & East Coast Main Line',
     climateZone: 'British Maritime',
@@ -883,6 +910,7 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     }
   },
   'eurostar-france': {
+    region: 'france',
     operator: 'Eurostar / SNCF TGV Lyria',
     trunkName: 'Channel Tunnel & LGV Sud-Est',
     climateZone: 'Western European Temperate',
@@ -923,6 +951,7 @@ interface CompactStationRow {
   iana: string
   elevM: number
   profile: ProfileId
+  region?: RegionId
   tier: StationTier
   anchor?: boolean
   /** Inbound leg kind (defaults to `'real-osm'`). */
@@ -1014,14 +1043,14 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'wuhan', name: 'Wuhan', localName: '武汉站', country: 'China', lat: 30.61, lon: 114.42, tz: 8, iana: 'Asia/Shanghai', elevM: 31, profile: 'yangtze-hsr', tier: 'hub' },
   { id: 'jinzhai', name: 'Jinzhai', localName: '金寨站', country: 'China', lat: 31.73, lon: 115.94, tz: 8, iana: 'Asia/Shanghai', elevM: 112, profile: 'yangtze-hsr', tier: 'regional' },
   { id: 'hefei-south', name: 'Hefei South', localName: '合肥南站', country: 'China', lat: 31.80, lon: 117.29, tz: 8, iana: 'Asia/Shanghai', elevM: 34, profile: 'yangtze-hsr', tier: 'hub' },
-  { id: 'wuhu', name: 'Wuhu', localName: '芜湖站', country: 'China', lat: 31.35, lon: 118.39, tz: 8, iana: 'Asia/Shanghai', elevM: 14, profile: 'yangtze-hsr', tier: 'regional' },
-  { id: 'hangzhou-east', name: 'Hangzhou East', localName: '杭州东站', country: 'China', lat: 30.29, lon: 120.21, tz: 8, iana: 'Asia/Shanghai', elevM: 12, profile: 'yangtze-hsr', tier: 'hub' },
-  { id: 'shanghai-hongqiao', name: 'Shanghai Hongqiao', localName: '上海虹桥站', country: 'China', lat: 31.19, lon: 121.32, tz: 8, iana: 'Asia/Shanghai', elevM: 8, profile: 'yangtze-hsr', tier: 'hub', anchor: true },
+  { id: 'wuhu', name: 'Wuhu', localName: '芜湖站', country: 'China', lat: 31.35, lon: 118.39, tz: 8, iana: 'Asia/Shanghai', elevM: 14, profile: 'yangtze-hsr', region: 'jiangnan', tier: 'regional' },
+  { id: 'hangzhou-east', name: 'Hangzhou East', localName: '杭州东站', country: 'China', lat: 30.29, lon: 120.21, tz: 8, iana: 'Asia/Shanghai', elevM: 12, profile: 'yangtze-hsr', region: 'jiangnan', tier: 'hub' },
+  { id: 'shanghai-hongqiao', name: 'Shanghai Hongqiao', localName: '上海虹桥站', country: 'China', lat: 31.19, lon: 121.32, tz: 8, iana: 'Asia/Shanghai', elevM: 8, profile: 'yangtze-hsr', region: 'jiangnan', tier: 'hub', anchor: true },
 
   // ── 6. China HSR: Jinghu (Shanghai -> Beijing) ──────────────────────────────────────────────
-  { id: 'suzhou-north', name: 'Suzhou North', localName: '苏州北站', country: 'China', lat: 31.42, lon: 120.64, tz: 8, iana: 'Asia/Shanghai', elevM: 7, profile: 'jinghu-hsr', tier: 'regional' },
-  { id: 'changzhou-north', name: 'Changzhou North', localName: '常州北站', country: 'China', lat: 31.86, lon: 119.95, tz: 8, iana: 'Asia/Shanghai', elevM: 10, profile: 'jinghu-hsr', tier: 'regional' },
-  { id: 'nanjing-south', name: 'Nanjing South', localName: '南京南站', country: 'China', lat: 31.97, lon: 118.80, tz: 8, iana: 'Asia/Shanghai', elevM: 22, profile: 'jinghu-hsr', tier: 'hub' },
+  { id: 'suzhou-north', name: 'Suzhou North', localName: '苏州北站', country: 'China', lat: 31.42, lon: 120.64, tz: 8, iana: 'Asia/Shanghai', elevM: 7, profile: 'jinghu-hsr', region: 'jiangnan', tier: 'regional' },
+  { id: 'changzhou-north', name: 'Changzhou North', localName: '常州北站', country: 'China', lat: 31.86, lon: 119.95, tz: 8, iana: 'Asia/Shanghai', elevM: 10, profile: 'jinghu-hsr', region: 'jiangnan', tier: 'regional' },
+  { id: 'nanjing-south', name: 'Nanjing South', localName: '南京南站', country: 'China', lat: 31.97, lon: 118.80, tz: 8, iana: 'Asia/Shanghai', elevM: 22, profile: 'jinghu-hsr', region: 'jiangnan', tier: 'hub' },
   { id: 'bengbu-south', name: 'Bengbu South', localName: '蚌埠南站', country: 'China', lat: 32.90, lon: 117.44, tz: 8, iana: 'Asia/Shanghai', elevM: 24, profile: 'jinghu-hsr', tier: 'regional' },
   { id: 'xuzhou-east', name: 'Xuzhou East', localName: '徐州东站', country: 'China', lat: 34.27, lon: 117.30, tz: 8, iana: 'Asia/Shanghai', elevM: 36, profile: 'jinghu-hsr', tier: 'regional' },
   { id: 'qufu-east', name: 'Qufu East', localName: '曲阜东站', country: 'China', lat: 35.56, lon: 117.07, tz: 8, iana: 'Asia/Shanghai', elevM: 68, profile: 'jinghu-hsr', tier: 'regional' },
@@ -1031,8 +1060,8 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'beijing-south', name: 'Beijing South', localName: '北京南站', country: 'China', lat: 39.87, lon: 116.38, tz: 8, iana: 'Asia/Shanghai', elevM: 44, profile: 'jinghu-hsr', tier: 'hub', anchor: true },
 
   // ── 7. China HSR: Jingha & Northeast (Beijing -> Harbin -> Khabarovsk) ──────────────────────
-  { id: 'tangshan', name: 'Tangshan', localName: '唐山站', country: 'China', lat: 39.63, lon: 118.12, tz: 8, iana: 'Asia/Shanghai', elevM: 28, profile: 'northeast-hsr', tier: 'regional' },
-  { id: 'qinhuangdao', name: 'Qinhuangdao', localName: '秦皇岛站', country: 'China', lat: 39.96, lon: 119.59, tz: 8, iana: 'Asia/Shanghai', elevM: 16, profile: 'northeast-hsr', tier: 'regional' },
+  { id: 'tangshan', name: 'Tangshan', localName: '唐山站', country: 'China', lat: 39.63, lon: 118.12, tz: 8, iana: 'Asia/Shanghai', elevM: 28, profile: 'northeast-hsr', region: 'north-china-plain', tier: 'regional' },
+  { id: 'qinhuangdao', name: 'Qinhuangdao', localName: '秦皇岛站', country: 'China', lat: 39.96, lon: 119.59, tz: 8, iana: 'Asia/Shanghai', elevM: 16, profile: 'northeast-hsr', region: 'north-china-plain', tier: 'regional' },
   { id: 'jinzhou-south', name: 'Jinzhou South', localName: '锦州南站', country: 'China', lat: 41.05, lon: 121.14, tz: 8, iana: 'Asia/Shanghai', elevM: 34, profile: 'northeast-hsr', tier: 'regional' },
   { id: 'shenyang-north', name: 'Shenyang North', localName: '沈阳北站', country: 'China', lat: 41.82, lon: 123.43, tz: 8, iana: 'Asia/Shanghai', elevM: 52, profile: 'northeast-hsr', tier: 'hub' },
   { id: 'siping-east', name: 'Siping East', localName: '四平东站', country: 'China', lat: 43.17, lon: 124.42, tz: 8, iana: 'Asia/Shanghai', elevM: 168, profile: 'northeast-hsr', tier: 'regional' },
@@ -1085,7 +1114,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'prince-george', name: 'Prince George', country: 'Canada', lat: 53.91, lon: -122.75, tz: -8, iana: 'America/Vancouver', elevM: 575, profile: 'bc-rockies', tier: 'regional' },
   { id: 'jasper', name: 'Jasper', country: 'Canada', lat: 52.87, lon: -118.08, tz: -7, iana: 'America/Edmonton', elevM: 1062, profile: 'bc-rockies', tier: 'regional', style: 'alpine-halt' },
   { id: 'kamloops', name: 'Kamloops', country: 'Canada', lat: 50.68, lon: -120.33, tz: -8, iana: 'America/Vancouver', elevM: 345, profile: 'bc-rockies', tier: 'regional' },
-  { id: 'vancouver-pacific', name: 'Vancouver Pacific Central', country: 'Canada', lat: 49.27, lon: -123.10, tz: -8, iana: 'America/Vancouver', elevM: 14, profile: 'bc-rockies', tier: 'hub', anchor: true, hasPier: true },
+  { id: 'vancouver-pacific', name: 'Vancouver Pacific Central', country: 'Canada', lat: 49.27, lon: -123.10, tz: -8, iana: 'America/Vancouver', elevM: 14, profile: 'bc-rockies', region: 'pacific-northwest', tier: 'hub', anchor: true, hasPier: true },
 
   // ── 12. North America Pacific Coast (Vancouver -> Seattle -> SFO, zero backtracking!) ───────
   { id: 'bellingham', name: 'Bellingham', country: 'USA', lat: 48.72, lon: -122.51, tz: -8, iana: 'America/Los_Angeles', elevM: 12, profile: 'pacific-coast', tier: 'regional', hasPier: true },
@@ -1093,17 +1122,17 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'centralia', name: 'Centralia', country: 'USA', lat: 46.72, lon: -122.95, tz: -8, iana: 'America/Los_Angeles', elevM: 57, profile: 'pacific-coast', tier: 'regional' },
   { id: 'portland-union', name: 'Portland Union', country: 'USA', lat: 45.53, lon: -122.68, tz: -8, iana: 'America/Los_Angeles', elevM: 15, profile: 'pacific-coast', tier: 'hub' },
   { id: 'eugene', name: 'Eugene', country: 'USA', lat: 44.06, lon: -123.09, tz: -8, iana: 'America/Los_Angeles', elevM: 131, profile: 'pacific-coast', tier: 'regional' },
-  { id: 'klamath-falls', name: 'Klamath Falls', country: 'USA', lat: 42.22, lon: -121.77, tz: -8, iana: 'America/Los_Angeles', elevM: 1249, profile: 'pacific-coast', tier: 'regional' },
-  { id: 'dunsmuir', name: 'Dunsmuir', country: 'USA', lat: 41.21, lon: -122.27, tz: -8, iana: 'America/Los_Angeles', elevM: 698, profile: 'pacific-coast', tier: 'halt', style: 'alpine-halt' },
-  { id: 'redding', name: 'Redding', country: 'USA', lat: 40.58, lon: -122.39, tz: -8, iana: 'America/Los_Angeles', elevM: 170, profile: 'pacific-coast', tier: 'regional' },
-  { id: 'chico', name: 'Chico', country: 'USA', lat: 39.72, lon: -121.85, tz: -8, iana: 'America/Los_Angeles', elevM: 60, profile: 'pacific-coast', tier: 'regional' },
-  { id: 'davis', name: 'Davis', country: 'USA', lat: 38.54, lon: -121.74, tz: -8, iana: 'America/Los_Angeles', elevM: 16, profile: 'pacific-coast', tier: 'regional' },
-  { id: 'san-francisco-bay', name: 'San Francisco Bay (SFO)', country: 'USA', lat: 37.84, lon: -122.29, tz: -8, iana: 'America/Los_Angeles', elevM: 6, profile: 'pacific-coast', tier: 'hub', anchor: true, hasPier: true },
+  { id: 'klamath-falls', name: 'Klamath Falls', country: 'USA', lat: 42.22, lon: -121.77, tz: -8, iana: 'America/Los_Angeles', elevM: 1249, profile: 'pacific-coast', region: 'california-sierra', tier: 'regional' },
+  { id: 'dunsmuir', name: 'Dunsmuir', country: 'USA', lat: 41.21, lon: -122.27, tz: -8, iana: 'America/Los_Angeles', elevM: 698, profile: 'pacific-coast', region: 'california-sierra', tier: 'halt', style: 'alpine-halt' },
+  { id: 'redding', name: 'Redding', country: 'USA', lat: 40.58, lon: -122.39, tz: -8, iana: 'America/Los_Angeles', elevM: 170, profile: 'pacific-coast', region: 'california-sierra', tier: 'regional' },
+  { id: 'chico', name: 'Chico', country: 'USA', lat: 39.72, lon: -121.85, tz: -8, iana: 'America/Los_Angeles', elevM: 60, profile: 'pacific-coast', region: 'california-sierra', tier: 'regional' },
+  { id: 'davis', name: 'Davis', country: 'USA', lat: 38.54, lon: -121.74, tz: -8, iana: 'America/Los_Angeles', elevM: 16, profile: 'pacific-coast', region: 'california-sierra', tier: 'regional' },
+  { id: 'san-francisco-bay', name: 'San Francisco Bay (SFO)', country: 'USA', lat: 37.84, lon: -122.29, tz: -8, iana: 'America/Los_Angeles', elevM: 6, profile: 'pacific-coast', region: 'california-sierra', tier: 'hub', anchor: true, hasPier: true },
 
   // ── 13. California Zephyr (SFO -> Truckee -> Chicago) ───────────────────────────────────────
-  { id: 'roseville', name: 'Roseville', country: 'USA', lat: 38.75, lon: -121.29, tz: -8, iana: 'America/Los_Angeles', elevM: 50, profile: 'sierra-zephyr', tier: 'regional', style: 'na-brick-hub' },
-  { id: 'truckee-sierra', name: 'Truckee Sierra Halt', country: 'USA', lat: 39.33, lon: -120.18, tz: -8, iana: 'America/Los_Angeles', elevM: 1773, profile: 'sierra-zephyr', tier: 'halt', anchor: true },
-  { id: 'reno', name: 'Reno', country: 'USA', lat: 39.53, lon: -119.81, tz: -8, iana: 'America/Los_Angeles', elevM: 1373, profile: 'sierra-zephyr', tier: 'regional', style: 'na-brick-hub' },
+  { id: 'roseville', name: 'Roseville', country: 'USA', lat: 38.75, lon: -121.29, tz: -8, iana: 'America/Los_Angeles', elevM: 50, profile: 'sierra-zephyr', region: 'california-sierra', tier: 'regional', style: 'na-brick-hub' },
+  { id: 'truckee-sierra', name: 'Truckee Sierra Halt', country: 'USA', lat: 39.33, lon: -120.18, tz: -8, iana: 'America/Los_Angeles', elevM: 1773, profile: 'sierra-zephyr', region: 'california-sierra', tier: 'halt', anchor: true },
+  { id: 'reno', name: 'Reno', country: 'USA', lat: 39.53, lon: -119.81, tz: -8, iana: 'America/Los_Angeles', elevM: 1373, profile: 'sierra-zephyr', region: 'california-sierra', tier: 'regional', style: 'na-brick-hub' },
   { id: 'winnemucca', name: 'Winnemucca', country: 'USA', lat: 40.97, lon: -117.74, tz: -8, iana: 'America/Los_Angeles', elevM: 1310, profile: 'sierra-zephyr', tier: 'regional' },
   { id: 'elko', name: 'Elko', country: 'USA', lat: 40.83, lon: -115.76, tz: -8, iana: 'America/Los_Angeles', elevM: 1544, profile: 'sierra-zephyr', tier: 'regional' },
   { id: 'wendover', name: 'Wendover', country: 'USA', lat: 40.74, lon: -114.04, tz: -7, iana: 'America/Denver', elevM: 1291, profile: 'sierra-zephyr', tier: 'halt' },
@@ -1111,7 +1140,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'helper', name: 'Helper', country: 'USA', lat: 39.68, lon: -110.85, tz: -7, iana: 'America/Denver', elevM: 1773, profile: 'sierra-zephyr', tier: 'halt' },
   { id: 'grand-junction', name: 'Grand Junction', country: 'USA', lat: 39.06, lon: -108.57, tz: -7, iana: 'America/Denver', elevM: 1397, profile: 'sierra-zephyr', tier: 'regional', style: 'na-brick-hub' },
   { id: 'glenwood-springs', name: 'Glenwood Springs', country: 'USA', lat: 39.55, lon: -107.32, tz: -7, iana: 'America/Denver', elevM: 1756, profile: 'sierra-zephyr', tier: 'regional' },
-  { id: 'denver-union', name: 'Denver Union', country: 'USA', lat: 39.75, lon: -105.00, tz: -7, iana: 'America/Denver', elevM: 1580, profile: 'rockies-plains', tier: 'hub' },
+  { id: 'denver-union', name: 'Denver Union', country: 'USA', lat: 39.75, lon: -105.00, tz: -7, iana: 'America/Denver', elevM: 1580, profile: 'rockies-plains', region: 'great-basin-rockies', tier: 'hub' },
   { id: 'fort-morgan', name: 'Fort Morgan', country: 'USA', lat: 40.25, lon: -103.80, tz: -7, iana: 'America/Denver', elevM: 1318, profile: 'rockies-plains', tier: 'regional' },
   { id: 'mccook', name: 'McCook', country: 'USA', lat: 40.20, lon: -100.62, tz: -6, iana: 'America/Chicago', elevM: 764, profile: 'rockies-plains', tier: 'regional' },
   { id: 'hastings-ne', name: 'Hastings', country: 'USA', lat: 40.58, lon: -98.39, tz: -6, iana: 'America/Chicago', elevM: 587, profile: 'rockies-plains', tier: 'regional' },
@@ -1130,11 +1159,11 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'rochester', name: 'Rochester', country: 'USA', lat: 43.16, lon: -77.61, tz: -5, iana: 'America/New_York', elevM: 154, profile: 'great-lakes-nec', tier: 'regional' },
   { id: 'syracuse', name: 'Syracuse', country: 'USA', lat: 43.08, lon: -76.17, tz: -5, iana: 'America/New_York', elevM: 121, profile: 'great-lakes-nec', tier: 'regional' },
   { id: 'albany-rensselaer', name: 'Albany-Rensselaer', country: 'USA', lat: 42.64, lon: -73.74, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'great-lakes-nec', tier: 'regional' },
-  { id: 'poughkeepsie', name: 'Poughkeepsie', country: 'USA', lat: 41.71, lon: -73.94, tz: -5, iana: 'America/New_York', elevM: 9, profile: 'great-lakes-nec', tier: 'regional' },
-  { id: 'new-york-penn', name: 'New York Moynihan / Penn', country: 'USA', lat: 40.75, lon: -73.99, tz: -5, iana: 'America/New_York', elevM: 10, profile: 'great-lakes-nec', tier: 'hub', anchor: true },
-  { id: 'new-haven-union', name: 'New Haven Union', country: 'USA', lat: 41.30, lon: -72.93, tz: -5, iana: 'America/New_York', elevM: 7, profile: 'great-lakes-nec', tier: 'regional' },
-  { id: 'providence', name: 'Providence', country: 'USA', lat: 41.83, lon: -71.41, tz: -5, iana: 'America/New_York', elevM: 8, profile: 'great-lakes-nec', tier: 'regional' },
-  { id: 'boston-south', name: 'Boston South Station', country: 'USA', lat: 42.35, lon: -71.06, tz: -5, iana: 'America/New_York', elevM: 6, profile: 'great-lakes-nec', tier: 'hub', anchor: true, hasPier: true },
+  { id: 'poughkeepsie', name: 'Poughkeepsie', country: 'USA', lat: 41.71, lon: -73.94, tz: -5, iana: 'America/New_York', elevM: 9, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'regional' },
+  { id: 'new-york-penn', name: 'New York Moynihan / Penn', country: 'USA', lat: 40.75, lon: -73.99, tz: -5, iana: 'America/New_York', elevM: 10, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'hub', anchor: true },
+  { id: 'new-haven-union', name: 'New Haven Union', country: 'USA', lat: 41.30, lon: -72.93, tz: -5, iana: 'America/New_York', elevM: 7, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'regional' },
+  { id: 'providence', name: 'Providence', country: 'USA', lat: 41.83, lon: -71.41, tz: -5, iana: 'America/New_York', elevM: 8, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'regional' },
+  { id: 'boston-south', name: 'Boston South Station', country: 'USA', lat: 42.35, lon: -71.06, tz: -5, iana: 'America/New_York', elevM: 6, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'hub', anchor: true, hasPier: true },
 
   // ── 15. North Atlantic Island-Hopped Subsea Corridor (Boston -> Edinburgh) ──────────────────
   { id: 'portland-me', name: 'Portland (ME)', country: 'USA', lat: 43.65, lon: -70.29, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
@@ -1362,7 +1391,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       landformAffinity: profile.landformAffinity,
       treeSpecies: profile.treeSpecies,
       treeDensity: profile.treeDensity,
-      climate: profile.climate
+      climate: profile.climate,
+      region: row.region ?? profile.region
     }
   }
 

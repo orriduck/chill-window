@@ -43,6 +43,7 @@ import {
   WATER_LEVEL_Y
 } from './UnifiedWorldSurface'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
+import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 
 export const FOREST_LOD_THRESHOLDS = {
   nearShadowMaxM: 42,
@@ -656,6 +657,7 @@ export class ForestLodSystem {
       const tipCol = mix(color(spec.leafTipHex), color(spec.leafAltHex), instHue.mul(0.72).add(groveHue.mul(0.28)))
       const gradCol = mix(color(spec.leafBaseHex), tipCol, tipGrad.mul(0.58).add(instHue.mul(0.24)).add(0.18))
         .mul(mix(float(0.84), float(1.16), instVal))
+        .mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
 
       const dist = positionWorld.xz.sub(this.uFocusPos.xz).length()
       const ign = tslScreenIgn()
