@@ -15,6 +15,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
   'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',
+  'smoke:live': 'Real-time WebGPU load of the live site (or `-- --preview` for dist): passes once the loading screen clears and frames render',
   'docs:sync': 'Regenerate the marked README.md / AGENTS.md sections from code',
   'docs:check': 'Fail when README.md / AGENTS.md drift from code',
   'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)',
