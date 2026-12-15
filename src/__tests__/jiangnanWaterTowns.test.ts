@@ -3,7 +3,7 @@ import { uniform } from 'three/tsl'
 import { buildRegionShotPlan } from '../world/regions/RegionShots'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { regionWeightOf, sampleRegionWeights } from '../world/regions/RegionSampler'
-import { townCanalMask, townHouseSlots, townIsActive, townsNearS, TOWN_SLOT_M } from '../world/regions/WaterTownLayout'
+import { HOUSE_SIZES, townBridges, townCanalMask, townHouseSlots, townIsActive, townsNearS, TOWN_SLOT_M } from '../world/regions/WaterTownLayout'
 import { WaterTownSystem } from '../world/regions/jiangnan/WaterTownKit'
 
 /** docs/landscape/jiangnan/VERIFY.md section 7: water-town kit audits. */
@@ -33,6 +33,23 @@ describe('jiangnan water towns', () => {
     for (let ds = -2000; ds <= 2000; ds += 25) {
       for (const lat of [-30, -12, 0, 12, 30]) expect(townCanalMask(jiangnanS + ds, lat)).toBe(0)
     }
+  })
+
+  it('keeps houses out of the canals and off the footbridges', () => {
+    let bridges = 0
+    for (const t of townsNearS(jiangnanS, 3000)) {
+      const houses = townHouseSlots(t)
+      for (const h of houses) expect(townCanalMask(h.s, h.lat), t.key).toBe(0)
+      for (const b of townBridges(t)) {
+        bridges++
+        expect(townCanalMask(b.s, b.lat)).toBe(1)
+        for (const h of houses) {
+          if (h.dirLat === 0 || h.row === 1) continue
+          expect(Math.abs(h.s - b.s), `${t.key} bridge`).toBeGreaterThan(1.7 + HOUSE_SIZES[h.variant].w * 0.5)
+        }
+      }
+    }
+    expect(bridges).toBeGreaterThan(10)
   })
 
   it('stands every built house on dry ground at least 45 m from the track', () => {

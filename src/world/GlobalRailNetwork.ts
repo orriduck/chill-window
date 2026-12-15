@@ -37,7 +37,7 @@ export type LandformId =
   | 'coast'
 
 export type LandformWeights = Record<LandformId, number>
-export type BridgeVariant = 'stone-viaduct' | 'steel-truss' | 'cable-stayed'
+export type BridgeVariant = 'stone-viaduct' | 'steel-truss' | 'cable-stayed' | 'box-girder'
 
 export interface CorridorClimateSpec {
   baseTempC: number

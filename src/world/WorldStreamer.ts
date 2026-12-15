@@ -71,6 +71,7 @@ import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import type { WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
+import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 
@@ -417,6 +418,7 @@ export class WorldStreamer {
   private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
+  private boxGirderMat: THREE.MeshStandardNodeMaterial | null = null
   private waterTownsLoading = false
   private regionKitCheckS = Number.NaN
   private wantWaterTowns = false
@@ -1170,7 +1172,7 @@ export class WorldStreamer {
         (m) => {
           this.waterTownsLoading = false
           if (!this.wantWaterTowns || this.disposed) return
-          this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight)
+          this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight, this.waterMesh.material as THREE.Material)
           this.group.add(this.waterTowns.group)
         },
         () => {
@@ -1961,7 +1963,9 @@ export class WorldStreamer {
       const bridge =
         midSample.bridgeVariant === 'cable-stayed'
           ? buildCableStayedBridge(samples, this.structureMats, this.assets)
-          : midSample.bridgeVariant === 'steel-truss'
+          : midSample.bridgeVariant === 'box-girder'
+            ? buildBoxGirderBridge(samples, (this.boxGirderMat ??= createBoxGirderMaterial()), DOUBLE_TRACK_CENTER_LAT_M)
+            : midSample.bridgeVariant === 'steel-truss'
             ? buildSteelTrussBridge(samples, this.structureMats)
             : this.buildViaductAssembly(samples)
       group.add(bridge)
@@ -2821,6 +2825,7 @@ export class WorldStreamer {
     this.disposed = true
     this.waterTowns?.dispose()
     this.waterTowns = null
+    this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()
     this.fenceGeom.dispose()

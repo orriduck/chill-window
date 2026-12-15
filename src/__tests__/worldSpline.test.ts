@@ -167,10 +167,12 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
       prevY = y
     }
 
-    // Shanghai Hongqiao inbound leg uses cable-stayed Yangtze river bridge
+    // Shanghai Hongqiao inbound leg: the network keeps its cable-stayed crossing, the Jiangnan region kit
+    // swaps it for a box-girder viaduct
     const shanghaiLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'shanghai-hongqiao')!
     const [shV0, shV1] = shanghaiLeg.viaductRangeInLeg
-    expect(computeBridgeVariant(shanghaiLeg.startS + (shV0 + shV1) * 0.5)).toBe('cable-stayed')
+    expect(shanghaiLeg.bridgeVariant).toBe('cable-stayed')
+    expect(computeBridgeVariant(shanghaiLeg.startS + (shV0 + shV1) * 0.5)).toBe('box-girder')
 
     // Budapest Danube leg features level crossing in rural outskirts
     const budapestLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'budapest-keleti')!
