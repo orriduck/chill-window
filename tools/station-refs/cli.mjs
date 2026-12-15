@@ -7,7 +7,7 @@ import { readManifest, writeManifest } from './lib/manifest.mjs'
 import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
-import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor } from './lib/extract.mjs'
+import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
 import { derive } from './lib/derive.mjs'
 import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
@@ -61,14 +61,19 @@ async function loadSource(st) {
   }
   const regions = regionsFor(st)
   if (!regions.length) throw new Error('no Geofabrik region covers the station')
-  for (const r of regions) {
-    ensureRegion(r)
-    if (!regionTimes.has(r.id)) regionTimes.set(r.id, regionTimestamp(r.id))
+  const prev = existsSync(stationPbf(st.id)) && existsSync(join(OSM_DIR, `${st.id}.json`)) ? JSON.parse(readFileSync(join(OSM_DIR, `${st.id}.json`), 'utf8')) : null
+  if (!prev?.osmDataTimestamp) {
+    for (const r of regions) {
+      ensureRegion(r)
+      if (!regionTimes.has(r.id)) regionTimes.set(r.id, regionTimestamp(r.id))
+    }
   }
   const elements = await readElements(cutStation(st, regions))
   const resolved = await resolveStation(st, { elements })
   const endpoint = `geofabrik:${regions.map((r) => r.id).join('+')}`
-  const raw = { center: { lat: resolved.lat, lon: resolved.lon }, endpoint, osmBase: regionTimes.get(regions[0].id), fetchedAt: new Date().toISOString().slice(0, 10), elements }
+  const osmBase = prev?.osmDataTimestamp ?? regionTimes.get(regions[0].id)
+  const fetchedAt = prev?.fetched ?? new Date().toISOString().slice(0, 10)
+  const raw = { center: { lat: resolved.lat, lon: resolved.lon }, endpoint, osmBase, fetchedAt, elements }
   return { resolved, src: { raw, full: true }, endpoint, regions }
 }
 
