@@ -9,6 +9,8 @@ export const CSM_CASCADE_COUNT = 3
 export const CSM_CASCADE_MAP_SIZE = 1024
 export const CSM_MAX_FAR = 300
 export const CSM_LIGHT_MARGIN = 180
+/** Meshes on this layer render into the cascade maps only, never into the main view. */
+export const CSM_SHADOW_ONLY_LAYER = 1
 
 export const CSM_BLEND_BAND_01_M = 8.0
 export const CSM_BLEND_BAND_12_M = 24.0
@@ -23,6 +25,8 @@ export interface CascadeShadowTuning {
   cameraNear: number
   cameraFar: number
   fadePadM: number
+  /** Extra cover on each side, so a cascade that skips renders still covers the view while the camera moves. */
+  stalePadM: number
 }
 
 export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
@@ -34,7 +38,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     normalBias: 0.016,
     cameraNear: 1,
     cameraFar: 420,
-    fadePadM: CSM_BLEND_BAND_01_M * 0.6
+    fadePadM: CSM_BLEND_BAND_01_M * 0.6,
+    stalePadM: 0
   },
   {
     splitNearM: CSM_CASCADE_SPLITS_M[0],
@@ -44,7 +49,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     normalBias: 0.054,
     cameraNear: 1,
     cameraFar: 600,
-    fadePadM: CSM_BLEND_BAND_12_M * 0.6
+    fadePadM: CSM_BLEND_BAND_12_M * 0.6,
+    stalePadM: 4.0
   },
   {
     splitNearM: CSM_CASCADE_SPLITS_M[1],
@@ -54,7 +60,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     normalBias: 0.145,
     cameraNear: 1,
     cameraFar: 860,
-    fadePadM: 6.0
+    fadePadM: 6.0,
+    stalePadM: 8.0
   }
 ] as const
 
@@ -66,6 +73,7 @@ export interface CsmDiagnostics {
   texelSizesM: number[]
   frustumWidthsM: number[]
   texelSnappingEnabled: boolean
+  updateEveryFrames: number[]
   fadeEnabled: boolean
   farGroundingStrength: number
 }
@@ -134,6 +142,7 @@ const _csmLightDirection = new THREE.Vector3()
 const _csmLightOrient = new THREE.Matrix4()
 const _csmLightOrientInv = new THREE.Matrix4()
 const _csmUp = new THREE.Vector3(0, 1, 0)
+const _csmDrift = new THREE.Vector3()
 
 /**
  * 3-Cascade WGSL-safe zoom-adaptive CSM shadow node with branchless uniform-control-flow
@@ -151,6 +160,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     CSM_CASCADE_SPLITS_M[2]
   ]
   private activeFarGrounding = 0.14
+  private readonly updateEvery: [number, number, number] = [1, 1, 2]
 
   private readonly uSplit0 = uniform(CSM_CASCADE_SPLITS_M[0])
   private readonly uSplit1 = uniform(CSM_CASCADE_SPLITS_M[1])
@@ -168,7 +178,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
   private lastFrustumSplit0: number = CSM_CASCADE_SPLITS_M[0]
   private lastFrustumSplit1: number = CSM_CASCADE_SPLITS_M[1]
   private frameCounter = 0
-  private forceFarCascadeUpdate = true
+  private forceCascadeUpdate = true
 
   constructor(light: THREE.DirectionalLight, mainCamera?: THREE.PerspectiveCamera) {
     super(light, {
@@ -204,6 +214,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
     this.activeSplitsM[2] = s2
     this.maxFar = policy.maxFarM
     this.activeFarGrounding = policy.farGroundingStrength
+    for (let i = 0; i < 3; i++) this.updateEvery[i] = Math.max(1, policy.cascadeUpdateEvery[i])
 
     this.uSplit0.value = s0
     this.uSplit1.value = s1
@@ -239,7 +250,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
   }
 
   public forceUpdateAllCascades(): void {
-    this.forceFarCascadeUpdate = true
+    this.forceCascadeUpdate = true
     for (let i = 0; i < this.lights.length; i++) {
       const lShadow = this.lights[i]?.shadow
       if (lShadow) lShadow.needsUpdate = true
@@ -264,9 +275,9 @@ export class RailCSMShadowNode extends CSMShadowNode {
       lShadow.normalBias = tuning.normalBias
       lShadow.camera.near = tuning.cameraNear
       lShadow.camera.far = tuning.cameraFar
+      lShadow.camera.layers.enable(CSM_SHADOW_ONLY_LAYER)
       lShadow.camera.updateProjectionMatrix()
-      // Cascade 2 (far cascade): explicit half-rate cadence (every 2nd frame) with stable texel-snapped matrix!
-      if (i === 2) {
+      if (i > 0) {
         lShadow.autoUpdate = false
         lShadow.needsUpdate = true
       }
@@ -304,6 +315,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       if (this.fade) {
         squaredBBWidth += tuning.fadePadM * 2.0
       }
+      squaredBBWidth += tuning.stalePadM * 2.0
       squaredBBWidth = Math.ceil(squaredBBWidth * 2.0) * 0.5
 
       shadowCam.left = -squaredBBWidth * 0.5
@@ -407,22 +419,14 @@ export class RailCSMShadowNode extends CSMShadowNode {
     camera.updateMatrixWorld()
     _csmCameraToLight.multiplyMatrices(_csmLightOrientInv, camera.matrixWorld)
 
-    const updateFarCascadeThisFrame = this.forceFarCascadeUpdate || (this.frameCounter & 1) === 0
-    this.frameCounter++
-    this.forceFarCascadeUpdate = false
+    const frame = this.frameCounter++
+    const forceAll = this.forceCascadeUpdate
+    this.forceCascadeUpdate = false
 
     for (let i = 0; i < this.frustums.length; i++) {
       const lwLight = this.lights[i]
       const lShadow = lwLight.shadow
       if (!lShadow) continue
-      // Cascade 2 refreshes every 2nd frame; keep light matrix frozen on skipped frames for zero shimmer!
-      if (i === 2) {
-        if (!updateFarCascadeThisFrame) {
-          lShadow.needsUpdate = false
-          continue
-        }
-        lShadow.needsUpdate = true
-      }
       const shadowCam = lShadow.camera
       const texelWidth = (shadowCam.right - shadowCam.left) / Math.max(1, lShadow.mapSize.width)
       const texelHeight = (shadowCam.top - shadowCam.bottom) / Math.max(1, lShadow.mapSize.height)
@@ -442,6 +446,22 @@ export class RailCSMShadowNode extends CSMShadowNode {
       snapCascadeCenterToTexelGrid(_csmCenter, texelWidth, texelHeight, _csmCenter)
       _csmCenter.applyMatrix4(_csmLightOrient)
 
+      // Cascades 1 and 2 keep their map and matrix between renders. They render on their staggered turn, or
+      // early when the view moved past the spare cover.
+      if (i > 0) {
+        const every = this.updateEvery[i]
+        const onTurn = frame % every === (i === 1 ? every - 1 : 0)
+        let due = forceAll || onTurn
+        if (!due) {
+          _csmDrift.subVectors(_csmCenter, lwLight.position)
+          const along = _csmDrift.dot(_csmLightDirection)
+          const tuning = CSM_CASCADE_TUNING[i] ?? CSM_CASCADE_TUNING[CSM_CASCADE_TUNING.length - 1]
+          due = _csmDrift.lengthSq() - along * along > tuning.stalePadM * tuning.stalePadM
+        }
+        lShadow.needsUpdate = due
+        if (!due) continue
+      }
+
       lwLight.position.copy(_csmCenter)
       lwLight.target.position.copy(_csmCenter).add(_csmLightDirection)
       lwLight.updateMatrixWorld()
@@ -459,6 +479,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       texelSizesM: this.cascadeTexelSizesM.map((v) => Math.round(v * 1000) / 1000),
       frustumWidthsM: this.cascadeFrustumWidthsM.map((v) => Math.round(v * 10) / 10),
       texelSnappingEnabled: true,
+      updateEveryFrames: [...this.updateEvery],
       fadeEnabled: this.fade,
       farGroundingStrength: this.activeFarGrounding
     }
