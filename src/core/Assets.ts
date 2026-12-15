@@ -152,6 +152,11 @@ export class SharedTextureCache {
     return promise
   }
 
+  /** The texture for a URL once its load has finished, or null. */
+  peek(rawUrl: string): THREE.Texture | null {
+    return this.resolvedTextures.get(this.cacheKey(rawUrl)) ?? null
+  }
+
   release(rawUrl: string): void {
     const key = this.cacheKey(rawUrl)
     this.entries.delete(key)
@@ -982,6 +987,10 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
     if (!root) return
     this.regionTemplates.delete(url)
     disposeObject3D(root)
+  }
+
+  getRegionTexture(url: string): THREE.Texture | null {
+    return this.sharedTextureCache.peek(url)
   }
 
   getRegionTemplate(url: string): THREE.Group | null {

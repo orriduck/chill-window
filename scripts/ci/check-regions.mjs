@@ -6,7 +6,10 @@
  *   1. A folder is not a region id from `REGION_IDS` or `shared`.
  *   2. A region is over 90 KB GLB / 40 KB textures, or the shared kit over 1 MB / 0.5 MB, without a waiver.
  *   3. The boot manifest or any source file names a `/models/regions/` or `/textures/regions/` URL.
- *   4. A GLB name has no known kit prefix, misses its `socket_ground_*` / `socket_pier_foot_*` Empties,
+ *   4. A horizon band file (`public/textures/horizons/`, issue #224) is not `<id>_albedo.webp` /
+ *      `<id>_emissive.webp` for an id in HorizonCatalog, is not 2048x512, is an albedo without alpha,
+ *      is over its size cap, or its URL is named outside HorizonCatalog; or a band misses a file.
+ *   5. A GLB name has no known kit prefix, misses its `socket_ground_*` / `socket_pier_foot_*` Empties,
  *      has footprint corners more than 5 cm apart in height or off the mesh base, is over its triangle
  *      cap, or is a building over 2k triangles without an LOD1 node.
  */
@@ -27,6 +30,10 @@ export const KIT_TRIANGLE_CAPS = { building: 6000, bridge: 8000, tree: 6000, sky
 export const LOD1_REQUIRED_ABOVE_TRIS = 2000
 export const FOOTPRINT_LEVEL_TOL_M = 0.05
 export const SHARED_DIR = 'shared'
+export const HORIZON_BUDGETS = { albedoBytes: 256 * KB, emissiveBytes: 128 * KB, totalBytes: 1536 * KB }
+export const HORIZON_SIZE = { width: 2048, height: 512 }
+const HORIZON_DIR = 'public/textures/horizons'
+const HORIZON_CATALOG = 'src/world/regions/HorizonCatalog.ts'
 const WAIVER_FILE = 'scripts/ci/region-budget-waivers.json'
 const TEXTURE_RE = /\.(webp|png|jpe?g|ktx2)$/i
 
@@ -35,6 +42,70 @@ export function readRegionIds(root) {
   const block = text.match(/export const REGION_IDS = \[([\s\S]*?)\] as const/)
   if (!block) throw new Error('REGION_IDS not found in src/world/regions/RegionSpec.ts')
   return [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
+}
+
+export function readHorizonBands(root) {
+  const text = readFileSync(join(root, HORIZON_CATALOG), 'utf8')
+  const ids = text.match(/export const HORIZON_BAND_IDS = \[([\s\S]*?)\] as const/)
+  if (!ids) throw new Error(`HORIZON_BAND_IDS not found in ${HORIZON_CATALOG}`)
+  return [...ids[1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => ({
+    id: m[1],
+    emissive: new RegExp(`id: '${m[1]}'[^}]*?emissive: true`).test(text)
+  }))
+}
+
+/** Canvas size and alpha flag of a WebP file (VP8X, VP8L or VP8 header). */
+export function readWebpInfo(filepath) {
+  const b = readFileSync(filepath)
+  if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP') throw new Error('not a WebP file')
+  const chunk = b.toString('latin1', 12, 16)
+  if (chunk === 'VP8X') {
+    return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3), alpha: (b[20] & 0x10) !== 0 }
+  }
+  if (chunk === 'VP8L') {
+    const bits = b.readUInt32LE(21)
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff), alpha: ((bits >> 28) & 1) === 1 }
+  }
+  return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff, alpha: false }
+}
+
+export function evaluateHorizons(root, srcFiles) {
+  if (!existsSync(join(root, HORIZON_CATALOG))) return { ok: true, detail: `no ${HORIZON_CATALOG}` }
+  const problems = []
+  const bands = readHorizonBands(root)
+  const byId = new Map(bands.map((b) => [b.id, b]))
+  const dir = join(root, HORIZON_DIR)
+  const files = listFiles(dir)
+  let total = 0
+  for (const f of files) {
+    const name = f.split('/').pop()
+    const m = name.match(/^([a-z0-9-]+)_(albedo|emissive)\.webp$/)
+    if (!m || !byId.has(m[1])) {
+      problems.push(`${name}: not <id>_albedo.webp / <id>_emissive.webp for a HorizonCatalog id`)
+      continue
+    }
+    const bytes = statSync(f).size
+    total += bytes
+    const cap = m[2] === 'albedo' ? HORIZON_BUDGETS.albedoBytes : HORIZON_BUDGETS.emissiveBytes
+    if (bytes > cap) problems.push(`${name}: ${kb(bytes)} > ${kb(cap)}`)
+    try {
+      const info = readWebpInfo(f)
+      if (info.width !== HORIZON_SIZE.width || info.height !== HORIZON_SIZE.height) problems.push(`${name}: ${info.width}x${info.height}, want ${HORIZON_SIZE.width}x${HORIZON_SIZE.height}`)
+      if (m[2] === 'albedo' && !info.alpha) problems.push(`${name}: albedo has no alpha (the sky must be transparent)`)
+    } catch (err) {
+      problems.push(`${name}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  for (const b of bands) {
+    if (!existsSync(join(dir, `${b.id}_albedo.webp`))) problems.push(`${b.id}: missing ${b.id}_albedo.webp`)
+    if (b.emissive && !existsSync(join(dir, `${b.id}_emissive.webp`))) problems.push(`${b.id}: missing ${b.id}_emissive.webp`)
+  }
+  if (total > HORIZON_BUDGETS.totalBytes) problems.push(`horizon bands total ${kb(total)} > ${kb(HORIZON_BUDGETS.totalBytes)}`)
+  const leaks = srcFiles
+    .filter((f) => !f.endsWith(HORIZON_CATALOG.split('/').pop()) && /\/textures\/horizons\//.test(readFileSync(f, 'utf8')))
+    .map((f) => relative(root, f))
+  if (leaks.length) problems.push(`horizon URLs named in ${leaks.join(', ')} (use HorizonCatalog)`)
+  return { ok: problems.length === 0, detail: problems.length ? problems.join('; ') : `${bands.length} bands, ${files.length} files, ${kb(total)}/${kb(HORIZON_BUDGETS.totalBytes)}` }
 }
 
 function listFiles(dir) {
@@ -190,6 +261,9 @@ export function evaluateRegions(rootDir = process.cwd(), { waivers } = {}) {
     bootLeaks.length === 0,
     bootLeaks.length ? `region asset URLs named in ${bootLeaks.join(', ')} (load them through RegionAssetStreamer)` : 'no source file names a region asset URL; ASSET_MANIFEST loads none at boot'
   )
+
+  const horizons = evaluateHorizons(root, srcFiles)
+  add('horizon band files, sizes and budgets', horizons.ok, horizons.detail)
 
   const glbProblems = []
   let glbCount = 0

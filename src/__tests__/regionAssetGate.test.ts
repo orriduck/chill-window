@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { Document, NodeIO } from '@gltf-transform/core'
 // @ts-expect-error -- ESM Node CI script without TypeScript declaration file
-import { REGION_BUDGETS, checkRegionGlb, evaluateRegions, readRegionIds } from '../../scripts/ci/check-regions.mjs'
+import { HORIZON_BUDGETS, REGION_BUDGETS, checkRegionGlb, evaluateRegions, readHorizonBands, readRegionIds, readWebpInfo } from '../../scripts/ci/check-regions.mjs'
+import { HORIZON_BANDS, horizonBandPaths } from '../world/regions/HorizonCatalog'
 import { REGION_IDS } from '../world/regions/RegionSpec'
 
 interface GlbSpec {
@@ -118,5 +119,58 @@ describe('check:regions gate', () => {
       if (expected) expect(problems, name).toMatch(expected)
       else expect(problems, name).toBe('')
     }
+  })
+})
+
+describe('check:regions horizon bands', () => {
+  const webp = (w: number, h: number, alpha: boolean, size = 4096) => {
+    const b = new Uint8Array(size)
+    b.set([...'RIFF'].map((c) => c.charCodeAt(0)), 0)
+    b.set([...'WEBPVP8X'].map((c) => c.charCodeAt(0)), 8)
+    b[20] = alpha ? 0x10 : 0
+    const put24 = (o: number, v: number) => b.set([v & 255, (v >> 8) & 255, (v >> 16) & 255], o)
+    put24(24, w - 1)
+    put24(27, h - 1)
+    return b
+  }
+  const horizonRoot = () => {
+    const root = makeRoot()
+    copyFileSync(resolve('src/world/regions/HorizonCatalog.ts'), join(root, 'src/world/regions/HorizonCatalog.ts'))
+    return root
+  }
+  const dir = 'public/textures/horizons'
+
+  it('reads the same ids and emissive flags as HorizonCatalog.ts', () => {
+    expect(readHorizonBands(resolve('.'))).toEqual(HORIZON_BANDS.map((b) => ({ id: b.id, emissive: b.emissive })))
+  })
+
+  it('reads the real band files as 2048x512 with alpha on every albedo', () => {
+    for (const b of HORIZON_BANDS) {
+      const p = horizonBandPaths(b)
+      expect(readWebpInfo(resolve(`public${p.albedo}`))).toEqual({ width: 2048, height: 512, alpha: true })
+      if (p.emissive) expect(readWebpInfo(resolve(`public${p.emissive}`))).toMatchObject({ width: 2048, height: 512 })
+    }
+  })
+
+  it('passes a full band set and fails wrong names, sizes, alpha, budgets, gaps and URL leaks', () => {
+    const ok = horizonRoot()
+    for (const b of HORIZON_BANDS) {
+      put(ok, `${dir}/${b.id}_albedo.webp`, webp(2048, 512, true))
+      if (b.emissive) put(ok, `${dir}/${b.id}_emissive.webp`, webp(2048, 512, false))
+    }
+    expect(failing(evaluateRegions(ok))).toEqual([])
+
+    const bad = horizonRoot()
+    put(bad, `${dir}/horizon-jiangnan-plain_albedo.webp`, webp(1024, 512, true))
+    put(bad, `${dir}/skyline-shanghai_albedo.webp`, webp(2048, 512, false, HORIZON_BUDGETS.albedoBytes + 1))
+    put(bad, `${dir}/skyline-atlantis_albedo.webp`, webp(2048, 512, true))
+    put(bad, 'src/world/Leak.ts', "export const u = '/textures/horizons/skyline-shanghai_albedo.webp'\n")
+    const text = failing(evaluateRegions(bad)).join('\n')
+    expect(text).toMatch(/horizon-jiangnan-plain_albedo\.webp: 1024x512/)
+    expect(text).toMatch(/skyline-shanghai_albedo\.webp: albedo has no alpha/)
+    expect(text).toMatch(/skyline-shanghai_albedo\.webp: 256\.0 KB > 256\.0 KB/)
+    expect(text).toMatch(/skyline-atlantis_albedo\.webp: not <id>_albedo/)
+    expect(text).toMatch(/skyline-shanghai: missing skyline-shanghai_emissive\.webp/)
+    expect(text).toMatch(/horizon URLs named in src\/world\/Leak\.ts/)
   })
 })

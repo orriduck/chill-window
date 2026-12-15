@@ -142,12 +142,28 @@ export function computeIblBlendState(params: {
   }
 }
 
+/** Matte light a far vertical band takes: a share of the sun plus the sky and ground halves of the fill. */
+const HORIZON_SUN_SHARE = 0.32
+const HORIZON_SKY_SHARE = 0.75
+const HORIZON_GROUND_SHARE = 0.25
+
+/** Scene fog and light inputs for far horizon bands, which draw without scene fog and haze themselves. */
+export interface HorizonBandAtmosphere {
+  fogColor: any
+  fogFactor: any
+  fogDensity: any
+  mist: any
+  night: any
+  light: any
+}
+
 export class Atmosphere {
   public readonly group = new THREE.Group()
   public readonly sunLight: THREE.DirectionalLight
   public readonly csmShadowNode: RailCSMShadowNode
   public readonly hemiLight: THREE.HemisphereLight
   public readonly fog: THREE.FogExp2
+  public readonly horizonBandNodes: HorizonBandAtmosphere
 
   public readonly sunDirection = new THREE.Vector3(0.5, 0.4, 0.6)
   public readonly activeLightDir = new THREE.Vector3(0.5, 0.4, 0.6)
@@ -198,6 +214,7 @@ export class Atmosphere {
   private readonly uGoldenFactor = uniform(0.0)
   private readonly uNightFactor = uniform(0.0)
   private readonly uWeatherMistFactor = uniform(0.0)
+  private readonly uHorizonBandLight = uniform(new THREE.Color('#ffffff'))
   private readonly uSnowLineWeight = uniform(0.9)
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
@@ -493,6 +510,14 @@ export class Atmosphere {
     const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))
     const scatteredFogColor = mix(horizonBlended, this.uFogSunColor, sunScatter)
     ;(scene as any).fogNode = fog(scatteredFogColor, fogFactor)
+    this.horizonBandNodes = {
+      fogColor: scatteredFogColor,
+      fogFactor,
+      fogDensity: this.uFogDensity,
+      mist: this.uWeatherMistFactor,
+      night: this.uNightFactor,
+      light: this.uHorizonBandLight
+    }
 
     // 5. Camera-Relative Wrapped Instanced Snowfall & Rain Streaks
     this.rainMesh = this.buildRainSystem()
@@ -942,6 +967,12 @@ export class Atmosphere {
     this.hemiLight.color.copy(coolShadowSky)
     this.hemiLight.groundColor.copy(this.cTmpHemiGround)
     this.hemiLight.intensity = profile.hemiIntensity
+    this.uHorizonBandLight.value
+      .copy(sunDisc)
+      .multiplyScalar(profile.sunIntensity * HORIZON_SUN_SHARE * Math.max(0, Math.min(1, this.activeLightDir.y * 4)))
+      .add(this.cTmpWeather.copy(coolShadowSky).multiplyScalar(profile.hemiIntensity * HORIZON_SKY_SHARE))
+      .add(this.cTmpWeather.copy(this.cTmpHemiGround).multiplyScalar(profile.hemiIntensity * HORIZON_GROUND_SHARE))
+      .multiplyScalar(1 / Math.PI)
 
     // Fog uniforms
     this.uFogHorizonColor.value.copy(horizon)

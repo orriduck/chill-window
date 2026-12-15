@@ -70,6 +70,8 @@ import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
+import { horizonAssetPaths } from './regions/RegionAssetStreamer'
+import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
@@ -419,6 +421,10 @@ export class WorldStreamer {
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
+  private horizonBands: HorizonBandSystem | null = null
+  private horizonBandsLoading = false
+  private wantHorizonBands = false
+  private horizonAtmosphere: HorizonBandAtmosphereNodes | null = null
   private boxGirderMat: THREE.MeshStandardNodeMaterial | null = null
   private waterTownsLoading = false
   private regionKitCheckS = Number.NaN
@@ -1147,6 +1153,7 @@ export class WorldStreamer {
     assets: RegionAssetStats | null
     waterTowns: WaterTownStats | null
     skyline: HubSkylineStats | null
+    horizonBands: HorizonBandStat[] | null
   } {
     const w = this.lastRegionWeights
     return {
@@ -1154,7 +1161,8 @@ export class WorldStreamer {
       dominant: w ? dominantRegion(w) : null,
       assets: this.regionAssets?.getStats() ?? null,
       waterTowns: this.waterTowns?.getStats() ?? null,
-      skyline: this.hubSkyline?.getStats() ?? null
+      skyline: this.hubSkyline?.getStats() ?? null,
+      horizonBands: this.horizonBands?.getStats() ?? null
     }
   }
 
@@ -1163,12 +1171,20 @@ export class WorldStreamer {
     return this.waterTowns
   }
 
+  /** Scene fog and light nodes the far horizon bands haze and light themselves with (from Atmosphere). */
+  public setHorizonBandAtmosphere(nodes: HorizonBandAtmosphereNodes): void {
+    this.horizonAtmosphere = nodes
+  }
+
   /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
   private updateRegionKits(trainS: number): void {
     if (!(Math.abs(trainS - this.regionKitCheckS) < 500)) {
       this.regionKitCheckS = trainS
-      this.wantWaterTowns = REGION_REGISTRY.jiangnan.art && regionsWantedAt(trainS).includes('jiangnan')
+      const wanted = regionsWantedAt(trainS)
+      this.wantWaterTowns = REGION_REGISTRY.jiangnan.art && wanted.includes('jiangnan')
+      this.wantHorizonBands = wanted.some((id) => horizonAssetPaths(id).length > 0)
     }
+    this.updateHorizonBandKit()
     if (this.wantWaterTowns && !this.waterTowns && !this.waterTownsLoading) {
       this.waterTownsLoading = true
       void import('./regions/jiangnan/WaterTownKit').then(
@@ -1192,6 +1208,35 @@ export class WorldStreamer {
     }
     this.waterTowns?.update(trainS)
     this.hubSkyline?.update(trainS)
+  }
+
+  private updateHorizonBandKit(): void {
+    const assets = this.assets
+    const regionAssets = this.regionAssets
+    const atm = this.horizonAtmosphere
+    if (!assets || !regionAssets || !atm) return
+    if (this.wantHorizonBands && !this.horizonBands && !this.horizonBandsLoading) {
+      this.horizonBandsLoading = true
+      void import('./regions/horizons/HorizonBandSystem').then(
+        (m) => {
+          this.horizonBandsLoading = false
+          if (!this.wantHorizonBands || this.disposed) return
+          this.horizonBands = new m.HorizonBandSystem(
+            this.spline,
+            this.unifiedSurface,
+            { texture: (path) => assets.getRegionTexture(path), isRegionReady: (id) => regionAssets.isRegionReady(id) },
+            atm
+          )
+          this.group.add(this.horizonBands.group)
+        },
+        () => {
+          this.horizonBandsLoading = false
+        }
+      )
+    } else if (!this.wantHorizonBands && this.horizonBands) {
+      this.horizonBands.dispose()
+      this.horizonBands = null
+    }
   }
 
   public getForestStats(): ForestLodStats {
@@ -1354,6 +1399,7 @@ export class WorldStreamer {
         ? Math.min(0.1, Math.max(0.001, elapsed - this.lastUpdateElapsed))
         : 1 / 60
     this.lastUpdateElapsed = elapsed
+    if (this.horizonBands && atmosphereInfo.cameraPos) this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt)
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
     const wireFade = atmosphereInfo.lodState?.wireFade ?? this.uWireFade.value
@@ -2829,6 +2875,8 @@ export class WorldStreamer {
     this.concentricTerrain.dispose()
     this.forestLod.dispose()
     this.groundCover.dispose()
+    this.horizonBands?.dispose()
+    this.horizonBands = null
     this.regionAssets?.dispose()
     this.disposed = true
     this.waterTowns?.dispose()

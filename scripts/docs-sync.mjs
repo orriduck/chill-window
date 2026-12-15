@@ -29,7 +29,8 @@ export const SCRIPT_DESCRIPTIONS = {
   'bench:lighting': 'Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)',
   'assets:hashes': 'Regenerate src/generated/assetHashes.ts',
   'assets:build': 'Rebuild Blender GLBs, WebP PBR maps and foliage textures',
-  'assets:optimize': 'Meshopt / dedup / prune every GLB'
+  'assets:optimize': 'Meshopt / dedup / prune every GLB',
+  'assets:horizons': 'Fill the colour under transparent horizon band texels (no dark fringe)'
 }
 
 export const RETIRED = [
