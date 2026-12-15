@@ -1,7 +1,7 @@
 {
   "name": "chill-window",
   "private": true,
-  "version": "2.2.2",
+  "version": "2.2.3",
   "type": "module",
   "description": "Chill Window 2.0 — Serene globe-trotting 3D scenic railway with complete warm living train interiors, infinite curved world, and live station stops",
   "scripts": {
@@ -18,6 +18,7 @@
     "docs:check": "node scripts/docs-sync.mjs --check",
     "verify:release": "node scripts/verify-release.mjs",
     "verify:player": "node scripts/verify-player-baseline.mjs",
+    "verify:visual": "node scripts/verify-visual.mjs",
     "bench:lighting": "node scripts/bench-lighting.mjs",
     "assets:hashes": "node scripts/generate-asset-hashes.mjs",
     "assets:build": "node tools/asset-studio/build-assets.mjs",

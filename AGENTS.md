@@ -13,8 +13,8 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
 
 ## Performance & Verification Gates
 
-- **Locked 60 FPS Retina Target**: Maintain `<= 220` active draw calls, zero UI/mode-switch WebGPU stalls, zero console/page errors, and locked 60 FPS cruising verified via `node scripts/verify-visual.mjs`.
-- **Mandatory Gates Before Commit/Push**: run `npm run verify:release` (one command; `-- --ci` skips the WebGPU browser baseline, which CI also skips). It covers:
+- **Locked 60 FPS Retina Target**: Maintain `<= 220` active draw calls, zero UI/mode-switch WebGPU stalls, zero console/page errors, and locked 60 FPS cruising verified via `npm run verify:visual` (part of `npm run verify:release`).
+- **Mandatory Gates Before Commit/Push**: run `npm run verify:release` (one command; `-- --ci` skips the WebGPU browser checks, which CI also skips). It covers:
   - `npm run typecheck`
   - `npm run build`
   - `npm test` (includes `src/__tests__/renderStability.test.ts`, the rendering-stability baseline)
