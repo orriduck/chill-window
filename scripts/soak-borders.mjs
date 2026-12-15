@@ -17,7 +17,7 @@ const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
 const CRUISE_MS = 55
 const WARMUP_SEC = 10
-const HEAP_WINDOW_SEC = 30
+const GC_EVERY_SEC = 15
 const SLOW_FRAME_MS = 50
 const MAX_P95_MS = 34
 const BAND_LEAD_M = 1_000
@@ -68,21 +68,12 @@ async function planSegments(opts) {
         segments.push({ kind: 'dwell', region, view, label: `${hub.id} hold (${view})`, stationNumber: hub.index + 1, seconds: half })
       }
     }
-    return segments
-  } finally {
+    const regionAt = (s) => sampler.dominantRegion(sampler.sampleRegionWeights(s))
+    return { segments, regionAt, close: () => server.close() }
+  } catch (err) {
     await server.close()
+    throw err
   }
-}
-
-function heapFloor(samples) {
-  const windows = new Map()
-  for (const s of samples) {
-    if (s.t < WARMUP_SEC || !Number.isFinite(s.heapMb)) continue
-    const k = Math.floor((s.t - WARMUP_SEC) / HEAP_WINDOW_SEC)
-    const cur = windows.get(k)
-    if (!cur || s.heapMb < cur.heapMb) windows.set(k, s)
-  }
-  return [...windows.values()]
 }
 
 function slopePerMinute(samples, key) {
@@ -124,39 +115,45 @@ async function startSegment(page, seg) {
 
 async function recordSegment(page, seconds, sampleSeconds) {
   return page.evaluate(
-    ({ seconds, sampleSeconds, warmup, slowMs }) =>
+    ({ seconds, sampleSeconds, warmup, slowMs, gcEvery }) =>
       new Promise((res) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const deltas = []
         const samples = []
         const slowAt = []
+        const heap = []
+        let nextGc = 0
+        let skipDelta = false
         const t0 = performance.now()
         let last = t0
         let nextSample = 0
         e.resetPerfProfile()
         const sample = (t) => {
-          const d = e.getVisualDiagnostics()
           const p = e.getPerfProfile()
           e.resetPerfProfile()
           samples.push({
+            t: Math.round(t * 10) / 10,
+            trainS: Math.round(e.getMotionDiagnostics().s),
             frames: p.frameCount,
             frameP95Ms: p.phases.frameDeltaMs?.p95 ?? 0,
             frameMaxMs: p.phases.frameDeltaMs?.max ?? 0,
-            t: Math.round(t * 10) / 10,
-            trainS: Math.round(d.trainS),
             heapMb: performance.memory ? Math.round((performance.memory.usedJSHeapSize / 1048576) * 100) / 100 : NaN,
-            geometries: d.geometries,
-            textures: d.textures,
-            drawCalls: d.drawCalls,
-            region: d.region?.dominant ?? null,
-            weightB: d.region?.weights ? Math.round(d.region.weights.weightB * 1000) / 1000 : null
+            geometries: p.memEnd.geometries,
+            textures: p.memEnd.textures
           })
         }
         const step = (now) => {
           const t = (now - t0) / 1000
-          if (t > warmup) {
+          if (skipDelta) skipDelta = false
+          else if (t > warmup) {
             deltas.push(now - last)
-            if (now - last > slowMs) slowAt.push({ t: Math.round(t * 10) / 10, ms: Math.round((now - last) * 10) / 10, trainS: Math.round(e.getVisualDiagnostics().trainS) })
+            if (now - last > slowMs) slowAt.push({ t: Math.round(t * 10) / 10, ms: Math.round((now - last) * 10) / 10, trainS: Math.round(e.getMotionDiagnostics().s) })
+          }
+          if (t >= nextGc && typeof window.gc === 'function') {
+            window.gc()
+            heap.push({ t: Math.round(t * 10) / 10, heapMb: Math.round((performance.memory.usedJSHeapSize / 1048576) * 100) / 100 })
+            nextGc += gcEvery
+            skipDelta = true
           }
           last = now
           if (t >= nextSample) {
@@ -164,15 +161,15 @@ async function recordSegment(page, seconds, sampleSeconds) {
             nextSample += sampleSeconds
           }
           if (t < seconds) requestAnimationFrame(step)
-          else res({ deltas, samples, slowAt, audit: e.auditGroundContact() })
+          else res({ deltas, samples, slowAt, heap, audit: e.auditGroundContact() })
         }
         requestAnimationFrame(step)
       }),
-    { seconds, sampleSeconds, warmup: 1, slowMs: SLOW_FRAME_MS }
+    { seconds, sampleSeconds, warmup: 1, slowMs: SLOW_FRAME_MS, gcEvery: GC_EVERY_SEC }
   )
 }
 
-function analyse(seg, rec, failures) {
+function analyse(seg, rec, failures, regionAt) {
   const r = (v) => Math.round(v * 100) / 100
   const windows = rec.samples.slice(1).filter((s) => s.t >= WARMUP_SEC && s.frames > 0)
   const p95s = windows.map((s) => s.frameP95Ms).sort((a, b) => a - b)
@@ -182,7 +179,7 @@ function analyse(seg, rec, failures) {
   const maxMs = Math.max(0, ...windows.map((s) => s.frameMaxMs), ...rec.deltas)
   const slow = rec.deltas.filter((d) => d > SLOW_FRAME_MS).length
   const slopes = {
-    heapMbPerMin: r(slopePerMinute(heapFloor(rec.samples), 'heapMb')),
+    heapMbPerMin: r(slopePerMinute(rec.heap, 'heapMb')),
     geometriesPerMin: r(slopePerMinute(rec.samples, 'geometries')),
     texturesPerMin: r(slopePerMinute(rec.samples, 'textures'))
   }
@@ -205,16 +202,17 @@ function analyse(seg, rec, failures) {
     slowFrames: slow,
     slowAt: rec.slowAt,
     slopes,
-    regionsSeen: [...new Set(rec.samples.map((s) => s.region))],
+    regionsSeen: [...new Set(rec.samples.map((s) => regionAt(s.trainS)))],
     distanceM: lastS && first ? lastS.trainS - first.trainS : 0,
     audit: rec.audit,
+    heapAfterGc: rec.heap,
     samples: rec.samples
   }
 }
 
 async function run() {
   const opts = parseArgs(process.argv.slice(2))
-  const segments = await planSegments(opts)
+  const { segments, regionAt, close } = await planSegments(opts)
   const total = segments.reduce((a, s) => a + s.seconds, 0)
   console.log(`[soak] ${segments.length} segments, about ${Math.round(total / 60)} min`)
   const preview = await startPreview(opts.port)
@@ -223,7 +221,7 @@ async function run() {
   const errors = []
   const rows = []
   try {
-    const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5, extraArgs: ['--enable-precise-memory-info'] })
+    const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5, extraArgs: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] })
     browser = launched.browser
     const page = await launched.context.newPage()
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`))
@@ -233,7 +231,7 @@ async function run() {
     await waitFrames(page, 60)
     for (const seg of segments) {
       await startSegment(page, seg)
-      const row = analyse(seg, await recordSegment(page, seg.seconds, opts.sampleSeconds), failures)
+      const row = analyse(seg, await recordSegment(page, seg.seconds, opts.sampleSeconds), failures, regionAt)
       rows.push(row)
       console.log(
         `[soak] ${seg.region} ${seg.label.padEnd(36)} ${row.distanceM} m | ${row.fps} fps p95 ${row.p95Ms} max ${row.maxMs} ms, slow ${row.slowFrames} | ` +
@@ -243,6 +241,7 @@ async function run() {
   } finally {
     await browser?.close()
     preview.stop()
+    await close()
   }
   failures.push(...errors)
   mkdirSync(dirname(opts.out), { recursive: true })

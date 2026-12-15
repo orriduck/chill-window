@@ -373,12 +373,13 @@ is the only review that approves a region. No API SDK or key is needed in the re
 
 1. Jump to 1 km before each border band of the region and run at cruise through the whole band
    (about 8 min of real time per 25 km band; `--cross-seconds` runs a shorter centred window).
-2. Every second (45 rendered frames), record draw calls, JS heap, GPU geometry/texture counts, the
-   region weights and the engine profiler's frame times; log every browser stall over 50 ms with its
-   route distance; run `auditGroundContact()` at the end of each segment.
-3. Fail on: steady growth in heap or GPU counts (linear fit after a 10 s warm-up; the heap fit uses
-   the lowest value in each 30 s window to skip GC saw-teeth), p95 rendered frame > 34 ms, any
-   frame or stall > 50 ms, any audit failure.
+2. Every second (45 rendered frames), record the route distance, GPU geometry/texture counts and the
+   engine profiler's frame times; every 15 s, force a GC and record the JS heap; log every browser
+   stall over 50 ms with its route distance; run `auditGroundContact()` at the end of each segment.
+   Samples use only light calls (`getPerfProfile`, `getMotionDiagnostics`): `getVisualDiagnostics`
+   runs a full ground-contact audit and itself causes 50 ms stalls when called every second.
+3. Fail on: steady growth in post-GC heap or GPU counts (linear fit after a 10 s warm-up), p95
+   rendered frame > 34 ms, any stall > 50 ms, any audit failure.
 4. Then hold 3 minutes at the region's busiest hub (the HUD hold button), half in `platform` and half
    in `window` view, with tighter growth limits. For the pilot this is Shanghai Hongqiao.
 
