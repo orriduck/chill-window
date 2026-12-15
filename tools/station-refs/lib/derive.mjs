@@ -279,7 +279,7 @@ export function derive(st, resolved, src, ground = null) {
       if (['yard', 'siding', 'spur', 'crossover'].includes(t.service) && Math.hypot(...featureCentre(f)) > 600) continue
       for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 2))) rails.push({ id: f.id, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, tunnel: t.tunnel, layer: t.layer, ...enc })
     }
-    if ((t.railway === 'platform' || (t.public_transport === 'platform' && (t.train === 'yes' || t.railway))) && Math.hypot(...featureCentre(f)) <= 800) {
+    if (f.kind !== 'point' && (t.railway === 'platform' || (t.public_transport === 'platform' && (t.train === 'yes' || t.railway))) && Math.hypot(...featureCentre(f)) <= 800) {
       const enc = f.kind === 'area' ? encodeRings(f.rings, frame, 0.5) : encodeLine(f.lines[0], frame, 0.5)
       platforms.push({ id: f.id, form: f.kind, ref: t.ref, covered: t.covered, shelter: t.shelter, height: t.height, surface: t.surface, ...enc })
     }
