@@ -206,7 +206,9 @@ const PERF_PHASE_KEYS = [
   'stationMs',
   'valleyMistMs',
   'reactStoreMs',
-  'renderSubmitMs'
+  'renderSubmitMs',
+  'triangles',
+  'drawCalls'
 ] as const
 
 /**

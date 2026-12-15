@@ -16,6 +16,8 @@ import { dataUrl, dataUrlBytes, diffImages, encodeWebp } from './lib/imageDiff.m
 import { loadSourceModules } from './lib/ssr.mjs'
 
 const MAX_DRAW_CALLS = 220
+const MAX_TRIANGLES = 850000
+const MAX_PLATFORM_TRIANGLES = 1100000
 const MAX_AVG_FRAME_MS = 24
 const MAX_P95_FRAME_MS = 34
 const MAX_FRAME_MS = 50
@@ -113,8 +115,9 @@ async function captureShot(page, shot, seed) {
     const p = e.getPerfProfile()
     return {
       backend: d.backend,
-      drawCalls: d.drawCalls,
-      triangles: d.triangles,
+      drawCalls: p.phases.drawCalls.max,
+      triangles: Math.round(p.phases.triangles.avg),
+      trianglesMax: p.phases.triangles.max,
       geometries: d.geometries,
       textures: d.textures,
       trainS: d.trainS,
@@ -152,7 +155,9 @@ async function captureShot(page, shot, seed) {
 function checkShot(shot, r, failures) {
   const tag = `${shot.region}/${shot.id}`
   const a = r.diag.groundContactAudit
-  if (r.diag.drawCalls > MAX_DRAW_CALLS) failures.push(`${tag}: ${r.diag.drawCalls} draw calls > ${MAX_DRAW_CALLS}`)
+  if (r.diag.drawCalls > MAX_DRAW_CALLS) failures.push(`${tag}: max ${r.diag.drawCalls} draw calls > ${MAX_DRAW_CALLS}`)
+  const triangleLimit = shot.camera === 'platform' ? MAX_PLATFORM_TRIANGLES : MAX_TRIANGLES
+  if (r.diag.triangles > triangleLimit) failures.push(`${tag}: mean ${r.diag.triangles} triangles > ${triangleLimit}`)
   if (r.timing.avgMs > MAX_AVG_FRAME_MS) failures.push(`${tag}: avg frame ${r.timing.avgMs} ms > ${MAX_AVG_FRAME_MS} ms`)
   if (r.timing.p95Ms > MAX_P95_FRAME_MS) failures.push(`${tag}: p95 frame ${r.timing.p95Ms} ms > ${MAX_P95_FRAME_MS} ms`)
   if (r.timing.maxMs > MAX_FRAME_MS) failures.push(`${tag}: frame of ${r.timing.maxMs} ms > ${MAX_FRAME_MS} ms`)
@@ -212,7 +217,7 @@ async function run() {
         rows.push(row)
         const a = r.diag.groundContactAudit
         console.log(
-          `[shot] ${region}/${shot.id.padEnd(15)} draws ${r.diag.drawCalls} tris ${r.diag.triangles} | ${r.timing.fps} fps avg ${r.timing.avgMs} p95 ${r.timing.p95Ms} max ${r.timing.maxMs} ms | ` +
+          `[shot] ${region}/${shot.id.padEnd(15)} draws ${r.diag.drawCalls} tris ${r.diag.triangles} (max ${r.diag.trianglesMax}) | ${r.timing.fps} fps avg ${r.timing.avgMs} p95 ${r.timing.p95Ms} max ${r.timing.maxMs} ms | ` +
             `trees ${a.checkedTrees} float ${a.floatingTreeCount} | region ${r.diag.region?.dominant ?? '?'}` +
             (diff ? ` | diff ${diff.meanAbsDiff} (${diff.changedPixelsPct}% px)` : '')
         )

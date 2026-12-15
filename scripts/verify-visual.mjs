@@ -183,8 +183,9 @@ async function run() {
           cpuAvgMs: p.cpuTotalMs.avg,
           cpuMaxMs: p.cpuTotalMs.max,
           renderMaxMs: p.renderSubmitMs.max,
-          triangles: d.triangles,
-          drawCalls: d.drawCalls,
+          triangles: Math.round(p.triangles.avg),
+          trianglesMax: p.triangles.max,
+          drawCalls: p.drawCalls.max,
           geoDelta: res.prof.memEnd.geometries - res.prof.memStart.geometries,
           texDelta: res.prof.memEnd.textures - res.prof.memStart.textures,
           geometries: res.prof.memEnd.geometries,
@@ -196,14 +197,14 @@ async function run() {
         console.log(
           `[CRUISE-120f] ${mode.padEnd(8)} | fps=${row.realFps} | avg=${row.avgMs}ms p50=${row.p50Ms}ms p95=${row.p95Ms}ms max=${row.maxMs}ms spread=${row.spreadMs}ms | ` +
             `cpu(avg=${row.cpuAvgMs},max=${row.cpuMaxMs}) renderMax=${row.renderMaxMs}ms | ` +
-            `tris=${row.triangles} draws=${row.drawCalls} geoΔ=${row.geoDelta} texΔ=${row.texDelta} s=${row.trainS}`
+            `tris avg=${row.triangles} max=${row.trianglesMax} draws max=${row.drawCalls} geoΔ=${row.geoDelta} texΔ=${row.texDelta} s=${row.trainS}`
         )
         const triangleLimit = mode === 'platform' ? MAX_PLATFORM_TRIANGLES : MAX_TRIANGLES
         if (row.triangles > triangleLimit) {
-          assertionFailures.push(`cruise[${mode}]: triangles=${row.triangles} exceeded ${triangleLimit}`)
+          assertionFailures.push(`cruise[${mode}]: mean triangles over 120 frames=${row.triangles} exceeded ${triangleLimit}`)
         }
         if (row.drawCalls > MAX_DRAW_CALLS) {
-          assertionFailures.push(`cruise[${mode}]: drawCalls=${row.drawCalls} exceeded ${MAX_DRAW_CALLS}`)
+          assertionFailures.push(`cruise[${mode}]: max drawCalls over 120 frames=${row.drawCalls} exceeded ${MAX_DRAW_CALLS}`)
         }
         if (Math.abs(row.realFps - TARGET_FPS) > FPS_TOLERANCE) {
           assertionFailures.push(`cruise[${mode}]: fps=${row.realFps} is not a steady ${TARGET_FPS} fps (±${FPS_TOLERANCE})`)

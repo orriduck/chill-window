@@ -94,8 +94,8 @@ A shot that changes when the table says it must not is a finding: explain it in 
 | Frame rate | 45 fps cap held on every shot (avg 22.2 ms ± 0.5) | shot JSON `timing` |
 | Frame time p95 | ≤ 34 ms, and not worse than base by more than 2 ms | shot JSON, soak |
 | Slow frames | No frame > 50 ms on shots; soak may not exceed the base count (20 frames in the two bands) | soak report |
-| Draw calls | ≤ 210 at Shanghai Hongqiao (target), ≤ 220 anywhere (hard) | shot JSON |
-| Triangles | ≤ 850 k window views, ≤ 1.1 M platform | shot JSON |
+| Draw calls | ≤ 210 at Shanghai Hongqiao (target), ≤ 220 anywhere (hard); max over the 120-frame sample window | shot JSON |
+| Triangles | ≤ 850 k window views, ≤ 1.1 M platform; mean over the 120-frame sample window (the per-frame count cycles with the staggered shadow cascades; `trianglesMax` is reported) | shot JSON |
 | GLB total / textures total | ≤ 10 MB / ≤ 4 MB | `check:budgets` |
 | Jiangnan region assets | ≤ 90 KB GLB, ≤ 40 KB textures (shared kit ≤ 1 MB / 0.5 MB) unless a waiver with a reason | `check:regions` |
 | Initial JS gzip | ≤ 550 KB (base ~544 KB: region code must load with `import()`) | `check:budgets` |
