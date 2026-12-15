@@ -5,9 +5,12 @@ import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './
 const MAX_DRAW_CALLS = 200
 const MAX_TRIANGLES = 850000
 const MAX_PLATFORM_TRIANGLES = 1100000
-const MAX_AVG_FRAME_MS = 18.0
-const MAX_CRUISE_P95_MS = 18.0
-const MAX_CRUISE_SPIKE_MS = 35.0
+const TARGET_FPS = 45
+const FPS_TOLERANCE = 2
+const MAX_AVG_FRAME_MS = 24.0
+const MAX_CRUISE_P95_MS = 34.0
+const MAX_CRUISE_SPREAD_MS = 17.5
+const MAX_CRUISE_SPIKE_MS = 40.0
 const CRUISE_START_S = 240
 
 function parseArgs(argv) {
@@ -49,41 +52,14 @@ async function run() {
     await waitForEngine(page)
 
     const settleAndSampleTiming = async () => {
-      return await page.evaluate(
-        () =>
-          new Promise((resolveTiming) => {
-            const deltas = []
-            let prev = performance.now()
-            let count = 0
-            const warmup = 6
-            const targetSamples = 24
-
-            function step(now) {
-              const dt = now - prev
-              prev = now
-              count++
-              if (count > warmup) {
-                deltas.push(dt)
-              }
-              if (deltas.length >= targetSamples) {
-                const sorted = [...deltas].sort((a, b) => a - b)
-                const avgFrameMs = deltas.reduce((s, v) => s + v, 0) / deltas.length
-                const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))
-                const p95FrameMs = sorted[p95Idx]
-                const estimatedFps = avgFrameMs > 0 ? 1000 / avgFrameMs : 0
-                resolveTiming({
-                  samples: deltas.length,
-                  avgFrameMs: Math.round(avgFrameMs * 100) / 100,
-                  p95FrameMs: Math.round(p95FrameMs * 100) / 100,
-                  estimatedFps: Math.round(estimatedFps * 10) / 10
-                })
-                return
-              }
-              requestAnimationFrame(step)
-            }
-            requestAnimationFrame(step)
-          })
-      )
+      await waitFrames(page, 8)
+      await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.resetPerfProfile())
+      await waitFrames(page, 32)
+      return await page.evaluate(() => {
+        const prof = window.__CHILL_WINDOW_ENGINE__.getPerfProfile()
+        const d = prof.phases.frameDeltaMs
+        return { samples: prof.frameCount, avgFrameMs: d.avg, p95FrameMs: d.p95, estimatedFps: prof.realFps }
+      })
     }
 
     const shots = []
@@ -203,6 +179,7 @@ async function run() {
           p50Ms: p.frameDeltaMs.p50,
           p95Ms: p.frameDeltaMs.p95,
           maxMs: p.frameDeltaMs.max,
+          spreadMs: Math.round((p.frameDeltaMs.p95 - p.frameDeltaMs.p50) * 100) / 100,
           cpuAvgMs: p.cpuTotalMs.avg,
           cpuMaxMs: p.cpuTotalMs.max,
           renderMaxMs: p.renderSubmitMs.max,
@@ -217,7 +194,7 @@ async function run() {
         if (!record) continue
         cruiseBench.push(row)
         console.log(
-          `[CRUISE-120f] ${mode.padEnd(8)} | fps=${row.realFps} | avg=${row.avgMs}ms p50=${row.p50Ms}ms p95=${row.p95Ms}ms max=${row.maxMs}ms | ` +
+          `[CRUISE-120f] ${mode.padEnd(8)} | fps=${row.realFps} | avg=${row.avgMs}ms p50=${row.p50Ms}ms p95=${row.p95Ms}ms max=${row.maxMs}ms spread=${row.spreadMs}ms | ` +
             `cpu(avg=${row.cpuAvgMs},max=${row.cpuMaxMs}) renderMax=${row.renderMaxMs}ms | ` +
             `tris=${row.triangles} draws=${row.drawCalls} geoΔ=${row.geoDelta} texΔ=${row.texDelta} s=${row.trainS}`
         )
@@ -227,6 +204,12 @@ async function run() {
         }
         if (row.drawCalls > MAX_DRAW_CALLS) {
           assertionFailures.push(`cruise[${mode}]: drawCalls=${row.drawCalls} exceeded ${MAX_DRAW_CALLS}`)
+        }
+        if (Math.abs(row.realFps - TARGET_FPS) > FPS_TOLERANCE) {
+          assertionFailures.push(`cruise[${mode}]: fps=${row.realFps} is not a steady ${TARGET_FPS} fps (±${FPS_TOLERANCE})`)
+        }
+        if (row.spreadMs > MAX_CRUISE_SPREAD_MS) {
+          assertionFailures.push(`cruise[${mode}]: frame-interval spread p95-p50=${row.spreadMs}ms exceeded ${MAX_CRUISE_SPREAD_MS}ms`)
         }
         if (row.p95Ms > MAX_CRUISE_P95_MS) {
           assertionFailures.push(`cruise[${mode}]: p95Ms=${row.p95Ms}ms exceeded ${MAX_CRUISE_P95_MS}ms`)

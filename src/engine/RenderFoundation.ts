@@ -165,7 +165,7 @@ export function computeZoomShadowPolicy(
     blendBand01M: Math.round(lerp(8.0, 16.0, zoomT) * 10) / 10,
     blendBand12M: Math.round(lerp(24.0, 38.0, zoomT) * 10) / 10,
     farFadeOutM: Math.round(lerp(42.0, 52.0, zoomT) * 10) / 10,
-    // Keep tight 150m shadow-caster envelope in interior/platform views for locked 60 FPS;
+    // Keep tight 150m shadow-caster envelope in interior/platform views for the steady 45 FPS cap;
     // expand asymmetrically in exterior mode to cover the full 301m 16-car train + viaduct!
     structureShadowBackM: isExterior ? Math.round(lerp(325.0, 425.0, zoomT)) : 150,
     structureShadowAheadM: isExterior ? Math.round(lerp(185.0, 275.0, zoomT)) : 150,

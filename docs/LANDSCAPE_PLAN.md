@@ -196,7 +196,7 @@ Ride times assume 180 km/h. Station numbers match `GLOBAL_STATIONS[].stationNumb
 | Texture total | 4.00 MB | 2.43 MB (60 maps) | 1.57 MB |
 | Initial JS gzip | 550 KB | ~544 KB (last figure in `ROADMAP.md`) | ~6 KB |
 | Draw calls | 220 | avg ~165–195, max ~217 (`ROADMAP.md` phases 4–10) | ~3–50 |
-| Frame time | 60 fps locked | 16.7 ms avg | none to spare |
+| Frame time | 22.2 ms (45 fps cap) | ~2.6–2.9 ms uncapped on the dev Mac (v2.3.0) | ~19 ms |
 
 Textures, initial JS and draw calls are the tight ones. Region specs are small data and can ship in
 the initial chunk, but region-only code (skyline cards, new landform shaders' setup, review tooling)

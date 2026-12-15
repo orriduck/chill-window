@@ -4,6 +4,8 @@ import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './
 
 const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
+const TARGET_FPS = 45
+const FRAME_BUDGET_MS = 1000 / TARGET_FPS
 
 const LIGHTING_SCENES = [
   {
@@ -165,6 +167,7 @@ async function run() {
     const page = await launched.context.newPage()
     await page.goto(preview.url, { waitUntil: 'networkidle' })
     await waitForEngine(page)
+    await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest?.(null))
     await waitFrames(page, 60)
 
     const results = []
@@ -174,12 +177,12 @@ async function run() {
       writeFileSync(resolve(outDir, file), Buffer.from(r.png.split(',')[1], 'base64'))
       results.push({ ...r, png: undefined, image: file })
       console.log(
-        `[bench] ${scene.id.padEnd(24)} avg ${r.frame.avgMs} ms p95 ${r.frame.p95Ms} ms (${r.frame.fps} fps) cpu ${r.cpuAvgMs} ms submit ${r.renderSubmitAvgMs} ms | draws ${r.drawCalls} tris ${r.triangles} | ${r.backend}`
+        `[bench] ${scene.id.padEnd(24)} avg ${r.frame.avgMs} ms p95 ${r.frame.p95Ms} ms (${r.frame.fps} fps uncapped, ${Math.round((r.frame.avgMs / FRAME_BUDGET_MS) * 100)}% of the ${TARGET_FPS} fps budget) cpu ${r.cpuAvgMs} ms submit ${r.renderSubmitAvgMs} ms | draws ${r.drawCalls} tris ${r.triangles} | ${r.backend}`
       )
     }
 
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
-    const report = { label: opts.label, version: pkg.version, timestamp: new Date().toISOString(), frames: opts.frames, seed: SEED, nowMs: NOW_MS, scenes: results }
+    const report = { label: opts.label, version: pkg.version, targetFps: TARGET_FPS, timestamp: new Date().toISOString(), frames: opts.frames, seed: SEED, nowMs: NOW_MS, scenes: results }
 
     if (baseline) {
       const before = JSON.parse(readFileSync(baseline, 'utf8'))

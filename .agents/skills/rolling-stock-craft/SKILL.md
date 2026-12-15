@@ -87,5 +87,5 @@ Verify real rendered output in headless Chromium WebGPU before shipping:
    ```sh
    node scripts/verify-stage2-perf.mjs --seconds=65
    ```
-   Assert locked **60 FPS** (`avg <= 17.5 ms`, `p95 <= 18.0 ms`, `framesOver50ms === 0`, `texDelta === 0`, `floatingTreeCount === 0`, `0` console/page errors).
+   Assert a steady **45 FPS** (`avg <= 24 ms`, `p95 <= 34 ms`, `framesOver50ms === 0`, `texDelta === 0`, `floatingTreeCount === 0`, `0` console/page errors).
 4. **Direct Visual Inspection**: Open and visually inspect every captured PNG before committing or deploying.
