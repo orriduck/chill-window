@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { GLOBAL_LEGS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
-import { listRegionBorders, regionWeightOf, sampleRegionWeights } from '../world/regions/RegionSampler'
+import { listRegionBorders, regionGrowsSpecies, regionWeightOf, sampleRegionWeights } from '../world/regions/RegionSampler'
 import { createAuditRig, renderedTerrainAt, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { classifyTree, snapshotInstances } from './support/vegetationRig'
 
@@ -47,6 +47,7 @@ describe('jiangnan isolation (VERIFY.md E3)', () => {
         const e = rig.surface.evaluateWorldSurface(p.x + dx, p.z + dz)
         const w = sampleRegionWeights(e.nearestS, Math.max(-220, Math.min(220, e.lateralM)))
         expect(regionWeightOf(w, 'jiangnan'), `lateral ${lat}`).toBe(0)
+        expect(regionGrowsSpecies(w, 'weeping-willow'), `lateral ${lat}`).toBe(false)
       }
     }
     const terrain = LATERALS.map((lat) => round(renderedTerrainAt(rig, s, lat)))
@@ -56,5 +57,17 @@ describe('jiangnan isolation (VERIFY.md E3)', () => {
       .sort()
     const hash = createHash('sha256').update(JSON.stringify({ terrain, landforms, trees })).digest('hex').slice(0, 16)
     expect({ trees: trees.length, terrain, hash }).toMatchSnapshot()
+  })
+})
+
+describe('jiangnan weeping willows', () => {
+  it('replace riparian willows only where Jiangnan has weight', () => {
+    const jn = listRegionBorders().filter((b) => b.to === 'jiangnan' || b.from === 'jiangnan')
+    for (const b of jn) {
+      const mid = (b.startS + b.endS) * 0.5
+      expect(regionGrowsSpecies(sampleRegionWeights(mid), 'weeping-willow')).toBe(true)
+      const outside = b.to === 'jiangnan' ? b.startS - 50 : b.endS + 50
+      expect(regionGrowsSpecies(sampleRegionWeights(outside), 'weeping-willow')).toBe(false)
+    }
   })
 })

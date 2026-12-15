@@ -32,6 +32,7 @@ import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
   getSegmentLevelCrossingS
@@ -45,7 +46,7 @@ import {
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
-import { pickRegion, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
+import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 
 export const FOREST_LOD_THRESHOLDS = {
   nearShadowMaxM: 42,
@@ -98,6 +99,7 @@ interface SpeciesVisualSpec {
   snowRetention: number
   heightM: number
   radiusM: number
+  weeping?: boolean
 }
 
 const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
@@ -184,6 +186,21 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     snowRetention: 0.08,
     heightM: 11.2,
     radiusM: 4.15
+  },
+  {
+    id: 'weeping-willow',
+    modelKey: 'tree-riparian-willow',
+    isConifer: false,
+    barkHex: '#4a4034',
+    leafBaseHex: '#435e1c',
+    leafTipHex: '#9db64c',
+    leafAltHex: '#71903a',
+    translucencyHex: '#c6e070',
+    translucencyWeight: 0.8,
+    snowRetention: 0.04,
+    heightM: 9.4,
+    radiusM: 4.4,
+    weeping: true
   }
 ]
 
@@ -283,6 +300,7 @@ function finalizeCardGeom(acc: CardAcc): THREE.BufferGeometry {
 }
 
 function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  if (spec.weeping) return buildWeepingWillowMid({ heightM: spec.heightM, radiusM: spec.radiusM })
   const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
   const rand = seededRand(spec.isConifer ? 4101 : 5201)
   const h = spec.heightM
@@ -368,8 +386,8 @@ function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
       [0, 1, 0],
       [-Math.sin(a), 0.12, Math.cos(a)],
       w,
-      spec.isConifer ? w * 0.18 : w * 0.72,
-      spec.isConifer ? h * 0.90 : h * 0.78,
+      spec.isConifer ? w * 0.18 : spec.weeping ? w * 0.5 : w * 0.72,
+      spec.isConifer ? h * 0.90 : spec.weeping ? h * 0.84 : h * 0.78,
       0.0,
       crownCenter
     )
@@ -454,6 +472,7 @@ interface SpeciesPool {
   farImpostor: THREE.InstancedMesh
   ownedGeoms: THREE.BufferGeometry[]
   ownedMats: THREE.Material[]
+  ownedTextures: THREE.Texture[]
 }
 
 const MAX_NEAR_SHADOW = 160
@@ -559,8 +578,25 @@ export class ForestLodSystem {
 
   private createSpeciesPool(spec: SpeciesVisualSpec, assets?: AssetRegistry | null): SpeciesPool {
     const ext = extractTreeFromAssets(assets, spec)
+    if (spec.weeping) {
+      ext.trunkGeom.dispose()
+      ext.canopyGeom.dispose()
+      const near = buildWeepingWillowNear({ heightM: spec.heightM, radiusM: spec.radiusM })
+      ext.trunkGeom = near.trunk
+      ext.canopyGeom = near.canopy
+    }
     const ownedGeoms: THREE.BufferGeometry[] = []
     const ownedMats: THREE.Material[] = []
+    const ownedTextures: THREE.Texture[] = []
+    if (spec.weeping) {
+      const willowLeaf = buildWeepingWillowLeafTexture()
+      if (willowLeaf) {
+        ext.leafMap = willowLeaf
+        ext.leafNormalMap = null
+        ext.leafRoughMap = null
+        ownedTextures.push(willowLeaf)
+      }
+    }
 
     const midTrunkGeom = buildMidTrunkGeom(spec)
     const midCanopyGeom = buildMidFoliageGeom(spec)
@@ -835,7 +871,8 @@ export class ForestLodSystem {
       midCanopy: makeInst(`ForestMidCanopy_${spec.id}`, midCanopyGeom, midCanopyMat, MAX_MID, false, false),
       farImpostor: makeInst(`ForestFarImp_${spec.id}`, farGeom, farCanopyMat, MAX_FAR, false, false),
       ownedGeoms,
-      ownedMats
+      ownedMats,
+      ownedTextures
     }
   }
 
@@ -1240,7 +1277,8 @@ export class ForestLodSystem {
 
       const biome = sampleBiomeAt(s).primary
       let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-      const regionMix = REGION_REGISTRY[pickRegion(sampleRegionWeights(s, projLat), hash2D(sl * 3.71 + i * 1.93, 29.3))].treeMix
+      const regionW = sampleRegionWeights(s, projLat)
+      const regionMix = REGION_REGISTRY[pickRegion(regionW, hash2D(sl * 3.71 + i * 1.93, 29.3))].treeMix
       if (regionMix) {
         let acc = 0
         chosen = regionMix[0][0]
@@ -1267,6 +1305,7 @@ export class ForestLodSystem {
           }
         }
       }
+      if (chosen === 'riparian-willow' && regionGrowsSpecies(regionW, 'weeping-willow')) chosen = 'weeping-willow'
 
       const rootEmbed = (isRing2Band ? 0.85 : 0.58) + effectiveSlope * 0.98
       const placedY = anchorY - rootEmbed
@@ -1538,6 +1577,7 @@ export class ForestLodSystem {
     for (const pool of this.pools.values()) {
       for (const g of pool.ownedGeoms) g.dispose()
       for (const m of pool.ownedMats) m.dispose()
+      for (const t of pool.ownedTextures) t.dispose()
     }
     this.pools.clear()
     disposeObject3D(this.group)

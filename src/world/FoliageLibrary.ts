@@ -25,6 +25,7 @@ export type TreeSpeciesId =
   | 'silver-birch'
   | 'tundra-pine'
   | 'riparian-willow'
+  | 'weeping-willow'
 
 export interface TreeArchetype {
   species: TreeSpeciesId
@@ -608,6 +609,20 @@ export class FoliageLibrary {
           snowWeight: 0.08,
           leafTex: pbr?.foliageBirch ?? null,
           windAmp: 0.28
+        })
+      },
+      'weeping-willow': {
+        species: 'weeping-willow',
+        ...birch,
+        trunkMat: makeBarkMat('conifer', '#6e6252'),
+        canopyMat: makeLeafMat({
+          species: 'weeping-willow',
+          baseHex: '#4f6b22',
+          tipHex: '#9bb24a',
+          altHex: '#7a9436',
+          snowWeight: 0.04,
+          leafTex: pbr?.foliageBirch ?? null,
+          windAmp: 0.34
         })
       }
     }
