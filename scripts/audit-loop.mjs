@@ -9,6 +9,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { loadSourceModules } from './lib/ssr.mjs'
 
 function parseArgs(argv) {
   const opts = { step: 2000, region: null, limit: Infinity, out: resolve('.verify/audit-loop.json') }
@@ -22,21 +23,12 @@ function parseArgs(argv) {
 }
 
 async function loadModules() {
-  const { createServer } = await import('vite')
-  const server = await createServer({
-    configFile: false,
-    root: process.cwd(),
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, hmr: false, watch: null },
-    optimizeDeps: { noDiscovery: true, include: [] },
-    define: { __APP_VERSION__: JSON.stringify('audit') }
-  })
-  const [net, audit, transects] = await Promise.all([
-    server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
-    server.ssrLoadModule('/src/world/regions/RegionWorldAudit.ts'),
-    server.ssrLoadModule('/src/world/regions/RegionTransects.ts')
+  const { server, modules } = await loadSourceModules([
+    '/src/world/GlobalRailNetwork.ts',
+    '/src/world/regions/RegionWorldAudit.ts',
+    '/src/world/regions/RegionTransects.ts'
   ])
+  const [net, audit, transects] = modules
   return { server, net, audit, transects }
 }
 

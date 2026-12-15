@@ -82,14 +82,21 @@ export type RegionShotId =
   | 'hub-platform'
   | 'border-in'
   | 'border-out'
+  | 'platform-wet'
+  | 'bridge-low-sun'
+  | 'window-glass'
+  | 'cabin-night'
 
 export interface RegionShotSpec {
   id: RegionShotId
   routeS: number
   localHours: number
   weather: WeatherPreset
+  wetness: number
   camera: 'window' | 'exterior' | 'platform'
   yawDeg: number
+  pitchDeg: number
+  seatIndex: number
   stationNumber?: number
 }
 

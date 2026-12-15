@@ -1,6 +1,6 @@
 # Landscape Plan — Per-Region Art Along the Global Loop
 
-Status: phase 0 (foundation) in progress; decisions in section 6. Source: the art row "跨洲核心城市与区域地貌精细化" in
+Status: phase 0 (foundation) built (v2.3.0–v2.3.3); phase 1 (Jiangnan pilot) next. Decisions in section 6. Source: the art row "跨洲核心城市与区域地貌精细化" in
 [issue #204](https://github.com/orriduck/chill-window/issues/204).
 
 **Goal.** A rider looks out of the window and can tell the country or region from the scenery alone:
@@ -275,9 +275,9 @@ flowchart TB
 | 1b | Palette distinctness | CI | Two neighbouring art regions have ground/foliage palettes closer than ΔE 12 (CIELAB), or an art region is closer than ΔE 12 to the `alps` baseline. A cheap, automatic proxy for "looks different" |
 | 2 | Static asset gates | CI | Per-region GLB > 90 KB or texture > 40 KB, or shared kit pool over its share, without an explicit waiver; total budgets; missing `socket_ground_*` / `socket_pier_foot_*`; footprint corners not level within 5 cm; triangle count per kit item over its tier cap; missing LOD1 on buildings > 2k triangles |
 | 3 | Headless world audits | CI | See 4.2 |
-| 4 | WebGPU shot pack | local, part of `verify:release` without `--ci` | Any shot: draw calls > 220, avg frame > 16.9 ms, any frame > 50 ms, console/page error, floating tree, image diff above threshold without an approved baseline update |
+| 4 | WebGPU shot pack | local, part of `verify:release` without `--ci` | Any shot: draw calls > 220, avg rendered frame > 24 ms or p95 > 34 ms (45 fps cap), any frame > 50 ms, console/page error, floating tree, image diff above threshold without an approved baseline update |
 | 5 | Blind review | per art PR | Pilot target: Chen names the right region for ≥ 80 % of shots, and never mistakes an art region for `alps` |
-| 6 | Border soak + hub perf | local, before a release that touches a region | Heap or GPU resource count grows over the run; p95 frame > 16.9 ms; any frame > 50 ms; any audit failure |
+| 6 | Border soak + hub perf | local, before a release that touches a region | Heap or GPU resource count grows over the run; p95 rendered frame > 34 ms; any frame > 50 ms; any audit failure |
 
 ### 4.2 Headless world audits (CI, no GPU)
 
@@ -306,23 +306,34 @@ CI time: the transect list keeps this under about 60 s. A full-loop transect (ev
 
 New script `scripts/verify-regions.mjs`, built on `scripts/lib/browser.mjs` like
 `verify-player-baseline.mjs`. It uses the existing test handle on `window.__CHILL_WINDOW_ENGINE__`:
-`setTerrainSeedForTest`, `setDebugTimeOverride`, `setWeather`, `setRouteDistanceForTest`,
-`jumpToStationDwell`, `setCameraMode`, `setWindowLookForTest`.
+`setTerrainSeedForTest`, `setClimateForTest`, `setRouteDistanceForTest`, `jumpToStationDwell`,
+`setCameraMode`, `setSeatIndex`, `setWindowLookForTest`, `captureFrame`.
 
 Every shot is fixed: seed, route distance, local time, weather, camera mode, seat and yaw.
-Each art region declares its shots in its spec (`verificationShots`), so the list lives next to the data.
+`src/world/regions/RegionShots.ts` builds the 12 shots for any region from the network data (only
+points fully inside the region for the in-region shots); a region spec can pin a shot with
+`verificationShots`. The capture pins the train at the shot's route distance for 30 frames before
+`captureFrame`, so the frame does not depend on timing.
 
 | Shot | Camera | Purpose |
 | --- | --- | --- |
-| `window-left`, `window-right` | Car 02 window seat, cruise, mid-leg, noon | The main "which region" view |
-| `window-dusk` | Same, at dusk with lights on | Lighting and window glow in the new palette |
+| `window-left`, `window-right` | Lounge car seat 0, and seat 1 turned to the right window, cruise, mid-leg, 14:30 | The main "which region" view |
+| `window-dusk` | Seat 0 on another leg, 18:36 | Lighting and window glow in the new palette |
 | `exterior-bridge` | Exterior chase on the region's signature bridge | Bridge kit, piers, water |
 | `hub-approach` | Window, 1.5 km before the busiest hub | Buildings, skyline cards, frame time |
 | `hub-platform` | Platform view at the busiest hub | Station style + surrounding kit |
-| `border-in`, `border-out` | Window, at 25 % and 75 % of the border band | Blend quality |
+| `border-in`, `border-out` | Window, 75 % into the inbound band and 25 % into the outbound band | Blend quality |
+| `platform-wet` | Busiest hub platform, rain, wetness 0.95 | Dry edge under the canopy, damp edge, standing water |
+| `bridge-low-sun` | Same bridge chase at 17:48 | Lake and far-water reflections, train dark side |
+| `window-glass` | Seat 0 turned 30° back and 20° down across the glass and table, 14:30 | Glass reflections, contact shadows of the mug and journal on the table |
+| `cabin-night` | Seat 0 at 22:30 | Night glass reflection, dark-side detail under the cabin lights |
+
+The last four are the material shots. They follow Chen's ground-scene realism review rule for water,
+trains and interiors (wet surfaces, glass, contact shadows, dark-side detail), so every later art PR
+compares the same frames against the same baselines.
 
 Each shot saves a PNG and a JSON (draw calls, triangles, avg/p95 frame ms, ground-contact audit,
-GPU resource counts) under `.verify/regions/<region>/`.
+GPU resource counts, region weights) under `.verify/regions/<region>/`.
 
 **Reference images.** Each region keeps `docs/landscape/<region>.md` with:
 links to real-world reference photos (Wikimedia Commons or similar; links only, no copied photos),
@@ -333,32 +344,43 @@ Approved shots are stored in `tests/baselines/regions/<region>/` as compressed W
 **Image diff.** The script compares each new shot to its approved baseline in the browser (canvas,
 no new npm dependency), on a down-scaled 320 px image to ignore foliage noise. Above the threshold
 the run fails until the baseline is updated on purpose with `--update-baseline`, and the PR shows
-the old and new shots side by side.
+the old and new shots side by side. Thresholds: mean absolute difference > 6 or > 10 % of pixels
+changed by more than 16 (two runs of the same build differ by a mean of 2–4 and up to 5 % of pixels). A missing baseline for an audited region also fails (and
+`regionShots.test.ts` checks in CI that every baseline file exists).
 
 ### 4.4 Blind "which region is this" review
 
-`npm run review:regions` builds `.verify/regions/review.html`: the window shots of all regions
-(art regions plus `alps` and the two neighbours of each art region), shuffled, without labels or HUD,
-each with a multiple-choice list. Chen fills it in; the page writes `review-result.json`. The PR for a
-region attaches the score and the confusion pairs.
+`npm run review:regions` captures the shot pack with `--review` (audited regions plus `alps` and the
+neighbours of each), then builds `.verify/review/pack/`: the window, bridge and hub-approach shots
+(not the platform shot, whose sign names the station, and not the border shots), shuffled under
+neutral names, with a multiple-choice list. The answer key stays in `.verify/review/key/`.
+`-- --serve` opens `review.html` on a local server; Chen submits and the page writes
+`review-result.json`, which is scored at once. The PR for a region attaches the score and the
+confusion pairs.
 
 Pass for the pilot: ≥ 80 % correct on its shots, and 0 confusions with `alps`. Later regions also
-need ≥ 80 % against both neighbours. An optional vision-model judge can run the same page as an
-early, cheap signal; it never replaces Chen's review.
+need ≥ 80 % against both neighbours.
+
+**AI pre-check first (decision 3).** The same pack carries `ai-precheck.md` (prompt, allowed answers)
+and `answers-template.json`. A vision-capable agent answers from the images only and writes
+`ai-answers.json`; `npm run review:regions -- --score <file>` scores it with the same scorer
+(`scripts/lib/reviewScore.mjs`). Chen's blind review runs only after the AI pre-check passes, and it
+is the only review that approves a region. No API SDK or key is needed in the repo.
 
 ### 4.5 Border soak and busiest-hub performance
 
 `npm run soak:borders -- --region jiangnan` (local, WebGPU):
 
-1. Jump to 30 km before each border of the region and run at cruise for the full blend band
-   (about 15 min of real time per border at 1×, or a faster test speed if the engine supports it
-   without skipping chunk streaming).
-2. Every 60 frames, record frame time, draw calls, JS heap, GPU geometry/texture counts, and
-   run `auditGroundContact()`.
-3. Fail on: steady growth in heap or GPU counts (linear fit over the run), p95 frame > 16.9 ms,
-   any frame > 50 ms, any audit failure.
-4. Then dwell 3 minutes at the region's busiest hub in `platform` and `window` views with the same
-   limits. For the pilot this is Shanghai Hongqiao.
+1. Jump to 1 km before each border band of the region and run at cruise through the whole band
+   (about 8 min of real time per 25 km band; `--cross-seconds` runs a shorter centred window).
+2. Every second (45 rendered frames), record draw calls, JS heap, GPU geometry/texture counts, the
+   region weights and the engine profiler's frame times; log every browser stall over 50 ms with its
+   route distance; run `auditGroundContact()` at the end of each segment.
+3. Fail on: steady growth in heap or GPU counts (linear fit after a 10 s warm-up; the heap fit uses
+   the lowest value in each 30 s window to skip GC saw-teeth), p95 rendered frame > 34 ms, any
+   frame or stall > 50 ms, any audit failure.
+4. Then hold 3 minutes at the region's busiest hub (the HUD hold button), half in `platform` and half
+   in `window` view, with tighter growth limits. For the pilot this is Shanghai Hongqiao.
 
 ### 4.6 How it plugs into the release guard
 
@@ -419,14 +441,19 @@ src/world/regions/
   RegionSpec.ts                     types
   RegionRegistry.ts                 25 region specs, station -> region map
   RegionSampler.ts                  sampleRegionWeights(), seeded discrete pick
+  RegionShots.ts                    fixed 8-shot plan per region
+  RegionTransects.ts, RegionWorldAudit.ts   headless audit transects and checks
+  RegionAssetStreamer.ts            per-region lazy asset loading
 src/__tests__/
   regionContract.test.ts
   regionWorldAudit.test.ts
+  regionAssetGate.test.ts, regionShots.test.ts
 scripts/
   verify-regions.mjs
   review-regions.mjs
   soak-borders.mjs
   audit-loop.mjs
+  lib/reviewScore.mjs, lib/imageDiff.mjs, lib/ssr.mjs
   ci/check-regions.mjs
 tools/asset-studio/blender/
   build_region_assets.py
