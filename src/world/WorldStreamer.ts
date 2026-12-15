@@ -70,6 +70,9 @@ import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
+import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurroundingsSystem } from './stations/StationSurroundings'
+import type { RingId } from './stations/StationKitGeometry'
+import { STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from './stations/stationKits'
 import { horizonAssetPaths } from './regions/RegionAssetStreamer'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
@@ -345,6 +348,7 @@ export class WorldStreamer {
   private readonly pooledRailRibbonGroup = new THREE.Group()
   private readonly pooledTerrainGroup = new THREE.Group()
   private readonly spline: WorldSpline
+  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private readonly assets: AssetRegistry | null
   private readonly chunks = new Map<number, StreamedChunk>()
 
@@ -421,6 +425,11 @@ export class WorldStreamer {
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
+  private stationSurroundings: StationSurroundingsSystem | null = null
+  private stationSurroundingsLoading = false
+  private stationRingFlags: Partial<Record<RingId, boolean>> = {}
+  private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
+  private lastKitElapsed = -1
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
   private wantHorizonBands = false
@@ -1176,6 +1185,53 @@ export class WorldStreamer {
     this.horizonAtmosphere = nodes
   }
 
+  /** Lets lazily built kits compile their pipelines off the frame before they are first drawn (set by Engine). */
+  public setAsyncCompiler(fn: ((obj: THREE.Object3D) => Promise<void>) | null): void {
+    this.asyncCompile = fn
+  }
+
+  public getStationSurroundingsDiagnostics(): StationSurroundingsDiagnostics | null {
+    return this.stationSurroundings?.getDiagnostics() ?? null
+  }
+
+  public getStationLayout(id: string): StationLayoutExport | null {
+    return this.stationSurroundings?.getLayout(id) ?? null
+  }
+
+  /** P1 per-ring cost: turn rings of the station kits on or off (test hook). */
+  public setStationRings(flags: Partial<Record<RingId, boolean>>): void {
+    this.stationRingFlags = { ...this.stationRingFlags, ...flags }
+    this.stationSurroundings?.setRingVisible(this.stationRingFlags)
+  }
+
+  /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
+  private updateStationSurroundings(trainS: number, elapsed: number): void {
+    const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
+    this.lastKitElapsed = elapsed
+    const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
+    if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
+      this.stationSurroundingsLoading = true
+      void import('./stations/StationSurroundings').then(
+        (m) => {
+          this.stationSurroundingsLoading = false
+          if (this.disposed) return
+          this.stationSurroundings = new m.StationSurroundingsSystem(
+            this.spline,
+            this.unifiedSurface,
+            { uDaylight: this.uDaylight, uWetness: this.uWetness, uSnowCover: this.uGlobalSnowBoost },
+            (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve())
+          )
+          this.stationSurroundings.setRingVisible(this.stationRingFlags)
+          this.group.add(this.stationSurroundings.group)
+        },
+        () => {
+          this.stationSurroundingsLoading = false
+        }
+      )
+    }
+    this.stationSurroundings?.update(trainS, dt)
+  }
+
   /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
   private updateRegionKits(trainS: number): void {
     if (!(Math.abs(trainS - this.regionKitCheckS) < 500)) {
@@ -1327,6 +1383,7 @@ export class WorldStreamer {
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
     this.updateRegionKits(trainS)
+    this.updateStationSurroundings(trainS, elapsed)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -2065,7 +2122,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25) {
+    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.stopWorldPos)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
@@ -2883,6 +2940,8 @@ export class WorldStreamer {
     this.waterTowns = null
     this.hubSkyline?.dispose()
     this.hubSkyline = null
+    this.stationSurroundings?.dispose()
+    this.stationSurroundings = null
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()

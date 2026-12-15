@@ -1,0 +1,71 @@
+{
+  "version": "2.4.14",
+  "station": {
+    "id": "zurich-hb",
+    "idx": 0,
+    "number": 1,
+    "lapNumber": 191,
+    "name": "Zürich HB",
+    "stopS": 0,
+    "lapStopS": 44770521
+  },
+  "seed": 20261213,
+  "rings": null,
+  "limits": {
+    "triangles": 850000,
+    "platformTriangles": 1100000,
+    "drawCalls": 220,
+    "avgMs": 24,
+    "p95Ms": 34,
+    "maxMs": 50
+  },
+  "bootRequests": [
+    {
+      "url": "/stations/zurich-hb.json?h=a52dae29",
+      "atMs": 1797369900488
+    }
+  ],
+  "layout": {
+    "summary": {
+      "ringA": {
+        "osmBuildings": 561,
+        "drawn": 547,
+        "medianIoU": 1,
+        "centroidErrorP90M": 0,
+        "centroidErrorMaxM": 0,
+        "heightErrorMaxM": 0
+      },
+      "station": {
+        "parts": 2,
+        "iou": 0.42,
+        "drawnAreaM2": 7957,
+        "osmAreaM2": 19120
+      },
+      "ringB": {
+        "osmBuildings": 12312,
+        "drawn": 12239,
+        "centroidErrorP90M": 0.7,
+        "centroidErrorMaxM": 12.94,
+        "heightErrorP90Pct": 0,
+        "areaRatio": 0.97
+      },
+      "ringC": {
+        "seenTiles": 146,
+        "drawnBlocks": 421,
+        "footprintErrorMedianPct": 0,
+        "footprintErrorP90Pct": 0
+      },
+      "ringD": {
+        "drawn": 102,
+        "bearingErrorMaxDeg": 0,
+        "bearingErrorP90Deg": 0
+      }
+    },
+    "failures": [
+      "station building IoU 0.42 < 0.85 (corridor cut and art pending)"
+    ]
+  },
+  "failures": [
+    "layout: station building IoU 0.42 < 0.85 (corridor cut and art pending)"
+  ]
+}

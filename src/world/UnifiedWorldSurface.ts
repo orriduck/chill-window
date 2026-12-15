@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
+import { applyStationKitFlatten } from './stations/stationKits'
 import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
@@ -234,6 +235,7 @@ const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
  */
 export class UnifiedWorldSurface {
   private readonly spline: WorldSpline
+  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private cache: SplineCacheState | null = null
 
   // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
@@ -558,7 +560,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = applyRegionPlainMacro(
+    const macroY = applyStationKitFlatten(applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
@@ -573,7 +575,7 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    )
+    ), proj.s, wx, wz, this.stopWorldPos)
 
     if (corridorBlend <= 0.0001) {
       return macroY
@@ -645,7 +647,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = applyRegionPlainMacro(
+    const macroY = applyStationKitFlatten(applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
@@ -660,7 +662,7 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    )
+    ), proj.s, wx, wz, this.stopWorldPos)
 
     let corridorY = macroY
     if (corridorBlend > 0.0001) {

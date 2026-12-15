@@ -1,0 +1,221 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { afterAll, describe, expect, it } from 'vitest'
+import { uniform } from 'three/tsl'
+// @ts-expect-error -- ESM Node tool without TypeScript declaration file
+import { buildKit } from '../../tools/station-refs/lib/kit.mjs'
+import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
+import {
+  type KitExclusion,
+  type KitPlacement,
+  type KitPlacer,
+  type StationKitData,
+  blocked,
+  buildRingA,
+  buildRingB,
+  buildRingC,
+  buildGround,
+  buildRingD,
+  buildRoads,
+  newAcc,
+  splitByCorridor
+} from '../world/stations/StationKitGeometry'
+import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
+import { STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from '../world/stations/stationKits'
+
+/** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
+
+const readKit = (id: string): StationKitData => JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8'))
+
+const straight: KitPlacer = {
+  fx: 0,
+  fz: 1,
+  lx: 1,
+  lz: 0,
+  track: (x, z) => [z, x],
+  ground: () => ({ low: 0, mid: 0, high: 0 })
+}
+
+function drain(g: Generator<void, void, void>): void {
+  while (!g.next().done) {
+    // run to completion
+  }
+}
+
+function checkWinding(acc: ReturnType<typeof newAcc>): number {
+  let bad = 0
+  for (let t = 0; t < acc.idx.length; t += 3) {
+    const [a, b, c] = [acc.idx[t], acc.idx[t + 1], acc.idx[t + 2]]
+    const P = (i: number) => [acc.pos[i * 3], acc.pos[i * 3 + 1], acc.pos[i * 3 + 2]]
+    const [pa, pb, pc] = [P(a), P(b), P(c)]
+    const u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]]
+    const v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]]
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    const len = Math.hypot(n[0], n[1], n[2])
+    if (len < 1e-6) continue
+    const dot = n[0] * acc.nrm[a * 3] + n[1] * acc.nrm[a * 3 + 1] + n[2] * acc.nrm[a * 3 + 2]
+    if (dot <= 0) bad++
+  }
+  return bad
+}
+
+describe('station kits', () => {
+  it('ships a kit for every listed station that matches its OSM data', () => {
+    for (const id of STATION_KIT_IDS) {
+      const osm = JSON.parse(readFileSync(resolve('docs/landscape/stations/osm', `${id}.json`), 'utf8'))
+      const massing = JSON.parse(gunzipSync(readFileSync(resolve('docs/landscape/stations/osm', `${id}.massing.json.gz`))).toString('utf8'))
+      expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing))))
+    }
+  })
+
+  it('replaces forest and settlements only inside the city radius', () => {
+    const stop = getStationStopS(getStationIndexById('zurich-hb'))
+    const at = () => ({ x: 1000, y: 0, z: 500 })
+    expect(insideStationKitCity(stop + 300, 1000 + 1200, 500 + 900, at)).toBe(true)
+    expect(insideStationKitCity(stop + 300, 1000 + 2400, 500, at)).toBe(false)
+    expect(insideStationKitCity(stop + 300, 1000 + 2150, 500, at, 0.99)).toBe(true)
+    expect(insideStationKitCity(stop + 300, 1000 + 2150, 500, at, 0.01)).toBe(false)
+    expect(insideStationKitCity(stop + 30_000, 1000, 500, at)).toBe(false)
+    expect(nearestStationKit(stop + GLOBAL_LOOP_LENGTH_M - 20_000, STATION_KIT_LOAD_M)?.stopS).toBeCloseTo(stop + GLOBAL_LOOP_LENGTH_M, 3)
+    expect(nearestStationKit(stop + 40_000, STATION_KIT_LOAD_M)).toBeNull()
+  })
+
+  it('cuts a footprint into the parts outside the track corridor', () => {
+    const parts = splitByCorridor([[0, -50], [20, -50], [20, 50], [0, 50]], -10, 10)
+    expect(parts).toHaveLength(2)
+    for (const p of parts) for (const [, l] of p) expect(Math.abs(l)).toBeGreaterThanOrEqual(10 - 1e-9)
+  })
+})
+
+describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
+  const kit = readKit(id)
+  const stop = getStationStopS(getStationIndexById(id))
+  const ex: KitExclusion = stationExclusion(id, stop)
+
+  it('keeps every ring inside the default budget caps with outward faces and nothing in the corridor', () => {
+    const out: KitPlacement[] = []
+    const a = newAcc()
+    drain(buildRingA(kit, straight, ex, a, out, { stationBuilding: true }))
+    const bChunks = new Map<string, ReturnType<typeof newAcc>>()
+    drain(buildRingB(kit, straight, ex, 1000, bChunks, out))
+    const c = newAcc()
+    drain(buildRingC(kit, straight, ex, c, out))
+    const d = newAcc()
+    drain(buildRingD(kit, straight, ex, d, out))
+    const roads = newAcc()
+    drain(buildRoads(kit, straight, ex, roads, 2000))
+    const tris = (x: ReturnType<typeof newAcc>) => x.idx.length / 3
+    const bTris = [...bChunks.values()].reduce((s, x) => s + tris(x), 0)
+    expect(tris(a)).toBeLessThanOrEqual(150_000)
+    expect(bTris).toBeLessThanOrEqual(250_000)
+    expect(tris(c)).toBeLessThanOrEqual(40_000)
+    expect(tris(d)).toBeLessThanOrEqual(5_000)
+    expect(bChunks.size).toBeLessThanOrEqual(20)
+    expect(checkWinding(a)).toBe(0)
+    expect(checkWinding(c)).toBe(0)
+    expect(checkWinding(d)).toBe(0)
+    for (const acc of bChunks.values()) expect(checkWinding(acc)).toBe(0)
+    for (const p of out) expect(blocked(p.local, ex)).toBe(false)
+    const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
+    expect(ringA.length).toBeGreaterThan(kit.a.length * 0.85)
+    expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
+  })
+
+  it('lays streets and paving facing up so the camera above them sees them', () => {
+    const paved = newAcc()
+    drain(buildGround(straight, ex, paved, 2000))
+    const groundTris = paved.idx.length / 3
+    drain(buildRoads(kit, straight, ex, paved, 2000))
+    expect(groundTris).toBeGreaterThan(1000)
+    expect(paved.idx.length / 3 - groundTris).toBeGreaterThan(10_000)
+    let down = 0
+    for (let t = 0; t < paved.idx.length; t += 3) {
+      const [i0, i1, i2] = [paved.idx[t] * 3, paved.idx[t + 1] * 3, paved.idx[t + 2] * 3]
+      const ax = paved.pos[i1] - paved.pos[i0], az = paved.pos[i1 + 2] - paved.pos[i0 + 2]
+      const bx = paved.pos[i2] - paved.pos[i0], bz = paved.pos[i2 + 2] - paved.pos[i0 + 2]
+      if (az * bx - ax * bz < -1e-6) down++
+    }
+    expect(down).toBe(0)
+  })
+
+  it('draws each building once, at its own footprint and height (no ring switches, so nothing can pop)', () => {
+    const out: KitPlacement[] = []
+    drain(buildRingA(kit, straight, ex, newAcc(), out, { stationBuilding: false }))
+    drain(buildRingB(kit, straight, ex, 1000, new Map(), out))
+    const seen = new Set(out.map((p) => `${p.ring}:${p.index}`))
+    expect(seen.size).toBe(out.length)
+    for (const p of out.filter((x) => x.ring === 'B').slice(0, 500)) {
+      const row = kit.b[p.index]
+      expect(p.heightM).toBeCloseTo(Math.max(2.5, row[0] / 10), 5)
+      expect(p.local[0]).toEqual([row[1], row[2]])
+    }
+  })
+})
+
+describe('station surroundings system', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+  const id = STATION_KIT_IDS[0]
+  const stop = getStationStopS(getStationIndexById(id))
+
+  it('reads game-line coordinates with left positive to the left of the line', () => {
+    settleAuditRig(rig, stop)
+    const smp = rig.spline.sampleLocal(stop + 120)
+    const anchor = rig.spline.sampleLocal(stop).worldPos.clone()
+    const placer = makePlacer(rig.spline, rig.surface, stop, anchor)
+    const [along, left] = placer.track(smp.worldPos.x - anchor.x + smp.flatLeft.x * 25, smp.worldPos.z - anchor.z + smp.flatLeft.z * 25)
+    expect(along).toBeCloseTo(120, 0)
+    expect(left).toBeCloseTo(25, 0)
+  })
+
+  it('levels the land of the kit city to the stop height and leaves it alone far out', () => {
+    settleAuditRig(rig, stop)
+    const p = rig.spline.sampleLocal(stop).worldPos
+    const smp = rig.spline.sampleLocal(stop)
+    for (const [d, angle] of [[600, 1.2], [1200, -1.4], [1800, 2.6]] as const) {
+      const wx = p.x + Math.cos(angle) * d * smp.flatLeft.x - Math.sin(angle) * d * smp.tangent.x
+      const wz = p.z + Math.cos(angle) * d * smp.flatLeft.z - Math.sin(angle) * d * smp.tangent.z
+      const s = rig.surface.evaluateWorldSurface(wx, wz)
+      if (s.corridorBlend > 0.01) continue
+      expect(Math.abs(s.height - p.y)).toBeLessThan(0.5)
+      expect(Math.abs(rig.surface.sampleTerrainHeight(wx, wz) - s.height)).toBeLessThan(0.05)
+    }
+  })
+
+  it('loads near the stop, builds within the frame budget, reveals, and frees far away', async () => {
+    settleAuditRig(rig, stop - 1500)
+    const urls: string[] = []
+    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) => {
+      urls.push(url)
+      return readFileSync(resolve('public', url.split('?')[0].slice(1)), 'utf8')
+    })
+    sys.update(stop - 60_000, 0.02)
+    expect(urls).toHaveLength(0)
+    sys.update(stop - 1500, 0.02)
+    expect(urls).toHaveLength(1)
+    await Promise.resolve()
+    await new Promise((r) => setTimeout(r, 0))
+    let frames = 0
+    let worst = 0
+    while (sys.getDiagnostics().stations[0]?.state !== 'ready' && frames < 5000) {
+      const t0 = performance.now()
+      sys.update(stop - 1500, 1 / 45)
+      worst = Math.max(worst, performance.now() - t0)
+      frames++
+    }
+    const d = sys.getDiagnostics().stations[0]
+    expect(d.state).toBe('ready')
+    expect(worst).toBeLessThan(40)
+    for (let i = 0; i < 200; i++) sys.update(stop - 1500, 1 / 45)
+    expect(sys.getDiagnostics().stations[0].reveal).toBe(1)
+    const layout = sys.getLayout(id)!
+    expect(layout.placements.length).toBeGreaterThan(10_000)
+    expect(d.rings.A.triangles + d.rings.B.triangles + d.rings.C.triangles + d.rings.D.triangles).toBeLessThan(450_000)
+    sys.update(stop + 40_000, 1 / 45)
+    for (let i = 0; i < 200; i++) sys.update(stop + 40_000, 1 / 45)
+    expect(sys.getDiagnostics().stations).toHaveLength(0)
+    sys.dispose()
+  }, { timeout: 120_000, retry: 2 })
+})

@@ -23,7 +23,6 @@ import { clipLineToCircle, clipRingToSquare } from './geo.mjs'
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
 
-const FIRST_ROW_M = 250
 const LATLON_M = 300
 const TALL_M = 25
 
@@ -265,7 +264,8 @@ export function derive(st, resolved, src, ground = null) {
       if (len > 0) bump(roadKm, t.highway, len / 1000)
       const dRoad = Math.hypot(...featureCentre(f))
       const major = MAJOR_ROADS.includes(t.highway) && (!t.highway.startsWith('tertiary') || dRoad <= 1200)
-      const minorNear = MINOR_ROADS.includes(t.highway) && dRoad <= FIRST_ROW_M
+      // Every drivable street to 2 km: the station kit draws the whole street grid of rings A and B.
+      const minorNear = MINOR_ROADS.includes(t.highway)
       if (major || minorNear) {
         for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, major ? 4 : 2))) {
           roads.push({ cls: t.highway, n: major ? t.name : undefined, bridge: t.bridge, tunnel: t.tunnel, ...enc })

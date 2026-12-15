@@ -29,6 +29,7 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
+import { hasStationKit } from '../world/stations/stationKits'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -1439,7 +1440,9 @@ export class StationManager {
     // - Tier 2 Regional: 7 clustered Nordic/regional town houses rising behind the terminal building
     // - Tier 1 Halt: strictly 2 sparse rustic cabins in open wilderness (ZERO city blocks!)
     const villageSpecs: [number, number, number, number, number, boolean, number][] = []
-    if (desc.stationTier === 'hub') {
+    if (hasStationKit(desc.stationId)) {
+      // Real surroundings from the station kit (src/world/stations) replace the procedural village.
+    } else if (desc.stationTier === 'hub') {
       const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
       // Keep generous European station forecourt plaza between terminal building & tall city blocks
       // so Exterior camera orbits cleanly without clipping behind urban blocks!

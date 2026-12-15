@@ -1,0 +1,952 @@
+{
+  "version": "2.4.14",
+  "station": {
+    "id": "zurich-hb",
+    "idx": 0,
+    "number": 1,
+    "lapNumber": 191,
+    "name": "Zürich HB",
+    "stopS": 0,
+    "lapStopS": 44770521
+  },
+  "seed": 20261213,
+  "rings": null,
+  "limits": {
+    "triangles": 850000,
+    "platformTriangles": 1100000,
+    "drawCalls": 220,
+    "avgMs": 24,
+    "p95Ms": 34,
+    "maxMs": 50
+  },
+  "bootRequests": [
+    {
+      "url": "/stations/zurich-hb.json?h=a52dae29",
+      "atMs": 1797369833537
+    }
+  ],
+  "shots": [
+    {
+      "id": "platform",
+      "camera": "platform",
+      "stationNumber": 191,
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.29,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 148,
+      "triangles": 833628,
+      "trianglesMax": 853944,
+      "geometries": 606,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "arrive",
+      "camera": "window",
+      "routeS": 44769921,
+      "seatIndex": 0,
+      "yawDeg": 0,
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.29,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 180,
+      "triangles": 675538,
+      "trianglesMax": 682240,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770053,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "depart",
+      "camera": "window",
+      "routeS": 44771121,
+      "seatIndex": 1,
+      "yawDeg": 270,
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.25,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 126,
+      "triangles": 558570,
+      "trianglesMax": 564535,
+      "geometries": 591,
+      "textures": 345,
+      "trainS": 44771257,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "exterior",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 155,
+        "elevationDeg": 15,
+        "azimuthDeg": 90,
+        "side": -1,
+        "fov": 50,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.32,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 104,
+      "triangles": 514326,
+      "trianglesMax": 518172,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "skyline",
+      "camera": "window",
+      "stationNumber": 191,
+      "seatIndex": 1,
+      "yawDeg": 270,
+      "skylineBearingDeg": 230,
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.26,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 143,
+      "triangles": 616527,
+      "trianglesMax": 623752,
+      "geometries": 604,
+      "textures": 345,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "top-2km",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 3700,
+        "elevationDeg": 89,
+        "azimuthDeg": 0,
+        "side": 1,
+        "fov": 30,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.26,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 112,
+      "triangles": 589340,
+      "trianglesMax": 589574,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "aerial",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 700,
+        "elevationDeg": 38,
+        "azimuthDeg": 60,
+        "side": -1,
+        "fov": 50,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.22,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 116,
+      "triangles": 576864,
+      "trianglesMax": 581166,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "horizon-0",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 420,
+        "elevationDeg": 3,
+        "azimuthDeg": 180,
+        "side": 1,
+        "fov": 30,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.36,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 118,
+      "triangles": 593940,
+      "trianglesMax": 598242,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "horizon-90",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 420,
+        "elevationDeg": 3,
+        "azimuthDeg": 270,
+        "side": 1,
+        "fov": 30,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.26,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 104,
+      "triangles": 516730,
+      "trianglesMax": 520612,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "horizon-180",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 420,
+        "elevationDeg": 3,
+        "azimuthDeg": 360,
+        "side": 1,
+        "fov": 30,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.28,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 117,
+      "triangles": 560564,
+      "trianglesMax": 564866,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    },
+    {
+      "id": "horizon-270",
+      "camera": "exterior",
+      "stationNumber": 191,
+      "ext": {
+        "distanceM": 420,
+        "elevationDeg": 3,
+        "azimuthDeg": 450,
+        "side": 1,
+        "fov": 30,
+        "targetAlongTrainM": 0
+      },
+      "localHours": 14.5,
+      "weather": "clear",
+      "wetness": 0.1,
+      "frames": 90,
+      "fps": 45.24,
+      "avgMs": 22.22,
+      "p95Ms": 33.4,
+      "maxMs": 33.4,
+      "drawCalls": 104,
+      "triangles": 512086,
+      "trianglesMax": 515932,
+      "geometries": 607,
+      "textures": 346,
+      "trainS": 44770521,
+      "backend": "WebGPU",
+      "surroundings": {
+        "rings": {
+          "A": true,
+          "B": true,
+          "C": true,
+          "D": true
+        },
+        "stations": [
+          {
+            "id": "zurich-hb",
+            "state": "ready",
+            "stopS": 44770521,
+            "bytes": 844972,
+            "fetchMs": 17,
+            "buildMs": 470,
+            "worstStepMs": 4.1,
+            "reveal": 1,
+            "rings": {
+              "A": {
+                "triangles": 11478,
+                "meshes": 1,
+                "buildings": 547
+              },
+              "B": {
+                "triangles": 129628,
+                "meshes": 4,
+                "buildings": 12239
+              },
+              "C": {
+                "triangles": 4210,
+                "meshes": 1,
+                "buildings": 421
+              },
+              "D": {
+                "triangles": 1020,
+                "meshes": 1,
+                "buildings": 102
+              },
+              "roads": {
+                "triangles": 27876,
+                "meshes": 1,
+                "buildings": 0
+              }
+            }
+          }
+        ]
+      },
+      "groundContact": {
+        "floatingTreeCount": 0,
+        "outOfTerrainBoundsTrees": 0,
+        "maxTreeGapM": 0,
+        "checkedTrees": 0,
+        "byTier": {
+          "near": 0,
+          "mid": 0,
+          "far": 0
+        }
+      }
+    }
+  ],
+  "failures": []
+}

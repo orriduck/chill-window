@@ -40,7 +40,8 @@ describe('v2.1.1 Structural Anti-Regression Guards', () => {
     const publicDir = join(ROOT, 'public')
     const diskAssets = [
       ...walkFiles(join(publicDir, 'models'), '.glb'),
-      ...walkFiles(join(publicDir, 'textures'), '.webp')
+      ...walkFiles(join(publicDir, 'textures'), '.webp'),
+      ...walkFiles(join(publicDir, 'stations'), '.json')
     ]
     expect(diskAssets.length).toBeGreaterThanOrEqual(115)
     expect(Object.keys(ASSET_HASHES)).toHaveLength(diskAssets.length)

@@ -1,0 +1,626 @@
+import * as THREE from 'three/webgpu'
+
+/** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
+export interface StationKitData {
+  v: number
+  id: string
+  name: string
+  attribution: string
+  license: string
+  travelBearingDeg: number
+  platformSideInGame: 'left' | 'right'
+  tileM: number
+  station: { h: number; pts: number[] } | null
+  canopies: number[][]
+  a: number[][]
+  b: number[][]
+  c: number[][]
+  d: number[][]
+  roads: number[][]
+  skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
+}
+
+export type RingId = 'A' | 'B' | 'C' | 'D'
+export const RING_IDS: readonly RingId[] = ['A', 'B', 'C', 'D']
+
+/** Surface class in the alpha byte of the `tint` attribute; the facade material reads it. */
+export const SURF_WALL = 0
+export const SURF_ROOF = 1
+export const SURF_GLASS = 2
+export const SURF_PLAIN = 3
+
+export const ROOF_FLAT = 0
+const ROOF_PITCHED = new Set([1, 2, 3, 4, 5, 7, 11])
+const ROOF_HIPPED = new Set([2, 3, 7, 11])
+const MATERIAL_GLASS = new Set([6, 7])
+const KIND_CHURCH = 7
+
+/**
+ * Where kit points land. The kit keeps the real layout: the OSM frame [along, left] is laid rigidly on the stop
+ * (anchor at the stop, forward and left from the track heading there), so every footprint keeps its true
+ * position, shape and spacing. The game line may curve away from the real one; `track` says where it is.
+ */
+export interface KitPlacer {
+  readonly fx: number
+  readonly fz: number
+  readonly lx: number
+  readonly lz: number
+  /** Game-line coordinates of anchor-relative XZ: route distance from the stop and signed offset to the left of the line. */
+  track(x: number, z: number): [number, number]
+  /** Height of the drawn terrain at anchor-relative XZ: `low` never above any terrain ring, `high` never below one, `mid` the analytic surface. */
+  ground(x: number, z: number): { low: number; mid: number; high: number }
+}
+
+/** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
+export interface KitExclusion {
+  /** Main line: no footprint may reach into `left` in [minLeft, maxLeft] anywhere. */
+  trackMinLeft: number
+  trackMaxLeft: number
+  /** Station yard, platforms and house built by StationBuilder: [along0, along1] x [left0, left1] boxes. */
+  boxes: { along0: number; along1: number; left0: number; left1: number }[]
+}
+
+export interface KitPlacement {
+  ring: RingId
+  /** Index into the kit's ring array (`a`, `b`, `c`, `d`), or -1 for the station building. */
+  index: number
+  /** Footprint in the OSM track-local frame (the kit input). */
+  local: [number, number][]
+  heightM: number
+  /** Outline as placed in the scene, anchor-relative XZ pairs (flattened). */
+  xz: number[]
+}
+
+export interface Acc {
+  pos: number[]
+  nrm: number[]
+  tint: number[]
+  idx: number[]
+}
+
+export function newAcc(): Acc {
+  return { pos: [], nrm: [], tint: [], idx: [] }
+}
+
+export function accTriangles(acc: Acc): number {
+  return acc.idx.length / 3
+}
+
+const SWISS_PLASTER = [0xebe4d3, 0xe2d8c0, 0xd9cba9, 0xcfc2a2, 0xe6dfcf, 0xc8c0b0, 0xddd2bb, 0xd3c6ae, 0xb9b3a6, 0xe9d9b8]
+const SWISS_OFFICE = [0xc6cacb, 0xb7bcbf, 0xd2d2cc, 0xa9b0b5]
+const ROOF_TILE = [0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33]
+const ROOF_SLATE = [0x55595c, 0x4a4e52]
+const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
+const GLASS = 0x7f97a6
+const CANOPY = 0x9fa3a3
+const STATION_STONE = 0xcdbf9f
+
+function hash(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+function pick<T>(list: readonly T[], n: number): T {
+  return list[Math.floor(hash(n) * list.length) % list.length]
+}
+
+function rgb(hex: number): [number, number, number] {
+  return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
+}
+
+function pushVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], surf: number): number {
+  const i = acc.pos.length / 3
+  acc.pos.push(x, y, z)
+  acc.nrm.push(nx, ny, nz)
+  acc.tint.push(c[0], c[1], c[2], surf / 255)
+  return i
+}
+
+function signedArea(xs: number[], zs: number[]): number {
+  let a = 0
+  for (let i = 0, n = xs.length; i < n; i++) {
+    const j = (i + 1) % n
+    a += xs[i] * zs[j] - xs[j] * zs[i]
+  }
+  return a / 2
+}
+
+/** Vertical walls between y0 and y1(i) around a closed outline (any winding); normals point outward. */
+function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number): void {
+  const n = xs.length
+  const ccw = signedArea(xs, zs) > 0
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const ex = xs[j] - xs[i]
+    const ez = zs[j] - zs[i]
+    const len = Math.hypot(ex, ez)
+    if (len < 0.05) continue
+    // In XZ with y up, the outward normal of a counter-clockwise (seen from above, x right z down) edge is (ez, -ex).
+    const s = ccw ? 1 : -1
+    const nx = (s * ez) / len
+    const nz = (-s * ex) / len
+    const a = pushVert(acc, xs[i], y0, zs[i], nx, 0, nz, c, surf)
+    const b = pushVert(acc, xs[j], y0, zs[j], nx, 0, nz, c, surf)
+    const t1 = pushVert(acc, xs[j], y1(j), zs[j], nx, 0, nz, c, surf)
+    const t0 = pushVert(acc, xs[i], y1(i), zs[i], nx, 0, nz, c, surf)
+    if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
+    else acc.idx.push(a, b, t1, a, t1, t0)
+  }
+}
+
+const v2: THREE.Vector2[] = []
+
+/** Flat cap at height y (normal up). */
+function cap(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
+  const n = xs.length
+  v2.length = 0
+  for (let i = 0; i < n; i++) v2.push(new THREE.Vector2(xs[i], zs[i]))
+  const tris = n === 3 ? [[0, 1, 2]] : n === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(v2, [])
+  const base = acc.pos.length / 3
+  for (let i = 0; i < n; i++) pushVert(acc, xs[i], y, zs[i], 0, 1, 0, c, surf)
+  for (const [i0, i1, i2] of tris) {
+    const ax = xs[i1] - xs[i0], az = zs[i1] - zs[i0]
+    const bx = xs[i2] - xs[i0], bz = zs[i2] - zs[i0]
+    // Upward face: cross((a),(b)).y = az*bx - ax*bz > 0.
+    if (az * bx - ax * bz > 0) acc.idx.push(base + i0, base + i1, base + i2)
+    else acc.idx.push(base + i0, base + i2, base + i1)
+  }
+}
+
+/** One flat triangle; its normal is turned to face away from `inside`. */
+function tri(acc: Acc, p: number[][], c: [number, number, number], surf: number, inside: number[]): void {
+  let [a, b, d] = p
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
+  const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]
+  let nx = uy * vz - uz * vy
+  let ny = uz * vx - ux * vz
+  let nz = ux * vy - uy * vx
+  const mx = (a[0] + b[0] + d[0]) / 3 - inside[0]
+  const my = (a[1] + b[1] + d[1]) / 3 - inside[1]
+  const mz = (a[2] + b[2] + d[2]) / 3 - inside[2]
+  if (nx * mx + ny * my + nz * mz < 0) {
+    ;[b, d] = [d, b]
+    nx = -nx
+    ny = -ny
+    nz = -nz
+  }
+  const i0 = pushVert(acc, a[0], a[1], a[2], 0, 0, 0, c, surf)
+  pushVert(acc, b[0], b[1], b[2], 0, 0, 0, c, surf)
+  pushVert(acc, d[0], d[1], d[2], 0, 0, 0, c, surf)
+  setLastNormals(acc, 3, nx, ny, nz)
+  acc.idx.push(i0, i0 + 1, i0 + 2)
+}
+
+function setLastNormals(acc: Acc, count: number, nx: number, ny: number, nz: number): void {
+  const l = Math.hypot(nx, ny, nz) || 1
+  for (let k = acc.nrm.length - count * 3; k < acc.nrm.length; k += 3) {
+    acc.nrm[k] = nx / l
+    acc.nrm[k + 1] = ny / l
+    acc.nrm[k + 2] = nz / l
+  }
+}
+
+/** Minimum-area bounding rectangle of a convex-ish outline: centre, unit axis of the long side, half sizes. */
+function orientedBox(xs: number[], zs: number[]): { cx: number; cz: number; ux: number; uz: number; hu: number; hv: number; fill: number } {
+  let best = { cx: 0, cz: 0, ux: 1, uz: 0, hu: 0, hv: 0, area: Infinity }
+  const n = xs.length
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const ex = xs[j] - xs[i]
+    const ez = zs[j] - zs[i]
+    const len = Math.hypot(ex, ez)
+    if (len < 0.5) continue
+    const ux = ex / len, uz = ez / len
+    let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity
+    for (let k = 0; k < n; k++) {
+      const u = xs[k] * ux + zs[k] * uz
+      const w = -xs[k] * uz + zs[k] * ux
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w)
+    }
+    const area = (u1 - u0) * (w1 - w0)
+    if (area < best.area) {
+      const um = (u0 + u1) / 2, wm = (w0 + w1) / 2
+      best = { cx: um * ux - wm * uz, cz: um * uz + wm * ux, ux, uz, hu: (u1 - u0) / 2, hv: (w1 - w0) / 2, area }
+    }
+  }
+  if (best.hv > best.hu) best = { ...best, ux: -best.uz, uz: best.ux, hu: best.hv, hv: best.hu }
+  const fill = Math.abs(signedArea(xs, zs)) / Math.max(1e-6, best.area)
+  return { cx: best.cx, cz: best.cz, ux: best.ux, uz: best.uz, hu: best.hu, hv: best.hv, fill }
+}
+
+/** Gabled or hipped roof over the oriented box, eave at y0, ridge at y1. */
+function pitchedRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number]): void {
+  const { cx, cz, ux, uz, hu, hv } = ob
+  const vx = -uz, vz = ux
+  const P = (u: number, v: number, y: number) => [cx + ux * u + vx * v, y, cz + uz * u + vz * v]
+  const r = hipped ? Math.max(0, hu - hv) : hu
+  const c00 = P(-hu, -hv, y0), c10 = P(hu, -hv, y0), c11 = P(hu, hv, y0), c01 = P(-hu, hv, y0)
+  const r0 = P(-r, 0, y1), r1 = P(r, 0, y1)
+  const inside = [cx, y0 - 1, cz]
+  tri(acc, [c00, c10, r1], c, SURF_ROOF, inside)
+  tri(acc, [c00, r1, r0], c, SURF_ROOF, inside)
+  tri(acc, [c11, c01, r0], c, SURF_ROOF, inside)
+  tri(acc, [c11, r0, r1], c, SURF_ROOF, inside)
+  const endSurf = hipped ? SURF_ROOF : SURF_PLAIN
+  const endC = hipped ? c : gableC
+  tri(acc, [c10, c11, r1], endC, endSurf, [cx, y0, cz])
+  tri(acc, [c01, c00, r0], endC, endSurf, [cx, y0, cz])
+}
+
+/** Box from a centre, unit forward axis and half sizes (used by rings C and D and the far skyline). */
+export function box(acc: Acc, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, y0: number, y1: number, c: [number, number, number], surf: number): void {
+  const vx = -uz, vz = ux
+  const xs = [cx - ux * hu - vx * hv, cx + ux * hu - vx * hv, cx + ux * hu + vx * hv, cx - ux * hu + vx * hv]
+  const zs = [cz - uz * hu - vz * hv, cz + uz * hu - vz * hv, cz + uz * hu + vz * hv, cz - uz * hu + vz * hv]
+  walls(acc, xs, zs, y0, () => y1, c, surf)
+  cap(acc, xs, zs, y1, c, SURF_ROOF)
+}
+
+function outlineFromFlat(flat: number[], start: number, scale: number): [number, number][] {
+  const out: [number, number][] = []
+  for (let i = start; i + 1 < flat.length; i += 2) out.push([flat[i] * scale, flat[i + 1] * scale])
+  return out
+}
+
+function flatXZ(xs: number[], zs: number[]): number[] {
+  const out: number[] = []
+  for (let i = 0; i < xs.length; i++) out.push(Math.round(xs[i] * 100) / 100, Math.round(zs[i] * 100) / 100)
+  return out
+}
+
+export function blocked(local: [number, number][], ex: KitExclusion): boolean {
+  let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+  for (const [a, l] of local) {
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
+  }
+  if (l0 < ex.trackMaxLeft && l1 > ex.trackMinLeft) return true
+  for (const b of ex.boxes) if (a0 < b.along1 && a1 > b.along0 && l0 < b.left1 && l1 > b.left0) return true
+  return false
+}
+
+/** Footprint centroid (area-weighted, falls back to the vertex mean). */
+function centroid(local: [number, number][]): [number, number] {
+  let a = 0, cx = 0, cy = 0
+  for (let i = 0, n = local.length; i < n; i++) {
+    const [x0, y0] = local[i]
+    const [x1, y1] = local[(i + 1) % n]
+    const cr = x0 * y1 - x1 * y0
+    a += cr
+    cx += (x0 + x1) * cr
+    cy += (y0 + y1) * cr
+  }
+  if (Math.abs(a) < 1e-6) {
+    const m = local.reduce((s, p) => [s[0] + p[0], s[1] + p[1]], [0, 0])
+    return [m[0] / local.length, m[1] / local.length]
+  }
+  return [cx / (3 * a), cy / (3 * a)]
+}
+
+/** Lays an OSM-frame outline on the scene with the stop's straight frame. */
+function placeOutline(local: [number, number][], placer: KitPlacer): { xs: number[]; zs: number[]; cx: number; cz: number; radius: number } {
+  const [ca, cl] = centroid(local)
+  const cx = placer.fx * ca + placer.lx * cl
+  const cz = placer.fz * ca + placer.lz * cl
+  const xs: number[] = []
+  const zs: number[] = []
+  let radius = 0
+  for (const [a, l] of local) {
+    xs.push(placer.fx * a + placer.lx * l)
+    zs.push(placer.fz * a + placer.lz * l)
+    radius = Math.max(radius, Math.hypot(a - ca, l - cl))
+  }
+  return { xs, zs, cx, cz, radius }
+}
+
+/** Game-line coordinates of a placed outline: its vertices, points every 10 m along long edges, and the centroid. */
+function trackOutline(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number): [number, number][] {
+  const out: [number, number][] = [placer.track(cx, cz)]
+  for (let i = 0, n = xs.length; i < n; i++) {
+    const j = (i + 1) % n
+    const len = Math.hypot(xs[j] - xs[i], zs[j] - zs[i])
+    const steps = Math.max(1, Math.ceil(len / 10))
+    for (let k = 0; k < steps; k++) out.push(placer.track(xs[i] + ((xs[j] - xs[i]) * k) / steps, zs[i] + ((zs[j] - zs[i]) * k) / steps))
+  }
+  return out
+}
+
+/** True when a placed outline reaches into the exclusion (or straddles the line: its points sit on both sides). */
+function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, ex: KitExclusion): boolean {
+  const pts = trackOutline(placer, xs, zs, cx, cz)
+  let neg = false
+  let pos = false
+  for (const [, l] of pts) {
+    if (l < 0) neg = true
+    else pos = true
+  }
+  if (neg && pos && pts.some(([, l]) => Math.abs(l) < 60)) return true
+  return blocked(pts, ex)
+}
+
+function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, corners: boolean): { base: number; top: number } {
+  const g = placer.ground(cx, cz)
+  let low = g.low
+  if (corners) {
+    const step = Math.max(1, Math.floor(xs.length / 6))
+    for (let i = 0; i < xs.length; i += step) low = Math.min(low, placer.ground(xs[i], zs[i]).low)
+  }
+  return { base: low - 1.2, top: g.mid }
+}
+
+export interface RingAOptions {
+  /** Draw the OSM station building (false when station art draws its own). */
+  stationBuilding: boolean
+}
+
+/** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
+export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
+  for (let i = 0; i < kit.a.length; i++) {
+    const row = kit.a[i]
+    const [hDm, roof, colour, material, kind] = row
+    const local = outlineFromFlat(row, 5, 0.1)
+    if (local.length < 3) continue
+    const h = Math.max(2.5, hDm / 10)
+    const p = placeOutline(local, placer)
+    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+    const glass = MATERIAL_GLASS.has(material)
+    const wallHex = colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3)
+    const wallC = rgb(wallHex)
+    const ob = orientedBox(p.xs, p.zs)
+    const pitched = ROOF_PITCHED.has(roof) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
+    const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
+    const eave = g.top + h - roofH
+    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : SURF_WALL
+    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf)
+    if (pitched) {
+      cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+      const roofHex = roof === 4 ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC)
+    } else {
+      cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+    }
+    out.push({ ring: 'A', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
+    if ((i & 7) === 7) yield
+  }
+  if (opts.stationBuilding && kit.station) {
+    const local = outlineFromFlat(kit.station.pts, 0, 0.1)
+    // The game line and its station yard run through the real station: keep the wings outside the yard (the stop frame is straight there).
+    const yard = ex.boxes[0]
+    const cut0 = Math.min(ex.trackMinLeft, yard?.left0 ?? 0)
+    const cut1 = Math.max(ex.trackMaxLeft, yard?.left1 ?? 0)
+    for (const part of splitByCorridor(local, cut0, cut1)) {
+      if (part.length < 3) continue
+      const p = placeOutline(part, placer)
+      if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+      const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_WALL)
+      cap(acc, p.xs, p.zs, g.top + kit.station.h, rgb(ROOF_SLATE[0]), SURF_ROOF)
+      out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
+    }
+  }
+  for (let i = 0; i < kit.canopies.length; i++) {
+    const row = kit.canopies[i]
+    const local = outlineFromFlat(row, 1, 0.1)
+    if (local.length < 3) continue
+    const p = placeOutline(local, placer)
+    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    const g = placer.ground(p.cx, p.cz)
+    const y1 = g.mid + Math.max(4, row[0] / 10)
+    walls(acc, p.xs, p.zs, y1 - 0.6, () => y1, rgb(CANOPY), SURF_PLAIN)
+    cap(acc, p.xs, p.zs, y1, rgb(CANOPY), SURF_PLAIN)
+  }
+}
+
+/** Splits an outline into the parts left and right of the band minLeft < left < maxLeft (Sutherland–Hodgman per side). */
+export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number): [number, number][][] {
+  const clip = (pts: [number, number][], keep: (l: number) => boolean, edge: number): [number, number][] => {
+    const out: [number, number][] = []
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]
+      const q = pts[(i + 1) % pts.length]
+      const pin = keep(p[1])
+      const qin = keep(q[1])
+      if (pin) out.push(p)
+      if (pin !== qin) {
+        const t = (edge - p[1]) / (q[1] - p[1])
+        out.push([p[0] + (q[0] - p[0]) * t, edge])
+      }
+    }
+    return out
+  }
+  return [clip(local, (l) => l >= maxLeft, maxLeft), clip(local, (l) => l <= minLeft, minLeft)].filter((p) => p.length >= 3)
+}
+
+/** Ring B: per-building massing, flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[]): Generator<void, void, void> {
+  for (let i = 0; i < kit.b.length; i++) {
+    const row = kit.b[i]
+    const local = outlineFromFlat(row, 1, 1)
+    if (local.length < 3) continue
+    const h = Math.max(2.5, row[0] / 10)
+    const p = placeOutline(local, placer)
+    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    const [ca, cl] = centroid(local)
+    const key = `${Math.floor(ca / chunkM)},${Math.floor(cl / chunkM)}`
+    let acc = accs.get(key)
+    if (!acc) accs.set(key, (acc = newAcc()))
+    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3))
+    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => g.top + h, wallC, h < 4.5 ? SURF_PLAIN : SURF_WALL)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(h < 14 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
+    if ((i & 31) === 31) yield
+  }
+}
+
+/** Ring C: blocks for the 250 m tiles seen from the track. One block at the tile p90 height, up to three at the mean. */
+export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[]): Generator<void, void, void> {
+  const half = kit.tileM / 2
+  for (let i = 0; i < kit.c.length; i++) {
+    const [along, left, foot, meanDm, p90Dm, , count] = kit.c[i]
+    const n = Math.max(1, Math.min(4, Math.round(count / 6)))
+    const area = foot / n
+    const side = Math.min(half * 0.9, Math.sqrt(area))
+    for (let k = 0; k < n; k++) {
+      const ox = (hash(i * 13 + k) - 0.5) * (kit.tileM - side * 1.2)
+      const oy = (hash(i * 29 + k + 5) - 0.5) * (kit.tileM - side * 1.2)
+      const a = along + (n === 1 ? 0 : ox)
+      const l = left + (n === 1 ? 0 : oy)
+      const local: [number, number][] = [[a - side / 2, l - side / 2], [a + side / 2, l - side / 2], [a + side / 2, l + side / 2], [a - side / 2, l + side / 2]]
+      const p = placeOutline(local, placer)
+      if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+      const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
+      const g = placer.ground(p.cx, p.cz)
+      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 3, g.mid + h, rgb(pick(SWISS_PLASTER, i * 5 + k)), SURF_WALL)
+      out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
+    }
+    if ((i & 15) === 15) yield
+  }
+}
+
+/** Ring D: one slim box per tall building and landmark (5–10 km and far landmarks of ring C). */
+export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[]): Generator<void, void, void> {
+  for (let i = 0; i < kit.d.length; i++) {
+    const [along, left, h, area] = kit.d[i]
+    const side = Math.max(8, Math.min(60, Math.sqrt(area || 200)))
+    const local: [number, number][] = [[along - side / 2, left - side / 2], [along + side / 2, left - side / 2], [along + side / 2, left + side / 2], [along - side / 2, left + side / 2]]
+    const p = placeOutline(local, placer)
+    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    const g = placer.ground(p.cx, p.cz)
+    box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 4, g.mid + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
+    out.push({ ring: 'D', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
+    if ((i & 15) === 15) yield
+  }
+}
+
+const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4, 6]
+const ROAD_LIFT_M = 0.18
+const GROUND_LIFT_M = 0.04
+
+/** Roads within 2 km as flat ribbons laid on the terrain, cut where they would cross the track corridor. */
+export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
+  const c = rgb(0x3b3d40)
+  const STEP = 40
+  let work = 0
+  for (let r = 0; r < kit.roads.length; r++) {
+    const row = kit.roads[r]
+    const w = (ROAD_WIDTH_M[row[0]] ?? 6) / 2
+    const pts = outlineFromFlat(row, 2, 0.1)
+    const dense: [number, number][] = []
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a0, l0] = pts[i]
+      const [a1, l1] = pts[i + 1]
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / STEP))
+      for (let k = 0; k < n; k++) dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
+    }
+    dense.push(pts[pts.length - 1])
+    let prev: { lx: number; lz: number; rx: number; rz: number; ly: number; ry: number } | null = null
+    for (let i = 0; i < dense.length; i++) {
+      if (++work % 48 === 0) yield
+      const [a, l] = dense[i]
+      const j = Math.min(dense.length - 1, i + 1)
+      const k = Math.max(0, i - 1)
+      const ta = dense[j][0] - dense[k][0]
+      const tl = dense[j][1] - dense[k][1]
+      const tlen = Math.hypot(ta, tl) || 1
+      const pa = -tl / tlen
+      const pl = ta / tlen
+      const sx = (da: number, dl: number) => placer.fx * da + placer.lx * dl
+      const sz = (da: number, dl: number) => placer.fz * da + placer.lz * dl
+      const cx = sx(a, l)
+      const cz = sz(a, l)
+      const [ga, gl] = placer.track(cx, cz)
+      const cut = (gl - w < ex.trackMaxLeft + 2 && gl + w > ex.trackMinLeft - 2) || Math.hypot(a, l) > maxDistM || ex.boxes.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 && gl < b.left1)
+      if (cut) {
+        prev = null
+        continue
+      }
+      const lx = sx(a + pa * w, l + pl * w)
+      const lz = sz(a + pa * w, l + pl * w)
+      const rx = sx(a - pa * w, l - pl * w)
+      const rz = sz(a - pa * w, l - pl * w)
+      const cur = { lx, lz, rx, rz, ly: roadY(placer, lx, lz), ry: roadY(placer, rx, rz) }
+      if (prev) {
+        const i0 = pushVert(acc, prev.lx, prev.ly, prev.lz, 0, 1, 0, c, SURF_PLAIN)
+        pushVert(acc, prev.rx, prev.ry, prev.rz, 0, 1, 0, c, SURF_PLAIN)
+        pushVert(acc, cur.rx, cur.ry, cur.rz, 0, 1, 0, c, SURF_PLAIN)
+        pushVert(acc, cur.lx, cur.ly, cur.lz, 0, 1, 0, c, SURF_PLAIN)
+        upTri(acc, i0, i0 + 1, i0 + 2)
+        upTri(acc, i0, i0 + 2, i0 + 3)
+      }
+      prev = cur
+    }
+  }
+}
+
+const GROUND_CELL_M = 40
+const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
+
+/**
+ * Paved city ground to `radiusM`: a 40 m grid laid just above the terrain, so the city does not stand on open
+ * fields or snow. Cells that reach the game line or the station yard are left out; the rim thins out at random.
+ */
+export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number): Generator<void, void, void> {
+  const n = 2 * Math.ceil(radiusM / (2 * GROUND_CELL_M))
+  const ys = new Map<string, number>()
+  const yAt = (i: number, j: number) => {
+    const key = `${i},${j}`
+    let y = ys.get(key)
+    if (y === undefined) {
+      const a = i * GROUND_CELL_M, l = j * GROUND_CELL_M
+      y = placer.ground(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).high + GROUND_LIFT_M
+      ys.set(key, y)
+    }
+    return y
+  }
+  const exWide = { ...ex, trackMinLeft: ex.trackMinLeft - 4, trackMaxLeft: ex.trackMaxLeft + 4 }
+  const quad = (i: number, j: number, size: number): boolean => {
+    const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
+    const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)
+    const zs = corners.map(([a, b]) => placer.fz * a * GROUND_CELL_M + placer.lz * b * GROUND_CELL_M)
+    const ca = (i + size / 2) * GROUND_CELL_M, cl = (j + size / 2) * GROUND_CELL_M
+    if (placedBlocked(placer, xs, zs, placer.fx * ca + placer.lx * cl, placer.fz * ca + placer.lz * cl, exWide)) return false
+    const c = rgb(pick(PAVING, i * 131 + j * 17))
+    const base = acc.pos.length / 3
+    for (let k = 0; k < 4; k++) pushVert(acc, xs[k], yAt(corners[k][0], corners[k][1]), zs[k], 0, 1, 0, c, SURF_PLAIN)
+    upTri(acc, base, base + 1, base + 2)
+    upTri(acc, base, base + 2, base + 3)
+    return true
+  }
+  const rim = 3 * GROUND_CELL_M
+  for (let i = -n; i < n; i += 2) {
+    for (let j = -n; j < n; j += 2) {
+      if ((j & 7) === 6) yield
+      const r = Math.hypot((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M)
+      if (r > radiusM || (r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)) continue
+      if (quad(i, j, 2)) continue
+      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1)
+    }
+  }
+}
+
+function upTri(acc: Acc, i0: number, i1: number, i2: number): void {
+  const p = acc.pos
+  const ax = p[i1 * 3] - p[i0 * 3], az = p[i1 * 3 + 2] - p[i0 * 3 + 2]
+  const bx = p[i2 * 3] - p[i0 * 3], bz = p[i2 * 3 + 2] - p[i0 * 3 + 2]
+  if (az * bx - ax * bz >= 0) acc.idx.push(i0, i1, i2)
+  else acc.idx.push(i0, i2, i1)
+}
+
+function roadY(placer: KitPlacer, x: number, z: number): number {
+  return placer.ground(x, z).high + ROAD_LIFT_M
+}
+
+export function accToGeometry(acc: Acc): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(acc.pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(acc.nrm, 3))
+  const tint = new Uint8Array(acc.tint.length)
+  for (let i = 0; i < acc.tint.length; i++) tint[i] = Math.round(Math.min(1, Math.max(0, acc.tint[i])) * 255)
+  g.setAttribute('tint', new THREE.Uint8BufferAttribute(tint, 4, true))
+  const vcount = acc.pos.length / 3
+  g.setIndex(vcount > 65535 ? new THREE.Uint32BufferAttribute(acc.idx, 1) : new THREE.Uint16BufferAttribute(acc.idx, 1))
+  g.computeBoundingSphere()
+  g.computeBoundingBox()
+  return g
+}

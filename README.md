@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.13<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.14<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -138,12 +138,13 @@ npm run review:ab              # Blind A/B pack: plan, capture per checkout, one
 npm run soak:borders           # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
 npm run bench:lighting         # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
 npm run probe:shadows          # Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)
-npm run refs:stations          # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards (`-- osm|visual|cards|status`)
+npm run refs:stations          # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)
 npm run audit:loop             # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
 npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
 npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures
 npm run assets:optimize        # Meshopt / dedup / prune every GLB
 npm run assets:horizons        # Fill the colour under transparent horizon band texels (no dark fringe)
+npm run verify:stations        # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)
 npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packaging
 ```
 <!-- docs:end scripts -->

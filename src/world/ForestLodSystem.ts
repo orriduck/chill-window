@@ -34,6 +34,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
+import { insideStationKitCity } from './stations/stationKits'
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
@@ -533,6 +534,7 @@ export class ForestLodSystem {
   public readonly group = new THREE.Group()
 
   private readonly spline: WorldSpline
+  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private readonly surface: UnifiedWorldSurface
   private readonly pools = new Map<TreeSpeciesId, SpeciesPool>()
   private readonly poolList: SpeciesPool[] = []
@@ -1350,6 +1352,7 @@ export class ForestLodSystem {
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
       if (insideActiveTown(surface.nearestS, projLat)) continue
+      if (insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7))) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
       if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 
