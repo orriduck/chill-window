@@ -112,7 +112,7 @@ export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
 ] as const
 
 export const KEYBIND_HINTS: readonly [string, string][] = [
-  ['1 – 4', 'Camera views'],
+  ['1 – 3', 'Camera views'],
   ['[ / ]', 'Switch seat'],
   ['Drag', 'Look / orbit'],
   ['Dbl-click', 'Recenter'],

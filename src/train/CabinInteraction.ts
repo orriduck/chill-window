@@ -3,7 +3,15 @@ import type { CameraMode } from '../store/trainStore'
 import type { CabinPropId } from './cabinThemes'
 import { linkAbortSignal } from '../core/disposeUtils'
 
-export type InteractiveCabinKind = 'lamp' | 'stove' | 'curtain' | 'tea' | 'prop'
+export type InteractiveCabinKind =
+  | 'lamp'
+  | 'stove'
+  | 'curtain'
+  | 'berthCurtain'
+  | 'compartmentDoor'
+  | 'tea'
+  | 'journal'
+  | 'prop'
 
 export type CabinHitResult =
   | { type: 'prop'; kind: InteractiveCabinKind; propId?: CabinPropId; label?: string }
@@ -32,13 +40,16 @@ const DEFAULT_KIND_LABELS: Record<InteractiveCabinKind, string> = {
   lamp: 'Cabin Lights',
   stove: 'Ambient Cove',
   curtain: 'Window Shade',
-  tea: 'Tea Service',
+  berthCurtain: 'Berth Privacy Curtain',
+  compartmentDoor: 'Compartment Sliding Door',
+  tea: 'Coffee & Tea Service',
+  journal: 'Travel Journal',
   prop: 'Cabin Prop'
 }
 
 /**
- * Direct 3D diegetic raycast click & hover interaction inside `window` and `cabin` views.
- * - Strictly distinguishes crisp clicks (< 6px drag) from `camera-controls` & freelook drags.
+ * Direct 3D diegetic raycast click & hover interaction inside `window` first-person view.
+ * - Strictly distinguishes crisp clicks (< 6px drag) from seated freelook drags.
  * - Zero-allocation hit buffer throttled cleanly on `pointermove` (never raycasts when pointer is idle!).
  * - Preserves occupied `SeatTrigger` skip in `window` mode so hovering bare sills never fires false seat cues.
  */
@@ -103,7 +114,7 @@ export class CabinInteraction {
 
   public hitTestAtClient(clientX: number, clientY: number): CabinHitResult | null {
     const mode = this.callbacks.getCameraMode()
-    if (mode !== 'window' && mode !== 'cabin') return null
+    if (mode !== 'window') return null
 
     const rect = this.canvas.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null

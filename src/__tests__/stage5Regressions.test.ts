@@ -180,7 +180,7 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
       removeEventListener: () => {}
     } as unknown as HTMLCanvasElement
 
-    let mode: 'window' | 'cabin' = 'window'
+    let mode: 'window' | 'exterior' = 'window'
     let activeSeat = 0
     const selectedSeats: number[] = []
     const interactedProps: string[] = []
@@ -217,10 +217,15 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
     listeners.get('pointerup')?.({ button: 0, clientX: 50, clientY: 50 })
     expect(interactedProps).toEqual(['curtain'])
 
-    // 4. In `cabin` cutaway mode, clicking SeatTrigger_0 IS allowed (lets user sit in Seat 0 from Cabin view!)
-    mode = 'cabin'
+    // 4. Switching activeSeat to 1 allows clicking SeatTrigger_0 again in `window` mode; `exterior` ignores cabin clicks!
+    activeSeat = 1
     cam.lookAt(0, 0, -5)
     cam.updateMatrixWorld(true)
+    listeners.get('pointerdown')?.({ button: 0, clientX: 50, clientY: 50 })
+    listeners.get('pointerup')?.({ button: 0, clientX: 50, clientY: 50 })
+    expect(selectedSeats).toEqual([1, 0])
+
+    mode = 'exterior'
     listeners.get('pointerdown')?.({ button: 0, clientX: 50, clientY: 50 })
     listeners.get('pointerup')?.({ button: 0, clientX: 50, clientY: 50 })
     expect(selectedSeats).toEqual([1, 0])

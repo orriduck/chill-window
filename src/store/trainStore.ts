@@ -28,12 +28,54 @@ export interface HoveredInteractableState {
   screenY: number
 }
 
-export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
+export type CameraMode = 'window' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
+const CAMERA_MODE_STORAGE_KEY = 'chill-window:camera-mode:v1'
 const RADIO_CHANNEL_STORAGE_KEY = 'chill-window:radio-channel:v1'
 const JOURNEY_PROGRESS_STORAGE_KEY = 'chill-window:journey-progress:v2'
+
+/**
+ * Safely resolve any persisted or programmatic camera mode into one of the 3 immersive
+ * perspectives (`window`, `exterior`, `platform`), migrating legacy `'cabin'` cutaway -> `'window'`.
+ */
+export function resolveCameraMode(raw: unknown): CameraMode {
+  if (raw === 'exterior') return 'exterior'
+  if (raw === 'platform') return 'platform'
+  return 'window'
+}
+
+export function loadPersistedCameraMode(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
+): CameraMode {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return 'window'
+  try {
+    const raw = store.getItem(CAMERA_MODE_STORAGE_KEY)
+    if (!raw) return 'window'
+    const resolved = resolveCameraMode(raw)
+    if (raw !== resolved) {
+      store.setItem(CAMERA_MODE_STORAGE_KEY, resolved)
+    }
+    return resolved
+  } catch {
+    return 'window'
+  }
+}
+
+export function savePersistedCameraMode(
+  mode: CameraMode,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  if (!store) return
+  try {
+    store.setItem(CAMERA_MODE_STORAGE_KEY, resolveCameraMode(mode))
+  } catch {
+    // Ignore privacy/quota storage errors
+  }
+}
 
 export interface PersistedJourneyProgress {
   routeDistanceM: number
@@ -177,7 +219,7 @@ export type BiomeId =
   | 'autumn-valley'
   | 'lantern-towns'
   | 'aurora-tundra'
-export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu'
+export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu' | 'journal'
 
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
@@ -247,6 +289,8 @@ export interface TrainState {
   cabinLampsOn: boolean
   stoveLit: boolean
   curtainsClosed: boolean
+  berthCurtainsClosed: boolean
+  compartmentDoorOpen: boolean
   cabinTheme: CabinThemeId
   enabledProps: CabinPropId[]
 
@@ -322,6 +366,8 @@ export interface TrainState {
   setCabinLampsOn: (on: boolean) => void
   setStoveLit: (lit: boolean) => void
   setCurtainsClosed: (closed: boolean) => void
+  setBerthCurtainsClosed: (closed: boolean) => void
+  setCompartmentDoorOpen: (open: boolean) => void
   setCabinTheme: (theme: CabinThemeId) => void
   toggleCabinProp: (prop: CabinPropId) => void
   setEnabledProps: (props: CabinPropId[]) => void
@@ -347,6 +393,8 @@ export interface TrainState {
 const persistedCabin = loadPersistedCabinPrefs()
 const persistedCarriage = loadPersistedCarriageId()
 const persistedRadioChannel = loadPersistedRadioChannel()
+// Migrate any legacy persisted `'cabin'` cutaway mode cleanly to `'window'` on boot
+loadPersistedCameraMode()
 
 export const INITIAL_TRAIN_STATE = {
   ready: false,
@@ -396,6 +444,8 @@ export const INITIAL_TRAIN_STATE = {
   cabinLampsOn: true,
   stoveLit: true,
   curtainsClosed: false,
+  berthCurtainsClosed: false,
+  compartmentDoorOpen: false,
   cabinTheme: persistedCabin.theme,
   enabledProps: persistedCabin.enabledProps,
   audioMuted: true,
@@ -445,7 +495,11 @@ export const useTrainStore = create<TrainState>((set) => ({
         activeDrawer: !next && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
       }
     }),
-  setCameraMode: (cameraMode) => set({ cameraMode }),
+  setCameraMode: (cameraMode) => {
+    const resolved = resolveCameraMode(cameraMode)
+    savePersistedCameraMode(resolved)
+    set({ cameraMode: resolved })
+  },
   setActiveCarriage: (activeCarriage) => {
     const resolved = resolveCarriageId(activeCarriage)
     savePersistedCarriageId(resolved)
@@ -460,6 +514,8 @@ export const useTrainStore = create<TrainState>((set) => ({
   setCabinLampsOn: (cabinLampsOn) => set({ cabinLampsOn }),
   setStoveLit: (stoveLit) => set({ stoveLit }),
   setCurtainsClosed: (curtainsClosed) => set({ curtainsClosed }),
+  setBerthCurtainsClosed: (berthCurtainsClosed) => set({ berthCurtainsClosed }),
+  setCompartmentDoorOpen: (compartmentDoorOpen) => set({ compartmentDoorOpen }),
   setCabinTheme: (cabinTheme) =>
     set((s) => {
       savePersistedCabinPrefs({ theme: cabinTheme, enabledProps: s.enabledProps })

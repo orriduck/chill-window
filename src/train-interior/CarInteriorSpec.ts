@@ -2,6 +2,26 @@ import type { CarriageId } from '../store/trainStore'
 import type { ModelKey } from '../core/Assets'
 import type { InteractiveCabinKind } from '../train/CabinInteraction'
 
+/**
+ * 7-category diegetic interior interactable capability flags per carriage:
+ * 1. lights          — Cabin / reading / table lamps (intensity/emissive only, 0 shader recompiles)
+ * 2. seats           — Direct 3D clickable seats, berths, armchairs, pods & corridors
+ * 3. coffee          — Clickable coffee / tea service with steam burst + porcelain foley
+ * 4. journal         — Writable station/IANA-time/weather-stamped Travel Journal modal
+ * 5. windowBlind     — Animated pull-down roller blinds per window bay
+ * 6. berthCurtain    — Animated sliding berth privacy curtain (Car 04 & Car 05)
+ * 7. compartmentDoor — Animated corridor compartment sliding door (Car 04 & Car 05)
+ */
+export interface InteriorInteractableCapabilities {
+  readonly lights: boolean
+  readonly seats: boolean
+  readonly coffee: boolean
+  readonly journal: boolean
+  readonly windowBlind: boolean
+  readonly berthCurtain: boolean
+  readonly compartmentDoor: boolean
+}
+
 export interface CarInteriorSpec {
   readonly id: CarriageId
   readonly carNumber: number
@@ -19,6 +39,7 @@ export interface CarInteriorSpec {
     | 'corridor-carpet-vestibule-terrazzo'
     | 'suite-carpet-corridor-terrazzo'
     | 'dining-saloon-vestibule-terrazzo'
+  readonly capabilities: InteriorInteractableCapabilities
   readonly interactiveFixtures: readonly InteractiveCabinKind[]
 }
 
@@ -43,7 +64,16 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     hasOverheadLuggageRacks: true,
     hasPierCoatHooks: true,
     floorZoning: 'saloon-carpet-vestibule-terrazzo',
-    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'prop']
+    capabilities: {
+      lights: true,
+      seats: true,
+      coffee: true,
+      journal: true,
+      windowBlind: true,
+      berthCurtain: false,
+      compartmentDoor: false
+    },
+    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'journal', 'prop']
   },
   sleeper: {
     id: 'sleeper',
@@ -58,7 +88,16 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     hasOverheadLuggageRacks: false,
     hasPierCoatHooks: true,
     floorZoning: 'corridor-carpet-vestibule-terrazzo',
-    interactiveFixtures: ['lamp', 'stove', 'curtain', 'prop']
+    capabilities: {
+      lights: true,
+      seats: true,
+      coffee: true,
+      journal: true,
+      windowBlind: true,
+      berthCurtain: true,
+      compartmentDoor: true
+    },
+    interactiveFixtures: ['lamp', 'stove', 'curtain', 'berthCurtain', 'compartmentDoor', 'tea', 'journal', 'prop']
   },
   deluxe: {
     id: 'deluxe',
@@ -73,7 +112,16 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     hasOverheadLuggageRacks: false,
     hasPierCoatHooks: true,
     floorZoning: 'suite-carpet-corridor-terrazzo',
-    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'prop']
+    capabilities: {
+      lights: true,
+      seats: true,
+      coffee: true,
+      journal: true,
+      windowBlind: true,
+      berthCurtain: true,
+      compartmentDoor: true
+    },
+    interactiveFixtures: ['lamp', 'stove', 'curtain', 'berthCurtain', 'compartmentDoor', 'tea', 'journal', 'prop']
   },
   bistro: {
     id: 'bistro',
@@ -88,7 +136,16 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     hasOverheadLuggageRacks: true,
     hasPierCoatHooks: true,
     floorZoning: 'dining-saloon-vestibule-terrazzo',
-    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'prop']
+    capabilities: {
+      lights: true,
+      seats: true,
+      coffee: true,
+      journal: true,
+      windowBlind: true,
+      berthCurtain: false,
+      compartmentDoor: false
+    },
+    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'journal', 'prop']
   }
 }
 

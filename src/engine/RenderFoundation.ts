@@ -109,9 +109,6 @@ export function computeAdaptiveCameraClip(
 
   if (cameraMode === 'window') {
     near = RENDER_CAMERA_NEAR_MIN_M
-  } else if (cameraMode === 'cabin') {
-    const t = clamp01((dist - 4.0) / 14.0)
-    near = lerp(0.10, 0.24, t)
   } else if (cameraMode === 'platform') {
     const t = clamp01((dist - 4.0) / 36.0)
     near = lerp(0.12, 0.44, t)
@@ -193,7 +190,7 @@ export function computeLodState(
   const effectiveDistanceM = dist * fovScale
 
   let band: LodBand
-  if (cameraMode === 'window' || cameraMode === 'cabin' || effectiveDistanceM < 36.0) {
+  if (cameraMode === 'window' || effectiveDistanceM < 36.0) {
     band = 'hero'
   } else if (effectiveDistanceM < 125.0) {
     band = 'mid'

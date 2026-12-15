@@ -291,7 +291,7 @@ async function run() {
               if (durationSec >= 60) {
                 modeSwitchIdx++
                 if (modeSwitchIdx === 3) e.setCameraMode('exterior', false)
-                else if (modeSwitchIdx === 5) e.setCameraMode('cabin', false)
+                else if (modeSwitchIdx === 5) e.setCameraMode('platform', false)
                 else if (modeSwitchIdx === 7) e.setCameraMode('window', false)
               }
             }

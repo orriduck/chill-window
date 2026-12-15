@@ -40,7 +40,7 @@ import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
-import { TrainConsist, type ConsistMetrics } from '../train/TrainConsist'
+import type { TrainConsist, ConsistMetrics } from '../train/TrainConsist'
 import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
@@ -78,6 +78,7 @@ import {
 } from '../world/TerrainPatchField'
 import {
   loadPersistedJourneyProgress,
+  resolveCameraMode,
   savePersistedJourneyProgress,
   useTrainStore,
   type ActiveDrawer,
@@ -125,6 +126,9 @@ export interface VisualDiagnostics {
   cabinLampsOn: boolean
   stoveLit: boolean
   curtainsClosed: boolean
+  berthCurtainsClosed: boolean
+  compartmentDoorOpen: boolean
+  interiorInteractables: ReturnType<TrainConsist['getInteriorInteractableState']>
   loadedModelsCount: number
   blenderAssetsActive: boolean
   drawCalls: number
@@ -313,7 +317,13 @@ export interface ChillWindowEngineHandle {
   setRouteDistanceForTest: (targetS: number) => void
   setClimateForTest: (patch: ClimateTestOverride | null) => void
   setTerrainSeedForTest: (seed: number) => void
-  setCabinState: (patch: { lamps?: boolean; stove?: boolean; curtains?: boolean }) => void
+  setCabinState: (patch: {
+    lamps?: boolean
+    stove?: boolean
+    curtains?: boolean
+    berthCurtains?: boolean
+    compartmentDoorOpen?: boolean
+  }) => void
   setCabinTheme: (theme: CabinThemeId) => void
   setEnabledProps: (props: CabinPropId[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
@@ -457,6 +467,7 @@ export class Engine {
     const soundscapeModulePromise = import('../audio/Soundscape')
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
     const stationBuilderModulePromise = import('../stations/StationBuilder')
+    const consistModulePromise = import('../train/TrainConsist')
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -562,7 +573,9 @@ export class Engine {
       'Assembling 16-car SBB Giruno consist…',
       'ROLLING STOCK'
     )
-    this.consist = new TrainConsist(this.assets, this.renderFoundation.uniforms)
+    const { TrainConsist: TrainConsistCtor } = await consistModulePromise
+    if (this.disposed) return
+    this.consist = new TrainConsistCtor(this.assets, this.renderFoundation.uniforms)
     this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
 
@@ -851,16 +864,6 @@ export class Engine {
       vcProxyGeom.dispose()
       this.atmosphere.setPrecipWarmupVisible(false)
       this.passingTrain.reset()
-
-      this.consist.setWarmupVisibility('cutaway-mid')
-      store.setLoadingProgress(
-        93,
-        'Compiling cabin cutaway shaders…',
-        'TSL PIPELINES'
-      )
-      await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
-      if (this.disposed) return
-      this.renderFrame()
 
       for (const [obj, origCull] of savedCull.entries()) {
         obj.frustumCulled = origCull
@@ -1326,10 +1329,28 @@ export class Engine {
         stateText: s.curtainsClosed ? 'CLOSED' : 'OPEN'
       }
     }
+    if (hit.kind === 'berthCurtain') {
+      return {
+        label: hit.label ?? 'Berth Privacy Curtain',
+        stateText: s.berthCurtainsClosed ? 'CLOSED' : 'OPEN'
+      }
+    }
+    if (hit.kind === 'compartmentDoor') {
+      return {
+        label: hit.label ?? 'Compartment Sliding Door',
+        stateText: s.compartmentDoorOpen ? 'OPEN' : 'CLOSED'
+      }
+    }
     if (hit.kind === 'tea') {
       return {
-        label: hit.label ?? 'Tea Service',
+        label: hit.label ?? 'Coffee & Tea Service',
         stateText: 'POUR'
+      }
+    }
+    if (hit.kind === 'journal') {
+      return {
+        label: hit.label ?? 'Travel Journal',
+        stateText: 'WRITE'
       }
     }
     const propLabel =
@@ -1351,10 +1372,22 @@ export class Engine {
       const next = !s.curtainsClosed
       s.setCurtainsClosed(next)
       s.showToast(next ? 'Window shades closed' : 'Window shades open')
+    } else if (kind === 'berthCurtain') {
+      const next = !s.berthCurtainsClosed
+      s.setBerthCurtainsClosed(next)
+      s.showToast(next ? 'Berth privacy curtain drawn' : 'Berth privacy curtain open')
+    } else if (kind === 'compartmentDoor') {
+      const next = !s.compartmentDoorOpen
+      s.setCompartmentDoorOpen(next)
+      s.showToast(next ? 'Compartment sliding door open' : 'Compartment sliding door closed')
     } else if (kind === 'tea') {
       this.consist.triggerTeaSteamRitual()
       this.soundscape.playInteractionFoley('prop')
-      s.showToast('Fresh tea poured')
+      s.showToast('Fresh coffee & tea poured')
+    } else if (kind === 'journal') {
+      if (propId) this.consist.pulseCabinProp(s.activeCarriage, propId)
+      this.soundscape.playInteractionFoley('prop')
+      s.setActiveDrawer('journal')
     } else if (kind === 'prop' && propId) {
       this.consist.pulseCabinProp(s.activeCarriage, propId)
       this.soundscape.playInteractionFoley('prop')
@@ -1526,6 +1559,12 @@ export class Engine {
       if (state.curtainsClosed !== prev.curtainsClosed) {
         this.soundscape.playInteractionFoley('shade')
       }
+      if (state.berthCurtainsClosed !== prev.berthCurtainsClosed) {
+        this.soundscape.playInteractionFoley('curtain')
+      }
+      if (state.compartmentDoorOpen !== prev.compartmentDoorOpen) {
+        this.soundscape.playInteractionFoley('door')
+      }
       if (state.enabledProps !== prev.enabledProps) {
         this.soundscape.playInteractionFoley('prop')
       }
@@ -1588,9 +1627,8 @@ export class Engine {
           return
         }
         if (e.key === '1') s.setCameraMode('window')
-        else if (e.key === '2') s.setCameraMode('cabin')
-        else if (e.key === '3') s.setCameraMode('exterior')
-        else if (e.key === '4') s.setCameraMode('platform')
+        else if (e.key === '2') s.setCameraMode('exterior')
+        else if (e.key === '3') s.setCameraMode('platform')
         else if (e.key === '[') s.actions.cycleSeat?.(-1)
         else if (e.key === ']') s.actions.cycleSeat?.(1)
         else if (e.key.toLowerCase() === 'r') s.actions.resetCamera?.()
@@ -1806,13 +1844,14 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
+      berthCurtainsClosed: store.berthCurtainsClosed,
+      compartmentDoorOpen: store.compartmentDoorOpen,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
       stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
       doorsCommandOpen: snap.doorsOpen,
-      pidRoute: this.pidRouteScratch,
-      cutawayBlend: this.cameraRig.getCutawayBlend()
+      pidRoute: this.pidRouteScratch
     })
     const nearestCorridor = getNearestStationAtDistance(snap.s).station
     const passingRes = this.passingTrain.update(
@@ -2191,6 +2230,9 @@ export class Engine {
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
+          berthCurtainsClosed: s.berthCurtainsClosed,
+          compartmentDoorOpen: s.compartmentDoorOpen,
+          interiorInteractables: this.consist.getInteriorInteractableState(),
           loadedModelsCount: this.assets.getStats().loadedCount,
           blenderAssetsActive: this.consist.isUsingBlenderAssets(),
           drawCalls,
@@ -2368,7 +2410,8 @@ export class Engine {
         }
       },
       auditGroundContact: () => this.worldStreamer.auditGroundContact(),
-      setCameraMode: (mode: CameraMode, immediate = true) => {
+      setCameraMode: (rawMode: CameraMode, immediate = true) => {
+        const mode = resolveCameraMode(rawMode)
         if (!immediate) {
           const prevMode = useTrainStore.getState().cameraMode
           if (prevMode !== mode) {
@@ -2429,6 +2472,8 @@ export class Engine {
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
+            berthCurtainsClosed: s.berthCurtainsClosed,
+            compartmentDoorOpen: s.compartmentDoorOpen,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
             stationPhase: snap.phase,
@@ -2498,6 +2543,8 @@ export class Engine {
             cabinLampsOn: s.cabinLampsOn,
             stoveLit: s.stoveLit,
             curtainsClosed: s.curtainsClosed,
+            berthCurtainsClosed: s.berthCurtainsClosed,
+            compartmentDoorOpen: s.compartmentDoorOpen,
             enabledProps: this.getEnabledPropsSet(s.enabledProps),
             radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
             stationPhase: snap.phase,
@@ -2549,6 +2596,39 @@ export class Engine {
         if (typeof patch.lamps === 'boolean') s.setCabinLampsOn(patch.lamps)
         if (typeof patch.stove === 'boolean') s.setStoveLit(patch.stove)
         if (typeof patch.curtains === 'boolean') s.setCurtainsClosed(patch.curtains)
+        if (typeof patch.berthCurtains === 'boolean') s.setBerthCurtainsClosed(patch.berthCurtains)
+        if (typeof patch.compartmentDoorOpen === 'boolean') s.setCompartmentDoorOpen(patch.compartmentDoorOpen)
+        const updated = useTrainStore.getState()
+        const snap = this.stationMotion.getSnapshot()
+        const smp = this.spline.sampleLocal(snap.s)
+        const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+        this.consist.update(this.spline, snap.s, {
+          dt: 0,
+          elapsed: this.elapsed,
+          speedMs: snap.speedMs,
+          accelerationMs2: snap.accelerationMs2,
+          daylightFactor: this.atmosphere.daylightFactor,
+          exteriorLuminance: extLum,
+          wetness: this.lastClimate.wetness,
+          tunnelFactor: smp.tunnelFactor,
+          weather: this.lastClimate.dominantWeather,
+          skyHorizon: this.atmosphere.skyHorizonColor,
+          cameraMode: updated.cameraMode,
+          cameraWorldPos: this.cameraRig.camera.position,
+          camera: this.cameraRig.camera,
+          activeCarriage: updated.activeCarriage,
+          cabinLampsOn: updated.cabinLampsOn,
+          stoveLit: updated.stoveLit,
+          curtainsClosed: updated.curtainsClosed,
+          berthCurtainsClosed: updated.berthCurtainsClosed,
+          compartmentDoorOpen: updated.compartmentDoorOpen,
+          enabledProps: this.getEnabledPropsSet(updated.enabledProps),
+          radioPlaying: !updated.audioMuted && updated.radioVolume > 0.02,
+          stationPhase: snap.phase,
+          stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+          doorsCommandOpen: snap.doorsOpen
+        })
+        this.renderFrame()
       },
       setCabinTheme: (theme: CabinThemeId) => {
         useTrainStore.getState().setCabinTheme(theme)
@@ -2634,6 +2714,8 @@ export class Engine {
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
+          berthCurtainsClosed: s.berthCurtainsClosed,
+          compartmentDoorOpen: s.compartmentDoorOpen,
           enabledProps: this.getEnabledPropsSet(s.enabledProps),
           radioPlaying: !s.audioMuted && s.radioVolume > 0.02
         })
@@ -2683,6 +2765,8 @@ export class Engine {
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
+          berthCurtainsClosed: s.berthCurtainsClosed,
+          compartmentDoorOpen: s.compartmentDoorOpen,
           enabledProps: this.getEnabledPropsSet(s.enabledProps),
           radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
           stationPhase: snap.phase,
@@ -2752,6 +2836,8 @@ export class Engine {
           cabinLampsOn: s.cabinLampsOn,
           stoveLit: s.stoveLit,
           curtainsClosed: s.curtainsClosed,
+          berthCurtainsClosed: s.berthCurtainsClosed,
+          compartmentDoorOpen: s.compartmentDoorOpen,
           enabledProps: this.getEnabledPropsSet(s.enabledProps),
           radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
           stationPhase: snap.phase,

@@ -193,30 +193,29 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
 
-    // 2. Mode switch Window -> Cabin: smooth FOV & synchronized cutaway opening
-    rig.setMode('cabin', 'lounge', consist, spline, stations, trainS, false, 1, surface)
-    rig.update(0.26, 1.26, 50, consist, spline, stations, trainS, surface)
+    // 2. Mode switch Window -> Exterior: smooth FOV & position transition across immersive views
+    rig.setMode('exterior', 'lounge', consist, spline, stations, trainS, false, 1, surface)
+    rig.update(0.28, 1.28, 50, consist, spline, stations, trainS, surface)
     const midModeDiag = rig.getDiagnostics()
     expect(midModeDiag.isTransitioning).toBe(true)
-    expect(midModeDiag.cutawayBlend).toBeGreaterThan(0.2)
     expect(rig.camera.fov).toBeLessThan(53.5)
-    expect(rig.camera.fov).toBeGreaterThan(42.5)
+    expect(rig.camera.fov).toBeGreaterThan(44.2)
 
     for (let i = 0; i < 45; i++) {
-      rig.update(0.02, 1.26 + i * 0.02, 50, consist, spline, stations, trainS, surface)
+      rig.update(0.02, 1.28 + i * 0.02, 50, consist, spline, stations, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
-    expect(rig.getCutawayBlend()).toBeCloseTo(1.0, 3)
+    expect(rig.getDiagnostics().mode).toBe('exterior')
 
-    // 3. Mode switch Cabin -> Window: keeps cutaway open while gliding inside, closes cleanly at end!
+    // 3. Mode switch Exterior -> Window: smoothly settles back into seated window view
     rig.setMode('window', 'lounge', consist, spline, stations, trainS, false, 0, surface)
     rig.update(0.22, 2.5, 50, consist, spline, stations, trainS, surface)
-    expect(rig.getCutawayBlend()).toBeGreaterThan(0.9) // still open while outside wall!
+    expect(rig.getDiagnostics().isTransitioning).toBe(true)
     for (let i = 0; i < 45; i++) {
       rig.update(0.02, 2.5 + i * 0.02, 50, consist, spline, stations, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
-    expect(rig.getCutawayBlend()).toBe(0)
+    expect(rig.getDiagnostics().mode).toBe('window')
 
     rig.dispose()
     consist.dispose()

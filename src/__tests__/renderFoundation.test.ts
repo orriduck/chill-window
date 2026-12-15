@@ -28,10 +28,10 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
     expect(windowClip.near).toBeLessThanOrEqual(0.12)
     expect(windowClip.far).toBe(RENDER_CAMERA_FAR_M)
 
-    const cabinClip = computeAdaptiveCameraClip(9.0, 'cabin')
-    expect(cabinClip.near).toBeGreaterThanOrEqual(0.1)
-    expect(cabinClip.near).toBeLessThanOrEqual(0.24)
-    expect(cabinClip.far).toBe(RENDER_CAMERA_FAR_M)
+    const platformClip = computeAdaptiveCameraClip(12.0, 'platform')
+    expect(platformClip.near).toBeGreaterThanOrEqual(0.12)
+    expect(platformClip.near).toBeLessThanOrEqual(0.44)
+    expect(platformClip.far).toBe(RENDER_CAMERA_FAR_M)
 
     const distances = [8, 18, 40, 65, 110, 150, 190, 260, 340, 420]
     let prevNear = 0

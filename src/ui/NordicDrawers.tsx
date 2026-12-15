@@ -112,6 +112,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
   const startFocus = useTrainStore((s) => s.startFocus)
   const stopFocus = useTrainStore((s) => s.stopFocus)
+  const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
@@ -159,7 +160,15 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       </div>
 
       <div className="drawer-section">
-        <span className="nordic-eyebrow">Cabin Props</span>
+        <div className="drawer-section-head">
+          <span className="nordic-eyebrow">Cabin Props</span>
+          <button
+            className="nordic-link active"
+            onClick={() => setActiveDrawer('journal')}
+          >
+            Open Travel Journal
+          </button>
+        </div>
         <div className="props-pill-grid">
           {CABIN_PROP_CATALOG.map((p) => {
             const on = enabledProps.includes(p.id)
@@ -261,7 +270,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       )}
 
       <div className="drawer-footer-hint">
-        Click cabin lights, shades &amp; props directly · [ / ] seat · R recenter
+        Click lights, blinds, curtains, doors, coffee &amp; journal directly · [ / ] seat · R recenter
       </div>
     </div>
   )

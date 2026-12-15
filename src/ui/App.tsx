@@ -13,9 +13,12 @@ const LazyRouteAtlasModal = lazy(() =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
 )
 
+const LazyTravelJournalModal = lazy(() =>
+  import('./TravelJournalModal').then((m) => ({ default: m.TravelJournalModal }))
+)
+
 const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
   { id: 'window', label: 'Window' },
-  { id: 'cabin', label: 'Cabin' },
   { id: 'exterior', label: 'Exterior' },
   { id: 'platform', label: 'Platform' }
 ] as const
@@ -297,8 +300,7 @@ export const App: React.FC = () => {
       ? currentStationName
       : activeLandformLabel
 
-  const showHoverTag =
-    hoveredInteractable !== null && (cameraMode === 'window' || cameraMode === 'cabin')
+  const showHoverTag = hoveredInteractable !== null && cameraMode === 'window'
   const hoverTagX = hoveredInteractable
     ? Math.min(
         (typeof window !== 'undefined' ? window.innerWidth : 1440) - 210,
@@ -347,6 +349,12 @@ export const App: React.FC = () => {
           {activeDrawer === 'route' && (
             <Suspense fallback={null}>
               <LazyRouteAtlasModal onClose={() => setActiveDrawer('none')} />
+            </Suspense>
+          )}
+
+          {activeDrawer === 'journal' && (
+            <Suspense fallback={null}>
+              <LazyTravelJournalModal onClose={() => setActiveDrawer('none')} />
             </Suspense>
           )}
 

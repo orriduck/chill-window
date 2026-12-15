@@ -17,7 +17,7 @@ export {
   type RadioChannelMeta
 }
 
-export type CabinFoleyKind = 'shade' | 'switch' | 'prop' | 'seat'
+export type CabinFoleyKind = 'shade' | 'curtain' | 'door' | 'switch' | 'prop' | 'seat'
 export type DoorFoleyKind = 'open' | 'close'
 export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy' | 'oncoming-train'
 
@@ -240,7 +240,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const viaduct = clamp(motion.viaductFactor ?? 0)
   const snowShed = clamp(motion.snowShedFactor ?? 0)
   const enclosedFactor = clamp(Math.max(tunnel, snowShed * 0.52))
-  const isInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
+  const isInterior = motion.cameraMode === 'window'
 
   // Preserve exact pressurized-cabin vs mountain tunnel vs pressurized subsea bore acoustic filter contract
   const baseCutoff = isInterior ? 840 : 14500
@@ -1373,7 +1373,7 @@ export class Soundscape {
     }
 
     const mix = computeTrainSoundMixInto(motion, this.cachedMix)
-    this.lastCameraIsInterior = motion.cameraMode === 'window' || motion.cameraMode === 'cabin'
+    this.lastCameraIsInterior = motion.cameraMode === 'window'
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     this.speedRatio = clamp(motion.speedRatio)
@@ -2191,6 +2191,60 @@ export class Soundscape {
         nEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.26)
         src.connect(bp).connect(nEnv).connect(this.foleyBus)
         src.start(now, 0.3, 0.28)
+      }
+      return
+    }
+
+    if (kind === 'curtain') {
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource()
+        src.buffer = this.noiseBuffer
+        const bp = this.ctx.createBiquadFilter()
+        bp.type = 'bandpass'
+        bp.frequency.setValueAtTime(620, now)
+        bp.frequency.exponentialRampToValueAtTime(1180, now + 0.14)
+        bp.frequency.exponentialRampToValueAtTime(480, now + 0.34)
+        bp.Q.value = 1.1
+        const env = this.ctx.createGain()
+        env.gain.setValueAtTime(0.0004, now)
+        env.gain.linearRampToValueAtTime(0.044, now + 0.05)
+        env.gain.exponentialRampToValueAtTime(0.0004, now + 0.36)
+        src.connect(bp).connect(env).connect(this.foleyBus)
+        src.start(now, 0.2, 0.38)
+      }
+      return
+    }
+
+    if (kind === 'door') {
+      const trackOsc = this.ctx.createOscillator()
+      trackOsc.type = 'triangle'
+      trackOsc.frequency.setValueAtTime(165, now)
+      trackOsc.frequency.linearRampToValueAtTime(125, now + 0.32)
+      const trackLp = this.ctx.createBiquadFilter()
+      trackLp.type = 'lowpass'
+      trackLp.frequency.value = 380
+      const trackEnv = this.ctx.createGain()
+      trackEnv.gain.setValueAtTime(0.0004, now)
+      trackEnv.gain.linearRampToValueAtTime(0.036, now + 0.035)
+      trackEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.34)
+      trackOsc.connect(trackLp).connect(trackEnv).connect(this.foleyBus)
+      trackOsc.start(now)
+      trackOsc.stop(now + 0.36)
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource()
+        src.buffer = this.noiseBuffer
+        const bp = this.ctx.createBiquadFilter()
+        bp.type = 'bandpass'
+        bp.frequency.setValueAtTime(920, now)
+        bp.frequency.linearRampToValueAtTime(520, now + 0.30)
+        bp.Q.value = 1.6
+        const nEnv = this.ctx.createGain()
+        nEnv.gain.setValueAtTime(0.0004, now)
+        nEnv.gain.linearRampToValueAtTime(0.026, now + 0.04)
+        nEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.32)
+        src.connect(bp).connect(nEnv).connect(this.foleyBus)
+        src.start(now, 0.4, 0.34)
       }
       return
     }

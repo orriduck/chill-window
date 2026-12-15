@@ -90,7 +90,7 @@ const DELUXE_PROP_PLACEMENTS: readonly PropPlacement[] = [
   { id: 'sketchbook', pos: [0.89, 0.722, 0.50], rotY: -0.28, scale: 0.78 },
   { id: 'lantern', pos: [1.14, 0.622, -2.22], rotY: 0.22, scale: 0.72 },
   { id: 'fern', pos: [0.78, 0.622, -2.24], rotY: 0.35, scale: 0.64 },
-  { id: 'blanket', pos: [0.36, 0.588, -1.22], rotY: 0.14, scale: 0.76 },
+  { id: 'blanket', pos: [0.36, 0.613, -1.22], rotY: 0.14, scale: 0.76 },
   { id: 'gramophone', pos: [-0.45, 0.494, 1.32], rotY: 1.57, scale: 0.68 },
   { id: 'spyglass', pos: [0.98, 0.722, 5.76], rotY: -0.42, scale: 0.86 }
 ]
@@ -149,7 +149,8 @@ export function buildCarriageCabinProps(
     holder.position.set(spec.pos[0], spec.pos[1], spec.pos[2])
     holder.rotation.y = spec.rotY
     const propLabel = labelById.get(spec.id) ?? spec.id
-    holder.userData.interactiveKind = 'prop'
+    const interactKind = spec.id === 'sketchbook' ? 'journal' : 'prop'
+    holder.userData.interactiveKind = interactKind
     holder.userData.interactivePropId = spec.id
     holder.userData.interactiveLabel = propLabel
 
@@ -174,7 +175,7 @@ export function buildCarriageCabinProps(
     }
 
     holder.traverse((o) => {
-      o.userData.interactiveKind = 'prop'
+      o.userData.interactiveKind = interactKind
       o.userData.interactivePropId = spec.id
       o.userData.interactiveLabel = propLabel
     })
