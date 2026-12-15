@@ -12,7 +12,8 @@ function parseArgs(argv) {
     timeoutS: 120,
     shots: [],
     video: false,
-    preview: false
+    preview: false,
+    webgl: process.platform === 'linux'
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -21,6 +22,8 @@ function parseArgs(argv) {
     else if (a === '--shots') opts.shots = argv[++i].split(',').map(Number)
     else if (a === '--video') opts.video = true
     else if (a === '--preview') opts.preview = true
+    else if (a === '--webgl') opts.webgl = true
+    else if (a === '--webgpu') opts.webgl = false
     else if (!a.startsWith('--')) opts.url = a
   }
   return opts
@@ -51,9 +54,36 @@ const readState = (page) =>
     }
   })
 
-export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video = false, log = console.log }) {
+const canvasStats = (page) =>
+  page.evaluate(async () => {
+    const src = window.__CHILL_WINDOW_ENGINE__.captureFrame()
+    if (!src) return null
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = 160
+    c.height = 100
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img, 0, 0, c.width, c.height)
+    const d = ctx.getImageData(0, 0, c.width, c.height).data
+    let sum = 0
+    let sq = 0
+    const n = d.length / 4
+    for (let i = 0; i < d.length; i += 4) {
+      const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+      sum += l
+      sq += l * l
+    }
+    const mean = sum / n
+    return { mean: Math.round(mean * 10) / 10, std: Math.round(Math.sqrt(Math.max(0, sq / n - mean * mean)) * 10) / 10 }
+  })
+
+const MIN_CANVAS_STD = 6
+
+export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video = false, webgl = false, log = console.log }) {
   mkdirSync(outDir, { recursive: true })
-  const softwareGpu = process.platform === 'linux' ? ['--enable-unsafe-swiftshader', '--use-webgpu-adapter=swiftshader'] : []
+  const softwareGpu = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []
   const { browser } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1, extraArgs: softwareGpu })
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -65,6 +95,7 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
   const timeline = []
   const result = { url, ok: false, consoleErrors, pageErrors, timeline, shots: [] }
   const page = await context.newPage()
+  if (webgl) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()))
   page.on('pageerror', (e) => pageErrors.push(e.message || String(e)))
   const t0 = Date.now()
@@ -72,7 +103,7 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
     result.gpu = await page.evaluate(async () => {
-      if (!navigator.gpu) return 'no navigator.gpu'
+      if (!navigator.gpu) return 'no navigator.gpu (WebGL fallback)'
       const a = await navigator.gpu.requestAdapter()
       return a ? 'adapter ok' : 'no adapter'
     })
@@ -113,8 +144,13 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
       const prof = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getPerfProfile())
       result.framesIn3s = prof.frameCount
       result.realFps = prof.realFps
+      result.canvas = await canvasStats(page)
     }
-    result.ok = result.firstFrameS != null && result.framesIn3s > 0 && pageErrors.length === 0
+    result.ok =
+      result.firstFrameS != null &&
+      result.framesIn3s > 0 &&
+      (result.canvas?.std ?? 0) >= MIN_CANVAS_STD &&
+      pageErrors.length === 0
   } finally {
     const v = page.video()
     await context.close()
@@ -151,6 +187,7 @@ if (isDirectRun) {
   console.log(`WebGPU: ${r.gpu}`)
   console.log(`First rendered frame: ${r.firstFrameS != null ? `${r.firstFrameS}s` : 'never'}`)
   console.log(`Frames in 3 s after first frame: ${r.framesIn3s ?? '-'} (${r.realFps ?? '-'} fps)`)
+  console.log(`Canvas luminance: ${r.canvas ? `mean ${r.canvas.mean}, std ${r.canvas.std} (need std >= ${MIN_CANVAS_STD})` : 'not captured'}`)
   console.log(`Final state: ${JSON.stringify(r.final)}`)
   console.log(`Console errors (${r.consoleErrors.length}): ${r.consoleErrors.slice(0, 5).join(' | ')}`)
   console.log(`Page errors (${r.pageErrors.length}): ${r.pageErrors.slice(0, 5).join(' | ')}`)
