@@ -30,6 +30,8 @@ const SETTLE_FRAMES = 150
 const ROI_TOP = 0.38
 const TOGGLE_RATIO = 1.4
 const TOGGLE_FLOOR = 20
+// Summed luma change that maps to full brightness in the heat image; fixed so runs compare by eye
+const HEAT_FULL_SCALE = 400
 
 export const STRETCHES = [
   { id: 'basel-zurich', label: 'Basel SBB -> Zürich HB', s: 44_683_351 + 41_000, camera: 'window' },
@@ -98,7 +100,7 @@ async function setupStretch(page, stretch) {
 /** Runs entirely in the page: steps the engine on the virtual clock and scores each frame pair. */
 async function measure(page, frames, settle, wantImages, dump = []) {
   return page.evaluate(
-    ({ frames, settle, wantImages, dump, roiTop, ratio, floor }) =>
+    ({ frames, settle, wantImages, dump, heatFullScale, roiTop, ratio, floor }) =>
       new Promise((resolveRun, rejectRun) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const src = document.querySelector('canvas')
@@ -179,8 +181,6 @@ async function measure(page, frames, settle, wantImages, dump = []) {
             i++
             if (i < settle + frames) return next(true)
             const liveShadowRenders = e.getShadowMapRenderCount() - shadowStart - probeShadowRenders
-            let maxHeat = 1e-6
-            for (let p = 0; p < n; p++) maxHeat = Math.max(maxHeat, heat[p])
             const finish = async () => {
               let heatPng = null
               let framePng = null
@@ -188,7 +188,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
                 const hc = new OffscreenCanvas(w, rh)
                 const hx = hc.getContext('2d')
                 const img = hx.createImageData(w, rh)
-                const scale = 255 / Math.min(maxHeat, (frames - 1) * 24)
+                const scale = 255 / heatFullScale
                 for (let p = 0, j = 0; p < n; p++, j += 4) {
                   const v = Math.min(255, heat[p] * scale)
                   img.data[j] = v
@@ -217,7 +217,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
         clock.on = true
         next(true)
       }),
-    { frames: frames + 1, settle, wantImages, dump, roiTop: ROI_TOP, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
+    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, roiTop: ROI_TOP, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
   )
 }
 
