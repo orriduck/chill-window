@@ -68,7 +68,9 @@ import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../en
 import { REGION_FIELD_UNIFORMS, REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
 import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
-import { RegionAssetStreamer, type RegionAssetStats } from './regions/RegionAssetStreamer'
+import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
+import type { WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
+import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 
@@ -414,6 +416,11 @@ export class WorldStreamer {
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
   private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
+  private waterTowns: WaterTownSystem | null = null
+  private waterTownsLoading = false
+  private regionKitCheckS = Number.NaN
+  private wantWaterTowns = false
+  private disposed = false
   private lastRegionWeights: RegionWeights | null = null
   private lastUpdateElapsed = -1
 
@@ -1131,9 +1138,50 @@ export class WorldStreamer {
     return maxFrac
   }
 
-  public getRegionDiagnostics(): { weights: RegionWeights | null; dominant: RegionId | null; assets: RegionAssetStats | null } {
+  public getRegionDiagnostics(): {
+    weights: RegionWeights | null
+    dominant: RegionId | null
+    assets: RegionAssetStats | null
+    waterTowns: WaterTownStats | null
+  } {
     const w = this.lastRegionWeights
-    return { weights: w ? { ...w } : null, dominant: w ? dominantRegion(w) : null, assets: this.regionAssets?.getStats() ?? null }
+    return {
+      weights: w ? { ...w } : null,
+      dominant: w ? dominantRegion(w) : null,
+      assets: this.regionAssets?.getStats() ?? null,
+      waterTowns: this.waterTowns?.getStats() ?? null
+    }
+  }
+
+  /** The loaded Jiangnan water-town kit, or `null` while Jiangnan is far away. */
+  public getWaterTowns(): WaterTownSystem | null {
+    return this.waterTowns
+  }
+
+  /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
+  private updateRegionKits(trainS: number): void {
+    if (!(Math.abs(trainS - this.regionKitCheckS) < 500)) {
+      this.regionKitCheckS = trainS
+      this.wantWaterTowns = REGION_REGISTRY.jiangnan.art && regionsWantedAt(trainS).includes('jiangnan')
+    }
+    if (this.wantWaterTowns && !this.waterTowns && !this.waterTownsLoading) {
+      this.waterTownsLoading = true
+      void import('./regions/jiangnan/WaterTownKit').then(
+        (m) => {
+          this.waterTownsLoading = false
+          if (!this.wantWaterTowns || this.disposed) return
+          this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight)
+          this.group.add(this.waterTowns.group)
+        },
+        () => {
+          this.waterTownsLoading = false
+        }
+      )
+    } else if (!this.wantWaterTowns && this.waterTowns) {
+      this.waterTowns.dispose()
+      this.waterTowns = null
+    }
+    this.waterTowns?.update(trainS)
   }
 
   public getForestStats(): ForestLodStats {
@@ -1223,6 +1271,7 @@ export class WorldStreamer {
 
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
+    this.updateRegionKits(trainS)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -2769,6 +2818,9 @@ export class WorldStreamer {
     this.forestLod.dispose()
     this.groundCover.dispose()
     this.regionAssets?.dispose()
+    this.disposed = true
+    this.waterTowns?.dispose()
+    this.waterTowns = null
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()
     this.fenceGeom.dispose()

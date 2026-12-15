@@ -32,6 +32,7 @@ import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+import { insideActiveTown } from './regions/WaterTownLayout'
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
@@ -730,9 +731,10 @@ export class ForestLodSystem {
         const sample = texture(ext.leafMap, uv())
         mat.opacityNode = sample.a.mul(mipBoost).clamp(0.0, 1.0).mul(ditherMask)
         // Avoid double-darkening already-pigmented foliage albedo maps: preserve authentic alpine emerald/sage
+        const leafRgb = spec.weeping ? mix(sample.rgb, sample.rgb.div(sample.a.max(0.25)).min(1.0), float(0.6)) : sample.rgb
         const modulated = spec.isConifer
           ? mix(sample.rgb.mul(0.86), gradCol.mul(sample.rgb).mul(2.55), float(0.68))
-          : gradCol.mul(sample.rgb)
+          : gradCol.mul(leafRgb)
         baseCol = modulated.mul(canopyAO)
       } else {
         const cUv = uv().sub(0.5)
@@ -1252,6 +1254,7 @@ export class ForestLodSystem {
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops & alternating platform sides!)
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
+      if (insideActiveTown(surface.nearestS, projLat)) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
       if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 

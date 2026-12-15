@@ -169,11 +169,11 @@ export function buildWeepingWillowNear(shape: WeepingWillowShape, seed = 7707): 
     pushTube(trunk, pts, [0.19, 0.15, 0.11, 0.08, 0.055, 0.035, 0.02], 5)
   }
 
-  const domes = 14
+  const domes = 13
   for (let i = 0; i < domes; i++) {
-    const a = (i / domes) * Math.PI * 2 + (rand() - 0.5) * 0.3
-    const rad = r * (0.08 + rand() * 0.14)
-    const topY = h * (0.9 + rand() * 0.06)
+    const a = (i / domes) * Math.PI * 2 + (rand() - 0.5) * 0.45
+    const rad = r * (0.06 + rand() * 0.2)
+    const topY = h * (0.84 + rand() * 0.13)
     pushStrand(
       canopy,
       [Math.cos(a) * rad + fork[0] * 0.5, topY, Math.sin(a) * rad + fork[2] * 0.5],
@@ -251,9 +251,11 @@ export function buildWeepingWillowLeafTexture(width = 256, height = 512): THREE.
   const rand = rng(90210)
   ctx.clearRect(0, 0, width, height)
   ctx.lineCap = 'round'
-  const twigs = 26
+  const twigs = 24
+  let x = rand() * width
   for (let i = 0; i < twigs; i++) {
-    const x0 = ((i + rand() * 0.8) / twigs) * width
+    x += (width / twigs) * (0.25 + rand() * 1.5)
+    const x0 = x % width
     const startY = rand() < 0.5 ? rand() * height * 0.22 : -4
     const endY = height * (0.45 + 0.55 * Math.pow(rand(), 0.7))
     const sway = (rand() - 0.5) * width * 0.06

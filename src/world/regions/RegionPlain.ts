@@ -1,4 +1,5 @@
 import { sampleRegionScalar, sampleRegionWeights } from './RegionSampler'
+import { townCanalMask } from './WaterTownLayout'
 
 /** Height of a flattened plain (metres above the y = 0 water line). */
 export const PLAIN_BASE_Y = 2.3
@@ -25,7 +26,7 @@ const POND_CELL_Z_M = 48
 const POND_SHARE = 0.07
 
 /** 1 where the plain holds open water: large lakes beyond ~400 m and rectangular fish ponds beyond ~200 m. */
-export function plainWaterMask(wx: number, wz: number, absLat: number): number {
+export function plainWaterMask(wx: number, wz: number, absLat: number, s = 0, lateralM = 0): number {
   const l =
     0.5 * Math.sin(wx * 0.00071 + 1.3) * Math.cos(wz * 0.00063 - 0.4) +
     0.3 * Math.sin(wx * 0.0017 - wz * 0.0013 + 2.1) +
@@ -43,12 +44,13 @@ export function plainWaterMask(wx: number, wz: number, absLat: number): number {
     const ez = Math.min(pz - iz, 1 - (pz - iz)) * POND_CELL_Z_M
     pond = smoothstep(4, 8, Math.min(ex, ez)) * smoothstep(170, 230, absLat)
   }
-  return Math.max(lake, pond)
+  const canal = townCanalMask(s, lateralM) * smoothstep(34, 48, absLat)
+  return Math.max(lake, pond, canal)
 }
 
-function plainY(wx: number, wz: number, absLat: number): number {
+function plainY(wx: number, wz: number, s: number, lateralM: number): number {
   const land = PLAIN_BASE_Y + Math.sin(wx * 0.0113 + 0.7) * Math.cos(wz * 0.0091 - 0.4) * 0.35
-  return land + (PLAIN_WATER_FLOOR_Y - land) * plainWaterMask(wx, wz, absLat)
+  return land + (PLAIN_WATER_FLOOR_Y - land) * plainWaterMask(wx, wz, Math.abs(lateralM), s, lateralM)
 }
 
 /** Region flatten amount at `(s, lateral)`; 0 outside regions that set `plainFlatten`. Lateral is clamped like the landform weights. */
@@ -61,7 +63,7 @@ export function applyRegionPlainMacro(y: number, s: number, lateralM: number, wx
   const f = regionPlainFlatten(s, lateralM)
   if (f <= 0) return y
   const k = f * (1 - 0.7 * smoothstep(2600, 4800, Math.abs(lateralM)))
-  return y + (plainY(wx, wz, Math.abs(lateralM)) - y) * k
+  return y + (plainY(wx, wz, s, lateralM) - y) * k
 }
 
 /** Corridor terrain: keep the track bed and its embankment, settle the land beyond ~16 m. */
@@ -69,5 +71,6 @@ export function applyRegionPlainCorridor(y: number, s: number, lateralM: number)
   const f = regionPlainFlatten(s, lateralM)
   if (f <= 0) return y
   const k = f * smoothstep(16, 42, Math.abs(lateralM))
-  return y + (PLAIN_BASE_Y - y) * k
+  const canal = townCanalMask(s, lateralM) * smoothstep(34, 48, Math.abs(lateralM))
+  return y + (PLAIN_BASE_Y + (PLAIN_WATER_FLOOR_Y - PLAIN_BASE_Y) * canal - y) * k
 }
