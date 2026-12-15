@@ -36,7 +36,7 @@ export type RegionWave = 'baseline' | 1 | 2 | 3 | 4 | 5
 
 export type FieldPattern = 'none' | 'paddy-grid' | 'strip-fields' | 'prairie-grid'
 
-export type RegionBridgeKit = BridgeVariant | 'box-girder' | 'canal-arch'
+export type RegionBridgeKit = BridgeVariant | 'canal-arch'
 
 export type CatenaryStyle = 'euro-lattice' | 'cn-hsr-mast' | 'jp-pole' | 'na-pole' | 'none'
 

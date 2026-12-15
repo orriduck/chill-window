@@ -32,7 +32,8 @@ const JIANGNAN: RegionSpec = {
   rockDensityScale: 0,
   fieldPattern: 'paddy-grid',
   groundPalette: { grass: '#4c5b1a', soil: '#432e00', rock: '#66605b', foliage: '#4b6a26' },
-  treeMix: [['weeping-willow', 1]]
+  treeMix: [['weeping-willow', 1]],
+  bridgeKit: 'box-girder'
 }
 
 const SPECS: readonly RegionSpec[] = [

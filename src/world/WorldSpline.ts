@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { applyRegionPlainCorridor } from './regions/RegionPlain'
+import { regionBridgeVariantForLeg } from './regions/RegionBridges'
 import {
   BIOME_REGISTRY,
   sampleBiomeAt,
@@ -174,7 +175,8 @@ function computeViaductElevationRamp(s: number): number {
 }
 
 export function computeBridgeVariant(s: number): BridgeVariant {
-  return getLegAtDistance(s).leg.bridgeVariant
+  const { leg } = getLegAtDistance(s)
+  return regionBridgeVariantForLeg(leg) ?? leg.bridgeVariant
 }
 
 function computeMegaBridgeWeight(s: number): number {

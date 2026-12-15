@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { GLOBAL_LEGS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
-import { listRegionBorders, regionGrowsSpecies, regionWeightOf, sampleRegionWeights } from '../world/regions/RegionSampler'
+import { listRegionBorders, regionGrowsSpecies, regionWeightOf, sampleRegionWeights, sampleRegionWeightsOnLeg } from '../world/regions/RegionSampler'
+import { regionBridgeVariantForLeg } from '../world/regions/RegionBridges'
 import { createAuditRig, renderedTerrainAt, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { classifyTree, snapshotInstances } from './support/vegetationRig'
 
@@ -69,5 +70,19 @@ describe('jiangnan weeping willows', () => {
       const outside = b.to === 'jiangnan' ? b.startS - 50 : b.endS + 50
       expect(regionGrowsSpecies(sampleRegionWeights(outside), 'weeping-willow')).toBe(false)
     }
+  })
+})
+
+describe('jiangnan box-girder viaducts', () => {
+  it('replace the bridge kit only on legs whose viaduct middle lies in Jiangnan', () => {
+    let swapped = 0
+    for (const leg of GLOBAL_LEGS) {
+      const mid = (leg.viaductRangeInLeg[0] + leg.viaductRangeInLeg[1]) * 0.5
+      const inJiangnan = regionWeightOf(sampleRegionWeightsOnLeg(leg, mid), 'jiangnan') > 0.5
+      const variant = regionBridgeVariantForLeg(leg)
+      if (variant) swapped++
+      expect(variant, `leg ${leg.index}`).toBe(inJiangnan ? 'box-girder' : null)
+    }
+    expect(swapped).toBeGreaterThan(0)
   })
 })
