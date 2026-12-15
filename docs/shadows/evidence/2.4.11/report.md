@@ -1,6 +1,6 @@
-# Tree shadow flicker at speed — v2.4.10 evidence
+# Tree shadow flicker at speed — v2.4.11 evidence
 
-Base: v2.4.6 (`9410864`) plus the probe commit `a74818c`. Head: v2.4.10 (rebased on v2.4.9, which adds far horizon bands and reed LOD; neither casts tree shadows). Base numbers were measured on v2.4.6 plus the probe.
+Base: v2.4.6 (`9410864`) plus the probe commit `a74818c`. Head: v2.4.11 (rebased on v2.4.10, which adds far horizon bands, reed LOD and atlas click-to-board; none casts tree shadows). Base numbers were measured on v2.4.6 plus the probe.
 
 ## Cause
 
@@ -59,14 +59,19 @@ Rejected:
 - B's per-tree track offset: C's side fade drifts slowly on curves but never pops; not worth the
   extra per-tree data.
 
-## Release gates (v2.4.10)
+## Release gates (v2.4.11)
 
-`npm run verify:release` on the rebased head: typecheck, build, test, check:budgets, check:release,
-docs:check, wrangler dry-run and player baseline passed. verify:visual failed once on 4
-`ERR_CONNECTION_REFUSED` console errors from a preview port shared with other local runs; rerun alone
-it passed (max 158 draws, worst p95 33.4 ms, ~45 fps, 0 floating trees, 0 console errors).
-verify:regions passed (jiangnan 12 shots, max 189 draws, max mean 686,983 triangles, all within the
-baseline diff limits).
+On the v2.4.11 head (rebased on v2.4.10 at `442ba40`): typecheck, build, test, check:budgets,
+check:release, docs:check, verify:player and verify:visual passed (max 156 draws, worst p95 33.4 ms,
+~45 fps, 0 floating trees, 0 console errors). The probe numbers above are unchanged on this head.
+
+Not passing, both outside this change:
+- wrangler dry-run: `npx wrangler@4` could not install, because the local npm registry login had
+  expired (E401). CI's release-guard runs it against public npm.
+- verify:regions: 10 of 12 jiangnan shots pass (max 182 draws, 0 floating trees). window-glass
+  differs from its baseline by 7.48 here and 7.45 on `origin/main` alone (limit 6). border-out is 6.6
+  here and 5.99 on `origin/main`; the diff is a shifted view (the willows sit elsewhere), not shadows.
+  The jiangnan baselines need a refresh on main.
 
 `npm run bench:lighting -- --label after --compare before`:
 
