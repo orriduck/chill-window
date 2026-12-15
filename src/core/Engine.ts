@@ -616,6 +616,7 @@ export class Engine {
       window.innerWidth / Math.max(1, window.innerHeight),
       { signal: this.abortController.signal }
     )
+    this.cameraRig.lensClearanceProbe = this.worldStreamer
     this.cameraRig.onDoubleClickReset = () => {
       this.cameraRig.resetCamera(
         this.consist,

@@ -456,8 +456,17 @@ interface SpeciesPool {
 const MAX_NEAR_SHADOW = 160
 const MAX_NEAR_UNSHADOW = 1150
 const MAX_MID = 3000
-const MAX_FAR = 3800
+const MAX_FAR = 5600
 const TREE_SLICE_STEP_M = 60
+const CANOPY_PROFILE_BINS = 12
+
+interface CanopyProfile {
+  minY: number
+  binH: number
+  radii: Float32Array
+  maxR: number
+}
+const MAX_RETAINED_SLICES_BEHIND = 80
 const BUCKETS_PER_SLICE = 4 // 0: farLeft (<-110), 1: nearLeft (-110..0), 2: nearRight (0..110), 3: farRight (>110)
 
 interface CachedTreeBucket {
@@ -511,6 +520,7 @@ export class ForestLodSystem {
   private pendingSliceQueue: number[] = []
   private lastCenterSlice = Number.NaN
   private needsRepack = true
+  private canopyProfiles: CanopyProfile[] | null = null
   private stats: ForestLodStats = { near: 0, mid: 0, far: 0, shadowCasting: 0 }
 
   // Reusable zero-GC scratch objects for frustum culling & matrix packing
@@ -825,6 +835,90 @@ export class ForestLodSystem {
     }
   }
 
+  private speciesProfile(pool: SpeciesPool): CanopyProfile {
+    const geoms = [pool.nearUnshadowCanopy.geometry, pool.nearTrunk.geometry, pool.midCanopy.geometry]
+    let minY = Number.POSITIVE_INFINITY
+    let maxY = Number.NEGATIVE_INFINITY
+    for (const g of geoms) {
+      const pos = g.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i)
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+    }
+    const binH = Math.max(1e-3, (maxY - minY) / CANOPY_PROFILE_BINS)
+    const radii = new Float32Array(CANOPY_PROFILE_BINS)
+    for (const g of geoms) {
+      const pos = g.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const bin = Math.min(CANOPY_PROFILE_BINS - 1, Math.floor((pos.getY(i) - minY) / binH))
+        radii[bin] = Math.max(radii[bin], Math.hypot(pos.getX(i), pos.getZ(i)))
+      }
+    }
+    return { minY, binH, radii, maxR: Math.max(...radii) }
+  }
+
+  /**
+   * Largest fraction `f <= maxFrac` of the boom from `target` to `eye` (local space) whose point keeps `clearM` from
+   * every placed tree's height-binned trunk/canopy radius, never shortening the boom below `minBoomM`.
+   * Returns `maxFrac` unchanged when no clear point exists on the boom.
+   */
+  public clearBoomFraction(eye: THREE.Vector3, target: THREE.Vector3, maxFrac: number, clearM: number, minBoomM: number): number {
+    const boomX = eye.x - target.x
+    const boomY = eye.y - target.y
+    const boomZ = eye.z - target.z
+    const boomLen = Math.hypot(boomX, boomY, boomZ)
+    if (boomLen <= minBoomM) return maxFrac
+    const minFrac = minBoomM / boomLen
+    const ox = this.spline.originOffset.x
+    const oz = this.spline.originOffset.z
+    const midX = target.x + boomX * 0.5 + ox
+    const midZ = target.z + boomZ * 0.5 + oz
+    const reach = boomLen * 0.5 + clearM + 40
+
+    const profiles = (this.canopyProfiles ??= this.poolList.map((p) => this.speciesProfile(p)))
+    const near: { x: number; y: number; z: number; sH: number; sY: number; p: CanopyProfile }[] = []
+    const horizLenSq = Math.max(1e-6, boomX * boomX + boomZ * boomZ)
+    for (const slice of this.sliceCache.values()) {
+      for (const bucket of slice.buckets) {
+        if (bucket.count === 0) continue
+        if (Math.hypot(bucket.sphereWX - midX, bucket.sphereWZ - midZ) > bucket.sphereRadius + reach) continue
+        const xyz = bucket.worldXYZ
+        const basis = bucket.basis9
+        for (let i = 0; i < bucket.count; i++) {
+          const tx = xyz[i * 3] - ox
+          const tz = xyz[i * 3 + 2] - oz
+          const prof = profiles[bucket.speciesIdx[i]]
+          const sH = Math.hypot(basis[i * 9], basis[i * 9 + 2])
+          const segT = THREE.MathUtils.clamp(((tx - target.x) * boomX + (tz - target.z) * boomZ) / horizLenSq, 0, 1)
+          if (Math.hypot(target.x + boomX * segT - tx, target.z + boomZ * segT - tz) > prof.maxR * sH + clearM) continue
+          near.push({ x: tx, y: xyz[i * 3 + 1], z: tz, sH, sY: basis[i * 9 + 4], p: prof })
+        }
+      }
+    }
+    if (near.length === 0) return maxFrac
+
+    const isClear = (px: number, py: number, pz: number) => {
+      for (const t of near) {
+        const lo = (py - clearM - t.y) / t.sY - t.p.minY
+        const hi = (py + clearM - t.y) / t.sY - t.p.minY
+        const b0 = Math.max(0, Math.floor(lo / t.p.binH))
+        const b1 = Math.min(t.p.radii.length - 1, Math.floor(hi / t.p.binH))
+        if (b0 > b1) continue
+        let r = 0
+        for (let k = b0; k <= b1; k++) r = Math.max(r, t.p.radii[k])
+        if (Math.hypot(px - t.x, pz - t.z) <= r * t.sH + clearM) return false
+      }
+      return true
+    }
+    const stepFrac = 0.25 / boomLen
+    for (let f = maxFrac; f > minFrac; f -= stepFrac) {
+      if (isClear(target.x + boomX * f, target.y + boomY * f, target.z + boomZ * f)) return f
+    }
+    return maxFrac
+  }
+
   public applyOriginShift(delta: THREE.Vector3): void {
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
@@ -960,8 +1054,8 @@ export class ForestLodSystem {
       const minSlice = centerSlice - 8
       const maxSlice = centerSlice + 19
 
-      for (const sl of this.sliceCache.keys()) {
-        if (sl < minSlice || sl > maxSlice) {
+      for (const [sl, slice] of this.sliceCache) {
+        if (sl > maxSlice || (sl < minSlice && !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
           this.sliceCache.delete(sl)
           this.needsRepack = true
         }
@@ -1000,6 +1094,22 @@ export class ForestLodSystem {
     if (this.needsRepack) {
       this.packVisibleInstances(focusPos, camera)
     }
+  }
+
+  private sliceReachesFocus(slice: CachedTreeSlice, focusPos: THREE.Vector3, slicesBehind: number): boolean {
+    if (slicesBehind > MAX_RETAINED_SLICES_BEHIND) return false
+    const keepSq = (FOREST_SPAWN_MAX_RADIUS_M + TREE_SLICE_STEP_M) ** 2
+    const fx = focusPos.x + this.spline.originOffset.x
+    const fz = focusPos.z + this.spline.originOffset.z
+    for (const bucket of slice.buckets) {
+      const xyz = bucket.worldXYZ
+      for (let i = 0; i < bucket.count; i++) {
+        const dx = xyz[i * 3] - fx
+        const dz = xyz[i * 3 + 2] - fz
+        if (dx * dx + dz * dz <= keepSq) return true
+      }
+    }
+    return false
   }
 
   private buildSlice(sl: number): CachedTreeSlice {
