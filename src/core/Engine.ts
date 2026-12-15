@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { resolveShortcutAction } from '../ui/keyboardShortcuts'
 import {
   dot,
   float,
@@ -346,6 +347,13 @@ export interface ChillWindowEngineHandle {
     totalMountedProps: number
   }
   findSeatTriggerScreenPoint: (seatIndex: number) => { x: number; y: number; label: string } | null
+  auditCameraLens: (minClearM?: number) => {
+    cameraMode: CameraMode
+    nearestHitM: number | null
+    nearestHitName: string | null
+    blocked: boolean
+    clearanceM: number
+  }
   setEnabledProps: (props: CabinPropId[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
   jumpToStationApproach: (stationIndex?: number) => void
@@ -1638,17 +1646,16 @@ export class Engine {
       (e) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
         const s = useTrainStore.getState()
-        if (e.key === 'Escape') {
+        const action = resolveShortcutAction(e)
+        if (action === 'close-overlay') {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
-          return
-        }
-        if (e.key === '1') s.setCameraMode('window')
-        else if (e.key === '2') s.setCameraMode('exterior')
-        else if (e.key === '3') s.setCameraMode('platform')
-        else if (e.key === '[') s.actions.cycleSeat?.(-1)
-        else if (e.key === ']') s.actions.cycleSeat?.(1)
-        else if (e.key.toLowerCase() === 'r') s.actions.resetCamera?.()
-        else if (e.key.toLowerCase() === 'm') s.actions.toggleAudio?.()
+        } else if (action === 'view-window') s.setCameraMode('window')
+        else if (action === 'view-exterior') s.setCameraMode('exterior')
+        else if (action === 'view-platform') s.setCameraMode('platform')
+        else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
+        else if (action === 'seat-next') s.actions.cycleSeat?.(1)
+        else if (action === 'recenter') s.actions.resetCamera?.()
+        else if (action === 'toggle-sound') s.actions.toggleAudio?.()
       },
       { signal }
     )
@@ -2733,6 +2740,44 @@ export class Engine {
           journalCount,
           glbSocketPropsCount,
           totalMountedProps: car.mountedProps.length
+        }
+      },
+      auditCameraLens: (minClearM = 1.5) => {
+        const cam = this.cameraRig.camera
+        this.scene.updateMatrixWorld(true)
+        cam.updateMatrixWorld(true)
+        const isShown = (obj: THREE.Object3D): boolean => {
+          for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
+            if (!cur.visible) return false
+          }
+          return true
+        }
+        const raycaster = new THREE.Raycaster()
+        raycaster.far = Math.max(minClearM * 4, 12)
+        const ndc = new THREE.Vector2()
+        let nearestHitM: number | null = null
+        let nearestHitName: string | null = null
+        for (const [nx, ny] of [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3]] as const) {
+          ndc.set(nx, ny)
+          raycaster.setFromCamera(ndc, cam)
+          for (const hit of raycaster.intersectObject(this.scene, true)) {
+            const obj = hit.object
+            if (!(obj instanceof THREE.Mesh) || !isShown(obj)) continue
+            const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+            if (!mat || !mat.visible || mat.transparent || (mat.opacity ?? 1) < 0.95) continue
+            if (nearestHitM === null || hit.distance < nearestHitM) {
+              nearestHitM = Math.round(hit.distance * 1000) / 1000
+              nearestHitName = obj.name || obj.parent?.name || 'unnamed'
+            }
+            break
+          }
+        }
+        return {
+          cameraMode: useTrainStore.getState().cameraMode,
+          nearestHitM,
+          nearestHitName,
+          blocked: nearestHitM !== null && nearestHitM < minClearM,
+          clearanceM: this.cameraRig.getDiagnostics().clearanceM
         }
       },
       findSeatTriggerScreenPoint: (seatIndex: number) => {

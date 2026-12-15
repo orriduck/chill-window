@@ -1,0 +1,224 @@
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+export const DOC_FILES = ['README.md', 'AGENTS.md']
+
+export const SCRIPT_DESCRIPTIONS = {
+  dev: 'Vite dev server',
+  build: 'Production Vite bundle (regenerates the asset hash manifest)',
+  preview: 'Serve the production bundle locally',
+  typecheck: 'TypeScript strict check',
+  test: 'Vitest unit suite, including the rendering-stability benchmark (no GPU)',
+  'check:budgets': 'Bundle, GLB, texture, asset-hash and interior GLB budgets',
+  'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
+  'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
+  'docs:sync': 'Regenerate the marked README.md / AGENTS.md sections from code',
+  'docs:check': 'Fail when README.md / AGENTS.md drift from code',
+  'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline (`-- --ci` skips the browser)',
+  'verify:player': 'WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)',
+  'bench:lighting': 'Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)',
+  'assets:hashes': 'Regenerate src/generated/assetHashes.ts',
+  'assets:build': 'Rebuild Blender GLBs, WebP PBR maps and foliage textures',
+  'assets:optimize': 'Meshopt / dedup / prune every GLB'
+}
+
+export const RETIRED = [
+  {
+    name: 'CABIN dollhouse cutaway camera mode',
+    note: 'migrated to `window`; three camera modes remain',
+    guard: { file: 'src/store/trainStore.ts', absent: /export type CameraMode =[^\n]*'cabin'/ }
+  },
+  {
+    name: 'Focus Journey timer',
+    note: 'removed in v2.1.2; focus comes from the ride itself',
+    guard: { missingFile: 'src/systems/focusJourney.ts' }
+  },
+  {
+    name: 'Manual biome / station-jump / time-of-day / weather controls',
+    note: 'zero-switch immersion; the Global Rail Atlas is read-only'
+  },
+  {
+    name: 'Synthetic accelerated day/night cycle',
+    note: 'real UTC wall clock and astronomical sun position'
+  },
+  {
+    name: 'Scaled 72 km loop',
+    note: 'replaced by the true 1:1 real-distance circuit'
+  },
+  { name: '`howler`', note: 'pure native Web Audio', guard: { dependency: 'howler' } },
+  { name: '`@react-three/*`', note: 'plain Three.js WebGPU', guard: { dependency: /^@react-three\// } },
+  { name: '`three-stdlib`', note: 'three/addons', guard: { dependency: 'three-stdlib' } },
+  { name: '`tailwindcss`', note: 'plain CSS tokens', guard: { dependency: 'tailwindcss' } }
+]
+
+const fmtInt = (n) => Math.round(n).toLocaleString('en-US')
+
+function countFiles(dir, ext) {
+  if (!existsSync(dir)) return 0
+  let n = 0
+  for (const entry of readdirSync(dir)) {
+    const p = join(dir, entry)
+    if (statSync(p).isDirectory()) n += countFiles(p, ext)
+    else if (p.endsWith(ext)) n++
+  }
+  return n
+}
+
+async function loadModules(root) {
+  const { createServer } = await import('vite')
+  const server = await createServer({
+    configFile: false,
+    root,
+    logLevel: 'error',
+    appType: 'custom',
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    define: { __APP_VERSION__: JSON.stringify('docs') }
+  })
+  try {
+    const [net, consist, interiors, shortcuts] = await Promise.all([
+      server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
+      server.ssrLoadModule('/src/train/TrainConsist.ts'),
+      server.ssrLoadModule('/src/train-interior/CarInteriorSpec.ts'),
+      server.ssrLoadModule('/src/ui/keyboardShortcuts.ts')
+    ])
+    return { net, consist, interiors, shortcuts }
+  } finally {
+    await server.close()
+  }
+}
+
+export async function collectFacts(root = process.cwd()) {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const { net, consist, interiors, shortcuts } = await loadModules(root)
+  const legs = net.GLOBAL_LEGS
+  return {
+    pkg,
+    inline: {
+      version: pkg.version,
+      'station-count': String(net.GLOBAL_STATION_COUNT),
+      'circuit-km': fmtInt(net.GLOBAL_REAL_CIRCUIT_KM),
+      'hub-count': String(net.GLOBAL_ANCHOR_HUBS.length),
+      'intermediate-count': String(net.GLOBAL_STATION_COUNT - net.GLOBAL_ANCHOR_HUBS.length),
+      'subsea-tunnel-count': String(legs.filter((l) => l.kind === 'subsea-tunnel').length),
+      'wilderness-corridor-count': String(legs.filter((l) => l.kind === 'wilderness-overland').length),
+      'car-count': String(consist.CAR_COUNT),
+      'consist-length-m': String(Math.round(consist.CONSIST_TOTAL_LENGTH_M)),
+      'interior-count': String(interiors.SELECTABLE_CAR_INTERIOR_SPECS.length),
+      'glb-count': String(countFiles(join(root, 'public/models'), '.glb')),
+      'texture-count': String(countFiles(join(root, 'public/textures'), '.webp'))
+    },
+    hubs: net.GLOBAL_ANCHOR_HUBS.map((h) => ({ name: h.name, country: h.country })),
+    interiors: interiors.SELECTABLE_CAR_INTERIOR_SPECS.map((s) => ({
+      title: s.title,
+      id: s.id,
+      seatCount: s.seatCount
+    })),
+    shortcuts: shortcuts.SHORTCUT_ROWS.map((r) => ({ keys: r.keys, effect: r.effect }))
+  }
+}
+
+export function renderBlocks(facts) {
+  const scriptNames = Object.keys(facts.pkg.scripts ?? {})
+  const wranglerCmd = 'npx wrangler deploy --dry-run'
+  const width = Math.max(wranglerCmd.length, ...scriptNames.map((n) => `npm run ${n}`.length)) + 2
+  return {
+    hubs: facts.hubs.map((h) => `- ${h.name} (${h.country})`).join('\n'),
+    interiors: facts.interiors
+      .map((c) => `- **${c.title}** (\`${c.id}\`, ${c.seatCount} camera seats)`)
+      .join('\n'),
+    shortcuts: [
+      '| Key / Action | Effect |',
+      '| --- | --- |',
+      ...facts.shortcuts.map((r) => `| ${r.keys} | ${r.effect} |`)
+    ].join('\n'),
+    scripts: [
+      '```bash',
+      ...scriptNames.map((n) => `${`npm run ${n}`.padEnd(width)}# ${SCRIPT_DESCRIPTIONS[n] ?? ''}`.trimEnd()),
+      wranglerCmd.padEnd(width) + '# Verify Cloudflare Workers Static Assets packaging',
+      '```'
+    ].join('\n'),
+    retired: RETIRED.map((r) => `- ${r.name} — ${r.note}`).join('\n')
+  }
+}
+
+const MARKER_RE = /<!-- docs:begin ([a-z0-9-]+) -->([\s\S]*?)<!-- docs:end \1 -->/g
+
+export function applyDocBlocks(text, inline, blocks) {
+  const unknown = []
+  const out = text.replace(MARKER_RE, (_m, name, body) => {
+    const multiline = body.startsWith('\n')
+    let value
+    if (multiline && name in blocks) value = `\n${blocks[name]}\n`
+    else if (!multiline && name in inline) value = inline[name]
+    else {
+      unknown.push(name)
+      return _m
+    }
+    return `<!-- docs:begin ${name} -->${value}<!-- docs:end ${name} -->`
+  })
+  return { text: out, unknown }
+}
+
+export function checkFactGuards(root, pkg) {
+  const problems = []
+  const scriptNames = Object.keys(pkg.scripts ?? {})
+  for (const n of scriptNames) {
+    if (!SCRIPT_DESCRIPTIONS[n]) problems.push(`npm script "${n}" has no entry in SCRIPT_DESCRIPTIONS (scripts/docs-sync.mjs)`)
+  }
+  for (const n of Object.keys(SCRIPT_DESCRIPTIONS)) {
+    if (!scriptNames.includes(n)) problems.push(`SCRIPT_DESCRIPTIONS lists "${n}" but package.json has no such script`)
+  }
+  const deps = Object.keys({ ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) })
+  for (const r of RETIRED) {
+    const g = r.guard
+    if (!g) continue
+    if (g.dependency) {
+      const hit = deps.find((d) => (typeof g.dependency === 'string' ? d === g.dependency : g.dependency.test(d)))
+      if (hit) problems.push(`retired "${r.name}" is back in package.json (${hit})`)
+    }
+    if (g.missingFile && existsSync(join(root, g.missingFile))) {
+      problems.push(`retired "${r.name}" is back: ${g.missingFile} exists`)
+    }
+    if (g.file && g.absent && existsSync(join(root, g.file)) && g.absent.test(readFileSync(join(root, g.file), 'utf8'))) {
+      problems.push(`retired "${r.name}" is back in ${g.file}`)
+    }
+  }
+  return problems
+}
+
+export async function syncDocs(root = process.cwd(), { check = false } = {}) {
+  const facts = await collectFacts(root)
+  const blocks = renderBlocks(facts)
+  const problems = checkFactGuards(root, facts.pkg)
+  const changed = []
+  for (const file of DOC_FILES) {
+    const path = join(root, file)
+    const before = readFileSync(path, 'utf8')
+    const { text, unknown } = applyDocBlocks(before, facts.inline, blocks)
+    for (const name of unknown) problems.push(`${file}: unknown docs marker "${name}"`)
+    if (text !== before) {
+      changed.push(file)
+      if (!check) writeFileSync(path, text)
+    }
+  }
+  return { changed, problems, facts }
+}
+
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+
+if (isDirectRun) {
+  const check = process.argv.includes('--check')
+  const root = process.cwd()
+  const { changed, problems } = await syncDocs(root, { check })
+  for (const p of problems) console.error(`[docs] ${p}`)
+  if (check && changed.length > 0) {
+    console.error(`[docs] ${changed.map((f) => relative(root, join(root, f))).join(', ')} out of date. Run: npm run docs:sync`)
+  } else if (!check) {
+    console.log(changed.length ? `[docs] updated ${changed.join(', ')}` : '[docs] already up to date')
+  } else {
+    console.log('[docs] README.md and AGENTS.md match the code')
+  }
+  if (problems.length > 0 || (check && changed.length > 0)) process.exit(1)
+}

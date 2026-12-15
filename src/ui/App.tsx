@@ -3,6 +3,7 @@ import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
 import { GLOBAL_REAL_CIRCUIT_KM, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
 import { APP_VERSION_TAG } from '../core/assetVersion'
+import { resolveShortcutAction } from './keyboardShortcuts'
 import {
   formatSolarWeatherReadout,
   formatStationStatus
@@ -244,7 +245,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.shiftKey && e.altKey && (e.code === 'KeyD' || e.key.toLowerCase() === 'd')) {
+      if (resolveShortcutAction(e) === 'toggle-developer') {
         e.preventDefault()
         const next = !useTrainStore.getState().debugMode
         toggleDebugMode()
