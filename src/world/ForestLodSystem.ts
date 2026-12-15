@@ -485,7 +485,7 @@ interface SpeciesPool {
   ownedTextures: THREE.Texture[]
 }
 
-const MAX_SHADOW_PROXY = 256
+const MAX_SHADOW_PROXY = 400
 const MAX_NEAR_UNSHADOW = 1150
 const MAX_MID = 3000
 const MAX_FAR = 5600

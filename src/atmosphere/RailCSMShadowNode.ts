@@ -27,6 +27,8 @@ export interface CascadeShadowTuning {
   fadePadM: number
   /** Extra cover on each side, so a cascade that skips renders still covers the view while the camera moves. */
   stalePadM: number
+  /** PCF filter radius in texels: wider on the far cascades for softer, steadier edges. */
+  radius: number
 }
 
 export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
@@ -39,7 +41,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     cameraNear: 1,
     cameraFar: 420,
     fadePadM: CSM_BLEND_BAND_01_M * 0.6,
-    stalePadM: 0
+    stalePadM: 0,
+    radius: 1.0
   },
   {
     splitNearM: CSM_CASCADE_SPLITS_M[0],
@@ -50,7 +53,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     cameraNear: 1,
     cameraFar: 600,
     fadePadM: CSM_BLEND_BAND_12_M * 0.6,
-    stalePadM: 4.0
+    stalePadM: 8.0,
+    radius: 1.5
   },
   {
     splitNearM: CSM_CASCADE_SPLITS_M[1],
@@ -61,7 +65,8 @@ export const CSM_CASCADE_TUNING: readonly CascadeShadowTuning[] = [
     cameraNear: 1,
     cameraFar: 860,
     fadePadM: 6.0,
-    stalePadM: 8.0
+    stalePadM: 16.0,
+    radius: 2.0
   }
 ] as const
 
@@ -273,6 +278,7 @@ export class RailCSMShadowNode extends CSMShadowNode {
       lShadow.mapSize.set(tuning.mapSize, tuning.mapSize)
       lShadow.bias = tuning.bias
       lShadow.normalBias = tuning.normalBias
+      lShadow.radius = tuning.radius
       lShadow.camera.near = tuning.cameraNear
       lShadow.camera.far = tuning.cameraFar
       lShadow.camera.layers.enable(CSM_SHADOW_ONLY_LAYER)

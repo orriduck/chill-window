@@ -9,7 +9,7 @@ export const RENDER_CAMERA_NEAR_MAX_M = 2.8
 
 export const CSM_BASE_SPLITS_M = [35, 120, 300] as const
 export const CSM_ZOOM_MAX_FAR_M = 420
-export const CSM_UPDATE_EVERY_WINDOW = [1, 2, 4] as const
+export const CSM_UPDATE_EVERY_WINDOW = [1, 4, 8] as const
 export const CSM_UPDATE_EVERY_OUTSIDE = [1, 1, 2] as const
 
 export type LodBand = 'hero' | 'mid' | 'far' | 'horizon'
