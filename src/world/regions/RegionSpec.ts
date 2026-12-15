@@ -106,7 +106,14 @@ export interface RegionSpec {
   wave: RegionWave
   /** True once the region ships its own art. Phase 0: every region renders the current look. */
   art: boolean
+  /** Added to the corridor profile's landform affinities, scaled by the region weight. */
   landformBias: Partial<Record<LandformId, number>>
+  /** 0 keeps today's relief. Toward 1 the land outside the track bed settles to a flat plain just above the water line. */
+  plainFlatten: number
+  /** Multiplies the profile's tree density (1 = unchanged). */
+  treeDensityScale: number
+  /** Share of granite outcrops kept beside the track (1 = unchanged, 0 = none). */
+  rockDensityScale: number
   groundPalette: GroundPalette
   fieldPattern: FieldPattern
   /** `null` keeps the corridor profile's species mix. */

@@ -165,3 +165,31 @@ export function sampleRegionPaletteTint(w: RegionWeights, out: PaletteTint): Pal
 export function createPaletteTint(): PaletteTint {
   return { grass: [1, 1, 1], soil: [1, 1, 1], rock: [1, 1, 1], foliage: [1, 1, 1] }
 }
+
+const LANDFORM_KEYS = ['woodland', 'mountain', 'marsh', 'riverForest', 'steppe', 'coast'] as const
+
+const REGION_LANDFORM_BIAS = Object.fromEntries(
+  REGION_IDS.map((id) => {
+    const bias = REGION_REGISTRY[id].landformBias
+    const has = LANDFORM_KEYS.some((k) => (bias[k] ?? 0) !== 0)
+    return [id, has ? LANDFORM_KEYS.map((k) => bias[k] ?? 0) : null]
+  })
+) as Record<RegionId, number[] | null>
+
+/** Landform bias at the given weights in `LANDFORM_KEYS` order, or null when neither region has one. */
+export function sampleRegionLandformBias(w: RegionWeights, out: number[]): number[] | null {
+  const ba = REGION_LANDFORM_BIAS[w.a]
+  const bb = w.a === w.b ? null : REGION_LANDFORM_BIAS[w.b]
+  if (!ba && !bb) return null
+  const t = w.a === w.b ? 0 : w.weightB
+  for (let i = 0; i < LANDFORM_KEYS.length; i++) out[i] = (ba ? ba[i] : 0) * (1 - t) + (bb ? bb[i] : 0) * t
+  return out
+}
+
+/** Blend of a numeric region field at the given weights. */
+export function sampleRegionScalar(w: RegionWeights, key: 'plainFlatten' | 'treeDensityScale' | 'rockDensityScale'): number {
+  const va = REGION_REGISTRY[w.a][key]
+  if (w.a === w.b) return va
+  const vb = REGION_REGISTRY[w.b][key]
+  return va + (vb - va) * w.weightB
+}

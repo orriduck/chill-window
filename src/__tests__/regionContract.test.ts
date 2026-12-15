@@ -105,14 +105,23 @@ describe('region contract: data', () => {
     }
   })
 
-  it('keeps phase 0 on the current look: no art, identity palette everywhere', () => {
-    expect(REGION_SPECS.filter((s) => s.art)).toEqual([])
+  it('ships art only for the Jiangnan pilot; everywhere else keeps the current look', () => {
+    expect(REGION_SPECS.filter((s) => s.art).map((s) => s.id)).toEqual(['jiangnan'])
     const tint = createPaletteTint()
     for (let s = 0; s < GLOBAL_LOOP_LENGTH_M; s += 50_000) {
-      sampleRegionPaletteTint(sampleRegionWeights(s), tint)
+      const w = sampleRegionWeights(s)
+      if (regionWeightOf(w, 'jiangnan') > 0) continue
+      sampleRegionPaletteTint(w, tint)
       for (const c of PALETTE_CHANNELS) expect(tint[c]).toEqual([1, 1, 1])
     }
-    for (const spec of REGION_SPECS) expect(spec.groundPalette).toEqual(BASE_GROUND_PALETTE)
+    for (const spec of REGION_SPECS.filter((s) => !s.art)) {
+      expect(spec.groundPalette).toEqual(BASE_GROUND_PALETTE)
+      expect(spec.landformBias).toEqual({})
+      expect(spec.plainFlatten).toBe(0)
+      expect(spec.treeDensityScale).toBe(1)
+      expect(spec.rockDensityScale).toBe(1)
+      expect(spec.treeMix).toBeNull()
+    }
   })
 })
 

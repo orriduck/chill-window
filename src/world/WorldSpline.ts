@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { applyRegionPlainCorridor } from './regions/RegionPlain'
 import {
   BIOME_REGISTRY,
   sampleBiomeAt,
@@ -630,6 +631,8 @@ export function sampleCorridorTerrainHeight(
     riverForestY * w.riverForest +
     steppeY * w.steppe +
     coastY * w.coast
+
+  naturalY = applyRegionPlainCorridor(naturalY, s, lateralM)
 
   // Gorge / Strait channel carved cleanly beneath stone viaducts, steel truss bridges & sci-fi mega-bridges
   if (viaductFactor > 0.001) {

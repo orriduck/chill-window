@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.3.3<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.0<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -71,7 +71,7 @@ Version <!-- docs:begin version -->2.3.3<!-- docs:end version --> runs <!-- docs
 - Paris Gare de Lyon (France)
 <!-- docs:end hubs -->
 
-Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end region-count --> landscape regions (`src/world/regions/`). Regions blend over a 25 km band between stations and switch sharply inside subsea tunnels. <!-- docs:begin art-region-count -->0<!-- docs:end art-region-count --> regions ship their own art so far; the rest render the shared current look. Plan: [`docs/LANDSCAPE_PLAN.md`](docs/LANDSCAPE_PLAN.md).
+Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end region-count --> landscape regions (`src/world/regions/`). Regions blend over a 25 km band between stations and switch sharply inside subsea tunnels. <!-- docs:begin art-region-count -->1<!-- docs:end art-region-count --> regions ship their own art so far; the rest render the shared current look. Plan: [`docs/LANDSCAPE_PLAN.md`](docs/LANDSCAPE_PLAN.md).
 
 <!-- docs:begin regions -->
 | Region | Id | Stations | Art wave | Own art |
@@ -84,7 +84,7 @@ Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end 
 | Kazakh Steppe | `kazakh-steppe` | 29–40 | 4 | no |
 | Hexi Corridor & Xinjiang | `hexi-desert` | 41–51 | 4 | no |
 | Central China | `central-china` | 52–60 | 2 | no |
-| Jiangnan | `jiangnan` | 61–66 | 1 | no |
+| Jiangnan | `jiangnan` | 61–66 | 1 | yes |
 | North China Plain | `north-china-plain` | 67–75 | 2 | no |
 | Manchuria | `manchuria` | 76–84 | 4 | no |
 | Russian Far East | `russian-far-east` | 85–89 | 4 | no |

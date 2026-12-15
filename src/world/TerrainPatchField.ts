@@ -1,4 +1,5 @@
 import { createNoise2D, type NoiseFunction2D } from 'simplex-noise'
+import { sampleRegionLandformBias, sampleRegionWeightsOnLeg } from './regions/RegionSampler'
 import {
   CORRIDOR_TRANSITION_M,
   GLOBAL_STATIONS,
@@ -153,6 +154,8 @@ export function sampleLandformWeights(
   return sampleLandformWeightsInto(s, lateralOffsetM, out, seed)
 }
 
+const biasScratch = [0, 0, 0, 0, 0, 0]
+
 /**
  * Zero-allocation variant of `sampleLandformWeights` for per-frame camera collision probes.
  */
@@ -190,6 +193,16 @@ export function sampleLandformWeightsInto(
     bRiver = prev.riverForest + (cur.riverForest - prev.riverForest) * t
     bSteppe = prev.steppe + (cur.steppe - prev.steppe) * t
     bCoast = prev.coast + (cur.coast - prev.coast) * t
+  }
+
+  const bias = sampleRegionLandformBias(sampleRegionWeightsOnLeg(leg, localS, lateralOffsetM), biasScratch)
+  if (bias) {
+    bWood = Math.max(0, bWood + bias[0])
+    bMtn = Math.max(0, bMtn + bias[1])
+    bMarsh = Math.max(0, bMarsh + bias[2])
+    bRiver = Math.max(0, bRiver + bias[3])
+    bSteppe = Math.max(0, bSteppe + bias[4])
+    bCoast = Math.max(0, bCoast + bias[5])
   }
 
   const bank = getNoiseBank(seed)
