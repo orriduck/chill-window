@@ -18,7 +18,7 @@ import {
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
-import { FrameLimiter } from './FrameLimiter'
+import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
@@ -321,6 +321,7 @@ export interface ChillWindowEngineHandle {
   setRouteDistanceForTest: (targetS: number) => void
   setClimateForTest: (patch: ClimateTestOverride | null) => void
   setTerrainSeedForTest: (seed: number) => void
+  setElapsedForTest: (seconds: number | null) => void
   setCabinState: (patch: {
     lamps?: boolean
     stove?: boolean
@@ -458,6 +459,7 @@ export class Engine {
   private lastFrameMs = 0
   private readonly frameLimiter = new FrameLimiter()
   private elapsed = 0
+  private fixedStepElapsedForTest = false
   private initialStartS = 0
   private telemetryTimer = 0
   private persistTimer = 0
@@ -1758,7 +1760,7 @@ export class Engine {
     const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
     const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000))
     this.lastFrameMs = nowMs
-    this.elapsed += dt
+    this.elapsed += this.fixedStepElapsedForTest ? 1 / TARGET_FPS : dt
 
     const store = useTrainStore.getState()
 
@@ -2593,6 +2595,10 @@ export class Engine {
         this.stationMotion.jumpToCruisingS(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
+      },
+      setElapsedForTest: (seconds: number | null) => {
+        this.fixedStepElapsedForTest = seconds !== null
+        if (seconds !== null) this.elapsed = seconds
       },
       setClimateForTest: (patch: ClimateTestOverride | null) => {
         const loc = sampleGlobalLocation(this.stationMotion.s)

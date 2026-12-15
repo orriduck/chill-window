@@ -12,7 +12,7 @@ Every phase 1 PR must bring the evidence below. References: [`README.md`](README
 | Base | The `origin/main` commit the pilot starts from (phase 0 part 3 merged). Its shots are the "before" side of every comparison |
 | Shot pack | The 12 fixed shots of `npm run verify:regions -- --region jiangnan` (seed 20261213), see section 3 |
 | Material shots | `platform-wet`, `bridge-low-sun`, `window-glass`, `cabin-night`: the 4 shots that follow Chen's ground-scene realism rule |
-| Noise floor | The largest 320 px mean diff between two runs of the same commit. Phase 0 measured 2–4 |
+| Noise floor | The largest 320 px mean diff between two runs of the same commit. Phase 0 measured 2–4; since v2.4.12 (fixed-step animation clock, both sides diffed as the same 640 px WebP) it is 0–2.3 |
 
 ## 2. Evidence each PR attaches
 
