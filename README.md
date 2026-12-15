@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.3.0<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.3.1<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -123,6 +123,7 @@ npm run typecheck              # TypeScript strict check
 npm run test                   # Vitest unit suite, including the rendering-stability benchmark (no GPU)
 npm run check:budgets          # Bundle, GLB, texture, asset-hash and interior GLB budgets
 npm run check:interiors        # Static GLB socket, ground-contact and duplicate-mesh gate
+npm run check:regions          # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
 npm run check:release          # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
 npm run smoke:deploy           # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
 npm run docs:sync              # Regenerate the marked README.md / AGENTS.md sections from code
@@ -131,6 +132,7 @@ npm run verify:release         # One-command release guard: every gate plus the 
 npm run verify:player          # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
 npm run verify:visual          # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
 npm run bench:lighting         # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
+npm run audit:loop             # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
 npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
 npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures
 npm run assets:optimize        # Meshopt / dedup / prune every GLB
@@ -148,6 +150,8 @@ npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packagi
 - **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-frame cruise per camera mode at 60 FPS within the draw-call and triangle budgets; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same steps as `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before/after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
+
+A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`: the headless world audit every 2 km around the whole loop. Region assets load lazily per region; `npm run check:regions` (part of `check:budgets`) holds each region to its own budget.
 
 `npm run docs:sync` regenerates the marked sections of this file and `AGENTS.md` from code; CI fails when they drift.
 

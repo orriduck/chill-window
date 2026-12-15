@@ -132,7 +132,7 @@ export function readGlbJson(filepath) {
   return JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'))
 }
 
-function normalizeQuantizedScale(accessor) {
+export function normalizeQuantizedScale(accessor) {
   if (!accessor?.normalized) return 1
   switch (accessor.componentType) {
     case 5120:
@@ -216,7 +216,7 @@ function transformPoint(m, x, y, z) {
   ]
 }
 
-function computeNodeWorldMatrices(gltf) {
+export function computeNodeWorldMatrices(gltf) {
   const nodes = gltf.nodes || []
   const parentOf = new Array(nodes.length).fill(-1)
   for (let i = 0; i < nodes.length; i++) {

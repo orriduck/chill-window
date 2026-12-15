@@ -118,12 +118,15 @@ export class SharedTextureCache {
     return this.targetAnisotropy
   }
 
-  getOrLoad(rawUrl: string): Promise<THREE.Texture> {
+  private cacheKey(rawUrl: string): string {
     const normalized = normalizeSharedTextureUrl(rawUrl)
-    const key =
-      normalized.startsWith('/textures/') || normalized.startsWith('/models/')
-        ? withAssetVersion(normalized)
-        : normalized
+    return normalized.startsWith('/textures/') || normalized.startsWith('/models/')
+      ? withAssetVersion(normalized)
+      : normalized
+  }
+
+  getOrLoad(rawUrl: string): Promise<THREE.Texture> {
+    const key = this.cacheKey(rawUrl)
     const existing = this.entries.get(key)
     if (existing) {
       this.cacheHits++
@@ -147,6 +150,15 @@ export class SharedTextureCache {
       })
     this.entries.set(key, promise)
     return promise
+  }
+
+  release(rawUrl: string): void {
+    const key = this.cacheKey(rawUrl)
+    this.entries.delete(key)
+    const tex = this.resolvedTextures.get(key)
+    if (!tex) return
+    this.resolvedTextures.delete(key)
+    tex.dispose()
   }
 
   getStats(): SharedTextureCacheStats {
@@ -741,6 +753,7 @@ export interface AssetRegistryStats {
 
 export class AssetRegistry implements AssetLayerContract<ModelKey> {
   private readonly templates = new Map<ModelKey, THREE.Group>()
+  private readonly regionTemplates = new Map<string, THREE.Group>()
   private readonly upgradedMaterialCache = new Map<string, THREE.MeshStandardNodeMaterial>()
   private readonly inFlight = new Map<ModelKey, Promise<boolean>>()
   private readonly failedKeys = new Set<ModelKey>()
@@ -942,6 +955,39 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
     return WAVE1_MODEL_KEYS.filter((k) => this.templates.has(k))
   }
 
+  /** Lazy per-region asset (GLB or WebP) outside the boot manifest. */
+  async loadRegionAsset(url: string): Promise<void> {
+    if (this.disposed) return
+    if (/\.webp(\?|$)/i.test(url)) {
+      await this.sharedTextureCache.getOrLoad(url)
+      return
+    }
+    if (this.regionTemplates.has(url)) return
+    await this.ensureMeshoptReady()
+    const gltf = await this.loader.loadAsync(url)
+    if (this.disposed) {
+      disposeObject3D(gltf.scene)
+      return
+    }
+    this.postProcessLoadedModel(gltf.scene, 'world')
+    this.regionTemplates.set(url, gltf.scene)
+  }
+
+  releaseRegionAsset(url: string): void {
+    if (/\.webp(\?|$)/i.test(url)) {
+      this.sharedTextureCache.release(url)
+      return
+    }
+    const root = this.regionTemplates.get(url)
+    if (!root) return
+    this.regionTemplates.delete(url)
+    disposeObject3D(root)
+  }
+
+  getRegionTemplate(url: string): THREE.Group | null {
+    return this.regionTemplates.get(url) ?? null
+  }
+
   hasModel(key: ModelKey): boolean {
     return this.templates.has(key)
   }
@@ -1014,6 +1060,8 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
       disposeObject3D(root)
     }
     this.templates.clear()
+    for (const root of this.regionTemplates.values()) disposeObject3D(root)
+    this.regionTemplates.clear()
     this.inFlight.clear()
     this.failedKeys.clear()
     for (const mat of this.upgradedMaterialCache.values()) {

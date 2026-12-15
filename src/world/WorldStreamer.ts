@@ -66,6 +66,9 @@ import {
 } from './WorldStructures'
 import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
 import { REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
+import { RegionAssetStreamer, type RegionAssetStats } from './regions/RegionAssetStreamer'
+import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
+import type { RegionId } from './regions/RegionSpec'
 
 export const CHUNK_LENGTH_M = 60
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
@@ -408,6 +411,8 @@ export class WorldStreamer {
   private readonly uWireFade: THREE.UniformNode<'float', number>
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
   private lastWireVertCount = 0
+  private readonly regionAssets: RegionAssetStreamer | null
+  private lastRegionWeights: RegionWeights | null = null
   private lastUpdateElapsed = -1
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -467,6 +472,14 @@ export class WorldStreamer {
     this.forestLod = new ForestLodSystem(spline, this.assets, this.unifiedSurface, renderUniforms)
     this.groundCover = new GroundCoverRing(spline, this.assets, this.unifiedSurface)
     this.group.add(this.forestLod.group, this.groundCover.group)
+
+    const registry = this.assets
+    this.regionAssets = registry
+      ? new RegionAssetStreamer({
+          load: (url) => registry.loadRegionAsset(url),
+          release: (url) => registry.releaseRegionAsset(url)
+        })
+      : null
 
     // Helper: analytical warm golden passenger-carriage window light spill onto viaduct parapet, rails & ballast at dusk/night!
     // Softly kisses upward-facing snow coping & rails right beside all 16 passenger coaches!
@@ -1107,6 +1120,11 @@ export class WorldStreamer {
     return maxFrac
   }
 
+  public getRegionDiagnostics(): { weights: RegionWeights | null; dominant: RegionId | null; assets: RegionAssetStats | null } {
+    const w = this.lastRegionWeights
+    return { weights: w ? { ...w } : null, dominant: w ? dominantRegion(w) : null, assets: this.regionAssets?.getStats() ?? null }
+  }
+
   public getForestStats(): ForestLodStats {
     return this.forestLod.getStats()
   }
@@ -1189,7 +1207,8 @@ export class WorldStreamer {
     this.uGlobalSnowBoost.value = liveSnow
     this.uWetness.value = liveWetness
     this.uFrozenLake.value = biomeNow.frozenLake
-    updateRegionPaletteUniforms(trainS)
+    this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
+    this.regionAssets?.update(trainS)
 
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
@@ -2737,6 +2756,7 @@ export class WorldStreamer {
     this.concentricTerrain.dispose()
     this.forestLod.dispose()
     this.groundCover.dispose()
+    this.regionAssets?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()
     this.fenceGeom.dispose()

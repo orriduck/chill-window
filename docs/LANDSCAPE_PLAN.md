@@ -213,7 +213,26 @@ kit; they do not add to it):
 | Each of 24 art regions | 90 KB | 40 KB |
 | Total if every region gets art | 3.16 MB of 3.36 MB | 1.46 MB of 1.57 MB |
 
-This fits, but with almost nothing left for later work (open question 2).
+This fits, but with almost nothing left for later work. Decision 2 keeps these per-region shares and
+loads them lazily, so the shares are what each region may add on top of the boot set.
+
+**Layout and loading (built in phase 0).**
+
+```
+public/models/regions/<region-id>/<kit>-<name>.glb      kit = building, bridge, tree, skyline, prop, mast
+public/models/regions/shared/...                        shared kit, loaded with any art region
+public/textures/regions/<region-id>/*.webp
+public/textures/regions/shared/*.webp
+```
+
+- `RegionAssetStreamer` reads the file list from the asset hash manifest, so a new file needs no code
+  change. It loads a region's files when one of its stations is within 40 km ahead or 15 km behind the
+  train, and releases them after that. Shared files are reference-counted.
+- `check:regions` (inside `check:budgets`) fails on: an unknown folder; a region over 90 KB GLB or 40 KB
+  textures, or the shared kit over 1 MB / 0.5 MB, without a waiver in
+  `scripts/ci/region-budget-waivers.json` (each waiver needs a reason); any source file that names a
+  region URL (so nothing loads at boot); and the GLB rules of section 4.1 check 2.
+- The global `<= 10 MB` GLB and `<= 4 MB` texture totals still count region files.
 
 | Region | New GLBs (examples) | New textures | Shared from other kits |
 | --- | --- | --- | --- |
