@@ -6,7 +6,8 @@
  * Scene motion is cancelled by rendering each new frame k from the previous camera pose P(k-1): the
  * frame-k world (tree packing, LOD, cascade fit for P(k)) seen from P(k-1) is compared with frame k-1 seen
  * from P(k-1). Trains are hidden in both probe renders, so only world shadows count. Probe renders set
- * `csmShadowNode.suspendUpdates`, so they never refit the cascades.
+ * `csmShadowNode.suspendUpdates`, so they never refit the cascades. Steps with an origin shift or a camera
+ * jump (exterior boom snap) are skipped and counted, since the pose swap cannot cancel them.
  *
  *   npm run probe:shadows                                  # all stretches, prints the table
  *   npm run probe:shadows -- --label before
@@ -32,6 +33,8 @@ const TOGGLE_RATIO = 1.4
 const TOGGLE_FLOOR = 20
 // Summed luma change that maps to full brightness in the heat image; fixed so runs compare by eye
 const HEAT_FULL_SCALE = 400
+// A camera that moves more than this in one frame (the train moves ~1.2 m) cut or snapped; the pose swap cannot cancel that
+const CAMERA_JUMP_M = 2.5
 
 export const STRETCHES = [
   { id: 'basel-zurich', label: 'Basel SBB -> Zürich HB', s: 44_683_351 + 41_000, camera: 'window' },
@@ -100,7 +103,7 @@ async function setupStretch(page, stretch) {
 /** Runs entirely in the page: steps the engine on the virtual clock and scores each frame pair. */
 async function measure(page, frames, settle, wantImages, dump = []) {
   return page.evaluate(
-    ({ frames, settle, wantImages, dump, heatFullScale, roiTop, ratio, floor }) =>
+    ({ frames, settle, wantImages, dump, heatFullScale, jumpM, roiTop, ratio, floor }) =>
       new Promise((resolveRun, rejectRun) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const src = document.querySelector('canvas')
@@ -119,6 +122,9 @@ async function measure(page, frames, settle, wantImages, dump = []) {
           return out
         }
         const heat = new Float32Array(n)
+        const stepHeat = new Float32Array(n)
+        let pending = null
+        let jumps = 0
         const dumps = []
         let prevUrl = null
         const steps = []
@@ -161,16 +167,26 @@ async function measure(page, frames, settle, wantImages, dump = []) {
                 const v = b[p]
                 const diff = Math.abs(a - v)
                 sum += diff
-                heat[p] += diff
+                stepHeat[p] = diff
                 const hi = Math.max(a, v)
                 if (hi > floor && hi > ratio * Math.max(1, Math.min(a, v))) toggles++
               }
-              steps.push({ mad: sum / n, togglePct: (toggles / n) * 100 })
+              pending = { mad: sum / n, togglePct: (toggles / n) * 100 }
               probeShadowRenders += e.getShadowMapRenderCount() - c0
               phase = 'A'
               return next(false)
             }
             const live = e.renderShadowProbeView(null)
+            if (pending) {
+              const jump = Math.hypot(live.pose[0] - prevPose[0], live.pose[1] - prevPose[1], live.pose[2] - prevPose[2])
+              if (jump > jumpM) {
+                jumps++
+              } else {
+                steps.push(pending)
+                for (let p = 0; p < n; p++) heat[p] += stepHeat[p]
+              }
+              pending = null
+            }
             prevPose = live.pose
             shifts = live.originShifts
             prevA = luma()
@@ -206,7 +222,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
                 heatPng = await toUrl(await hc.convertToBlob({ type: 'image/png' }))
                 framePng = firstA.url
               }
-              resolveRun({ steps, dumps, skipped, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics() })
+              resolveRun({ steps, dumps, skipped, jumps, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics() })
             }
             finish().catch(rejectRun)
           } catch (err) {
@@ -217,7 +233,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
         clock.on = true
         next(true)
       }),
-    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, roiTop: ROI_TOP, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
+    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, jumpM: CAMERA_JUMP_M, roiTop: ROI_TOP, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
   )
 }
 
@@ -243,6 +259,7 @@ function summarize(stretch, r) {
     biome: r.diag?.biomeName ?? null,
     speedKmh: r.diag?.speedKmh ?? null,
     skippedOriginShiftSteps: r.skipped,
+    skippedCameraJumpSteps: r.jumps,
     steps: r.steps.map((x) => [+x.mad.toFixed(3), +x.togglePct.toFixed(3)]),
     csm: r.diag?.csmDiagnostics ?? null
   }

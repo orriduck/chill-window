@@ -1,6 +1,6 @@
-# Tree shadow flicker at speed — v2.4.7 evidence
+# Tree shadow flicker at speed — v2.4.10 evidence
 
-Base: v2.4.6 (`9410864`) plus the probe commit `a74818c`. Head: v2.4.7.
+Base: v2.4.6 (`9410864`) plus the probe commit `a74818c`. Head: v2.4.10 (rebased on v2.4.9, which adds far horizon bands and reed LOD; neither casts tree shadows). Base numbers were measured on v2.4.6 plus the probe.
 
 ## Cause
 
@@ -15,17 +15,20 @@ shadows, so a whole grove's shadow vanished in one frame when the count crossed 
 `npm run probe:shadows` (scripts/probe-shadows.mjs). Virtual 45 fps clock, seed 20261213, 17.8 h
 local time, clear, train at cruise (~190 km/h), 135 frames per stretch. Each frame is drawn again
 from the previous camera pose with trains hidden and the cascade fit frozen, so scene motion
-cancels and only shadow change remains. Control run with shadows off: 0.00 on the window stretches.
+cancels and only shadow change remains. Control run with shadows off: 0.00 on the window stretches, 0.12 % toggle on the exterior one.
 
 | stretch | camera | mad (luma) | toggle % mean | toggle % max step | shadow-map renders/s |
 |---|---|---|---|---|---|
-| basel-zurich | window | 0.143 → 0.016 | 0.330 → 0.002 | 26.1 → 0.03 | 112.3 → 62.0 |
-| zurich-sargans | window | 0.124 → 0.010 | 0.266 → 0.002 | 20.7 → 0.06 | 112.3 → 62.0 |
+| basel-zurich | window | 0.142 → 0.016 | 0.329 → 0.002 | 26.1 → 0.03 | 112.3 → 62.0 |
+| zurich-sargans | window | 0.124 → 0.010 | 0.267 → 0.002 | 20.7 → 0.06 | 112.3 → 62.0 |
 | salzburg-linz | window | 0.210 → 0.024 | 0.738 → 0.007 | 43.7 → 0.13 | 112.3 → 62.0 |
-| salzburg-linz-ext | exterior | 1.668 → 0.284 | 3.469 → 0.279 | 78.7 → 11.4 | 112.3 → 112.3 |
+| salzburg-linz-ext | exterior | 1.468 → 0.241 | 3.084 → 0.194 | 78.7 → 3.3 | 114 → 114 |
 
-The exterior 11.4 % step is the exterior camera boom snapping in to clear a canopy (base: 57.8 % at
-the same step); the probe draws the old pose with maps fitted to the new one. It is not a live flicker.
+The probe skips steps it cannot compensate: one origin shift per stretch, and on the exterior stretch
+two frames where the exterior camera boom snaps in to clear a canopy.
+Gate: `npm run probe:shadows -- --max-toggle 0.3` fails when the mean toggle on any stretch exceeds
+0.3 % (base 0.27-3.08 %, head 0.002-0.194 %). It needs a local WebGPU Chrome, like verify:visual.
+
 "toggle" = share of pixels whose luma changes by more than 1.4x between frames (a lit/unlit flip).
 
 ## Arena
@@ -39,7 +42,7 @@ high, parent model; judge opus high), so the "judge from another vendor" check c
 | B (opus) | shadow-only mid-crown proxies in a track box, slide-away fade, window cascades on drift/age | 0.004-0.09 % | 58.7 | 20/25 |
 | C (fable) | shadow-only alpha-tested proxies in a view-placed track box, shrink-to-crown fade, window 1/2/4 with drift guard | 0.06-0.13 % | 78.7 | 21/25 |
 
-Base: C. Best stability in every view (exterior 0.279 % vs 1.03 % B, 1.13 % A), natural dappled
+Base: C. Best stability in every view (exterior 0.279 % vs 1.03 % B, 1.13 % A in the runners' own runs), natural dappled
 shadows from the leaf map, cadence limited to the window seat so the train's own shadow never lags
 outside, explicit origin-shift handling. The judge picked the same base.
 
@@ -56,12 +59,14 @@ Rejected:
 - B's per-tree track offset: C's side fade drifts slowly on curves but never pops; not worth the
   extra per-tree data.
 
-## Release gates (v2.4.7)
+## Release gates (v2.4.10)
 
-`npm run verify:release` passed: typecheck, build, test (30 files, 181 tests), check:budgets,
-check:release, docs:check, wrangler dry-run, player baseline, verify:visual (max 156 draws,
-worst p95 33.5 ms, ~45 fps, 0 floating trees, 0 console errors), verify:regions (jiangnan 12 shots,
-max 178 draws, max mean 791,860 triangles, all within the baseline diff limits).
+`npm run verify:release` on the rebased head: typecheck, build, test, check:budgets, check:release,
+docs:check, wrangler dry-run and player baseline passed. verify:visual failed once on 4
+`ERR_CONNECTION_REFUSED` console errors from a preview port shared with other local runs; rerun alone
+it passed (max 158 draws, worst p95 33.4 ms, ~45 fps, 0 floating trees, 0 console errors).
+verify:regions passed (jiangnan 12 shots, max 189 draws, max mean 686,983 triangles, all within the
+baseline diff limits).
 
 `npm run bench:lighting -- --label after --compare before`:
 
