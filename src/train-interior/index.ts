@@ -42,25 +42,25 @@ export {
 } from '../train/TrainMaterials'
 
 export {
-  CABIN_THEMES,
-  CABIN_THEME_LIST,
-  DEFAULT_CABIN_THEME_ID,
+  CANONICAL_CABIN_STYLE,
   DEFAULT_ENABLED_PROPS,
   loadPersistedCabinPrefs,
-  resolveCabinThemeId,
   savePersistedCabinPrefs,
   type CabinPropId,
-  type CabinThemeId,
-  type CabinThemeSpec,
+  type CabinStyleSpec,
   type PersistedCabinPrefs
 } from '../train/cabinThemes'
 
 export {
   CABIN_PROP_CATALOG,
+  CARRIAGE_PROP_PLACEMENTS,
+  CARRIAGE_TEA_PLACEMENTS,
+  auditAllCarriagePropBounds,
   buildCarriageCabinProps,
   updateCabinPropsAnimation,
   type CabinPropCatalogItem,
-  type MountedCabinProp
+  type MountedCabinProp,
+  type PropBoundsAuditViolation
 } from '../train/cabinProps'
 
 export {

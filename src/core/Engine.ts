@@ -19,6 +19,7 @@ import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
+import { stripAssetQuery } from './assetVersion'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import {
   RenderFoundation,
@@ -59,7 +60,7 @@ import {
   type InteractiveCabinKind
 } from '../train/CabinInteraction'
 import { CABIN_PROP_CATALOG } from '../train/cabinProps'
-import type { CabinPropId, CabinThemeId } from '../train/cabinThemes'
+import type { CabinPropId } from '../train/cabinThemes'
 import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
 import {
@@ -112,7 +113,6 @@ export interface VisualDiagnostics {
   cutaway: ReturnType<TrainConsist['getCutawayDiagnostics']>
   audioMuted: boolean
   radioChannel: RadioChannelId
-  cabinTheme: CabinThemeId
   enabledProps: CabinPropId[]
   focusActive: boolean
   timeOfDay: number
@@ -324,7 +324,13 @@ export interface ChillWindowEngineHandle {
     berthCurtains?: boolean
     compartmentDoorOpen?: boolean
   }) => void
-  setCabinTheme: (theme: CabinThemeId) => void
+  setWindowLookForTest: (yawDeg: number, pitchDeg?: number) => void
+  getWindowFreelookForTest: () => {
+    yawDeg: number
+    pitchDeg: number
+    isPannedAway: boolean
+  }
+  findSeatTriggerScreenPoint: (seatIndex: number) => { x: number; y: number; label: string } | null
   setEnabledProps: (props: CabinPropId[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
   jumpToStationApproach: (stationIndex?: number) => void
@@ -576,7 +582,6 @@ export class Engine {
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
     this.consist = new TrainConsistCtor(this.assets, this.renderFoundation.uniforms)
-    this.consist.applyCabinTheme(store.cabinTheme)
     this.scene.add(this.consist.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
@@ -1080,7 +1085,7 @@ export class Engine {
       const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
       let totalBytes = 0
       for (const e of entries) {
-        if (e.name.includes('/models/') && e.name.endsWith('.glb')) {
+        if (e.name.includes('/models/') && stripAssetQuery(e.name).endsWith('.glb')) {
           totalBytes += e.encodedBodySize || e.transferSize || 0
         }
       }
@@ -1574,9 +1579,6 @@ export class Engine {
       if (state.renderQuality !== prev.renderQuality) {
         this.applyDisplayResolution()
       }
-      if (state.cabinTheme !== prev.cabinTheme) {
-        this.consist.applyCabinTheme(state.cabinTheme)
-      }
       if (state.railsVolume !== prev.railsVolume) {
         this.soundscape.setRailsVolume(state.railsVolume)
       }
@@ -1695,7 +1697,8 @@ export class Engine {
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
       nextStationEtaSec: etaSec,
       currentStationName: snap.currentStation?.name ?? null,
-      inTunnel: smp.tunnelFactor > 0.45
+      inTunnel: smp.tunnelFactor > 0.45,
+      cameraPannedAway: this.cameraRig.isWindowPannedAway()
     })
   }
 
@@ -2216,7 +2219,6 @@ export class Engine {
           cutaway: this.consist.getCutawayDiagnostics(s.activeCarriage),
           audioMuted: s.audioMuted,
           radioChannel: s.radioChannel,
-          cabinTheme: s.cabinTheme,
           enabledProps: [...s.enabledProps],
           focusActive: s.focusJourney.active,
           timeOfDay: Math.round(this.lastClimate.localSolarTime * 100) / 100,
@@ -2630,10 +2632,67 @@ export class Engine {
         })
         this.renderFrame()
       },
-      setCabinTheme: (theme: CabinThemeId) => {
-        useTrainStore.getState().setCabinTheme(theme)
-        this.consist.applyCabinTheme(theme)
+      setWindowLookForTest: (yawDeg: number, pitchDeg = 0) => {
+        this.cameraRig.setWindowFreelookAngles(
+          THREE.MathUtils.degToRad(yawDeg),
+          THREE.MathUtils.degToRad(pitchDeg),
+          true
+        )
+        const snap = this.stationMotion.getSnapshot()
+        this.cameraRig.update(
+          0,
+          this.elapsed,
+          snap.speedMs,
+          this.consist,
+          this.spline,
+          this.stationManager,
+          snap.s,
+          this.worldStreamer.unifiedSurface
+        )
+        useTrainStore.getState().updateTelemetry({
+          cameraPannedAway: this.cameraRig.isWindowPannedAway()
+        })
         this.renderFrame()
+      },
+      getWindowFreelookForTest: () => {
+        const a = this.cameraRig.getWindowFreelookAngles()
+        return {
+          yawDeg: Math.round(THREE.MathUtils.radToDeg(a.yawRad) * 10) / 10,
+          pitchDeg: Math.round(THREE.MathUtils.radToDeg(a.pitchRad) * 10) / 10,
+          isPannedAway: this.cameraRig.isWindowPannedAway()
+        }
+      },
+      findSeatTriggerScreenPoint: (seatIndex: number) => {
+        const s = useTrainStore.getState()
+        const carRoot = this.consist.getActiveCarriageRoot(s.activeCarriage)
+        carRoot.updateMatrixWorld(true)
+        this.cameraRig.camera.updateMatrixWorld(true)
+        const rect = this.canvas.getBoundingClientRect()
+        if (rect.width <= 0 || rect.height <= 0) return null
+        let found: { x: number; y: number; label: string } | null = null
+        const box = new THREE.Box3()
+        const center = new THREE.Vector3()
+        const proj = new THREE.Vector3()
+        carRoot.traverse((obj) => {
+          if (found || !(obj instanceof THREE.Mesh)) return
+          if (obj.userData?.interactiveSeatIndex !== seatIndex) return
+          box.setFromObject(obj)
+          box.getCenter(center)
+          proj.copy(center).project(this.cameraRig.camera)
+          if (proj.z >= -1 && proj.z <= 1 && Math.abs(proj.x) <= 0.96 && Math.abs(proj.y) <= 0.96) {
+            const x = rect.left + (proj.x * 0.5 + 0.5) * rect.width
+            const y = rect.top + (-proj.y * 0.5 + 0.5) * rect.height
+            const hit = this.cabinInteraction?.hitTestAtClient(x, y)
+            if (hit?.type === 'seat' && hit.seatIndex === seatIndex) {
+              found = {
+                x: Math.round(x),
+                y: Math.round(y),
+                label: String(obj.userData?.interactiveLabel || `Seat ${seatIndex + 1}`)
+              }
+            }
+          }
+        })
+        return found
       },
       setEnabledProps: (props: CabinPropId[]) => {
         useTrainStore.getState().setEnabledProps(props)

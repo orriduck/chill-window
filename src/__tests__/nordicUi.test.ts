@@ -108,12 +108,24 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Reset Camera/i)
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
 
-    // Streamlined 4 passenger sections + 1-line diegetic footer hint present
-    expect(normalAppHtml).toContain('Carriage')
-    expect(normalAppHtml).toContain('Atmosphere')
-    expect(normalAppHtml).toContain('Cabin Props')
-    expect(normalAppHtml).toContain('Focus Journey')
-    expect(normalAppHtml).toContain('Click lights, blinds, curtains, doors, coffee &amp; journal directly · [ / ] seat · R recenter')
+    // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, focus timer, ZERO Atmosphere themes or verbose footer!
+    expect(normalAppHtml).toContain('v2.1.0')
+    expect(normalAppHtml).toContain('aria-label="Window"')
+    expect(normalAppHtml).toContain('aria-label="Exterior"')
+    expect(normalAppHtml).toContain('aria-label="Platform"')
+    expect(normalAppHtml).toContain('aria-label="Route Atlas"')
+    expect(normalAppHtml).toContain('aria-label="Travel Journal"')
+    expect(normalAppHtml).toContain('aria-label="Cabin Menu"')
+    expect(normalAppHtml).toContain('aria-label="Car 02 · 1st Class"')
+    expect(normalAppHtml).toContain('aria-label="Car 04 · Nightjet Sleeper"')
+    expect(normalAppHtml).toContain('aria-label="Car 05 · Deluxe Suite"')
+    expect(normalAppHtml).toContain('aria-label="Car 07 · SBB Restaurant"')
+    expect(normalAppHtml).toContain('aria-label="Cabin Props"')
+    expect(normalAppHtml).toContain('aria-label="Focus Timer"')
+    expect(normalAppHtml).not.toContain('Atmosphere')
+    expect(normalAppHtml).not.toContain('Nightjet Midnight')
+    expect(normalAppHtml).not.toContain('Glacier Sand')
+    expect(normalAppHtml).not.toContain('Click lights, blinds, curtains')
     expect(normalAppHtml).not.toContain('>Cabin<')
 
     // Debug mode: debugMode=true reveals Display Clarity & Cruise Speed inside Developer section

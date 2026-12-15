@@ -10,10 +10,19 @@ import { RENDER_CAMERA_FAR_M } from '../engine/RenderFoundation'
 
 CameraControls.install({ THREE: THREE as any })
 
-const DEFAULT_WINDOW_MAX_YAW_RAD = THREE.MathUtils.degToRad(78)
-const DEFAULT_WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(22)
+export const WINDOW_MIN_PITCH_RAD = THREE.MathUtils.degToRad(-55)
+export const WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(60)
 export const MIN_CAMERA_TERRAIN_CLEARANCE_M = 2.2
 export const TUNNEL_LOOKAHEAD_M = 180
+
+/**
+ * Compute the nearest multiple of `2π` to `currentYawRad` so recentering smoothly back to
+ * the seat's default window facing angle ALWAYS rotates via the shortest angular delta (`<= π`).
+ */
+export function computeShortestRecenterYaw(currentYawRad: number): number {
+  const delta = Math.atan2(Math.sin(-currentYawRad), Math.cos(-currentYawRad))
+  return currentYawRad + delta
+}
 
 export interface TerrainHeightSampler {
   sampleTerrainHeight: (wx: number, wz: number) => number
@@ -68,8 +77,6 @@ export class CameraRig {
   private mode: CameraMode = 'window'
   private activeCarriage: CarriageId = 'lounge'
   private activeSeatIndex = 0
-  private activeMaxYawRad = DEFAULT_WINDOW_MAX_YAW_RAD
-  private activeMaxPitchRad = DEFAULT_WINDOW_MAX_PITCH_RAD
   private readonly abortController = new AbortController()
   private disposed = false
   public onDoubleClickReset?: () => void
@@ -161,15 +168,12 @@ export class CameraRig {
     this.freelookLastX = e.clientX
     this.freelookLastY = e.clientY
 
-    this.targetWindowYaw = THREE.MathUtils.clamp(
-      this.targetWindowYaw - dx * 0.0044,
-      -this.activeMaxYawRad,
-      this.activeMaxYawRad
-    )
+    // Full unrestricted 360° continuous horizontal rotation inside carriages (zero wrap snap!)
+    this.targetWindowYaw -= dx * 0.0044
     this.targetWindowPitch = THREE.MathUtils.clamp(
       this.targetWindowPitch - dy * 0.0036,
-      -this.activeMaxPitchRad,
-      this.activeMaxPitchRad
+      WINDOW_MIN_PITCH_RAD,
+      WINDOW_MAX_PITCH_RAD
     )
   }
 
@@ -233,8 +237,35 @@ export class CameraRig {
   }
 
   public resetFreelook(): void {
-    this.targetWindowYaw = 0
+    // Take shortest angular path back to default seat facing direction (never spins 350° the long way!)
+    this.targetWindowYaw = computeShortestRecenterYaw(this.windowYaw)
     this.targetWindowPitch = 0
+  }
+
+  public getWindowFreelookAngles(): { yawRad: number; pitchRad: number; targetYawRad: number; targetPitchRad: number } {
+    return {
+      yawRad: this.windowYaw,
+      pitchRad: this.windowPitch,
+      targetYawRad: this.targetWindowYaw,
+      targetPitchRad: this.targetWindowPitch
+    }
+  }
+
+  public setWindowFreelookAngles(yawRad: number, pitchRad = 0, immediate = false): void {
+    const clampedPitch = THREE.MathUtils.clamp(pitchRad, WINDOW_MIN_PITCH_RAD, WINDOW_MAX_PITCH_RAD)
+    this.targetWindowYaw = yawRad
+    this.targetWindowPitch = clampedPitch
+    if (immediate) {
+      this.windowYaw = yawRad
+      this.windowPitch = clampedPitch
+    }
+  }
+
+  public isWindowPannedAway(): boolean {
+    if (this.mode !== 'window') return false
+    const yawDev = Math.abs(Math.atan2(Math.sin(this.windowYaw), Math.cos(this.windowYaw)))
+    const pitchDev = Math.abs(this.windowPitch)
+    return yawDev > 0.14 || pitchDev > 0.14
   }
 
   public getDiagnostics(): CameraRigDiagnostics {
@@ -364,7 +395,8 @@ export class CameraRig {
     // Configure orbital controls per mode
     if (nextMode === 'window') {
       this.controls.enabled = false
-      this.resetFreelook()
+      this.targetWindowYaw = 0
+      this.targetWindowPitch = 0
       this.windowYaw = 0
       this.windowPitch = 0
     } else if (nextMode === 'exterior') {
@@ -639,8 +671,6 @@ export class CameraRig {
     surface?: TerrainHeightSampler
   ): { eye: THREE.Vector3; target: THREE.Vector3; anchor: THREE.Vector3 } {
     const pose = consist.getActiveCarriageWorldPose(carriage, this.activeSeatIndex)
-    this.activeMaxYawRad = THREE.MathUtils.degToRad(pose.seat.maxYawDeg ?? 78)
-    this.activeMaxPitchRad = THREE.MathUtils.degToRad(pose.seat.maxPitchDeg ?? 22)
     const smp = spline.sampleLocal(trainS)
 
     if (mode === 'window') {
@@ -855,11 +885,21 @@ export class CameraRig {
       this.camera.updateProjectionMatrix()
     }
 
-    // 2. Seated `window` mode with clamped pointer freelook & high-speed air-suspension micro-cadence
+    // 2. Seated `window` mode with full 360° horizontal pointer freelook & high-speed air-suspension micro-cadence
     if (this.mode === 'window') {
       const damp = 1 - Math.exp(-12.0 * Math.min(dt, 0.1))
       this.windowYaw = THREE.MathUtils.lerp(this.windowYaw, this.targetWindowYaw, damp)
       this.windowPitch = THREE.MathUtils.lerp(this.windowPitch, this.targetWindowPitch, damp)
+      // Silently normalize exact multiples of 2π back to 0 once recentered to keep float precision crisp
+      if (
+        Math.abs(this.windowYaw - this.targetWindowYaw) < 1e-4 &&
+        Math.abs(this.windowYaw) > Math.PI &&
+        Math.abs(Math.sin(this.windowYaw)) < 1e-4 &&
+        Math.cos(this.windowYaw) > 0.9999
+      ) {
+        this.windowYaw = 0
+        this.targetWindowYaw = 0
+      }
 
       // Subtle cozy rail micro-cadence scaled smoothly up to 200 km/h (55.6 m/s)
       const spdNorm = THREE.MathUtils.clamp(speedMs / 55.6, 0, 1)

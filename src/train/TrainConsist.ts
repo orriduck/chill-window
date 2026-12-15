@@ -22,12 +22,7 @@ import {
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
-import {
-  DEFAULT_CABIN_THEME_ID,
-  resolveCabinThemeId,
-  type CabinPropId,
-  type CabinThemeId
-} from './cabinThemes'
+import type { CabinPropId } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
 import type { LodState, RenderFoundationUniforms } from '../engine/RenderFoundation'
@@ -193,7 +188,6 @@ export class TrainConsist {
   private lastDoorPlatformSide: 1 | -1 = 1
   private brakePitchRad = 0
   private teaSteamTimer = 0
-  private activeTheme: CabinThemeId = DEFAULT_CABIN_THEME_ID
 
   // Scratch vectors/matrices for zero-GC articulation
   private readonly tmpFront = new THREE.Vector3()
@@ -292,8 +286,6 @@ export class TrainConsist {
     this.restaurantFarExterior.visible = false
     this.group.add(this.restaurantFarExterior)
     this.group.add(this.instancedExteriorGroup)
-
-    this.palette.applyCabinTheme(this.activeTheme)
   }
 
   public isUsingBlenderAssets(): boolean {
@@ -344,17 +336,6 @@ export class TrainConsist {
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(loco.root.quaternion).normalize()
     const left = new THREE.Vector3(1, 0, 0).applyQuaternion(loco.root.quaternion).normalize()
     return { prowPos, centerPos, forward, left }
-  }
-
-  public applyCabinTheme(theme: CabinThemeId | string): void {
-    const resolved = resolveCabinThemeId(theme)
-    if (this.activeTheme === resolved) return
-    this.activeTheme = resolved
-    this.palette.applyCabinTheme(resolved)
-  }
-
-  public getCabinTheme(): CabinThemeId {
-    return this.activeTheme
   }
 
   /** Trigger a fresh rising steam puff ritual from the tea/coffee service */
@@ -772,8 +753,8 @@ export class TrainConsist {
         }
       }
       for (const bc of car.berthCurtainPanels) {
-        bc.mesh.scale.x = THREE.MathUtils.lerp(bc.openScaleX, bc.closedScaleX, this.berthCurtainProgress)
-        bc.mesh.scale.z = THREE.MathUtils.lerp(bc.openPleatScaleZ, bc.closedPleatScaleZ, this.berthCurtainProgress)
+        bc.mesh.scale.z = THREE.MathUtils.lerp(bc.openScaleZ, bc.closedScaleZ, this.berthCurtainProgress)
+        bc.mesh.scale.x = THREE.MathUtils.lerp(bc.openPleatScaleX, bc.closedPleatScaleX, this.berthCurtainProgress)
       }
       const dp = this.compartmentDoorProgress
       const kickFactor = Math.min(1, dp * 3.5)

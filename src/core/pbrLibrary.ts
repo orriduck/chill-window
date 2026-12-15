@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { SharedTextureCache } from './Assets'
+import { withAssetVersion } from './assetVersion'
 import {
   DEFAULT_ANISOTROPY_CAP,
   applyTextureSamplingDiscipline,
@@ -129,9 +130,9 @@ async function loadFamily(
 ): Promise<PbrTextureSet | null> {
   try {
     const [albedo, normal, roughness] = await Promise.all([
-      cache.getOrLoad(`/textures/pbr/${id}_albedo.webp`),
-      cache.getOrLoad(`/textures/pbr/${id}_normal.webp`),
-      cache.getOrLoad(`/textures/pbr/${id}_roughness.webp`)
+      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_albedo.webp`)),
+      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_normal.webp`)),
+      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_roughness.webp`))
     ])
     configureLoadedPbrTexture(albedo, true, 1, 1, anisotropy)
     configureLoadedPbrTexture(normal, false, 1, 1, anisotropy)

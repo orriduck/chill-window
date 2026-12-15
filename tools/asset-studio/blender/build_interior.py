@@ -1173,10 +1173,10 @@ def build_table_lamp(out_dir):
 
 def build_tea_service(out_dir):
     """
-    Contemporary Swiss/Nordic Tabletop Vignette (100% NON-WOOD, origin at tabletop y = 0):
+    Contemporary Swiss/Nordic Tabletop Coffee & Tea Vignette (100% NON-WOOD, origin at tabletop y = 0):
     - Matte architectural ceramic mug resting on anodized matte-slate & brushed-aluminum coaster
     - Charcoal stoneware pour-over carafe with precision brushed-aluminum lid & matte-slate handle
-    - Open minimalist hardcover travel notebook & brushed-aluminum pen
+    (Travel Journal is authored exclusively in `prop-sketchbook.glb` so zero duplicate books ever appear!)
     """
     reset_scene()
     mats = get_foundry_materials()
@@ -1187,9 +1187,6 @@ def build_tea_service(out_dir):
     tea_liq = mats['ceramic_tea']
     alu = mats['theme_brass']
     slate = mats['matte_slate']
-    book_cov = mats['book_cover']
-    pages = mats['book_pages']
-    pen_mat = mats['matte_aluminum']
 
     # 1. Matte ceramic mug on brushed-aluminum & matte-slate coaster at (-0.06, 0, -0.06)
     cx, cz = -0.06, -0.06
@@ -1224,33 +1221,6 @@ def build_tea_service(out_dir):
         (tx + 0.096, 0.088, tz + 0.044), (tx + 0.068, 0.056, tz + 0.030),
     ]
     add_tube('carafe_handle', hdl_pts, radius=0.0075, radial_segments=8, material=slate, parent=root)
-
-    # 3. Open Minimalist Notebook & Anodized Aluminum Pen at (+0.11, 0, -0.17)
-    bx, bz = 0.11, -0.17
-    add_box('book_spine', (0.022, 0.007, 0.21), (bx, 0.0035, bz), rot=(0, 0.26, 0), material=book_cov, parent=root, bevel=0.002)
-    add_box('book_cov_l', (0.132, 0.006, 0.21), (bx - 0.068, 0.005, bz + 0.018), rot=(0, 0.26, -0.03), material=book_cov, parent=root, bevel=0.002)
-    add_box('book_cov_r', (0.132, 0.006, 0.21), (bx + 0.068, 0.005, bz - 0.018), rot=(0, 0.26, 0.03), material=book_cov, parent=root, bevel=0.002)
-
-    for side_s in (-1, 1):
-        p_secs = []
-        for z_local in (-0.096, 0.096):
-            ring = []
-            for i in range(9):
-                t = i / 8.0
-                lx = side_s * (0.004 + t * 0.120)
-                arch = math.sin(t * math.pi) * 0.014 + (1.0 - t) * 0.002
-                ring.append((lx, 0.013 + arch, z_local))
-            for i in range(8, -1, -1):
-                t = i / 8.0
-                lx = side_s * (0.004 + t * 0.120)
-                ring.append((lx, 0.008 + t * 0.002, z_local))
-            p_secs.append(ring)
-        add_loft(
-            f'book_pages_{side_s:+.0f}', p_secs, closed_ring=True, cap_start=True, cap_end=True,
-            pos=(bx, 0, bz), rot=(0, 0.26, 0), material=pages, parent=root, smooth=True, smooth_angle_deg=45.0
-        )
-
-    add_cylinder('book_pen', 0.0045, 0.145, (bx + 0.02, 0.030, bz - 0.01), rot=(0.05, 0.56, math.pi * 0.5), segments=8, material=pen_mat, parent=root)
 
     export_glb(os.path.join(out_dir, 'interior', 'tea-service.glb'))
 
