@@ -8,6 +8,7 @@ import { findVideos } from './videos.mjs'
 const COMMONS = 'https://commons.wikimedia.org/w/api.php'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
 const PER_CLASS = 6
+const PER_CLASS_WIDE = { skyline: 6, landmark: 8 }
 
 const qs = (o) => new URLSearchParams({ format: 'json', formatversion: '2', ...o }).toString()
 const stripHtml = (s) => (s ?? '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim()
@@ -26,6 +27,7 @@ const CLASS_RULES = [
   ['platform', /platform|bahnsteig|gleis|perron|\bquai|binario|站台|ホーム|peron|and[ée]n|track \d/],
   ['interior', /concourse|interior|innenansicht|\binnen|waiting room|wartesaal|ticket hall|haupthalle|halle|hall\b|候车|コンコース|inside|atrium/],
   ['rolling-stock', /locomotive|lokomotive|\bzug\b|railjet|\bice\b|\bcrh\d|\bcr\d{3}|series \d|baureihe|class \d{2,3}|\bemu\b|shinkansen|amtrak \w+ \d|acela|\btrain\b(?!.*station)/],
+  ['skyline', /skyline|panorama|cityscape|view (from|over|of the city)|stadtansicht|aussicht|stadtpanorama|全景|天际线|夜景|眺望|vue sur|vista de/],
   ['street', /street|stra(ss|ß)e|gasse|avenue|\bave\b|road|boulevard|platz|square|plaza|路|街|通り|广场|piazza|place\b/],
   ['exterior', /station|bahnhof|gare|stazione|vokzal|vasútállomás|pályaudvar|站|駅|depot|terminal|facade|fassade|front|entrance|eingang|exterior|aussen/]
 ]
@@ -87,6 +89,13 @@ async function commonsPhotos(st, point, wd, osm) {
   )
   if (!geo.ok) return { status: 'error', error: geo.error, photos: [] }
   for (const g of geo.json?.query?.geosearch ?? []) add(g.title, 'geosearch')
+  // 2-10 km: only skyline, aerial and landmark views are kept from this wider search (filtered below).
+  const wide = await cachedJson(
+    'commons',
+    `geo10-${point.lat},${point.lon}`,
+    `${COMMONS}?${qs({ action: 'query', list: 'geosearch', gscoord: `${point.lat}|${point.lon}`, gsradius: '10000', gsnamespace: '6', gslimit: '500' })}`
+  )
+  for (const g of wide.json?.query?.geosearch ?? []) if (g.dist > 2000) add(g.title, 'geosearch-10km')
 
   const titles = [...found.keys()]
   const info = []
@@ -106,7 +115,7 @@ async function commonsPhotos(st, point, wd, osm) {
     )
     for (const p of r.json?.query?.pages ?? []) info.push(p)
   }
-  const landmarkNames = (osm?.landmarks ?? []).map((l) => l.n).filter((n) => n && n.length > 3).map((n) => n.toLowerCase())
+  const landmarkNames = [...(osm?.landmarks ?? []), ...(osm?.rings?.farLandmarks ?? []), ...(osm?.rings?.D?.landmarks ?? [])].map((l) => l.n).filter((n) => n && n.length > 3).map((n) => n.toLowerCase())
   const photos = []
   for (const p of info) {
     const ii = p.imageinfo?.[0]
@@ -123,6 +132,7 @@ async function commonsPhotos(st, point, wd, osm) {
     const dist = c ? Math.round(haversineM(point.lat, point.lon, c.lat, c.lon)) : undefined
     const via = found.get(p.title)?.via
     if (via === 'wikidata-aerial') shows = 'aerial'
+    if (via === 'geosearch-10km' && !['skyline', 'aerial', 'landmark'].includes(shows)) continue
     photos.push({
       title: p.title.replace(/^File:/, ''),
       page: ii.descriptionurl,
@@ -145,7 +155,7 @@ async function commonsPhotos(st, point, wd, osm) {
   const byClass = new Map()
   for (const ph of photos.filter((x) => x.open).sort((a, b) => rank(a) - rank(b))) {
     const list = byClass.get(ph.shows) ?? []
-    const cap = ph.shows === 'area' || ph.shows === 'rolling-stock' ? 3 : PER_CLASS
+    const cap = ph.shows === 'area' || ph.shows === 'rolling-stock' ? 3 : PER_CLASS_WIDE[ph.shows] ?? PER_CLASS
     if (list.length >= cap) continue
     list.push(ph)
     byClass.set(ph.shows, list)

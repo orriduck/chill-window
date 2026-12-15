@@ -2,7 +2,7 @@
 
 Goal of the art track: station by station, make the land within 5 km of each station, the station
 building and the nearby buildings and roads look close to what OpenStreetMap and photos say is there.
-This folder holds the references. Detail follows view distance (three rings). Verification:
+This folder holds the references. Collection reaches 10 km; detail follows view distance (four rings). Verification:
 [`VERIFY.md`](VERIFY.md). Hand collection: [`COLLECTING.md`](COLLECTING.md). All stations:
 [`INDEX.md`](INDEX.md).
 
@@ -13,6 +13,7 @@ This folder holds the references. Detail follows view distance (three rings). Ve
 | A | 0–0.5 km | Per building: footprint (track-local and lat/lon centre), height and its source, roof shape, colours, material, name (`osm/<id>.json` → `buildings`) |
 | B | 0.5–2 km | Per building massing: 2 m footprint and height (`osm/<id>.massing.json.gz`) |
 | C | 2–5 km | 250 m tiles (count, footprint, mean / p90 / max height, seen from track), far landmarks, skyline profile (`osm/<id>.json` → `rings`) |
+| D | 5–10 km | Buildings of 40 m and taller with a height tag, landmarks, water, main roads and rail (0–10 km, 50 m simplified, 10 m units), land-use mix, skyline and terrain silhouette (`rings.D`, `rings.skyline.outer` / `.terrain`); mostly horizon-band content |
 
 Each `osm/<id>.json` also holds the station building, platforms, canopies, rails, roads, water,
 landmarks, a 0–2 km summary (heights, roofs, building types, road density, land-use mix) and a list of
@@ -22,7 +23,7 @@ lat/lon per vertex, all others a lat/lon centre. `tools/station-refs/lib/geo.mjs
 converts both ways from `frame.origin` and `frame.travelBearingDeg`.
 
 `rings` adds a visibility estimate from up to five track viewpoints (−2 to +2 km) with terrain from
-AWS Terrain Tiles and buildings as occluders, and a cost estimate (triangles, draw calls) against the
+AWS Terrain Tiles to 10 km and buildings as occluders, and a cost estimate (triangles, draw calls) against the
 850 k / 220 budget. The model is in [`VERIFY.md`](VERIFY.md#cost-model).
 
 ## Files
@@ -38,14 +39,22 @@ docs/landscape/stations/
 ├── osm/<id>.massing.json.gz ring B massing (ODbL)
 └── refs/<id>.json           photo, street, video and 3D links with licences (+ <id>.manual.json by hand)
 tools/station-refs/
-├── cli.mjs                  npm run refs:stations -- manifest|osm|visual|cards|status
+├── cli.mjs                  npm run refs:stations -- manifest|prefetch|osm|visual|cards|status
 ├── catalog/open-3d.json     open 3D datasets and their licences
 ├── overrides.json           (optional) hand-fixed station points
-└── lib/                     geo, http (cache, back-off), osm, derive, rings, terrain, raster, visual, cards
+└── lib/                     geo, http (cache, back-off), extract, osm, derive, rings, outer, terrain, raster, visual, videos, cards
 ```
 
-Raw downloads stay in `.cache/station-refs/` (git-ignored): Overpass results, terrain tiles, API
-responses. A run resumes where it stopped; `--refresh` refetches, `--rederive` rebuilds from the cache.
+## Sources
+
+Default source: Geofabrik regional extracts (`.osm.pbf`), cut per station with `osmium-tool`
+(`brew install osmium-tool`): the smallest region holding the station plus neighbours that hold the
+corners of a 29 km box, filtered to the tags used, exported to GeoJSON. A region file is deleted when
+its last station is done (`--keep-extracts` keeps it). `--source overpass` uses the public Overpass
+mirrors instead (rings A–C only; slower and rate-limited). Geofabrik serves about 0.8 MB/s per
+connection, so run `prefetch --jobs 3` beside `osm` to download regions ahead; `osm` waits for a
+region that is still downloading. Raw downloads stay in
+`.cache/station-refs/` (git-ignored): extracts, Overpass results, terrain tiles, API responses. A run resumes where it stopped; `--refresh` refetches, `--rederive` rebuilds from the cache.
 
 ## Network notes (2026-12-15)
 
@@ -63,6 +72,8 @@ responses. A run resumes where it stopped; `--refresh` refetches, `--rederive` r
 | Mapillary Graph API | Needs an access token (`MAPILLARY_ACCESS_TOKEN`) |
 | KartaView API (`api.openstreetcam.org`) | No answer (connection fails) |
 | Sketchfab search API | Works (licence needs a second call per model) |
+| Geofabrik downloads (`download.geofabrik.de`) | Works; used for the 10 km collection |
+| YouTube search and watch pages | Work (no API key; links and chapters only) |
 
 When every mirror fails, `osm` pauses 10 minutes and retries the same station (up to 12 times).
 

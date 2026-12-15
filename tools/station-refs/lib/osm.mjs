@@ -17,6 +17,7 @@ import { TOOL_DIR } from './paths.mjs'
 
 export const RADIUS_M = 2000
 export const FAR_RADIUS_M = 5000
+export const OUTER_RADIUS_M = 10000
 export const NEAR_RING_M = 500
 export const ATTRIBUTION = {
   source: 'OpenStreetMap contributors via the Overpass API',
@@ -107,14 +108,26 @@ function loadOverrides() {
 }
 
 /** Find the real OSM station near the rounded route-table coordinate. */
-export async function resolveStation(st, { refresh = false } = {}) {
+export async function resolveStation(st, { refresh = false, elements = null } = {}) {
   const override = loadOverrides()[st.id]
   if (override?.lat != null) {
     return { lat: override.lat, lon: override.lon, method: 'override', note: override.note, offsetFromTableM: Math.round(haversineM(st.lat, st.lon, override.lat, override.lon)) }
   }
   const path = cachePath('osm-resolve', st.id)
-  let data = refresh ? undefined : readCache(path)
-  let endpoint = 'cache'
+  let data = refresh || elements ? undefined : readCache(path)
+  let endpoint = elements ? 'regional extract' : 'cache'
+  if (elements) {
+    data = {
+      elements: elements
+        .filter((el) => el.tags && (/^(station|halt)$/.test(el.tags.railway ?? '') || el.tags.public_transport === 'station' || el.tags.building === 'train_station'))
+        .map((el) => {
+          if (el.lat != null) return el
+          const ring = el.polygons ? el.polygons[0][0] : el.line
+          return { ...el, center: { lon: ring.reduce((s, p) => s + p[0], 0) / ring.length, lat: ring.reduce((s, p) => s + p[1], 0) / ring.length } }
+        })
+        .filter((el) => haversineM(st.lat, st.lon, el.lat ?? el.center.lat, el.lon ?? el.center.lon) <= 4500)
+    }
+  }
   if (!data) {
     const q = `[out:json][timeout:90];(nwr["railway"~"^(station|halt)$"](around:4500,${st.lat},${st.lon});nwr["public_transport"="station"](around:4500,${st.lat},${st.lon});nwr["building"="train_station"](around:4500,${st.lat},${st.lon}););out tags center;`
     const res = await overpass(q, st.country)
@@ -281,6 +294,15 @@ export function toFeatures(raw, frame) {
   for (const el of raw.elements) {
     const tags = el.tags ?? {}
     const id = `${el.type}/${el.id}`
+    if (el.line) {
+      feats.push({ id, tags, kind: 'line', lines: [el.line.map(([lon, lat]) => frame.toEN(lat, lon))] })
+      continue
+    }
+    if (el.polygons) {
+      const rings = el.polygons.flat().map((r) => r.map(([lon, lat]) => frame.toEN(lat, lon)))
+      feats.push({ id, tags, kind: 'area', rings })
+      continue
+    }
     if (el.type === 'node') {
       feats.push({ id, tags, kind: 'point', pt: frame.toEN(el.lat, el.lon) })
     } else if (el.type === 'way') {

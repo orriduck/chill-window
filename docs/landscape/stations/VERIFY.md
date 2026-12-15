@@ -2,7 +2,7 @@
 
 Written before any station art. Every station art PR brings the evidence below for each station it
 touches. References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
-one card per station (`<id>.md`). Model: [`../jiangnan/VERIFY.md`](../jiangnan/VERIFY.md).
+one card per station (`<id>.md`). Collection reaches 10 km; rendering follows view distance. Model: [`../jiangnan/VERIFY.md`](../jiangnan/VERIFY.md).
 
 Detail follows view distance. The plan has two separate tracks, **visual** and **performance**. Each
 track has its own scripts and pass rules, per station and per ring. A PR passes only when both tracks
@@ -12,11 +12,12 @@ pass for every station it touches.
 
 | Term | Meaning |
 | --- | --- |
-| Station zone | Route distance `s` from 5 km before to 5 km after a station stop (`getStationStopS`) |
+| Station zone | Route distance `s` from 10 km before to 10 km after a station stop (`getStationStopS`) |
 | Ring A | 0–0.5 km from the station point: per-building detail (footprint, height, roof shape, colour). Data: `buildings[]` in `osm/<id>.json` |
 | Ring B | 0.5–2 km: per-building massing (footprint, height). Data: `osm/<id>.massing.json.gz` |
 | Ring C | 2–5 km: 250 m massing tiles, far landmarks and the skyline seen from the track. Data: `rings.farTiles`, `rings.farLandmarks`, `rings.skyline` |
-| Horizon band | The far-ring content that the track never sees directly; it goes into the region horizon band, not geometry |
+| Ring D | 5–10 km: landmarks, buildings of 40 m and taller (height tagged), water, main roads and rail (0–10 km), land use, skyline and terrain silhouette. Data: `rings.D`, `rings.skyline.outer`, `rings.skyline.terrain`. Collected at 10 km; rendered mostly as the horizon band |
+| Horizon band | Far content the track never sees directly; it goes into the region horizon band, not geometry |
 | Track-local frame | `[along, left]` metres, origin at the OSM station point, `along` = direction of travel (`frame` in `osm/<id>.json`) |
 | Base | The `origin/main` commit the station work starts from. Its numbers are the "before" side |
 | Noise floor | Largest 320 px mean diff between two runs of the same commit (phase 0 measured 2–4) |
@@ -46,6 +47,7 @@ The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/wor
 | `exterior` | Drone, 150 m off the track on the station-building side, 40 m up | A, B |
 | `skyline` | Window seat at the stop, facing the bearing where the far skyline rises highest (from `rings.skyline`) | B, C |
 | `top-2km`, `top-5km` | Orthographic top-down, north up, same frame as the card map | A, B / B, C |
+| `horizon` | Window seat at the stop, four headings 90° apart, long lens (30° field of view) | C, D, horizon band |
 
 Fixed seed 20261213, time 14:30 local, clear weather. Material shots (`platform` wet and dusk) follow
 section 6.
@@ -54,9 +56,9 @@ section 6.
 
 | # | Check | How | Pass rule (ring A) | Pass rule (ring B) | Pass rule (ring C) |
 | --- | --- | --- | --- | --- | --- |
-| V1 | **Layout** | `top-2km` / `top-5km` overlaid on the OSM footprints; matched by nearest centroid in the track-local frame | Station building: footprint IoU ≥ 0.85, height ± 2 m, same roof class. Other buildings: median IoU ≥ 0.7, centroid error p90 ≤ 6 m, height error ≤ 3 m or 15 % | Centroid error p90 ≤ 12 m, height error ≤ 25 %, total footprint area 0.85–1.15 × OSM (small buildings may merge) | Per visible 250 m tile: footprint area ± 30 %, mean height ± 30 %, p90 height ± 35 %. Tiles not seen from the track: horizon band only |
+| V1 | **Layout** | `top-2km` / `top-5km` overlaid on the OSM footprints; matched by nearest centroid in the track-local frame | Station building: footprint IoU ≥ 0.85, height ± 2 m, same roof class. Other buildings: median IoU ≥ 0.7, centroid error p90 ≤ 6 m, height error ≤ 3 m or 15 % | Centroid error p90 ≤ 12 m, height error ≤ 25 %, total footprint area 0.85–1.15 × OSM (small buildings may merge) | Per visible 250 m tile: footprint area ± 30 %, mean height ± 30 %, p90 height ± 35 %. Tiles not seen from the track: horizon band only. **Ring D**: every seen tall building and landmark at its bearing ± 1° and height ± 20 % (3D or band); main water bodies and ridgelines in the band at their bearings ± 2° |
 | V2 | **Look** | `platform`, `arrive`, `depart`, `exterior` side by side with the card's photos, street images and 3D views (contact sheet) | Every "What the scene must show" line of the card is visible and right (form, roof, canopy type, first-row heights per side, colours). Near surfaces pass section 6 | Road pattern, block grain and height rhythm match the references | Far landmarks in the card appear at the right bearing (± 2°) |
-| V3 | **Skyline** | Scene skyline from the stop (same sweep as `rings.mjs`) vs `rings.skyline.near` / `.far` | – | RMS of the near profile ≤ 0.6° | RMS of the far profile ≤ 0.4° over bins where OSM has buildings; top 5 peaks within ± 2° bearing |
+| V3 | **Skyline** | Scene skyline from the stop (same sweep as `rings.mjs`) vs `rings.skyline.near` / `.far` / `.outer` / `.terrain` | – | RMS of the near profile ≤ 0.6° | RMS of the far profile ≤ 0.4° over bins where OSM has buildings; top 5 peaks within ± 2° bearing. **Ring D**: outer and terrain profiles (band plus any 3D) RMS ≤ 0.3°, terrain silhouette peaks ± 2° |
 | V4 | **AI pre-check** | Blind pack of `platform`, `arrive`, `depart`, `exterior`, `skyline`; question: "Which city or station is this?" | Hubs: the city or station is named in ≥ 4 of 5 shots. Regional stations: the country or region in ≥ 3 of 5. No answer names a city of a neighbouring pilot | | |
 | V5 | **No pop or swap** | `stationRings.test.ts` (headless) and a 240-frame capture across the 0.5 km and 2 km borders at cruise | A building keeps footprint (≤ 0.5 m) and height (≤ 0.3 m) when it switches between A and B; switch has ≥ 50 m hysteresis | Same between B and the C tile block (block height = tile p90 ± 1 m) | Frame-to-frame diff at each border ≤ 2 × noise floor; no frame where a building is missing in both rings |
 
@@ -70,8 +72,8 @@ in a PR comment.
 | --- | --- | --- | --- |
 | P1 | **Cost per ring** | `verify:stations --station <id>` four times: all rings, then A, B, C off one at a time; 120-frame sample per shot | Per ring: triangles, draw calls and GPU frame time (timestamp query; frame time when not available) inside the station budget table (P4). Ring C off must not change `platform` |
 | P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop at cruise, 3-minute dwell, depart to 5 km after | 120-frame mean triangles ≤ 850 k; max draw calls ≤ 220; steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95 |
-| P3 | **Streaming** | Same run with request and heap logs (`soak-borders.mjs` machinery) | Ring A assets requested ≥ 3 km before the stop, B ≥ 6 km, C ≥ 10 km; released ≤ 10 km after; 0 requests for a station's rings outside its zone at boot; heap and GPU geometry/texture counts back to base after the zone (`geoΔ = 0`, `texΔ = 0`) |
-| P4 | **Budget table** | Generated per station from `rings.cost` (estimate) and then from P1 (measured); stored in the station's evidence | Later PRs stay inside the measured row. Default caps before measurement: ring A ≤ 150 k triangles and ≤ 14 draw calls, ring B ≤ 250 k and ≤ 20, ring C ≤ 40 k and ≤ 8, total ≤ the 610 k headroom minus base terrain and trees |
+| P3 | **Streaming** | Same run with request and heap logs (`soak-borders.mjs` machinery) | Ring A assets requested ≥ 3 km before the stop, B ≥ 6 km, C ≥ 10 km, D with the horizon band (≥ 30 km); released ≤ 10 km after (D with its band); 0 requests for a station's rings outside its zone at boot; heap and GPU geometry/texture counts back to base after the zone (`geoΔ = 0`, `texΔ = 0`) |
+| P4 | **Budget table** | Generated per station from `rings.cost` (estimate) and then from P1 (measured); stored in the station's evidence | Later PRs stay inside the measured row. Default caps before measurement: ring A ≤ 150 k triangles and ≤ 14 draw calls, ring B ≤ 250 k and ≤ 20, ring C ≤ 40 k and ≤ 8, ring D ≤ 5 k and ≤ 1 (plus the existing horizon band draw), total ≤ the 610 k headroom minus base terrain and trees |
 
 ### Cost model
 
@@ -79,7 +81,7 @@ The estimate in each card (`rings.cost`) uses: ring A unique extruded footprints
 (2n wall + (n − 2) cap triangles, + n + 2 for pitched roofs, merged per material, about 12 draw calls);
 ring B extruded footprints simplified to 2 m, flat roofs, merged per 1 km chunk (1 draw call each;
 the alternative is one instanced box per building: 10 triangles, 1 draw call); ring C up to 4 boxes per
-250 m tile, only for tiles seen from the track, merged into 8 sectors. Budget: 850 k mean triangles,
+250 m tile, only for tiles seen from the track, merged into 8 sectors; ring D one box per seen building of 40 m and taller, 1 draw call, the rest in the horizon band. Budget: 850 k mean triangles,
 220 draw calls, train and interior about 240 k, so 610 k triangles of headroom before terrain and trees.
 
 ## 6. Ground-scene realism (near the train and water)

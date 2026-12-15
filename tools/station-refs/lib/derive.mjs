@@ -10,6 +10,7 @@ import {
   makeFrame,
   NEAR_RING_M,
   FAR_RADIUS_M,
+  OUTER_RADIUS_M,
   ringsArea,
   round,
   simplifyIndices,
@@ -19,7 +20,8 @@ import {
 } from './osm.mjs'
 import { Raster } from './raster.mjs'
 import { clipLineToCircle, clipRingToSquare } from './geo.mjs'
-import { analyseRings, buildingHeight, farLandmarks } from './rings.mjs'
+import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
+import { deriveOuter } from './outer.mjs'
 
 const FIRST_ROW_M = 250
 const LATLON_M = 300
@@ -136,12 +138,32 @@ function findStationBuilding(feats, st, resolved) {
 }
 
 /** Build the committed per-station JSON and the 2 km map PNG from a raw Overpass result. */
-export function derive(st, resolved, raw, farRaw, ground = null) {
-  const pre = makeFrame(resolved.lat, resolved.lon, 0)
-  const preFeats = toFeatures(raw, pre)
-  const axis = travelAxis(preFeats, st)
+function nearBox(f, h) {
+  const pts = f.kind === 'point' ? [f.pt] : f.kind === 'area' ? f.rings.flat() : f.lines.flat()
+  let minE = Infinity
+  let maxE = -Infinity
+  let minN = Infinity
+  let maxN = -Infinity
+  for (const [e, n] of pts) {
+    if (e < minE) minE = e
+    if (e > maxE) maxE = e
+    if (n < minN) minN = n
+    if (n > maxN) maxN = n
+  }
+  return maxE >= -h && minE <= h && maxN >= -h && minN <= h
+}
+
+/**
+ * src.raw: elements for the 0-2 km rings (Overpass) or the whole 10 km cut (extract, src.full = true).
+ * src.farRaw: Overpass 2-5 km bounding-box result (Overpass only).
+ */
+export function derive(st, resolved, src, ground = null) {
+  const { raw, farRaw, full } = src
+  const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
+  const allFeats = toFeatures(raw, frame0)
+  const axis = travelAxis(allFeats, st)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
-  const feats = toFeatures(raw, frame)
+  const feats = allFeats.filter((f) => nearBox(f, RADIUS_M * 1.05))
 
   const inCircle = (f) => {
     const c = featureCentre(f)
@@ -379,8 +401,12 @@ export function derive(st, resolved, raw, farRaw, ground = null) {
   const railLines = feats
     .filter((f) => f.kind === 'line' && f.tags.railway === 'rail' && !f.tags.service && f.tags.tunnel !== 'yes')
     .flatMap((f) => f.lines)
-  const rings = analyseRings({ near: occluders, farRaw, frame, railLines, ground })
-  const farMarks = farRaw ? farLandmarks(farRaw, frame) : []
+  const far = farRaw ? farBuildings(farRaw, frame) : full ? buildingsFromFeatures(allFeats, RADIUS_M, FAR_RADIUS_M, 'C') : []
+  const outer = full ? buildingsFromFeatures(allFeats, FAR_RADIUS_M, OUTER_RADIUS_M, 'D', OUTER_MIN_HEIGHT_M, true) : []
+  const rings = analyseRings({ near: occluders, far, outer, frame, railLines, ground })
+  const farMarks = farRaw ? farLandmarks(farRaw, frame) : landmarksFromFeatures(allFeats, frame, RADIUS_M, FAR_RADIUS_M)
+  const ringD = full ? deriveOuter({ allFeats, frame, outer, visibleIds: new Set(rings.outerVisible), ground }) : null
+  delete rings.outerVisible
 
   const png = renderMap(feats, stationBuilding, frame)
 
@@ -413,11 +439,13 @@ export function derive(st, resolved, raw, farRaw, ground = null) {
         definition: {
           A: `0-${NEAR_RING_M} m: per-building detail (footprint, height, roof shape, colour) in buildings[]`,
           B: `${NEAR_RING_M}-${RADIUS_M} m: per-building massing (footprint, height) in osm/<id>.massing.json.gz`,
-          C: `${RADIUS_M}-${FAR_RADIUS_M} m: ${rings.farTiles.tileM} m massing tiles, far landmarks and the skyline seen from the track`
+          C: `${RADIUS_M}-${FAR_RADIUS_M} m: ${rings.farTiles.tileM} m massing tiles, far landmarks and the skyline seen from the track`,
+          D: `${FAR_RADIUS_M}-${OUTER_RADIUS_M} m: landmarks, buildings of ${OUTER_MIN_HEIGHT_M} m and taller, water, main roads and rail (0-10 km), land use, skyline and terrain silhouette (rings.D; mostly for the horizon band)`
         },
         ...rings,
         farLandmarks: farMarks,
-        farFetched: farRaw ? farRaw.fetchedAt : null
+        farFetched: farRaw ? farRaw.fetchedAt : raw.fetchedAt,
+        D: ringD
       }
     },
     massing: {
@@ -439,7 +467,7 @@ function landuseFeatures(feats) {
     .sort((a, b) => b.area - a.area)
 }
 
-function paintLanduse(r, feats) {
+export function paintLanduse(r, feats) {
   r.px.fill(IDX.bg)
   for (const { f, cls } of landuseFeatures(feats)) if (cls !== 'water') r.fillRings(f.rings, IDX[cls])
   for (const { f, cls } of landuseFeatures(feats)) if (cls === 'water') r.fillRings(f.rings, IDX.water)

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR } from './paths.mjs'
 
@@ -14,6 +14,11 @@ function extent(local) {
   const as = pts.map((p) => p[0])
   const ls = pts.map((p) => p[1])
   return { along: Math.max(...as) - Math.min(...as), across: Math.max(...ls) - Math.min(...ls) }
+}
+
+function committedKb(id) {
+  const files = [join(OSM_DIR, `${id}.json`), join(OSM_DIR, `${id}.massing.json.gz`), join(MAP_DIR, `${id}.png`), join(REFS_DIR, `${id}.json`), join(OUT_DIR, `${id}.md`)]
+  return Math.round(files.filter(existsSync).reduce((s, f) => s + statSync(f).size, 0) / 1024)
 }
 
 const median = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : null)
@@ -68,13 +73,27 @@ export function mustShow(st, osm) {
       `**Far ring (2–5 km)**: ${pct(r.rings.C.visibleFromTrackPct)} of its buildings are seen from the track (${r.farTiles.visibleTiles} of ${r.farTiles.count} tiles); ` +
         `${peeks.length ? `the far skyline rises above the near one in ${peeks.length} of 180 bearings` : 'the near ring hides the far skyline'}. Put the rest in a horizon band.`
     )
+    const D = r.D
+    if (D) {
+      const marks = D.landmarks.filter((l) => l.wd || l.kind === 'peak' || (l.hEst > 0)).slice(0, 4)
+      const terr = r.skyline.terrain ?? []
+      let tk = -1
+      terr.forEach((v, k) => {
+        if (v != null && (tk < 0 || v > terr[tk])) tk = k
+      })
+      out.push(
+        `**Horizon (5–10 km)**: ${D.summary.tallSeenFromTrack} of ${D.summary.tallBuildings} buildings of 40 m and taller are seen from the track` +
+          `${marks.length ? `; landmarks ${marks.map((l) => `${md(l.n ?? l.kind)} (${l.bearingDeg}°, ${(l.distM / 1000).toFixed(1)} km)`).join(', ')}` : ''}` +
+          `${tk >= 0 && terr[tk] > 0.5 ? `; highest terrain silhouette ${terr[tk]}° at bearing ${tk * 2}°` : '; flat horizon'}. This ring is the horizon band's content.`
+      )
+    }
   }
   return out
 }
 
 function photoTable(refs) {
   if (!refs.photos.length) return '_No open-licence Commons photos found._\n'
-  const order = ['exterior', 'platform', 'interior', 'street', 'aerial', 'landmark', 'area', 'rolling-stock']
+  const order = ['exterior', 'platform', 'interior', 'street', 'aerial', 'skyline', 'landmark', 'area', 'rolling-stock']
   const rows = [...refs.photos].sort((a, b) => order.indexOf(a.shows) - order.indexOf(b.shows))
   return (
     '| Shows (auto) | Photo | Licence | Author | Date | Distance |\n| --- | --- | --- | --- | --- | --- |\n' +
@@ -122,6 +141,7 @@ function ringTable(r) {
     row('A', 'A 0–0.5 km detail', c.triangles.A, c.drawCalls.A),
     row('B', 'B 0.5–2 km massing', c.triangles.B, c.drawCalls.B),
     row('C', 'C 2–5 km tiles (seen tiles only)', c.triangles.CVisibleOnly, c.drawCalls.C),
+    ...(r.rings.D ? [row('D', `D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band)`, c.triangles.DVisibleOnly, c.drawCalls.D)] : []),
     `| **Total** | | | | | **${fmt(c.total.triangles)}** (${c.total.trianglesPctOfHeadroom} % of the ${fmt(c.triangleHeadroom)} headroom) | **${c.total.drawCalls}** (${c.total.drawCallsPctOfBudget} % of ${c.budget.drawCalls}) |`
   ].join('\n')
 }
@@ -166,12 +186,17 @@ export function card(st, osm, refs) {
   L.push(`| Platforms / canopies / landmarks | ${s.platformCount} / ${s.canopyCount} / ${s.landmarkCount} |`)
   L.push('')
   if (osm.rings) {
-    L.push('## Rings to 5 km: size, visibility and cost')
+    L.push(`## Rings to ${osm.rings.D ? 10 : 5} km: size, visibility and cost`)
     L.push('')
     L.push(ringTable(osm.rings))
     L.push('')
     L.push(`_Visibility: ${osm.rings.method}. Viewpoints at ${osm.rings.viewpoints.map((v) => v.along).join(', ')} m along the track${osm.rings.skippedViewpoints?.length ? ` (no surface track at ${osm.rings.skippedViewpoints.join(', ')} m)` : ''}. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._`)
     L.push('')
+    if (osm.rings.D) {
+      const D = osm.rings.D
+      L.push(`Ring D (5–10 km): ${D.summary.majorRoadKm} km of main road and ${D.summary.railKm} km of main line within 10 km; land use ${Object.entries(D.summary.landuseMixPct).slice(0, 5).map(([k, v]) => `${k} ${v} %`).join(', ')}.`)
+      L.push('')
+    }
     const fl = osm.rings.farLandmarks.slice(0, 6)
     if (fl.length) L.push(`Far landmarks: ${fl.map((l) => `${md(l.n ?? l.kind)} (${l.kind}, ${(l.distM / 1000).toFixed(1)} km)`).join('; ')}.`)
     L.push('')
@@ -206,6 +231,13 @@ export function card(st, osm, refs) {
   return L.join('\n') + '\n'
 }
 
+function sizeLine(manifest) {
+  const kb = manifest.stations.map((st) => committedKb(st.id)).filter((v) => v > 0).sort((a, b) => a - b)
+  if (!kb.length) return ''
+  const total = kb.reduce((a, b) => a + b, 0)
+  return `Committed size per station (OSM JSON + ring B massing + map + refs + card): median ${kb[Math.floor(kb.length / 2)]} KB, max ${kb[kb.length - 1]} KB, total ${(total / 1024).toFixed(1)} MB over ${kb.length} stations.`
+}
+
 export function writeCards(manifest) {
   let n = 0
   const rows = []
@@ -213,14 +245,14 @@ export function writeCards(manifest) {
     const osm = read(join(OSM_DIR, `${st.id}.json`))
     const refs = read(join(REFS_DIR, `${st.id}.json`))
     if (!osm) {
-      rows.push(`| ${st.number} | ${st.name} | ${st.region} | – | – | – | – | – | – | OSM not fetched |`)
+      rows.push(`| ${st.number} | ${st.name} | ${st.region} | – | – | – | – | – | – | – | OSM not fetched |`)
       continue
     }
     writeFileSync(join(OUT_DIR, `${st.id}.md`), card(st, osm, refs))
     n++
     const r = osm.rings
     rows.push(
-      `| ${st.number} | [${md(st.name)}](${st.id}.md) | ${st.region} | ${fmt(osm.summary.buildingCount)} | ${pct(osm.summary.withHeightOrLevelsPct)} | ${r ? `${fmt(r.rings.A.buildings)} / ${fmt(r.rings.B.buildings)} / ${fmt(r.rings.C.buildings)}` : '–'} | ${r ? pct(r.rings.C.visibleFromTrackPct) : '–'} | ${r ? fmt(r.cost.total.triangles) : '–'} | ${r ? r.cost.total.drawCalls : '–'} | ${osm.summary.gaps.length}${refs ? ' · refs' : ''}${st.pilot ? ' · pilot' : ''} |`
+      `| ${st.number} | [${md(st.name)}](${st.id}.md) | ${st.region} | ${fmt(osm.summary.buildingCount)} | ${pct(osm.summary.withHeightOrLevelsPct)} | ${r ? `${fmt(r.rings.A.buildings)} / ${fmt(r.rings.B.buildings)} / ${fmt(r.rings.C.buildings)} / ${r.rings.D ? fmt(r.rings.D.buildings) : '–'}` : '–'} | ${r ? pct(r.rings.C.visibleFromTrackPct) : '–'} | ${r ? fmt(r.cost.total.triangles) : '–'} | ${r ? r.cost.total.drawCalls : '–'} | ${committedKb(st.id)} | ${osm.summary.gaps.length}${refs ? ' · refs' : ''}${st.pilot ? ' · pilot' : ''} |`
     )
   }
   const idx = [
@@ -228,9 +260,11 @@ export function writeCards(manifest) {
     '',
     'Generated by `npm run refs:stations -- cards`. One row per station; see [README.md](README.md) for the pipeline.',
     '',
-    '| # | Station | Region | Buildings 0–2 km | Height tagged | Rings A / B / C | C seen | Triangles (est.) | Draw calls (est.) | Gaps |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| # | Station | Region | Buildings 0–2 km | Height tagged | Rings A / B / C / D | C seen | Triangles (est.) | Draw calls (est.) | Committed KB | Gaps |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
+    '',
+    sizeLine(manifest),
     '',
     'Map data © OpenStreetMap contributors, ODbL 1.0.',
     ''

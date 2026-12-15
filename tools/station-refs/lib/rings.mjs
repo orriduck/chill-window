@@ -1,9 +1,11 @@
-import { FAR_RADIUS_M, NEAR_RING_M, RADIUS_M, heightOf, round } from './osm.mjs'
+import { FAR_RADIUS_M, NEAR_RING_M, OUTER_RADIUS_M, RADIUS_M, featureCentre, heightOf, ringsArea, round } from './osm.mjs'
 
 export const EYE_HEIGHT_M = 3.5
 export const TILE_M = 250
 export const BIN_DEG = 0.25
 export const TERRAIN_STEP_M = 60
+export const TERRAIN_STEP_OUTER_M = 80
+export const OUTER_MIN_HEIGHT_M = 40
 export const VIEWPOINT_ALONG_M = [-2000, -1000, 0, 1000, 2000]
 export const BOUNDING_BOX_FILL = 0.7
 export const BUDGET = { meanTriangles: 850000, drawCalls: 220, trainAndInteriorTriangles: 240000 }
@@ -40,6 +42,54 @@ export function farBuildings(farRaw, frame) {
     out.push({ e, n, d, area: w * hgt * BOUNDING_BOX_FILL, r: Math.hypot(w, hgt) / 2, h, src, ring: 'C' })
   }
   return out
+}
+
+/** Buildings between rMin and rMax from EN features (extract source). minH keeps only taller ones. */
+export function buildingsFromFeatures(feats, rMin, rMax, ring, minH = 0, taggedOnly = false) {
+  const out = []
+  for (const f of feats) {
+    if (f.kind !== 'area' || !f.tags.building) continue
+    const [e, n] = featureCentre(f)
+    const d = Math.hypot(e, n)
+    if (d <= rMin || d > rMax) continue
+    const { h, src } = buildingHeight(f.tags)
+    if (h < minH || (taggedOnly && src === 2)) continue
+    const area = ringsArea(f.rings)
+    out.push({ e, n, d, area, r: Math.sqrt(area) / 1.6, h, src, ring, tags: f.tags, id: f.id })
+  }
+  return out
+}
+
+/** Named landmarks between rMin and rMax from EN features. */
+export function landmarksFromFeatures(feats, frame, rMin, rMax, cap = 30) {
+  const out = []
+  for (const f of feats) {
+    const t = f.tags
+    const tall = t.building && (heightOf(t)?.h ?? 0) >= 60
+    const named = t.name || t['name:en']
+    const ok =
+      (['tower', 'chimney', 'water_tower', 'lighthouse', 'communications_tower'].includes(t.man_made)) ||
+      (t.natural === 'peak' && named) ||
+      (t.wikidata && (t.tourism || t.historic || t.amenity === 'place_of_worship' || t.building || t.man_made)) ||
+      tall
+    if (!ok) continue
+    const [e, n] = featureCentre(f)
+    const d = Math.hypot(e, n)
+    if (d <= rMin || d > rMax) continue
+    const [a, l] = frame.enToTrack(e, n)
+    out.push({
+      id: f.id,
+      n: t.name ?? t['name:en'],
+      kind: t.natural === 'peak' ? 'peak' : t.man_made ?? t.tourism ?? t.historic ?? (t.amenity ? `worship:${t.religion ?? '?'}` : `building:${t.building}`),
+      wd: t.wikidata,
+      hEst: heightOf(t) ? round(heightOf(t).h, 0) : t.ele ? `ele ${t.ele}` : undefined,
+      distM: Math.round(d),
+      bearingDeg: Math.round(((Math.atan2(e, n) * 180) / Math.PI + 360) % 360),
+      c: [round(a, 0), round(l, 0)],
+      ll: frame.fromEN(e, n).map((v) => round(v, 6))
+    })
+  }
+  return out.sort((x, y) => (x.wd ? 0 : 1) - (y.wd ? 0 : 1) || (y.hEst > 0 ? y.hEst : 0) - (x.hEst > 0 ? x.hEst : 0) || x.distM - y.distM).slice(0, cap)
 }
 
 export function farLandmarks(farRaw, frame) {
@@ -151,16 +201,17 @@ function triCountExtruded(nVerts, pitched) {
  * Rings, visibility and cost.
  * near: [{e, n, r, h, src, area, ring: 'A'|'B', verts, vertsSimplified, pitched}]
  */
-export function analyseRings({ near, farRaw, frame, railLines, ground }) {
+export function analyseRings({ near, far = [], outer = [], frame, railLines, ground }) {
   const g = (e, n) => (ground ? ground(...frame.fromEN(e, n)) : 0)
-  const far = farRaw ? farBuildings(farRaw, frame) : []
-  const buildings = near.concat(far)
+  const buildings = near.concat(far, outer)
+  const reach = outer.length ? OUTER_RADIUS_M : FAR_RADIUS_M
+  const step = outer.length ? TERRAIN_STEP_OUTER_M : TERRAIN_STEP_M
   for (const b of buildings) b.top = g(b.e, b.n) + b.h
   const terrainCells = []
   if (ground) {
-    for (let e = -FAR_RADIUS_M; e <= FAR_RADIUS_M; e += TERRAIN_STEP_M) {
-      for (let n = -FAR_RADIUS_M; n <= FAR_RADIUS_M; n += TERRAIN_STEP_M) {
-        if (Math.hypot(e, n) <= FAR_RADIUS_M) terrainCells.push({ e, n, r: TERRAIN_STEP_M * 0.71, h: 0, top: g(e, n), area: 0, ring: 'T' })
+    for (let e = -reach; e <= reach; e += step) {
+      for (let n = -reach; n <= reach; n += step) {
+        if (Math.hypot(e, n) <= reach) terrainCells.push({ e, n, r: step * 0.71, h: 0, top: g(e, n), area: 0, ring: 'T' })
       }
     }
   }
@@ -173,7 +224,7 @@ export function analyseRings({ near, farRaw, frame, railLines, ground }) {
   for (const vp of vps) sweep(vp, all, (i) => (visible[i] = 1))
 
   const ringStats = {}
-  for (const ring of ['A', 'B', 'C']) {
+  for (const ring of outer.length ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C']) {
     const list = all.map((b, i) => [b, visible[i]]).filter(([b]) => b.ring === ring)
     const area = list.reduce((s, [b]) => s + b.area, 0)
     const visList = list.filter(([, v]) => v)
@@ -215,20 +266,22 @@ export function analyseRings({ near, farRaw, frame, railLines, ground }) {
   const triC = blockTris(tileRows)
   const triCVisible = blockTris(tileRows.filter((r) => r[7] > 0))
   const chunksB = new Set(near.filter((b) => b.ring === 'B').map((b) => `${Math.floor(b.e / 1000)},${Math.floor(b.n / 1000)}`)).size
+  const triD = all.reduce((sum, b, i) => sum + (b.ring === 'D' && visible[i] ? 10 : 0), 0)
   const headroom = BUDGET.meanTriangles - BUDGET.trainAndInteriorTriangles
   const cost = {
     model: {
       A: 'unique extruded footprints (0.5 m simplified) with roof: 2n wall + (n-2) cap triangles, +n+2 for pitched roofs; merged per material, about 8 materials + 4 for the station building',
       B: 'extruded footprints simplified to 2 m with flat roofs, merged per 1 km chunk (1 draw call each); alternative: one instanced box per building (10 triangles, 1 draw call)',
+      D: `5-10 km, buildings of ${OUTER_MIN_HEIGHT_M} m and taller with a height tag: one box (10 triangles) per tall building seen from the track, merged into 1 draw call; everything else belongs in the horizon band`,
       C: 'merged low-poly tiles: up to 4 boxes (10 triangles each) per 250 m tile, merged into 8 sectors (8 draw calls); only tiles seen from the track need geometry, the rest goes into a horizon band'
     },
-    triangles: { A: triA, B: triB, BBoxInstanced: boxesB, C: triC, CVisibleOnly: triCVisible },
-    drawCalls: { A: ringStats.A.buildings ? 12 : 0, B: chunksB, BBoxInstanced: ringStats.B.buildings ? 1 : 0, C: tileRows.length ? 8 : 0 },
+    triangles: { A: triA, B: triB, BBoxInstanced: boxesB, C: triC, CVisibleOnly: triCVisible, DVisibleOnly: triD },
+    drawCalls: { A: ringStats.A.buildings ? 12 : 0, B: chunksB, BBoxInstanced: ringStats.B.buildings ? 1 : 0, C: tileRows.length ? 8 : 0, D: triD ? 1 : 0 },
     budget: BUDGET,
     triangleHeadroom: headroom
   }
-  const totalTri = triA + triB + triCVisible
-  const totalDc = cost.drawCalls.A + cost.drawCalls.B + cost.drawCalls.C
+  const totalTri = triA + triB + triCVisible + triD
+  const totalDc = cost.drawCalls.A + cost.drawCalls.B + cost.drawCalls.C + cost.drawCalls.D
   cost.total = {
     triangles: totalTri,
     trianglesPctOfHeadroom: round((100 * totalTri) / headroom, 1),
@@ -256,8 +309,10 @@ export function analyseRings({ near, farRaw, frame, railLines, ground }) {
         return v == null ? b : b == null ? v : Math.max(v, b)
       }),
       far: skylineProfile(station, all, 'C'),
+      outer: outer.length ? skylineProfile(station, all, 'D') : null,
       terrain: ground ? skylineProfile(station, all, 'T') : null
     },
+    outerVisible: all.filter((b, i) => b.ring === 'D' && visible[i]).map((b) => b.id),
     cost
   }
 }

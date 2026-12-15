@@ -68,6 +68,7 @@ export async function findVideos(st, osm) {
   const queries = [`${name} cab ride`, `${city} station walking tour`, `${name} drone`]
   const next = st.nextStationId?.split('-')[0]
   if (next) queries.push(`${city} ${next} cab ride`)
+  queries.push(`${city} skyline drone 4K`)
   const seen = new Map()
   for (const q of queries) {
     const data = await page('youtube-search', q, `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`)

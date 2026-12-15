@@ -7,6 +7,7 @@ import { readManifest, writeManifest } from './lib/manifest.mjs'
 import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
+import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor } from './lib/extract.mjs'
 import { derive } from './lib/derive.mjs'
 import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
@@ -48,46 +49,91 @@ function updateRunLog(section, id, value) {
   writeRunLog(log)
 }
 
+const SOURCE = opt('source') ?? (hasOsmium() ? 'extract' : 'overpass')
+const regionTimes = new Map()
+
+async function loadSource(st) {
+  if (SOURCE === 'overpass') {
+    const resolved = await resolveStation(st, { refresh: flag('refresh') })
+    const raw = await fetchArea(st, resolved, { refresh: flag('refresh') })
+    const farRaw = await fetchFar(st, resolved, { refresh: flag('refresh') })
+    return { resolved, src: { raw, farRaw }, endpoint: raw.endpoint }
+  }
+  const regions = regionsFor(st)
+  if (!regions.length) throw new Error('no Geofabrik region covers the station')
+  for (const r of regions) {
+    ensureRegion(r)
+    if (!regionTimes.has(r.id)) regionTimes.set(r.id, regionTimestamp(r.id))
+  }
+  const elements = await readElements(cutStation(st, regions))
+  const resolved = await resolveStation(st, { elements })
+  const endpoint = `geofabrik:${regions.map((r) => r.id).join('+')}`
+  const raw = { center: { lat: resolved.lat, lon: resolved.lon }, endpoint, osmBase: regionTimes.get(regions[0].id), fetchedAt: new Date().toISOString().slice(0, 10), elements }
+  return { resolved, src: { raw, full: true }, endpoint, regions }
+}
+
 async function processStation(st, out) {
-  const resolved = await resolveStation(st, { refresh: flag('refresh') })
-  const raw = await fetchArea(st, resolved, { refresh: flag('refresh') })
-  const farRaw = await fetchFar(st, resolved, { refresh: flag('refresh') })
-  const terrain = await loadGround(resolved.lat, resolved.lon, 5200)
-  const { data, png, massing } = derive(st, resolved, raw, farRaw, terrain.ground)
+  const { resolved, src, endpoint } = await loadSource(st)
+  const raw = src.raw
+  const terrain = await loadGround(resolved.lat, resolved.lon, src.full ? 10300 : 5200)
+  const { data, png, massing } = derive(st, resolved, src, terrain.ground)
   if (terrain.error) data.rings.terrainError = terrain.error
   const json = JSON.stringify(data)
   writeFileSync(out, json + '\n')
-  writeFileSync(join(OSM_DIR, `${st.id}.massing.json.gz`), gzipSync(JSON.stringify(massing), { level: 9 }))
+  const massingGz = gzipSync(JSON.stringify(massing), { level: 9 })
+  const massingBytes = massingGz.length
+  writeFileSync(join(OSM_DIR, `${st.id}.massing.json.gz`), massingGz)
   writeFileSync(join(MAP_DIR, `${st.id}.png`), png)
   const r = data.rings.rings
   return {
     log: {
       ok: true,
-      endpoint: raw.endpoint,
+      endpoint,
       method: resolved.method,
       offsetFromTableM: resolved.offsetFromTableM,
       buildings: data.summary.buildingCount,
-      rings: { A: r.A.buildings, B: r.B.buildings, C: r.C.buildings },
+      rings: { A: r.A.buildings, B: r.B.buildings, C: r.C.buildings, D: r.D?.buildings },
+      committedBytes: json.length + massingBytes + png.length,
       bytes: json.length,
       png: png.length
     },
-    text: `${resolved.method} (+${resolved.offsetFromTableM} m) rings A/B/C ${r.A.buildings}/${r.B.buildings}/${r.C.buildings}, C seen ${r.C.visibleFromTrackPct} %, tris ${data.rings.cost.total.triangles}, json ${(json.length / 1024).toFixed(0)} KB, png ${(png.length / 1024).toFixed(0)} KB`
+    text: `${resolved.method} (+${resolved.offsetFromTableM} m) rings A/B/C/D ${r.A.buildings}/${r.B.buildings}/${r.C.buildings}/${r.D?.buildings ?? '-'}, C seen ${r.C.visibleFromTrackPct} %, tris ${data.rings.cost.total.triangles}, json ${(json.length / 1024).toFixed(0)} KB, png ${(png.length / 1024).toFixed(0)} KB`
   }
 }
 
 async function runOsm(manifest) {
   mkdirSync(OSM_DIR, { recursive: true })
   mkdirSync(MAP_DIR, { recursive: true })
-  const list = selectStations(manifest)
+  let list = selectStations(manifest)
+  // Extract source: group stations by region and drop each region file once its last station is cut.
+  const needs = new Map()
+  if (SOURCE === 'extract') {
+    const regionOf = new Map(list.map((st) => [st.id, regionsFor(st)]))
+    list = [...list].sort((a, b) => regionOf.get(a.id)[0].id.localeCompare(regionOf.get(b.id)[0].id))
+    for (const rs of regionOf.values()) for (const r of rs) needs.set(r.id, (needs.get(r.id) ?? 0) + 1)
+    list.release = (st) => {
+      for (const r of regionOf.get(st.id)) {
+        needs.set(r.id, needs.get(r.id) - 1)
+        if (needs.get(r.id) === 0 && !flag('keep-extracts')) dropRegion(r.id)
+      }
+    }
+  }
+  const retries = SOURCE === 'extract' ? 2 : OUTAGE_RETRIES
+  const pause = SOURCE === 'extract' ? 30000 : OUTAGE_PAUSE_MS
   let i = 0
   for (const st of list) {
     i++
     const out = join(OSM_DIR, `${st.id}.json`)
-    if (existsSync(out) && !flag('refresh') && !flag('rederive')) {
+    if (existsSync(out) && !flag('refresh') && !flag('rederive') && !flag('upgrade')) {
       console.log(`[${i}/${list.length}] ${st.id}: done (use --refresh or --rederive)`)
+      list.release?.(st)
       continue
     }
-    for (let attempt = 0; attempt < OUTAGE_RETRIES; attempt++) {
+    if (flag('upgrade') && existsSync(out) && JSON.parse(readFileSync(out, 'utf8')).rings?.D) {
+      list.release?.(st)
+      continue
+    }
+    for (let attempt = 0; attempt < retries; attempt++) {
       try {
         const line = await processStation(st, out)
         updateRunLog('osm', st.id, line.log)
@@ -95,10 +141,11 @@ async function runOsm(manifest) {
         break
       } catch (err) {
         updateRunLog('osm', st.id, { ok: false, error: String(err.message).slice(0, 400) })
-        console.error(`[${i}/${list.length}] ${st.id}: FAILED (attempt ${attempt + 1}/${OUTAGE_RETRIES}) ${err.message}`)
-        if (attempt < OUTAGE_RETRIES - 1) await new Promise((r) => setTimeout(r, OUTAGE_PAUSE_MS))
+        console.error(`[${i}/${list.length}] ${st.id}: FAILED (attempt ${attempt + 1}/${retries}) ${err.message}`)
+        if (attempt < retries - 1) await new Promise((r) => setTimeout(r, pause))
       }
     }
+    list.release?.(st)
   }
   const used = {}
   for (const e of endpointLog) used[e.endpoint] = (used[e.endpoint] ?? []).concat(e.ok ? 'ok' : e.error)
@@ -132,6 +179,16 @@ if (cmd === 'manifest' || cmd === 'all') {
   console.log(`manifest: ${m.stationCount} stations`)
 }
 const manifest = readManifest()
+if (cmd === 'prefetch') {
+  const todo = selectStations(manifest).filter((st) => {
+    const out = join(OSM_DIR, `${st.id}.json`)
+    return !existsSync(out) || !JSON.parse(readFileSync(out, 'utf8')).rings?.D
+  })
+  const regions = new Map()
+  for (const st of [...todo].sort((a, b) => regionsFor(a)[0].id.localeCompare(regionsFor(b)[0].id))) for (const r of regionsFor(st)) regions.set(r.id, r)
+  console.log(`prefetch: ${regions.size} regions for ${todo.length} stations`)
+  await prefetch([...regions.values()], Number(opt('jobs') ?? 3))
+}
 if (cmd === 'osm' || cmd === 'all') await runOsm(manifest)
 if (cmd === 'visual' || cmd === 'all') await runVisual(manifest)
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)

@@ -56,16 +56,17 @@ describe('station reference pipeline helpers', () => {
   it('hides a far building behind a taller near one', () => {
     const frame = makeFrame(0, 0, 0)
     const near = [{ e: 0, n: 300, r: 30, h: 40, src: 0, area: 900, ring: 'A', verts: 4, vertsSimplified: 4, pitched: false }]
-    const farRaw = {
-      elements: [
-        { type: 'way', id: 1, tags: { building: 'yes', height: '20' }, bounds: { minlat: 0.0270, minlon: -0.0001, maxlat: 0.0271, maxlon: 0.0001 } },
-        { type: 'way', id: 2, tags: { building: 'yes', height: '20' }, bounds: { minlat: -0.0271, minlon: -0.0001, maxlat: -0.0270, maxlon: 0.0001 } }
-      ]
-    }
+    const far = [
+      { e: 0, n: 3000, r: 8, h: 20, src: 0, area: 200, ring: 'C' },
+      { e: 0, n: -3000, r: 8, h: 20, src: 0, area: 200, ring: 'C' }
+    ]
+    const outer = [{ e: 7000, n: 0, r: 20, h: 120, src: 0, area: 1600, ring: 'D' }]
     const rail = [[[0, -100], [0, 100]]]
-    const out = analyseRings({ near, farRaw, frame, railLines: rail, ground: null })
+    const out = analyseRings({ near, far, outer, frame, railLines: rail, ground: null })
     expect(out.rings.C.buildings).toBe(2)
     expect(out.rings.C.visibleFromTrackPct).toBe(50)
+    expect(out.rings.D.buildings).toBe(1)
+    expect(out.rings.D.visibleFromTrackPct).toBe(100)
     expect(out.cost.total.triangles).toBeGreaterThan(0)
   })
 })
