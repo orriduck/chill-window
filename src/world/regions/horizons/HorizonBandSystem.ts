@@ -29,6 +29,11 @@ const GROUND_SAMPLE_RADIUS_M = 3000
 const GROUND_SAMPLE_STEP_M = 60
 const GROUND_SMOOTH_PER_S = 0.8
 const GROUND_SNAP_M = 1000
+const SKYLINE_HAZE_REF_M = 3000
+const SKYLINE_FAR_HAZE_MAX = 0.92
+/** Standard terrestrial refraction lifts far objects by k of the curvature drop (k = 0.13, effective radius 7/6 R). */
+const REFRACTION_K = 0.13
+const EARTH_RADIUS_M = 6_371_000
 const WARM_FRAMES = 3
 const ASPECT = HORIZON_IMAGE_HEIGHT / HORIZON_IMAGE_WIDTH
 
@@ -62,6 +67,8 @@ export interface HorizonBandStat {
   weight: number
   arcDeg: number
   bearingDeg: number
+  /** Skylines: real camera-to-city distance; 0 for regional rings. */
+  distM: number
 }
 
 /** Unit strip: x = position along the arc (0..1), y = image row (0 top .. 1 bottom). */
@@ -90,6 +97,9 @@ class Band {
   readonly uRepeat = uniform(1)
   readonly uHeight = uniform(1000)
   readonly uGroundY = uniform(0)
+  /** Skylines: real camera-to-city distance (m) and the curvature drop net of refraction there (m). */
+  readonly uTrueDist = uniform(SKYLINE_HAZE_REF_M)
+  readonly uDrop = uniform(0)
   private readonly albedoNode: Node
   private readonly emissiveNode: Node | null
   private readonly mat: THREE.MeshBasicNodeMaterial
@@ -98,6 +108,7 @@ class Band {
   emissive: THREE.Texture | null = null
   warmFrames = 0
   arcDeg = 360
+  trueDistM = 0
   bearingDeg = 0
 
   constructor(readonly spec: HorizonBandSpec, atm: HorizonBandAtmosphereNodes) {
@@ -110,12 +121,21 @@ class Band {
     this.emissiveNode = spec.emissive ? texture(this.placeholder, uvN) : null
 
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
-    mat.positionNode = vec3(sin(ang).mul(radius), float(spec.groundV).sub(row).mul(this.uHeight), cos(ang).mul(radius))
+    mat.positionNode = vec3(sin(ang).mul(radius), float(spec.groundV).sub(row).mul(this.uHeight).sub(this.uDrop), cos(ang).mul(radius))
     const above = positionWorld.y.sub(this.uGroundY)
     const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
     const dist = positionWorld.sub(cameraPosition).length()
-    const clearHaze = float(1).sub(exp(dist.mul(atm.fogDensity).mul(SILHOUETTE_HAZE_GAIN).negate()))
-    const silhouetteHaze = clearHaze.min(mix(float(spec.hazeCap), float(WEATHER_HAZE_CAP), smoothstep(0.2, 0.8, atm.mist)))
+    const weather = smoothstep(0.2, 0.8, atm.mist)
+    let silhouetteHaze: Node
+    if (spec.kind === 'regional') {
+      const clearHaze = float(1).sub(exp(dist.mul(atm.fogDensity).mul(SILHOUETTE_HAZE_GAIN).negate()))
+      silhouetteHaze = clearHaze.min(mix(float(spec.hazeCap), float(WEATHER_HAZE_CAP), weather))
+    } else {
+      // Transmittance compounds with the real distance to the city: hazeCap at 3 km, thicker further out
+      const atRef = mix(float(spec.hazeCap), float(WEATHER_HAZE_CAP), weather)
+      const far = float(1).sub(float(1).sub(atRef).pow(this.uTrueDist.div(SKYLINE_HAZE_REF_M)))
+      silhouetteHaze = far.min(mix(float(SKYLINE_FAR_HAZE_MAX), float(WEATHER_HAZE_CAP), weather))
+    }
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
     let rgb: Node = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze)
     if (this.emissiveNode) {
@@ -174,6 +194,11 @@ class Band {
   }
 }
 
+/** How far below a flat horizon an object `d` metres away appears: Earth curvature minus standard refraction. */
+export function curvatureDropM(d: number): number {
+  return ((1 - REFRACTION_K) * d * d) / (2 * EARTH_RADIUS_M)
+}
+
 function nearestStopS(stationId: string, trainS: number): number {
   const stop = getStationStopS(getStationIndexById(stationId))
   return stop + Math.round((trainS - stop) / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M
@@ -230,7 +255,8 @@ export class HorizonBandSystem {
       bound: Boolean(b.albedo),
       weight: Math.round(b.uWeight.value * 1000) / 1000,
       arcDeg: Math.round(b.arcDeg * 10) / 10,
-      bearingDeg: Math.round(b.bearingDeg * 10) / 10
+      bearingDeg: Math.round(b.bearingDeg * 10) / 10,
+      distM: Math.round(b.trueDistM)
     }))
   }
 
@@ -270,6 +296,9 @@ export class HorizonBandSystem {
     const dx = this.anchor.x - cameraPos.x
     const dz = this.anchor.z - cameraPos.z
     const dist = Math.max(1, Math.hypot(dx, dz))
+    band.uTrueDist.value = dist
+    band.uDrop.value = curvatureDropM(dist)
+    band.trueDistM = dist
     const arc = THREE.MathUtils.clamp(2 * Math.atan(spec.widthM / 2 / dist), THREE.MathUtils.degToRad(spec.minArcDeg), THREE.MathUtils.degToRad(spec.maxArcDeg))
     band.uBearing.value = Math.atan2(dx, dz)
     band.uArc.value = arc

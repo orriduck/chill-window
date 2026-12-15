@@ -45,9 +45,16 @@ All bands together stay under 1.5 MB. The textures load with their region throug
 
 - Light: albedo × a matte irradiance from the live sun colour and intensity plus the sky and ground fill
   (`Atmosphere.horizonBandNodes.light`).
-- Haze: `1 − exp(−d · fogDensity · 2.2)`, capped at `hazeCap` (clear) up to 0.97 (rain, mist), toward
-  the scene fog colour at the band. Near the ground line it rises to the scene fog factor, and alpha fades
-  to 0 there, so the band meets the terrain and far water haze without a seam.
+- Haze, regional rings: `1 − exp(−d · fogDensity · 2.2)`, capped at `hazeCap` (clear) up to 0.97 (rain,
+  mist), toward the scene fog colour at the band.
+- Haze, skylines: by the real camera-to-city distance D, not the 4.45 km the arc is drawn at:
+  `1 − (1 − cap)^(D / 3 km)` with `cap` = `hazeCap` (clear) up to 0.97 (rain, mist), at most 0.92 in clear
+  air. The city comes out of the haze as the train closes in.
+- Curvature and refraction, skylines: the arc sinks by `(1 − 0.13) · D² / 2R` (standard refraction
+  k = 0.13), 15 m at 15 km and 61 m at 30 km (at most 3 px), so a far city rises from the horizon. The
+  regional rings (fixed 4.7 km, under 0.5 px) and the 3D terrain (locally flat) take none.
+- Ground line: the haze rises to the scene fog factor and alpha fades to 0 there, so the band meets the
+  terrain and far water haze without a seam.
 - Night: emissive × `smoothstep(0.12, 0.7, nightFactor)`, dimmed by the haze.
 
 ## Pilot pack

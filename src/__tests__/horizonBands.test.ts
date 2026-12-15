@@ -6,7 +6,7 @@ import { HORIZON_BANDS, SKYLINE_FADE_START_M, SKYLINE_FULL_M, horizonBandPaths, 
 import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
 import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { HorizonBandSystem, SKYLINE_RADIUS_M } from '../world/regions/horizons/HorizonBandSystem'
+import { HorizonBandSystem, SKYLINE_RADIUS_M, curvatureDropM } from '../world/regions/horizons/HorizonBandSystem'
 import { stripAssetQuery } from '../core/assetVersion'
 
 /** Issue #224: far horizon bands load with their region, fade by distance and stay off elsewhere. */
@@ -55,6 +55,15 @@ describe('horizon band catalog', () => {
   })
 })
 
+describe('horizon band optics', () => {
+  it('sinks a far skyline by Earth curvature less standard refraction (k = 0.13)', () => {
+    expect(curvatureDropM(0)).toBe(0)
+    expect(curvatureDropM(3000)).toBeCloseTo(0.61, 2)
+    expect(curvatureDropM(15_000)).toBeCloseTo(15.4, 1)
+    expect(curvatureDropM(30_000)).toBeCloseTo(61.5, 1)
+  })
+})
+
 describe('horizon band system', () => {
   const rig = createAuditRig()
   afterAll(() => rig.dispose())
@@ -84,6 +93,8 @@ describe('horizon band system', () => {
     expect(sky.weight).toBe(1)
     expect(sky.arcDeg).toBeGreaterThanOrEqual(26)
     expect(sky.arcDeg).toBeLessThanOrEqual(60)
+    expect(sky.distM).toBeGreaterThan(2000)
+    expect(sky.distM).toBeLessThan(4500)
     const smp = rig.spline.sampleLocal(s)
     const dir = new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(sky.bearingDeg)), 0, Math.cos(THREE.MathUtils.degToRad(sky.bearingDeg)))
     expect(dir.dot(smp.flatLeft)).toBeGreaterThan(0.6)

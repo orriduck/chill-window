@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -77,6 +78,9 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(APP_VERSION)
   },
   plugins: [assetHashManifestPlugin(), react(), previewGzipPlugin()],
+  test: {
+    exclude: ['**/node_modules/**', '**/dist/**', '.verify/**']
+  },
   build: {
     target: 'esnext',
     chunkSizeWarningLimit: 3500,
