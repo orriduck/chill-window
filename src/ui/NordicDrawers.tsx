@@ -1,10 +1,55 @@
 import React from 'react'
-import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
-import { CABIN_THEME_LIST } from '../train/cabinThemes'
+import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
 import { CABIN_PROP_CATALOG } from '../train/cabinProps'
-import { RADIO_CHANNELS } from '../audio/radioChannels'
+import type { CabinPropId } from '../train/cabinThemes'
+import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
 import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
-import { CARRIAGE_OPTIONS } from './nordicFormat'
+import {
+  IconAudio,
+  IconAudioMuted,
+  IconCarBistro,
+  IconCarDeluxe,
+  IconCarLounge,
+  IconCarSleeper,
+  IconClose,
+  IconJournal,
+  IconMusic,
+  IconPropLamp,
+  IconPropLaptop,
+  IconPropPlant,
+  IconPropSpeaker,
+  IconPropThrow,
+  IconRails,
+  IconTimer
+} from './HudIcons'
+
+const CARRIAGE_CHIPS: readonly {
+  id: CarriageId
+  code: string
+  label: string
+  Icon: React.FC<{ size?: number }>
+}[] = [
+  { id: 'lounge', code: '02', label: 'Car 02 · 1st Class', Icon: IconCarLounge },
+  { id: 'sleeper', code: '04', label: 'Car 04 · Nightjet Sleeper', Icon: IconCarSleeper },
+  { id: 'deluxe', code: '05', label: 'Car 05 · Deluxe Suite', Icon: IconCarDeluxe },
+  { id: 'bistro', code: '07', label: 'Car 07 · SBB Restaurant', Icon: IconCarBistro }
+] as const
+
+const PROP_ICON_MAP: Record<CabinPropId, React.FC<{ size?: number }>> = {
+  gramophone: IconPropSpeaker,
+  sketchbook: IconJournal,
+  blanket: IconPropThrow,
+  lantern: IconPropLamp,
+  fern: IconPropPlant,
+  spyglass: IconPropLaptop
+}
+
+const RADIO_SHORT_LABELS: Record<RadioChannelId, string> = {
+  'felt-piano': 'Piano',
+  'alpine-rhodes': 'Rhodes',
+  'nocturne-strings': 'Strings',
+  'minimalist-pulse': 'Pulse'
+}
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const audioMuted = useTrainStore((s) => s.audioMuted)
@@ -17,35 +62,27 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const setRadioVolume = useTrainStore((s) => s.setRadioVolume)
 
   return (
-    <div className="nordic-sheet sound-drawer" role="dialog" aria-label="Soundscape and Focus Music">
-      <div className="drawer-header">
-        <div>
-          <div className="nordic-eyebrow">Web Audio</div>
-          <h3 className="drawer-title">Sound &amp; Focus</h3>
-        </div>
-        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Sound">
-          ×
-        </button>
-      </div>
-
-      <div className="menu-list">
+    <div className="nordic-sheet sound-drawer compact-drawer" role="dialog" aria-label="Sound and Focus Music">
+      <div className="compact-drawer-bar">
         <button
-          className="menu-row"
+          className={`compact-toggle-chip ${!audioMuted ? 'active' : ''}`}
           onClick={() => actions.toggleAudio?.()}
           aria-pressed={!audioMuted}
+          aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
+          title={audioMuted ? 'Audio Muted (M)' : 'Audio Active (M)'}
         >
-          <span>Master Audio</span>
-          <span className={`menu-row-meta ${!audioMuted ? 'on' : ''}`}>
-            {audioMuted ? 'Muted' : 'Active'}
-          </span>
+          {audioMuted ? <IconAudioMuted size={15} /> : <IconAudio size={15} />}
+          <span>{audioMuted ? 'Off' : 'On'}</span>
+        </button>
+        <button className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
+          <IconClose size={14} />
         </button>
       </div>
 
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Rails &amp; Environment</span>
-          <span className="drawer-readout">{Math.round(railsVolume * 100)}%</span>
-        </div>
+      <div className="compact-slider-row">
+        <span className="compact-row-icon" title="Rails & Environment">
+          <IconRails size={15} />
+        </span>
         <input
           className="nordic-slider"
           type="range"
@@ -56,13 +93,13 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           aria-label="Rails and Environment Volume"
           onChange={(e) => setRailsVolume(parseFloat(e.target.value))}
         />
+        <span className="compact-slider-pct">{Math.round(railsVolume * 100)}</span>
       </div>
 
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Focus Music</span>
-          <span className="drawer-readout">{Math.round(radioVolume * 100)}%</span>
-        </div>
+      <div className="compact-slider-row">
+        <span className="compact-row-icon" title="Focus Music">
+          <IconMusic size={15} />
+        </span>
         <input
           className="nordic-slider"
           type="range"
@@ -73,34 +110,38 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           aria-label="Focus Music Volume"
           onChange={(e) => setRadioVolume(parseFloat(e.target.value))}
         />
-        <div className="radio-channel-list" role="radiogroup" aria-label="Focus Music Channel">
-          {RADIO_CHANNELS.map((ch) => (
-            <button
-              key={ch.id}
-              role="radio"
-              aria-checked={radioChannel === ch.id}
-              className={`radio-channel-btn ${radioChannel === ch.id ? 'active' : ''}`}
-              onClick={() => actions.setRadioChannel?.(ch.id)}
-            >
-              <span className="radio-channel-name">{ch.label}</span>
-              <span className="radio-channel-tag">{ch.tagline}</span>
-            </button>
-          ))}
-        </div>
+        <span className="compact-slider-pct">{Math.round(radioVolume * 100)}</span>
+      </div>
+
+      <div className="compact-radio-grid" role="radiogroup" aria-label="Focus Music Channel">
+        {RADIO_CHANNELS.map((ch) => (
+          <button
+            key={ch.id}
+            role="radio"
+            aria-checked={radioChannel === ch.id}
+            aria-label={ch.label}
+            title={`${ch.label} · ${ch.tagline}`}
+            className={`compact-chip-btn ${radioChannel === ch.id ? 'active' : ''}`}
+            onClick={() => actions.setRadioChannel?.(ch.id)}
+          >
+            {RADIO_SHORT_LABELS[ch.id]}
+          </button>
+        ))}
       </div>
     </div>
   )
 }
 
 /**
- * Streamlined Passenger Cabin Drawer:
- * Strictly 4 serene sections (Carriage, Atmosphere, Cabin Props, Focus Journey)
- * plus a whisper-quiet 1-line diegetic hint. Developer controls (`Display Clarity` &
- * `Cruise Speed`) are gated exclusively behind `?debug=1` or `Shift+Alt+D`.
+ * Compact Icon-First Cabin Drawer:
+ * - 4 compact carriage chips (`02`, `04`, `05`, `07` with carriage icons & hover tooltips)
+ * - 6 compact prop toggle icons (Speaker, Journal, Throw, Lamp, Plant, Laptop)
+ * - Compact Focus Timer row (`Off · 15 · 25 · 45 · 60`)
+ * - Single canonical interior style (zero multi-theme switcher, zero verbose text clutter).
+ * - Developer controls (`Display Clarity` & `Cruise Speed`) remain strictly gated behind `?debug=1` / `Shift+Alt+D`.
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
-  const cabinTheme = useTrainStore((s) => s.cabinTheme)
   const enabledProps = useTrainStore((s) => s.enabledProps)
   const focusJourney = useTrainStore((s) => s.focusJourney)
   const debugMode = useTrainStore((s) => s.debugMode)
@@ -108,109 +149,94 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
 
   const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
-  const setCabinTheme = useTrainStore((s) => s.setCabinTheme)
   const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
   const startFocus = useTrainStore((s) => s.startFocus)
   const stopFocus = useTrainStore((s) => s.stopFocus)
-  const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
   return (
-    <div className="nordic-sheet menu-drawer" role="dialog" aria-label="Living Cabin Menu">
-      <div className="drawer-header">
-        <div>
-          <div className="nordic-eyebrow">16-Car SBB Giruno</div>
-          <h3 className="drawer-title">Living Cabin</h3>
+    <div className="nordic-sheet menu-drawer compact-drawer" role="dialog" aria-label="Cabin Menu">
+      <div className="compact-drawer-bar">
+        <div className="compact-carriage-grid" role="radiogroup" aria-label="Carriage">
+          {CARRIAGE_CHIPS.map(({ id, code, label, Icon }) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={activeCarriage === id}
+              aria-label={label}
+              title={label}
+              data-tip={label}
+              data-carriage={id}
+              className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
+              onClick={() => setActiveCarriage(id)}
+            >
+              <Icon size={15} />
+              <span className="compact-car-code">{code}</span>
+            </button>
+          ))}
         </div>
-        <button className="nordic-close-btn" onClick={onClose} aria-label="Close Menu">
-          ×
+        <button className="compact-close-btn" onClick={onClose} aria-label="Close Menu">
+          <IconClose size={14} />
         </button>
       </div>
 
-      <div className="drawer-section">
-        <span className="nordic-eyebrow">Carriage</span>
-        <div className="text-option-row carriage-option-row">
-          {CARRIAGE_OPTIONS.map((c) => (
+      <div className="compact-divider" />
+
+      <div className="compact-prop-row" role="group" aria-label="Cabin Props">
+        {CABIN_PROP_CATALOG.map((p) => {
+          const on = enabledProps.includes(p.id)
+          const PropIcon = PROP_ICON_MAP[p.id]
+          return (
             <button
-              key={c.id}
-              className={`nordic-link ${activeCarriage === c.id ? 'active' : ''}`}
-              onClick={() => setActiveCarriage(c.id)}
+              key={p.id}
+              className={`compact-prop-icon ${on ? 'active' : ''}`}
+              aria-pressed={on}
+              aria-label={p.label}
+              title={p.label}
+              data-tip={p.label}
+              data-prop-id={p.id}
+              onClick={() => toggleCabinProp(p.id)}
             >
-              {c.label}
+              <PropIcon size={15} />
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
 
-      <div className="drawer-section">
-        <span className="nordic-eyebrow">Atmosphere</span>
-        <div className="text-option-row">
-          {CABIN_THEME_LIST.map((t) => (
-            <button
-              key={t.id}
-              className={`nordic-link ${cabinTheme === t.id ? 'active' : ''}`}
-              onClick={() => setCabinTheme(t.id)}
-              title={t.subtitle}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="compact-divider" />
 
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Cabin Props</span>
-          <button
-            className="nordic-link active"
-            onClick={() => setActiveDrawer('journal')}
-          >
-            Open Travel Journal
-          </button>
-        </div>
-        <div className="props-pill-grid">
-          {CABIN_PROP_CATALOG.map((p) => {
-            const on = enabledProps.includes(p.id)
-            return (
-              <button
-                key={p.id}
-                className={`prop-pill ${on ? 'active' : ''}`}
-                aria-pressed={on}
-                onClick={() => toggleCabinProp(p.id)}
-              >
-                {p.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className="drawer-section">
-        <div className="drawer-section-head">
-          <span className="nordic-eyebrow">Focus Journey</span>
-          <span className="drawer-readout">
-            {focusJourney.active ? formatFocusCountdown(focusJourney.remainingSec) : 'Off'}
-          </span>
-        </div>
-        <div className="text-option-row focus-option-row">
-          {FOCUS_PRESET_MINUTES.map((mins) => (
+      <div className="compact-focus-row" role="group" aria-label="Focus Timer">
+        <span className="compact-row-icon" title="Focus Timer">
+          <IconTimer size={14} />
+        </span>
+        <button
+          className={`compact-time-chip ${!focusJourney.active ? 'active' : ''}`}
+          aria-pressed={!focusJourney.active}
+          aria-label="Focus Off"
+          onClick={() => stopFocus()}
+        >
+          Off
+        </button>
+        {FOCUS_PRESET_MINUTES.map((mins) => {
+          const isCurrent = focusJourney.active && focusJourney.durationSec === mins * 60
+          return (
             <button
               key={mins}
-              className={`nordic-link ${
-                focusJourney.active && focusJourney.durationSec === mins * 60 ? 'active' : ''
-              }`}
+              className={`compact-time-chip ${isCurrent ? 'active' : ''}`}
+              aria-pressed={isCurrent}
+              aria-label={`Focus ${mins} minutes`}
               onClick={() => startFocus(mins)}
             >
-              {mins}m
+              {mins}
             </button>
-          ))}
-          {focusJourney.active && (
-            <button className="nordic-link" onClick={() => stopFocus()}>
-              Stop
-            </button>
-          )}
-        </div>
+          )
+        })}
+        {focusJourney.active && (
+          <span className="compact-focus-live">
+            {formatFocusCountdown(focusJourney.remainingSec)}
+          </span>
+        )}
       </div>
 
       {debugMode && (
@@ -268,10 +294,6 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
         </div>
       )}
-
-      <div className="drawer-footer-hint">
-        Click lights, blinds, curtains, doors, coffee &amp; journal directly · [ / ] seat · R recenter
-      </div>
     </div>
   )
 }

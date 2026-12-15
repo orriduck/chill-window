@@ -13,7 +13,11 @@ import {
   createWindowGlazingMaterial,
   type CutawayPartUniforms
 } from './TrainMaterials'
-import { buildCarriageCabinProps, type MountedCabinProp } from './cabinProps'
+import {
+  CARRIAGE_TEA_PLACEMENTS,
+  buildCarriageCabinProps,
+  type MountedCabinProp
+} from './cabinProps'
 import { SbbPidDisplay } from './SbbPidDisplay'
 
 export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
@@ -53,10 +57,12 @@ export interface SlidingDoorPanel {
 
 export interface BerthCurtainPanel {
   mesh: THREE.Object3D
-  openScaleX: number
-  closedScaleX: number
-  openPleatScaleZ: number
-  closedPleatScaleZ: number
+  /** Corridor-parallel Z-axis slide (never cuts perpendicularly across horizontal beds!) */
+  slideAxis: 'z'
+  openScaleZ: number
+  closedScaleZ: number
+  openPleatScaleX: number
+  closedPleatScaleX: number
 }
 
 export interface CompartmentSlidingDoorLeaf {
@@ -147,17 +153,19 @@ function tagInteractiveSubtree(
 }
 
 /**
- * Single-draw-call pleated fabric curtain geometry pivoted at `(0, 0, 0)` on the ceiling/berth track,
- * extending along `dir * [0..width]` and hanging downward `y in [-height..0]` with soft sinusoidal folds.
+ * Single-draw-call corridor-parallel pleated acoustic linen curtain geometry pivoted at `(0, 0, 0)`
+ * on the ceiling/corridor rail, extending along `dirZ * [0..spanZ]` (strictly parallel to the
+ * corridor partition — NEVER cutting perpendicularly across a horizontal bed!) and hanging downward
+ * `y in [-height..0]` with real-world meter-tiled UVs for crisp fine-weave matte linen.
  */
-function createPleatedCurtainGeometry(
-  width: number,
+function createCorridorCurtainGeometry(
+  spanZ: number,
   height: number,
-  dir: 1 | -1 = 1,
-  pleatCount = 9,
-  pleatDepth = 0.028
+  dirZ: 1 | -1 = -1,
+  pleatCount = 12,
+  pleatDepth = 0.018
 ): THREE.BufferGeometry {
-  const segX = pleatCount * 3
+  const segZ = pleatCount * 3
   const segY = 2
   const positions: number[] = []
   const uvs: number[] = []
@@ -167,25 +175,26 @@ function createPleatedCurtainGeometry(
     const v = iy / segY
     const y = -v * height
     const drapeAmp = pleatDepth * (0.55 + 0.45 * v)
-    for (let ix = 0; ix <= segX; ix++) {
-      const u = ix / segX
-      const x = dir * u * width
-      const z = Math.sin(u * pleatCount * Math.PI * 2) * drapeAmp
+    for (let iz = 0; iz <= segZ; iz++) {
+      const u = iz / segZ
+      const z = dirZ * u * spanZ
+      const x = Math.sin(u * pleatCount * Math.PI * 2) * drapeAmp
       positions.push(x, y, z)
-      uvs.push(u, v)
+      // Meter-scale UVs so fine acoustic linen weave never stretches into chunky low-res blocks
+      uvs.push(u * spanZ * 2.4, v * height * 2.4)
     }
   }
-  const stride = segX + 1
+  const stride = segZ + 1
   for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < segX; ix++) {
-      const a = iy * stride + ix
+    for (let iz = 0; iz < segZ; iz++) {
+      const a = iy * stride + iz
       const b = a + 1
       const c = a + stride
       const d = c + 1
-      if (dir > 0) {
-        indices.push(a, c, b, b, c, d)
-      } else {
+      if (dirZ > 0) {
         indices.push(a, b, c, b, d, c)
+      } else {
+        indices.push(a, c, b, b, c, d)
       }
     }
   }
@@ -322,10 +331,9 @@ function mountSculptedCurtains(
   let fallbackMat: THREE.MeshStandardNodeMaterial | null = null
   if (!hasCurtainGlb) {
     fallbackMat = createCutawayStandardMaterial(
-      { color: '#6b7078', roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide },
+      { color: '#e4e8ed', roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide },
       uOp
     )
-    palette.registerThemeCutawayMaterials({ curtain: fallbackMat })
   }
 
   const wallBlindsPivot = new THREE.Group()
@@ -900,9 +908,11 @@ export function buildPanoramaLoungeCar(
     // Tucked slightly toward the seated passenger (`z = -0.14`) so the brushed-aluminum cupholder (`z = +0.23`)
     // and facing seat's recessed dual Swiss power sockets stay 100% unobstructed in `Window` view!
     if (bz === 0.0) {
+      const loungeTeaSpec = CARRIAGE_TEA_PLACEMENTS.lounge
       const teaGroup = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
       teaGroup.name = 'InteractiveTeaService'
-      teaGroup.position.set(0.96, 0.742, -0.16)
+      teaGroup.position.set(loungeTeaSpec.pos[0], loungeTeaSpec.pos[1], loungeTeaSpec.pos[2])
+      if (loungeTeaSpec.scale !== 1) teaGroup.scale.setScalar(loungeTeaSpec.scale)
       consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(teaGroup)
       tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
@@ -1462,13 +1472,13 @@ export function buildSleeperBerthCar(
   staticFurniture.add(corridorCarpet)
 
   // Zone A (`z = -4.40, -2.20, 0.00`, exact 2.20m pitch): 3 Enclosed Private Sleeper Compartments (`Abteil`)
-  // Split each compartment's corridor partition into 2 fixed flanking glass panels + 1 animated sliding glass door!
+  // Mount the compartment privacy curtain cleanly along the corridor-side glass partition rail (`x = +0.475`, parallel to Z!)
+  // so it tucks tight against the `+Z` bulkhead when open (zero camera obstruction) and slides smoothly along the corridor
+  // glass partition when closed — NEVER cutting perpendicularly across the horizontal beds!
   const sleeperBerthRails = new THREE.Group()
   sleeperBerthRails.name = 'SleeperBerthCurtainRails'
-  const lowerBerthCurtainGeom = createPleatedCurtainGeometry(1.26, 0.80, -1, 8, 0.024)
-  const upperBerthCurtainGeom = createPleatedCurtainGeometry(1.26, 0.72, -1, 8, 0.024)
-  const sleeperCurtainMat = palette.linenCream.clone()
-  sleeperCurtainMat.side = THREE.DoubleSide
+  const corridorPrivacyCurtainGeom = createCorridorCurtainGeometry(2.04, 1.62, -1, 14, 0.016)
+  const sleeperCurtainMat = palette.sleeperPrivacyLinen
 
   for (const bz of [-4.40, -2.20, 0.00]) {
     const abteil = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
@@ -1507,41 +1517,37 @@ export function buildSleeperBerthCar(
       ]
     })
 
-    // Animated Berth Privacy Curtains along both facing lower & upper bunks inside each Abteil
-    for (const sZ of [-1, 1] as const) {
-      const cz = bz + sZ * 0.365
-      for (const [tierTag, railY, geom] of [
-        ['Low', 1.272, lowerBerthCurtainGeom],
-        ['Up', 2.085, upperBerthCurtainGeom]
-      ] as const) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.016, 0.020), palette.brass)
-        rail.position.set(-0.22, railY + 0.010, cz)
-        sleeperBerthRails.add(rail)
+    // Animated Corridor-Side Compartment Privacy Curtain parallel to the corridor glass partition (`x = +0.475`)
+    // Open: slim 18cm fold tucked tight against the `+Z` bulkhead corner completely outside the camera cone.
+    // Closed: glides smoothly along `-Z` across the corridor glass partition (`y = 0.345..1.965`).
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.016, 2.08), palette.brass)
+    rail.position.set(0.475, 1.975, bz)
+    sleeperBerthRails.add(rail)
 
-        const drape = new THREE.Mesh(geom, sleeperCurtainMat)
-        drape.name = `SleeperBerthCurtain_${bz}_${tierTag}_${sZ}`
-        drape.position.set(0.42, railY, cz)
-        drape.scale.set(0.16, 1, 1.32)
-        tagInteractiveSubtree(drape, 'berthCurtain', 'Berth Privacy Curtain')
-        interior.add(drape)
-        berthCurtainPanels.push({
-          mesh: drape,
-          openScaleX: 0.16,
-          closedScaleX: 0.96,
-          openPleatScaleZ: 1.32,
-          closedPleatScaleZ: 0.86
-        })
-      }
-    }
+    const drape = new THREE.Mesh(corridorPrivacyCurtainGeom, sleeperCurtainMat)
+    drape.name = `SleeperCorridorCurtain_${bz}`
+    drape.position.set(0.475, 1.965, bz + 1.02)
+    drape.scale.set(1.25, 1, 0.09)
+    tagInteractiveSubtree(drape, 'berthCurtain', 'Compartment Privacy Curtain')
+    interior.add(drape)
+    berthCurtainPanels.push({
+      mesh: drape,
+      slideAxis: 'z',
+      openScaleZ: 0.09,
+      closedScaleZ: 0.98,
+      openPleatScaleX: 1.25,
+      closedPleatScaleX: 0.88
+    })
   }
   mergeStaticMeshesByMaterial(sleeperBerthRails)
-  tagInteractiveSubtree(sleeperBerthRails, 'berthCurtain', 'Berth Privacy Curtain')
+  tagInteractiveSubtree(sleeperBerthRails, 'berthCurtain', 'Compartment Privacy Curtain')
   interior.add(sleeperBerthRails)
 
-  // Hero Compartment (`bz = 0.0`) clickable Coffee & Tea Service centered flush on the pedestal table
+  // Hero Compartment (`bz = 0.0`) clickable Coffee & Tea Service grounded 100% flush ON TOP of the pedestal table!
+  const sleeperTeaSpec = CARRIAGE_TEA_PLACEMENTS.sleeper
   const sleeperTea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-  sleeperTea.position.set(-0.82, 0.682, 0.17)
-  sleeperTea.scale.setScalar(0.66)
+  sleeperTea.position.set(sleeperTeaSpec.pos[0], sleeperTeaSpec.pos[1], sleeperTeaSpec.pos[2])
+  sleeperTea.scale.setScalar(sleeperTeaSpec.scale)
   consolidateUntexturedStaticMeshes(sleeperTea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(sleeperTea)
   tagInteractiveSubtree(sleeperTea, 'tea', 'Coffee & Tea Service')
@@ -1711,25 +1717,21 @@ export function buildSleeperBerthCar(
       id: 'sleeper-compartment-lower',
       label: 'Compartment Lower Berth',
       side: 'right',
-      // Centered inside Hero Private Compartment (`z = 0.0`) looking across the pedestal breakfast table straight
-      // through the lower rectangular window (`y = 0.72..1.38m`), framing facing red-blanket berths, vertical wall
-      // sockets on solid white piers, continuous curved white arch bridge overhead & illuminated rounded alcove (`08` & `10`)!
-      eye: new THREE.Vector3(0.42, CARRIAGE_FLOOR_Y + 1.12, -0.04),
-      look: new THREE.Vector3(-2.60, CARRIAGE_FLOOR_Y + 1.10, 0.01),
-      maxYawDeg: 78,
-      maxPitchDeg: 22
+      // Centered inside Hero Private Compartment (`z = 0.0`, generous 42cm clearance from corridor glass/curtain for full 360° look-around!)
+      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.12, -0.04),
+      look: new THREE.Vector3(-2.60, CARRIAGE_FLOOR_Y + 1.04, 0.01),
+      maxYawDeg: 180,
+      maxPitchDeg: 55
     },
     {
       id: 'sleeper-compartment-upper',
       label: 'Compartment Upper Berth',
       side: 'right',
-      // Reclining in the `-Z` upper berth looking past the sculpted curved white arch bridge into the solid-walled
-      // illuminated rounded overhead alcove (ZERO glass/trees behind alcove!), dual Swiss outlets, facing upper berth
-      // with signal-red blanket & angled sightline through the framed lower window (`08` & `09`)!
-      eye: new THREE.Vector3(0.36, CARRIAGE_FLOOR_Y + 1.68, -0.56),
+      // Reclining in the `-Z` upper berth with clean 360° clearance from corridor glass partition
+      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.68, -0.56),
       look: new THREE.Vector3(-1.60, CARRIAGE_FLOOR_Y + 1.56, 0.16),
-      maxYawDeg: 76,
-      maxPitchDeg: 20
+      maxYawDeg: 180,
+      maxPitchDeg: 55
     },
     {
       id: 'sleeper-mini-cabin',
@@ -1845,10 +1847,9 @@ export function buildDeluxeSuiteCar(
     cutawayUniforms.wallLeft
   )
   const shadeBlindMat = createCutawayStandardMaterial(
-    { color: '#e2e6eb', roughness: 0.84, metalness: 0.0, side: THREE.DoubleSide },
+    { color: '#e4e8ed', roughness: 0.84, metalness: 0.0, side: THREE.DoubleSide },
     cutawayUniforms.wallLeft
   )
-  palette.registerThemeCutawayMaterials({ metal: shadeCasMat, curtain: shadeBlindMat })
   const shadeCassettes = new THREE.Group()
   shadeCassettes.name = 'DeluxeShadeCassettes'
   const wallBlindsPivot = new THREE.Group()
@@ -1857,9 +1858,8 @@ export function buildDeluxeSuiteCar(
 
   const suiteCurtainRails = new THREE.Group()
   suiteCurtainRails.name = 'DeluxeBerthCurtainRails'
-  const suiteCurtainGeom = createPleatedCurtainGeometry(1.62, 1.98, -1, 11, 0.032)
-  const suiteCurtainMat = palette.linenCream.clone()
-  suiteCurtainMat.side = THREE.DoubleSide
+  const suiteCurtainGeom = createCorridorCurtainGeometry(0.94, 1.90, -1, 10, 0.016)
+  const suiteCurtainMat = palette.sleeperPrivacyLinen
 
   for (const sc of SUITE_CENTERS) {
     const suite = cloneInteriorGlb(assets, 'sleeper-deluxe', palette, { upholsteryVariant: 'primary' })
@@ -1903,31 +1903,32 @@ export function buildDeluxeSuiteCar(
       ]
     })
 
-    // Suite Berth Privacy Curtain anchored on the `+X` solid window pier (`x = +1.30`, extending `-X` toward service tower)
-    // so when open it gathers cleanly against the window pier without obstructing the corridor sliding door!
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.022, 0.030), palette.brass)
-    rail.position.set(0.48, 2.09, sc - 0.32)
+    // Suite Privacy Curtain mounted cleanly along the `-X` corridor-side sliding door rail (`x = -0.52`, parallel to Z!)
+    // so the sightline between Bed <-> Lounge Armchair <-> Panoramic Window stays 100% open across all 360°!
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.018, 0.98), palette.brass)
+    rail.position.set(-0.52, 1.975, sc + 0.50)
     suiteCurtainRails.add(rail)
 
     const drape = new THREE.Mesh(suiteCurtainGeom, suiteCurtainMat)
-    drape.name = `DeluxeBerthCurtain_${sc}`
-    drape.position.set(1.30, 2.075, sc - 0.32)
-    drape.scale.set(0.15, 1, 1.35)
-    tagInteractiveSubtree(drape, 'berthCurtain', 'Berth Privacy Curtain')
+    drape.name = `DeluxeCorridorCurtain_${sc}`
+    drape.position.set(-0.52, 1.965, sc + 0.96)
+    drape.scale.set(1.22, 1, 0.14)
+    tagInteractiveSubtree(drape, 'berthCurtain', 'Suite Privacy Curtain')
     interior.add(drape)
     berthCurtainPanels.push({
       mesh: drape,
-      openScaleX: 0.15,
-      closedScaleX: 1.0,
-      openPleatScaleZ: 1.35,
-      closedPleatScaleZ: 0.85
+      slideAxis: 'z',
+      openScaleZ: 0.14,
+      closedScaleZ: 0.98,
+      openPleatScaleX: 1.22,
+      closedPleatScaleX: 0.88
     })
 
     staticFurniture.add(suite)
 
-    // Diegetic clickable warm architectural table lamp on cantilevered window bistro table
+    // Diegetic clickable warm architectural table lamp flush on cantilevered window bistro table (`y = 0.720`)
     const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-    lamp.position.set(1.16, 0.722, sc + 0.96)
+    lamp.position.set(1.16, 0.720, sc + 0.96)
     lamp.scale.setScalar(0.84)
     lampsGroup.add(lamp)
 
@@ -1964,9 +1965,11 @@ export function buildDeluxeSuiteCar(
   shadeWallHost.add(wallBlindsPivot)
   curtainPanels.push({ mesh: wallBlindsPivot, openX: 0, closedX: 0, openScaleZ: 0.04, closedScaleZ: 0.96, topDown: true })
 
-  // Hero Suite 2 (`z = 0.0`) clickable carafe, mug & notebook vignette on the cantilevered white bistro table
+  // Hero Suite 2 (`z = 0.0`) clickable carafe & mug vignette flush on the cantilevered white bistro table
+  const deluxeTeaSpec = CARRIAGE_TEA_PLACEMENTS.deluxe
   const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-  tea.position.set(0.98, 0.722, 0.72)
+  tea.position.set(deluxeTeaSpec.pos[0], deluxeTeaSpec.pos[1], deluxeTeaSpec.pos[2])
+  tea.scale.setScalar(deluxeTeaSpec.scale)
   consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(tea)
   tagInteractiveSubtree(tea, 'tea', 'Suite Tea Service')
@@ -2012,8 +2015,8 @@ export function buildDeluxeSuiteCar(
   interior.add(lampsGroup, ambientGroup)
 
   disableSubtreeShadowCasting(interior)
-  addSeatClickTrigger(interior, 0, [1.10, 0.72, 1.85], [0.02, 0.56, -1.45], 'Suite Window Bed')
-  addSeatClickTrigger(interior, 1, [0.68, 0.92, 0.68], [0.86, 0.52, 0.10], 'Suite Lounge Armchair')
+  addSeatClickTrigger(interior, 0, [1.20, 0.86, 2.02], [0.02, 0.52, -1.45], 'Suite Window Bed')
+  addSeatClickTrigger(interior, 1, [0.72, 0.96, 0.72], [0.86, 0.52, 0.10], 'Suite Lounge Armchair')
   addSeatClickTrigger(interior, 2, [0.90, 1.50, 0.90], [0.05, 0.95, 1.65], 'Suite Corridor & Alcove')
   root.add(interior)
 
@@ -2444,8 +2447,10 @@ export function buildDiningBistroCar(
     staticFurniture.add(menuCardL, menuCardR)
 
     if (bz === 0.0) {
+      const bistroTeaSpec = CARRIAGE_TEA_PLACEMENTS.bistro
       const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
-      tea.position.set(1.04, 0.752, -0.02)
+      tea.position.set(bistroTeaSpec.pos[0], bistroTeaSpec.pos[1], bistroTeaSpec.pos[2])
+      tea.scale.setScalar(bistroTeaSpec.scale)
       consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(tea)
       tagInteractiveSubtree(tea, 'tea', 'Tea Service')

@@ -54,7 +54,15 @@ function previewGzipPlugin(): Plugin {
   }
 }
 
+const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
+  version?: string
+}
+const APP_VERSION = pkg.version || '2.1.0'
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION)
+  },
   plugins: [react(), previewGzipPlugin()],
   build: {
     target: 'esnext',

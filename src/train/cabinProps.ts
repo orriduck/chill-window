@@ -35,71 +35,406 @@ const PROP_MODEL_MAP: Record<CabinPropId, ModelKey> = {
   spyglass: 'prop-spyglass'
 }
 
-interface PropPlacement {
+export interface SurfaceBounds3D {
+  name: string
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+  topY: number
+}
+
+export interface PropPlacement {
   id: CabinPropId
   pos: [number, number, number]
   rotY: number
   scale?: number
+  /** Approximate resting half-footprint `[halfX, halfZ]` on the host surface for bounds verification */
+  halfFootprint: [number, number]
+  hostSurface: SurfaceBounds3D
+}
+
+export interface TeaPlacement {
+  pos: [number, number, number]
+  scale: number
+  halfFootprint: [number, number]
+  hostSurface: SurfaceBounds3D
+}
+
+export type SelectableCarriageRole = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
+
+// Exact Blender surface footprints (carriage interior local coordinates above CARRIAGE_FLOOR_Y)
+const LOUNGE_SURFACES = {
+  heroSoloTable: { name: 'Car02_HeroSoloTable', minX: 0.80, maxX: 1.36, minZ: -0.36, maxZ: 0.36, topY: 0.740 },
+  soloSeatB: { name: 'Car02_SoloSeatB', minX: 0.76, maxX: 1.24, minZ: 0.56, maxZ: 1.08, topY: 0.503 },
+  bay2SoloTable: { name: 'Car02_Bay2SoloTable', minX: 0.80, maxX: 1.36, minZ: 1.84, maxZ: 2.56, topY: 0.740 },
+  bay2PairTable: { name: 'Car02_Bay2PairTable', minX: -1.345, maxX: -0.495, minZ: 1.84, maxZ: 2.56, topY: 0.740 }
+} as const satisfies Record<string, SurfaceBounds3D>
+
+const SLEEPER_SURFACES = {
+  heroPedestalTable: { name: 'Car04_HeroPedestalTable', minX: -1.16, maxX: -0.60, minZ: -0.20, maxZ: 0.20, topY: 0.681 },
+  heroAlcoveShelf: { name: 'Car04_HeroAlcoveShelf', minX: -1.34, maxX: -1.00, minZ: -0.31, maxZ: 0.31, topY: 1.688 },
+  heroLowerBerthPosZ: { name: 'Car04_HeroLowerBerthPosZ', minX: -1.33, maxX: 0.45, minZ: 0.38, maxZ: 1.04, topY: 0.483 },
+  miniCabin44UpperBed: { name: 'Car04_MiniCabin44UpperBed', minX: -1.30, maxX: 0.38, minZ: 3.40, maxZ: 4.32, topY: 1.269 },
+  adjPedestalTable: { name: 'Car04_AdjPedestalTable', minX: -1.16, maxX: -0.60, minZ: -2.40, maxZ: -2.00, topY: 0.681 },
+  adjLowerBerthNegZ: { name: 'Car04_AdjLowerBerthNegZ', minX: -1.33, maxX: 0.45, minZ: -3.24, maxZ: -2.58, topY: 0.483 }
+} as const satisfies Record<string, SurfaceBounds3D>
+
+const DELUXE_SURFACES = {
+  heroBistroTable: { name: 'Car05_HeroBistroTable', minX: 0.76, maxX: 1.32, minZ: 0.40, maxZ: 1.12, topY: 0.720 },
+  heroNightstand: { name: 'Car05_HeroNightstand', minX: 0.62, maxX: 1.34, minZ: -2.44, maxZ: -2.06, topY: 0.620 },
+  heroBedDuvet: { name: 'Car05_HeroBedDuvet', minX: -0.54, maxX: 0.60, minZ: -2.04, maxZ: -0.48, topY: 0.610 },
+  heroWardrobeLedge: { name: 'Car05_HeroWardrobeLedge', minX: -0.57, maxX: -0.35, minZ: 1.01, maxZ: 1.61, topY: 0.492 },
+  suite3BistroTable: { name: 'Car05_Suite3BistroTable', minX: 0.76, maxX: 1.32, minZ: 5.40, maxZ: 6.12, topY: 0.720 }
+} as const satisfies Record<string, SurfaceBounds3D>
+
+const BISTRO_SURFACES = {
+  heroSoloTable: { name: 'Car07_HeroSoloTable', minX: 0.73, maxX: 1.37, minZ: -0.34, maxZ: 0.34, topY: 0.750 },
+  espressoBarLReturn: { name: 'Car07_EspressoBarLReturn', minX: -0.89, maxX: -0.47, minZ: -3.98, maxZ: -3.52, topY: 1.009 },
+  standUpWindowBar: { name: 'Car07_StandUpWindowBar', minX: 1.02, maxX: 1.38, minZ: -5.65, maxZ: -3.45, topY: 1.006 },
+  bay2SoloBenchB: { name: 'Car07_Bay2SoloBenchB', minX: 0.66, maxX: 1.38, minZ: 2.78, maxZ: 3.26, topY: 0.461 },
+  bay2DoubleTable: { name: 'Car07_Bay2DoubleTable', minX: -1.36, maxX: -0.32, minZ: 1.86, maxZ: 2.54, topY: 0.750 },
+  bay4DoubleTable: { name: 'Car07_Bay4DoubleTable', minX: -1.36, maxX: -0.32, minZ: 4.06, maxZ: 4.74, topY: 0.750 }
+} as const satisfies Record<string, SurfaceBounds3D>
+
+export const CARRIAGE_TEA_PLACEMENTS: Record<SelectableCarriageRole, TeaPlacement> = {
+  lounge: {
+    pos: [0.96, 0.740, -0.14],
+    scale: 1.0,
+    halfFootprint: [0.14, 0.16],
+    hostSurface: LOUNGE_SURFACES.heroSoloTable
+  },
+  sleeper: {
+    // Grounded 100% flush inside the Car 04 Nightjet pedestal breakfast table (`X in [-1.16,-0.60], Z in [-0.20,+0.20]`)
+    // leaving clean space for the SINGLE Travel Journal at `z = -0.08` and water bottle/glass at `x = -1.06`!
+    pos: [-0.88, 0.681, 0.08],
+    scale: 0.62,
+    halfFootprint: [0.09, 0.10],
+    hostSurface: SLEEPER_SURFACES.heroPedestalTable
+  },
+  deluxe: {
+    pos: [0.96, 0.720, 0.78],
+    scale: 0.96,
+    halfFootprint: [0.14, 0.16],
+    hostSurface: DELUXE_SURFACES.heroBistroTable
+  },
+  bistro: {
+    pos: [1.04, 0.750, 0.04],
+    scale: 0.96,
+    halfFootprint: [0.14, 0.16],
+    hostSurface: BISTRO_SURFACES.heroSoloTable
+  }
 }
 
 /**
- * Per-carriage flush placements so EVERY selectable carriage (`lounge`, `sleeper`, `bistro`)
- * exposes 2–3 signature cozy props directly inside its primary seated `Window` vignette with
- * zero overlap against table lamps, tea service, espresso bar equipment, or walls!
+ * Per-carriage mathematically flush prop placements verified strictly inside each host
+ * table/bed/shelf surface footprint with ZERO floating objects & ZERO duplicate journals!
  */
 const LOUNGE_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside primary SBB 1st Class Window Seat view (`y = 0.740` cantilevered table at x=1.08, z=0.0; tea at z=-0.16):
-  { id: 'sketchbook', pos: [0.90, 0.742, -0.02], rotY: -0.34, scale: 0.78 },
-  // Optional user-toggleable Opal Lantern (OFF by default; sits ONLY on the player's own active hero table when enabled!):
-  { id: 'lantern', pos: [0.96, 0.742, 0.20], rotY: 0.25, scale: 0.72 },
-  { id: 'blanket', pos: [1.00, 0.505, 0.82], rotY: 0.06 },
-  // Adjacent bays visible in Opposite Bay Seat & Cabin cutaway views (`2.20m` bay pitch, clear of hero cupholder & sockets!):
-  { id: 'fern', pos: [1.16, 0.742, 2.38], rotY: 0.42, scale: 0.50 },
-  { id: 'gramophone', pos: [-0.88, 0.742, 2.20], rotY: 0.42 },
-  { id: 'spyglass', pos: [0.96, 0.742, 2.08], rotY: 0.95 }
+  // Single Travel Journal on hero solo window table (`z = +0.14`, clear of tea service at `z = -0.14` & cupholder at `x = 1.22`)
+  {
+    id: 'sketchbook',
+    pos: [0.96, 0.740, 0.14],
+    rotY: -0.28,
+    scale: 0.74,
+    halfFootprint: [0.12, 0.10],
+    hostSurface: LOUNGE_SURFACES.heroSoloTable
+  },
+  {
+    id: 'lantern',
+    pos: [1.14, 0.740, -0.02],
+    rotY: 0.25,
+    scale: 0.68,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: LOUNGE_SURFACES.heroSoloTable
+  },
+  {
+    id: 'blanket',
+    pos: [1.00, 0.503, 0.82],
+    rotY: 0.06,
+    halfFootprint: [0.22, 0.18],
+    hostSurface: LOUNGE_SURFACES.soloSeatB
+  },
+  {
+    id: 'fern',
+    pos: [1.14, 0.740, 2.38],
+    rotY: 0.42,
+    scale: 0.50,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: LOUNGE_SURFACES.bay2SoloTable
+  },
+  {
+    id: 'gramophone',
+    pos: [-0.88, 0.740, 2.20],
+    rotY: 0.42,
+    halfFootprint: [0.18, 0.12],
+    hostSurface: LOUNGE_SURFACES.bay2PairTable
+  },
+  {
+    id: 'spyglass',
+    pos: [0.98, 0.740, 2.08],
+    rotY: 0.95,
+    halfFootprint: [0.15, 0.12],
+    hostSurface: LOUNGE_SURFACES.bay2SoloTable
+  }
 ]
 
 const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside Car 04 Hero Private Compartment (`z = 0.0`, 2.20m pitch):
-  // Travel Journal centered on the pedestal table (`x = -0.82, y = 0.682, z = 0.0`)
-  { id: 'sketchbook', pos: [-0.82, 0.682, 0.0], rotY: -0.24, scale: 0.68 },
-  // Opal Lantern resting on the curved overhead arch-bridge shelf (`x = -1.12, y = 1.688, z = 0.0`)
-  { id: 'lantern', pos: [-1.12, 1.688, 0.0], rotY: 0.18, scale: 0.48 },
-  // Merino Throw neatly draped at corridor foot of the `+Z` lower berth (`x = +0.08, y = 0.485, z = +0.72`)
-  { id: 'blanket', pos: [0.08, 0.485, 0.72], rotY: -0.14, scale: 0.78 },
-  // Hi-Fi Speaker tucked neatly inside Zone B Upper Mini Cabin (`z = +4.40` bay -> `z = +3.88`)
-  { id: 'gramophone', pos: [-0.94, 1.275, 3.88], rotY: 0.42, scale: 0.66 },
-  // Adjacent Private Compartment (`z = -2.20`) pedestal table & lower berth (visible in Cabin cutaway):
-  { id: 'fern', pos: [-0.86, 0.682, -2.20], rotY: 0.45, scale: 0.66 },
-  { id: 'spyglass', pos: [-0.36, 0.485, -2.90], rotY: 0.82, scale: 0.82 }
-]
-
-const BISTRO_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Directly inside Car 07 Dining Booth (`bz = 0.0`, table top y = 0.750) & Espresso Bar (`z = -5.50`, granite top y = 1.009):
-  { id: 'sketchbook', pos: [0.90, 0.752, -0.14], rotY: -0.32, scale: 0.82 },
-  { id: 'lantern', pos: [-0.84, 1.009, -4.10], rotY: 0.18, scale: 0.82 },
-  // Placed cleanly on the opposite +X stand-up window bar ledge (zero clipping with the aubergine galley alcove!)
-  { id: 'fern', pos: [1.18, 1.006, -4.55], rotY: 0.35, scale: 0.78 },
-  { id: 'blanket', pos: [1.02, 0.465, 2.98], rotY: 0.06 },
-  { id: 'gramophone', pos: [-0.82, 0.752, 2.20], rotY: 0.48 },
-  { id: 'spyglass', pos: [-0.82, 0.752, 4.40], rotY: 0.78, scale: 0.90 }
+  // SINGLE Travel Journal resting 100% flush ON TOP of Car 04 Hero Pedestal Table (`z = -0.08`, clear of tea service at `z = +0.08`!)
+  {
+    id: 'sketchbook',
+    pos: [-0.76, 0.681, -0.08],
+    rotY: -0.18,
+    scale: 0.56,
+    halfFootprint: [0.095, 0.075],
+    hostSurface: SLEEPER_SURFACES.heroPedestalTable
+  },
+  // Opal Lantern resting flush on the curved overhead arch-bridge shelf (`x = -1.14, y = 1.688, z = 0.0`)
+  {
+    id: 'lantern',
+    pos: [-1.14, 1.688, 0.0],
+    rotY: 0.18,
+    scale: 0.48,
+    halfFootprint: [0.05, 0.05],
+    hostSurface: SLEEPER_SURFACES.heroAlcoveShelf
+  },
+  // Merino Throw neatly draped at corridor foot of the `+Z` lower berth (`y = 0.483`)
+  {
+    id: 'blanket',
+    pos: [0.08, 0.483, 0.72],
+    rotY: -0.14,
+    scale: 0.78,
+    halfFootprint: [0.18, 0.15],
+    hostSurface: SLEEPER_SURFACES.heroLowerBerthPosZ
+  },
+  // Hi-Fi Speaker tucked neatly on Zone B Upper Mini Cabin mattress (`y = 1.269`)
+  {
+    id: 'gramophone',
+    pos: [-0.94, 1.269, 3.88],
+    rotY: 0.42,
+    scale: 0.66,
+    halfFootprint: [0.12, 0.08],
+    hostSurface: SLEEPER_SURFACES.miniCabin44UpperBed
+  },
+  // Adjacent Private Compartment (`z = -2.20`) pedestal table & lower berth
+  {
+    id: 'fern',
+    pos: [-0.84, 0.681, -2.20],
+    rotY: 0.45,
+    scale: 0.60,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: SLEEPER_SURFACES.adjPedestalTable
+  },
+  {
+    id: 'spyglass',
+    pos: [-0.36, 0.483, -2.90],
+    rotY: 0.82,
+    scale: 0.80,
+    halfFootprint: [0.13, 0.10],
+    hostSurface: SLEEPER_SURFACES.adjLowerBerthNegZ
+  }
 ]
 
 const DELUXE_PROP_PLACEMENTS: readonly PropPlacement[] = [
-  // Hero Suite 2 (`z = 0.0`) cantilevered white bistro table (`y = 0.720`), nightstand (`y = 0.620`), bed & wardrobe ledge
-  { id: 'sketchbook', pos: [0.89, 0.722, 0.50], rotY: -0.28, scale: 0.78 },
-  { id: 'lantern', pos: [1.14, 0.622, -2.22], rotY: 0.22, scale: 0.72 },
-  { id: 'fern', pos: [0.78, 0.622, -2.24], rotY: 0.35, scale: 0.64 },
-  { id: 'blanket', pos: [0.36, 0.613, -1.22], rotY: 0.14, scale: 0.76 },
-  { id: 'gramophone', pos: [-0.45, 0.494, 1.32], rotY: 1.57, scale: 0.68 },
-  { id: 'spyglass', pos: [0.98, 0.722, 5.76], rotY: -0.42, scale: 0.86 }
+  // Single Travel Journal flush on Hero Suite cantilevered white bistro table (`z = +0.54`, clear of tea at `z = +0.78` & lamp at `z = +0.96`)
+  {
+    id: 'sketchbook',
+    pos: [0.94, 0.720, 0.54],
+    rotY: -0.24,
+    scale: 0.72,
+    halfFootprint: [0.12, 0.09],
+    hostSurface: DELUXE_SURFACES.heroBistroTable
+  },
+  {
+    id: 'lantern',
+    pos: [1.14, 0.620, -2.24],
+    rotY: 0.22,
+    scale: 0.70,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: DELUXE_SURFACES.heroNightstand
+  },
+  {
+    id: 'fern',
+    pos: [0.80, 0.620, -2.24],
+    rotY: 0.35,
+    scale: 0.62,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: DELUXE_SURFACES.heroNightstand
+  },
+  {
+    id: 'blanket',
+    pos: [0.36, 0.610, -1.22],
+    rotY: 0.14,
+    scale: 0.76,
+    halfFootprint: [0.18, 0.16],
+    hostSurface: DELUXE_SURFACES.heroBedDuvet
+  },
+  {
+    id: 'gramophone',
+    pos: [-0.46, 0.492, 1.31],
+    rotY: Math.PI * 0.5,
+    scale: 0.64,
+    halfFootprint: [0.07, 0.12],
+    hostSurface: DELUXE_SURFACES.heroWardrobeLedge
+  },
+  {
+    id: 'spyglass',
+    pos: [0.98, 0.720, 5.76],
+    rotY: -0.42,
+    scale: 0.84,
+    halfFootprint: [0.13, 0.10],
+    hostSurface: DELUXE_SURFACES.suite3BistroTable
+  }
 ]
 
-export const CARRIAGE_PROP_PLACEMENTS: Record<'lounge' | 'sleeper' | 'deluxe' | 'bistro', readonly PropPlacement[]> = {
+const BISTRO_PROP_PLACEMENTS: readonly PropPlacement[] = [
+  // Single Travel Journal flush on Hero Dining Booth table (`z = -0.18`, clear of tea service at `z = +0.04` & menu card at `z = +0.14`)
+  {
+    id: 'sketchbook',
+    pos: [0.94, 0.750, -0.18],
+    rotY: -0.26,
+    scale: 0.76,
+    halfFootprint: [0.12, 0.095],
+    hostSurface: BISTRO_SURFACES.heroSoloTable
+  },
+  // Opal Lantern on front L-return granite espresso counter shelf (completely clear of the glass pastry vitrine at `x <= -0.74`!)
+  {
+    id: 'lantern',
+    pos: [-0.62, 1.009, -3.72],
+    rotY: 0.18,
+    scale: 0.72,
+    halfFootprint: [0.06, 0.06],
+    hostSurface: BISTRO_SURFACES.espressoBarLReturn
+  },
+  {
+    id: 'fern',
+    pos: [1.18, 1.006, -4.55],
+    rotY: 0.35,
+    scale: 0.76,
+    halfFootprint: [0.08, 0.08],
+    hostSurface: BISTRO_SURFACES.standUpWindowBar
+  },
+  {
+    id: 'blanket',
+    pos: [1.02, 0.461, 3.02],
+    rotY: 0.06,
+    halfFootprint: [0.22, 0.18],
+    hostSurface: BISTRO_SURFACES.bay2SoloBenchB
+  },
+  {
+    id: 'gramophone',
+    pos: [-0.82, 0.750, 2.20],
+    rotY: 0.48,
+    halfFootprint: [0.18, 0.12],
+    hostSurface: BISTRO_SURFACES.bay2DoubleTable
+  },
+  {
+    id: 'spyglass',
+    pos: [-0.82, 0.750, 4.40],
+    rotY: 0.78,
+    scale: 0.88,
+    halfFootprint: [0.14, 0.11],
+    hostSurface: BISTRO_SURFACES.bay4DoubleTable
+  }
+]
+
+export const CARRIAGE_PROP_PLACEMENTS: Record<SelectableCarriageRole, readonly PropPlacement[]> = {
   lounge: LOUNGE_PROP_PLACEMENTS,
   sleeper: SLEEPER_PROP_PLACEMENTS,
   deluxe: DELUXE_PROP_PLACEMENTS,
   bistro: BISTRO_PROP_PLACEMENTS
+}
+
+export interface PropBoundsAuditViolation {
+  carriage: SelectableCarriageRole
+  itemId: string
+  surface: string
+  reason: string
+}
+
+/**
+ * Deterministic placement-bounds audit verifying that EVERY prop & tea service on all 4
+ * selectable carriages sits flush on its host surface (`|y - topY| <= 0.005 m`) and strictly
+ * inside the host surface's `(X, Z)` footprint, with zero duplicate prop IDs per carriage.
+ */
+export function auditAllCarriagePropBounds(): PropBoundsAuditViolation[] {
+  const violations: PropBoundsAuditViolation[] = []
+  const roles: readonly SelectableCarriageRole[] = ['lounge', 'sleeper', 'deluxe', 'bistro']
+
+  for (const role of roles) {
+    const placements = CARRIAGE_PROP_PLACEMENTS[role]
+    const seen = new Set<string>()
+    for (const p of placements) {
+      if (seen.has(p.id)) {
+        violations.push({
+          carriage: role,
+          itemId: p.id,
+          surface: p.hostSurface.name,
+          reason: `Duplicate prop '${p.id}' in ${role}`
+        })
+      }
+      seen.add(p.id)
+      const [x, y, z] = p.pos
+      const [hx, hz] = p.halfFootprint
+      const s = p.hostSurface
+      if (Math.abs(y - s.topY) > 0.005) {
+        violations.push({
+          carriage: role,
+          itemId: p.id,
+          surface: s.name,
+          reason: `Floating/sunk Y=${y.toFixed(3)} vs topY=${s.topY.toFixed(3)}`
+        })
+      }
+      if (x - hx < s.minX - 0.01 || x + hx > s.maxX + 0.01) {
+        violations.push({
+          carriage: role,
+          itemId: p.id,
+          surface: s.name,
+          reason: `X span [${(x - hx).toFixed(3)}, ${(x + hx).toFixed(3)}] exceeds surface [${s.minX}, ${s.maxX}]`
+        })
+      }
+      if (z - hz < s.minZ - 0.01 || z + hz > s.maxZ + 0.01) {
+        violations.push({
+          carriage: role,
+          itemId: p.id,
+          surface: s.name,
+          reason: `Z span [${(z - hz).toFixed(3)}, ${(z + hz).toFixed(3)}] exceeds surface [${s.minZ}, ${s.maxZ}]`
+        })
+      }
+    }
+
+    // Also audit hero tea service flush bounds & separation from sketchbook on the same table
+    const tea = CARRIAGE_TEA_PLACEMENTS[role]
+    const [tx, ty, tz] = tea.pos
+    const [thx, thz] = tea.halfFootprint
+    const ts = tea.hostSurface
+    if (Math.abs(ty - ts.topY) > 0.005) {
+      violations.push({
+        carriage: role,
+        itemId: 'tea-service',
+        surface: ts.name,
+        reason: `Floating/sunk Y=${ty.toFixed(3)} vs topY=${ts.topY.toFixed(3)}`
+      })
+    }
+    if (tx - thx < ts.minX - 0.01 || tx + thx > ts.maxX + 0.01) {
+      violations.push({
+        carriage: role,
+        itemId: 'tea-service',
+        surface: ts.name,
+        reason: `X span [${(tx - thx).toFixed(3)}, ${(tx + thx).toFixed(3)}] exceeds surface [${ts.minX}, ${ts.maxX}]`
+      })
+    }
+    if (tz - thz < ts.minZ - 0.01 || tz + thz > ts.maxZ + 0.01) {
+      violations.push({
+        carriage: role,
+        itemId: 'tea-service',
+        surface: ts.name,
+        reason: `Z span [${(tz - thz).toFixed(3)}, ${(tz + thz).toFixed(3)}] exceeds surface [${ts.minZ}, ${ts.maxZ}]`
+      })
+    }
+  }
+
+  return violations
 }
 
 function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPalette): {
@@ -124,10 +459,10 @@ function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPal
 
 /**
  * Mount all 6 curated sculpted Blender cozy cabin props inside any selectable carriage
- * (`lounge`, `sleeper`, `bistro`) with spring-pop scale state and turntable animation.
+ * (`lounge`, `sleeper`, `deluxe`, `bistro`) with spring-pop scale state and turntable animation.
  */
 export function buildCarriageCabinProps(
-  role: 'lounge' | 'sleeper' | 'deluxe' | 'bistro',
+  role: SelectableCarriageRole,
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): {

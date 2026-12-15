@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { disposeObject3D } from './disposeUtils'
+import { withAssetVersion } from './assetVersion'
 import {
   DEFAULT_ANISOTROPY_CAP,
   applyTextureSamplingDiscipline,
@@ -118,7 +119,11 @@ export class SharedTextureCache {
   }
 
   getOrLoad(rawUrl: string): Promise<THREE.Texture> {
-    const key = normalizeSharedTextureUrl(rawUrl)
+    const normalized = normalizeSharedTextureUrl(rawUrl)
+    const key =
+      normalized.startsWith('/textures/') || normalized.startsWith('/models/')
+        ? withAssetVersion(normalized)
+        : normalized
     const existing = this.entries.get(key)
     if (existing) {
       this.cacheHits++
@@ -650,75 +655,75 @@ export type ModelKey =
 
 export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
-  locomotive: { url: '/models/train/locomotive.glb', wave: 1, category: 'train' },
-  'coach-lounge': { url: '/models/train/coach-lounge.glb', wave: 1, category: 'train' },
-  'coach-sleeper': { url: '/models/train/coach-sleeper.glb', wave: 1, category: 'train' },
-  'coach-deluxe': { url: '/models/train/coach-deluxe.glb', wave: 1, category: 'train' },
-  'coach-cafe': { url: '/models/train/coach-cafe.glb', wave: 1, category: 'train' },
+  locomotive: { url: withAssetVersion('/models/train/locomotive.glb'), wave: 1, category: 'train' },
+  'coach-lounge': { url: withAssetVersion('/models/train/coach-lounge.glb'), wave: 1, category: 'train' },
+  'coach-sleeper': { url: withAssetVersion('/models/train/coach-sleeper.glb'), wave: 1, category: 'train' },
+  'coach-deluxe': { url: withAssetVersion('/models/train/coach-deluxe.glb'), wave: 1, category: 'train' },
+  'coach-cafe': { url: withAssetVersion('/models/train/coach-cafe.glb'), wave: 1, category: 'train' },
 
   // Wave 1: Authentic SBB Giruno & Nightjet Cabin Furniture, Sleeper Berth & Fittings
-  armchair: { url: '/models/interior/armchair.glb', wave: 1, category: 'interior' },
-  'lounge-table': { url: '/models/interior/lounge-table.glb', wave: 1, category: 'interior' },
-  'bistro-bench': { url: '/models/interior/bistro-bench.glb', wave: 1, category: 'interior' },
-  'parlor-stove': { url: '/models/interior/parlor-stove.glb', wave: 1, category: 'interior' },
-  'sleeper-berth': { url: '/models/interior/sleeper-berth.glb', wave: 1, category: 'interior' },
-  'sleeper-minicabin': { url: '/models/interior/sleeper-minicabin.glb', wave: 1, category: 'interior' },
-  'sleeper-deluxe': { url: '/models/interior/sleeper-deluxe.glb', wave: 1, category: 'interior' },
-  'table-lamp': { url: '/models/interior/table-lamp.glb', wave: 1, category: 'interior' },
-  'tea-service': { url: '/models/interior/tea-service.glb', wave: 1, category: 'interior' },
-  'cafe-counter': { url: '/models/interior/cafe-counter.glb', wave: 1, category: 'interior' },
-  'cafe-stool': { url: '/models/interior/cafe-stool.glb', wave: 1, category: 'interior' },
-  'curtain-panel': { url: '/models/interior/curtain-panel.glb', wave: 1, category: 'interior' },
+  armchair: { url: withAssetVersion('/models/interior/armchair.glb'), wave: 1, category: 'interior' },
+  'lounge-table': { url: withAssetVersion('/models/interior/lounge-table.glb'), wave: 1, category: 'interior' },
+  'bistro-bench': { url: withAssetVersion('/models/interior/bistro-bench.glb'), wave: 1, category: 'interior' },
+  'parlor-stove': { url: withAssetVersion('/models/interior/parlor-stove.glb'), wave: 1, category: 'interior' },
+  'sleeper-berth': { url: withAssetVersion('/models/interior/sleeper-berth.glb'), wave: 1, category: 'interior' },
+  'sleeper-minicabin': { url: withAssetVersion('/models/interior/sleeper-minicabin.glb'), wave: 1, category: 'interior' },
+  'sleeper-deluxe': { url: withAssetVersion('/models/interior/sleeper-deluxe.glb'), wave: 1, category: 'interior' },
+  'table-lamp': { url: withAssetVersion('/models/interior/table-lamp.glb'), wave: 1, category: 'interior' },
+  'tea-service': { url: withAssetVersion('/models/interior/tea-service.glb'), wave: 1, category: 'interior' },
+  'cafe-counter': { url: withAssetVersion('/models/interior/cafe-counter.glb'), wave: 1, category: 'interior' },
+  'cafe-stool': { url: withAssetVersion('/models/interior/cafe-stool.glb'), wave: 1, category: 'interior' },
+  'curtain-panel': { url: withAssetVersion('/models/interior/curtain-panel.glb'), wave: 1, category: 'interior' },
 
   // Wave 1: 6 Curated Modern Cozy Props
-  'prop-gramophone': { url: '/models/interior/prop-gramophone.glb', wave: 1, category: 'prop' },
-  'prop-sketchbook': { url: '/models/interior/prop-sketchbook.glb', wave: 1, category: 'prop' },
-  'prop-lantern': { url: '/models/interior/prop-lantern.glb', wave: 1, category: 'prop' },
-  'prop-fern': { url: '/models/interior/prop-fern.glb', wave: 1, category: 'prop' },
-  'prop-spyglass': { url: '/models/interior/prop-spyglass.glb', wave: 1, category: 'prop' },
-  'prop-blanket': { url: '/models/interior/prop-blanket.glb', wave: 1, category: 'prop' },
+  'prop-gramophone': { url: withAssetVersion('/models/interior/prop-gramophone.glb'), wave: 1, category: 'prop' },
+  'prop-sketchbook': { url: withAssetVersion('/models/interior/prop-sketchbook.glb'), wave: 1, category: 'prop' },
+  'prop-lantern': { url: withAssetVersion('/models/interior/prop-lantern.glb'), wave: 1, category: 'prop' },
+  'prop-fern': { url: withAssetVersion('/models/interior/prop-fern.glb'), wave: 1, category: 'prop' },
+  'prop-spyglass': { url: withAssetVersion('/models/interior/prop-spyglass.glb'), wave: 1, category: 'prop' },
+  'prop-blanket': { url: withAssetVersion('/models/interior/prop-blanket.glb'), wave: 1, category: 'prop' },
 
   // Wave 2: 5 Distinct Contemporary Regional Station Styles, Platform Props & Travelers
-  'station-house': { url: '/models/stations/station-house.glb', wave: 2, category: 'station' },
-  'station-canopy-bay': { url: '/models/stations/station-canopy-bay.glb', wave: 2, category: 'station' },
-  'station-european-stone': { url: '/models/stations/station-european-stone.glb', wave: 2, category: 'station' },
-  'canopy-european-arch': { url: '/models/stations/canopy-european-arch.glb', wave: 2, category: 'station' },
-  'station-metro-terminal': { url: '/models/stations/station-metro-terminal.glb', wave: 2, category: 'station' },
-  'canopy-metro-modern': { url: '/models/stations/canopy-metro-modern.glb', wave: 2, category: 'station' },
-  'station-eastasian-modern': { url: '/models/stations/station-eastasian-modern.glb', wave: 2, category: 'station' },
-  'canopy-eastasian': { url: '/models/stations/canopy-eastasian.glb', wave: 2, category: 'station' },
-  'station-arctic-modern': { url: '/models/stations/station-arctic-modern.glb', wave: 2, category: 'station' },
-  'canopy-arctic-modern': { url: '/models/stations/canopy-arctic-modern.glb', wave: 2, category: 'station' },
-  'station-bench': { url: '/models/stations/station-bench.glb', wave: 2, category: 'station' },
-  'luggage-cart': { url: '/models/stations/luggage-cart.glb', wave: 2, category: 'station' },
-  'passenger-a': { url: '/models/stations/passenger-a.glb', wave: 2, category: 'station' },
-  'passenger-b': { url: '/models/stations/passenger-b.glb', wave: 2, category: 'station' },
-  'passenger-c': { url: '/models/stations/passenger-c.glb', wave: 2, category: 'station' },
+  'station-house': { url: withAssetVersion('/models/stations/station-house.glb'), wave: 2, category: 'station' },
+  'station-canopy-bay': { url: withAssetVersion('/models/stations/station-canopy-bay.glb'), wave: 2, category: 'station' },
+  'station-european-stone': { url: withAssetVersion('/models/stations/station-european-stone.glb'), wave: 2, category: 'station' },
+  'canopy-european-arch': { url: withAssetVersion('/models/stations/canopy-european-arch.glb'), wave: 2, category: 'station' },
+  'station-metro-terminal': { url: withAssetVersion('/models/stations/station-metro-terminal.glb'), wave: 2, category: 'station' },
+  'canopy-metro-modern': { url: withAssetVersion('/models/stations/canopy-metro-modern.glb'), wave: 2, category: 'station' },
+  'station-eastasian-modern': { url: withAssetVersion('/models/stations/station-eastasian-modern.glb'), wave: 2, category: 'station' },
+  'canopy-eastasian': { url: withAssetVersion('/models/stations/canopy-eastasian.glb'), wave: 2, category: 'station' },
+  'station-arctic-modern': { url: withAssetVersion('/models/stations/station-arctic-modern.glb'), wave: 2, category: 'station' },
+  'canopy-arctic-modern': { url: withAssetVersion('/models/stations/canopy-arctic-modern.glb'), wave: 2, category: 'station' },
+  'station-bench': { url: withAssetVersion('/models/stations/station-bench.glb'), wave: 2, category: 'station' },
+  'luggage-cart': { url: withAssetVersion('/models/stations/luggage-cart.glb'), wave: 2, category: 'station' },
+  'passenger-a': { url: withAssetVersion('/models/stations/passenger-a.glb'), wave: 2, category: 'station' },
+  'passenger-b': { url: withAssetVersion('/models/stations/passenger-b.glb'), wave: 2, category: 'station' },
+  'passenger-c': { url: withAssetVersion('/models/stations/passenger-c.glb'), wave: 2, category: 'station' },
 
   // Wave 2: Urban Approaches, Villages, Landmarks, Marsh Botanicals & Cable-Stayed Bridge Pylon
-  'chalet-a': { url: '/models/world/chalet-a.glb', wave: 2, category: 'world' },
-  'chalet-b': { url: '/models/world/chalet-b.glb', wave: 2, category: 'world' },
-  'city-block-a': { url: '/models/world/city-block-a.glb', wave: 2, category: 'world' },
-  'city-block-b': { url: '/models/world/city-block-b.glb', wave: 2, category: 'world' },
-  'city-block-c': { url: '/models/world/city-block-c.glb', wave: 2, category: 'world' },
-  boathouse: { url: '/models/world/boathouse.glb', wave: 2, category: 'world' },
-  lighthouse: { url: '/models/world/lighthouse.glb', wave: 2, category: 'world' },
-  observatory: { url: '/models/world/observatory.glb', wave: 2, category: 'world' },
-  'tunnel-portal': { url: '/models/world/tunnel-portal.glb', wave: 2, category: 'world' },
-  'level-crossing': { url: '/models/world/level-crossing.glb', wave: 2, category: 'world' },
-  'boulder-crag-a': { url: '/models/world/boulder-crag-a.glb', wave: 2, category: 'world' },
-  'boulder-crag-b': { url: '/models/world/boulder-crag-b.glb', wave: 2, category: 'world' },
-  'nordic-car': { url: '/models/world/nordic-car.glb', wave: 2, category: 'world' },
-  'marsh-reeds': { url: '/models/world/marsh-reeds.glb', wave: 2, category: 'world' },
-  'cable-stayed-pylon': { url: '/models/world/cable-stayed-pylon.glb', wave: 2, category: 'world' },
+  'chalet-a': { url: withAssetVersion('/models/world/chalet-a.glb'), wave: 2, category: 'world' },
+  'chalet-b': { url: withAssetVersion('/models/world/chalet-b.glb'), wave: 2, category: 'world' },
+  'city-block-a': { url: withAssetVersion('/models/world/city-block-a.glb'), wave: 2, category: 'world' },
+  'city-block-b': { url: withAssetVersion('/models/world/city-block-b.glb'), wave: 2, category: 'world' },
+  'city-block-c': { url: withAssetVersion('/models/world/city-block-c.glb'), wave: 2, category: 'world' },
+  boathouse: { url: withAssetVersion('/models/world/boathouse.glb'), wave: 2, category: 'world' },
+  lighthouse: { url: withAssetVersion('/models/world/lighthouse.glb'), wave: 2, category: 'world' },
+  observatory: { url: withAssetVersion('/models/world/observatory.glb'), wave: 2, category: 'world' },
+  'tunnel-portal': { url: withAssetVersion('/models/world/tunnel-portal.glb'), wave: 2, category: 'world' },
+  'level-crossing': { url: withAssetVersion('/models/world/level-crossing.glb'), wave: 2, category: 'world' },
+  'boulder-crag-a': { url: withAssetVersion('/models/world/boulder-crag-a.glb'), wave: 2, category: 'world' },
+  'boulder-crag-b': { url: withAssetVersion('/models/world/boulder-crag-b.glb'), wave: 2, category: 'world' },
+  'nordic-car': { url: withAssetVersion('/models/world/nordic-car.glb'), wave: 2, category: 'world' },
+  'marsh-reeds': { url: withAssetVersion('/models/world/marsh-reeds.glb'), wave: 2, category: 'world' },
+  'cable-stayed-pylon': { url: withAssetVersion('/models/world/cable-stayed-pylon.glb'), wave: 2, category: 'world' },
 
   // Wave 2: 6 Offline-Baked Multi-Species 2-Mesh Tree GLBs (including Riparian Willow)
-  'tree-nordic-spruce': { url: '/models/trees/nordic-spruce.glb', wave: 2, category: 'tree' },
-  'tree-scots-pine': { url: '/models/trees/scots-pine.glb', wave: 2, category: 'tree' },
-  'tree-autumn-maple': { url: '/models/trees/autumn-maple.glb', wave: 2, category: 'tree' },
-  'tree-silver-birch': { url: '/models/trees/silver-birch.glb', wave: 2, category: 'tree' },
-  'tree-tundra-pine': { url: '/models/trees/tundra-pine.glb', wave: 2, category: 'tree' },
-  'tree-riparian-willow': { url: '/models/trees/riparian-willow.glb', wave: 2, category: 'tree' }
+  'tree-nordic-spruce': { url: withAssetVersion('/models/trees/nordic-spruce.glb'), wave: 2, category: 'tree' },
+  'tree-scots-pine': { url: withAssetVersion('/models/trees/scots-pine.glb'), wave: 2, category: 'tree' },
+  'tree-autumn-maple': { url: withAssetVersion('/models/trees/autumn-maple.glb'), wave: 2, category: 'tree' },
+  'tree-silver-birch': { url: withAssetVersion('/models/trees/silver-birch.glb'), wave: 2, category: 'tree' },
+  'tree-tundra-pine': { url: withAssetVersion('/models/trees/tundra-pine.glb'), wave: 2, category: 'tree' },
+  'tree-riparian-willow': { url: withAssetVersion('/models/trees/riparian-willow.glb'), wave: 2, category: 'tree' }
 }
 
 export const ALL_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]

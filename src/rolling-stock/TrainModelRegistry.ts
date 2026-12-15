@@ -41,7 +41,6 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       accentMetalness: 0.16
     },
     interiorPalette: {
-      defaultThemeId: 'sbb-giruno',
       wallHex: '#edf1f5',
       upholsteryHex: '#464e5a',
       headrestAccentHex: '#d60b22',
@@ -80,7 +79,6 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       accentMetalness: 0.62
     },
     interiorPalette: {
-      defaultThemeId: 'glacier-sand',
       wallHex: '#f0ece4',
       upholsteryHex: '#633d28',
       headrestAccentHex: '#ebe7df',
@@ -118,7 +116,6 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       accentMetalness: 0.22
     },
     interiorPalette: {
-      defaultThemeId: 'sbb-giruno',
       wallHex: '#eceff2',
       upholsteryHex: '#395569',
       headrestAccentHex: '#d8e0e6',
@@ -156,7 +153,6 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       accentMetalness: 0.18
     },
     interiorPalette: {
-      defaultThemeId: 'nightjet-midnight',
       wallHex: '#e3e6ea',
       upholsteryHex: '#5a2234',
       headrestAccentHex: '#c82038',
@@ -194,7 +190,6 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       accentMetalness: 0.24
     },
     interiorPalette: {
-      defaultThemeId: 'nightjet-midnight',
       wallHex: '#dfe4ea',
       upholsteryHex: '#28456c',
       headrestAccentHex: '#b62430',

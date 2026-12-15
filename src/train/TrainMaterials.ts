@@ -21,7 +21,7 @@ import {
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
-import { CABIN_THEMES, resolveCabinThemeId, type CabinThemeId } from './cabinThemes'
+import { CANONICAL_CABIN_STYLE } from './cabinThemes'
 
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
@@ -284,6 +284,7 @@ export class TrainMaterialPalette {
   public readonly velvetForest: THREE.MeshStandardNodeMaterial
   public readonly headrestAccent: THREE.MeshStandardNodeMaterial
   public readonly linenCream: THREE.MeshStandardNodeMaterial
+  public readonly sleeperPrivacyLinen: THREE.MeshStandardNodeMaterial
   public readonly nordicDuvet: THREE.MeshStandardNodeMaterial
   public readonly charcoalWool: THREE.MeshStandardNodeMaterial
   public readonly castIron: THREE.MeshStandardNodeMaterial
@@ -321,19 +322,14 @@ export class TrainMaterialPalette {
   public readonly sunbeamMat: THREE.MeshBasicNodeMaterial
   public readonly dustMoteMat: THREE.MeshBasicNodeMaterial
 
-  // Live themeable non-wood mineral/terrazzo/rug/cove uniforms + cutaway interior material registry
-  private readonly uMineralDark = uniform(new THREE.Color('#cfd6de'))
-  private readonly uMineralLight = uniform(new THREE.Color('#eef2f6'))
-  private readonly uFloorDark = uniform(new THREE.Color('#2c323a'))
-  private readonly uFloorLight = uniform(new THREE.Color('#434b56'))
-  private readonly uRugDark = uniform(new THREE.Color('#363f49'))
-  private readonly uRugLight = uniform(new THREE.Color('#4f5a67'))
-  private readonly uCoveGlow = uniform(new THREE.Color('#ffd496'))
-  private readonly themeWainscotMats: THREE.MeshStandardNodeMaterial[] = []
-  private readonly themeMetalMats: THREE.MeshStandardNodeMaterial[] = []
-  private readonly themeCurtainMats: THREE.MeshStandardNodeMaterial[] = []
-  private readonly themeAcousticMats: THREE.MeshStandardNodeMaterial[] = []
-  private readonly themeCeilingMats: THREE.MeshStandardNodeMaterial[] = []
+  // Canonical SBB Giruno non-wood mineral/terrazzo/rug/cove colors
+  private readonly uMineralDark = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.mineralDark))
+  private readonly uMineralLight = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.mineralLight))
+  private readonly uFloorDark = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.floorDark))
+  private readonly uFloorLight = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.floorLight))
+  private readonly uRugDark = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.rugDark))
+  private readonly uRugLight = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.rugLight))
+  private readonly uCoveGlow = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.coveGlow))
 
   constructor() {
     this.shared = {
@@ -361,6 +357,7 @@ export class TrainMaterialPalette {
     const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
     const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 3.4, 3.4)
     const shadePbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 2.2, 2.2)
+    const privacyLinenPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 4.2, 4.2)
 
     // Authentic SBB Giruno Glacier-White Aluminum Composite Hull (`01-ext-giruno-rabe501.jpg`)
     this.bodySlate = new THREE.MeshStandardNodeMaterial({
@@ -408,9 +405,9 @@ export class TrainMaterialPalette {
       roughness: 0.24,
       metalness: 0.04
     })
-    // Interior Brushed Satin Anodized Aluminum / Titanium / Champagne Trim (live themeable!)
+    // Interior Brushed Satin Anodized Aluminum Trim (canonical SBB Giruno palette)
     this.brass = new THREE.MeshStandardNodeMaterial({
-      color: '#cdd5de',
+      color: CANONICAL_CABIN_STYLE.metalTrim,
       map: aluPbr.albedo,
       normalMap: aluPbr.normal,
       normalScale: new THREE.Vector2(0.48, 0.48),
@@ -476,9 +473,9 @@ export class TrainMaterialPalette {
       this.oakFloor.colorNode = themedTerrazzoBase
     }
 
-    // Micro-Perforated Acoustic Aluminum Ceiling Panels (live themeable!)
+    // Micro-Perforated Acoustic Aluminum Ceiling Panels (canonical SBB Giruno palette)
     this.creamCeiling = new THREE.MeshStandardNodeMaterial({
-      color: '#e3e8ee',
+      color: CANONICAL_CABIN_STYLE.ceilingPanel,
       map: ceilingPbr.albedo,
       normalMap: ceilingPbr.normal,
       normalScale: new THREE.Vector2(0.85, 0.85),
@@ -487,9 +484,9 @@ export class TrainMaterialPalette {
       metalness: 0.45
     })
 
-    // Micro-Ribbed Kvadrat Wool-Felt Acoustic Wall Baffles (live themeable!)
+    // Micro-Ribbed Kvadrat Wool-Felt Acoustic Wall Baffles (canonical SBB Giruno palette)
     this.acousticPanel = new THREE.MeshStandardNodeMaterial({
-      color: '#626d78',
+      color: CANONICAL_CABIN_STYLE.acousticPanel,
       map: woolPbr.albedo,
       normalMap: woolPbr.normal,
       normalScale: new THREE.Vector2(1.0, 1.0),
@@ -544,12 +541,23 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
     this.linenCream = new THREE.MeshStandardNodeMaterial({
-      color: '#e2e6eb',
+      color: CANONICAL_CABIN_STYLE.shade,
       map: shadePbr.albedo,
       normalMap: shadePbr.normal,
       normalScale: new THREE.Vector2(0.70, 0.70),
       roughnessMap: shadePbr.roughness,
       roughness: shadePbr.roughness ? 0.96 : 0.84,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    })
+    // Refined fine-scale matte acoustic linen for Car 04 & Car 05 corridor-side privacy curtains
+    this.sleeperPrivacyLinen = new THREE.MeshStandardNodeMaterial({
+      color: CANONICAL_CABIN_STYLE.privacyLinen,
+      map: privacyLinenPbr.albedo,
+      normalMap: privacyLinenPbr.normal,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: privacyLinenPbr.roughness,
+      roughness: privacyLinenPbr.roughness ? 0.96 : 0.90,
       metalness: 0.0,
       side: THREE.DoubleSide
     })
@@ -903,53 +911,8 @@ export class TrainMaterialPalette {
       .clamp(0.0, 0.55)
   }
 
-  public registerThemeCutawayMaterials(mats: {
-    wainscot?: THREE.MeshStandardNodeMaterial
-    metal?: THREE.MeshStandardNodeMaterial
-    curtain?: THREE.MeshStandardNodeMaterial
-    acoustic?: THREE.MeshStandardNodeMaterial
-    ceiling?: THREE.MeshStandardNodeMaterial
-  }): void {
-    if (mats.wainscot) this.themeWainscotMats.push(mats.wainscot)
-    if (mats.metal) this.themeMetalMats.push(mats.metal)
-    if (mats.curtain) this.themeCurtainMats.push(mats.curtain)
-    if (mats.acoustic) this.themeAcousticMats.push(mats.acoustic)
-    if (mats.ceiling) this.themeCeilingMats.push(mats.ceiling)
-  }
-
   /**
-   * Instantly update all interior mineral composite, acoustic felt, perforated ceiling,
-   * terrazzo floor, Kvadrat wool upholstery, brushed aluminum trim, sunshade & runner materials
-   * across every passenger carriage with zero mesh rebuilds or WebGPU pipeline stalls.
-   */
-  public applyCabinTheme(themeId: CabinThemeId | string): void {
-    const resolved = resolveCabinThemeId(themeId)
-    const spec = CABIN_THEMES[resolved]
-    this.uMineralDark.value.set(spec.mineralDark)
-    this.uMineralLight.value.set(spec.mineralLight)
-    this.uFloorDark.value.set(spec.floorDark)
-    this.uFloorLight.value.set(spec.floorLight)
-    this.uRugDark.value.set(spec.rugDark)
-    this.uRugLight.value.set(spec.rugLight)
-    this.uCoveGlow.value.set(spec.coveGlow)
-
-    this.velvetTerracotta.color.set(spec.upholsteryPrimary)
-    this.velvetForest.color.set(spec.upholsterySecondary)
-    this.headrestAccent.color.set(spec.headrestAccent)
-    this.acousticPanel.color.set(spec.acousticPanel)
-    this.creamCeiling.color.set(spec.ceilingPanel)
-    this.brass.color.set(spec.metalTrim)
-    this.linenCream.color.set(spec.shade)
-
-    for (const m of this.themeWainscotMats) m.color.set(spec.wallComposite)
-    for (const m of this.themeMetalMats) m.color.set(spec.metalTrim)
-    for (const m of this.themeCurtainMats) m.color.set(spec.shade)
-    for (const m of this.themeAcousticMats) m.color.set(spec.acousticPanel)
-    for (const m of this.themeCeilingMats) m.color.set(spec.ceilingPanel)
-  }
-
-  /**
-   * Bind semantic material slots on a cloned Blender GLB (non-cutaway) to live TSL & themeable
+   * Bind semantic material slots on a cloned Blender GLB (non-cutaway) to canonical TSL
    * palette materials while preserving custom Blender PBR roughness/metalness for bespoke props.
    */
   public bindGlbMaterials(
@@ -1285,15 +1248,15 @@ export class TrainMaterialPalette {
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
       } else if (key === 'theme_wainscot' || key === 'theme_wood') {
-        this.registerThemeCutawayMaterials({ wainscot: cutMat })
+        cutMat.color.set(CANONICAL_CABIN_STYLE.wallComposite)
       } else if (key === 'theme_brass') {
-        this.registerThemeCutawayMaterials({ metal: cutMat })
+        cutMat.color.set(CANONICAL_CABIN_STYLE.metalTrim)
       } else if (key === 'theme_curtain') {
-        this.registerThemeCutawayMaterials({ curtain: cutMat })
+        cutMat.color.set(CANONICAL_CABIN_STYLE.shade)
       } else if (key === 'theme_acoustic_panel') {
-        this.registerThemeCutawayMaterials({ acoustic: cutMat })
+        cutMat.color.set(CANONICAL_CABIN_STYLE.acousticPanel)
       } else if (key === 'theme_ceiling') {
-        this.registerThemeCutawayMaterials({ ceiling: cutMat })
+        cutMat.color.set(CANONICAL_CABIN_STYLE.ceilingPanel)
       }
       cache.set(key || src.uuid, cutMat)
       obj.material = cutMat

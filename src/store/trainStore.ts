@@ -2,8 +2,7 @@ import { create } from 'zustand'
 import {
   loadPersistedCabinPrefs,
   savePersistedCabinPrefs,
-  type CabinPropId,
-  type CabinThemeId
+  type CabinPropId
 } from '../train/cabinThemes'
 import {
   DEFAULT_RADIO_CHANNEL,
@@ -248,6 +247,7 @@ export interface TrainState {
   activeSeatIndex: number
   activeSeatLabel: string
   seatCount: number
+  cameraPannedAway: boolean
 
   // Live Read-Only Planetary Atmosphere & Quality
   timeOfDay: number
@@ -291,7 +291,6 @@ export interface TrainState {
   curtainsClosed: boolean
   berthCurtainsClosed: boolean
   compartmentDoorOpen: boolean
-  cabinTheme: CabinThemeId
   enabledProps: CabinPropId[]
 
   // Audio & Generative Cabin Radio (strictly muted on boot)
@@ -360,6 +359,7 @@ export interface TrainState {
         | 'nextStationEtaSec'
         | 'currentStationName'
         | 'inTunnel'
+        | 'cameraPannedAway'
       >
     >
   ) => void
@@ -368,7 +368,6 @@ export interface TrainState {
   setCurtainsClosed: (closed: boolean) => void
   setBerthCurtainsClosed: (closed: boolean) => void
   setCompartmentDoorOpen: (open: boolean) => void
-  setCabinTheme: (theme: CabinThemeId) => void
   toggleCabinProp: (prop: CabinPropId) => void
   setEnabledProps: (props: CabinPropId[]) => void
   setAudioMuted: (muted: boolean) => void
@@ -409,6 +408,7 @@ export const INITIAL_TRAIN_STATE = {
   activeSeatIndex: 0,
   activeSeatLabel: 'Platform Window Seat',
   seatCount: 2,
+  cameraPannedAway: false,
   timeOfDay: 16.48,
   localTimeLabel: '',
   localZoneLabel: 'UTC+1',
@@ -446,7 +446,6 @@ export const INITIAL_TRAIN_STATE = {
   curtainsClosed: false,
   berthCurtainsClosed: false,
   compartmentDoorOpen: false,
-  cabinTheme: persistedCabin.theme,
   enabledProps: persistedCabin.enabledProps,
   audioMuted: true,
   audioUnlocked: false,
@@ -516,23 +515,18 @@ export const useTrainStore = create<TrainState>((set) => ({
   setCurtainsClosed: (curtainsClosed) => set({ curtainsClosed }),
   setBerthCurtainsClosed: (berthCurtainsClosed) => set({ berthCurtainsClosed }),
   setCompartmentDoorOpen: (compartmentDoorOpen) => set({ compartmentDoorOpen }),
-  setCabinTheme: (cabinTheme) =>
-    set((s) => {
-      savePersistedCabinPrefs({ theme: cabinTheme, enabledProps: s.enabledProps })
-      return { cabinTheme }
-    }),
   toggleCabinProp: (prop) =>
     set((s) => {
       const exists = s.enabledProps.includes(prop)
       const next = exists
         ? s.enabledProps.filter((p) => p !== prop)
         : [...s.enabledProps, prop]
-      savePersistedCabinPrefs({ theme: s.cabinTheme, enabledProps: next })
+      savePersistedCabinPrefs({ enabledProps: next })
       return { enabledProps: next }
     }),
   setEnabledProps: (enabledProps) =>
-    set((s) => {
-      savePersistedCabinPrefs({ theme: s.cabinTheme, enabledProps })
+    set(() => {
+      savePersistedCabinPrefs({ enabledProps })
       return { enabledProps }
     }),
   setAudioMuted: (audioMuted) => set({ audioMuted }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CABIN_THEMES,
+  CANONICAL_CABIN_STYLE,
   DEFAULT_ENABLED_PROPS,
   loadPersistedCabinPrefs,
   savePersistedCabinPrefs,
@@ -43,74 +43,35 @@ function createMemoryStorage(): Storage {
 }
 
 describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas & Focus Journey', () => {
-  it('persists, migrates legacy theme IDs, and sanitizes authentic SBB/European non-wood themes & 6 cozy props cleanly', () => {
-    expect(Object.keys(CABIN_THEMES)).toEqual([
-      'sbb-giruno',
-      'nightjet-midnight',
-      'glacier-sand'
-    ])
+  it('enforces single canonical non-wood SBB Giruno interior style and persists 6 cozy props cleanly', () => {
+    expect(CANONICAL_CABIN_STYLE.id).toBe('sbb-giruno')
+    expect(CANONICAL_CABIN_STYLE.label).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
+    expect(CANONICAL_CABIN_STYLE.subtitle).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
     expect(CABIN_PROP_CATALOG).toHaveLength(6)
-
-    // Verify all 3 themes are strictly non-wood contemporary Swiss/European rail palettes
-    for (const spec of Object.values(CABIN_THEMES)) {
-      expect(spec.label).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
-      expect(spec.subtitle).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
-    }
 
     const mem = createMemoryStorage()
     const defaults = loadPersistedCabinPrefs(mem)
-    expect(defaults.theme).toBe('sbb-giruno')
     expect(defaults.enabledProps).toEqual(DEFAULT_ENABLED_PROPS)
 
     const customProps: CabinPropId[] = ['gramophone', 'fern', 'spyglass', 'lantern']
-    savePersistedCabinPrefs({ theme: 'nightjet-midnight', enabledProps: customProps }, mem)
+    savePersistedCabinPrefs({ enabledProps: customProps }, mem)
 
     const restored = loadPersistedCabinPrefs(mem)
-    expect(restored.theme).toBe('nightjet-midnight')
     expect(restored.enabledProps).toEqual(customProps)
 
-    // Graceful migration of all legacy saved theme IDs
-    for (const [legacyId, expectedId] of [
-      ['alpine-glacier', 'sbb-giruno'],
-      ['nordic-birch', 'sbb-giruno'],
-      ['nordic-oak', 'sbb-giruno'],
-      ['fjord-graphite', 'nightjet-midnight'],
-      ['alpine-slate', 'nightjet-midnight'],
-      ['midnight-slate', 'nightjet-midnight'],
-      ['nordic-sand', 'glacier-sand'],
-      ['orient-walnut', 'glacier-sand'],
-      ['mahogany-velvet', 'glacier-sand']
-    ] as const) {
-      mem.setItem('chill-window:cabin-prefs:v1', JSON.stringify({ theme: legacyId, enabledProps: customProps }))
-      expect(loadPersistedCabinPrefs(mem).theme).toBe(expectedId)
-    }
+    // Legacy payloads containing obsolete `theme` keys load cleanly while ignoring multi-theme fields
+    mem.setItem('chill-window:cabin-prefs:v1', JSON.stringify({ theme: 'nightjet-midnight', enabledProps: customProps }))
+    expect(loadPersistedCabinPrefs(mem)).toEqual({ enabledProps: customProps })
 
     // Corrupt storage falls back cleanly without throwing
     mem.setItem('chill-window:cabin-prefs:v1', '{not valid json')
-    expect(loadPersistedCabinPrefs(mem).theme).toBe('sbb-giruno')
+    expect(loadPersistedCabinPrefs(mem).enabledProps).toEqual(DEFAULT_ENABLED_PROPS)
   })
 
-  it('switches all 3 live non-wood interior themes and animates 6 cozy props smoothly', () => {
+  it('mounts canonical SBB Giruno interior palette and animates 6 cozy props smoothly', () => {
     const consist = new TrainConsist()
-    const initialUpholstery = consist.palette.velvetTerracotta.color.getHex()
-    const initialAcoustic = consist.palette.acousticPanel.color.getHex()
-    const initialHeadrest = consist.palette.headrestAccent.color.getHex()
-    expect(consist.getCabinTheme()).toBe('sbb-giruno')
-
-    consist.applyCabinTheme('nightjet-midnight')
-    expect(consist.getCabinTheme()).toBe('nightjet-midnight')
-    const midnightUpholstery = consist.palette.velvetTerracotta.color.getHex()
-    expect(midnightUpholstery).not.toBe(initialUpholstery)
-    expect(consist.palette.acousticPanel.color.getHex()).not.toBe(initialAcoustic)
-    expect(consist.palette.headrestAccent.color.getHex()).not.toBe(initialHeadrest)
-
-    consist.applyCabinTheme('glacier-sand')
-    expect(consist.getCabinTheme()).toBe('glacier-sand')
-    expect(consist.palette.velvetTerracotta.color.getHex()).not.toBe(midnightUpholstery)
-
-    // Legacy ID passed directly to applyCabinTheme migrates gracefully
-    consist.applyCabinTheme('alpine-glacier')
-    expect(consist.getCabinTheme()).toBe('sbb-giruno')
+    expect(consist.palette.headrestAccent.color.getHexString()).toBe('d60b22')
+    expect(consist.palette.sleeperPrivacyLinen.side).toBe(2) // THREE.DoubleSide
 
     consist.triggerTeaSteamRitual()
     expect(consist.palette.shared.uSteamBoost.value).toBeGreaterThanOrEqual(1.0)

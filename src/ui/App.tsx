@@ -3,11 +3,25 @@ import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
 import { formatFocusCountdown } from '../systems/focusJourney'
 import { GLOBAL_REAL_CIRCUIT_KM, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
+import { APP_VERSION_TAG } from '../core/assetVersion'
 import {
-  formatEtaShort,
   formatSolarWeatherReadout,
   formatStationStatus
 } from './nordicFormat'
+import {
+  IconAudio,
+  IconAudioMuted,
+  IconCabinMenu,
+  IconDepart,
+  IconExteriorTrain,
+  IconHold,
+  IconJournal,
+  IconPlatformView,
+  IconRecenter,
+  IconRouteAtlas,
+  IconSeatSwitch,
+  IconWindowView
+} from './HudIcons'
 
 const LazyRouteAtlasModal = lazy(() =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
@@ -17,10 +31,15 @@ const LazyTravelJournalModal = lazy(() =>
   import('./TravelJournalModal').then((m) => ({ default: m.TravelJournalModal }))
 )
 
-const VIEW_MODES: readonly { id: CameraMode; label: string }[] = [
-  { id: 'window', label: 'Window' },
-  { id: 'exterior', label: 'Exterior' },
-  { id: 'platform', label: 'Platform' }
+const VIEW_MODES: readonly {
+  id: CameraMode
+  label: string
+  shortcut: string
+  Icon: React.FC<{ size?: number }>
+}[] = [
+  { id: 'window', label: 'Window', shortcut: '1', Icon: IconWindowView },
+  { id: 'exterior', label: 'Exterior', shortcut: '2', Icon: IconExteriorTrain },
+  { id: 'platform', label: 'Platform', shortcut: '3', Icon: IconPlatformView }
 ] as const
 
 const DIAL_TICKS = Array.from({ length: 12 }, (_, idx) => idx)
@@ -170,7 +189,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
       <div className="loading-frame-bar loading-frame-bottom" aria-hidden="true">
         <span>47.4°N · 8.5°E · ZÜRICH HB</span>
-        <span>{backendLabel.toUpperCase()} · AGX</span>
+        <span>{backendLabel.toUpperCase()} · AGX · {APP_VERSION_TAG}</span>
       </div>
     </div>
   )
@@ -187,6 +206,7 @@ export const App: React.FC = () => {
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
   const seatCount = useTrainStore((s) => s.seatCount)
+  const cameraPannedAway = useTrainStore((s) => s.cameraPannedAway)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
   const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
   const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
@@ -203,7 +223,6 @@ export const App: React.FC = () => {
   const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
-  const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const audioMuted = useTrainStore((s) => s.audioMuted)
   const focusJourney = useTrainStore((s) => s.focusJourney)
@@ -311,6 +330,11 @@ export const App: React.FC = () => {
     ? Math.max(18, hoveredInteractable.screenY - 28)
     : 0
 
+  const showSeatAction = cameraMode === 'window' && seatCount > 1
+  const showRecenterAction = cameraMode === 'window' && cameraPannedAway
+  const showDwellActions = stationPhase === 'dwelling'
+  const hasCenterExtras = showSeatAction || showRecenterAction || showDwellActions
+
   return (
     <>
       {ready && (
@@ -382,7 +406,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom Row: Speed | View Switcher + Dwelling Action | Route / Sound / Menu */}
+          {/* Bottom Row: Speed + Version | Icon-First Camera & Seat Bar | 4 Icon Actions */}
           <div className="hud-bottom">
             <div className="speed-cluster">
               <div className="station-whisper">
@@ -393,83 +417,86 @@ export const App: React.FC = () => {
               <div className="speed-readout-row">
                 <span className="speed-num">{speedKmh}</span>
                 <span className="speed-unit">KM/H</span>
+                <span className="hud-version-tag" data-testid="app-version">
+                  {APP_VERSION_TAG}
+                </span>
                 {focusJourney.active && (
                   <span className="focus-whisper">
-                    FOCUS · {formatFocusCountdown(focusJourney.remainingSec)}
+                    {formatFocusCountdown(focusJourney.remainingSec)}
                   </span>
                 )}
               </div>
             </div>
 
             <div className="center-nav-wrap">
-              <div
-                className={`contextual-station-row ${
-                  activeDrawer === 'menu' || activeDrawer === 'sound' ? 'drawer-hidden' : ''
-                }`}
-              >
-                {stationPhase === 'dwelling' ? (
+              <div className="hud-icon-pill-group">
+                <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
+                  {VIEW_MODES.map(({ id, label, shortcut, Icon }) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={cameraMode === id}
+                      aria-label={label}
+                      title={`${label} (${shortcut})`}
+                      data-tip={`${label} (${shortcut})`}
+                      data-camera-mode={id}
+                      className={`hud-icon-btn ${cameraMode === id ? 'active' : ''}`}
+                      onClick={() => setCameraMode(id)}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  ))}
+                </div>
+
+                {hasCenterExtras && <span className="hud-pill-divider" aria-hidden="true" />}
+
+                {showSeatAction && (
+                  <button
+                    className="hud-icon-btn"
+                    onClick={() => actions.cycleSeat?.(1)}
+                    aria-label={`Switch Seat: ${activeSeatLabel}`}
+                    title={`${activeSeatLabel} ([ / ])`}
+                    data-tip={activeSeatLabel}
+                  >
+                    <IconSeatSwitch size={16} />
+                  </button>
+                )}
+
+                {showRecenterAction && (
+                  <button
+                    className="hud-icon-btn active-subtle"
+                    onClick={() => actions.resetCamera?.()}
+                    aria-label="Recenter Camera"
+                    title="Recenter (R)"
+                    data-tip="Recenter (R)"
+                  >
+                    <IconRecenter size={15} />
+                  </button>
+                )}
+
+                {showDwellActions && (
                   <>
                     <button
-                      className={`editorial-btn subtle ${stationHold ? 'active' : ''}`}
+                      className={`hud-icon-btn ${stationHold ? 'active' : ''}`}
                       onClick={() => actions.toggleStationHold?.()}
+                      aria-label={stationHold ? 'Release Hold' : 'Hold at Station'}
+                      aria-pressed={stationHold}
+                      title={stationHold ? 'Held at Station' : 'Hold at Station'}
+                      data-tip={stationHold ? 'Held' : 'Hold'}
                     >
-                      {stationHold ? 'Held' : 'Hold'}
+                      <IconHold size={15} />
                     </button>
-                    <span className="editorial-dot">·</span>
                     <button
-                      className="editorial-btn subtle"
+                      className="hud-icon-btn"
                       onClick={() => actions.departNow?.()}
+                      aria-label="Depart Station"
+                      title="Depart Now"
+                      data-tip="Depart"
                     >
-                      Depart
+                      <IconDepart size={15} />
                     </button>
-                    {cameraMode === 'window' && seatCount > 1 && (
-                      <>
-                        <span className="editorial-dot">·</span>
-                        <button
-                          className="editorial-btn subtle"
-                          onClick={() => actions.cycleSeat?.(1)}
-                          title="Switch seat ([ / ])"
-                        >
-                          Seat · {activeSeatLabel}
-                        </button>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="eta-whisper" aria-live="off">
-                      Next Stop · {formatEtaShort(nextStationEtaSec)}
-                    </span>
-                    {cameraMode === 'window' && seatCount > 1 && (
-                      <>
-                        <span className="editorial-dot">·</span>
-                        <button
-                          className="editorial-btn subtle"
-                          onClick={() => actions.cycleSeat?.(1)}
-                          title="Switch seat ([ / ])"
-                        >
-                          Seat · {activeSeatLabel}
-                        </button>
-                      </>
-                    )}
                   </>
                 )}
-              </div>
-
-              <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
-                {VIEW_MODES.map((vm, idx) => (
-                  <React.Fragment key={vm.id}>
-                    {idx > 0 && <span className="editorial-dot">·</span>}
-                    <button
-                      role="tab"
-                      aria-selected={cameraMode === vm.id}
-                      className={`editorial-btn ${cameraMode === vm.id ? 'active' : ''}`}
-                      onClick={() => setCameraMode(vm.id)}
-                    >
-                      {vm.label}
-                    </button>
-                  </React.Fragment>
-                ))}
               </div>
             </div>
 
@@ -482,36 +509,51 @@ export const App: React.FC = () => {
               )}
 
               <div
-                className={`whisper-links ${
-                  activeDrawer === 'menu' || activeDrawer === 'sound' || activeDrawer === 'route'
-                    ? 'open'
-                    : ''
+                className={`hud-icon-pill-group hud-right-actions ${
+                  activeDrawer !== 'none' ? 'open' : ''
                 }`}
               >
                 <button
-                  className={`whisper-link ${activeDrawer === 'route' ? 'active' : ''}`}
+                  className={`hud-icon-btn ${activeDrawer === 'route' ? 'active' : ''}`}
                   onClick={() => toggleDrawer('route')}
                   aria-expanded={activeDrawer === 'route'}
+                  aria-label="Route Atlas"
+                  title="Route Atlas"
+                  data-tip="Route Atlas"
                 >
-                  Route
+                  <IconRouteAtlas size={16} />
                 </button>
-                <span className="editorial-dot">·</span>
                 <button
-                  className={`whisper-link ${
+                  className={`hud-icon-btn ${
                     activeDrawer === 'sound' || !audioMuted ? 'active' : ''
                   }`}
                   onClick={() => toggleDrawer('sound')}
                   aria-expanded={activeDrawer === 'sound'}
+                  aria-label={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
+                  title={audioMuted ? 'Sound · Muted (M)' : 'Sound · Active (M)'}
+                  data-tip={audioMuted ? 'Sound (Off)' : 'Sound (On)'}
                 >
-                  {audioMuted ? 'Sound' : 'Sound On'}
+                  {audioMuted ? <IconAudioMuted size={16} /> : <IconAudio size={16} />}
                 </button>
-                <span className="editorial-dot">·</span>
                 <button
-                  className={`whisper-link ${activeDrawer === 'menu' ? 'active' : ''}`}
+                  className={`hud-icon-btn ${activeDrawer === 'journal' ? 'active' : ''}`}
+                  onClick={() => toggleDrawer('journal')}
+                  aria-expanded={activeDrawer === 'journal'}
+                  aria-label="Travel Journal"
+                  title="Travel Journal"
+                  data-tip="Travel Journal"
+                >
+                  <IconJournal size={16} />
+                </button>
+                <button
+                  className={`hud-icon-btn ${activeDrawer === 'menu' ? 'active' : ''}`}
                   onClick={() => toggleDrawer('menu')}
                   aria-expanded={activeDrawer === 'menu'}
+                  aria-label="Cabin Menu"
+                  title="Cabin Menu"
+                  data-tip="Cabin Menu"
                 >
-                  Menu
+                  <IconCabinMenu size={16} />
                 </button>
               </div>
             </div>

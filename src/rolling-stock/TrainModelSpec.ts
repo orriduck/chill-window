@@ -1,5 +1,4 @@
 import type { ModelKey } from '../core/Assets'
-import type { CabinThemeId } from '../train/cabinThemes'
 
 export type TrainModelId =
   | 'sbb-giruno-rabe501'
@@ -30,7 +29,6 @@ export interface ExteriorLiveryPalette {
 }
 
 export interface InteriorPaletteSpec {
-  defaultThemeId: CabinThemeId
   wallHex: string
   upholsteryHex: string
   headrestAccentHex: string
