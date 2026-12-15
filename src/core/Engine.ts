@@ -1474,6 +1474,19 @@ export class Engine {
           this.syncTelemetryToStore()
         }
       },
+      startFromStation: (stationZeroIndex: number) => {
+        const store = useTrainStore.getState()
+        const prevS = this.stationMotion.s
+        store.showToast(null)
+        const st = this.stationMotion.startFromStation(stationZeroIndex)
+        this.initialStartS += this.stationMotion.s - prevS
+        this.syncAfterJump(true)
+        store.recordVisitedStation(st.stationId)
+        store.setActiveDrawer('none')
+        this.persistJourneySnapshot()
+        store.showToast(`Boarding at ${st.name}`)
+        store.illuminatePlace(6000)
+      },
       resetCamera: () => {
         this.cameraRig.resetCamera(
           this.consist,

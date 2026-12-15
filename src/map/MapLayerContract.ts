@@ -5,15 +5,15 @@ import type { StationMotionSnapshot } from '../stations/StationMotion'
 export interface MapLayerDescriptor {
   readonly layerNumber: 7
   readonly id: 'map'
-  readonly name: 'Global Rail Network, Stations & Read-Only Atlas'
-  readonly atlasPolicy: 'strictly-read-only-lazy-loaded'
+  readonly name: 'Global Rail Network, Stations & Boarding Atlas'
+  readonly atlasPolicy: 'station-boarding-lazy-loaded'
 }
 
 export const MAP_LAYER_META: MapLayerDescriptor = {
   layerNumber: 7,
   id: 'map',
-  name: 'Global Rail Network, Stations & Read-Only Atlas',
-  atlasPolicy: 'strictly-read-only-lazy-loaded'
+  name: 'Global Rail Network, Stations & Boarding Atlas',
+  atlasPolicy: 'station-boarding-lazy-loaded'
 }
 
 export type RouteAtlasModalComponent = React.FC<{ onClose: () => void }>

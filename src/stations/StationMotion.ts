@@ -295,6 +295,16 @@ export class StationMotion {
   }
 
   /**
+   * Board at a station picked on the Global Rail Atlas (`stationZeroIndex` = `GLOBAL_STATIONS[i].index`):
+   * docked and dwelling at its first-lap platform exactly as after a normal arrival.
+   */
+  public startFromStation(stationZeroIndex: number): StationDescriptor {
+    const st = this.jumpToStationDwell(Math.max(0, Math.floor(stationZeroIndex)) + 1)
+    this.hold = false
+    return st
+  }
+
+  /**
    * Jump to a specific cruising arc-length (e.g. Alpine or Fjord viaduct showcase).
    */
   public jumpToCruisingS(targetS: number): void {

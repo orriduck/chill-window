@@ -73,6 +73,25 @@ function formatBilingualLocalSuffix(name: string, localName: string): string | n
   return NON_ASCII_RE.test(localName) ? localName : null
 }
 
+const ATLAS_PICK_RADIUS = 14
+
+/**
+ * Nearest station to a point in world-map SVG units, or null when none lies within `maxDist`.
+ */
+export function pickAtlasStationAt(x: number, y: number, maxDist = ATLAS_PICK_RADIUS): number | null {
+  let best: number | null = null
+  let bestD2 = maxDist * maxDist
+  for (const st of GLOBAL_STATIONS) {
+    const pt = projectLonLat(st.lonDeg, st.latDeg)
+    const d2 = (pt.x - x) ** 2 + (pt.y - y) ** 2
+    if (d2 <= bestD2) {
+      bestD2 = d2
+      best = st.index
+    }
+  }
+  return best
+}
+
 /**
  * Pure consistency helper ensuring the world map and planetary timetable highlight
  * the exact same station during `dwelling` (`currentStation`) vs `cruising` (`nextStation`).
@@ -95,12 +114,13 @@ export function resolveAtlasHighlightedStation(params: {
 }
 
 /**
- * Strictly Read-Only Global Rail Atlas:
+ * Global Rail Atlas:
  * Renders a live Natural Earth 110m equirectangular vector world map with the dense 1:1
  * ~190-station OSM global rail network, 23 bright anchor hubs, 15 curated non-overlapping labels,
  * antimeridian-safe polylines, pressurized subsea tunnels, uninhabited wilderness corridors,
- * a live pulsing express beacon, and a scrollable read-only Planetary Timetable.
- * Zero station jump, biome, time, or weather override controls.
+ * a live pulsing express beacon, and a scrollable Planetary Timetable.
+ * Clicking a station (map dot or timetable row) boards the express at that platform.
+ * Zero biome, time, or weather override controls.
  */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const distanceM = useTrainStore((s) => s.distanceM)
@@ -121,6 +141,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const visitedStationIds = useTrainStore((s) => s.visitedStationIds)
+  const startFromStation = useTrainStore((s) => s.actions.startFromStation)
 
   const highlighted = resolveAtlasHighlightedStation({
     stationPhase,
@@ -139,6 +160,26 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
     }
   }, [highlightedIndex])
+
+  const boardKeyProps = (st: { index: number; name: string }) => ({
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `Board at ${st.name}`,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        startFromStation?.(st.index)
+      }
+    }
+  })
+
+  const boardAtMapPoint = (e: React.MouseEvent<SVGSVGElement>) => {
+    const ctm = e.currentTarget.getScreenCTM()
+    if (!ctm) return
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+    const picked = pickAtlasStationAt(pt.x, pt.y)
+    if (picked !== null) startFromStation?.(picked)
+  }
 
   const loc = sampleGlobalLocation(distanceM)
   const activeLegIndex = loc.currentLeg
@@ -232,6 +273,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
               <svg
                 viewBox={`0 0 ${WORLD_MAP_WIDTH} ${WORLD_MAP_HEIGHT}`}
                 className="atlas-svg atlas-world-svg"
+                onClick={boardAtMapPoint}
                 role="img"
                 aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Circuit Map`}
               >
@@ -366,7 +408,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     const isStamped = visitedSet.has(st.id)
                     const r = isHighlighted ? 4.2 : st.stationTier === 'hub' ? 2.4 : 1.75
                     return (
-                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id}>
+                      <g key={st.id} className="atlas-node" data-station-id={st.id} {...boardKeyProps(st)}>
                         {isHighlighted && (
                           <circle
                             cx={pt.x}
@@ -422,7 +464,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     const labelSpec = hubLabel ?? fallbackLabel
 
                     return (
-                      <g key={st.id} className="atlas-node-readonly" data-station-id={st.id} data-anchor-hub="true">
+                      <g key={st.id} className="atlas-node" data-station-id={st.id} data-anchor-hub="true" {...boardKeyProps(st)}>
                         {isHighlighted && (
                           <circle
                             cx={pt.x}
@@ -510,13 +552,13 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             </div>
           </div>
 
-          {/* Read-Only Scrollable 1:1 Planetary Timetable Directory */}
+          {/* Scrollable 1:1 Planetary Timetable Directory */}
           <div className="atlas-timetable-col">
             <div className="atlas-timetable-head">
               <span className="nordic-eyebrow">
                 {GLOBAL_STATION_COUNT}-Station Planetary Timetable
               </span>
-              <span className="atlas-readonly-tag">Read-Only</span>
+              <span className="atlas-readonly-tag">Click to Board</span>
             </div>
             <div className="atlas-list atlas-station-list atlas-station-scroll">
               {GLOBAL_STATIONS.map((st) => {
@@ -536,6 +578,8 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     className={`atlas-row ${st.isAnchorHub ? 'is-anchor-hub' : 'is-intermediate-stop'} ${isHighlighted ? 'active' : ''}`}
                     data-station-row={st.id}
                     data-anchor-hub={st.isAnchorHub ? 'true' : undefined}
+                    {...boardKeyProps(st)}
+                    onClick={() => startFromStation?.(st.index)}
                   >
                     <div className="atlas-row-info">
                       <div className="atlas-row-top">
