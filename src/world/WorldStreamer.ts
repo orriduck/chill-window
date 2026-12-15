@@ -1205,7 +1205,7 @@ export class WorldStreamer {
   }
 
   /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
-  private updateStationSurroundings(trainS: number, elapsed: number): void {
+  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null): void {
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
@@ -1229,7 +1229,7 @@ export class WorldStreamer {
         }
       )
     }
-    this.stationSurroundings?.update(trainS, dt)
+    this.stationSurroundings?.update(trainS, dt, cameraPos)
   }
 
   /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
@@ -1383,7 +1383,7 @@ export class WorldStreamer {
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
     this.updateRegionKits(trainS)
-    this.updateStationSurroundings(trainS, elapsed)
+    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -1885,7 +1885,8 @@ export class WorldStreamer {
         !isBridge &&
         !hasTunnel &&
         midSmp.stationFactor < 0.2 &&
-        midSmp.snowCover > 0.55
+        midSmp.snowCover > 0.55 &&
+        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.stopWorldPos)
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
@@ -1937,6 +1938,7 @@ export class WorldStreamer {
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
+          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.stopWorldPos)) continue
           const py = y - embedDepth
           quat.setFromAxisAngle(up, r2 * Math.PI * 2)
           scale.set(sc * (0.95 + r1 * 0.32), sc * (1.08 + r4 * 0.52), sc * (0.92 + r2 * 0.28))

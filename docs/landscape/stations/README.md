@@ -61,11 +61,19 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
    keeps its real position and shape. Buildings and roads that reach the game line (−12 to +8 m) or the
    StationBuilder yard are left out; trees and settlement clusters are left out within 2 km of the stop.
    Ring B footprints are simplified (Douglas–Peucker, 3 m) when the kit is packed.
-4. Within 2.1 km of the stop the terrain flattens to the track height (blend out to 2.8 km,
-   `applyStationKitFlatten`), so the city stands on level ground. Every drivable street within 2 km is kept
-   (`derive.mjs`), drawn in dark asphalt above every terrain LOD, on a paved ground grid.
-5. One shared material set (facade with procedural windows, road) serves every station. Ring A is one draw,
-   ring B one draw per 2 km chunk, rings C and D one draw each, streets and paving one draw.
+4. Within 2.1 km of the stop the land flattens to the local track height (blend out to 2.8 km,
+   `applyStationKitFlatten`); the rail bed keeps its grading. Every drivable street within 2 km is kept
+   (`derive.mjs`) and drawn in dark asphalt on a paved grid. Beside the line: ballast next to and between the
+   tracks, then paving to ±104 m; OSM railway tracks draw the track field; OSM water areas draw the rivers and
+   lakes; OSM trees within 1.2 km draw as low crowns. Canopies stand on posts.
+5. Near the line inside the city there is no grass, snow fence or rock. Forest trees stay out of the city except in
+   OSM parks, woods and cemeteries (`green`), and thin out in built-up 250 m tiles 2–5 km out (`bt`).
+6. Ring B draws per building (pitched or flat roofs, 16 window styles) within about 1.5 km of the camera and as
+   merged block hulls (`bf`) beyond it, crossfading by screen dither between 1.3 and 1.7 km.
+7. One shared material set (facade with procedural windows, road) serves every station. Ring A, streets and
+   paving, rings C and D are one draw each; ring B is one draw per 1 km chunk near and per 2 km chunk far.
+8. `verify:stations -- --earth-view '@lat,lon,<alt>a,<range>d,<fov>y,<heading>h,<tilt>t'` adds a drone shot from
+   the same viewpoint as a Google Earth 3D view, to compare side by side. Earth is only looked at, never copied.
 
 ## Sources
 

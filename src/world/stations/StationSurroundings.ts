@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { withAssetVersion } from '../../core/assetVersion'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
-import { GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
+import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
 import { RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
   type Acc,
@@ -15,25 +15,34 @@ import {
   accTriangles,
   buildRingA,
   buildRingB,
+  buildRingBFar,
   buildRingC,
   buildRingD,
   buildGround,
+  buildRails,
   buildRoads,
+  buildTrackside,
+  buildWater,
+  buildStreetTrees,
+  kitWater,
   newAcc
 } from './StationKitGeometry'
-import { type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
-import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, nearestStationKit } from './stationKits'
+import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
+import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp } from './stationKits'
 
 type Node = any
 
 const BUILD_BUDGET_MS = 3
 const REVEAL_SECONDS = 2.5
-const RING_B_CHUNK_M = 2_000
+const RING_B_CHUNK_M = 1_000
+const RING_B_FAR_CHUNK_M = 2_000
 const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
 const TRACK_MAX_LEFT = 8
 const YARD_ALONG: [number, number] = [-600, 320]
 const YARD_MARGIN_M = 6
+const MAIN_TRACK_LEFTS = [0, -DOUBLE_TRACK_SPACING_M]
+const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 
 export interface StationSplineLike {
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
@@ -64,7 +73,7 @@ export interface StationKitDiagnostics {
   /** Slowest single build slice on the main thread (milliseconds). */
   worstStepMs: number
   reveal: number
-  rings: Record<RingId | 'roads', StationKitRingStat>
+  rings: Record<KitMeshGroup, StationKitRingStat>
   error?: string
 }
 
@@ -85,7 +94,20 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
   const left0 = Math.min(yard.yardMinX, yard.houseLocalX - 12) - YARD_MARGIN_M
   const left1 = Math.max(yard.yardMaxX, yard.houseLocalX + 12) + YARD_MARGIN_M
-  return { trackMinLeft: TRACK_MIN_LEFT, trackMaxLeft: TRACK_MAX_LEFT, boxes: [{ along0: YARD_ALONG[0], along1: YARD_ALONG[1], left0, left1 }] }
+  const all: [number, number] = [-Infinity, Infinity]
+  return {
+    trackMinLeft: TRACK_MIN_LEFT,
+    trackMaxLeft: TRACK_MAX_LEFT,
+    boxes: [{ along0: YARD_ALONG[0], along1: YARD_ALONG[1], left0, left1 }],
+    rails: [
+      ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
+      ...yard.extraTrackLocalXs.map((left) => ({ along0: YARD_ALONG[0], along1: YARD_ALONG[1], left }))
+    ],
+    ballast: [
+      { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
+      { along0: YARD_ALONG[0], along1: YARD_ALONG[1], left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
+    ]
+  }
 }
 
 /** Placer for a kit anchored at the stop's world position (geometry is built relative to it). */
@@ -108,6 +130,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
       const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
       return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
+    },
+    line(along: number) {
+      const p = spline.sampleLocal(stopS + along)
+      return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z }
     }
   }
 }
@@ -125,16 +151,20 @@ interface ActiveKit {
   anchor: THREE.Vector3
   job: Generator<void, void, void> | null
   group: THREE.Group
-  ringMeshes: Record<RingId | 'roads', THREE.Mesh[]>
-  ringStats: Record<RingId | 'roads', StationKitRingStat>
+  ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
+  ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
   releasing: boolean
   error?: string
   aborted: boolean
 }
 
-function emptyStats(): Record<RingId | 'roads', StationKitRingStat> {
-  return { A: { triangles: 0, meshes: 0, buildings: 0 }, B: { triangles: 0, meshes: 0, buildings: 0 }, C: { triangles: 0, meshes: 0, buildings: 0 }, D: { triangles: 0, meshes: 0, buildings: 0 }, roads: { triangles: 0, meshes: 0, buildings: 0 } }
+type KitMeshGroup = RingId | 'Bfar' | 'roads'
+const MESH_GROUPS: readonly KitMeshGroup[] = ['A', 'B', 'Bfar', 'C', 'D', 'roads']
+
+function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
+  const z = () => ({ triangles: 0, meshes: 0, buildings: 0 })
+  return { A: z(), B: z(), Bfar: z(), C: z(), D: z(), roads: z() }
 }
 
 /**
@@ -148,6 +178,8 @@ export class StationSurroundingsSystem {
   private kit: ActiveKit | null = null
   private reveal = 0
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
+  private cameraPos: THREE.Vector3 | null = null
+  private readonly tmpCentre = new THREE.Vector3()
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -160,7 +192,7 @@ export class StationSurroundingsSystem {
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
   }
 
-  update(trainS: number, dt: number): void {
+  update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
     const k = this.kit
     if (k) {
       const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
@@ -183,6 +215,8 @@ export class StationSurroundingsSystem {
     if (this.kit) {
       const o = this.spline.originOffset
       this.kit.group.position.set(this.kit.anchor.x - o.x, this.kit.anchor.y - o.y, this.kit.anchor.z - o.z)
+      this.cameraPos = cameraPos
+      this.applyRingVisibility()
     }
   }
 
@@ -245,7 +279,7 @@ export class StationSurroundingsSystem {
       anchor: smp.worldPos.clone(),
       job: null,
       group,
-      ringMeshes: { A: [], B: [], C: [], D: [], roads: [] },
+      ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       ringStats: emptyStats(),
       placements: [],
       releasing: false,
@@ -259,6 +293,7 @@ export class StationSurroundingsSystem {
         kit.bytes = text.length
         kit.fetchMs = performance.now() - kit.fetchStart
         kit.data = JSON.parse(text) as StationKitData
+        this.registerBuiltUp(kit, kit.data)
         kit.job = this.buildJob(kit)
         kit.state = 'building'
       },
@@ -274,27 +309,38 @@ export class StationSurroundingsSystem {
     const data = kit.data!
     const placer = makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)
     const ex = stationExclusion(kit.id, kit.stopS)
-    const accs: Record<RingId | 'roads', Acc[]> = { A: [], B: [], C: [], D: [], roads: [] }
+    const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     const a = newAcc()
     yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: true })
+    yield* buildStreetTrees(data, placer, ex, a)
     accs.A.push(a)
     const paved = newAcc()
-    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M)
+    const water = kitWater(data)
+    yield* buildWater(data, placer, paved)
+    yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water)
+    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water)
+    yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
     const bChunks = new Map<string, Acc>()
     yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
+    const farChunks = new Map<string, Acc>()
+    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks)
     accs.B.push(...bChunks.values())
+    accs.Bfar.push(...farChunks.values())
     const c = newAcc()
     yield* buildRingC(data, placer, ex, c, kit.placements)
     accs.C.push(c)
     const d = newAcc()
     yield* buildRingD(data, placer, ex, d, kit.placements)
     accs.D.push(d)
-    for (const ring of [...RING_IDS, 'roads'] as const) {
+    for (const ring of MESH_GROUPS) {
       for (const acc of accs[ring]) {
         if (acc.idx.length === 0) continue
-        const mesh = new THREE.Mesh(accToGeometry(acc), ring === 'roads' ? this.mats.road : this.mats.facade)
+        const mat = ring === 'roads' ? this.mats.road : ring === 'B' ? this.mats.facadeNear : ring === 'Bfar' ? this.mats.facadeFar : this.mats.facade
+        const geom = accToGeometry(acc)
+        geom.computeBoundingSphere()
+        const mesh = new THREE.Mesh(geom, mat)
         mesh.name = `StationKit_${kit.id}_${ring}`
         mesh.castShadow = false
         mesh.receiveShadow = ring === 'A' || ring === 'roads'
@@ -350,11 +396,32 @@ export class StationSurroundingsSystem {
     if (!k) return
     for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
     for (const m of k.ringMeshes.roads) m.visible = this.ringOn.A
+    const cam = this.cameraPos
+    const near = (m: THREE.Mesh, sign: 1 | -1) => {
+      const sph = m.geometry.boundingSphere!
+      return this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam!) + sign * sph.radius
+    }
+    for (const m of k.ringMeshes.B) m.visible = this.ringOn.B && (!cam || near(m, -1) < STATION_KIT_B_LOD_M[1])
+    for (const m of k.ringMeshes.Bfar) m.visible = this.ringOn.B && !!cam && near(m, 1) > STATION_KIT_B_LOD_M[0]
+  }
+
+  private registerBuiltUp(kit: ActiveKit, data: StationKitData): void {
+    const smp = this.spline.sampleLocal(kit.stopS)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+    const cover = new Map<number, number>()
+    for (const [i, j, pct] of data.bt ?? []) cover.set(builtUpTileKey(i, j), pct / 100)
+    const green = (data.green ?? []).map((flat) => {
+      const ring: [number, number][] = []
+      for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
+      return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
+    })
+    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green })
   }
 
   private free(): void {
     const k = this.kit
     if (!k) return
+    setStationKitBuiltUp(null)
     k.aborted = true
     for (const list of Object.values(k.ringMeshes)) for (const m of list) m.geometry.dispose()
     k.group.removeFromParent()

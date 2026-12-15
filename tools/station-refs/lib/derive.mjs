@@ -66,6 +66,10 @@ function encodeLines(pts, frame, tol) {
   return clipLineToCircle(pts, RADIUS_M * 1.02).map((run) => encodeLine(run, frame, tol))
 }
 
+const GREEN_MIN_M2 = 400
+const GREEN_RADIUS_M = 2300
+const TREE_RADIUS_M = 2000
+
 function encodeLine(pts, frame, tol, withLL = nearOrigin(pts)) {
   const s = simp(pts, tol)
   const out = { local: s.map(([e, n]) => frame.enToTrack(e, n).map((v) => round(v, 1))) }
@@ -256,6 +260,8 @@ export function derive(st, resolved, src, ground = null) {
   const platforms = []
   const canopies = []
   const water = []
+  const green = []
+  const trees = []
   const landmarks = []
   for (const f of feats) {
     const t = f.tags
@@ -290,6 +296,15 @@ export function derive(st, resolved, src, ground = null) {
       water.push({ id: f.id, n: t.name, water: t.water, ...encodeRings(f.rings, frame, 5) })
     } else if (t.waterway && f.kind === 'line' && ['river', 'canal'].includes(t.waterway)) {
       for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 5))) water.push({ id: f.id, n: t.name, waterway: t.waterway, ...enc })
+    }
+    const lc = LANDUSE_CLASS(t)
+    if (['park', 'forest', 'cemetery'].includes(lc) && f.kind === 'area' && ringsArea(f.rings) >= GREEN_MIN_M2 && Math.hypot(...featureCentre(f)) <= GREEN_RADIUS_M) {
+      green.push({ id: f.id, cls: lc, ...encodeRings(f.rings, frame, 3) })
+    }
+    if (t.natural === 'tree' && f.kind === 'point' && Math.hypot(...f.pt) <= TREE_RADIUS_M) {
+      trees.push(frame.enToTrack(...f.pt).map((v) => round(v, 1)))
+    } else if (t.natural === 'tree_row' && f.kind === 'line') {
+      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 2))) trees.push(...enc.local.filter(([a, l]) => Math.hypot(a, l) <= TREE_RADIUS_M))
     }
     const isLandmark =
       (t.tourism && t.name && (t.tourism !== 'artwork' || t.wikidata)) ||
@@ -434,6 +449,8 @@ export function derive(st, resolved, src, ground = null) {
       roads,
       buildings,
       water,
+      green,
+      trees,
       landmarks,
       rings: {
         definition: {
