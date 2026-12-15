@@ -29,6 +29,7 @@ import {
 } from './WorldSpline'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
+import { insideStationKitCity } from './stations/stationKits'
 
 function seededRand(seed: number): () => number {
   let s = seed >>> 0
@@ -206,6 +207,7 @@ export class GroundCoverRing {
 
   private readonly spline: WorldSpline
   private readonly surface: UnifiedWorldSurface
+  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private readonly grassGeom: THREE.BufferGeometry
   private readonly shrubGeom: THREE.BufferGeometry
   private readonly reedGeom: THREE.BufferGeometry | null = null
@@ -569,6 +571,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
+      if (insideStationKitCity(s, wx, wz, this.stopWorldPos)) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)

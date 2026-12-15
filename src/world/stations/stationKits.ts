@@ -66,19 +66,27 @@ function stopPosition(stopS: number, stopPos: StopWorldPos): { x: number; y: num
 export const STATION_KIT_FLAT_INNER_M = 2_100
 export const STATION_KIT_FLAT_OUTER_M = 2_800
 
+/** Kit city ground sits this far below the rails, level with the top of the ballast. */
+export const STATION_KIT_GROUND_BELOW_RAIL_M = 0.4
+const FLAT_BED_INNER_M = 8
+const FLAT_BED_OUTER_M = 16
+
 /**
- * Real station cities sit on the stop's ground: macro terrain within the flat radius is pulled to the stop's track
- * height so the real buildings, streets and squares stand on level ground. Same inputs as the region plain hook.
+ * Real station cities stand on level ground: within the flat radius of a kit stop, terrain more than FLAT_BED_OUTER_M
+ * from the line is pulled to the local track height, so streets and squares meet the line without cuttings or
+ * embankments. The rail bed itself keeps its grading. `y` is the final terrain height at (wx, wz).
  */
-export function applyStationKitFlatten(y: number, s: number, wx: number, wz: number, stopPos: StopWorldPos): number {
+export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos): number {
   const k = nearestStationKit(s, STATION_KIT_FLAT_OUTER_M * 2)
   if (!k) return y
   const p = stopPosition(k.stopS, stopPos)
   const r = Math.hypot(wx - p.x, wz - p.z)
   if (r >= STATION_KIT_FLAT_OUTER_M) return y
   const t = Math.min(1, Math.max(0, (r - STATION_KIT_FLAT_INNER_M) / (STATION_KIT_FLAT_OUTER_M - STATION_KIT_FLAT_INNER_M)))
-  const w = 1 - t * t * t * (t * (t * 6 - 15) + 10)
-  return y + (p.y - y) * w
+  const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
+  const b = Math.min(1, Math.max(0, (Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)))
+  const w = radial * b * b * (3 - 2 * b)
+  return y + (trackElev - STATION_KIT_GROUND_BELOW_RAIL_M - y) * w
 }
 
 /**
@@ -96,4 +104,64 @@ export function insideStationKitCity(s: number, wx: number, wz: number, stopPos:
   if (r <= STATION_KIT_CITY_RADIUS_M) return true
   if (r >= outer) return false
   return jitter > (r - STATION_KIT_CITY_RADIUS_M) / STATION_KIT_CITY_FADE_M
+}
+
+/** Built-up cover of the loaded kit city beyond the city radius: 250 m tiles in the stop's straight frame. */
+export interface StationKitBuiltUp {
+  originX: number
+  originZ: number
+  fx: number
+  fz: number
+  lx: number
+  lz: number
+  tileM: number
+  cover: Map<number, number>
+  /** Parks and woods inside the city, as rings in the same frame (metres). */
+  green: { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number }[]
+}
+
+let builtUp: StationKitBuiltUp | null = null
+let builtUpVersion = 0
+
+export const builtUpTileKey = (i: number, j: number) => (i + 512) * 1024 + (j + 512)
+
+export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
+  if (next === builtUp) return
+  builtUp = next
+  builtUpVersion++
+}
+
+export function stationKitBuiltUpVersion(): number {
+  return builtUpVersion
+}
+
+/** Footprint cover (0..1) of the kit city tile under world (wx, wz); 0 outside every loaded kit. */
+export function stationKitBuiltUpCover(wx: number, wz: number): number {
+  const b = builtUp
+  if (!b) return 0
+  const dx = wx - b.originX
+  const dz = wz - b.originZ
+  const i = Math.floor((dx * b.fx + dz * b.fz) / b.tileM)
+  const j = Math.floor((dx * b.lx + dz * b.lz) / b.tileM)
+  return b.cover.get(builtUpTileKey(i, j)) ?? 0
+}
+
+/** True where the loaded kit city has a park, wood or cemetery: trees may stand there inside the city. */
+export function stationKitGreenAt(wx: number, wz: number): boolean {
+  const b = builtUp
+  if (!b || b.green.length === 0) return false
+  const dx = wx - b.originX
+  const dz = wz - b.originZ
+  const a = dx * b.fx + dz * b.fz
+  const l = dx * b.lx + dz * b.lz
+  for (const g of b.green) {
+    if (a < g.a0 || a > g.a1 || l < g.l0 || l > g.l1) continue
+    let inside = false
+    const r = g.ring
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      if (r[i][1] > l !== r[j][1] > l && a < ((r[j][0] - r[i][0]) * (l - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside
+    }
+    if (inside) return true
+  }
+  return false
 }

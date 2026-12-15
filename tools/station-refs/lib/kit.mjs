@@ -7,6 +7,12 @@
 //   d: ring D and far landmarks [along, left, heightM, footprintM2]
 //   station: station building {h, pts (decimetres)}; canopies: [heightDm, x0, y0, ...] decimetres
 //   roads: [class, bridge (0|1), x0, y0, ...] decimetres
+//   bf: ring B far blocks [heightDm, x0, y0, ...] metres: touching buildings merged into one hull, towers kept apart
+//   bt: built-up 250 m tiles 2-5 km out [i, j, footprintPct] (tile i along, j left; trees thin with cover)
+//   water: water areas [[outer x0, y0, ...], [hole x0, y0, ...], ...] decimetres
+//   green: parks, woods and cemeteries [x0, y0, ...] decimetres (outer ring); trees may stand there inside the city
+//   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
+//   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -38,6 +44,16 @@ function ringPts(ring, scale) {
   const out = []
   for (const [x, y] of pts) out.push(scale(x), scale(y))
   return out
+}
+
+function pointInRing([x, y], ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
 }
 
 function roadCode(cls) {
@@ -86,6 +102,107 @@ export function simplifyRing(pts, tol) {
   return out.length >= 6 ? out : pts
 }
 
+const BUILT_TILE_MIN_PCT = 4
+const STREET_TREE_RADIUS_M = 1200
+const FAR_JOIN_M = 2
+const FAR_MAX_SPAN_M = 220
+const FAR_MAX_HULL_RATIO = 2.2
+const FAR_TOWER_RATIO = 1.6
+const FAR_GRID_M = 80
+
+function hull(points) {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  if (pts.length < 3) return pts
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const lower = []
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop()
+    lower.push(p)
+  }
+  const upper = []
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop()
+    upper.push(p)
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1))
+}
+
+function polyArea(pts) {
+  let a = 0
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i]
+    const [x1, y1] = pts[(i + 1) % pts.length]
+    a += x0 * y1 - x1 * y0
+  }
+  return Math.abs(a) / 2
+}
+
+/** Far blocks for ring B: union of buildings that share a vertex cell, as one convex hull at the area-weighted height. */
+export function buildFarBlocks(bRows) {
+  const items = bRows.map((row) => {
+    const pts = []
+    for (let i = 1; i + 1 < row.length; i += 2) pts.push([row[i], row[i + 1]])
+    return { h: row[0] / 10, pts, area: polyArea(pts) }
+  })
+  const parent = items.map((_, i) => i)
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const cells = new Map()
+  items.forEach((it, i) => {
+    for (const [x, y] of it.pts) {
+      const cx = Math.floor(x / FAR_JOIN_M), cy = Math.floor(y / FAR_JOIN_M)
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const k = `${cx + dx},${cy + dy}`
+        const j = cells.get(k)
+        if (j === undefined) { if (dx === 0 && dy === 0) cells.set(k, i) }
+        else parent[find(i)] = find(j)
+      }
+    }
+  })
+  const groups = new Map()
+  items.forEach((it, i) => {
+    const r = find(i)
+    if (!groups.has(r)) groups.set(r, [])
+    groups.get(r).push(it)
+  })
+  const out = []
+  const emit = (members) => {
+    const area = members.reduce((s, m) => s + m.area, 0)
+    const h = members.reduce((s, m) => s + m.h * m.area, 0) / Math.max(1e-6, area)
+    const hl = simplifyRing(hull(members.flatMap((m) => m.pts)).flat(), RING_B_SIMPLIFY_M * 1.5)
+    if (hl.length >= 6) out.push([Math.round(h * 10), ...hl.map((v) => Math.round(v))])
+  }
+  for (const members of groups.values()) {
+    const area = members.reduce((s, m) => s + m.area, 0)
+    const mean = members.reduce((s, m) => s + m.h * m.area, 0) / Math.max(1e-6, area)
+    const towers = members.filter((m) => m.h > mean * FAR_TOWER_RATIO && members.length > 1)
+    const rest = members.filter((m) => !towers.includes(m))
+    for (const t of towers) emit([t])
+    if (rest.length === 0) continue
+    const all = rest.flatMap((m) => m.pts)
+    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1])
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+    const restArea = rest.reduce((s, m) => s + m.area, 0)
+    if (span <= FAR_MAX_SPAN_M && polyArea(hull(all)) <= restArea * FAR_MAX_HULL_RATIO) {
+      emit(rest)
+      continue
+    }
+    const byCell = new Map()
+    for (const m of rest) {
+      const c = m.pts.reduce((a, p) => [a[0] + p[0] / m.pts.length, a[1] + p[1] / m.pts.length], [0, 0])
+      const k = `${Math.floor(c[0] / FAR_GRID_M)},${Math.floor(c[1] / FAR_GRID_M)}`
+      if (!byCell.has(k)) byCell.set(k, [])
+      byCell.get(k).push(m)
+    }
+    for (const cellMembers of byCell.values()) {
+      const cellArea = cellMembers.reduce((s, m) => s + m.area, 0)
+      if (polyArea(hull(cellMembers.flatMap((m) => m.pts))) <= cellArea * FAR_MAX_HULL_RATIO) emit(cellMembers)
+      else for (const m of cellMembers) emit([m])
+    }
+  }
+  return out
+}
+
 export function buildKit(osm, massing) {
   const a = []
   for (const b of osm.buildings ?? []) {
@@ -107,6 +224,14 @@ export function buildKit(osm, massing) {
     for (const [i, j, count, foot, meanH, p90H, maxH, seen] of tiles.rows) {
       if (!seen) continue
       c.push([i * tiles.tileM + half, j * tiles.tileM + half, Math.round(foot), dm(meanH), dm(p90H), dm(maxH), count])
+    }
+  }
+  const bt = []
+  if (tiles) {
+    const area = tiles.tileM * tiles.tileM
+    for (const [i, j, , foot] of tiles.rows) {
+      const pct = Math.round((foot / area) * 100)
+      if (pct >= BUILT_TILE_MIN_PCT) bt.push([i, j, pct])
     }
   }
   const d = []
@@ -133,6 +258,23 @@ export function buildKit(osm, massing) {
     if (!r.local || r.local.length < 2) continue
     roads.push([roadCode(r.cls), r.bridge ? 1 : 0, ...r.local.flatMap(([x, y]) => [dm(x), dm(y)])])
   }
+  const water = []
+  for (const w of osm.water ?? []) {
+    if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
+    const [outer, ...rest] = w.local
+    if (outer.length < 3) continue
+    const holes = rest.filter((r) => r.length >= 3 && pointInRing(r[0], outer))
+    const extra = rest.filter((r) => r.length >= 3 && !pointInRing(r[0], outer))
+    water.push([ringPts(outer, dm), ...holes.map((h) => ringPts(h, dm))])
+    for (const r of extra) water.push([ringPts(r, dm)])
+  }
+  const green = (osm.green ?? []).filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
+  const trees = (osm.trees ?? []).filter(([x, y]) => Math.hypot(x, y) <= STREET_TREE_RADIUS_M).flatMap(([x, y]) => [dm(x), dm(y)])
+  const rails = []
+  for (const r of osm.rails ?? []) {
+    if (!r.local || r.local.length < 2 || (r.kind !== 'rail' && r.kind !== 'narrow_gauge')) continue
+    rails.push(r.local.flatMap(([x, y]) => [dm(x), dm(y)]))
+  }
   return {
     v: KIT_VERSION,
     id: osm.id,
@@ -147,6 +289,12 @@ export function buildKit(osm, massing) {
     canopies,
     a,
     b: bRows,
+    bf: buildFarBlocks(bRows),
+    bt,
+    water,
+    green,
+    trees,
+    rails,
     c,
     d,
     roads,

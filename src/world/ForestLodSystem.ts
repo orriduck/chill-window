@@ -34,7 +34,12 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
-import { insideStationKitCity } from './stations/stationKits'
+import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt } from './stations/stationKits'
+
+/** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
+const BUILT_UP_THIN_PER_COVER = 3
+const BUILT_UP_MAX_THIN = 0.92
+const BUILT_UP_REACH_M = 6_000
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
@@ -553,6 +558,8 @@ export class ForestLodSystem {
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
+  private builtUpVersion = stationKitBuiltUpVersion()
+  private readonly staleSlices = new Set<number>()
   private pendingSliceQueue: number[] = []
   private lastCenterSlice = Number.NaN
   private needsRepack = true
@@ -1153,6 +1160,16 @@ export class ForestLodSystem {
     this.updateShadowBox(trainS, camera)
 
     const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
+    const builtVersion = stationKitBuiltUpVersion()
+    if (builtVersion !== this.builtUpVersion) {
+      this.builtUpVersion = builtVersion
+      for (const sl of this.sliceCache.keys()) {
+        if (nearestStationKit(sl * TREE_SLICE_STEP_M, BUILT_UP_REACH_M) && !this.staleSlices.has(sl)) {
+          this.staleSlices.add(sl)
+          this.pendingSliceQueue.push(sl)
+        }
+      }
+    }
     if (centerSlice !== this.lastCenterSlice) {
       this.lastCenterSlice = centerSlice
       this.surface.ensureCacheAround(trainS)
@@ -1168,7 +1185,7 @@ export class ForestLodSystem {
       // Enqueue missing slices nearest-first so foreground fills immediately
       this.pendingSliceQueue.length = 0
       for (let sl = minSlice; sl <= maxSlice; sl++) {
-        if (!this.sliceCache.has(sl)) {
+        if (!this.sliceCache.has(sl) || this.staleSlices.has(sl)) {
           this.pendingSliceQueue.push(sl)
         }
       }
@@ -1180,7 +1197,7 @@ export class ForestLodSystem {
     // Time-budgeted incremental slice build: max 1 slice (~1.6ms) per frame while cruising!
     if (this.pendingSliceQueue.length > 0) {
       const nextSl = this.pendingSliceQueue.shift()!
-      if (!this.sliceCache.has(nextSl)) {
+      if (!this.sliceCache.has(nextSl) || this.staleSlices.delete(nextSl)) {
         this.sliceCache.set(nextSl, this.buildSlice(nextSl))
         this.needsRepack = true
       }
@@ -1352,7 +1369,9 @@ export class ForestLodSystem {
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      if (insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7))) continue
+      if (insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7)) && !stationKitGreenAt(wx, wz)) continue
+      const builtCover = stationKitBuiltUpCover(wx, wz)
+      if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
       if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 

@@ -560,7 +560,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = applyStationKitFlatten(applyRegionPlainMacro(
+    const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
@@ -575,10 +575,10 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    ), proj.s, wx, wz, this.stopWorldPos)
+    )
 
     if (corridorBlend <= 0.0001) {
-      return macroY
+      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -590,7 +590,7 @@ export class UnifiedWorldSurface {
       proj.tunnelFactor,
       proj.frozenLake
     )
-    return corridorY * corridorBlend + macroY * (1.0 - corridorBlend)
+    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
   }
 
   /**
@@ -647,7 +647,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = applyStationKitFlatten(applyRegionPlainMacro(
+    const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
@@ -662,7 +662,7 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    ), proj.s, wx, wz, this.stopWorldPos)
+    )
 
     let corridorY = macroY
     if (corridorBlend > 0.0001) {
@@ -678,7 +678,7 @@ export class UnifiedWorldSurface {
       )
     }
 
-    const height = corridorY * corridorBlend + macroY * (1.0 - corridorBlend)
+    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
     const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {

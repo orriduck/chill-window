@@ -47,6 +47,7 @@ The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/wor
 | `exterior` | Drone, 150 m off the track on the station-building side, 40 m up | A, B |
 | `skyline` | Window seat at the stop, facing the bearing where the far skyline rises highest (from `rings.skyline`) | B, C |
 | `top-2km`, `top-5km` | Orthographic top-down, north up, same frame as the card map | A, B / B, C |
+| `earth-view` | Optional (`--earth-view`): the viewpoint of a Google Earth 3D view, for a side-by-side look (Earth is not copied) | A, B, streets, water |
 | `aerial` | Drone, 700 m from the stop on the station-building side, 38° down: streets, paving and blocks below the haze | A, B, streets |
 | `horizon` | Window seat at the stop, four headings 90° apart, long lens (30° field of view) | C, D, horizon band |
 

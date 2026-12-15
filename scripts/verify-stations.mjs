@@ -32,7 +32,7 @@ const RIGHT_WINDOW_YAW_DEG = 270
 const TELEPORT_SKIP_S = 2
 
 function parseArgs(argv) {
-  const opts = { station: 'zurich-hb', png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S }
+  const opts = { station: 'zurich-hb', png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S, earthView: null }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--station' && argv[i + 1]) opts.station = argv[++i]
@@ -40,6 +40,7 @@ function parseArgs(argv) {
     else if (a === '--approach') opts.approach = true
     else if (a === '--layout') opts.layout = true
     else if (a === '--png') opts.png = true
+    else if (a === '--earth-view' && argv[i + 1]) opts.earthView = argv[++i]
     else if (a === '--shot' && argv[i + 1]) opts.shots.push(argv[++i])
     else if (a === '--out-dir' && argv[i + 1]) opts.outDir = resolve(argv[++i])
     else if (a === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || opts.port
@@ -91,7 +92,24 @@ function skylineYaw(osm) {
 }
 
 /** VERIFY.md section 3. Cameras are relative to the train at the stop; the stop is approached on lap 2 so the train arrives from the previous station. */
-function buildShots(st, osm) {
+/**
+ * A drone shot matching a Google Earth view string (`@lat,lon,<alt>a,<range>d,<fov>y,<heading>h,<tilt>t` from the
+ * Earth URL), so our scene and the Earth 3D view can be compared side by side. Earth is only looked at, never copied.
+ */
+export function earthViewShot(view, osm, lapNumber, base) {
+  const m = /@?(-?[\d.]+),(-?[\d.]+),[\d.]+a,([\d.]+)d,([\d.]+)y,(-?[\d.]+)h,([\d.]+)t/.exec(view)
+  if (!m) throw new Error(`--earth-view: cannot read ${view}`)
+  const [lat, lon, range, fov, heading, tilt] = m.slice(1).map(Number)
+  const o = osm.resolved
+  const east = (lon - o.lon) * 111320 * Math.cos((o.lat * Math.PI) / 180)
+  const north = (lat - o.lat) * 110540
+  const b = (osm.frame.travelBearingDeg * Math.PI) / 180
+  const along = east * Math.sin(b) + north * Math.cos(b)
+  const azimuthDeg = osm.frame.travelBearingDeg - (heading + 180)
+  return { id: 'earth-view', camera: 'exterior', stationNumber: lapNumber, ext: { distanceM: range, elevationDeg: 90 - tilt, azimuthDeg, side: 1, fov, targetAlongTrainM: Math.round(along) }, ...base }
+}
+
+function buildShots(st, osm, earthView = null) {
   const stationSide = osm.station?.building?.side === 'left' ? -1 : 1
   const sky = skylineYaw(osm)
   const platformLeft = osm.frame.platformSideInGame !== 'right'
@@ -106,6 +124,7 @@ function buildShots(st, osm) {
     { id: 'top-2km', camera: 'exterior', stationNumber: st.lapNumber, ext: { distanceM: 3700, elevationDeg: 89, azimuthDeg: 0, side: 1, fov: 30, targetAlongTrainM: 0 }, ...base },
     { id: 'aerial', camera: 'exterior', stationNumber: st.lapNumber, ext: { distanceM: 700, elevationDeg: 38, azimuthDeg: 60, side: -stationSide, fov: 50, targetAlongTrainM: 0 }, ...base }
   ]
+  if (earthView) shots.push(earthViewShot(earthView, osm, st.lapNumber, base))
   for (const az of [0, 90, 180, 270]) {
     shots.push({ id: `horizon-${az}`, camera: 'exterior', stationNumber: st.lapNumber, ext: { distanceM: 420, elevationDeg: 3, azimuthDeg: az + 180, side: 1, fov: 30, targetAlongTrainM: 0 }, ...base })
   }
@@ -403,7 +422,7 @@ async function run() {
         if (p.slowFrames > 0) failures.push(`approach ${p.label}: ${p.slowFrames} frames over ${SLOW_FRAME_MS} ms`)
       }
     } else {
-      const shots = buildShots(st, osm).filter((s) => !opts.shots.length || opts.shots.includes(s.id))
+      const shots = buildShots(st, osm, opts.earthView).filter((s) => !opts.shots.length || opts.shots.includes(s.id))
       report.shots = []
       for (const shot of shots) {
         const { stats, png } = await captureShot(page, shot, st, ringFlags)

@@ -18,12 +18,14 @@ import {
   buildRingC,
   buildGround,
   buildRingD,
+  buildRails,
   buildRoads,
+  buildTrackside,
   newAcc,
   splitByCorridor
 } from '../world/stations/StationKitGeometry'
 import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
-import { STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from '../world/stations/stationKits'
+import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from '../world/stations/stationKits'
 
 /** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
 
@@ -35,7 +37,8 @@ const straight: KitPlacer = {
   lx: 1,
   lz: 0,
   track: (x, z) => [z, x],
-  ground: () => ({ low: 0, mid: 0, high: 0 })
+  ground: () => ({ low: 0, mid: 0, high: 0 }),
+  line: (along) => ({ x: 0, z: along, lx: 1, lz: 0 })
 }
 
 function drain(g: Generator<void, void, void>): void {
@@ -125,8 +128,10 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
 
   it('lays streets and paving facing up so the camera above them sees them', () => {
     const paved = newAcc()
+    drain(buildTrackside(straight, ex, paved, 2000))
     drain(buildGround(straight, ex, paved, 2000))
     const groundTris = paved.idx.length / 3
+    drain(buildRails(kit, straight, ex, paved, 2000))
     drain(buildRoads(kit, straight, ex, paved, 2000))
     expect(groundTris).toBeGreaterThan(1000)
     expect(paved.idx.length / 3 - groundTris).toBeGreaterThan(10_000)
@@ -138,6 +143,13 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
       if (az * bx - ax * bz < -1e-6) down++
     }
     expect(down).toBe(0)
+    let onBed = 0
+    for (let t = 0; t < paved.idx.length; t += 3) {
+      let x = 0, z = 0
+      for (let k = 0; k < 3; k++) { x += paved.pos[paved.idx[t + k] * 3] / 3; z += paved.pos[paved.idx[t + k] * 3 + 2] / 3 }
+      if (ex.rails.some((r) => z > r.along0 && z < r.along1 && Math.abs(x - r.left) < 2)) onBed++
+    }
+    expect(onBed).toBe(0)
   })
 
   it('draws each building once, at its own footprint and height (no ring switches, so nothing can pop)', () => {
@@ -170,7 +182,7 @@ describe('station surroundings system', () => {
     expect(left).toBeCloseTo(25, 0)
   })
 
-  it('levels the land of the kit city to the stop height and leaves it alone far out', () => {
+  it('levels the land of the kit city to the local track height, right up to the rail bed', () => {
     settleAuditRig(rig, stop)
     const p = rig.spline.sampleLocal(stop).worldPos
     const smp = rig.spline.sampleLocal(stop)
@@ -178,9 +190,15 @@ describe('station surroundings system', () => {
       const wx = p.x + Math.cos(angle) * d * smp.flatLeft.x - Math.sin(angle) * d * smp.tangent.x
       const wz = p.z + Math.cos(angle) * d * smp.flatLeft.z - Math.sin(angle) * d * smp.tangent.z
       const s = rig.surface.evaluateWorldSurface(wx, wz)
-      if (s.corridorBlend > 0.01) continue
-      expect(Math.abs(s.height - p.y)).toBeLessThan(0.5)
+      expect(Math.abs(s.height - (s.trackElev - STATION_KIT_GROUND_BELOW_RAIL_M))).toBeLessThan(0.05)
       expect(Math.abs(rig.surface.sampleTerrainHeight(wx, wz) - s.height)).toBeLessThan(0.05)
+    }
+    for (const along of [-1500, -600, 900, 1700]) {
+      const at = rig.spline.sampleLocal(stop + along)
+      for (const lat of [-60, -20, 30, 120]) {
+        const w = rig.surface.evaluateCorridorPoint(at, lat)
+        expect(Math.abs(w.height - (at.worldPos.y - STATION_KIT_GROUND_BELOW_RAIL_M))).toBeLessThan(0.3)
+      }
     }
   })
 
