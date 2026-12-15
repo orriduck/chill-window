@@ -41,6 +41,7 @@ from foundry_common import (
     export_glb,
     get_foundry_materials,
     make_group,
+    make_socket,
     reset_scene,
 )
 
@@ -1435,6 +1436,68 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         # Rear washroom / service compartment enclosure (`z = -7.70 .. -5.50`, `-X` side) so rear end of Car 04 is cleanly enclosed!
         add_box('sleeper_wc_bulkhead_corr', (0.052, 2.12, 2.20), (0.54, FLOOR_Y + 1.06, -6.60), material=mineral_wall, parent=end_bulkheads, bevel=0.006)
         add_box('sleeper_wc_door_trim', (0.020, 1.94, 0.72), (0.57, FLOOR_Y + 0.98, -6.60), material=trim_alu, parent=end_bulkheads, bevel=0.003)
+
+    # Authoritative Carriage Interior Prop & Rail Sockets (parented at y = FLOOR_Y = 1.08m)
+    # Single source of truth consumed by CarriageBuilder.ts & cabinProps.ts and audited by scripts/ci/check-interiors.mjs!
+    interior_sockets = make_group('interior_sockets', (0.0, FLOOR_Y, 0.0))
+    if is_saloon:
+        # Car 02 · SBB 1st Class Saloon (tabletop y = 0.065 plinth + 0.675 = 0.740m, seat cushion top = 0.503m)
+        hero_tbl = [0.80, 1.36, -0.36, 0.36, 0.740]
+        bay2_solo = [0.80, 1.36, 1.84, 2.56, 0.740]
+        bay2_pair = [-1.345, -0.495, 1.84, 2.56, 0.740]
+        solo_seat = [0.76, 1.24, 0.56, 1.08, 0.503]
+        make_socket('socket_tea_service', (0.96, 0.740, -0.14), rot_y=0.0, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_journal', (0.96, 0.740, 0.14), rot_y=-0.28, scale=0.74, parent=interior_sockets, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_lantern', (1.14, 0.740, -0.02), rot_y=0.25, scale=0.68, parent=interior_sockets, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_throw', (1.00, 0.503, 0.82), rot_y=0.06, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car02_SoloSeatB', 'surfaceBounds': solo_seat})
+        make_socket('socket_fern', (1.14, 0.740, 2.38), rot_y=0.42, scale=0.50, parent=interior_sockets, extras={'hostSurface': 'Car02_Bay2SoloTable', 'surfaceBounds': bay2_solo})
+        make_socket('socket_speaker', (-0.88, 0.740, 2.20), rot_y=0.42, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car02_Bay2PairTable', 'surfaceBounds': bay2_pair})
+        make_socket('socket_laptop', (1.03, 0.740, 2.08), rot_y=0.95, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car02_Bay2SoloTable', 'surfaceBounds': bay2_solo})
+    elif is_sleeper:
+        # Car 04 · Nightjet Sleeper (Abteil mounted at x = -0.42; speaker placed on dedicated curved alcove shelf!)
+        hero_tbl = [-1.16, -0.60, -0.20, 0.20, 0.681]
+        hero_shf = [-1.34, -1.00, -0.31, 0.31, 1.688]
+        hero_berth = [-1.33, 0.45, 0.38, 1.04, 0.483]
+        adj_tbl = [-1.16, -0.60, -2.40, -2.00, 0.681]
+        adj_berth = [-1.33, 0.45, -3.24, -2.58, 0.483]
+        make_socket('socket_tea_service', (-0.88, 0.681, 0.08), rot_y=0.0, scale=0.62, parent=interior_sockets, extras={'hostSurface': 'Car04_HeroPedestalTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_journal', (-0.76, 0.681, -0.08), rot_y=-0.18, scale=0.56, parent=interior_sockets, extras={'hostSurface': 'Car04_HeroPedestalTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_lantern', (-1.13, 1.688, 0.18), rot_y=0.18, scale=0.48, parent=interior_sockets, extras={'hostSurface': 'Car04_HeroAlcoveShelf', 'surfaceBounds': hero_shf})
+        make_socket('socket_speaker', (-1.13, 1.688, -0.14), rot_y=math.pi * 0.5, scale=0.54, parent=interior_sockets, extras={'hostSurface': 'Car04_HeroAlcoveShelf', 'surfaceBounds': hero_shf})
+        make_socket('socket_throw', (0.08, 0.483, 0.72), rot_y=-0.14, scale=0.78, parent=interior_sockets, extras={'hostSurface': 'Car04_HeroLowerBerthPosZ', 'surfaceBounds': hero_berth})
+        make_socket('socket_fern', (-0.84, 0.681, -2.20), rot_y=0.45, scale=0.60, parent=interior_sockets, extras={'hostSurface': 'Car04_AdjPedestalTable', 'surfaceBounds': adj_tbl})
+        make_socket('socket_laptop', (-0.36, 0.483, -2.90), rot_y=0.82, scale=0.80, parent=interior_sockets, extras={'hostSurface': 'Car04_AdjLowerBerthNegZ', 'surfaceBounds': adj_berth})
+        make_socket('socket_corridor_curtain', (0.475, 1.965, 1.02), rot_y=0.0, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car04_CorridorCurtainRail', 'spanZ': 2.04, 'height': 1.62})
+    elif is_deluxe:
+        # Car 05 · Deluxe Suite (Suites at z = -5, 0, +5)
+        hero_tbl = [0.76, 1.32, 0.40, 1.12, 0.720]
+        hero_ns = [0.62, 1.34, -2.44, -2.06, 0.620]
+        hero_bed = [-0.54, 0.60, -2.04, -0.48, 0.610]
+        hero_ward = [-0.57, -0.35, 1.01, 1.61, 0.492]
+        suite3_tbl = [0.76, 1.32, 5.40, 6.12, 0.720]
+        make_socket('socket_tea_service', (0.96, 0.720, 0.78), rot_y=0.0, scale=0.96, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroBistroTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_journal', (0.94, 0.720, 0.54), rot_y=-0.24, scale=0.72, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroBistroTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_lantern', (1.14, 0.620, -2.24), rot_y=0.22, scale=0.70, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroNightstand', 'surfaceBounds': hero_ns})
+        make_socket('socket_fern', (0.80, 0.620, -2.24), rot_y=0.35, scale=0.62, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroNightstand', 'surfaceBounds': hero_ns})
+        make_socket('socket_throw', (0.36, 0.610, -1.22), rot_y=0.14, scale=0.76, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroBedDuvet', 'surfaceBounds': hero_bed})
+        make_socket('socket_speaker', (-0.46, 0.492, 1.31), rot_y=math.pi * 0.5, scale=0.64, parent=interior_sockets, extras={'hostSurface': 'Car05_HeroWardrobeLedge', 'surfaceBounds': hero_ward})
+        make_socket('socket_laptop', (0.98, 0.720, 5.76), rot_y=-0.42, scale=0.84, parent=interior_sockets, extras={'hostSurface': 'Car05_Suite3BistroTable', 'surfaceBounds': suite3_tbl})
+        make_socket('socket_corridor_curtain', (-0.52, 1.965, 0.96), rot_y=0.0, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car05_CorridorCurtainRail', 'spanZ': 0.94, 'height': 1.90})
+    elif is_bistro:
+        # Car 07 · SBB Giruno Restaurant
+        hero_tbl = [0.73, 1.37, -0.34, 0.34, 0.750]
+        bar_ret = [-0.89, -0.47, -3.98, -3.52, 1.009]
+        stand_bar = [1.02, 1.38, -5.65, -3.45, 1.006]
+        bench_b = [0.66, 1.38, 2.78, 3.26, 0.461]
+        bay2_dbl = [-1.36, -0.32, 1.86, 2.54, 0.750]
+        bay4_dbl = [-1.36, -0.32, 4.06, 4.74, 0.750]
+        make_socket('socket_tea_service', (1.04, 0.750, 0.04), rot_y=0.0, scale=0.96, parent=interior_sockets, extras={'hostSurface': 'Car07_HeroSoloTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_journal', (0.94, 0.750, -0.18), rot_y=-0.26, scale=0.76, parent=interior_sockets, extras={'hostSurface': 'Car07_HeroSoloTable', 'surfaceBounds': hero_tbl})
+        make_socket('socket_lantern', (-0.62, 1.009, -3.72), rot_y=0.18, scale=0.72, parent=interior_sockets, extras={'hostSurface': 'Car07_EspressoBarLReturn', 'surfaceBounds': bar_ret})
+        make_socket('socket_fern', (1.18, 1.006, -4.55), rot_y=0.35, scale=0.76, parent=interior_sockets, extras={'hostSurface': 'Car07_StandUpWindowBar', 'surfaceBounds': stand_bar})
+        make_socket('socket_throw', (1.02, 0.461, 3.02), rot_y=0.06, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car07_Bay2SoloBenchB', 'surfaceBounds': bench_b})
+        make_socket('socket_speaker', (-0.82, 0.750, 2.20), rot_y=0.48, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car07_Bay2DoubleTable', 'surfaceBounds': bay2_dbl})
+        make_socket('socket_laptop', (-0.82, 0.750, 4.40), rot_y=0.78, scale=0.88, parent=interior_sockets, extras={'hostSurface': 'Car07_Bay4DoubleTable', 'surfaceBounds': bay4_dbl})
 
     export_glb(os.path.join(out_dir, 'train', filename))
 

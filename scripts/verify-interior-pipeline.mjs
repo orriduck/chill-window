@@ -2,12 +2,13 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { computeAssetHashes } from './generate-asset-hashes.mjs'
 
 function parseArgs(argv) {
   const opts = {
     outDir:
       process.env.CHILL_INTERIOR_OUT_DIR ||
-      '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/arch-p3-verify',
+      '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/v2.1.1-verify',
     port: 4192
   }
   for (let i = 0; i < argv.length; i++) {
@@ -50,6 +51,7 @@ async function waitForServer(url, timeoutMs = 15000) {
 async function run() {
   const opts = parseArgs(process.argv.slice(2))
   mkdirSync(opts.outDir, { recursive: true })
+  const expectedAssetHashes = computeAssetHashes(process.cwd())
 
   const url = `http://127.0.0.1:${opts.port}/`
   const server = spawn('npx', ['vite', 'preview', '--port', String(opts.port), '--host', '127.0.0.1'], {
@@ -58,6 +60,8 @@ async function run() {
 
   const consoleErrors = []
   const pageErrors = []
+  const assetRequests = []
+  const badAssetRequests = []
 
   try {
     await waitForServer(url)
@@ -90,6 +94,31 @@ async function run() {
     page.on('pageerror', (err) => {
       pageErrors.push(err.message || String(err))
     })
+    page.on('response', (res) => {
+      const reqUrl = res.url()
+      try {
+        const u = new URL(reqUrl)
+        if (u.pathname.startsWith('/models/') || u.pathname.startsWith('/textures/')) {
+          const h = u.searchParams.get('h')
+          const expected = expectedAssetHashes[u.pathname]
+          const hashOk = Boolean(h && expected && h === expected)
+          const statusOk = res.status() === 200
+          const rec = {
+            path: u.pathname,
+            query: u.search,
+            status: res.status(),
+            hashOk,
+            expected: expected || null
+          }
+          assetRequests.push(rec)
+          if (!hashOk || !statusOk) {
+            badAssetRequests.push(rec)
+          }
+        }
+      } catch {
+        // ignore non-HTTP URLs
+      }
+    })
 
     await page.goto(url, { waitUntil: 'networkidle' })
     await page.waitForFunction(
@@ -98,7 +127,7 @@ async function run() {
       { timeout: 35000 }
     )
 
-    const waitFrames = async (count = 10) => {
+    const waitFrames = async (count = 8) => {
       await page.evaluate(
         (n) =>
           new Promise((res) => {
@@ -115,13 +144,16 @@ async function run() {
 
     // 1. Assert strictly 3 immersive camera modes in HUD (ZERO CABIN cutaway button!)
     const viewModeButtons = await page.locator('.view-switcher-row button[role="tab"]').allTextContents()
+    const viewModeAria = await page
+      .locator('.view-switcher-row button[role="tab"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
     if (
-      viewModeButtons.length !== 3 ||
-      viewModeButtons[0] !== 'Window' ||
-      viewModeButtons[1] !== 'Exterior' ||
-      viewModeButtons[2] !== 'Platform'
+      viewModeAria.length !== 3 ||
+      viewModeAria[0] !== 'Window' ||
+      viewModeAria[1] !== 'Exterior' ||
+      viewModeAria[2] !== 'Platform'
     ) {
-      throw new Error(`Expected strictly 3 camera mode tabs [Window, Exterior, Platform], got: ${JSON.stringify(viewModeButtons)}`)
+      throw new Error(`Expected strictly 3 camera mode tabs [Window, Exterior, Platform], got: ${JSON.stringify(viewModeAria)}`)
     }
 
     // Set clear Alpine daylight for crisp interior & exterior visibility
@@ -137,12 +169,14 @@ async function run() {
         freezeClock: true
       })
       e.setActiveDrawer('none')
+      e.setCameraMode('window', true)
+      e.setCabinState({ lamps: true, stove: true, curtains: false, berthCurtains: false, compartmentDoorOpen: false })
     })
     await waitFrames(12)
 
     const shots = []
     const capture = async (filename, label) => {
-      await waitFrames(10)
+      await waitFrames(6)
       const outPath = resolve(opts.outDir, filename)
       await page.screenshot({ path: outPath })
       const diag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
@@ -161,134 +195,180 @@ async function run() {
         curtainsClosed: diag.curtainsClosed,
         berthCurtainsClosed: diag.berthCurtainsClosed,
         compartmentDoorOpen: diag.compartmentDoorOpen,
-        interiorInteractables: diag.interiorInteractables,
         floatingTreeCount: audit.floatingTreeCount,
         outOfTerrainBoundsTrees: audit.outOfTerrainBoundsTrees
       }
       shots.push(entry)
       console.log(
-        `[INTERIOR] ${filename.padEnd(32)} | car=${diag.activeCarriage} draws=${diag.drawCalls} | ` +
-          `lamps=${diag.cabinLampsOn} blind=${diag.curtainsClosed} berth=${diag.berthCurtainsClosed} door=${diag.compartmentDoorOpen}`
+        `[CAPTURE] ${filename.padEnd(28)} | car=${diag.activeCarriage.padEnd(7)} draws=${String(diag.drawCalls).padStart(3)} | ` +
+          `${(entry.pngBytes / 1024).toFixed(0)} KB`
       )
       return entry
     }
 
-    // 2. Car 05 Deluxe Suite — Seat 0 (`Suite Window Bed`): verify clean Merino Throw + visible berth privacy curtain
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setCameraMode('window', true)
-      e.setCarriage('deluxe', true)
-      e.setSeatIndex(0, true)
-      e.setCabinState({ lamps: true, stove: true, curtains: false, berthCurtains: false, compartmentDoorOpen: false })
-    })
-    await capture('02-car05-bed-clean-throw.png', 'Car 05 Suite Window Bed — Clean Merino Throw & Open Berth Curtain')
+    // 2. FULL 4-CAR × ALL-SEAT × (0° & 180°) MATRIX SWEEP
+    const carriages = ['lounge', 'sleeper', 'deluxe', 'bistro']
+    const matrixResults = []
+    const matrixFailures = []
+    const keyShotMap = new Map([
+      ['lounge:0:0', { file: '01-car02-0deg.png', label: 'Car 02 · 1st Class Saloon (Seat 0 · 0°)' }],
+      ['sleeper:0:0', { file: '02-car04-bunk-0deg.png', label: 'Car 04 · Nightjet Sleeper Compartment (Seat 0 · 0°)' }],
+      ['deluxe:0:0', { file: '03-car05-bed-0deg.png', label: 'Car 05 · Deluxe Suite Window Bed (Seat 0 · 0°)' }],
+      ['deluxe:1:180', { file: '04-car05-lounge-180deg.png', label: 'Car 05 · Deluxe Suite Lounge Armchair Lookback (Seat 1 · 180°)' }],
+      ['bistro:0:0', { file: '05-car07-bistro-0deg.png', label: 'Car 07 · SBB Restaurant Dining Booth (Seat 0 · 0°)' }]
+    ])
 
-    // 3. Exercise all 7 interactables across Car 05 (`Suite Corridor & Alcove` & `Suite Lounge Armchair`)
-    //    3a. Toggle lights OFF then ON (verify zero errors, zero shader stalls)
-    await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setCabinState({ lamps: false }))
-    await waitFrames(6)
-    await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setCabinState({ lamps: true }))
-    await waitFrames(6)
+    console.log('\n=== 4-Carriage × All-Seat 0°/180° Matrix Sweep ===')
+    for (const carId of carriages) {
+      await page.evaluate((id) => {
+        const e = window.__CHILL_WINDOW_ENGINE__
+        e.setCameraMode('window', true)
+        e.setCarriage(id, true)
+        e.setCabinState({ lamps: true, stove: true, curtains: false, berthCurtains: false, compartmentDoorOpen: false })
+        e.setEnabledProps(['gramophone', 'sketchbook', 'blanket', 'lantern', 'fern', 'spyglass'])
+      }, carId)
+      await waitFrames(4)
 
-    //    3b. Switch to Seat 2 (`Suite Corridor & Alcove`), open Compartment Sliding Door, draw Berth Privacy Curtain
-    //        partially/closed or verify both door open + curtain & blind state clearly visible in first-person interior view!
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setSeatIndex(2, true)
-      e.setCabinState({ lamps: true, curtains: true, berthCurtains: false, compartmentDoorOpen: true })
-    })
-    // Wait for smooth lerp + verify compartmentDoorProgress reaches 1.0
-    await waitFrames(12)
-    await capture(
-      '03-car05-door-curtain-open.png',
-      'Car 05 Suite Corridor & Alcove — Sliding Corridor Door Open, Window Shade & Berth Curtain'
-    )
+      const seatCount = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.auditInteriorViewpoint(0.55).seatCount)
 
-    //    3c. Verify berth privacy curtain closes cleanly on Car 05 (`berthCurtainProgress === 1`)
-    await page.evaluate(() => {
-      window.__CHILL_WINDOW_ENGINE__.setCabinState({ berthCurtains: true })
-    })
-    const car05BerthDiag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
-    if (car05BerthDiag.interiorInteractables.berthCurtainProgress < 0.95) {
-      throw new Error(`Expected Car 05 berthCurtainProgress ~1, got ${car05BerthDiag.interiorInteractables.berthCurtainProgress}`)
-    }
+      for (let seatIdx = 0; seatIdx < seatCount; seatIdx++) {
+        for (const yawDeg of [0, 180]) {
+          await page.evaluate(
+            ({ sIdx, yaw }) => {
+              const e = window.__CHILL_WINDOW_ENGINE__
+              e.setSeatIndex(sIdx, true)
+              e.setWindowLookForTest(yaw, 0)
+            },
+            { sIdx: seatIdx, yaw: yawDeg }
+          )
+          await waitFrames(4)
 
-    //    3d. Switch to Seat 1 (`Suite Lounge Armchair`), verify clickable Coffee/Tea & Travel Journal fixtures
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setCabinState({ curtains: false, berthCurtains: false, compartmentDoorOpen: false })
-      e.setSeatIndex(1, true)
-    })
-    await waitFrames(8)
-    const car05Fixtures = await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      return {
-        tea: e.findInteractiveFixtureScreenPoint('tea'),
-        journal: e.findInteractiveFixtureScreenPoint('journal'),
-        lamp: e.findInteractiveFixtureScreenPoint('lamp')
+          const res = await page.evaluate(() => {
+            const e = window.__CHILL_WINDOW_ENGINE__
+            const vp = e.auditInteriorViewpoint(0.55)
+            const diag = e.getVisualDiagnostics()
+            return {
+              ...vp,
+              drawCalls: diag.drawCalls,
+              floatingTreeCount: diag.groundContactAudit.floatingTreeCount,
+              outOfTerrainBoundsTrees: diag.groundContactAudit.outOfTerrainBoundsTrees
+            }
+          })
+          matrixResults.push(res)
+
+          const distStr = res.centerHitDistM === null ? 'sky/open' : `${res.centerHitDistM.toFixed(3)}m (${res.centerHitName})`
+          const status =
+            !res.occluded &&
+            res.duplicatePropIds.length === 0 &&
+            res.teaServiceCount === 1 &&
+            res.journalCount === 1 &&
+            res.glbSocketPropsCount === res.totalMountedProps &&
+            res.floatingTreeCount === 0 &&
+            res.outOfTerrainBoundsTrees === 0
+              ? 'PASS'
+              : 'FAIL'
+
+          console.log(
+            `  [${status}] ${carId.padEnd(7)} seat=${seatIdx} (${res.seatLabel.padEnd(24)}) yaw=${String(yawDeg).padStart(3)}° | ` +
+              `center=${distStr.padEnd(36)} | sockets=${res.glbSocketPropsCount}/${res.totalMountedProps} tea=${res.teaServiceCount} jrn=${res.journalCount} draws=${res.drawCalls}`
+          )
+
+          if (res.occluded) {
+            matrixFailures.push(
+              `${carId} seat=${seatIdx} (${res.seatLabel}) yaw=${yawDeg}°: near-occlusion at ${res.centerHitDistM}m (< 0.55m) hitting '${res.centerHitName}'`
+            )
+          }
+          if (res.duplicatePropIds.length > 0) {
+            matrixFailures.push(`${carId}: duplicate prop IDs [${res.duplicatePropIds.join(', ')}]`)
+          }
+          if (res.teaServiceCount !== 1) {
+            matrixFailures.push(`${carId}: expected 1 InteractiveTeaService, got ${res.teaServiceCount}`)
+          }
+          if (res.journalCount !== 1) {
+            matrixFailures.push(`${carId}: expected 1 Travel Journal, got ${res.journalCount}`)
+          }
+          if (res.glbSocketPropsCount !== res.totalMountedProps) {
+            matrixFailures.push(
+              `${carId}: expected all ${res.totalMountedProps} props from GLB sockets, got ${res.glbSocketPropsCount}`
+            )
+          }
+          if (res.floatingTreeCount !== 0 || res.outOfTerrainBoundsTrees !== 0) {
+            matrixFailures.push(`${carId} seat=${seatIdx}: floatingTreeCount=${res.floatingTreeCount}`)
+          }
+
+          const key = `${carId}:${seatIdx}:${yawDeg}`
+          const shotSpec = keyShotMap.get(key)
+          if (shotSpec) {
+            await capture(shotSpec.file, shotSpec.label)
+          }
+        }
       }
-    })
-
-    // 4. Open Travel Journal (click 3D prop if in viewport, else open via Living Cabin drawer),
-    //    write a note, save it, assert station/IANA-time/coords/weather stamp & localStorage persistence!
-    if (car05Fixtures.journal) {
-      await page.mouse.click(car05Fixtures.journal.x, car05Fixtures.journal.y)
-    } else {
-      await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('journal'))
     }
+
+    // 3. Exercise interactables (lights, berth curtain, compartment door, writable Travel Journal)
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setCarriage('deluxe', true)
+      e.setSeatIndex(1, true)
+      e.setWindowLookForTest(0, 0)
+      e.setCabinState({ lamps: false })
+    })
+    await waitFrames(4)
+    await page.evaluate(() => {
+      const e = window.__CHILL_WINDOW_ENGINE__
+      e.setCabinState({ lamps: true, berthCurtains: true, compartmentDoorOpen: true })
+    })
+    await waitFrames(6)
+    const car05InteractDiag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
+    if (car05InteractDiag.interiorInteractables.berthCurtainProgress < 0.95) {
+      matrixFailures.push(`Car 05 berthCurtainProgress expected ~1, got ${car05InteractDiag.interiorInteractables.berthCurtainProgress}`)
+    }
+    await page.evaluate(() => {
+      window.__CHILL_WINDOW_ENGINE__.setCabinState({ berthCurtains: false, compartmentDoorOpen: false })
+      window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('journal')
+    })
     await page.waitForSelector('.journal-modal', { timeout: 10000 })
-    const noteText = 'Crossing the sunlit Alpine viaduct in Car 05 Deluxe Suite — fresh espresso & snow-dusted spruce.'
+    const noteText = 'v2.1.1 structural guard audit — all 4 carriages & sockets verified.'
     await page.fill('.journal-textarea', noteText)
     await page.click('.journal-save-btn')
     await page.waitForSelector('.journal-entry-card', { timeout: 5000 })
-
     const journalState = await page.evaluate(() => {
       const raw = localStorage.getItem('chill-window-journal-v1')
       const parsed = raw ? JSON.parse(raw) : []
-      return {
-        count: parsed.length,
-        first: parsed[0] || null
-      }
+      return { count: parsed.length, first: parsed[0] || null }
     })
     if (!journalState.first || journalState.first.text !== noteText || !journalState.first.ianaTimeZone) {
-      throw new Error(`Travel Journal persistence/stamp check failed: ${JSON.stringify(journalState)}`)
+      matrixFailures.push(`Travel Journal persistence check failed: ${JSON.stringify(journalState)}`)
     }
-    await capture('04-travel-journal-modal.png', 'Writable Travel Journal Modal with Stamped Journey Note')
-
-    // Close Travel Journal modal
     await page.click('.journal-modal .nordic-close-btn')
-    await waitFrames(4)
 
-    // 5. Verify Car 04 (`sleeper`), Car 02 (`lounge`), and Car 07 (`bistro`) interactive states
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setCarriage('sleeper', true)
-      e.setSeatIndex(0, true)
-      e.setCabinState({ lamps: true, curtains: false, berthCurtains: true, compartmentDoorOpen: true })
-    })
-    await capture('extra-car04-sleeper-interact.png', 'Car 04 Nightjet Sleeper — Berth Curtain & Sliding Door Active')
-
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setCabinState({ berthCurtains: false, compartmentDoorOpen: false })
-      e.setCarriage('lounge', true)
-      e.setSeatIndex(0, true)
-    })
-    await capture('extra-car02-lounge-window.png', 'Car 02 1st Class Saloon — First-Person Window Seat')
-
-    await page.evaluate(() => {
-      const e = window.__CHILL_WINDOW_ENGINE__
-      e.setCarriage('bistro', true)
-      e.setSeatIndex(0, true)
-    })
-    await capture('extra-car07-bistro-window.png', 'Car 07 SBB Restaurant — First-Person Dining Booth')
+    // 4. Asset hash network check
+    const hashedCount = assetRequests.filter((r) => r.hashOk && r.status === 200).length
+    console.log(
+      `\n[ASSET-HASH-NET] ${hashedCount}/${assetRequests.length} /models/* & /textures/* responses carried valid ?h=<sha256> (bad=${badAssetRequests.length})`
+    )
+    if (assetRequests.length === 0) {
+      matrixFailures.push('No /models/* or /textures/* asset requests observed!')
+    }
+    if (badAssetRequests.length > 0) {
+      matrixFailures.push(`Invalid/unhashed asset responses: ${JSON.stringify(badAssetRequests.slice(0, 5))}`)
+    }
 
     const report = {
       timestamp: new Date().toISOString(),
       viewport: [1280, 800],
       deviceScaleFactor: 1.5,
       viewModeButtons,
-      car05Fixtures,
+      viewModeAria,
+      matrixViewpointsChecked: matrixResults.length,
+      matrixFailures,
+      matrixResults,
+      assetHashSummary: {
+        totalRequests: assetRequests.length,
+        validHashed200: hashedCount,
+        badCount: badAssetRequests.length,
+        badSamples: badAssetRequests.slice(0, 10)
+      },
       journalState,
       consoleErrors,
       pageErrors,
@@ -296,12 +376,14 @@ async function run() {
     }
     const reportPath = resolve(opts.outDir, 'interior-pipeline-report.json')
     writeFileSync(reportPath, JSON.stringify(report, null, 2))
-    console.log(`[DONE] Interior pipeline report saved to ${reportPath} (errors=${consoleErrors.length + pageErrors.length})`)
+    console.log(
+      `[DONE] Interior matrix report saved to ${reportPath} (viewpoints=${matrixResults.length}, failures=${matrixFailures.length}, errors=${consoleErrors.length + pageErrors.length})`
+    )
 
     await browser.close()
 
-    if (consoleErrors.length > 0 || pageErrors.length > 0) {
-      console.error('Console/page errors detected:', { consoleErrors, pageErrors })
+    if (consoleErrors.length > 0 || pageErrors.length > 0 || matrixFailures.length > 0) {
+      console.error('Interior pipeline audit FAILED:', { consoleErrors, pageErrors, matrixFailures })
       process.exitCode = 1
     }
   } finally {

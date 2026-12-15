@@ -14,9 +14,14 @@ import {
   type CutawayPartUniforms
 } from './TrainMaterials'
 import {
-  CARRIAGE_TEA_PLACEMENTS,
+  CORRIDOR_CURTAIN_SOCKET_NAME,
+  TABLE_LAMP_SOCKET_NAME,
   buildCarriageCabinProps,
-  type MountedCabinProp
+  extractCoachShellSockets,
+  resolveGlbSocketInInteriorSpace,
+  resolveTeaServiceTransform,
+  type MountedCabinProp,
+  type ResolvedSocketTransform
 } from './cabinProps'
 import { SbbPidDisplay } from './SbbPidDisplay'
 
@@ -476,6 +481,7 @@ function mountCoachShellFromGlb(
 ): {
   shellRoot: THREE.Group
   cutawayNodes: BuiltCarriage['cutawayNodes']
+  shellSockets: Map<string, ResolvedSocketTransform>
   usingBlender: boolean
 } {
   if (!assets || !assets.hasModel(modelKey)) {
@@ -488,10 +494,11 @@ function mountCoachShellFromGlb(
         mountSculptedCurtains(null, palette, fb.cutawayNodes.wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
       }
     }
-    return { ...fb, usingBlender: false }
+    return { ...fb, shellSockets: new Map(), usingBlender: false }
   }
 
   const shellRoot = assets.cloneModel(modelKey, { cloneMaterials: false })
+  const shellSockets = extractCoachShellSockets(shellRoot)
   collectWheelPivots(shellRoot, wheelPivots)
 
   // Seal the faint dashed emissive cove-LED seam under the lower window sill (`int_sill_cove_led_*`)
@@ -701,6 +708,7 @@ function mountCoachShellFromGlb(
   return {
     shellRoot,
     cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight },
+    shellSockets,
     usingBlender: true
   }
 }
@@ -829,7 +837,7 @@ export function buildPanoramaLoungeCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
     'coach-lounge',
     assets,
     palette,
@@ -839,6 +847,7 @@ export function buildPanoramaLoungeCar(
     slidingDoors
   )
   root.add(shellRoot)
+  const resolvedSockets = new Map<string, ResolvedSocketTransform>(shellSockets)
 
   // Sculpted Interior Living Lounge Group
   const interior = new THREE.Group()
@@ -885,6 +894,18 @@ export function buildPanoramaLoungeCar(
 
     staticFurniture.add(soloA, soloB, soloTable)
 
+    if (bz === 0.0) {
+      for (const sName of ['socket_tea_service', 'socket_journal', 'socket_lantern']) {
+        const s = resolveGlbSocketInInteriorSpace(soloTable, sName, 0)
+        if (s) resolvedSockets.set(sName, s)
+      }
+    } else if (bz === 2.2) {
+      for (const sName of ['socket_fern', 'socket_laptop']) {
+        const s = resolveGlbSocketInInteriorSpace(soloTable, sName, 0)
+        if (s) resolvedSockets.set(sName, s)
+      }
+    }
+
     // -X Side: 2 side-by-side SBB 1st Class seats facing across cantilevered matte-grey table (authentic 2+1!)
     for (const pairX of [-1.10, -0.50]) {
       const pairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
@@ -908,11 +929,13 @@ export function buildPanoramaLoungeCar(
     // Tucked slightly toward the seated passenger (`z = -0.14`) so the brushed-aluminum cupholder (`z = +0.23`)
     // and facing seat's recessed dual Swiss power sockets stay 100% unobstructed in `Window` view!
     if (bz === 0.0) {
-      const loungeTeaSpec = CARRIAGE_TEA_PLACEMENTS.lounge
+      const loungeTeaSpec = resolveTeaServiceTransform('lounge', resolvedSockets)
       const teaGroup = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
       teaGroup.name = 'InteractiveTeaService'
       teaGroup.position.set(loungeTeaSpec.pos[0], loungeTeaSpec.pos[1], loungeTeaSpec.pos[2])
-      if (loungeTeaSpec.scale !== 1) teaGroup.scale.setScalar(loungeTeaSpec.scale)
+      teaGroup.rotation.y = loungeTeaSpec.rotY
+      if (Math.abs(loungeTeaSpec.scale - 1) > 1e-4) teaGroup.scale.setScalar(loungeTeaSpec.scale)
+      teaGroup.userData.socketSource = loungeTeaSpec.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
       consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(teaGroup)
       tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
@@ -1011,7 +1034,7 @@ export function buildPanoramaLoungeCar(
 
   // Mount all 6 curated sculpted Blender cozy cabin props with spring-pop animation
   // plus golden sunbeams & floating dust motes strictly inside `propsRoot` (note `builtProps.root` ALREADY has y = CARRIAGE_FLOOR_Y!)
-  const builtProps = buildCarriageCabinProps('lounge', palette, assets)
+  const builtProps = buildCarriageCabinProps('lounge', palette, assets, resolvedSockets)
   interior.remove(sunbeamsGroup, motesGroup)
   builtProps.root.add(sunbeamsGroup, motesGroup)
   disableSubtreeShadowCasting(builtProps.root)
@@ -1049,9 +1072,9 @@ export function buildPanoramaLoungeCar(
       id: 'lounge-fireside-armchair',
       label: 'Opposite Bay Seat',
       side: 'right',
-      // Seated inside the -X 2-seat bay at authentic eye height (`y = 1.24m`) looking diagonally forward across
-      // the 2+1 aisle, raised plinth aluminum step edges, overhead frosted-glass luggage racks & live SBB PID route screen!
-      eye: new THREE.Vector3(-0.46, CARRIAGE_FLOOR_Y + 1.24, -0.76),
+      // Seated inside the -X 2-seat bay slightly upright (`y = 1.32m`, `z = -0.48`) so both forward 0° aisle/PID
+      // framing and 180° lookback clear the `1.245m` headrest crown with zero near-occlusion!
+      eye: new THREE.Vector3(-0.38, CARRIAGE_FLOOR_Y + 1.32, -0.48),
       look: new THREE.Vector3(0.24, CARRIAGE_FLOOR_Y + 1.32, 4.40),
       maxYawDeg: 78,
       maxPitchDeg: 22
@@ -1446,7 +1469,7 @@ export function buildSleeperBerthCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
     'coach-sleeper',
     assets,
     palette,
@@ -1457,6 +1480,7 @@ export function buildSleeperBerthCar(
     { skipCurtains: true }
   )
   root.add(shellRoot)
+  const resolvedSockets = new Map<string, ResolvedSocketTransform>(shellSockets)
 
   const interior = new THREE.Group()
   interior.name = 'SleeperInterior'
@@ -1484,6 +1508,26 @@ export function buildSleeperBerthCar(
     const abteil = cloneInteriorGlb(assets, 'sleeper-berth', palette, { upholsteryVariant: 'primary' })
     abteil.position.set(-0.42, 0, bz)
     abteil.updateMatrixWorld(true)
+
+    // Extract authoritative Blender surface & corridor-rail sockets directly from `sleeper-berth.glb`!
+    const abteilCurtainSocket = resolveGlbSocketInInteriorSpace(abteil, CORRIDOR_CURTAIN_SOCKET_NAME, 0)
+    if (bz === 0.0) {
+      for (const sName of [
+        'socket_tea_service',
+        'socket_journal',
+        'socket_lantern',
+        'socket_speaker',
+        'socket_throw'
+      ]) {
+        const s = resolveGlbSocketInInteriorSpace(abteil, sName, 0)
+        if (s) resolvedSockets.set(sName, s)
+      }
+    } else if (bz === -2.2) {
+      for (const sName of ['socket_fern', 'socket_laptop']) {
+        const s = resolveGlbSocketInInteriorSpace(abteil, sName, 0)
+        if (s) resolvedSockets.set(sName, s)
+      }
+    }
 
     // Extract animated center sliding glass door (`comp_door_leaf_a`) authored in `sleeper-berth.glb`!
     const doorLeaf = new THREE.Group()
@@ -1517,17 +1561,22 @@ export function buildSleeperBerthCar(
       ]
     })
 
-    // Animated Corridor-Side Compartment Privacy Curtain parallel to the corridor glass partition (`x = +0.475`)
+    // Animated Corridor-Side Compartment Privacy Curtain parallel to the corridor glass partition (`socket_corridor_curtain`)
     // Open: slim 18cm fold tucked tight against the `+Z` bulkhead corner completely outside the camera cone.
     // Closed: glides smoothly along `-Z` across the corridor glass partition (`y = 0.345..1.965`).
+    const curtainX = abteilCurtainSocket ? abteilCurtainSocket.pos[0] : 0.475
+    const curtainY = abteilCurtainSocket ? abteilCurtainSocket.pos[1] : 1.965
+    const curtainZ = abteilCurtainSocket ? abteilCurtainSocket.pos[2] : bz + 1.02
+
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.016, 2.08), palette.brass)
-    rail.position.set(0.475, 1.975, bz)
+    rail.position.set(curtainX, curtainY + 0.010, bz)
     sleeperBerthRails.add(rail)
 
     const drape = new THREE.Mesh(corridorPrivacyCurtainGeom, sleeperCurtainMat)
     drape.name = `SleeperCorridorCurtain_${bz}`
-    drape.position.set(0.475, 1.965, bz + 1.02)
+    drape.position.set(curtainX, curtainY, curtainZ)
     drape.scale.set(1.25, 1, 0.09)
+    drape.userData.socketSource = abteilCurtainSocket ? 'glb-socket' : 'fallback-spec'
     tagInteractiveSubtree(drape, 'berthCurtain', 'Compartment Privacy Curtain')
     interior.add(drape)
     berthCurtainPanels.push({
@@ -1544,10 +1593,13 @@ export function buildSleeperBerthCar(
   interior.add(sleeperBerthRails)
 
   // Hero Compartment (`bz = 0.0`) clickable Coffee & Tea Service grounded 100% flush ON TOP of the pedestal table!
-  const sleeperTeaSpec = CARRIAGE_TEA_PLACEMENTS.sleeper
+  const sleeperTeaSpec = resolveTeaServiceTransform('sleeper', resolvedSockets)
   const sleeperTea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+  sleeperTea.name = 'InteractiveTeaService'
   sleeperTea.position.set(sleeperTeaSpec.pos[0], sleeperTeaSpec.pos[1], sleeperTeaSpec.pos[2])
+  sleeperTea.rotation.y = sleeperTeaSpec.rotY
   sleeperTea.scale.setScalar(sleeperTeaSpec.scale)
+  sleeperTea.userData.socketSource = sleeperTeaSpec.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
   consolidateUntexturedStaticMeshes(sleeperTea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(sleeperTea)
   tagInteractiveSubtree(sleeperTea, 'tea', 'Coffee & Tea Service')
@@ -1698,7 +1750,7 @@ export function buildSleeperBerthCar(
   addSeatClickTrigger(interior, 3, [0.76, 1.60, 2.20], [0.96, 0.90, 4.40], 'Sleeper Corridor')
   root.add(interior)
 
-  const builtProps = buildCarriageCabinProps('sleeper', palette, assets)
+  const builtProps = buildCarriageCabinProps('sleeper', palette, assets, resolvedSockets)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
@@ -1812,7 +1864,7 @@ export function buildDeluxeSuiteCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
     'coach-deluxe',
     assets,
     palette,
@@ -1823,6 +1875,7 @@ export function buildDeluxeSuiteCar(
     { skipCurtains: true }
   )
   root.add(shellRoot)
+  const resolvedSockets = new Map<string, ResolvedSocketTransform>(shellSockets)
 
   const interior = new THREE.Group()
   interior.name = 'DeluxeSuiteInterior'
@@ -1864,6 +1917,27 @@ export function buildDeluxeSuiteCar(
   for (const sc of SUITE_CENTERS) {
     const suite = cloneInteriorGlb(assets, 'sleeper-deluxe', palette, { upholsteryVariant: 'primary' })
     suite.position.set(0, 0, sc)
+    suite.updateMatrixWorld(true)
+
+    // Resolve authoritative Blender surface & corridor-rail sockets directly from `sleeper-deluxe.glb`!
+    const suiteCurtainSocket = resolveGlbSocketInInteriorSpace(suite, CORRIDOR_CURTAIN_SOCKET_NAME, 0)
+    const suiteLampSocket = resolveGlbSocketInInteriorSpace(suite, TABLE_LAMP_SOCKET_NAME, 0)
+    if (sc === 0.0) {
+      for (const sName of [
+        'socket_tea_service',
+        'socket_journal',
+        'socket_lantern',
+        'socket_fern',
+        'socket_throw',
+        'socket_speaker'
+      ]) {
+        const s = resolveGlbSocketInInteriorSpace(suite, sName, 0)
+        if (s) resolvedSockets.set(sName, s)
+      }
+    } else if (sc === 5.0) {
+      const s = resolveGlbSocketInInteriorSpace(suite, 'socket_laptop', 0)
+      if (s) resolvedSockets.set('socket_laptop', s)
+    }
 
     // Extract bi-parting brushed-silver corridor sliding door leaves (`comp_door_leaf_a` / `comp_door_leaf_b`) from `sleeper-deluxe.glb`!
     const leafAGroup = new THREE.Group()
@@ -1903,16 +1977,21 @@ export function buildDeluxeSuiteCar(
       ]
     })
 
-    // Suite Privacy Curtain mounted cleanly along the `-X` corridor-side sliding door rail (`x = -0.52`, parallel to Z!)
+    // Suite Privacy Curtain mounted cleanly along the `-X` corridor-side sliding door rail (`socket_corridor_curtain`)
     // so the sightline between Bed <-> Lounge Armchair <-> Panoramic Window stays 100% open across all 360°!
+    const suiteCurtainX = suiteCurtainSocket ? suiteCurtainSocket.pos[0] : -0.52
+    const suiteCurtainY = suiteCurtainSocket ? suiteCurtainSocket.pos[1] : 1.965
+    const suiteCurtainZ = suiteCurtainSocket ? suiteCurtainSocket.pos[2] : sc + 0.96
+
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.018, 0.98), palette.brass)
-    rail.position.set(-0.52, 1.975, sc + 0.50)
+    rail.position.set(suiteCurtainX, suiteCurtainY + 0.010, sc + 0.50)
     suiteCurtainRails.add(rail)
 
     const drape = new THREE.Mesh(suiteCurtainGeom, suiteCurtainMat)
     drape.name = `DeluxeCorridorCurtain_${sc}`
-    drape.position.set(-0.52, 1.965, sc + 0.96)
+    drape.position.set(suiteCurtainX, suiteCurtainY, suiteCurtainZ)
     drape.scale.set(1.22, 1, 0.14)
+    drape.userData.socketSource = suiteCurtainSocket ? 'glb-socket' : 'fallback-spec'
     tagInteractiveSubtree(drape, 'berthCurtain', 'Suite Privacy Curtain')
     interior.add(drape)
     berthCurtainPanels.push({
@@ -1926,10 +2005,16 @@ export function buildDeluxeSuiteCar(
 
     staticFurniture.add(suite)
 
-    // Diegetic clickable warm architectural table lamp flush on cantilevered window bistro table (`y = 0.720`)
+    // Diegetic clickable warm architectural table lamp flush on cantilevered window bistro table (`socket_table_lamp`)
     const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
-    lamp.position.set(1.16, 0.720, sc + 0.96)
-    lamp.scale.setScalar(0.84)
+    if (suiteLampSocket) {
+      lamp.position.set(suiteLampSocket.pos[0], suiteLampSocket.pos[1], suiteLampSocket.pos[2])
+      lamp.rotation.y = suiteLampSocket.rotY
+      lamp.scale.setScalar(suiteLampSocket.scale)
+    } else {
+      lamp.position.set(1.16, 0.720, sc + 0.96)
+      lamp.scale.setScalar(0.84)
+    }
     lampsGroup.add(lamp)
 
     // Bedside light switch plate beside headboard (`-X` partition)
@@ -1966,10 +2051,13 @@ export function buildDeluxeSuiteCar(
   curtainPanels.push({ mesh: wallBlindsPivot, openX: 0, closedX: 0, openScaleZ: 0.04, closedScaleZ: 0.96, topDown: true })
 
   // Hero Suite 2 (`z = 0.0`) clickable carafe & mug vignette flush on the cantilevered white bistro table
-  const deluxeTeaSpec = CARRIAGE_TEA_PLACEMENTS.deluxe
+  const deluxeTeaSpec = resolveTeaServiceTransform('deluxe', resolvedSockets)
   const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+  tea.name = 'InteractiveTeaService'
   tea.position.set(deluxeTeaSpec.pos[0], deluxeTeaSpec.pos[1], deluxeTeaSpec.pos[2])
+  tea.rotation.y = deluxeTeaSpec.rotY
   tea.scale.setScalar(deluxeTeaSpec.scale)
+  tea.userData.socketSource = deluxeTeaSpec.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
   consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(tea)
   tagInteractiveSubtree(tea, 'tea', 'Suite Tea Service')
@@ -2020,7 +2108,7 @@ export function buildDeluxeSuiteCar(
   addSeatClickTrigger(interior, 2, [0.90, 1.50, 0.90], [0.05, 0.95, 1.65], 'Suite Corridor & Alcove')
   root.add(interior)
 
-  const builtProps = buildCarriageCabinProps('deluxe', palette, assets)
+  const builtProps = buildCarriageCabinProps('deluxe', palette, assets, resolvedSockets)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
@@ -2038,8 +2126,10 @@ export function buildDeluxeSuiteCar(
       id: 'deluxe-window-bed',
       label: 'Suite Window Bed',
       side: 'left',
-      eye: new THREE.Vector3(-0.24, CARRIAGE_FLOOR_Y + 0.98, -1.78),
-      look: new THREE.Vector3(1.85, CARRIAGE_FLOOR_Y + 0.76, -0.34),
+      // Centered comfortably on the wide hotel soft bed (`x = +0.06, z = -1.52`) so 0° frames the panoramic
+      // window + duvet + Merino Throw while 180° lookback maintains >= 0.65m clearance from the fluted headboard!
+      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.04, -1.52),
+      look: new THREE.Vector3(1.85, CARRIAGE_FLOOR_Y + 0.80, -0.34),
       maxYawDeg: 80,
       maxPitchDeg: 22
     },
@@ -2275,7 +2365,7 @@ export function buildDiningBistroCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
     'coach-cafe',
     assets,
     palette,
@@ -2285,6 +2375,7 @@ export function buildDiningBistroCar(
     slidingDoors
   )
   root.add(shellRoot)
+  const resolvedSockets = new Map<string, ResolvedSocketTransform>(shellSockets)
 
   // Mount crisp SBB Signal Red `Restaurant` exterior lettering directly onto cutaway walls (`03-giruno-restaurant-dining.jpg`)
   if (cutawayNodes.wallLeft) {
@@ -2386,6 +2477,10 @@ export function buildDiningBistroCar(
   // Glossy black granite L-counter + 4 woven snack baskets in front of `-4.40` window + deep aubergine recessed espresso alcove against `-6.60` solid galley wall!
   const counter = cloneInteriorGlb(assets, 'cafe-counter', palette)
   counter.position.set(-0.96, 0, -5.50)
+  const counterLanternSock = resolveGlbSocketInInteriorSpace(counter, 'socket_lantern', 0)
+  if (counterLanternSock) {
+    resolvedSockets.set('socket_lantern', counterLanternSock)
+  }
   staticFurniture.add(counter)
 
   // Opposite +X stand-up granite window counter & 2 barstools facing the espresso bar (`z = -5.50 .. -3.50`)
@@ -2447,10 +2542,13 @@ export function buildDiningBistroCar(
     staticFurniture.add(menuCardL, menuCardR)
 
     if (bz === 0.0) {
-      const bistroTeaSpec = CARRIAGE_TEA_PLACEMENTS.bistro
+      const bistroTeaSpec = resolveTeaServiceTransform('bistro', resolvedSockets)
       const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+      tea.name = 'InteractiveTeaService'
       tea.position.set(bistroTeaSpec.pos[0], bistroTeaSpec.pos[1], bistroTeaSpec.pos[2])
+      tea.rotation.y = bistroTeaSpec.rotY
       tea.scale.setScalar(bistroTeaSpec.scale)
+      tea.userData.socketSource = bistroTeaSpec.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
       consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(tea)
       tagInteractiveSubtree(tea, 'tea', 'Tea Service')
@@ -2602,7 +2700,7 @@ export function buildDiningBistroCar(
   addSeatClickTrigger(interior, 1, [0.80, 1.20, 2.40], [0.16, 0.65, -4.40], 'Espresso Bar')
   root.add(interior)
 
-  const builtProps = buildCarriageCabinProps('bistro', palette, assets)
+  const builtProps = buildCarriageCabinProps('bistro', palette, assets, resolvedSockets)
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 

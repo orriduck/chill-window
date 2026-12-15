@@ -30,6 +30,7 @@ import {
   formatStationStatus
 } from '../ui/nordicFormat'
 import { App } from '../ui/App'
+import { APP_VERSION_TAG } from '../core/assetVersion'
 import { MenuSheet } from '../ui/NordicDrawers'
 import { RouteAtlasModal } from '../ui/RouteAtlasModal'
 
@@ -109,7 +110,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
 
     // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, focus timer, ZERO Atmosphere themes or verbose footer!
-    expect(normalAppHtml).toContain('v2.1.0')
+    expect(normalAppHtml).toContain(APP_VERSION_TAG)
     expect(normalAppHtml).toContain('aria-label="Window"')
     expect(normalAppHtml).toContain('aria-label="Exterior"')
     expect(normalAppHtml).toContain('aria-label="Platform"')

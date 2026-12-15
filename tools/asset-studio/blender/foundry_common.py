@@ -197,6 +197,26 @@ def make_group(name, pos_gltf=(0.0, 0.0, 0.0), parent=None):
     return empty
 
 
+def make_socket(name, pos_gltf=(0.0, 0.0, 0.0), rot_y=0.0, scale=1.0, parent=None, extras=None):
+    """
+    Create a named Blender Empty socket (`socket_*`) at exact glTF coordinates, Y-yaw rotation,
+    and uniform scale so Blender geometry and Three.js runtime props share ONE single source of truth.
+    """
+    empty = bpy.data.objects.new(name, None)
+    empty.location = g2b(pos_gltf)
+    # With export_yup=True, glTF +Y yaw maps directly to Blender +Z Euler rotation.
+    empty.rotation_euler = (0.0, 0.0, float(rot_y))
+    s = float(scale)
+    empty.scale = (s, s, s)
+    if extras:
+        for k, v in extras.items():
+            empty[k] = v
+    bpy.context.collection.objects.link(empty)
+    if parent is not None:
+        empty.parent = parent
+    return empty
+
+
 def _gltf_xform(pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0)):
     m_t = Matrix.Translation(Vector(pos))
     m_r = Euler(rot, 'XYZ').to_matrix().to_4x4()

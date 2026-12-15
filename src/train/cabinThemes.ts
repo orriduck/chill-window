@@ -6,6 +6,20 @@ export type CabinPropId =
   | 'fern'
   | 'spyglass'
 
+export interface CabinPropCatalogItem {
+  id: CabinPropId
+  label: string
+}
+
+export const CABIN_PROP_CATALOG: readonly CabinPropCatalogItem[] = [
+  { id: 'gramophone', label: 'Hi-Fi Speaker' },
+  { id: 'sketchbook', label: 'Travel Journal' },
+  { id: 'blanket', label: 'Merino Throw' },
+  { id: 'lantern', label: 'Opal Lantern' },
+  { id: 'fern', label: 'Nordic Fern' },
+  { id: 'spyglass', label: 'Laptop' }
+] as const
+
 export interface CabinStyleSpec {
   id: 'sbb-giruno'
   label: string

@@ -59,7 +59,7 @@ import {
   type CabinHitResult,
   type InteractiveCabinKind
 } from '../train/CabinInteraction'
-import { CABIN_PROP_CATALOG } from '../train/cabinProps'
+import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
@@ -329,6 +329,23 @@ export interface ChillWindowEngineHandle {
     yawDeg: number
     pitchDeg: number
     isPannedAway: boolean
+  }
+  auditInteriorViewpoint: (maxDistM?: number) => {
+    carriage: CarriageId
+    seatIndex: number
+    seatCount: number
+    seatLabel: string
+    yawDeg: number
+    centerHitDistM: number | null
+    centerHitName: string | null
+    minOpaqueHitDistM: number | null
+    nearOpaqueHits: { ndc: [number, number]; distM: number; name: string; kind: string | null }[]
+    occluded: boolean
+    duplicatePropIds: string[]
+    teaServiceCount: number
+    journalCount: number
+    glbSocketPropsCount: number
+    totalMountedProps: number
   }
   findSeatTriggerScreenPoint: (seatIndex: number) => { x: number; y: number; label: string } | null
   setEnabledProps: (props: CabinPropId[]) => void
@@ -2660,6 +2677,105 @@ export class Engine {
           yawDeg: Math.round(THREE.MathUtils.radToDeg(a.yawRad) * 10) / 10,
           pitchDeg: Math.round(THREE.MathUtils.radToDeg(a.pitchRad) * 10) / 10,
           isPannedAway: this.cameraRig.isWindowPannedAway()
+        }
+      },
+      auditInteriorViewpoint: (maxDistM = 0.55) => {
+        const s = useTrainStore.getState()
+        const car = this.consist.getCarriageById(s.activeCarriage)
+        const seatIndex = Math.max(0, Math.min(s.activeSeatIndex, car.seatPoses.length - 1))
+        const seat = car.seatPoses[seatIndex]
+        car.root.updateMatrixWorld(true)
+        this.cameraRig.camera.updateMatrixWorld(true)
+
+        const isNodeVisible = (obj: THREE.Object3D): boolean => {
+          let cur: THREE.Object3D | null = obj
+          while (cur) {
+            if (!cur.visible) return false
+            cur = cur.parent
+          }
+          return true
+        }
+
+        const opaqueMeshes: THREE.Object3D[] = []
+        car.root.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh) || !isNodeVisible(obj)) return
+          if (obj.userData?.interactiveSeatIndex !== undefined) return
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+          if (!mat || !mat.visible) return
+          if (mat.transparent || mat.userData?.alwaysTransparent || (mat.opacity ?? 1) < 0.95) return
+          opaqueMeshes.push(obj)
+        })
+
+        const raycaster = new THREE.Raycaster()
+        const ndcPts: [number, number][] = [
+          [0, 0],
+          [-0.08, 0],
+          [0.08, 0],
+          [0, 0.06],
+          [0, -0.06]
+        ]
+        const nearOpaqueHits: { ndc: [number, number]; distM: number; name: string; kind: string | null }[] = []
+        let centerHitDistM: number | null = null
+        let centerHitName: string | null = null
+        let minOpaqueHitDistM: number | null = null
+        const ndcVec = new THREE.Vector2()
+
+        for (let i = 0; i < ndcPts.length; i++) {
+          const [nx, ny] = ndcPts[i]
+          ndcVec.set(nx, ny)
+          raycaster.setFromCamera(ndcVec, this.cameraRig.camera)
+          const hits = raycaster.intersectObjects(opaqueMeshes, false)
+          if (hits.length > 0) {
+            const first = hits[0]
+            const d = Math.round(first.distance * 1000) / 1000
+            const name = first.object.name || first.object.parent?.name || 'unnamed'
+            const kind = typeof first.object.userData?.interactiveKind === 'string' ? first.object.userData.interactiveKind : null
+            if (i === 0) {
+              centerHitDistM = d
+              centerHitName = name
+            }
+            if (minOpaqueHitDistM === null || d < minOpaqueHitDistM) {
+              minOpaqueHitDistM = d
+            }
+            if (d < maxDistM) {
+              nearOpaqueHits.push({ ndc: [nx, ny], distM: d, name, kind })
+            }
+          }
+        }
+
+        // Duplicate interactable ID & GLB socket provenance audit on the active carriage
+        const seenProps = new Set<string>()
+        const duplicatePropIds: string[] = []
+        let journalCount = 0
+        let glbSocketPropsCount = 0
+        for (const p of car.mountedProps) {
+          if (seenProps.has(p.id)) duplicatePropIds.push(p.id)
+          seenProps.add(p.id)
+          if (p.id === 'sketchbook') journalCount++
+          if (p.group.userData?.socketSource === 'glb-socket') glbSocketPropsCount++
+        }
+        let teaServiceCount = 0
+        car.interiorGroup?.traverse((o) => {
+          if (o.name === 'InteractiveTeaService') teaServiceCount++
+        })
+
+        const a = this.cameraRig.getWindowFreelookAngles()
+        return {
+          carriage: s.activeCarriage,
+          seatIndex,
+          seatCount: car.seatPoses.length,
+          seatLabel: seat?.label ?? `Seat ${seatIndex + 1}`,
+          yawDeg: Math.round(THREE.MathUtils.radToDeg(a.yawRad) * 10) / 10,
+          centerHitDistM,
+          centerHitName,
+          minOpaqueHitDistM,
+          nearOpaqueHits,
+          occluded: centerHitDistM !== null && centerHitDistM < maxDistM,
+          duplicatePropIds,
+          teaServiceCount,
+          journalCount,
+          glbSocketPropsCount,
+          totalMountedProps: car.mountedProps.length
         }
       },
       findSeatTriggerScreenPoint: (seatIndex: number) => {

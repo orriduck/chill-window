@@ -240,7 +240,7 @@ function geometryHasQuantizedAttributes(geom: THREE.BufferGeometry): boolean {
  * Preserve named structural, cutaway, animated, interactive, and themeable nodes during dequantization.
  */
 export const PRESERVE_TRANSFORM_NODE_RE =
-  /^(roof|wall_left|wall_right|window_left|window_right|floor_chassis|bogies|end_bulkheads|gangway_bellows|chassis|pantograph|turntable|gate_boom|clock_node|wheel_.*|bogie_.*|comp_door_.*|interactive_.*|theme_.*|prop_.*)$/i
+  /^(roof|wall_left|wall_right|window_left|window_right|floor_chassis|bogies|end_bulkheads|gangway_bellows|chassis|pantograph|turntable|gate_boom|clock_node|interior_sockets|socket_.*|wheel_.*|bogie_.*|comp_door_.*|interactive_.*|theme_.*|prop_.*)$/i
 
 /**
  * Dequantize KHR_mesh_quantization leaf meshes into real-world meter-scale Float32 geometries

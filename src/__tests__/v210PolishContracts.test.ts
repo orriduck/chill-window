@@ -23,19 +23,20 @@ import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 
 const ROOT = resolve(process.cwd())
 
-describe('v2.1.0 Interior, Camera 360°, Cache-Busting & Icon-First UX Contracts', () => {
-  it('syncs APP_VERSION with package.json (2.1.0) and appends ?v=2.1.0 to every GLB and WebP texture URL', async () => {
+describe('v2.1.0+ Interior, Camera 360°, Cache-Busting & Icon-First UX Contracts', () => {
+  it('syncs APP_VERSION with package.json (2.1.1) and appends per-file ?h=<8-char-sha256> to every GLB and WebP texture URL', async () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }
-    expect(pkg.version).toBe('2.1.0')
-    expect(APP_VERSION).toBe('2.1.0')
-    expect(APP_VERSION_TAG).toBe('v2.1.0')
+    expect(pkg.version).toBe('2.1.1')
+    expect(APP_VERSION).toBe('2.1.1')
+    expect(APP_VERSION_TAG).toBe('v2.1.1')
 
-    // Every single GLB in ASSET_MANIFEST carries ?v=2.1.0
+    // Every single GLB in ASSET_MANIFEST carries ?h=<8-char-sha256>
     for (const key of ALL_MODEL_KEYS) {
-      expect(ASSET_MANIFEST[key].url).toMatch(/\.glb\?v=2\.1\.0$/)
+      expect(ASSET_MANIFEST[key].url).toMatch(/\.glb\?h=[0-9a-f]{8}$/)
     }
 
-    // SharedTextureCache automatically appends ?v=2.1.0 to /textures/* requests (including PBR & GLB-linked foliage maps)
+    // SharedTextureCache automatically appends ?h=<8-char-sha256> to known /textures/* requests
+    // (and falls back to ?v=2.1.1 only for unknown dynamic paths)
     const requestedUrls: string[] = []
     const cache = new SharedTextureCache(async (url) => {
       requestedUrls.push(url)
@@ -44,16 +45,19 @@ describe('v2.1.0 Interior, Camera 360°, Cache-Busting & Icon-First UX Contracts
     for (const id of PBR_FAMILY_IDS) {
       await cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_albedo.webp`))
     }
-    await cache.getOrLoad('/textures/foliage/spruce_leaf.webp')
+    await cache.getOrLoad('/textures/foliage/foliage_conifer_albedo.webp')
 
     expect(requestedUrls).toHaveLength(PBR_FAMILY_IDS.length + 1)
     for (const u of requestedUrls) {
-      expect(u).toMatch(/\.webp\?v=2\.1\.0$/)
+      expect(u).toMatch(/\.webp\?h=[0-9a-f]{8}$/)
     }
-    // Idempotency check
-    expect(withAssetVersion('/models/train/coach-lounge.glb?v=2.1.0')).toBe(
-      '/models/train/coach-lounge.glb?v=2.1.0'
+    // Unknown dynamic path falls back cleanly to ?v=2.1.1
+    expect(withAssetVersion('/textures/foliage/unknown_dynamic.webp')).toBe(
+      '/textures/foliage/unknown_dynamic.webp?v=2.1.1'
     )
+    // Idempotency check
+    const hashedLounge = withAssetVersion('/models/train/coach-lounge.glb')
+    expect(withAssetVersion(hashedLounge)).toBe(hashedLounge)
     cache.dispose()
   })
 

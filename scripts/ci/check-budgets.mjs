@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { computeAssetHashes, parseGeneratedAssetHashes } from '../generate-asset-hashes.mjs'
+import { evaluateInteriors } from './check-interiors.mjs'
 
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
@@ -406,6 +408,69 @@ export function evaluateBudgets(rootDir = process.cwd()) {
     }
   }
   addCheck('wrangler.jsonc Cloudflare Workers Static Assets config', wranglerOk, wranglerDetail)
+
+  // 7. Per-file SHA-256 asset hash manifest freshness (`src/generated/assetHashes.ts`)
+  const expectedHashes = computeAssetHashes(root)
+  const generatedHashes = parseGeneratedAssetHashes(root)
+  const hashDriftIssues = []
+  if (!generatedHashes) {
+    hashDriftIssues.push('missing src/generated/assetHashes.ts (run npm run assets:hashes)')
+  } else {
+    for (const [assetUrl, expectedDigest] of Object.entries(expectedHashes)) {
+      if (!(assetUrl in generatedHashes)) {
+        hashDriftIssues.push(`missing hash entry for ${assetUrl}`)
+      } else if (generatedHashes[assetUrl] !== expectedDigest) {
+        hashDriftIssues.push(
+          `stale hash for ${assetUrl}: manifest=${generatedHashes[assetUrl]} vs disk=${expectedDigest}`
+        )
+      }
+    }
+    for (const assetUrl of Object.keys(generatedHashes)) {
+      if (!(assetUrl in expectedHashes)) {
+        hashDriftIssues.push(`orphaned hash entry for deleted file ${assetUrl}`)
+      }
+    }
+  }
+  addCheck(
+    'Per-file SHA-256 asset hash manifest freshness',
+    hashDriftIssues.length === 0,
+    hashDriftIssues.length === 0
+      ? `${Object.keys(expectedHashes).length} GLB & WebP assets match live on-disk SHA-256 digests`
+      : hashDriftIssues.slice(0, 6).join('; ') +
+          (hashDriftIssues.length > 6 ? ` (+${hashDriftIssues.length - 6} more)` : '')
+  )
+
+  // 8. Zero unhashed static `/models/*` or `/textures/*` asset URLs bypassing `withAssetVersion()`
+  const unhashedUrlHits = []
+  const staticAssetUrlRe = /(['"`])(\/(?:models|textures)\/[^'"`\s]+?\.(?:glb|webp))\1/g
+  for (const file of srcFiles) {
+    const relFile = file.replace(root + '/', '')
+    if (relFile === 'src/generated/assetHashes.ts' || relFile === 'src/core/assetVersion.ts') {
+      continue
+    }
+    const text = readFileSync(file, 'utf8')
+    let m
+    staticAssetUrlRe.lastIndex = 0
+    while ((m = staticAssetUrlRe.exec(text)) !== null) {
+      const prefix = text.slice(Math.max(0, m.index - 40), m.index)
+      if (!/withAssetVersion\s*\(\s*$/.test(prefix)) {
+        unhashedUrlHits.push(`${relFile}: ${m[2]}`)
+      }
+    }
+  }
+  addCheck(
+    'Zero unhashed static /models/* or /textures/* URLs in src/',
+    unhashedUrlHits.length === 0,
+    unhashedUrlHits.length === 0
+      ? `0 raw static asset URLs bypassing withAssetVersion() across ${srcFiles.length} source files`
+      : `Found unhashed static URLs: ${unhashedUrlHits.join(', ')}`
+  )
+
+  // 9. Static GLB interior socket, ground-contact & duplicate-submesh CI gate
+  const interiorReport = evaluateInteriors(root)
+  for (const ic of interiorReport.checks) {
+    addCheck(`Interior GLB · ${ic.name}`, ic.ok, ic.detail)
+  }
 
   const ok = checks.every((c) => c.ok)
   return {
