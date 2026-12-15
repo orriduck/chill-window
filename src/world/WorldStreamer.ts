@@ -1430,29 +1430,20 @@ export class WorldStreamer {
   }
 
   private updateCatenaryAntiOcclusion(
-    cameraMode?: string,
-    camP?: THREE.Vector3,
-    carP?: THREE.Vector3
+    _cameraMode?: string,
+    _camP?: THREE.Vector3,
+    _carP?: THREE.Vector3
   ): void {
-    const hideOccluding = cameraMode === 'cabin' && Boolean(camP) && Boolean(carP)
+    const hideOccluding = false
     let dirty = false
     const mastWorld = new THREE.Vector3()
     const poolOff = this.pooledPropsGroup.position
 
     for (let i = 0; i < this.mastInstances.length; i++) {
       const inst = this.mastInstances[i]
-      let shouldHide = false
-      if (hideOccluding && camP && carP) {
-        mastWorld.copy(inst.position).add(poolOff)
-        const segX = carP.x - camP.x
-        const segZ = carP.z - camP.z
-        const segLenSq = Math.max(1e-4, segX * segX + segZ * segZ)
-        const t = ((mastWorld.x - camP.x) * segX + (mastWorld.z - camP.z) * segZ) / segLenSq
-        const closestX = camP.x + segX * Math.max(0, Math.min(1, t))
-        const closestZ = camP.z + segZ * Math.max(0, Math.min(1, t))
-        const perpDist = Math.hypot(mastWorld.x - closestX, mastWorld.z - closestZ)
-        shouldHide = t > -0.15 && t < 1.15 && perpDist < 6.5
-      }
+      const shouldHide = hideOccluding
+      void mastWorld
+      void poolOff
       if (shouldHide !== inst.hidden) {
         inst.hidden = shouldHide
         this.mastMesh.setMatrixAt(i, shouldHide ? this.zeroMatrix : inst.baseMatrix)

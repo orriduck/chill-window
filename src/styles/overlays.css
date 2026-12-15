@@ -326,6 +326,169 @@
   opacity: 1;
 }
 
+/* Serene Frosted Nordic Travel Journal Modal */
+.journal-modal {
+  width: min(640px, 92vw);
+  max-height: min(80vh, 660px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  overflow: hidden;
+}
+
+.journal-stamp-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid rgba(246, 243, 236, 0.11);
+  border-radius: 4px;
+  background: rgba(12, 17, 24, 0.56);
+}
+
+.journal-stamp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journal-stamp-val {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journal-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid rgba(246, 243, 236, 0.16);
+  border-radius: 4px;
+  background: rgba(10, 14, 20, 0.64);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.journal-textarea:focus {
+  outline: none;
+  border-color: var(--accent-amber-line);
+}
+
+.journal-compose-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.journal-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.journal-save-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--accent-amber-line);
+  border-radius: 3px;
+  background: rgba(217, 165, 92, 0.16);
+  color: var(--accent-amber-bright);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.journal-save-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.journal-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+  min-height: 88px;
+}
+
+.journal-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  border: 1px dashed rgba(246, 243, 236, 0.12);
+  border-radius: 4px;
+}
+
+.journal-entry-card {
+  padding: 11px 13px;
+  border: 1px solid rgba(246, 243, 236, 0.11);
+  border-radius: 4px;
+  background: rgba(16, 22, 30, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.journal-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-entry-station {
+  color: var(--accent-amber-bright);
+  font-weight: 500;
+}
+
+.journal-delete-btn {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: rgba(246, 243, 236, 0.48);
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.journal-delete-btn:hover {
+  color: #f4a4a4;
+}
+
+.journal-entry-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+}
+
+.journal-entry-car {
+  font-size: 10px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: rgba(246, 243, 236, 0.44);
+}
+
 @media (max-width: 640px) {
   .loading-frame-bar {
     left: 20px;

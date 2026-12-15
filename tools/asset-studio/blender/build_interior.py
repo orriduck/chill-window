@@ -536,15 +536,24 @@ def build_sleeper_berth(out_dir):
         add_box(f'up_socket_face_{sz:+.2f}', (0.010, 0.036, 0.084), (-0.866, 1.725, sz), material=slate, parent=root, bevel=0.002, bevel_segments=1)
 
     # 6. Architectural Sliding-Glass Corridor Partition (`lx = +0.94`, `lz = -1.08 .. +1.08`)
+    #    Split cleanly into fixed flanking panels (`lz = ±0.74`) + animated center sliding door (`comp_door_leaf_a`)!
     part_x = 0.94
     add_box('corr_part_header', (0.054, 0.14, 2.16), (part_x, 2.05, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('corr_part_base', (0.050, 0.34, 2.16), (part_x, 0.17, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
     for mz in (-1.06, -0.42, 0.42, 1.06):
         add_box(f'corr_mullion_{mz:+.2f}', (0.044, 2.08, 0.040), (part_x, 1.04, mz), material=alu, parent=root, bevel=0.004, bevel_segments=1)
-    add_box('corr_glass_main', (0.012, 1.62, 2.08), (part_x, 1.16, 0.0), material=glass, parent=root, bevel=0.0, smooth=False)
-    add_box('corr_glass_frost_band', (0.016, 0.34, 2.04), (part_x, 1.06, 0.0), material=frosted, parent=root, bevel=0.0, smooth=False)
+    for fz in (-0.74, 0.74):
+        add_box(f'corr_part_base_{fz:+.2f}', (0.050, 0.34, 0.64), (part_x, 0.17, fz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+        add_box(f'corr_glass_side_{fz:+.2f}', (0.012, 1.62, 0.62), (part_x, 1.16, fz), material=glass, parent=root, bevel=0.0, smooth=False)
+        add_box(f'corr_frost_side_{fz:+.2f}', (0.016, 0.34, 0.60), (part_x, 1.06, fz), material=frosted, parent=root, bevel=0.0, smooth=False)
+    comp_door_a = make_group('comp_door_leaf_a', (0, 0, 0), parent=root)
+    add_box('corr_door_base', (0.044, 0.34, 0.82), (part_x, 0.17, 0.0), material=wall_white, parent=comp_door_a, bevel=0.006, bevel_segments=1)
+    add_box('corr_door_glass', (0.012, 1.62, 0.80), (part_x, 1.16, 0.0), material=glass, parent=comp_door_a, bevel=0.0, smooth=False)
+    add_box('corr_door_frost', (0.016, 0.34, 0.78), (part_x, 1.06, 0.0), material=frosted, parent=comp_door_a, bevel=0.0, smooth=False)
+    add_box('corr_door_stile_l', (0.036, 1.96, 0.028), (part_x, 0.99, -0.40), material=alu, parent=comp_door_a, bevel=0.003, bevel_segments=1)
+    add_box('corr_door_stile_r', (0.036, 1.96, 0.028), (part_x, 0.99, 0.40), material=alu, parent=comp_door_a, bevel=0.003, bevel_segments=1)
+    add_box('corr_door_top_rail', (0.036, 0.032, 0.82), (part_x, 1.96, 0.0), material=alu, parent=comp_door_a, bevel=0.003, bevel_segments=1)
     for hx_off in (-0.034, 0.034):
-        add_cylinder(f'corr_door_handle_{hx_off:+.3f}', 0.010, 0.46, (part_x + hx_off, 1.12, 0.32), segments=8, material=alu, parent=root)
+        add_cylinder(f'corr_door_handle_{hx_off:+.3f}', 0.010, 0.46, (part_x + hx_off, 1.12, 0.32), segments=8, material=alu, parent=comp_door_a)
 
     export_glb(os.path.join(out_dir, 'interior', 'sleeper-berth.glb'))
 
@@ -919,20 +928,22 @@ def build_sleeper_deluxe(out_dir):
     for rz in (-2.44, -1.46, -0.45, 0.04, 0.95, 1.66, 2.44):
         add_box(f'corr_stile_{rz:+.2f}', (0.056, 2.12, 0.022), (-0.60, 1.06, rz), material=matte_alu, parent=root, bevel=0.003, bevel_segments=1)
 
-    # Sliding Privacy Corridor Door (`lz = +0.06 .. +0.94`, twin brushed-silver door leaves + circular stainless recessed pulls!)
-    add_box('sliding_door_leaf_a', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.28), material=silver_panel, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('sliding_door_leaf_b', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.72), material=silver_panel, parent=root, bevel=0.006, bevel_segments=1)
-    add_box('sliding_door_seam', (0.030, 1.94, 0.016), (-0.585, 0.985, 0.50), material=slate, parent=root, bevel=0.001, bevel_segments=1)
+    # Sliding Privacy Corridor Door (`lz = +0.06 .. +0.94`, twin animated brushed-silver door leaves + circular stainless recessed pulls!)
     add_box('sliding_door_track', (0.044, 0.028, 1.00), (-0.580, 1.96, 0.50), material=alu, parent=root, bevel=0.003, bevel_segments=1)
+    comp_door_a = make_group('comp_door_leaf_a', (0, 0, 0), parent=root)
+    comp_door_b = make_group('comp_door_leaf_b', (0, 0, 0), parent=root)
+    add_box('sliding_door_leaf_a', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.28), material=silver_panel, parent=comp_door_a, bevel=0.006, bevel_segments=1)
+    add_box('sliding_door_seam', (0.030, 1.94, 0.016), (-0.585, 0.985, 0.50), material=slate, parent=comp_door_a, bevel=0.001, bevel_segments=1)
+    add_box('sliding_door_leaf_b', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.72), material=silver_panel, parent=comp_door_b, bevel=0.006, bevel_segments=1)
     # Twin signature circular brushed-stainless recessed finger pulls (`01-nightjet-deluxe-suite.jpg`!) on both suite & corridor faces
-    for pull_z in (0.38, 0.62):
+    for pull_z, door_parent in ((0.38, comp_door_a), (0.62, comp_door_b)):
         for face_x in (-0.564, -0.606):
-            add_cylinder(f'door_pull_ring_{pull_z:.2f}_{face_x:+.3f}', 0.036, 0.010, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=14, material=chrome, parent=root)
-            add_cylinder(f'door_pull_cup_{pull_z:.2f}_{face_x:+.3f}', 0.022, 0.012, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=12, material=slate, parent=root)
+            add_cylinder(f'door_pull_ring_{pull_z:.2f}_{face_x:+.3f}', 0.036, 0.010, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=14, material=chrome, parent=door_parent)
+            add_cylinder(f'door_pull_cup_{pull_z:.2f}_{face_x:+.3f}', 0.022, 0.012, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=12, material=slate, parent=door_parent)
     # Subtle brushed-aluminum privacy thumb-turn lock & railway service notice plaques (`01`)
-    add_cylinder('door_lock_knob', 0.016, 0.022, (-0.558, 0.84, 0.40), rot=(0, 0, math.pi * 0.5), segments=10, material=chrome, parent=root)
-    add_box('door_placard_blue', (0.006, 0.075, 0.055), (-0.564, 1.04, 0.38), material=console_blue, parent=root, bevel=0.001, bevel_segments=1)
-    add_box('door_placard_red', (0.006, 0.145, 0.082), (-0.564, 1.72, 0.30), material=swiss_red, parent=root, bevel=0.001, bevel_segments=1)
+    add_cylinder('door_lock_knob', 0.016, 0.022, (-0.558, 0.84, 0.40), rot=(0, 0, math.pi * 0.5), segments=10, material=chrome, parent=comp_door_a)
+    add_box('door_placard_blue', (0.006, 0.075, 0.055), (-0.564, 1.04, 0.38), material=console_blue, parent=comp_door_a, bevel=0.001, bevel_segments=1)
+    add_box('door_placard_red', (0.006, 0.145, 0.082), (-0.564, 1.72, 0.30), material=swiss_red, parent=comp_door_a, bevel=0.001, bevel_segments=1)
 
     # 4. Brushed-Aluminum Service / Climate Control Tower (`lz = -0.44 .. -0.02`, `lx = -0.58 .. -0.36`, `01-nightjet-deluxe-suite.jpg`!)
     add_box('service_tower_body', (0.22, 2.08, 0.40), (-0.47, 1.05, -0.23), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)

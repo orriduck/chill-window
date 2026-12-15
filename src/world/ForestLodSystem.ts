@@ -623,8 +623,16 @@ export class ForestLodSystem {
       const domeBlend = tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
       mat.normalNode = mix(normalViewGeometry, domeView, domeBlend).normalize()
 
-      // Root-to-ground AO darkening (softens gently at far zoom so distant conifers don't crush to black cutouts!)
-      const aoFloor = tier === 'near' ? float(0.50) : mix(float(0.54), float(0.74), this.uFoliageSoftness)
+      // Localize foliage softness by per-fragment distance from camera so foreground trees in the
+      // bottom corners remain rich deep botanical green even at 190-340 m far zoom, while distant
+      // hillside conifers soften gracefully into atmospheric alpine haze!
+      const fragCamDist = positionWorld.sub(cameraPosition).length()
+      const localFoliageSoftness = this.uFoliageSoftness.mul(
+        smoothstep(float(45.0), float(260.0), fragCamDist)
+      )
+
+      // Root-to-ground AO darkening (softens gently on distant hillsides so far conifers don't crush to black cutouts!)
+      const aoFloor = tier === 'near' ? float(0.50) : mix(float(0.54), float(0.74), localFoliageSoftness)
       const canopyAO = mix(
         aoFloor,
         float(1.16),
@@ -687,7 +695,7 @@ export class ForestLodSystem {
       const sunDot = domeVecWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
       const topLitFac = smoothstep(float(-0.42), float(0.75), domeVecWorld.y)
-      const shadowCoolTint = mix(color('#4e6e8f'), color('#6a89a8'), this.uFoliageSoftness.mul(0.65))
+      const shadowCoolTint = mix(color('#4e6e8f'), color('#6a89a8'), localFoliageSoftness.mul(0.65))
       const crownShade = mix(
         shadowCoolTint,
         color('#fff6e4'),
@@ -716,13 +724,13 @@ export class ForestLodSystem {
       // Smooth cool alpine Rayleigh atmospheric perspective & silhouette contrast softening on Mid & Far tiers
       // (transforms distant conifers from dark cutouts into rich, layered, painterly blue-green alpine forests!)
       if (tier !== 'near') {
-        const camD = cameraPosition.sub(positionWorld).length()
+        const camD = fragCamDist
         const baseAerial = smoothstep(
           float(tier === 'mid' ? 160.0 : 240.0),
           float(tier === 'mid' ? 980.0 : 1320.0),
           camD
         )
-        const zoomLift = this.uFoliageSoftness
+        const zoomLift = localFoliageSoftness
           .mul(smoothstep(float(90.0), float(440.0), camD))
           .mul(tier === 'mid' ? 0.24 : 0.34)
         const aerial = baseAerial

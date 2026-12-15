@@ -169,7 +169,7 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     const hits: string[] = []
     let emptyClicks = 0
     const ci = new CabinInteraction(fakeCanvas, cam, root, {
-      getCameraMode: () => 'cabin',
+      getCameraMode: () => 'window',
       getActiveCarriageRoot: () => root,
       onInteract: (k) => hits.push(k),
       onEmptyClick: () => {

@@ -192,8 +192,8 @@ async function run() {
       window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
     })
 
-    // 0. 120-Frame Continuous Moving Cruise Benchmark across ALL 4 camera modes (Retina 1.5x WebGPU!)
-    const cruiseModes = ['window', 'cabin', 'exterior', 'platform']
+    // 0. 120-Frame Continuous Moving Cruise Benchmark across ALL 3 immersive camera modes (Retina 1.5x WebGPU!)
+    const cruiseModes = ['window', 'exterior', 'platform']
     const cruiseBench = []
     await page.evaluate(() => {
       window.__CHILL_WINDOW_ENGINE__.setRouteDistanceForTest(240)
@@ -405,11 +405,11 @@ async function run() {
         freezeClock: true
       })
       e.setCarriage('sleeper', true)
-      e.setCameraMode('cabin', true)
+      e.setCameraMode('window', true)
     })
     await captureShot(
-      '02-cabin-cutaway-pbr-sleeper.png',
-      'Modern Nordic Sleeper Cutaway — Quarter-Sawn Oak Bunks, Woven Wool/Linen Bedding, Brushed Metal Accents & Rainy Dusk'
+      '02-sleeper-window-pbr-rainy-dusk.png',
+      'Nightjet Sleeper First-Person Compartment — Acoustic Wool, Brushed Metal Accents & Rainy Dusk'
     )
 
     // 3. Swiss Alps 16-Car Express crossing high-detail ashlar stone viaduct with triplanar granite & snow sastrugi mountains to 3.8 km

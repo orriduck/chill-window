@@ -46,7 +46,7 @@ export function resolveExteriorLodDecision(
   lodState: LodState,
   cameraMode: CameraMode
 ): ExteriorLodDecision {
-  const isInterior = cameraMode === 'window' || cameraMode === 'cabin'
+  const isInterior = cameraMode === 'window'
   if (isInterior) {
     return {
       tier: 'LOD0',

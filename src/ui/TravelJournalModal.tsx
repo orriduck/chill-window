@@ -1,0 +1,181 @@
+import React, { useState } from 'react'
+import { useTrainStore } from '../store/trainStore'
+import { formatLatLon, formatUtcOffset } from '../world/GlobalRailNetwork'
+import { getCarInteriorSpec } from '../train-interior/CarInteriorSpec'
+import {
+  addTravelJournalEntry,
+  deleteTravelJournalEntry,
+  loadTravelJournalEntries,
+  type TravelJournalEntry
+} from '../train-interior/travelJournal'
+import { formatClock12, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
+
+/**
+ * Strictly lazy-loaded serene frosted Nordic Travel Journal modal.
+ * Passengers leave personal travel notes (`留言`) automatically stamped with the live
+ * station, real IANA local time, coordinates, weather, and active carriage.
+ * Zero station/biome/time/weather override controls (preserves Zero-Switch Immersion UX).
+ */
+export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const activeCarriage = useTrainStore((s) => s.activeCarriage)
+  const stationPhase = useTrainStore((s) => s.stationPhase)
+  const currentStationName = useTrainStore((s) => s.currentStationName)
+  const nextStationName = useTrainStore((s) => s.nextStationName)
+  const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
+  const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
+  const ianaTimeZone = useTrainStore((s) => s.ianaTimeZone)
+  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
+  const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
+  const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
+  const weather = useTrainStore((s) => s.weather)
+  const temperatureC = useTrainStore((s) => s.temperatureC)
+  const showToast = useTrainStore((s) => s.showToast)
+
+  const [entries, setEntries] = useState<TravelJournalEntry[]>(() => loadTravelJournalEntries())
+  const [draft, setDraft] = useState('')
+
+  const stationStamp =
+    stationPhase === 'dwelling' && currentStationName ? currentStationName : nextStationName
+  const timeStamp = localTimeLabel || formatClock12(timeOfDay)
+  const zoneStamp = localZoneLabel || formatUtcOffset(timezoneOffsetHours)
+  const coordsStamp = formatLatLon(latitudeDeg, longitudeDeg)
+  const weatherStamp = `${formatWeatherLabel(weather)} · ${formatTemperatureC(temperatureC)}`
+  const carriageTitle = getCarInteriorSpec(activeCarriage).title
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!draft.trim()) return
+    const { entry, entries: updated } = addTravelJournalEntry({
+      text: draft,
+      stationName: stationStamp,
+      localTimeLabel: timeStamp,
+      localZoneLabel: zoneStamp,
+      ianaTimeZone,
+      latitudeDeg,
+      longitudeDeg,
+      weather,
+      temperatureC,
+      carriageTitle
+    })
+    if (entry) {
+      setEntries(updated)
+      setDraft('')
+      showToast(`Note stamped · ${stationStamp}`)
+    }
+  }
+
+  const handleDelete = (id: string) => {
+    const updated = deleteTravelJournalEntry(id)
+    setEntries(updated)
+  }
+
+  return (
+    <div
+      className="atlas-backdrop journal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Travel Journal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="nordic-sheet journal-modal">
+        <div className="drawer-header">
+          <div>
+            <div className="nordic-eyebrow">Carriage Guestbook · {carriageTitle}</div>
+            <h3 className="drawer-title">Travel Journal</h3>
+          </div>
+          <button
+            className="nordic-close-btn"
+            onClick={onClose}
+            aria-label="Close Travel Journal"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="journal-stamp-bar" aria-label="Live journey stamp">
+          <div className="journal-stamp-cell">
+            <span className="nordic-eyebrow">Station</span>
+            <span className="journal-stamp-val">{stationStamp}</span>
+          </div>
+          <div className="journal-stamp-cell">
+            <span className="nordic-eyebrow">Local Time ({ianaTimeZone})</span>
+            <span className="journal-stamp-val">
+              {timeStamp} · {zoneStamp}
+            </span>
+          </div>
+          <div className="journal-stamp-cell">
+            <span className="nordic-eyebrow">Coordinates</span>
+            <span className="journal-stamp-val">{coordsStamp}</span>
+          </div>
+          <div className="journal-stamp-cell">
+            <span className="nordic-eyebrow">Weather</span>
+            <span className="journal-stamp-val">{weatherStamp}</span>
+          </div>
+        </div>
+
+        <form className="journal-compose" onSubmit={handleSubmit}>
+          <textarea
+            className="journal-textarea"
+            rows={3}
+            maxLength={600}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Leave a quiet note from this leg of the journey…"
+            aria-label="Write a Travel Journal note"
+          />
+          <div className="journal-compose-foot">
+            <span className="journal-hint">
+              Stamped automatically with station, real local time, coordinates &amp; weather
+            </span>
+            <button
+              type="submit"
+              className="journal-save-btn"
+              disabled={!draft.trim()}
+            >
+              Stamp Note
+            </button>
+          </div>
+        </form>
+
+        <div className="journal-entries" aria-label="Saved journal notes">
+          {entries.length === 0 ? (
+            <div className="journal-empty">
+              No notes yet. Write a memory from the window seat to keep in this carriage.
+            </div>
+          ) : (
+            entries.map((entry) => (
+              <article key={entry.id} className="journal-entry-card" data-journal-entry-id={entry.id}>
+                <div className="journal-entry-meta">
+                  <span className="journal-entry-station">{entry.stationName}</span>
+                  <span className="editorial-dot">·</span>
+                  <span>
+                    {entry.localTimeLabel} {entry.localZoneLabel}
+                  </span>
+                  <span className="editorial-dot">·</span>
+                  <span>{formatLatLon(entry.latitudeDeg, entry.longitudeDeg)}</span>
+                  <span className="editorial-dot">·</span>
+                  <span>
+                    {formatWeatherLabel(entry.weather)} {formatTemperatureC(entry.temperatureC)}
+                  </span>
+                  <button
+                    type="button"
+                    className="journal-delete-btn"
+                    onClick={() => handleDelete(entry.id)}
+                    aria-label="Delete note"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <p className="journal-entry-body">{entry.text}</p>
+                <div className="journal-entry-car">{entry.carriageTitle}</div>
+              </article>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

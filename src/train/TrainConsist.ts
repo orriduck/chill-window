@@ -124,14 +124,14 @@ export interface ConsistVisualOptions {
   cabinLampsOn: boolean
   stoveLit: boolean
   curtainsClosed: boolean
+  berthCurtainsClosed?: boolean
+  compartmentDoorOpen?: boolean
   enabledProps?: ReadonlySet<CabinPropId>
   radioPlaying?: boolean
   stationPhase?: StationPhase
   stationPlatformSide?: 1 | -1
   doorsCommandOpen?: boolean
   pidRoute?: SbbPidRouteState
-  /** Optional synchronized cutaway opening `[0..1]` from `CameraRig.getCutawayBlend()` */
-  cutawayBlend?: number
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
@@ -187,6 +187,8 @@ export class TrainConsist {
 
   private wheelAngle = 0
   private curtainProgress = 0
+  private berthCurtainProgress = 0
+  private compartmentDoorProgress = 0
   private doorOpenProgress = 0
   private lastDoorPlatformSide: 1 | -1 = 1
   private brakePitchRad = 0
@@ -206,7 +208,6 @@ export class TrainConsist {
   private readonly tmpZAxis = new THREE.Vector3(0, 0, 1)
   private readonly tmpXAxis = new THREE.Vector3(1, 0, 0)
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
-  private readonly tmpLocalCam = new THREE.Vector3()
 
   constructor(assets?: AssetRegistry | null, renderUniforms?: RenderFoundationUniforms) {
     this.group.name = 'TrainConsist_16CarExpress'
@@ -506,7 +507,7 @@ export class TrainConsist {
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     this.lastActiveCarIndex = activeCarIndex
-    const isInteriorView = opts.cameraMode === 'window' || opts.cameraMode === 'cabin'
+    const isInteriorView = opts.cameraMode === 'window'
 
     // Animate platform-side sliding plug doors on the active hero carriage during station dwell!
     const targetDoorsOpen = opts.doorsCommandOpen ? 1.0 : 0.0
@@ -740,13 +741,27 @@ export class TrainConsist {
       cone.visible = showBeams
     }
 
-    // Animate linen curtains open <-> closed
+    // Animate window shades open <-> closed
     const targetCurtain = opts.curtainsClosed ? 1.0 : 0.0
-    this.curtainProgress = THREE.MathUtils.lerp(
-      this.curtainProgress,
-      targetCurtain,
-      Math.min(1, dt * 5.5)
-    )
+    this.curtainProgress =
+      dt > 0
+        ? THREE.MathUtils.lerp(this.curtainProgress, targetCurtain, Math.min(1, dt * 5.5))
+        : targetCurtain
+
+    // Animate berth privacy curtains open <-> closed (Car 04 & Car 05)
+    const targetBerthCurtain = opts.berthCurtainsClosed ? 1.0 : 0.0
+    this.berthCurtainProgress =
+      dt > 0
+        ? THREE.MathUtils.lerp(this.berthCurtainProgress, targetBerthCurtain, Math.min(1, dt * 6.0))
+        : targetBerthCurtain
+
+    // Animate interior compartment sliding doors closed <-> open (Car 04 & Car 05)
+    const targetCompDoor = opts.compartmentDoorOpen ? 1.0 : 0.0
+    this.compartmentDoorProgress =
+      dt > 0
+        ? THREE.MathUtils.lerp(this.compartmentDoorProgress, targetCompDoor, Math.min(1, dt * 5.2))
+        : targetCompDoor
+
     for (const car of this.carriages) {
       for (const cp of car.curtainPanels) {
         if (cp.topDown) {
@@ -754,6 +769,19 @@ export class TrainConsist {
         } else {
           cp.mesh.position.z = THREE.MathUtils.lerp(cp.openX, cp.closedX, this.curtainProgress)
           cp.mesh.scale.z = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
+        }
+      }
+      for (const bc of car.berthCurtainPanels) {
+        bc.mesh.scale.x = THREE.MathUtils.lerp(bc.openScaleX, bc.closedScaleX, this.berthCurtainProgress)
+        bc.mesh.scale.z = THREE.MathUtils.lerp(bc.openPleatScaleZ, bc.closedPleatScaleZ, this.berthCurtainProgress)
+      }
+      const dp = this.compartmentDoorProgress
+      const kickFactor = Math.min(1, dp * 3.5)
+      const slideFactor = Math.max(0, (dp - 0.12) / 0.88)
+      for (const door of car.compartmentDoors) {
+        for (const leaf of door.leaves) {
+          leaf.group.position.x = leaf.baseX + leaf.kickX * kickFactor
+          leaf.group.position.z = leaf.baseZ + leaf.slideZ * slideFactor
         }
       }
     }
@@ -834,46 +862,19 @@ export class TrainConsist {
         car.interiorOnlyMeshes[ii].visible = showDetailedInterior
       }
 
-      let targetRoof = 1.0
-      let targetWallL = 1.0
-      let targetWallR = 1.0
-
-      const cutawayOpen =
-        typeof opts.cutawayBlend === 'number'
-          ? THREE.MathUtils.clamp(opts.cutawayBlend, 0, 1)
-          : opts.cameraMode === 'cabin'
-            ? 1.0
-            : 0.0
-
-      if (cutawayOpen > 0.004 && isSelected) {
-        const closedVal = 1.0 - cutawayOpen
-        targetRoof = closedVal
-        car.root.updateMatrixWorld()
-        this.tmpLocalCam.copy(opts.cameraWorldPos)
-        car.root.worldToLocal(this.tmpLocalCam)
-        if (this.tmpLocalCam.x >= 0) {
-          targetWallL = closedVal
-          targetWallR = 1.0
-        } else {
-          targetWallL = 1.0
-          targetWallR = closedVal
-        }
-      }
-
-      applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, targetRoof, dt)
-      applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, targetWallL, dt)
-      applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, targetWallR, dt)
+      // Keep all carriage roofs and walls permanently solid and opaque (immersive 3-mode shell contract; zero cutaway slicing!)
+      applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, 1.0, 0)
       if (isPlatformDoorHeroOnly) {
         if (activeDoorSide > 0 && car.cutawayNodes.wallRight) car.cutawayNodes.wallRight.visible = false
         if (activeDoorSide < 0 && car.cutawayNodes.wallLeft) car.cutawayNodes.wallLeft.visible = false
       }
       if (car.cutawayNodes.windowLeft) {
-        car.cutawayNodes.windowLeft.visible =
-          car.cutawayUniforms.wallLeft.value > 0.05 && !(isPlatformDoorHeroOnly && activeDoorSide < 0)
+        car.cutawayNodes.windowLeft.visible = !(isPlatformDoorHeroOnly && activeDoorSide < 0)
       }
       if (car.cutawayNodes.windowRight) {
-        car.cutawayNodes.windowRight.visible =
-          car.cutawayUniforms.wallRight.value > 0.05 && !(isPlatformDoorHeroOnly && activeDoorSide > 0)
+        car.cutawayNodes.windowRight.visible = !(isPlatformDoorHeroOnly && activeDoorSide > 0)
       }
 
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
@@ -925,6 +926,18 @@ export class TrainConsist {
           car.pidDisplay.update(opts.pidRoute)
         }
       }
+    }
+  }
+
+  public getInteriorInteractableState(): {
+    curtainProgress: number
+    berthCurtainProgress: number
+    compartmentDoorProgress: number
+  } {
+    return {
+      curtainProgress: Math.round(this.curtainProgress * 1000) / 1000,
+      berthCurtainProgress: Math.round(this.berthCurtainProgress * 1000) / 1000,
+      compartmentDoorProgress: Math.round(this.compartmentDoorProgress * 1000) / 1000
     }
   }
 
@@ -988,8 +1001,8 @@ export class TrainConsist {
    * cutaway opaque/transparent states during Engine boot warmup so WebGPU compiles every
    * shader pipeline ONCE at startup (ZERO mid-journey mode-switch stalls!).
    */
-  public setWarmupVisibility(mode: 'opaque-all' | 'cutaway-mid'): void {
-    const targetOp = mode === 'cutaway-mid' ? 0.5 : 1.0
+  public setWarmupVisibility(mode: 'opaque-all' = 'opaque-all'): void {
+    void mode
     for (const car of this.carriages) {
       car.root.visible = true
       if (car.interiorGroup) car.interiorGroup.visible = true
@@ -1001,9 +1014,9 @@ export class TrainConsist {
         car.interiorOnlyMeshes[ii].visible = true
       }
       for (const cone of car.headlightCones) cone.visible = true
-      applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, targetOp, 0)
-      applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, targetOp, 0)
-      applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, targetOp, 0)
+      applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
+      applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, 1.0, 0)
       if (car.cutawayNodes.windowLeft) car.cutawayNodes.windowLeft.visible = true
       if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
     }

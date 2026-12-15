@@ -113,7 +113,8 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).toContain('Atmosphere')
     expect(normalAppHtml).toContain('Cabin Props')
     expect(normalAppHtml).toContain('Focus Journey')
-    expect(normalAppHtml).toContain('Click cabin lights, shades &amp; props directly · [ / ] seat · R recenter')
+    expect(normalAppHtml).toContain('Click lights, blinds, curtains, doors, coffee &amp; journal directly · [ / ] seat · R recenter')
+    expect(normalAppHtml).not.toContain('>Cabin<')
 
     // Debug mode: debugMode=true reveals Display Clarity & Cruise Speed inside Developer section
     useTrainStore.setState({

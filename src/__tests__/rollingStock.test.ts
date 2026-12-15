@@ -145,7 +145,16 @@ describe('Layer 3B CarInteriorSpec 4-Car Contract', () => {
     expect(deluxe.hasOverheadLuggageRacks).toBe(false)
     expect(deluxe.hasPierCoatHooks).toBe(true)
     expect(deluxe.floorZoning).toBe('suite-carpet-corridor-terrazzo')
-    expect(deluxe.interactiveFixtures).toEqual(['lamp', 'stove', 'curtain', 'tea', 'prop'])
+    expect(deluxe.interactiveFixtures).toEqual([
+      'lamp',
+      'stove',
+      'curtain',
+      'berthCurtain',
+      'compartmentDoor',
+      'tea',
+      'journal',
+      'prop'
+    ])
 
     expect(bistro.carNumber).toBe(7)
     expect(bistro.shellModelKey).toBe('coach-cafe')
