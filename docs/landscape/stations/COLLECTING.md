@@ -31,7 +31,7 @@ Set `MAPILLARY_ACCESS_TOKEN` (free account) to add Mapillary images; without it 
 
 ## 3. Manual part (`refs/<id>.manual.json`)
 
-The script cannot search video sites or splat galleries. Add those by hand in `refs/<id>.manual.json`;
+`visual` finds videos on YouTube's public search pages (links, chapters and station timestamps inferred from chapter names or from the title; nothing is downloaded). Splat galleries have no search API. Add splats, better videos and corrections by hand in `refs/<id>.manual.json`;
 the next `visual` run merges it into the card.
 
 ```json
@@ -60,9 +60,9 @@ the next `visual` run merges it into the card.
    the list has none.
 4. **Street level.** Panoramax (open, CC BY-SA) is queried automatically within about 250 m. Mapillary
    needs a token. KartaView's API did not answer from this network (see README); use its web map link.
-5. **Videos.** Find one cab-ride video that covers the approach and one walking tour of the station
-   area. Record the link with timestamps for the approach, the stop and the station square. Do not
-   download.
+5. **Videos.** The script proposes up to two cab rides (preferring ones towards the next or previous
+   station), two walking tours and two drone videos. Check each timestamp; replace or add videos in the
+   manual file when the approach on the game's route is not covered. Do not download.
 6. **3D.** The card lists the open 3D datasets that cover the station (city LOD2, national building
    models, Overture, Microsoft footprints). Look for photogrammetry or Gaussian splat captures on
    Sketchfab (searched automatically), Polycam Explore, Luma and SuperSplat by station and city name.

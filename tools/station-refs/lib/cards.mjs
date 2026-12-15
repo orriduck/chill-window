@@ -102,12 +102,13 @@ function threeDTable(refs) {
 }
 
 function videoTable(refs) {
-  const v = refs.manual?.videos ?? []
-  if (!v.length) return `_No video curated yet. Search: ${link('cab ride', refs.links.youtubeCabRide)}, ${link('walking tour', refs.links.youtubeWalk)}, ${link('drone', refs.links.youtubeDrone)}._\n`
+  const v = [...(refs.videos ?? []), ...(refs.manual?.videos ?? [])]
+  if (!v.length) return `_No video found. Search: ${link('cab ride', refs.links.youtubeCabRide)}, ${link('walking tour', refs.links.youtubeWalk)}, ${link('drone', refs.links.youtubeDrone)}._\n`
+  const ts = (x) => (x.timestamps ?? []).map((t) => `${t.url ? link(t.t, t.url) : t.t} ${md(t.shows)}`).join('; ') || md(x.shows) || '–'
   return (
-    '| Kind | Video | Timestamps | Licence | Date |\n| --- | --- | --- | --- | --- |\n' +
-    v.map((x) => `| ${md(x.kind)} | ${link(x.title, x.url)} | ${md((x.timestamps ?? []).map((t) => `${t.t} ${t.shows}`).join('; ') || x.shows || '–')} | ${md(x.licence)} | ${x.captured ?? '–'} |`).join('\n') +
-    '\n'
+    '| Kind | Video | Station timestamps | Length | Licence | Published |\n| --- | --- | --- | --- | --- | --- |\n' +
+    v.map((x) => `| ${md(x.kind)} | ${link(x.title, x.url)} | ${ts(x)} | ${x.length ?? '–'} | ${md(x.licence)} | ${md(x.published ?? x.captured ?? '–')} |`).join('\n') +
+    '\n_Timestamps come from chapter titles or, for cab rides, from where the station sits in the title (start or end); check them before use._\n'
   )
 }
 

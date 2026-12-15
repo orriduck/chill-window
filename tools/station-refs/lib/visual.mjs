@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { cachedJson, fetchJson } from './http.mjs'
 import { haversineM, round } from './geo.mjs'
 import { REFS_DIR, TOOL_DIR } from './paths.mjs'
+import { findVideos } from './videos.mjs'
 
 const COMMONS = 'https://commons.wikimedia.org/w/api.php'
 const WIKIDATA = 'https://www.wikidata.org/w/api.php'
@@ -302,6 +303,7 @@ export async function collectVisual(st, osm) {
   const mly = await mapillary(point)
   const kv = await kartaview(point)
   const sf = await sketchfab(st, osm)
+  const yt = await findVideos(st, osm).catch((err) => ({ status: 'error', error: String(err.message ?? err), videos: [] }))
   const manual = readManual(st.id)
   const sourceStatus = {
     wikidata: { status: wd.status },
@@ -310,6 +312,7 @@ export async function collectVisual(st, osm) {
     mapillary: { status: mly.status, count: mly.count, error: mly.error },
     kartaview: { status: kv.status, count: kv.count, error: kv.error },
     sketchfab: { status: sf.status, count: sf.count, error: sf.error },
+    youtube: { status: yt.status, count: yt.count, error: yt.error },
     manual: { status: manual ? 'ok' : 'none', count: manual ? ['videos', 'splats', 'threeD', 'photos', 'street'].reduce((s, k) => s + (manual[k]?.length ?? 0), 0) : 0 }
   }
   return {
@@ -322,6 +325,7 @@ export async function collectVisual(st, osm) {
     wikidata: wd.status === 'ok' ? wd : undefined,
     photos: commons.photos ?? [],
     street: { panoramax: pmx.items, mapillary: mly.items, kartaview: kv.items },
+    videos: yt.videos,
     threeD: { openData: open3d(st, point), sketchfab: sf.items },
     links: viewLinks(st, point, osm),
     manual: manual ?? undefined
