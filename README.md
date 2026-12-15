@@ -2,13 +2,13 @@
 
 A serene, atmospheric 3D globe-trotting scenic railway focus experience built with **Three.js WebGPU / TSL**, **React 19**, **Zustand**, and **pure native Web Audio API**.
 
-Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monumental **<!-- docs:begin car-count -->16<!-- docs:end car-count -->-car (~<!-- docs:begin consist-length-m -->301<!-- docs:end consist-length-m --> m) articulated GPU-instanced express** glides endlessly across a continuous **<!-- docs:begin station-count -->190<!-- docs:end station-count -->-station, 1:1 real-world railway distance (<!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km) OSM global rail circuit** (~30–60 min per populated overland stop at 160–200 km/h, <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> major world anchor hubs, 310 m full-consist platforms) with **<!-- docs:begin subsea-tunnel-count -->0<!-- docs:end subsea-tunnel-count --> pressurized subsea rail tunnels**, **<!-- docs:begin wilderness-corridor-count -->0<!-- docs:end wilderness-corridor-count --> uninhabited wilderness overland corridors (`settlementDensity === 0`)**, **8 regional station architectural styles**, **3-ring concentric terrain out to 5.2 km (zero floating trees)**, **shared high-resolution WebP PBR surfaces**, seeded multi-patch landforms, **1:1 real-world IANA local civil clock (`Local Time`)**, **real astronomical solar lighting from live UTC + `(lat, lon)` + day-of-year**, regional stochastic weather, and automatic `localStorage` journey persistence — with zero manual world switching.
+Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monumental **<!-- docs:begin car-count -->16<!-- docs:end car-count -->-car (~<!-- docs:begin consist-length-m -->301<!-- docs:end consist-length-m --> m) articulated GPU-instanced express** glides endlessly across a continuous **<!-- docs:begin station-count -->190<!-- docs:end station-count -->-station, 1:1 real-world railway distance (<!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km) OSM global rail circuit** (~30–60 min per populated overland stop at 160–200 km/h, <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> major world anchor hubs, 310 m full-consist platforms) with **<!-- docs:begin subsea-tunnel-count -->11<!-- docs:end subsea-tunnel-count --> pressurized subsea rail tunnels**, **<!-- docs:begin wilderness-corridor-count -->2<!-- docs:end wilderness-corridor-count --> uninhabited wilderness overland corridors (`settlementDensity === 0`)**, **8 regional station architectural styles**, **3-ring concentric terrain out to 5.2 km (zero floating trees)**, **shared high-resolution WebP PBR surfaces**, seeded multi-patch landforms, **1:1 real-world IANA local civil clock (`Local Time`)**, **real astronomical solar lighting from live UTC + `(lat, lon)` + day-of-year**, regional stochastic weather, and automatic `localStorage` journey persistence — with zero manual world switching.
 
 ## Highlights
 
 - **True European Double-Track Mainline (`双线轨`) & Passing Oncoming Trains (`WorldStreamer.ts`, `WorldStructures.ts`, `PassingTrainSystem.ts`)**: Continuous `4.20 m` parallel twin-track mainline across the entire 3.39 km visible window with widened crushed-granite ballast, 4-rail single-draw-call ribbon, double-track stone viaducts, steel Warren truss bridges, cable-stayed bridges, double-bore mountain tunnels, alpine snow sheds, European steel lattice double-track catenary portal gantries & twin contact wires, C2-smooth island-platform station turnouts, and periodic GPU-instanced oncoming 9-car SBB Giruno trains on Track 2 (`<= 8` draw calls) triggering live aerodynamic Doppler `'oncoming-train'` whooshes.
 - **3-Tier Real-Photo Multi-Track Stations & 8 Regional Architectural Styles (`StationBuilder.ts`, `StationYardArchitect.ts`, `TerrainPatchField.ts`)**: Explicit `halt` (Tier 1: strictly 2 mainline tracks, compact shelter in sparse wilderness — *Anadyr Boreal Halt*, *Truckee Sierra Halt*), `regional` (Tier 2: 4 parallel tracks, 2 covered platforms, mid-density towns — *Tbilisi Central*, *Khabarovsk-1*, *Anchorage Depot*), and `hub` (Tier 3: 6 parallel tracks, 3 platforms, parked 6-car neighbor trainset on Track 3, `520 m` approach yard fan-out, dense city skylines), spanning **8 distinct regional station styles**: `swiss-gleishalle` (*Zürich HB*, *Wien Hbf*, *Budapest-Keleti*), `cn-hsr-canopy` (*Lanzhou West*, *Shanghai Hongqiao*, *Beijing South*, *Harbin West*), `jp-concourse` (*Sapporo Station*), `na-brick-hub` (*Vancouver*, *Seattle*, *SFO*, *Chicago*, *NYC*, *Boston*), `victorian-iron` (*Edinburgh Waverley*), `paris-vault` (*Paris Gare de Lyon*), `granite-terminal` (*İstanbul*, *Tbilisi*, *Almaty-2*, *Khabarovsk-1*, *Anchorage*), and `alpine-halt` (*Anadyr*, *Truckee*).
-- **<!-- docs:begin station-count -->190<!-- docs:end station-count -->-Station 1:1 Real-World OSM Global Railway Network (`GlobalRailNetwork.ts`)**: Continuous eastbound **<!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km true 1:1 real-distance** planetary loop (`1 m` in engine = `1 m` on Earth, `O(log N)` cumulative distance lookup, zero scaled-loop compression) preserving all **<!-- docs:begin hub-count -->23<!-- docs:end hub-count --> major world anchor hubs** (listed under [Network](#network)) enriched with **<!-- docs:begin intermediate-count -->167<!-- docs:end intermediate-count --> authentic intermediate real-world stops** targeting ~30–60 min per populated overland leg, bridged by **<!-- docs:begin subsea-tunnel-count -->0<!-- docs:end subsea-tunnel-count --> pressurized double-track subsea rail tunnels** (*Bosphorus Marmaray*, *Caspian Sea*, *Tartary Strait*, *Soya Strait*, *Bering Strait*, *Cabot Strait*, *Labrador–Greenland*, *Denmark Strait*, *Iceland–Faroe*, *Faroe–Scotland*, *Eurostar Channel Tunnel*) and **<!-- docs:begin wilderness-corridor-count -->0<!-- docs:end wilderness-corridor-count --> strictly uninhabited wilderness overland corridors** (*Kolyma–Chukotka Tundra* & *Yukon–BC Coastal Rockies*, `settlementDensity === 0`).
+- **<!-- docs:begin station-count -->190<!-- docs:end station-count -->-Station 1:1 Real-World OSM Global Railway Network (`GlobalRailNetwork.ts`)**: Continuous eastbound **<!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km true 1:1 real-distance** planetary loop (`1 m` in engine = `1 m` on Earth, `O(log N)` cumulative distance lookup, zero scaled-loop compression) preserving all **<!-- docs:begin hub-count -->23<!-- docs:end hub-count --> major world anchor hubs** (listed under [Network](#network)) enriched with **<!-- docs:begin intermediate-count -->167<!-- docs:end intermediate-count --> authentic intermediate real-world stops** targeting ~30–60 min per populated overland leg, bridged by **<!-- docs:begin subsea-tunnel-count -->11<!-- docs:end subsea-tunnel-count --> pressurized double-track subsea rail tunnels** (*Bosphorus Marmaray*, *Caspian Sea*, *Tartary Strait*, *Soya Strait*, *Bering Strait*, *Cabot Strait*, *Labrador–Greenland*, *Denmark Strait*, *Iceland–Faroe*, *Faroe–Scotland*, *Eurostar Channel Tunnel*) and **<!-- docs:begin wilderness-corridor-count -->2<!-- docs:end wilderness-corridor-count --> strictly uninhabited wilderness overland corridors** (*Kolyma–Chukotka Tundra* & *Yukon–BC Coastal Rockies*, `settlementDensity === 0`).
 - **Organic Multi-Patch Natural Terrain Collage (`TerrainPatchField.ts`)**: C1-smooth seeded landform composer blending **Woodland**, **Alpine Mountain**, **Wetland Marsh** (standing dark bog pools, cattail reeds & luminous mist), **Riparian River-Forest** (reflective riverbanks & weeping willows), **Open Steppe**, and **Coastal Strait** simultaneously along and across both sides of the track — plus smooth distance-to-station settlement progression (`wilderness` → `outskirts` → `village/town/city/arctic-hub approach` → `station`).
 - **1:1 Real-World IANA Civil Clock, Astronomical Solar Lighting & Journey Persistence (`GlobalClimateClock.ts`, `atmosphereOptics.ts`)**: Real wall-clock `Date.now()` UTC drives **true astronomical solar elevation, sunrise/sunset, twilight, night sky, stars, and polar aurora** from live `(lat, lon)` + real day-of-year (so e.g. Ürümqi and Shanghai share `Asia/Shanghai` `UTC+8` civil clocks while experiencing authentic ~2.25 h longitude sunrise/sunset differences), while HUD & Atlas displays format **real regional IANA civil time (`Local Time`)** via `Intl.DateTimeFormat` with automatic DST handling. Live journey position & passport stamps persist throttled to `localStorage` so returning riders resume seamlessly where their train paused, while fresh cold boots start docked at `01 Zürich HB`.
 - **Unified Concentric World Surface & 3-Ring Terrain (`UnifiedWorldSurface.ts`, `ConcentricTerrainSystem.ts`)**: Single authoritative continuous heightfield feeding Ring 0 high-detail corridor chunks (`±220 m`), Ring 1 quantized mid-field grid (`±1,200 m`), and Ring 2 far-horizon macro-mountains (`±3,800 m`) with triplanar **1024px Alpine Granite**, **Snow Sastrugi**, and **Forest Duff** WebP PBR shading plus triangle-exact slope-compensated root grounding — mathematically enforcing **`floatingTreeCount === 0`** across all 57,000+ audited tree placements.
@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.2.3<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.3.0<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -70,6 +70,38 @@ Version <!-- docs:begin version -->2.2.3<!-- docs:end version --> runs <!-- docs
 - Edinburgh Waverley (Scotland, UK)
 - Paris Gare de Lyon (France)
 <!-- docs:end hubs -->
+
+Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end region-count --> landscape regions (`src/world/regions/`). Regions blend over a 25 km band between stations and switch sharply inside subsea tunnels. <!-- docs:begin art-region-count -->0<!-- docs:end art-region-count --> regions ship their own art so far; the rest render the shared current look. Plan: [`docs/LANDSCAPE_PLAN.md`](docs/LANDSCAPE_PLAN.md).
+
+<!-- docs:begin regions -->
+| Region | Id | Stations | Art wave | Own art |
+| --- | --- | --- | --- | --- |
+| Alps | `alps` | 1–4, 190 | baseline | no |
+| Danube | `danube` | 5–8 | 5 | no |
+| Balkans | `balkans` | 9–15 | 5 | no |
+| Anatolia | `anatolia` | 16–22 | 5 | no |
+| Caucasus | `caucasus` | 23–28 | 5 | no |
+| Kazakh Steppe | `kazakh-steppe` | 29–40 | 4 | no |
+| Hexi Corridor & Xinjiang | `hexi-desert` | 41–51 | 4 | no |
+| Central China | `central-china` | 52–60 | 2 | no |
+| Jiangnan | `jiangnan` | 61–66 | 1 | no |
+| North China Plain | `north-china-plain` | 67–75 | 2 | no |
+| Manchuria | `manchuria` | 76–84 | 4 | no |
+| Russian Far East | `russian-far-east` | 85–89 | 4 | no |
+| Hokkaido | `hokkaido` | 90–93 | 2 | no |
+| Subarctic Wilderness | `subarctic-wild` | 94–116 | 4 | no |
+| Canadian Rockies | `canadian-rockies` | 117–119 | 3 | no |
+| Pacific Northwest | `pacific-northwest` | 120–125 | 3 | no |
+| California & Sierra | `california-sierra` | 126–134 | 4 | no |
+| Great Basin & Rockies | `great-basin-rockies` | 135–142 | 4 | no |
+| Great Plains | `great-plains` | 143–149 | 4 | no |
+| Great Lakes | `great-lakes` | 150–158 | 3 | no |
+| US Northeast | `us-northeast` | 159–163 | 3 | no |
+| Maritimes | `maritimes` | 164–172 | 4 | no |
+| North Atlantic | `north-atlantic` | 173–177 | 4 | no |
+| Britain | `britain` | 178–184 | 5 | no |
+| France | `france` | 185–189 | 5 | no |
+<!-- docs:end regions -->
 
 Selectable carriage interiors:
 

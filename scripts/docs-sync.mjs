@@ -79,13 +79,15 @@ async function loadModules(root) {
     define: { __APP_VERSION__: JSON.stringify('docs') }
   })
   try {
-    const [net, consist, interiors, shortcuts] = await Promise.all([
+    const [net, consist, interiors, shortcuts, regions, regionSampler] = await Promise.all([
       server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
       server.ssrLoadModule('/src/train/TrainConsist.ts'),
       server.ssrLoadModule('/src/train-interior/CarInteriorSpec.ts'),
-      server.ssrLoadModule('/src/ui/keyboardShortcuts.ts')
+      server.ssrLoadModule('/src/ui/keyboardShortcuts.ts'),
+      server.ssrLoadModule('/src/world/regions/RegionRegistry.ts'),
+      server.ssrLoadModule('/src/world/regions/RegionSampler.ts')
     ])
-    return { net, consist, interiors, shortcuts }
+    return { net, consist, interiors, shortcuts, regions, regionSampler }
   } finally {
     await server.close()
   }
@@ -93,8 +95,11 @@ async function loadModules(root) {
 
 export async function collectFacts(root = process.cwd()) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  const { net, consist, interiors, shortcuts } = await loadModules(root)
+  const { net, consist, interiors, shortcuts, regions, regionSampler } = await loadModules(root)
   const legs = net.GLOBAL_LEGS
+  const isWild = (i) => legs[(i + legs.length) % legs.length].legKind === 'wilderness-overland'
+  const wildernessRuns = legs.filter((_l, i) => isWild(i) && isWild(i + 1) && !isWild(i - 1)).length
+  const runs = regionSampler.getRegionStationRuns()
   return {
     pkg,
     inline: {
@@ -103,8 +108,10 @@ export async function collectFacts(root = process.cwd()) {
       'circuit-km': fmtInt(net.GLOBAL_REAL_CIRCUIT_KM),
       'hub-count': String(net.GLOBAL_ANCHOR_HUBS.length),
       'intermediate-count': String(net.GLOBAL_STATION_COUNT - net.GLOBAL_ANCHOR_HUBS.length),
-      'subsea-tunnel-count': String(legs.filter((l) => l.kind === 'subsea-tunnel').length),
-      'wilderness-corridor-count': String(legs.filter((l) => l.kind === 'wilderness-overland').length),
+      'subsea-tunnel-count': String(legs.filter((l) => l.legKind === 'subsea-tunnel').length),
+      'wilderness-corridor-count': String(wildernessRuns),
+      'region-count': String(regions.REGION_SPECS.length),
+      'art-region-count': String(regions.REGION_SPECS.filter((r) => r.art).length),
       'car-count': String(consist.CAR_COUNT),
       'consist-length-m': String(Math.round(consist.CONSIST_TOTAL_LENGTH_M)),
       'interior-count': String(interiors.SELECTABLE_CAR_INTERIOR_SPECS.length),
@@ -112,6 +119,13 @@ export async function collectFacts(root = process.cwd()) {
       'texture-count': String(countFiles(join(root, 'public/textures'), '.webp'))
     },
     hubs: net.GLOBAL_ANCHOR_HUBS.map((h) => ({ name: h.name, country: h.country })),
+    regions: regions.REGION_SPECS.map((r) => ({
+      id: r.id,
+      name: r.name,
+      wave: r.wave,
+      art: r.art,
+      stations: runs[r.id].map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ')
+    })),
     interiors: interiors.SELECTABLE_CAR_INTERIOR_SPECS.map((s) => ({
       title: s.title,
       id: s.id,
@@ -127,6 +141,11 @@ export function renderBlocks(facts) {
   const width = Math.max(wranglerCmd.length, ...scriptNames.map((n) => `npm run ${n}`.length)) + 2
   return {
     hubs: facts.hubs.map((h) => `- ${h.name} (${h.country})`).join('\n'),
+    regions: [
+      '| Region | Id | Stations | Art wave | Own art |',
+      '| --- | --- | --- | --- | --- |',
+      ...facts.regions.map((r) => `| ${r.name} | \`${r.id}\` | ${r.stations} | ${r.wave} | ${r.art ? 'yes' : 'no'} |`)
+    ].join('\n'),
     interiors: facts.interiors
       .map((c) => `- **${c.title}** (\`${c.id}\`, ${c.seatCount} camera seats)`)
       .join('\n'),
