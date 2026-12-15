@@ -3,7 +3,6 @@ import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
-import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'
 import {
   IconAudio,
   IconAudioMuted,
@@ -19,8 +18,7 @@ import {
   IconPropPlant,
   IconPropSpeaker,
   IconPropThrow,
-  IconRails,
-  IconTimer
+  IconRails
 } from './HudIcons'
 
 const CARRIAGE_CHIPS: readonly {
@@ -136,22 +134,18 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
  * Compact Icon-First Cabin Drawer:
  * - 4 compact carriage chips (`02`, `04`, `05`, `07` with carriage icons & hover tooltips)
  * - 6 compact prop toggle icons (Speaker, Journal, Throw, Lamp, Plant, Laptop)
- * - Compact Focus Timer row (`Off · 15 · 25 · 45 · 60`)
  * - Single canonical interior style (zero multi-theme switcher, zero verbose text clutter).
  * - Developer controls (`Display Clarity` & `Cruise Speed`) remain strictly gated behind `?debug=1` / `Shift+Alt+D`.
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const enabledProps = useTrainStore((s) => s.enabledProps)
-  const focusJourney = useTrainStore((s) => s.focusJourney)
   const debugMode = useTrainStore((s) => s.debugMode)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
 
   const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
   const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
-  const startFocus = useTrainStore((s) => s.startFocus)
-  const stopFocus = useTrainStore((s) => s.stopFocus)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
@@ -202,41 +196,6 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             </button>
           )
         })}
-      </div>
-
-      <div className="compact-divider" />
-
-      <div className="compact-focus-row" role="group" aria-label="Focus Timer">
-        <span className="compact-row-icon" title="Focus Timer">
-          <IconTimer size={14} />
-        </span>
-        <button
-          className={`compact-time-chip ${!focusJourney.active ? 'active' : ''}`}
-          aria-pressed={!focusJourney.active}
-          aria-label="Focus Off"
-          onClick={() => stopFocus()}
-        >
-          Off
-        </button>
-        {FOCUS_PRESET_MINUTES.map((mins) => {
-          const isCurrent = focusJourney.active && focusJourney.durationSec === mins * 60
-          return (
-            <button
-              key={mins}
-              className={`compact-time-chip ${isCurrent ? 'active' : ''}`}
-              aria-pressed={isCurrent}
-              aria-label={`Focus ${mins} minutes`}
-              onClick={() => startFocus(mins)}
-            >
-              {mins}
-            </button>
-          )
-        })}
-        {focusJourney.active && (
-          <span className="compact-focus-live">
-            {formatFocusCountdown(focusJourney.remainingSec)}
-          </span>
-        )}
       </div>
 
       {debugMode && (

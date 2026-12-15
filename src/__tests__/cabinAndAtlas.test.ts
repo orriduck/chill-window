@@ -15,14 +15,6 @@ import { TrainConsist } from '../train/TrainConsist'
 import { RADIO_CHANNELS, Soundscape, resolveRadioChannelId } from '../audio/Soundscape'
 import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { computeAtlasPoint } from '../ui/RouteAtlasModal'
-import {
-  FOCUS_PRESET_MINUTES,
-  INITIAL_FOCUS_JOURNEY,
-  formatFocusCountdown,
-  startFocusJourney,
-  stepFocusJourney,
-  stopFocusJourney
-} from '../systems/focusJourney'
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>()
@@ -42,7 +34,7 @@ function createMemoryStorage(): Storage {
   }
 }
 
-describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas & Focus Journey', () => {
+describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio & Route Atlas', () => {
   it('enforces single canonical non-wood SBB Giruno interior style and persists 6 cozy props cleanly', () => {
     expect(CANONICAL_CABIN_STYLE.id).toBe('sbb-giruno')
     expect(CANONICAL_CABIN_STYLE.label).not.toMatch(/wood|oak|walnut|mahogany|birch|ash/i)
@@ -131,43 +123,5 @@ describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio, Route Atlas
       expect(p.y).toBeGreaterThan(15)
       expect(p.y).toBeLessThan(290)
     }
-  })
-
-  it('coordinates Focus Journey timer, station approach trigger, and completion cleanly', () => {
-    expect(INITIAL_FOCUS_JOURNEY.active).toBe(false)
-    expect(FOCUS_PRESET_MINUTES).toEqual([15, 25, 45, 60])
-
-    let st = startFocusJourney(INITIAL_FOCUS_JOURNEY, 15)
-    expect(st.active).toBe(true)
-    expect(st.remainingSec).toBe(900)
-    expect(formatFocusCountdown(st.remainingSec)).toBe('15:00')
-
-    // Advance to 25 seconds remaining -> not yet approach trigger
-    const step1 = stepFocusJourney(st, 875)
-    st = step1.next
-    expect(st.remainingSec).toBe(25)
-    expect(step1.events.triggerStationApproach).toBe(false)
-    expect(step1.events.completed).toBe(false)
-
-    // Advance 10s -> crosses <= 18s threshold and fires station approach once
-    const step2 = stepFocusJourney(st, 10)
-    st = step2.next
-    expect(st.remainingSec).toBe(15)
-    expect(step2.events.triggerStationApproach).toBe(true)
-    expect(st.approachTriggered).toBe(true)
-
-    // Advance remaining 15s -> completes cleanly
-    const step3 = stepFocusJourney(st, 15)
-    st = step3.next
-    expect(st.active).toBe(false)
-    expect(st.completedCount).toBe(1)
-    expect(step3.events.completed).toBe(true)
-    expect(formatFocusCountdown(0)).toBe('0:00')
-
-    // Stop cancels an active focus session
-    const activeAgain = startFocusJourney(st, 25)
-    const stopped = stopFocusJourney(activeAgain)
-    expect(stopped.active).toBe(false)
-    expect(stopped.remainingSec).toBe(0)
   })
 })

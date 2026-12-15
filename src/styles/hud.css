@@ -647,55 +647,12 @@
   background: var(--accent-amber-soft);
 }
 
-/* Compact Focus Timer Row */
-.compact-focus-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .compact-row-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--ink-secondary);
   width: 20px;
-  flex-shrink: 0;
-}
-
-.compact-time-chip {
-  flex: 1;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 5px;
-  border: 1px solid transparent;
-  background: rgba(246, 243, 236, 0.04);
-  color: var(--ink-secondary);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
-}
-
-.compact-time-chip:hover {
-  color: var(--ink-primary);
-  background: rgba(246, 243, 236, 0.09);
-}
-
-.compact-time-chip.active {
-  color: var(--accent-amber-bright);
-  border-color: var(--accent-amber-line);
-  background: var(--accent-amber-soft);
-}
-
-.compact-focus-live {
-  margin-left: 2px;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--accent-amber-bright);
-  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
@@ -886,17 +843,6 @@
   color: var(--accent-amber-bright);
 }
 
-.focus-whisper {
-  margin-left: 8px;
-  padding-left: 12px;
-  border-left: 1px solid var(--accent-amber-line);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: var(--tracking-eyebrow);
-  color: var(--accent-amber-bright);
-  font-variant-numeric: tabular-nums;
-  text-shadow: var(--float-shadow);
-}
 
 /* Sound & Radio Frosted Drawer (inherits .compact-drawer layout) */
 .sound-drawer {

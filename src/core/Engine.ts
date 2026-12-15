@@ -61,7 +61,6 @@ import {
 } from '../train/CabinInteraction'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
-import { computeFocusPacedCruiseKmh, stepFocusJourney } from '../systems/focusJourney'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
 import {
   GLOBAL_LOOP_LENGTH_M,
@@ -114,7 +113,6 @@ export interface VisualDiagnostics {
   audioMuted: boolean
   radioChannel: RadioChannelId
   enabledProps: CabinPropId[]
-  focusActive: boolean
   timeOfDay: number
   weather: WeatherPreset
   latDeg: number
@@ -446,7 +444,6 @@ export class Engine {
   private initialStartS = 0
   private telemetryTimer = 0
   private persistTimer = 0
-  private focusSyncAcc = 0
   private lastLegIndex = 0
   private disposed = false
   private carriageSwapTimer: number | null = null
@@ -1731,46 +1728,7 @@ export class Engine {
 
     const store = useTrainStore.getState()
 
-    // Optional Focus Journey timer coordination:
-    // Gently paces cruise speed within [55..115 km/h] during the final 60s toward the upcoming station
-    // when within reasonable range, holds softly & rings warm completion chime on arrival, zero teleporting!
-    if (store.focusJourney.active) {
-      const { next: nextFocus, events: focusEv } = stepFocusJourney(store.focusJourney, dt)
-      const preSnap = this.stationMotion.getSnapshot()
-      const pacedKmh = computeFocusPacedCruiseKmh({
-        active: nextFocus.active,
-        remainingSec: nextFocus.remainingSec,
-        distanceToNextStationM: preSnap.distanceToNextStationM,
-        phase: preSnap.phase
-      })
-      if (pacedKmh !== null) {
-        this.stationMotion.setTargetCruiseKmh(pacedKmh)
-      }
-      this.focusSyncAcc += dt
-      const secChanged =
-        Math.ceil(nextFocus.remainingSec) !== Math.ceil(store.focusJourney.remainingSec)
-      if (
-        secChanged ||
-        focusEv.triggerStationApproach ||
-        focusEv.completed ||
-        this.focusSyncAcc >= 0.5
-      ) {
-        this.focusSyncAcc = 0
-        store.setFocusJourney(nextFocus)
-      }
-      if (focusEv.completed) {
-        this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
-        if (preSnap.phase === 'dwelling') {
-          this.stationMotion.setHold(true)
-        }
-        const stampSpec = getStationSpecByIndex(
-          preSnap.currentStation?.index ?? preSnap.nextStation.index
-        )
-        store.recordVisitedStation(stampSpec.id)
-        this.soundscape.playStationChime('arrival')
-        store.showToast('Focus journey complete — station stamped in Atlas')
-      }
-    } else if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
+    if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
 
@@ -2237,7 +2195,6 @@ export class Engine {
           audioMuted: s.audioMuted,
           radioChannel: s.radioChannel,
           enabledProps: [...s.enabledProps],
-          focusActive: s.focusJourney.active,
           timeOfDay: Math.round(this.lastClimate.localSolarTime * 100) / 100,
           weather: this.lastClimate.dominantWeather,
           latDeg: Math.round(this.lastClimate.latDeg * 10) / 10,
