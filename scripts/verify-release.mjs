@@ -15,6 +15,7 @@ const steps = [
 if (!ci) {
   steps.push(['player baseline (WebGPU)', 'npm', ['run', 'verify:player']])
   steps.push(['visual, ground contact & FPS (WebGPU)', 'npm', ['run', 'verify:visual']])
+  steps.push(['region shot pack & baselines (WebGPU)', 'npm', ['run', 'verify:regions']])
 }
 
 const results = []
@@ -36,6 +37,6 @@ console.log('\n=== Release guard summary ===')
 for (const r of results) console.log(`[${r.ok ? 'PASS' : 'FAIL'}] ${r.name} (${r.seconds}s)`)
 const skipped = steps.slice(results.length).map(([n]) => n)
 if (skipped.length) console.log(`[SKIP] ${skipped.join(', ')}`)
-if (ci) console.log('[SKIP] WebGPU player baseline and visual check: run `npm run verify:release` locally before a release')
+if (ci) console.log('[SKIP] WebGPU player baseline, visual and region checks: run `npm run verify:release` locally before a release')
 
 process.exit(results.every((r) => r.ok) && skipped.length === 0 ? 0 : 1)

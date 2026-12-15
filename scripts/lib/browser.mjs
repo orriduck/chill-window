@@ -44,7 +44,7 @@ export async function startPreview(port) {
   return { url, stop: () => server.kill('SIGTERM') }
 }
 
-export async function launchWebGpuBrowser({ width = 1280, height = 800, dpr = 1.5, unthrottled = false } = {}) {
+export async function launchWebGpuBrowser({ width = 1280, height = 800, dpr = 1.5, unthrottled = false, extraArgs = [] } = {}) {
   const executablePath = findChromeExecutable()
   if (!executablePath) {
     throw new Error('No Chrome found. Install Google Chrome or set CHROME_PATH to a WebGPU-capable Chrome binary.')
@@ -62,7 +62,8 @@ export async function launchWebGpuBrowser({ width = 1280, height = 800, dpr = 1.
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
       `--window-size=${width},${height}`,
-      ...(unthrottled ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])
+      ...(unthrottled ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+      ...extraArgs
     ]
   })
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr })

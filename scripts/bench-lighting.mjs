@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
+import { diffImages } from './lib/imageDiff.mjs'
 
 const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
@@ -108,48 +109,6 @@ async function measure(page, scene, frames) {
   await applyScene(page, scene)
   const png = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.captureFrame())
   return { id: scene.id, frame: stats(deltas.slice(1)), ...diag, png }
-}
-
-async function diffImages(page, a, b) {
-  return page.evaluate(
-    async ({ a, b }) => {
-      const load = (src) =>
-        new Promise((res, rej) => {
-          const img = new Image()
-          img.onload = () => res(img)
-          img.onerror = rej
-          img.src = src
-        })
-      const [ia, ib] = await Promise.all([load(a), load(b)])
-      const w = Math.min(ia.width, ib.width)
-      const h = Math.min(ia.height, ib.height)
-      const px = (img) => {
-        const c = document.createElement('canvas')
-        c.width = w
-        c.height = h
-        const ctx = c.getContext('2d')
-        ctx.drawImage(img, 0, 0, w, h)
-        return ctx.getImageData(0, 0, w, h).data
-      }
-      const da = px(ia)
-      const db = px(ib)
-      let sum = 0
-      let changed = 0
-      let lumA = 0
-      let lumB = 0
-      for (let i = 0; i < da.length; i += 4) {
-        const d = (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2])) / 3
-        sum += d
-        if (d > 16) changed++
-        lumA += 0.2126 * da[i] + 0.7152 * da[i + 1] + 0.0722 * da[i + 2]
-        lumB += 0.2126 * db[i] + 0.7152 * db[i + 1] + 0.0722 * db[i + 2]
-      }
-      const n = da.length / 4
-      const r = (v) => Math.round(v * 100) / 100
-      return { meanAbsDiff: r(sum / n), changedPixelsPct: r((changed / n) * 100), meanLumaBefore: r(lumA / n), meanLumaAfter: r(lumB / n) }
-    },
-    { a, b }
-  )
 }
 
 async function run() {
