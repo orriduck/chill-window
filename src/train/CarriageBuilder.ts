@@ -16,7 +16,7 @@ import {
 import { buildCarriageCabinProps, type MountedCabinProp } from './cabinProps'
 import { SbbPidDisplay } from './SbbPidDisplay'
 
-export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'bistro'
+export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
 export const CARRIAGE_LENGTH_M = 18.0
 export const CARRIAGE_GAP_M = 0.85
@@ -384,7 +384,7 @@ function buildFallbackCoachShell(
 }
 
 function mountCoachShellFromGlb(
-  modelKey: 'coach-lounge' | 'coach-sleeper' | 'coach-cafe',
+  modelKey: 'coach-lounge' | 'coach-sleeper' | 'coach-deluxe' | 'coach-cafe',
   assets: AssetRegistry | null | undefined,
   palette: TrainMaterialPalette,
   cutawayUniforms: CutawayPartUniforms,
@@ -574,7 +574,7 @@ function mountCoachShellFromGlb(
       cutawayOpacityUniform: cutawayUniforms.wallLeft
     })
     mergeStaticMeshesByMaterial(wallLeft, isSlidingDoorLeaf)
-    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper') {
+    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper' || modelKey === 'coach-deluxe') {
       disableSubtreeShadowCasting(wallLeft)
     } else {
       applyExteriorShadowDiscipline(wallLeft)
@@ -590,7 +590,7 @@ function mountCoachShellFromGlb(
       cutawayOpacityUniform: cutawayUniforms.wallRight
     })
     mergeStaticMeshesByMaterial(wallRight, isSlidingDoorLeaf)
-    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper') {
+    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper' || modelKey === 'coach-deluxe') {
       disableSubtreeShadowCasting(wallRight)
     } else {
       applyExteriorShadowDiscipline(wallRight)
@@ -1620,6 +1620,236 @@ export function buildSleeperBerthCar(
     },
     seatPoses: sleeperSeats,
     cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 1.1)
+  }
+}
+
+/**
+ * 3a-ii. Car 05 — Deluxe Suite (Private En-Suite Soft Sleeper, `deluxe`)
+ * Backed by `coach-deluxe.glb` + 3x `sleeper-deluxe.glb` (`z = -5, 0, +5`) with brushed-silver
+ * sliding corridor doors, full-height airy ceiling, wide hotel soft bed, panoramic window lounge,
+ * curved frosted-glass private en-suite shower/vanity alcove, and 3 unobstructed viewpoints.
+ */
+export function buildDeluxeSuiteCar(
+  palette: TrainMaterialPalette,
+  assets?: AssetRegistry | null
+): BuiltCarriage {
+  const root = new THREE.Group()
+  root.name = 'Car_5_DeluxeSuite'
+  const wheelPivots: THREE.Object3D[] = []
+  const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const slidingDoors: SlidingDoorPanel[] = []
+  const cutawayUniforms: CutawayPartUniforms = {
+    roof: uniform(1.0),
+    wallLeft: uniform(1.0),
+    wallRight: uniform(1.0)
+  }
+
+  const { shellRoot, cutawayNodes, usingBlender } = mountCoachShellFromGlb(
+    'coach-deluxe',
+    assets,
+    palette,
+    cutawayUniforms,
+    wheelPivots,
+    curtainPanels,
+    slidingDoors,
+    { skipCurtains: true }
+  )
+  root.add(shellRoot)
+
+  const interior = new THREE.Group()
+  interior.name = 'DeluxeSuiteInterior'
+  interior.position.y = CARRIAGE_FLOOR_Y
+  const staticFurniture = new THREE.Group()
+  staticFurniture.name = 'DeluxeStaticFurniture'
+  interior.add(staticFurniture)
+
+  // Clean corridor carpet runner along `-X` outside the private suites (`x = -1.00`)
+  const corrRunner = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.012, 15.2), palette.oakFloor)
+  corrRunner.position.set(-1.00, 0.006, 0)
+  staticFurniture.add(corrRunner)
+
+  const SUITE_CENTERS = [-5.0, 0.0, 5.0] as const
+  const lampsGroup = new THREE.Group()
+  lampsGroup.name = 'DeluxeInteractiveLamps'
+  const ambientGroup = new THREE.Group()
+  ambientGroup.name = 'DeluxeAmbientPanels'
+  const shadeWallHost = cutawayNodes.wallLeft ?? interior
+  const shadeCasMat = createCutawayStandardMaterial(
+    { color: '#c8d0d8', roughness: 0.34, metalness: 0.72 },
+    cutawayUniforms.wallLeft
+  )
+  const shadeBlindMat = createCutawayStandardMaterial(
+    { color: '#e2e6eb', roughness: 0.84, metalness: 0.0, side: THREE.DoubleSide },
+    cutawayUniforms.wallLeft
+  )
+  palette.registerThemeCutawayMaterials({ metal: shadeCasMat, curtain: shadeBlindMat })
+  const shadeCassettes = new THREE.Group()
+  shadeCassettes.name = 'DeluxeShadeCassettes'
+  const wallBlindsPivot = new THREE.Group()
+  wallBlindsPivot.name = 'DeluxeRollerBlinds'
+  wallBlindsPivot.position.set(1.34, CARRIAGE_FLOOR_Y + 1.76, 0)
+
+  for (const sc of SUITE_CENTERS) {
+    const suite = cloneInteriorGlb(assets, 'sleeper-deluxe', palette, { upholsteryVariant: 'primary' })
+    suite.position.set(0, 0, sc)
+    staticFurniture.add(suite)
+
+    // Diegetic clickable warm architectural table lamp on cantilevered window bistro table
+    const lamp = cloneInteriorGlb(assets, 'table-lamp', palette, { interactiveKind: 'lamp' })
+    lamp.position.set(1.16, 0.722, sc + 0.96)
+    lamp.scale.setScalar(0.84)
+    lampsGroup.add(lamp)
+
+    // Bedside light switch plate beside headboard (`-X` partition)
+    const swPlate = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.11, 0.088), palette.brass)
+    swPlate.position.set(-0.52, 1.06, sc - 1.14)
+    lampsGroup.add(swPlate)
+
+    // Diegetic clickable backlit service & climate cove panel on the brushed-metal service tower
+    const cliPanel = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.12, 0.34), palette.matteSlate)
+    cliPanel.position.set(-0.342, 0.96, sc - 0.23)
+    const cliLed = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.022, 0.24), palette.coveLedWarm)
+    cliLed.position.set(-0.338, 0.96, sc - 0.23)
+    ambientGroup.add(cliPanel, cliLed)
+
+    // Top-down motorized roller shades mounted on `wallLeft` so they fade cleanly during Cabin cutaway!
+    for (const [dz, ww] of [
+      [-1.35, 1.88],
+      [0.72, 1.62]
+    ] as const) {
+      const cas = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.044, ww + 0.04), shadeCasMat)
+      cas.position.set(1.33, CARRIAGE_FLOOR_Y + 1.775, sc + dz)
+      shadeCassettes.add(cas)
+
+      const blind = new THREE.Mesh(new THREE.BoxGeometry(0.012, 1.02, ww - 0.02), shadeBlindMat)
+      blind.position.set(0, -0.51, sc + dz)
+      wallBlindsPivot.add(blind)
+    }
+  }
+  mergeStaticMeshesByMaterial(wallBlindsPivot)
+  tagInteractiveSubtree(wallBlindsPivot, 'curtain', 'Suite Window Shade')
+  wallBlindsPivot.scale.set(1, 0.04, 1)
+  disableSubtreeShadowCasting(wallBlindsPivot)
+  shadeWallHost.add(wallBlindsPivot)
+  curtainPanels.push({ mesh: wallBlindsPivot, openX: 0, closedX: 0, openScaleZ: 0.04, closedScaleZ: 0.96, topDown: true })
+
+  // Hero Suite 2 (`z = 0.0`) clickable carafe, mug & notebook vignette on the cantilevered white bistro table
+  const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+  tea.position.set(0.98, 0.722, 0.72)
+  consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
+  mergeStaticMeshesByMaterial(tea)
+  tagInteractiveSubtree(tea, 'tea', 'Suite Tea Service')
+  const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.30), palette.steamMat)
+  steam.position.set(-0.06, 0.24, -0.06)
+  steam.rotation.y = Math.PI * 0.44
+  tea.add(steam)
+  interior.add(tea)
+
+  consolidateUntexturedStaticMeshes(staticFurniture, {
+    preserveMaterials: new Set<THREE.Material>([
+      palette.walnut,
+      palette.oakFloor,
+      palette.rugNordic,
+      palette.velvetTerracotta,
+      palette.headrestAccent,
+      palette.acousticPanel,
+      palette.brass,
+      palette.creamCeiling,
+      palette.frostedGlass,
+      palette.clearPartitionGlass,
+      palette.nordicDuvet,
+      palette.charcoalWool,
+      palette.bistroTableWhite,
+      palette.bistroBenchAnthracite,
+      palette.nightjetCollarGrey,
+      palette.espressoChrome
+    ])
+  })
+  mergeStaticMeshesByMaterial(staticFurniture)
+  consolidateUntexturedStaticMeshes(lampsGroup, { preserveMaterials: new Set([palette.brass, palette.lampShadeWarm, palette.lampFilament]) })
+  mergeStaticMeshesByMaterial(lampsGroup)
+  tagInteractiveSubtree(lampsGroup, 'lamp', 'Suite Lamps')
+  mergeStaticMeshesByMaterial(ambientGroup)
+  tagInteractiveSubtree(ambientGroup, 'stove', 'Suite Climate & Cove')
+  mergeStaticMeshesByMaterial(shadeCassettes)
+  tagInteractiveSubtree(shadeCassettes, 'curtain', 'Suite Window Shade')
+  disableSubtreeShadowCasting(shadeCassettes)
+  shadeWallHost.add(shadeCassettes)
+  interior.add(lampsGroup, ambientGroup)
+
+  disableSubtreeShadowCasting(interior)
+  addSeatClickTrigger(interior, 0, [1.10, 0.72, 1.85], [0.02, 0.56, -1.45], 'Suite Window Bed')
+  addSeatClickTrigger(interior, 1, [0.68, 0.92, 0.68], [0.86, 0.52, 0.10], 'Suite Lounge Armchair')
+  addSeatClickTrigger(interior, 2, [0.90, 1.50, 0.90], [0.05, 0.95, 1.65], 'Suite Corridor & Alcove')
+  root.add(interior)
+
+  const builtProps = buildCarriageCabinProps('deluxe', palette, assets)
+  disableSubtreeShadowCasting(builtProps.root)
+  root.add(builtProps.root)
+
+  // Strictly floor-cleared warm practical interior PointLights (`y - distance >= 0.85m` -> ZERO under-chassis/rail ballast leak!)
+  const dlxLightA = new THREE.PointLight(0xffd8a4, 2.5, 1.72, 1.7)
+  dlxLightA.position.set(0.30, 2.68, -1.20)
+  const dlxLightB = new THREE.PointLight(0xffd292, 2.6, 1.72, 1.7)
+  dlxLightB.position.set(0.46, 2.68, 0.76)
+  const dlxCoveLight = new THREE.PointLight(0xffbe74, 1.65, 1.65, 1.8)
+  dlxCoveLight.position.set(0.24, 2.62, 1.82)
+  root.add(dlxLightA, dlxLightB, dlxCoveLight)
+
+  const deluxeSeats: readonly CarriageSeatPose[] = [
+    {
+      id: 'deluxe-window-bed',
+      label: 'Suite Window Bed',
+      side: 'left',
+      eye: new THREE.Vector3(-0.24, CARRIAGE_FLOOR_Y + 0.98, -1.78),
+      look: new THREE.Vector3(1.85, CARRIAGE_FLOOR_Y + 0.76, -0.34),
+      maxYawDeg: 80,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'deluxe-lounge-armchair',
+      label: 'Suite Lounge Armchair',
+      side: 'left',
+      eye: new THREE.Vector3(0.64, CARRIAGE_FLOOR_Y + 1.18, 0.02),
+      look: new THREE.Vector3(1.75, CARRIAGE_FLOOR_Y + 0.92, 1.55),
+      maxYawDeg: 80,
+      maxPitchDeg: 22
+    },
+    {
+      id: 'deluxe-corridor-alcove',
+      label: 'Suite Corridor & Alcove',
+      side: 'left',
+      eye: new THREE.Vector3(-0.14, CARRIAGE_FLOOR_Y + 1.38, -2.04),
+      look: new THREE.Vector3(0.36, CARRIAGE_FLOOR_Y + 1.02, 2.05),
+      maxYawDeg: 82,
+      maxPitchDeg: 22
+    }
+  ]
+
+  return {
+    role: 'deluxe',
+    name: 'Car 05 · Deluxe Suite',
+    root,
+    usingBlenderAssets: usingBlender,
+    wheelPivots,
+    cutawayNodes,
+    cutawayUniforms,
+    curtainPanels,
+    slidingDoors,
+    mountedProps: builtProps.props,
+    interiorGroup: interior,
+    propsRoot: builtProps.root,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    interiorLights: [dlxLightA, dlxLightB],
+    stoveLight: dlxCoveLight,
+    headlightCones: [],
+    headlightSpot: null,
+    windowPose: {
+      eye: deluxeSeats[0].eye.clone(),
+      look: deluxeSeats[0].look.clone()
+    },
+    seatPoses: deluxeSeats,
+    cabinCenter: new THREE.Vector3(0.25, CARRIAGE_FLOOR_Y + 1.05, 0.0)
   }
 }
 

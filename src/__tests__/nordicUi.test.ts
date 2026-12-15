@@ -68,6 +68,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(CARRIAGE_OPTIONS).toEqual([
       { id: 'lounge', label: 'Car 02 · 1st Class' },
       { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
+      { id: 'deluxe', label: 'Car 05 · Deluxe Suite' },
       { id: 'bistro', label: 'Car 07 · SBB Restaurant' }
     ])
 

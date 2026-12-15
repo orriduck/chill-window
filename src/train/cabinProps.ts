@@ -85,9 +85,20 @@ const BISTRO_PROP_PLACEMENTS: readonly PropPlacement[] = [
   { id: 'spyglass', pos: [-0.82, 0.752, 4.40], rotY: 0.78, scale: 0.90 }
 ]
 
-export const CARRIAGE_PROP_PLACEMENTS: Record<'lounge' | 'sleeper' | 'bistro', readonly PropPlacement[]> = {
+const DELUXE_PROP_PLACEMENTS: readonly PropPlacement[] = [
+  // Hero Suite 2 (`z = 0.0`) cantilevered white bistro table (`y = 0.720`), nightstand (`y = 0.620`), bed & wardrobe ledge
+  { id: 'sketchbook', pos: [0.89, 0.722, 0.50], rotY: -0.28, scale: 0.78 },
+  { id: 'lantern', pos: [1.14, 0.622, -2.22], rotY: 0.22, scale: 0.72 },
+  { id: 'fern', pos: [0.78, 0.622, -2.24], rotY: 0.35, scale: 0.64 },
+  { id: 'blanket', pos: [0.36, 0.588, -1.22], rotY: 0.14, scale: 0.76 },
+  { id: 'gramophone', pos: [-0.45, 0.494, 1.32], rotY: 1.57, scale: 0.68 },
+  { id: 'spyglass', pos: [0.98, 0.722, 5.76], rotY: -0.42, scale: 0.86 }
+]
+
+export const CARRIAGE_PROP_PLACEMENTS: Record<'lounge' | 'sleeper' | 'deluxe' | 'bistro', readonly PropPlacement[]> = {
   lounge: LOUNGE_PROP_PLACEMENTS,
   sleeper: SLEEPER_PROP_PLACEMENTS,
+  deluxe: DELUXE_PROP_PLACEMENTS,
   bistro: BISTRO_PROP_PLACEMENTS
 }
 
@@ -116,7 +127,7 @@ function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPal
  * (`lounge`, `sleeper`, `bistro`) with spring-pop scale state and turntable animation.
  */
 export function buildCarriageCabinProps(
-  role: 'lounge' | 'sleeper' | 'bistro',
+  role: 'lounge' | 'sleeper' | 'deluxe' | 'bistro',
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): {

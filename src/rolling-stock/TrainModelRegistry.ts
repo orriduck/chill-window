@@ -4,6 +4,7 @@ const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
   locomotiveModel: 'locomotive',
   saloonModel: 'coach-lounge',
   sleeperModel: 'coach-sleeper',
+  deluxeModel: 'coach-deluxe',
   bistroModel: 'coach-cafe'
 }
 

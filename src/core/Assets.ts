@@ -591,6 +591,7 @@ export type ModelKey =
   | 'locomotive'
   | 'coach-lounge'
   | 'coach-sleeper'
+  | 'coach-deluxe'
   | 'coach-cafe'
   | 'armchair'
   | 'lounge-table'
@@ -598,6 +599,7 @@ export type ModelKey =
   | 'parlor-stove'
   | 'sleeper-berth'
   | 'sleeper-minicabin'
+  | 'sleeper-deluxe'
   | 'table-lamp'
   | 'tea-service'
   | 'cafe-counter'
@@ -651,6 +653,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   locomotive: { url: '/models/train/locomotive.glb', wave: 1, category: 'train' },
   'coach-lounge': { url: '/models/train/coach-lounge.glb', wave: 1, category: 'train' },
   'coach-sleeper': { url: '/models/train/coach-sleeper.glb', wave: 1, category: 'train' },
+  'coach-deluxe': { url: '/models/train/coach-deluxe.glb', wave: 1, category: 'train' },
   'coach-cafe': { url: '/models/train/coach-cafe.glb', wave: 1, category: 'train' },
 
   // Wave 1: Authentic SBB Giruno & Nightjet Cabin Furniture, Sleeper Berth & Fittings
@@ -660,6 +663,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'parlor-stove': { url: '/models/interior/parlor-stove.glb', wave: 1, category: 'interior' },
   'sleeper-berth': { url: '/models/interior/sleeper-berth.glb', wave: 1, category: 'interior' },
   'sleeper-minicabin': { url: '/models/interior/sleeper-minicabin.glb', wave: 1, category: 'interior' },
+  'sleeper-deluxe': { url: '/models/interior/sleeper-deluxe.glb', wave: 1, category: 'interior' },
   'table-lamp': { url: '/models/interior/table-lamp.glb', wave: 1, category: 'interior' },
   'tea-service': { url: '/models/interior/tea-service.glb', wave: 1, category: 'interior' },
   'cafe-counter': { url: '/models/interior/cafe-counter.glb', wave: 1, category: 'interior' },

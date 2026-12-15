@@ -29,7 +29,7 @@ export interface HoveredInteractableState {
 }
 
 export type CameraMode = 'window' | 'cabin' | 'exterior' | 'platform'
-export type CarriageId = 'lounge' | 'sleeper' | 'bistro'
+export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
 const RADIO_CHANNEL_STORAGE_KEY = 'chill-window:radio-channel:v1'
@@ -116,12 +116,13 @@ export function savePersistedRadioChannel(
 }
 
 /**
- * Safely resolve any persisted or programmatic carriage ID into one of the 3 authentic SBB/Nightjet
- * selectable carriages (`lounge`, `sleeper`, `bistro`), cleanly migrating legacy `'tail'` -> `'lounge'`
+ * Safely resolve any persisted or programmatic carriage ID into one of the 4 authentic SBB/Nightjet
+ * selectable carriages (`lounge`, `sleeper`, `deluxe`, `bistro`), cleanly migrating legacy `'tail'` -> `'lounge'`
  * and `'cafe'` -> `'bistro'`.
  */
 export function resolveCarriageId(raw: unknown): CarriageId {
   if (raw === 'sleeper') return 'sleeper'
+  if (raw === 'deluxe') return 'deluxe'
   if (raw === 'bistro' || raw === 'cafe') return 'bistro'
   return 'lounge'
 }

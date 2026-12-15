@@ -290,9 +290,9 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
 })
 
 describe('Wave 1 Diegetic In-Cabin 3D Fixtures, Cozy Props & Hover Micro-Cue', () => {
-  it('mounts physical clickable lamp, ambient cove, window shade & prop fixtures in ALL 3 carriages', () => {
+  it('mounts physical clickable lamp, ambient cove, window shade & prop fixtures in ALL 4 carriages', () => {
     const consist = new TrainConsist(null)
-    for (const id of ['lounge', 'sleeper', 'bistro'] as const) {
+    for (const id of ['lounge', 'sleeper', 'deluxe', 'bistro'] as const) {
       const root = consist.getActiveCarriageRoot(id)
       const foundKinds = new Set<string>()
       const foundPropIds = new Set<string>()
