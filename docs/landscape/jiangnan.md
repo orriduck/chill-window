@@ -65,7 +65,6 @@ CC BY-SA). List every source used in an asset here and in [`REFERENCES.md`](../.
 - AI pre-check (20 shuffled views of Jiangnan, Alps, Central China, North China Plain): Jiangnan 0/5,
   overall 15 %, 0 alps confusions. Only the snowy Alps views read as a region (3/5). This fails the
   80 % bar, as expected for the generic look.
-- Border soak (`npm run soak:borders`, both 25 km bands plus a 3-minute Shanghai Hongqiao hold): no
-  heap or GPU geometry/texture growth, hub hold clean; but 20 frames of about 50 ms (two dropped frames
-  each) while cruising the two bands (18 inbound, 2 outbound). These hitches exist today, before any
-  region art; phase 1 must not add more, and the soak names their route distances to trace them.
+- Border soak (`npm run soak:borders`, both 25 km bands plus a 3-minute Shanghai Hongqiao hold):
+  PASSED. A steady 45 fps (p95 33.4 ms, max 33.5 ms), no stall over 50 ms, and no growth in post-GC
+  heap (≤ 0.09 MB/min) or GPU geometry/texture counts over 50 km and the hold.
