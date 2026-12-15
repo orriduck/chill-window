@@ -8,6 +8,7 @@ import {
   CARRIAGE_LENGTH_M,
   CARRIAGE_PITCH_M,
   WHEEL_RADIUS_M,
+  buildDeluxeSuiteCar,
   buildDiningBistroCar,
   buildFarInstancedCoachParts,
   buildLocomotive,
@@ -45,6 +46,7 @@ export type ConsistCarKind =
   | 'lounge'
   | 'salon'
   | 'sleeper'
+  | 'deluxe'
   | 'bistro'
   | 'conservatory'
 
@@ -72,7 +74,7 @@ export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
   { index: 1, carNumber: 2, kind: 'lounge', label: 'Car 02 · 1st Class', selectableId: 'lounge' },
   { index: 2, carNumber: 3, kind: 'salon', label: 'Car 03 · 1st Class Quiet Zone', selectableId: null },
   { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nightjet Sleeper', selectableId: 'sleeper' },
-  { index: 4, carNumber: 5, kind: 'sleeper', label: 'Car 05 · Nightjet Sleeper B', selectableId: null },
+  { index: 4, carNumber: 5, kind: 'deluxe', label: 'Car 05 · Deluxe Suite', selectableId: 'deluxe' },
   { index: 5, carNumber: 6, kind: 'sleeper', label: 'Car 06 · Nightjet Sleeper C', selectableId: null },
   { index: 6, carNumber: 7, kind: 'bistro', label: 'Car 07 · SBB Restaurant', selectableId: 'bistro' },
   { index: 7, carNumber: 8, kind: 'conservatory', label: 'Car 08 · 2nd Class Saloon A', selectableId: null },
@@ -89,6 +91,7 @@ export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
 export const SELECTABLE_CAR_INDICES: Record<CarriageId, number> = {
   lounge: 1,
   sleeper: 3,
+  deluxe: 4,
   bistro: 6
 }
 
@@ -141,6 +144,7 @@ export class TrainConsist {
   public readonly carriages: readonly BuiltCarriage[]
   private readonly heroByCarIndex = new Map<number, BuiltCarriage>()
   private readonly activeInteriorLightRig = new THREE.Group()
+  private readonly locoHeadlightRig = new THREE.Group()
   private readonly rigLampA = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
@@ -211,19 +215,22 @@ export class TrainConsist {
     const loco = buildLocomotive(this.palette, assets)
     const lounge = buildPanoramaLoungeCar(this.palette, assets)
     const sleeper = buildSleeperBerthCar(this.palette, assets)
+    const deluxe = buildDeluxeSuiteCar(this.palette, assets)
     const bistro = buildDiningBistroCar(this.palette, assets)
     const rearLoco = buildRearLocomotive(this.palette, assets)
 
-    this.carriages = [loco, lounge, sleeper, bistro, rearLoco]
+    this.carriages = [loco, lounge, sleeper, deluxe, bistro, rearLoco]
     this.heroByCarIndex.set(0, loco)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.lounge, lounge)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.sleeper, sleeper)
+    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.deluxe, deluxe)
     this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.bistro, bistro)
     this.heroByCarIndex.set(CAR_COUNT - 1, rearLoco)
 
     this.selectableCars = {
       lounge,
       sleeper,
+      deluxe,
       bistro
     }
 
@@ -234,6 +241,17 @@ export class TrainConsist {
     this.activeInteriorLightRig.name = 'ActiveCarriageInteriorLightRig'
     this.activeInteriorLightRig.add(this.rigLampA, this.rigLampB, this.rigStoveLight)
     this.group.add(this.activeInteriorLightRig)
+
+    // Keep locomotive SpotLight permanently mounted on an always-visible rig on `this.group`
+    // so frustum-culling `loco.root` in interior views NEVER toggles LightsNode or triggers
+    // full-scene WebGPU shader pipeline recompilations!
+    this.locoHeadlightRig.name = 'LocoHeadlightRig'
+    if (loco.headlightSpot) {
+      loco.headlightSpot.removeFromParent()
+      loco.headlightSpot.target.removeFromParent()
+      this.locoHeadlightRig.add(loco.headlightSpot, loco.headlightSpot.target)
+    }
+    this.group.add(this.locoHeadlightRig)
 
     for (const car of this.carriages) {
       for (const l of car.interiorLights) {
@@ -356,6 +374,7 @@ export class TrainConsist {
 
   public resolveCarriageId(id: CarriageId | string): CarriageId {
     if (id === 'sleeper') return 'sleeper'
+    if (id === 'deluxe') return 'deluxe'
     if (id === 'bistro' || id === 'cafe') return 'bistro'
     return 'lounge'
   }
@@ -508,10 +527,11 @@ export class TrainConsist {
     }
     // Only mount detailed hero shell for animated sliding plug doors in close-up `platform` view (keeps distant `exterior` draw calls lean!)
     const mountHeroForOpenDoors = this.doorOpenProgress > 0.01 && opts.cameraMode === 'platform'
-    // When Car 04 (`sleeper`) is explicitly selected in `exterior` view, mount its dedicated `coach-sleeper.glb` hero shell
-    // so the authentic two-tier stacked Mini Cabin windows & lower-level Abteil windows render on the `-X` flank with ZERO impact on Platform/Car 02 views!
+    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is explicitly selected in `exterior` view, mount its dedicated hero shell
+    // so authentic sleeper/deluxe window patterns & warm interior suite glow render cleanly with ZERO impact on Platform/Car 02 views!
     const mountHeroForSleeperExterior =
-      opts.cameraMode === 'exterior' && activeCarIndex === SELECTABLE_CAR_INDICES.sleeper
+      opts.cameraMode === 'exterior' &&
+      (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
 
     const useFrustum = Boolean(opts.camera)
     if (opts.camera) {
@@ -710,6 +730,8 @@ export class TrainConsist {
       Math.min(1, dt * 4.0)
     )
     const loco = this.carriages[0]
+    this.locoHeadlightRig.position.copy(loco.root.position)
+    this.locoHeadlightRig.quaternion.copy(loco.root.quaternion)
     if (loco.headlightSpot) {
       loco.headlightSpot.intensity = duskBoost * 24.0
     }

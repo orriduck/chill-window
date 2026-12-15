@@ -694,6 +694,7 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     is_saloon = (variant == 'giruno-saloon')
     is_bistro = (variant == 'bistro')
     is_sleeper = (variant == 'sleeper')
+    is_deluxe = (variant == 'deluxe')
 
     root = make_group('CoachRoot', (0, 0, 0))
     floor_chassis = make_group('floor_chassis', (0, 0, 0), parent=root)
@@ -725,7 +726,7 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     frosted = mats['frosted_glass']
     cove_led = mats['cove_led_warm']
     floor_led = mats['floor_led_dot']
-    door_class_mark = '1' if is_saloon else ('2' if is_sleeper else 'B')
+    door_class_mark = '1' if (is_saloon or is_deluxe) else ('2' if is_sleeper else 'B')
 
     # 1. Modern Air-Suspension Bogies & Dark Charcoal Underframe
     build_modern_air_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
@@ -750,6 +751,9 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     elif is_sleeper:
         # Flat dark matte-charcoal Nightjet Sleeper interior floor with subtle brushed-aluminum corridor edge trim
         add_box('sleeper_corridor_edge_alu', (0.018, 0.006, CAR_LENGTH - 2.4), (0.54, FLOOR_Y + 0.003, 0), material=trim_alu, parent=floor_chassis, bevel=0.001)
+    elif is_deluxe:
+        # Car 05 Deluxe Suite floor zoning: brushed-aluminum divider strip separating `-X` corridor from `+X` private suite carpet
+        add_box('deluxe_corridor_edge_alu', (0.022, 0.006, CAR_LENGTH - 2.6), (-0.60, FLOOR_Y + 0.003, 0), material=trim_alu, parent=floor_chassis, bevel=0.001)
     else:
         # Flat dark matte-charcoal Restaurant saloon floor (`04-giruno-restaurant-context.jpg`)
         for edge_x in (-0.32, 0.64):
@@ -807,6 +811,165 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         outer_x = side_s * (CAR_HALF_W - 0.042)
         inner_x = side_s * (CAR_HALF_W - 0.115)
         rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
+
+        if is_deluxe:
+            # -----------------------------------------------------------------
+            # CAR 05 DELUXE SUITE (`coach-deluxe.glb`) — 3 Spacious Private Suites (`z_c = -5, 0, +5`)
+            #   - `+X` Suite Flank (`wall_left` / `window_left`): 6 generous panoramic windows (`1.04m` tall:
+            #     `1.88m` bed panorama + `1.62m` lounge panorama per suite) + solid en-suite shower end bays!
+            #   - `-X` Corridor Flank (`wall_right` / `window_right`): 5 narrower privacy-frosted corridor windows
+            #     (`1.04m x 0.78m`) + brushed-aluminum corridor handrail!
+            #   - Subtle brushed-aluminum DELUXE/1st exterior shoulder pinstripe & emblem plaque beside doors!
+            # -----------------------------------------------------------------
+            suite_centers = (-5.00, 0.00, 5.00)
+            if side_s > 0:
+                dlx_sill_y = FLOOR_Y + 0.72   # 1.80m world
+                dlx_top_y = FLOOR_Y + 1.76    # 2.84m world
+                dlx_win_h = dlx_top_y - dlx_sill_y  # 1.04m tall panoramic glass
+                dlx_win_cy = (dlx_sill_y + dlx_top_y) * 0.5  # 2.32m world
+                dlx_windows = []
+                for sc in suite_centers:
+                    dlx_windows.append((sc - 1.35, 1.88))  # Wide bed panoramic window
+                    dlx_windows.append((sc + 0.72, 1.62))  # Private lounge panoramic window
+
+                win_holes = [(cz * side_s, dlx_win_cy - wall_cy, ww + 0.04, dlx_win_h + 0.04) for cz, ww in dlx_windows]
+                ext_holes = list(win_holes)
+                for dz in door_zs:
+                    ext_holes.append((dz * side_s, 2.09 - wall_cy, 0.86, 1.92))
+
+                add_wall_with_openings(
+                    'ext_wall_slate_+1', CAR_LENGTH - 0.06, wall_h, 0.075, ext_holes,
+                    pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
+                    material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.008
+                )
+                add_wall_with_openings(
+                    'int_deluxe_wall_+1', CAR_LENGTH - 0.36, wall_h - 0.04, 0.048, win_holes,
+                    pos=(inner_x, wall_cy - 0.02, 0), rot=(0, rot_y, 0),
+                    material=mineral_wall, parent=w_node, uv_scale=0.5, bevel=0.005
+                )
+                add_box('int_baseboard_+1', (0.056, 0.078, CAR_LENGTH - 0.36), (inner_x - 0.010, 1.12, 0), material=graphite, parent=w_node, bevel=0.004)
+                add_box('int_deluxe_sill_+1', (0.140, 0.034, CAR_LENGTH - 0.44), (inner_x - 0.036, dlx_sill_y - 0.017, 0), material=mineral_wall, parent=w_node, bevel=0.006)
+                add_box('int_deluxe_sill_alu_+1', (0.018, 0.036, CAR_LENGTH - 0.44), (inner_x - 0.104, dlx_sill_y - 0.017, 0), material=trim_alu, parent=w_node, bevel=0.003)
+                add_box('int_deluxe_cove_led_+1', (0.026, 0.020, CAR_LENGTH - 2.4), (inner_x - 0.056, 2.89, 0), material=cove_led, parent=w_node, bevel=0.002)
+
+                # Continuous SBB Signal Red upper cant stripe + jet-black panoramic window band + subtle brushed-aluminum DELUXE shoulder trim!
+                add_box('ext_cant_red_stripe_+1', (0.046, 0.165, CAR_LENGTH - 0.04), (outer_x + 0.022, 3.18, 0), rot=(0, 0, 0.14), material=swiss_red, parent=w_node, bevel=0.005)
+                band_holes = [(cz * side_s, 0.0, ww + 0.05, dlx_win_h + 0.05) for cz, ww in dlx_windows]
+                add_wall_with_openings(
+                    'ext_deluxe_band_+1', CAR_LENGTH - 2.24, 1.24, 0.024, band_holes,
+                    pos=(outer_x + 0.035, dlx_win_cy, 0), rot=(0, rot_y, 0),
+                    material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
+                )
+                add_box('ext_deluxe_silver_pinstripe_+1', (0.020, 0.042, CAR_LENGTH - 2.24), (outer_x + 0.042, 1.65, 0), material=alu_ext, parent=w_node, bevel=0.003)
+                for ez in (-7.22, 7.22):
+                    add_box(f'ext_deluxe_emblem_bar_+1_{ez:+.2f}', (0.018, 0.036, 0.48), (outer_x + 0.052, 2.94, ez), material=alu_ext, parent=w_node, bevel=0.002)
+                    add_box(f'ext_deluxe_emblem_dot_+1_{ez:+.2f}', (0.018, 0.036, 0.08), (outer_x + 0.052, 2.94, ez + (0.30 if ez < 0 else -0.30)), material=swiss_red, parent=w_node, bevel=0.002)
+
+                # Suite pier coat hooks + recessed warm lounge soffit reading spots
+                for sc in suite_centers:
+                    pz = sc - 0.25
+                    add_box(f'deluxe_coat_plate_{sc:+.1f}', (0.014, 0.095, 0.036), (inner_x - 0.036, 2.58, pz), material=trim_alu, parent=w_node, bevel=0.004)
+                    add_box(f'deluxe_coat_hook_{sc:+.1f}', (0.032, 0.052, 0.014), (inner_x - 0.050, 2.566, pz), material=trim_alu, parent=w_node, bevel=0.003)
+                    # Overhead angled warm reading spot in window soffit directly over cantilevered bistro table (`01-nightjet-deluxe-suite.jpg`!)
+                    add_box(f'deluxe_soffit_spot_housing_{sc:+.1f}', (0.14, 0.052, 0.22), (inner_x - 0.095, 2.92, sc + 0.72), material=mineral_wall, parent=w_node, bevel=0.008)
+                    add_cylinder(f'deluxe_soffit_spot_led_{sc:+.1f}', 0.028, 0.012, (inner_x - 0.095, 2.892, sc + 0.72), segments=10, material=cove_led, parent=w_node)
+
+                for b_i, (cz, ww) in enumerate(dlx_windows):
+                    add_rounded_frame(
+                        f'win_ext_frit_dlx_{b_i}', inner_w=ww - 0.01, inner_h=dlx_win_h - 0.01,
+                        frame_w=0.042, depth=0.118, corner_r=0.040, corner_seg=2,
+                        pos=(outer_x - 0.012, dlx_win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=graphite, parent=w_node, bevel=0.0
+                    )
+                    add_rounded_frame(
+                        f'win_ext_gasket_dlx_{b_i}', inner_w=ww - 0.01, inner_h=dlx_win_h - 0.01,
+                        frame_w=0.024, depth=0.026, corner_r=0.040, corner_seg=2,
+                        pos=(outer_x + 0.042, dlx_win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=graphite, parent=w_node, bevel=0.005
+                    )
+                    add_rounded_frame(
+                        f'win_int_mullion_dlx_{b_i}', inner_w=ww - 0.01, inner_h=dlx_win_h - 0.01,
+                        frame_w=0.030, depth=0.034, corner_r=0.028, corner_seg=2,
+                        pos=(inner_x - 0.008, dlx_win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=graphite, parent=w_node, bevel=0.0
+                    )
+                    add_box(
+                        f'shade_pelmet_dlx_{b_i}', (0.036, 0.032, ww + 0.04),
+                        (inner_x - 0.052, dlx_top_y + 0.016, cz), material=trim_alu, parent=w_node, bevel=0.0
+                    )
+                    add_rounded_pane(
+                        f'pane_win_+1_{b_i}', ww, dlx_win_h, corner_r=0.034, corner_seg=2,
+                        pos=(outer_x - 0.016, dlx_win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=glass, parent=win_node
+                    )
+            else:
+                corr_zs = (-5.00, -2.50, 0.00, 2.50, 5.00)
+                corr_w, corr_h = 1.04, 0.78
+                corr_sill_y = FLOOR_Y + 0.88  # 1.96m world
+                corr_top_y = FLOOR_Y + 1.66   # 2.74m world
+                corr_cy = (corr_sill_y + corr_top_y) * 0.5  # 2.35m world
+                win_holes = [(cz * side_s, corr_cy - wall_cy, corr_w + 0.04, corr_h + 0.04) for cz in corr_zs]
+                ext_holes = list(win_holes)
+                for dz in door_zs:
+                    ext_holes.append((dz * side_s, 2.09 - wall_cy, 0.86, 1.92))
+
+                add_wall_with_openings(
+                    'ext_wall_slate_-1', CAR_LENGTH - 0.06, wall_h, 0.075, ext_holes,
+                    pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
+                    material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.008
+                )
+                add_wall_with_openings(
+                    'int_deluxe_corr_wall_-1', CAR_LENGTH - 0.36, wall_h - 0.04, 0.048, win_holes,
+                    pos=(inner_x, wall_cy - 0.02, 0), rot=(0, rot_y, 0),
+                    material=mineral_wall, parent=w_node, uv_scale=0.5, bevel=0.005
+                )
+                add_box('int_baseboard_-1', (0.056, 0.078, CAR_LENGTH - 0.36), (inner_x + 0.010, 1.12, 0), material=graphite, parent=w_node, bevel=0.004)
+                add_box('int_corr_sill_-1', (0.110, 0.030, CAR_LENGTH - 0.44), (inner_x + 0.028, corr_sill_y - 0.015, 0), material=mineral_wall, parent=w_node, bevel=0.005)
+                add_box('ext_cant_red_stripe_-1', (0.046, 0.165, CAR_LENGTH - 0.04), (outer_x - 0.022, 3.18, 0), rot=(0, 0, -0.14), material=swiss_red, parent=w_node, bevel=0.005)
+                band_holes = [(cz * side_s, 0.0, corr_w + 0.05, corr_h + 0.05) for cz in corr_zs]
+                add_wall_with_openings(
+                    'ext_deluxe_band_-1', CAR_LENGTH - 2.24, 1.02, 0.024, band_holes,
+                    pos=(outer_x - 0.035, corr_cy, 0), rot=(0, rot_y, 0),
+                    material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
+                )
+                add_box('ext_deluxe_silver_pinstripe_-1', (0.020, 0.042, CAR_LENGTH - 2.24), (outer_x - 0.042, 1.65, 0), material=alu_ext, parent=w_node, bevel=0.003)
+
+                # Continuous brushed-aluminum corridor handrail along `-X`
+                add_cylinder(
+                    'deluxe_corr_handrail', 0.018, 14.8,
+                    (-1.26, FLOOR_Y + 0.94, 0.0), rot=(math.pi * 0.5, 0, 0),
+                    segments=10, material=trim_alu, parent=w_node
+                )
+                for p_z in (-6.25, -3.75, -1.25, 1.25, 3.75, 6.25):
+                    add_box(f'deluxe_rail_brk_{p_z:+.2f}', (0.14, 0.034, 0.034), (-1.33, FLOOR_Y + 0.94, p_z), material=graphite, parent=w_node, bevel=0.003)
+
+                for c_i, cz in enumerate(corr_zs):
+                    add_rounded_frame(
+                        f'win_ext_frit_corr_{c_i}', inner_w=corr_w - 0.01, inner_h=corr_h - 0.01,
+                        frame_w=0.040, depth=0.118, corner_r=0.044, corner_seg=2,
+                        pos=(outer_x + 0.012, corr_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=graphite, parent=w_node, bevel=0.0
+                    )
+                    add_rounded_frame(
+                        f'win_ext_gasket_corr_{c_i}', inner_w=corr_w - 0.01, inner_h=corr_h - 0.01,
+                        frame_w=0.022, depth=0.026, corner_r=0.044, corner_seg=2,
+                        pos=(outer_x - 0.042, corr_cy, cz), rot=(0, math.pi * 0.5, 0),
+                        material=graphite, parent=w_node, bevel=0.005
+                    )
+                    add_rounded_pane(
+                        f'pane_win_-1_{c_i}', corr_w, corr_h, corner_r=0.036, corner_seg=2,
+                        pos=(outer_x + 0.016, corr_cy, cz), rot=(0, -math.pi * 0.5, 0),
+                        material=glass, parent=win_node
+                    )
+                    # Subtle lower frosted privacy band on corridor windows
+                    add_box(
+                        f'pane_corr_frost_{c_i}', (0.010, 0.26, corr_w - 0.04),
+                        (inner_x + 0.012, corr_sill_y + 0.14, cz), material=frosted, parent=win_node, bevel=0.0, smooth=False
+                    )
+
+            for d_i, dz in enumerate(door_zs):
+                _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x, class_mark=door_class_mark)
+            continue
 
         if is_sleeper and side_s < 0:
             # -----------------------------------------------------------------
@@ -1156,6 +1319,24 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         for cz in (-5.50, -3.30, -1.10, 1.10, 3.30, 5.50, 7.10):
             add_cylinder(f'sleeper_corr_ring_{cz:+.1f}', 0.044, 0.010, (0.88, 3.204, cz), segments=10, material=graphite, parent=roof)
             add_cylinder(f'sleeper_corr_led_{cz:+.1f}', 0.028, 0.012, (0.88, 3.200, cz), segments=10, material=cove_led, parent=roof)
+    elif is_deluxe:
+        # Full-Height Airy Deluxe Suite Ceiling: perforated acoustic suite panel + recessed 2700K indirect coves + corridor strip!
+        add_box('deluxe_ceil_suite_perf', (1.24, 0.046, CAR_LENGTH - 0.5), (0.40, 3.25, 0), material=perf_ceiling, parent=roof, bevel=0.010)
+        add_box('deluxe_ceil_suite_sh_pos', (0.44, 0.046, CAR_LENGTH - 0.55), (1.16, 3.19, 0), rot=(0, 0, -0.14), material=mineral_wall, parent=roof, bevel=0.008)
+        add_box('deluxe_ceil_suite_sh_neg', (0.44, 0.046, CAR_LENGTH - 0.55), (-0.36, 3.22, 0), material=mineral_wall, parent=roof, bevel=0.008)
+        add_box('deluxe_ceil_corr_perf', (0.72, 0.044, CAR_LENGTH - 0.5), (-1.00, 3.23, 0), material=perf_ceiling, parent=roof, bevel=0.008)
+        # Dual warm 2700K indirect suite ceiling cove LED strips + brushed-aluminum shadow trim
+        for cx in (-0.22, 1.04):
+            add_box(f'deluxe_suite_cove_{cx:+.2f}', (0.052, 0.020, CAR_LENGTH - 2.2), (cx, 3.222, 0), material=cove_led, parent=roof, bevel=0.002)
+            add_box(f'deluxe_suite_rail_{cx:+.2f}', (0.016, 0.024, CAR_LENGTH - 2.1), (cx + (0.032 if cx > 0 else -0.032), 3.222, 0), material=trim_alu, parent=roof, bevel=0.002)
+        add_box('deluxe_corr_cove_led', (0.048, 0.020, CAR_LENGTH - 2.2), (-1.28, 3.17, 0), material=cove_led, parent=roof, bevel=0.002)
+        for sc in (-5.00, 0.00, 5.00):
+            for sx, sz in ((0.22, sc - 1.35), (0.58, sc + 0.72), (0.25, sc + 1.85)):
+                add_cylinder(f'deluxe_down_ring_{sx:+.2f}_{sz:+.2f}', 0.044, 0.010, (sx, 3.224, sz), segments=10, material=graphite, parent=roof)
+                add_cylinder(f'deluxe_down_led_{sx:+.2f}_{sz:+.2f}', 0.028, 0.012, (sx, 3.220, sz), segments=10, material=cove_led, parent=roof)
+        for cz in (-5.00, -2.50, 0.00, 2.50, 5.00):
+            add_cylinder(f'deluxe_corr_ring_{cz:+.1f}', 0.040, 0.010, (-1.00, 3.204, cz), segments=10, material=graphite, parent=roof)
+            add_cylinder(f'deluxe_corr_led_{cz:+.1f}', 0.026, 0.012, (-1.00, 3.200, cz), segments=10, material=cove_led, parent=roof)
     else:
         # BOTH Car 02 1st Class Saloon & Car 07 Giruno Restaurant share the bright sculpted white SBB Giruno ceiling:
         # flat central micro-perforated acoustic strip + dual continuous warm indirect LED coves + bright matte-white curved shoulders!
@@ -1229,6 +1410,24 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
                     f'sleeper_vest_grab_{tag}_{gz_off:+.3f}', 0.011, 0.48,
                     (corr_cx - 0.24, 2.10, part_z + gz_off), segments=10, material=trim_alu, parent=end_bulkheads
                 )
+        elif is_deluxe:
+            # Transparent glass Deluxe Suite corridor-to-vestibule partition door (`-X` corridor `x = -1.36 .. -0.60`)
+            part_z = z_dir * 7.74
+            corr_cx = -0.99
+            corr_w = 0.74
+            add_box(f'deluxe_vest_hdr_{tag}', (corr_w + 0.06, 0.09, 0.048), (corr_cx, 3.06, part_z), material=graphite, parent=end_bulkheads, bevel=0.004)
+            add_box(f'deluxe_vest_top_{tag}', (corr_w, 0.032, 0.030), (corr_cx, 2.98, part_z), material=trim_alu, parent=end_bulkheads, bevel=0.003)
+            add_box(f'deluxe_vest_bot_{tag}', (corr_w, 0.064, 0.030), (corr_cx, 1.14, part_z), material=trim_alu, parent=end_bulkheads, bevel=0.003)
+            for dsx in (-1, 1):
+                add_box(f'deluxe_vest_stile_{tag}_{dsx:+.0f}', (0.026, 1.88, 0.032), (corr_cx + dsx * (corr_w * 0.5 - 0.013), 2.06, part_z), material=trim_alu, parent=end_bulkheads, bevel=0.003)
+            add_box(f'deluxe_vest_glass_{tag}', (corr_w - 0.05, 1.78, 0.012), (corr_cx, 2.06, part_z), material=clear_glass, parent=end_bulkheads, bevel=0.0, smooth=False)
+            for gz_off in (-0.040, 0.040):
+                add_cylinder(
+                    f'deluxe_vest_grab_{tag}_{gz_off:+.3f}', 0.011, 0.48,
+                    (corr_cx + 0.22, 2.10, part_z + gz_off), segments=10, material=trim_alu, parent=end_bulkheads
+                )
+            # Solid end closure bulkhead behind the outer suite end walls (`z = +/-7.56`, `+X` suite zone)
+            add_box(f'deluxe_end_suite_wall_{tag}', (1.98, 2.14, 0.052), (0.39, FLOOR_Y + 1.07, z_dir * 7.56), material=mineral_wall, parent=end_bulkheads, bevel=0.006)
 
     add_bulkhead_at(CAR_HALF_L - 0.12, 'front')
     add_bulkhead_at(-(CAR_HALF_L - 0.12), 'rear')
@@ -1245,6 +1444,7 @@ def main():
     build_locomotive(out_dir)
     build_coach_shell(out_dir, 'coach-lounge.glb', variant='giruno-saloon')
     build_coach_shell(out_dir, 'coach-sleeper.glb', variant='sleeper')
+    build_coach_shell(out_dir, 'coach-deluxe.glb', variant='deluxe')
     build_coach_shell(out_dir, 'coach-cafe.glb', variant='bistro')
 
 

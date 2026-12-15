@@ -107,6 +107,7 @@ export function formatStationStatus(params: {
 export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
   { id: 'lounge', label: 'Car 02 · 1st Class' },
   { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
+  { id: 'deluxe', label: 'Car 05 · Deluxe Suite' },
   { id: 'bistro', label: 'Car 07 · SBB Restaurant' }
 ] as const
 

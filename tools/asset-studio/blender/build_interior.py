@@ -851,6 +851,282 @@ def build_sleeper_minicabin(out_dir):
     export_glb(os.path.join(out_dir, 'interior', 'sleeper-minicabin.glb'))
 
 
+def build_sleeper_deluxe(out_dir):
+    """
+    Car 05 · Deluxe Suite (`sleeper-deluxe.glb`, 5.00m private suite module, `lz = -2.50 .. +2.50`,
+    `lx = -0.60 .. +1.39`, 100% NON-WOOD Swiss/Nordic Luxury Soft-Sleeper Suite):
+    Directly modeled from `01-nightjet-deluxe-suite.jpg`, `02-caledonian-club-room.jpg` &
+    `03-rw19k-deluxe-soft-sleeper.jpg`:
+      - Brushed-silver / warm-mineral matte corridor partition wall (`lx = -0.60`) with sliding
+        privacy corridor door, twin circular stainless recessed pulls, backlit service/climate
+        control tower & private wardrobe cabinet
+      - Wide hotel-grade soft bed (`软卧大床`, `2.00m x 1.14m`) with fluted Kvadrat acoustic-wool
+        wraparound headboard, crisp layered quilted white duvet, two stacked plump pillows,
+        tailored merino foot runner, bedside nightstand shelf, recessed reading spotlights & charging panel
+      - Panoramic window lounge zone (`+X` side): twin curved dark-anthracite club armchairs facing
+        across a sleek cantilevered matte-white mineral bistro table (matching `01-nightjet-deluxe-suite.jpg`!)
+      - Curved frosted-glass private en-suite shower pod (`+X` forward end) with brushed stainless
+        rainfall showerhead, mixer valve, grab bar & warm 2700K indirect rim light + sleek ceramic
+        vanity washbasin & backlit mirror niche (`-X` forward end)
+      - Deep plush woven acoustic suite carpet (`theme_rug`) contrasting cleanly with corridor floor
+      - ZERO low upper bunk blocking the lounge! Full-height airy ceiling room!
+    """
+    reset_scene()
+    mats = get_foundry_materials()
+    root = make_group('SleeperDeluxeRoot', (0, 0, 0))
+
+    wall_white = mats['theme_wainscot']          # Crisp matte mineral-composite suite bulkheads
+    silver_panel = mats['nightjet_collar_grey']  # Brushed silver/mineral matte corridor door & curved alcove shell
+    alu = mats['theme_brass']                    # Brushed anodized aluminum trim, mullions & door pulls
+    matte_alu = mats['matte_aluminum']           # Brushed satin silver service console & door stiles
+    chrome = mats['espresso_chrome']             # Brushed stainless circular finger pulls, shower & vanity fixtures
+    slate = mats['matte_slate']                  # Recessed shadow reveals, touch panel bezel & pedestal bases
+    acoustic = mats['theme_acoustic_panel']      # Sculpted fluted acoustic-wool wraparound headboard
+    carpet = mats['theme_rug']                   # Deep plush woven acoustic suite carpet
+    club_shell = mats['bistro_bench_anthracite'] # Sculpted dark curved club armchair shells (`01`)
+    club_uph = mats['theme_upholstery_primary']  # Plush Kvadrat wool club cushions (live-themeable!)
+    table_white = mats['bistro_table_white']     # Cantilevered matte-white mineral window bistro table (`01`)
+    duvet = mats['nordic_duvet']                 # Crisp layered hotel quilted duvet & stacked plump pillows
+    bed_base = mats['nordic_charcoal_wool']      # Tailored dark-charcoal upholstered divan bed base
+    accent_throw = mats['theme_headrest_accent'] # Subtle tailored hotel foot runner throw (live-themeable!)
+    frosted = mats['frosted_glass']              # Curved translucent frosted-glass en-suite shower door (`01`)
+    mirror_glass = mats['glass_clear']           # Frameless backlit vanity mirror surface
+    ceramic = mats['ceramic_cream']              # Crisp cantilevered hotel ceramic washbasin & rolled towels
+    swiss_white = mats['ext_swiss_white']        # Backlit call button & Swiss Type-J charging outlets
+    swiss_red = mats['ext_swiss_red']            # Subtle emergency/service indicator plaques (`01`)
+    cove = mats['cove_led_warm']                 # Warm 2700K indirect rim lighting, mirror halo & reading spots
+    console_blue = mats['cab_console_glow']      # Subtle backlit climate/service status LEDs (`01`)
+
+    # 1. Deep Plush Woven Acoustic Suite Carpet (`lx = -0.57 .. +1.37`, `lz = -2.46 .. +2.46`)
+    add_box('suite_carpet', (1.94, 0.014, 4.92), (0.40, 0.007, 0.0), material=carpet, parent=root, bevel=0.002)
+
+    # 2. Transverse Suite Partition Bulkheads (`lz = -2.47` & `+2.47`, full height `2.13m`)
+    for s_z in (-1, 1):
+        wz = s_z * 2.47
+        in_z = wz - s_z * 0.026
+        add_box(f'suite_bulkhead_{s_z:+.0f}', (1.99, 2.13, 0.044), (0.395, 1.065, wz), material=wall_white, parent=root, bevel=0.005, bevel_segments=1)
+        add_box(f'suite_bh_base_{s_z:+.0f}', (1.95, 0.068, 0.018), (0.395, 0.034, in_z), material=slate, parent=root, bevel=0.002, bevel_segments=1)
+        add_box(f'suite_bh_trim_{s_z:+.0f}', (1.95, 0.018, 0.016), (0.395, 2.11, in_z), material=alu, parent=root, bevel=0.002, bevel_segments=1)
+
+    # 3. Brushed-Silver / Mineral-Matte Corridor Partition Wall & Sliding Privacy Door (`lx = -0.60`, `01-nightjet-deluxe-suite.jpg`!)
+    # Rear solid wall behind bed (`lz = -2.46 .. -0.44`)
+    add_box('corr_wall_bed', (0.046, 2.13, 2.02), (-0.60, 1.065, -1.45), material=silver_panel, parent=root, bevel=0.005, bevel_segments=1)
+    # Forward solid wall behind wardrobe & vanity (`lz = +0.94 .. +2.46`)
+    add_box('corr_wall_fwd', (0.046, 2.13, 1.52), (-0.60, 1.065, 1.70), material=silver_panel, parent=root, bevel=0.005, bevel_segments=1)
+    # Overhead header above sliding corridor door (`lz = -0.44 .. +0.94`)
+    add_box('corr_door_header', (0.054, 0.17, 1.40), (-0.60, 2.045, 0.25), material=silver_panel, parent=root, bevel=0.004, bevel_segments=1)
+    # Vertical brushed-aluminum architectural reveal stiles along the partition wall (`01`)
+    for rz in (-2.44, -1.46, -0.45, 0.04, 0.95, 1.66, 2.44):
+        add_box(f'corr_stile_{rz:+.2f}', (0.056, 2.12, 0.022), (-0.60, 1.06, rz), material=matte_alu, parent=root, bevel=0.003, bevel_segments=1)
+
+    # Sliding Privacy Corridor Door (`lz = +0.06 .. +0.94`, twin brushed-silver door leaves + circular stainless recessed pulls!)
+    add_box('sliding_door_leaf_a', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.28), material=silver_panel, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('sliding_door_leaf_b', (0.036, 1.94, 0.42), (-0.585, 0.985, 0.72), material=silver_panel, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('sliding_door_seam', (0.030, 1.94, 0.016), (-0.585, 0.985, 0.50), material=slate, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('sliding_door_track', (0.044, 0.028, 1.00), (-0.580, 1.96, 0.50), material=alu, parent=root, bevel=0.003, bevel_segments=1)
+    # Twin signature circular brushed-stainless recessed finger pulls (`01-nightjet-deluxe-suite.jpg`!) on both suite & corridor faces
+    for pull_z in (0.38, 0.62):
+        for face_x in (-0.564, -0.606):
+            add_cylinder(f'door_pull_ring_{pull_z:.2f}_{face_x:+.3f}', 0.036, 0.010, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=14, material=chrome, parent=root)
+            add_cylinder(f'door_pull_cup_{pull_z:.2f}_{face_x:+.3f}', 0.022, 0.012, (face_x, 0.94, pull_z), rot=(0, 0, math.pi * 0.5), segments=12, material=slate, parent=root)
+    # Subtle brushed-aluminum privacy thumb-turn lock & railway service notice plaques (`01`)
+    add_cylinder('door_lock_knob', 0.016, 0.022, (-0.558, 0.84, 0.40), rot=(0, 0, math.pi * 0.5), segments=10, material=chrome, parent=root)
+    add_box('door_placard_blue', (0.006, 0.075, 0.055), (-0.564, 1.04, 0.38), material=console_blue, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('door_placard_red', (0.006, 0.145, 0.082), (-0.564, 1.72, 0.30), material=swiss_red, parent=root, bevel=0.001, bevel_segments=1)
+
+    # 4. Brushed-Aluminum Service / Climate Control Tower (`lz = -0.44 .. -0.02`, `lx = -0.58 .. -0.36`, `01-nightjet-deluxe-suite.jpg`!)
+    add_box('service_tower_body', (0.22, 2.08, 0.40), (-0.47, 1.05, -0.23), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('service_tower_bezel', (0.018, 2.04, 0.36), (-0.356, 1.05, -0.23), material=matte_alu, parent=root, bevel=0.004, bevel_segments=1)
+    # Recessed square service call button in upper oval recess (`01`)
+    add_box('service_call_recess', (0.016, 0.24, 0.14), (-0.348, 1.46, -0.23), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('service_call_btn', (0.018, 0.072, 0.072), (-0.340, 1.46, -0.23), material=swiss_white, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('service_badge_blue', (0.010, 0.056, 0.115), (-0.346, 1.66, -0.23), material=console_blue, parent=root, bevel=0.002, bevel_segments=1)
+    # Backlit climate & lighting strip (`y = 0.96`) + lower rotary thermostat dial
+    add_box('climate_strip_bg', (0.016, 0.068, 0.34), (-0.348, 0.96, -0.23), material=slate, parent=root, bevel=0.003, bevel_segments=1)
+    add_box('climate_led_red', (0.014, 0.028, 0.038), (-0.340, 0.96, -0.14), material=swiss_red, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('climate_led_warm', (0.014, 0.028, 0.038), (-0.340, 0.96, -0.23), material=cove, parent=root, bevel=0.001, bevel_segments=1)
+    add_box('climate_led_blue', (0.014, 0.028, 0.038), (-0.340, 0.96, -0.32), material=console_blue, parent=root, bevel=0.001, bevel_segments=1)
+    add_cylinder('service_lower_dial', 0.026, 0.014, (-0.346, 0.78, -0.16), rot=(0, 0, math.pi * 0.5), segments=12, material=chrome, parent=root)
+
+    # 5. Private Wardrobe & Luggage Cabinet (`lz = +0.98 .. +1.64`, `lx = -0.58 .. -0.36`)
+    add_box('wardrobe_body', (0.22, 2.08, 0.64), (-0.47, 1.05, 1.31), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('wardrobe_door_face', (0.018, 1.56, 0.58), (-0.356, 1.28, 1.31), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_cylinder('wardrobe_pull', 0.009, 0.34, (-0.336, 1.18, 1.08), segments=10, material=chrome, parent=root)
+    # Recessed lower luggage niche with brushed-aluminum scuff rail
+    add_box('wardrobe_luggage_niche', (0.20, 0.42, 0.56), (-0.46, 0.24, 1.31), material=slate, parent=root, bevel=0.005, bevel_segments=1)
+    add_box('wardrobe_niche_ledge', (0.22, 0.024, 0.60), (-0.46, 0.48, 1.31), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+
+    # 6. Wide Hotel-Grade Soft Bed (`软卧大床`, `lz = -2.44 .. -0.46`, `lx = -0.56 .. +0.58` = 1.98m x 1.14m!)
+    # Recessed toe-kick + warm under-bed courtesy LED strip + tailored dark-charcoal divan base
+    add_box('bed_toe_kick', (1.02, 0.06, 1.86), (-0.01, 0.03, -1.45), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('bed_under_led', (0.018, 0.016, 1.82), (0.51, 0.065, -1.45), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+    add_box('bed_divan_base', (1.14, 0.30, 1.98), (0.01, 0.21, -1.45), material=bed_base, parent=root, bevel=0.018, bevel_segments=2)
+    add_box('bed_base_alu_trim', (1.15, 0.018, 1.99), (0.01, 0.075, -1.45), material=alu, parent=root, bevel=0.003, bevel_segments=1)
+
+    # Plush hotel mattress (`y = 0.36 .. 0.52`)
+    add_box('bed_mattress', (1.12, 0.16, 1.95), (0.01, 0.44, -1.45), material=duvet, parent=root, bevel=0.036, bevel_segments=2)
+
+    # Crisp Layered Quilted White Hotel Duvet (`y = 0.51 .. 0.60`, sculpted organic crown + folded top cuff!)
+    add_sculpted_cushion(
+        'bed_quilted_duvet', (1.14, 0.095, 1.56),
+        pos=(0.03, 0.552, -1.26), crown=0.022, material=duvet, parent=root, subsurf=1
+    )
+    add_sculpted_cushion(
+        'bed_duvet_turnover', (1.12, 0.052, 0.34),
+        pos=(0.03, 0.598, -1.86), crown=0.012, material=duvet, parent=root, subsurf=0
+    )
+    # Tailored Nordic / Nightjet luxury accent throw runner draped neatly near bed foot
+    add_sculpted_cushion(
+        'bed_accent_runner', (1.16, 0.038, 0.44),
+        pos=(0.04, 0.596, -0.78), crown=0.010, material=accent_throw, parent=root, subsurf=0
+    )
+
+    # Two Stacked Plump Hotel Pillows angled against the padded `-X` headboard + accent cushion!
+    for p_i, pz in enumerate((-1.96, -1.36)):
+        add_sculpted_cushion(
+            f'bed_pillow_back_{p_i}', (0.34, 0.14, 0.54),
+            pos=(-0.36, 0.65, pz), rot=(0, 0, -0.34),
+            crown=0.028, material=duvet, parent=root, subsurf=1
+        )
+        add_sculpted_cushion(
+            f'bed_pillow_front_{p_i}', (0.28, 0.115, 0.46),
+            pos=(-0.22, 0.62, pz + 0.02), rot=(0, 0, -0.22),
+            crown=0.024, material=duvet, parent=root, subsurf=0
+        )
+    add_sculpted_cushion(
+        'bed_lumbar_accent', (0.18, 0.16, 0.36),
+        pos=(-0.10, 0.62, -1.66), rot=(0, 0.08, -0.18),
+        crown=0.018, material=club_uph, parent=root, subsurf=0
+    )
+
+    # Sculpted Padded Fluted Acoustic-Wool Wraparound Headboard (`-X` wall & `-Z` rear corner, `02-caledonian-club-room.jpg`!)
+    add_box('headboard_frame_x', (0.048, 0.78, 1.98), (-0.548, 0.94, -1.45), material=alu, parent=root, bevel=0.008, bevel_segments=1)
+    for fi in range(8):
+        fz = -2.32 + fi * 0.248
+        add_box(f'headboard_flute_x_{fi}', (0.056, 0.72, 0.224), (-0.532, 0.94, fz), material=acoustic, parent=root, bevel=0.018, bevel_segments=2)
+    add_box('headboard_frame_z', (1.14, 0.78, 0.048), (0.01, 0.94, -2.425), material=alu, parent=root, bevel=0.008, bevel_segments=1)
+    for fi in range(4):
+        fx = -0.41 + fi * 0.280
+        add_box(f'headboard_flute_z_{fi}', (0.256, 0.72, 0.056), (fx, 0.94, -2.408), material=acoustic, parent=root, bevel=0.018, bevel_segments=2)
+    # Warm 2700K indirect headboard halo cove strip tucked along the top edge of the padded headboard!
+    add_box('headboard_top_cove_x', (0.026, 0.018, 1.90), (-0.540, 1.338, -1.45), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+    add_box('headboard_top_cove_z', (1.08, 0.018, 0.026), (0.01, 1.338, -2.420), material=cove, parent=root, bevel=0.002, bevel_segments=1)
+
+    # Recessed Bedside Reading Spotlights & Wall Charging/Climate Panel (`-X` headboard wall)
+    for sp_z in (-2.04, -1.16):
+        add_box(f'bed_spot_plate_{sp_z:+.2f}', (0.016, 0.14, 0.072), (-0.548, 1.48, sp_z), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+        add_cylinder(f'bed_spot_cyl_{sp_z:+.2f}', 0.022, 0.075, (-0.506, 1.47, sp_z), rot=(0, 0, -math.pi * 0.36), segments=10, material=chrome, parent=root)
+        add_cylinder(f'bed_spot_lens_{sp_z:+.2f}', 0.016, 0.012, (-0.474, 1.45, sp_z), rot=(0, 0, -math.pi * 0.36), segments=10, material=cove, parent=root)
+    # Bedside Swiss charging + climate control console (`-Z` corner above nightstand)
+    add_box('bed_charge_bezel', (0.18, 0.125, 0.024), (0.86, 0.94, -2.432), material=slate, parent=root, bevel=0.005, bevel_segments=1)
+    add_box('bed_charge_sock_a', (0.044, 0.044, 0.010), (0.81, 0.94, -2.418), material=swiss_white, parent=root, bevel=0.002, bevel_segments=1)
+    add_box('bed_charge_sock_b', (0.044, 0.044, 0.010), (0.91, 0.94, -2.418), material=swiss_white, parent=root, bevel=0.002, bevel_segments=1)
+    add_box('bed_charge_led', (0.036, 0.010, 0.008), (0.86, 0.985, -2.418), material=console_blue, parent=root, bevel=0.001, bevel_segments=1)
+
+    # Floating Bedside Nightstand Shelf tucked at `-Z` window corner (`lx = +0.62 .. +1.34`, `y_top = 0.62m`)
+    add_box('nightstand_top', (0.72, 0.034, 0.38), (0.98, 0.603, -2.25), material=table_white, parent=root, bevel=0.008, bevel_segments=2)
+    add_box('nightstand_drawer', (0.68, 0.16, 0.34), (0.98, 0.505, -2.26), material=silver_panel, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('nightstand_pull', (0.18, 0.012, 0.016), (0.98, 0.54, -2.085), material=chrome, parent=root, bevel=0.002, bevel_segments=1)
+
+    # 7. Panoramic Window Lounge Zone (`+X` side, `lz = -0.18 .. +1.64`, `01-nightjet-deluxe-suite.jpg`!)
+    # Sleek Cantilevered Matte-White Mineral Window Bistro Table (`lx = +1.04, lz = +0.76, y_top = 0.72m`)
+    add_box('lounge_bistro_top', (0.56, 0.032, 0.72), (1.04, 0.704, 0.76), material=table_white, parent=root, bevel=0.014, bevel_segments=2)
+    add_box('lounge_bistro_edge', (0.52, 0.016, 0.68), (1.05, 0.682, 0.76), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('lounge_bistro_bracket', (0.42, 0.044, 0.11), (1.12, 0.652, 0.76), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('lounge_bistro_wall_post', (0.055, 0.64, 0.14), (1.33, 0.33, 0.76), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+
+    # Twin Sculpted Curved Club Armchairs (`01-nightjet-deluxe-suite.jpg`! Dark wraparound tub shells + plush Kvadrat wool cushions)
+    def add_club_armchair(tag, cx, cz, yaw_rad):
+        chair = make_group(f'club_chair_{tag}', (cx, 0.0, cz), parent=root)
+        chair.rotation_euler = (0.0, 0.0, yaw_rad)  # glTF Y-axis maps to Blender Z-axis!
+        # Sleek brushed-aluminum swivel disc pedestal & dark stem
+        add_cylinder(f'{tag}_base', 0.22, 0.022, (0, 0.011, 0), segments=18, material=alu, parent=chair)
+        add_cylinder(f'{tag}_stem', 0.042, 0.30, (0, 0.17, 0), segments=12, material=slate, parent=chair)
+        # Sculpted curved wraparound dark leather/anthracite tub backrest & armrests (smooth U-loft!)
+        tub_secs = []
+        for y_v, r_out, r_in in ((0.30, 0.30, 0.255), (0.58, 0.32, 0.270), (0.84, 0.31, 0.265)):
+            ring = []
+            n_arc = 12
+            # Outer arc sweeping from left armrest (+X) around back (-Z) to right armrest (-X)
+            for i in range(n_arc + 1):
+                ang = -0.10 * math.pi + (i / n_arc) * (1.20 * math.pi)
+                # ang=0 -> +X, ang=pi/2 -> -Z, ang=pi -> -X
+                ring.append((math.cos(ang) * r_out, y_v, -math.sin(ang) * r_out))
+            for i in range(n_arc, -1, -1):
+                ang = -0.10 * math.pi + (i / n_arc) * (1.20 * math.pi)
+                ring.append((math.cos(ang) * r_in, y_v, -math.sin(ang) * r_in))
+            tub_secs.append(ring)
+        add_loft(
+            f'{tag}_tub_shell', tub_secs, closed_ring=True, cap_start=True, cap_end=True,
+            material=club_shell, parent=chair, smooth=True, smooth_angle_deg=55.0
+        )
+        # Plush Kvadrat wool seat cushion (y_top = 0.44) & curved lumbar pad
+        add_sculpted_cushion(
+            f'{tag}_seat_cushion', (0.48, 0.125, 0.48),
+            pos=(0.0, 0.382, 0.03), crown=0.016, material=club_uph, parent=chair, subsurf=0
+        )
+        add_sculpted_cushion(
+            f'{tag}_lumbar_pad', (0.42, 0.34, 0.095),
+            pos=(0.0, 0.61, -0.195), rot=(-0.16, 0, 0),
+            crown=0.018, material=club_uph, parent=chair, subsurf=0
+        )
+
+    add_club_armchair('rear', 0.86, 0.10, 0.16)
+    add_club_armchair('fwd', 0.86, 1.38, math.pi - 0.16)
+
+    # 8. Curved Frosted-Glass Private En-Suite Shower & Ceramic Vanity Alcove (`lz = +1.68 .. +2.44`, `01` & `02`!)
+    # 8a. Curved Frosted-Glass Shower Pod (`+X` forward corner: `lx = +0.36 .. +1.38`, `lz = +1.68 .. +2.44`)
+    # Curved brushed-mineral upper/lower shower header & tray + quarter-round translucent frosted-glass sliding door!
+    add_box('shower_tray', (1.00, 0.065, 0.76), (0.87, 0.033, 2.06), material=table_white, parent=root, bevel=0.012, bevel_segments=1)
+    add_box('shower_tray_rim', (1.02, 0.022, 0.78), (0.87, 0.068, 2.06), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+    # Brushed-mineral curved architectural corner shroud cheek (`lx = +0.37`, `lz = +2.16 .. +2.44`, echoing `01-nightjet-deluxe-suite.jpg`!)
+    add_box('shower_side_cheek', (0.048, 2.08, 0.28), (0.37, 1.05, 2.30), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('shower_top_fascia', (1.00, 0.15, 0.76), (0.87, 2.055, 2.06), material=silver_panel, parent=root, bevel=0.012, bevel_segments=1)
+    # Curved translucent frosted-glass shower enclosure door sweeping gracefully from cheek `(0.37, 2.18)` to `+X` wall `(1.36, 1.68)`!
+    frost_secs = []
+    n_f = 12
+    for y_f in (0.08, 1.98):
+        row = []
+        for i in range(n_f + 1):
+            t = i / n_f
+            ang = t * (math.pi * 0.50)
+            fx = 1.36 - math.cos(ang) * 0.99
+            fz = 2.18 - math.sin(ang) * 0.50
+            row.append((fx, y_f, fz))
+        frost_secs.append(row)
+    add_loft(
+        'shower_curved_frosted_door', frost_secs, closed_ring=False, cap_start=False, cap_end=False,
+        material=frosted, parent=root, solidify=0.016, smooth=True, smooth_angle_deg=180.0
+    )
+    # Brushed stainless vertical shower door grab bar mounted cleanly on the curved glass face
+    add_cylinder('shower_door_handle', 0.011, 0.46, (0.64, 1.08, 1.80), segments=10, material=chrome, parent=root)
+    # Rainfall shower arm, rose & mixer tap silhouetted warmly inside the frosted-glass alcove!
+    add_tube('shower_arm', [(1.34, 1.94, 2.12), (1.04, 1.94, 2.12), (1.04, 1.88, 2.12)], radius=0.012, radial_segments=8, material=chrome, parent=root)
+    add_cylinder('shower_rainfall_head', 0.11, 0.016, (1.04, 1.87, 2.12), segments=14, material=chrome, parent=root)
+    add_box('shower_mixer_bar', (0.045, 0.042, 0.24), (1.31, 1.12, 2.12), material=chrome, parent=root, bevel=0.008, bevel_segments=1)
+    # Warm 2700K indirect vertical rim LED strip glowing softly inside the frosted en-suite alcove!
+    add_box('shower_rim_led_v', (0.024, 1.84, 0.024), (0.43, 1.04, 2.38), material=cove, parent=root, bevel=0.003, bevel_segments=1)
+    add_box('shower_rim_led_top', (0.82, 0.020, 0.024), (0.88, 1.96, 2.38), material=cove, parent=root, bevel=0.003, bevel_segments=1)
+
+    # 8b. Sleek Modern Ceramic Vanity & Backlit Mirror Niche (`-X` forward end: `lx = -0.56 .. +0.32`, `lz = +1.88 .. +2.44`)
+    # Cantilevered crisp white ceramic washbasin (`y_top = 0.84m`, echoing `02-caledonian-club-room.jpg`!)
+    add_box('vanity_counter_slab', (0.84, 0.042, 0.44), (-0.12, 0.82, 2.22), material=table_white, parent=root, bevel=0.010, bevel_segments=2)
+    add_box('vanity_basin_rim', (0.48, 0.095, 0.34), (-0.08, 0.865, 2.20), material=ceramic, parent=root, bevel=0.016, bevel_segments=2)
+    add_box('vanity_basin_well', (0.40, 0.040, 0.26), (-0.08, 0.896, 2.20), material=silver_panel, parent=root, bevel=0.008, bevel_segments=1)
+    add_box('vanity_under_shelf', (0.80, 0.028, 0.36), (-0.12, 0.46, 2.24), material=silver_panel, parent=root, bevel=0.005, bevel_segments=1)
+    # Brushed stainless gooseneck vanity faucet
+    add_tube('vanity_faucet', [(-0.08, 0.84, 2.35), (-0.08, 1.02, 2.35), (-0.08, 1.04, 2.27), (-0.08, 0.99, 2.24)], radius=0.010, radial_segments=8, material=chrome, parent=root)
+    # Rolled crisp white hotel towels resting neatly beside the ceramic washbasin (`02`)
+    for ti, tx in enumerate((-0.44, -0.36)):
+        add_cylinder(f'vanity_towel_{ti}', 0.036, 0.24, (tx, 0.878, 2.20), rot=(math.pi * 0.5, 0, 0), segments=12, material=duvet, parent=root)
+    # Frameless Backlit Vanity Mirror with warm 2700K indirect halo rim (`lz = +2.42`)
+    add_box('vanity_mirror_halo', (0.76, 0.86, 0.014), (-0.12, 1.48, 2.432), material=cove, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('vanity_mirror_back', (0.70, 0.80, 0.016), (-0.12, 1.48, 2.418), material=slate, parent=root, bevel=0.004, bevel_segments=1)
+    add_box('vanity_mirror_glass', (0.68, 0.78, 0.008), (-0.12, 1.48, 2.406), material=mirror_glass, parent=root, bevel=0.0, smooth=False)
+
+    export_glb(os.path.join(out_dir, 'interior', 'sleeper-deluxe.glb'))
+
+
 def build_table_lamp(out_dir):
     """
     Minimalist Contemporary Swiss/Nordic Architectural Table Lamp:
@@ -1386,6 +1662,7 @@ def main():
     build_parlor_stove(out_dir)
     build_sleeper_berth(out_dir)
     build_sleeper_minicabin(out_dir)
+    build_sleeper_deluxe(out_dir)
     build_table_lamp(out_dir)
     build_tea_service(out_dir)
     build_cafe_counter(out_dir)

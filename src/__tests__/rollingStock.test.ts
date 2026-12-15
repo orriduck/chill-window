@@ -54,6 +54,7 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
       expect(spec.assetPack.locomotiveModel).toBe('locomotive')
       expect(spec.assetPack.saloonModel).toBe('coach-lounge')
       expect(spec.assetPack.sleeperModel).toBe('coach-sleeper')
+      expect(spec.assetPack.deluxeModel).toBe('coach-deluxe')
       expect(spec.assetPack.bistroModel).toBe('coach-cafe')
     }
 
@@ -112,13 +113,14 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
   })
 })
 
-describe('Layer 3B CarInteriorSpec 3-Car Contract', () => {
-  it('enforces strictly the 3 selectable passenger carriages with 2.20m window alignment and train-sim trim', () => {
-    expect(SELECTABLE_CAR_INTERIOR_SPECS).toHaveLength(3)
-    expect(SELECTABLE_CAR_INTERIOR_SPECS.map((s) => s.id)).toEqual(['lounge', 'sleeper', 'bistro'])
+describe('Layer 3B CarInteriorSpec 4-Car Contract', () => {
+  it('enforces all 4 selectable passenger carriages including Car 05 Deluxe Suite with calibrated viewpoints and train-sim trim', () => {
+    expect(SELECTABLE_CAR_INTERIOR_SPECS).toHaveLength(4)
+    expect(SELECTABLE_CAR_INTERIOR_SPECS.map((s) => s.id)).toEqual(['lounge', 'sleeper', 'deluxe', 'bistro'])
 
     const lounge = getCarInteriorSpec('lounge')
     const sleeper = getCarInteriorSpec('sleeper')
+    const deluxe = getCarInteriorSpec('deluxe')
     const bistro = getCarInteriorSpec('bistro')
 
     expect(lounge.carNumber).toBe(2)
@@ -133,11 +135,23 @@ describe('Layer 3B CarInteriorSpec 3-Car Contract', () => {
     expect(sleeper.seatCount).toBe(4)
     expect(sleeper.hasGlassVestibulePartition).toBe(true)
 
+    expect(deluxe.carNumber).toBe(5)
+    expect(deluxe.consistIndex).toBe(4)
+    expect(deluxe.title).toBe('Car 05 · Deluxe Suite')
+    expect(deluxe.shellModelKey).toBe('coach-deluxe')
+    expect(deluxe.seatCount).toBe(3)
+    expect(deluxe.windowBayPitchM).toBe(5.0)
+    expect(deluxe.hasGlassVestibulePartition).toBe(true)
+    expect(deluxe.hasOverheadLuggageRacks).toBe(false)
+    expect(deluxe.hasPierCoatHooks).toBe(true)
+    expect(deluxe.floorZoning).toBe('suite-carpet-corridor-terrazzo')
+    expect(deluxe.interactiveFixtures).toEqual(['lamp', 'stove', 'curtain', 'tea', 'prop'])
+
     expect(bistro.carNumber).toBe(7)
     expect(bistro.shellModelKey).toBe('coach-cafe')
     expect(bistro.hasGlassVestibulePartition).toBe(true)
     expect(bistro.hasOverheadLuggageRacks).toBe(true)
-    expect(Object.keys(CAR_INTERIOR_REGISTRY)).toHaveLength(3)
+    expect(Object.keys(CAR_INTERIOR_REGISTRY)).toHaveLength(4)
   })
 })
 
@@ -196,6 +210,30 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
     expect(metrics.modelId).toBe('sbb-giruno-rabe501')
     expect(metrics.exteriorLodTier).toBe('LOD2')
     expect(metrics.carCount).toBe(16)
+    consist.dispose()
+  })
+
+  it('mounts Car 05 Deluxe Suite with 3 calibrated viewpoints, floor-cleared lights, and permanent LocoHeadlightRig', () => {
+    const consist = new TrainConsist(null)
+    const seats = consist.getCarriageSeats('deluxe')
+    expect(seats).toHaveLength(3)
+    expect(seats.map((s) => s.label)).toEqual([
+      'Suite Window Bed',
+      'Suite Lounge Armchair',
+      'Suite Corridor & Alcove'
+    ])
+
+    const cutaway = consist.getCutawayDiagnostics('deluxe')
+    expect(cutaway.minLightFloorClearanceM).toBeGreaterThan(0)
+
+    // Lead locomotive SpotLight must sit on the permanent always-visible LocoHeadlightRig
+    // directly under consist.group (never under loco.root) so interior frustum culling cannot
+    // mutate LightsNode and cause full-scene WebGPU shader recompiles.
+    const loco = consist.carriages[0]
+    expect(loco.headlightSpot).not.toBeNull()
+    expect(loco.headlightSpot?.parent?.name).toBe('LocoHeadlightRig')
+    expect(loco.headlightSpot?.parent?.parent).toBe(consist.group)
+    expect(loco.headlightSpot?.parent).not.toBe(loco.root)
     consist.dispose()
   })
 })

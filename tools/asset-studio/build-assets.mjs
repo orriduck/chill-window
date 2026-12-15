@@ -29,6 +29,7 @@ const WAVE1_TRAIN_FILES = [
   'train/locomotive.glb',
   'train/coach-lounge.glb',
   'train/coach-sleeper.glb',
+  'train/coach-deluxe.glb',
   'train/coach-cafe.glb'
 ]
 
@@ -39,6 +40,7 @@ const WAVE1_INTERIOR_FILES = [
   'interior/parlor-stove.glb',
   'interior/sleeper-berth.glb',
   'interior/sleeper-minicabin.glb',
+  'interior/sleeper-deluxe.glb',
   'interior/table-lamp.glb',
   'interior/tea-service.glb',
   'interior/cafe-counter.glb',

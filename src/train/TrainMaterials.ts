@@ -48,7 +48,7 @@ export interface TrainSharedUniforms {
 /**
  * Enforce Overland's strict opaque-when-closed cutaway contract:
  * - `opacity >= 0.99` => `transparent = false, depthWrite = true` (zero water/fog depth fighting)
- * - `opacity < 0.99` => `transparent = true`, `depthWrite = opacity >= 0.94`
+ * - `opacity < 0.99` => `transparent = true, depthWrite = false` (matches boot cutaway-mid pipeline warmup!)
  * - `opacity <= 0.03` => `node.visible = false`
  */
 export function applyCutawayOpacityState(
@@ -86,7 +86,7 @@ export function applyCutawayOpacityState(
         // do NOT set `m.needsUpdate = true` or WebGPU will discard & recompile WGSL every switch!
         m.transparent = wantTransparent
       }
-      m.depthWrite = next >= 0.94
+      m.depthWrite = !wantTransparent
       c.castShadow = next > 0.55 && c.userData.baseCastShadow !== false
     }
   })

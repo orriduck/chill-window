@@ -8,20 +8,25 @@ export interface CarInteriorSpec {
   readonly consistIndex: number
   readonly title: string
   readonly subtitle: string
-  readonly shellModelKey: Extract<ModelKey, 'coach-lounge' | 'coach-sleeper' | 'coach-cafe'>
+  readonly shellModelKey: Extract<ModelKey, 'coach-lounge' | 'coach-sleeper' | 'coach-deluxe' | 'coach-cafe'>
   readonly seatCount: number
   readonly windowBayPitchM: number
   readonly hasGlassVestibulePartition: boolean
   readonly hasOverheadLuggageRacks: boolean
   readonly hasPierCoatHooks: boolean
-  readonly floorZoning: 'saloon-carpet-vestibule-terrazzo' | 'corridor-carpet-vestibule-terrazzo' | 'dining-saloon-vestibule-terrazzo'
+  readonly floorZoning:
+    | 'saloon-carpet-vestibule-terrazzo'
+    | 'corridor-carpet-vestibule-terrazzo'
+    | 'suite-carpet-corridor-terrazzo'
+    | 'dining-saloon-vestibule-terrazzo'
   readonly interactiveFixtures: readonly InteractiveCabinKind[]
 }
 
 /**
- * Layer 3B Interior Registry — strictly enforces the 3 selectable living carriages:
+ * Layer 3B Interior Registry — 4 selectable living carriages inside the 16-car consist:
  *   - Car 02 (`lounge`):  SBB Giruno 1st Class Saloon
  *   - Car 04 (`sleeper`): ÖBB / SBB Nightjet Sleeper & Mini Cabins
+ *   - Car 05 (`deluxe`):  Deluxe Suite (Private En-Suite Soft Sleeper)
  *   - Car 07 (`bistro`):  SBB Giruno Restaurant / Speisewagen
  */
 export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>> = {
@@ -55,6 +60,21 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     floorZoning: 'corridor-carpet-vestibule-terrazzo',
     interactiveFixtures: ['lamp', 'stove', 'curtain', 'prop']
   },
+  deluxe: {
+    id: 'deluxe',
+    carNumber: 5,
+    consistIndex: 4,
+    title: 'Car 05 · Deluxe Suite',
+    subtitle: 'Private En-Suite Soft Sleeper with Panoramic Lounge & Frosted Alcove',
+    shellModelKey: 'coach-deluxe',
+    seatCount: 3,
+    windowBayPitchM: 5.0,
+    hasGlassVestibulePartition: true,
+    hasOverheadLuggageRacks: false,
+    hasPierCoatHooks: true,
+    floorZoning: 'suite-carpet-corridor-terrazzo',
+    interactiveFixtures: ['lamp', 'stove', 'curtain', 'tea', 'prop']
+  },
   bistro: {
     id: 'bistro',
     carNumber: 7,
@@ -75,6 +95,7 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
 export const SELECTABLE_CAR_INTERIOR_SPECS: readonly CarInteriorSpec[] = [
   CAR_INTERIOR_REGISTRY.lounge,
   CAR_INTERIOR_REGISTRY.sleeper,
+  CAR_INTERIOR_REGISTRY.deluxe,
   CAR_INTERIOR_REGISTRY.bistro
 ]
 

@@ -244,9 +244,9 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     expect(loadPersistedCabinPrefs(fakeStorage).enabledProps).toEqual(['fern', 'lantern'])
   })
 
-  it('mounts 6 cozy props in ALL 3 selectable carriages, preserves positive floor clearance, gates aurora at >=58deg, and opens dwell doors after 0.8s', () => {
+  it('mounts 6 cozy props in ALL 4 selectable carriages, preserves positive floor clearance, gates aurora at >=58deg, and opens dwell doors after 0.8s', () => {
     const consist = new TrainConsist()
-    for (const id of ['lounge', 'sleeper', 'bistro'] as const) {
+    for (const id of ['lounge', 'sleeper', 'deluxe', 'bistro'] as const) {
       const car = consist.getCarriageById(id)
       expect(car.mountedProps, `${id} should mount 6 cozy props`).toHaveLength(6)
       expect(car.propsRoot).not.toBeNull()

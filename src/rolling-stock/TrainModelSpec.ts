@@ -50,6 +50,7 @@ export interface RollingStockAssetPack {
   locomotiveModel: ModelKey
   saloonModel: ModelKey
   sleeperModel: ModelKey
+  deluxeModel: ModelKey
   bistroModel: ModelKey
 }
 

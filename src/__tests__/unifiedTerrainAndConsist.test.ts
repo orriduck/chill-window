@@ -236,7 +236,7 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
     consist.dispose()
   })
 
-  it('switches cleanly across all 3 authentic hero interiors (lounge, sleeper, bistro), mounts mirrored rear Giruno power car & migrates legacy tail storage', () => {
+  it('switches cleanly across all 4 authentic hero interiors (lounge, sleeper, deluxe, bistro), mounts mirrored rear Giruno power car & migrates legacy tail storage', () => {
     const spline = new WorldSpline()
     const trainS = 600
     spline.recenterOriginImmediate(trainS)
@@ -245,7 +245,9 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
     // Car 16 (index 15) is now the mirrored rear SBB Giruno driving power car (non-selectable)
     expect(CONSIST_MANIFEST[15].kind).toBe('rear-loco')
     expect(CONSIST_MANIFEST[15].selectableId).toBeNull()
-    expect(consist.carriages[4].role).toBe('rear-loco')
+    expect(CONSIST_MANIFEST[4].kind).toBe('deluxe')
+    expect(CONSIST_MANIFEST[4].selectableId).toBe('deluxe')
+    expect(consist.carriages[5].role).toBe('rear-loco')
 
     // Legacy `'tail'` storage / runtime ID migrates cleanly to `'lounge'`
     expect(resolveCarriageId('tail')).toBe('lounge')
@@ -260,7 +262,7 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
     expect(loadPersistedCarriageId(fakeStore)).toBe('lounge')
     expect(mem.get('chill-window:active-carriage:v1')).toBe('lounge')
 
-    const selectableIds: CarriageId[] = ['lounge', 'sleeper', 'bistro']
+    const selectableIds: CarriageId[] = ['lounge', 'sleeper', 'deluxe', 'bistro']
     for (const id of selectableIds) {
       consist.update(spline, trainS, {
         dt: 0,
@@ -314,6 +316,19 @@ describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global
       'Mini Cabin Pod',
       'Sleeper Corridor'
     ])
+    // Car 05 Deluxe Suite has 3 authentic calibrated viewpoints
+    const deluxeSeats = consist.getCarriageSeats('deluxe')
+    expect(deluxeSeats).toHaveLength(3)
+    expect(deluxeSeats.map((s) => s.label)).toEqual([
+      'Suite Window Bed',
+      'Suite Lounge Armchair',
+      'Suite Corridor & Alcove'
+    ])
+    const deluxePose0 = consist.getActiveCarriageWorldPose('deluxe', 0)
+    const deluxePose1 = consist.getActiveCarriageWorldPose('deluxe', 1)
+    const deluxePose2 = consist.getActiveCarriageWorldPose('deluxe', 2)
+    expect(deluxePose0.eye.distanceTo(deluxePose1.eye)).toBeGreaterThan(1.0)
+    expect(deluxePose1.eye.distanceTo(deluxePose2.eye)).toBeGreaterThan(1.5)
     // Car 07 SBB Giruno Restaurant has 2 authentic viewpoints
     const bistroSeats = consist.getCarriageSeats('bistro')
     expect(bistroSeats.map((s) => s.label)).toEqual(['Window Dining Booth', 'Espresso Bar'])
