@@ -9,6 +9,8 @@ export const RENDER_CAMERA_NEAR_MAX_M = 2.8
 
 export const CSM_BASE_SPLITS_M = [35, 120, 300] as const
 export const CSM_ZOOM_MAX_FAR_M = 420
+export const CSM_UPDATE_EVERY_WINDOW = [1, 2, 4] as const
+export const CSM_UPDATE_EVERY_OUTSIDE = [1, 1, 2] as const
 
 export type LodBand = 'hero' | 'mid' | 'far' | 'horizon'
 
@@ -28,6 +30,8 @@ export interface ZoomShadowPolicy {
   structureShadowBackM: number
   structureShadowAheadM: number
   farGroundingStrength: number
+  /** Frames between shadow-map renders per cascade. Outside views keep the moving train's shadow fresh. */
+  cascadeUpdateEvery: readonly [number, number, number]
 }
 
 export interface LodState {
@@ -169,7 +173,8 @@ export function computeZoomShadowPolicy(
     // expand asymmetrically in exterior mode to cover the full 301m 16-car train + viaduct!
     structureShadowBackM: isExterior ? Math.round(lerp(325.0, 425.0, zoomT)) : 150,
     structureShadowAheadM: isExterior ? Math.round(lerp(185.0, 275.0, zoomT)) : 150,
-    farGroundingStrength: isExterior ? Math.round(lerp(0.14, 0.25, zoomT) * 1000) / 1000 : 0.08
+    farGroundingStrength: isExterior ? Math.round(lerp(0.14, 0.25, zoomT) * 1000) / 1000 : 0.08,
+    cascadeUpdateEvery: cameraMode === 'window' ? CSM_UPDATE_EVERY_WINDOW : CSM_UPDATE_EVERY_OUTSIDE
   }
 }
 

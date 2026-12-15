@@ -13,6 +13,7 @@ import {
   positionLocal,
   positionWorld,
   pow,
+  referenceAttribute,
   screenCoordinate,
   sin,
   smoothstep,
@@ -45,12 +46,20 @@ import {
   WATER_LEVEL_Y
 } from './UnifiedWorldSurface'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
+import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 
 export const FOREST_LOD_THRESHOLDS = {
-  nearShadowMaxM: 42,
+  // Tree shadows come from a box along the track that follows the camera view. A shadow shrinks to nothing
+  // in the fade bands, and the pack range ends past them by more than one repack step.
+  shadowSideFadeStartM: 32,
+  shadowSideFadeEndM: 40,
+  shadowAlongFadeStartM: 50,
+  shadowAlongFadeEndM: 64,
+  shadowPackSlackM: 2.5,
+  shadowLookAheadM: 22,
   nearFadeOutStartM: 58,
   nearFadeOutEndM: 74,
   midFadeInStartM: 54,
@@ -465,7 +474,7 @@ function extractTreeFromAssets(assets: AssetRegistry | null | undefined, spec: S
 
 interface SpeciesPool {
   spec: SpeciesVisualSpec
-  nearShadowCanopy: THREE.InstancedMesh
+  shadowProxy: THREE.InstancedMesh
   nearTrunk: THREE.InstancedMesh
   nearUnshadowCanopy: THREE.InstancedMesh
   midTrunk: THREE.InstancedMesh
@@ -476,7 +485,7 @@ interface SpeciesPool {
   ownedTextures: THREE.Texture[]
 }
 
-const MAX_NEAR_SHADOW = 160
+const MAX_SHADOW_PROXY = 256
 const MAX_NEAR_UNSHADOW = 1150
 const MAX_MID = 3000
 const MAX_FAR = 5600
@@ -532,6 +541,8 @@ export class ForestLodSystem {
   private readonly uWindTime = uniform(0.0)
   private readonly uSnowCover = uniform(0.85)
   private readonly uFocusPos = uniform(new THREE.Vector3())
+  // The canopy shadow box: xy = its centre on the track (scene xz), zw = the track direction there
+  private readonly uShadowTrack = uniform(new THREE.Vector4(0, 0, 0, 1))
   private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
   private readonly uSunDir = uniform(new THREE.Vector3(0.55, 0.35, 0.62).normalize())
   private readonly uSunColor = uniform(new THREE.Color('#ffe5b4'))
@@ -553,6 +564,10 @@ export class ForestLodSystem {
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
   private readonly tmpCamDir = new THREE.Vector3()
+  private readonly tmpTrackA = new THREE.Vector3()
+  private readonly tmpTrackB = new THREE.Vector3()
+  private shadowCenterS = 0
+  private lastPackShadowCenterS = 0
   private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
 
   constructor(
@@ -642,6 +657,13 @@ export class ForestLodSystem {
     //    - Warm sunlit tops/sides vs cool alpine-blue shadowed undersides
     //    - View-dependent Golden Backlit Subsurface Translucency
     //    - Per-instance micro hue/value variation + root-to-ground AO + crisp upper-bough snow cushions
+    const swayWeight = smoothstep(float(1.5), float(spec.heightM), positionGeometry.y)
+    const swayX = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.16)).add(positionWorld.z.mul(0.13)))
+      .mul(0.20)
+      .mul(swayWeight)
+    const swayZ = cos(this.uWindTime.mul(1.28).add(positionWorld.z.mul(0.18))).mul(0.15).mul(swayWeight)
+    const windSwayed = positionLocal.add(vec3(swayX, float(0), swayZ))
+
     const makeCanopyMaterial = (tier: 'near' | 'mid' | 'far') => {
       const mat = new THREE.MeshStandardNodeMaterial({
         side: THREE.DoubleSide,
@@ -811,12 +833,7 @@ export class ForestLodSystem {
         .mul(sssGlow.mul(tier === 'far' ? 0.36 : 0.56))
 
       if (tier === 'near') {
-        const hWeight = smoothstep(float(1.5), float(spec.heightM), positionGeometry.y)
-        const sx = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.16)).add(positionWorld.z.mul(0.13)))
-          .mul(0.20)
-          .mul(hWeight)
-        const sz = cos(this.uWindTime.mul(1.28).add(positionWorld.z.mul(0.18))).mul(0.15).mul(hWeight)
-        mat.positionNode = positionLocal.add(vec3(sx, float(0), sz))
+        mat.positionNode = windSwayed
       }
 
       return mat
@@ -825,6 +842,36 @@ export class ForestLodSystem {
     const nearCanopyMat = makeCanopyMaterial('near')
     const midCanopyMat = makeCanopyMaterial('mid')
     const farCanopyMat = makeCanopyMaterial('far')
+
+    // Shadow-only leaf cards that shrink into the crown centre at the edge of the shadow box.
+    const shadowProxyMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.28 })
+    const proxyUv = uv().sub(0.5)
+    const proxyAlpha = ext.leafMap
+      ? texture(ext.leafMap, uv()).a
+      : smoothstep(float(0.54), float(0.32), proxyUv.x.mul(proxyUv.x).mul(1.3).add(proxyUv.y.mul(proxyUv.y)).sqrt())
+    shadowProxyMat.colorNode = vec4(vec3(0.0, 0.0, 0.0), proxyAlpha)
+    const instanceMatrix = referenceAttribute('instanceMatrix', 'mat4') as unknown as THREE.Node<'mat4'>
+    const crownLocal = instanceMatrix
+      .mul(vec4(float(0.0), float(spec.heightM * (spec.isConifer ? 0.5 : 0.64)), float(0.0), float(1.0)))
+      .xyz
+    const fromBox = modelWorldMatrix.mul(vec4(crownLocal, float(1.0))).xz.sub(this.uShadowTrack.xy)
+    const alongDist = fromBox.dot(this.uShadowTrack.zw).abs()
+    const sideDist = fromBox.x.mul(this.uShadowTrack.w).sub(fromBox.y.mul(this.uShadowTrack.z)).abs()
+    const sideFade = smoothstep(
+      float(FOREST_LOD_THRESHOLDS.shadowSideFadeStartM),
+      float(FOREST_LOD_THRESHOLDS.shadowSideFadeEndM),
+      sideDist
+    )
+    const alongFade = smoothstep(
+      float(FOREST_LOD_THRESHOLDS.shadowAlongFadeStartM),
+      float(FOREST_LOD_THRESHOLDS.shadowAlongFadeEndM),
+      alongDist
+    )
+    shadowProxyMat.castShadowPositionNode = mix(
+      crownLocal,
+      windSwayed,
+      float(1.0).sub(sideFade).mul(float(1.0).sub(alongFade))
+    )
 
     const midBarkMat = new THREE.MeshStandardNodeMaterial({
       color: spec.barkHex,
@@ -844,7 +891,7 @@ export class ForestLodSystem {
     const mOut = float(1.0).sub(smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), mDist))
     midBarkMat.opacityNode = step(float(1.0).sub(mIgn), mIn).mul(step(mIgn, mOut))
 
-    ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat)
+    ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat, shadowProxyMat)
 
     const makeInst = (
       name: string,
@@ -864,10 +911,13 @@ export class ForestLodSystem {
       return m
     }
 
+    const shadowProxy = makeInst(`ForestShadowProxy_${spec.id}`, midCanopyGeom, shadowProxyMat, MAX_SHADOW_PROXY, true, false)
+    shadowProxy.layers.set(CSM_SHADOW_ONLY_LAYER)
+
     return {
       spec,
-      nearShadowCanopy: makeInst(`ForestNearShadCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_SHADOW, true, true),
-      nearTrunk: makeInst(`ForestNearTrunk_${spec.id}`, ext.trunkGeom, nearBarkMat, MAX_NEAR_SHADOW + MAX_NEAR_UNSHADOW, false, true),
+      shadowProxy,
+      nearTrunk: makeInst(`ForestNearTrunk_${spec.id}`, ext.trunkGeom, nearBarkMat, MAX_NEAR_UNSHADOW, false, true),
       nearUnshadowCanopy: makeInst(`ForestNearCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_UNSHADOW, false, true),
       midTrunk: makeInst(`ForestMidTrunk_${spec.id}`, midTrunkGeom, midBarkMat, MAX_MID, false, false),
       midCanopy: makeInst(`ForestMidCanopy_${spec.id}`, midCanopyGeom, midCanopyMat, MAX_MID, false, false),
@@ -965,12 +1015,20 @@ export class ForestLodSystem {
   public applyOriginShift(delta: THREE.Vector3): void {
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
+    this.uShadowTrack.value.x -= delta.x
+    this.uShadowTrack.value.y -= delta.z
     this.lastPackCamPos.sub(delta)
     this.needsRepack = true
   }
 
   public getStats(): ForestLodStats {
     return { ...this.stats }
+  }
+
+  /** The tree shadow box in scene space: its centre on the track and the track direction there. */
+  public getShadowBox(): { x: number; z: number; dirX: number; dirZ: number } {
+    const t = this.uShadowTrack.value
+    return { x: t.x, z: t.y, dirX: t.z, dirZ: t.w }
   }
 
   /**
@@ -980,7 +1038,7 @@ export class ForestLodSystem {
   public forceAllSpeciesVisibleForWarmup(): void {
     for (let i = 0; i < this.poolList.length; i++) {
       const p = this.poolList[i]
-      for (const im of [p.nearShadowCanopy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor]) {
+      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor]) {
         if (im.count === 0) im.count = 1
         im.visible = true
       }
@@ -1067,6 +1125,7 @@ export class ForestLodSystem {
     for (let sl = minSlice; sl <= maxSlice; sl++) {
       this.sliceCache.set(sl, this.buildSlice(sl))
     }
+    this.updateShadowBox(trainS, camera)
     this.needsRepack = true
     this.packVisibleInstances(focusPos, camera)
   }
@@ -1089,6 +1148,7 @@ export class ForestLodSystem {
     if (sunDir) this.uSunDir.value.copy(sunDir).normalize()
     if (sunColor) this.uSunColor.value.copy(sunColor)
     if (typeof daylightFactor === 'number') this.uDaylight.value = daylightFactor
+    this.updateShadowBox(trainS, camera)
 
     const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     if (centerSlice !== this.lastCenterSlice) {
@@ -1133,10 +1193,45 @@ export class ForestLodSystem {
         this.needsRepack = true
       }
     }
+    if (Math.abs(this.shadowCenterS - this.lastPackShadowCenterS) > 1.0) this.needsRepack = true
 
     if (this.needsRepack) {
       this.packVisibleInstances(focusPos, camera)
     }
+  }
+
+  /** Writes the track point (scene xz) and its ground direction at `s` into `out` as (x, z, dirX, dirZ). */
+  private sampleTrack(s: number, out: THREE.Vector4): THREE.Vector4 {
+    const a = this.spline.sampleWorldPosition(s - 1, this.tmpTrackA)
+    const b = this.spline.sampleWorldPosition(s + 1, this.tmpTrackB)
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    return out.set(
+      (a.x + b.x) * 0.5 - this.spline.originOffset.x,
+      (a.z + b.z) * 0.5 - this.spline.originOffset.z,
+      (b.x - a.x) / len,
+      (b.z - a.z) / len
+    )
+  }
+
+  private updateShadowBox(trainS: number, camera?: THREE.Camera): void {
+    const track = this.sampleTrack(trainS, this.uShadowTrack.value)
+    this.shadowCenterS = 0
+    if (!camera) return
+
+    camera.getWorldDirection(this.tmpCamDir)
+    const dirAlong = this.tmpCamDir.x * track.z + this.tmpCamDir.z * track.w
+    const dirSide = this.tmpCamDir.x * track.w - this.tmpCamDir.z * track.z
+    const cx = camera.position.x - track.x
+    const cz = camera.position.z - track.y
+    const camAlong = cx * track.z + cz * track.w
+    const camSide = cx * track.w - cz * track.z
+    // An outside camera centres the box where its view meets the track, so a zoom does not move the box.
+    const lookAhead = FOREST_LOD_THRESHOLDS.shadowLookAheadM
+    const side = Math.abs(camSide)
+    const toTrack = camSide * dirSide < 0 ? Math.min(side / Math.abs(dirSide), lookAhead + 4 * side) : lookAhead
+    const outside = THREE.MathUtils.smoothstep(side, 2.5, 6)
+    this.shadowCenterS = camAlong + THREE.MathUtils.lerp(lookAhead, toTrack, outside) * dirAlong
+    this.sampleTrack(trainS + this.shadowCenterS, track)
   }
 
   private sliceReachesFocus(slice: CachedTreeSlice, focusPos: THREE.Vector3, slicesBehind: number): boolean {
@@ -1416,7 +1511,13 @@ export class ForestLodSystem {
     const focusX = focusPos.x
     const focusZ = focusPos.z
 
-    const nearShadowSq = FOREST_LOD_THRESHOLDS.nearShadowMaxM ** 2
+    const boxX = this.uShadowTrack.value.x
+    const boxZ = this.uShadowTrack.value.y
+    const boxTx = this.uShadowTrack.value.z
+    const boxTz = this.uShadowTrack.value.w
+    const boxSideMax = FOREST_LOD_THRESHOLDS.shadowSideFadeEndM + FOREST_LOD_THRESHOLDS.shadowPackSlackM
+    const boxAlongMax = FOREST_LOD_THRESHOLDS.shadowAlongFadeEndM + FOREST_LOD_THRESHOLDS.shadowPackSlackM
+    this.lastPackShadowCenterS = this.shadowCenterS
     const nearMaxSq = FOREST_LOD_THRESHOLDS.nearFadeOutEndM ** 2
     const midMinSq = (FOREST_LOD_THRESHOLDS.midFadeInStartM - 8) ** 2
     const midMaxSq = FOREST_LOD_THRESHOLDS.midFadeOutEndM ** 2
@@ -1456,22 +1557,20 @@ export class ForestLodSystem {
         const bucket = slice.buckets[b]
         if (bucket.count === 0) continue
 
-        let inFrustum = true
-        let shadowBubbleOnly = false
+        const sx = bucket.sphereWX - originX
+        const sz = bucket.sphereWZ - originZ
+        const bx = sx - boxX
+        const bz = sz - boxZ
+        const reachesShadowBox =
+          Math.abs(bx * boxTx + bz * boxTz) <= boxAlongMax + bucket.sphereRadius &&
+          Math.abs(bx * boxTz - bz * boxTx) <= boxSideMax + bucket.sphereRadius
+        let shadowOnly = false
         if (useFrustum) {
-          const sx = bucket.sphereWX - originX
-          const sz = bucket.sphereWZ - originZ
           this.tmpSphere.center.set(sx, bucket.sphereWY, sz)
           this.tmpSphere.radius = bucket.sphereRadius + 24.0
-          inFrustum = this.frustum.intersectsSphere(this.tmpSphere)
-          if (!inFrustum) {
-            // Keep nearby trees just outside frustum ONLY for shadow casting into the viewport!
-            const dFocus = Math.hypot(sx - focusX, sz - focusZ) - bucket.sphereRadius
-            if (dFocus <= FOREST_LOD_THRESHOLDS.nearShadowMaxM + 8.0) {
-              shadowBubbleOnly = true
-            } else {
-              continue
-            }
+          if (!this.frustum.intersectsSphere(this.tmpSphere)) {
+            if (!reachesShadowBox) continue
+            shadowOnly = true
           }
         }
 
@@ -1494,18 +1593,18 @@ export class ForestLodSystem {
           const c = this.packCounters[spIdx]
           const bOff = i * 9
 
-          if (shadowBubbleOnly) {
-            if (distSq <= nearShadowSq && c.nearS < MAX_NEAR_SHADOW) {
-              writeInstance(pool.nearShadowCanopy.instanceMatrix.array as Float32Array, c.nearS++, basis, bOff, lx, ly, lz)
-            }
-            continue
+          if (
+            reachesShadowBox &&
+            c.nearS < MAX_SHADOW_PROXY &&
+            Math.abs((lx - boxX) * boxTx + (lz - boxZ) * boxTz) <= boxAlongMax &&
+            Math.abs((lx - boxX) * boxTz - (lz - boxZ) * boxTx) <= boxSideMax
+          ) {
+            writeInstance(pool.shadowProxy.instanceMatrix.array as Float32Array, c.nearS++, basis, bOff, lx, ly, lz)
           }
+          if (shadowOnly) continue
 
           // Tier 1: Near 3D Baked GLB Trees
-          if (distSq <= nearShadowSq && c.nearS < MAX_NEAR_SHADOW) {
-            writeInstance(pool.nearShadowCanopy.instanceMatrix.array as Float32Array, c.nearS++, basis, bOff, lx, ly, lz)
-            writeInstance(pool.nearTrunk.instanceMatrix.array as Float32Array, c.nearT++, basis, bOff, lx, ly, lz)
-          } else if (distSq <= nearMaxSq && c.nearU < MAX_NEAR_UNSHADOW) {
+          if (distSq <= nearMaxSq && c.nearU < MAX_NEAR_UNSHADOW) {
             writeInstance(pool.nearUnshadowCanopy.instanceMatrix.array as Float32Array, c.nearU++, basis, bOff, lx, ly, lz)
             writeInstance(pool.nearTrunk.instanceMatrix.array as Float32Array, c.nearT++, basis, bOff, lx, ly, lz)
           }
@@ -1532,20 +1631,9 @@ export class ForestLodSystem {
       const pool = this.poolList[i]
       const c = this.packCounters[i]
 
-      if (c.nearS > 0 && c.nearS < 14) {
-        const srcArr = pool.nearShadowCanopy.instanceMatrix.array as Float32Array
-        const dstArr = pool.nearUnshadowCanopy.instanceMatrix.array as Float32Array
-        for (let k = 0; k < c.nearS && c.nearU < MAX_NEAR_UNSHADOW; k++) {
-          const sOff = k * 16
-          const dOff = c.nearU++ * 16
-          for (let m = 0; m < 16; m++) dstArr[dOff + m] = srcArr[sOff + m]
-        }
-        c.nearS = 0
-      }
-
-      pool.nearShadowCanopy.count = c.nearS
-      pool.nearShadowCanopy.visible = c.nearS > 0
-      if (c.nearS > 0) pool.nearShadowCanopy.instanceMatrix.needsUpdate = true
+      pool.shadowProxy.count = c.nearS
+      pool.shadowProxy.visible = c.nearS > 0
+      if (c.nearS > 0) pool.shadowProxy.instanceMatrix.needsUpdate = true
 
       pool.nearTrunk.count = c.nearT
       pool.nearTrunk.visible = c.nearT > 0
@@ -1566,7 +1654,7 @@ export class ForestLodSystem {
       if (c.far > 0) pool.farImpostor.instanceMatrix.needsUpdate = true
 
       totalShadow += c.nearS
-      totalNear += c.nearS + c.nearU
+      totalNear += c.nearU
       totalMid += c.mid
       totalFar += c.far
     }

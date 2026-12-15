@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { WorldSpline } from '../world/WorldSpline'
-import { ForestLodSystem } from '../world/ForestLodSystem'
+import { FOREST_LOD_THRESHOLDS, ForestLodSystem } from '../world/ForestLodSystem'
 import { GroundCoverRing } from '../world/GroundCoverRing'
 import { setTerrainSessionSeed } from '../world/TerrainPatchField'
 import { getGlobalStationById } from '../world/GlobalRailNetwork'
@@ -136,6 +136,98 @@ describe('Rendering stability baseline: on-screen vegetation never jumps, pops o
     expect(counts.near).toBeGreaterThan(20)
     expect(counts.far).toBeGreaterThan(counts.near)
     cover.dispose()
+    rig.dispose()
+  }, 60_000)
+})
+
+describe('Rendering stability baseline: tree shadows never pop on or off', () => {
+  const T = FOREST_LOD_THRESHOLDS
+  const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
+
+  /** Size of each caster's shadow (1 = full, 0 = gone) in the current shadow box, keyed by world position. */
+  function casterScales(forest: ForestLodSystem, spline: WorldSpline, at?: Map<string, THREE.Vector3>) {
+    const box = forest.getShadowBox()
+    const scaleAt = (world: THREE.Vector3) => {
+      const dx = world.x - spline.originOffset.x - box.x
+      const dz = world.z - spline.originOffset.z - box.z
+      const along = Math.abs(dx * box.dirX + dz * box.dirZ)
+      const side = Math.abs(dx * box.dirZ - dz * box.dirX)
+      return (
+        (1 - smooth(T.shadowSideFadeStartM, T.shadowSideFadeEndM, side)) *
+        (1 - smooth(T.shadowAlongFadeStartM, T.shadowAlongFadeEndM, along))
+      )
+    }
+    const out = new Map<string, { world: THREE.Vector3; scale: number }>()
+    if (at) {
+      for (const [key, world] of at) out.set(key, { world, scale: scaleAt(world) })
+      return out
+    }
+    for (const child of forest.group.children) {
+      if (!(child instanceof THREE.InstancedMesh) || !child.name.startsWith('ForestShadowProxy_')) continue
+      const arr = child.instanceMatrix.array as Float32Array
+      for (let i = 0; i < child.count; i++) {
+        const world = new THREE.Vector3(arr[i * 16 + 12], arr[i * 16 + 13], arr[i * 16 + 14])
+          .add(forest.group.position)
+          .add(spline.originOffset)
+        out.set(`${child.name}:${Math.round(world.x * 10)}:${Math.round(world.z * 10)}`, { world, scale: scaleAt(world) })
+      }
+    }
+    return out
+  }
+
+  it.each([
+    ['a window seat', (cam: THREE.PerspectiveCamera, rig: StreamRig, s: number) => placeWindowCamera(cam, rig.spline, s)],
+    [
+      'the orbiting exterior camera',
+      (cam: THREE.PerspectiveCamera, rig: StreamRig, s: number, step: number) =>
+        placeOrbitCamera(cam, rig.spline, s, 0.6 + step * 0.004)
+    ]
+  ])('adds and drops canopy shadow casters only where their shadow has shrunk to nothing, from %s', (_label, place) => {
+    const rig = makeStreamRig()
+    const forest = new ForestLodSystem(rig.spline, null, rig.surface)
+    const cam = makeCamera()
+    const s0 = 4200
+    settleAt(rig, s0)
+    place(cam, rig, s0, 0)
+    forest.rebuildAround(s0, rig.spline.sampleLocal(s0).pos, cam)
+
+    let prev = casterScales(forest, rig.spline)
+    let peak = 0
+    let changed = 0
+    const popped: string[] = []
+    let step = 0
+    for (let s = s0 + 1.2; s < s0 + 700; s += 1.2) {
+      step++
+      const delta = rig.spline.recenterOriginIfNeeded(s, 240)
+      if (delta) {
+        rig.rings.applyOriginShift(delta)
+        forest.applyOriginShift(delta)
+      }
+      const smp = rig.spline.sampleLocal(s)
+      const [a, b] = ring0Window(s)
+      rig.rings.update(s, smp.worldPos, a, b)
+      place(cam, rig, s, step)
+      forest.update(s, s * 0.02, 0.2, smp.pos, SKY, undefined, undefined, 0.85, cam)
+
+      const next = casterScales(forest, rig.spline)
+      const dropped = new Map<string, THREE.Vector3>()
+      for (const [key, p] of prev) if (!next.has(key)) dropped.set(key, p.world)
+      for (const [key, p] of casterScales(forest, rig.spline, dropped)) {
+        changed++
+        if (p.scale > 0.06) popped.push(`${key} dropped at scale ${p.scale.toFixed(2)}, s=${s.toFixed(0)}`)
+      }
+      for (const [key, p] of next) {
+        peak = Math.max(peak, p.scale)
+        if (prev.has(key)) continue
+        changed++
+        if (p.scale > 0.06) popped.push(`${key} added at scale ${p.scale.toFixed(2)}, s=${s.toFixed(0)}`)
+      }
+      prev = next
+    }
+    expect(peak, 'no tree ever cast a full shadow').toBeGreaterThan(0.99)
+    expect(changed, 'the caster set never changed').toBeGreaterThan(40)
+    expect(popped.slice(0, 5)).toEqual([])
+    forest.dispose()
     rig.dispose()
   }, 60_000)
 })

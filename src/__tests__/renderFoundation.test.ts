@@ -115,6 +115,12 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
     expect(extremePolicy.maxFarM).toBe(CSM_ZOOM_MAX_FAR_M)
   })
 
+  it('renders the far cascades less often from a window seat and keeps the base cadence outside the train', () => {
+    expect(computeZoomShadowPolicy(5, 'window').cascadeUpdateEvery).toEqual([1, 2, 4])
+    expect(computeZoomShadowPolicy(34, 'exterior').cascadeUpdateEvery).toEqual([1, 1, 2])
+    expect(computeZoomShadowPolicy(12, 'platform').cascadeUpdateEvery).toEqual([1, 1, 2])
+  })
+
   it('synchronizes camera clip planes, CSM shadow policy, and TSL uniforms via RenderFoundation', () => {
     const rf = new RenderFoundation()
     const cam = new THREE.PerspectiveCamera(44, 16 / 10, 0.14, 8000)
