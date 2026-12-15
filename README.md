@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.6<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.7<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -141,6 +141,7 @@ npm run audit:loop             # Full-loop headless world audit every 2 km: floa
 npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
 npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures
 npm run assets:optimize        # Meshopt / dedup / prune every GLB
+npm run assets:horizons        # Fill the colour under transparent horizon band texels (no dark fringe)
 npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packaging
 ```
 <!-- docs:end scripts -->

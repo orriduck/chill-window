@@ -1,0 +1,129 @@
+import { afterAll, describe, expect, it } from 'vitest'
+import * as THREE from 'three/webgpu'
+import { color, float, uniform } from 'three/tsl'
+import { GLOBAL_LEGS, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { HORIZON_BANDS, SKYLINE_FADE_START_M, SKYLINE_FULL_M, horizonBandPaths, skylineWeightAt } from '../world/regions/HorizonCatalog'
+import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
+import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
+import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
+import { HorizonBandSystem, SKYLINE_RADIUS_M } from '../world/regions/horizons/HorizonBandSystem'
+import { stripAssetQuery } from '../core/assetVersion'
+
+/** Issue #224: far horizon bands load with their region, fade by distance and stay off elsewhere. */
+
+const hubS = getStationStopS(getStationIndexById('shanghai-hongqiao'))
+
+function atmosphere() {
+  return { fogColor: color('#c8d4dc'), fogFactor: float(0.95), fogDensity: uniform(0.0002), mist: uniform(0.2), night: uniform(0), light: uniform(new THREE.Color(1, 1, 1)) }
+}
+
+describe('horizon band catalog', () => {
+  it('names every band file after its id and ships each one', () => {
+    for (const b of HORIZON_BANDS) {
+      const p = horizonBandPaths(b)
+      expect(p.albedo).toBe(`/textures/horizons/${b.id}_albedo.webp`)
+      expect(p.emissive).toBe(b.emissive ? `/textures/horizons/${b.id}_emissive.webp` : null)
+    }
+    expect(horizonAssetPaths('jiangnan').sort()).toEqual([
+      '/textures/horizons/horizon-jiangnan-plain_albedo.webp',
+      '/textures/horizons/skyline-shanghai_albedo.webp',
+      '/textures/horizons/skyline-shanghai_emissive.webp'
+    ])
+  })
+
+  it('loads band textures only with the region that shows them', () => {
+    for (const id of REGION_IDS) {
+      const horizon = regionAssetUrls(id).map(stripAssetQuery).filter((u) => u.startsWith('/textures/horizons/'))
+      expect(horizon.length > 0, id).toBe(HORIZON_BANDS.some((b) => b.region === id))
+    }
+  })
+
+  it('fades a skyline in from 30 km and holds full weight inside 15 km', () => {
+    expect(skylineWeightAt(SKYLINE_FADE_START_M + 1)).toBe(0)
+    expect(skylineWeightAt(-SKYLINE_FADE_START_M)).toBe(0)
+    expect(skylineWeightAt(SKYLINE_FULL_M)).toBe(1)
+    expect(skylineWeightAt(0)).toBe(1)
+    expect(skylineWeightAt(-3000)).toBe(1)
+    const mid = skylineWeightAt((SKYLINE_FADE_START_M + SKYLINE_FULL_M) / 2)
+    expect(mid).toBeCloseTo(0.5, 5)
+    let prev = 0
+    for (let d = SKYLINE_FADE_START_M; d >= SKYLINE_FULL_M; d -= 500) {
+      const w = skylineWeightAt(d)
+      expect(w).toBeGreaterThanOrEqual(prev)
+      prev = w
+    }
+  })
+})
+
+describe('horizon band system', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+  const textures = new Map<string, THREE.Texture>()
+  let ready = new Set<RegionId>(['jiangnan'])
+  const sources = {
+    texture: (path: string) => {
+      const key = stripAssetQuery(path)
+      if (!textures.has(key)) textures.set(key, new THREE.Texture())
+      return textures.get(key)!
+    },
+    isRegionReady: (id: RegionId) => ready.has(id)
+  }
+  const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+  const stat = (id: string) => sys.getStats().find((b) => b.id === id)!
+  const mesh = (id: string) => sys.group.getObjectByName(`HorizonBand_${id}`) as THREE.Mesh
+  const cameraAt = (s: number) => rig.spline.sampleLocal(s).pos.clone().add(new THREE.Vector3(0, 4, 0))
+
+  it('shows the plain ring and aims the Shanghai arc out of the left window on the approach', () => {
+    const s = hubS - 1500
+    settleAuditRig(rig, s)
+    const cam = cameraAt(s)
+    sys.update(s, cam, 1 / 45)
+    expect(stat('horizon-jiangnan-plain')).toMatchObject({ bound: true, weight: 1, arcDeg: 360 })
+    const sky = stat('skyline-shanghai')
+    expect(sky.bound).toBe(true)
+    expect(sky.weight).toBe(1)
+    expect(sky.arcDeg).toBeGreaterThanOrEqual(26)
+    expect(sky.arcDeg).toBeLessThanOrEqual(60)
+    const smp = rig.spline.sampleLocal(s)
+    const dir = new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(sky.bearingDeg)), 0, Math.cos(THREE.MathUtils.degToRad(sky.bearingDeg)))
+    expect(dir.dot(smp.flatLeft)).toBeGreaterThan(0.6)
+    expect(dir.dot(smp.tangent)).toBeGreaterThan(0)
+    expect(mesh('skyline-shanghai').visible).toBe(true)
+    expect(mesh('skyline-shanghai').position.x).toBeCloseTo(cam.x, 6)
+    expect(SKYLINE_RADIUS_M).toBeGreaterThan(2000)
+  })
+
+  it('draws no shadows and stays a few hundred triangles per band', () => {
+    for (const b of HORIZON_BANDS) {
+      const m = mesh(b.id)
+      expect(m.castShadow).toBe(false)
+      expect(m.geometry.index!.count / 3).toBeLessThanOrEqual(200)
+    }
+  })
+
+  it('fades the skyline out far from the hub and hides both bands outside Jiangnan', () => {
+    const far = hubS - 60_000
+    settleAuditRig(rig, far)
+    sys.update(far, cameraAt(far), 1 / 45)
+    expect(stat('skyline-shanghai').weight).toBe(0)
+    expect(stat('horizon-jiangnan-plain').weight).toBe(1)
+    const outside = GLOBAL_LEGS.find((l) => l.toStationId === 'zurich-hb')!.startS
+    settleAuditRig(rig, outside)
+    for (let i = 0; i < 5; i++) sys.update(outside, cameraAt(outside), 1 / 45)
+    for (const b of HORIZON_BANDS) expect(mesh(b.id).visible, b.id).toBe(false)
+  })
+
+  it('lets go of its textures the moment the region assets are released', () => {
+    const s = hubS - 1500
+    settleAuditRig(rig, s)
+    sys.update(s, cameraAt(s), 1 / 45)
+    expect(stat('skyline-shanghai').bound).toBe(true)
+    ready = new Set()
+    sys.update(s, cameraAt(s), 1 / 45)
+    for (const b of HORIZON_BANDS) {
+      expect(stat(b.id).bound).toBe(false)
+      expect(mesh(b.id).visible).toBe(false)
+    }
+    sys.dispose()
+  })
+})

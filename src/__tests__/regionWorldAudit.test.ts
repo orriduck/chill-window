@@ -175,7 +175,7 @@ describe('region assets: lazy loading', () => {
     ])
   })
 
-  it('ships no region assets yet, so nothing extra loads in phase 0', () => {
-    for (const id of auditedRegions()) expect(regionAssetUrls(id)).toEqual([])
+  it('ships no region kit files yet; only horizon bands load through the streamer', () => {
+    for (const id of auditedRegions()) expect(regionAssetUrls(id).filter((u) => !u.startsWith('/textures/horizons/'))).toEqual([])
   })
 })

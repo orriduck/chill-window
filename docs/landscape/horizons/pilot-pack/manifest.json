@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0-pilot",
+  "resolution": "2048x512",
+  "generator": "Nano Banana (Antigravity image-generator) + Pillow flood-fill alpha cutout + cwebp",
+  "items": [
+    {
+      "id": "horizon-jiangnan-plain",
+      "kind": "regional-horizon",
+      "region": "jiangnan",
+      "hub": null,
+      "cropBox": [
+        0,
+        420,
+        1344,
+        756
+      ],
+      "albedoWebp": "webp/horizon-jiangnan-plain_albedo.webp",
+      "albedoBytes": 24160,
+      "albedoSha256": "1643da8c"
+    },
+    {
+      "id": "horizon-alpine-ridges",
+      "kind": "regional-horizon",
+      "region": "alps",
+      "hub": null,
+      "cropBox": [
+        0,
+        417,
+        1344,
+        756
+      ],
+      "albedoWebp": "webp/horizon-alpine-ridges_albedo.webp",
+      "albedoBytes": 175440,
+      "albedoSha256": "f7b55a90"
+    },
+    {
+      "id": "skyline-shanghai",
+      "kind": "city-skyline",
+      "region": "jiangnan",
+      "hub": "Shanghai Hongqiao",
+      "cropBox": [
+        0,
+        356,
+        1344,
+        756
+      ],
+      "albedoWebp": "webp/skyline-shanghai_albedo.webp",
+      "albedoBytes": 78590,
+      "albedoSha256": "a75514c9",
+      "emissiveWebp": "webp/skyline-shanghai_emissive.webp",
+      "emissiveBytes": 56180,
+      "emissiveSha256": "5145536a"
+    },
+    {
+      "id": "skyline-zurich",
+      "kind": "city-skyline",
+      "region": "alps",
+      "hub": "Z\u00fcrich HB",
+      "cropBox": [
+        0,
+        420,
+        1344,
+        756
+      ],
+      "albedoWebp": "webp/skyline-zurich_albedo.webp",
+      "albedoBytes": 124560,
+      "albedoSha256": "f2d00994",
+      "emissiveWebp": "webp/skyline-zurich_emissive.webp",
+      "emissiveBytes": 26310,
+      "emissiveSha256": "93a8a75f"
+    },
+    {
+      "id": "skyline-newyork",
+      "kind": "city-skyline",
+      "region": "us-northeast",
+      "hub": "New York Moynihan / Penn",
+      "cropBox": [
+        0,
+        178,
+        1344,
+        514
+      ],
+      "albedoWebp": "webp/skyline-newyork_albedo.webp",
+      "albedoBytes": 82932,
+      "albedoSha256": "4176c23c",
+      "emissiveWebp": "webp/skyline-newyork_emissive.webp",
+      "emissiveBytes": 63212,
+      "emissiveSha256": "1faa58bb"
+    }
+  ]
+}

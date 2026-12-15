@@ -1,6 +1,7 @@
 import { ASSET_HASHES } from '../../generated/assetHashes'
 import { withAssetVersion } from '../../core/assetVersion'
 import { GLOBAL_LEGS, GLOBAL_STATIONS, getLegAtDistance } from '../GlobalRailNetwork'
+import { horizonBandPaths, horizonBandsOf } from './HorizonCatalog'
 import { REGION_REGISTRY } from './RegionRegistry'
 import type { RegionId } from './RegionSpec'
 
@@ -27,11 +28,21 @@ function assetPathsUnder(dir: string, hashes: Readonly<Record<string, string>>):
   return REGION_ASSET_ROOTS.flatMap((root) => Object.keys(hashes).filter((p) => p.startsWith(`${root}${dir}/`))).sort()
 }
 
-/** Versioned URLs a region needs: its own folder plus the shared kit once it ships art. */
+/** Horizon band textures (HorizonCatalog) a region shows, limited to files that ship. */
+export function horizonAssetPaths(id: RegionId, hashes: Readonly<Record<string, string>> = ASSET_HASHES): string[] {
+  return horizonBandsOf(id)
+    .flatMap((b) => {
+      const p = horizonBandPaths(b)
+      return p.emissive ? [p.albedo, p.emissive] : [p.albedo]
+    })
+    .filter((p) => p in hashes)
+}
+
+/** Versioned URLs a region needs: its own folder, its horizon bands, plus the shared kit once it ships art. */
 export function regionAssetUrls(id: RegionId, hashes: Readonly<Record<string, string>> = ASSET_HASHES): string[] {
   const own = assetPathsUnder(id, hashes)
   const shared = REGION_REGISTRY[id].art ? assetPathsUnder(SHARED_REGION_KIT, hashes) : []
-  return [...shared, ...own].map((p) => withAssetVersion(p))
+  return [...shared, ...own, ...horizonAssetPaths(id, hashes)].map((p) => withAssetVersion(p))
 }
 
 /** Regions whose stations touch the window `[s - behindM, s + aheadM]`, in travel order. */

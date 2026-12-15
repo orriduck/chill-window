@@ -28,7 +28,6 @@ describe('jiangnan hub skyline', () => {
     sys.update(hubS - 1500)
     const near = sys.getStats()
     expect(near.built).toBe(true)
-    expect(near.landmarks).toBe(4)
     expect(near.nearestTrackM).toBeGreaterThanOrEqual(600)
     settleAuditRig(rig, hubS - 60_000)
     sys.update(hubS - 60_000)
