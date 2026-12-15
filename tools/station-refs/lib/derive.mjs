@@ -1,0 +1,511 @@
+import {
+  ATTRIBUTION,
+  LANDUSE_CLASS,
+  MAJOR_ROADS,
+  MINOR_ROADS,
+  RADIUS_M,
+  featureCentre,
+  heightOf,
+  lineLengthInsideCircle,
+  makeFrame,
+  NEAR_RING_M,
+  FAR_RADIUS_M,
+  ringsArea,
+  round,
+  simplifyIndices,
+  toFeatures,
+  travelAxis,
+  nameScore
+} from './osm.mjs'
+import { Raster } from './raster.mjs'
+import { clipLineToCircle, clipRingToSquare } from './geo.mjs'
+import { analyseRings, buildingHeight, farLandmarks } from './rings.mjs'
+
+const FIRST_ROW_M = 250
+const LATLON_M = 300
+const TALL_M = 25
+
+export const PALETTE = {
+  bg: '#f2efe9',
+  outside: '#fbfaf7',
+  residential: '#e0dfdf',
+  commercial: '#f2dad9',
+  industrial: '#e6d6e3',
+  railway: '#dcd5e0',
+  construction: '#d9d6bf',
+  farmland: '#eef0d5',
+  forest: '#a8cf98',
+  cemetery: '#aacbaf',
+  park: '#c8f0c4',
+  scrub: '#c8d7ab',
+  bare: '#ece3c8',
+  civic: '#f0e8c8',
+  parking: '#e8e8e8',
+  water: '#9ccbe0',
+  building: '#bfae9c',
+  tall: '#8f7a66',
+  station: '#d0402a',
+  platform: '#f0a030',
+  roadMinor: '#ffffff',
+  roadMajor: '#f6c66e',
+  roadMotor: '#e2899a',
+  rail: '#3a3a3a',
+  ring: '#7a7a7a',
+  arrow: '#1f4fd1',
+  scale: '#222222'
+}
+const KEYS = Object.keys(PALETTE)
+const IDX = Object.fromEntries(KEYS.map((k, i) => [k, i]))
+
+const simp = (pts, tol) => simplifyIndices(pts, tol).map((i) => pts[i])
+
+const nearOrigin = (pts) => pts.some(([e, n]) => Math.hypot(e, n) <= LATLON_M)
+
+function encodeLines(pts, frame, tol) {
+  return clipLineToCircle(pts, RADIUS_M * 1.02).map((run) => encodeLine(run, frame, tol))
+}
+
+function encodeLine(pts, frame, tol, withLL = nearOrigin(pts)) {
+  const s = simp(pts, tol)
+  const out = { local: s.map(([e, n]) => frame.enToTrack(e, n).map((v) => round(v, 1))) }
+  if (withLL) out.ll = s.map(([e, n]) => frame.fromEN(e, n).map((v) => round(v, 6)))
+  return out
+}
+
+function encodeRings(rings, frame, tol) {
+  const withLL = rings.some(nearOrigin)
+  const enc = rings
+    .map((r) => clipRingToSquare(r, RADIUS_M * 1.02))
+    .filter((r) => r.length >= 3)
+    .map((r) => encodeLine(r, frame, tol, withLL))
+    .filter((r) => r.local.length >= 3)
+  return withLL ? { local: enc.map((r) => r.local), ll: enc.map((r) => r.ll) } : { local: enc.map((r) => r.local) }
+}
+
+const pickTags = (t) => {
+  const o = {}
+  const map = {
+    b: 'building',
+    h: 'height',
+    lv: 'building:levels',
+    rs: 'roof:shape',
+    rc: 'roof:colour',
+    rm: 'roof:material',
+    bc: 'building:colour',
+    bm: 'building:material',
+    n: 'name',
+    wd: 'wikidata'
+  }
+  for (const [k, v] of Object.entries(map)) if (t[v]) o[k] = t[v]
+  return o
+}
+
+const counter = () => new Map()
+const bump = (m, k, by = 1) => m.set(k, (m.get(k) ?? 0) + by)
+const top = (m, n, total) =>
+  [...m.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([k, v]) => ({ value: k, count: v, pct: total ? round((100 * v) / total, 1) : undefined }))
+
+function median(xs) {
+  if (!xs.length) return null
+  const s = [...xs].sort((a, b) => a - b)
+  return s[Math.floor(s.length / 2)]
+}
+
+function findStationBuilding(feats, st, resolved) {
+  const wanted = [st.name, st.localName, resolved.osmName].filter(Boolean)
+  let best = null
+  for (const f of feats) {
+    if (f.kind !== 'area' || !f.tags.building) continue
+    const c = featureCentre(f)
+    const d = Math.hypot(c[0], c[1])
+    if (d > 700) continue
+    const t = f.tags
+    let s = 0
+    if (t.building === 'train_station') s += 3
+    if (t.railway === 'station' || t.public_transport === 'station') s += 2
+    if (t.building === 'transportation') s += 1
+    s += nameScore(wanted, t) * 2
+    if (s < 1.5) continue
+    s += Math.min(1.5, ringsArea(f.rings) / 20000) - d / 600
+    if (!best || s > best.s) best = { s, f }
+  }
+  return best?.f ?? null
+}
+
+/** Build the committed per-station JSON and the 2 km map PNG from a raw Overpass result. */
+export function derive(st, resolved, raw, farRaw, ground = null) {
+  const pre = makeFrame(resolved.lat, resolved.lon, 0)
+  const preFeats = toFeatures(raw, pre)
+  const axis = travelAxis(preFeats, st)
+  const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
+  const feats = toFeatures(raw, frame)
+
+  const inCircle = (f) => {
+    const c = featureCentre(f)
+    return Math.hypot(c[0], c[1]) <= RADIUS_M
+  }
+
+  const stationBuilding = findStationBuilding(feats, st, resolved)
+
+  const buildings = []
+  const heights = []
+  const levels = []
+  const roofShapes = counter()
+  const types = counter()
+  const materials = counter()
+  const colours = counter()
+  let withHeight = 0
+  let withLevels = 0
+  let withRoof = 0
+  let near500 = 0
+  const occluders = []
+  const massing = []
+  for (const f of feats) {
+    if (f.kind !== 'area' || !f.tags.building || !inCircle(f)) continue
+    const t = f.tags
+    const c = featureCentre(f)
+    const d = Math.hypot(c[0], c[1])
+    if (d <= 500) near500++
+    const hInfo = heightOf(t)
+    if (t.height) withHeight++
+    if (t['building:levels']) withLevels++
+    if (hInfo) heights.push(hInfo.h)
+    if (hInfo?.levels) levels.push(hInfo.levels)
+    if (t['roof:shape']) {
+      withRoof++
+      bump(roofShapes, t['roof:shape'])
+    }
+    bump(types, t.building)
+    if (t['building:material']) bump(materials, t['building:material'])
+    if (t['building:colour']) bump(colours, t['building:colour'])
+    const area = ringsArea(f.rings)
+    const outer = f.rings.reduce((x, y) => (y.length > x.length ? y : x))
+    const bh = buildingHeight(t)
+    const ring = d <= NEAR_RING_M || f === stationBuilding ? 'A' : 'B'
+    const simplified = simp(outer, 2)
+    occluders.push({
+      e: c[0],
+      n: c[1],
+      r: Math.sqrt(area) / 1.6,
+      h: bh.h,
+      src: bh.src,
+      area,
+      ring,
+      verts: simp(outer, 0.5).length - 1,
+      vertsSimplified: simplified.length - 1,
+      pitched: t['roof:shape'] ? t['roof:shape'] !== 'flat' : ['house', 'detached', 'semidetached_house', 'farm', 'barn', 'church', 'chapel'].includes(t.building)
+    })
+    if (ring === 'A') {
+      const { ll, ...enc } = encodeRings(f.rings, frame, 0.5)
+      const [a, l] = frame.enToTrack(c[0], c[1])
+      buildings.push({
+        id: f.id,
+        ...pickTags(t),
+        hEst: round(bh.h, 1),
+        hSrc: ['height', 'levels', 'default'][bh.src],
+        areaM2: Math.round(area),
+        distM: Math.round(d),
+        side: l >= 0 ? 'left' : 'right',
+        c: [round(a, 1), round(l, 1)],
+        llc: frame.fromEN(...c).map((v) => round(v, 6)),
+        ...(f === stationBuilding ? { ll } : {}),
+        ...enc
+      })
+    } else {
+      const clipped = clipRingToSquare(simplified, RADIUS_M * 1.02)
+      if (clipped.length >= 3) massing.push([round(bh.h, 1), bh.src, ...clipped.flatMap(([e, n]) => frame.enToTrack(e, n).map((v) => Math.round(v)))])
+    }
+  }
+  buildings.sort((x, y) => x.distM - y.distM)
+  const buildingCount = types.size ? [...types.values()].reduce((a, b) => a + b, 0) : 0
+
+  const bins = [0, 6, 12, 20, 40, 80, Infinity]
+  const heightHistogram = bins.slice(0, -1).map((lo, i) => ({
+    range: bins[i + 1] === Infinity ? `${lo}+ m` : `${lo}-${bins[i + 1]} m`,
+    count: heights.filter((h) => h >= lo && h < bins[i + 1]).length
+  }))
+
+  const roads = []
+  const roadKm = counter()
+  const rails = []
+  const railKm = counter()
+  const platforms = []
+  const canopies = []
+  const water = []
+  const landmarks = []
+  for (const f of feats) {
+    const t = f.tags
+    if (t.highway && f.kind === 'line' && !['footway', 'cycleway', 'path', 'steps', 'platform', 'elevator', 'corridor', 'bridleway'].includes(t.highway)) {
+      const len = f.lines.reduce((s, l) => s + lineLengthInsideCircle(l, RADIUS_M), 0)
+      if (len > 0) bump(roadKm, t.highway, len / 1000)
+      const dRoad = Math.hypot(...featureCentre(f))
+      const major = MAJOR_ROADS.includes(t.highway) && (!t.highway.startsWith('tertiary') || dRoad <= 1200)
+      const minorNear = MINOR_ROADS.includes(t.highway) && dRoad <= FIRST_ROW_M
+      if (major || minorNear) {
+        for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, major ? 4 : 2))) {
+          roads.push({ cls: t.highway, n: major ? t.name : undefined, bridge: t.bridge, tunnel: t.tunnel, ...enc })
+        }
+      }
+    }
+    if (t.railway && f.kind === 'line' && ['rail', 'light_rail', 'subway', 'tram', 'narrow_gauge', 'construction', 'disused', 'preserved'].includes(t.railway)) {
+      const len = f.lines.reduce((s, l) => s + lineLengthInsideCircle(l, RADIUS_M), 0)
+      if (len > 0) bump(railKm, t.railway + (t.service ? `:${t.service}` : ''), len / 1000)
+      if (t.tunnel === 'yes' || ['tram', 'subway'].includes(t.railway)) continue
+      if (['yard', 'siding', 'spur', 'crossover'].includes(t.service) && Math.hypot(...featureCentre(f)) > 600) continue
+      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 2))) rails.push({ id: f.id, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, tunnel: t.tunnel, layer: t.layer, ...enc })
+    }
+    if ((t.railway === 'platform' || (t.public_transport === 'platform' && (t.train === 'yes' || t.railway))) && Math.hypot(...featureCentre(f)) <= 800) {
+      const enc = f.kind === 'area' ? encodeRings(f.rings, frame, 0.5) : encodeLine(f.lines[0], frame, 0.5)
+      platforms.push({ id: f.id, form: f.kind, ref: t.ref, covered: t.covered, shelter: t.shelter, height: t.height, surface: t.surface, ...enc })
+    }
+    if (f.kind === 'area' && (t.building === 'roof' || t['building:part'] === 'roof' || t.man_made === 'canopy') && Math.hypot(...featureCentre(f)) <= 600) {
+      canopies.push({ id: f.id, ...pickTags(t), ...encodeRings(f.rings, frame, 0.5) })
+    }
+    if (LANDUSE_CLASS(t) === 'water' && f.kind === 'area' && ringsArea(f.rings) >= 200) {
+      water.push({ id: f.id, n: t.name, water: t.water, ...encodeRings(f.rings, frame, 5) })
+    } else if (t.waterway && f.kind === 'line' && ['river', 'canal'].includes(t.waterway)) {
+      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 5))) water.push({ id: f.id, n: t.name, waterway: t.waterway, ...enc })
+    }
+    const isLandmark =
+      (t.tourism && t.name && (t.tourism !== 'artwork' || t.wikidata)) ||
+      (t.historic && t.name && (!['memorial'].includes(t.historic) || t.wikidata)) ||
+      (t.amenity === 'place_of_worship' && (t.name || t.building)) ||
+      (['tower', 'chimney', 'water_tower', 'lighthouse', 'communications_tower'].includes(t.man_made)) ||
+      (t.building && t.wikidata) ||
+      (t.building && (heightOf(t)?.h ?? 0) >= 60)
+    if (isLandmark && inCircle(f)) {
+      const c = featureCentre(f)
+      const [a, l] = frame.enToTrack(...c)
+      landmarks.push({
+        id: f.id,
+        n: t.name ?? t['name:en'],
+        nEn: t['name:en'],
+        kind: t.tourism ?? t.historic ?? (t.amenity === 'place_of_worship' ? `worship:${t.religion ?? '?'}` : t.man_made ?? `building:${t.building}`),
+        wd: t.wikidata,
+        hEst: heightOf(t) ? round(heightOf(t).h, 0) : undefined,
+        distM: Math.round(Math.hypot(...c)),
+        c: [round(a, 0), round(l, 0)],
+        ll: frame.fromEN(...c).map((v) => round(v, 6))
+      })
+    }
+  }
+  landmarks.sort((x, y) => (x.wd ? 0 : 1) - (y.wd ? 0 : 1) || x.distM - y.distM)
+  const landmarkTotal = landmarks.length
+  landmarks.splice(40)
+  landmarks.sort((x, y) => x.distM - y.distM)
+
+  // Land-use mix and coverage from a 4 m raster of the circle.
+  const statR = new Raster(1000, RADIUS_M, KEYS.map((k) => PALETTE[k]))
+  paintLanduse(statR, feats)
+  const lu = statR.histogramInCircle(RADIUS_M)
+  const landuseMix = {}
+  for (const [c, n] of [...lu.counts.entries()].sort((a, b) => b[1] - a[1])) {
+    landuseMix[KEYS[c] === 'bg' ? 'unmapped' : KEYS[c]] = round((100 * n) / lu.total, 1)
+  }
+  paintBuildings(statR, feats, null)
+  const bh = statR.histogramInCircle(RADIUS_M)
+  const buildingCoverPct = round((100 * ((bh.counts.get(IDX.building) ?? 0) + (bh.counts.get(IDX.tall) ?? 0))) / bh.total, 1)
+
+  const areaKm2 = (Math.PI * RADIUS_M * RADIUS_M) / 1e6
+  const totalRoadKm = [...roadKm.values()].reduce((a, b) => a + b, 0)
+  const majorRoadKm = MAJOR_ROADS.reduce((s, k) => s + (roadKm.get(k) ?? 0), 0)
+
+  const gaps = []
+  if (resolved.method === 'table-fallback') gaps.push('No railway station in OSM near the route-table point: the stop is a route waypoint; the card uses the table coordinate.')
+  if (!stationBuilding) gaps.push('No station building found (no building=train_station or named station building within 700 m).')
+  else {
+    const t = stationBuilding.tags
+    if (!t.height && !t['building:levels']) gaps.push('Station building has no height or levels.')
+    if (!t['roof:shape']) gaps.push('Station building has no roof:shape.')
+    if (!t['building:material'] && !t['building:colour']) gaps.push('Station building has no material or colour tags.')
+  }
+  if (!platforms.length) gaps.push('No platforms mapped within 800 m.')
+  else if (!platforms.some((p) => p.covered || p.shelter) && !canopies.length) gaps.push('Platforms have no covered/shelter tags and no canopy (building=roof) is mapped.')
+  const hPct = buildingCount ? (100 * heights.length) / buildingCount : 0
+  if (buildingCount && hPct < 30) gaps.push(`Only ${round(hPct, 0)} % of buildings have height or levels: heights must come from photos or 3D data.`)
+  if (buildingCount && (100 * withRoof) / buildingCount < 20) gaps.push(`Roof shape tagged on only ${round((100 * withRoof) / buildingCount, 0)} % of buildings.`)
+  if ((landuseMix.unmapped ?? 0) > 40) gaps.push(`${landuseMix.unmapped} % of the circle has no land-use polygon.`)
+  if (buildingCount < 30 && totalRoadKm > 15) gaps.push(`Only ${buildingCount} buildings mapped against ${round(totalRoadKm, 0)} km of road: buildings are likely under-mapped (check satellite / Overture).`)
+
+  const summary = {
+    buildingCount,
+    buildingsWithin500m: near500,
+    buildingCoverPct,
+    withHeightTag: withHeight,
+    withLevelsTag: withLevels,
+    withHeightOrLevelsPct: buildingCount ? round(hPct, 1) : 0,
+    medianLevels: median(levels),
+    medianHeightM: heights.length ? round(median(heights), 1) : null,
+    maxHeightM: heights.length ? round(Math.max(...heights), 1) : null,
+    heightHistogram,
+    roofShapes: top(roofShapes, 6, withRoof),
+    roofShapeTaggedPct: buildingCount ? round((100 * withRoof) / buildingCount, 1) : 0,
+    buildingTypes: top(types, 8, buildingCount),
+    materials: top(materials, 5),
+    colours: top(colours, 5),
+    roadKmByClass: Object.fromEntries([...roadKm.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, round(v, 2)])),
+    roadKm: round(totalRoadKm, 1),
+    roadDensityKmPerKm2: round(totalRoadKm / areaKm2, 1),
+    majorRoadDensityKmPerKm2: round(majorRoadKm / areaKm2, 2),
+    railKmByKind: Object.fromEntries([...railKm.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, round(v, 2)])),
+    landuseMixPct: landuseMix,
+    platformCount: platforms.length,
+    canopyCount: canopies.length,
+    landmarkCount: landmarkTotal,
+    gaps
+  }
+
+  const sb = stationBuilding
+    ? (() => {
+        const c = featureCentre(stationBuilding)
+        const [a, l] = frame.enToTrack(...c)
+        return {
+          id: stationBuilding.id,
+          tags: Object.fromEntries(
+            Object.entries(stationBuilding.tags).filter(([k]) => /^(building|height|min_height|building:|roof:|name|wikidata|architect|start_date|heritage|operator)/.test(k) && !/^name:(?!en|de|fr|ja|zh)/.test(k))
+          ),
+          areaM2: Math.round(ringsArea(stationBuilding.rings)),
+          hEst: heightOf(stationBuilding.tags) ? round(heightOf(stationBuilding.tags).h, 1) : undefined,
+          side: l >= 0 ? 'left' : 'right',
+          c: [round(a, 1), round(l, 1)],
+          ...encodeRings(stationBuilding.rings, frame, 0.3)
+        }
+      })()
+    : null
+
+  const railLines = feats
+    .filter((f) => f.kind === 'line' && f.tags.railway === 'rail' && !f.tags.service && f.tags.tunnel !== 'yes')
+    .flatMap((f) => f.lines)
+  const rings = analyseRings({ near: occluders, farRaw, frame, railLines, ground })
+  const farMarks = farRaw ? farLandmarks(farRaw, frame) : []
+
+  const png = renderMap(feats, stationBuilding, frame)
+
+  return {
+    data: {
+      id: st.id,
+      name: st.name,
+      ...ATTRIBUTION,
+      osmDataTimestamp: raw.osmBase,
+      fetched: raw.fetchedAt,
+      endpoint: raw.endpoint,
+      radiusM: RADIUS_M,
+      resolved,
+      frame: {
+        origin: [resolved.lat, resolved.lon],
+        travelBearingDeg: axis.bearingDeg,
+        axisSource: axis.source,
+        routeBearingDeg: axis.routeBearingDeg,
+        local: '[along, left] metres: along = direction of travel towards the next station, left = to the left of a passenger facing forward',
+        platformSideInGame: st.platformSide
+      },
+      summary,
+      station: { building: sb, platforms, canopies },
+      rails,
+      roads,
+      buildings,
+      water,
+      landmarks,
+      rings: {
+        definition: {
+          A: `0-${NEAR_RING_M} m: per-building detail (footprint, height, roof shape, colour) in buildings[]`,
+          B: `${NEAR_RING_M}-${RADIUS_M} m: per-building massing (footprint, height) in osm/<id>.massing.json.gz`,
+          C: `${RADIUS_M}-${FAR_RADIUS_M} m: ${rings.farTiles.tileM} m massing tiles, far landmarks and the skyline seen from the track`
+        },
+        ...rings,
+        farLandmarks: farMarks,
+        farFetched: farRaw ? farRaw.fetchedAt : null
+      }
+    },
+    massing: {
+      id: st.id,
+      ...ATTRIBUTION,
+      ring: `B: ${NEAR_RING_M}-${RADIUS_M} m`,
+      frame: { origin: [resolved.lat, resolved.lon], travelBearingDeg: axis.bearingDeg },
+      columns: 'each row: [heightM, heightSource (0 height tag, 1 levels, 2 type default), along0, left0, along1, left1, ...] footprint simplified to 2 m, metres in the track-local frame',
+      rows: massing
+    },
+    png
+  }
+}
+
+function landuseFeatures(feats) {
+  return feats
+    .filter((f) => f.kind === 'area' && !f.tags.building && LANDUSE_CLASS(f.tags))
+    .map((f) => ({ f, cls: LANDUSE_CLASS(f.tags), area: ringsArea(f.rings) }))
+    .sort((a, b) => b.area - a.area)
+}
+
+function paintLanduse(r, feats) {
+  r.px.fill(IDX.bg)
+  for (const { f, cls } of landuseFeatures(feats)) if (cls !== 'water') r.fillRings(f.rings, IDX[cls])
+  for (const { f, cls } of landuseFeatures(feats)) if (cls === 'water') r.fillRings(f.rings, IDX.water)
+  for (const f of feats) {
+    if (f.kind === 'line' && ['river', 'canal'].includes(f.tags.waterway)) {
+      for (const l of f.lines) r.strokeLine(l, Math.max(1, 12 / r.mpp), IDX.water)
+    } else if (f.kind === 'line' && ['stream', 'ditch', 'drain'].includes(f.tags.waterway)) {
+      for (const l of f.lines) r.strokeLine(l, Math.max(1, 3 / r.mpp), IDX.water)
+    }
+  }
+}
+
+function paintBuildings(r, feats, stationBuilding) {
+  for (const f of feats) {
+    if (f.kind !== 'area' || !f.tags.building || f === stationBuilding) continue
+    const h = heightOf(f.tags)?.h ?? 0
+    r.fillRings(f.rings, h >= TALL_M ? IDX.tall : IDX.building)
+  }
+}
+
+function renderMap(feats, stationBuilding, frame) {
+  const r = new Raster(512, RADIUS_M * 1.03, KEYS.map((k) => PALETTE[k]))
+  paintLanduse(r, feats)
+  const roadW = { motorway: 14, trunk: 13, primary: 11, secondary: 10, tertiary: 8, motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 6, tertiary_link: 6 }
+  for (const f of feats) {
+    if (f.kind !== 'line' || !f.tags.highway || f.tags.tunnel === 'yes') continue
+    const cls = f.tags.highway
+    if (cls === 'footway' || cls === 'cycleway') continue
+    const w = roadW[cls] ?? (cls === 'service' ? 3 : 5)
+    const c = cls.startsWith('motorway') || cls.startsWith('trunk') ? IDX.roadMotor : MAJOR_ROADS.includes(cls) ? IDX.roadMajor : IDX.roadMinor
+    for (const l of f.lines) r.strokeLine(l, Math.max(1, w / r.mpp), c)
+  }
+  for (const f of feats) {
+    if (f.kind === 'area' && (f.tags.railway === 'platform' || f.tags.public_transport === 'platform')) r.fillRings(f.rings, IDX.platform)
+    if (f.kind === 'line' && f.tags.railway === 'platform') for (const l of f.lines) r.strokeLine(l, Math.max(1.5, 6 / r.mpp), IDX.platform)
+  }
+  paintBuildings(r, feats, stationBuilding)
+  for (const f of feats) {
+    if (f.kind !== 'line' || f.tags.tunnel === 'yes') continue
+    const k = f.tags.railway
+    if (!['rail', 'light_rail', 'narrow_gauge', 'tram', 'subway', 'construction', 'preserved'].includes(k)) continue
+    const minor = ['yard', 'siding', 'spur'].includes(f.tags.service)
+    const c = k === 'tram' || k === 'subway' || k === 'light_rail' ? IDX.ring : IDX.rail
+    for (const l of f.lines) r.strokeLine(l, minor || c === IDX.ring ? 1 : 1.6, c, k === 'construction' ? 6 : 0)
+  }
+  if (stationBuilding) r.fillRings(stationBuilding.rings, IDX.station)
+  r.maskOutsideCircle(RADIUS_M, IDX.outside)
+  r.ringStroke(RADIUS_M, 1.5, IDX.ring)
+  r.ringStroke(500, 1, IDX.ring, 5)
+  r.dot(...r.toPx(0, 0), 3, IDX.arrow)
+  const b = (frame.travelBearingDeg * Math.PI) / 180
+  const tip = [Math.sin(b) * 380, Math.cos(b) * 380]
+  r.strokeLine([[0, 0], tip], 2.5, IDX.arrow)
+  const side = [Math.sin(b + 2.6) * 90, Math.cos(b + 2.6) * 90]
+  const side2 = [Math.sin(b - 2.6) * 90, Math.cos(b - 2.6) * 90]
+  r.strokeLine([tip, [tip[0] + side[0], tip[1] + side[1]]], 2.5, IDX.arrow)
+  r.strokeLine([tip, [tip[0] + side2[0], tip[1] + side2[1]]], 2.5, IDX.arrow)
+  const sx = -RADIUS_M * 0.98
+  const sy = -RADIUS_M * 0.98
+  r.strokeLine([[sx, sy], [sx + 1000, sy]], 3, IDX.scale)
+  r.strokeLine([[sx, sy - 20], [sx, sy + 60]], 2, IDX.scale)
+  r.strokeLine([[sx + 1000, sy - 20], [sx + 1000, sy + 60]], 2, IDX.scale)
+  const nx = RADIUS_M * 0.95
+  const ny = RADIUS_M * 0.8
+  r.strokeLine([[nx, ny], [nx, ny + 180]], 2, IDX.scale)
+  r.strokeLine([[nx, ny + 180], [nx - 50, ny + 110]], 2, IDX.scale)
+  r.strokeLine([[nx, ny + 180], [nx + 50, ny + 110]], 2, IDX.scale)
+  return r.toPng()
+}
