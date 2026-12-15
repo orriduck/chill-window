@@ -1060,10 +1060,10 @@ export function buildPanoramaLoungeCar(
       id: 'lounge-window-armchair',
       label: 'Platform Window Seat',
       side: 'left',
-      // Seated INSIDE the +X solo SBB 1st Class window seat at authentic seated eye height (`y = 1.24m`)
+      // Seated INSIDE the +X solo SBB 1st Class window seat sitting upright (`y = 1.39m`) so 360° look-around clears the headrest
       // framing the cantilevered matte-grey table with recessed brushed-aluminum cupholder, facing SBB red-headrest seat (`1`),
       // recessed dual Swiss power sockets under armrest, brushed aluminum window sill & Zurich platform!
-      eye: new THREE.Vector3(0.76, CARRIAGE_FLOOR_Y + 1.24, -0.78),
+      eye: new THREE.Vector3(0.66, CARRIAGE_FLOOR_Y + 1.39, -0.80),
       look: new THREE.Vector3(1.88, CARRIAGE_FLOOR_Y + 0.90, 1.02),
       maxYawDeg: 78,
       maxPitchDeg: 22
@@ -1779,8 +1779,8 @@ export function buildSleeperBerthCar(
       id: 'sleeper-compartment-upper',
       label: 'Compartment Upper Berth',
       side: 'right',
-      // Reclining in the `-Z` upper berth with clean 360° clearance from corridor glass partition
-      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.68, -0.56),
+      // Reclining in the `-Z` upper berth (`z = -0.26`) with clean 360° clearance from the berth frame and corridor glass partition
+      eye: new THREE.Vector3(0.06, CARRIAGE_FLOOR_Y + 1.68, -0.26),
       look: new THREE.Vector3(-1.60, CARRIAGE_FLOOR_Y + 1.56, 0.16),
       maxYawDeg: 180,
       maxPitchDeg: 55
@@ -1802,10 +1802,10 @@ export function buildSleeperBerthCar(
       id: 'sleeper-corridor',
       label: 'Sleeper Corridor',
       side: 'left',
-      // Standing beside the brushed-aluminum corridor window handrail (`z = +7.20`, clear of pod cheek!) looking cleanly
+      // Standing beside the brushed-aluminum corridor window handrail (`z = +7.00`, clear of pod cheek and wall!) looking cleanly
       // down the Nightjet corridor past the stacked Mini Cabin portals (`#13`/`#14`), rounded matte-grey entry collars,
       // glossy black RFID readers, 3 staggered black-tread pull-out steps & shoe/luggage lockers, glass partitions & windows (`07`)!
-      eye: new THREE.Vector3(1.10, CARRIAGE_FLOOR_Y + 1.42, 7.20),
+      eye: new THREE.Vector3(0.90, CARRIAGE_FLOOR_Y + 1.42, 7.00),
       look: new THREE.Vector3(-0.16, CARRIAGE_FLOOR_Y + 0.96, 2.00),
       maxYawDeg: 82,
       maxPitchDeg: 22

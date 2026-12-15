@@ -24,6 +24,13 @@ export function computeShortestRecenterYaw(currentYawRad: number): number {
   return currentYawRad + delta
 }
 
+export const LENS_OBSTACLE_CLEARANCE_M = 1.6
+const LENS_MIN_BOOM_M = 3
+
+export interface LensClearanceProbe {
+  clearBoomFraction: (eye: THREE.Vector3, target: THREE.Vector3, maxFrac: number, clearM: number, minBoomM: number) => number
+}
+
 export interface TerrainHeightSampler {
   sampleTerrainHeight: (wx: number, wz: number) => number
 }
@@ -80,6 +87,8 @@ export class CameraRig {
   private readonly abortController = new AbortController()
   private disposed = false
   public onDoubleClickReset?: () => void
+  public lensClearanceProbe: LensClearanceProbe | null = null
+  private lensBoomFrac = 1
 
   // Window seated freelook state
   private freelookDragging = false
@@ -298,6 +307,8 @@ export class CameraRig {
     this.controls.maxDistance = Math.max(this.controls.maxDistance, dist + 40.0)
     this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
     this.camera.position.copy(eye)
+    this.lensBoomFrac = 1
+    if (this.mode === 'exterior') this.keepLensClearOfObstacles(target, 0)
     this.camera.lookAt(target)
     if (typeof fov === 'number') {
       this.camera.fov = fov
@@ -867,6 +878,7 @@ export class CameraRig {
         false
       )
       this.camera.position.copy(this.tmpEye)
+      if (this.mode === 'exterior') this.keepLensClearOfObstacles(this.tmpTarget, dt)
       this.camera.lookAt(this.tmpTarget)
       this.prevAnchorPos.copy(canonical.anchor)
       this.hasAnchorPos = true
@@ -1091,6 +1103,21 @@ export class CameraRig {
     this.prevAnchorPos.copy(canonical.anchor)
     this.hasAnchorPos = true
     this.controls.update(dt)
+    if (this.mode === 'exterior') {
+      this.controls.getTarget(this.tmpTarget, false)
+      this.keepLensClearOfObstacles(this.tmpTarget, dt)
+    }
+  }
+
+  /** Spring-arm the rendered lens toward `target` while it would sit inside a tree or mast; the orbit distance is kept. */
+  private keepLensClearOfObstacles(target: THREE.Vector3, dt: number): void {
+    if (!this.lensClearanceProbe) return
+    const release = dt > 0 ? 1 - Math.exp(-2.4 * Math.min(dt, 0.1)) : 1
+    let maxFrac = this.lensBoomFrac + (1 - this.lensBoomFrac) * release
+    if (maxFrac > 0.999) maxFrac = 1
+    const f = this.lensClearanceProbe.clearBoomFraction(this.camera.position, target, maxFrac, LENS_OBSTACLE_CLEARANCE_M, LENS_MIN_BOOM_M)
+    this.lensBoomFrac = f
+    if (f < 1) this.camera.position.lerpVectors(target, this.camera.position, f)
   }
 
   public dispose(): void {

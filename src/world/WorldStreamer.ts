@@ -180,10 +180,19 @@ function buildFallbackCragGeometry(seed = 1): THREE.BufferGeometry {
  * to `localX = -7.05 m` right of Track 2, spanning `4.20 m` double-track centerlines symmetrically
  * with twin contact-wire registration arms at `localX = 0` and `localX = -4.20`).
  */
+const MAST_LEFT_X = 2.85
+const MAST_RIGHT_X = -DOUBLE_TRACK_SPACING_M - 2.85
+const MAST_COLLISION_BOXES: readonly (readonly [number, number, number, number, number, number])[] = [
+  [MAST_LEFT_X - 0.23, -0.2, -0.23, MAST_LEFT_X + 0.23, 7.35, 0.23],
+  [MAST_RIGHT_X - 0.23, -0.2, -0.23, MAST_RIGHT_X + 0.23, 7.35, 0.23],
+  [MAST_RIGHT_X - 0.2, 5.25, -0.1, MAST_LEFT_X + 0.2, 7.05, 0.1]
+]
+const MAST_COLLISION_REACH_M = Math.hypot(MAST_LEFT_X - MAST_RIGHT_X, 7.35)
+
 function buildMergedMastGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = []
-  const leftX = 2.85
-  const rightX = -DOUBLE_TRACK_SPACING_M - 2.85 // -7.05 m
+  const leftX = MAST_LEFT_X
+  const rightX = MAST_RIGHT_X
   const midX = (leftX + rightX) * 0.5 // -2.10 m
   const spanW = leftX - rightX + 0.36 // 10.26 m
 
@@ -401,6 +410,11 @@ export class WorldStreamer {
   private lastUpdateElapsed = -1
 
   private readonly zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0)
+  private readonly tmpMastMat = new THREE.Matrix4()
+  private readonly tmpBoomSeg = new THREE.Line3()
+  private readonly tmpMastCenter = new THREE.Vector3()
+  private readonly tmpMastClosest = new THREE.Vector3()
+  private readonly tmpMastPoint = new THREE.Vector3()
   private lastCenterChunk = Number.NaN
   private pendingCorridorStage: 0 | 1 | 2 | 3 | 4 = 0
   private pendingCorridorMeta: {
@@ -1043,6 +1057,53 @@ export class WorldStreamer {
     this.concentricTerrain.applyOriginShift(delta)
     this.forestLod.applyOriginShift(delta)
     this.groundCover.applyOriginShift(delta)
+  }
+
+  /** Largest boom fraction `<= maxFrac` whose lens point keeps `clearM` from every tree and catenary mast. */
+  public clearBoomFraction(eye: THREE.Vector3, target: THREE.Vector3, maxFrac: number, clearM: number, minBoomM: number): number {
+    let f = maxFrac
+    for (let iter = 0; iter < 6; iter++) {
+      const afterTrees = this.forestLod.clearBoomFraction(eye, target, f, clearM, minBoomM)
+      const afterMasts = this.clearMastBoomFraction(eye, target, afterTrees, clearM, minBoomM)
+      if (afterMasts === f) return f
+      f = afterMasts
+    }
+    return f
+  }
+
+  private clearMastBoomFraction(eye: THREE.Vector3, target: THREE.Vector3, maxFrac: number, clearM: number, minBoomM: number): number {
+    const boomLen = eye.distanceTo(target)
+    if (boomLen <= minBoomM || this.mastMesh.count === 0) return maxFrac
+    this.mastMesh.updateWorldMatrix(true, false)
+    const seg = this.tmpBoomSeg.set(target, eye)
+    const inverses: THREE.Matrix4[] = []
+    for (let i = 0; i < this.mastMesh.count; i++) {
+      this.mastMesh.getMatrixAt(i, this.tmpMastMat)
+      if (this.tmpMastMat.elements[0] === 0 && this.tmpMastMat.elements[5] === 0) continue
+      this.tmpMastMat.premultiply(this.mastMesh.matrixWorld)
+      this.tmpMastCenter.setFromMatrixPosition(this.tmpMastMat)
+      seg.closestPointToPoint(this.tmpMastCenter, true, this.tmpMastClosest)
+      if (this.tmpMastClosest.distanceTo(this.tmpMastCenter) > MAST_COLLISION_REACH_M + clearM) continue
+      inverses.push(this.tmpMastMat.clone().invert())
+    }
+    if (inverses.length === 0) return maxFrac
+    const blocked = (f: number) => {
+      for (const inv of inverses) {
+        this.tmpMastPoint.lerpVectors(target, eye, f).applyMatrix4(inv)
+        for (const b of MAST_COLLISION_BOXES) {
+          if (
+            this.tmpMastPoint.x > b[0] - clearM && this.tmpMastPoint.x < b[3] + clearM &&
+            this.tmpMastPoint.y > b[1] - clearM && this.tmpMastPoint.y < b[4] + clearM &&
+            this.tmpMastPoint.z > b[2] - clearM && this.tmpMastPoint.z < b[5] + clearM
+          ) return true
+        }
+      }
+      return false
+    }
+    const minFrac = minBoomM / boomLen
+    const stepFrac = 0.25 / boomLen
+    for (let f = maxFrac; f > minFrac; f -= stepFrac) if (!blocked(f)) return f
+    return maxFrac
   }
 
   public getForestStats(): ForestLodStats {

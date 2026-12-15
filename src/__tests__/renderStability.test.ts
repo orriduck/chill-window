@@ -311,19 +311,22 @@ describe('Rendering stability baseline: on-screen vegetation never jumps, pops o
     rig.dispose()
   }, 60_000)
 
-  it.fails('known gap: far impostors 500+ m out vanish on screen when their tree slice behind the train is evicted on curves', () => {
+  it('keeps on-screen far impostors out to 1 km in place on curves after their tree slice falls behind the train', () => {
     const rig = makeStreamRig()
     const forest = new ForestLodSystem(rig.spline, null, rig.surface)
     const report = driveAndCompare(rig, forest, classifyTree, {
       startS: 4200,
-      distanceM: 600,
+      distanceM: 900,
       stepM: 2,
       maxFocusDistM: 1050,
       camera: (cam, s) => placeWindowCamera(cam, rig.spline, s)
     })
+    expect(report.onScreenChecked).toBeGreaterThan(100_000)
+    expect(report.popped, 'on-screen far trees vanished').toEqual([])
+    expect(report.moved, 'on-screen far trees moved').toEqual([])
+    expect(report.hardSwaps, 'on-screen far trees swapped LOD tier without a cross-fade frame').toEqual([])
     forest.dispose()
     rig.dispose()
-    expect(report.popped).toEqual([])
   }, 60_000)
 
   it('keeps every on-screen grass tuft, shrub and reed fixed near the track', () => {
@@ -626,4 +629,35 @@ describe('Rendering stability baseline: shadows and LOD fades change smoothly', 
       expect(last).toBe(2)
     }
   })
+})
+
+describe('Rendering stability baseline: exterior lens stays out of tree canopies', () => {
+  it('pulls an orbit lens placed inside a trackside canopy toward the train until it clears every tree', () => {
+    const rig = makeStreamRig()
+    const s = 6100
+    settleAt(rig, s)
+    const forest = new ForestLodSystem(rig.spline, null, rig.surface)
+    const focus = rig.spline.sampleLocal(s).pos
+    forest.rebuildAround(s, focus)
+    const placed = snapshotInstances(forest.group, rig.spline, classifyTree)
+      .filter((p) => p.tiers.has('near'))
+      .map((p) => p.world.clone().sub(rig.spline.originOffset))
+      .sort((a, b) => a.distanceTo(focus) - b.distanceTo(focus))
+    expect(placed.length).toBeGreaterThan(20)
+
+    let checked = 0
+    for (const tree of placed.slice(0, 40)) {
+      const target = focus.clone().add(new THREE.Vector3(0, 2.6, 0))
+      const eye = tree.clone().add(new THREE.Vector3(0, 7, 0))
+      if (eye.distanceTo(target) < 8) continue
+      const f = forest.clearBoomFraction(eye, target, 1, 1.6, 3)
+      expect(f, `lens inside the canopy at ${tree.toArray().map((v) => v.toFixed(1))}`).toBeLessThan(1)
+      const pulled = target.clone().lerp(eye, f)
+      expect(forest.clearBoomFraction(pulled, target, 1, 1.6, 3), 'pulled lens is clear').toBe(1)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(10)
+    forest.dispose()
+    rig.dispose()
+  }, 30_000)
 })
