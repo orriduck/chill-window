@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
-import { formatFocusCountdown } from '../systems/focusJourney'
 import { GLOBAL_REAL_CIRCUIT_KM, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import {
@@ -225,7 +224,6 @@ export const App: React.FC = () => {
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const audioMuted = useTrainStore((s) => s.audioMuted)
-  const focusJourney = useTrainStore((s) => s.focusJourney)
   const activeDrawer = useTrainStore((s) => s.activeDrawer)
   const toastMessage = useTrainStore((s) => s.toastMessage)
   const biomeIlluminatedUntil = useTrainStore((s) => s.biomeIlluminatedUntil)
@@ -420,11 +418,6 @@ export const App: React.FC = () => {
                 <span className="hud-version-tag" data-testid="app-version">
                   {APP_VERSION_TAG}
                 </span>
-                {focusJourney.active && (
-                  <span className="focus-whisper">
-                    {formatFocusCountdown(focusJourney.remainingSec)}
-                  </span>
-                )}
               </div>
             </div>
 

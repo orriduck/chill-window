@@ -8,10 +8,7 @@ import { resolveAtlasHighlightedStation } from '../ui/RouteAtlasModal'
 import { getGlobalStationById, getStationStopS, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import { isLevelCrossingActiveForConsist } from '../world/WorldStreamer'
 import { CabinInteraction } from '../train/CabinInteraction'
-import {
-  appendUniqueStationStamp,
-  computeFocusPacedCruiseKmh
-} from '../systems/focusJourney'
+import { appendUniqueStationStamp } from '../store/trainStore'
 import { loadPersistedCabinPrefs } from '../train/cabinThemes'
 import { TrainConsist } from '../train/TrainConsist'
 import { Atmosphere } from '../atmosphere/Atmosphere'
@@ -19,7 +16,7 @@ import { StationMotion } from '../stations/StationMotion'
 
 const ROOT = resolve(process.cwd())
 
-describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora & Prod Hygiene', () => {
+describe('Stage 3 Polish Contracts: Audio, UI, Raycast, Crossings, Aurora & Prod Hygiene', () => {
   it('separates exterior rail muffling from crisp interior radio/hearth presence and rolls back failed unlock', async () => {
     const winMix = computeTrainSoundMix({
       speedRatio: 0.75,
@@ -192,42 +189,7 @@ describe('Stage 3 Polish Contracts: Audio, UI, Focus, Raycast, Crossings, Aurora
     ci.dispose()
   })
 
-  it('paces Focus Journey speed gently in final 60s, deduplicates passport stamps & persisted props', () => {
-    expect(
-      computeFocusPacedCruiseKmh({
-        active: true,
-        remainingSec: 52,
-        distanceToNextStationM: 1600,
-        phase: 'cruising'
-      })
-    ).toBe(144) // 1600m / (52-12)s = 40 m/s = 144 km/h
-    // Clamped to [80..200 km/h]
-    expect(
-      computeFocusPacedCruiseKmh({
-        active: true,
-        remainingSec: 30,
-        distanceToNextStationM: 3200,
-        phase: 'cruising'
-      })
-    ).toBe(200)
-    expect(
-      computeFocusPacedCruiseKmh({
-        active: true,
-        remainingSec: 60,
-        distanceToNextStationM: 700,
-        phase: 'cruising'
-      })
-    ).toBe(80)
-    // Out of range or > 60s -> null (no abrupt speed change)
-    expect(
-      computeFocusPacedCruiseKmh({
-        active: true,
-        remainingSec: 90,
-        distanceToNextStationM: 1600,
-        phase: 'cruising'
-      })
-    ).toBeNull()
-
+  it('deduplicates passport stamps & persisted props', () => {
     let stamps = appendUniqueStationStamp(['zurich-alpen'], 'zurich-alpen')
     expect(stamps).toEqual(['zurich-alpen'])
     stamps = appendUniqueStationStamp(stamps, 'bergen-fjord')

@@ -26,9 +26,9 @@
   - Direct 3D raycast click & hover interaction in `window` and `cabin` views on table lamps, parlor stove (toggling heat & window defrost), linen curtains, and tea/coffee service (fresh rising steam ritual) without interfering with camera drags.
   - 6 persisted toggleable cozy props with smooth spring-pop animation: *Brass Gramophone*, *Open Travel Sketchbook*, *Folded Wool Blanket*, *Window Storm Lantern*, *Potted Alpine Fern*, and *Brass Spyglass*.
 - **Pure Native Web Audio Generative Cabin Radio (`Soundscape.ts`)**: 4 selectable soundscape moods (`rails-only`, `nordic-piano`, `warm-rhodes`, `fireside-cello` + parlor hearth crackle) with independent `Rails & Weather` and `Cabin Radio` volume sliders, strictly muted on boot and routed through the shared interior low-pass acoustic filter.
-- **Minimal Nordic Route Atlas & Optional Focus Journey (`RouteAtlasModal.tsx`, `focusJourney.ts`)**:
+- **Minimal Nordic Route Atlas (`RouteAtlasModal.tsx`)**:
   - Frosted `.nordic-sheet` SVG 5-biome global loop map displaying live train position, all 5 named stations, distance to next stop, and one-click Cruise / Platform jumps.
-  - Optional Focus Journey timer (`15m / 25m / 45m / 60m`, off by default) coordinating a gentle station arrival right as the focus block finishes, with a whisper-quiet countdown beside the speed readout.
+  - The optional Focus Journey timer that shipped here was removed in v2.1.2: focus comes from the ride itself, with no timer.
 - **Production Readiness**: Full 8-shot headless WebGPU visual verification, expanded Vitest suite, lean bundle budget gate, and verified Cloudflare Workers Static Assets dry-run packaging.
 
 ## Phase 4 — Blender 5.3 Asset Foundry (Waves 1 & 2), Overland-Grade Landscape Density & Rendering Efficiency (Completed)
@@ -68,7 +68,7 @@
   - Split `Soundscape` bus topology (`railsBus -> exteriorFilter`, `radioBus & hearthBus -> interiorPresenceFilter`), direct regenerative braking bus, independent stove crackle, `DynamicsCompressorNode` + `+9 dB` makeup gain, and unlock failure rollback.
   - Right-side-up station signs & live-time Swiss clocks, warm 2700K Lounge hero desk lighting & non-clipping props across all 4 carriages, sealed lower sill cove-LED seam, animated platform-side sliding plug doors & 4-traveler pool.
   - Unified Near/Mid/Far tree snow (`<= 0.50` cap) & tapered conifer silhouettes, softened granite boulders, bridge pier cutwater collars/foam/water shadows, fractured multi-octave Arctic sea ice, feathered riparian river banks, clean tunnel portal arch, strict `|lat| >= 58°` clear-sky aurora gate, insulated Arctic transit modules, and regional urban facades.
-  - Sticky narrow-viewport Menu header, unwrapped shortcuts, consistent Atlas dwell highlight, `DEPARTING` status, snow-adaptive HUD edge scrims, Focus Journey final-60s arrival speed pacing & read-only Atlas passport stamps, active-car opaque raycasting, full-301m framerate-independent level crossings, real station `timezoneOffsetHours`, immutable `/models/*` & `/textures/*` Cloudflare cache headers, `pagehide` disposal, and fatal boot recovery UI.
+  - Sticky narrow-viewport Menu header, unwrapped shortcuts, consistent Atlas dwell highlight, `DEPARTING` status, snow-adaptive HUD edge scrims, read-only Atlas passport stamps, active-car opaque raycasting, full-301m framerate-independent level crossings, real station `timezoneOffsetHours`, immutable `/models/*` & `/textures/*` Cloudflare cache headers, `pagehide` disposal, and fatal boot recovery UI.
 
 ## Phase 8 — Release 2: Contemporary Swiss / Nordic Panoramic Express & Pure Web Audio Cabin Soundscape (Completed)
 - **Wave 1 — Non-Wood Contemporary Swiss / Nordic Express Overhaul**:

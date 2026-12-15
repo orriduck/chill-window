@@ -9,14 +9,6 @@ import {
   resolveRadioChannelId,
   type RadioChannelId
 } from '../audio/radioChannels'
-import {
-  INITIAL_FOCUS_JOURNEY,
-  appendUniqueStationStamp,
-  startFocusJourney,
-  stopFocusJourney,
-  type FocusJourneyState,
-  type FocusPresetMinutes
-} from '../systems/focusJourney'
 import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
@@ -74,6 +66,14 @@ export function savePersistedCameraMode(
   } catch {
     // Ignore privacy/quota storage errors
   }
+}
+
+export function appendUniqueStationStamp(
+  visitedIds: readonly string[],
+  stationId: string
+): string[] {
+  if (!stationId || visitedIds.includes(stationId)) return [...visitedIds]
+  return [...visitedIds, stationId]
 }
 
 export interface PersistedJourneyProgress {
@@ -300,8 +300,7 @@ export interface TrainState {
   radioVolume: number
   radioChannel: RadioChannelId
 
-  // Optional Focus Journey Mode & Read-Only Visited Station Passport Stamps (strictly off on boot)
-  focusJourney: FocusJourneyState
+  // Read-Only Visited Station Passport Stamps
   visitedStationIds: string[]
 
   // UI Drawers, Spatial Micro-Cue & Editorial Transitions (all strictly closed on boot)
@@ -375,9 +374,6 @@ export interface TrainState {
   setRailsVolume: (vol: number) => void
   setRadioVolume: (vol: number) => void
   setRadioChannel: (channel: RadioChannelId) => void
-  startFocus: (minutes: FocusPresetMinutes) => void
-  stopFocus: () => void
-  setFocusJourney: (state: FocusJourneyState) => void
   recordVisitedStation: (stationId: string) => void
   setVisitedStationIds: (stationIds: string[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
@@ -452,7 +448,6 @@ export const INITIAL_TRAIN_STATE = {
   railsVolume: 0.76,
   radioVolume: 0.56,
   radioChannel: persistedRadioChannel,
-  focusJourney: INITIAL_FOCUS_JOURNEY,
   visitedStationIds: ['zurich-hb'] as string[],
   activeDrawer: 'none' as ActiveDrawer,
   toastMessage: null as string | null,
@@ -538,10 +533,6 @@ export const useTrainStore = create<TrainState>((set) => ({
     savePersistedRadioChannel(resolved)
     set({ radioChannel: resolved })
   },
-  startFocus: (minutes) =>
-    set((s) => ({ focusJourney: startFocusJourney(s.focusJourney, minutes) })),
-  stopFocus: () => set((s) => ({ focusJourney: stopFocusJourney(s.focusJourney) })),
-  setFocusJourney: (focusJourney) => set({ focusJourney }),
   recordVisitedStation: (stationId) =>
     set((s) => ({ visitedStationIds: appendUniqueStationStamp(s.visitedStationIds, stationId) })),
   setVisitedStationIds: (stationIds) =>

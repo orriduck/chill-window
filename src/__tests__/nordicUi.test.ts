@@ -58,11 +58,11 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     }
   })
 
-  it('boots strictly muted with all drawers closed, debugMode off, Focus off, and lean UI component files (<= 800 lines)', () => {
+  it('boots strictly muted with all drawers closed, debugMode off, no focus timer, and lean UI component files (<= 800 lines)', () => {
     expect(INITIAL_TRAIN_STATE.audioMuted).toBe(true)
     expect(INITIAL_TRAIN_STATE.activeDrawer).toBe('none')
     expect(INITIAL_TRAIN_STATE.cameraMode).toBe('window')
-    expect(INITIAL_TRAIN_STATE.focusJourney.active).toBe(false)
+    expect('focusJourney' in INITIAL_TRAIN_STATE).toBe(false)
     expect(INITIAL_TRAIN_STATE.debugMode).toBe(false)
     expect(INITIAL_TRAIN_STATE.loadingProgress).toBeGreaterThanOrEqual(0)
     expect(INITIAL_TRAIN_STATE.loadingProgress).toBeLessThanOrEqual(100)
@@ -109,7 +109,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Reset Camera/i)
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
 
-    // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, focus timer, ZERO Atmosphere themes or verbose footer!
+    // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer, Atmosphere themes or verbose footer!
     expect(normalAppHtml).toContain(APP_VERSION_TAG)
     expect(normalAppHtml).toContain('aria-label="Window"')
     expect(normalAppHtml).toContain('aria-label="Exterior"')
@@ -122,7 +122,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).toContain('aria-label="Car 05 · Deluxe Suite"')
     expect(normalAppHtml).toContain('aria-label="Car 07 · SBB Restaurant"')
     expect(normalAppHtml).toContain('aria-label="Cabin Props"')
-    expect(normalAppHtml).toContain('aria-label="Focus Timer"')
+    expect(normalAppHtml).not.toContain('Focus Timer')
     expect(normalAppHtml).not.toContain('Atmosphere')
     expect(normalAppHtml).not.toContain('Nightjet Midnight')
     expect(normalAppHtml).not.toContain('Glacier Sand')

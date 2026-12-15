@@ -204,15 +204,7 @@ export const IconPropLaptop: React.FC<HudIconProps> = (p) => (
   </Svg>
 )
 
-// --- Timer / Sound / Utility Icons ---
-
-export const IconTimer: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <circle cx="10" cy="10.5" r="6" />
-    <path d="M10 7.2v3.3l2.2 1.6" />
-    <path d="M8.5 2.8h3" />
-  </Svg>
-)
+// --- Sound / Utility Icons ---
 
 export const IconRails: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>

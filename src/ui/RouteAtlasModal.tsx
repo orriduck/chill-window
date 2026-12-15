@@ -121,7 +121,6 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const visitedStationIds = useTrainStore((s) => s.visitedStationIds)
-  const focusCompletedCount = useTrainStore((s) => s.focusJourney.completedCount)
 
   const highlighted = resolveAtlasHighlightedStation({
     stationPhase,
@@ -222,7 +221,6 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             <span className="nordic-eyebrow">Journey Logged</span>
             <span className="atlas-stat-val">
               {totalJourneyKm.toFixed(1)} km · {visitedStationIds.length}/{GLOBAL_STATION_COUNT} Stamps
-              {focusCompletedCount > 0 ? ` · ${focusCompletedCount} Focus` : ''}
             </span>
           </div>
         </div>
