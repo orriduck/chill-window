@@ -1,0 +1,110 @@
+{
+ "note": "Open 3D building and surface datasets, matched to stations by country or bounding box [south, west, north, east]. Every URL answered HTTP 200 on 2026-12-15. 'use' says what the licence allows for this project.",
+ "datasets": [
+  {
+   "name": "Stadt Zürich 3D roof model LoD2 (Bauten - Dachmodell 3D, CityGML)",
+   "url": "https://ckan.opendata.swiss/dataset/bauten-dachmodell-3d",
+   "download": "https://www.ogd.stadt-zuerich.ch/geoportal_data_static/LoD2_CityGML.zip",
+   "licence": "Open Data Zürich (opendata.swiss: commercial use allowed, reference not required; city default CC0)",
+   "use": "geometry may be used and derived from",
+   "lod": "LoD2",
+   "bbox": [47.32, 8.44, 47.44, 8.63]
+  },
+  {
+   "name": "swisstopo swissBUILDINGS3D 3.0 (Beta)",
+   "url": "https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta",
+   "licence": "swisstopo open government data terms (free use with source attribution)",
+   "use": "geometry may be used with attribution",
+   "lod": "LoD2-like roofs and facades",
+   "countries": ["Switzerland"]
+  },
+  {
+   "name": "Wien Dachmodell LOD2 (Stadt Wien 3D city model)",
+   "url": "https://www.wien.gv.at/stadtentwicklung/stadtvermessung/geodaten/dachmodell/produkt-lod2.html",
+   "licence": "CC BY 4.0, Stadt Wien",
+   "use": "geometry may be used with attribution",
+   "lod": "LOD2.1 generalised roofs (the Baukörpermodell is LOD1.4)",
+   "bbox": [48.11, 16.18, 48.33, 16.58]
+  },
+  {
+   "name": "NYC 3-D Building Model (NYC Open Data)",
+   "url": "https://data.cityofnewyork.us/d/tnru-abg2",
+   "licence": "NYC Open Data terms of use (public, no fee)",
+   "use": "geometry may be used",
+   "lod": "LOD1.5 hybrid CityGML (pitched roofs and domes not modelled)",
+   "bbox": [40.49, -74.27, 40.92, -73.68]
+  },
+  {
+   "name": "TUM New York City 3D (CityGML LoD2 buildings and street space)",
+   "url": "https://www.asg.ed.tum.de/gis/projekte/new-york-city-3d/",
+   "licence": "Open data; copyright stays with the original NYC providers",
+   "use": "geometry may be used; credit TUM and NYC",
+   "lod": "LoD2",
+   "bbox": [40.49, -74.27, 40.92, -73.68]
+  },
+  {
+   "name": "Project PLATEAU Sapporo (3D city model, CityGML)",
+   "url": "https://www.geospatial.jp/ckan/dataset/plateau-01100-sapporo-shi-2020",
+   "licence": "PLATEAU site policy section 3 (CC BY 4.0 compatible, attribution to MLIT)",
+   "use": "geometry may be used with attribution",
+   "lod": "LOD1-LOD2 (city centre LOD2)",
+   "bbox": [42.85, 141.15, 43.20, 141.55]
+  },
+  {
+   "name": "Project PLATEAU catalogue (all Japanese cities)",
+   "url": "https://www.geospatial.jp/ckan/dataset/plateau",
+   "licence": "PLATEAU site policy (CC BY 4.0 compatible)",
+   "use": "check per city; Asahikawa, Wakkanai and Abashiri had no PLATEAU dataset on 2026-12-15",
+   "lod": "LOD1-LOD3",
+   "countries": ["Japan"]
+  },
+  {
+   "name": "IGN BD TOPO (buildings with heights, France)",
+   "url": "https://geoservices.ign.fr/bdtopo",
+   "licence": "Licence Ouverte Etalab 2.0",
+   "use": "footprints and heights may be used with attribution",
+   "lod": "LOD1 (footprint + height)",
+   "countries": ["France"]
+  },
+  {
+   "name": "Environment Agency LiDAR composite DSM/DTM (England)",
+   "url": "https://environment.data.gov.uk/survey",
+   "licence": "Open Government Licence v3",
+   "use": "surface heights may be used with attribution",
+   "lod": "1 m / 50 cm surface model",
+   "countries": ["UK"]
+  },
+  {
+   "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+   "url": "https://www.usgs.gov/3d-elevation-program",
+   "licence": "US public domain",
+   "use": "may be used freely",
+   "lod": "lidar point clouds",
+   "countries": ["USA"]
+  },
+  {
+   "name": "NRCan Automatically Extracted Buildings (Canada)",
+   "url": "https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6",
+   "licence": "Open Government Licence - Canada",
+   "use": "footprints may be used with attribution",
+   "lod": "footprints (some with heights)",
+   "countries": ["Canada"]
+  },
+  {
+   "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+   "url": "https://docs.overturemaps.org/guides/buildings/",
+   "licence": "ODbL 1.0",
+   "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+   "lod": "footprints + height/levels",
+   "global": true
+  },
+  {
+   "name": "Microsoft Global ML Building Footprints",
+   "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+   "licence": "ODbL 1.0",
+   "use": "footprints may be used with attribution (also inside Overture)",
+   "lod": "footprints, some heights",
+   "global": true
+  }
+ ]
+}
