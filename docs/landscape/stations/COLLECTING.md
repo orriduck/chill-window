@@ -22,6 +22,7 @@ buildings and roads close to what is really there.
 npm run refs:stations -- manifest                 # station table -> manifest.json
 npm run refs:stations -- osm [--only id,id]       # OSM rings, map, visibility, cost (resumes; --refresh refetches)
 npm run refs:stations -- visual --only id         # Commons, Wikidata, Panoramax, Sketchfab, 3D catalogue
+npm run refs:stations -- viewpoints --only id     # pictures with a known camera -> refs/<id>.viewpoints.json (scorer)
 npm run refs:stations -- cards                    # <id>.md cards and INDEX.md
 npm run refs:stations -- status                   # what is done and what failed
 ```
@@ -42,6 +43,8 @@ the next `visual` run merges it into the card.
  "splats": [{ "kind": "gaussian-splat", "source": "Polycam", "title": "…", "url": "…", "licence": "…", "shows": "station front" }],
  "threeD": [{ "kind": "photogrammetry", "source": "…", "title": "…", "url": "…", "licence": "…", "shows": "…" }],
  "street": [{ "source": "…", "title": "…", "url": "…", "licence": "…", "shows": "…" }],
+ "excludeViewpoints": ["panoramax-1d746b48"],
+ "viewpoints": [{ "source": "commons", "page": "…", "image": "<direct image URL>", "licence": "CC BY-SA 4.0", "lat": 0, "lon": 0, "headingDeg": 0, "fovDeg": 60, "eyeM": 1.7, "serves": ["platform"] }],
  "notes": "free text shown at the end of the card"
 }
 ```

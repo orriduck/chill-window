@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | visual | cards | kit | all | status
+// Commands: manifest | osm | visual | viewpoints | cards | kit | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
@@ -13,6 +13,7 @@ import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
 import { writeCards } from './lib/cards.mjs'
 import { writeKit } from './lib/kit.mjs'
+import { collectViewpoints } from './lib/viewpoints.mjs'
 
 const args = process.argv.slice(2)
 const cmd = args.find((a) => !a.startsWith('--')) ?? 'status'
@@ -197,6 +198,12 @@ if (cmd === 'prefetch') {
 }
 if (cmd === 'osm' || cmd === 'all') await runOsm(manifest)
 if (cmd === 'visual' || cmd === 'all') await runVisual(manifest)
+if (cmd === 'viewpoints') {
+  for (const st of selectStations(manifest, { defaultPilot: true })) {
+    const v = await collectViewpoints(st)
+    console.log(`viewpoints ${st.id}: ${v.viewpoints.length} (panoramax ${v.sources.panoramax}, manual ${v.sources.manual}); missing for ${v.missing.map((m) => m.shot).join(', ') || 'none'}`)
+  }
+}
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)
 if (cmd === 'kit') {

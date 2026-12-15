@@ -1,0 +1,216 @@
+{
+ "id": "zurich-hb",
+ "generated": "2026-12-15",
+ "frame": {
+  "origin": [
+   47.378101,
+   8.539364
+  ],
+  "travelBearingDeg": 111.8
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-005e2eee",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=005e2eee-1b37-43c8-9480-c97d10e2ab06",
+   "image": "https://images.panoramax.basi.re/derivates/00/5e/2e/ee/1b37-43c8-9480-c97d10e2ab06/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-08-30",
+   "lat": 47.377468,
+   "lon": 8.539102,
+   "headingDeg": 286,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 73,
+   "serves": [
+    "street"
+   ],
+   "along": 7.8,
+   "left": -72.7,
+   "headingRelDeg": 174
+  },
+  {
+   "id": "panoramax-15fe5792",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=15fe5792-e07d-44c3-82dd-fd95d356443f",
+   "image": "https://images.panoramax.basi.re/derivates/15/fe/57/92/e07d-44c3-82dd-fd95d356443f/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-08-30",
+   "lat": 47.377571,
+   "lon": 8.538678,
+   "headingDeg": 280,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 78,
+   "serves": [
+    "street"
+   ],
+   "along": -26.1,
+   "left": -73.9,
+   "headingRelDeg": 168
+  },
+  {
+   "id": "panoramax-58269fe2",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=58269fe2-1686-4539-9fc6-3f50bc0b7d73",
+   "image": "https://panoramax.openstreetmap.fr/derivates/58/26/9f/e2/1686-4539-9fc6-3f50bc0b7d73/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2016-01-14",
+   "lat": 47.379044375,
+   "lon": 8.53850083,
+   "headingDeg": 114,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 123,
+   "serves": [
+    "street"
+   ],
+   "along": -99.3,
+   "left": 73.3,
+   "headingRelDeg": 2
+  },
+  {
+   "id": "panoramax-3183f856",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=3183f856-b609-495a-a93f-51f0cfe52c28",
+   "image": "https://panoramax.openstreetmap.fr/derivates/31/83/f8/56/b609-495a-a93f-51f0cfe52c28/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2016-01-14",
+   "lat": 47.379224313,
+   "lon": 8.538535378,
+   "headingDeg": 289,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 140,
+   "serves": [
+    "street"
+   ],
+   "along": -104.3,
+   "left": 92.8,
+   "headingRelDeg": 177
+  },
+  {
+   "id": "panoramax-5fb8c308",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=5fb8c308-4bce-451a-b742-92187c986876",
+   "image": "https://panoramax.openstreetmap.fr/derivates/5f/b8/c3/08/4bce-451a-b742-92187c986876/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2016-01-14",
+   "lat": 47.379202449,
+   "lon": 8.538152127,
+   "headingDeg": 114,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 153,
+   "serves": [
+    "street"
+   ],
+   "along": -130.2,
+   "left": 79.8,
+   "headingRelDeg": 2
+  },
+  {
+   "id": "panoramax-e19d1eaf",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=e19d1eaf-19b4-4109-9db6-8ada7a9c4e25",
+   "image": "https://panoramax.openstreetmap.fr/derivates/e1/9d/1e/af/19b4-4109-9db6-8ada7a9c4e25/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2016-01-14",
+   "lat": 47.37934482,
+   "lon": 8.538161358,
+   "headingDeg": 292,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 165,
+   "serves": [
+    "street"
+   ],
+   "along": -135.4,
+   "left": 94.8,
+   "headingRelDeg": -180
+  },
+  {
+   "id": "panoramax-bacac31f",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=bacac31f-ff10-4d79-8797-177570649179",
+   "image": "https://panoramax.openstreetmap.fr/derivates/ba/ca/c3/1f/ff10-4d79-8797-177570649179/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2016-01-14",
+   "lat": 47.379347183,
+   "lon": 8.537767632,
+   "headingDeg": 111,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 183,
+   "serves": [
+    "street"
+   ],
+   "along": -163.1,
+   "left": 84,
+   "headingRelDeg": -1
+  },
+  {
+   "id": "panoramax-ba6f7220",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=ba6f7220-0889-4c40-9739-3595e8f2cbf4",
+   "image": "https://panoramax.openstreetmap.fr/derivates/ba/6f/72/20/0889-4c40-9739-3595e8f2cbf4/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-05-23",
+   "lat": 47.379027778,
+   "lon": 8.537194444,
+   "headingDeg": 270,
+   "pano": false,
+   "fovDeg": 92,
+   "eyeM": 2.2,
+   "distM": 193,
+   "serves": [
+    "street"
+   ],
+   "along": -189.9,
+   "left": 35,
+   "headingRelDeg": 158
+  }
+ ],
+ "missing": [
+  {
+   "shot": "platform",
+   "how": "Commons platform photo: add it to refs/zurich-hb.manual.json \"viewpoints\" with lat, lon and heading read off the OSM map (platform number, canopy line)"
+  },
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

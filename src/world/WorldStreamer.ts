@@ -1198,6 +1198,11 @@ export class WorldStreamer {
     return this.stationSurroundings?.getLayout(id) ?? null
   }
 
+  /** Test-only: the horizon band and station kit groups, for isolated landscape scoring renders. */
+  public getLandscapeLayersForTest(): { horizon: THREE.Object3D | null; stationKits: THREE.Object3D | null } {
+    return { horizon: this.horizonBands?.group ?? null, stationKits: this.stationSurroundings?.group ?? null }
+  }
+
   /** P1 per-ring cost: turn rings of the station kits on or off (test hook). */
   public setStationRings(flags: Partial<Record<RingId, boolean>>): void {
     this.stationRingFlags = { ...this.stationRingFlags, ...flags }

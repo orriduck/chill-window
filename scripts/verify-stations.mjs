@@ -10,13 +10,14 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { dataUrlBytes, encodeWebp } from './lib/imageDiff.mjs'
 import { loadSourceModules } from './lib/ssr.mjs'
 import { compareLayout } from './lib/stationLayout.mjs'
 
-const SEED = 20261213
+export const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
 const ELAPSED_S = 120
 const LOCAL_HOURS = 14.5
@@ -24,7 +25,7 @@ const SETTLE_FRAMES = 90
 const SAMPLE_FRAMES = 120
 const PIN_FRAMES = 30
 const PREVIEW_WIDTH = 1280
-const LIMITS = { triangles: 850_000, platformTriangles: 1_100_000, drawCalls: 220, avgMs: 24, p95Ms: 34, maxMs: 50 }
+export const LIMITS = { triangles: 850_000, platformTriangles: 1_100_000, drawCalls: 220, avgMs: 24, p95Ms: 34, maxMs: 50 }
 const APPROACH_M = 5_000
 const DWELL_S = 180
 const SLOW_FRAME_MS = 50
@@ -50,7 +51,7 @@ function parseArgs(argv) {
   return opts
 }
 
-async function planStation(id) {
+export async function planStation(id) {
   const { server, modules } = await loadSourceModules(['/src/world/GlobalRailNetwork.ts'])
   try {
     const [net] = modules
@@ -65,7 +66,7 @@ async function planStation(id) {
   }
 }
 
-function readOsm(id) {
+export function readOsm(id) {
   const osm = JSON.parse(readFileSync(resolve('docs/landscape/stations/osm', `${id}.json`), 'utf8'))
   let massing = null
   try {
@@ -109,7 +110,7 @@ export function earthViewShot(view, osm, lapNumber, base) {
   return { id: 'earth-view', camera: 'exterior', stationNumber: lapNumber, ext: { distanceM: range, elevationDeg: 90 - tilt, azimuthDeg, side: 1, fov, targetAlongTrainM: Math.round(along) }, ...base }
 }
 
-function buildShots(st, osm, earthView = null) {
+export function buildShots(st, osm, earthView = null) {
   const stationSide = osm.station?.building?.side === 'left' ? -1 : 1
   const sky = skylineYaw(osm)
   const platformLeft = osm.frame.platformSideInGame !== 'right'
@@ -131,7 +132,7 @@ function buildShots(st, osm, earthView = null) {
   return shots
 }
 
-async function applyShot(page, shot, rings) {
+export async function applyShot(page, shot, rings) {
   await page.evaluate(
     ({ shot, seed, nowMs, elapsedS, rings }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
@@ -152,7 +153,7 @@ async function applyShot(page, shot, rings) {
   )
 }
 
-async function pinFrames(page, shot, frames) {
+export async function pinFrames(page, shot, frames) {
   await page.evaluate(
     ({ shot, frames }) =>
       new Promise((res) => {
@@ -171,7 +172,7 @@ async function pinFrames(page, shot, frames) {
   )
 }
 
-async function waitStationReady(page, id, timeoutMs = 30_000) {
+export async function waitStationReady(page, id, timeoutMs = 30_000) {
   const t0 = Date.now()
   while (Date.now() - t0 < timeoutMs) {
     const ready = await page.evaluate((id) => {
@@ -187,7 +188,7 @@ async function waitStationReady(page, id, timeoutMs = 30_000) {
   return false
 }
 
-async function captureShot(page, shot, st, rings) {
+export async function captureShot(page, shot, st, rings) {
   await applyShot(page, shot, rings)
   await waitFrames(page, SETTLE_FRAMES)
   if (!(await waitStationReady(page, st.id))) throw new Error(`${shot.id}: station surroundings for ${st.id} never became ready`)
@@ -451,7 +452,9 @@ async function run() {
   console.log(`[stations] PASSED -> ${opts.outDir}`)
 }
 
-run().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  run().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}
