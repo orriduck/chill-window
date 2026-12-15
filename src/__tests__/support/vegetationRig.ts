@@ -5,6 +5,10 @@ import { ConcentricTerrainSystem } from '../../world/ConcentricTerrainSystem'
 import { ForestLodSystem } from '../../world/ForestLodSystem'
 import { GroundCoverRing } from '../../world/GroundCoverRing'
 import { setTerrainSessionSeed } from '../../world/TerrainPatchField'
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import type { AssetRegistry } from '../../core/Assets'
 
 export const SEED = 20261213
 export const SKY = new THREE.Color('#9fc3e4')
@@ -94,8 +98,21 @@ export function classifyTree(name: string) {
 export function classifyCover(name: string) {
   if (name === 'NearFieldGrassTufts') return { kind: 'grass', tier: 'cover' }
   if (name === 'TracksideHeatherShrubs') return { kind: 'shrub', tier: 'cover' }
-  if (name === 'WetlandMarshReeds') return { kind: 'reed', tier: 'cover' }
+  if (name === 'WetlandMarshReeds') return { kind: 'reed', tier: 'near' }
+  if (name === 'WetlandMarshReedsFar') return { kind: 'reed', tier: 'far' }
   return null
+}
+
+/** The shipped marsh-reeds GLB behind the two AssetRegistry calls GroundCoverRing makes. */
+export async function loadMarshReedAssets(): Promise<AssetRegistry> {
+  const buf = readFileSync('public/models/world/marsh-reeds.glb')
+  const loader = new GLTFLoader()
+  loader.setMeshoptDecoder(MeshoptDecoder)
+  const gltf = await loader.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, '')
+  return {
+    hasModel: (key: string) => key === 'marsh-reeds',
+    cloneModel: () => gltf.scene.clone(true)
+  } as unknown as AssetRegistry
 }
 
 export function makeCamera(): THREE.PerspectiveCamera {
