@@ -1,0 +1,66 @@
+# 059 · Jinzhai (金寨站)
+
+China · region `central-china` · tier regional · style `cn-hsr-canopy` · platform left in game · travel bearing 67.6° (route-bearing (no main rail line within 450 m))
+
+OSM station: not found at 31.73, 115.94; table-fallback, 0 m from the route-table point. Views: [OSM](https://www.openstreetmap.org/#map=16/31.73/115.94)
+
+![2 km OSM map of Jinzhai](maps/jinzhai.png)
+
+_North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red = station building, orange = platforms, dark brown = 25 m and taller, black = rail, grey = tram/metro, pink/yellow = main roads, blue = water, green = parks and woods._
+
+## What the scene must show
+
+- **Station building**: not mapped in OSM; take the form from photos and satellite views.
+- **Platforms and canopies**: 0 platform features within 800 m (0 tagged covered or sheltered), 0 roof or canopy outlines within 600 m. In game the platform is on the left.
+- **First row (within 150 m)**: left: 0 buildings, median – m (none); right: 0 buildings, median – m (none).
+- **Road pattern**: 5.5 km of road per km² (sparse, rural); main roads near the station: 江环北路, 长江河路, 江天路, 红石谷路, 梅山湖路.
+- **Water**: 史河总干渠, 洪家河.
+- **Far ring (2–5 km)**: 11.3 % of its buildings are seen from the track (3 of 30 tiles); the far skyline rises above the near one in 11 of 180 bearings. Put the rest in a horizon band.
+- **Horizon (5–10 km)**: 0 of 0 buildings of 40 m and taller are seen from the track; highest terrain silhouette 2.67° at bearing 62°. This ring is the horizon band's content.
+
+## OSM summary (0–2 km)
+
+| Measure | Value |
+| --- | --- |
+| Buildings (within 500 m) | 70 (2) |
+| Building cover | 1.1 % |
+| Height or levels tagged | 0 % (median – levels, median – m, max – m) |
+| Height spread | 0-6 m: 0, 6-12 m: 0, 12-20 m: 0, 20-40 m: 0, 40-80 m: 0, 80+ m: 0 |
+| Roof shapes (0 % tagged) | – |
+| Building types | yes 57.1 %, school 42.9 % |
+| Materials / colours | – |
+| Roads | 69.2 km, 5.5 km/km² (main roads 4.84 km/km²) |
+| Rail | – |
+| Land use | unmapped 75.1 %, park 6.6 %, residential 6.4 %, civic 4.5 %, commercial 3.2 %, forest 2.1 %, water 2 % |
+| Platforms / canopies / landmarks | 0 / 0 / 0 |
+
+## Rings to 10 km: size, visibility and cost
+
+| Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
+| --- | --- | --- | --- | --- | --- | --- |
+| A 0–0.5 km detail | 2 | 0.00 | 0 % | 100 % | 20 | 12 |
+| B 0.5–2 km massing | 68 | 0.14 | 0 % | 27.9 % | 743 | 8 |
+| C 2–5 km tiles (seen tiles only) | 71 | 0.27 | 0 % | 11.3 % | 80 | 8 |
+| **Total** | | | | | **843** (0.1 % of the 610,000 headroom) | **28** (12.7 % of 220) |
+
+_Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at 0 m along the track (no surface track at -2000, -1000, 1000, 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
+
+Ring D (5–10 km): 206.7 km of main road and 6.8 km of main line within 10 km; land use forest 52.7 %, unmapped 42.5 %, water 4.2 %, industrial 0.4 %, residential 0.1 %.
+
+Far landmarks: chimney (chimney, 4.5 km); chimney (chimney, 4.6 km).
+
+## Gaps in OSM
+
+- No railway station in OSM near the route-table point: the stop is a route waypoint; the card uses the table coordinate.
+- No station building found (no building=train_station or named station building within 700 m).
+- No platforms mapped within 800 m.
+- Only 0 % of buildings have height or levels: heights must come from photos or 3D data.
+- Roof shape tagged on only 0 % of buildings.
+- 75.1 % of the circle has no land-use polygon.
+
+## References
+
+Visual references not collected yet: `npm run refs:stations -- visual --only jinzhai`. See [COLLECTING.md](COLLECTING.md).
+
+---
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/jinzhai.json](osm/jinzhai.json), [ring B massing](osm/jinzhai.massing.json.gz).

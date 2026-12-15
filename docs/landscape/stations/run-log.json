@@ -1,0 +1,3017 @@
+{
+ "osm": {
+  "zurich-hb": {
+   "ok": true,
+   "endpoint": "geofabrik:switzerland",
+   "method": "name-match",
+   "offsetFromTableM": 217,
+   "buildings": 12873,
+   "rings": {
+    "A": 561,
+    "B": 12312,
+    "C": 33007,
+    "D": 43
+   },
+   "committedBytes": 745576,
+   "bytes": 431810,
+   "png": 55705
+  },
+  "sargans": {
+   "ok": true,
+   "endpoint": "geofabrik:switzerland+austria",
+   "method": "name-match",
+   "offsetFromTableM": 655,
+   "buildings": 4757,
+   "rings": {
+    "A": 423,
+    "B": 4334,
+    "C": 6041
+   },
+   "committedBytes": 331296,
+   "bytes": 210185,
+   "png": 35577
+  },
+  "wien-hbf": {
+   "ok": true,
+   "endpoint": "geofabrik:austria",
+   "method": "name-match",
+   "offsetFromTableM": 578,
+   "buildings": 8946,
+   "rings": {
+    "A": 410,
+    "B": 8536,
+    "C": 50551,
+    "D": 69
+   },
+   "committedBytes": 744688,
+   "bytes": 454237,
+   "png": 53039
+  },
+  "innsbruck-hbf": {
+   "ok": true,
+   "endpoint": "geofabrik:austria",
+   "method": "name-match",
+   "offsetFromTableM": 375,
+   "buildings": 8240,
+   "rings": {
+    "A": 508,
+    "B": 7732,
+    "C": 16009,
+    "D": 2
+   },
+   "committedBytes": 597464,
+   "bytes": 382686,
+   "png": 50916
+  },
+  "salzburg-hbf": {
+   "ok": true,
+   "endpoint": "geofabrik:austria+oberbayern",
+   "method": "name-match",
+   "offsetFromTableM": 460,
+   "buildings": 9529,
+   "rings": {
+    "A": 490,
+    "B": 9039,
+    "C": 26725,
+    "D": 3
+   },
+   "committedBytes": 605503,
+   "bytes": 355575,
+   "png": 53516
+  },
+  "linz-hbf": {
+   "ok": true,
+   "endpoint": "geofabrik:austria",
+   "method": "name-match",
+   "offsetFromTableM": 140,
+   "buildings": 11262,
+   "rings": {
+    "A": 497,
+    "B": 10765,
+    "C": 29010,
+    "D": 5
+   },
+   "committedBytes": 659802,
+   "bytes": 384876,
+   "png": 55825
+  },
+  "gyor": {
+   "ok": true,
+   "endpoint": "geofabrik:hungary+slovakia",
+   "method": "name-match",
+   "offsetFromTableM": 429,
+   "buildings": 6732,
+   "rings": {
+    "A": 509,
+    "B": 6223,
+    "C": 10401
+   },
+   "committedBytes": 415054,
+   "bytes": 243052,
+   "png": 44780
+  },
+  "budapest-keleti": {
+   "ok": true,
+   "endpoint": "geofabrik:hungary",
+   "method": "name-match",
+   "offsetFromTableM": 302,
+   "buildings": 6823,
+   "rings": {
+    "A": 415,
+    "B": 6408,
+    "C": 32046,
+    "D": 50
+   },
+   "committedBytes": 534042,
+   "bytes": 318104,
+   "png": 46748
+  },
+  "szeged": {
+   "ok": true,
+   "endpoint": "geofabrik:hungary+serbia+romania",
+   "method": "name-match",
+   "offsetFromTableM": 259,
+   "buildings": 6700,
+   "rings": {
+    "A": 511,
+    "B": 6189,
+    "C": 19835
+   },
+   "committedBytes": 398488,
+   "bytes": 230499,
+   "png": 39481
+  },
+  "belgrade-centar": {
+   "ok": true,
+   "endpoint": "geofabrik:serbia",
+   "method": "name-match",
+   "offsetFromTableM": 473,
+   "buildings": 7836,
+   "rings": {
+    "A": 297,
+    "B": 7539,
+    "C": 39112,
+    "D": 215
+   },
+   "committedBytes": 474726,
+   "bytes": 265186,
+   "png": 50038
+  },
+  "nis": {
+   "ok": true,
+   "endpoint": "geofabrik:serbia",
+   "method": "name-match",
+   "offsetFromTableM": 766,
+   "buildings": 15586,
+   "rings": {
+    "A": 919,
+    "B": 14667,
+    "C": 33228
+   },
+   "committedBytes": 580168,
+   "bytes": 294572,
+   "png": 38599
+  },
+  "shanghai-hongqiao": {
+   "ok": true,
+   "endpoint": "geofabrik:shanghai",
+   "method": "name-match",
+   "offsetFromTableM": 757,
+   "buildings": 430,
+   "rings": {
+    "A": 7,
+    "B": 423,
+    "C": 1758,
+    "D": 261
+   },
+   "committedBytes": 244415,
+   "bytes": 207017,
+   "png": 25608
+  },
+  "suzhou-north": {
+   "ok": true,
+   "endpoint": "geofabrik:jiangsu",
+   "method": "name-match",
+   "offsetFromTableM": 426,
+   "buildings": 7,
+   "rings": {
+    "A": 3,
+    "B": 4,
+    "C": 36
+   },
+   "committedBytes": 90514,
+   "bytes": 71498,
+   "png": 18433
+  },
+  "sapporo-station": {
+   "ok": true,
+   "endpoint": "geofabrik:hokkaido",
+   "method": "name-match",
+   "offsetFromTableM": 169,
+   "buildings": 12839,
+   "rings": {
+    "A": 406,
+    "B": 12433,
+    "C": 109989,
+    "D": 20
+   },
+   "committedBytes": 551431,
+   "bytes": 276691,
+   "png": 51322
+  },
+  "jasper": {
+   "ok": true,
+   "endpoint": "geofabrik:alberta",
+   "method": "name-match",
+   "offsetFromTableM": 688,
+   "buildings": 1091,
+   "rings": {
+    "A": 186,
+    "B": 905,
+    "C": 153
+   },
+   "committedBytes": 169382,
+   "bytes": 125435,
+   "png": 24127
+  },
+  "jinzhai": {
+   "ok": true,
+   "endpoint": "geofabrik:anhui+henan",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 70,
+   "rings": {
+    "A": 2,
+    "B": 68,
+    "C": 71
+   },
+   "committedBytes": 46689,
+   "bytes": 32149,
+   "png": 12727
+  },
+  "hefei-south": {
+   "ok": true,
+   "endpoint": "geofabrik:anhui",
+   "method": "name-match",
+   "offsetFromTableM": 485,
+   "buildings": 61,
+   "rings": {
+    "A": 2,
+    "B": 59,
+    "C": 982,
+    "D": 113
+   },
+   "committedBytes": 159667,
+   "bytes": 136925,
+   "png": 20554
+  },
+  "wuhu": {
+   "ok": true,
+   "endpoint": "geofabrik:anhui",
+   "method": "name-match",
+   "offsetFromTableM": 380,
+   "buildings": 44,
+   "rings": {
+    "A": 1,
+    "B": 43,
+    "C": 493,
+    "D": 12
+   },
+   "committedBytes": 114461,
+   "bytes": 96459,
+   "png": 16655
+  },
+  "bengbu-south": {
+   "ok": true,
+   "endpoint": "geofabrik:anhui",
+   "method": "name-match",
+   "offsetFromTableM": 508,
+   "buildings": 99,
+   "rings": {
+    "A": 18,
+    "B": 81,
+    "C": 120,
+    "D": 3
+   },
+   "committedBytes": 59041,
+   "bytes": 45428,
+   "png": 11248
+  },
+  "ganja": {
+   "ok": true,
+   "endpoint": "geofabrik:azerbaijan",
+   "method": "name-match",
+   "offsetFromTableM": 768,
+   "buildings": 1959,
+   "rings": {
+    "A": 308,
+    "B": 1651,
+    "C": 3216
+   },
+   "committedBytes": 185563,
+   "bytes": 128356,
+   "png": 24439
+  },
+  "kurdamir": {
+   "ok": true,
+   "endpoint": "geofabrik:azerbaijan",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 1343,
+   "buildings": 298,
+   "rings": {
+    "A": 39,
+    "B": 259,
+    "C": 67
+   },
+   "committedBytes": 64097,
+   "bytes": 33652,
+   "png": 24020
+  },
+  "baku-central": {
+   "ok": true,
+   "endpoint": "geofabrik:azerbaijan",
+   "method": "name-match",
+   "offsetFromTableM": 59,
+   "buildings": 2362,
+   "rings": {
+    "A": 186,
+    "B": 2176,
+    "C": 7160,
+    "D": 341
+   },
+   "committedBytes": 305794,
+   "bytes": 204129,
+   "png": 41898
+  },
+  "beijing-south": {
+   "ok": true,
+   "endpoint": "geofabrik:beijing",
+   "method": "name-match",
+   "offsetFromTableM": 973,
+   "buildings": 1609,
+   "rings": {
+    "A": 48,
+    "B": 1561,
+    "C": 8048,
+    "D": 192
+   },
+   "committedBytes": 274704,
+   "bytes": 201987,
+   "png": 28285
+  },
+  "sens": {
+   "ok": true,
+   "endpoint": "geofabrik:bourgogne",
+   "method": "name-match",
+   "offsetFromTableM": 297,
+   "buildings": 10482,
+   "rings": {
+    "A": 990,
+    "B": 9492,
+    "C": 13025
+   },
+   "committedBytes": 588876,
+   "bytes": 364643,
+   "png": 39562
+  },
+  "dijon-ville": {
+   "ok": true,
+   "endpoint": "geofabrik:bourgogne",
+   "method": "name-match",
+   "offsetFromTableM": 397,
+   "buildings": 15603,
+   "rings": {
+    "A": 655,
+    "B": 14948,
+    "C": 38627,
+    "D": 1
+   },
+   "committedBytes": 800267,
+   "bytes": 419267,
+   "png": 51849
+  },
+  "sofia-central": {
+   "ok": true,
+   "endpoint": "geofabrik:bulgaria",
+   "method": "name-match",
+   "offsetFromTableM": 256,
+   "buildings": 9196,
+   "rings": {
+    "A": 245,
+    "B": 8951,
+    "C": 33129,
+    "D": 243
+   },
+   "committedBytes": 507882,
+   "bytes": 270239,
+   "png": 50957
+  },
+  "plovdiv": {
+   "ok": true,
+   "endpoint": "geofabrik:bulgaria",
+   "method": "name-match",
+   "offsetFromTableM": 505,
+   "buildings": 10498,
+   "rings": {
+    "A": 448,
+    "B": 10050,
+    "C": 11115
+   },
+   "committedBytes": 477616,
+   "bytes": 231931,
+   "png": 47318
+  },
+  "peterborough": {
+   "ok": true,
+   "endpoint": "geofabrik:cambridgeshire+northamptonshire+rutland+lincolnshire",
+   "method": "name-match",
+   "offsetFromTableM": 512,
+   "buildings": 10240,
+   "rings": {
+    "A": 713,
+    "B": 9527,
+    "C": 30400
+   },
+   "committedBytes": 571885,
+   "bytes": 326440,
+   "png": 46827
+  },
+  "khabarovsk-1": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "name-match",
+   "offsetFromTableM": 825,
+   "buildings": 4354,
+   "rings": {
+    "A": 318,
+    "B": 4036,
+    "C": 12482,
+    "D": 24
+   },
+   "committedBytes": 334450,
+   "bytes": 197613,
+   "png": 48323
+  },
+  "komsomolsk-amur": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "name-match",
+   "offsetFromTableM": 785,
+   "buildings": 2912,
+   "rings": {
+    "A": 128,
+    "B": 2784,
+    "C": 6518,
+    "D": 3
+   },
+   "committedBytes": 242608,
+   "bytes": 136476,
+   "png": 40888
+  },
+  "vanino-portal": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "name-match",
+   "offsetFromTableM": 505,
+   "buildings": 1748,
+   "rings": {
+    "A": 106,
+    "B": 1642,
+    "C": 3297
+   },
+   "committedBytes": 132817,
+   "bytes": 70876,
+   "png": 26801
+  },
+  "kholmsk": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 1122,
+   "buildings": 1693,
+   "rings": {
+    "A": 229,
+    "B": 1464,
+    "C": 1231
+   },
+   "committedBytes": 173796,
+   "bytes": 115021,
+   "png": 25809
+  },
+  "yuzhno-sakhalinsk": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 422,
+   "buildings": 4666,
+   "rings": {
+    "A": 248,
+    "B": 4418,
+    "C": 11437,
+    "D": 12
+   },
+   "committedBytes": 310844,
+   "bytes": 179981,
+   "png": 47097
+  },
+  "kuril-north-portal": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 0,
+   "rings": {
+    "A": 0,
+    "B": 0,
+    "C": 0
+   },
+   "committedBytes": 13748,
+   "bytes": 8918,
+   "png": 4458
+  },
+  "petropavlovsk-kam": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 964,
+   "rings": {
+    "A": 152,
+    "B": 812,
+    "C": 4982,
+    "D": 3
+   },
+   "committedBytes": 127971,
+   "bytes": 90051,
+   "png": 19565
+  },
+  "milkovo-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 446,
+   "buildings": 1076,
+   "rings": {
+    "A": 231,
+    "B": 845,
+    "C": 144
+   },
+   "committedBytes": 146428,
+   "bytes": 108579,
+   "png": 19864
+  },
+  "klyuchi-boreal": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 615,
+   "rings": {
+    "A": 128,
+    "B": 487,
+    "C": 175
+   },
+   "committedBytes": 90025,
+   "bytes": 65166,
+   "png": 14782
+  },
+  "palana-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 406,
+   "rings": {
+    "A": 43,
+    "B": 363,
+    "C": 37
+   },
+   "committedBytes": 49294,
+   "bytes": 30075,
+   "png": 11594
+  },
+  "tilichiki-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 164,
+   "rings": {
+    "A": 0,
+    "B": 164,
+    "C": 200
+   },
+   "committedBytes": 19880,
+   "bytes": 9881,
+   "png": 6031
+  },
+  "beringovsky-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 85,
+   "rings": {
+    "A": 30,
+    "B": 55,
+    "C": 111
+   },
+   "committedBytes": 29617,
+   "bytes": 21996,
+   "png": 5918
+  },
+  "anadyr-boreal": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 1703,
+   "buildings": 572,
+   "rings": {
+    "A": 27,
+    "B": 545,
+    "C": 285
+   },
+   "committedBytes": 59508,
+   "bytes": 33994,
+   "png": 13191
+  },
+  "provideniya-portal": {
+   "ok": true,
+   "endpoint": "geofabrik:far-eastern-fed-district",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 20,
+   "rings": {
+    "A": 0,
+    "B": 20,
+    "C": 157
+   },
+   "committedBytes": 19526,
+   "bytes": 14027,
+   "png": 4710
+  },
+  "torshavn": {
+   "ok": true,
+   "endpoint": "geofabrik:faroe-islands",
+   "method": "name-match",
+   "offsetFromTableM": 216,
+   "buildings": 4641,
+   "rings": {
+    "A": 711,
+    "B": 3930,
+    "C": 2379
+   },
+   "committedBytes": 361690,
+   "bytes": 248328,
+   "png": 30445
+  },
+  "liuyuan-south": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 0,
+   "rings": {
+    "A": 0,
+    "B": 0,
+    "C": 8
+   },
+   "committedBytes": 14155,
+   "bytes": 10715,
+   "png": 3071
+  },
+  "jiayuguan-south": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "name-match",
+   "offsetFromTableM": 3157,
+   "buildings": 22,
+   "rings": {
+    "A": 2,
+    "B": 20,
+    "C": 144
+   },
+   "committedBytes": 71530,
+   "bytes": 56996,
+   "png": 13690
+  },
+  "zhangye-west": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "name-match",
+   "offsetFromTableM": 2416,
+   "buildings": 118,
+   "rings": {
+    "A": 17,
+    "B": 101,
+    "C": 446
+   },
+   "committedBytes": 53810,
+   "bytes": 35708,
+   "png": 15263
+  },
+  "lanzhou-west": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "name-match",
+   "offsetFromTableM": 276,
+   "buildings": 2039,
+   "rings": {
+    "A": 21,
+    "B": 2018,
+    "C": 4940,
+    "D": 248
+   },
+   "committedBytes": 194414,
+   "bytes": 109882,
+   "png": 37203
+  },
+  "dingxi-north": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "name-match",
+   "offsetFromTableM": 1679,
+   "buildings": 203,
+   "rings": {
+    "A": 30,
+    "B": 173,
+    "C": 1153
+   },
+   "committedBytes": 72628,
+   "bytes": 50502,
+   "png": 17683
+  },
+  "tianshui-south": {
+   "ok": true,
+   "endpoint": "geofabrik:gansu",
+   "method": "name-match",
+   "offsetFromTableM": 1902,
+   "buildings": 279,
+   "rings": {
+    "A": 23,
+    "B": 256,
+    "C": 2089,
+    "D": 4
+   },
+   "committedBytes": 71863,
+   "bytes": 49069,
+   "png": 16890
+  },
+  "akhalkalaki": {
+   "ok": true,
+   "endpoint": "geofabrik:georgia",
+   "method": "name-match",
+   "offsetFromTableM": 630,
+   "buildings": 3588,
+   "rings": {
+    "A": 665,
+    "B": 2923,
+    "C": 886
+   },
+   "committedBytes": 281474,
+   "bytes": 197551,
+   "png": 25538
+  },
+  "tbilisi-central": {
+   "ok": true,
+   "endpoint": "geofabrik:georgia",
+   "method": "name-match",
+   "offsetFromTableM": 148,
+   "buildings": 9061,
+   "rings": {
+    "A": 614,
+    "B": 8447,
+    "C": 32636,
+    "D": 453
+   },
+   "committedBytes": 579335,
+   "bytes": 344336,
+   "png": 53919
+  },
+  "london-st-pancras": {
+   "ok": true,
+   "endpoint": "geofabrik:greater-london+surrey+hertfordshire+essex",
+   "method": "name-match",
+   "offsetFromTableM": 367,
+   "buildings": 19004,
+   "rings": {
+    "A": 499,
+    "B": 18505,
+    "C": 79258,
+    "D": 470
+   },
+   "committedBytes": 1016684,
+   "bytes": 612699,
+   "png": 57439
+  },
+  "nuuk-greenland": {
+   "ok": true,
+   "endpoint": "geofabrik:greenland",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 2143,
+   "rings": {
+    "A": 255,
+    "B": 1888,
+    "C": 335
+   },
+   "committedBytes": 170874,
+   "bytes": 101749,
+   "png": 26814
+  },
+  "tasiilaq": {
+   "ok": true,
+   "endpoint": "geofabrik:greenland",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 523,
+   "rings": {
+    "A": 166,
+    "B": 357,
+    "C": 2
+   },
+   "committedBytes": 84904,
+   "bytes": 66896,
+   "png": 10264
+  },
+  "tangshan": {
+   "ok": true,
+   "endpoint": "geofabrik:hebei",
+   "method": "name-match",
+   "offsetFromTableM": 957,
+   "buildings": 1660,
+   "rings": {
+    "A": 150,
+    "B": 1510,
+    "C": 4503,
+    "D": 73
+   },
+   "committedBytes": 216352,
+   "bytes": 160609,
+   "png": 22127
+  },
+  "qinhuangdao": {
+   "ok": true,
+   "endpoint": "geofabrik:hebei+liaoning",
+   "method": "name-match",
+   "offsetFromTableM": 625,
+   "buildings": 32,
+   "rings": {
+    "A": 3,
+    "B": 29,
+    "C": 2101,
+    "D": 1
+   },
+   "committedBytes": 81623,
+   "bytes": 70464,
+   "png": 10184
+  },
+  "harbin-west": {
+   "ok": true,
+   "endpoint": "geofabrik:heilongjiang",
+   "method": "name-match",
+   "offsetFromTableM": 569,
+   "buildings": 772,
+   "rings": {
+    "A": 21,
+    "B": 751,
+    "C": 4804,
+    "D": 50
+   },
+   "committedBytes": 168804,
+   "bytes": 121969,
+   "png": 28617
+  },
+  "mudanjiang": {
+   "ok": true,
+   "endpoint": "geofabrik:heilongjiang",
+   "method": "name-match",
+   "offsetFromTableM": 420,
+   "buildings": 1143,
+   "rings": {
+    "A": 72,
+    "B": 1071,
+    "C": 1758
+   },
+   "committedBytes": 151617,
+   "bytes": 94706,
+   "png": 32379
+  },
+  "jiamusi": {
+   "ok": true,
+   "endpoint": "geofabrik:heilongjiang",
+   "method": "name-match",
+   "offsetFromTableM": 1224,
+   "buildings": 141,
+   "rings": {
+    "A": 32,
+    "B": 109,
+    "C": 78
+   },
+   "committedBytes": 78813,
+   "bytes": 55062,
+   "png": 21241
+  },
+  "fuyuan": {
+   "ok": true,
+   "endpoint": "geofabrik:heilongjiang",
+   "method": "name-match",
+   "offsetFromTableM": 673,
+   "buildings": 1635,
+   "rings": {
+    "A": 223,
+    "B": 1412,
+    "C": 427
+   },
+   "committedBytes": 131571,
+   "bytes": 82803,
+   "png": 19503
+  },
+  "wakkanai": {
+   "ok": true,
+   "endpoint": "geofabrik:hokkaido",
+   "method": "name-match",
+   "offsetFromTableM": 768,
+   "buildings": 3163,
+   "rings": {
+    "A": 553,
+    "B": 2610,
+    "C": 16080
+   },
+   "committedBytes": 245197,
+   "bytes": 180209,
+   "png": 17592
+  },
+  "asahikawa": {
+   "ok": true,
+   "endpoint": "geofabrik:hokkaido",
+   "method": "name-match",
+   "offsetFromTableM": 348,
+   "buildings": 16376,
+   "rings": {
+    "A": 512,
+    "B": 15864,
+    "C": 89636
+   },
+   "committedBytes": 575159,
+   "bytes": 248639,
+   "png": 50009
+  },
+  "abashiri": {
+   "ok": true,
+   "endpoint": "geofabrik:hokkaido",
+   "method": "name-match",
+   "offsetFromTableM": 329,
+   "buildings": 6126,
+   "rings": {
+    "A": 557,
+    "B": 5569,
+    "C": 8488
+   },
+   "committedBytes": 320900,
+   "bytes": 187637,
+   "png": 28353
+  },
+  "shiyan-east": {
+   "ok": true,
+   "endpoint": "geofabrik:hubei",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 37,
+   "rings": {
+    "A": 0,
+    "B": 37,
+    "C": 419,
+    "D": 11
+   },
+   "committedBytes": 61168,
+   "bytes": 45448,
+   "png": 14433
+  },
+  "xiangyang-east": {
+   "ok": true,
+   "endpoint": "geofabrik:hubei",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 477,
+   "rings": {
+    "A": 0,
+    "B": 477,
+    "C": 1727,
+    "D": 26
+   },
+   "committedBytes": 109425,
+   "bytes": 71767,
+   "png": 20380
+  },
+  "wuhan": {
+   "ok": true,
+   "endpoint": "geofabrik:hubei",
+   "method": "name-match",
+   "offsetFromTableM": 103,
+   "buildings": 367,
+   "rings": {
+    "A": 38,
+    "B": 329,
+    "C": 2116,
+    "D": 25
+   },
+   "committedBytes": 167800,
+   "bytes": 137995,
+   "png": 22057
+  },
+  "reykjavik": {
+   "ok": true,
+   "endpoint": "geofabrik:iceland",
+   "method": "name-match",
+   "offsetFromTableM": 212,
+   "buildings": 5936,
+   "rings": {
+    "A": 640,
+    "B": 5296,
+    "C": 10558,
+    "D": 4
+   },
+   "committedBytes": 392477,
+   "bytes": 253139,
+   "png": 30033
+  },
+  "hofn": {
+   "ok": true,
+   "endpoint": "geofabrik:iceland",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 763,
+   "rings": {
+    "A": 195,
+    "B": 568,
+    "C": 73
+   },
+   "committedBytes": 108189,
+   "bytes": 80120,
+   "png": 15170
+  },
+  "paris-gare-de-lyon": {
+   "ok": true,
+   "endpoint": "geofabrik:ile-de-france",
+   "method": "name-match",
+   "offsetFromTableM": 589,
+   "buildings": 13292,
+   "rings": {
+    "A": 648,
+    "B": 12644,
+    "C": 89944,
+    "D": 506
+   },
+   "committedBytes": 872305,
+   "bytes": 493801,
+   "png": 53050
+  },
+  "kamloops": {
+   "ok": true,
+   "endpoint": "geofabrik:interior-admreg",
+   "method": "name-match",
+   "offsetFromTableM": 349,
+   "buildings": 4617,
+   "rings": {
+    "A": 177,
+    "B": 4440,
+    "C": 11197
+   },
+   "committedBytes": 280301,
+   "bytes": 150253,
+   "png": 33215
+  },
+  "changzhou-north": {
+   "ok": true,
+   "endpoint": "geofabrik:jiangsu",
+   "method": "name-match",
+   "offsetFromTableM": 438,
+   "buildings": 716,
+   "rings": {
+    "A": 14,
+    "B": 702,
+    "C": 2993,
+    "D": 513
+   },
+   "committedBytes": 168769,
+   "bytes": 118206,
+   "png": 30246
+  },
+  "nanjing-south": {
+   "ok": true,
+   "endpoint": "geofabrik:jiangsu",
+   "method": "name-match",
+   "offsetFromTableM": 661,
+   "buildings": 604,
+   "rings": {
+    "A": 35,
+    "B": 569,
+    "C": 6082,
+    "D": 1195
+   },
+   "committedBytes": 217388,
+   "bytes": 175751,
+   "png": 26216
+  },
+  "xuzhou-east": {
+   "ok": true,
+   "endpoint": "geofabrik:jiangsu",
+   "method": "name-match",
+   "offsetFromTableM": 95,
+   "buildings": 32,
+   "rings": {
+    "A": 12,
+    "B": 20,
+    "C": 151
+   },
+   "committedBytes": 95143,
+   "bytes": 77899,
+   "png": 16211
+  },
+  "siping-east": {
+   "ok": true,
+   "endpoint": "geofabrik:jilin+liaoning",
+   "method": "name-match",
+   "offsetFromTableM": 3940,
+   "buildings": 60,
+   "rings": {
+    "A": 25,
+    "B": 35,
+    "C": 508
+   },
+   "committedBytes": 53409,
+   "bytes": 38767,
+   "png": 13445
+  },
+  "changchun-west": {
+   "ok": true,
+   "endpoint": "geofabrik:jilin",
+   "method": "name-match",
+   "offsetFromTableM": 1408,
+   "buildings": 41,
+   "rings": {
+    "A": 4,
+    "B": 37,
+    "C": 566,
+    "D": 146
+   },
+   "committedBytes": 81935,
+   "bytes": 62270,
+   "png": 18188
+  },
+  "fuyu-north": {
+   "ok": true,
+   "endpoint": "geofabrik:jilin",
+   "method": "name-match",
+   "offsetFromTableM": 2546,
+   "buildings": 6,
+   "rings": {
+    "A": 4,
+    "B": 2,
+    "C": 15
+   },
+   "committedBytes": 33546,
+   "bytes": 21101,
+   "png": 12011
+  },
+  "aktau-port": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 1884,
+   "rings": {
+    "A": 79,
+    "B": 1805,
+    "C": 10551
+   },
+   "committedBytes": 157978,
+   "bytes": 68935,
+   "png": 36544
+  },
+  "beyneu": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 353,
+   "buildings": 3137,
+   "rings": {
+    "A": 168,
+    "B": 2969,
+    "C": 5922
+   },
+   "committedBytes": 148895,
+   "bytes": 69552,
+   "png": 21214
+  },
+  "shalkar": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 1706,
+   "buildings": 4381,
+   "rings": {
+    "A": 406,
+    "B": 3975,
+    "C": 1235
+   },
+   "committedBytes": 230765,
+   "bytes": 129265,
+   "png": 26566
+  },
+  "aral": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 414,
+   "buildings": 4578,
+   "rings": {
+    "A": 407,
+    "B": 4171,
+    "C": 3179
+   },
+   "committedBytes": 226957,
+   "bytes": 120513,
+   "png": 26223
+  },
+  "kazaly": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 654,
+   "buildings": 6698,
+   "rings": {
+    "A": 262,
+    "B": 6436,
+    "C": 2804
+   },
+   "committedBytes": 231665,
+   "bytes": 90711,
+   "png": 28348
+  },
+  "kyzylorda": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 639,
+   "buildings": 7343,
+   "rings": {
+    "A": 402,
+    "B": 6941,
+    "C": 19425
+   },
+   "committedBytes": 318159,
+   "bytes": 148944,
+   "png": 35884
+  },
+  "turkistan": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 3391,
+   "buildings": 8341,
+   "rings": {
+    "A": 374,
+    "B": 7967,
+    "C": 17821
+   },
+   "committedBytes": 310109,
+   "bytes": 133074,
+   "png": 36951
+  },
+  "shymkent": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 2515,
+   "buildings": 8552,
+   "rings": {
+    "A": 716,
+    "B": 7836,
+    "C": 32464,
+    "D": 4
+   },
+   "committedBytes": 447816,
+   "bytes": 255825,
+   "png": 41812
+  },
+  "taraz": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan+kyrgyzstan",
+   "method": "name-match",
+   "offsetFromTableM": 3449,
+   "buildings": 9781,
+   "rings": {
+    "A": 256,
+    "B": 9525,
+    "C": 24930
+   },
+   "committedBytes": 330712,
+   "bytes": 119599,
+   "png": 34613
+  },
+  "shu": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 142,
+   "buildings": 11752,
+   "rings": {
+    "A": 739,
+    "B": 11013,
+    "C": 9619
+   },
+   "committedBytes": 485867,
+   "bytes": 235499,
+   "png": 34531
+  },
+  "almaty-2": {
+   "ok": true,
+   "endpoint": "geofabrik:kazakhstan",
+   "method": "name-match",
+   "offsetFromTableM": 452,
+   "buildings": 6715,
+   "rings": {
+    "A": 255,
+    "B": 6460,
+    "C": 32517,
+    "D": 280
+   },
+   "committedBytes": 383291,
+   "bytes": 213579,
+   "png": 44155
+  },
+  "jinzhou-south": {
+   "ok": true,
+   "endpoint": "geofabrik:liaoning",
+   "method": "name-match",
+   "offsetFromTableM": 4252,
+   "buildings": 3,
+   "rings": {
+    "A": 2,
+    "B": 1,
+    "C": 12
+   },
+   "committedBytes": 39188,
+   "bytes": 28605,
+   "png": 10157
+  },
+  "shenyang-north": {
+   "ok": true,
+   "endpoint": "geofabrik:liaoning",
+   "method": "name-match",
+   "offsetFromTableM": 300,
+   "buildings": 184,
+   "rings": {
+    "A": 1,
+    "B": 183,
+    "C": 1934,
+    "D": 22
+   },
+   "committedBytes": 125768,
+   "bytes": 101868,
+   "png": 18392
+  },
+  "moncton": {
+   "ok": true,
+   "endpoint": "geofabrik:new-brunswick",
+   "method": "name-match",
+   "offsetFromTableM": 876,
+   "buildings": 5005,
+   "rings": {
+    "A": 152,
+    "B": 4853,
+    "C": 19401
+   },
+   "committedBytes": 282488,
+   "bytes": 144509,
+   "png": 34803
+  },
+  "port-aux-basques": {
+   "ok": true,
+   "endpoint": "geofabrik:newfoundland-and-labrador+nova-scotia",
+   "method": "name-match",
+   "offsetFromTableM": 1250,
+   "buildings": 1421,
+   "rings": {
+    "A": 33,
+    "B": 1388,
+    "C": 823
+   },
+   "committedBytes": 103464,
+   "bytes": 61707,
+   "png": 14616
+  },
+  "deer-lake": {
+   "ok": true,
+   "endpoint": "geofabrik:newfoundland-and-labrador",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 173,
+   "rings": {
+    "A": 18,
+    "B": 155,
+    "C": 197
+   },
+   "committedBytes": 60855,
+   "bytes": 41744,
+   "png": 15159
+  },
+  "gander": {
+   "ok": true,
+   "endpoint": "geofabrik:newfoundland-and-labrador",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 945,
+   "rings": {
+    "A": 181,
+    "B": 764,
+    "C": 178
+   },
+   "committedBytes": 110641,
+   "bytes": 75694,
+   "png": 18047
+  },
+  "st-johns": {
+   "ok": true,
+   "endpoint": "geofabrik:newfoundland-and-labrador",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 659,
+   "buildings": 4136,
+   "rings": {
+    "A": 88,
+    "B": 4048,
+    "C": 4769
+   },
+   "committedBytes": 209629,
+   "bytes": 103953,
+   "png": 30932
+  },
+  "dunsmuir": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 144,
+   "buildings": 1063,
+   "rings": {
+    "A": 364,
+    "B": 699,
+    "C": 450
+   },
+   "committedBytes": 162299,
+   "bytes": 130725,
+   "png": 17081
+  },
+  "redding": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 503,
+   "buildings": 5528,
+   "rings": {
+    "A": 377,
+    "B": 5151,
+    "C": 15918
+   },
+   "committedBytes": 366223,
+   "bytes": 210673,
+   "png": 44780
+  },
+  "chico": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 498,
+   "buildings": 3165,
+   "rings": {
+    "A": 576,
+    "B": 2589,
+    "C": 7553
+   },
+   "committedBytes": 304502,
+   "bytes": 209156,
+   "png": 38249
+  },
+  "davis": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 428,
+   "buildings": 5214,
+   "rings": {
+    "A": 465,
+    "B": 4749,
+    "C": 10321
+   },
+   "committedBytes": 367264,
+   "bytes": 210483,
+   "png": 37435
+  },
+  "san-francisco-bay": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 168,
+   "buildings": 9701,
+   "rings": {
+    "A": 199,
+    "B": 9502,
+    "C": 51997,
+    "D": 13
+   },
+   "committedBytes": 415134,
+   "bytes": 203376,
+   "png": 39485
+  },
+  "roseville": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 326,
+   "buildings": 7604,
+   "rings": {
+    "A": 450,
+    "B": 7154,
+    "C": 28465
+   },
+   "committedBytes": 425088,
+   "bytes": 222870,
+   "png": 39232
+  },
+  "truckee-sierra": {
+   "ok": true,
+   "endpoint": "geofabrik:norcal",
+   "method": "name-match",
+   "offsetFromTableM": 556,
+   "buildings": 1673,
+   "rings": {
+    "A": 343,
+    "B": 1330,
+    "C": 1308
+   },
+   "committedBytes": 220868,
+   "bytes": 154155,
+   "png": 33802
+  },
+  "calais-frethun": {
+   "ok": true,
+   "endpoint": "geofabrik:nord-pas-de-calais",
+   "method": "name-match",
+   "offsetFromTableM": 235,
+   "buildings": 1476,
+   "rings": {
+    "A": 245,
+    "B": 1231,
+    "C": 10978,
+    "D": 5
+   },
+   "committedBytes": 191484,
+   "bytes": 146945,
+   "png": 20736
+  },
+  "lille-europe": {
+   "ok": true,
+   "endpoint": "geofabrik:nord-pas-de-calais+belgium",
+   "method": "name-match",
+   "offsetFromTableM": 323,
+   "buildings": 28867,
+   "rings": {
+    "A": 436,
+    "B": 28431,
+    "C": 118601,
+    "D": 6
+   },
+   "committedBytes": 907763,
+   "bytes": 330772,
+   "png": 52783
+  },
+  "dease-lake-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:north-admreg",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 215,
+   "rings": {
+    "A": 98,
+    "B": 117,
+    "C": 103
+   },
+   "committedBytes": 61896,
+   "bytes": 48407,
+   "png": 10789
+  },
+  "smithers": {
+   "ok": true,
+   "endpoint": "geofabrik:north-admreg",
+   "method": "name-match",
+   "offsetFromTableM": 457,
+   "buildings": 1379,
+   "rings": {
+    "A": 231,
+    "B": 1148,
+    "C": 60
+   },
+   "committedBytes": 145384,
+   "bytes": 96371,
+   "png": 24046
+  },
+  "prince-george": {
+   "ok": true,
+   "endpoint": "geofabrik:north-admreg",
+   "method": "name-match",
+   "offsetFromTableM": 1087,
+   "buildings": 3401,
+   "rings": {
+    "A": 207,
+    "B": 3194,
+    "C": 11384
+   },
+   "committedBytes": 225525,
+   "bytes": 129772,
+   "png": 27053
+  },
+  "york": {
+   "ok": true,
+   "endpoint": "geofabrik:north-yorkshire+east-yorkshire-with-hull",
+   "method": "name-match",
+   "offsetFromTableM": 353,
+   "buildings": 10397,
+   "rings": {
+    "A": 346,
+    "B": 10051,
+    "C": 35021
+   },
+   "committedBytes": 543371,
+   "bytes": 257076,
+   "png": 52940
+  },
+  "halifax": {
+   "ok": true,
+   "endpoint": "geofabrik:nova-scotia",
+   "method": "name-match",
+   "offsetFromTableM": 174,
+   "buildings": 3599,
+   "rings": {
+    "A": 305,
+    "B": 3294,
+    "C": 27360,
+    "D": 7
+   },
+   "committedBytes": 295609,
+   "bytes": 191426,
+   "png": 29338
+  },
+  "sydney-ns": {
+   "ok": true,
+   "endpoint": "geofabrik:nova-scotia",
+   "method": "name-match",
+   "offsetFromTableM": 779,
+   "buildings": 3526,
+   "rings": {
+    "A": 289,
+    "B": 3237,
+    "C": 8468
+   },
+   "committedBytes": 219548,
+   "bytes": 131295,
+   "png": 26685
+  },
+  "xining": {
+   "ok": true,
+   "endpoint": "geofabrik:qinghai",
+   "method": "name-match",
+   "offsetFromTableM": 284,
+   "buildings": 469,
+   "rings": {
+    "A": 34,
+    "B": 435,
+    "C": 1144
+   },
+   "committedBytes": 106058,
+   "bytes": 72875,
+   "png": 22979
+  },
+  "inverness": {
+   "ok": true,
+   "endpoint": "geofabrik:scotland",
+   "method": "name-match",
+   "offsetFromTableM": 164,
+   "buildings": 11347,
+   "rings": {
+    "A": 514,
+    "B": 10833,
+    "C": 19353
+   },
+   "committedBytes": 500315,
+   "bytes": 251874,
+   "png": 44679
+  },
+  "perth-uk": {
+   "ok": true,
+   "endpoint": "geofabrik:scotland",
+   "method": "name-match",
+   "offsetFromTableM": 191,
+   "buildings": 8232,
+   "rings": {
+    "A": 876,
+    "B": 7356,
+    "C": 11995
+   },
+   "committedBytes": 529721,
+   "bytes": 338057,
+   "png": 41324
+  },
+  "edinburgh-waverley": {
+   "ok": true,
+   "endpoint": "geofabrik:scotland",
+   "method": "name-match",
+   "offsetFromTableM": 213,
+   "buildings": 16107,
+   "rings": {
+    "A": 823,
+    "B": 15284,
+    "C": 79314,
+    "D": 9
+   },
+   "committedBytes": 763981,
+   "bytes": 421394,
+   "png": 52774
+  },
+  "baoji-south": {
+   "ok": true,
+   "endpoint": "geofabrik:shaanxi",
+   "method": "name-match",
+   "offsetFromTableM": 4303,
+   "buildings": 416,
+   "rings": {
+    "A": 36,
+    "B": 380,
+    "C": 1220,
+    "D": 1
+   },
+   "committedBytes": 106555,
+   "bytes": 78063,
+   "png": 19312
+  },
+  "xian-north": {
+   "ok": true,
+   "endpoint": "geofabrik:shaanxi",
+   "method": "name-match",
+   "offsetFromTableM": 607,
+   "buildings": 300,
+   "rings": {
+    "A": 13,
+    "B": 287,
+    "C": 3685,
+    "D": 19
+   },
+   "committedBytes": 143933,
+   "bytes": 111343,
+   "png": 23507
+  },
+  "qufu-east": {
+   "ok": true,
+   "endpoint": "geofabrik:shandong",
+   "method": "name-match",
+   "offsetFromTableM": 640,
+   "buildings": 10,
+   "rings": {
+    "A": 7,
+    "B": 3,
+    "C": 47
+   },
+   "committedBytes": 52511,
+   "bytes": 41396,
+   "png": 10676
+  },
+  "jinan-west": {
+   "ok": true,
+   "endpoint": "geofabrik:shandong",
+   "method": "name-match",
+   "offsetFromTableM": 380,
+   "buildings": 170,
+   "rings": {
+    "A": 15,
+    "B": 155,
+    "C": 470,
+    "D": 57
+   },
+   "committedBytes": 142672,
+   "bytes": 121526,
+   "png": 17172
+  },
+  "dezhou-east": {
+   "ok": true,
+   "endpoint": "geofabrik:shandong+hebei",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 21,
+   "rings": {
+    "A": 2,
+    "B": 19,
+    "C": 44
+   },
+   "committedBytes": 33778,
+   "bytes": 24471,
+   "png": 8512
+  },
+  "vancouver-pacific": {
+   "ok": true,
+   "endpoint": "geofabrik:southcoast-admreg",
+   "method": "name-match",
+   "offsetFromTableM": 444,
+   "buildings": 7154,
+   "rings": {
+    "A": 216,
+    "B": 6938,
+    "C": 57595,
+    "D": 218
+   },
+   "committedBytes": 432192,
+   "bytes": 237370,
+   "png": 41976
+  },
+  "basel-sbb": {
+   "ok": true,
+   "endpoint": "geofabrik:switzerland+alsace+freiburg-regbez",
+   "method": "name-match",
+   "offsetFromTableM": 266,
+   "buildings": 14846,
+   "rings": {
+    "A": 615,
+    "B": 14231,
+    "C": 41002,
+    "D": 10
+   },
+   "committedBytes": 750253,
+   "bytes": 419611,
+   "png": 49424
+  },
+  "tianjin-south": {
+   "ok": true,
+   "endpoint": "geofabrik:tianjin",
+   "method": "name-match",
+   "offsetFromTableM": 647,
+   "buildings": 185,
+   "rings": {
+    "A": 1,
+    "B": 184,
+    "C": 833,
+    "D": 2
+   },
+   "committedBytes": 99547,
+   "bytes": 76243,
+   "png": 18950
+  },
+  "edirne": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey+greece",
+   "method": "name-match",
+   "offsetFromTableM": 1862,
+   "buildings": 2174,
+   "rings": {
+    "A": 89,
+    "B": 2085,
+    "C": 1573
+   },
+   "committedBytes": 188593,
+   "bytes": 108595,
+   "png": 36061
+  },
+  "istanbul-marmaray": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 642,
+   "buildings": 11721,
+   "rings": {
+    "A": 487,
+    "B": 11234,
+    "C": 45946,
+    "D": 528
+   },
+   "committedBytes": 511718,
+   "bytes": 275081,
+   "png": 33334
+  },
+  "izmit": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 248,
+   "buildings": 7501,
+   "rings": {
+    "A": 437,
+    "B": 7064,
+    "C": 13969,
+    "D": 28
+   },
+   "committedBytes": 357889,
+   "bytes": 204751,
+   "png": 29958
+  },
+  "eskisehir": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 432,
+   "buildings": 13281,
+   "rings": {
+    "A": 309,
+    "B": 12972,
+    "C": 45240
+   },
+   "committedBytes": 462401,
+   "bytes": 187930,
+   "png": 45109
+  },
+  "ankara-yht": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 536,
+   "buildings": 6420,
+   "rings": {
+    "A": 162,
+    "B": 6258,
+    "C": 29426,
+    "D": 329
+   },
+   "committedBytes": 400164,
+   "bytes": 228457,
+   "png": 46174
+  },
+  "yozgat": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 0,
+   "rings": {
+    "A": 0,
+    "B": 0,
+    "C": 139
+   },
+   "committedBytes": 18372,
+   "bytes": 12938,
+   "png": 5069
+  },
+  "sivas": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 605,
+   "buildings": 10499,
+   "rings": {
+    "A": 171,
+    "B": 10328,
+    "C": 15364
+   },
+   "committedBytes": 392148,
+   "bytes": 144462,
+   "png": 44763
+  },
+  "erzincan": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 752,
+   "buildings": 2287,
+   "rings": {
+    "A": 108,
+    "B": 2179,
+    "C": 1827
+   },
+   "committedBytes": 136901,
+   "bytes": 71634,
+   "png": 24389
+  },
+  "erzurum": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 637,
+   "buildings": 3652,
+   "rings": {
+    "A": 112,
+    "B": 3540,
+    "C": 1757
+   },
+   "committedBytes": 196568,
+   "bytes": 96620,
+   "png": 34309
+  },
+  "kars": {
+   "ok": true,
+   "endpoint": "geofabrik:turkey",
+   "method": "name-match",
+   "offsetFromTableM": 1525,
+   "buildings": 652,
+   "rings": {
+    "A": 205,
+    "B": 447,
+    "C": 788
+   },
+   "committedBytes": 117053,
+   "bytes": 83406,
+   "png": 23773
+  },
+  "newcastle": {
+   "ok": true,
+   "endpoint": "geofabrik:tyne-and-wear",
+   "method": "name-match",
+   "offsetFromTableM": 313,
+   "buildings": 6592,
+   "rings": {
+    "A": 379,
+    "B": 6213,
+    "C": 57420,
+    "D": 7
+   },
+   "committedBytes": 546073,
+   "bytes": 358129,
+   "png": 52141
+  },
+  "wales-nome-portal": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 100,
+   "rings": {
+    "A": 78,
+    "B": 22,
+    "C": 4
+   },
+   "committedBytes": 52828,
+   "bytes": 44219,
+   "png": 7753
+  },
+  "galena-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 104,
+   "rings": {
+    "A": 4,
+    "B": 100,
+    "C": 317
+   },
+   "committedBytes": 28056,
+   "bytes": 18160,
+   "png": 7182
+  },
+  "fairbanks-depot": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "name-match",
+   "offsetFromTableM": 1568,
+   "buildings": 3700,
+   "rings": {
+    "A": 76,
+    "B": 3624,
+    "C": 8102
+   },
+   "committedBytes": 244184,
+   "bytes": 127859,
+   "png": 36991
+  },
+  "denali-park-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "name-match",
+   "offsetFromTableM": 1154,
+   "buildings": 286,
+   "rings": {
+    "A": 26,
+    "B": 260,
+    "C": 204
+   },
+   "committedBytes": 62248,
+   "bytes": 45156,
+   "png": 10999
+  },
+  "talkeetna-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "name-match",
+   "offsetFromTableM": 606,
+   "buildings": 344,
+   "rings": {
+    "A": 21,
+    "B": 323,
+    "C": 127
+   },
+   "committedBytes": 71801,
+   "bytes": 52972,
+   "png": 12062
+  },
+  "anchorage-depot": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "name-match",
+   "offsetFromTableM": 183,
+   "buildings": 3152,
+   "rings": {
+    "A": 129,
+    "B": 3023,
+    "C": 13580
+   },
+   "committedBytes": 220766,
+   "bytes": 122640,
+   "png": 29301
+  },
+  "glennallen-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 90,
+   "rings": {
+    "A": 48,
+    "B": 42,
+    "C": 54
+   },
+   "committedBytes": 39627,
+   "bytes": 29326,
+   "png": 8932
+  },
+  "tok-junction-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:us/alaska",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 80,
+   "rings": {
+    "A": 9,
+    "B": 71,
+    "C": 39
+   },
+   "committedBytes": 28703,
+   "bytes": 17808,
+   "png": 8730
+  },
+  "grand-junction": {
+   "ok": true,
+   "endpoint": "geofabrik:us/colorado",
+   "method": "name-match",
+   "offsetFromTableM": 513,
+   "buildings": 4196,
+   "rings": {
+    "A": 219,
+    "B": 3977,
+    "C": 17451
+   },
+   "committedBytes": 342585,
+   "bytes": 218825,
+   "png": 31472
+  },
+  "glenwood-springs": {
+   "ok": true,
+   "endpoint": "geofabrik:us/colorado",
+   "method": "name-match",
+   "offsetFromTableM": 349,
+   "buildings": 1564,
+   "rings": {
+    "A": 395,
+    "B": 1169,
+    "C": 2060
+   },
+   "committedBytes": 211253,
+   "bytes": 159742,
+   "png": 25000
+  },
+  "denver-union": {
+   "ok": true,
+   "endpoint": "geofabrik:us/colorado",
+   "method": "name-match",
+   "offsetFromTableM": 409,
+   "buildings": 8965,
+   "rings": {
+    "A": 307,
+    "B": 8658,
+    "C": 80526,
+    "D": 21
+   },
+   "committedBytes": 597072,
+   "bytes": 376181,
+   "png": 54572
+  },
+  "fort-morgan": {
+   "ok": true,
+   "endpoint": "geofabrik:us/colorado",
+   "method": "name-match",
+   "offsetFromTableM": 406,
+   "buildings": 3657,
+   "rings": {
+    "A": 298,
+    "B": 3359,
+    "C": 211
+   },
+   "committedBytes": 200361,
+   "bytes": 116621,
+   "png": 19310
+  },
+  "new-haven-union": {
+   "ok": true,
+   "endpoint": "geofabrik:us/connecticut",
+   "method": "name-match",
+   "offsetFromTableM": 394,
+   "buildings": 5179,
+   "rings": {
+    "A": 209,
+    "B": 4970,
+    "C": 36050
+   },
+   "committedBytes": 401977,
+   "bytes": 251518,
+   "png": 41153
+  },
+  "galesburg": {
+   "ok": true,
+   "endpoint": "geofabrik:us/illinois",
+   "method": "name-match",
+   "offsetFromTableM": 581,
+   "buildings": 594,
+   "rings": {
+    "A": 127,
+    "B": 467,
+    "C": 1051
+   },
+   "committedBytes": 110081,
+   "bytes": 81917,
+   "png": 16436
+  },
+  "chicago-union": {
+   "ok": true,
+   "endpoint": "geofabrik:us/illinois+us/indiana",
+   "method": "name-match",
+   "offsetFromTableM": 169,
+   "buildings": 5468,
+   "rings": {
+    "A": 224,
+    "B": 5244,
+    "C": 51391,
+    "D": 175
+   },
+   "committedBytes": 599036,
+   "bytes": 461614,
+   "png": 38894
+  },
+  "south-bend": {
+   "ok": true,
+   "endpoint": "geofabrik:us/indiana+us/michigan",
+   "method": "name-match",
+   "offsetFromTableM": 289,
+   "buildings": 8915,
+   "rings": {
+    "A": 245,
+    "B": 8670,
+    "C": 16446
+   },
+   "committedBytes": 326966,
+   "bytes": 127184,
+   "png": 35805
+  },
+  "osceola": {
+   "ok": true,
+   "endpoint": "geofabrik:us/iowa",
+   "method": "name-match",
+   "offsetFromTableM": 897,
+   "buildings": 851,
+   "rings": {
+    "A": 160,
+    "B": 691,
+    "C": 271
+   },
+   "committedBytes": 109320,
+   "bytes": 75474,
+   "png": 17899
+  },
+  "portland-me": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "name-match",
+   "offsetFromTableM": 446,
+   "buildings": 2139,
+   "rings": {
+    "A": 48,
+    "B": 2091,
+    "C": 6328
+   },
+   "committedBytes": 208225,
+   "bytes": 124405,
+   "png": 33497
+  },
+  "bangor": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 86,
+   "buildings": 6239,
+   "rings": {
+    "A": 249,
+    "B": 5990,
+    "C": 4698
+   },
+   "committedBytes": 327080,
+   "bytes": 164061,
+   "png": 38295
+  },
+  "boston-south": {
+   "ok": true,
+   "endpoint": "geofabrik:us/massachusetts",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 9463,
+   "rings": {
+    "A": 387,
+    "B": 9076,
+    "C": 39825,
+    "D": 22
+   },
+   "committedBytes": 628438,
+   "bytes": 400213,
+   "png": 45850
+  },
+  "mccook": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nebraska",
+   "method": "name-match",
+   "offsetFromTableM": 548,
+   "buildings": 994,
+   "rings": {
+    "A": 93,
+    "B": 901,
+    "C": 298
+   },
+   "committedBytes": 109944,
+   "bytes": 76125,
+   "png": 16519
+  },
+  "hastings-ne": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nebraska",
+   "method": "name-match",
+   "offsetFromTableM": 499,
+   "buildings": 695,
+   "rings": {
+    "A": 133,
+    "B": 562,
+    "C": 904
+   },
+   "committedBytes": 92675,
+   "bytes": 67126,
+   "png": 13413
+  },
+  "lincoln-ne": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nebraska",
+   "method": "name-match",
+   "offsetFromTableM": 564,
+   "buildings": 4385,
+   "rings": {
+    "A": 139,
+    "B": 4246,
+    "C": 35161
+   },
+   "committedBytes": 287885,
+   "bytes": 165666,
+   "png": 34703
+  },
+  "omaha": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nebraska+us/iowa",
+   "method": "name-match",
+   "offsetFromTableM": 109,
+   "buildings": 3487,
+   "rings": {
+    "A": 330,
+    "B": 3157,
+    "C": 21120,
+    "D": 2
+   },
+   "committedBytes": 329683,
+   "bytes": 232890,
+   "png": 30955
+  },
+  "reno": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nevada",
+   "method": "name-match",
+   "offsetFromTableM": 213,
+   "buildings": 9534,
+   "rings": {
+    "A": 194,
+    "B": 9340,
+    "C": 35444,
+    "D": 1
+   },
+   "committedBytes": 464722,
+   "bytes": 210661,
+   "png": 49937
+  },
+  "winnemucca": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nevada",
+   "method": "name-match",
+   "offsetFromTableM": 656,
+   "buildings": 3679,
+   "rings": {
+    "A": 583,
+    "B": 3096,
+    "C": 1243
+   },
+   "committedBytes": 324332,
+   "bytes": 216111,
+   "png": 39725
+  },
+  "elko": {
+   "ok": true,
+   "endpoint": "geofabrik:us/nevada",
+   "method": "name-match",
+   "offsetFromTableM": 1075,
+   "buildings": 1104,
+   "rings": {
+    "A": 90,
+    "B": 1014,
+    "C": 666
+   },
+   "committedBytes": 114882,
+   "bytes": 60753,
+   "png": 30428
+  },
+  "buffalo-depew": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york",
+   "method": "name-match",
+   "offsetFromTableM": 425,
+   "buildings": 890,
+   "rings": {
+    "A": 71,
+    "B": 819,
+    "C": 4561,
+    "D": 1
+   },
+   "committedBytes": 127240,
+   "bytes": 88067,
+   "png": 18934
+  },
+  "rochester": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york",
+   "method": "name-match",
+   "offsetFromTableM": 400,
+   "buildings": 2811,
+   "rings": {
+    "A": 177,
+    "B": 2634,
+    "C": 7243
+   },
+   "committedBytes": 317639,
+   "bytes": 214744,
+   "png": 39374
+  },
+  "syracuse": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york",
+   "method": "name-match",
+   "offsetFromTableM": 356,
+   "buildings": 5935,
+   "rings": {
+    "A": 37,
+    "B": 5898,
+    "C": 37128,
+    "D": 4
+   },
+   "committedBytes": 278768,
+   "bytes": 118228,
+   "png": 35973
+  },
+  "albany-rensselaer": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york",
+   "method": "name-match",
+   "offsetFromTableM": 175,
+   "buildings": 2439,
+   "rings": {
+    "A": 110,
+    "B": 2329,
+    "C": 20080,
+    "D": 5
+   },
+   "committedBytes": 239684,
+   "bytes": 158462,
+   "png": 35116
+  },
+  "poughkeepsie": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york",
+   "method": "name-match",
+   "offsetFromTableM": 368,
+   "buildings": 4218,
+   "rings": {
+    "A": 311,
+    "B": 3907,
+    "C": 8496
+   },
+   "committedBytes": 277398,
+   "bytes": 168353,
+   "png": 29777
+  },
+  "new-york-penn": {
+   "ok": true,
+   "endpoint": "geofabrik:us/new-york+us/new-jersey",
+   "method": "name-match",
+   "offsetFromTableM": 238,
+   "buildings": 10341,
+   "rings": {
+    "A": 637,
+    "B": 9704,
+    "C": 53417,
+    "D": 1109
+   },
+   "committedBytes": 653876,
+   "bytes": 430732,
+   "png": 44792
+  },
+  "toledo": {
+   "ok": true,
+   "endpoint": "geofabrik:us/ohio+us/michigan",
+   "method": "name-match",
+   "offsetFromTableM": 247,
+   "buildings": 5766,
+   "rings": {
+    "A": 176,
+    "B": 5590,
+    "C": 41162,
+    "D": 1
+   },
+   "committedBytes": 310377,
+   "bytes": 165259,
+   "png": 35655
+  },
+  "cleveland": {
+   "ok": true,
+   "endpoint": "geofabrik:us/ohio",
+   "method": "name-match",
+   "offsetFromTableM": 721,
+   "buildings": 997,
+   "rings": {
+    "A": 45,
+    "B": 952,
+    "C": 20517,
+    "D": 16
+   },
+   "committedBytes": 217977,
+   "bytes": 160644,
+   "png": 31275
+  },
+  "portland-union": {
+   "ok": true,
+   "endpoint": "geofabrik:us/oregon+us/washington",
+   "method": "name-match",
+   "offsetFromTableM": 260,
+   "buildings": 5097,
+   "rings": {
+    "A": 219,
+    "B": 4878,
+    "C": 60081,
+    "D": 1
+   },
+   "committedBytes": 490817,
+   "bytes": 331150,
+   "png": 44176
+  },
+  "eugene": {
+   "ok": true,
+   "endpoint": "geofabrik:us/oregon",
+   "method": "name-match",
+   "offsetFromTableM": 588,
+   "buildings": 6499,
+   "rings": {
+    "A": 239,
+    "B": 6260,
+    "C": 36800
+   },
+   "committedBytes": 405342,
+   "bytes": 210682,
+   "png": 41041
+  },
+  "klamath-falls": {
+   "ok": true,
+   "endpoint": "geofabrik:us/oregon",
+   "method": "name-match",
+   "offsetFromTableM": 627,
+   "buildings": 5489,
+   "rings": {
+    "A": 441,
+    "B": 5048,
+    "C": 8410
+   },
+   "committedBytes": 322916,
+   "bytes": 184098,
+   "png": 31457
+  },
+  "erie": {
+   "ok": true,
+   "endpoint": "geofabrik:us/pennsylvania",
+   "method": "name-match",
+   "offsetFromTableM": 181,
+   "buildings": 7406,
+   "rings": {
+    "A": 262,
+    "B": 7144,
+    "C": 19962
+   },
+   "committedBytes": 350916,
+   "bytes": 172552,
+   "png": 42964
+  },
+  "providence": {
+   "ok": true,
+   "endpoint": "geofabrik:us/rhode-island",
+   "method": "name-match",
+   "offsetFromTableM": 282,
+   "buildings": 10471,
+   "rings": {
+    "A": 272,
+    "B": 10199,
+    "C": 43933
+   },
+   "committedBytes": 525879,
+   "bytes": 254052,
+   "png": 54338
+  },
+  "wendover": {
+   "ok": true,
+   "endpoint": "geofabrik:us/utah+us/nevada",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 587,
+   "rings": {
+    "A": 81,
+    "B": 506,
+    "C": 876
+   },
+   "committedBytes": 75584,
+   "bytes": 49853,
+   "png": 14758
+  },
+  "salt-lake-city": {
+   "ok": true,
+   "endpoint": "geofabrik:us/utah",
+   "method": "name-match",
+   "offsetFromTableM": 196,
+   "buildings": 5646,
+   "rings": {
+    "A": 129,
+    "B": 5517,
+    "C": 41024,
+    "D": 3
+   },
+   "committedBytes": 394732,
+   "bytes": 239309,
+   "png": 36291
+  },
+  "helper": {
+   "ok": true,
+   "endpoint": "geofabrik:us/utah",
+   "method": "name-match",
+   "offsetFromTableM": 546,
+   "buildings": 1406,
+   "rings": {
+    "A": 279,
+    "B": 1127,
+    "C": 231
+   },
+   "committedBytes": 156998,
+   "bytes": 117822,
+   "png": 15928
+  },
+  "bellingham": {
+   "ok": true,
+   "endpoint": "geofabrik:us/washington",
+   "method": "name-match",
+   "offsetFromTableM": 104,
+   "buildings": 4015,
+   "rings": {
+    "A": 217,
+    "B": 3798,
+    "C": 9906
+   },
+   "committedBytes": 216706,
+   "bytes": 109931,
+   "png": 21387
+  },
+  "seattle-king-street": {
+   "ok": true,
+   "endpoint": "geofabrik:us/washington",
+   "method": "name-match",
+   "offsetFromTableM": 165,
+   "buildings": 4965,
+   "rings": {
+    "A": 267,
+    "B": 4698,
+    "C": 38933,
+    "D": 15
+   },
+   "committedBytes": 450001,
+   "bytes": 313296,
+   "png": 37478
+  },
+  "centralia": {
+   "ok": true,
+   "endpoint": "geofabrik:us/washington",
+   "method": "name-match",
+   "offsetFromTableM": 366,
+   "buildings": 5889,
+   "rings": {
+    "A": 606,
+    "B": 5283,
+    "C": 5484
+   },
+   "committedBytes": 393376,
+   "bytes": 244888,
+   "png": 36263
+  },
+  "altynkol-khorgos": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang+kazakhstan",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 42,
+   "rings": {
+    "A": 0,
+    "B": 42,
+    "C": 971
+   },
+   "committedBytes": 36222,
+   "bytes": 26819,
+   "png": 7982
+  },
+  "yining": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "name-match",
+   "offsetFromTableM": 4439,
+   "buildings": 165,
+   "rings": {
+    "A": 14,
+    "B": 151,
+    "C": 1519,
+    "D": 5
+   },
+   "committedBytes": 60550,
+   "bytes": 43935,
+   "png": 13145
+  },
+  "kuitun": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "name-match",
+   "offsetFromTableM": 3016,
+   "buildings": 802,
+   "rings": {
+    "A": 25,
+    "B": 777,
+    "C": 597,
+    "D": 4
+   },
+   "committedBytes": 85925,
+   "bytes": 56025,
+   "png": 14132
+  },
+  "shihezi": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "name-match",
+   "offsetFromTableM": 3935,
+   "buildings": 65,
+   "rings": {
+    "A": 10,
+    "B": 55,
+    "C": 731
+   },
+   "committedBytes": 51828,
+   "bytes": 39324,
+   "png": 10825
+  },
+  "urumqi": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "name-match",
+   "offsetFromTableM": 1090,
+   "buildings": 627,
+   "rings": {
+    "A": 18,
+    "B": 609,
+    "C": 5339,
+    "D": 169
+   },
+   "committedBytes": 148971,
+   "bytes": 114561,
+   "png": 20973
+  },
+  "turpan-north": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 9,
+   "rings": {
+    "A": 0,
+    "B": 9,
+    "C": 167
+   },
+   "committedBytes": 56644,
+   "bytes": 45595,
+   "png": 10447
+  },
+  "hami": {
+   "ok": true,
+   "endpoint": "geofabrik:xinjiang",
+   "method": "name-match",
+   "offsetFromTableM": 1035,
+   "buildings": 514,
+   "rings": {
+    "A": 27,
+    "B": 487,
+    "C": 1607
+   },
+   "committedBytes": 81366,
+   "bytes": 50883,
+   "png": 19856
+  },
+  "haines-junction-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:yukon",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 459,
+   "rings": {
+    "A": 77,
+    "B": 382,
+    "C": 66
+   },
+   "committedBytes": 79700,
+   "bytes": 56476,
+   "png": 15024
+  },
+  "whitehorse-depot": {
+   "ok": true,
+   "endpoint": "geofabrik:yukon",
+   "method": "nearest-train-station",
+   "offsetFromTableM": 18,
+   "buildings": 1473,
+   "rings": {
+    "A": 217,
+    "B": 1256,
+    "C": 2985
+   },
+   "committedBytes": 175713,
+   "bytes": 120514,
+   "png": 27799
+  },
+  "teslin-lake-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:yukon",
+   "method": "table-fallback",
+   "offsetFromTableM": 0,
+   "buildings": 218,
+   "rings": {
+    "A": 24,
+    "B": 194,
+    "C": 0
+   },
+   "committedBytes": 40850,
+   "bytes": 25062,
+   "png": 11423
+  },
+  "watson-lake-halt": {
+   "ok": true,
+   "endpoint": "geofabrik:yukon+north-admreg",
+   "method": "name-match",
+   "offsetFromTableM": 599,
+   "buildings": 695,
+   "rings": {
+    "A": 95,
+    "B": 600,
+    "C": 189
+   },
+   "committedBytes": 87857,
+   "bytes": 56802,
+   "png": 17557
+  },
+  "hangzhou-east": {
+   "ok": true,
+   "endpoint": "geofabrik:zhejiang",
+   "method": "name-match",
+   "offsetFromTableM": 431,
+   "buildings": 846,
+   "rings": {
+    "A": 24,
+    "B": 822,
+    "C": 4853,
+    "D": 990
+   },
+   "committedBytes": 275224,
+   "bytes": 220892,
+   "png": 34601
+  }
+ },
+ "visual": {
+  "zurich-hb": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  },
+  "wien-hbf": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  },
+  "shanghai-hongqiao": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  },
+  "suzhou-north": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  },
+  "sapporo-station": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  },
+  "new-york-penn": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "ok"
+  }
+ },
+ "overpassEndpoints": {
+  "https://overpass-api.de/api/interpreter": {
+   "ok": 1,
+   "failed": 1,
+   "lastError": "HTTP 502 # 502 Gateway Timeout This Overpass API server is currently at capacity. All query workers are busy and the req"
+  },
+  "https://overpass.private.coffee/api/interpreter": {
+   "ok": 0,
+   "failed": 1,
+   "lastError": "non-JSON body (<?xml version=\"1.0\" encoding=\"UTF-8\"?> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML )"
+  },
+  "https://overpass.kumi.systems/api/interpreter": {
+   "ok": 0,
+   "failed": 1,
+   "lastError": "non-JSON body (<?xml version=\"1.0\" encoding=\"UTF-8\"?> <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML )"
+  },
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter": {
+   "ok": 0,
+   "failed": 1,
+   "lastError": "fetch failed"
+  },
+  "https://overpass.osm.ch/api/interpreter": {
+   "ok": 1,
+   "failed": 0
+  },
+  "https://overpass.openstreetmap.fr/api/interpreter": {
+   "ok": 2,
+   "failed": 0
+  }
+ }
+}

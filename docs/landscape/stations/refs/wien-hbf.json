@@ -1,0 +1,999 @@
+{
+ "id": "wien-hbf",
+ "name": "Wien Hauptbahnhof",
+ "generated": "2026-12-15",
+ "point": {
+  "lat": 48.184988,
+  "lon": 16.377939
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 38,
+   "candidates": 476,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 10
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "ok",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q697300",
+  "label": "Wien Hauptbahnhof",
+  "commonsCategory": "Wien Hauptbahnhof",
+  "image": "Wien - Favoriten - Hauptbahnhof - 2025 05 07-1.jpg",
+  "inception": "2015",
+  "url": "https://www.wikidata.org/wiki/Q697300",
+  "enwiki": "https://en.wikipedia.org/wiki/Wien_Hauptbahnhof"
+ },
+ "photos": [
+  {
+   "title": "Wien - Favoriten - Hauptbahnhof - 2025 05 07-1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien_-_Favoriten_-_Hauptbahnhof_-_2025_05_07-1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Wien_-_Favoriten_-_Hauptbahnhof_-_2025_05_07-1.jpg/960px-Wien_-_Favoriten_-_Hauptbahnhof_-_2025_05_07-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6507,
+   "height": 4338,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2025-05-07",
+   "shows": "exterior",
+   "description": "Wien Hauptbahnhof",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (46169694052).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(46169694052).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2846169694052%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2846169694052%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4433,
+   "height": 3148,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-12-06",
+   "shows": "exterior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "category",
+   "distM": 51
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (45912417942).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(45912417942).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845912417942%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845912417942%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4545,
+   "height": 3409,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-11-16",
+   "shows": "exterior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "category",
+   "distM": 90
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (31022764027).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(31022764027).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2831022764027%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2831022764027%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-11-16",
+   "shows": "exterior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "category",
+   "distM": 90
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (44145178980).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44145178980).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844145178980%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844145178980%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-11-16",
+   "shows": "exterior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "category",
+   "distM": 90
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (44403203880).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44403203880).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844403203880%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844403203880%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-12-06",
+   "shows": "exterior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "category",
+   "distM": 94
+  },
+  {
+   "title": "Wien-Hauptbahnhof-Bahnsteig-Entwerter.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-Hauptbahnhof-Bahnsteig-Entwerter.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Wien-Hauptbahnhof-Bahnsteig-Entwerter.jpg/960px-Wien-Hauptbahnhof-Bahnsteig-Entwerter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Asurnipal",
+   "captured": "2018-05-11",
+   "shows": "platform",
+   "description": "Ticket validator at platform 8 in Vienna, central station.",
+   "via": "category",
+   "distM": 135
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-950619.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-950619.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Wien-wiener-linien-sl-d-950619.jpg/960px-Wien-wiener-linien-sl-d-950619.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 838,
+   "licence": "Attribution",
+   "open": true,
+   "author": "Kurt Rasmussen",
+   "captured": "2016-03-20",
+   "shows": "street",
+   "description": "Wien Wiener Linien SL D (B 630) Favoriten, Alfred-Adler-Straße am 20. März 2016. - Die Alfred-Adler-Straße wurde am 2. Juni 2009 nach dem Arzt und Tiefenpsychol",
+   "via": "category",
+   "distM": 575
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-969034.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-969034.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Wien-wiener-linien-sl-d-969034.jpg/960px-Wien-wiener-linien-sl-d-969034.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 751,
+   "licence": "Attribution",
+   "open": true,
+   "author": "Kurt Rasmussen",
+   "captured": "2016-07-27",
+   "shows": "street",
+   "description": "Wien Wiener Linien SL D (E2 4006 + c5 1406) X, Favoriten, Alfred-Adler-Straße (Endstation) am 27. Juli 2016. - Im Hintergrund ist ein Teil des Hauptbahnhofes zu",
+   "via": "category",
+   "distM": 575
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-969033.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-969033.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Wien-wiener-linien-sl-d-969033.jpg/960px-Wien-wiener-linien-sl-d-969033.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 764,
+   "licence": "Attribution",
+   "open": true,
+   "author": "Kurt Rasmussen",
+   "captured": "2016-07-27",
+   "shows": "street",
+   "description": "Wien Wiener Linien SL D (E2 4006 + c5 1406) X, Favoriten, Alfred-Adler-Straße (Endstation) am 27. Juli 2016.",
+   "via": "category",
+   "distM": 575
+  },
+  {
+   "title": "Interior of Wien Hauptbahnhof.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Interior_of_Wien_Hauptbahnhof.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Interior_of_Wien_Hauptbahnhof.jpg/960px-Interior_of_Wien_Hauptbahnhof.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "JIP",
+   "captured": "2016-06-30",
+   "shows": "interior",
+   "description": "Interior of Wien Hauptbahnhof in Vienna, Austria, in late June.",
+   "via": "category"
+  },
+  {
+   "title": "Gleisplan Wien Hauptbahnhof.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Gleisplan_Wien_Hauptbahnhof.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Gleisplan_Wien_Hauptbahnhof.png/960px-Gleisplan_Wien_Hauptbahnhof.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3506,
+   "height": 2147,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Domser ; Daten: OpenStreetMap.org",
+   "captured": "2019-06-24",
+   "shows": "platform",
+   "description": "Plan des Wiener Hauptbahnhofs mit seinen Bahnsteigen sowie den Gleisen der ÖBB (ohne Bahnsteige 13–16) und U-Bahn (U1).",
+   "via": "category"
+  },
+  {
+   "title": "Escalators at Südtiroler Platz-Hauptbahnhof metro station Flickr - d26b73.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Escalators_at_S%C3%BCdtiroler_Platz-Hauptbahnhof_metro_station_Flickr_-_d26b73.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Escalators_at_S%C3%BCdtiroler_Platz-Hauptbahnhof_metro_station_Flickr_-_d26b73.jpg/960px-Escalators_at_S%C3%BCdtiroler_Platz-Hauptbahnhof_metro_station_Flickr_-_d26b73.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5692,
+   "height": 3557,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "d26b73 from Vienna, Austria",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Thanks for your visit, comments, faves,.... Website | Blog | 500px | Instagram | Tumblr | Ello",
+   "via": "category"
+  },
+  {
+   "title": "Leaving the frame - Flickr - d26b73.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Leaving_the_frame_-_Flickr_-_d26b73.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Leaving_the_frame_-_Flickr_-_d26b73.jpg/960px-Leaving_the_frame_-_Flickr_-_d26b73.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5830,
+   "height": 3887,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "d26b73 from Vienna, Austria",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Thanks for your time and recognition. Appreciate all kind of feedback. Website | 500px",
+   "via": "category"
+  },
+  {
+   "title": "Screen showing EC 149 Wien-Záhony + D 40149 Wien-Kyiv, image 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv,_image_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv%2C_image_2.jpg/960px-Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv%2C_image_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2022-06-17",
+   "shows": "rolling-stock",
+   "description": "EC 149 at Wien Hbf",
+   "via": "category"
+  },
+  {
+   "title": "Screen showing EC 149 Wien-Záhony + D 40149 Wien-Kyiv, image 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv,_image_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv%2C_image_1.jpg/960px-Screen_showing_EC_149_Wien-Z%C3%A1hony_%2B_D_40149_Wien-Kyiv%2C_image_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2022-06-17",
+   "shows": "rolling-stock",
+   "description": "EC 149 at Wien Hbf",
+   "via": "category"
+  },
+  {
+   "title": "21.09.22 Wien Hbf 383104 (52436762329).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:21.09.22_Wien_Hbf_383104_(52436762329).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/21.09.22_Wien_Hbf_383104_%2852436762329%29.jpg/960px-21.09.22_Wien_Hbf_383104_%2852436762329%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5936,
+   "height": 3206,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2022-09-21",
+   "shows": "rolling-stock",
+   "description": "Železničná spoločnosť Slovensko (ŽSSK) class 383 Vectron loco at Wien Hbf on 21 September 2022 on train IC45, 14:42 Wien Hbf to Košice which will take the route",
+   "via": "category"
+  },
+  {
+   "title": "Gleisplan Wien Meidling Hauptbahnhof.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Gleisplan_Wien_Meidling_Hauptbahnhof.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Gleisplan_Wien_Meidling_Hauptbahnhof.png/960px-Gleisplan_Wien_Meidling_Hauptbahnhof.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4465,
+   "height": 1323,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Domser",
+   "captured": "2023-12-19",
+   "shows": "platform",
+   "description": "Schematischer und vereinfachter Gleisplan des Betriebspaares der beiden wichtigsten Wiener Bahnhöfe Wien Meidling und Wien Hauptbahnhof , die gemeinsam die Verb",
+   "via": "category"
+  },
+  {
+   "title": "Platform 7 at Wien Hauptbahnhof November 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_7_at_Wien_Hauptbahnhof_November_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Platform_7_at_Wien_Hauptbahnhof_November_2024.jpg/960px-Platform_7_at_Wien_Hauptbahnhof_November_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5712,
+   "height": 4284,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Nick-D",
+   "captured": "2024-11-01",
+   "shows": "platform",
+   "description": "Platform 7 of Wien Hauptbahnhof",
+   "via": "category"
+  },
+  {
+   "title": "Wien Hbf Wartebereich.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien_Hbf_Wartebereich.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Wien_Hbf_Wartebereich.JPG/960px-Wien_Hbf_Wartebereich.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "ÖBB399",
+   "captured": "2012-12-27",
+   "shows": "platform",
+   "description": "Der Wartebereich unterhalb der Bahnsteige in Wien Hbf. Steinplatten aus dem Gestein Serpentinit \"Tauerngrün\", Osttirol.",
+   "via": "category"
+  },
+  {
+   "title": "Wiedner Gürtel, Vienna.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wiedner_G%C3%BCrtel,_Vienna.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Wiedner_G%C3%BCrtel%2C_Vienna.jpg/960px-Wiedner_G%C3%BCrtel%2C_Vienna.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5819,
+   "height": 3860,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Herzi Pinki",
+   "captured": "2022-07-13",
+   "shows": "street",
+   "description": "Wiedner Gürtel vom Südtiroler Platz, Wien. Blick nach Osten. Rechts der Hauptbahnhof.",
+   "via": "category"
+  },
+  {
+   "title": "Vienna aerial new Hauptbahnhof 2aug14 - 3 (15102397411).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vienna_aerial_new_Hauptbahnhof_2aug14_-_3_(15102397411).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Vienna_aerial_new_Hauptbahnhof_2aug14_-_3_%2815102397411%29.jpg/960px-Vienna_aerial_new_Hauptbahnhof_2aug14_-_3_%2815102397411%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Andrew Nash from Vienna, Austria",
+   "captured": "2014-08-02",
+   "shows": "aerial",
+   "description": "Landing in Vienna on August 2, 2014. Window seat on the pilot’s side. Approach takes you over the city of Vienna and, it was a beautiful day.",
+   "via": "subcategory:Wien Hauptbahnhof from above",
+   "distM": 121
+  },
+  {
+   "title": "Vienna aerial Arsenal 2aug14 - 3 (15105028512).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vienna_aerial_Arsenal_2aug14_-_3_(15105028512).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Vienna_aerial_Arsenal_2aug14_-_3_%2815105028512%29.jpg/960px-Vienna_aerial_Arsenal_2aug14_-_3_%2815105028512%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Andrew Nash from Vienna, Austria",
+   "captured": "2014-08-02",
+   "shows": "aerial",
+   "description": "Landing in Vienna on August 2, 2014. Window seat on the pilot’s side. Approach takes you over the city of Vienna and, it was a beautiful day.",
+   "via": "subcategory:Wien Hauptbahnhof from above",
+   "distM": 1056
+  },
+  {
+   "title": "Arsenalsteg from Arsenal.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arsenalsteg_from_Arsenal.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Arsenalsteg_from_Arsenal.jpg/960px-Arsenalsteg_from_Arsenal.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2667,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Herbert Ortner",
+   "captured": "2012-01-21",
+   "shows": "aerial",
+   "description": "Building area of Wien Hauptbahnhof on former Ostbahnhof ground with the Arsenalsteg bridge.",
+   "via": "subcategory:Wien Hauptbahnhof from above",
+   "distM": 1099
+  },
+  {
+   "title": "Arsenaltunnel Neu Ostportal.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arsenaltunnel_Neu_Ostportal.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Arsenaltunnel_Neu_Ostportal.jpg/960px-Arsenaltunnel_Neu_Ostportal.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4239,
+   "height": 2815,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Linie29",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "Ostportal des neuen Arsenaltunnels bei der Autoreisezuganlage Wien Hauptbahnhof",
+   "via": "subcategory:Wien Hauptbahnhof (platform 13–16)",
+   "distM": 1337
+  },
+  {
+   "title": "Vienna aerial Belvedere 2aug14 - 3 (14918711879).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vienna_aerial_Belvedere_2aug14_-_3_(14918711879).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Vienna_aerial_Belvedere_2aug14_-_3_%2814918711879%29.jpg/960px-Vienna_aerial_Belvedere_2aug14_-_3_%2814918711879%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Andrew Nash from Vienna, Austria",
+   "captured": "2014-08-02",
+   "shows": "aerial",
+   "description": "Landing in Vienna on August 2, 2014. Window seat on the pilot’s side. Approach takes you over the city of Vienna and, it was a beautiful day.",
+   "via": "subcategory:Wien Hauptbahnhof from above"
+  },
+  {
+   "title": "Vienna - aerial photograph 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vienna_-_aerial_photograph_07.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Vienna_-_aerial_photograph_07.jpg/960px-Vienna_-_aerial_photograph_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Remi Mathis",
+   "captured": "2019-09-11",
+   "shows": "aerial",
+   "description": "Vienna - aerial photograph",
+   "via": "subcategory:Wien Hauptbahnhof from above"
+  },
+  {
+   "title": "Tunnel inside the Südtiroler Platz underground station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tunnel_inside_the_S%C3%BCdtiroler_Platz_underground_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Tunnel_inside_the_S%C3%BCdtiroler_Platz_underground_station.jpg/960px-Tunnel_inside_the_S%C3%BCdtiroler_Platz_underground_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3940,
+   "height": 2955,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MarinaBaranova",
+   "captured": "2024-04-01",
+   "shows": "interior",
+   "description": "Walking along the empty tunnel towards the escalator",
+   "via": "subcategory:Südtiroler Platz-Hauptbahnhof metro station"
+  },
+  {
+   "title": "Arsenal Vienna 2013 (1).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Arsenal_Vienna_2013_(1).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Arsenal_Vienna_2013_%281%29.JPG/960px-Arsenal_Vienna_2013_%281%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2178,
+   "height": 1452,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gryffindor",
+   "captured": "2013-08-23",
+   "shows": "aerial",
+   "description": "View of the Arsenal, Vienna.",
+   "via": "subcategory:Wien Hauptbahnhof from above",
+   "distM": 1824
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (45961718091).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(45961718091).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845961718091%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845961718091%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 4608,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-11-16",
+   "shows": "interior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "geosearch",
+   "distM": 61
+  },
+  {
+   "title": "RJ 78 Wien - Breclav (29752910887).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RJ_78_Wien_-_Breclav_(29752910887).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/RJ_78_Wien_-_Breclav_%2829752910887%29.jpg/960px-RJ_78_Wien_-_Breclav_%2829752910887%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4352,
+   "height": 3264,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-09-14",
+   "shows": "area",
+   "description": "RJ 78 // Wien - Breclav",
+   "via": "geosearch",
+   "distM": 67
+  },
+  {
+   "title": "RJ 78 Wien - Breclav (29752905417).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RJ_78_Wien_-_Breclav_(29752905417).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/RJ_78_Wien_-_Breclav_%2829752905417%29.jpg/960px-RJ_78_Wien_-_Breclav_%2829752905417%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-09-14",
+   "shows": "area",
+   "description": "RJ 78 // Wien - Breclav",
+   "via": "geosearch",
+   "distM": 67
+  },
+  {
+   "title": "Erste Campus 2014 001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erste_Campus_2014_001.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Erste_Campus_2014_001.jpg/960px-Erste_Campus_2014_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3936,
+   "height": 2624,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Linie29",
+   "captured": "2014-09-29",
+   "shows": "landmark",
+   "description": "Westseitige Ansicht des Erste Campus",
+   "via": "geosearch",
+   "distM": 95
+  },
+  {
+   "title": "EC 147 D 40147 \"Hortobágy\" Wien - Lviv (44689663581).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EC_147_D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44689663581).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/EC_147_D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844689663581%29.jpg/960px-EC_147_D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2844689663581%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4514,
+   "height": 3386,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-09-05",
+   "shows": "area",
+   "description": "EC 147 / D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "geosearch",
+   "distM": 118
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (31281389817).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(31281389817).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2831281389817%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2831281389817%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 4608,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-12-06",
+   "shows": "interior",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "geosearch",
+   "distM": 122
+  },
+  {
+   "title": "Erste Campus 2014 002.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erste_Campus_2014_002.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Erste_Campus_2014_002.jpg/960px-Erste_Campus_2014_002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6016,
+   "height": 4016,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Linie29",
+   "captured": "2014-09-29",
+   "shows": "landmark",
+   "description": "Westseitige Ansicht des Erste Campus",
+   "via": "geosearch",
+   "distM": 126
+  },
+  {
+   "title": "Aspangbahn 17 20 35 070000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aspangbahn_17_20_35_070000.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Aspangbahn_17_20_35_070000.jpeg/960px-Aspangbahn_17_20_35_070000.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2022-08-06",
+   "shows": "interior",
+   "description": "Aspangbahn, Austria",
+   "via": "geosearch"
+  },
+  {
+   "title": "Sleeping cabin interior Siemens Viaggio Next Level ÖBB nightjet 2023-12 - 16.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sleeping_cabin_interior_Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_16.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Sleeping_cabin_interior_Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_16.jpg/960px-Sleeping_cabin_interior_Siemens_Viaggio_Next_Level_%C3%96BB_nightjet_2023-12_-_16.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "TheFrog001",
+   "captured": "2023-12-16",
+   "shows": "interior",
+   "description": "Sleeping cabin interior of the new ÖBB Nightjet Siemens Viaggio Next Level carriages unit 09 operating on NJ 490 from Wien Hbf to Hamburg Hbf on 2023-12-16. Thi",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "98d4c4d2-63d4-4297-b512-f57abe9a178a",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=98d4c4d2-63d4-4297-b512-f57abe9a178a",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/98/d4/c4/d2/63d4-4297-b512-f57abe9a178a/thumb.jpg",
+    "captured": "2025-07-01",
+    "azimuthDeg": 50,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 14
+   },
+   {
+    "id": "62a538c8-9ecf-4495-9f57-875269f50ad9",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=62a538c8-9ecf-4495-9f57-875269f50ad9",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/62/a5/38/c8/9ecf-4495-9f57-875269f50ad9/thumb.jpg",
+    "captured": "2025-07-01",
+    "azimuthDeg": 15,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 26
+   },
+   {
+    "id": "ba80bba6-a1fb-448e-b6fb-3b0417fb7387",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=ba80bba6-a1fb-448e-b6fb-3b0417fb7387",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/ba/80/bb/a6/a1fb-448e-b6fb-3b0417fb7387/thumb.jpg",
+    "captured": "2025-04-16",
+    "azimuthDeg": 36,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 50
+   },
+   {
+    "id": "c2c6805f-0272-4f85-a2d4-4268509e4d43",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=c2c6805f-0272-4f85-a2d4-4268509e4d43",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/c2/c6/80/5f/0272-4f85-a2d4-4268509e4d43/thumb.jpg",
+    "captured": "2022-06-17",
+    "azimuthDeg": 279,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 55
+   },
+   {
+    "id": "b0be42aa-d677-47dc-b529-ce5fba6b8ad1",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=b0be42aa-d677-47dc-b529-ce5fba6b8ad1",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/b0/be/42/aa/d677-47dc-b529-ce5fba6b8ad1/thumb.jpg",
+    "captured": "2022-06-17",
+    "azimuthDeg": 275,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 56
+   },
+   {
+    "id": "0aea6e8e-b008-4989-8a76-a649e65858ec",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0aea6e8e-b008-4989-8a76-a649e65858ec",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/0a/ea/6e/8e/b008-4989-8a76-a649e65858ec/thumb.jpg",
+    "captured": "2025-04-16",
+    "azimuthDeg": 36,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 58
+   },
+   {
+    "id": "44408776-465c-439e-8ce5-f8e9a7b7198e",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=44408776-465c-439e-8ce5-f8e9a7b7198e",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/44/40/87/76/465c-439e-8ce5-f8e9a7b7198e/thumb.jpg",
+    "captured": "2025-09-11",
+    "azimuthDeg": 0,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 59
+   },
+   {
+    "id": "8bc49bbc-ca5f-4e4b-9842-d15b37fd6c35",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=8bc49bbc-ca5f-4e4b-9842-d15b37fd6c35",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/8b/c4/9b/bc/ca5f-4e4b-9842-d15b37fd6c35/thumb.jpg",
+    "captured": "2025-09-11",
+    "azimuthDeg": 156,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 59
+   },
+   {
+    "id": "4bb2ef60-4e1c-4b61-ba56-70f28f42f183",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=4bb2ef60-4e1c-4b61-ba56-70f28f42f183",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/4b/b2/ef/60/4e1c-4b61-ba56-70f28f42f183/thumb.jpg",
+    "captured": "2025-09-11",
+    "azimuthDeg": 156,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 61
+   },
+   {
+    "id": "1eb0a84d-578b-4ed3-a194-5faf137e0e1e",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=1eb0a84d-578b-4ed3-a194-5faf137e0e1e",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/1e/b0/a8/4d/578b-4ed3-a194-5faf137e0e1e/thumb.jpg",
+    "captured": "2025-03-18",
+    "azimuthDeg": 189,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 62
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Wien (Vienna) - Salzburg (part of ÖBB-Westbahn, Austria) train driver's view in 4K",
+   "url": "https://www.youtube.com/watch?v=unAOJiEviCo",
+   "channel": "Rail Relaxation",
+   "length": "2:28:24",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "1:23",
+     "shows": "chapter: WIEN (VIENNA) HBF",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=unAOJiEviCo&t=83s"
+    },
+    {
+     "t": "3:42",
+     "shows": "chapter: WIEN MATZEINDORFER PLATZ STATION",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=unAOJiEviCo&t=222s"
+    },
+    {
+     "t": "5:00",
+     "shows": "chapter: WIEN MEIDLING",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=unAOJiEviCo&t=300s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Führerstandsmitfahrt / Cab Ride Neusiedl am See - Wien Hauptbahnhof 4124 [Österreich, Austria]",
+   "url": "https://www.youtube.com/watch?v=RHFSeNrqvLs",
+   "channel": "xysdmg",
+   "length": "39:43",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "34:43",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=RHFSeNrqvLs&t=2083s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Vienna Main Station (Wien Hbf), Walking Tour | 4k",
+   "url": "https://www.youtube.com/watch?v=g-5wz6-vt4I",
+   "channel": "walkIN",
+   "length": "15:04",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=g-5wz6-vt4I&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Wien Hauptbahnhof, Vienna Central Station Walk 🇦🇹 Austria ",
+   "url": "https://www.youtube.com/watch?v=-YGcE1Xt5JE",
+   "channel": "Travel Mood Minutes",
+   "length": "6:09",
+   "published": "8mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=-YGcE1Xt5JE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "[4K] Best of VIENNA 2026 🇦🇹 WIEN Drone Drohne | 1 Hour Aerial of the capital of AUSTRIA Österreich",
+   "url": "https://www.youtube.com/watch?v=sVJxcUEGe9s",
+   "channel": "Polychronis Film",
+   "length": "1:00:01",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=sVJxcUEGe9s&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "VIENNA WIEN 🇦🇹 4K Drone Drohne | AUSTRIA Österreich | Extended Version",
+   "url": "https://www.youtube.com/watch?v=wIpQXZg5sio",
+   "channel": "Polychronis Film",
+   "length": "10:04",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=wIpQXZg5sio&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Wien Dachmodell LOD2 (Stadt Wien 3D city model)",
+    "url": "https://www.wien.gv.at/stadtentwicklung/stadtvermessung/geodaten/dachmodell/produkt-lod2.html",
+    "licence": "CC BY 4.0, Stadt Wien",
+    "use": "geometry may be used with attribution",
+    "lod": "LOD2.1 generalised roofs (the Baukörpermodell is LOD1.4)"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Franz Viehböck's Sokol Space Suit",
+    "url": "https://sketchfab.com/3d-models/none-a2d679620a254660b12c7274de9bfc07",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "NHMWien",
+    "published": "2021-09-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Ernst-Happel-Stadion",
+    "url": "https://sketchfab.com/3d-models/none-01f6467aef2c4eec9cce2c9b943e5d06",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "MarthaAHTRAM",
+    "published": "2025-12-31",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Mozart Burggarten Wien",
+    "url": "https://sketchfab.com/3d-models/none-2070f9b6eb174c87b95edb9bd4149b91",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "www.denkmal-3d.at",
+    "published": "2017-08-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Greif Wien",
+    "url": "https://sketchfab.com/3d-models/none-547fa36afd59448dadc1553c2d27bca4",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "gussbronze",
+    "published": "2024-02-03",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Wien AR - FestSaal room",
+    "url": "https://sketchfab.com/3d-models/none-ac51cd0c6c4749989b70101a9ad5c0ed",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tombolaso",
+    "published": "2020-09-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Wien_Twin Towers",
+    "url": "https://sketchfab.com/3d-models/none-70235192424a432d9755da7c4097f2b4",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "sipimate",
+    "published": "2017-08-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Armor - Kostümharnisch - KHM Wien (***)",
+    "url": "https://sketchfab.com/3d-models/none-405532d6206a441a93f366c407a62638",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "digilithic",
+    "published": "2022-09-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Helmet - Fuchshelm - KHM Wien (***)",
+    "url": "https://sketchfab.com/3d-models/none-36a35e40bdc54bf38b40d67f6aa0c1f3",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "digilithic",
+    "published": "2022-09-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Terror Bird (NHMW-GEO-2012/0007/0001)",
+    "url": "https://sketchfab.com/3d-models/none-5847cc0ce8584b26a40056491bc618ca",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "NHMWien",
+    "published": "2021-04-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Plateosaurus Skeleton",
+    "url": "https://sketchfab.com/3d-models/none-80683eb568cc46caac0649e395fa5a1b",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "NHMWien",
+    "published": "2022-07-15",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/48.184988/16.377939",
+  "overture": "https://explore.overturemaps.org/#16.5/48.184988/16.377939",
+  "googleEarth3d": "https://earth.google.com/web/@48.184988,16.377939,206a,1500d,35y,93h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/48.184988/16.377939",
+  "mapillary": "https://www.mapillary.com/app/?lat=48.184988&lng=16.377939&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/48.184988/16.377939",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Vienna%20Central%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Wien%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Vienna%20Central%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Vienna%20Central%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manual": {
+  "notes": "Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.",
+  "splats": []
+ }
+}
