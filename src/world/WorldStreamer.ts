@@ -69,7 +69,7 @@ import { REGION_FIELD_UNIFORMS, REGION_PALETTE_UNIFORMS, updateRegionPaletteUnif
 import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
-import type { WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
+import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
@@ -418,6 +418,7 @@ export class WorldStreamer {
   private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
+  private hubSkyline: HubSkylineSystem | null = null
   private boxGirderMat: THREE.MeshStandardNodeMaterial | null = null
   private waterTownsLoading = false
   private regionKitCheckS = Number.NaN
@@ -1145,13 +1146,15 @@ export class WorldStreamer {
     dominant: RegionId | null
     assets: RegionAssetStats | null
     waterTowns: WaterTownStats | null
+    skyline: HubSkylineStats | null
   } {
     const w = this.lastRegionWeights
     return {
       weights: w ? { ...w } : null,
       dominant: w ? dominantRegion(w) : null,
       assets: this.regionAssets?.getStats() ?? null,
-      waterTowns: this.waterTowns?.getStats() ?? null
+      waterTowns: this.waterTowns?.getStats() ?? null,
+      skyline: this.hubSkyline?.getStats() ?? null
     }
   }
 
@@ -1174,6 +1177,8 @@ export class WorldStreamer {
           if (!this.wantWaterTowns || this.disposed) return
           this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight, this.waterMesh.material as THREE.Material)
           this.group.add(this.waterTowns.group)
+          this.hubSkyline = new m.HubSkylineSystem(this.unifiedSurface, this.spline, this.uDaylight, this.uSkyHorizon)
+          this.group.add(this.hubSkyline.group)
         },
         () => {
           this.waterTownsLoading = false
@@ -1182,8 +1187,11 @@ export class WorldStreamer {
     } else if (!this.wantWaterTowns && this.waterTowns) {
       this.waterTowns.dispose()
       this.waterTowns = null
+      this.hubSkyline?.dispose()
+      this.hubSkyline = null
     }
     this.waterTowns?.update(trainS)
+    this.hubSkyline?.update(trainS)
   }
 
   public getForestStats(): ForestLodStats {
@@ -2825,6 +2833,8 @@ export class WorldStreamer {
     this.disposed = true
     this.waterTowns?.dispose()
     this.waterTowns = null
+    this.hubSkyline?.dispose()
+    this.hubSkyline = null
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()

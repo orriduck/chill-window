@@ -15,6 +15,7 @@ import {
   smoothstep,
   step,
   vec2,
+  vec3,
   dot
 } from 'three/tsl'
 import { tslNoise2D } from '../../../core/tslNoise'
@@ -247,7 +248,7 @@ function roofColor(): Node {
 }
 
 /** Walls and tile roof of one house variant in one material, split by the geometry's `part` attribute. */
-function makeHouseMaterial(variant: HouseVariant, uNight: Node): THREE.MeshStandardNodeMaterial {
+function makeHouseMaterial(variant: HouseVariant, uNight: Node, uDusk: Node): THREE.MeshStandardNodeMaterial {
   const style = STYLES[variant]
   const hd = HOUSE_SIZES[variant].d / 2
   const hw = HOUSE_SIZES[variant].w / 2
@@ -287,12 +288,14 @@ function makeHouseMaterial(variant: HouseVariant, uNight: Node): THREE.MeshStand
   col = mix(col, winCol, upperWin)
   const rail = step(0.5, abs(fract(p.x.div(0.18)).sub(0.5)).mul(2))
   col = mix(col, mix(color('#5d4431'), color('#93724f'), rail.mul(step(BALCONY_FLOOR_Y + 0.08, p.y))), balc)
-  mat.colorNode = mix(col, roofColor(), roof)
+  const limeCool = mix(vec3(1, 1, 1), vec3(0.6, 0.73, 1.0), uDusk)
+  mat.colorNode = mix(col.mul(limeCool), roofColor(), roof)
 
   const cellId = floor(positionWorld.xz.div(2.1))
   const lit = step(0.42, hash2(cellId.add(vec2(floor(positionWorld.y.div(3)), 0))))
   const glow = upperWin.mul(float(1).sub(lattice.mul(0.7))).add(groundBand.mul(door.oneMinus()).mul(0.18))
-  mat.emissiveNode = color('#ffb565').mul(glow).mul(lit).mul(uNight).mul(1.6).mul(roof.oneMinus())
+  const skyBounce = color('#9fb2d0').mul(uDusk).mul(0.1).mul(float(1).sub(upperWin).mul(float(1).sub(groundBand)))
+  mat.emissiveNode = color('#ffb565').mul(glow).mul(lit).mul(uNight).mul(1.6).add(skyBounce).mul(roof.oneMinus())
   return mat
 }
 
@@ -438,8 +441,9 @@ export class WaterTownSystem {
     this.spline = spline
     this.group.name = 'JiangnanWaterTowns'
     const uNight = float(1).sub(smoothstep(0.22, 0.62, uDaylight))
+    const uDusk = float(1).sub(smoothstep(0.3, 0.95, uDaylight))
     for (let v = 0; v < STYLES.length; v++) {
-      const mat = makeHouseMaterial(v as HouseVariant, uNight)
+      const mat = makeHouseMaterial(v as HouseVariant, uNight, uDusk)
       this.mats.push(mat)
       for (const detailed of [true, false]) {
         const g = buildHouseGeometry(v as HouseVariant, detailed)
@@ -684,3 +688,5 @@ export class WaterTownSystem {
     }
   }
 }
+
+export { HubSkylineSystem, type HubSkylineStats } from './HubSkyline'
