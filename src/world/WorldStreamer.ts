@@ -66,6 +66,7 @@ import {
 } from './WorldStructures'
 import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
 import { REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
+import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -1743,6 +1744,7 @@ export class WorldStreamer {
           const minLat = side > 0 ? 11.4 : 8.2
           const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
+          if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
           const smp = this.spline.sampleLocal(s)
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue

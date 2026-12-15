@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { applyRegionPlainMacro } from './regions/RegionPlain'
 import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
@@ -557,15 +558,21 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = evaluateMacroWorldHeight(
-      wx,
-      wz,
+    const macroY = applyRegionPlainMacro(
+      evaluateMacroWorldHeight(
+        wx,
+        wz,
+        proj.lateralM,
+        proj.trackElev,
+        lw,
+        proj.isMegaBridge,
+        proj.frozenLake,
+        proj.viaductFactor
+      ),
+      proj.s,
       proj.lateralM,
-      proj.trackElev,
-      lw,
-      proj.isMegaBridge,
-      proj.frozenLake,
-      proj.viaductFactor
+      wx,
+      wz
     )
 
     if (corridorBlend <= 0.0001) {
@@ -638,15 +645,21 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const macroY = evaluateMacroWorldHeight(
-      wx,
-      wz,
+    const macroY = applyRegionPlainMacro(
+      evaluateMacroWorldHeight(
+        wx,
+        wz,
+        proj.lateralM,
+        proj.trackElev,
+        lw,
+        proj.isMegaBridge,
+        proj.frozenLake,
+        proj.viaductFactor
+      ),
+      proj.s,
       proj.lateralM,
-      proj.trackElev,
-      lw,
-      proj.isMegaBridge,
-      proj.frozenLake,
-      proj.viaductFactor
+      wx,
+      wz
     )
 
     let corridorY = macroY

@@ -44,6 +44,8 @@ import {
 } from './UnifiedWorldSurface'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
+import { REGION_REGISTRY } from './regions/RegionRegistry'
+import { pickRegion, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 
 export const FOREST_LOD_THRESHOLDS = {
   nearShadowMaxM: 42,
@@ -1118,7 +1120,9 @@ export class ForestLodSystem {
     const sStart = sl * TREE_SLICE_STEP_M
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     const biomeMid = sampleBiomeAt(sMid)
-    const candidates = Math.round(370 * biomeMid.primary.treeDensity)
+    const candidates = Math.round(
+      370 * biomeMid.primary.treeDensity * sampleRegionScalar(sampleRegionWeights(sMid), 'treeDensityScale')
+    )
     const segIdx = getLegAtDistance(sMid).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
 
@@ -1236,7 +1240,18 @@ export class ForestLodSystem {
 
       const biome = sampleBiomeAt(s).primary
       let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-      if (lw.riverForest + lw.marsh > 0.24 && anchorY < 6.5 && rSp < 0.44) {
+      const regionMix = REGION_REGISTRY[pickRegion(sampleRegionWeights(s, projLat), hash2D(sl * 3.71 + i * 1.93, 29.3))].treeMix
+      if (regionMix) {
+        let acc = 0
+        chosen = regionMix[0][0]
+        for (const [sp, w] of regionMix) {
+          acc += w
+          if (rSp <= acc) {
+            chosen = sp
+            break
+          }
+        }
+      } else if (lw.riverForest + lw.marsh > 0.24 && anchorY < 6.5 && rSp < 0.44) {
         chosen = 'riparian-willow'
       } else if (lw.marsh > 0.36 && rSp < 0.68) {
         chosen = rSp < 0.56 ? 'silver-birch' : 'tundra-pine'

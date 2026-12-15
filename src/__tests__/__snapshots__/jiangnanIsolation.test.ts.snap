@@ -1,0 +1,127 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'alps: zurich leg' is unchanged 1`] = `
+{
+  "hash": "ec0639aca689012b",
+  "terrain": [
+    165.736,
+    57.484,
+    59.369,
+    50.432,
+    27.607,
+    20.809,
+    19.263,
+    18.793,
+    36.232,
+    55.734,
+    37.25,
+    147.159,
+  ],
+  "trees": 8299,
+}
+`;
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: 10 km before the Jiang…' is unchanged 1`] = `
+{
+  "hash": "d885d6f20bd8f9da",
+  "terrain": [
+    161.88,
+    120.073,
+    36.469,
+    31.417,
+    18.919,
+    14.618,
+    12.226,
+    5.992,
+    25.587,
+    36.675,
+    127.307,
+    117.886,
+  ],
+  "trees": 7347,
+}
+`;
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: wuhan -> jinzhai' is unchanged 1`] = `
+{
+  "hash": "59c8d10c72e1e544",
+  "terrain": [
+    131.898,
+    119.986,
+    36.251,
+    32.846,
+    17.19,
+    14.154,
+    12.346,
+    6.997,
+    23.268,
+    33.353,
+    116.932,
+    149.715,
+  ],
+  "trees": 7225,
+}
+`;
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'hokkaido: sapporo leg' is unchanged 1`] = `
+{
+  "hash": "7020344363701020",
+  "terrain": [
+    123.42,
+    19.769,
+    26.232,
+    25.104,
+    25.075,
+    15.314,
+    14.153,
+    14.344,
+    40.449,
+    51.879,
+    188.732,
+    179.473,
+  ],
+  "trees": 7863,
+}
+`;
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: 10 km after the Ji…' is unchanged 1`] = `
+{
+  "hash": "d30ddfc6d7d0e1b2",
+  "terrain": [
+    21.874,
+    23.238,
+    27.695,
+    24.769,
+    13.223,
+    11.274,
+    10.966,
+    8.723,
+    21.978,
+    27.385,
+    100.629,
+    98.154,
+  ],
+  "trees": 6481,
+}
+`;
+
+exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: jinan west -> dezh…' is unchanged 1`] = `
+{
+  "hash": "74f3b44c055c376b",
+  "terrain": [
+    13.947,
+    22.208,
+    29.542,
+    23.441,
+    19.545,
+    13.861,
+    12.202,
+    7.095,
+    26.629,
+    34.73,
+    105.827,
+    110.842,
+  ],
+  "trees": 6419,
+}
+`;

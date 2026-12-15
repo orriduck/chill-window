@@ -7,6 +7,9 @@ function currentLook(id: RegionId, name: string, wave: RegionWave): RegionSpec {
     wave,
     art: false,
     landformBias: {},
+    plainFlatten: 0,
+    treeDensityScale: 1,
+    rockDensityScale: 1,
     groundPalette: { ...BASE_GROUND_PALETTE },
     fieldPattern: 'none',
     treeMix: null,
@@ -19,6 +22,18 @@ function currentLook(id: RegionId, name: string, wave: RegionWave): RegionSpec {
   }
 }
 
+/** Pilot art region. Colours and shapes come from docs/landscape/jiangnan/ (palette.json, photos.json). */
+const JIANGNAN: RegionSpec = {
+  ...currentLook('jiangnan', 'Jiangnan', 1),
+  art: true,
+  landformBias: { marsh: 0.55, riverForest: 0.2, woodland: -0.6, mountain: -0.6, steppe: -0.6, coast: -0.2 },
+  plainFlatten: 0.92,
+  treeDensityScale: 0.42,
+  rockDensityScale: 0,
+  groundPalette: { grass: '#4c5b1a', soil: '#432e00', rock: '#66605b', foliage: '#4b6a26' },
+  treeMix: [['riparian-willow', 1]]
+}
+
 const SPECS: readonly RegionSpec[] = [
   currentLook('alps', 'Alps', 'baseline'),
   currentLook('danube', 'Danube', 5),
@@ -28,7 +43,7 @@ const SPECS: readonly RegionSpec[] = [
   currentLook('kazakh-steppe', 'Kazakh Steppe', 4),
   currentLook('hexi-desert', 'Hexi Corridor & Xinjiang', 4),
   currentLook('central-china', 'Central China', 2),
-  currentLook('jiangnan', 'Jiangnan', 1),
+  JIANGNAN,
   currentLook('north-china-plain', 'North China Plain', 2),
   currentLook('manchuria', 'Manchuria', 4),
   currentLook('russian-far-east', 'Russian Far East', 4),
