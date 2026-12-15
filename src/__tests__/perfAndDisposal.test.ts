@@ -41,7 +41,7 @@ function makeSample(timestampMs: number, frameDeltaMs: number): FrameTimingSampl
 describe('Stage 2 Performance & GPU Resource Hygiene', () => {
   it('computes accurate rolling realFps even after 10 hours of continuous riding past the 600-sample ring cap', () => {
     const tenHoursMs = 10 * 3600 * 1000
-    const dtMs = 1000 / 60 // 16.6667 ms
+    const dtMs = 1000 / 45
     const ring: FrameTimingSample[] = []
     for (let i = 0; i < 600; i++) {
       ring.push(makeSample(tenHoursMs + i * dtMs, dtMs))
@@ -54,11 +54,11 @@ describe('Stage 2 Performance & GPU Resource Hygiene', () => {
     )
 
     expect(report.frameCount).toBe(600)
-    expect(report.elapsedSec).toBeCloseTo(9.98, 1)
-    expect(report.realFps).toBeGreaterThanOrEqual(59.8)
-    expect(report.realFps).toBeLessThanOrEqual(60.2)
-    expect(report.phases.frameDeltaMs.avg).toBeCloseTo(16.67, 1)
-    expect(report.phases.frameDeltaMs.p95).toBeCloseTo(16.67, 1)
+    expect(report.elapsedSec).toBeCloseTo(13.31, 1)
+    expect(report.realFps).toBeGreaterThanOrEqual(44.8)
+    expect(report.realFps).toBeLessThanOrEqual(45.2)
+    expect(report.phases.frameDeltaMs.avg).toBeCloseTo(22.22, 1)
+    expect(report.phases.frameDeltaMs.p95).toBeCloseTo(22.22, 1)
 
     // Verify 30 FPS cadence & empty/single-sample edge cases
     const slowRing: FrameTimingSample[] = []

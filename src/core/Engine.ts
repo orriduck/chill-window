@@ -18,6 +18,7 @@ import {
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { FrameLimiter } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
@@ -290,6 +291,7 @@ export interface ChillWindowEngineHandle {
     kind: InteractiveCabinKind
   ) => { x: number; y: number; label: string } | null
   resetPerfProfile: () => void
+  setFrameCapForTest: (fps: number | null) => void
   getSceneTriangleBreakdown: () => {
     totalVisibleTris: number
     missingUvMeshes: string[]
@@ -449,6 +451,7 @@ export class Engine {
   private unsubStore: (() => void) | null = null
   private rafId = 0
   private lastFrameMs = 0
+  private readonly frameLimiter = new FrameLimiter()
   private elapsed = 0
   private initialStartS = 0
   private telemetryTimer = 0
@@ -988,6 +991,7 @@ export class Engine {
     this.bootSteadyFrames = 0
     this.bootRevealed = false
     this.lastFrameMs = performance.now()
+    this.frameLimiter.reset()
     this.rafId = requestAnimationFrame(this.tick)
   }
 
@@ -1638,6 +1642,7 @@ export class Engine {
         if (!document.hidden) {
           // Reset frame clock on tab return so dt clamps cleanly with zero physics jump or audio burst
           this.lastFrameMs = performance.now()
+          this.frameLimiter.reset()
         }
       },
       { signal }
@@ -1728,6 +1733,7 @@ export class Engine {
   private tick = (nowMs: number): void => {
     if (this.disposed) return
     this.rafId = requestAnimationFrame(this.tick)
+    if (!this.frameLimiter.shouldRender(nowMs)) return
 
     const tickStartMs = performance.now()
     const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
@@ -2316,6 +2322,9 @@ export class Engine {
           geometries: memEnd.geometries ?? 0,
           textures: memEnd.textures ?? 0
         })
+      },
+      setFrameCapForTest: (fps: number | null) => {
+        this.frameLimiter.setTargetFps(fps)
       },
       resetPerfProfile: () => {
         this.perfSamples = []
