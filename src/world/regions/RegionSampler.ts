@@ -1,9 +1,11 @@
 import { GLOBAL_LEGS, GLOBAL_STATIONS, getLegAtDistance, type GlobalLegSpec } from '../GlobalRailNetwork'
+import type { TreeSpeciesId } from '../FoliageLibrary'
 import { REGION_REGISTRY } from './RegionRegistry'
 import {
   BASE_GROUND_PALETTE,
   PALETTE_CHANNELS,
   REGION_IDS,
+  type FieldPattern,
   type GroundPalette,
   type PaletteChannel,
   type RegionId
@@ -192,4 +194,19 @@ export function sampleRegionScalar(w: RegionWeights, key: 'plainFlatten' | 'tree
   if (w.a === w.b) return va
   const vb = REGION_REGISTRY[w.b][key]
   return va + (vb - va) * w.weightB
+}
+
+/** Weight of a field pattern at the given weights. */
+export function regionFieldWeight(w: RegionWeights, pattern: FieldPattern): number {
+  const a = REGION_REGISTRY[w.a].fieldPattern === pattern ? 1 : 0
+  if (w.a === w.b) return a
+  const b = REGION_REGISTRY[w.b].fieldPattern === pattern ? 1 : 0
+  return a + (b - a) * w.weightB
+}
+
+/** True when a region with non-zero weight lists `species` in its tree mix (the whole blend band counts). */
+export function regionGrowsSpecies(w: RegionWeights, species: TreeSpeciesId): boolean {
+  const has = (id: RegionId): boolean => REGION_REGISTRY[id].treeMix?.some(([sp]) => sp === species) ?? false
+  if (w.a === w.b) return has(w.a)
+  return (w.weightB < 1 && has(w.a)) || (w.weightB > 0 && has(w.b))
 }

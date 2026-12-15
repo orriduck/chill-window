@@ -18,7 +18,7 @@ import {
 } from '../world/regions/RegionSampler'
 import { MIN_PALETTE_DELTA_E, paletteDeltaE, paletteDistinctnessViolations } from '../world/regions/RegionPaletteDistance'
 
-const TREE_SPECIES = ['nordic-spruce', 'scots-pine', 'autumn-maple', 'silver-birch', 'tundra-pine', 'riparian-willow']
+const TREE_SPECIES = ['nordic-spruce', 'scots-pine', 'autumn-maple', 'silver-birch', 'tundra-pine', 'riparian-willow', 'weeping-willow']
 
 const PLAN_TABLE: Record<RegionId, string> = {
   alps: '1-4, 190',

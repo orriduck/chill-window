@@ -65,7 +65,8 @@ import {
   type StructureSharedMaterials
 } from './WorldStructures'
 import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
-import { REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
+import { REGION_FIELD_UNIFORMS, REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
+import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
@@ -929,6 +930,14 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
+    // Region paddy grid on the flat delta plain (Jiangnan): flat, low, away from towns and cliffs.
+    const paddy = paddyFieldNodes(positionWorld.xz, camDist)
+    const paddyMask = REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(1.2), float(1.6), worldY))
+      .mul(float(1.0).sub(smoothstep(float(3.4), float(4.2), worldY)))
+      .mul(float(1.0).sub(smoothstep(float(0.02), float(0.06), slope)))
+      .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
+    groundVegetated = mix(groundVegetated, paddy.color, paddyMask)
+
     // Organic noise-warped snow line (keeps lower coastal/marsh/steppe valleys vivid while snow crowns peaks!)
     const snowBaseElev = mix(float(18.0), float(34.0), waterLandWeight.max(steppeWeight))
     const organicSnowLine = smoothstep(
@@ -949,6 +958,7 @@ export class WorldStreamer {
     const wetShoreMask = float(1.0)
       .sub(smoothstep(float(0.1), float(3.2), worldY.add(detailNoise.mul(1.1))))
       .mul(waterLandWeight)
+      .mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(0.7), float(1.2), worldY))))
       .clamp(0.0, 1.0)
     const wetShoreRock = mix(color('#182127'), color('#36434c'), triRock)
 
@@ -1005,7 +1015,7 @@ export class WorldStreamer {
     const baseRough = mix(marshDampRough, snowSparkleRough, snowMask)
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
-    mat.roughnessNode = mix(rainWetRough, float(0.16), wetShoreMask.mul(0.94))
+    mat.roughnessNode = mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.16), wetShoreMask.mul(0.94))
 
     return mat
   }
