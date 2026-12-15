@@ -1,0 +1,784 @@
+{
+ "id": "suzhou-north",
+ "name": "Suzhou North",
+ "generated": "2026-12-15",
+ "point": {
+  "lat": 31.42372,
+  "lon": 120.638926
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 34,
+   "candidates": 126,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "ok",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Platform of Suzhou North Station 6.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station_6.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Platform_of_Suzhou_North_Station_6.jpg/960px-Platform_of_Suzhou_North_Station_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3711,
+   "height": 2784,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ",
+   "captured": "2018-09-24",
+   "shows": "platform",
+   "description": "蘇州北駅のホーム",
+   "via": "geosearch",
+   "distM": 46
+  },
+  {
+   "title": "Suzhou North Station 20150822.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_North_Station_20150822.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Suzhou_North_Station_20150822.JPG/960px-Suzhou_North_Station_20150822.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅の駅舎",
+   "via": "geosearch",
+   "distM": 54
+  },
+  {
+   "title": "Suzhou North Station 20150822-2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_North_Station_20150822-2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Suzhou_North_Station_20150822-2.JPG/960px-Suzhou_North_Station_20150822-2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅の駅舎",
+   "via": "geosearch",
+   "distM": 60
+  },
+  {
+   "title": "Train bounding for Changchun Station leaving Suzhou North Station 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station_2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station_2.JPG/960px-Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅の2番ホームを発車した長春行き列車",
+   "via": "geosearch",
+   "distM": 69
+  },
+  {
+   "title": "Train bounding for Changchun Station leaving Suzhou North Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station.JPG/960px-Train_bounding_for_Changchun_Station_leaving_Suzhou_North_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅の2番ホームを発車した長春行き列車",
+   "via": "geosearch",
+   "distM": 73
+  },
+  {
+   "title": "View in front of Suzhou North Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:View_in_front_of_Suzhou_North_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/View_in_front_of_Suzhou_North_Station.JPG/960px-View_in_front_of_Suzhou_North_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅前のビル群",
+   "via": "geosearch",
+   "distM": 106
+  },
+  {
+   "title": "Platform of Suzhou North Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Platform_of_Suzhou_North_Station.JPG/960px-Platform_of_Suzhou_North_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "蘇州北駅の1・2番ホーム",
+   "via": "geosearch",
+   "distM": 128
+  },
+  {
+   "title": "Platform of Suzhou North Station 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station_3.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Platform_of_Suzhou_North_Station_3.JPG/960px-Platform_of_Suzhou_North_Station_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "蘇州北駅の1・2番ホーム",
+   "via": "geosearch",
+   "distM": 141
+  },
+  {
+   "title": "Suzhou Rail Transit special carriage.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_Rail_Transit_special_carriage.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Suzhou_Rail_Transit_special_carriage.jpg/960px-Suzhou_Rail_Transit_special_carriage.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "E8xE8",
+   "captured": "2015-06-07",
+   "shows": "interior",
+   "description": "Suzhou Rail Transit (Line 2) special carriage",
+   "via": "geosearch",
+   "distM": 149
+  },
+  {
+   "title": "Platform of Suzhou North Station 4.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station_4.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Platform_of_Suzhou_North_Station_4.JPG/960px-Platform_of_Suzhou_North_Station_4.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "蘇州北駅の1・2番ホーム",
+   "via": "geosearch",
+   "distM": 178
+  },
+  {
+   "title": "Platform of Suzhou North Station 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station_2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Platform_of_Suzhou_North_Station_2.JPG/960px-Platform_of_Suzhou_North_Station_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "蘇州北駅の1・2番ホーム",
+   "via": "geosearch",
+   "distM": 182
+  },
+  {
+   "title": "Electronic signage of Suzhou North Railway Station (Suzhou Metro Line 2).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Electronic_signage_of_Suzhou_North_Railway_Station_(Suzhou_Metro_Line_2).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Electronic_signage_of_Suzhou_North_Railway_Station_%28Suzhou_Metro_Line_2%29.JPG/960px-Electronic_signage_of_Suzhou_North_Railway_Station_%28Suzhou_Metro_Line_2%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "exterior",
+   "description": "蘇州北駅(蘇州軌道交通2号線)の発車標",
+   "via": "geosearch",
+   "distM": 213
+  },
+  {
+   "title": "Inside of train of Line 2, Suzhou Metro.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_of_train_of_Line_2,_Suzhou_Metro.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Inside_of_train_of_Line_2%2C_Suzhou_Metro.JPG/960px-Inside_of_train_of_Line_2%2C_Suzhou_Metro.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "interior",
+   "description": "蘇州軌道交通2号線の車内",
+   "via": "geosearch",
+   "distM": 225
+  },
+  {
+   "title": "Suzhou Gaotie City1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_Gaotie_City1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Suzhou_Gaotie_City1.jpg/960px-Suzhou_Gaotie_City1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "钉钉",
+   "captured": "2020-03-27",
+   "shows": "area",
+   "description": "​Suzhou Gaotie City",
+   "via": "geosearch",
+   "distM": 241
+  },
+  {
+   "title": "Suzhou Gaotie City2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_Gaotie_City2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Suzhou_Gaotie_City2.jpg/960px-Suzhou_Gaotie_City2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "钉钉",
+   "captured": "2020-03-27",
+   "shows": "area",
+   "description": "​Suzhou Gaotie City",
+   "via": "geosearch",
+   "distM": 241
+  },
+  {
+   "title": "Suzhou Gaotie City3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhou_Gaotie_City3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Suzhou_Gaotie_City3.jpg/960px-Suzhou_Gaotie_City3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "钉钉",
+   "captured": "2020-03-27",
+   "shows": "area",
+   "description": "​Suzhou Gaotie City",
+   "via": "geosearch",
+   "distM": 556
+  },
+  {
+   "title": "Platform of Suzhou North Station 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Suzhou_North_Station_5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Platform_of_Suzhou_North_Station_5.jpg/960px-Platform_of_Suzhou_North_Station_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4001,
+   "height": 3001,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ",
+   "captured": "2018-09-24",
+   "shows": "platform",
+   "description": "蘇州北駅のホーム",
+   "via": "geosearch"
+  },
+  {
+   "title": "Self-service ticket office at South Square of Suzhou North Railway Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Self-service_ticket_office_at_South_Square_of_Suzhou_North_Railway_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Self-service_ticket_office_at_South_Square_of_Suzhou_North_Railway_Station.jpg/960px-Self-service_ticket_office_at_South_Square_of_Suzhou_North_Railway_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "street",
+   "description": "Several TVMs are here. But the entrance is not here.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Happy Station, Jidong and self ticket service at North Square of Suzhou North Railway Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Happy_Station,_Jidong_and_self_ticket_service_at_North_Square_of_Suzhou_North_Railway_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Happy_Station%2C_Jidong_and_self_ticket_service_at_North_Square_of_Suzhou_North_Railway_Station.jpg/960px-Happy_Station%2C_Jidong_and_self_ticket_service_at_North_Square_of_Suzhou_North_Railway_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "street",
+   "description": "Jidong is here, too!",
+   "via": "geosearch"
+  },
+  {
+   "title": "Concourse of Suzhou North Railway Station-20211010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Concourse_of_Suzhou_North_Railway_Station-20211010.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Concourse_of_Suzhou_North_Railway_Station-20211010.jpg/960px-Concourse_of_Suzhou_North_Railway_Station-20211010.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "interior",
+   "description": "The south waiting room is opened.",
+   "via": "geosearch"
+  },
+  {
+   "title": "South waiting room at Suzhou North Railway Station-20211010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:South_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/South_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg/960px-South_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "interior",
+   "description": "The new waiting room is opened in September.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Daoxiangcun shop near waiting room at Suzhou North Railway Station-20211010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Daoxiangcun_shop_near_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Daoxiangcun_shop_near_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg/960px-Daoxiangcun_shop_near_waiting_room_at_Suzhou_North_Railway_Station-20211010.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "interior",
+   "description": "Suzhou local products available here.",
+   "via": "geosearch"
+  },
+  {
+   "title": "CR400AF-B-2123 arrived at Suzhou North Railway Station-20211010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CR400AF-B-2123_arrived_at_Suzhou_North_Railway_Station-20211010.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/CR400AF-B-2123_arrived_at_Suzhou_North_Railway_Station-20211010.jpg/960px-CR400AF-B-2123_arrived_at_Suzhou_North_Railway_Station-20211010.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-10-10",
+   "shows": "rolling-stock",
+   "description": "Not \"Z\" series??! I think \"Z\" train is going to depot for maintaining...",
+   "via": "geosearch"
+  },
+  {
+   "title": "CRH380B-3602 at Suzhou North Railway Staion-20211225.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CRH380B-3602_at_Suzhou_North_Railway_Staion-20211225.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/CRH380B-3602_at_Suzhou_North_Railway_Staion-20211225.jpg/960px-CRH380B-3602_at_Suzhou_North_Railway_Staion-20211225.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2021-12-25",
+   "shows": "rolling-stock",
+   "description": "Train is delayed due to unknown reason.",
+   "via": "geosearch"
+  },
+  {
+   "title": "CR400BF-3079 at Suzhou North Railway Station-20220723.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CR400BF-3079_at_Suzhou_North_Railway_Station-20220723.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/CR400BF-3079_at_Suzhou_North_Railway_Station-20220723.jpg/960px-CR400BF-3079_at_Suzhou_North_Railway_Station-20220723.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7296,
+   "height": 5472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shwangtianyuan",
+   "captured": "2022-07-23",
+   "shows": "rolling-stock",
+   "description": "Bound for Shanghai. Btw...which train number?",
+   "via": "geosearch"
+  },
+  {
+   "title": "Concourse of Suzhoubei Railway Station of Rail Transit Line 2 20250308.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Concourse_of_Suzhoubei_Railway_Station_of_Rail_Transit_Line_2_20250308.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Concourse_of_Suzhoubei_Railway_Station_of_Rail_Transit_Line_2_20250308.jpg/960px-Concourse_of_Suzhoubei_Railway_Station_of_Rail_Transit_Line_2_20250308.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2025-03-08",
+   "shows": "interior",
+   "description": "​苏州轨交2号线高铁苏州北站站的站厅",
+   "via": "geosearch"
+  },
+  {
+   "title": "Suzhoubei Railway Station Shopping Street 20250308.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Suzhoubei_Railway_Station_Shopping_Street_20250308.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Suzhoubei_Railway_Station_Shopping_Street_20250308.jpg/960px-Suzhoubei_Railway_Station_Shopping_Street_20250308.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2025-03-08",
+   "shows": "street",
+   "description": "​苏州北站商业街",
+   "via": "geosearch"
+  },
+  {
+   "title": "20230328 Costa Coffee at Tiancheng Times Business Plaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20230328_Costa_Coffee_at_Tiancheng_Times_Business_Plaza.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/20230328_Costa_Coffee_at_Tiancheng_Times_Business_Plaza.jpg/960px-20230328_Costa_Coffee_at_Tiancheng_Times_Business_Plaza.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Windmemories",
+   "captured": "2023-03-28",
+   "shows": "street",
+   "description": "Costa Coffee at Tiancheng Times Business Plaza in Suzhou",
+   "via": "geosearch"
+  },
+  {
+   "title": "20230328 Skyline of Suzhou High-speed Rail New Town.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20230328_Skyline_of_Suzhou_High-speed_Rail_New_Town.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/20230328_Skyline_of_Suzhou_High-speed_Rail_New_Town.jpg/960px-20230328_Skyline_of_Suzhou_High-speed_Rail_New_Town.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Windmemories",
+   "captured": "2023-03-28",
+   "shows": "skyline",
+   "description": "Skyline of Suzhou High-speed Rail New Town",
+   "via": "geosearch"
+  },
+  {
+   "title": "20230328 Lawson at Tiancheng Times Business Plaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20230328_Lawson_at_Tiancheng_Times_Business_Plaza.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/20230328_Lawson_at_Tiancheng_Times_Business_Plaza.jpg/960px-20230328_Lawson_at_Tiancheng_Times_Business_Plaza.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Windmemories",
+   "captured": "2023-03-28",
+   "shows": "street",
+   "description": "Lawson at Tiancheng Times Business Plaza",
+   "via": "geosearch"
+  },
+  {
+   "title": "20230328 McDonald's Drive-Through at Tiancheng Times Business Plaza in Suzhou.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20230328_McDonald%27s_Drive-Through_at_Tiancheng_Times_Business_Plaza_in_Suzhou.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/20230328_McDonald%27s_Drive-Through_at_Tiancheng_Times_Business_Plaza_in_Suzhou.jpg/960px-20230328_McDonald%27s_Drive-Through_at_Tiancheng_Times_Business_Plaza_in_Suzhou.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Windmemories",
+   "captured": "2023-03-28",
+   "shows": "street",
+   "description": "McDonald's Drive-Through at Tiancheng Times Business Plaza in Suzhou",
+   "via": "geosearch"
+  },
+  {
+   "title": "View from train near Suzhou North Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_train_near_Suzhou_North_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/View_from_train_near_Suzhou_North_Station.JPG/960px-View_from_train_near_Suzhou_North_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "skyline",
+   "description": "蘇州北駅付近の田園風景",
+   "via": "geosearch-10km",
+   "distM": 6520
+  },
+  {
+   "title": "活力岛夜景 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E6%B4%BB%E5%8A%9B%E5%B2%9B%E5%A4%9C%E6%99%AF_-_panoramio.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/60/%E6%B4%BB%E5%8A%9B%E5%B2%9B%E5%A4%9C%E6%99%AF_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 874,
+   "height": 585,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Caihm",
+   "captured": "21 August ",
+   "shows": "skyline",
+   "description": "活力岛夜景",
+   "via": "geosearch-10km",
+   "distM": 6807
+  },
+  {
+   "title": "Skyline of Suzhou, Jiangsu at night, Jul 10 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Skyline_of_Suzhou,_Jiangsu_at_night,_Jul_10_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Skyline_of_Suzhou%2C_Jiangsu_at_night%2C_Jul_10_2024.jpg/960px-Skyline_of_Suzhou%2C_Jiangsu_at_night%2C_Jul_10_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3870,
+   "height": 2741,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "A Chinese ID",
+   "captured": "2024-07-10",
+   "shows": "skyline",
+   "description": "Skyline of Suzhou, Jiangsu at night, Jul 10 2024",
+   "via": "geosearch-10km",
+   "distM": 9982
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Suzhou 🇨🇳 4K Walking Tour | China’s Futuristic Lakeside CBD — 1 Hour Evening Walk",
+   "url": "https://www.youtube.com/watch?v=lPuSDaeWMQ8",
+   "channel": "traveler_HIRO",
+   "length": "1:01:17",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "8:30",
+     "shows": "chapter: Suzhou Avenue West (苏州大道西)",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lPuSDaeWMQ8&t=510s"
+    },
+    {
+     "t": "27:21",
+     "shows": "chapter: Suzhou Zhongnan Center (苏州中心广场)",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lPuSDaeWMQ8&t=1641s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "🇨🇳 Relaxing China Walking Tour - A Picturesque Water Village - Suzhou, China 4K Rain Walk HDR 60fps",
+   "url": "https://www.youtube.com/watch?v=EcayPS05Yh4",
+   "channel": "World Wanderings: 4K Walking Tours",
+   "length": "3:00:23",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "3:34",
+     "shows": "chapter: Suzhou Water Village",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=EcayPS05Yh4&t=214s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Suzhou Bei (North) high speed train station drone hyperlapse sunset",
+   "url": "https://www.youtube.com/watch?v=6RjASyEnAWI",
+   "channel": "Gregory Moulinet",
+   "length": "1:09",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=6RjASyEnAWI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Drone Video New Hotel Architecture in Suzhou at Sunset",
+   "url": "https://www.youtube.com/watch?v=57wiLeIOzKw",
+   "channel": "Gregory Moulinet",
+   "length": "1:59",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=57wiLeIOzKw&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Suzhou Garden at MET",
+    "url": "https://sketchfab.com/3d-models/none-8ee15d2494be42d3abce5f8f50b1c967",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "yushentong0122",
+    "published": "2022-04-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Chinese statue",
+    "url": "https://sketchfab.com/3d-models/none-d826c994d21f4d0baf30fdcc0a52cc88",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Mesheritage",
+    "published": "2018-12-23",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Taihu stone, Tongli, Suzhou",
+    "url": "https://sketchfab.com/3d-models/none-b7026c9040ad44b49f1a101b3f0f4051",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Mesheritage",
+    "published": "2017-01-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Suzhou",
+    "url": "https://sketchfab.com/3d-models/none-d00f19fb4f8b43dba5c5f3309e0e177e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Pray0915",
+    "published": "2024-12-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Chinese Pavilion (Suzhou garden)",
+    "url": "https://sketchfab.com/3d-models/none-886ec2ef23ea41648aefbb856c3437bb",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "ywu12",
+    "published": "2017-02-27",
+    "kind": "model"
+   },
+   {
+    "name": "Suzhou Shangfang Mountain Langa Pagoda",
+    "url": "https://sketchfab.com/3d-models/none-ad4e581fcc184acfaacb20a21ab2129a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2023-06-30",
+    "kind": "model"
+   },
+   {
+    "name": "Pagoda of Baoen Temple in Suzhou",
+    "url": "https://sketchfab.com/3d-models/none-7fc348f51abe4997b75c7b2650e3563c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2023-01-14",
+    "kind": "model"
+   },
+   {
+    "name": "Suzhou Luohanyuan entrance stone lion(female)",
+    "url": "https://sketchfab.com/3d-models/none-2b6f7d3a735d42a68a0fc20e65f6a08a",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2023-11-16",
+    "kind": "model"
+   },
+   {
+    "name": "Suzhou Luohanyuan entrance stone lion (male)",
+    "url": "https://sketchfab.com/3d-models/none-8f00da323d634bf7a65384b2994d72f4",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2023-11-17",
+    "kind": "model"
+   },
+   {
+    "name": "Tíng",
+    "url": "https://sketchfab.com/3d-models/none-8606deded7804441b18d5401c85ffe86",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "chedap",
+    "published": "2018-07-31",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/31.42372/120.638926",
+  "overture": "https://explore.overturemaps.org/#16.5/31.42372/120.638926",
+  "googleEarth3d": "https://earth.google.com/web/@31.42372,120.638926,7a,1500d,35y,302h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/31.42372/120.638926",
+  "mapillary": "https://www.mapillary.com/app/?lat=31.42372&lng=120.638926&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/31.42372/120.638926",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Suzhoubei%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Suzhou%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Suzhoubei%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Suzhoubei&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manual": {
+  "notes": "Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.",
+  "splats": []
+ }
+}

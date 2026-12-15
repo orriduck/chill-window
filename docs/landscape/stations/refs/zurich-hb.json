@@ -1,0 +1,969 @@
+{
+ "id": "zurich-hb",
+ "name": "Zürich HB",
+ "generated": "2026-12-15",
+ "point": {
+  "lat": 47.378101,
+  "lon": 8.539364
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 37,
+   "candidates": 517,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 10
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "ok",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q224494",
+  "label": "Zürich Hauptbahnhof",
+  "commonsCategory": "Zürich Hauptbahnhof",
+  "image": "Zuerich Hauptbahnhof-2.jpg",
+  "inception": "1847",
+  "url": "https://www.wikidata.org/wiki/Q224494",
+  "enwiki": "https://en.wikipedia.org/wiki/Z%C3%BCrich_Hauptbahnhof"
+ },
+ "photos": [
+  {
+   "title": "Zuerich Hauptbahnhof-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Zuerich_Hauptbahnhof-2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Zuerich_Hauptbahnhof-2.jpg/960px-Zuerich_Hauptbahnhof-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1333,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Ikiwaner",
+   "captured": "2005-07-05",
+   "shows": "exterior",
+   "description": "Hauptbahnhof Zürich, Schweiz. Blick durch ein Gitter",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Bahnhof- railway station Zurich by Night - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof-_railway_station_Zurich_by_Night_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Bahnhof-_railway_station_Zurich_by_Night_-_panoramio.jpg/960px-Bahnhof-_railway_station_Zurich_by_Night_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7854,
+   "height": 5389,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Tony Badwy",
+   "captured": "Taken on 6",
+   "shows": "exterior",
+   "description": "Bahnhof/ railway station Zurich by Night",
+   "via": "category",
+   "distM": 9
+  },
+  {
+   "title": "Hauptbahnhof Zürich - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Hauptbahnhof_Z%C3%BCrich_-_panoramio.jpg/960px-Hauptbahnhof_Z%C3%BCrich_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2290,
+   "height": 958,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "gertrudis2010",
+   "captured": "4 May 2015",
+   "shows": "exterior",
+   "description": "Hauptbahnhof Zürich",
+   "via": "category",
+   "distM": 29
+  },
+  {
+   "title": "Bahnhof Apotheke - Railway pharmacy - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Apotheke_-_Railway_pharmacy_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Bahnhof_Apotheke_-_Railway_pharmacy_-_panoramio.jpg/960px-Bahnhof_Apotheke_-_Railway_pharmacy_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3659,
+   "height": 5512,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Tony Badwy",
+   "captured": "9 October ",
+   "shows": "exterior",
+   "description": "Bahnhof Apotheke -- Railway pharmacy",
+   "via": "category",
+   "distM": 67
+  },
+  {
+   "title": "Bahnhof Zurich EINGANG - Railway station Entrance Direction Bahnhofstrasse - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Zurich_EINGANG_-_Railway_station_Entrance_Direction_Bahnhofstrasse_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Bahnhof_Zurich_EINGANG_-_Railway_station_Entrance_Direction_Bahnhofstrasse_-_panoramio.jpg/960px-Bahnhof_Zurich_EINGANG_-_Railway_station_Entrance_Direction_Bahnhofstrasse_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3396,
+   "height": 5512,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Tony Badwy",
+   "captured": "9 October ",
+   "shows": "street",
+   "description": "Bahnhof Zurich EINGANG / Railway station Entrance Direction Bahnhofstrasse",
+   "via": "category",
+   "distM": 72
+  },
+  {
+   "title": "Hauptbahnhof Zürich Zurich Dach Walk.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_Zurich_Dach_Walk.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Hauptbahnhof_Z%C3%BCrich_Zurich_Dach_Walk.jpg/960px-Hauptbahnhof_Z%C3%BCrich_Zurich_Dach_Walk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1280,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "FreeclimbZurich",
+   "captured": "2015-06-22",
+   "shows": "exterior",
+   "description": "A rooftopper walks on the smaller roof of the main station in Zurich, Switzerland.",
+   "via": "category",
+   "distM": 85
+  },
+  {
+   "title": "It's all double Dutch to me. (14632816869).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:It%27s_all_double_Dutch_to_me._(14632816869).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/It%27s_all_double_Dutch_to_me._%2814632816869%29.jpg/960px-It%27s_all_double_Dutch_to_me._%2814632816869%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2455,
+   "height": 1736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Thomas8047",
+   "captured": "2014-08-03",
+   "shows": "exterior",
+   "description": "Zurich Switzerland",
+   "via": "category",
+   "distM": 167
+  },
+  {
+   "title": "Feel Old (33402401).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Feel_Old_(33402401).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Feel_Old_%2833402401%29.jpeg/960px-Feel_Old_%2833402401%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1370,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Liliana",
+   "captured": "8 April 20",
+   "shows": "platform",
+   "description": "500px provided description: Feel Old [#train ,#train station ,#elderly ,#B W]",
+   "via": "category",
+   "distM": 1051
+  },
+  {
+   "title": "Bahnhofstrasse Hauptbahnhof Dach.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofstrasse_Hauptbahnhof_Dach.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Bahnhofstrasse_Hauptbahnhof_Dach.jpg/960px-Bahnhofstrasse_Hauptbahnhof_Dach.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1366,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "FreeclimbZurich",
+   "captured": "2016-10-06",
+   "shows": "street",
+   "description": "A rooftopper sits on the edge of the roof of the main station in Zurich and you can see the well known Bahnhofstrasse in the background.",
+   "via": "category"
+  },
+  {
+   "title": "SBB Gleise Zürich.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Gleise_Z%C3%BCrich.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/SBB_Gleise_Z%C3%BCrich.jpg/960px-SBB_Gleise_Z%C3%BCrich.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1346,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Johannfrankbodo",
+   "captured": "2020-09-26",
+   "shows": "platform",
+   "description": "The famous SBB trains are well organized in Zürich",
+   "via": "category"
+  },
+  {
+   "title": "Curych, 2017 (42).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Curych,_2017_(42).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Curych%2C_2017_%2842%29.jpg/960px-Curych%2C_2017_%2842%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Draceane",
+   "captured": "2017-08-24",
+   "shows": "interior",
+   "description": "Zürich",
+   "via": "category"
+  },
+  {
+   "title": "Aerial photograph of Zürich 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_photograph_of_Z%C3%BCrich_05.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Aerial_photograph_of_Z%C3%BCrich_05.jpg/960px-Aerial_photograph_of_Z%C3%BCrich_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2432,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Olivier Cleynen",
+   "captured": "2020-12-28",
+   "shows": "aerial",
+   "description": "Aerial photograph of Zürich, Switzerland",
+   "via": "category"
+  },
+  {
+   "title": "Gleishalle und einen Teil des Vorbahnhofs.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gleishalle_und_einen_Teil_des_Vorbahnhofs.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Gleishalle_und_einen_Teil_des_Vorbahnhofs.jpg/960px-Gleishalle_und_einen_Teil_des_Vorbahnhofs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2250,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Reustli",
+   "captured": "2023-03-16",
+   "shows": "platform",
+   "description": "Gleishalle und einen Teil des Vorbahnhofs, 2023",
+   "via": "category"
+  },
+  {
+   "title": "IC8 to Brig, on Zürich HB Track 32C.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:IC8_to_Brig,_on_Z%C3%BCrich_HB_Track_32C.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/IC8_to_Brig%2C_on_Z%C3%BCrich_HB_Track_32C.jpg/960px-IC8_to_Brig%2C_on_Z%C3%BCrich_HB_Track_32C.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "OpenCatMap",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "The B 50 85 26-94 024-4 CH-SBB IC8 to Brig in Zürich HB on track 32C",
+   "via": "category"
+  },
+  {
+   "title": "Exhibition view – “Swiss Story” by Honys Torres at ARTBOX.PROJECT Zürich 5.0 (2023).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Exhibition_view_%E2%80%93_%E2%80%9CSwiss_Story%E2%80%9D_by_Honys_Torres_at_ARTBOX.PROJECT_Z%C3%BCrich_5.0_(2023).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Exhibition_view_%E2%80%93_%E2%80%9CSwiss_Story%E2%80%9D_by_Honys_Torres_at_ARTBOX.PROJECT_Z%C3%BCrich_5.0_%282023%29.jpg/960px-Exhibition_view_%E2%80%93_%E2%80%9CSwiss_Story%E2%80%9D_by_Honys_Torres_at_ARTBOX.PROJECT_Z%C3%BCrich_5.0_%282023%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "HonysTorresArt",
+   "captured": "2023-09-06",
+   "shows": "interior",
+   "description": "Exhibition view from ARTBOX.PROJECT Zürich 5.0 (2023), featuring the neo-pop artwork Swiss Story by Honys Torres displayed in the digital presentation area of Z",
+   "via": "category"
+  },
+  {
+   "title": "Exhibition view – ARTBOX.PROJECT Zürich 5.0 (2023).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Exhibition_view_%E2%80%93_ARTBOX.PROJECT_Z%C3%BCrich_5.0_(2023).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Exhibition_view_%E2%80%93_ARTBOX.PROJECT_Z%C3%BCrich_5.0_%282023%29.jpg/960px-Exhibition_view_%E2%80%93_ARTBOX.PROJECT_Z%C3%BCrich_5.0_%282023%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "HonysTorresArt",
+   "captured": "2023-09-09",
+   "shows": "interior",
+   "description": "Exhibition view from ARTBOX.PROJECT Zürich 5.0 (2023), showing digital artworks displayed within the historic architecture of Zürich HB. The scene includes visi",
+   "via": "category"
+  },
+  {
+   "title": "Sandi Morris 20260826 162916 (1) Sandi Morris.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sandi_Morris_20260826_162916_(1)_Sandi_Morris.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Sandi_Morris_20260826_162916_%281%29_Sandi_Morris.jpg/960px-Sandi_Morris_20260826_162916_%281%29_Sandi_Morris.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2652,
+   "height": 2251,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Peter Arnold",
+   "captured": "2026-08-26",
+   "shows": "street",
+   "description": "Sandi Morris (USA) in the women’s pole vault at Weltklasse Zürich on 26 August 2026 at Zurich Main Station. She cleared 4.75 m for a share of third place.",
+   "via": "category"
+  },
+  {
+   "title": "Zentralbibliothek Zürich - Alfred-Escher-Denkmal am Bahnhofplatz in Zürich - 991113782629705501.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Zentralbibliothek_Z%C3%BCrich_-_Alfred-Escher-Denkmal_am_Bahnhofplatz_in_Z%C3%BCrich_-_991113782629705501.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Zentralbibliothek_Z%C3%BCrich_-_Alfred-Escher-Denkmal_am_Bahnhofplatz_in_Z%C3%BCrich_-_991113782629705501.jpg/960px-Zentralbibliothek_Z%C3%BCrich_-_Alfred-Escher-Denkmal_am_Bahnhofplatz_in_Z%C3%BCrich_-_991113782629705501.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2296,
+   "height": 3813,
+   "licence": "Public domain",
+   "open": true,
+   "author": "placeholder for \"somevalue\"",
+   "captured": "1891",
+   "shows": "street",
+   "description": "Alfred-Escher-Denkmal am Bahnhofplatz in Zürich",
+   "via": "category"
+  },
+  {
+   "title": "20190415BrunnenHB Gleis4westlSihl.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20190415BrunnenHB_Gleis4westlSihl.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/20190415BrunnenHB_Gleis4westlSihl.jpg/960px-20190415BrunnenHB_Gleis4westlSihl.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1040,
+   "height": 3815,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ralfhauser",
+   "captured": "2019-04-15",
+   "shows": "platform",
+   "description": "Brunnen HB Zuerich Gleis 4 und 5 westlich Sihl",
+   "via": "category"
+  },
+  {
+   "title": "20190415 Brunnen HB Zuerich Gleis16 17oestlich Sihl.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20190415_Brunnen_HB_Zuerich_Gleis16_17oestlich_Sihl.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/20190415_Brunnen_HB_Zuerich_Gleis16_17oestlich_Sihl.jpg/960px-20190415_Brunnen_HB_Zuerich_Gleis16_17oestlich_Sihl.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1505,
+   "height": 3895,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ralfhauser",
+   "captured": "2019-04-15",
+   "shows": "platform",
+   "description": "20190415 Brunnen HB Zuerich Gleis16 17oestlich Sihl",
+   "via": "category"
+  },
+  {
+   "title": "Sandi Morris (USA) 20260826 160658 Sandi Morris.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sandi_Morris_(USA)_20260826_160658_Sandi_Morris.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Sandi_Morris_%28USA%29_20260826_160658_Sandi_Morris.jpg/960px-Sandi_Morris_%28USA%29_20260826_160658_Sandi_Morris.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1234,
+   "height": 2128,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Peter Arnold",
+   "captured": "2026-08-26",
+   "shows": "street",
+   "description": "Sandi Morris (USA) in the women’s pole vault at Weltklasse Zürich on 26 August 2026 at Zurich Main Station. She cleared 4.75 m for a share of third place.",
+   "via": "category"
+  },
+  {
+   "title": "View from Hardbrücke.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Hardbr%C3%BCcke.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/View_from_Hardbr%C3%BCcke.jpg/960px-View_from_Hardbr%C3%BCcke.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1000,
+   "height": 667,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Shootzurich",
+   "captured": "2017-08-15",
+   "shows": "skyline",
+   "description": "View from Hardbrücke bridge.",
+   "via": "category"
+  },
+  {
+   "title": "Hauptbahnhof Zürich - Haupthalle 2018-09-05 14-22-48.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_-_Haupthalle_2018-09-05_14-22-48.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Hauptbahnhof_Z%C3%BCrich_-_Haupthalle_2018-09-05_14-22-48.jpg/960px-Hauptbahnhof_Z%C3%BCrich_-_Haupthalle_2018-09-05_14-22-48.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Roland zh",
+   "captured": "2018-09-05",
+   "shows": "interior",
+   "description": "Zürich Hauptbahnhof",
+   "via": "subcategory:Querhalle (Zürich Hauptbahnhof)",
+   "distM": 23
+  },
+  {
+   "title": "Hauptbahnhof Zürich - l'ange protecteur (Niki de Saint Phalle) 2012-08-26 18-31-06 ShiftN.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_-_l%27ange_protecteur_(Niki_de_Saint_Phalle)_2012-08-26_18-31-06_ShiftN.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Hauptbahnhof_Z%C3%BCrich_-_l%27ange_protecteur_%28Niki_de_Saint_Phalle%29_2012-08-26_18-31-06_ShiftN.jpg/960px-Hauptbahnhof_Z%C3%BCrich_-_l%27ange_protecteur_%28Niki_de_Saint_Phalle%29_2012-08-26_18-31-06_ShiftN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2667,
+   "height": 4000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Niki de Saint Phalle",
+   "captured": "26 August ",
+   "shows": "interior",
+   "description": "l'ange protecteur , Niki de Saint Phalle , Hauptbahnhof in Zürich (Switzerland)",
+   "via": "subcategory:Interior of Zürich Hauptbahnhof",
+   "distM": 53
+  },
+  {
+   "title": "10 Jahre SRZ - Schutz & Rettung Zürich - HB Haupthalle 2011-05-14 17-14-44 ShiftN.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:10_Jahre_SRZ_-_Schutz_%26_Rettung_Z%C3%BCrich_-_HB_Haupthalle_2011-05-14_17-14-44_ShiftN.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/10_Jahre_SRZ_-_Schutz_%26_Rettung_Z%C3%BCrich_-_HB_Haupthalle_2011-05-14_17-14-44_ShiftN.jpg/960px-10_Jahre_SRZ_-_Schutz_%26_Rettung_Z%C3%BCrich_-_HB_Haupthalle_2011-05-14_17-14-44_ShiftN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4068,
+   "height": 2709,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roland zh",
+   "captured": "2011-05-14",
+   "shows": "interior",
+   "description": "10 Jahre SRZ Jubiläumsanlass (13. und 14. Mai 2011) von Schutz Rettung in der Haupthalle des Hauptbahnhofs in Zürich ( Switzerland )",
+   "via": "subcategory:Haupthalle (Zürich Hauptbahnhof)",
+   "distM": 88
+  },
+  {
+   "title": "Alfred Escher - Hauptbahnhof-Bahnhofplatz - Bahnhofstrasse Zürich 2010-12-04 17-13-28 ShiftN.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Alfred_Escher_-_Hauptbahnhof-Bahnhofplatz_-_Bahnhofstrasse_Z%C3%BCrich_2010-12-04_17-13-28_ShiftN.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Alfred_Escher_-_Hauptbahnhof-Bahnhofplatz_-_Bahnhofstrasse_Z%C3%BCrich_2010-12-04_17-13-28_ShiftN.jpg/960px-Alfred_Escher_-_Hauptbahnhof-Bahnhofplatz_-_Bahnhofstrasse_Z%C3%BCrich_2010-12-04_17-13-28_ShiftN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3712,
+   "height": 2784,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roland zh",
+   "captured": "2010-12-04",
+   "shows": "street",
+   "description": "Alfred Escher monumental fountain, sculpted by Richard Kissling , on Bahnhofplatz situated at Hauptbahnhof in Zürich (Switzerland)",
+   "via": "subcategory:Zürich Hauptbahnhof at night",
+   "distM": 131
+  },
+  {
+   "title": "TGV and ICE (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TGV_and_ICE_(1).jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/95/TGV_and_ICE_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 480,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "ForsterFoto",
+   "captured": "2007-09-08",
+   "shows": "rolling-stock",
+   "description": "Meeting at midnight of french TGV Est and german ICE 2 in Zurich mainstation.",
+   "via": "subcategory:Zürich Hauptbahnhof at night",
+   "distM": 31
+  },
+  {
+   "title": "CH-NB Photoglob-Wehrli EAD-WEHR-32024-A.tiff",
+   "page": "https://commons.wikimedia.org/wiki/File:CH-NB_Photoglob-Wehrli_EAD-WEHR-32024-A.tiff",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/CH-NB_Photoglob-Wehrli_EAD-WEHR-32024-A.tiff/lossy-page1-960px-CH-NB_Photoglob-Wehrli_EAD-WEHR-32024-A.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3417,
+   "height": 4867,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Eduard Spelterini",
+   "captured": "from 1893 ",
+   "shows": "aerial",
+   "description": "Zürich, Hauptbahnhof, Ballonaufnahme",
+   "via": "subcategory:Haupthalle (Zürich Hauptbahnhof)"
+  },
+  {
+   "title": "1 FFS BDt 50 85 82-33 921-6 Zuerich HB 090417 ICE 4 Zue-Ffm.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1_FFS_BDt_50_85_82-33_921-6_Zuerich_HB_090417_ICE_4_Zue-Ffm.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/1_FFS_BDt_50_85_82-33_921-6_Zuerich_HB_090417_ICE_4_Zue-Ffm.jpg/960px-1_FFS_BDt_50_85_82-33_921-6_Zuerich_HB_090417_ICE_4_Zue-Ffm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1369,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "NAC",
+   "captured": "2017-04-09",
+   "shows": "rolling-stock",
+   "description": "SBB CFF FFS BDt 50 85 82-33 921-6 ahead of InterCityExpress 4 to Basel SBB with connection to Frankfurt (Main) Hbf at Zürich HB station.",
+   "via": "subcategory:Perronhalle (Zürich Hauptbahnhof)"
+  },
+  {
+   "title": "2008-07-26 Locomotive at Zürich Hauptbahnhof.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2008-07-26_Locomotive_at_Z%C3%BCrich_Hauptbahnhof.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/2008-07-26_Locomotive_at_Z%C3%BCrich_Hauptbahnhof.jpg/960px-2008-07-26_Locomotive_at_Z%C3%BCrich_Hauptbahnhof.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2700,
+   "height": 1800,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Maksym Kozlenko",
+   "captured": "2008-07-25",
+   "shows": "rolling-stock",
+   "description": "Locomotive at Zürich Hauptbahnhof",
+   "via": "subcategory:Perronhalle (Zürich Hauptbahnhof)"
+  },
+  {
+   "title": "ETH-BIB-Zürich-LBS H1-022102.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Z%C3%BCrich-LBS_H1-022102.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/ETH-BIB-Z%C3%BCrich-LBS_H1-022102.tif/lossy-page1-960px-ETH-BIB-Z%C3%BCrich-LBS_H1-022102.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5920,
+   "height": 4169,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Werner Friedli",
+   "captured": "19 June 19",
+   "shows": "aerial",
+   "description": "Tiefgeflogen",
+   "via": "subcategory:Rail tracks at Zürich Hauptbahnhof"
+  },
+  {
+   "title": "ETH-BIB-Zürich-LBS H1-022103.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Z%C3%BCrich-LBS_H1-022103.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/ETH-BIB-Z%C3%BCrich-LBS_H1-022103.tif/lossy-page1-960px-ETH-BIB-Z%C3%BCrich-LBS_H1-022103.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5825,
+   "height": 4173,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Werner Friedli",
+   "captured": "19 June 19",
+   "shows": "aerial",
+   "description": "Tiefgeflogen",
+   "via": "subcategory:Rail tracks at Zürich Hauptbahnhof"
+  },
+  {
+   "title": "ETH-BIB Com FC24-8004-0049 Zuerich HB Sihlpost 181090.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_FC24-8004-0049_Zuerich_HB_Sihlpost_181090.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/ETH-BIB_Com_FC24-8004-0049_Zuerich_HB_Sihlpost_181090.jpg/960px-ETH-BIB_Com_FC24-8004-0049_Zuerich_HB_Sihlpost_181090.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3420,
+   "height": 2403,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Comet Photo AG (Zürich)",
+   "captured": "1990-10-18",
+   "shows": "aerial",
+   "description": "Aerial photograph of Zürich main station and of the Sihlpost.",
+   "via": "subcategory:Perronhalle (Zürich Hauptbahnhof)"
+  },
+  {
+   "title": "CH-NB Photoglob-Wehrli EAD-WEHR-32026-A.tiff",
+   "page": "https://commons.wikimedia.org/wiki/File:CH-NB_Photoglob-Wehrli_EAD-WEHR-32026-A.tiff",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/CH-NB_Photoglob-Wehrli_EAD-WEHR-32026-A.tiff/lossy-page1-960px-CH-NB_Photoglob-Wehrli_EAD-WEHR-32026-A.tiff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4717,
+   "height": 3427,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Eduard Spelterini",
+   "captured": "1903 date ",
+   "shows": "aerial",
+   "description": "Zürich, Aussersihl und Innenstadt, Ballonaufnahme",
+   "via": "subcategory:Aerial photographs of Zürich Hauptbahnhof"
+  },
+  {
+   "title": "2011 news kiosk Zurich 5696004915.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2011_news_kiosk_Zurich_5696004915.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/2011_news_kiosk_Zurich_5696004915.jpg/960px-2011_news_kiosk_Zurich_5696004915.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3949,
+   "height": 2638,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Thomas Leuthard from Zug, Switzerland",
+   "captured": "2011-05-06",
+   "shows": "area",
+   "description": "Zurich",
+   "via": "geosearch",
+   "distM": 32
+  },
+  {
+   "title": "SBB Giruno by Stadler (46959789505).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Giruno_by_Stadler_(46959789505).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/SBB_Giruno_by_Stadler_%2846959789505%29.jpg/960px-SBB_Giruno_by_Stadler_%2846959789505%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3467,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Rural area of Eastern Switzerland",
+   "captured": "2019-05-08",
+   "shows": "area",
+   "description": "The new Giruno by Stadler RABe 501 next to one of it's double-deck trains RABe 511. The Giruno goes on maiden voyage with the press and invited guests to Erstfe",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Christmas is approaching. (15836714672).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Christmas_is_approaching._(15836714672).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Christmas_is_approaching._%2815836714672%29.jpg/960px-Christmas_is_approaching._%2815836714672%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2714,
+   "height": 1920,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Thomas8047",
+   "captured": "2014-11-20",
+   "shows": "area",
+   "description": "Zurich Switzerland",
+   "via": "geosearch",
+   "distM": 44
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "c30a6e9e-1af4-43b2-a58d-60cd1f99c2dd",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=c30a6e9e-1af4-43b2-a58d-60cd1f99c2dd",
+    "thumb": "https://images.panoramax.basi.re/derivates/c3/0a/6e/9e/1af4-43b2-a58d-60cd1f99c2dd/thumb.jpg",
+    "captured": "2026-08-30",
+    "azimuthDeg": 284,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 73
+   },
+   {
+    "id": "b16554ed-3d12-4864-a2f5-29f076210f8d",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=b16554ed-3d12-4864-a2f5-29f076210f8d",
+    "thumb": "https://images.panoramax.basi.re/derivates/b1/65/54/ed/3d12-4864-a2f5-29f076210f8d/thumb.jpg",
+    "captured": "2026-08-30",
+    "azimuthDeg": 282,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 73
+   },
+   {
+    "id": "58269fe2-1686-4539-9fc6-3f50bc0b7d73",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=58269fe2-1686-4539-9fc6-3f50bc0b7d73",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/58/26/9f/e2/1686-4539-9fc6-3f50bc0b7d73/thumb.jpg",
+    "captured": "2016-01-14",
+    "azimuthDeg": 114,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 123
+   },
+   {
+    "id": "1be94c4f-00d9-4faa-b953-ae7c3b0a85e7",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=1be94c4f-00d9-4faa-b953-ae7c3b0a85e7",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/1b/e9/4c/4f/00d9-4faa-b953-ae7c3b0a85e7/thumb.jpg",
+    "captured": "2016-01-14",
+    "azimuthDeg": 114,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 128
+   },
+   {
+    "id": "3183f856-b609-495a-a93f-51f0cfe52c28",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=3183f856-b609-495a-a93f-51f0cfe52c28",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/31/83/f8/56/b609-495a-a93f-51f0cfe52c28/thumb.jpg",
+    "captured": "2016-01-14",
+    "azimuthDeg": 289,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 140
+   },
+   {
+    "id": "75e221a3-76fc-4ffc-8dc9-bd626fb8a675",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=75e221a3-76fc-4ffc-8dc9-bd626fb8a675",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/75/e2/21/a3/76fc-4ffc-8dc9-bd626fb8a675/thumb.jpg",
+    "captured": "2016-01-14",
+    "azimuthDeg": 282,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 143
+   },
+   {
+    "id": "41095384-7f8c-446b-bbdd-d5e9ca8493e3",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=41095384-7f8c-446b-bbdd-d5e9ca8493e3",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/41/09/53/84/7f8c-446b-bbdd-d5e9ca8493e3/thumb.jpg",
+    "captured": "2025-05-23",
+    "azimuthDeg": 225,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 193
+   },
+   {
+    "id": "ba6f7220-0889-4c40-9739-3595e8f2cbf4",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=ba6f7220-0889-4c40-9739-3595e8f2cbf4",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/ba/6f/72/20/0889-4c40-9739-3595e8f2cbf4/thumb.jpg",
+    "captured": "2025-05-23",
+    "azimuthDeg": 270,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 193
+   },
+   {
+    "id": "0765175e-934f-4345-9b7b-15716d95d33e",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0765175e-934f-4345-9b7b-15716d95d33e",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/07/65/17/5e/934f-4345-9b7b-15716d95d33e/thumb.jpg",
+    "captured": "2025-05-23",
+    "azimuthDeg": 26,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 196
+   },
+   {
+    "id": "5813bc5e-b76d-4719-bece-a82528ee2ae9",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=5813bc5e-b76d-4719-bece-a82528ee2ae9",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/58/13/bc/5e/b76d-4719-bece-a82528ee2ae9/thumb.jpg",
+    "captured": "2025-05-23",
+    "azimuthDeg": 33,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 197
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Freight Train Cab Ride | Muttenz (Basel) → Glattbrugg (Zürich) (Switzerland, 2026) Driver's View 4K",
+   "url": "https://www.youtube.com/watch?v=F1JZouhy7F4",
+   "channel": "Rail Relaxation and lorirocks777",
+   "length": "1:49:35",
+   "published": "3mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "1:44:35",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=F1JZouhy7F4&t=6275s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Zürich HB→ Luzern via Thalwil (Switzerland, October 2025) driver's view 4K",
+   "url": "https://www.youtube.com/watch?v=lPZwxU0pVd4",
+   "channel": "Rail Relaxation",
+   "length": "40:29",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "1:11",
+     "shows": "chapter: ZÜRICH HB",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lPZwxU0pVd4&t=71s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Zürich Main Train Station 🇨🇭 | Walking Tour Inside & Outside | Switzerland 4K",
+   "url": "https://www.youtube.com/watch?v=C6EP_BfKlyE",
+   "channel": "D.O.Explorer",
+   "length": "15:57",
+   "published": "3mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=C6EP_BfKlyE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Zürich Central Station 🇨🇭Walking Tour in 4K I Exploring the complete station 🚉",
+   "url": "https://www.youtube.com/watch?v=REVSUiVArNc",
+   "channel": "Enjoythemoment",
+   "length": "52:11",
+   "published": "9mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=REVSUiVArNc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Zürich HB 🇨🇭 Zürich Hauptbahnhof / SBB Trainspotting Drone Station 🚉 Suisse Schweiz Switzerland 4K",
+   "url": "https://www.youtube.com/watch?v=pPF-P_FLccM",
+   "channel": "Helvétie Express",
+   "length": "12:28",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=pPF-P_FLccM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Zürich from above: a 15-minute flight",
+   "url": "https://www.youtube.com/watch?v=UCinLEbWhIM",
+   "channel": "Fast Parrot Video",
+   "length": "14:58",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=UCinLEbWhIM&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Stadt Zürich 3D roof model LoD2 (Bauten - Dachmodell 3D, CityGML)",
+    "url": "https://ckan.opendata.swiss/dataset/bauten-dachmodell-3d",
+    "download": "https://www.ogd.stadt-zuerich.ch/geoportal_data_static/LoD2_CityGML.zip",
+    "licence": "Open Data Zürich (opendata.swiss: commercial use allowed, reference not required; city default CC0)",
+    "use": "geometry may be used and derived from",
+    "lod": "LoD2"
+   },
+   {
+    "name": "swisstopo swissBUILDINGS3D 3.0 (Beta)",
+    "url": "https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta",
+    "licence": "swisstopo open government data terms (free use with source attribution)",
+    "use": "geometry may be used with attribution",
+    "lod": "LoD2-like roofs and facades"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Wiedikon Bahnhof Graffiti",
+    "url": "https://sketchfab.com/3d-models/none-ab5e5296832c409b9e1f005fea352030",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "switzerbaden",
+    "published": "2015-04-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stadionbrache Hardturm, Skatepark | Sommer 2019",
+    "url": "https://sketchfab.com/3d-models/none-1eb72be720b049489260486c676c95f8",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "scanvision",
+    "published": "2020-03-31",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stadionbrache Hardturm, Übersicht | Sommer 2019",
+    "url": "https://sketchfab.com/3d-models/none-d3d88f3e12fe44ed83a3ce23afd69f14",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "scanvision",
+    "published": "2020-03-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stadionbrache, Hardturm, Garten | Sommer 2019",
+    "url": "https://sketchfab.com/3d-models/none-7b0f762ee1b24cfa97620bd394e684c5",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "scanvision",
+    "published": "2020-03-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stadionbrache Hardturm | Sommer 2019",
+    "url": "https://sketchfab.com/3d-models/none-53d428d2b14742d3b29eaa1a5cfc8001",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "scanvision",
+    "published": "2020-03-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Town Hall in Zurich, Switzerland",
+    "url": "https://sketchfab.com/3d-models/none-dd766ebe92d240daa0bf4401e6785fd0",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "switzerbaden",
+    "published": "2015-04-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rathaus Zurich - No Mask",
+    "url": "https://sketchfab.com/3d-models/none-50a89fa2878d47babc23b8e0cba174e9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "switzerbaden",
+    "published": "2015-04-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Spiegelgasse, Zürich",
+    "url": "https://sketchfab.com/3d-models/none-9e7818c875b349ccb32ef146085d8ef8",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "brunnerx",
+    "published": "2020-12-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Augustinergasse, Zürich (CH)",
+    "url": "https://sketchfab.com/3d-models/none-c0fce0a234074a09acac4ebe8cb872c9",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "pixiot",
+    "published": "2023-05-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Urban Garden in Opfikon (design proposal)",
+    "url": "https://sketchfab.com/3d-models/none-3f1d17f2b9e84647ae3f9d6266e8d222",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "prwurech",
+    "published": "2016-08-12",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.378101/8.539364",
+  "overture": "https://explore.overturemaps.org/#16.5/47.378101/8.539364",
+  "googleEarth3d": "https://earth.google.com/web/@47.378101,8.539364,408a,1500d,35y,112h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.378101/8.539364",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.378101&lng=8.539364&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.378101/8.539364",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Z%C3%BCrich%20HB%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Z%C3%BCrich%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Z%C3%BCrich%20HB%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Z%C3%BCrich%20HB&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manual": {
+  "notes": "Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.",
+  "splats": []
+ }
+}

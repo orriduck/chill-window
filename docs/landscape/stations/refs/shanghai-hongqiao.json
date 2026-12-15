@@ -1,0 +1,746 @@
+{
+ "id": "shanghai-hongqiao",
+ "name": "Shanghai Hongqiao",
+ "generated": "2026-12-15",
+ "point": {
+  "lat": 31.195978,
+  "lon": 121.3162
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 30,
+   "candidates": 329,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "ok",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q1088925",
+  "label": "Shanghai Hongqiao railway station",
+  "commonsCategory": "Shanghai Hongqiao Railway Station",
+  "image": "Shanghai Hongqiao Railway Station north side.JPG",
+  "inception": "2010",
+  "url": "https://www.wikidata.org/wiki/Q1088925",
+  "enwiki": "https://en.wikipedia.org/wiki/Shanghai_Hongqiao_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Shanghai Hongqiao Railway Station north side.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Hongqiao_Railway_Station_north_side.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Shanghai_Hongqiao_Railway_Station_north_side.JPG/960px-Shanghai_Hongqiao_Railway_Station_north_side.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1331,
+   "height": 998,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "bergmann",
+   "captured": "2010-09-04",
+   "shows": "exterior",
+   "description": "Shanghai Hongqiao Railway Station north side",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Huhang Highspeed Railway Tickets.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Huhang_Highspeed_Railway_Tickets.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Huhang_Highspeed_Railway_Tickets.JPG/960px-Huhang_Highspeed_Railway_Tickets.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Heights",
+   "shows": "exterior",
+   "description": "Tickets on the Huhang Highspeed Railway (Shanghai Hongqiao-Hangzhou). Tickets show the 9:17 G4709 train from Shanghai Hongqiao to Hangzhou and the 15:20 G7428 t",
+   "via": "category"
+  },
+  {
+   "title": "Hongqiao Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hongqiao_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Hongqiao_Station.JPG/960px-Hongqiao_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4752,
+   "height": 3168,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jucember",
+   "captured": "2011-04-05",
+   "shows": "exterior",
+   "description": "Platform Sign in Shanghai Hongqiao Station",
+   "via": "category"
+  },
+  {
+   "title": "Shanghai Hongqiao Railway Station 01 2015-09.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Hongqiao_Railway_Station_01_2015-09.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Shanghai_Hongqiao_Railway_Station_01_2015-09.JPG/960px-Shanghai_Hongqiao_Railway_Station_01_2015-09.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4912,
+   "height": 3264,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "猫猫的日记本",
+   "captured": "2015-09-20",
+   "shows": "exterior",
+   "description": "​上海虹桥站夜景，西面。",
+   "via": "category"
+  },
+  {
+   "title": "Shanghai Hongqiao Railway Station 20150512 125117.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Hongqiao_Railway_Station_20150512_125117.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Shanghai_Hongqiao_Railway_Station_20150512_125117.jpg/960px-Shanghai_Hongqiao_Railway_Station_20150512_125117.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Qa003qa003",
+   "captured": "2015-05-12",
+   "shows": "exterior",
+   "description": "​虹桥站南侧",
+   "via": "category"
+  },
+  {
+   "title": "201805 Shanghai Hongqiao West Bus Stop.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:201805_Shanghai_Hongqiao_West_Bus_Stop.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/201805_Shanghai_Hongqiao_West_Bus_Stop.jpg/960px-201805_Shanghai_Hongqiao_West_Bus_Stop.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2018-05-19",
+   "shows": "exterior",
+   "description": "201805 Shanghai Hongqiao West Bus Stop",
+   "via": "category"
+  },
+  {
+   "title": "G1 - Beijing South-Shanghai Hongqiao.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:G1_-_Beijing_South-Shanghai_Hongqiao.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/ed/G1_-_Beijing_South-Shanghai_Hongqiao.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 800,
+   "height": 600,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Yaohua2000",
+   "captured": "2011-06-24",
+   "shows": "rolling-stock",
+   "description": "Train ticket of the first train on Beijing–Shanghai High-Speed Railway, G1, Beijing South to Shanghai Hongqiao, depart at 2011-06-30 15:00",
+   "via": "category"
+  },
+  {
+   "title": "异地售票手续费收据-5元.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E5%BC%82%E5%9C%B0%E5%94%AE%E7%A5%A8%E6%89%8B%E7%BB%AD%E8%B4%B9%E6%94%B6%E6%8D%AE-5%E5%85%83.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/ef/%E5%BC%82%E5%9C%B0%E5%94%AE%E7%A5%A8%E6%89%8B%E7%BB%AD%E8%B4%B9%E6%94%B6%E6%8D%AE-5%E5%85%83.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 281,
+   "height": 447,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Liangent",
+   "captured": "2012-01-05",
+   "shows": "street",
+   "description": "​中国铁路 异地售票手续费收据 伍元，截自 File:G1 - Beijing South-Shanghai Hongqiao.jpg",
+   "via": "category"
+  },
+  {
+   "title": "2010-07-22 Shanghai Hongqiao Railway Station waiting hall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2010-07-22_Shanghai_Hongqiao_Railway_Station_waiting_hall.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/2010-07-22_Shanghai_Hongqiao_Railway_Station_waiting_hall.jpg/960px-2010-07-22_Shanghai_Hongqiao_Railway_Station_waiting_hall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3906,
+   "height": 2602,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Patrick Nagel",
+   "captured": "2010-07-22",
+   "shows": "interior",
+   "description": "Waiting hall of the Shanghai Hongqiao Railway Station",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station",
+   "distM": 1
+  },
+  {
+   "title": "201604 Waiting Room of SHQ.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:201604_Waiting_Room_of_SHQ.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/201604_Waiting_Room_of_SHQ.JPG/960px-201604_Waiting_Room_of_SHQ.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5472,
+   "height": 3648,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2016-04-07",
+   "shows": "interior",
+   "description": "201604 Waiting Room of SHQ",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station"
+  },
+  {
+   "title": "201705 Panorama of Waiting Room of Shanghai Hongqiao Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:201705_Panorama_of_Waiting_Room_of_Shanghai_Hongqiao_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/201705_Panorama_of_Waiting_Room_of_Shanghai_Hongqiao_Station.jpg/960px-201705_Panorama_of_Waiting_Room_of_Shanghai_Hongqiao_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6880,
+   "height": 1728,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2017-05-16",
+   "shows": "interior",
+   "description": "201705 Panorama of Waiting Room of Shanghai Hongqiao Station",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station"
+  },
+  {
+   "title": "201706 New Business Lounge at SHQ under construction.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:201706_New_Business_Lounge_at_SHQ_under_construction.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/201706_New_Business_Lounge_at_SHQ_under_construction.jpg/960px-201706_New_Business_Lounge_at_SHQ_under_construction.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4912,
+   "height": 3264,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2017-06-28",
+   "shows": "interior",
+   "description": "201706 New Business Lounge at SHQ under construction. Here were used to be a ticket counter.",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station"
+  },
+  {
+   "title": "Business class lounge at SHQ (20180102081633).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Business_class_lounge_at_SHQ_(20180102081633).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Business_class_lounge_at_SHQ_%2820180102081633%29.jpg/960px-Business_class_lounge_at_SHQ_%2820180102081633%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "N509FZ",
+   "captured": "2018-01-02",
+   "shows": "interior",
+   "description": "Not so much like an airport lounge. In fact, CR's premium service has an extra large room for improvement.",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station"
+  },
+  {
+   "title": "201805 SK Beijing-Shanghai HSR Crew Office.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:201805_SK_Beijing-Shanghai_HSR_Crew_Office.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/201805_SK_Beijing-Shanghai_HSR_Crew_Office.jpg/960px-201805_SK_Beijing-Shanghai_HSR_Crew_Office.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2018-05-19",
+   "shows": "interior",
+   "description": "201805 SK Beijing-Shanghai HSR Crew Office",
+   "via": "subcategory:Interior of Shanghai Hongqiao Railway Station"
+  },
+  {
+   "title": "2010-07-22 Shanghai Hongqiao Railway Station platform.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2010-07-22_Shanghai_Hongqiao_Railway_Station_platform.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/2010-07-22_Shanghai_Hongqiao_Railway_Station_platform.jpg/960px-2010-07-22_Shanghai_Hongqiao_Railway_Station_platform.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3906,
+   "height": 2602,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Patrick Nagel",
+   "captured": "2010-07-22",
+   "shows": "platform",
+   "description": "Platform 24/25 of Shanghai Hongqiao Railway Station",
+   "via": "geosearch",
+   "distM": 1
+  },
+  {
+   "title": "CRH380B-6439L@SHQ (20130205104915).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:CRH380B-6439L@SHQ_(20130205104915).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/CRH380B-6439L%40SHQ_%2820130205104915%29.JPG/960px-CRH380B-6439L%40SHQ_%2820130205104915%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1936,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "N509FZ",
+   "captured": "2013-02-05",
+   "shows": "rolling-stock",
+   "description": "CRH380B-6439L operating G16 from Shanghai Hongqiao to Beijing South.",
+   "via": "geosearch",
+   "distM": 47
+  },
+  {
+   "title": "201812 CRH380D-1562 as G7131 enters into Shanghai Hongqiao Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:201812_CRH380D-1562_as_G7131_enters_into_Shanghai_Hongqiao_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/201812_CRH380D-1562_as_G7131_enters_into_Shanghai_Hongqiao_Station.jpg/960px-201812_CRH380D-1562_as_G7131_enters_into_Shanghai_Hongqiao_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MNXANL",
+   "captured": "2018-12-27",
+   "shows": "rolling-stock",
+   "description": "201812 CRH380D-1562 as G7131/4 from Anqing enters into Shanghai Hongqiao Station",
+   "via": "geosearch",
+   "distM": 51
+  },
+  {
+   "title": "Platform of Shanghai-Hongqiao Station 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Shanghai-Hongqiao_Station_4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Platform_of_Shanghai-Hongqiao_Station_4.jpg/960px-Platform_of_Shanghai-Hongqiao_Station_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3968,
+   "height": 2976,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ",
+   "captured": "2018-09-24",
+   "shows": "platform",
+   "description": "上海虹橋駅の8・9番ホーム",
+   "via": "geosearch",
+   "distM": 194
+  },
+  {
+   "title": "20160204上海虹桥站站台全景图.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:20160204%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99%E7%AB%99%E5%8F%B0%E5%85%A8%E6%99%AF%E5%9B%BE.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/20160204%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99%E7%AB%99%E5%8F%B0%E5%85%A8%E6%99%AF%E5%9B%BE.JPG/960px-20160204%E4%B8%8A%E6%B5%B7%E8%99%B9%E6%A1%A5%E7%AB%99%E7%AB%99%E5%8F%B0%E5%85%A8%E6%99%AF%E5%9B%BE.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8646,
+   "height": 2140,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MasaneMiyaPA",
+   "captured": "2016-02-04",
+   "shows": "platform",
+   "description": "​上海虹桥站站台全景图，2016年",
+   "via": "geosearch",
+   "distM": 195
+  },
+  {
+   "title": "Minhang, Shanghai, China - panoramio (26).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Minhang,_Shanghai,_China_-_panoramio_(26).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Minhang%2C_Shanghai%2C_China_-_panoramio_%2826%29.jpg/960px-Minhang%2C_Shanghai%2C_China_-_panoramio_%2826%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "罗布泊",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "Minhang, Shanghai, China",
+   "via": "geosearch",
+   "distM": 248
+  },
+  {
+   "title": "Platform of Shanghai-Hongqiao Station 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Shanghai-Hongqiao_Station_3.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Platform_of_Shanghai-Hongqiao_Station_3.JPG/960px-Platform_of_Shanghai-Hongqiao_Station_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "上海虹橋駅の4・5番ホーム",
+   "via": "geosearch",
+   "distM": 346
+  },
+  {
+   "title": "Platform of Shanghai-Hongqiao Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_of_Shanghai-Hongqiao_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Platform_of_Shanghai-Hongqiao_Station.JPG/960px-Platform_of_Shanghai-Hongqiao_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "上海虹橋駅の4・5番ホーム",
+   "via": "geosearch",
+   "distM": 399
+  },
+  {
+   "title": "Minhang, Shanghai, China - panoramio (23).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Minhang,_Shanghai,_China_-_panoramio_(23).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Minhang%2C_Shanghai%2C_China_-_panoramio_%2823%29.jpg/960px-Minhang%2C_Shanghai%2C_China_-_panoramio_%2823%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "罗布泊",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "Minhang, Shanghai, China",
+   "via": "geosearch",
+   "distM": 441
+  },
+  {
+   "title": "Platforms of Shanghai-Hongqiao Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Shanghai-Hongqiao_Station.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Platforms_of_Shanghai-Hongqiao_Station.JPG/960px-Platforms_of_Shanghai-Hongqiao_Station.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "そらみみ (Soramimi)",
+   "captured": "2015-08-22",
+   "shows": "platform",
+   "description": "車内より望む上海虹橋駅のホーム",
+   "via": "geosearch",
+   "distM": 456
+  },
+  {
+   "title": "Minhang, Shanghai, China - panoramio (22).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Minhang,_Shanghai,_China_-_panoramio_(22).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Minhang%2C_Shanghai%2C_China_-_panoramio_%2822%29.jpg/960px-Minhang%2C_Shanghai%2C_China_-_panoramio_%2822%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "罗布泊",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "Minhang, Shanghai, China",
+   "via": "geosearch",
+   "distM": 523
+  },
+  {
+   "title": "Hongqiao Hub Line 9.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hongqiao_Hub_Line_9.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Hongqiao_Hub_Line_9.jpg/960px-Hongqiao_Hub_Line_9.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3840,
+   "height": 2160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Njxl neu",
+   "captured": "2018-05-19",
+   "shows": "street",
+   "description": "​上海公交 虹桥枢纽9路",
+   "via": "geosearch"
+  },
+  {
+   "title": "Minhang-Hongqiao Bus Line 2 at Honhqiao West Transport Hub in Shanghai, China 20251122.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Minhang-Hongqiao_Bus_Line_2_at_Honhqiao_West_Transport_Hub_in_Shanghai,_China_20251122.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Minhang-Hongqiao_Bus_Line_2_at_Honhqiao_West_Transport_Hub_in_Shanghai%2C_China_20251122.jpg/960px-Minhang-Hongqiao_Bus_Line_2_at_Honhqiao_West_Transport_Hub_in_Shanghai%2C_China_20251122.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2576,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2025-11-22",
+   "shows": "street",
+   "description": "From Hongqiao Railway Station to Dongchuan Road Metro Station via Maqiao large residential areas. These buses formerly belonged Jinshan Transport, hence the lot",
+   "via": "geosearch"
+  },
+  {
+   "title": "沪F D9912 at Hongqiao Coach Center in Shanghai, China 20251122.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E6%B2%AAF_D9912_at_Hongqiao_Coach_Center_in_Shanghai,_China_20251122.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/%E6%B2%AAF_D9912_at_Hongqiao_Coach_Center_in_Shanghai%2C_China_20251122.jpg/960px-%E6%B2%AAF_D9912_at_Hongqiao_Coach_Center_in_Shanghai%2C_China_20251122.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2266,
+   "height": 1508,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2025-11-22",
+   "shows": "street",
+   "description": "​隶属于空港巴士的HFF6120K09D1E51",
+   "via": "geosearch"
+  },
+  {
+   "title": "Hongqiao Hub Bus Route 1 at West Hongqiao Traffic Hub in Shanghai, China 20260829.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hongqiao_Hub_Bus_Route_1_at_West_Hongqiao_Traffic_Hub_in_Shanghai,_China_20260829.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Hongqiao_Hub_Bus_Route_1_at_West_Hongqiao_Traffic_Hub_in_Shanghai%2C_China_20260829.jpg/960px-Hongqiao_Hub_Bus_Route_1_at_West_Hongqiao_Traffic_Hub_in_Shanghai%2C_China_20260829.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4980,
+   "height": 3325,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2026-08-29",
+   "shows": "street",
+   "description": "Bound for Shanghai South Railway Station (North Square)",
+   "via": "geosearch"
+  },
+  {
+   "title": "Hongqiao Hub Bus Route 10 (Section) at West Hongqiao Traffic Hub in Shanghai, China 20260829.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hongqiao_Hub_Bus_Route_10_(Section)_at_West_Hongqiao_Traffic_Hub_in_Shanghai,_China_20260829.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Hongqiao_Hub_Bus_Route_10_%28Section%29_at_West_Hongqiao_Traffic_Hub_in_Shanghai%2C_China_20260829.jpg/960px-Hongqiao_Hub_Bus_Route_10_%28Section%29_at_West_Hongqiao_Traffic_Hub_in_Shanghai%2C_China_20260829.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5015,
+   "height": 3348,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "4084470 0.smil",
+   "captured": "2026-08-29",
+   "shows": "street",
+   "description": "Operated by Songjiang Bus, bound for North Huting Road at Husong Highway (Jiuting Metro Station)",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Shanghai Suzhou High Speed Rail Tour 4K｜Train Carriage｜Business Class｜Shanghai Station｜Suzhou Indust",
+   "url": "https://www.youtube.com/watch?v=SgVukc1wiTc",
+   "channel": "Tour Walking",
+   "length": "56:14",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Shanghai Station | Subway Station | South Square | Huanlong Shopping Mall | Street Shops | Moling Road",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SgVukc1wiTc&t=0s"
+    },
+    {
+     "t": "11:25",
+     "shows": "chapter: Shanghai Station | Waiting Room | Platform | KFC Restaurant | FamilyMart",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SgVukc1wiTc&t=685s"
+    },
+    {
+     "t": "27:07",
+     "shows": "chapter: View from Train Window | Train No. G7052 | Shanghai - Anting - Kunshan - Yangcheng Lake - Suzhou Industrial Park",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SgVukc1wiTc&t=1627s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Shanghai to Suzhou｜High Speed Rail 4K｜Station walk｜Sleeper train｜Window Scenery｜Metro",
+   "url": "https://www.youtube.com/watch?v=WWMucytop8c",
+   "channel": "Tour Walking",
+   "length": "49:30",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Shanghai Station｜Subway Station｜South Square｜Waiting Room｜Shops｜Food Store｜Platform",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=WWMucytop8c&t=0s"
+    },
+    {
+     "t": "21:20",
+     "shows": "chapter: Train No. D122｜D123｜ Shanghai Station - Xi'an Station",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=WWMucytop8c&t=1280s"
+    },
+    {
+     "t": "37:46",
+     "shows": "chapter: Take the Metro｜Suzhou Back to Shanghai｜Suzhou Metro Line 3",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=WWMucytop8c&t=2266s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Aerial View before landing @ Shanghai Hongqiao AirPort",
+   "url": "https://www.youtube.com/watch?v=IuNRRtu3M_o",
+   "channel": "Ading Ruthie",
+   "length": "7:32",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=IuNRRtu3M_o&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Aerial View of Shanghai Downtown before Landing at HongQiao Airport ",
+   "url": "https://www.youtube.com/watch?v=3X5g1cxbiOk",
+   "channel": "EarlyAprilWay",
+   "length": "13:51",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=3X5g1cxbiOk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Apartment buildings in central Shanghai",
+    "url": "https://sketchfab.com/3d-models/none-6c4c241123dc49b6b072a936d3b50cf6",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "timmy_tumbler",
+    "published": "2019-03-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Shanghai Hongqiao International Airport(ZSSS)",
+    "url": "https://sketchfab.com/3d-models/none-f05ada1e0bb64357b4bd38d6212f2c15",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "sunjiasu",
+    "published": "2021-09-02",
+    "kind": "model"
+   },
+   {
+    "name": "Vintage Shanghai Fire Station Traffic Signals",
+    "url": "https://sketchfab.com/3d-models/none-ab77fca164fc46eb9ff17bec861724d5",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Signalrenders",
+    "published": "2022-05-12",
+    "kind": "model"
+   },
+   {
+    "name": "Old railway station in shanghai",
+    "url": "https://sketchfab.com/3d-models/none-d6921e78d1544e2ba80f0ee7fda53b7d",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2022-12-26",
+    "kind": "model"
+   },
+   {
+    "name": "Fengjing Station",
+    "url": "https://sketchfab.com/3d-models/none-28d43c2c26af41eb9cbab050d6f9ba1b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2025-05-09",
+    "kind": "model"
+   },
+   {
+    "name": "Power Station of Art in Shanghai",
+    "url": "https://sketchfab.com/3d-models/none-3b667cacb5b84b0ca9e1d6d2231d7b21",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "BenMoskowitz",
+    "published": "2016-05-16",
+    "kind": "model"
+   },
+   {
+    "name": "subway metro",
+    "url": "https://sketchfab.com/3d-models/none-ea5a1d17f0314ea5a14c0e5808b30d41",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "loaferspore",
+    "published": "2022-06-23",
+    "kind": "model"
+   },
+   {
+    "name": "Futuristic Sci-fi Metro Station Modular Unit",
+    "url": "https://sketchfab.com/3d-models/none-a3111cf5960b47b28e308db9e6e43325",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "s4vvy",
+    "published": "2023-07-01",
+    "kind": "model"
+   },
+   {
+    "name": "Xiaonanmen Alarm Bell Tower",
+    "url": "https://sketchfab.com/3d-models/none-d8d015a590a4418eb5dc4c1404c33c81",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "tigerofchen",
+    "published": "2024-06-26",
+    "kind": "model"
+   },
+   {
+    "name": "City- Shanghai-Sandboxie",
+    "url": "https://sketchfab.com/3d-models/none-3eab4438b9b34ceeaa35367429732970",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "beyond.zht",
+    "published": "2017-08-17",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/31.195978/121.3162",
+  "overture": "https://explore.overturemaps.org/#16.5/31.195978/121.3162",
+  "googleEarth3d": "https://earth.google.com/web/@31.195978,121.3162,8a,1500d,35y,357h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/31.195978/121.3162",
+  "mapillary": "https://www.mapillary.com/app/?lat=31.195978&lng=121.3162&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/31.195978/121.3162",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Shanghai-Hongqiao%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Shanghai%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Shanghai-Hongqiao%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Shanghai-Hongqiao&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manual": {
+  "notes": "Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.",
+  "splats": []
+ }
+}

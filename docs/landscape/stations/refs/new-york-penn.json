@@ -1,0 +1,837 @@
+{
+ "id": "new-york-penn",
+ "name": "New York Moynihan / Penn",
+ "generated": "2026-12-15",
+ "point": {
+  "lat": 40.750238,
+  "lon": -73.992811
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 32,
+   "candidates": 305,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 3
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "ok",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q54451",
+  "label": "Pennsylvania Station",
+  "commonsCategory": "Pennsylvania Station (New York City)",
+  "image": "PennStation.jpg",
+  "inception": "1910",
+  "url": "https://www.wikidata.org/wiki/Q54451",
+  "enwiki": "https://en.wikipedia.org/wiki/New_York_Penn_Station"
+ },
+ "photos": [
+  {
+   "title": "PennStation.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:PennStation.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/ed/PennStation.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 800,
+   "height": 600,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Arturoramos",
+   "captured": "2009-11-12",
+   "shows": "exterior",
+   "description": "Rail yard west of Penn Station, looking east-southeast, with Madison Square Garden in the background",
+   "via": "wikidata-image",
+   "distM": 1629
+  },
+  {
+   "title": "2016-07-07 Penn-Existing-Conditions-Track-Diagram B-Small-01 haubui.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-01_haubui.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-01_haubui.jpg/960px-2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-01_haubui.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1729,
+   "height": 649,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rethinkstudio",
+   "captured": "2016-08-01",
+   "shows": "platform",
+   "description": "Existing platform configuration at Penn Station",
+   "via": "category"
+  },
+  {
+   "title": "2016-07-07 Penn-Existing-Conditions-Track-Diagram B-Small-02 ldd3oz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-02_ldd3oz.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-02_ldd3oz.jpg/960px-2016-07-07_Penn-Existing-Conditions-Track-Diagram_B-Small-02_ldd3oz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1729,
+   "height": 649,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rethinkstudio",
+   "captured": "2016-08-01",
+   "shows": "platform",
+   "description": "Proposed track and platform configuration at Penn Station (ReThink Studio)",
+   "via": "category"
+  },
+  {
+   "title": "Penn NY original floor.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Penn_NY_original_floor.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Penn_NY_original_floor.jpg/960px-Penn_NY_original_floor.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Zfish118 ( talk ) ( Uploads )",
+   "shows": "interior",
+   "description": "View of the ceiling from the track level of Pennsylvania Station in 2015. The ceiling, the floor of the lower \"exit\" concourse, contains embedded glass panels t",
+   "via": "category"
+  },
+  {
+   "title": "19670630 36 NH 373 @ Penn Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19670630_36_NH_373_@_Penn_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/19670630_36_NH_373_%40_Penn_Station.jpg/960px-19670630_36_NH_373_%40_Penn_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1230,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "2013-09-20",
+   "shows": "exterior",
+   "description": "locomotive",
+   "via": "category"
+  },
+  {
+   "title": "Penn Station Entrance by Traindude.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Penn_Station_Entrance_by_Traindude.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Penn_Station_Entrance_by_Traindude.jpg/960px-Penn_Station_Entrance_by_Traindude.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4284,
+   "height": 5712,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "TraindudeOfficial",
+   "captured": "2026-11-25",
+   "shows": "exterior",
+   "description": "These are images of my New York City Trip.",
+   "via": "category"
+  },
+  {
+   "title": "Penn. R.R. Station when Sunday arrived LOC 16992371469.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Penn._R.R._Station_when_Sunday_arrived_LOC_16992371469.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Penn._R.R._Station_when_Sunday_arrived_LOC_16992371469.jpg/960px-Penn._R.R._Station_when_Sunday_arrived_LOC_16992371469.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 717,
+   "licence": "Public domain",
+   "open": true,
+   "author": "The Library of Congress",
+   "captured": "2011-01-01",
+   "shows": "exterior",
+   "description": "Bain News Service,, publisher. Penn. R.R. Station when Sunday arrived [1915] 1 negative : glass ; 5 x 7 in. or smaller. Notes: Title from data provided by the B",
+   "via": "category"
+  },
+  {
+   "title": "Hotel Pennsylvania (6352703804).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hotel_Pennsylvania_(6352703804).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Hotel_Pennsylvania_%286352703804%29.jpg/960px-Hotel_Pennsylvania_%286352703804%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1063,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "InSapphoWeTrust from Los Angeles, California, USA",
+   "captured": "2011-10-30",
+   "shows": "street",
+   "description": "Located at 7th Avenue and West 32nd Street, across from Penn Station and Madison Square Garden, Hotel Pennsylvania is a key landmark in midtown Manhattan. It is",
+   "via": "geosearch",
+   "distM": 30
+  },
+  {
+   "title": "Entrance to Madison Square Garden and Penn Station (6351960257).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Entrance_to_Madison_Square_Garden_and_Penn_Station_(6351960257).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Entrance_to_Madison_Square_Garden_and_Penn_Station_%286351960257%29.jpg/960px-Entrance_to_Madison_Square_Garden_and_Penn_Station_%286351960257%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1063,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "InSapphoWeTrust from Los Angeles, California, USA",
+   "captured": "2011-10-30",
+   "shows": "street",
+   "description": "A look at the entrance marquee boards for Madison Square Garden. The original Madison Square Garden was at Madison Square, located at the intersection of Broadw",
+   "via": "geosearch",
+   "distM": 30
+  },
+  {
+   "title": "LIRR 7462 (8617391992).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_7462_(8617391992).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/LIRR_7462_%288617391992%29.jpg/960px-LIRR_7462_%288617391992%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1278,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-04-03",
+   "shows": "interior",
+   "description": "Long Island Rail Road passenger Richard Kossmann, 79, of Syosset, returned to Penn Station on April 3, 2013, 10 years after he suffered a near-fatal heart attac",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "LIRR 7441 (8617392076).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_7441_(8617392076).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/LIRR_7441_%288617392076%29.jpg/960px-LIRR_7441_%288617392076%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1296,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-04-03",
+   "shows": "interior",
+   "description": "Long Island Rail Road passenger Richard Kossmann, 79, of Syosset, returned to Penn Station on April 3, 2013, 10 years after he suffered a near-fatal heart attac",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "LIRR 7417 (8616285943).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_7417_(8616285943).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/LIRR_7417_%288616285943%29.jpg/960px-LIRR_7417_%288616285943%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1278,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-04-03",
+   "shows": "interior",
+   "description": "Long Island Rail Road passenger Richard Kossmann, 79, of Syosset, returned to Penn Station on April 3, 2013, 10 years after he suffered a near-fatal heart attac",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "LIRR 7421 (8616285867).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_7421_(8616285867).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/LIRR_7421_%288616285867%29.jpg/960px-LIRR_7421_%288616285867%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1278,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-04-03",
+   "shows": "interior",
+   "description": "Long Island Rail Road passenger Richard Kossmann, 79, of Syosset, returned to Penn Station on April 3, 2013, 10 years after he suffered a near-fatal heart attac",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "LIRR 7399 (8617392418).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_7399_(8617392418).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/LIRR_7399_%288617392418%29.jpg/960px-LIRR_7399_%288617392418%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1278,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-04-03",
+   "shows": "interior",
+   "description": "Long Island Rail Road passenger Richard Kossmann, 79, of Syosset, returned to Penn Station on April 3, 2013, 10 years after he suffered a near-fatal heart attac",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "New York - panoramio (57).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_York_-_panoramio_(57).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/New_York_-_panoramio_%2857%29.jpg/960px-New_York_-_panoramio_%2857%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2848,
+   "height": 4272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Patrick Nouhailler's…",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "New York",
+   "via": "geosearch",
+   "distM": 42
+  },
+  {
+   "title": "PENN STATION 34th STREET NEW YORK (14412585040).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:PENN_STATION_34th_STREET_NEW_YORK_(14412585040).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/PENN_STATION_34th_STREET_NEW_YORK_%2814412585040%29.jpg/960px-PENN_STATION_34th_STREET_NEW_YORK_%2814412585040%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3618,
+   "height": 2414,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Eric Salard",
+   "captured": "2014-06-14",
+   "shows": "street",
+   "description": "PENN STATION 34th STREET NEW YORK",
+   "via": "geosearch",
+   "distM": 50
+  },
+  {
+   "title": "Empire States, Street View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Empire_States,_Street_View.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Empire_States%2C_Street_View.jpg/960px-Empire_States%2C_Street_View.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Yuvraj Singh Babrah",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "This is an image of a place or building that is listed on the National Register of Historic Places in the United States of America . Its reference number is 820",
+   "via": "geosearch",
+   "distM": 57
+  },
+  {
+   "title": "Pennsylvania Station, New York Terminal Service Plant, 250 West Thirty-first Street, New York, New York County, NY HABS NY,31-NEYO,78A-1.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:Pennsylvania_Station,_New_York_Terminal_Service_Plant,_250_West_Thirty-first_Street,_New_York,_New_York_County,_NY_HABS_NY,31-NEYO,78A-1.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Pennsylvania_Station%2C_New_York_Terminal_Service_Plant%2C_250_West_Thirty-first_Street%2C_New_York%2C_New_York_County%2C_NY_HABS_NY%2C31-NEYO%2C78A-1.tif/lossy-page1-960px-Pennsylvania_Station%2C_New_York_Terminal_Service_Plant%2C_250_West_Thirty-first_Street%2C_New_York%2C_New_York_County%2C_NY_HABS_NY%2C31-NEYO%2C78A-1.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4056,
+   "height": 5000,
+   "licence": "Public domain",
+   "open": true,
+   "author": "",
+   "shows": "street",
+   "via": "geosearch",
+   "distM": 61
+  },
+  {
+   "title": "Pennsylvania Station, New York Terminal Service Plant, 250 West Thirty-first Street, New York, New York County, NY HABS NY,31-NEYO,78A-13.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:Pennsylvania_Station,_New_York_Terminal_Service_Plant,_250_West_Thirty-first_Street,_New_York,_New_York_County,_NY_HABS_NY,31-NEYO,78A-13.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Pennsylvania_Station%2C_New_York_Terminal_Service_Plant%2C_250_West_Thirty-first_Street%2C_New_York%2C_New_York_County%2C_NY_HABS_NY%2C31-NEYO%2C78A-13.tif/lossy-page1-960px-Pennsylvania_Station%2C_New_York_Terminal_Service_Plant%2C_250_West_Thirty-first_Street%2C_New_York%2C_New_York_County%2C_NY_HABS_NY%2C31-NEYO%2C78A-13.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5000,
+   "height": 4082,
+   "licence": "Public domain",
+   "open": true,
+   "author": "",
+   "shows": "street",
+   "via": "geosearch",
+   "distM": 65
+  },
+  {
+   "title": "Ben Stiller at the NY Knicks vs Miami Heat game.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ben_Stiller_at_the_NY_Knicks_vs_Miami_Heat_game.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Ben_Stiller_at_the_NY_Knicks_vs_Miami_Heat_game.jpg/960px-Ben_Stiller_at_the_NY_Knicks_vs_Miami_Heat_game.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1770,
+   "height": 2772,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Daniela Farrera",
+   "captured": "2012-05-03",
+   "shows": "area",
+   "description": "Ben Stiller at the NY Knicks vs Miami Heat game",
+   "via": "geosearch",
+   "distM": 73
+  },
+  {
+   "title": "Matthew Modine at the NY Knicks vs Miami Heat game (May 2012).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Matthew_Modine_at_the_NY_Knicks_vs_Miami_Heat_game_(May_2012).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Matthew_Modine_at_the_NY_Knicks_vs_Miami_Heat_game_%28May_2012%29.jpg/960px-Matthew_Modine_at_the_NY_Knicks_vs_Miami_Heat_game_%28May_2012%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2766,
+   "height": 3456,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Daniela Farrera",
+   "captured": "2012-05-03",
+   "shows": "area",
+   "description": "Matthew Modine at the NY Knicks vs Miami Heat game (May 2012)",
+   "via": "geosearch",
+   "distM": 73
+  },
+  {
+   "title": "Samuel Rea Pennsta jeh.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Samuel_Rea_Pennsta_jeh.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Samuel_Rea_Pennsta_jeh.jpg/960px-Samuel_Rea_Pennsta_jeh.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2209,
+   "height": 3817,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Jim.henderson",
+   "captured": "2009-05-16",
+   "shows": "exterior",
+   "description": "Looking west at statue of Samuel Rea atop main entrance of New York City's Pennsylvania Station on a cloudy afternoon.",
+   "via": "geosearch",
+   "distM": 98
+  },
+  {
+   "title": "MTA Police Attend Maya Leggat's Graduation from Hunter College (17985329560).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MTA_Police_Attend_Maya_Leggat%27s_Graduation_from_Hunter_College_(17985329560).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/MTA_Police_Attend_Maya_Leggat%27s_Graduation_from_Hunter_College_%2817985329560%29.jpg/960px-MTA_Police_Attend_Maya_Leggat%27s_Graduation_from_Hunter_College_%2817985329560%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2015-05-27",
+   "shows": "exterior",
+   "description": "On May 27, 2015, Maya Leggat graduated from Hunter College accompanied by MTA Police Officers who rescued her from the tracks after she was pushed in front of a",
+   "via": "geosearch",
+   "distM": 101
+  },
+  {
+   "title": "NHL officials at MSG.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NHL_officials_at_MSG.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/5/52/NHL_officials_at_MSG.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 800,
+   "height": 535,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Lia from Memphis, TN",
+   "captured": "2007-02-05",
+   "shows": "rolling-stock",
+   "description": "New York, NY",
+   "via": "geosearch",
+   "distM": 66
+  },
+  {
+   "title": "Acela at Penn Station 2001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Acela_at_Penn_Station_2001.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Acela_at_Penn_Station_2001.jpg/960px-Acela_at_Penn_Station_2001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1452,
+   "height": 1033,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Barera",
+   "captured": "Taken on 7",
+   "shows": "rolling-stock",
+   "description": "An Amtrak Acela at Pennsylvania Station in New York City , New York ( United States ).",
+   "via": "geosearch",
+   "distM": 73
+  },
+  {
+   "title": "NYC Penn Station aerial vc.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NYC_Penn_Station_aerial_vc.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/NYC_Penn_Station_aerial_vc.jpg/960px-NYC_Penn_Station_aerial_vc.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "William John Gauthier",
+   "captured": "2015-08-12",
+   "shows": "aerial",
+   "description": "NYC Penn Station",
+   "via": "geosearch"
+  },
+  {
+   "title": "New York - panoramio (59).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_York_-_panoramio_(59).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/New_York_-_panoramio_%2859%29.jpg/960px-New_York_-_panoramio_%2859%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Patrick Nouhailler's…",
+   "captured": "Taken on 1",
+   "shows": "landmark",
+   "description": "New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "P42C 9704.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:P42C_9704.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/P42C_9704.jpg/960px-P42C_9704.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5712,
+   "height": 4284,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "TriStateGuy",
+   "captured": "2026-06-06",
+   "shows": "rolling-stock",
+   "description": "Amtrak P42C No. 9704 (Ex. P42DC No. 183) idle at New York Penn Station",
+   "via": "geosearch"
+  },
+  {
+   "title": "34St7AvSouthbound.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:34St7AvSouthbound.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/34St7AvSouthbound.jpg/960px-34St7AvSouthbound.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4691,
+   "height": 4284,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "AZacharyZ",
+   "captured": "2025-05-07",
+   "shows": "platform",
+   "description": "Southbound local platform at 34 St-Penn Station (Broadway-7th Avenue Line)",
+   "via": "geosearch"
+  },
+  {
+   "title": "2026-11-18 14 58 41 Sign on one of the NJ Transit platforms within Pennsylvania Station in Manhattan, New York City, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2026-11-18_14_58_41_Sign_on_one_of_the_NJ_Transit_platforms_within_Pennsylvania_Station_in_Manhattan,_New_York_City,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/2026-11-18_14_58_41_Sign_on_one_of_the_NJ_Transit_platforms_within_Pennsylvania_Station_in_Manhattan%2C_New_York_City%2C_New_York.jpg/960px-2026-11-18_14_58_41_Sign_on_one_of_the_NJ_Transit_platforms_within_Pennsylvania_Station_in_Manhattan%2C_New_York_City%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Famartin",
+   "captured": "2026-11-18",
+   "shows": "platform",
+   "description": "Sign on one of the NJ Transit platforms within Pennsylvania Station in Manhattan, New York City, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "LIRR 3319 (8819165998).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_3319_(8819165998).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/LIRR_3319_%288819165998%29.jpg/960px-LIRR_3319_%288819165998%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1000,
+   "height": 628,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-05-24",
+   "shows": "platform",
+   "description": "On May 24, 2013, the Cannonball, the LIRR's premier Friday-afternoon train to the Hamptons and Montauk, departed from Penn Station for the first time its 120+ y",
+   "via": "geosearch"
+  },
+  {
+   "title": "LIRR 3293 (8819166206).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LIRR_3293_(8819166206).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/LIRR_3293_%288819166206%29.jpg/960px-LIRR_3293_%288819166206%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1000,
+   "height": 666,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Metropolitan Transportation Authority of the State of New York",
+   "captured": "2013-05-24",
+   "shows": "platform",
+   "description": "On May 24, 2013, the Cannonball, the LIRR's premier Friday-afternoon train to the Hamptons and Montauk, departed from Penn Station for the first time its 120+ y",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "666e8d34-ca45-46d1-b6ab-be16c1d10612",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=666e8d34-ca45-46d1-b6ab-be16c1d10612",
+    "thumb": "https://panoramax.ign.fr/api/pictures/666e8d34-ca45-46d1-b6ab-be16c1d10612/thumb.jpg",
+    "captured": "2018-09-11",
+    "licence": "etalab-2.0",
+    "distM": 157
+   },
+   {
+    "id": "d3c04d8a-e03d-48fd-b013-6f61204fe300",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=d3c04d8a-e03d-48fd-b013-6f61204fe300",
+    "thumb": "https://panoramax.ign.fr/api/pictures/d3c04d8a-e03d-48fd-b013-6f61204fe300/thumb.jpg",
+    "captured": "2018-09-11",
+    "azimuthDeg": 180,
+    "licence": "etalab-2.0",
+    "distM": 173
+   },
+   {
+    "id": "78e789b0-ba19-4400-a8a4-f9c8ebde3bc6",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=78e789b0-ba19-4400-a8a4-f9c8ebde3bc6",
+    "thumb": "https://panoramax.ign.fr/api/pictures/78e789b0-ba19-4400-a8a4-f9c8ebde3bc6/thumb.jpg",
+    "captured": "2018-09-11",
+    "azimuthDeg": 180,
+    "licence": "etalab-2.0",
+    "distM": 201
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "LIRR Budd M3 nighttime cab ride New York Penn Station to Lindenhurst. Train #192. 6/9/26",
+   "url": "https://www.youtube.com/watch?v=IKj_VQFpKrA",
+   "channel": "Retired Railfan Horn Guy",
+   "length": "1:02:08",
+   "published": "6mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=IKj_VQFpKrA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Amtrak Avelia Liberty Cab Ride #2165 from New York Penn Station to Philadelphia 30th Street Station!",
+   "url": "https://www.youtube.com/watch?v=fsLocqH2SJM",
+   "channel": "Bryant Loud Railfan",
+   "length": "1:06:22",
+   "published": "9mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=fsLocqH2SJM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "NEW YORK CITY WALKING TOUR MANHATTAN Union Square, Broadway, 6th Avenue, 7th Avenue, Times Square",
+   "url": "https://www.youtube.com/watch?v=qHvC6KTW93E",
+   "channel": "THE TABLE",
+   "length": "3:42:16",
+   "published": "5mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=qHvC6KTW93E&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "NEW YORK CITY Walking Tour [4K] - GRAND CENTRAL TERMINAL",
+   "url": "https://www.youtube.com/watch?v=GeB5mjjNNa0",
+   "channel": "Julien In NYC",
+   "length": "48:57",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=GeB5mjjNNa0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "New York City 4K Drone Video | Manhattan, Central Park Aerials",
+   "url": "https://www.youtube.com/watch?v=ZxurMK4g1TA",
+   "channel": "Explore The World 4K",
+   "length": "8:16",
+   "published": "10mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ZxurMK4g1TA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "New York City Skyline 2025 | \"WOW\" Manhattan Drone Footage in 4K",
+   "url": "https://www.youtube.com/watch?v=7dnLjw9dBCk",
+   "channel": "LoveMetaverse",
+   "length": "9:18",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=7dnLjw9dBCk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "NYC 3-D Building Model (NYC Open Data)",
+    "url": "https://data.cityofnewyork.us/d/tnru-abg2",
+    "licence": "NYC Open Data terms of use (public, no fee)",
+    "use": "geometry may be used",
+    "lod": "LOD1.5 hybrid CityGML (pitched roofs and domes not modelled)"
+   },
+   {
+    "name": "TUM New York City 3D (CityGML LoD2 buildings and street space)",
+    "url": "https://www.asg.ed.tum.de/gis/projekte/new-york-city-3d/",
+    "licence": "Open data; copyright stays with the original NYC providers",
+    "use": "geometry may be used; credit TUM and NYC",
+    "lod": "LoD2"
+   },
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Penn Station",
+    "url": "https://sketchfab.com/3d-models/none-aee7c1431f64499bb07e36467c6f2100",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "katiewolfe",
+    "published": "2021-07-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Broadway Station, Subway G Train, Brooklyn",
+    "url": "https://sketchfab.com/3d-models/none-cd87f2ad57ca41b6acbcca9a2f343c7e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "nytrd",
+    "published": "2021-06-01",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Grand Central Terminal, New York - Vault",
+    "url": "https://sketchfab.com/3d-models/none-d9be382209094dd59e211937c2eab53c",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "iliedom",
+    "published": "2020-02-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Wall Street Subway Station - Real Virtual Zone",
+    "url": "https://sketchfab.com/3d-models/none-f9fcbdb048c1441eb24358201409c8a1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "realvirtualzone",
+    "published": "2016-01-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Aerial Scan Radar Station Camp Hero, Montauk NY",
+    "url": "https://sketchfab.com/3d-models/none-cfcc5b989fa5450999ec1126e786a51d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "tushevs",
+    "published": "2016-08-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Central Park Water Fountain",
+    "url": "https://sketchfab.com/3d-models/none-514007eed6af4992ba47cd523b4f4f6e",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "guillermosainz",
+    "published": "2022-08-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York City. Manhattan",
+    "url": "https://sketchfab.com/3d-models/none-372bc495b3a941308f4a3198bc45e17b",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "truekit",
+    "published": "2020-10-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York downtown",
+    "url": "https://sketchfab.com/3d-models/none-dd11841bba9e449f93a1bca38688753c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "333DDD-oficial",
+    "published": "2022-10-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York blvd.",
+    "url": "https://sketchfab.com/3d-models/none-ed0701bcb94c4b1692bd97a54df19ad7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "matousekfoto",
+    "published": "2021-02-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "35 Hudson Yards - New York",
+    "url": "https://sketchfab.com/3d-models/none-c791ae8ff9b74800859884f33a2a0e33",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "luminou",
+    "published": "2019-03-28",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.750238/-73.992811",
+  "overture": "https://explore.overturemaps.org/#16.5/40.750238/-73.992811",
+  "googleEarth3d": "https://earth.google.com/web/@40.750238,-73.992811,10a,1500d,35y,118h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.750238/-73.992811",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.750238&lng=-73.992811&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.750238/-73.992811",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=New%20York%20Penn%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=New%20York%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=New%20York%20Penn%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=New%20York%20Penn%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manual": {
+  "notes": "Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.",
+  "splats": []
+ }
+}
