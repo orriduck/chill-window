@@ -26,6 +26,7 @@
     "review:ab": "node scripts/blind-ab.mjs",
     "soak:borders": "node scripts/soak-borders.mjs",
     "bench:lighting": "node scripts/bench-lighting.mjs",
+    "probe:shadows": "node scripts/probe-shadows.mjs",
     "audit:loop": "node scripts/audit-loop.mjs",
     "assets:hashes": "node scripts/generate-asset-hashes.mjs",
     "assets:build": "node tools/asset-studio/build-assets.mjs",

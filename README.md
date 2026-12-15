@@ -137,6 +137,7 @@ npm run review:regions         # Blind region review pack: shuffled shots, separ
 npm run review:ab              # Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)
 npm run soak:borders           # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
 npm run bench:lighting         # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
+npm run probe:shadows          # Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)
 npm run audit:loop             # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
 npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
 npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures

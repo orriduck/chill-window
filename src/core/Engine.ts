@@ -383,6 +383,8 @@ export interface ChillWindowEngineHandle {
     target: [number, number, number]
   }
   captureFrame: () => string | null
+  renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number }
+  getShadowMapRenderCount: () => number
 }
 
 declare global {
@@ -447,6 +449,7 @@ export class Engine {
   private pipelineFxaaActive = false
   private debugDisablePostProcess = false
   private debugSkipRender = false
+  private shadowMapRenderCount = -1
   private backendLabel: 'WebGPU' | 'WebGL 2' = 'WebGPU'
 
   private readonly abortController = new AbortController()
@@ -3087,6 +3090,38 @@ export class Engine {
             Math.round(target.z * 100) / 100
           ]
         }
+      },
+      renderShadowProbeView: (pose: number[] | null) => {
+        const cam = this.cameraRig.camera
+        const live = [...cam.position.toArray(), ...cam.quaternion.toArray()]
+        const csm = this.atmosphere.csmShadowNode
+        const trains = [this.consist.group, this.passingTrain.group]
+        const wasVisible = trains.map((g) => g.visible)
+        if (pose) {
+          cam.position.fromArray(pose, 0)
+          cam.quaternion.fromArray(pose, 3)
+          cam.updateMatrixWorld()
+        }
+        for (const g of trains) g.visible = false
+        csm.suspendUpdates = true
+        this.renderFrame()
+        csm.suspendUpdates = false
+        trains.forEach((g, i) => (g.visible = wasVisible[i]))
+        cam.position.fromArray(live, 0)
+        cam.quaternion.fromArray(live, 3)
+        cam.updateMatrixWorld()
+        return { pose: live, originShifts: this.spline.originShiftCount }
+      },
+      getShadowMapRenderCount: () => {
+        if (this.shadowMapRenderCount < 0) {
+          this.shadowMapRenderCount = 0
+          const prev = this.scene.onBeforeRender
+          this.scene.onBeforeRender = (renderer, scene, camera, ...rest) => {
+            if ((camera as THREE.OrthographicCamera).isOrthographicCamera) this.shadowMapRenderCount++
+            prev.call(scene, renderer, scene, camera, ...rest)
+          }
+        }
+        return this.shadowMapRenderCount
       },
       captureFrame: () => {
         this.renderFrame()
