@@ -28,11 +28,11 @@ pass for every station it touches.
 | Script | State | What it does |
 | --- | --- | --- |
 | `npm run refs:stations -- osm\|visual\|cards` | exists (this PR) | OSM rings, visibility, cost estimate, reference links, cards |
-| `npm run verify:stations -- --station <id> [--rings A,B,C] [--out-dir <dir>]` | **first art PR** | Fixed station shot pack (section 3) with WebGPU timing; `--rings` turns rings off for P1 |
-| `npm run verify:stations -- --station <id> --layout` | **first art PR** | Headless export of the scene's building placements in the track-local frame, then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
-| `npm run verify:stations -- --station <id> --approach` | **first art PR** | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
+| `npm run verify:stations -- --station <id> [--rings A,B,C] [--out-dir <dir>]` | exists | Fixed station shot pack (section 3) with WebGPU timing; `--rings` turns rings off for P1 |
+| `npm run verify:stations -- --station <id> --layout` | exists | Headless export of the scene's building placements in the track-local frame, then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
+| `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
 | `npm run review:regions -- --station <id>` | **first art PR** (flag) | Blind AI pre-check with the station question (V4) |
-| `npm test` (`renderStability.test.ts` + new `stationRings.test.ts`) | **first art PR** | Ring switch and pop rules (V5) |
+| `npm test` (`renderStability.test.ts` + `stationRings.test.ts`) | exists | Ring switch and pop rules (V5) |
 
 The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/world/regions/RegionShots.ts`
 (the `hub-approach` and `hub-platform` shots already pin to a station by route distance).
@@ -47,6 +47,7 @@ The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/wor
 | `exterior` | Drone, 150 m off the track on the station-building side, 40 m up | A, B |
 | `skyline` | Window seat at the stop, facing the bearing where the far skyline rises highest (from `rings.skyline`) | B, C |
 | `top-2km`, `top-5km` | Orthographic top-down, north up, same frame as the card map | A, B / B, C |
+| `aerial` | Drone, 700 m from the stop on the station-building side, 38° down: streets, paving and blocks below the haze | A, B, streets |
 | `horizon` | Window seat at the stop, four headings 90° apart, long lens (30° field of view) | C, D, horizon band |
 
 Fixed seed 20261213, time 14:30 local, clear weather. Material shots (`platform` wet and dusk) follow

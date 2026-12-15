@@ -386,6 +386,9 @@ export interface ChillWindowEngineHandle {
   captureFrame: () => string | null
   renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number }
   getShadowMapRenderCount: () => number
+  getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
+  getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
+  setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
 }
 
 declare global {
@@ -598,6 +601,7 @@ export class Engine {
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
+    this.worldStreamer.setAsyncCompiler((obj) => this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined))
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
@@ -2881,6 +2885,9 @@ export class Engine {
       setActiveDrawer: (drawer: ActiveDrawer) => {
         useTrainStore.getState().setActiveDrawer(drawer)
       },
+      getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
+      getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
+      setStationRingsForTest: (flags) => this.worldStreamer.setStationRings(flags),
       jumpToStationApproach: (stationIndex?: number) => {
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)

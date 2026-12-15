@@ -38,12 +38,34 @@ docs/landscape/stations/
 ├── osm/<id>.json            derived OSM data, rings, visibility, cost (ODbL)
 ├── osm/<id>.massing.json.gz ring B massing (ODbL)
 └── refs/<id>.json           photo, street, video and 3D links with licences (+ <id>.manual.json by hand)
+public/stations/<id>.json   runtime kit (rings A–D, roads, canopies) for stations in src/world/stations/stationKits.ts (ODbL)
+src/world/stations/          kit registry, lazy runtime (StationSurroundings), geometry and shared materials
 tools/station-refs/
-├── cli.mjs                  npm run refs:stations -- manifest|prefetch|osm|visual|cards|status
+├── cli.mjs                  npm run refs:stations -- manifest|prefetch|osm|visual|cards|kit|status
 ├── catalog/open-3d.json     open 3D datasets and their licences
 ├── overrides.json           (optional) hand-fixed station points
 └── lib/                     geo, http (cache, back-off), extract, osm, derive, rings, outer, terrain, raster, visual, videos, cards
 ```
+
+## Runtime path
+
+A station gets real surroundings when its id is in `src/world/stations/stationKits.ts` and its kit exists:
+
+1. `npm run refs:stations -- kit` packs `osm/<id>.json` and the ring B massing into `public/stations/<id>.json`
+   (`tools/station-refs/lib/kit.mjs`; about 0.85 MB, 0.3 MB gzip for Zürich). The asset manifest hashes it
+   (`?h=`), so it is fetched, never bundled.
+2. Within 30 km of the stop, `WorldStreamer` imports the `StationSurroundings` chunk, which fetches the kit and
+   builds rings A–D and the roads 3 ms per frame, compiles them off the frame and fades them in (screen dither,
+   the meshes stay opaque). It frees them beyond 32 km.
+3. The kit lays the OSM frame rigidly on the stop (origin and heading of the track there), so every building
+   keeps its real position and shape. Buildings and roads that reach the game line (−12 to +8 m) or the
+   StationBuilder yard are left out; trees and settlement clusters are left out within 2 km of the stop.
+   Ring B footprints are simplified (Douglas–Peucker, 3 m) when the kit is packed.
+4. Within 2.1 km of the stop the terrain flattens to the track height (blend out to 2.8 km,
+   `applyStationKitFlatten`), so the city stands on level ground. Every drivable street within 2 km is kept
+   (`derive.mjs`), drawn in dark asphalt above every terrain LOD, on a paved ground grid.
+5. One shared material set (facade with procedural windows, road) serves every station. Ring A is one draw,
+   ring B one draw per 2 km chunk, rings C and D one draw each, streets and paving one draw.
 
 ## Sources
 

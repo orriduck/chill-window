@@ -1,3 +1,4 @@
+import { STATION_KIT_CITY_RADIUS_M, nearestStationKit } from '../world/stations/stationKits'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { WorldSpline } from '../world/WorldSpline'
@@ -126,11 +127,13 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
       forest.rebuildAround(s, smp.pos)
 
       const audit = forest.auditGroundContact()
-      expect(audit.checkedTrees).toBeGreaterThan(200)
+      // Inside a kit station's city (src/world/stations) the real buildings replace the forest.
+      const forested = !nearestStationKit(s, STATION_KIT_CITY_RADIUS_M + 500)
+      if (forested) expect(audit.checkedTrees).toBeGreaterThan(200)
       expect(audit.floatingTreeCount).toBe(0)
       expect(audit.outOfTerrainBoundsTrees).toBe(0)
       expect(audit.maxTreeGapM).toBe(0)
-      expect(audit.byTier.near + audit.byTier.mid + audit.byTier.far).toBeGreaterThan(200)
+      if (forested) expect(audit.byTier.near + audit.byTier.mid + audit.byTier.far).toBeGreaterThan(200)
     }
 
     // Verify floating-origin shift invariance even at far-route s > 32,000 km!

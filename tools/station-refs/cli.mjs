@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | visual | cards | all | status
+// Commands: manifest | osm | visual | cards | kit | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
-import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR } from './lib/paths.mjs'
+import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR, ROOT } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
 import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
@@ -12,6 +12,7 @@ import { derive } from './lib/derive.mjs'
 import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
 import { writeCards } from './lib/cards.mjs'
+import { writeKit } from './lib/kit.mjs'
 
 const args = process.argv.slice(2)
 const cmd = args.find((a) => !a.startsWith('--')) ?? 'status'
@@ -198,3 +199,9 @@ if (cmd === 'osm' || cmd === 'all') await runOsm(manifest)
 if (cmd === 'visual' || cmd === 'all') await runVisual(manifest)
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)
+if (cmd === 'kit') {
+  const line = readFileSync(join(ROOT, 'src/world/stations/stationKits.ts'), 'utf8').match(/STATION_KIT_IDS[^=]*=\s*\[([^\]]*)\]/)
+  const listed = [...(line?.[1] ?? '').matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
+  const ids = opt('only')?.split(',').map((s) => s.trim()) ?? listed
+  for (const id of ids) console.log('kit', JSON.stringify(writeKit(id, OSM_DIR, join(ROOT, 'public/stations'))))
+}
