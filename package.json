@@ -15,6 +15,7 @@
     "check:regions": "node scripts/ci/check-regions.mjs",
     "check:release": "node scripts/ci/check-release.mjs",
     "smoke:deploy": "node scripts/ci/smoke-deploy.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs",
     "docs:sync": "node scripts/docs-sync.mjs",
     "docs:check": "node scripts/docs-sync.mjs --check",
     "verify:release": "node scripts/verify-release.mjs",

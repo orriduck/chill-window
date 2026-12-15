@@ -126,6 +126,7 @@ npm run check:interiors        # Static GLB socket, ground-contact and duplicate
 npm run check:regions          # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
 npm run check:release          # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
 npm run smoke:deploy           # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
+npm run smoke:live             # Real-time WebGPU load of the live site (or `-- --preview` for dist): passes once the loading screen clears and frames render
 npm run docs:sync              # Regenerate the marked README.md / AGENTS.md sections from code
 npm run docs:check             # Fail when README.md / AGENTS.md drift from code
 npm run verify:release         # One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)
