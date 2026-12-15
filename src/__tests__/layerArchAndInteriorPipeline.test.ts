@@ -73,7 +73,7 @@ describe('7-Layer Composable Architecture, 3-Mode Camera & 7 Interior Interactab
 
     // Layer 7: Map
     expect(MapLayer.MAP_LAYER_META.layerNumber).toBe(7)
-    expect(MapLayer.MAP_LAYER_META.atlasPolicy).toBe('strictly-read-only-lazy-loaded')
+    expect(MapLayer.MAP_LAYER_META.atlasPolicy).toBe('station-boarding-lazy-loaded')
     expect(MapLayer.GLOBAL_STATIONS.length).toBeGreaterThanOrEqual(100)
     expect(MapLayer.StationManager).toBeTypeOf('function')
     expect(MapLayer.StationMotion).toBeTypeOf('function')

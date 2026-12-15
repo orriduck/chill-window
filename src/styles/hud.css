@@ -1114,8 +1114,27 @@
   stroke: #f59e0b;
 }
 
-.atlas-node-readonly {
-  pointer-events: none;
+.atlas-world-svg {
+  cursor: pointer;
+}
+
+.atlas-node {
+  outline: none;
+}
+
+.atlas-node:focus-visible .atlas-station-dot {
+  stroke: var(--accent-amber-bright);
+  stroke-width: 2;
+}
+
+.atlas-row {
+  cursor: pointer;
+}
+
+.atlas-row:hover,
+.atlas-row:focus-visible {
+  background: rgba(240, 194, 122, 0.05);
+  outline: none;
 }
 
 .atlas-station-dot {

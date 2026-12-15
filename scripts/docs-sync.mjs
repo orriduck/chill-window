@@ -45,8 +45,8 @@ export const RETIRED = [
     guard: { missingFile: 'src/systems/focusJourney.ts' }
   },
   {
-    name: 'Manual biome / station-jump / time-of-day / weather controls',
-    note: 'zero-switch immersion; the Global Rail Atlas is read-only'
+    name: 'Manual biome / time-of-day / weather controls',
+    note: 'zero-switch immersion; the Global Rail Atlas only boards a clicked station'
   },
   {
     name: 'Synthetic accelerated day/night cycle',

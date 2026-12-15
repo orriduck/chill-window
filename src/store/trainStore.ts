@@ -227,6 +227,7 @@ export interface TrainActions {
   setSeatIndex?: (seatIndex: number) => void
   toggleStationHold?: () => void
   departNow?: () => void
+  startFromStation?: (stationZeroIndex: number) => void
   resetCamera?: () => void
   toggleAudio?: () => void
   setRadioChannel?: (channel: RadioChannelId) => void

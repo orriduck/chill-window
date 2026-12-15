@@ -184,7 +184,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(hudCss).toMatch(/\.atlas-list::-webkit-scrollbar/)
   })
 
-  it('strictly enforces ZERO manual biome, station-jump, time, or weather switch controls in the UI', () => {
+  it('strictly enforces ZERO manual biome, time, or weather switch controls in the UI', () => {
     const uiFiles = [
       'src/ui/App.tsx',
       'src/ui/NordicDrawers.tsx',
@@ -211,12 +211,12 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       }
     }
 
-    // RouteAtlasModal must be 100% read-only (zero station click handlers!)
+    // RouteAtlasModal: backdrop dismiss, close button and the single click-to-board station handler
     const atlasSrc = readFileSync(resolve(ROOT, 'src/ui/RouteAtlasModal.tsx'), 'utf8')
     expect(atlasSrc).not.toMatch(/atlas-row-actions/)
-    // Only the backdrop dismiss and close button have onClick in RouteAtlasModal
-    const onClickCount = (atlasSrc.match(/onClick=/g) ?? []).length
-    expect(onClickCount).toBe(2)
+    expect((atlasSrc.match(/onClick=/g) ?? []).length).toBe(4)
+    expect(atlasSrc).toMatch(/onClick=\{boardAtMapPoint\}/)
+    expect(atlasSrc).toMatch(/onClick=\{\(\) => startFromStation\?\.\(st\.index\)\}/)
   })
 
   it('muffles cabin interior audio while opening exterior/platform views to crisp air', () => {
