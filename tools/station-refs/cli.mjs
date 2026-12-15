@@ -141,7 +141,7 @@ async function runOsm(manifest) {
         break
       } catch (err) {
         updateRunLog('osm', st.id, { ok: false, error: String(err.message).slice(0, 400) })
-        console.error(`[${i}/${list.length}] ${st.id}: FAILED (attempt ${attempt + 1}/${retries}) ${err.message}`)
+        console.error(`[${i}/${list.length}] ${st.id}: FAILED (attempt ${attempt + 1}/${retries}) ${process.env.DEBUG ? err.stack : err.message}`)
         if (attempt < retries - 1) await new Promise((r) => setTimeout(r, pause))
       }
     }
