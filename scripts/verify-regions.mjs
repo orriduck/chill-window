@@ -30,6 +30,7 @@ const SETTLE_FRAMES = 90
 const SAMPLE_FRAMES = 120
 const PIN_FRAMES = 30
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
+const ELAPSED_S = 120
 const BASELINE_ROOT = resolve('tests/baselines/regions')
 
 function parseArgs(argv) {
@@ -79,9 +80,10 @@ async function planShots(opts) {
 
 async function applyShot(page, shot, seed) {
   await page.evaluate(
-    ({ shot, seed, nowMs }) => {
+    ({ shot, seed, nowMs, elapsedS }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setTerrainSeedForTest(seed)
+      e.setElapsedForTest(elapsedS)
       e.setActiveDrawer('none')
       if (shot.camera === 'platform' && shot.stationNumber) e.jumpToStationDwell(shot.stationNumber)
       else e.setRouteDistanceForTest(shot.routeS)
@@ -91,7 +93,7 @@ async function applyShot(page, shot, seed) {
       e.setCameraMode(shot.camera, true)
       if (shot.camera === 'window') e.setWindowLookForTest(shot.yawDeg, shot.pitchDeg)
     },
-    { shot, seed, nowMs: NOW_MS }
+    { shot, seed, nowMs: NOW_MS, elapsedS: ELAPSED_S }
   )
 }
 
@@ -198,15 +200,16 @@ async function run() {
         writeFileSync(resolve(dir, `${shot.id}.png`), dataUrlBytes(r.png))
         writeFileSync(resolve(dir, `${shot.id}.webp`), dataUrlBytes(await encodeWebp(page, r.png, { width: PREVIEW_WIDTH })))
         const basePath = resolve(baseDir, `${shot.id}.webp`)
+        const baselineWebp = await encodeWebp(page, r.png, { width: BASELINE_WIDTH })
         let diff = null
         if (opts.updateBaseline) {
           mkdirSync(baseDir, { recursive: true })
-          writeFileSync(basePath, dataUrlBytes(await encodeWebp(page, r.png, { width: BASELINE_WIDTH })))
+          writeFileSync(basePath, dataUrlBytes(baselineWebp))
         } else if (!opts.review) {
           if (!existsSync(basePath)) {
             failures.push(`${region}/${shot.id}: no baseline at ${basePath} (run with --update-baseline)`)
           } else {
-            diff = await diffImages(page, dataUrl('image/webp', readFileSync(basePath)), r.png, { width: DIFF_WIDTH })
+            diff = await diffImages(page, dataUrl('image/webp', readFileSync(basePath)), baselineWebp, { width: DIFF_WIDTH })
             if (diff.meanAbsDiff > MAX_MEAN_ABS_DIFF || diff.changedPixelsPct > MAX_CHANGED_PX_PCT) {
               failures.push(`${region}/${shot.id}: differs from baseline (mean ${diff.meanAbsDiff}, ${diff.changedPixelsPct}% px)`)
             }
