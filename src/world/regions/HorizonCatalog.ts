@@ -12,7 +12,7 @@ export const HORIZON_TEXTURE_ROOT = '/textures/horizons/'
 export const HORIZON_IMAGE_WIDTH = 2048
 export const HORIZON_IMAGE_HEIGHT = 512
 
-export const HORIZON_BAND_IDS = ['horizon-jiangnan-plain', 'skyline-shanghai'] as const
+export const HORIZON_BAND_IDS = ['horizon-jiangnan-plain', 'skyline-shanghai', 'skyline-zurich'] as const
 export type HorizonBandId = (typeof HORIZON_BAND_IDS)[number]
 
 interface BandBase {
@@ -70,6 +70,21 @@ export const HORIZON_BANDS: readonly HorizonBandSpec[] = [
     widthM: 2600,
     minArcDeg: 26,
     maxArcDeg: 60
+  },
+  {
+    id: 'skyline-zurich',
+    kind: 'skyline',
+    region: 'alps',
+    emissive: true,
+    groundV: 0.97,
+    hazeCap: 0.45,
+    hubStationId: 'zurich-hb',
+    viewAlongM: 0,
+    anchorForwardM: 600,
+    anchorLateralM: 2200,
+    widthM: 6000,
+    minArcDeg: 40,
+    maxArcDeg: 100
   }
 ]
 

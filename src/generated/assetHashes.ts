@@ -79,6 +79,8 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/textures/horizons/horizon-jiangnan-plain_albedo.webp": "5da238d2",
   "/textures/horizons/skyline-shanghai_albedo.webp": "f9672c99",
   "/textures/horizons/skyline-shanghai_emissive.webp": "5145536a",
+  "/textures/horizons/skyline-zurich_albedo.webp": "93e86833",
+  "/textures/horizons/skyline-zurich_emissive.webp": "93a8a75f",
   "/textures/pbr/acoustic-terrazzo_albedo.webp": "5e85fbe4",
   "/textures/pbr/acoustic-terrazzo_normal.webp": "fddb1831",
   "/textures/pbr/acoustic-terrazzo_roughness.webp": "1d6faebd",

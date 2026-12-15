@@ -29,6 +29,10 @@ describe('horizon band catalog', () => {
       '/textures/horizons/skyline-shanghai_albedo.webp',
       '/textures/horizons/skyline-shanghai_emissive.webp'
     ])
+    expect(horizonAssetPaths('alps').sort()).toEqual([
+      '/textures/horizons/skyline-zurich_albedo.webp',
+      '/textures/horizons/skyline-zurich_emissive.webp'
+    ])
   })
 
   it('loads band textures only with the region that shows them', () => {
@@ -112,7 +116,7 @@ describe('horizon band system', () => {
     }
   })
 
-  it('fades the skyline out far from the hub and hides both bands outside Jiangnan', () => {
+  it('fades the skyline out far from the hub and hides every band whose region is not loaded', () => {
     const far = hubS - 60_000
     settleAuditRig(rig, far)
     sys.update(far, cameraAt(far), 1 / 45)
@@ -122,6 +126,24 @@ describe('horizon band system', () => {
     settleAuditRig(rig, outside)
     for (let i = 0; i < 5; i++) sys.update(outside, cameraAt(outside), 1 / 45)
     for (const b of HORIZON_BANDS) expect(mesh(b.id).visible, b.id).toBe(false)
+  })
+
+  it('aims the Zurich arc out of the right window as the train leaves Zurich HB', () => {
+    ready = new Set<RegionId>(['jiangnan', 'alps'])
+    const s = getStationStopS(getStationIndexById('zurich-hb'))
+    settleAuditRig(rig, s)
+    const cam = cameraAt(s)
+    sys.update(s, cam, 1 / 45)
+    const sky = stat('skyline-zurich')
+    expect(sky).toMatchObject({ bound: true, weight: 1 })
+    expect(sky.arcDeg).toBeGreaterThanOrEqual(40)
+    expect(sky.arcDeg).toBeLessThanOrEqual(100)
+    const smp = rig.spline.sampleLocal(s)
+    const dir = new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(sky.bearingDeg)), 0, Math.cos(THREE.MathUtils.degToRad(sky.bearingDeg)))
+    expect(dir.dot(smp.flatLeft)).toBeLessThan(-0.6)
+    expect(mesh('skyline-zurich').visible).toBe(true)
+    expect(stat('skyline-shanghai').weight).toBe(0)
+    ready = new Set<RegionId>(['jiangnan'])
   })
 
   it('lets go of its textures the moment the region assets are released', () => {
