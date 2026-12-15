@@ -13,7 +13,7 @@ function parseArgs(argv) {
     shots: [],
     video: false,
     preview: false,
-    webgl: process.platform === 'linux'
+    webgl: false
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -23,7 +23,6 @@ function parseArgs(argv) {
     else if (a === '--video') opts.video = true
     else if (a === '--preview') opts.preview = true
     else if (a === '--webgl') opts.webgl = true
-    else if (a === '--webgpu') opts.webgl = false
     else if (!a.startsWith('--')) opts.url = a
   }
   return opts
@@ -83,8 +82,7 @@ const MIN_CANVAS_STD = 6
 
 export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video = false, webgl = false, log = console.log }) {
   mkdirSync(outDir, { recursive: true })
-  const softwareGpu = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []
-  const { browser } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1, extraArgs: softwareGpu })
+  const { browser } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1 })
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 1,

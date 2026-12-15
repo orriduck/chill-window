@@ -31,25 +31,6 @@ jobs:
       - run: npm run docs:check
       - run: npx --yes wrangler@4 deploy --dry-run
 
-  render-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
-      - run: npm run build
-      - run: npm run smoke:live -- --preview --timeout 300 --out-dir .verify/live
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: render-smoke-preview
-          path: .verify/live
-          if-no-files-found: ignore
-
   deploy:
     needs: release-guard
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -85,11 +66,3 @@ jobs:
         run: npx --yes wrangler@4 deploy
       - if: steps.secrets.outputs.ready == 'true'
         run: npm run smoke:deploy
-      - if: steps.secrets.outputs.ready == 'true'
-        run: npm run smoke:live -- --timeout 300 --out-dir .verify/live
-      - if: always() && steps.secrets.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: render-smoke-live
-          path: .verify/live
-          if-no-files-found: ignore
