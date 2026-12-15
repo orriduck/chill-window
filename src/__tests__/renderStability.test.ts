@@ -23,6 +23,7 @@ import {
   classifyTree,
   driveAndCompare,
   indexPlaced,
+  loadMarshReedAssets,
   makeCamera,
   makeStreamRig,
   placeOrbitCamera,
@@ -105,6 +106,35 @@ describe('Rendering stability baseline: on-screen vegetation never jumps, pops o
       expect(report.popped, `ground cover vanished on screen (s0=${startS})`).toEqual([])
       expect(report.moved, `ground cover moved on screen (s0=${startS})`).toEqual([])
     }
+    cover.dispose()
+    rig.dispose()
+  }, 60_000)
+
+  it('keeps every on-screen marsh reed fixed and on one detail level for its whole life', async () => {
+    const rig = makeStreamRig()
+    const cover = new GroundCoverRing(rig.spline, await loadMarshReedAssets(), rig.surface)
+    const reeds = (n: string) => (n.startsWith('WetlandMarshReeds') ? classifyCover(n) : null)
+    const lookLeft = (cam: THREE.PerspectiveCamera, s: number) => {
+      const smp = rig.spline.sampleLocal(s)
+      cam.position.copy(smp.pos).addScaledVector(smp.up, 2.1)
+      cam.lookAt(cam.position.clone().addScaledVector(smp.flatRight, -100).addScaledVector(smp.tangent, 35))
+      cam.updateMatrixWorld(true)
+    }
+    const counts = { near: 0, far: 0 }
+    for (const [startS, camera] of [
+      [12_995_243, (cam: THREE.PerspectiveCamera, s: number) => placeWindowCamera(cam, rig.spline, s)],
+      [12_948_551, lookLeft]
+    ] as const) {
+      const report = driveAndCompare(rig, cover, reeds, { startS, distanceM: 400, stepM: 1, maxFocusDistM: 60, camera })
+      counts.near += (cover.group.getObjectByName('WetlandMarshReeds') as THREE.InstancedMesh).count
+      counts.far += (cover.group.getObjectByName('WetlandMarshReedsFar') as THREE.InstancedMesh).count
+      expect(report.onScreenChecked).toBeGreaterThan(5_000)
+      expect(report.popped, `reeds vanished on screen (s0=${startS})`).toEqual([])
+      expect(report.moved, `reeds moved on screen (s0=${startS})`).toEqual([])
+      expect(report.hardSwaps, `reeds switched detail level on screen (s0=${startS})`).toEqual([])
+    }
+    expect(counts.near).toBeGreaterThan(20)
+    expect(counts.far).toBeGreaterThan(counts.near)
     cover.dispose()
     rig.dispose()
   }, 60_000)

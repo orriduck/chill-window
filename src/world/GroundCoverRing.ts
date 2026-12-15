@@ -28,6 +28,7 @@ import {
   getSegmentLevelCrossingS
 } from './WorldSpline'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
 
 function seededRand(seed: number): () => number {
   let s = seed >>> 0
@@ -177,7 +178,7 @@ const MAX_REED_INSTANCES = 420
 const RING_STEP_M = 12
 
 interface CachedCoverSubBucket {
-  kind: Uint8Array // 0 = grass, 1 = shrub, 2 = reed
+  kind: Uint8Array // 0 = grass, 1 = shrub, 2 = reed near the track, 3 = reed away from it
   worldXYZ: Float64Array // [wx, y, wz] * count
   basis9: Float32Array // column-major 3x3 * count
   count: number
@@ -198,7 +199,7 @@ interface CachedCoverStep {
  * Populates lush alpine grass tufts, coastal heather, autumn ferns, frost-tipped snow sedge,
  * trackside shrubbery, AND sculpted Blender wetland marsh reeds & cattails (`marsh-reeds.glb`)
  * within +/-68m longitudinal × +/-52m lateral of the moving train.
- * Strictly 2 draw calls outside wetlands, +1 draw call inside marshes/river-forests, ZERO shadows!
+ * 2 draw calls outside wetlands, +2 inside marshes/river-forests (near and far reed clumps), no shadows.
  */
 export class GroundCoverRing {
   public readonly group = new THREE.Group()
@@ -214,6 +215,8 @@ export class GroundCoverRing {
   private readonly grassMesh: THREE.InstancedMesh
   private readonly shrubMesh: THREE.InstancedMesh
   private readonly reedMesh: THREE.InstancedMesh | null = null
+  private readonly reedFarGeom: THREE.BufferGeometry | null = null
+  private readonly reedFarMesh: THREE.InstancedMesh | null = null
 
   private readonly uWindTime = uniform(0.0)
   private readonly uFocusPos = uniform(new THREE.Vector3())
@@ -299,6 +302,17 @@ export class GroundCoverRing {
         this.reedMesh.castShadow = false
         this.reedMesh.receiveShadow = true
         this.group.add(this.reedMesh)
+
+        // Reeds 30 m or more from the track take a light clump (same parts, same bounds), chosen once at placement
+        this.reedFarGeom = buildReedFarGeometry(this.reedGeom)
+        this.reedFarMesh = new THREE.InstancedMesh(this.reedFarGeom, this.reedMat, MAX_REED_INSTANCES)
+        this.reedFarMesh.name = 'WetlandMarshReedsFar'
+        this.reedFarMesh.count = 0
+        this.reedFarMesh.visible = false
+        this.reedFarMesh.frustumCulled = false
+        this.reedFarMesh.castShadow = false
+        this.reedFarMesh.receiveShadow = true
+        this.group.add(this.reedFarMesh)
       }
     }
   }
@@ -581,7 +595,7 @@ export class GroundCoverRing {
       mat4.compose(zeroPos, tiltQ, scaleV)
       const me = mat4.elements
       const bIdx = side < 0 ? 0 : 1
-      kinds[bIdx].push(isReed ? 2 : isShrub ? 1 : 0)
+      kinds[bIdx].push(isReed ? (Math.abs(lateral) < REED_NEAR_LATERAL_M ? 2 : 3) : isShrub ? 1 : 0)
       wxyzs[bIdx].push(wx, y - 0.04, wz)
       bases[bIdx].push(me[0], me[1], me[2], me[4], me[5], me[6], me[8], me[9], me[10])
     }
@@ -644,10 +658,12 @@ export class GroundCoverRing {
     const gArr = this.grassMesh.instanceMatrix.array as Float32Array
     const sArr = this.shrubMesh.instanceMatrix.array as Float32Array
     const rArr = this.reedMesh ? (this.reedMesh.instanceMatrix.array as Float32Array) : null
+    const rfArr = this.reedFarMesh ? (this.reedFarMesh.instanceMatrix.array as Float32Array) : null
 
     let gCount = 0
     let sCount = 0
     let rCount = 0
+    let rfCount = 0
 
     const writeM = (
       dst: Float32Array,
@@ -704,6 +720,8 @@ export class GroundCoverRing {
           const bOff = i * 9
           if (k === 2 && rArr && rCount < MAX_REED_INSTANCES) {
             writeM(rArr, rCount++, basis, bOff, lx, ly, lz)
+          } else if (k === 3 && rfArr && rfCount < MAX_REED_INSTANCES) {
+            writeM(rfArr, rfCount++, basis, bOff, lx, ly, lz)
           } else if (k === 1 && sCount < MAX_SHRUB_INSTANCES) {
             writeM(sArr, sCount++, basis, bOff, lx, ly, lz)
           } else if (k === 0 && gCount < MAX_GRASS_INSTANCES) {
@@ -726,8 +744,13 @@ export class GroundCoverRing {
       this.reedMesh.visible = rCount > 0
       if (rCount > 0) this.reedMesh.instanceMatrix.needsUpdate = true
     }
+    if (this.reedFarMesh) {
+      this.reedFarMesh.count = rfCount
+      this.reedFarMesh.visible = rfCount > 0
+      if (rfCount > 0) this.reedFarMesh.instanceMatrix.needsUpdate = true
+    }
 
-    this.activeCount = gCount + sCount + rCount
+    this.activeCount = gCount + sCount + rCount + rfCount
   }
 
   public dispose(): void {
@@ -735,6 +758,7 @@ export class GroundCoverRing {
     this.grassGeom.dispose()
     this.shrubGeom.dispose()
     this.reedGeom?.dispose()
+    this.reedFarGeom?.dispose()
     this.grassMat.dispose()
     this.shrubMat.dispose()
     this.reedMat?.dispose()

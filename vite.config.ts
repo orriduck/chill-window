@@ -71,7 +71,7 @@ function assetHashManifestPlugin(): Plugin {
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
   version?: string
 }
-const APP_VERSION = pkg.version || '2.4.7'
+const APP_VERSION = pkg.version || '2.4.8'
 
 export default defineConfig({
   define: {
