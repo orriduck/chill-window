@@ -12,7 +12,10 @@ const steps = [
   ['docs:check', 'npm', ['run', 'docs:check']],
   ['wrangler dry-run', 'npx', ['--yes', 'wrangler@4', 'deploy', '--dry-run'], 1]
 ]
-if (!ci) steps.push(['player baseline (WebGPU)', 'npm', ['run', 'verify:player']])
+if (!ci) {
+  steps.push(['player baseline (WebGPU)', 'npm', ['run', 'verify:player']])
+  steps.push(['visual, ground contact & FPS (WebGPU)', 'npm', ['run', 'verify:visual']])
+}
 
 const results = []
 for (const [name, cmd, cmdArgs, retries = 0] of steps) {
@@ -33,6 +36,6 @@ console.log('\n=== Release guard summary ===')
 for (const r of results) console.log(`[${r.ok ? 'PASS' : 'FAIL'}] ${r.name} (${r.seconds}s)`)
 const skipped = steps.slice(results.length).map(([n]) => n)
 if (skipped.length) console.log(`[SKIP] ${skipped.join(', ')}`)
-if (ci) console.log('[SKIP] player baseline (WebGPU): run `npm run verify:release` locally before a release')
+if (ci) console.log('[SKIP] WebGPU player baseline and visual check: run `npm run verify:release` locally before a release')
 
 process.exit(results.every((r) => r.ok) && skipped.length === 0 ? 0 : 1)

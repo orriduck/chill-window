@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.2.2<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.2.3<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -95,8 +95,9 @@ npm run check:release          # Static release guard on dist/: cache-busting he
 npm run smoke:deploy           # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
 npm run docs:sync              # Regenerate the marked README.md / AGENTS.md sections from code
 npm run docs:check             # Fail when README.md / AGENTS.md drift from code
-npm run verify:release         # One-command release guard: every gate plus the WebGPU player baseline (`-- --ci` skips the browser)
+npm run verify:release         # One-command release guard: every gate plus the WebGPU player baseline and visual check (`-- --ci` skips the browser)
 npm run verify:player          # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
+npm run verify:visual          # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
 npm run bench:lighting         # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
 npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
 npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures
@@ -107,13 +108,14 @@ npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packagi
 
 ## Release Guard
 
-`npm run verify:release` is the one pre-release command. It runs every gate above, then the WebGPU player baseline (`npm run verify:player`):
+`npm run verify:release` is the one pre-release command. It runs every gate above, then the WebGPU player baseline (`npm run verify:player`) and the visual check (`npm run verify:visual`):
 
 - **Latest assets**: every `/models/*` and `/textures/*` request carries the current `?h=<sha256>` and returns 200; `index.html` is served `must-revalidate`, hashed assets `immutable`.
 - **Every car, every seat**: each selectable carriage and seat is swept through 8 yaw angles (360°) with a near-lens occlusion raycast, socket-mounted props, no duplicate props and zero floating trees; exterior and platform views run along all cars.
 - **Version tag**: the bottom HUD shows the `package.json` version, visible and uncovered.
+- **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-frame cruise per camera mode at 60 FPS within the draw-call and triangle budgets; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same steps as `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser baseline and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before/after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
+GitHub Actions (`.github/workflows/ci.yml`) runs the same steps as `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before/after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
 
 `npm run docs:sync` regenerates the marked sections of this file and `AGENTS.md` from code; CI fails when they drift.
 
