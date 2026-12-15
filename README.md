@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.2.1<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.2.2<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -92,6 +92,7 @@ npm run test                   # Vitest unit suite, including the rendering-stab
 npm run check:budgets          # Bundle, GLB, texture, asset-hash and interior GLB budgets
 npm run check:interiors        # Static GLB socket, ground-contact and duplicate-mesh gate
 npm run check:release          # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
+npm run smoke:deploy           # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
 npm run docs:sync              # Regenerate the marked README.md / AGENTS.md sections from code
 npm run docs:check             # Fail when README.md / AGENTS.md drift from code
 npm run verify:release         # One-command release guard: every gate plus the WebGPU player baseline (`-- --ci` skips the browser)
@@ -133,6 +134,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same steps as `npm run veri
 ## Deployment (Cloudflare Workers Static Assets)
 
 Configured via [`wrangler.jsonc`](wrangler.jsonc) and [`public/_headers`](public/_headers) for Cloudflare Workers Static Assets (`assets.directory = "./dist"`, SPA routing, immutable `/assets/*`, `/models/*`, and `/textures/*` caching, plus graceful fatal WebGPU/WebGL boot recovery):
+
+Every push to `main` deploys itself: after the `release-guard` job passes, the `deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `npm run build`, `npx wrangler deploy`, then `npm run smoke:deploy`. The smoke check fetches https://chill-window.orriduck.workers.dev and fails unless the live JS embeds the `package.json` version and `/`, the entry chunk, a model and a texture return 200 with the `Cache-Control` from `public/_headers`.
+
+The job needs the repository secrets `CLOUDFLARE_API_TOKEN` (a token with the "Edit Cloudflare Workers" permission) and `CLOUDFLARE_ACCOUNT_ID` (also in `wrangler.jsonc`). Without them it skips with a notice and CI stays green. A manual deploy is the same two commands:
 
 ```bash
 npm run build

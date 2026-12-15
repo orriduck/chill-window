@@ -13,6 +13,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'check:budgets': 'Bundle, GLB, texture, asset-hash and interior GLB budgets',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
+  'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',
   'docs:sync': 'Regenerate the marked README.md / AGENTS.md sections from code',
   'docs:check': 'Fail when README.md / AGENTS.md drift from code',
   'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline (`-- --ci` skips the browser)',
