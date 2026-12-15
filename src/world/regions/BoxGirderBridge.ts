@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, float, fract, mix, positionWorld, smoothstep } from 'three/tsl'
+import { color, float, fract, mix, normalWorld, positionWorld, smoothstep, step, vec2 } from 'three/tsl'
 import { tslNoise2D } from '../../core/tslNoise'
 import type { SplineSample } from '../WorldSpline'
 import { mergeStaticMeshesByMaterial } from '../../core/Assets'
@@ -35,18 +35,28 @@ function girderProfile(c: number): [number, number][] {
   ]
 }
 
-/** Concrete with formwork bands, rain streaks and a dark wet band at the waterline. */
+/** Weathered concrete: mottled tone, formwork joints, rain streaks, a darker underside, and a wet, darkened pier foot at the waterline. */
 export function createBoxGirderMaterial(): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0 })
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 })
   const y = positionWorld.y
-  const tone = tslNoise2D(positionWorld.xz.mul(0.05))
-  const streak = tslNoise2D(positionWorld.xz.mul(0.9).add(y.mul(0.02)))
-  const bands = smoothstep(0.9, 0.97, fract(y.div(1.2)))
-  let col: any = mix(color('#c3c1ba'), color('#b2b0a8'), tone)
-  col = col.mul(float(1).sub(bands.mul(0.05))).mul(float(1).sub(streak.mul(0.08)))
-  const wet = float(1).sub(smoothstep(0.1, 0.9, y))
-  mat.colorNode = mix(col, color('#5f5c56'), wet.mul(0.75))
-  mat.roughnessNode = mix(float(0.86), float(0.4), wet)
+  const u = positionWorld.x.add(positionWorld.z)
+  const tone = tslNoise2D(positionWorld.xz.mul(0.021)).mul(0.6).add(tslNoise2D(positionWorld.xz.mul(0.13)).mul(0.4))
+  const streak = smoothstep(0.45, 0.9, tslNoise2D(vec2(u.mul(0.55), y.mul(0.035))))
+  const hJoint = smoothstep(0.93, 0.98, fract(y.div(1.2)))
+  const vJoint = smoothstep(0.95, 0.99, fract(u.div(2.4)))
+  let col: any = mix(color('#c2bfb6'), color('#a19d94'), tone)
+  col = col.mul(float(1).sub(hJoint.max(vJoint).mul(0.09)))
+  col = mix(col, color('#7d786e'), streak.mul(0.32))
+  const under = smoothstep(-0.3, -0.8, normalWorld.y)
+  col = col.mul(float(1).sub(under.mul(0.3)))
+  const wet = float(1).sub(smoothstep(1.4, 2.6, y.add(tslNoise2D(vec2(u.mul(0.3), float(0.5))).mul(0.6))))
+  const algae = float(1).sub(smoothstep(0.2, 0.9, y))
+  const contact = step(0.9, normalWorld.y).mul(float(1).sub(step(0.3, y)))
+  col = mix(col, color('#4a463e'), wet.mul(0.85))
+  col = mix(col, color('#333a2c'), algae.mul(0.75))
+  col = mix(col, color('#1c1f1b'), contact)
+  mat.colorNode = col
+  mat.roughnessNode = mix(mix(float(0.88), float(0.32), wet), float(0.95), contact)
   return mat
 }
 
@@ -95,6 +105,34 @@ let pierGeomCache: THREE.BufferGeometry | null = null
 let capGeomCache: THREE.BufferGeometry | null = null
 
 /** Unit-height round-ended pier shaft (2.2 m along the track, 5.6 m across), base at y = 0. */
+let collarGeomCache: THREE.BufferGeometry | null = null
+
+/** Flat dark collar around the pier foot at the waterline: the contact shadow the water plane cannot receive. */
+function collarGeometry(): THREE.BufferGeometry {
+  if (collarGeomCache) return collarGeomCache
+  const n = 12
+  const at = (t: number, grow: number): [number, number] => {
+    const a = (t / n) * Math.PI * 2
+    const c = Math.cos(a)
+    const sn = Math.sin(a)
+    return [c * (1.7 + 1.1 + grow), sn * (1.1 + grow)]
+  }
+  const pos: number[] = []
+  for (let i = 0; i < n; i++) {
+    const [ix0, iz0] = at(i, 0)
+    const [ix1, iz1] = at(i + 1, 0)
+    const [ox0, oz0] = at(i, 1)
+    const [ox1, oz1] = at(i + 1, 1)
+    pos.push(ix0, 0, iz0, ox1, 0, oz1, ox0, 0, oz0, ix0, 0, iz0, ix1, 0, iz1, ox1, 0, oz1)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2))
+  collarGeomCache = g
+  return g
+}
+
 function pierGeometry(): THREE.BufferGeometry {
   if (pierGeomCache) return pierGeomCache
   const shape = new THREE.Shape()
@@ -183,7 +221,11 @@ export function buildBoxGirderBridge(samples: SplineSample[], mat: THREE.Materia
     cap.scale.set(1, CAP_DEPTH_M, 1)
     cap.castShadow = true
     cap.userData.sharedAssetGeom = true
-    g.add(shaft, cap)
+    const collar = new THREE.Mesh(collarGeometry(), mat)
+    collar.quaternion.copy(shaft.quaternion)
+    collar.position.set(px, 0.04, pz)
+    collar.userData.sharedAssetGeom = true
+    g.add(shaft, cap, collar)
   }
   mergeStaticMeshesByMaterial(g)
   return g
