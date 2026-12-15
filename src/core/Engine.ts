@@ -145,6 +145,7 @@ export interface VisualDiagnostics {
   webglFallback: boolean
   renderFoundation: RenderFoundationDiagnostics
   assetFoundation: AssetLayerStats
+  region: ReturnType<WorldStreamer['getRegionDiagnostics']>
 }
 
 export interface FrameTimingSample {
@@ -2233,7 +2234,8 @@ export class Engine {
           totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
           webglFallback: this.backendLabel !== 'WebGPU',
           renderFoundation: this.renderFoundation.getDiagnostics(),
-          assetFoundation: this.assets.getAssetLayerStats()
+          assetFoundation: this.assets.getAssetLayerStats(),
+          region: this.worldStreamer.getRegionDiagnostics()
         }
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),

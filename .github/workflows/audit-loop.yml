@@ -1,0 +1,28 @@
+name: Weekly loop audit
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
+      - run: npm run audit:loop
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: audit-loop
+          path: .verify/audit-loop.json
+          if-no-files-found: ignore
