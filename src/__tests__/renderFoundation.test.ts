@@ -116,7 +116,7 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
   })
 
   it('renders the far cascades less often from a window seat and keeps the base cadence outside the train', () => {
-    expect(computeZoomShadowPolicy(5, 'window').cascadeUpdateEvery).toEqual([1, 2, 4])
+    expect(computeZoomShadowPolicy(5, 'window').cascadeUpdateEvery).toEqual([1, 4, 8])
     expect(computeZoomShadowPolicy(34, 'exterior').cascadeUpdateEvery).toEqual([1, 1, 2])
     expect(computeZoomShadowPolicy(12, 'platform').cascadeUpdateEvery).toEqual([1, 1, 2])
   })
