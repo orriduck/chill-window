@@ -1,0 +1,387 @@
+{
+ "source": "OpenStreetMap contributors, ODbL 1.0, via Overpass API",
+ "attribution": "© OpenStreetMap contributors",
+ "license": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/)",
+ "fetched": "2026-12-15",
+ "method": "2 km x 2 km box at 20/40/60/80 % of the straight line between stations. waterwayKmPerKm2 counts canal, river, stream, ditch and drain ways. Closed-way areas are a lower bound: most lakes and land use in this area are multipolygon relations, counted in waterRelations / landuseRelations.",
+ "samples": [
+  {
+   "leg": "wuhu->hangzhou-east",
+   "f": 0.2,
+   "center": [
+    31.138,
+    118.754
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 2.86,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 1,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "residential": 0.7
+   },
+   "buildings": 0,
+   "medianLevels": null
+  },
+  {
+   "leg": "wuhu->hangzhou-east",
+   "f": 0.4,
+   "center": [
+    30.926,
+    119.118
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.0,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 1,
+   "landuseRelations": {},
+   "closedWayLandusePct": {},
+   "buildings": 0,
+   "medianLevels": null
+  },
+  {
+   "leg": "wuhu->hangzhou-east",
+   "f": 0.6,
+   "center": [
+    30.714,
+    119.482
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.2,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {},
+   "buildings": 0,
+   "medianLevels": null
+  },
+  {
+   "leg": "wuhu->hangzhou-east",
+   "f": 0.8,
+   "center": [
+    30.502,
+    119.846
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.0,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "forest": 92.9
+   },
+   "buildings": 0,
+   "medianLevels": null
+  },
+  {
+   "leg": "hangzhou-east->shanghai-hongqiao",
+   "f": 0.2,
+   "center": [
+    30.47,
+    120.432
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 3.14,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 9.2,
+    "residential": 1.9
+   },
+   "buildings": 7,
+   "medianLevels": null
+  },
+  {
+   "leg": "hangzhou-east->shanghai-hongqiao",
+   "f": 0.4,
+   "center": [
+    30.65,
+    120.654
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 2.53,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {},
+   "buildings": 0,
+   "medianLevels": null
+  },
+  {
+   "leg": "hangzhou-east->shanghai-hongqiao",
+   "f": 0.6,
+   "center": [
+    30.83,
+    120.876
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 1.64,
+   "closedWayWaterAreaPct": 4.4,
+   "waterRelations": 2,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 34.9,
+    "commercial": 9.2,
+    "residential": 1.0,
+    "farmland": 0.3
+   },
+   "buildings": 390,
+   "medianLevels": null
+  },
+  {
+   "leg": "hangzhou-east->shanghai-hongqiao",
+   "f": 0.8,
+   "center": [
+    31.01,
+    121.098
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 4.28,
+   "closedWayWaterAreaPct": 0.4,
+   "waterRelations": 2,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "forest": 18.3,
+    "residential": 2.6,
+    "farmland": 1.6
+   },
+   "buildings": 4,
+   "medianLevels": null
+  },
+  {
+   "leg": "shanghai-hongqiao->suzhou-north",
+   "f": 0.2,
+   "center": [
+    31.236,
+    121.184
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 3.82,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {
+    "industrial": 1,
+    "cemetery": 1
+   },
+   "closedWayLandusePct": {
+    "greenhouse_horticulture": 7.8,
+    "farmland": 1.0
+   },
+   "buildings": 2,
+   "medianLevels": null
+  },
+  {
+   "leg": "shanghai-hongqiao->suzhou-north",
+   "f": 0.4,
+   "center": [
+    31.282,
+    121.048
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 5.02,
+   "closedWayWaterAreaPct": 5.1,
+   "waterRelations": 1,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "commercial": 10.5,
+    "forest": 2.2,
+    "farmland": 1.7,
+    "industrial": 0.5
+   },
+   "buildings": 4,
+   "medianLevels": null
+  },
+  {
+   "leg": "shanghai-hongqiao->suzhou-north",
+   "f": 0.6,
+   "center": [
+    31.328,
+    120.912
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 1.87,
+   "closedWayWaterAreaPct": 8.1,
+   "waterRelations": 1,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 36.9
+   },
+   "buildings": 10,
+   "medianLevels": null
+  },
+  {
+   "leg": "shanghai-hongqiao->suzhou-north",
+   "f": 0.8,
+   "center": [
+    31.374,
+    120.776
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.55,
+   "closedWayWaterAreaPct": 0.2,
+   "waterRelations": 3,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "residential": 17.1,
+    "construction": 1.7,
+    "grass": 1.1,
+    "railway": 1.1,
+    "commercial": 0.3
+   },
+   "buildings": 26,
+   "medianLevels": 2.0
+  },
+  {
+   "leg": "suzhou-north->changzhou-north",
+   "f": 0.2,
+   "center": [
+    31.508,
+    120.502
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 1.54,
+   "closedWayWaterAreaPct": 0.2,
+   "waterRelations": 2,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "residential": 5.3,
+    "industrial": 0.6
+   },
+   "buildings": 2,
+   "medianLevels": null
+  },
+  {
+   "leg": "suzhou-north->changzhou-north",
+   "f": 0.4,
+   "center": [
+    31.596,
+    120.364
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 3.14,
+   "closedWayWaterAreaPct": 4.4,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "residential": 28.3,
+    "industrial": 8.8,
+    "construction": 2.5,
+    "brownfield": 1.3,
+    "commercial": 1.3
+   },
+   "buildings": 515,
+   "medianLevels": 2.0
+  },
+  {
+   "leg": "suzhou-north->changzhou-north",
+   "f": 0.6,
+   "center": [
+    31.684,
+    120.226
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 1.71,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 1,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 4.1,
+    "railway": 1.5
+   },
+   "buildings": 1,
+   "medianLevels": null
+  },
+  {
+   "leg": "suzhou-north->changzhou-north",
+   "f": 0.8,
+   "center": [
+    31.772,
+    120.088
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 1.44,
+   "closedWayWaterAreaPct": 2.8,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 18.6,
+    "forest": 6.6,
+    "residential": 5.2,
+    "retail": 4.7,
+    "plant_nursery": 3.2
+   },
+   "buildings": 62,
+   "medianLevels": null
+  },
+  {
+   "leg": "changzhou-north->nanjing-south",
+   "f": 0.2,
+   "center": [
+    31.882,
+    119.72
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.51,
+   "closedWayWaterAreaPct": 0.0,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "industrial": 5.3,
+    "residential": 1.1
+   },
+   "buildings": 1,
+   "medianLevels": null
+  },
+  {
+   "leg": "changzhou-north->nanjing-south",
+   "f": 0.4,
+   "center": [
+    31.904,
+    119.49
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.0,
+   "closedWayWaterAreaPct": 3.1,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {},
+   "buildings": 29,
+   "medianLevels": null
+  },
+  {
+   "leg": "changzhou-north->nanjing-south",
+   "f": 0.6,
+   "center": [
+    31.926,
+    119.26
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.0,
+   "closedWayWaterAreaPct": 1.8,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {},
+   "buildings": 13,
+   "medianLevels": null
+  },
+  {
+   "leg": "changzhou-north->nanjing-south",
+   "f": 0.8,
+   "center": [
+    31.948,
+    119.03
+   ],
+   "boxKm2": 4,
+   "waterwayKmPerKm2": 0.88,
+   "closedWayWaterAreaPct": 1.5,
+   "waterRelations": 0,
+   "landuseRelations": {},
+   "closedWayLandusePct": {
+    "residential": 5.3
+   },
+   "buildings": 0,
+   "medianLevels": null
+  }
+ ]
+}

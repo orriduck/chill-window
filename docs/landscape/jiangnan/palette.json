@@ -1,0 +1,426 @@
+{
+ "method": "Median sRGB of masked pixels in fixed crops of 640 px Commons thumbnails (crop = x0,y0,x1,y1 as fractions). Observed display colours under daylight, not albedo.",
+ "samples": {
+  "wall-white": {
+   "median": "#ebe3dc",
+   "labMedian": [
+    90.7,
+    1.5,
+    4.4
+   ],
+   "lStarP25P75": [
+    89.7,
+    91.6
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Pool_in_Wuzhen.JPG",
+     "license": "Public domain",
+     "crop": [
+      0.05,
+      0.15,
+      0.9,
+      0.32
+     ],
+     "pixels": 171514
+    }
+   ]
+  },
+  "roof-tile": {
+   "median": "#66605b",
+   "labMedian": [
+    41.1,
+    1.4,
+    3.7
+   ],
+   "lStarP25P75": [
+    33.0,
+    50.1
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Pool_in_Wuzhen.JPG",
+     "license": "Public domain",
+     "crop": [
+      0.0,
+      0.36,
+      1.0,
+      0.42
+     ],
+     "pixels": 40210
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Aerial_perspective_of_Xitang%27s_Canals.jpg",
+     "license": "CC BY 4.0",
+     "crop": [
+      0.62,
+      0.55,
+      0.85,
+      0.95
+     ],
+     "pixels": 7523
+    }
+   ]
+  },
+  "canal-water": {
+   "median": "#85856c",
+   "labMedian": [
+    54.9,
+    -4.5,
+    13.5
+   ],
+   "lStarP25P75": [
+    47.1,
+    64.4
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:2002%E5%B9%B4%E5%91%A8%E5%BA%84%E6%B0%B4%E9%81%93_-_panoramio.jpg",
+     "license": "CC BY-SA 3.0",
+     "crop": [
+      0.35,
+      0.6,
+      0.65,
+      0.95
+     ],
+     "pixels": 72576
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Aerial_perspective_of_Xitang%27s_Canals.jpg",
+     "license": "CC BY 4.0",
+     "crop": [
+      0.25,
+      0.72,
+      0.5,
+      0.95
+     ],
+     "pixels": 39840
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Pool_in_Wuzhen.JPG",
+     "license": "Public domain",
+     "crop": [
+      0.0,
+      0.7,
+      1.0,
+      1.0
+     ],
+     "pixels": 368640
+    }
+   ]
+  },
+  "lake-far-water": {
+   "median": "#909091",
+   "labMedian": [
+    59.8,
+    0.2,
+    -0.5
+   ],
+   "lStarP25P75": [
+    38.1,
+    68.6
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Suzhou_Wuzhong_-_west_yangcheng_lake_IMG_8942.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.0,
+      0.6,
+      1.0,
+      1.0
+     ],
+     "pixels": 150720
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Suzhou,_China_(Unsplash).jpg",
+     "license": "CC0",
+     "crop": [
+      0.0,
+      0.75,
+      1.0,
+      1.0
+     ],
+     "pixels": 129600
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Hangzhou_by_TheTokl_-_52.jpg",
+     "license": "CC BY-SA 3.0",
+     "crop": [
+      0.0,
+      0.6,
+      1.0,
+      1.0
+     ],
+     "pixels": 207360
+    }
+   ]
+  },
+  "haze-sky": {
+   "median": "#e5e5ea",
+   "labMedian": [
+    91.1,
+    0.9,
+    -2.4
+   ],
+   "lStarP25P75": [
+    87.8,
+    93.0
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Suzhou_Wuzhong_-_west_yangcheng_lake_IMG_8942.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.0,
+      0.0,
+      1.0,
+      0.4
+     ],
+     "pixels": 149760
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Suzhou,_China_(Unsplash).jpg",
+     "license": "CC0",
+     "crop": [
+      0.0,
+      0.0,
+      1.0,
+      0.4
+     ],
+     "pixels": 207360
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:2010_CHINE_(4591114833).jpg",
+     "license": "CC BY 2.0",
+     "crop": [
+      0.0,
+      0.0,
+      1.0,
+      0.35
+     ],
+     "pixels": 215040
+    }
+   ]
+  },
+  "paddy-young": {
+   "median": "#4c5b1a",
+   "labMedian": [
+    36.2,
+    -16.2,
+    34.1
+   ],
+   "lStarP25P75": [
+    30.6,
+    43.3
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Zhejiang_Jiaxing_Nanhu_-_Yuxin_-_Xigubang_IMG_8637.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.2,
+      0.6,
+      1.0,
+      1.0
+     ],
+     "pixels": 203673
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Zhejiang_Jiaxing_Nanhu_-_Yuxin_-_Xigubang_IMG_8631.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.0,
+      0.4,
+      1.0,
+      0.75
+     ],
+     "pixels": 202733
+    }
+   ]
+  },
+  "paddy-flood-water": {
+   "median": "#b8ba9b",
+   "labMedian": [
+    74.6,
+    -6.0,
+    15.5
+   ],
+   "lStarP25P75": [
+    68.1,
+    79.7
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Zhejiang_Jiaxing_Nanhu_-_Yuxin_-_Xigubang_IMG_8631.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.0,
+      0.62,
+      0.6,
+      0.8
+     ],
+     "pixels": 6415
+    }
+   ]
+  },
+  "paddy-ripe": {
+   "median": "#726e27",
+   "labMedian": [
+    45.5,
+    -8.1,
+    38.9
+   ],
+   "lStarP25P75": [
+    33.3,
+    54.0
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Ripe_Paddy_fields_in_Pinghu,_Zhejiang,_China_20201006.jpg",
+     "license": "CC BY 4.0",
+     "crop": [
+      0.0,
+      0.35,
+      1.0,
+      0.75
+     ],
+     "pixels": 169474
+    }
+   ]
+  },
+  "bund-soil": {
+   "median": "#907343",
+   "labMedian": [
+    50.2,
+    5.1,
+    30.7
+   ],
+   "lStarP25P75": [
+    35.4,
+    64.8
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Zhejiang_Jiaxing_Nanhu_-_Yuxin_-_Xigubang_IMG_8631.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.0,
+      0.85,
+      1.0,
+      1.0
+     ],
+     "pixels": 81289
+    },
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Zhejiang_Jiaxing_Nanhu_-_Yuxin_-_Xigubang_IMG_8637.jpg",
+     "license": "CC BY-SA 4.0",
+     "crop": [
+      0.55,
+      0.55,
+      1.0,
+      1.0
+     ],
+     "pixels": 6149
+    }
+   ]
+  },
+  "foliage-willow": {
+   "median": "#32391c",
+   "labMedian": [
+    22.6,
+    -8.6,
+    17.1
+   ],
+   "lStarP25P75": [
+    16.6,
+    29.6
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:Hangzhou_by_TheTokl_-_52.jpg",
+     "license": "CC BY-SA 3.0",
+     "crop": [
+      0.1,
+      0.2,
+      1.0,
+      0.45
+     ],
+     "pixels": 42968
+    }
+   ]
+  },
+  "skyline-haze": {
+   "median": "#808084",
+   "labMedian": [
+    53.7,
+    0.8,
+    -2.2
+   ],
+   "lStarP25P75": [
+    38.9,
+    65.0
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:2010_CHINE_(4591114833).jpg",
+     "license": "CC BY 2.0",
+     "crop": [
+      0.15,
+      0.55,
+      0.9,
+      0.75
+     ],
+     "pixels": 73634
+    }
+   ]
+  },
+  "viaduct-concrete": {
+   "median": "#c1c9d5",
+   "labMedian": [
+    80.7,
+    -0.4,
+    -6.9
+   ],
+   "lStarP25P75": [
+    72.6,
+    82.7
+   ],
+   "sources": [
+    {
+     "file": "https://commons.wikimedia.org/wiki/File:High_speed_rail,_hangzhou.jpg",
+     "license": "CC BY 2.0",
+     "crop": [
+      0.38,
+      0.55,
+      0.95,
+      0.78
+     ],
+     "pixels": 31733
+    }
+   ]
+  }
+ },
+ "suggestedGroundPalette": {
+  "palette": {
+   "grass": "#4c5b1a",
+   "soil": "#432e00",
+   "rock": "#66605b",
+   "foliage": "#404729"
+  },
+  "rule": "Hue and chroma from the observed median; L* clamped to the base palette L* -6..+8 so the terrain shader exposure stays close to today.",
+  "channelMap": {
+   "grass": "paddy-young",
+   "soil": "bund-soil",
+   "rock": "roof-tile",
+   "foliage": "foliage-willow"
+  },
+  "deltaE76VsBase": {
+   "grass": 17.4,
+   "soil": 20.5,
+   "rock": 12.9,
+   "foliage": 14.1
+  },
+  "meanDeltaE76VsBase": 16.2
+ }
+}
