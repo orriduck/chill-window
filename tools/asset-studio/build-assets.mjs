@@ -19,6 +19,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { optimizeGlbFile } from './optimize-assets.mjs'
 import { buildPbrLibrary } from './build-pbr-library.mjs'
+import { generateAssetHashesFile } from '../../scripts/generate-asset-hashes.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '../..')
@@ -283,6 +284,11 @@ async function main() {
   if (totalMb > 10.0) {
     throw new Error(`Total GLB size ${totalMb.toFixed(2)} MB exceeds 10.00 MB budget!`)
   }
+
+  const hashRes = generateAssetHashesFile(ROOT)
+  console.log(
+    `[asset-hashes] ${hashRes.changed ? 'Updated' : 'Up-to-date'}: src/generated/assetHashes.ts (${hashRes.count} assets hashed)`
+  )
 }
 
 main().catch((err) => {

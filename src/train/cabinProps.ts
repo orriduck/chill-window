@@ -1,22 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { mergeStaticMeshesByMaterial, type AssetRegistry, type ModelKey } from '../core/Assets'
-import type { CabinPropId } from './cabinThemes'
+import { CABIN_PROP_CATALOG, type CabinPropCatalogItem, type CabinPropId } from './cabinThemes'
 import type { TrainMaterialPalette } from './TrainMaterials'
 import { CARRIAGE_FLOOR_Y } from './CarriageBuilder'
 
-export interface CabinPropCatalogItem {
-  id: CabinPropId
-  label: string
-}
-
-export const CABIN_PROP_CATALOG: readonly CabinPropCatalogItem[] = [
-  { id: 'gramophone', label: 'Hi-Fi Speaker' },
-  { id: 'sketchbook', label: 'Travel Journal' },
-  { id: 'blanket', label: 'Merino Throw' },
-  { id: 'lantern', label: 'Opal Lantern' },
-  { id: 'fern', label: 'Nordic Fern' },
-  { id: 'spyglass', label: 'Laptop' }
-] as const
+export { CABIN_PROP_CATALOG, type CabinPropCatalogItem }
 
 export interface MountedCabinProp {
   id: CabinPropId
@@ -33,6 +21,97 @@ const PROP_MODEL_MAP: Record<CabinPropId, ModelKey> = {
   lantern: 'prop-lantern',
   fern: 'prop-fern',
   spyglass: 'prop-spyglass'
+}
+
+export const PROP_SOCKET_NAME_MAP: Readonly<Record<CabinPropId, string>> = {
+  gramophone: 'socket_speaker',
+  sketchbook: 'socket_journal',
+  blanket: 'socket_throw',
+  lantern: 'socket_lantern',
+  fern: 'socket_fern',
+  spyglass: 'socket_laptop'
+}
+
+export const TEA_SERVICE_SOCKET_NAME = 'socket_tea_service'
+export const CORRIDOR_CURTAIN_SOCKET_NAME = 'socket_corridor_curtain'
+export const TABLE_LAMP_SOCKET_NAME = 'socket_table_lamp'
+
+export interface ResolvedSocketTransform {
+  name: string
+  pos: [number, number, number]
+  rotY: number
+  scale: number
+  userData?: Record<string, unknown>
+}
+
+const _sockPos = new THREE.Vector3()
+const _sockQuat = new THREE.Quaternion()
+const _sockScale = new THREE.Vector3()
+const _sockEuler = new THREE.Euler(0, 0, 0, 'YXZ')
+const _sockMat = new THREE.Matrix4()
+
+/**
+ * Extract a named Blender `Empty` socket (`socket_*`) transform in `hostRoot`'s parent space
+ * (carriage-interior coordinates above `CARRIAGE_FLOOR_Y`), independent of whether ancestors
+ * above `hostRoot` have been added to a scene or had `updateMatrixWorld` called.
+ */
+export function resolveGlbSocketInInteriorSpace(
+  hostRoot: THREE.Object3D,
+  socketName: string,
+  interiorYOffset = 0
+): ResolvedSocketTransform | null {
+  const node = hostRoot.getObjectByName(socketName)
+  if (!node) return null
+
+  const chain: THREE.Object3D[] = []
+  let cur: THREE.Object3D | null = node
+  while (cur) {
+    chain.push(cur)
+    if (cur === hostRoot) break
+    cur = cur.parent
+  }
+  _sockMat.identity()
+  for (let i = chain.length - 1; i >= 0; i--) {
+    chain[i].updateMatrix()
+    _sockMat.multiply(chain[i].matrix)
+  }
+
+  _sockMat.decompose(_sockPos, _sockQuat, _sockScale)
+  _sockEuler.setFromQuaternion(_sockQuat, 'YXZ')
+  const uniformScale = (_sockScale.x + _sockScale.y + _sockScale.z) / 3
+  return {
+    name: socketName,
+    pos: [_sockPos.x, _sockPos.y - interiorYOffset, _sockPos.z],
+    rotY: _sockEuler.y,
+    scale: Number.isFinite(uniformScale) && uniformScale > 0.01 ? uniformScale : 1,
+    userData: node.userData ? { ...node.userData } : undefined
+  }
+}
+
+/**
+ * Extract all `socket_*` Empty transforms parented under a coach shell's `interior_sockets` group.
+ */
+export function extractCoachShellSockets(
+  shellRoot: THREE.Object3D
+): Map<string, ResolvedSocketTransform> {
+  const out = new Map<string, ResolvedSocketTransform>()
+  const group = shellRoot.getObjectByName('interior_sockets')
+  if (!group) return out
+  for (const child of group.children) {
+    if (!/^socket_/i.test(child.name || '')) continue
+    child.updateMatrix()
+    child.matrix.decompose(_sockPos, _sockQuat, _sockScale)
+    _sockEuler.setFromQuaternion(_sockQuat, 'YXZ')
+    const uniformScale = (_sockScale.x + _sockScale.y + _sockScale.z) / 3
+    out.set(child.name, {
+      name: child.name,
+      pos: [_sockPos.x, _sockPos.y, _sockPos.z],
+      rotY: _sockEuler.y,
+      scale: Number.isFinite(uniformScale) && uniformScale > 0.01 ? uniformScale : 1,
+      userData: child.userData ? { ...child.userData } : undefined
+    })
+  }
+  return out
 }
 
 export interface SurfaceBounds3D {
@@ -172,7 +251,7 @@ const LOUNGE_PROP_PLACEMENTS: readonly PropPlacement[] = [
   },
   {
     id: 'spyglass',
-    pos: [0.98, 0.740, 2.08],
+    pos: [1.03, 0.740, 2.08],
     rotY: 0.95,
     halfFootprint: [0.15, 0.12],
     hostSurface: LOUNGE_SURFACES.bay2SoloTable
@@ -189,10 +268,10 @@ const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
     halfFootprint: [0.095, 0.075],
     hostSurface: SLEEPER_SURFACES.heroPedestalTable
   },
-  // Opal Lantern resting flush on the curved overhead arch-bridge shelf (`x = -1.14, y = 1.688, z = 0.0`)
+  // Opal Lantern resting flush on the curved overhead arch-bridge shelf (`x = -1.13, y = 1.688, z = +0.18`)
   {
     id: 'lantern',
-    pos: [-1.14, 1.688, 0.0],
+    pos: [-1.13, 1.688, 0.18],
     rotY: 0.18,
     scale: 0.48,
     halfFootprint: [0.05, 0.05],
@@ -207,14 +286,14 @@ const SLEEPER_PROP_PLACEMENTS: readonly PropPlacement[] = [
     halfFootprint: [0.18, 0.15],
     hostSurface: SLEEPER_SURFACES.heroLowerBerthPosZ
   },
-  // Hi-Fi Speaker tucked neatly on Zone B Upper Mini Cabin mattress (`y = 1.269`)
+  // Hi-Fi Speaker resting flush on the dedicated curved overhead arch-bridge shelf next to the dual Swiss outlets (`y = 1.688`)
   {
     id: 'gramophone',
-    pos: [-0.94, 1.269, 3.88],
-    rotY: 0.42,
-    scale: 0.66,
-    halfFootprint: [0.12, 0.08],
-    hostSurface: SLEEPER_SURFACES.miniCabin44UpperBed
+    pos: [-1.13, 1.688, -0.14],
+    rotY: Math.PI * 0.5,
+    scale: 0.54,
+    halfFootprint: [0.055, 0.095],
+    hostSurface: SLEEPER_SURFACES.heroAlcoveShelf
   },
   // Adjacent Private Compartment (`z = -2.20`) pedestal table & lower berth
   {
@@ -458,13 +537,30 @@ function buildFallbackPropPlaceholder(id: CabinPropId, palette: TrainMaterialPal
 }
 
 /**
+ * Resolve tea-service transform from GLB `socket_tea_service` first, falling back to typed spec.
+ */
+export function resolveTeaServiceTransform(
+  role: SelectableCarriageRole,
+  resolvedSockets?: ReadonlyMap<string, ResolvedSocketTransform>
+): { pos: [number, number, number]; rotY: number; scale: number; fromGlbSocket: boolean } {
+  const sock = resolvedSockets?.get(TEA_SERVICE_SOCKET_NAME)
+  if (sock) {
+    return { pos: sock.pos, rotY: sock.rotY, scale: sock.scale, fromGlbSocket: true }
+  }
+  const fallback = CARRIAGE_TEA_PLACEMENTS[role]
+  return { pos: fallback.pos, rotY: 0, scale: fallback.scale, fromGlbSocket: false }
+}
+
+/**
  * Mount all 6 curated sculpted Blender cozy cabin props inside any selectable carriage
- * (`lounge`, `sleeper`, `deluxe`, `bistro`) with spring-pop scale state and turntable animation.
+ * (`lounge`, `sleeper`, `deluxe`, `bistro`) resolving transforms FIRST from exported Blender
+ * `socket_*` Empty nodes and falling back to typed specs only when a socket is absent.
  */
 export function buildCarriageCabinProps(
   role: SelectableCarriageRole,
   palette: TrainMaterialPalette,
-  assets?: AssetRegistry | null
+  assets?: AssetRegistry | null,
+  resolvedSockets?: ReadonlyMap<string, ResolvedSocketTransform>
 ): {
   root: THREE.Group
   props: MountedCabinProp[]
@@ -479,15 +575,23 @@ export function buildCarriageCabinProps(
   const labelById = new Map<CabinPropId, string>(CABIN_PROP_CATALOG.map((item) => [item.id, item.label]))
 
   for (const spec of placements) {
+    const socketName = PROP_SOCKET_NAME_MAP[spec.id]
+    const glbSocket = resolvedSockets?.get(socketName)
+    const pos = glbSocket ? glbSocket.pos : spec.pos
+    const rotY = glbSocket ? glbSocket.rotY : spec.rotY
+    const scale = glbSocket ? glbSocket.scale : (spec.scale ?? 1)
+
     const holder = new THREE.Group()
     holder.name = `Prop_${spec.id}`
-    holder.position.set(spec.pos[0], spec.pos[1], spec.pos[2])
-    holder.rotation.y = spec.rotY
+    holder.position.set(pos[0], pos[1], pos[2])
+    holder.rotation.y = rotY
     const propLabel = labelById.get(spec.id) ?? spec.id
     const interactKind = spec.id === 'sketchbook' ? 'journal' : 'prop'
     holder.userData.interactiveKind = interactKind
     holder.userData.interactivePropId = spec.id
     holder.userData.interactiveLabel = propLabel
+    holder.userData.socketName = socketName
+    holder.userData.socketSource = glbSocket ? 'glb-socket' : 'fallback-spec'
 
     const modelKey = PROP_MODEL_MAP[spec.id]
     let turntable: THREE.Object3D | undefined
@@ -496,8 +600,8 @@ export function buildCarriageCabinProps(
       const glb = assets.cloneModel(modelKey, { cloneMaterials: false })
       palette.bindGlbMaterials(glb)
       mergeStaticMeshesByMaterial(glb, (o) => o.name === 'turntable')
-      if (spec.scale && spec.scale !== 1) {
-        glb.scale.setScalar(spec.scale)
+      if (Math.abs(scale - 1) > 1e-4) {
+        glb.scale.setScalar(scale)
       }
       holder.add(glb)
       if (spec.id === 'gramophone') {

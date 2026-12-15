@@ -31,6 +31,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTTextureWebP } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { generateAssetHashesFile } from '../../scripts/generate-asset-hashes.mjs'
 
 const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const ROOT = resolve(__dirname, '../..')
@@ -253,6 +254,10 @@ async function main() {
 
   console.log(
     `\nOptimized ${targets.length} GLBs: ${(totalBefore / 1048576).toFixed(2)} MB -> ${(totalAfter / 1048576).toFixed(2)} MB (-${(100 * (1 - totalAfter / Math.max(1, totalBefore))).toFixed(1)}%)`
+  )
+  const hashRes = generateAssetHashesFile(ROOT)
+  console.log(
+    `[asset-hashes] ${hashRes.changed ? 'Updated' : 'Up-to-date'}: src/generated/assetHashes.ts (${hashRes.count} assets hashed)`
   )
 }
 

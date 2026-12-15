@@ -14,7 +14,7 @@ import {
   mergeStaticMeshesByMaterial,
   normalizeSharedTextureUrl
 } from '../core/Assets'
-import { APP_VERSION, stripAssetQuery } from '../core/assetVersion'
+import { stripAssetQuery, withAssetVersion } from '../core/assetVersion'
 import { WorldSpline } from '../world/WorldSpline'
 import { ForestLodSystem } from '../world/ForestLodSystem'
 import { GroundCoverRing } from '../world/GroundCoverRing'
@@ -32,17 +32,17 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     expect(WAVE2_MODEL_KEYS).toHaveLength(36)
     expect(ALL_MODEL_KEYS).toHaveLength(59)
     expect(ASSET_MANIFEST['coach-sleeper']).toEqual({
-      url: `/models/train/coach-sleeper.glb?v=${APP_VERSION}`,
+      url: withAssetVersion('/models/train/coach-sleeper.glb'),
       wave: 1,
       category: 'train'
     })
     expect(ASSET_MANIFEST['coach-deluxe']).toEqual({
-      url: `/models/train/coach-deluxe.glb?v=${APP_VERSION}`,
+      url: withAssetVersion('/models/train/coach-deluxe.glb'),
       wave: 1,
       category: 'train'
     })
     expect(ASSET_MANIFEST['sleeper-deluxe']).toEqual({
-      url: `/models/interior/sleeper-deluxe.glb?v=${APP_VERSION}`,
+      url: withAssetVersion('/models/interior/sleeper-deluxe.glb'),
       wave: 1,
       category: 'interior'
     })
@@ -51,7 +51,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     let totalBytes = 0
     for (const key of ALL_MODEL_KEYS) {
       const entry = ASSET_MANIFEST[key]
-      expect(entry.url.endsWith(`?v=${APP_VERSION}`), `${key} must carry cache-busting ?v=${APP_VERSION}`).toBe(true)
+      expect(entry.url, `${key} must carry per-file SHA-256 ?h=<8-hex>`).toMatch(/\.glb\?h=[0-9a-f]{8}$/)
       const absPath = resolve(process.cwd(), 'public', stripAssetQuery(entry.url).replace(/^\/+/, ''))
       expect(existsSync(absPath), `Missing GLB on disk for ${key}: ${absPath}`).toBe(true)
       const size = statSync(absPath).size

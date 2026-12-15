@@ -1,6 +1,6 @@
 # Carriage Interior Craft Pipeline
 
-This document codifies Chill Window 2.0's reusable **6-stage Carriage Interior Craft Pipeline** for authoring, auditing, and verifying any current (`Car 02`, `Car 04`, `Car 05`, `Car 07`) or future rolling-stock interior inside **Layer 3B (`src/train-interior/`)**.
+This document codifies Chill Window 2.0's reusable **Carriage Interior Craft Pipeline** for authoring, auditing, and verifying any current (`Car 02`, `Car 04`, `Car 05`, `Car 07`) or future rolling-stock interior inside **Layer 3B (`src/train-interior/`)**. For the full end-to-end single-train-model workflow (both exterior rolling stock and interiors), see the repo skill [`.agents/skills/rolling-stock-craft/SKILL.md`](../.agents/skills/rolling-stock-craft/SKILL.md).
 
 All interior craft is evaluated strictly from **real first-person passenger viewpoints (`WINDOW` mode)**—never from immersion-breaking dollhouse cutaway views. The application maintains strictly **3 immersive camera modes**: `WINDOW` (`1`), `EXTERIOR` (`2`), and `PLATFORM` (`3`), with permanently solid, opaque carriage roofs and walls.
 
@@ -35,21 +35,25 @@ Every carriage registers its exact capability flags in [`src/train-interior/CarI
 | 6 | **Berth Privacy Curtains (包厢拉帘)** | `berthCurtain` | Animated pleated sliding privacy curtains (`berthCurtain`) on `Car 04` & `Car 05` + soft fabric swoosh foley |
 | 7 | **Compartment Sliding Doors (包厢推拉门)** | `compartmentDoor` | Animated track-guided sliding compartment doors (`compartmentDoor`) on `Car 04` & `Car 05` + pneumatic track glide foley |
 
-## Stage 5 — Author & Optimize in Blender 5.3 + Layer 3B Runtime
-- Author geometry cleanly in `tools/asset-studio/blender/build_interior.py` and `build_train.py` with `1 m` metric UVs and semantic node names for animated parts (`sliding_door_leaf_*`, `vest_door_leaf_*`, `turntable`).
-- Export & compress via `tools/asset-studio/optimize-assets.mjs` (`@gltf-transform` `dedup`/`prune`/`meshopt`, `cwebp`), staying strictly within CI budgets (`<= 10.0 MB` GLBs, `<= 4.0 MB` textures, `<= 550.0 KB` initial JS gzip).
-- Wire runtime controllers, animation springs, and `CabinInteraction` raycast tags inside Layer 3B (`CarriageBuilder.ts`, `TrainConsist.ts`, `cabinProps.ts`, `CabinInteraction.ts`).
+## Stage 5 — Author & Optimize in Blender 5.3 + Named `socket_*` Empties + SHA-256 Asset Hashing
+- **Blender 5.3 Named Socket Empties (Single Source of Truth)**: Author geometry cleanly in `tools/asset-studio/blender/build_interior.py` and `build_train.py` with `1 m` metric UVs, semantic animated nodes (`comp_door_leaf_*`, `vest_door_leaf_*`, `turntable`), and named `Empty` socket nodes via `make_socket()` (`socket_tea_service`, `socket_journal`, `socket_speaker`, `socket_lantern`, `socket_fern`, `socket_laptop`, `socket_throw`, `socket_table_lamp`, `socket_corridor_curtain`) carrying `extras: { hostSurface, surfaceBounds }`.
+- **Runtime Resolution**: `CarriageBuilder.ts` and `cabinProps.ts` resolve prop, tea-service, lamp, and corridor-curtain transforms **first from the exported GLB `socket_*` nodes**, falling back to typed specs only in offline unit tests without HTTP GLB loading.
+- **Per-File SHA-256 Content-Hash Manifest**: `scripts/generate-asset-hashes.mjs` (invoked automatically by Vite, `npm run assets:build`, and `npm run assets:optimize`) hashes every `.glb` in `public/models/` and `.webp` in `public/textures/` into `src/generated/assetHashes.ts` so `withAssetVersion()` emits `?h=<8-char-sha256>`—automatically busting 1-year `immutable` browser/CDN caches on any changed file while keeping unchanged assets cached.
+- **Static GLB Contact & Duplicate-ID CI Gate (`scripts/ci/check-interiors.mjs`, wired into `npm run check:budgets`)**: Directly parses exported GLBs in Node and fails CI immediately if any required `socket_*` node is missing, any rigid prop floats `> 5 mm` above or penetrates `> 20 mm` below its host surface or overhangs its horizontal footprint, any carriage registers duplicate interactable/socket IDs, or any prop GLB embeds forbidden duplicate sub-meshes (e.g. a baked notebook inside `tea-service.glb`).
 
-## Stage 6 — Multi-Angle Automated WebGPU Verification
-Run the deterministic headless Chromium WebGPU verification harness:
+## Stage 6 — Multi-Angle 0°/180° Automated WebGPU Matrix Verification
+Run the deterministic headless Chromium WebGPU matrix sweep:
 
 ```bash
 npm run build
+npm run check:budgets
 node scripts/verify-interior-pipeline.mjs --out-dir /path/to/captures
 ```
 
 The harness boots at `1280x800` (`dpr = 1.5`), asserts:
 - Strictly **3 camera modes** (`Window`, `Exterior`, `Platform`) with zero cutaway button
+- Full **4-carriage × all-seat × `0° / 180°` yaw matrix sweep** (`22` viewpoints) with center-frustum near-occlusion raycasting (`dist < 0.55 m` against opaque meshes = FAIL)
+- `100%` of props resolved from Blender GLB sockets, `0` duplicate interactable IDs, `100%` of `/models/*` and `/textures/*` requests carrying valid `?h=<8-char-sha256>` hashes
 - `0` console errors, `0` page errors, `floatingTreeCount === 0`, `outOfTerrainBoundsTrees === 0`
-- All 4 carriages (`Car 02`, `Car 04`, `Car 05`, `Car 07`) and all 7 interactive states (including writing, stamping, and persisting a `Travel Journal` note)
+- All 7 interactive states (including writing, stamping, and persisting a `Travel Journal` note)
 - Visually inspect every captured PNG before shipping!

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { generateAssetHashesFile } from './scripts/generate-asset-hashes.mjs'
 
 const COMPRESSIBLE_MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -54,16 +55,28 @@ function previewGzipPlugin(): Plugin {
   }
 }
 
+function assetHashManifestPlugin(): Plugin {
+  return {
+    name: 'chill-window-asset-hashes',
+    buildStart() {
+      generateAssetHashesFile(__dirname)
+    },
+    configureServer() {
+      generateAssetHashesFile(__dirname)
+    }
+  }
+}
+
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
   version?: string
 }
-const APP_VERSION = pkg.version || '2.1.0'
+const APP_VERSION = pkg.version || '2.1.1'
 
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION)
   },
-  plugins: [react(), previewGzipPlugin()],
+  plugins: [assetHashManifestPlugin(), react(), previewGzipPlugin()],
   build: {
     target: 'esnext',
     chunkSizeWarningLimit: 3500,

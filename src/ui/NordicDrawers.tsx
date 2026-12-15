@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
-import { CABIN_PROP_CATALOG } from '../train/cabinProps'
+import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
 import { FOCUS_PRESET_MINUTES, formatFocusCountdown } from '../systems/focusJourney'

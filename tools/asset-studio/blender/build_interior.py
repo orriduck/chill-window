@@ -47,6 +47,7 @@ from foundry_common import (
     export_glb,
     get_foundry_materials,
     make_group,
+    make_socket,
     reset_scene,
 )
 
@@ -163,6 +164,12 @@ def build_armchair(out_dir):
         # Tiny blue-cyan status LED right below the lower Swiss socket (`01-giruno-1st-seat-sockets-1.jpg`!)
         add_box(f'swiss_socket_led_{sx:+.0f}', (0.012, 0.006, 0.005), (sock_x, 0.440, -0.094), material=socket_led, parent=root, bevel=0.001, bevel_segments=1)
 
+    # Named surface socket on seat cushion top (y = 0.382 + 0.056 = 0.438m above plinth)
+    make_socket(
+        'socket_throw', (0.0, 0.438, 0.0), rot_y=0.06, scale=1.0, parent=root,
+        extras={'hostSurface': 'Car02_SoloSeatB', 'surfaceBounds': [-0.24, 0.24, -0.26, 0.26, 0.438]},
+    )
+
     export_glb(os.path.join(out_dir, 'interior', 'armchair.glb'))
 
 
@@ -198,6 +205,15 @@ def build_lounge_table(out_dir):
     add_box('cantilever_floor_foot', (0.18, 0.022, 0.22), (0.19, 0.011, 0.0), material=slate, parent=root, bevel=0.005, bevel_segments=1)
     # Subtle lower window-wall footrest shelf matching `01-giruno-1st-seat-sockets-1.jpg`
     add_box('window_lower_ledge', (0.14, 0.024, 0.72), (0.21, 0.16, 0.0), material=slate, parent=root, bevel=0.005, bevel_segments=1)
+
+    # Named tabletop sockets on exact tabletop_main top surface (y = 0.661 + 0.014 = 0.675m above plinth)
+    tbl_bounds = [-0.28, 0.28, -0.36, 0.36, 0.675]
+    make_socket('socket_tea_service', (-0.12, 0.675, -0.14), rot_y=0.0, scale=1.0, parent=root, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': tbl_bounds})
+    make_socket('socket_journal', (-0.12, 0.675, 0.14), rot_y=-0.28, scale=0.74, parent=root, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': tbl_bounds})
+    make_socket('socket_lantern', (0.06, 0.675, -0.02), rot_y=0.25, scale=0.68, parent=root, extras={'hostSurface': 'Car02_HeroSoloTable', 'surfaceBounds': tbl_bounds})
+    make_socket('socket_fern', (0.06, 0.675, 0.18), rot_y=0.42, scale=0.50, parent=root, extras={'hostSurface': 'Car02_Bay2SoloTable', 'surfaceBounds': tbl_bounds})
+    make_socket('socket_laptop', (-0.05, 0.675, -0.12), rot_y=0.95, scale=1.0, parent=root, extras={'hostSurface': 'Car02_Bay2SoloTable', 'surfaceBounds': tbl_bounds})
+    make_socket('socket_speaker', (-0.026, 0.675, 0.0), rot_y=0.42, scale=1.0, parent=root, extras={'hostSurface': 'Car02_Bay2PairTable', 'surfaceBounds': tbl_bounds})
 
     export_glb(os.path.join(out_dir, 'interior', 'lounge-table.glb'))
 
@@ -235,6 +251,12 @@ def build_bistro_bench(out_dir):
     # Slim dark side cheek panels enclosing the lower backrest flanks (`04-giruno-restaurant-context.jpg`)
     for sx in (-1, 1):
         add_box(f'bench_side_cheek_{sx:+.0f}', (0.026, 0.42, 0.24), (sx * 0.352, 0.56, -0.10), material=slate, parent=root, bevel=0.006, bevel_segments=1)
+
+    # Named seat-top socket flush on bench_seat_pad top (y = 0.405 + 0.056 = 0.461m)
+    make_socket(
+        'socket_throw', (0.0, 0.461, 0.0), rot_y=0.06, scale=1.0, parent=root,
+        extras={'hostSurface': 'Car07_Bay2SoloBenchB', 'surfaceBounds': [-0.36, 0.36, -0.24, 0.24, 0.461]},
+    )
 
     export_glb(os.path.join(out_dir, 'interior', 'bistro-bench.glb'))
 
@@ -554,6 +576,22 @@ def build_sleeper_berth(out_dir):
     add_box('corr_door_top_rail', (0.036, 0.032, 0.82), (part_x, 1.96, 0.0), material=alu, parent=comp_door_a, bevel=0.003, bevel_segments=1)
     for hx_off in (-0.034, 0.034):
         add_cylinder(f'corr_door_handle_{hx_off:+.3f}', 0.010, 0.46, (part_x + hx_off, 1.12, 0.32), segments=8, material=alu, parent=comp_door_a)
+
+    # 7. Authoritative Named Surface & Rail Sockets (single source of truth in compartment-local glTF space!)
+    # Pedestal breakfast table top: abteil_table_top center=(-0.46, 0.668, 0.0), size=(0.56, 0.026, 0.40) -> topY=0.681
+    abteil_tbl = [-0.74, -0.18, -0.20, 0.20, 0.681]
+    make_socket('socket_tea_service', (-0.46, 0.681, 0.08), rot_y=0.0, scale=0.62, parent=root, extras={'hostSurface': 'Car04_HeroPedestalTable', 'surfaceBounds': abteil_tbl})
+    make_socket('socket_journal', (-0.34, 0.681, -0.08), rot_y=-0.18, scale=0.56, parent=root, extras={'hostSurface': 'Car04_HeroPedestalTable', 'surfaceBounds': abteil_tbl})
+    make_socket('socket_fern', (-0.42, 0.681, 0.0), rot_y=0.45, scale=0.60, parent=root, extras={'hostSurface': 'Car04_AdjPedestalTable', 'surfaceBounds': abteil_tbl})
+    # Curved overhead arch-bridge shelf: alcove_center_shelf center=(-0.75, 1.674, 0.0), size=(0.34, 0.028, 0.62) -> topY=1.688
+    alcove_shf = [-0.92, -0.58, -0.31, 0.31, 1.688]
+    make_socket('socket_lantern', (-0.71, 1.688, 0.18), rot_y=0.18, scale=0.48, parent=root, extras={'hostSurface': 'Car04_HeroAlcoveShelf', 'surfaceBounds': alcove_shf})
+    make_socket('socket_speaker', (-0.71, 1.688, -0.14), rot_y=math.pi * 0.5, scale=0.54, parent=root, extras={'hostSurface': 'Car04_HeroAlcoveShelf', 'surfaceBounds': alcove_shf})
+    # Lower berth mattresses: low_mattress topY=0.430+0.0525=0.4825 (~0.483)
+    make_socket('socket_throw', (0.50, 0.483, 0.72), rot_y=-0.14, scale=0.78, parent=root, extras={'hostSurface': 'Car04_HeroLowerBerthPosZ', 'surfaceBounds': [-0.91, 0.87, 0.38, 1.04, 0.483]})
+    make_socket('socket_laptop', (0.06, 0.483, -0.70), rot_y=0.82, scale=0.80, parent=root, extras={'hostSurface': 'Car04_AdjLowerBerthNegZ', 'surfaceBounds': [-0.91, 0.87, -1.04, -0.38, 0.483]})
+    # Corridor glass-partition privacy curtain rail (`lx = +0.895` -> carriage `x = +0.475`, strictly parallel to Z!)
+    make_socket('socket_corridor_curtain', (0.895, 1.965, 1.02), rot_y=0.0, scale=1.0, parent=root, extras={'hostSurface': 'Car04_CorridorCurtainRail', 'spanZ': 2.04, 'height': 1.62})
 
     export_glb(os.path.join(out_dir, 'interior', 'sleeper-berth.glb'))
 
@@ -1135,6 +1173,21 @@ def build_sleeper_deluxe(out_dir):
     add_box('vanity_mirror_back', (0.70, 0.80, 0.016), (-0.12, 1.48, 2.418), material=slate, parent=root, bevel=0.004, bevel_segments=1)
     add_box('vanity_mirror_glass', (0.68, 0.78, 0.008), (-0.12, 1.48, 2.406), material=mirror_glass, parent=root, bevel=0.0, smooth=False)
 
+    # 9. Authoritative Named Surface & Corridor-Rail Sockets (single source of truth in suite-local glTF space!)
+    bistro_tbl = [0.76, 1.32, 0.40, 1.12, 0.720]
+    nightstand_top = [0.62, 1.34, -2.44, -2.06, 0.620]
+    bed_duvet = [-0.54, 0.60, -2.04, -0.48, 0.610]
+    wardrobe_ledge = [-0.57, -0.35, 1.01, 1.61, 0.492]
+    make_socket('socket_tea_service', (0.96, 0.720, 0.78), rot_y=0.0, scale=0.96, parent=root, extras={'hostSurface': 'Car05_HeroBistroTable', 'surfaceBounds': bistro_tbl})
+    make_socket('socket_journal', (0.94, 0.720, 0.54), rot_y=-0.24, scale=0.72, parent=root, extras={'hostSurface': 'Car05_HeroBistroTable', 'surfaceBounds': bistro_tbl})
+    make_socket('socket_table_lamp', (1.16, 0.720, 0.96), rot_y=0.0, scale=0.84, parent=root, extras={'hostSurface': 'Car05_HeroBistroTable', 'surfaceBounds': bistro_tbl})
+    make_socket('socket_laptop', (0.98, 0.720, 0.76), rot_y=-0.42, scale=0.84, parent=root, extras={'hostSurface': 'Car05_Suite3BistroTable', 'surfaceBounds': bistro_tbl})
+    make_socket('socket_lantern', (1.14, 0.620, -2.24), rot_y=0.22, scale=0.70, parent=root, extras={'hostSurface': 'Car05_HeroNightstand', 'surfaceBounds': nightstand_top})
+    make_socket('socket_fern', (0.80, 0.620, -2.24), rot_y=0.35, scale=0.62, parent=root, extras={'hostSurface': 'Car05_HeroNightstand', 'surfaceBounds': nightstand_top})
+    make_socket('socket_throw', (0.36, 0.610, -1.22), rot_y=0.14, scale=0.76, parent=root, extras={'hostSurface': 'Car05_HeroBedDuvet', 'surfaceBounds': bed_duvet})
+    make_socket('socket_speaker', (-0.46, 0.492, 1.31), rot_y=math.pi * 0.5, scale=0.64, parent=root, extras={'hostSurface': 'Car05_HeroWardrobeLedge', 'surfaceBounds': wardrobe_ledge})
+    make_socket('socket_corridor_curtain', (-0.52, 1.965, 0.96), rot_y=0.0, scale=1.0, parent=root, extras={'hostSurface': 'Car05_CorridorCurtainRail', 'spanZ': 0.94, 'height': 1.90})
+
     export_glb(os.path.join(out_dir, 'interior', 'sleeper-deluxe.glb'))
 
 
@@ -1329,6 +1382,12 @@ def build_cafe_counter(out_dir):
     for px, pz in ((-0.06, -0.12), (0.06, -0.08), (-0.04, 0.08), (0.07, 0.12)):
         add_cylinder(f'pastry_plate_{px:+.2f}_{pz:+.2f}', 0.050, 0.006, (0.02 + px, 1.046, dz + pz), segments=12, material=ceramic, parent=root)
         add_sphere(f'pastry_{px:+.2f}_{pz:+.2f}', 0.034, (0.02 + px, 1.068, dz + pz), scale=(1.15, 0.65, 0.88), segments=10, rings=6, material=pastry_tone, parent=root)
+
+    # Named surface socket on front granite L-return bar shelf (topY = 0.985 + 0.024 = 1.009m)
+    make_socket(
+        'socket_lantern', (0.34, 1.009, 1.78), rot_y=0.18, scale=0.72, parent=root,
+        extras={'hostSurface': 'Car07_EspressoBarLReturn', 'surfaceBounds': [0.07, 0.49, 1.52, 1.98, 1.009]},
+    )
 
     export_glb(os.path.join(out_dir, 'interior', 'cafe-counter.glb'))
 
