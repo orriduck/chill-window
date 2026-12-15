@@ -28,7 +28,7 @@ Every phase 1 PR must bring the evidence below. References: [`README.md`](README
 | E8 | Audits | `npm test`, `npm run audit:loop` | 0 failures (section 7) |
 | E9 | Release gates | `npm run verify:release` locally (WebGPU) and CI `release-guard` | All green |
 
-The final pilot PR also brings E10 (blind A/B pack, section 8) and E11 (silent ride, section 9).
+The final pilot PR also brings E10 (blind A/B pack, section 8). E11 (silent ride, section 9) is dropped.
 
 **Where evidence goes.** Raw PNG and JSON stay in `.verify/jiangnan/<version>/` (not in git). Each PR
 commits one before | after | diff contact sheet per shot group as WebP (≤ 250 KB total) under
@@ -57,7 +57,7 @@ The 12 shots come from `src/world/regions/RegionShots.ts` (phase 0 part 3). Jian
 
 Scope: lakes, far water, canal and paddy water, the train and the carriage interior. Method: judge at
 delivery size first; change one variable at a time with a fixed camera; keep a nearby untouched surface
-as the comparison; recheck in the final shot and in motion (E11). Each PR that touches one of these
+as the comparison; recheck in the final shot and in the border soak. Each PR that touches one of these
 surfaces records, per item: what is seen, the likely cause, and the next test.
 
 | Surface | Shot | Pass when |
@@ -99,7 +99,7 @@ A shot that changes when the table says it must not is a finding: explain it in 
 | GLB total / textures total | ≤ 10 MB / ≤ 4 MB | `check:budgets` |
 | Jiangnan region assets | ≤ 90 KB GLB, ≤ 40 KB textures (shared kit ≤ 1 MB / 0.5 MB) unless a waiver with a reason | `check:regions` |
 | Initial JS gzip | ≤ 550 KB (base ~544 KB: region code must load with `import()`) | `check:budgets` |
-| Lazy loading | 0 requests to `regions/jiangnan/` at boot outside the zone; files load within 40 km ahead and release after leaving (`geoΔ = 0`, `texΔ = 0`) | network log of E11, soak |
+| Lazy loading | 0 requests to `regions/jiangnan/` at boot outside the zone; files load within 40 km ahead and release after leaving (`geoΔ = 0`, `texΔ = 0`) | soak |
 | Heap and GPU counts | No growth over the soak (limits in `soak-borders.mjs`) | soak report |
 
 Each PR body lists base → head for every row.
@@ -125,6 +125,10 @@ Each PR body lists base → head for every row.
 - The answer key is a separate file (`answer-key.json`), never inside the page.
 - The AI pre-check answers the same page first (`ai-ab-answers.json`).
 - Pass: "after" chosen on ≥ 80 % of pairs by Chen; the AI pre-check is a signal only.
+- Commands: `npm run review:ab -- plan`, then `node <head>/scripts/blind-ab.mjs capture --plan … --out …`
+  once in the base checkout and once in the head checkout (each serves its own `dist/`), then
+  `npm run review:ab -- build --base … --head …` and `npm run review:ab -- score <answers.json>`.
+  The key goes to `.verify/jiangnan/blind-ab-key/answer-key.json`.
 
 ## 9. Silent ride recording (final pilot PR)
 
@@ -138,10 +142,12 @@ Each PR body lists base → head for every row.
   stated route-distance speed-up instead of cuts.
 - Output: `.verify/jiangnan/ride/jiangnan-ride.mp4`, a contact sheet of one frame per 5 s, and the
   network log for the lazy-loading row of section 6.
+- Dropped for the pilot (Chen, 2026-12-15): no ride recording is needed.
 
 ## 10. Pilot exit criteria
 
 1. E1–E9 green on the last PR, with base → head tables.
 2. AI pre-check: Jiangnan ≥ 80 %, 0 `alps` confusions.
-3. Blind A/B pack and silent ride delivered; Chen's review result recorded when he returns.
+3. Blind A/B pack delivered as an artifact Chen can open later; the pilot does not wait on his review
+   (Chen, 2026-12-15). The silent ride is dropped.
 4. Zero meaningful diff outside the zone (E2, E3).

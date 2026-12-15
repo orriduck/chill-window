@@ -23,6 +23,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:visual': 'WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)',
   'verify:regions': 'WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)',
   'review:regions': 'Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)',
+  'review:ab': 'Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)',
   'soak:borders': 'Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)',
   'audit:loop': 'Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)',
   'bench:lighting': 'Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)',
