@@ -375,6 +375,8 @@ export interface ChillWindowEngineHandle {
     side?: 1 | -1
     fov?: number
     targetAlongTrainM?: number
+    /** Ground-level camera instead of the orbit: offset left of the track, eye height above the terrain, heading relative to travel (clockwise). */
+    ground?: { leftM: number; eyeM: number; headingRelDeg: number; pitchDeg?: number }
     skipRender?: boolean
   }) => {
     cameraDistanceM: number
@@ -389,6 +391,18 @@ export interface ChillWindowEngineHandle {
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
+  /** Render only the sky (`sky`), the sky plus one landscape layer, or everything (`null`). */
+  setLandscapeIsolationForTest: (mode: 'sky' | 'horizon' | 'stationKits' | null) => boolean
+  /** Visible world meshes per landscape layer: triangles, instancing and which texture maps their materials sample. */
+  getLandscapeMaterialAuditForTest: () => {
+    layer: string
+    material: string
+    meshes: number
+    triangles: number
+    instances: number
+    trisPerInstance: number
+    maps: string[]
+  }[]
 }
 
 declare global {
@@ -472,6 +486,7 @@ export class Engine {
   private carriageFadeTimer: number | null = null
   private suppressNextCarriageVeil = false
   private suppressNextCameraModeSub = false
+  private readonly isolationSaved = new Map<THREE.Object3D, boolean>()
   private cachedPropsRef: readonly CabinPropId[] | null = null
   private cachedPropsSet = new Set<CabinPropId>()
 
@@ -2888,6 +2903,66 @@ export class Engine {
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
       getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
       setStationRingsForTest: (flags) => this.worldStreamer.setStationRings(flags),
+      getLandscapeMaterialAuditForTest: () => {
+        const layers = this.worldStreamer.getLandscapeLayersForTest()
+        const mapKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'emissiveMap', 'alphaMap'] as const
+        const nodeKeys = ['colorNode', 'normalNode', 'roughnessNode', 'metalnessNode', 'emissiveNode', 'opacityNode', 'aoNode'] as const
+        const samplesTexture = (node: unknown): boolean => {
+          const seen = new Set<unknown>()
+          const stack = [node]
+          while (stack.length && seen.size < 4000) {
+            const n = stack.pop()
+            if (!n || typeof n !== 'object' || seen.has(n)) continue
+            seen.add(n)
+            if ((n as { isTextureNode?: boolean }).isTextureNode) return true
+            for (const v of Object.values(n)) if (v && typeof v === 'object' && !(v as { isTexture?: boolean }).isTexture) stack.push(v)
+          }
+          return false
+        }
+        const rows = new Map<string, { layer: string; material: string; meshes: number; triangles: number; instances: number; trisPerInstance: number; maps: string[] }>()
+        for (const top of this.worldStreamer.group.children) {
+          if (!top.visible) continue
+          const layer = top === layers.horizon ? 'horizon' : top === layers.stationKits ? 'stationKits' : top.name || top.type
+          top.traverseVisible((obj) => {
+            if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+            const g = obj.geometry
+            const per = Math.floor((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3)
+            const count = obj instanceof THREE.InstancedMesh ? obj.count : 1
+            if (!per || !count) return
+            const mat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.Material & Record<string, unknown>
+            const name = mat?.name || mat?.type || 'unknown'
+            const instanced = obj instanceof THREE.InstancedMesh
+            const key = instanced ? `${layer}|${name}|${per}` : `${layer}|${name}`
+            let row = rows.get(key)
+            if (!row) {
+              const maps: string[] = mapKeys.filter((k) => Boolean(mat?.[k]))
+              for (const k of nodeKeys) if (mat?.[k] && samplesTexture(mat[k])) maps.push(k)
+              row = { layer, material: name, meshes: 0, triangles: 0, instances: 0, trisPerInstance: instanced ? per : 0, maps }
+              rows.set(key, row)
+            }
+            row.meshes++
+            row.instances += count
+            row.triangles += per * count
+            if (!instanced) row.trisPerInstance = Math.max(row.trisPerInstance, per)
+          })
+        }
+        return [...rows.values()].sort((a, b) => b.triangles - a.triangles)
+      },
+      setLandscapeIsolationForTest: (mode) => {
+        for (const [obj, vis] of this.isolationSaved) obj.visible = vis
+        this.isolationSaved.clear()
+        if (!mode) return true
+        const layers = this.worldStreamer.getLandscapeLayersForTest()
+        const keep = mode === 'horizon' ? layers.horizon : mode === 'stationKits' ? layers.stationKits : null
+        if (mode !== 'sky' && !keep) return false
+        const hide = (obj: THREE.Object3D) => {
+          this.isolationSaved.set(obj, obj.visible)
+          obj.visible = false
+        }
+        for (const child of this.scene.children) if (child !== this.atmosphere.group && child !== this.worldStreamer.group) hide(child)
+        for (const child of this.worldStreamer.group.children) if (child !== keep) hide(child)
+        return true
+      },
       jumpToStationApproach: (stationIndex?: number) => {
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)
@@ -3003,6 +3078,7 @@ export class Engine {
         side = 1,
         fov = 44,
         targetAlongTrainM = -60,
+        ground,
         skipRender = false
       }) => {
         this.suppressNextCameraModeSub = true
@@ -3022,17 +3098,30 @@ export class Engine {
           this.worldStreamer.unifiedSurface
         )
         const refSmp = this.spline.sampleLocal(snap.s + targetAlongTrainM)
-        const target = refSmp.pos.clone()
-        target.y += 2.6
-        const elevRad = THREE.MathUtils.degToRad(elevationDeg)
-        const azimRad = THREE.MathUtils.degToRad(azimuthDeg)
-        const horiz = Math.cos(elevRad) * distanceM
-        const vertical = Math.sin(elevRad) * distanceM
-        const eye = target
-          .clone()
-          .addScaledVector(refSmp.flatLeft, side * Math.sin(azimRad) * horiz)
-          .addScaledVector(refSmp.tangent, Math.cos(azimRad) * horiz)
-        eye.y += vertical
+        let target = refSmp.pos.clone()
+        let eye: THREE.Vector3
+        if (ground) {
+          eye = refSmp.pos.clone().addScaledVector(refSmp.flatLeft, ground.leftM)
+          eye.y = this.worldStreamer.unifiedSurface.sampleTerrainHeight(eye.x, eye.z) + ground.eyeM
+          const yaw = THREE.MathUtils.degToRad(ground.headingRelDeg)
+          const pitch = THREE.MathUtils.degToRad(ground.pitchDeg ?? 0)
+          target = eye
+            .clone()
+            .addScaledVector(refSmp.tangent, Math.cos(yaw) * Math.cos(pitch) * 100)
+            .addScaledVector(refSmp.flatLeft, -Math.sin(yaw) * Math.cos(pitch) * 100)
+          target.y += Math.sin(pitch) * 100
+        } else {
+          target.y += 2.6
+          const elevRad = THREE.MathUtils.degToRad(elevationDeg)
+          const azimRad = THREE.MathUtils.degToRad(azimuthDeg)
+          const horiz = Math.cos(elevRad) * distanceM
+          const vertical = Math.sin(elevRad) * distanceM
+          eye = target
+            .clone()
+            .addScaledVector(refSmp.flatLeft, side * Math.sin(azimRad) * horiz)
+            .addScaledVector(refSmp.tangent, Math.cos(azimRad) * horiz)
+          eye.y += vertical
+        }
         this.cameraRig.setDirectLookAt(eye, target, fov)
         const rf = this.syncRenderFoundation('exterior')
         this.atmosphere.csmShadowNode.forceUpdateAllCascades()

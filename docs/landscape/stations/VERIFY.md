@@ -33,6 +33,7 @@ pass for every station it touches.
 | `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
 | `npm run review:regions -- --station <id>` | **first art PR** (flag) | Blind AI pre-check with the station question (V4) |
 | `npm test` (`renderStability.test.ts` + `stationRings.test.ts`) | exists | Ring switch and pop rules (V5) |
+| `npm run score:landscape -- --station <id>` | exists | Acceptance scorecard (0–4 per dimension, verdict, top causes) on top of the runs above; rules in [`.agents/skills/landscape-acceptance/SKILL.md`](../../../.agents/skills/landscape-acceptance/SKILL.md) |
 
 The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/world/regions/RegionShots.ts`
 (the `hub-approach` and `hub-platform` shots already pin to a station by route distance).

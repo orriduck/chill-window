@@ -22,6 +22,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:player': 'WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)',
   'verify:visual': 'WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)',
   'verify:regions': 'WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)',
+  'score:landscape': 'Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)',
   'verify:stations': 'Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)',
   'review:regions': 'Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)',
   'review:ab': 'Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)',

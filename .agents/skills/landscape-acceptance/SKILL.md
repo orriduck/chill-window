@@ -1,0 +1,92 @@
+---
+name: landscape-acceptance
+description: Accept or reject a set of Chill Window scenery (a station, a region or a ring) and say how far it is from good. Load before you start, review or merge any station, region, horizon or ring art, and whenever someone asks "is this scenery good enough".
+---
+
+# Landscape acceptance
+
+Judge scenery with one scorecard, never by feel. The tool is `npm run score:landscape -- --station <id>`.
+Every number the verdict uses is in [`scripts/lib/landscapeScore.mjs`](../../../scripts/lib/landscapeScore.mjs).
+The shot pack, rings and pass tables (V1–V5, P1–P4) are in
+[`docs/landscape/stations/VERIFY.md`](../../../docs/landscape/stations/VERIFY.md). This skill only adds the scale and the verdict.
+
+## 1. Run it
+
+```sh
+npm run build
+npm run refs:stations -- viewpoints --only <id>      # photos with a known camera (once per station)
+npm run score:landscape -- --station <id> --runs 3 --approach [--earth-view "<Earth URL view>"]
+# --parts sweep,refs recaptures only those parts while you iterate; then the blind judges (section 4), then rescore:
+npm run score:landscape -- --station <id> --skip-capture --baseline <last scorecard.json>
+```
+
+Output: `docs/landscape/stations/evidence/<version>/<id>/score/scorecard.{md,json}` with the side-by-sides.
+Commit that folder with the art PR. Use real WebGPU renders only, never fakes.
+
+## 2. Scale (0–4 per dimension)
+
+Score 4 means "as good as a real photo of the place". Score 3 is the pass level.
+A dimension's score is the lowest of three numbers: its measured level, the blind judges' median, and every cap the evidence forces.
+
+| Dimension | 0 | 1 | 2 | 3 (pass) | 4 (photo) |
+| --- | --- | --- | --- | --- | --- |
+| **Fidelity** (OSM, photos) | wrong kind of place | right kind, wrong layout or colours | layout right (V1), buildings generic, station building off | a local knows the spot: V1 and V3 pass, landmarks at their bearings, palette distance ≤ 0.30 | same as the photo from the same camera |
+| **Detail** by view distance | placeholder shapes (diamond trees, plain boxes) | flat untextured walls, one painted window grid | relief on the nearest row only | per ring as below, no visible tiling | photo-level surface detail |
+| **Richness** | one building, one tree, repeated | few colours, the same facade side by side | variety, but no street life | facade, roof, colour, tree and prop variety as in the photos; signs, furniture, parked cars where the photos show them | as rich as the photo |
+| **Material and light** | one plastic sheen everywhere | materials differ only by colour | materials read, light flat | reads right at delivery size | photo-real |
+| **Completeness** | horizon missing, holes in terrain | visible gaps, floating or buried objects | small gaps or seams | none noticed at delivery size (≤ 3 % of bearings flagged) | none on close look (≤ 1 %) |
+| **Stability** | constant pop | jump cuts or LOD swaps seen | one swap at a border | V5 rules hold, stability tests pass | V5 capture diff ≤ noise floor |
+| **Performance** | far over budget | > 10 % over | ≤ 10 % over on one shot | within every limit | within limits with ≥ 15 % headroom |
+
+**Detail per ring.** Ring A (0–0.5 km, platform, arrive, exterior shots): window depth, cornices, balconies, shopfronts,
+roof tiles; normal and roughness maps on every facade; texel density about 1 cm per screen pixel or finer at 50 m.
+Ring B (0.5–2 km): window rows and roof colour; no single window grid repeated on every block. Ring C and D (2–10 km):
+silhouette and skyline only; the horizon band carries the rest.
+
+**Horizon sweep.** A level camera 25 m above the stop renders 12 headings three ways (full, sky only twice, band only)
+and compares the band with the card's OSM skyline (`rings.skyline`, 0–10 km). Completeness counts open sky where OSM
+has hills or a skyline, and band pieces hanging in the sky. Fidelity counts band height off the OSM profile (RMS, and
+bearings ≥ 1.5° too high). Content beyond 10 km (a skyline 20 km away) cannot be checked and reads as too high: say so.
+
+**Material and light.** Judge it with the ground-scene-realism skill at
+`/Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md` (plastic look, glass vs wet, contact shadow,
+reflections, dark detail). Do not repeat its checks here.
+
+**Performance numbers.** 850 k mean triangles over 120 frames (1.1 M on the platform), at most 220 draw calls,
+steady 45 fps, no frame over 50 ms in the approach run, initial JS gzip at most 550 KB. Report each with the run count and
+the spread (max − min). One run is not a number.
+
+## 3. Verdict
+
+- **Accepted:** every dimension is 3 or more, and the judges took part. A dimension with no score is not accepted.
+- **How much worse:** the scorecard gives the gap to 3 per dimension, the total gap, and the top three causes,
+  ordered by points lost and then by size. Each cause is a measured fact ("facades sample no texture on 100 % of their
+  triangles"), not an opinion. Fix the top cause first.
+- **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
+  scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
+  they block calling the station done.
+- **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
+  `landscapeScore.mjs` (and its test) before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
+  well under 3 (horizon gaps, flat walls, diamond trees).
+
+## 4. Matched viewpoints and judges
+
+- **References with a known camera.** `refs:stations -- viewpoints` writes `refs/<id>.viewpoints.json` from Panoramax
+  (position, heading, field of view) plus any `viewpoints` you add to `refs/<id>.manual.json` (Commons photos with a
+  camera point; read the heading off the OSM map). The file's `missing` list says which shots still lack a reference and
+  how to get one. Google Earth is only looked at: pass the view string with `--earth-view`, never fetch or commit it.
+- **Automatic measures** (per viewpoint, render vs photo, same crop): colour histogram distance, edge density ratio
+  (detail proxy), palette bins ratio (richness), skyline overlap. They hold for daylight street photos with open sky.
+  Night, rain or crowds in the photo make them unreliable; drop such photos.
+- **Blind judges.** The scorer writes a pack to `.verify/landscape/<id>/judge/pack/` (shuffled render/photo pairs, the
+  key kept apart in `judge-key/`). Run at least three judges (separate agents or people). Each judge reads only the pack's
+  `PROMPT.md` and images and writes `judge/answers/<judge>.json`. The scorer drops a judge who scores the real photos
+  below 3 and reports agreement (share of judge pairs within one level). Agreement under 0.67: add judges before trusting the median.
+  A pack with no photo pair has no anchor: treat its medians as provisional and get a matched photo first.
+- **Photos left out.** A photo with no open daylight sky (tunnel, hall, night) is left out automatically; cameras within
+  6 m of the track axis are skipped (inside the train or under the tracks). Add other bad ones to `excludeViewpoints` in the manual file.
+
+## 5. Report
+
+Lead with the verdict and the top three causes. Attach the scorecard and the side-by-sides. Classify each finding as
+proven (seen in a real render) or inferred (code reading), as in `~/.claude/rules/review-evidence-standard.md`.
