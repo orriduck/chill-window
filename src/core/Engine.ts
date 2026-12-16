@@ -287,6 +287,7 @@ export interface ChillWindowEngineHandle {
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
   getPassingTrainDiagnostics: () => PassingTrainStateSnapshot
   spawnPassingTrainForTest: (leadAheadM?: number) => PassingTrainStateSnapshot
+  setPassingTrainEnabledForTest: (enabled: boolean) => void
   triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
   getMotionDiagnostics: () => StationMotionSnapshot
@@ -482,6 +483,7 @@ export class Engine {
   private readonly frameLimiter = new FrameLimiter()
   private elapsed = 0
   private fixedStepElapsedForTest = false
+  private passingTrainOffForTest = false
   private initialStartS = 0
   private telemetryTimer = 0
   private persistTimer = 0
@@ -1173,7 +1175,7 @@ export class Engine {
     this.worldStreamer.rebuildAround(snap.s)
     this.stationManager.rebuildAround(snap.s)
     this.valleyMist.rebuildAround(snap.s)
-    this.passingTrain?.reset()
+    this.passingTrain?.reset(this.passingTrainOffForTest ? Infinity : undefined)
 
     const focusSmp = this.spline.sampleLocal(snap.s)
     const loc = sampleGlobalLocation(snap.s)
@@ -1920,6 +1922,7 @@ export class Engine {
       snap.s,
       this.worldStreamer.unifiedSurface
     )
+    this.passingTrain.cullToCamera(this.cameraRig.camera)
     const rfState = this.syncRenderFoundation(store.cameraMode)
     const tCam1 = performance.now()
 
@@ -2301,6 +2304,10 @@ export class Engine {
         })
         this.renderFrame()
         return this.passingTrain.getSnapshot()
+      },
+      setPassingTrainEnabledForTest: (enabled: boolean) => {
+        this.passingTrainOffForTest = !enabled
+        this.passingTrain.reset(enabled ? undefined : Infinity)
       },
       triggerPassingWhoosh: (kind: PassingWhooshKind, intensity = 1.0) =>
         this.soundscape.triggerPassingWhoosh(kind, intensity),

@@ -35,6 +35,8 @@ export const PASSING_TRAIN_MIN_INTERVAL_SEC = 35
 export const PASSING_TRAIN_MAX_INTERVAL_SEC = 50
 export const PASSING_TRAIN_SPAWN_AHEAD_M = 820
 export const PASSING_TRAIN_DESPAWN_BEHIND_M = 420
+export const PASSING_TRAIN_FAR_LOD_M = 100
+const ZERO_SCALE = new THREE.Matrix4().makeScale(0, 0, 0)
 
 interface InstancedPartSpec {
   name: string
@@ -142,10 +144,7 @@ function buildCompactCoachParts(
       const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
       const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
       if (
-        k === 'theme_wainscot' ||
-        k === 'theme_ceiling' ||
-        k === 'theme_floor' ||
-        k === 'theme_acoustic_panel' ||
+        k.startsWith('theme_') ||
         k === 'frosted_glass' ||
         k === 'glass_clear' ||
         k === 'cove_led_warm' ||
@@ -221,7 +220,10 @@ function buildCompactCoachParts(
     if (parts.length > 0) return parts
   }
 
-  // Lean fallback 4-part coach silhouette
+  return buildBoxCoachParts(liveryMats)
+}
+
+function buildBoxCoachParts(liveryMats: PassingLiveryMaterials): InstancedPartSpec[] {
   const hull = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.04, 2.52, CARRIAGE_LENGTH_M - 0.08)
   hull.translate(0, CARRIAGE_FLOOR_Y + 1.24, 0)
   const winRibbon = new THREE.BoxGeometry(CARRIAGE_WIDTH_M + 0.01, 1.02, CARRIAGE_LENGTH_M - 1.6)
@@ -245,7 +247,7 @@ function buildCompactCoachParts(
  * - Automatically wears the authentic local national railway livery via Layer 2 `TrainModelRegistry`:
  *   SBB Giruno (Europe), CR400BF Fuxing (China), JR E5 Shinkansen (Japan), TGV Lyria (France/UK),
  *   Amtrak Acela (North America).
- * - Total active draw calls: `<= 8` (4 instanced power-car parts × 2 ends + 4 instanced coach parts × 7 coaches)
+ * - Total active draw calls: `<= 12` (power-car parts, coach parts, and 4 box parts for cars beyond `PASSING_TRAIN_FAR_LOD_M`)
  * - Total idle draw calls: `0` (`group.visible = false` between encounters)
  * - Zero runtime BufferGeometry/Material allocations & zero shader recompiles (`geoDelta = 0, texDelta = 0`)
  */
@@ -256,6 +258,9 @@ export class PassingTrainSystem {
   private readonly locoMeshes: THREE.InstancedMesh[] = []
   private readonly coachParts: InstancedPartSpec[]
   private readonly coachMeshes: THREE.InstancedMesh[] = []
+  private readonly farParts: InstancedPartSpec[]
+  private readonly farMeshes: THREE.InstancedMesh[] = []
+  private readonly viewPos = new THREE.Vector3()
 
   private activeSpec: TrainModelSpec = getPlayerFlagshipSpec()
   private active = false
@@ -276,6 +281,11 @@ export class PassingTrainSystem {
   private readonly tmpBasis = new THREE.Matrix4()
   private readonly tmpCarMat = new THREE.Matrix4()
   private readonly flipYMat = new THREE.Matrix4().makeRotationY(Math.PI)
+  private readonly carSphere = new THREE.Sphere(new THREE.Vector3(), CARRIAGE_LENGTH_M * 0.5 + 6)
+  private viewFrustum: THREE.Frustum | null = null
+  private readonly cullFrustum = new THREE.Frustum()
+  private readonly cullProj = new THREE.Matrix4()
+  private lastSpline: WorldSpline | null = null
 
   constructor(palette: TrainMaterialPalette, assets?: AssetRegistry | null) {
     this.group.name = 'PassingOncomingTrainSystem'
@@ -306,6 +316,19 @@ export class PassingTrainSystem {
       this.coachMeshes.push(im)
       this.group.add(im)
     }
+
+    this.farParts = buildBoxCoachParts(this.liveryMats)
+    for (const part of this.farParts) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, PASSING_TRAIN_CAR_COUNT)
+      im.name = part.name.replace('PassingCoach_Fallback', 'PassingFar_')
+      im.count = 0
+      im.visible = false
+      im.frustumCulled = false
+      im.castShadow = false
+      im.receiveShadow = true
+      this.farMeshes.push(im)
+      this.group.add(im)
+    }
   }
 
   private nextIntervalSec(): number {
@@ -316,7 +339,7 @@ export class PassingTrainSystem {
   }
 
   public getDrawCallCount(): number {
-    return this.locoMeshes.length + this.coachMeshes.length
+    return this.locoMeshes.length + this.coachMeshes.length + this.farMeshes.length
   }
 
   public getActiveModelSpec(): TrainModelSpec {
@@ -379,6 +402,7 @@ export class PassingTrainSystem {
     this.headS = trainS + leadAheadM
     this.whooshFiredThisPass = leadAheadM < 18
     this.group.visible = true
+    this.viewFrustum = null
     this.updateTransforms(spline)
   }
 
@@ -390,6 +414,7 @@ export class PassingTrainSystem {
     stationPhase: StationPhase,
     region?: PassingTrainRegionContext | null
   ): PassingTrainUpdateResult {
+    this.viewFrustum = null
     let triggeredWhoosh = false
     let whooshIntensity = 0
 
@@ -456,8 +481,22 @@ export class PassingTrainSystem {
     return out.copy(smp.pos).addScaledVector(smp.right, lat)
   }
 
+  /** Draw only the cars inside the camera's view (call after the camera moves this frame). */
+  public cullToCamera(camera: THREE.Camera): void {
+    if (!this.active || !this.lastSpline) return
+    camera.updateMatrixWorld()
+    this.cullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.viewFrustum = this.cullFrustum.setFromProjectionMatrix(this.cullProj)
+    camera.getWorldPosition(this.viewPos)
+    this.updateTransforms(this.lastSpline)
+    this.viewFrustum = null
+  }
+
   private updateTransforms(spline: WorldSpline): void {
+    this.lastSpline = spline
     let coachIdx = 0
+    let locoIdx = 0
+    let farIdx = 0
     for (let i = 0; i < PASSING_TRAIN_CAR_COUNT; i++) {
       // Head car is at `headS`, trailing cars extend in `+s` behind it as the train runs in `-s`!
       const carS = this.headS + i * CARRIAGE_PITCH_M
@@ -474,16 +513,23 @@ export class PassingTrainSystem {
       this.tmpBasis.makeBasis(this.tmpLeft, this.tmpUp, this.tmpForward)
       this.tmpCarMat.copy(this.tmpBasis).setPosition(this.tmpCenter)
 
-      if (i === 0) {
-        for (let pi = 0; pi < this.locoMeshes.length; pi++) {
-          this.locoMeshes[pi].setMatrixAt(0, this.tmpCarMat)
+      if (this.viewFrustum) {
+        this.carSphere.center.copy(this.tmpCenter)
+        if (!this.viewFrustum.intersectsSphere(this.carSphere)) continue
+        if (this.tmpCenter.distanceTo(this.viewPos) > PASSING_TRAIN_FAR_LOD_M) {
+          for (const im of this.farMeshes) im.setMatrixAt(farIdx, this.tmpCarMat)
+          farIdx += 1
+          continue
         }
-      } else if (i === PASSING_TRAIN_CAR_COUNT - 1) {
+      }
+
+      if (i === 0 || i === PASSING_TRAIN_CAR_COUNT - 1) {
         // Mirrored rear power car rotated 180 deg around local Y
-        this.tmpCarMat.multiply(this.flipYMat)
+        if (i > 0) this.tmpCarMat.multiply(this.flipYMat)
         for (let pi = 0; pi < this.locoMeshes.length; pi++) {
-          this.locoMeshes[pi].setMatrixAt(1, this.tmpCarMat)
+          this.locoMeshes[pi].setMatrixAt(locoIdx, this.tmpCarMat)
         }
+        locoIdx += 1
       } else {
         for (let pi = 0; pi < this.coachMeshes.length; pi++) {
           this.coachMeshes[pi].setMatrixAt(coachIdx, this.tmpCarMat)
@@ -492,19 +538,27 @@ export class PassingTrainSystem {
       }
     }
 
-    for (let pi = 0; pi < this.locoMeshes.length; pi++) {
-      this.locoMeshes[pi].instanceMatrix.needsUpdate = true
+    const setCount = (meshes: THREE.InstancedMesh[], count: number) => {
+      for (const im of meshes) {
+        im.count = count
+        im.visible = count > 0
+        im.instanceMatrix.needsUpdate = true
+      }
     }
-    for (let pi = 0; pi < this.coachMeshes.length; pi++) {
-      this.coachMeshes[pi].instanceMatrix.needsUpdate = true
+    if (!this.viewFrustum) {
+      for (const im of this.farMeshes) im.setMatrixAt(0, ZERO_SCALE)
+      farIdx = 1
     }
+    setCount(this.locoMeshes, locoIdx)
+    setCount(this.coachMeshes, coachIdx)
+    setCount(this.farMeshes, farIdx)
   }
 
   public dispose(): void {
     for (const p of this.locoParts) {
       p.geometry.dispose()
     }
-    for (const p of this.coachParts) {
+    for (const p of [...this.coachParts, ...this.farParts]) {
       p.geometry.dispose()
     }
     disposePassingLiveryMaterials(this.liveryMats)

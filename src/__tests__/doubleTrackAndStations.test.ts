@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
@@ -60,14 +61,14 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     expect(evaluateTrack2LateralOffset(st2S + 300)).toBeCloseTo(4.2, 4)
   })
 
-  it('spawns oncoming 9-car SBB Giruno on Track 2 with <= 8 draw calls and fires Doppler passing whoosh on passage', () => {
+  it('spawns oncoming 9-car SBB Giruno on Track 2 with <= 12 draw calls and fires Doppler passing whoosh on passage', () => {
     const spline = new WorldSpline()
     const palette = new TrainMaterialPalette()
     const passing = new PassingTrainSystem(palette, null)
 
     expect(PASSING_TRAIN_CAR_COUNT).toBe(9)
     expect(PASSING_TRAIN_SPEED_KMH).toBeGreaterThanOrEqual(160)
-    expect(passing.getDrawCallCount()).toBeLessThanOrEqual(8)
+    expect(passing.getDrawCallCount()).toBeLessThanOrEqual(12)
     expect(passing.getSnapshot().active).toBe(false)
     expect(passing.getSnapshot().drawCallCount).toBe(0)
 
@@ -76,7 +77,7 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     // Spawn ahead on Track 2 and step smoothly until it passes the player
     passing.spawnNow(spline, trainStartS, 140)
     expect(passing.getSnapshot().active).toBe(true)
-    expect(passing.getSnapshot().drawCallCount).toBeLessThanOrEqual(8)
+    expect(passing.getSnapshot().drawCallCount).toBeLessThanOrEqual(12)
 
     let trainS = trainStartS
     let whooshCount = 0
@@ -98,6 +99,40 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     expect(passing.getSnapshot().whooshesTriggered).toBe(1)
     expect(passing.getSnapshot().active).toBe(false)
 
+    passing.dispose()
+  })
+
+  it('draws only the passing cars inside the camera view, as boxes beyond the far LOD distance', () => {
+    const spline = new WorldSpline()
+    const passing = new PassingTrainSystem(new TrainMaterialPalette(), null)
+    const cars = () => {
+      let near = 0
+      let far = 0
+      for (const c of passing.group.children as THREE.InstancedMesh[]) {
+        if (!c.visible) continue
+        if (c.name.startsWith('PassingFar_')) far = Math.max(far, c.count)
+        if (c.name === 'PassingCoach_FallbackHull' || c.name === 'PassingLoco_FallbackHull') near += c.count
+      }
+      return { near, far }
+    }
+    passing.spawnNow(spline, 18000, 140)
+    expect(cars().near).toBe(PASSING_TRAIN_CAR_COUNT)
+
+    const camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 5000)
+    const behind = spline.sampleLocal(17900)
+    camera.position.copy(behind.pos).addScaledVector(behind.up, 4)
+    camera.lookAt(behind.pos.clone().addScaledVector(behind.tangent, -400))
+    passing.cullToCamera(camera)
+    expect(cars()).toEqual({ near: 0, far: 0 })
+
+    const side = spline.sampleLocal(18100)
+    camera.position.copy(side.pos).addScaledVector(side.up, 6).addScaledVector(side.right, -20)
+    camera.lookAt(spline.sampleLocal(18300).pos)
+    passing.cullToCamera(camera)
+    const mixed = cars()
+    expect(mixed.near).toBeGreaterThan(0)
+    expect(mixed.far).toBeGreaterThan(0)
+    expect(mixed.near + mixed.far).toBeLessThanOrEqual(PASSING_TRAIN_CAR_COUNT)
     passing.dispose()
   })
 })

@@ -39,6 +39,7 @@ function parseArgs(argv) {
     if (a === '--station' && argv[i + 1]) opts.station = argv[++i]
     else if (a === '--rings' && argv[i + 1]) opts.rings = argv[++i].split(',').map((r) => r.trim().toUpperCase()).filter(Boolean)
     else if (a === '--approach') opts.approach = true
+    else if (a === '--no-passing-train') opts.noPassingTrain = true
     else if (a === '--layout') opts.layout = true
     else if (a === '--png') opts.png = true
     else if (a === '--earth-view' && argv[i + 1]) opts.earthView = argv[++i]
@@ -249,7 +250,7 @@ function checkShot(shot, s, failures) {
 async function runApproach(page, st, opts, requests) {
   const runMaxS = Math.ceil(opts.approachM / (55 / 3.6)) + 120
   await page.evaluate(
-    ({ s, seed, nowMs }) => {
+    ({ s, seed, nowMs, noPassingTrain }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(null)
@@ -259,8 +260,9 @@ async function runApproach(page, st, opts, requests) {
       e.setSeatIndex(0, true)
       e.setCameraMode('window', true)
       e.jumpToS(s)
+      if (noPassingTrain) e.setPassingTrainEnabledForTest(false)
     },
-    { s: st.lapStopS - opts.approachM, seed: SEED, nowMs: NOW_MS }
+    { s: st.lapStopS - opts.approachM, seed: SEED, nowMs: NOW_MS, noPassingTrain: Boolean(opts.noPassingTrain) }
   )
   requests.length = 0
   const phases = []

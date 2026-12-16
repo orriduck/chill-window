@@ -1,0 +1,119 @@
+{
+ "version": "2.4.19",
+ "station": {
+  "id": "zurich-hb",
+  "idx": 0,
+  "number": 1,
+  "lapNumber": 191,
+  "name": "Z\u00fcrich HB",
+  "stopS": 0,
+  "lapStopS": 44770521
+ },
+ "seed": 20261213,
+ "rings": null,
+ "limits": {
+  "triangles": 850000,
+  "platformTriangles": 1100000,
+  "drawCalls": 220,
+  "avgMs": 24,
+  "p95Ms": 34,
+  "maxMs": 50
+ },
+ "bootRequests": [
+  {
+   "url": "/stations/zurich-hb.json?h=74b34d34",
+   "atMs": 1797384733470
+  }
+ ],
+ "approach": [
+  {
+   "label": "approach",
+   "seconds": 320,
+   "frames": 14400,
+   "fps": 45,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 685047,
+   "worst120FrameMeanTriangles": 872331,
+   "maxSecondMeanTriangles": 933995,
+   "maxDrawCalls": 202,
+   "geometries": [
+    587,
+    632
+   ],
+   "textures": [
+    347,
+    348
+   ],
+   "heapMb": [
+    187.21,
+    173.95
+   ]
+  },
+  {
+   "label": "dwell",
+   "seconds": 30,
+   "frames": 1351,
+   "fps": 45.03,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 671556,
+   "worst120FrameMeanTriangles": 671596,
+   "maxSecondMeanTriangles": 671869,
+   "maxDrawCalls": 191,
+   "geometries": [
+    632,
+    632
+   ],
+   "textures": [
+    348,
+    348
+   ],
+   "heapMb": [
+    168.27,
+    169.78
+   ]
+  },
+  {
+   "label": "depart",
+   "seconds": 316,
+   "frames": 14221,
+   "fps": 45,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 672645,
+   "worst120FrameMeanTriangles": 1064820,
+   "maxSecondMeanTriangles": 1112787,
+   "maxDrawCalls": 202,
+   "geometries": [
+    632,
+    616
+   ],
+   "textures": [
+    348,
+    347
+   ],
+   "heapMb": [
+    160.79,
+    170.74
+   ]
+  }
+ ],
+ "requests": [],
+ "failures": [
+  "approach approach: 120-frame mean 872331 triangles > 850000",
+  "approach depart: 120-frame mean 1064820 triangles > 850000"
+ ]
+}
