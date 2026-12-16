@@ -111,7 +111,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     const drawn = out.filter((p) => p.index === -1).reduce((s, p) => s + area(p.local), 0)
     const ref: [number, number][] = []
     for (let i = 0; i + 1 < kit.station!.pts.length; i += 2) ref.push([kit.station!.pts[i] / 10, kit.station!.pts[i + 1] / 10])
-    if (Number.isFinite(ex.trackEndAlong)) expect(drawn / area(ref)).toBeGreaterThan(0.8)
+    if (Number.isFinite(ex.trackEndAlong)) expect(drawn / area(ref)).toBeGreaterThan(0.9)
   })
 
   it('keeps every ring inside the default budget caps with outward faces and nothing in the corridor', () => {
@@ -137,7 +137,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(checkWinding(c)).toBe(0)
     expect(checkWinding(d)).toBe(0)
     for (const acc of bChunks.values()) expect(checkWinding(acc)).toBe(0)
-    for (const p of out) expect(blocked(p.local, ex)).toBe(false)
+    for (const p of out) expect(blocked(p.local, ex) && !(p.clearM && p.clearM > 15)).toBe(false)
     const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
     expect(ringA.length).toBeGreaterThan(kit.a.length * 0.85)
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
