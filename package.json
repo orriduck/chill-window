@@ -22,6 +22,7 @@
     "verify:player": "node scripts/verify-player-baseline.mjs",
     "verify:visual": "node scripts/verify-visual.mjs",
     "verify:regions": "node scripts/verify-regions.mjs",
+    "verify:route-stability": "node scripts/verify-route-stability.mjs",
     "review:regions": "node scripts/review-regions.mjs",
     "review:ab": "node scripts/blind-ab.mjs",
     "soak:borders": "node scripts/soak-borders.mjs",

@@ -92,7 +92,16 @@ const goodEvidence = {
   perf: {
     shots: [{ id: 'arrive', camera: 'window', triangles: { max: 600000 }, drawCalls: { max: 150 }, avgMs: { max: 22.2 }, p95Ms: { max: 33 }, maxMs: { max: 40 } }],
     approach: [],
-    errors: []
+    errors: [],
+    route: {
+      errors: [],
+      segments: [
+        ['dense city', 'city', 'Switzerland'],
+        ['mountains', 'mountains', 'Switzerland'],
+        ['station approach', 'approach', 'Austria'],
+        ['open country', 'open', 'Austria']
+      ].map(([label, kind, country]) => ({ label, kind, country, station: 's', level: 4, why: 'all checks at level 4' }))
+    }
   }
 }
 
@@ -147,8 +156,17 @@ describe('landscape scorecard', () => {
 
   it('flags a regression against the baseline', () => {
     const base = { dimensions: [{ id: 'performance', score: 4 }] }
-    const card = scoreLandscape({ ...goodEvidence, perf: { ...goodEvidence.perf, shots: [{ ...goodEvidence.perf.shots[0], triangles: { max: 800000 } }] } }, { baseline: base })
+    const segments = goodEvidence.perf.route.segments.map((s, i) => (i ? s : { ...s, level: 3, why: 'p99 frame 40 ms' }))
+    const card = scoreLandscape({ ...goodEvidence, perf: { ...goodEvidence.perf, route: { errors: [], segments } } }, { baseline: base })
     expect(card.mergeBlockedBy).toContain('performance (regressed)')
+  })
+
+  it('scores performance on frame-time stability, not render load', () => {
+    const heavy = { ...goodEvidence.perf, shots: [{ ...goodEvidence.perf.shots[0], triangles: { max: 2_000_000 }, drawCalls: { max: 300 } }] }
+    expect(scoreLandscape({ ...goodEvidence, perf: heavy }).dimensions.find((d) => d.id === 'performance')?.score).toBe(4)
+    const oneCountry = goodEvidence.perf.route.segments.map((s) => ({ ...s, country: 'Switzerland' }))
+    const narrow = scoreLandscape({ ...goodEvidence, perf: { ...goodEvidence.perf, route: { errors: [], segments: oneCountry } } })
+    expect(narrow.dimensions.find((d) => d.id === 'performance')?.score).toBe(3)
   })
 
   it('drops judges who score real photos below 3 and reports agreement', () => {

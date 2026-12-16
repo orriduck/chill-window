@@ -38,7 +38,7 @@ A dimension's score is the lowest of three numbers: its measured level, the blin
 | **Roads** (OSM street graph) | no streets, or random strips | patchy road pieces stitched together, gaps, all roads one width, or signals and tram missing where OSM has many | network right; junctions notched or seamed; some furniture missing | shape, widths by class, one-piece junctions and furniture match OSM (limits below) | as in a photo from the air and from the window |
 | **Completeness** | horizon missing, holes in terrain | visible gaps, floating or buried objects | small gaps or seams | none noticed at delivery size (≤ 3 % of bearings flagged) | none on close look (≤ 1 %) |
 | **Stability** | constant pop | jump cuts or LOD swaps seen | one swap at a border | V5 rules hold, stability tests pass | V5 capture diff ≤ noise floor |
-| **Performance** | far over budget | > 10 % over | ≤ 10 % over on one shot | within every limit | within limits with ≥ 15 % headroom |
+| **Performance** | cannot hold the 45 fps cap | streaming stalls (frames over 100 ms) or under 85 % of seconds held | p99 under 45 ms, at most 1 hitch a minute, 95 % of seconds held | 45 fps held, p95 at most 34 ms, no hitch, on every route segment |
 
 **Detail per ring.** Ring A (0–0.5 km, platform, arrive, exterior shots): window depth, cornices, balconies, shopfronts,
 roof tiles; normal and roughness maps on every facade; texel density about 1 cm per screen pixel or finer at 50 m.
@@ -83,9 +83,14 @@ The blind judges score `roads` on the window and air shots (`roads-air`). The sc
 `/Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md` (plastic look, glass vs wet, contact shadow,
 reflections, dark detail). Do not repeat its checks here.
 
-**Performance numbers.** 850 k mean triangles over 120 frames (1.1 M on the platform), at most 220 draw calls,
-steady 45 fps, no frame over 50 ms in the approach run, initial JS gzip at most 550 KB. Report each with the run count and
-the spread (max − min). One run is not a number.
+**Performance is frame-time stability, not render load.** `npm run verify:route-stability` (run by the scorer)
+rides real route segments at the 45 fps cap and records every rendered frame: dense city (Zürich HB out),
+mountains (Sargans to Innsbruck), station approaches (Innsbruck, Wien), open country (Linz to Wien, east of Wien).
+It covers at least two countries. Per segment: share of 1 s windows at ≥ 43 fps (held), p95 and p99 frame time,
+and hitches (frames over 50 ms; over 100 ms is a streaming stall). Limits are `STABILITY_RULES` in
+`scripts/lib/frameStability.mjs`. The worst segment sets the level. On a 60 Hz screen the cap renders
+33.3 / 16.7 / 16.7 ms, so p95 and p99 of 33.4 ms is a clean ride. Triangles and draw calls stay in the scorecard as
+diagnostics, to find the cause of a hitch; they do not set the score. `npm run check:budgets` is unchanged.
 
 ## 3. Verdict
 
