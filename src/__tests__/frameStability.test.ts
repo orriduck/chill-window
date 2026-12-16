@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { segmentLevel, summariseFrames } from '../../scripts/lib/frameStability.mjs'
 
 const steady = (n: number, ms: number) => Array.from({ length: n }, () => ms)

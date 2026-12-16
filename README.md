@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.34<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.35<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -133,7 +133,7 @@ npm run verify:release          # One-command release guard: every gate plus the
 npm run verify:player           # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
 npm run verify:visual           # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
 npm run verify:regions          # WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)
-npm run verify:route-stability  #
+npm run verify:route-stability  # WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 45 fps cap (local GPU)
 npm run review:regions          # Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)
 npm run review:ab               # Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)
 npm run soak:borders            # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
