@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, color, dot, float, floor, fract, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { ARCH_STYLE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 
 type Node = any
 
@@ -76,9 +76,10 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const sh = (k: number) => fract(style.mul(k).add(0.13))
   const hash3 = (a: Node, b: Node, c: Node) => fract(a.mul(12.9898).add(b.mul(78.233)).add(c.mul(37.719)).sin().mul(43758.5453))
   const facadeOn = isWall.max(isGlass).mul(vertical)
-  const bay = mix(float(2.4).add(sh(0.618).mul(1.4)), float(1.5).add(sh(0.618).mul(0.3)), isGlass)
-  const storey = float(3.0).add(sh(0.381).mul(0.6))
-  const groundOn = step(7, wallH).mul(isWall)
+  const isArch = step(ARCH_STYLE - 0.5, style).mul(isWall)
+  const bay = mix(mix(float(2.4).add(sh(0.618).mul(1.4)), float(1.5).add(sh(0.618).mul(0.3)), isGlass), float(4.6), isArch)
+  const storey = mix(float(3.0).add(sh(0.381).mul(0.6)), float(7.5), isArch)
+  const groundOn = step(7, wallH).mul(isWall).mul(float(1).sub(isArch))
   const shopfront = step(0.45, sh(0.53)).mul(groundOn)
   const isGround = groundOn.mul(step(yb, GROUND_FLOOR_M))
   const isShop = isGround.mul(shopfront)
@@ -89,27 +90,28 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const cellX = floor(u.div(bay))
   const cu = fract(u.div(bay)).sub(0.5).mul(bay)
 
-  const upHalf = mix(float(0.21).add(sh(0.27).mul(0.12)).mul(bay), bay.mul(0.5).sub(0.06), isGlass)
-  const upLow = mix(float(0.28).add(sh(0.73).mul(0.08)).mul(storey), float(0.06), isGlass)
-  const upHigh = mix(float(0.7).add(sh(0.47).mul(0.2)).mul(storey).min(storey.sub(0.35)), storey.sub(0.32), isGlass)
+  const upHalf = mix(mix(float(0.21).add(sh(0.27).mul(0.12)).mul(bay), bay.mul(0.5).sub(0.06), isGlass), float(1.25), isArch)
+  const upLow = mix(mix(float(0.28).add(sh(0.73).mul(0.08)).mul(storey), float(0.06), isGlass), float(1.4), isArch)
+  const upHigh = mix(mix(float(0.7).add(sh(0.47).mul(0.2)).mul(storey).min(storey.sub(0.35)), storey.sub(0.32), isGlass), float(6.6), isArch)
   const wHalf = mix(upHalf, mix(upHalf, bay.mul(0.46), shopfront), isGround)
   const wl = mix(upLow, mix(float(1.0), float(0.42), shopfront), isGround)
   const wh = mix(upHigh, mix(float(2.6), float(3.15), shopfront), isGround)
   const roomTop = yb.sub(cy).add(wh)
   const allowed = facadeOn.mul(step(roomTop, wallH.sub(0.55)).max(isGlass)).mul(step(1.5, cellX.abs().add(1)))
   const fw = mix(float(0.07), float(0.05), isGlass)
-  const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh))
+  const archOk = (x: Node, y: Node, half: Node, top: Node) => mix(float(1), step(x.mul(x).add(y.sub(top.sub(half)).max(0).pow(2)), half.mul(half)), isArch)
+  const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh)).mul(archOk(cu, cy, wHalf, wh))
 
   // Window recess by parallax: where the view ray meets the glass plane decides pane, frame or reveal.
   const kIn = float(1).div(vn.negate().max(0.08))
   const depth = mix(mix(float(0.26), float(0.14), isShop), float(0.04), isGlass)
   const gu = cu.add(vt.mul(depth).mul(kIn))
   const gy = cy.add(vb.mul(depth).mul(kIn))
-  const inRect = step(gu.abs(), wHalf).mul(step(wl, gy)).mul(step(gy, wh))
+  const inRect = step(gu.abs(), wHalf).mul(step(wl, gy)).mul(step(gy, wh)).mul(archOk(gu, gy, wHalf, wh))
   const mullion = step(gu.abs(), fw.mul(0.5)).mul(step(0.62, wHalf)).add(step(fract(gu.div(1.25).add(0.5)).sub(0.5).abs().mul(1.25), fw.mul(0.4)).mul(isShop)).min(1)
   const transomY = wl.add(wh.sub(wl).mul(0.72))
   const transom = step(gy.sub(transomY).abs(), fw.mul(0.5)).mul(step(0.5, sh(0.19))).mul(float(1).sub(isGlass))
-  const inPane = step(gu.abs(), wHalf.sub(fw)).mul(step(wl.add(fw), gy)).mul(step(gy, wh.sub(fw))).mul(float(1).sub(mullion)).mul(float(1).sub(transom))
+  const inPane = step(gu.abs(), wHalf.sub(fw)).mul(step(wl.add(fw), gy)).mul(step(gy, wh.sub(fw))).mul(archOk(gu, gy, wHalf.sub(fw), wh.sub(fw))).mul(float(1).sub(mullion)).mul(float(1).sub(transom))
   const pane = inOpen.mul(inPane)
   const frame = inOpen.mul(inRect).mul(float(1).sub(inPane))
   const reveal = inOpen.mul(float(1).sub(inRect))

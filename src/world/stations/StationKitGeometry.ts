@@ -41,6 +41,9 @@ export const SURF_GLASS = 2
 export const SURF_PLAIN = 3
 /** Window styles packed above the two surface-class bits of the tint alpha byte (see StationKitMaterials). */
 export const FACADE_STYLES = 16
+/** Facade style of monumental sandstone walls: tall round-arched windows, no shop ground floor. */
+export const ARCH_STYLE = 63
+const SURF_ARCH_WALL = SURF_WALL + 4 * ARCH_STYLE
 const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
 
 export const ROOF_FLAT = 0
@@ -257,6 +260,40 @@ function orientedBox(xs: number[], zs: number[]): { cx: number; cz: number; ux: 
 }
 
 /** Gabled or hipped roof over the oriented box, eave at y0, ridge at y1. */
+const ARCH_OPEN_HALF_M = 6
+const ARCH_PIER_M = 4
+const ARCH_PIER_TOP_M = 18
+const ARCH_ATTIC_TOP_M = 25
+const ARCH_SLICES = 8
+
+/** Triumphal-arch portal on the head of a terminus hall, facing the square past the buffers (Zurich HB on Bahnhofplatz). */
+function triumphalArch(acc: Acc, placer: KitPlacer, local: [number, number][]): void {
+  const a1 = Math.max(...local.map(([a]) => a))
+  const end = local.filter(([a]) => a > a1 - 4).map(([, l]) => l)
+  const lc = (Math.min(...end) + Math.max(...end)) / 2
+  const ground = placer.ground(placer.fx * a1 + placer.lx * lc, placer.fz * a1 + placer.lz * lc).mid
+  const stone = rgb(STATION_STONE)
+  const box = (a0: number, a2: number, l0: number, l1: number, y0: number, y1: number, c: [number, number, number], surf: number) => {
+    const corners: [number, number][] = [[a0, l0], [a2, l0], [a2, l1], [a0, l1]]
+    const xs = corners.map(([a, l]) => placer.fx * a + placer.lx * l)
+    const zs = corners.map(([a, l]) => placer.fz * a + placer.lz * l)
+    walls(acc, xs, zs, ground + y0, () => ground + y1, c, surf, ground + y0)
+    cap(acc, xs, zs, ground + y1, c, SURF_PLAIN)
+  }
+  const o = ARCH_OPEN_HALF_M, w = ARCH_PIER_M
+  box(a1 - 2, a1 + 3, lc - o - w, lc - o, -1.2, ARCH_PIER_TOP_M, stone, SURF_PLAIN)
+  box(a1 - 2, a1 + 3, lc + o, lc + o + w, -1.2, ARCH_PIER_TOP_M, stone, SURF_PLAIN)
+  box(a1 - 2, a1 + 3, lc - o - w, lc + o + w, ARCH_PIER_TOP_M, ARCH_ATTIC_TOP_M, stone, SURF_PLAIN)
+  box(a1 - 2.6, a1 - 1.8, lc - o, lc + o, -1.2, ARCH_PIER_TOP_M, rgb(0x2c2a27), SURF_GLASS)
+  const spring = ARCH_PIER_TOP_M - o
+  for (let k = 0; k < ARCH_SLICES; k++) {
+    const x0 = -o + (2 * o * k) / ARCH_SLICES, x1 = -o + (2 * o * (k + 1)) / ARCH_SLICES
+    const xm = Math.max(Math.abs(x0), Math.abs(x1))
+    const y = spring + Math.sqrt(Math.max(0, o * o - xm * xm))
+    if (y < ARCH_PIER_TOP_M - 0.05) box(a1 - 2, a1 + 3, lc + x0, lc + x1, y, ARCH_PIER_TOP_M, stone, SURF_PLAIN)
+  }
+}
+
 const TOWER_HALF_M = 4.5
 const TOWER_SPACING_M = 45
 
@@ -425,7 +462,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
     const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : wallSurf(i)
+    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL : wallSurf(i)
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
     if (pitched) {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
@@ -449,12 +486,13 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const p = placeOutline(part, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
-      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_WALL, g.top)
+      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_ARCH_WALL, g.top)
       cap(acc, p.xs, p.zs, g.top + kit.station.h, rgb(ROOF_SLATE[0]), SURF_ROOF)
       const hall = orientedBox(p.xs, p.zs)
       if (hall.fill > 0.75 && hall.hv > 8) pitchedRoof(acc, hall, g.top + kit.station.h, g.top + kit.station.h + Math.min(hall.hv * 0.45, 10), false, rgb(ROOF_SLATE[0]), rgb(STATION_STONE))
       out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
     }
+    if (Number.isFinite(ex.trackEndAlong)) triumphalArch(acc, placer, local)
   }
   for (let i = 0; i < kit.canopies.length; i++) {
     const row = kit.canopies[i]
