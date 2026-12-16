@@ -176,9 +176,28 @@ dropped and vsync off, 150 to 180 rAF frames per shot, configs interleaved per r
 (3 runs; GTAO with denoise 2 runs, the third browser crashed). Visual: mean absolute pixel difference from base on the
 same shot (0–255 per channel). `platform` is not deterministic between page loads (people, the passing train): its
 difference is about 7 to 12 for every config, including hex, which cannot change it, so it is left out of the
-difference column. Scorer: `npm run score:landscape -- --station zurich-hb` with each flag (`--parts near,sweep,refs`,
-the performance runs come from the base run). All GPU runs went through the shared GPU lock. Raw numbers:
+difference column. All GPU runs went through the shared GPU lock. Raw numbers:
 [`uncapped-ab.json`](stations/evidence/2.4.19/zurich-hb/fx/uncapped-ab.json).
+
+**Scorer.** `npm run score:landscape -- --station zurich-hb` on the 2.4.19 experiment build: base with `--runs 2
+--approach`, GTAO (with denoise) and aerial perspective with `--parts near,sweep,refs` (performance from the base run).
+No judges took part, so judged dimensions rest on the evidence caps. Hex tiling was not scored: it changed no pixel on
+any scorer shot.
+
+| Dimension | Base | GTAO | Aerial |
+| --- | --- | --- | --- |
+| Fidelity | 2 | 2 | 2 |
+| Detail | 1 | 1 | 1 |
+| Richness | 2 | 2 | 2 |
+| Material and light | 2 | 2 | 2 |
+| Completeness | 3 | 4 | 4 |
+| Stability | 3 | 3 | 3 |
+| Performance | 2 | 2 | 2 |
+
+Matched viewpoints moved by at most 0.002 in colour distance and 0.01 in edge ratio; skyline IoU did not move. The
+completeness step is not a technique gain: base flagged sky through band holes at 2 bearings (1.111 %, 140–142° and
+328–330°), and both flag runs flagged none, although the aerial term barely changes the band and GTAO does not touch
+it. The hole count sits at the detector's threshold and flips between runs.
 
 ### Hex-tiling anti-repetition
 
