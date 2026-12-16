@@ -244,3 +244,24 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
     consist.dispose()
   })
 })
+
+describe('Passing-train paint bands', () => {
+  it('swaps every band uniform with the region without new materials, and keeps each stripe on the body side', async () => {
+    const { createPassingLiveryMaterials, applyPassingTrainLivery } = await import('../train-exterior/PassingTrainLivery')
+    const mats = createPassingLiveryMaterials(new TrainMaterialPalette(), TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501'])
+    const bodyMat = mats.body
+    for (const spec of TRAIN_MODEL_LIST) {
+      applyPassingTrainLivery(mats, spec)
+      const b = spec.exteriorLivery.paintBands
+      expect(mats.body).toBe(bodyMat)
+      expect(`#${mats.bands.upper.value.getHexString()}`).toBe(spec.exteriorLivery.bodyHex)
+      expect(`#${mats.bands.lower.value.getHexString()}`).toBe(b.lowerHex)
+      expect(mats.bands.stripeHalfWidth.value).toBeCloseTo(b.stripeWidthM / 2)
+      expect(mats.bands.accentFollowsBody.value).toBe(b.accentFollowsBody ? 1 : 0)
+      if (b.stripeWidthM > 0) {
+        expect(b.stripeCenterM - b.stripeWidthM / 2).toBeGreaterThan(1.1)
+        expect(b.stripeCenterM + b.stripeWidthM / 2).toBeLessThan(1.9)
+      }
+    }
+  })
+})

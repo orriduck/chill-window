@@ -36,9 +36,10 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       roofHex: '#20262f',
       underframeHex: '#1b2028',
       headlampHex: '#f4f7ff',
-      bodyMetalness: 0.28,
+      bodyMetalness: 0,
       bodyRoughness: 0.22,
-      accentMetalness: 0.16
+      accentMetalness: 0.16,
+      paintBands: { lowerHex: '#eef2f6', splitHeightM: 0.0, stripeHex: '#df001b', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
     },
     interiorPalette: {
       wallHex: '#edf1f5',
@@ -74,9 +75,10 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       roofHex: '#d4d0c7',
       underframeHex: '#22262e',
       headlampHex: '#fff4dc',
-      bodyMetalness: 0.24,
+      bodyMetalness: 0,
       bodyRoughness: 0.20,
-      accentMetalness: 0.62
+      accentMetalness: 0.62,
+      paintBands: { lowerHex: '#f4f1e8', splitHeightM: 0.0, stripeHex: '#c89a3c', stripeCenterM: 1.58, stripeWidthM: 0.12, accentFollowsBody: true }
     },
     interiorPalette: {
       wallHex: '#f0ece4',
@@ -105,15 +107,16 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     carLengthM: 18.0,
     topSpeedKmh: 320,
     exteriorLivery: {
-      bodyHex: '#008c7a',
+      bodyHex: '#00866e',
       accentStripeHex: '#e64991',
       windowBandHex: '#1d272e',
       roofHex: '#007465',
       underframeHex: '#8d969f',
       headlampHex: '#f0f7ff',
-      bodyMetalness: 0.42,
+      bodyMetalness: 0,
       bodyRoughness: 0.18,
-      accentMetalness: 0.22
+      accentMetalness: 0.22,
+      paintBands: { lowerHex: '#f3f4f1', splitHeightM: 1.72, stripeHex: '#e4007f', stripeCenterM: 1.7, stripeWidthM: 0.08, accentFollowsBody: true }
     },
     interiorPalette: {
       wallHex: '#eceff2',
@@ -142,15 +145,16 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     carLengthM: 18.0,
     topSpeedKmh: 320,
     exteriorLivery: {
-      bodyHex: '#cfd5dc',
+      bodyHex: '#e6e9ec',
       accentStripeHex: '#b91c34',
       windowBandHex: '#282d35',
       roofHex: '#434a54',
       underframeHex: '#232830',
       headlampHex: '#fff3d6',
-      bodyMetalness: 0.56,
+      bodyMetalness: 0.08,
       bodyRoughness: 0.24,
-      accentMetalness: 0.18
+      accentMetalness: 0.18,
+      paintBands: { lowerHex: '#a7aeb6', splitHeightM: 1.32, stripeHex: '#b91c34', stripeCenterM: 1.46, stripeWidthM: 0.12, accentFollowsBody: true }
     },
     interiorPalette: {
       wallHex: '#e3e6ea',
@@ -179,15 +183,16 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     carLengthM: 18.0,
     topSpeedKmh: 240,
     exteriorLivery: {
-      bodyHex: '#b7c0c9',
+      bodyHex: '#c6ccd2',
       accentStripeHex: '#1f5692',
       windowBandHex: '#182233',
       roofHex: '#5c6672',
       underframeHex: '#222832',
       headlampHex: '#fff1cc',
-      bodyMetalness: 0.72,
+      bodyMetalness: 0.12,
       bodyRoughness: 0.26,
-      accentMetalness: 0.24
+      accentMetalness: 0.24,
+      paintBands: { lowerHex: '#c6ccd2', splitHeightM: 0.0, stripeHex: '#1f4f8a', stripeCenterM: 1.58, stripeWidthM: 0.14, accentFollowsBody: true }
     },
     interiorPalette: {
       wallHex: '#dfe4ea',

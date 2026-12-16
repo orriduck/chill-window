@@ -7,6 +7,19 @@ export type TrainModelId =
   | 'tgv-lyria'
   | 'amtrak-acela'
 
+/** Paint split by height above the rail, in the car's own frame (shared body layout of every passing model). */
+export interface LiveryPaintBands {
+  /** Body colour below `splitHeightM`; `bodyHex` is the colour above it, roof included */
+  lowerHex: string
+  splitHeightM: number
+  /** One waist stripe; width 0 for none */
+  stripeHex: string
+  stripeCenterM: number
+  stripeWidthM: number
+  /** Paint the accent parts (doors, nose smile, roof cant stripe of the shared shell) with the body bands */
+  accentFollowsBody: boolean
+}
+
 export interface ExteriorLiveryPalette {
   /** Primary fuselage / composite body hex color */
   bodyHex: string
@@ -26,6 +39,7 @@ export interface ExteriorLiveryPalette {
   bodyRoughness: number
   /** Metallic response for signature accent stripe (e.g. Fuxing metallic gold) */
   accentMetalness: number
+  paintBands: LiveryPaintBands
 }
 
 export interface InteriorPaletteSpec {
