@@ -20,6 +20,10 @@ export interface StationKitMaterials {
   /** Instanced street props (lamps, parked cars, bollards); colour per instance. */
   props: THREE.MeshStandardNodeMaterial
   uReveal: THREE.UniformNode<'float', number>
+  /** Paint colours of the active kit's country (see roadMarkingRules). */
+  uZebraColour: THREE.UniformNode<'color', THREE.Color>
+  uCentreColour: THREE.UniformNode<'color', THREE.Color>
+  uLaneColour: THREE.UniformNode<'color', THREE.Color>
   dispose(): void
 }
 
@@ -251,6 +255,9 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
 
   const road = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 })
   road.name = 'StationKitRoad'
+  const uZebraColour = uniform(new THREE.Color(0xe2e2da))
+  const uCentreColour = uniform(new THREE.Color(0xe2e2da))
+  const uLaneColour = uniform(new THREE.Color(0xe2e2da))
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
@@ -284,7 +291,8 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
   streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
   const paint = markLine.max(zebra)
-  const paintCol = color('#d8d8d0').mul(float(0.8).add(grit.mul(0.25)))
+  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.12))
+  const paintCol = mix(lineCol, uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
   road.colorNode = mix(rTint.xyz, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish)
   const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)
@@ -292,6 +300,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, positionWorld.xz.mul(0.7).add(positionWorld.y)).g
+  props.vertexColors = true
   props.colorNode = vec3(1, 1, 1).mul(float(0.85).add(propGrain.mul(0.3)))
   props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))
   props.maskNode = ditherMask(uReveal)
@@ -307,6 +316,9 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     road,
     props,
     uReveal,
+    uZebraColour,
+    uCentreColour,
+    uLaneColour,
     dispose() {
       facade.dispose()
       facadeNear.dispose()
