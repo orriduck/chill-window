@@ -1202,6 +1202,11 @@ export class WorldStreamer {
   }
 
   /** Test-only: the horizon band and station kit groups, for isolated landscape scoring renders. */
+  /** Test hooks of the station kit surroundings (road masks, projection), or null before any kit system exists. */
+  public getStationSurroundingsForTest(): StationSurroundingsSystem | null {
+    return this.stationSurroundings ?? null
+  }
+
   public getLandscapeLayersForTest(): { horizon: THREE.Object3D | null; stationKits: THREE.Object3D | null } {
     return { horizon: this.horizonBands?.group ?? null, stationKits: this.stationSurroundings?.group ?? null }
   }

@@ -16,6 +16,10 @@ export const DIMENSIONS = [
 
 export const JUDGED = ['fidelity', 'detail', 'richness', 'material', 'completeness']
 
+/** The station scorecard adds roads to the shared dimensions (the train profile reuses DIMENSIONS without it). */
+export const LANDSCAPE_DIMENSIONS = [...DIMENSIONS.slice(0, 4), { id: 'roads', name: 'Roads against the OSM network', blocksMerge: false }, ...DIMENSIONS.slice(4)]
+export const LANDSCAPE_JUDGED = [...JUDGED, 'roads']
+
 export const LIMITS = { triangles: 850_000, platformTriangles: 1_100_000, drawCalls: 220, avgMs: 24, p95Ms: 34, maxMs: 50 }
 
 /** Placeholder primitive: an untextured instanced mesh this simple, drawn this often (an 8-triangle "diamond" tree). */
@@ -136,6 +140,76 @@ export function scoreMaterial(ev) {
   return { measured: null, caps }
 }
 
+/** Roads limits (see the skill's Roads section). Each cap names the measured fact. */
+export const ROAD_RULES = {
+  network: [[0.6, 3], [0.4, 2], [0.2, 1]],
+  networkPhoto: { iou: 0.75, p90M: 1.5 },
+  centrelineP90M: 4,
+  junctionRecall: [[0.9, 3], [0.7, 2], [0.4, 1]],
+  sameWidthRatio: 1.2,
+  hierarchyShare: [[0.85, 3], [0.65, 2]],
+  widthErrorPct: [[25, 3], [45, 2]],
+  gapsPerKm: [[0.1, 3], [0.5, 2], [1.5, 1]],
+  partsRatio: 2,
+  junctionBadPct: [[5, 3], [20, 2], [50, 1]],
+  furnitureRecall: [[0.85, 3], [0.5, 2], [0.2, 1]],
+  minOsmItems: 3,
+  minTramKm: 0.5
+}
+
+const climb = (value, steps) => {
+  for (const [limit, level] of steps) if (value >= limit) return level
+  return 0
+}
+
+export function scoreRoads(ev) {
+  const caps = []
+  const R = ev.roads
+  if (!R || R.missing) return { measured: null, caps: [{ level: 2, cause: `roads not measured${R?.missing ? ` (${R.missing})` : ''}`, size: 1 }] }
+  const Z = ROAD_RULES
+  let measured = 4
+  for (const z of Object.values(R.zones)) {
+    if (z.iou === null) continue
+    const lvl = z.iou >= Z.networkPhoto.iou && (z.centrelineErrorP90M ?? 99) <= Z.networkPhoto.p90M ? 4 : climb(z.iou, Z.network)
+    if (lvl < 4) cap(caps, lvl, `road network within ${z.radiusM} m: top-down road mask overlaps OSM by IoU ${z.iou} (recall ${z.recall}, precision ${z.precision}; pass ≥ ${Z.network[0][0]})`, 1 - z.iou)
+    const p90Limit = Math.max(Z.centrelineP90M, 3 * (z.metresPerPixel ?? 0))
+    if ((z.centrelineErrorP90M ?? 0) > p90Limit) cap(caps, 2, `road centrelines within ${z.radiusM} m sit ${z.centrelineErrorP90M} m (p90) off OSM (limit ${Math.round(p90Limit * 10) / 10} m)`, z.centrelineErrorP90M / 20)
+    const J = z.junctions
+    if (J?.recall !== null && J?.recall !== undefined) {
+      const jl = climb(J.recall, Z.junctionRecall)
+      if (jl < 4 && J.recall < Z.junctionRecall[0][0]) cap(caps, jl, `${J.matched} of ${J.osm} OSM junctions within ${z.radiusM} m have a scene junction within 12 m (${Math.round(J.recall * 100)} %)`, 1 - J.recall)
+    }
+    if (z.gapsPerKm !== null && z.gapsPerKm > Z.gapsPerKm[0][0]) cap(caps, climb(-z.gapsPerKm, Z.gapsPerKm.map(([v, l]) => [-v, l])), `patchy road pieces within ${z.radiusM} m: ${z.gaps + z.bridgeGaps} gaps where OSM is continuous (${z.bridgeGaps} on bridges; ${z.gapsPerKm} per km, ${z.danglingEnds} dangling ends)`, z.gapsPerKm / 2)
+    if (z.osmParts && z.sceneParts > z.osmParts * Z.partsRatio) cap(caps, 2, `road surface within ${z.radiusM} m falls into ${z.sceneParts} separate pieces where OSM has ${z.osmParts}`, z.sceneParts / z.osmParts / 10)
+    const H = z.hierarchy
+    if (H && H.sceneMajorToMinor !== null && H.osmMajorToMinor) {
+      if (H.sceneMajorToMinor < Z.sameWidthRatio) cap(caps, 1, `all roads the same width within ${z.radiusM} m: ${H.busyGroup ?? 'major'} roads ×${H.sceneMajorToMinor} the residential width (OSM ×${H.osmMajorToMinor})`, 1)
+      else {
+        const share = Math.min(1, (H.sceneMajorToMinor - 1) / Math.max(0.01, H.osmMajorToMinor - 1))
+        const hl = climb(share, Z.hierarchyShare)
+        if (hl < 4 && share < Z.hierarchyShare[0][0]) cap(caps, hl, `road hierarchy flat within ${z.radiusM} m: ${H.busyGroup ?? 'major'} roads ×${H.sceneMajorToMinor} the residential width, OSM ×${H.osmMajorToMinor}`, 1 - share)
+      }
+      if (H.widthErrorMedianPct > Z.widthErrorPct[0][0]) cap(caps, H.widthErrorMedianPct > Z.widthErrorPct[1][0] ? 1 : 2, `road widths within ${z.radiusM} m ${H.widthErrorMedianPct} % off the OSM width (tagged, lanes × 3.25 m or class) per way, median`, H.widthErrorMedianPct / 100)
+    }
+    const S = z.junctionSurface
+    if (S && S.badPct > Z.junctionBadPct[0][0]) cap(caps, climb(-S.badPct, Z.junctionBadPct.map(([v, l]) => [-v, l])), `junctions not one surface within ${z.radiusM} m: ${S.badPct} % of ${S.measured} simple junctions (notched corners, missing junction fill ${S.notchPct} %; markings running through ${S.paintThroughPct} %)`, S.badPct / 100)
+  }
+  const F = R.furniture ?? {}
+  const furniture = (label, osmCount, recall, size) => {
+    if (osmCount < Z.minOsmItems || recall === null || recall === undefined) return
+    const lvl = climb(recall, Z.furnitureRecall)
+    if (recall < Z.furnitureRecall[0][0]) cap(caps, lvl, `${label}: ${Math.round(recall * 100)} % present of ${osmCount} in OSM`, size)
+  }
+  furniture(`traffic signals missing at signalised junctions (scene ${F.signals?.scene ?? 0} signals)`, F.signals?.osmJunctions ?? 0, F.signals?.recall, 1 - (F.signals?.recall ?? 0))
+  furniture('painted crossings within 500 m', F.crossings?.osm ?? 0, F.crossings?.recall, 1 - (F.crossings?.recall ?? 0))
+  if ((F.tram?.osmKm ?? 0) >= Z.minTramKm && F.tram.coverage !== null) {
+    const lvl = climb(F.tram.coverage, Z.furnitureRecall)
+    if (F.tram.coverage < Z.furnitureRecall[0][0]) cap(caps, lvl, `tram tracks: ${Math.round(F.tram.coverage * 100)} % of ${F.tram.osmKm} km of OSM tram line drawn`, 1 - F.tram.coverage)
+  }
+  for (const c of caps) measured = Math.min(measured, c.level)
+  return { measured, caps }
+}
+
 export function scoreCompleteness(ev) {
   const caps = []
   const H = ev.horizon
@@ -234,7 +308,7 @@ export function scorePerformance(ev) {
  * The key maps each item to { A: 'render'|'photo', B?: ... }. A judge who scores the real photos below 3 on
  * average is dropped (they do not use the scale). Agreement: share of judge pairs within one level.
  */
-export function scoreJudges(key, answers) {
+export function scoreJudges(key, answers, judged = JUDGED) {
   const kept = []
   const dropped = []
   for (const a of answers) {
@@ -242,14 +316,14 @@ export function scoreJudges(key, answers) {
     for (const [item, ans] of Object.entries(a.items ?? {})) {
       const k = key[item]
       if (!k) continue
-      for (const side of ['A', 'B']) if (k[side] === 'photo' && ans.scores?.[side]) photo.push(...JUDGED.map((d) => ans.scores[side][d]).filter((v) => typeof v === 'number'))
+      for (const side of ['A', 'B']) if (k[side] === 'photo' && ans.scores?.[side]) photo.push(...judged.map((d) => ans.scores[side][d]).filter((v) => typeof v === 'number'))
     }
     const pm = mean(photo)
     if (pm !== null && pm < 3) dropped.push({ judge: a.judge, photoMean: r2(pm) })
     else kept.push(a)
   }
   const dims = {}
-  for (const d of JUDGED) {
+  for (const d of judged) {
     const perJudge = []
     const photoPerJudge = []
     for (const a of kept) {
@@ -293,10 +367,10 @@ export function scoreJudges(key, answers) {
   return { judges: kept.length, dropped, dims, photoSpotted: realTotal ? r2(realRight / realTotal) : null }
 }
 
-const SCORERS = { fidelity: scoreFidelity, detail: scoreDetail, richness: scoreRichness, material: scoreMaterial, completeness: scoreCompleteness, stability: scoreStability, performance: scorePerformance }
+const SCORERS = { fidelity: scoreFidelity, detail: scoreDetail, richness: scoreRichness, material: scoreMaterial, roads: scoreRoads, completeness: scoreCompleteness, stability: scoreStability, performance: scorePerformance }
 
 export function scoreLandscape(ev, { baseline = null } = {}) {
-  return combineScores(ev, DIMENSIONS, SCORERS, { baseline })
+  return combineScores(ev, LANDSCAPE_DIMENSIONS, SCORERS, { baseline })
 }
 
 /** One scorecard from per-dimension scorers: the score is the lowest of measured, judged and every cap. */

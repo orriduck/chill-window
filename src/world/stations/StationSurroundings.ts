@@ -27,7 +27,8 @@ import {
   buildWater,
   collectStreetTrees,
   kitWater,
-  newAcc
+  newAcc,
+  ROAD_LIFT_M
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
 import { roadMarkingColours } from './roadMarkingRules'
@@ -205,6 +206,7 @@ export class StationSurroundingsSystem {
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
   private readonly tmpCentre = new THREE.Vector3()
+  private roadIsolation: 0 | 1 | 2 = 0
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -476,6 +478,40 @@ export class StationSurroundingsSystem {
     }
     for (const m of k.ringMeshes.B) m.visible = this.ringOn.B && (!cam || near(m, -1) < STATION_KIT_B_LOD_M[1])
     for (const m of k.ringMeshes.Bfar) m.visible = this.ringOn.B && !!cam && near(m, 1) > STATION_KIT_B_LOD_M[0]
+    if (this.roadIsolation) for (const child of k.group.children) child.visible = k.ringMeshes.roads.includes(child as THREE.Mesh) && !(child instanceof THREE.InstancedMesh)
+  }
+
+  /** Test hook: draw only the street surfaces (1) or only the zebra crossings (2) of the kit, or everything (0). */
+  setRoadIsolationForTest(mode: 0 | 1 | 2): void {
+    this.roadIsolation = mode
+    this.mats.uRoadMask.value = mode
+    this.applyRingVisibility()
+  }
+
+  /** Test hook: screen position (NDC x, y; NaN behind the camera) of kit-local [along, left] points on the drawn street surface. */
+  projectForTest(id: string, flat: number[], camera: THREE.Camera): number[] | null {
+    const k = this.kit
+    if (!k || k.id !== id || k.state !== 'ready') return null
+    const placer = makePlacer(this.spline, this.surface, k.stopS, k.anchor)
+    const v = new THREE.Vector3()
+    const out: number[] = []
+    k.group.updateWorldMatrix(true, false)
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      const x = placer.fx * flat[i] + placer.lx * flat[i + 1]
+      const z = placer.fz * flat[i] + placer.lz * flat[i + 1]
+      v.set(x, placer.ground(x, z).high + ROAD_LIFT_M, z).applyMatrix4(k.group.matrixWorld)
+      const behind = v.clone().applyMatrix4(camera.matrixWorldInverse).z > 0
+      v.project(camera)
+      out.push(behind ? NaN : v.x, behind ? NaN : v.y)
+    }
+    return out
+  }
+
+  /** Test hook: instance count of each street prop kind the loaded kit placed (lamps, cars, bollards, ...). */
+  streetPropsForTest(): Record<string, number> {
+    const out: Record<string, number> = {}
+    for (const m of this.kit?.ringMeshes.roads ?? []) if (m instanceof THREE.InstancedMesh) out[m.name.split('_').pop()!] = m.count
+    return out
   }
 
   private registerBuiltUp(kit: ActiveKit, data: StationKitData): void {

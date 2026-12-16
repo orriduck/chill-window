@@ -24,6 +24,8 @@ export interface StationKitMaterials {
   uZebraColour: THREE.UniformNode<'color', THREE.Color>
   uCentreColour: THREE.UniformNode<'color', THREE.Color>
   uLaneColour: THREE.UniformNode<'color', THREE.Color>
+  /** Test only: 0 draws everything, 1 only street surfaces and zebras, 2 only zebras (roads scorer masks). */
+  uRoadMask: THREE.UniformNode<'float', number>
   dispose(): void
 }
 
@@ -309,7 +311,9 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   road.polygonOffset = true
   road.polygonOffsetFactor = -2
   road.polygonOffsetUnits = -4
-  road.maskNode = ditherMask(uReveal)
+  const uRoadMask = uniform(0)
+  const roadKeep = uRoadMask.lessThan(0.5).or(uRoadMask.lessThan(1.5).and(streetish.greaterThan(0.5))).or(isZebra.greaterThan(0.5))
+  road.maskNode = ditherMask(uReveal).and(roadKeep)
 
   return {
     facade,
@@ -321,6 +325,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     uZebraColour,
     uCentreColour,
     uLaneColour,
+    uRoadMask,
     dispose() {
       facade.dispose()
       facadeNear.dispose()

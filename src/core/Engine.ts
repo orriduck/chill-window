@@ -402,8 +402,12 @@ export interface ChillWindowEngineHandle {
   getCityPanoramaForTest: () => Promise<string | null>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
-  /** Render only the sky (`sky`), the sky plus one landscape layer or the trains, or everything (`null`). */
-  setLandscapeIsolationForTest: (mode: 'sky' | 'horizon' | 'stationKits' | 'train' | null) => boolean
+  /** Render only the sky (`sky`), the sky plus one landscape layer or the trains, or everything (`null`). `blank` hides everything; `stationRoads` and `stationZebras` show only the kit's street surfaces or zebras, without sky or clouds. */
+  setLandscapeIsolationForTest: (mode: 'sky' | 'blank' | 'horizon' | 'stationKits' | 'stationRoads' | 'stationZebras' | 'train' | null) => boolean
+  /** Screen NDC [x, y, ...] of kit-local [along, left, ...] points on the street surface of the loaded kit, for the current camera. */
+  projectStationPointsForTest: (id: string, flat: number[]) => number[] | null
+  /** Instance count per street prop kind of the loaded kit. */
+  getStationStreetPropsForTest: () => Record<string, number>
   /** Visible world meshes per landscape layer: triangles, instancing and which texture maps their materials sample. */
   getLandscapeMaterialAuditForTest: () => MaterialAuditRow[]
   /** The same audit for the trains: the carriage the player sits in, the rest of the consist, the passing train. */
@@ -3049,19 +3053,28 @@ export class Engine {
       setLandscapeIsolationForTest: (mode) => {
         for (const [obj, vis] of this.isolationSaved) obj.visible = vis
         this.isolationSaved.clear()
+        const kits = this.worldStreamer.getStationSurroundingsForTest()
+        kits?.setRoadIsolationForTest(mode === 'stationRoads' ? 1 : mode === 'stationZebras' ? 2 : 0)
         if (!mode) return true
         const layers = this.worldStreamer.getLandscapeLayersForTest()
-        const keep = mode === 'horizon' ? layers.horizon : mode === 'stationKits' ? layers.stationKits : null
-        if (mode !== 'sky' && mode !== 'train' && !keep) return false
+        const keep = mode === 'horizon' ? layers.horizon : mode === 'stationKits' || mode === 'stationRoads' || mode === 'stationZebras' ? layers.stationKits : null
+        if (mode !== 'sky' && mode !== 'blank' && mode !== 'train' && !keep) return false
         const hide = (obj: THREE.Object3D) => {
           this.isolationSaved.set(obj, obj.visible)
           obj.visible = false
         }
         const trains = mode === 'train' ? [this.consist.group, this.passingTrain.group] : []
-        for (const child of this.scene.children) if (child !== this.atmosphere.group && child !== this.worldStreamer.group && !trains.includes(child as THREE.Group)) hide(child)
+        const noSky = mode === 'blank' || mode === 'stationRoads' || mode === 'stationZebras'
+        for (const child of this.scene.children) if ((noSky || child !== this.atmosphere.group) && child !== this.worldStreamer.group && !trains.includes(child as THREE.Group)) hide(child)
         for (const child of this.worldStreamer.group.children) if (child !== keep) hide(child)
         return true
       },
+      projectStationPointsForTest: (id, flat) => {
+        const cam = this.cameraRig.camera
+        cam.updateMatrixWorld()
+        return this.worldStreamer.getStationSurroundingsForTest()?.projectForTest(id, flat, cam) ?? null
+      },
+      getStationStreetPropsForTest: () => this.worldStreamer.getStationSurroundingsForTest()?.streetPropsForTest() ?? {},
       jumpToStationApproach: (stationIndex?: number) => {
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)
