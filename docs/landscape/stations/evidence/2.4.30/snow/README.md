@@ -1,11 +1,11 @@
-# Snow from real elevation and the season (v2.4.28): evidence
+# Snow from real elevation and the season (v2.4.30): evidence
 
-Each image shows v2.4.27 (main `c11a5a3`) on the left and v2.4.28 on the right. Both builds ran in headless Chrome with WebGPU on an Apple GPU, seed 20261213, on 21 June, under clear weather.
+Each image shows v2.4.27 (main `c11a5a3`) on the left and v2.4.30 on the right. Both builds ran in headless Chrome with WebGPU on an Apple GPU, seed 20261213, on 21 June, under clear weather.
 
 | Image | What changed |
 |---|---|
-| `zurich-horizon-90.webp`, `zurich-horizon-270.webp` | In v2.4.27 the hills around Zurich (about 450–700 m real elevation) had snow in June. The June snow line here is about 3,400 m, so v2.4.28 shows no snow on them. |
-| `manchuria-exterior-bridge.webp` | In v2.4.27 the hills were white in June. In v2.4.28 they are green and brown. Mean pixel diff is 6.5. |
+| `zurich-horizon-90.webp`, `zurich-horizon-270.webp` | In v2.4.27 the hills around Zurich (about 450–700 m real elevation) had snow in June. The June snow line here is about 3,400 m, so v2.4.30 shows no snow on them. |
+| `manchuria-exterior-bridge.webp` | In v2.4.27 the hills were white in June. In v2.4.30 they are green and brown. Mean pixel diff is 6.5. |
 | `russian-far-east-exterior-bridge.webp` | This shows the same change as the Manchuria shot. |
 
 ## Region baselines (`verify:regions`, jiangnan, the only region with baselines)
@@ -28,7 +28,7 @@ Every shot has the same draw count and frame time before and after. Triangle cou
 
 ## Scorecard (`npm run score:landscape -- --runs 3 --approach`, 3 blind judges on each pack)
 
-| Dimension | v2.4.27 score (judge median) | v2.4.28 score (judge median) |
+| Dimension | v2.4.27 score (judge median) | v2.4.30 score (judge median) |
 |---|---|---|
 | fidelity | 1 (1.33) | 1 (1.42) |
 | detail | 1 (1.25) | 1 (1.33) |
@@ -40,4 +40,6 @@ Every shot has the same draw count and frame time before and after. Triangle cou
 
 No dimension drops. Main's scorecard was made in a worktree of `c11a5a3` with the same command and the same three judges.
 
-The measured horizon "holes" share is noisy near its 3/255 threshold. One v2.4.28 sweep read 2.78 %, and a rerun read 0.556 %, the same as main.
+The measured horizon "holes" share is noisy near its 3/255 threshold. One v2.4.30 sweep read 2.78 %, and a rerun read 0.556 %, the same as main.
+
+The captures were made as v2.4.28 on top of `c11a5a3`. The branch was then rebased onto main v2.4.29, which only adds the train scorer profile, and renumbered v2.4.30. The scorecard header still reads v2.4.28.
