@@ -163,10 +163,10 @@ describe('landscape scorecard', () => {
 
   it('scores performance on frame-time stability, not render load', () => {
     const heavy = { ...goodEvidence.perf, shots: [{ ...goodEvidence.perf.shots[0], triangles: { max: 2_000_000 }, drawCalls: { max: 300 } }] }
-    expect(scoreLandscape({ ...goodEvidence, perf: heavy }).dimensions.find((d) => d.id === 'performance')?.score).toBe(4)
+    expect(scoreLandscape({ ...goodEvidence, perf: heavy }).dimensions.find((d: { id: string }) => d.id === 'performance')?.score).toBe(4)
     const oneCountry = goodEvidence.perf.route.segments.map((s) => ({ ...s, country: 'Switzerland' }))
     const narrow = scoreLandscape({ ...goodEvidence, perf: { ...goodEvidence.perf, route: { errors: [], segments: oneCountry } } })
-    expect(narrow.dimensions.find((d) => d.id === 'performance')?.score).toBe(3)
+    expect(narrow.dimensions.find((d: { id: string }) => d.id === 'performance')?.score).toBe(3)
   })
 
   it('drops judges who score real photos below 3 and reports agreement', () => {
