@@ -298,6 +298,7 @@ export interface ChillWindowEngineHandle {
     kind: InteractiveCabinKind
   ) => { x: number; y: number; label: string } | null
   resetPerfProfile: () => void
+  takeFrameDeltasForTest: () => number[]
   setFrameCapForTest: (fps: number | null) => void
   getSceneTriangleBreakdown: () => {
     totalVisibleTris: number
@@ -2476,6 +2477,11 @@ export class Engine {
       },
       setFrameCapForTest: (fps: number | null) => {
         this.frameLimiter.setTargetFps(fps)
+      },
+      takeFrameDeltasForTest: () => {
+        const d = this.perfSamples.map((x) => x.frameDeltaMs)
+        this.perfSamples = []
+        return d
       },
       resetPerfProfile: () => {
         this.perfSamples = []
