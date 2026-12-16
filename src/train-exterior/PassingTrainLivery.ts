@@ -112,7 +112,7 @@ export function createPassingLiveryMaterials(
     metalness: 0.28
   })
   windows.emissiveNode = color('#ffb85c').mul(
-    palette.shared.uInteriorGlow.mul(duskRibbon.mul(0.86).add(0.03))
+    palette.shared.uInteriorGlow.mul(duskRibbon.mul(0.86))
   )
 
   return {
