@@ -1,12 +1,17 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { color, float, uniform } from 'three/tsl'
-import { GLOBAL_LEGS, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { HORIZON_BANDS, SKYLINE_FADE_START_M, SKYLINE_FULL_M, horizonBandPaths, skylineWeightAt } from '../world/regions/HorizonCatalog'
+import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { HORIZON_BANDS, HORIZON_IMAGE_HEIGHT, HORIZON_IMAGE_WIDTH, SKYLINE_FADE_START_M, SKYLINE_FULL_M, horizonBandPaths, skylineWeightAt } from '../world/regions/HorizonCatalog'
 import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
 import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { HorizonBandSystem, SKYLINE_RADIUS_M, curvatureDropM } from '../world/regions/horizons/HorizonBandSystem'
+import { CITY_RING_ID, HorizonBandSystem, PROCEDURAL_RING_ID, SKYLINE_RADIUS_M, cityRingClosed, curvatureDropM } from '../world/regions/horizons/HorizonBandSystem'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { STATION_KIT_IDS, type StationKitPanorama } from '../world/stations/stationKits'
+import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, stationPanoramaShapes } from '../world/stations/StationPanorama'
+import type { StationKitData } from '../world/stations/StationKitGeometry'
 import { stripAssetQuery } from '../core/assetVersion'
 
 /** Issue #224: far horizon bands load with their region, fade by distance and stay off elsewhere. */
@@ -128,7 +133,7 @@ describe('horizon band system', () => {
     for (const b of HORIZON_BANDS) expect(mesh(b.id).visible, b.id).toBe(false)
   })
 
-  it('aims the Zurich arc out of the right window as the train leaves Zurich HB', () => {
+  it('aims the Zurich arc out of the right window at true height as the train leaves Zurich HB', () => {
     ready = new Set<RegionId>(['jiangnan', 'alps'])
     const s = getStationStopS(getStationIndexById('zurich-hb'))
     settleAuditRig(rig, s)
@@ -136,8 +141,8 @@ describe('horizon band system', () => {
     sys.update(s, cam, 1 / 45)
     const sky = stat('skyline-zurich')
     expect(sky).toMatchObject({ bound: true, weight: 1 })
-    expect(sky.arcDeg).toBeGreaterThanOrEqual(40)
-    expect(sky.arcDeg).toBeLessThanOrEqual(100)
+    const trueHeightDeg = THREE.MathUtils.radToDeg(Math.atan(150 / sky.distM))
+    expect(sky.arcDeg * (HORIZON_IMAGE_HEIGHT / HORIZON_IMAGE_WIDTH)).toBeCloseTo(trueHeightDeg, 0)
     const smp = rig.spline.sampleLocal(s)
     const dir = new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(sky.bearingDeg)), 0, Math.cos(THREE.MathUtils.degToRad(sky.bearingDeg)))
     expect(dir.dot(smp.flatLeft)).toBeLessThan(-0.6)
@@ -157,6 +162,98 @@ describe('horizon band system', () => {
       expect(stat(b.id).bound).toBe(false)
       expect(mesh(b.id).visible).toBe(false)
     }
+    sys.dispose()
+  }, 60_000)
+})
+
+describe('horizon ring coverage', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+  const textures = new Map<string, THREE.Texture>()
+  let ready = new Set<RegionId>(REGION_IDS)
+  const sources = {
+    texture: (path: string) => {
+      const key = stripAssetQuery(path)
+      if (!textures.has(key)) textures.set(key, new THREE.Texture())
+      return textures.get(key)!
+    },
+    isRegionReady: (id: RegionId) => ready.has(id)
+  }
+
+  it('gives every bearing a full ring at every station and mid-leg, with or without region assets', () => {
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    const cam = new THREE.Vector3()
+    for (const loaded of [true, false]) {
+      ready = loaded ? new Set<RegionId>(REGION_IDS) : new Set<RegionId>()
+      for (let i = 1; i <= GLOBAL_STATION_COUNT; i++) {
+        const stop = getStationStopS(i)
+        for (const s of [stop, stop + GLOBAL_LEGS[i - 1].lengthM / 2]) {
+          cam.copy(rig.spline.sampleLocal(s).pos)
+          sys.update(s, cam, 0)
+          expect(sys.ringCoverage(), `station ${i} s ${Math.round(s)} assets ${loaded}`).toBeGreaterThan(0.999)
+        }
+      }
+    }
+    const ring = sys.group.getObjectByName(`HorizonBand_${PROCEDURAL_RING_ID}`) as THREE.Mesh
+    expect(ring.visible).toBe(true)
+    expect(ring.castShadow).toBe(false)
+    expect(ring.geometry.index!.count / 3).toBeLessThanOrEqual(200)
+    sys.dispose()
+  }, 60_000)
+})
+
+describe('closed city skyline rings', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+
+  const panoramaOf = (id: string): StationKitPanorama => {
+    const kit = JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8')) as StationKitData
+    const stopS = getStationStopS(getStationIndexById(id))
+    const smp = rig.spline.sampleLocal(stopS)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+    const data = stationPanoramaShapes(kit, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: kit.travelBearingDeg })
+    const canvas = { width: PANORAMA_WIDTH, height: PANORAMA_HEIGHT } as unknown as OffscreenCanvas
+    return { stopS, albedo: canvas, emissive: canvas, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: data.profile }
+  }
+
+  it('closes the ring round every station kit: city or hills in every column, buildings in most of them', () => {
+    for (const id of STATION_KIT_IDS) {
+      const kit = JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8')) as StationKitData
+      const p = panoramaOf(id)
+      expect(cityRingClosed(p), id).toBe(true)
+      const smp = rig.spline.sampleLocal(p.stopS)
+      const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+      const data = stationPanoramaShapes(kit, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: kit.travelBearingDeg })
+      const covered = new Uint8Array(PANORAMA_WIDTH)
+      for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
+      expect(covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH, id).toBeGreaterThan(0.5)
+    }
+    expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)
+  })
+
+  it('has station data behind every city skyline arc except the listed pending hubs', () => {
+    const hubs = HORIZON_BANDS.flatMap((b) => (b.kind === 'skyline' ? [b.hubStationId] : []))
+    expect(hubs.filter((id) => !STATION_KIT_IDS.includes(id))).toEqual(['shanghai-hongqiao'])
+  })
+
+  it('fades the whole ring in over time as the train enters its range and out as it leaves', () => {
+    const p = panoramaOf('zurich-hb')
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, { texture: () => null, isRegionReady: () => false, cityPanorama: () => p }, atmosphere())
+    const stat = () => sys.getStats().find((b) => b.id === CITY_RING_ID)!
+    const cam = rig.spline.sampleLocal(p.stopS).pos.clone()
+    sys.update(p.stopS - 20_000, cam, 1 / 45)
+    expect(stat().weight).toBe(0)
+    let prev = 0
+    for (let i = 0; i < 45; i++) {
+      sys.update(p.stopS, cam, 1 / 45)
+      expect(stat().weight - prev).toBeLessThan(0.02)
+      prev = stat().weight
+    }
+    expect(prev).toBeGreaterThan(0.4)
+    for (let i = 0; i < 90; i++) sys.update(p.stopS, cam, 1 / 45)
+    expect(stat()).toMatchObject({ bound: true, weight: 1, arcDeg: 360 })
+    for (let i = 0; i < 200; i++) sys.update(p.stopS + 20_000, cam, 1 / 45)
+    expect(stat().weight).toBe(0)
     sys.dispose()
   })
 })

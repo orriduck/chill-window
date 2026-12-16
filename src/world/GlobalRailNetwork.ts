@@ -6,6 +6,17 @@ export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
 export const GLOBAL_AVERAGE_CRUISE_KMH = 180
 
+/** Station speed zone: every stop is approached and left at 60 km/h within 5 km, blending to line speed by 10 km. */
+export const STATION_ZONE_KMH = 60
+export const STATION_ZONE_INNER_M = 5_000
+export const STATION_ZONE_OUTER_M = 10_000
+/** Line speed the zone blends to; the driver's own cruise target caps it further. */
+export const STATION_ZONE_LINE_KMH = 200
+/** The approach curve starts this much earlier, so the train (which trails its target) is at 60 km/h by 5 km. */
+export const STATION_ZONE_LEAD_M = 1_200
+/** Time lost to the final stop from 60 km/h and the launch back to it, per station. */
+export const STATION_STOP_START_SEC = 30
+
 /** Authentic European main-line double-track spacing (`双线轨`, 4.20 m track centers). */
 export const DOUBLE_TRACK_SPACING_M = 4.2
 /** Midpoint lateral offset (+flatRight) of the open double-track mainline between Track 1 (0) and Track 2 (+4.20 m). */
@@ -70,9 +81,9 @@ export interface GlobalStationSpec {
   legLengthM: number
   /** Rounded inbound real-world railway distance in km. */
   realDistanceKm: number
-  /** Estimated inbound leg duration in real minutes at ~180 km/h. */
+  /** Estimated inbound leg duration in real minutes at ~180 km/h, 60 km/h near both stops. */
   estimatedMinutes: number
-  /** Estimated outbound leg duration in real minutes at ~180 km/h. */
+  /** Estimated outbound leg duration in real minutes at ~180 km/h, 60 km/h near both stops. */
   outboundEstimatedMinutes: number
   climateZone: string
   regionName: string
@@ -1299,7 +1310,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
 
     const structs = buildLegStructures(lengthM, legKind, toProfile)
     const realDistanceKm = Math.round(lengthM / 1000)
-    const estimatedMinutes = Math.max(1, Math.round((lengthM / 1000 / GLOBAL_AVERAGE_CRUISE_KMH) * 60))
+    const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 
     legs[i] = {
       index: i,
@@ -1472,6 +1483,42 @@ export function getLegAtDistance(s: number): LegDistanceLookup {
     legProgress,
     segIndex: lap * GLOBAL_STATION_COUNT + legIdx
   }
+}
+
+/** Speed limit (km/h) of the station zone, `distBehindM` after the last stop and `distAheadM` before the next one. */
+export function stationZoneCapKmh(distBehindM: number, distAheadM: number): number {
+  const d = Math.min(distBehindM, distAheadM - STATION_ZONE_LEAD_M)
+  const t = smoothstep(STATION_ZONE_INNER_M, STATION_ZONE_OUTER_M, d)
+  const v0 = STATION_ZONE_KMH
+  const v1 = STATION_ZONE_LINE_KMH
+  return Math.sqrt(v0 * v0 + (v1 * v1 - v0 * v0) * t)
+}
+
+export function stationZoneCapAtS(s: number): number {
+  const { leg, localS } = getLegAtDistance(s)
+  return stationZoneCapKmh(localS, leg.lengthM - localS)
+}
+
+/** Seconds to run leg-local metres `fromM..toM` of a `lengthM` leg at `cruiseKmh`, slowed by the station zones at both ends (stop and launch not included). */
+export function legRunSeconds(lengthM: number, fromM: number, toM: number, cruiseKmh: number): number {
+  const a = Math.max(0, Math.min(lengthM, fromM))
+  const b = Math.max(a, Math.min(lengthM, toM))
+  const cruiseMs = Math.max(1, cruiseKmh) / 3.6
+  const zoneIn = STATION_ZONE_OUTER_M
+  const zoneOut = lengthM - STATION_ZONE_OUTER_M - STATION_ZONE_LEAD_M
+  const speedAt = (x: number) => Math.min(cruiseMs, stationZoneCapKmh(x, lengthM - x) / 3.6)
+  const integrate = (x0: number, x1: number) => {
+    if (x1 <= x0) return 0
+    const n = Math.max(1, Math.ceil((x1 - x0) / 50))
+    const h = (x1 - x0) / n
+    let t = 0
+    for (let i = 0; i < n; i++) t += h / speedAt(x0 + (i + 0.5) * h)
+    return t
+  }
+  if (zoneOut <= zoneIn) return integrate(a, b)
+  const mid0 = Math.max(a, zoneIn)
+  const mid1 = Math.min(b, zoneOut)
+  return integrate(a, Math.min(b, zoneIn)) + Math.max(0, mid1 - mid0) / cruiseMs + integrate(Math.max(a, zoneOut), b)
 }
 
 /**

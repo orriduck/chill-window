@@ -131,6 +131,41 @@ export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
   builtUpVersion++
 }
 
+let kitTrees: Float64Array | null = null
+
+/** OSM street and park trees of the loaded kit, four numbers each: world x, world z, track s, crown scale. The forest system grows them. */
+export function setStationKitTrees(next: Float64Array | null): void {
+  if (next === kitTrees) return
+  kitTrees = next
+  builtUpVersion++
+}
+
+export function stationKitTrees(): Float64Array | null {
+  return kitTrees
+}
+
+/** Closed 360-degree city ring painted from the loaded kit (StationPanorama.ts), seen from the stop. */
+export interface StationKitPanorama {
+  stopS: number
+  albedo: HTMLCanvasElement | OffscreenCanvas
+  emissive: HTMLCanvasElement | OffscreenCanvas
+  /** Elevation (deg) of the top image row and the image row on the horizon. */
+  maxElevDeg: number
+  groundV: number
+  /** Highest drawn elevation per column (deg). */
+  profile: Float32Array
+}
+
+let kitPanorama: StationKitPanorama | null = null
+
+export function setStationKitPanorama(next: StationKitPanorama | null): void {
+  kitPanorama = next
+}
+
+export function stationKitPanorama(): StationKitPanorama | null {
+  return kitPanorama
+}
+
 export function stationKitBuiltUpVersion(): number {
   return builtUpVersion
 }

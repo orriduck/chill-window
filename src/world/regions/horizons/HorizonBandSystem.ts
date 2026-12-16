@@ -1,5 +1,9 @@
 import * as THREE from 'three/webgpu'
 import { cameraPosition, cos, exp, float, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { tslNoise2D } from '../../../core/tslNoise'
+import { sampleBiomeAt } from '../../BiomeRegistry'
+import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
+import type { StationKitPanorama } from '../../stations/stationKits'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import {
   HORIZON_BANDS,
@@ -29,6 +33,8 @@ const GROUND_SAMPLE_RADIUS_M = 3000
 const GROUND_SAMPLE_STEP_M = 60
 const GROUND_SMOOTH_PER_S = 0.8
 const GROUND_SNAP_M = 1000
+/** Bands never stand higher than this below the camera, so hills higher than the eye cannot lift them into the sky. */
+const BASE_BELOW_CAMERA_M = 2
 const SKYLINE_HAZE_REF_M = 3000
 const SKYLINE_FAR_HAZE_MAX = 0.92
 /** Standard terrestrial refraction lifts far objects by k of the curvature drop (k = 0.13, effective radius 7/6 R). */
@@ -36,6 +42,24 @@ const REFRACTION_K = 0.13
 const EARTH_RADIUS_M = 6_371_000
 const WARM_FRAMES = 3
 const ASPECT = HORIZON_IMAGE_HEIGHT / HORIZON_IMAGE_WIDTH
+/** Procedural far-hills ring: shows wherever no textured regional ring does, so every bearing has a band. */
+export const PROCEDURAL_RING_ID = 'horizon-procedural'
+export const PROCEDURAL_RADIUS_M = 4800
+const PROCEDURAL_RELIEF_PER_HILL_M = 3.4
+const PROCEDURAL_RELIEF_MIN_M = 45
+const PROCEDURAL_RELIEF_MAX_M = 330
+const PROCEDURAL_BELOW_GROUND_M = 40
+const PROCEDURAL_RELIEF_EASE_PER_S = 0.25
+const PROCEDURAL_NEAR_HAZE = 0.62
+const PROCEDURAL_FAR_HAZE = 0.8
+/** Closed city ring painted from the station kit: drawn just behind the skyline arcs, faded in time as the train enters its range. */
+export const CITY_RING_ID = 'city-ring'
+export const CITY_RING_RADIUS_M = 4600
+export const CITY_RING_FULL_M = 3000
+export const CITY_RING_FADE_START_M = 7000
+const CITY_RING_FADE_PER_S = 0.5
+const CITY_RING_HAZE_DIST_M = 3500
+const CITY_RING_HAZE_CAP = 0.4
 
 export interface HorizonBandSpline {
   sampleLocal(s: number): { pos: THREE.Vector3; tangent: THREE.Vector3; flatRight: THREE.Vector3 }
@@ -50,6 +74,8 @@ export interface HorizonBandSources {
   /** The loaded texture for a versioned or plain asset URL, or null while it is not resident. */
   texture(path: string): THREE.Texture | null
   isRegionReady(id: RegionId): boolean
+  /** Closed city ring of the loaded station kit, or null. */
+  cityPanorama?: () => StationKitPanorama | null
 }
 
 export interface HorizonBandAtmosphereNodes {
@@ -194,6 +220,168 @@ class Band {
   }
 }
 
+/**
+ * Far hills on a full ring, drawn in the shader (no texture): two ridge lines from noise on the circle of
+ * bearings, so the ring closes without a seam. Relief follows the corridor's hill amplitude; colour
+ * follows the region foliage tint, lit and hazed like the textured rings.
+ */
+class ProceduralRing {
+  readonly mesh: THREE.Mesh
+  readonly uWeight = uniform(0)
+  readonly uRelief = uniform(PROCEDURAL_RELIEF_MIN_M)
+  readonly uGroundY = uniform(0)
+  private readonly mat: THREE.MeshBasicNodeMaterial
+  relief = Number.NaN
+
+  constructor(atm: HorizonBandAtmosphereNodes) {
+    const t = positionGeometry.x
+    const row = positionGeometry.y
+    const ang = t.mul(Math.PI * 2)
+    const circle = vec2(cos(ang), sin(ang))
+    const ridgeNear = tslNoise2D(circle.mul(2.6).add(vec2(13.1, 7.7))).mul(0.42)
+      .add(tslNoise2D(circle.mul(9.0).add(vec2(3.3, 41.9))).mul(0.18))
+      .add(tslNoise2D(circle.mul(31.0).add(vec2(71.3, 5.1))).mul(0.06))
+      .add(0.04)
+    const ridgeFar = tslNoise2D(circle.mul(1.7).add(vec2(29.5, 61.2))).mul(0.55)
+      .add(tslNoise2D(circle.mul(6.5).add(vec2(17.9, 2.4))).mul(0.2))
+      .add(0.22)
+    const h = float(1).sub(row)
+    const groundShare = float(PROCEDURAL_BELOW_GROUND_M).div(this.uRelief.add(PROCEDURAL_BELOW_GROUND_M))
+    const above01 = h.sub(groundShare).div(float(1).sub(groundShare))
+    const aa = float(0.012)
+    const nearMask = smoothstep(ridgeNear.add(aa), ridgeNear.sub(aa), above01)
+    const farMask = smoothstep(ridgeFar.add(aa), ridgeFar.sub(aa), above01)
+
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+    mat.positionNode = vec3(sin(ang).mul(PROCEDURAL_RADIUS_M), h.mul(this.uRelief.add(PROCEDURAL_BELOW_GROUND_M)).sub(PROCEDURAL_BELOW_GROUND_M), cos(ang).mul(PROCEDURAL_RADIUS_M))
+    const above = positionWorld.y.sub(this.uGroundY)
+    const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
+    const dist = positionWorld.sub(cameraPosition).length()
+    const weather = smoothstep(0.2, 0.8, atm.mist)
+    const clearHaze = float(1).sub(exp(dist.mul(atm.fogDensity).mul(SILHOUETTE_HAZE_GAIN).negate()))
+    const layerCap = mix(float(PROCEDURAL_FAR_HAZE), float(PROCEDURAL_NEAR_HAZE), nearMask)
+    const silhouetteHaze = clearHaze.min(mix(layerCap, float(WEATHER_HAZE_CAP), weather))
+    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
+    const shade = mix(float(0.86), float(1.08), tslNoise2D(vec2(t.mul(180.0), row.mul(6.0))))
+    const albedo = vec3(0.26, 0.31, 0.25).mul(REGION_PALETTE_UNIFORMS.uFoliageTint).mul(shade)
+    mat.colorNode = mix(albedo.mul(atm.light), atm.fogColor, haze)
+    mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
+    this.mat = mat
+
+    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS), mat)
+    this.mesh.name = `HorizonBand_${PROCEDURAL_RING_ID}`
+    this.mesh.frustumCulled = false
+    this.mesh.castShadow = false
+    this.mesh.receiveShadow = false
+    this.mesh.renderOrder = -21
+    this.mesh.visible = false
+  }
+
+  update(trainS: number, dt: number): void {
+    const b = sampleBiomeAt(trainS)
+    const hill = b.primary.hillAmplitudeM
+    const target = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M)
+    if (!Number.isFinite(this.relief) || dt <= 0) this.relief = target
+    else this.relief += (target - this.relief) * Math.min(1, dt * PROCEDURAL_RELIEF_EASE_PER_S)
+    this.uRelief.value = this.relief
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose()
+    this.mat.dispose()
+  }
+}
+
+class CityRing {
+  readonly mesh: THREE.Mesh
+  readonly uWeight = uniform(0)
+  readonly uGroundY = uniform(0)
+  readonly uHeight = uniform(1)
+  readonly uGroundV = uniform(0.875)
+  private readonly albedoNode: Node
+  private readonly emissiveNode: Node
+  private readonly mat: THREE.MeshBasicNodeMaterial
+  private readonly placeholder = new THREE.Texture()
+  private albedoTex: THREE.CanvasTexture | null = null
+  private emissiveTex: THREE.CanvasTexture | null = null
+  panorama: StationKitPanorama | null = null
+  weight = 0
+  warmFrames = 0
+
+  constructor(atm: HorizonBandAtmosphereNodes) {
+    const t = positionGeometry.x
+    const row = positionGeometry.y
+    const ang = t.mul(Math.PI * 2)
+    const uvN = vec2(t, row)
+    this.albedoNode = texture(this.placeholder, uvN)
+    this.emissiveNode = texture(this.placeholder, uvN)
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+    mat.positionNode = vec3(sin(ang).mul(CITY_RING_RADIUS_M), this.uGroundV.sub(row).mul(this.uHeight), cos(ang).mul(CITY_RING_RADIUS_M))
+    const above = positionWorld.y.sub(this.uGroundY)
+    const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
+    const weather = smoothstep(0.2, 0.8, atm.mist)
+    const atRef = mix(float(CITY_RING_HAZE_CAP), float(WEATHER_HAZE_CAP), weather)
+    const silhouetteHaze = float(1).sub(float(1).sub(atRef).pow(CITY_RING_HAZE_DIST_M / SKYLINE_HAZE_REF_M))
+    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
+    const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
+    mat.colorNode = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
+    mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
+    this.mat = mat
+    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS), mat)
+    this.mesh.name = `HorizonBand_${CITY_RING_ID}`
+    this.mesh.frustumCulled = false
+    this.mesh.castShadow = false
+    this.mesh.receiveShadow = false
+    this.mesh.renderOrder = -19.5
+    this.mesh.visible = false
+  }
+
+  bind(p: StationKitPanorama | null): void {
+    if (p === this.panorama) return
+    this.albedoTex?.dispose()
+    this.emissiveTex?.dispose()
+    this.albedoTex = this.emissiveTex = null
+    this.panorama = p
+    if (!p) {
+      this.albedoNode.value = this.placeholder
+      this.emissiveNode.value = this.placeholder
+      return
+    }
+    const make = (src: HTMLCanvasElement | OffscreenCanvas) => {
+      const tex = new THREE.CanvasTexture(src as HTMLCanvasElement)
+      tex.flipY = false
+      tex.wrapS = THREE.RepeatWrapping
+      tex.wrapT = THREE.ClampToEdgeWrapping
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.needsUpdate = true
+      return tex
+    }
+    this.albedoTex = make(p.albedo)
+    this.emissiveTex = make(p.emissive)
+    this.albedoNode.value = this.albedoTex
+    this.emissiveNode.value = this.emissiveTex
+    const w = p.albedo.width
+    const h = p.albedo.height
+    this.uHeight.value = CITY_RING_RADIUS_M * Math.PI * 2 * (h / w)
+    this.uGroundV.value = p.groundV
+    this.warmFrames = WARM_FRAMES
+  }
+
+  dispose(): void {
+    this.bind(null)
+    this.mesh.geometry.dispose()
+    this.mat.dispose()
+    this.placeholder.dispose()
+  }
+}
+
+/** True when the ring has a drawn silhouette in every column (no bearing without city or hills). */
+export function cityRingClosed(p: StationKitPanorama | null): boolean {
+  if (!p || p.profile.length === 0) return false
+  for (let i = 0; i < p.profile.length; i++) if (!(p.profile[i] > 0)) return false
+  return true
+}
+
 /** How far below a flat horizon an object `d` metres away appears: Earth curvature minus standard refraction. */
 export function curvatureDropM(d: number): number {
   return ((1 - REFRACTION_K) * d * d) / (2 * EARTH_RADIUS_M)
@@ -214,6 +402,8 @@ function nearestStopS(stationId: string, trainS: number): number {
 export class HorizonBandSystem {
   readonly group = new THREE.Group()
   private readonly bands: Band[]
+  private readonly procedural: ProceduralRing
+  private readonly cityRing: CityRing
   private readonly spline: HorizonBandSpline
   private readonly surface: HorizonBandSurface
   private readonly sources: HorizonBandSources
@@ -221,6 +411,7 @@ export class HorizonBandSystem {
   private readonly tmpFwd = new THREE.Vector3()
   private anchorKey = ''
   private groundY = Number.NaN
+  private baseY = 0
   private groundSampledAt = new THREE.Vector3(Number.NaN, 0, 0)
   private groundTarget = 0
 
@@ -231,37 +422,84 @@ export class HorizonBandSystem {
     this.group.name = 'HorizonBands'
     this.bands = specs.map((s) => new Band(s, atm))
     for (const b of this.bands) this.group.add(b.mesh)
+    this.procedural = new ProceduralRing(atm)
+    this.group.add(this.procedural.mesh)
+    this.cityRing = new CityRing(atm)
+    this.group.add(this.cityRing.mesh)
   }
 
   update(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
     const weights = sampleRegionWeights(trainS)
     this.updateGround(cameraPos, dt)
+    this.baseY = Math.min(this.groundY, cameraPos.y - BASE_BELOW_CAMERA_M)
     for (const band of this.bands) {
       this.syncTextures(band)
       if (!band.albedo) continue
       const w = band.spec.kind === 'regional' ? regionWeightOf(weights, band.spec.region) : this.placeSkyline(band, band.spec, trainS, cameraPos)
       band.uWeight.value = w
-      band.uGroundY.value = this.groundY
-      band.mesh.position.set(cameraPos.x, this.groundY, cameraPos.z)
+      band.uGroundY.value = this.baseY
+      band.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
       const warming = band.warmFrames > 0
       if (warming) band.warmFrames--
       band.mesh.visible = w > 0.002 || warming
     }
+    this.updateCityRing(trainS, cameraPos, dt)
+    let textured = 0
+    for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
+    const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (this.cityRing.panorama ? this.cityRing.weight : 0))
+    const ring = this.procedural
+    ring.update(trainS, dt)
+    ring.uWeight.value = pw
+    ring.uGroundY.value = this.baseY
+    ring.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
+    ring.mesh.visible = pw > 0.002
+  }
+
+  private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
+    const city = this.cityRing
+    city.bind(this.sources.cityPanorama?.() ?? null)
+    const p = city.panorama
+    let target = 0
+    if (p) {
+      const d = Math.abs(trainS - p.stopS)
+      target = d <= CITY_RING_FULL_M ? 1 : d >= CITY_RING_FADE_START_M ? 0 : THREE.MathUtils.smoothstep(CITY_RING_FADE_START_M - d, 0, CITY_RING_FADE_START_M - CITY_RING_FULL_M)
+    }
+    city.weight = dt > 0 ? city.weight + THREE.MathUtils.clamp(target - city.weight, -CITY_RING_FADE_PER_S * dt, CITY_RING_FADE_PER_S * dt) : target
+    city.uWeight.value = city.weight
+    city.uGroundY.value = this.baseY
+    city.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
+    const warming = city.warmFrames > 0
+    if (warming) city.warmFrames--
+    city.mesh.visible = Boolean(p) && (city.weight > 0.002 || warming)
   }
 
   getStats(): HorizonBandStat[] {
-    return this.bands.map((b) => ({
-      id: b.spec.id,
-      bound: Boolean(b.albedo),
-      weight: Math.round(b.uWeight.value * 1000) / 1000,
-      arcDeg: Math.round(b.arcDeg * 10) / 10,
-      bearingDeg: Math.round(b.bearingDeg * 10) / 10,
-      distM: Math.round(b.trueDistM)
-    }))
+    const r = (v: number) => Math.round(v * 1000) / 1000
+    return [
+      ...this.bands.map((b) => ({
+        id: b.spec.id,
+        bound: Boolean(b.albedo),
+        weight: r(b.uWeight.value),
+        arcDeg: Math.round(b.arcDeg * 10) / 10,
+        bearingDeg: Math.round(b.bearingDeg * 10) / 10,
+        distM: Math.round(b.trueDistM)
+      })),
+      { id: PROCEDURAL_RING_ID, bound: true, weight: r(this.procedural.uWeight.value), arcDeg: 360, bearingDeg: 0, distM: 0 },
+      { id: CITY_RING_ID, bound: Boolean(this.cityRing.panorama), weight: r(this.cityRing.weight), arcDeg: cityRingClosed(this.cityRing.panorama) ? 360 : 0, bearingDeg: 0, distM: 0 }
+    ]
+  }
+
+  /** Weight of full 360-degree rings (textured regional plus procedural) at the last update; 1 means every bearing has a band. */
+  ringCoverage(): number {
+    let w = this.procedural.uWeight.value + (this.cityRing.panorama && cityRingClosed(this.cityRing.panorama) ? this.cityRing.weight : 0)
+    for (const b of this.bands) if (b.spec.kind === 'regional' && b.albedo) w += b.uWeight.value
+    return w
   }
 
   dispose(): void {
     for (const b of this.bands) b.dispose()
+    this.procedural.dispose()
+    this.cityRing.dispose()
     this.group.removeFromParent()
   }
 
@@ -299,7 +537,9 @@ export class HorizonBandSystem {
     band.uTrueDist.value = dist
     band.uDrop.value = curvatureDropM(dist)
     band.trueDistM = dist
-    const arc = THREE.MathUtils.clamp(2 * Math.atan(spec.widthM / 2 / dist), THREE.MathUtils.degToRad(spec.minArcDeg), THREE.MathUtils.degToRad(spec.maxArcDeg))
+    const arc = spec.heightM
+      ? Math.atan(spec.heightM / dist) / ASPECT
+      : THREE.MathUtils.clamp(2 * Math.atan(spec.widthM / 2 / dist), THREE.MathUtils.degToRad(spec.minArcDeg), THREE.MathUtils.degToRad(spec.maxArcDeg))
     band.uBearing.value = Math.atan2(dx, dz)
     band.uArc.value = arc
     band.uHeight.value = SKYLINE_RADIUS_M * arc * ASPECT

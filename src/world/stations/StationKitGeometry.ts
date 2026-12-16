@@ -718,10 +718,8 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc): G
   }
 }
 
-const TREE_GREENS = [0x4d6a38, 0x587543, 0x43602f, 0x627b45]
-
-/** Street and park trees from OSM as low crowns (a squashed eight-face diamond), kept off the ballast. */
-export function* buildStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc): Generator<void, void, void> {
+/** Street and park trees from OSM, kept off the ballast: world x, world z, track s and crown scale per tree, for the forest system. */
+export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, anchor: { x: number; z: number }, stopS: number, out: number[]): Generator<void, void, void> {
   const pts = kit.trees ?? []
   for (let i = 0; i + 1 < pts.length; i += 2) {
     if ((i & 127) === 126) yield
@@ -729,20 +727,7 @@ export function* buildStreetTrees(kit: StationKitData, placer: KitPlacer, ex: Ki
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     const [ga, gl] = placer.track(x, z)
     if (ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 3 && gl < b.left1 + 3)) continue
-    const k = i / 2
-    const r = 2.4 + hash(k * 1.7 + 3) * 1.8
-    const y0 = placer.ground(x, z).mid + 2.6 + hash(k * 2.3 + 1) * 1.2
-    const ym = y0 + r * 0.9
-    const y1 = ym + r * 1.1
-    const c = rgb(pick(TREE_GREENS, k))
-    const rot = hash(k * 0.9 + 7) * Math.PI
-    const ring: [number, number][] = [0, 1, 2, 3].map((q) => [x + Math.cos(rot + (q * Math.PI) / 2) * r, z + Math.sin(rot + (q * Math.PI) / 2) * r])
-    for (let q = 0; q < 4; q++) {
-      const [ax, az] = ring[q]
-      const [bx, bz] = ring[(q + 1) % 4]
-      tri(acc, [[ax, ym, az], [bx, ym, bz], [x, y1, z]], c, SURF_PLAIN, [x, ym, z])
-      tri(acc, [[bx, ym, bz], [ax, ym, az], [x, y0, z]], c, SURF_PLAIN, [x, ym, z])
-    }
+    out.push(x + anchor.x, z + anchor.z, stopS + ga, 0.7 + hash(i * 0.85 + 3) * 0.3)
   }
 }
 

@@ -26,6 +26,7 @@ export type TreeSpeciesId =
   | 'tundra-pine'
   | 'riparian-willow'
   | 'weeping-willow'
+  | 'street-linden'
 
 export interface TreeArchetype {
   species: TreeSpeciesId
@@ -609,6 +610,20 @@ export class FoliageLibrary {
           snowWeight: 0.08,
           leafTex: pbr?.foliageBirch ?? null,
           windAmp: 0.28
+        })
+      },
+      'street-linden': {
+        species: 'street-linden',
+        ...birch,
+        trunkMat: makeBarkMat('conifer', '#6a5c4c'),
+        canopyMat: makeLeafMat({
+          species: 'street-linden',
+          baseHex: '#34502a',
+          tipHex: '#6a9446',
+          altHex: '#4e7a38',
+          snowWeight: 0.05,
+          leafTex: pbr?.foliageBirch ?? null,
+          windAmp: 0.22
         })
       },
       'weeping-willow': {

@@ -72,8 +72,7 @@ import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './r
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
 import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurroundingsSystem } from './stations/StationSurroundings'
 import type { RingId } from './stations/StationKitGeometry'
-import { STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from './stations/stationKits'
-import { horizonAssetPaths } from './regions/RegionAssetStreamer'
+import { STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit, stationKitPanorama } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
@@ -432,7 +431,6 @@ export class WorldStreamer {
   private lastKitElapsed = -1
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
-  private wantHorizonBands = false
   private horizonAtmosphere: HorizonBandAtmosphereNodes | null = null
   private boxGirderMat: THREE.MeshStandardNodeMaterial | null = null
   private waterTownsLoading = false
@@ -1243,7 +1241,6 @@ export class WorldStreamer {
       this.regionKitCheckS = trainS
       const wanted = regionsWantedAt(trainS)
       this.wantWaterTowns = REGION_REGISTRY.jiangnan.art && wanted.includes('jiangnan')
-      this.wantHorizonBands = wanted.some((id) => horizonAssetPaths(id).length > 0)
     }
     this.updateHorizonBandKit()
     if (this.wantWaterTowns && !this.waterTowns && !this.waterTownsLoading) {
@@ -1276,16 +1273,16 @@ export class WorldStreamer {
     const regionAssets = this.regionAssets
     const atm = this.horizonAtmosphere
     if (!assets || !regionAssets || !atm) return
-    if (this.wantHorizonBands && !this.horizonBands && !this.horizonBandsLoading) {
+    if (!this.horizonBands && !this.horizonBandsLoading) {
       this.horizonBandsLoading = true
       void import('./regions/horizons/HorizonBandSystem').then(
         (m) => {
           this.horizonBandsLoading = false
-          if (!this.wantHorizonBands || this.disposed) return
+          if (this.disposed) return
           this.horizonBands = new m.HorizonBandSystem(
             this.spline,
             this.unifiedSurface,
-            { texture: (path) => assets.getRegionTexture(path), isRegionReady: (id) => regionAssets.isRegionReady(id) },
+            { texture: (path) => assets.getRegionTexture(path), isRegionReady: (id) => regionAssets.isRegionReady(id), cityPanorama: stationKitPanorama },
             atm
           )
           this.group.add(this.horizonBands.group)
@@ -1294,9 +1291,6 @@ export class WorldStreamer {
           this.horizonBandsLoading = false
         }
       )
-    } else if (!this.wantHorizonBands && this.horizonBands) {
-      this.horizonBands.dispose()
-      this.horizonBands = null
     }
   }
 

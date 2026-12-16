@@ -33,6 +33,7 @@ pass for every station it touches.
 | `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
 | `npm run review:regions -- --station <id>` | **first art PR** (flag) | Blind AI pre-check with the station question (V4) |
 | `npm test` (`renderStability.test.ts` + `stationRings.test.ts`) | exists | Ring switch and pop rules (V5) |
+| `npm run verify:horizon [-- --stations <ids>] [--strip]` | exists | Far horizon at 8 bearings, parked and moving, at five stations; fails when a shot has no full 360° ring. `--strip` adds a 360° strip and the painted city ring image |
 | `npm run score:landscape -- --station <id>` | exists | Acceptance scorecard (0–4 per dimension, verdict, top causes) on top of the runs above; rules in [`.agents/skills/landscape-acceptance/SKILL.md`](../../../.agents/skills/landscape-acceptance/SKILL.md) |
 
 The `verify:stations` shot code reuses `scripts/verify-regions.mjs` and `src/world/regions/RegionShots.ts`
@@ -74,7 +75,7 @@ in a PR comment.
 | # | Check | How | Pass rule |
 | --- | --- | --- | --- |
 | P1 | **Cost per ring** | `verify:stations --station <id>` four times: all rings, then A, B, C off one at a time; 120-frame sample per shot | Per ring: triangles, draw calls and GPU frame time (timestamp query; frame time when not available) inside the station budget table (P4). Ring C off must not change `platform` |
-| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop at cruise, 3-minute dwell, depart to 5 km after | 120-frame mean triangles ≤ 850 k; max draw calls ≤ 220; steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95 |
+| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop (at 60 km/h, the station zone), 3-minute dwell, depart to 5 km after; `--approach-m 10000` covers the slow-down from line speed | 120-frame mean triangles ≤ 850 k; max draw calls ≤ 220; steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95 |
 | P3 | **Streaming** | Same run with request and heap logs (`soak-borders.mjs` machinery) | Ring A assets requested ≥ 3 km before the stop, B ≥ 6 km, C ≥ 10 km, D with the horizon band (≥ 30 km); released ≤ 10 km after (D with its band); 0 requests for a station's rings outside its zone at boot; heap and GPU geometry/texture counts back to base after the zone (`geoΔ = 0`, `texΔ = 0`) |
 | P4 | **Budget table** | Generated per station from `rings.cost` (estimate) and then from P1 (measured); stored in the station's evidence | Later PRs stay inside the measured row. Default caps before measurement: ring A ≤ 150 k triangles and ≤ 14 draw calls, ring B ≤ 250 k and ≤ 20, ring C ≤ 40 k and ≤ 8, ring D ≤ 5 k and ≤ 1 (plus the existing horizon band draw), total ≤ the 610 k headroom minus base terrain and trees |
 

@@ -25,7 +25,7 @@ import {
   splitByCorridor
 } from '../world/stations/StationKitGeometry'
 import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
-import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit } from '../world/stations/stationKits'
+import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit, stationKitTrees } from '../world/stations/stationKits'
 
 /** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
 
@@ -231,9 +231,16 @@ describe('station surroundings system', () => {
     const layout = sys.getLayout(id)!
     expect(layout.placements.length).toBeGreaterThan(10_000)
     expect(d.rings.A.triangles + d.rings.B.triangles + d.rings.C.triangles + d.rings.D.triangles).toBeLessThan(450_000)
+    const trees = stationKitTrees()!
+    expect(trees.length / 4).toBeGreaterThan(1_000)
+    for (let i = 0; i < trees.length; i += 4) {
+      expect(Math.abs(trees[i + 2] - stop)).toBeLessThan(3_000)
+      expect(Math.abs(rig.surface.evaluateWorldSurface(trees[i], trees[i + 1]).lateralM)).toBeGreaterThan(4.4)
+    }
     sys.update(stop + 40_000, 1 / 45)
     for (let i = 0; i < 200; i++) sys.update(stop + 40_000, 1 / 45)
     expect(sys.getDiagnostics().stations).toHaveLength(0)
+    expect(stationKitTrees()).toBeNull()
     sys.dispose()
   }, { timeout: 120_000, retry: 2 })
 })

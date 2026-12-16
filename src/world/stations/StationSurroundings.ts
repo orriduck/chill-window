@@ -23,12 +23,13 @@ import {
   buildRoads,
   buildTrackside,
   buildWater,
-  buildStreetTrees,
+  collectStreetTrees,
   kitWater,
   newAcc
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
-import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp } from './stationKits'
+import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
+import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
 type Node = any
 
@@ -312,8 +313,12 @@ export class StationSurroundingsSystem {
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     const a = newAcc()
     yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: true })
-    yield* buildStreetTrees(data, placer, ex, a)
     accs.A.push(a)
+    const trees: number[] = []
+    yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
+    setStationKitTrees(Float64Array.from(trees))
+    yield
+    yield* this.registerPanorama(kit, data)
     const paved = newAcc()
     const water = kitWater(data)
     yield* buildWater(data, placer, paved)
@@ -418,10 +423,27 @@ export class StationSurroundingsSystem {
     setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green })
   }
 
+  private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
+    const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, PANORAMA_HEIGHT) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: PANORAMA_HEIGHT }) : null)
+    const albedo = make()
+    const emissive = make()
+    const ca = albedo?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined
+    const ce = emissive?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined
+    if (!albedo || !emissive || !ca || !ce) return
+    const smp = this.spline.sampleLocal(kit.stopS)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg })
+    yield
+    yield* paintStationPanorama(shapes, ca, ce)
+    setStationKitPanorama({ stopS: kit.stopS, albedo, emissive, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: shapes.profile })
+  }
+
   private free(): void {
     const k = this.kit
     if (!k) return
     setStationKitBuiltUp(null)
+    setStationKitTrees(null)
+    setStationKitPanorama(null)
     k.aborted = true
     for (const list of Object.values(k.ringMeshes)) for (const m of list) m.geometry.dispose()
     k.group.removeFromParent()

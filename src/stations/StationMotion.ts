@@ -5,7 +5,8 @@ import {
 } from '../world/BiomeRegistry'
 import {
   findNextStationIndexAtS,
-  getNearestStationAtDistance
+  getNearestStationAtDistance,
+  stationZoneCapAtS
 } from '../world/GlobalRailNetwork'
 import {
   computeTunnelFactor,
@@ -166,6 +167,8 @@ export class StationMotion {
       envKmh = Math.min(envKmh, tunnelLimitKmh)
     }
 
+    envKmh = Math.min(envKmh, stationZoneCapAtS(atS))
+
     const localTargetKmh = clamp(
       Math.min(envKmh, Math.min(MAX_CRUISE_KMH, this.targetCruiseKmh + openBonus)),
       MIN_CRUISE_KMH,
@@ -238,7 +241,7 @@ export class StationMotion {
     }
     const st = this.getNextStation()
     this.s = st.stopS - 620
-    this.speedMs = Math.min(this.targetCruiseKmh / 3.6, 92 / 3.6)
+    this.speedMs = Math.min(this.sampleTrackContext(this.s).localTargetKmh, 92) / 3.6
     this.accelerationMs2 = -0.52
     this.tractionEffort = -0.42
     this.isCoasting = false
