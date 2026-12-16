@@ -34,6 +34,7 @@
     "assets:build": "node tools/asset-studio/build-assets.mjs",
     "assets:optimize": "node tools/asset-studio/optimize-assets.mjs --all",
     "assets:horizons": "node tools/asset-studio/prepare-horizons.mjs",
+    "assets:passing": "node tools/asset-studio/build-passing-shapes.mjs",
     "verify:stations": "node scripts/verify-stations.mjs",
     "score:landscape": "node scripts/score-landscape.mjs",
     "verify:horizon": "node scripts/verify-horizon.mjs"
