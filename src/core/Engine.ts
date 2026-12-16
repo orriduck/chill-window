@@ -1191,7 +1191,12 @@ export class Engine {
     const prev = this.renderer.getRenderTarget()
     if (target) this.renderer.setRenderTarget(target)
     try {
-      return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+      const done = this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+      if (this.pipelineTrace) {
+        const r = this.renderer as unknown as { _renderLists: { get: (s: THREE.Scene, c: THREE.Camera, l: unknown) => { lightsNode?: { getLights?: () => THREE.Light[] } } }; lighting: unknown }
+        obj.userData.compileLights = r._renderLists.get(this.scene, this.cameraRig.camera, r.lighting).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ')
+      }
+      return done
     } finally {
       if (target) this.renderer.setRenderTarget(prev)
     }
@@ -2545,6 +2550,7 @@ export class Engine {
                   receiveShadow: x.object.receiveShadow,
                   castShadow: x.object.castShadow,
                   pre: x.object.userData.precompiled ?? null,
+                  compileLights: x.object.userData.compileLights ?? null,
                   lights: (x as unknown as { lightsNode?: { getLights?: () => THREE.Light[] } }).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ') ?? '',
                   frag: fr
                 }
