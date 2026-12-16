@@ -38,9 +38,12 @@ Route stability (`npm run verify:route-stability`, v2.4.35) found one 367 ms fra
 
 ## Next
 
-1. Log the compile-time light list (`renderer._renderLists.get(scene, camera).lightsNode.getLights()` right
-   after the precompile call) and the node-builder cache key of the mesh at compile and at render; diff them.
-2. Make the precompile use the live light set (or re-queue a station's meshes when the light set changes).
+1. Done (run `fix3`): the compile-time light list equals the live one
+   (`DirectionalLight* HemisphereLight PointLight x5 SpotLight`), so lights are ruled out. Remaining node-builder
+   inputs to diff: material `version` (something may set `needsUpdate` on that shared station material near the
+   platform), the CSM light-node `version` that `LightsNode.customCacheKey` hashes for the shadow-casting sun,
+   and the render object's `getCacheKey()`. Log all three at compile and at the late create.
+2. Remove the input change (preferred) or re-queue the station's meshes for precompile when it changes.
 3. Split the station build stage that costs ~20 ms on the completion frame.
 4. Re-run `node scripts/debug-wien-stall.mjs <label> 4` (target: 0 SYNC pipelines while riding), then one
    `npm run verify:route-stability`, the remaining gates, and open the PR.
