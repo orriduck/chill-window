@@ -410,6 +410,10 @@ export interface ChillWindowEngineHandle {
   getTrainMaterialAuditForTest: () => MaterialAuditRow[]
   /** Names of the visible train meshes; a change with camera distance means a LOD swap. */
   getTrainPartsForTest: () => { player: string[]; passing: string[] }
+  /** Force every coach onto the full (`near`) or far (`far`) model, or restore the screen-size rule (`auto`). */
+  setFarCoachLodForTest: (mode: 'auto' | 'near' | 'far') => void
+  /** Camera distance (m) beyond which a coach uses the far model in the last frame; Infinity when none can. */
+  getFarCoachSwapDistanceForTest: () => number
 }
 
 export interface MaterialAuditRow {
@@ -585,6 +589,7 @@ export class Engine {
     this.renderer.setPixelRatio(computeOptimalDpr(w, window.devicePixelRatio || 1, quality))
     this.renderer.setSize(w, h, false)
     this.cameraRig?.resize(w, h)
+    this.consist?.setViewportHeightPx(h * this.renderer.getPixelRatio())
   }
 
   public async init(): Promise<void> {
@@ -706,6 +711,7 @@ export class Engine {
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
     this.consist = new TrainConsistCtor(this.assets)
+    this.consist.setViewportHeightPx(window.innerHeight * this.renderer.getPixelRatio())
     this.scene.add(this.consist.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
@@ -3046,6 +3052,8 @@ export class Engine {
         }
         return { player: parts(this.consist.group), passing: parts(this.passingTrain.group) }
       },
+      setFarCoachLodForTest: (mode) => this.consist.setFarCoachLodForTest(mode),
+      getFarCoachSwapDistanceForTest: () => this.consist.getFarCoachSwapDistanceM(),
       setLandscapeIsolationForTest: (mode) => {
         for (const [obj, vis] of this.isolationSaved) obj.visible = vis
         this.isolationSaved.clear()

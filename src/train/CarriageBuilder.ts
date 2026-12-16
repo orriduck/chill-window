@@ -1160,9 +1160,12 @@ export interface InstancedCoachExteriorPart {
  */
 export function extractInstancedCoachExteriorParts(
   palette: TrainMaterialPalette,
-  assets?: AssetRegistry | null
+  assets?: AssetRegistry | null,
+  modelKey: 'coach-lounge' | 'coach-lounge-far' = 'coach-lounge'
 ): InstancedCoachExteriorPart[] {
   const parts: InstancedCoachExteriorPart[] = []
+  if (modelKey === 'coach-lounge-far' && !assets?.hasModel(modelKey)) return parts
+  const prefix = modelKey === 'coach-lounge-far' ? 'InstancedCoachFar' : 'InstancedCoach'
 
   // Sleek jet-black daytime window backing that warms softly into amber interior glow at dusk/night (`01-ext-giruno-rabe501.jpg`!)
   const duskLiner = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
@@ -1177,7 +1180,7 @@ export function extractInstancedCoachExteriorParts(
   const linerGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 1.48, CARRIAGE_LENGTH_M - 1.45)
   linerGeom.translate(0, CARRIAGE_FLOOR_Y + 0.98, 0)
   parts.push({
-    name: 'InstancedCoach_WarmInteriorLiner',
+    name: `${prefix}_WarmInteriorLiner`,
     geometry: linerGeom,
     material: linerMat,
     castShadow: false,
@@ -1185,8 +1188,8 @@ export function extractInstancedCoachExteriorParts(
     ownedMaterial: true
   })
 
-  if (assets && assets.hasModel('coach-lounge')) {
-    const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
+  if (assets && assets.hasModel(modelKey)) {
+    const shell = assets.cloneModel(modelKey, { cloneMaterials: false })
 
     // Strip internal wainscot/floor/ceiling/cove LED/partition glass meshes BEFORE bindGlbMaterials overwrites material names!
     const removeInteriorNodes: THREE.Object3D[] = []
@@ -1258,7 +1261,7 @@ export function extractInstancedCoachExteriorParts(
     const letteringMat = createLiveryLetteringMaterial()
     if (letteringMat) {
       parts.push({
-        name: 'InstancedCoach_LiveryLettering',
+        name: `${prefix}_LiveryLettering`,
         geometry: mergeGeometries([createLiveryLetteringGeometry(1), createLiveryLetteringGeometry(-1)]),
         material: letteringMat,
         castShadow: false,
@@ -1277,7 +1280,7 @@ export function extractInstancedCoachExteriorParts(
       const isGlass = mat === instGlassMat || mat === instSkylightMat
       const isPrimaryHull = mat === palette.bodySlate || mat === palette.bodyIvory || idx === 0
       parts.push({
-        name: `InstancedCoach_Part_${idx++}`,
+        name: `${prefix}_Part_${idx++}`,
         geometry: geom,
         material: mat,
         castShadow: !isGlass && isPrimaryHull,

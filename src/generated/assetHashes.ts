@@ -37,6 +37,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/stations/station-metro-terminal.glb": "0e2d6c7e",
   "/models/train/coach-cafe.glb": "05bb2441",
   "/models/train/coach-deluxe.glb": "16583bb6",
+  "/models/train/coach-lounge-far.glb": "d748e599",
   "/models/train/coach-lounge.glb": "9e8737d3",
   "/models/train/coach-sleeper.glb": "11a604c8",
   "/models/train/locomotive.glb": "edadb761",
