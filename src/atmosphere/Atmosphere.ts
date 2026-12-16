@@ -11,6 +11,7 @@ import {
   fog,
   fract,
   mix,
+  output,
   pmremTexture,
   positionGeometry,
   positionLocal,
@@ -22,8 +23,10 @@ import {
   uniform,
   uv,
   vec2,
-  vec3
+  vec3,
+  vec4
 } from 'three/tsl'
+import { renderFlag } from '../core/renderFlags'
 import { tslFbm3 } from '../core/tslNoise'
 import type { WeatherPreset } from '../store/trainStore'
 import {
@@ -155,7 +158,11 @@ export interface HorizonBandAtmosphere {
   mist: any
   night: any
   light: any
+  /** Wavelength-dependent Rayleigh extinction and in-scatter over `distM` (identity unless the `aerial` flag is on). */
+  aerial: (rgb: any, distM: any) => any
 }
+
+const RAYLEIGH_BETA_PER_M = new THREE.Vector3(5.8e-6, 13.5e-6, 33.1e-6)
 
 export class Atmosphere {
   public readonly group = new THREE.Group()
@@ -210,6 +217,7 @@ export class Atmosphere {
   private readonly uSunScatterStrength = uniform(0.42)
   private readonly uValleyCoolStrength = uniform(0.54)
   private readonly uMaxFogOpacity = uniform(0.90)
+  private readonly uRayleighScale = uniform(1.6)
   private readonly uDaylightFactor = uniform(0.85)
   private readonly uGoldenFactor = uniform(0.0)
   private readonly uNightFactor = uniform(0.0)
@@ -509,8 +517,18 @@ export class Atmosphere {
     const valleyBaseColor = mix(this.uFogHorizonColor, this.uFogValleyColor, aerialCoolWeight)
     const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))
     const scatteredFogColor = mix(horizonBlended, this.uFogSunColor, sunScatter)
-    ;(scene as any).fogNode = fog(scatteredFogColor, fogFactor)
+    const aerialOn = renderFlag('aerial')
+    const rayleighSky = this.uFogValleyColor.mul(mix(float(0.12), float(1.0), this.uDaylightFactor))
+    const aerial = (rgb: any, distM: any) => {
+      if (!aerialOn) return rgb
+      const t = exp(vec3(RAYLEIGH_BETA_PER_M).mul(distM).mul(this.uRayleighScale).negate())
+      return rgb.mul(t).add(rayleighSky.mul(vec3(1.0).sub(t)))
+    }
+    ;(scene as any).fogNode = aerialOn
+      ? vec4(mix(aerial(output.rgb, nearDist), scatteredFogColor, fogFactor), output.a)
+      : fog(scatteredFogColor, fogFactor)
     this.horizonBandNodes = {
+      aerial,
       fogColor: scatteredFogColor,
       fogFactor,
       fogDensity: this.uFogDensity,

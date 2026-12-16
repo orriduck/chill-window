@@ -21,6 +21,8 @@ import {
   vec2,
   vec3
 } from 'three/tsl'
+import { renderFlag } from '../core/renderFlags'
+import { hexSample, hexTileCoords } from '../core/hexTiling'
 import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
 import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
@@ -547,12 +549,14 @@ export class WorldStreamer {
     })
     const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
     const ballastDryBase = mix(color('#444a52'), color('#727982'), ballastNoise)
+    const ballastHex = renderFlag('hex') ? hexTileCoords(positionWorld.xz.mul(0.42)) : null
+    const ballastTex = (t: THREE.Texture) => (ballastHex ? hexSample(t, ballastHex) : texture(t, positionWorld.xz.mul(0.42)))
     const ballastDry = ballastSet.albedo
-      ? ballastDryBase.mul(texture(ballastSet.albedo, positionWorld.xz.mul(0.42)).rgb.mul(1.25).clamp(0.65, 1.28))
+      ? ballastDryBase.mul(ballastTex(ballastSet.albedo).rgb.mul(1.25).clamp(0.65, 1.28))
       : ballastDryBase
     this.ballastMat.colorNode = mix(ballastDry, ballastDry.mul(0.60), this.uWetness.mul(0.75))
     const ballastBaseRough = ballastSet.roughness
-      ? texture(ballastSet.roughness, positionWorld.xz.mul(0.42)).r
+      ? ballastTex(ballastSet.roughness).r
       : float(0.92)
     this.ballastMat.roughnessNode = mix(ballastBaseRough, float(0.26), this.uWetness.mul(0.84))
     this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.44)
@@ -894,8 +898,10 @@ export class WorldStreamer {
     const microFleck = tslFbm3(positionWorld.xz.mul(0.36))
     const litterSpeck = tslFbm3(positionWorld.xz.mul(0.78))
     const duffUv = positionWorld.xz.mul(0.085)
+    const duffHex = renderFlag('hex') ? hexTileCoords(duffUv) : null
+    const duffTex = (t: THREE.Texture) => (duffHex ? hexSample(t, duffHex) : texture(t, duffUv))
     const duffDetailMod = duffAlbedoTex
-      ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
+      ? duffTex(duffAlbedoTex).rgb.mul(1.45).clamp(0.68, 1.32)
       : vec3(1.0, 1.0, 1.0)
     const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
@@ -1016,7 +1022,7 @@ export class WorldStreamer {
       : vec3(0.0, 0.0, 0.0)
     const duffRelief = duffNormalTex
       ? (() => {
-          const dN = texture(duffNormalTex, duffUv)
+          const dN = duffTex(duffNormalTex)
             .rgb.sub(vec3(0.5, 0.5, 0.5))
             .mul(float(1.0).sub(snowMask).mul(float(1.0).sub(cliffMask)).mul(0.38))
           return vec3(dN.x, float(0.0), dN.y)
@@ -1032,7 +1038,7 @@ export class WorldStreamer {
     const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
     const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
     const duffRough = duffRoughTex
-      ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
+      ? mix(duffRoughProc, duffTex(duffRoughTex).r, float(0.65))
       : duffRoughProc
     const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
     const baseRough = mix(marshDampRough, snowSparkleRough, snowMask)

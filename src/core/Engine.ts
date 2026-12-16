@@ -19,6 +19,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
+import { renderFlag } from './renderFlags'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
@@ -469,6 +470,7 @@ export class Engine {
 
   private renderPipeline: THREE.RenderPipeline | null = null
   private bloomNode: BloomNode | null = null
+  private gtaoModules: [typeof import('three/addons/tsl/display/GTAONode.js'), typeof import('three/addons/tsl/display/DenoiseNode.js')] | null = null
   private pipelineMsaaSamples = 0
   private pipelineFxaaActive = false
   private debugDisablePostProcess = false
@@ -830,6 +832,9 @@ export class Engine {
       'Warming WebGPU/TSL shaders…',
       'TSL PIPELINES'
     )
+    if (renderFlag('gtao')) {
+      this.gtaoModules = await Promise.all([import('three/addons/tsl/display/GTAONode.js'), import('three/addons/tsl/display/DenoiseNode.js')])
+    }
     this.setupPostProcessing()
 
     // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
@@ -1032,7 +1037,20 @@ export class Engine {
   private buildRenderPipeline(msaaSamples: number, useFxaa: boolean): boolean {
     try {
       const scenePass = pass(this.scene, this.cameraRig.camera, { samples: msaaSamples })
-      const scenePassColor = scenePass.getTextureNode('output')
+      let scenePassColor: any = scenePass.getTextureNode('output')
+      if (this.gtaoModules) {
+        const [{ ao }, { denoise }] = this.gtaoModules
+        const depth = scenePass.getTextureNode('depth')
+        const aoPass = ao(depth, null as any, this.cameraRig.camera)
+        aoPass.resolutionScale = 0.5
+        aoPass.samples.value = 12
+        aoPass.radius.value = 1.6
+        aoPass.distanceExponent.value = 1.6
+        aoPass.thickness.value = 1.5
+        const aoClean = denoise(aoPass.getTextureNode(), depth, null as any, this.cameraRig.camera)
+        const aoTerm = mix(float(1.0), (aoClean as any).r, float(0.75))
+        scenePassColor = vec4(scenePassColor.rgb.mul(aoTerm), scenePassColor.a)
+      }
       // Half-res soft-knee Bloom for warm lamps, snow glints & dusk station lights
       const bloomPass = bloom(scenePassColor, 0.12, 0.36, 1.12)
       bloomPass.smoothWidth.value = 0.14
