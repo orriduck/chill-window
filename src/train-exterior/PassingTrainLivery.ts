@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, float } from 'three/tsl'
+import { abs, color, float, mix, positionGeometry, smoothstep, texture, uniform } from 'three/tsl'
 import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import type { TrainMaterialPalette } from '../train/TrainMaterials'
 
@@ -9,7 +9,31 @@ export interface PassingLiveryMaterials {
   dark: THREE.MeshStandardNodeMaterial
   headlamp: THREE.MeshStandardNodeMaterial
   windows: THREE.MeshStandardNodeMaterial
+  bands: PaintBandUniforms
   activeModelId: TrainModelId
+}
+
+interface PaintBandUniforms {
+  upper: THREE.UniformNode<'color', THREE.Color>
+  lower: THREE.UniformNode<'color', THREE.Color>
+  split: THREE.UniformNode<'float', number>
+  stripe: THREE.UniformNode<'color', THREE.Color>
+  stripeCenter: THREE.UniformNode<'float', number>
+  stripeHalfWidth: THREE.UniformNode<'float', number>
+  accent: THREE.UniformNode<'color', THREE.Color>
+  accentFollowsBody: THREE.UniformNode<'float', number>
+}
+
+function setBands(b: PaintBandUniforms, spec: TrainModelSpec): void {
+  const liv = spec.exteriorLivery
+  b.upper.value.set(liv.bodyHex)
+  b.lower.value.set(liv.paintBands.lowerHex)
+  b.split.value = liv.paintBands.splitHeightM
+  b.stripe.value.set(liv.paintBands.stripeHex)
+  b.stripeCenter.value = liv.paintBands.stripeCenterM
+  b.stripeHalfWidth.value = liv.paintBands.stripeWidthM / 2
+  b.accent.value.set(liv.accentStripeHex)
+  b.accentFollowsBody.value = liv.paintBands.accentFollowsBody ? 1 : 0
 }
 
 /**
@@ -22,6 +46,24 @@ export function createPassingLiveryMaterials(
   palette: TrainMaterialPalette,
   initialSpec: TrainModelSpec
 ): PassingLiveryMaterials {
+  const bands: PaintBandUniforms = {
+    upper: uniform(new THREE.Color()),
+    lower: uniform(new THREE.Color()),
+    split: uniform(0),
+    stripe: uniform(new THREE.Color()),
+    stripeCenter: uniform(0),
+    stripeHalfWidth: uniform(0),
+    accent: uniform(new THREE.Color()),
+    accentFollowsBody: uniform(0)
+  }
+  setBands(bands, initialSpec)
+  const y = positionGeometry.y
+  const edge = float(0.006)
+  const banded = mix(bands.lower, bands.upper, smoothstep(bands.split.sub(edge), bands.split.add(edge), y))
+  const inStripe = float(1).sub(smoothstep(bands.stripeHalfWidth.sub(edge), bands.stripeHalfWidth.add(edge), abs(y.sub(bands.stripeCenter))))
+  const bodyPaint = mix(banded, bands.stripe, inStripe.mul(bands.stripeHalfWidth.greaterThan(0).select(float(1), float(0))))
+  const paintMap = palette.bodySlate.map
+
   const body = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.bodyHex,
     map: palette.bodySlate.map,
@@ -31,6 +73,7 @@ export function createPassingLiveryMaterials(
     roughness: palette.bodySlate.roughnessMap ? 0.90 : initialSpec.exteriorLivery.bodyRoughness,
     metalness: initialSpec.exteriorLivery.bodyMetalness
   })
+  body.colorNode = paintMap ? bodyPaint.mul(texture(paintMap).rgb) : bodyPaint
 
   const accent = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.accentStripeHex,
@@ -41,6 +84,8 @@ export function createPassingLiveryMaterials(
     roughness: palette.swissRed.roughnessMap ? 0.86 : 0.22,
     metalness: initialSpec.exteriorLivery.accentMetalness
   })
+  const accentPaint = mix(bands.accent, bodyPaint, bands.accentFollowsBody)
+  accent.colorNode = paintMap ? accentPaint.mul(texture(paintMap).rgb) : accentPaint
 
   const dark = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.windowBandHex,
@@ -76,6 +121,7 @@ export function createPassingLiveryMaterials(
     dark,
     headlamp,
     windows,
+    bands,
     activeModelId: initialSpec.id
   }
 }
@@ -102,6 +148,7 @@ export function applyPassingTrainLivery(
 
   mats.headlamp.color.set(liv.headlampHex)
   mats.headlamp.emissive.set(liv.headlampHex)
+  setBands(mats.bands, spec)
 
   mats.activeModelId = spec.id
   return true

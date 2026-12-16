@@ -11,7 +11,6 @@ import { WorldSpline, distanceToNearestStation, evaluateTrack2LateralOffset } fr
 import {
   BOGIE_OFFSET_Z,
   CARRIAGE_FLOOR_Y,
-  CARRIAGE_HALF_W,
   CARRIAGE_LENGTH_M,
   CARRIAGE_PITCH_M,
   CARRIAGE_WIDTH_M
@@ -19,6 +18,7 @@ import {
 import type { TrainMaterialPalette } from './TrainMaterials'
 import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
+  TRAIN_MODEL_REGISTRY,
   getPlayerFlagshipSpec,
   resolveRegionalPassingTrainSpec
 } from '../rolling-stock/TrainModelRegistry'
@@ -155,17 +155,6 @@ function buildCompactCoachParts(
     for (const r of removeNodes) r.parent?.remove(r)
 
     palette.bindGlbMaterials(shell)
-
-    // Add a crisp waist speed-ribbon along both flanks merged into the pooled `accent` bucket (0 extra draw calls!)
-    // so CR400BF gold speed ribbon, E5 Hayate-pink waist stripe, TGV crimson & Acela trim read clearly at cruising speed!
-    for (const side of [-1, 1] as const) {
-      const waistRibbon = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, 0.145, CARRIAGE_LENGTH_M - 0.30),
-        liveryMats.accent
-      )
-      waistRibbon.position.set(side * (CARRIAGE_HALF_W + 0.008), CARRIAGE_FLOOR_Y + 0.62, 0)
-      shell.add(waistRibbon)
-    }
 
     // Consolidate strictly into 4 pooled livery buckets (body, dark, accent, windows -> <= 4 draw calls for ALL 7 coaches!)
     shell.traverse((obj) => {
@@ -340,6 +329,11 @@ export class PassingTrainSystem {
       applyPassingTrainLivery(this.liveryMats, resolved)
     }
     return this.activeSpec
+  }
+
+  public setModelForTest(id: TrainModelId): void {
+    this.activeSpec = TRAIN_MODEL_REGISTRY[id]
+    applyPassingTrainLivery(this.liveryMats, this.activeSpec)
   }
 
   public getSnapshot(): PassingTrainStateSnapshot {

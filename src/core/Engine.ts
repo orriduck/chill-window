@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { resolveShortcutAction } from '../ui/keyboardShortcuts'
 import {
   dot,
@@ -287,7 +288,7 @@ export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
   getPassingTrainDiagnostics: () => PassingTrainStateSnapshot
-  spawnPassingTrainForTest: (leadAheadM?: number) => PassingTrainStateSnapshot
+  spawnPassingTrainForTest: (leadAheadM?: number, modelId?: TrainModelId) => PassingTrainStateSnapshot
   setPassingTrainEnabledForTest: (enabled: boolean) => void
   triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
@@ -2394,13 +2395,14 @@ export class Engine {
       },
       getAudioDiagnostics: () => this.soundscape.getTopologyDiagnostics(),
       getPassingTrainDiagnostics: () => this.passingTrain.getSnapshot(),
-      spawnPassingTrainForTest: (leadAheadM = 65) => {
+      spawnPassingTrainForTest: (leadAheadM = 65, modelId) => {
         const snap = this.stationMotion.getSnapshot()
         const st = getNearestStationAtDistance(snap.s).station
         this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM, {
           stationCountry: st.country,
           continentBand: st.continentBand
         })
+        if (modelId) this.passingTrain.setModelForTest(modelId)
         this.renderFrame()
         return this.passingTrain.getSnapshot()
       },
