@@ -61,7 +61,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/world/nordic-car.glb": "85714313",
   "/models/world/observatory.glb": "9dbbb5ba",
   "/models/world/tunnel-portal.glb": "7b91214a",
-  "/stations/zurich-hb.json": "74b34d34",
+  "/stations/zurich-hb.json": "6a4938f0",
   "/stations/zurich-hb.terrain.json": "55e88590",
   "/textures/foliage/bark_birch_albedo.webp": "7dd4e554",
   "/textures/foliage/bark_birch_normal.webp": "be6038dd",

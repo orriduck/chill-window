@@ -28,6 +28,8 @@ export interface StationKitData {
   d: number[][]
   roads: number[][]
   rails?: number[][]
+  /** OSM tram lines outside tunnels: [x0, y0, ...] decimetres. */
+  tram?: number[][]
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
 }
 
@@ -914,6 +916,33 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     { half: 0.85, colour: rgb(RAIL_STEEL), lift: GROUND_LIFT_M + 0.08 }
   ]
   yield* ribbons(placer, ex, acc, (kit.rails ?? []).map((row) => ({ pts: outlineFromFlat(row, 0, 0.1), bands })), maxDistM, RAIL_STEP_M)
+}
+
+const TRAM_GAUGE_M = 1
+const TRAM_BED = 0x2c2d2f
+const TRAM_RAIL = 0x8c8a86
+const TRAM_STEP_M = 20
+
+function offsetPath(pts: [number, number][], d: number): [number, number][] {
+  return pts.map(([a, l], i) => {
+    const [a0, l0] = pts[Math.max(0, i - 1)]
+    const [a1, l1] = pts[Math.min(pts.length - 1, i + 1)]
+    const len = Math.hypot(a1 - a0, l1 - l0) || 1
+    return [a - ((l1 - l0) / len) * d, l + ((a1 - a0) / len) * d]
+  })
+}
+
+/** OSM tram lines laid into the street: a worn bed strip with the two grooved rails on it (metre gauge). */
+export function* buildTram(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
+  const bed = [{ half: 1.1, colour: rgb(TRAM_BED), lift: ROAD_LIFT_M + 0.012 }]
+  const rail = [{ half: 0.07, colour: rgb(TRAM_RAIL), lift: ROAD_LIFT_M + 0.024 }]
+  const paths: { pts: [number, number][]; bands: RibbonBand[] }[] = []
+  for (const row of kit.tram ?? []) {
+    const pts = outlineFromFlat(row, 0, 0.1)
+    if (pts.length < 2) continue
+    paths.push({ pts, bands: bed }, { pts: offsetPath(pts, TRAM_GAUGE_M / 2), bands: rail }, { pts: offsetPath(pts, -TRAM_GAUGE_M / 2), bands: rail })
+  }
+  yield* ribbons(placer, ex, acc, paths, maxDistM, TRAM_STEP_M)
 }
 
 const WATER = 0x2f5a5e

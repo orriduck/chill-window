@@ -309,7 +309,7 @@ export async function captureRoads(page, st, streets, kit, h) {
   out.furniture = {
     signals: { osmNodes: facts.signalNodes.length, osmJunctions: facts.signalised.length, scene: signalKinds.reduce((a, [, v]) => a + v, 0) },
     crossings: out.zones.inner?.crossings ?? null,
-    tram: { osmKm: facts.tramKm, coverage: facts.tram.length ? tramCoverage(facts.tram, kit.rails ?? [], 2000) : null, sceneStops: 0, osmStops: facts.tramStops },
+    tram: { osmKm: facts.tramKm, coverage: facts.tram.length ? tramCoverage(facts.tram, kit.tram ?? [], 2000) : null, sceneStops: 0, osmStops: facts.tramStops },
     busStops: { osm: facts.busStops }
   }
   out.furniture.signals.recall = out.furniture.signals.osmJunctions ? Math.round(Math.min(1, out.furniture.signals.scene / out.furniture.signals.osmJunctions) * 100) / 100 : null
