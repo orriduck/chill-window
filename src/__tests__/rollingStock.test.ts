@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import type { AssetRegistry } from '../core/Assets'
 import * as THREE from 'three/webgpu'
 import {
   DEFAULT_PLAYER_TRAIN_ID,
@@ -25,15 +29,18 @@ import { computeLodState } from '../engine/RenderFoundation'
 import { WorldSpline } from '../world/WorldSpline'
 
 describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => {
-  it('registers all 5 authentic national rolling-stock specs with valid palettes & asset packs', () => {
+  it('registers all 8 national rolling-stock specs with valid palettes & asset packs', () => {
     const expectedIds: TrainModelId[] = [
       'sbb-giruno-rabe501',
       'cr400bf-fuxing',
       'e5-shinkansen',
       'tgv-lyria',
-      'amtrak-acela'
+      'amtrak-acela',
+      'cr220j-fuxing',
+      'amtrak-avelia-liberty',
+      'sncf-tgv-m'
     ]
-    expect(TRAIN_MODEL_LIST).toHaveLength(5)
+    expect(TRAIN_MODEL_LIST).toHaveLength(8)
     expect(Object.keys(TRAIN_MODEL_REGISTRY).sort()).toEqual([...expectedIds].sort())
 
     for (const id of expectedIds) {
@@ -45,12 +52,12 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
       expect(spec.regionCorridors.length).toBeGreaterThan(0)
       expect(spec.carCount).toBeGreaterThanOrEqual(8)
       expect(spec.carLengthM).toBe(18.0)
-      expect(spec.topSpeedKmh).toBeGreaterThanOrEqual(240)
+      expect(spec.topSpeedKmh).toBeGreaterThanOrEqual(200)
       expect(spec.exteriorLivery.bodyHex).toMatch(/^#[0-9a-f]{6}$/i)
       expect(spec.exteriorLivery.accentStripeHex).toMatch(/^#[0-9a-f]{6}$/i)
       expect(spec.exteriorLivery.windowBandHex).toMatch(/^#[0-9a-f]{6}$/i)
       expect(spec.interiorPalette.wallHex).toMatch(/^#[0-9a-f]{6}$/i)
-      expect(spec.tractionProfile.pantographCount).toBeGreaterThanOrEqual(2)
+      expect(spec.tractionProfile.pantographCount).toBeGreaterThanOrEqual(1)
       expect(spec.assetPack.locomotiveModel).toBe('locomotive')
       expect(spec.assetPack.saloonModel).toBe('coach-lounge')
       expect(spec.assetPack.sleeperModel).toBe('coach-sleeper')
@@ -68,19 +75,27 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
   it('resolves regional Track 2 passing-train specs across Switzerland, China, Japan, USA, and France', () => {
     expect(resolveRegionalPassingTrainSpec('Switzerland', 'Europe').id).toBe('sbb-giruno-rabe501')
     expect(resolveRegionalPassingTrainSpec('Austria', 'Central Europe').id).toBe('sbb-giruno-rabe501')
-    expect(resolveRegionalPassingTrainSpec('China', 'East Asia').id).toBe('cr400bf-fuxing')
+    expect(resolveRegionalPassingTrainSpec('China', 'East Asia').id).toBe('cr220j-fuxing')
     expect(resolveRegionalPassingTrainSpec('Japan', 'Northeast Asia').id).toBe('e5-shinkansen')
-    expect(resolveRegionalPassingTrainSpec('France', 'Europe').id).toBe('tgv-lyria')
+    expect(resolveRegionalPassingTrainSpec('France', 'Europe').id).toBe('sncf-tgv-m')
     expect(resolveRegionalPassingTrainSpec('UK', 'Europe').id).toBe('tgv-lyria')
     expect(resolveRegionalPassingTrainSpec('Scotland, UK', 'Europe').id).toBe('tgv-lyria')
-    expect(resolveRegionalPassingTrainSpec('USA', 'North America').id).toBe('amtrak-acela')
-    expect(resolveRegionalPassingTrainSpec('Canada', 'North America').id).toBe('amtrak-acela')
+    expect(resolveRegionalPassingTrainSpec('USA', 'North America').id).toBe('amtrak-avelia-liberty')
+    expect(resolveRegionalPassingTrainSpec('Canada', 'North America').id).toBe('amtrak-avelia-liberty')
 
-    // Continent-band fallbacks when country is generic/missing
-    expect(resolveRegionalPassingTrainSpec(null, 'East Asia').id).toBe('cr400bf-fuxing')
+    expect(resolveRegionalPassingTrainSpec(null, 'East Asia').id).toBe('cr220j-fuxing')
     expect(resolveRegionalPassingTrainSpec(null, 'Northeast Asia').id).toBe('e5-shinkansen')
-    expect(resolveRegionalPassingTrainSpec(null, 'North America').id).toBe('amtrak-acela')
+    expect(resolveRegionalPassingTrainSpec(null, 'North America').id).toBe('amtrak-avelia-liberty')
     expect(resolveRegionalPassingTrainSpec(null, null).id).toBe('sbb-giruno-rabe501')
+  })
+
+  it('keeps the older national model on every third encounter', () => {
+    const pick = (country: string, band: string) =>
+      [0, 1, 2, 3, 4, 5].map((i) => resolveRegionalPassingTrainSpec(country, band, i).id)
+    expect(pick('China', 'East Asia')).toEqual(['cr220j-fuxing', 'cr220j-fuxing', 'cr400bf-fuxing', 'cr220j-fuxing', 'cr220j-fuxing', 'cr400bf-fuxing'])
+    expect(pick('USA', 'North America')).toEqual(['amtrak-avelia-liberty', 'amtrak-avelia-liberty', 'amtrak-acela', 'amtrak-avelia-liberty', 'amtrak-avelia-liberty', 'amtrak-acela'])
+    expect(pick('France', 'Europe')).toEqual(['sncf-tgv-m', 'sncf-tgv-m', 'tgv-lyria', 'sncf-tgv-m', 'sncf-tgv-m', 'tgv-lyria'])
+    expect(new Set(pick('Japan', 'Northeast Asia'))).toEqual(new Set(['e5-shinkansen']))
   })
 
   it('switches PassingTrainSystem regional liveries in-place with zero extra draw calls', () => {
@@ -93,10 +108,10 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
 
     const regions: Array<[string, string, TrainModelId]> = [
       ['Switzerland', 'Europe', 'sbb-giruno-rabe501'],
-      ['China', 'East Asia', 'cr400bf-fuxing'],
+      ['China', 'East Asia', 'cr220j-fuxing'],
       ['Japan', 'Northeast Asia', 'e5-shinkansen'],
-      ['France', 'Europe', 'tgv-lyria'],
-      ['USA', 'North America', 'amtrak-acela']
+      ['France', 'Europe', 'sncf-tgv-m'],
+      ['USA', 'North America', 'amtrak-avelia-liberty']
     ]
 
     for (const [country, band, expectedId] of regions) {
@@ -109,6 +124,47 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
       expect(snap.accentStripeHex).toBe(TRAIN_MODEL_REGISTRY[expectedId].exteriorLivery.accentStripeHex)
     }
 
+    passing.dispose()
+  })
+
+  it('draws the dedicated CR220J, Avelia Liberty and TGV M shapes from their shipped GLBs', async () => {
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    const shapes = ['cr220j', 'avelia-liberty', 'tgv-m']
+    const scenes = new Map<string, THREE.Group>()
+    for (const shape of shapes) {
+      for (const part of ['power', 'coach']) {
+        const buf = readFileSync(`public/models/train/passing-${shape}-${part}.glb`)
+        const gltf = await loader.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, '')
+        scenes.set(`passing-${shape}-${part}`, gltf.scene as unknown as THREE.Group)
+      }
+    }
+    const assets = {
+      hasModel: (key: string) => scenes.has(key),
+      cloneModel: (key: string) => scenes.get(key)!.clone(true)
+    } as unknown as AssetRegistry
+    const passing = new PassingTrainSystem(new TrainMaterialPalette(), assets)
+    const spline = new WorldSpline()
+    const visibleNames = () =>
+      passing.group.children.filter((c) => c.visible && (c as THREE.InstancedMesh).count > 0).map((c) => c.name)
+
+    passing.spawnNow(spline, 2500, 60, { stationCountry: 'Japan', continentBand: 'Northeast Asia' })
+    expect(visibleNames().every((n) => !/_(cr220j|avelia-liberty|tgv-m)$/.test(n))).toBe(true)
+
+    const cases: Array<[TrainModelId, string]> = [
+      ['cr220j-fuxing', 'cr220j'],
+      ['amtrak-avelia-liberty', 'avelia-liberty'],
+      ['sncf-tgv-m', 'tgv-m']
+    ]
+    for (const [id, shape] of cases) {
+      passing.setModelForTest(id)
+      const names = visibleNames()
+      expect(names.length).toBeGreaterThan(0)
+      expect(names.every((n) => n.endsWith(`_${shape}`))).toBe(true)
+      expect(passing.getDrawCallCount()).toBeLessThanOrEqual(8)
+    }
+    passing.setModelForTest('cr400bf-fuxing')
+    expect(visibleNames().every((n) => !/_(cr220j|avelia-liberty|tgv-m)$/.test(n))).toBe(true)
     passing.dispose()
   })
 })

@@ -4,7 +4,8 @@ import type { StationPhase } from '../store/trainStore'
 import {
   consolidateUntexturedStaticMeshes,
   mergeStaticMeshesByMaterial,
-  type AssetRegistry
+  type AssetRegistry,
+  type ModelKey
 } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline, distanceToNearestStation, evaluateTrack2LateralOffset } from '../world/WorldSpline'
@@ -16,7 +17,7 @@ import {
   CARRIAGE_WIDTH_M
 } from './CarriageBuilder'
 import type { TrainMaterialPalette } from './TrainMaterials'
-import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
+import type { PassingShapeId, TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
   TRAIN_MODEL_REGISTRY,
   getPlayerFlagshipSpec,
@@ -41,6 +42,21 @@ interface InstancedPartSpec {
   name: string
   geometry: THREE.BufferGeometry
   material: THREE.Material
+}
+
+type ShapeKey = PassingShapeId | 'shared'
+
+interface ShapeSet {
+  locoParts: InstancedPartSpec[]
+  coachParts: InstancedPartSpec[]
+  locoMeshes: THREE.InstancedMesh[]
+  coachMeshes: THREE.InstancedMesh[]
+}
+
+const SHAPE_MODELS: Record<PassingShapeId, { loco: ModelKey; coach: ModelKey }> = {
+  cr220j: { loco: 'passing-cr220j-power', coach: 'passing-cr220j-coach' },
+  'avelia-liberty': { loco: 'passing-avelia-liberty-power', coach: 'passing-avelia-liberty-coach' },
+  'tgv-m': { loco: 'passing-tgv-m-power', coach: 'passing-tgv-m-coach' }
 }
 
 export interface PassingTrainRegionContext {
@@ -74,10 +90,11 @@ export interface PassingTrainStateSnapshot {
 function buildCompactPowerCarParts(
   palette: TrainMaterialPalette,
   liveryMats: PassingLiveryMaterials,
-  assets?: AssetRegistry | null
+  assets?: AssetRegistry | null,
+  modelKey: ModelKey = 'locomotive'
 ): InstancedPartSpec[] {
-  if (assets && assets.hasModel('locomotive')) {
-    const loco = assets.cloneModel('locomotive', { cloneMaterials: false })
+  if (assets && assets.hasModel(modelKey)) {
+    const loco = assets.cloneModel(modelKey, { cloneMaterials: false })
     palette.bindGlbMaterials(loco)
     // Collapse all materials strictly into our 4 pooled regional livery buckets (<= 4 draw calls for BOTH power cars!)
     loco.traverse((obj) => {
@@ -133,10 +150,11 @@ function buildCompactPowerCarParts(
 function buildCompactCoachParts(
   palette: TrainMaterialPalette,
   liveryMats: PassingLiveryMaterials,
-  assets?: AssetRegistry | null
+  assets?: AssetRegistry | null,
+  modelKey: ModelKey = 'coach-lounge'
 ): InstancedPartSpec[] {
-  if (assets && assets.hasModel('coach-lounge')) {
-    const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
+  if (assets && assets.hasModel(modelKey)) {
+    const shell = assets.cloneModel(modelKey, { cloneMaterials: false })
     const removeNodes: THREE.Object3D[] = []
     shell.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
@@ -233,8 +251,9 @@ function buildBoxCoachParts(liveryMats: PassingLiveryMaterials): InstancedPartSp
  * smoothly fanning to `+8.76 m` around even-station island platforms).
  *
  * - Automatically wears the authentic local national railway livery via Layer 2 `TrainModelRegistry`:
- *   SBB Giruno (Europe), CR400BF Fuxing (China), JR E5 Shinkansen (Japan), TGV Lyria (France/UK),
- *   Amtrak Acela (North America).
+ *   SBB Giruno (Europe), CR220J / CR400BF Fuxing (China), JR E5 Shinkansen (Japan), TGV M / TGV Lyria
+ *   (France), TGV Lyria (UK), Avelia Liberty / Acela (North America).
+ * - Models with a `passingShape` swap to their own power-car and coach shapes; only the active shape set draws.
  * - Total active draw calls: one per power-car part and coach part; only cars inside the camera view are instanced
  * - Total idle draw calls: `0` (`group.visible = false` between encounters)
  * - Zero runtime BufferGeometry/Material allocations & zero shader recompiles (`geoDelta = 0, texDelta = 0`)
@@ -242,10 +261,9 @@ function buildBoxCoachParts(liveryMats: PassingLiveryMaterials): InstancedPartSp
 export class PassingTrainSystem {
   public readonly group = new THREE.Group()
   private readonly liveryMats: PassingLiveryMaterials
-  private readonly locoParts: InstancedPartSpec[]
-  private readonly locoMeshes: THREE.InstancedMesh[] = []
-  private readonly coachParts: InstancedPartSpec[]
-  private readonly coachMeshes: THREE.InstancedMesh[] = []
+  private readonly shapeSets = new Map<ShapeKey, ShapeSet>()
+  private locoMeshes: THREE.InstancedMesh[] = []
+  private coachMeshes: THREE.InstancedMesh[] = []
 
   private activeSpec: TrainModelSpec = getPlayerFlagshipSpec()
   private active = false
@@ -277,30 +295,60 @@ export class PassingTrainSystem {
     this.group.visible = false
     this.liveryMats = createPassingLiveryMaterials(palette, this.activeSpec)
 
-    this.locoParts = buildCompactPowerCarParts(palette, this.liveryMats, assets)
-    for (const part of this.locoParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, 2)
-      im.name = part.name
-      im.count = 2
-      im.frustumCulled = false
-      im.castShadow = false
-      im.receiveShadow = true
-      this.locoMeshes.push(im)
-      this.group.add(im)
+    this.addShapeSet(
+      'shared',
+      buildCompactPowerCarParts(palette, this.liveryMats, assets),
+      buildCompactCoachParts(palette, this.liveryMats, assets)
+    )
+    for (const [shape, keys] of Object.entries(SHAPE_MODELS) as [PassingShapeId, { loco: ModelKey; coach: ModelKey }][]) {
+      if (!assets?.hasModel(keys.loco) || !assets.hasModel(keys.coach)) continue
+      this.addShapeSet(
+        shape,
+        buildCompactPowerCarParts(palette, this.liveryMats, assets, keys.loco),
+        buildCompactCoachParts(palette, this.liveryMats, assets, keys.coach)
+      )
     }
+    this.useShapeFor(this.activeSpec)
+  }
 
-    const coachCount = PASSING_TRAIN_CAR_COUNT - 2
-    this.coachParts = buildCompactCoachParts(palette, this.liveryMats, assets)
-    for (const part of this.coachParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, coachCount)
-      im.name = part.name
-      im.count = coachCount
+  private addShapeSet(key: ShapeKey, locoParts: InstancedPartSpec[], coachParts: InstancedPartSpec[]): void {
+    const make = (part: InstancedPartSpec, count: number) => {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, count)
+      im.name = key === 'shared' ? part.name : `${part.name}_${key}`
+      im.count = key === 'shared' ? count : 0
+      im.visible = key === 'shared'
       im.frustumCulled = false
       im.castShadow = false
       im.receiveShadow = true
-      this.coachMeshes.push(im)
       this.group.add(im)
+      return im
     }
+    const coachCount = PASSING_TRAIN_CAR_COUNT - 2
+    this.shapeSets.set(key, {
+      locoParts,
+      coachParts,
+      locoMeshes: locoParts.map((p) => make(p, 2)),
+      coachMeshes: coachParts.map((p) => make(p, coachCount))
+    })
+  }
+
+  private useShapeFor(spec: TrainModelSpec): void {
+    const key: ShapeKey = spec.passingShape && this.shapeSets.has(spec.passingShape) ? spec.passingShape : 'shared'
+    const set = this.shapeSets.get(key)!
+    if (set.locoMeshes === this.locoMeshes) return
+    for (const im of [...this.locoMeshes, ...this.coachMeshes]) {
+      im.count = 0
+      im.visible = false
+    }
+    this.locoMeshes = set.locoMeshes
+    this.coachMeshes = set.coachMeshes
+  }
+
+  private applySpec(spec: TrainModelSpec): void {
+    this.activeSpec = spec
+    applyPassingTrainLivery(this.liveryMats, spec)
+    this.useShapeFor(spec)
+    if (this.active && this.lastSpline) this.updateTransforms(this.lastSpline)
   }
 
   private nextIntervalSec(): number {
@@ -323,17 +371,17 @@ export class PassingTrainSystem {
    * materials (zero allocations, zero draw-call growth, zero shader recompiles).
    */
   public setRegionContext(region?: PassingTrainRegionContext | null): TrainModelSpec {
-    const resolved = resolveRegionalPassingTrainSpec(region?.stationCountry, region?.continentBand)
-    if (resolved.id !== this.activeSpec.id) {
-      this.activeSpec = resolved
-      applyPassingTrainLivery(this.liveryMats, resolved)
-    }
+    const resolved = resolveRegionalPassingTrainSpec(
+      region?.stationCountry,
+      region?.continentBand,
+      this.encountersCompleted
+    )
+    if (resolved.id !== this.activeSpec.id) this.applySpec(resolved)
     return this.activeSpec
   }
 
   public setModelForTest(id: TrainModelId): void {
-    this.activeSpec = TRAIN_MODEL_REGISTRY[id]
-    applyPassingTrainLivery(this.liveryMats, this.activeSpec)
+    this.applySpec(TRAIN_MODEL_REGISTRY[id])
   }
 
   public getSnapshot(): PassingTrainStateSnapshot {
@@ -521,11 +569,8 @@ export class PassingTrainSystem {
   }
 
   public dispose(): void {
-    for (const p of this.locoParts) {
-      p.geometry.dispose()
-    }
-    for (const p of this.coachParts) {
-      p.geometry.dispose()
+    for (const set of this.shapeSets.values()) {
+      for (const p of [...set.locoParts, ...set.coachParts]) p.geometry.dispose()
     }
     disposePassingLiveryMaterials(this.liveryMats)
     disposeObject3D(this.group)

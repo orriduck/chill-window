@@ -52,8 +52,8 @@ async function imageInfo(titles) {
  * per fixed shot, the picked files. Writes `candidates.json` (every open-licence file in the categories) and
  * `refs.json` (the picks with page, licence and author) for `npm run score:landscape -- --train`.
  */
-export async function collectTrainRefs() {
-  const manualPath = join(TRAIN_REFS_DIR, 'manual.json')
+export async function collectTrainRefs(dir = TRAIN_REFS_DIR) {
+  const manualPath = join(dir, 'manual.json')
   if (!existsSync(manualPath)) throw new Error(`missing ${manualPath}`)
   const manual = JSON.parse(readFileSync(manualPath, 'utf8'))
   const titles = new Set()
@@ -61,8 +61,8 @@ export async function collectTrainRefs() {
   for (const picks of Object.values(manual.shots ?? {})) for (const t of picks) titles.add(t.startsWith('File:') ? t : `File:${t}`)
   const info = await imageInfo([...titles])
   const byTitle = new Map(info.map((x) => [x.title, x]))
-  mkdirSync(TRAIN_REFS_DIR, { recursive: true })
-  writeFileSync(join(TRAIN_REFS_DIR, 'candidates.json'), JSON.stringify({ model: manual.model, categories: manual.categories, files: info.filter((x) => x.open).sort((a, b) => a.title.localeCompare(b.title)) }, null, 1) + '\n')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'candidates.json'), JSON.stringify({ model: manual.model, categories: manual.categories, files: info.filter((x) => x.open).sort((a, b) => a.title.localeCompare(b.title)) }, null, 1) + '\n')
   const shots = {}
   const problems = []
   for (const [shot, picks] of Object.entries(manual.shots ?? {})) {
@@ -75,6 +75,6 @@ export async function collectTrainRefs() {
     }
   }
   const missing = Object.entries(shots).filter(([, v]) => !v.length).map(([k]) => k)
-  writeFileSync(join(TRAIN_REFS_DIR, 'refs.json'), JSON.stringify({ model: manual.model, generated: new Date().toISOString().slice(0, 10), shots, missing, problems }, null, 1) + '\n')
+  writeFileSync(join(dir, 'refs.json'), JSON.stringify({ model: manual.model, generated: new Date().toISOString().slice(0, 10), shots, missing, problems }, null, 1) + '\n')
   return { candidates: info.filter((x) => x.open).length, notOpen: info.filter((x) => !x.open).length, shots: Object.keys(shots).length, missing, problems }
 }

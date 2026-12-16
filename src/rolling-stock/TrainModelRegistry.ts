@@ -12,12 +12,15 @@ export const DEFAULT_PLAYER_TRAIN_ID: TrainModelId = 'sbb-giruno-rabe501'
 
 /**
  * Layer 2 Composable Rolling Stock Registry:
- * 5 authentic national high-speed rolling-stock specifications grounded in real photography:
+ * 8 national rolling-stock specifications grounded in real photography:
  *   1. `sbb-giruno-rabe501` (Player Flagship — SBB / ÖBB Transcontinental Express)
  *   2. `cr400bf-fuxing`     (China Railway — CR400BF Fuxing Hao "Golden Phoenix")
  *   3. `e5-shinkansen`      (JR Hokkaido / JR East — Series E5 Hayabusa)
  *   4. `tgv-lyria`          (SNCF / SBB — TGV Lyria Euroduplex)
  *   5. `amtrak-acela`       (Amtrak — Northeast Corridor Acela Express)
+ *   6. `cr220j-fuxing`      (China Railway — CR220J power-concentrated Fuxing, blue livery)
+ *   7. `amtrak-avelia-liberty` (Amtrak — NextGen Acela, Alstom Avelia Liberty)
+ *   8. `sncf-tgv-m`         (SNCF — TGV M, Alstom Avelia Horizon double-deck)
  */
 export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>> = {
   'sbb-giruno-rabe501': {
@@ -209,6 +212,120 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       articulatedJacobs: false
     },
     assetPack: SHARED_EXPRESS_ASSET_PACK
+  },
+  'cr220j-fuxing': {
+    id: 'cr220j-fuxing',
+    displayName: 'China Railway CR220J Fuxing',
+    operator: 'China Railway',
+    country: 'China',
+    regionCorridors: ['Mile–Mengzi', 'Regional intercity lines'],
+    carCount: 9,
+    carLengthM: 18.0,
+    topSpeedKmh: 200,
+    exteriorLivery: {
+      bodyHex: '#eef1f3',
+      accentStripeHex: '#1e9bd7',
+      windowBandHex: '#2f343b',
+      roofHex: '#d9dee2',
+      underframeHex: '#2a2e34',
+      headlampHex: '#f4f8ff',
+      bodyMetalness: 0.06,
+      bodyRoughness: 0.3,
+      accentMetalness: 0.1,
+      paintBands: { lowerHex: '#eef1f3', splitHeightM: 0.0, stripeHex: '#1e9bd7', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
+    },
+    interiorPalette: {
+      wallHex: '#e8ecef',
+      upholsteryHex: '#2f5f8a',
+      headrestAccentHex: '#1e9bd7',
+      floorHex: '#3a3f46',
+      trimMetalHex: '#c3cad1'
+    },
+    tractionProfile: {
+      voltageSystem: '25 kV 50 Hz AC',
+      accelMs2: 0.6,
+      brakeMs2: 1.0,
+      pantographCount: 1,
+      articulatedJacobs: false
+    },
+    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    passingShape: 'cr220j'
+  },
+  'amtrak-avelia-liberty': {
+    id: 'amtrak-avelia-liberty',
+    displayName: 'Amtrak NextGen Acela (Avelia Liberty)',
+    operator: 'Amtrak',
+    country: 'USA',
+    regionCorridors: ['Northeast Corridor'],
+    carCount: 11,
+    carLengthM: 18.0,
+    topSpeedKmh: 257,
+    exteriorLivery: {
+      bodyHex: '#e9ecef',
+      accentStripeHex: '#1d4f91',
+      windowBandHex: '#1d2633',
+      roofHex: '#c8ced4',
+      underframeHex: '#222832',
+      headlampHex: '#fff4dc',
+      bodyMetalness: 0.08,
+      bodyRoughness: 0.26,
+      accentMetalness: 0.16,
+      paintBands: { lowerHex: '#e9ecef', splitHeightM: 0.0, stripeHex: '#c8102e', stripeCenterM: 1.14, stripeWidthM: 0.07, accentFollowsBody: false }
+    },
+    interiorPalette: {
+      wallHex: '#e2e6eb',
+      upholsteryHex: '#26405f',
+      headrestAccentHex: '#c8102e',
+      floorHex: '#2a313b',
+      trimMetalHex: '#b9c3cd'
+    },
+    tractionProfile: {
+      voltageSystem: '25 kV 60 Hz AC / 12 kV 60 Hz AC / 12 kV 25 Hz AC',
+      accelMs2: 0.75,
+      brakeMs2: 1.12,
+      pantographCount: 2,
+      articulatedJacobs: true
+    },
+    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    passingShape: 'avelia-liberty'
+  },
+  'sncf-tgv-m': {
+    id: 'sncf-tgv-m',
+    displayName: 'SNCF TGV M (Avelia Horizon)',
+    operator: 'SNCF Voyageurs',
+    country: 'France',
+    regionCorridors: ['LGV Sud-Est', 'Paris–Lyon–Marseille'],
+    carCount: 9,
+    carLengthM: 18.0,
+    topSpeedKmh: 320,
+    exteriorLivery: {
+      bodyHex: '#eceef0',
+      accentStripeHex: '#b0153a',
+      windowBandHex: '#15181c',
+      roofHex: '#d4d8dc',
+      underframeHex: '#22262c',
+      headlampHex: '#f6f8ff',
+      bodyMetalness: 0.06,
+      bodyRoughness: 0.24,
+      accentMetalness: 0.14,
+      paintBands: { lowerHex: '#a3a9b0', splitHeightM: 1.22, stripeHex: '#b0153a', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
+    },
+    interiorPalette: {
+      wallHex: '#e6e8eb',
+      upholsteryHex: '#3a3f4a',
+      headrestAccentHex: '#b0153a',
+      floorHex: '#2b2f36',
+      trimMetalHex: '#c0c6cd'
+    },
+    tractionProfile: {
+      voltageSystem: '25 kV 50 Hz AC / 1.5 kV DC',
+      accelMs2: 0.76,
+      brakeMs2: 1.12,
+      pantographCount: 2,
+      articulatedJacobs: true
+    },
+    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    passingShape: 'tgv-m'
   }
 }
 
@@ -217,7 +334,10 @@ export const TRAIN_MODEL_LIST: readonly TrainModelSpec[] = [
   TRAIN_MODEL_REGISTRY['cr400bf-fuxing'],
   TRAIN_MODEL_REGISTRY['e5-shinkansen'],
   TRAIN_MODEL_REGISTRY['tgv-lyria'],
-  TRAIN_MODEL_REGISTRY['amtrak-acela']
+  TRAIN_MODEL_REGISTRY['amtrak-acela'],
+  TRAIN_MODEL_REGISTRY['cr220j-fuxing'],
+  TRAIN_MODEL_REGISTRY['amtrak-avelia-liberty'],
+  TRAIN_MODEL_REGISTRY['sncf-tgv-m']
 ]
 
 export function getTrainModelSpec(id: TrainModelId): TrainModelSpec {
@@ -234,22 +354,29 @@ export function getPlayerFlagshipSpec(): TrainModelSpec {
  */
 export function resolveRegionalPassingTrainSpec(
   stationCountry?: string | null,
-  continentBand?: string | null
+  continentBand?: string | null,
+  encounterIndex = 0
 ): TrainModelSpec {
   const c = (stationCountry ?? '').trim().toLowerCase()
   const band = (continentBand ?? '').trim().toLowerCase()
+  const newer = encounterIndex % 3 !== 2
+  const china = TRAIN_MODEL_REGISTRY[newer ? 'cr220j-fuxing' : 'cr400bf-fuxing']
+  const usa = TRAIN_MODEL_REGISTRY[newer ? 'amtrak-avelia-liberty' : 'amtrak-acela']
 
   if (c.includes('china')) {
-    return TRAIN_MODEL_REGISTRY['cr400bf-fuxing']
+    return china
   }
   if (c.includes('japan')) {
     return TRAIN_MODEL_REGISTRY['e5-shinkansen']
   }
-  if (c.includes('france') || c === 'uk' || c.includes('united kingdom') || c.includes('scotland')) {
+  if (c.includes('france')) {
+    return TRAIN_MODEL_REGISTRY[newer ? 'sncf-tgv-m' : 'tgv-lyria']
+  }
+  if (c === 'uk' || c.includes('united kingdom') || c.includes('scotland')) {
     return TRAIN_MODEL_REGISTRY['tgv-lyria']
   }
   if (c.includes('usa') || c.includes('united states') || c.includes('canada')) {
-    return TRAIN_MODEL_REGISTRY['amtrak-acela']
+    return usa
   }
   if (
     c.includes('switzerland') ||
@@ -268,10 +395,10 @@ export function resolveRegionalPassingTrainSpec(
     return TRAIN_MODEL_REGISTRY['e5-shinkansen']
   }
   if (band.includes('east asia')) {
-    return TRAIN_MODEL_REGISTRY['cr400bf-fuxing']
+    return china
   }
   if (band.includes('north america')) {
-    return TRAIN_MODEL_REGISTRY['amtrak-acela']
+    return usa
   }
 
   return TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501']

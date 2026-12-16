@@ -1,0 +1,61 @@
+{
+ "model": "China Railway CR220J Fuxing (power-concentrated, 220 km/h, blue livery), passing-train model 'cr220j-fuxing'",
+ "generated": "2026-12-16",
+ "shots": {
+  "side": [
+   {
+    "title": "CR220J1-2601 at CARS Testing Track (20250219152835).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J1-2601_at_CARS_Testing_Track_(20250219152835).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg/1280px-CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "N509FZ",
+    "captured": "2025-02-19"
+   },
+   {
+    "title": "FXD3D-J0001 (CR220J) on Mile-Mengzi Railway (Feb 2026).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:FXD3D-J0001_(CR220J)_on_Mile-Mengzi_Railway_(Feb_2026).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/FXD3D-J0001_%28CR220J%29_on_Mile-Mengzi_Railway_%28Feb_2026%29.jpg/1280px-FXD3D-J0001_%28CR220J%29_on_Mile-Mengzi_Railway_%28Feb_2026%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "author": "米轨-Train",
+    "captured": "2026-02-26"
+   }
+  ],
+  "front-three-quarter": [
+   {
+    "title": "CR220J1-2601 at CARS Testing Track (20250219152420).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J1-2601_at_CARS_Testing_Track_(20250219152420).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/CR220J1-2601_at_CARS_Testing_Track_%2820250219152420%29.jpg/1280px-CR220J1-2601_at_CARS_Testing_Track_%2820250219152420%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "N509FZ",
+    "captured": "2025-02-19"
+   }
+  ],
+  "nose": [
+   {
+    "title": "CR220J1-2601 at CARS Testing Track (20250219152835).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J1-2601_at_CARS_Testing_Track_(20250219152835).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg/1280px-CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "N509FZ",
+    "captured": "2025-02-19"
+   }
+  ],
+  "livery": [
+   {
+    "title": "FXD3D-J0001 (CR220J) on Mile-Mengzi Railway (Feb 2026).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:FXD3D-J0001_(CR220J)_on_Mile-Mengzi_Railway_(Feb_2026).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/FXD3D-J0001_%28CR220J%29_on_Mile-Mengzi_Railway_%28Feb_2026%29.jpg/1280px-FXD3D-J0001_%28CR220J%29_on_Mile-Mengzi_Railway_%28Feb_2026%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "author": "米轨-Train",
+    "captured": "2026-02-26"
+   }
+  ]
+ },
+ "missing": [],
+ "problems": []
+}

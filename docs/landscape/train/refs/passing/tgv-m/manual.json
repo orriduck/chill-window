@@ -1,0 +1,21 @@
+{
+ "model": "SNCF TGV M (Alstom Avelia Horizon, double-deck), passing-train model 'sncf-tgv-m'",
+ "categories": [
+  "TGV M",
+  "TGV M per train"
+ ],
+ "shots": {
+  "side": [
+   "TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg"
+  ],
+  "front-three-quarter": [
+   "TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg"
+  ],
+  "nose": [
+   "TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg"
+  ],
+  "livery": [
+   "TGV-M et ETR-1000 en gare de Chambéry en soirée (mai 2026).JPG"
+  ]
+ }
+}
