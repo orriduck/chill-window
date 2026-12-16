@@ -129,6 +129,10 @@ export interface ConsistVisualOptions {
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
+/** Upper bound of the far coach GLB's simplification error (tools/asset-studio/build-train-far-lod.mjs). */
+export const FAR_COACH_ERROR_M = 0.04
+/** A coach swaps to the far model only while that error projects smaller than this many screen pixels. */
+export const FAR_COACH_MAX_ERROR_PX = 0.25
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
@@ -161,6 +165,11 @@ export class TrainConsist {
   private readonly instancedExteriorGroup = new THREE.Group()
   private readonly instancedParts: InstancedCoachExteriorPart[]
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
+  private readonly farInstancedParts: InstancedCoachExteriorPart[]
+  private readonly farInstancedMeshes: THREE.InstancedMesh[] = []
+  private viewportHeightPx = 0
+  private farLodOverride: 'auto' | 'near' | 'far' = 'auto'
+  private lastFarDistM = Infinity
   private lastInstancedCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
   private lastExteriorLodTier: ExteriorLodTier = 'LOD0'
@@ -264,17 +273,36 @@ export class TrainConsist {
     // Build GPU-Instanced Exterior Pools for all 14 intermediate passenger coaches (Cars 1..14)
     this.instancedExteriorGroup.name = 'InstancedPassengerCoaches'
     this.instancedParts = extractInstancedCoachExteriorParts(this.palette, assets)
-    for (const part of this.instancedParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
-      im.name = part.name
-      im.count = 0
-      im.frustumCulled = false
-      im.castShadow = part.castShadow
-      im.receiveShadow = part.receiveShadow
-      this.instancedMeshes.push(im)
-      this.instancedExteriorGroup.add(im)
+    this.farInstancedParts = extractInstancedCoachExteriorParts(this.palette, assets, 'coach-lounge-far')
+    const makePool = (parts: InstancedCoachExteriorPart[], into: THREE.InstancedMesh[]) => {
+      for (const part of parts) {
+        const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
+        im.name = part.name
+        im.count = 0
+        im.visible = false
+        im.frustumCulled = false
+        im.castShadow = part.castShadow
+        im.receiveShadow = part.receiveShadow
+        into.push(im)
+        this.instancedExteriorGroup.add(im)
+      }
     }
+    makePool(this.instancedParts, this.instancedMeshes)
+    makePool(this.farInstancedParts, this.farInstancedMeshes)
     this.group.add(this.instancedExteriorGroup)
+  }
+
+  /** Drawing-buffer height in physical pixels; 0 keeps every coach on the full model. */
+  public setViewportHeightPx(heightPx: number): void {
+    this.viewportHeightPx = Math.max(0, heightPx)
+  }
+
+  public setFarCoachLodForTest(mode: 'auto' | 'near' | 'far'): void {
+    this.farLodOverride = mode
+  }
+
+  public getFarCoachSwapDistanceM(): number {
+    return this.lastFarDistM
   }
 
   public isUsingBlenderAssets(): boolean {
@@ -525,6 +553,20 @@ export class TrainConsist {
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
+    let farInstCount = 0
+    const persp = opts.camera instanceof THREE.PerspectiveCamera ? opts.camera : null
+    const ruleFarDistM =
+      persp && this.viewportHeightPx > 0 && this.farInstancedMeshes.length > 0 && !isInteriorView
+        ? (FAR_COACH_ERROR_M * this.viewportHeightPx) /
+          (FAR_COACH_MAX_ERROR_PX * 2 * Math.tan(THREE.MathUtils.degToRad(persp.getEffectiveFOV()) / 2))
+        : Infinity
+    this.lastFarDistM = ruleFarDistM
+    const farDistM =
+      this.farLodOverride === 'near' || this.farInstancedMeshes.length === 0
+        ? Infinity
+        : this.farLodOverride === 'far'
+          ? -Infinity
+          : ruleFarDistM
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
       if ((isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && i === activeCarIndex) continue
@@ -546,18 +588,28 @@ export class TrainConsist {
       }
 
       const m = this.carMatrices[i]
+      if (Math.sqrt(distSq) - 12.5 > farDistM) {
+        for (let p = 0; p < this.farInstancedMeshes.length; p++) {
+          this.farInstancedMeshes[p].setMatrixAt(farInstCount, m)
+        }
+        farInstCount++
+        continue
+      }
       for (let p = 0; p < this.instancedMeshes.length; p++) {
         this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
       }
       nearInstCount++
     }
     this.lastInstancedCount = totalInstancedLogical
-    for (let p = 0; p < this.instancedMeshes.length; p++) {
-      const im = this.instancedMeshes[p]
-      im.count = nearInstCount
-      im.visible = nearInstCount > 0
-      if (nearInstCount > 0) im.instanceMatrix.needsUpdate = true
+    const commit = (pool: THREE.InstancedMesh[], count: number) => {
+      for (const im of pool) {
+        im.count = count
+        im.visible = count > 0
+        if (count > 0) im.instanceMatrix.needsUpdate = true
+      }
     }
+    commit(this.instancedMeshes, nearInstCount)
+    commit(this.farInstancedMeshes, farInstCount)
 
     // 3. Update shared TSL uniforms (separate crystal-clear interior glass vs glowing exterior windows!)
     this.palette.shared.uTime.value = elapsed
@@ -949,7 +1001,7 @@ export class TrainConsist {
   }
 
   public dispose(): void {
-    for (const part of this.instancedParts) {
+    for (const part of [...this.instancedParts, ...this.farInstancedParts]) {
       part.geometry.dispose()
       if (part.ownedMaterial) part.material.dispose()
     }
