@@ -32,6 +32,9 @@ import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, i
 
 /** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
 
+/** Placer samples allowed between two yields of the kit build job (Zürich worst step: about 5,000). */
+const STATION_KIT_STEP_SAMPLE_BUDGET = 8_000
+
 const readKit = (id: string): StationKitData => JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8'))
 
 const straight: KitPlacer = {
@@ -254,16 +257,14 @@ describe('station surroundings system', () => {
     await Promise.resolve()
     await new Promise((r) => setTimeout(r, 0))
     let frames = 0
-    let worst = 0
     while (sys.getDiagnostics().stations[0]?.state !== 'ready' && frames < 5000) {
-      const t0 = performance.now()
       sys.update(stop - 1500, 1 / 45)
-      worst = Math.max(worst, performance.now() - t0)
       frames++
     }
     const d = sys.getDiagnostics().stations[0]
     expect(d.state).toBe('ready')
-    expect(worst).toBeLessThan(40)
+    expect(d.worstStepSamples).toBeGreaterThan(0)
+    expect(d.worstStepSamples).toBeLessThan(STATION_KIT_STEP_SAMPLE_BUDGET)
     for (let i = 0; i < 200; i++) sys.update(stop - 1500, 1 / 45)
     expect(sys.getDiagnostics().stations[0].reveal).toBe(1)
     const layout = sys.getLayout(id)!
@@ -280,5 +281,5 @@ describe('station surroundings system', () => {
     expect(sys.getDiagnostics().stations).toHaveLength(0)
     expect(stationKitTrees()).toBeNull()
     sys.dispose()
-  }, { timeout: 120_000, retry: 2 })
+  }, { timeout: 120_000 })
 })
