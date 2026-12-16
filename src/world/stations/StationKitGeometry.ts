@@ -48,6 +48,7 @@ const ROOF_PITCHED = new Set([1, 2, 3, 4, 5, 7, 11])
 const ROOF_HIPPED = new Set([2, 3, 7, 11])
 const MATERIAL_GLASS = new Set([6, 7])
 const KIND_CHURCH = 7
+const KIND_MUSEUM = 18
 
 /**
  * Where kit points land. The kit keeps the real layout: the OSM frame [along, left] is laid rigidly on the stop
@@ -256,6 +257,31 @@ function orientedBox(xs: number[], zs: number[]): { cx: number; cz: number; ux: 
 }
 
 /** Gabled or hipped roof over the oriented box, eave at y0, ridge at y1. */
+const TOWER_HALF_M = 4.5
+const TOWER_SPACING_M = 45
+
+/** Corner towers with steep slate spires on a large museum block (the castle-like Landesmuseum silhouette). */
+function castleTowers(acc: Acc, xs: number[], zs: number[], ground: number, eave: number, wallC: [number, number, number]): void {
+  const n = xs.length
+  const cx = xs.reduce((s, x) => s + x, 0) / n, cz = zs.reduce((s, z) => s + z, 0) / n
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.hypot(xs[b] - cx, zs[b] - cz) - Math.hypot(xs[a] - cx, zs[a] - cz))
+  const picked: number[] = []
+  for (const i of order) {
+    if (picked.length >= 4) break
+    if (picked.some((j) => Math.hypot(xs[i] - xs[j], zs[i] - zs[j]) < TOWER_SPACING_M)) continue
+    picked.push(i)
+  }
+  picked.forEach((i, k) => {
+    const d = Math.hypot(xs[i] - cx, zs[i] - cz) || 1
+    const tx = xs[i] - ((xs[i] - cx) / d) * TOWER_HALF_M, tz = zs[i] - ((zs[i] - cz) / d) * TOWER_HALF_M
+    const half = k === 0 ? TOWER_HALF_M * 1.3 : TOWER_HALF_M
+    const top = eave + (k === 0 ? 18 : 9)
+    const qx = [tx - half, tx + half, tx + half, tx - half], qz = [tz - half, tz - half, tz + half, tz + half]
+    walls(acc, qx, qz, ground - 1.2, () => top, wallC, SURF_WALL, ground)
+    pitchedRoof(acc, { cx: tx, cz: tz, ux: 1, uz: 0, hu: half + 0.4, hv: half + 0.4, fill: 1 }, top, top + half * 2.6, true, rgb(ROOF_SLATE[1]), wallC)
+  })
+}
+
 function pitchedRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number]): void {
   const { cx, cz, ux, uz, hu, hv } = ob
   const vx = -uz, vz = ux
@@ -392,7 +418,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const glass = MATERIAL_GLASS.has(material)
-    const wallHex = colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3)
+    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
     const untaggedPitch = roof === 0 && h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
@@ -408,6 +434,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
     }
+    if (kind === KIND_MUSEUM && ob.hu > 25) castleTowers(acc, p.xs, p.zs, g.top, eave, wallC)
     out.push({ ring: 'A', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 7) === 7) yield
   }
@@ -424,6 +451,8 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
       walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_WALL, g.top)
       cap(acc, p.xs, p.zs, g.top + kit.station.h, rgb(ROOF_SLATE[0]), SURF_ROOF)
+      const hall = orientedBox(p.xs, p.zs)
+      if (hall.fill > 0.75 && hall.hv > 8) pitchedRoof(acc, hall, g.top + kit.station.h, g.top + kit.station.h + Math.min(hall.hv * 0.45, 10), false, rgb(ROOF_SLATE[0]), rgb(STATION_STONE))
       out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
     }
   }
