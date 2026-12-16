@@ -50,7 +50,7 @@ const SWEEP_CROP = (2 * Math.tan((SWEEP_STEP_DEG / 2) * (Math.PI / 180))) / (2 *
 const NEAR_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial']
 const JUDGE_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial', 'skyline']
 const SIDE_W = 640
-const ALL_PARTS = ['runs', 'layout', 'tests', 'near', 'sweep', 'refs', 'roads']
+const ALL_PARTS = ['runs', 'route', 'layout', 'tests', 'near', 'sweep', 'refs', 'roads']
 
 function parseArgs(argv) {
   const o = { station: 'zurich-hb', runs: 1, approach: false, skipCapture: false, baseline: null, earthView: null, port: 4191, outDir: null, parts: new Set(ALL_PARTS) }
@@ -148,6 +148,7 @@ async function capture(opts, st, osm, work, prev) {
     const dir = resolve(work, `run-${k}`)
     runNode(['scripts/verify-stations.mjs', '--station', st.id, '--out-dir', dir, '--port', String(await freePort(opts.port + k)), ...(opts.earthView ? ['--earth-view', opts.earthView] : [])], `shot pack run ${k}/${opts.runs}`)
   }
+  if (want('route')) runNode(['scripts/verify-route-stability.mjs', '--out-dir', resolve(work, 'route'), '--port', String(await freePort(opts.port + 22))], 'route stability run')
   if (want('layout')) runNode(['scripts/verify-stations.mjs', '--station', st.id, '--layout', '--out-dir', resolve(work, 'layout'), '--port', String(await freePort(opts.port + 20))], 'layout')
   if (opts.approach && want('runs')) runNode(['scripts/verify-stations.mjs', '--station', st.id, '--approach', '--out-dir', resolve(work, 'approach'), '--port', String(await freePort(opts.port + 21))], 'approach')
   let stability = prev?.stability ?? null
@@ -363,6 +364,7 @@ function collectEvidence(work, captured, osm) {
   const layout = readJson(resolve(work, 'layout', 'report-layout.json'))?.layout?.summary ?? null
   const approach = readJson(resolve(work, 'approach', 'report-approach.json'))?.approach ?? null
   const shots = summariseRuns(runs)
+  const route = readJson(resolve(work, 'route', 'report-route.json'))
   const worstGround = runs.flatMap((r) => r.shots ?? []).reduce((a, s) => ({ floatingTreeCount: Math.max(a.floatingTreeCount, s.groundContact?.floatingTreeCount ?? 0), outOfTerrainBoundsTrees: Math.max(a.outOfTerrainBoundsTrees, s.groundContact?.outOfTerrainBoundsTrees ?? 0) }), { floatingTreeCount: 0, outOfTerrainBoundsTrees: 0 })
   const shotErrors = runs.flatMap((r) => (r.failures ?? []).filter((f) => /^(console|page):/.test(f)))
   return {
@@ -370,7 +372,7 @@ function collectEvidence(work, captured, osm) {
     horizon: captured.horizonBins ? horizonAudit(captured.horizonBins, osm.rings?.skyline) : captured.horizon,
     layout,
     groundContact: worstGround,
-    perf: { runs: runs.length, shots, approach, budgets: captured.budgets, errors: [...(captured.errors ?? []), ...shotErrors] }
+    perf: { runs: runs.length, shots, approach, route, budgets: captured.budgets, errors: [...(captured.errors ?? []), ...shotErrors] }
   }
 }
 
@@ -533,7 +535,17 @@ function markdown(card, ev, st, version, relImg) {
   L.push('')
   L.push('Materials in the scene near the stop (largest first): ' + ev.materials.slice(0, 8).map((m) => `${m.layer}/${m.material} ${Math.round(m.triangles / 1000)}k tris, ${m.trisPerInstance} per instance × ${m.instances}, maps: ${m.maps.join(', ') || 'none'}`).join('; '))
   L.push('')
-  L.push(`## Performance (${ev.perf.runs} run${ev.perf.runs === 1 ? '' : 's'}; mean ± spread = max − min over runs)`)
+  L.push('## Performance: frame-time stability on the route run')
+  L.push('')
+  if (ev.perf.route?.segments?.length) {
+    L.push(`Each segment rides ${ev.perf.route.segmentSeconds} s in real time at the 45 fps cap after a rebuild (approach segments ride to the stop). Held = share of 1 s windows at >= ${ev.perf.route.rules.heldFps} fps; hitch = a frame over ${ev.perf.route.rules.hitchMs} ms.`)
+    L.push('')
+    L.push('| Segment | Station | Country | fps | Held | p95 ms | p99 ms | max ms | Hitches | Level | Max tris / draws (diagnostic) |')
+    L.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
+    for (const s of ev.perf.route.segments) L.push(`| ${s.label} | ${s.station} | ${s.country} | ${s.fps} | ${Math.round(s.heldShare * 100)} % | ${s.p95Ms} | ${s.p99Ms} | ${s.maxMs} | ${s.hitches} | ${s.level} | ${Math.round(s.diagnostics.maxTriangles / 1000)}k / ${s.diagnostics.maxDrawCalls} |`)
+  } else L.push('Route run not measured.')
+  L.push('')
+  L.push(`### Render load at the station shots (diagnostic, not scored; ${ev.perf.runs} run${ev.perf.runs === 1 ? '' : 's'}, mean ± spread)`)
   L.push('')
   L.push('| Shot | Triangles (mean, max) | Draw calls max | fps | avg ms | p95 ms | max ms |')
   L.push('| --- | --- | --- | --- | --- | --- | --- |')

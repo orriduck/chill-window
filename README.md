@@ -116,38 +116,39 @@ Selectable carriage interiors:
 
 <!-- docs:begin scripts -->
 ```bash
-npm run dev                    # Vite dev server
-npm run build                  # Production Vite bundle (regenerates the asset hash manifest)
-npm run preview                # Serve the production bundle locally
-npm run typecheck              # TypeScript strict check
-npm run test                   # Vitest unit suite, including the rendering-stability benchmark (no GPU)
-npm run check:budgets          # Bundle, GLB, texture, asset-hash and interior GLB budgets
-npm run check:interiors        # Static GLB socket, ground-contact and duplicate-mesh gate
-npm run check:regions          # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
-npm run check:release          # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
-npm run smoke:deploy           # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
-npm run smoke:live             # Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders
-npm run docs:sync              # Regenerate the marked README.md / AGENTS.md sections from code
-npm run docs:check             # Fail when README.md / AGENTS.md drift from code
-npm run verify:release         # One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)
-npm run verify:player          # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
-npm run verify:visual          # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
-npm run verify:regions         # WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)
-npm run review:regions         # Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)
-npm run review:ab              # Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)
-npm run soak:borders           # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
-npm run bench:lighting         # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
-npm run probe:shadows          # Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)
-npm run refs:stations          # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)
-npm run audit:loop             # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
-npm run assets:hashes          # Regenerate src/generated/assetHashes.ts
-npm run assets:build           # Rebuild Blender GLBs, WebP PBR maps and foliage textures
-npm run assets:optimize        # Meshopt / dedup / prune every GLB
-npm run assets:horizons        # Fill the colour under transparent horizon band texels (no dark fringe)
-npm run verify:stations        # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)
-npm run score:landscape        # Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)
-npm run verify:horizon         # Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)
-npx wrangler deploy --dry-run  # Verify Cloudflare Workers Static Assets packaging
+npm run dev                     # Vite dev server
+npm run build                   # Production Vite bundle (regenerates the asset hash manifest)
+npm run preview                 # Serve the production bundle locally
+npm run typecheck               # TypeScript strict check
+npm run test                    # Vitest unit suite, including the rendering-stability benchmark (no GPU)
+npm run check:budgets           # Bundle, GLB, texture, asset-hash and interior GLB budgets
+npm run check:interiors         # Static GLB socket, ground-contact and duplicate-mesh gate
+npm run check:regions           # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
+npm run check:release           # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
+npm run smoke:deploy            # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
+npm run smoke:live              # Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders
+npm run docs:sync               # Regenerate the marked README.md / AGENTS.md sections from code
+npm run docs:check              # Fail when README.md / AGENTS.md drift from code
+npm run verify:release          # One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)
+npm run verify:player           # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
+npm run verify:visual           # WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)
+npm run verify:regions          # WebGPU region shot pack: 12 fixed shots per audited region, frame budgets, ground contact, baseline image diff (local GPU)
+npm run verify:route-stability  #
+npm run review:regions          # Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)
+npm run review:ab               # Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)
+npm run soak:borders            # Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)
+npm run bench:lighting          # Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)
+npm run probe:shadows           # Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)
+npm run refs:stations           # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)
+npm run audit:loop              # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
+npm run assets:hashes           # Regenerate src/generated/assetHashes.ts
+npm run assets:build            # Rebuild Blender GLBs, WebP PBR maps and foliage textures
+npm run assets:optimize         # Meshopt / dedup / prune every GLB
+npm run assets:horizons         # Fill the colour under transparent horizon band texels (no dark fringe)
+npm run verify:stations         # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)
+npm run score:landscape         # Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)
+npm run verify:horizon          # Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)
+npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packaging
 ```
 <!-- docs:end scripts -->
 

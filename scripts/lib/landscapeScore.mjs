@@ -265,41 +265,23 @@ export function summariseRuns(runs) {
   }))
 }
 
+export const ROUTE_COVERAGE = { kinds: ['city', 'approach', 'mountains', 'open'], countries: 2 }
+
+/** Frame-time stability on route runs (verify-route-stability.mjs). Triangles and draw calls are diagnostics only. */
 export function scorePerformance(ev) {
   const caps = []
-  const shots = ev.perf?.shots ?? []
-  if (!shots.length) return { measured: null, caps: [{ level: 2, cause: 'performance not measured', size: 1 }] }
-  let worst = 0
-  const over = []
-  for (const s of shots) {
-    const tl = s.camera === 'platform' ? LIMITS.platformTriangles : LIMITS.triangles
-    const checks = [
-      ['triangles', s.triangles.max / tl],
-      ['draw calls', s.drawCalls.max / LIMITS.drawCalls],
-      ['avg frame', s.avgMs.max / LIMITS.avgMs],
-      ['p95 frame', s.p95Ms.max / LIMITS.p95Ms],
-      ['max frame', s.maxMs.max / LIMITS.maxMs]
-    ]
-    for (const [k, ratio] of checks) {
-      worst = Math.max(worst, ratio)
-      if (ratio > 1) over.push({ shot: s.id, k, ratio })
-    }
-  }
-  const tight = shots.every((s) => s.triangles.max <= (s.camera === 'platform' ? LIMITS.platformTriangles : LIMITS.triangles) * 0.85 && s.drawCalls.max <= LIMITS.drawCalls * 0.85)
-  let measured = worst <= 1 ? (tight ? 4 : 3) : ladder(worst, [[1.1, 2], [1.25, 1]])
-  for (const o of over.sort((a, b) => b.ratio - a.ratio).slice(0, 3)) caps.push({ level: measured, cause: `${o.shot}: ${o.k} ${r2(o.ratio)} × the limit`, size: r2(o.ratio - 1) })
-  const ap = ev.perf?.approach
-  if (!ap) cap(caps, 3, 'approach run (P2, P3) not measured in this scorecard', 0)
-  else
-    for (const p of ap) {
-      const lim = p.label === 'dwell' ? LIMITS.platformTriangles : LIMITS.triangles
-      if (p.worst120FrameMeanTriangles > lim) cap(caps, 2, `approach run, ${p.label} phase: 120-frame mean ${p.worst120FrameMeanTriangles} triangles > ${lim}`, p.worst120FrameMeanTriangles / lim - 1)
-      if (p.slowFrames > 0) cap(caps, 2, `approach run, ${p.label} phase: ${p.slowFrames} frames over 50 ms (streaming hitch)`, p.slowFrames / 10)
-      if (p.maxDrawCalls > LIMITS.drawCalls) cap(caps, 2, `approach run, ${p.label} phase: ${p.maxDrawCalls} draw calls`, p.maxDrawCalls / LIMITS.drawCalls - 1)
-    }
-  if (ev.perf?.budgets && !ev.perf.budgets.ok) cap(caps, 2, `check:budgets fails: ${ev.perf.budgets.detail}`, 1)
-  if ((ev.perf?.errors ?? []).length) cap(caps, 2, `${ev.perf.errors.length} console or page errors`, 1)
-  measured = Math.min(measured, 4)
+  const segs = ev.perf?.route?.segments ?? []
+  if (!segs.length) return { measured: null, caps: [{ level: 2, cause: 'route stability run not measured', size: 1 }] }
+  const measured = Math.min(4, ...segs.map((s) => s.level))
+  for (const s of [...segs].sort((x, y) => x.level - y.level).filter((s) => s.level < 4).slice(0, 3))
+    caps.push({ level: s.level, cause: `${s.label} (${s.station}, ${s.country}): ${s.why}`, size: r2(4 - s.level) })
+  const kinds = new Set(segs.map((s) => s.kind))
+  const missing = ROUTE_COVERAGE.kinds.filter((k) => !kinds.has(k))
+  const countries = new Set(segs.map((s) => s.country)).size
+  if (missing.length) cap(caps, 3, `route run misses ${missing.join(', ')} segments`, missing.length)
+  if (countries < ROUTE_COVERAGE.countries) cap(caps, 3, `route run covers ${countries} country, needs ${ROUTE_COVERAGE.countries}`, 1)
+  const errs = [...(ev.perf?.errors ?? []), ...(ev.perf.route.errors ?? [])]
+  if (errs.length) cap(caps, 2, `${errs.length} console or page errors`, 1)
   return { measured, caps }
 }
 
