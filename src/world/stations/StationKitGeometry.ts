@@ -587,9 +587,11 @@ interface RibbonBand {
 }
 
 /** Strips of constant width along OSM polylines, lifted above the ground; cut on the game's ballast and beyond `maxDistM`. */
-function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [number, number][]; bands: RibbonBand[] }[], maxDistM: number, step: number): Generator<void, void, void> {
+function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [number, number][]; bands: RibbonBand[]; mark?: number }[], maxDistM: number, step: number): Generator<void, void, void> {
   let work = 0
-  for (const { pts, bands } of paths) {
+  for (const { pts, bands, mark } of paths) {
+    let along = 0
+    let prevAlong = 0
     const w = Math.max(...bands.map((b) => b.half))
     const dense: [number, number][] = []
     for (let i = 0; i < pts.length - 1; i++) {
@@ -603,6 +605,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
     for (let i = 0; i < dense.length; i++) {
       if (++work % 48 === 0) yield
       const [a, l] = dense[i]
+      if (i > 0) along += Math.hypot(a - dense[i - 1][0], l - dense[i - 1][1])
       const j = Math.min(dense.length - 1, i + 1)
       const k = Math.max(0, i - 1)
       const ta = dense[j][0] - dense[k][0]
@@ -629,12 +632,20 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
             [cur.cx + cur.px * band.half, cur.cz + cur.pz * band.half]
           ]
           const i0 = acc.pos.length / 3
-          for (const [x, z] of corners) pushVert(acc, x, placer.ground(x, z).high + band.lift, z, 0, 1, 0, band.colour, SURF_PLAIN)
+          if (mark === undefined) {
+            for (const [x, z] of corners) pushVert(acc, x, placer.ground(x, z).high + band.lift, z, 0, 1, 0, band.colour, SURF_PLAIN)
+          } else {
+            const across = [band.half, -band.half, -band.half, band.half]
+            const at = [prevAlong, prevAlong, along, along]
+            const c: [number, number, number] = [band.half / 16, 0, 0]
+            corners.forEach(([x, z], q) => pushVert(acc, x, placer.ground(x, z).high + band.lift, z, 0, 1, 0, c, mark, across[q], at[q]))
+          }
           upTri(acc, i0, i0 + 1, i0 + 2)
           upTri(acc, i0, i0 + 2, i0 + 3)
         }
       }
       prev = cur
+      prevAlong = along
     }
   }
 }
@@ -644,10 +655,144 @@ const RAIL_STEEL = 0x3a3430
 const ROAD_STEP_M = 40
 const RAIL_STEP_M = 30
 
+/** Tint alpha code of a marked street vertex: ROAD_MARK_CODE + OSM road class; the road material draws its markings. */
+export const ROAD_MARK_CODE = 16
+/** Tint alpha code of a zebra crossing strip. */
+export const ROAD_ZEBRA_CODE = 15
+const ZEBRA_CLASS_MAX = 6
+/** Crossings only where a street of this class or busier meets another (tertiary and up). */
+const ZEBRA_MAJOR_MAX = 4
+const ZEBRA_LEN_M = 3.2
+
+/** Road ends and inner points shared by two or more kit roads (OSM junction nodes), keyed by decimetre position. */
+export function roadJunctions(kit: StationKitData): Map<string, number[]> {
+  const at = new Map<string, number[]>()
+  kit.roads.forEach((row, r) => {
+    for (let i = 2; i + 1 < row.length; i += 2) {
+      const key = `${row[i]},${row[i + 1]}`
+      const list = at.get(key)
+      if (!list) at.set(key, [r])
+      else if (list[list.length - 1] !== r) list.push(r)
+    }
+  })
+  for (const [k, list] of at) if (list.length < 2) at.delete(k)
+  return at
+}
+
+/** Zebra strips on each street arm at a junction with a busier street, set back by the other street's half width. */
+function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
+  const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
+  for (const [key, rows] of junctions) {
+    const usable = rows.filter((r) => kit.roads[r][0] <= ZEBRA_CLASS_MAX)
+    if (usable.length < 2 || !usable.some((r) => kit.roads[r][0] <= ZEBRA_MAJOR_MAX)) continue
+    const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
+    for (const r of usable) {
+      const row = kit.roads[r]
+      const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => (ROAD_WIDTH_M[kit.roads[o][0]] ?? 6) / 2))
+      const half = (ROAD_WIDTH_M[row[0]] ?? 6) / 2
+      const pts = outlineFromFlat(row, 2, 0.1)
+      for (let i = 0; i < pts.length; i++) {
+        if (Math.abs(pts[i][0] - jx) > 0.05 || Math.abs(pts[i][1] - jy) > 0.05) continue
+        for (const k of [i - 1, i + 1]) {
+          if (k < 0 || k >= pts.length) continue
+          const dx = pts[k][0] - jx, dy = pts[k][1] - jy
+          const len = Math.hypot(dx, dy)
+          const s0 = otherHalf + 1.5
+          if (len < s0 + ZEBRA_LEN_M + 2) continue
+          const ux = dx / len, uy = dy / len
+          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: half - 0.3, colour: [1, 1, 1], lift: ROAD_LIFT_M + 0.015 }], mark: ROAD_ZEBRA_CODE })
+        }
+      }
+    }
+  }
+  return out
+}
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
-  const paths = kit.roads.map((row) => ({ pts: outlineFromFlat(row, 2, 0.1), bands: [{ half: (ROAD_WIDTH_M[row[0]] ?? 6) / 2, colour: asphalt, lift: ROAD_LIFT_M }] }))
+  const paths = kit.roads.map((row) => ({ pts: outlineFromFlat(row, 2, 0.1), bands: [{ half: (ROAD_WIDTH_M[row[0]] ?? 6) / 2, colour: asphalt, lift: ROAD_LIFT_M }], mark: ROAD_MARK_CODE + row[0] }))
   yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_M)
+  yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), maxDistM, ROAD_STEP_M)
+}
+
+export interface StreetProps {
+  /** [x, y, z, yaw] per instance, kit-local metres. */
+  lamps: number[]
+  cars: number[]
+  bollards: number[]
+}
+
+const LAMP_STEP_M = 32
+const CAR_STEP_M = 6.4
+const PROPS_MAX_DIST_M = 800
+const PROP_CLASS_LAMP_MAX = 7
+const CAR_CLASSES = new Set([4, 5, 6])
+const MAX_CARS = 500
+const MAX_LAMPS = 600
+const MAX_BOLLARDS = 200
+
+/** Street lamps along drivable streets, parked cars along residential kerbs, bollards at pedestrian-street ends (by rule; OSM tags none of these in the kit). */
+export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, out: StreetProps): Generator<void, void, void> {
+  const clear = (x: number, z: number, w: number) => {
+    const [ga, gl] = placer.track(x, z)
+    return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
+  }
+  const junctions = roadJunctions(kit)
+  const meetsTraffic = (row: number[], last: boolean) => (junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[2]},${row[3]}`) ?? []).some((o) => kit.roads[o][0] < 8)
+  kit.roads.forEach((row, r) => {
+    const cls = row[0]
+    const half = (ROAD_WIDTH_M[cls] ?? 6) / 2
+    const pts = outlineFromFlat(row, 2, 0.1)
+    let carry = hash(r * 1.7) * LAMP_STEP_M
+    let carCarry = hash(r * 2.3) * CAR_STEP_M
+    let side = 1
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i]
+      const [a1, l1] = pts[i + 1]
+      const len = Math.hypot(a1 - a0, l1 - l0)
+      if (len < 0.5 || Math.hypot(a0, l0) > PROPS_MAX_DIST_M) { carry = 0; continue }
+      const ta = (a1 - a0) / len, tl = (l1 - l0) / len
+      const place = (d: number, off: number, list: number[], flip: boolean) => {
+        const a = a0 + ta * d - tl * off, l = l0 + tl * d + ta * off
+        const x = placer.fx * a + placer.lx * l
+        const z = placer.fz * a + placer.lz * l
+        if (!clear(x, z, 1)) return
+        const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
+        list.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
+      }
+      if (cls <= PROP_CLASS_LAMP_MAX && cls !== 8) {
+        for (let d = carry; d < len && out.lamps.length < MAX_LAMPS * 4; d += LAMP_STEP_M) {
+          const both = half >= 5
+          if (both || side > 0) place(d, half + 0.9, out.lamps, false)
+          if (both || side < 0) place(d, -(half + 0.9), out.lamps, true)
+          side = -side
+        }
+        carry = (((carry - len) % LAMP_STEP_M) + LAMP_STEP_M) % LAMP_STEP_M
+      }
+      if (CAR_CLASSES.has(cls) && half >= 2.9) {
+        for (let d = carCarry + 4; d < len - 4 && out.cars.length < MAX_CARS * 4; d += CAR_STEP_M) {
+          const h = hash(r * 31.1 + i * 7.3 + d * 0.37)
+          if (h < 0.45) continue
+          place(d, (h > 0.72 ? -1 : 1) * (half - 1.05), out.cars, h > 0.86)
+        }
+        carCarry = 0
+      }
+    }
+    if (cls === 8 && pts.length >= 2) {
+      for (const [e, n] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
+        if (Math.hypot(pts[e][0], pts[e][1]) > PROPS_MAX_DIST_M || out.bollards.length >= MAX_BOLLARDS * 4 || !meetsTraffic(row, e > 0)) continue
+        const da = pts[n][0] - pts[e][0], dl = pts[n][1] - pts[e][1]
+        const len = Math.hypot(da, dl) || 1
+        for (let k = -1.5; k <= 1.5; k += 1) {
+          const a = pts[e][0] + (da / len) * 1.2 - (dl / len) * k * 1.4
+          const l = pts[e][1] + (dl / len) * 1.2 + (da / len) * k * 1.4
+          const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+          if (clear(x, z, 0.5)) out.bollards.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, 0)
+        }
+      }
+    }
+  })
+  yield
 }
 
 /** OSM railway tracks as a track field: a ballast band and the darker sleepers-and-rails strip on it. */
