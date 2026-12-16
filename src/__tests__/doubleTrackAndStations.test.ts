@@ -28,6 +28,7 @@ import {
   PassingTrainSystem
 } from '../train/PassingTrainSystem'
 import { TrainMaterialPalette } from '../train/TrainMaterials'
+import { BOGIE_OFFSET_Z, CARRIAGE_LENGTH_M, CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
 
 describe('True European Double-Track & Passing Oncoming Trains', () => {
   it('maintains 4.20m mainline double-track spacing and C2-smoothly fans around even-station island platforms', () => {
@@ -102,37 +103,57 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     passing.dispose()
   })
 
-  it('draws only the passing cars inside the camera view, as boxes beyond the far LOD distance', () => {
+  it('draws only the passing cars inside the camera view, each with the full model at every screen size', () => {
     const spline = new WorldSpline()
     const passing = new PassingTrainSystem(new TrainMaterialPalette(), null)
-    const cars = () => {
-      let near = 0
-      let far = 0
-      for (const c of passing.group.children as THREE.InstancedMesh[]) {
-        if (!c.visible) continue
-        if (c.name.startsWith('PassingFar_')) far = Math.max(far, c.count)
-        if (c.name === 'PassingCoach_FallbackHull' || c.name === 'PassingLoco_FallbackHull') near += c.count
+    const partNames = passing.group.children.map((c) => c.name).sort()
+    const fullParts = (prefix: string) =>
+      (passing.group.children as THREE.InstancedMesh[]).filter((c) => c.name.startsWith(prefix))
+    const drawn = () => {
+      const counts = (prefix: string) => {
+        const meshes = fullParts(prefix)
+        const shown = meshes.filter((c) => c.visible).map((c) => c.count)
+        expect(new Set(shown).size, `${prefix} parts draw the same cars`).toBeLessThanOrEqual(1)
+        return shown.length === meshes.length ? shown[0] ?? 0 : 0
       }
-      return { near, far }
+      return counts('PassingLoco_') + counts('PassingCoach_')
     }
     passing.spawnNow(spline, 18000, 140)
-    expect(cars().near).toBe(PASSING_TRAIN_CAR_COUNT)
+    expect(drawn()).toBe(PASSING_TRAIN_CAR_COUNT)
 
     const camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 5000)
     const behind = spline.sampleLocal(17900)
     camera.position.copy(behind.pos).addScaledVector(behind.up, 4)
     camera.lookAt(behind.pos.clone().addScaledVector(behind.tangent, -400))
     passing.cullToCamera(camera)
-    expect(cars()).toEqual({ near: 0, far: 0 })
+    expect(drawn()).toBe(0)
 
-    const side = spline.sampleLocal(18100)
-    camera.position.copy(side.pos).addScaledVector(side.up, 6).addScaledVector(side.right, -20)
-    camera.lookAt(spline.sampleLocal(18300).pos)
-    passing.cullToCamera(camera)
-    const mixed = cars()
-    expect(mixed.near).toBeGreaterThan(0)
-    expect(mixed.far).toBeGreaterThan(0)
-    expect(mixed.near + mixed.far).toBeLessThanOrEqual(PASSING_TRAIN_CAR_COUNT)
+    const viewportPx = 900
+    const frustum = new THREE.Frustum()
+    const sphere = new THREE.Sphere(new THREE.Vector3(), CARRIAGE_LENGTH_M * 0.5 + 6)
+    const track2 = (s: number) => {
+      const smp = spline.sampleLocal(s)
+      return smp.pos.clone().addScaledVector(smp.right, evaluateTrack2LateralOffset(s))
+    }
+    const lead = spline.sampleLocal(18140)
+    for (const distanceM of [30, 100, 200, 400, 800, 1600]) {
+      camera.position.copy(lead.pos).addScaledVector(lead.up, 3).addScaledVector(lead.right, -distanceM)
+      camera.lookAt(lead.pos)
+      camera.updateMatrixWorld()
+      passing.cullToCamera(camera)
+      frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      let inView = 0
+      for (let i = 0; i < PASSING_TRAIN_CAR_COUNT; i++) {
+        const carS = 18140 + i * CARRIAGE_PITCH_M
+        sphere.center.addVectors(track2(carS - BOGIE_OFFSET_Z), track2(carS + BOGIE_OFFSET_Z)).multiplyScalar(0.5)
+        if (frustum.intersectsSphere(sphere)) inView++
+      }
+      const carHeightPx = (4 / (2 * distanceM * Math.tan((camera.fov * Math.PI) / 360))) * viewportPx
+      expect(drawn(), `${distanceM} m (car ${carHeightPx.toFixed(1)} px tall): every car in view uses the full model`).toBe(inView)
+      expect(inView).toBeGreaterThan(0)
+      expect(passing.group.children.map((c) => c.name).sort()).toEqual(partNames)
+    }
+    expect(partNames.every((n) => n.startsWith('PassingLoco_') || n.startsWith('PassingCoach_'))).toBe(true)
     passing.dispose()
   })
 })

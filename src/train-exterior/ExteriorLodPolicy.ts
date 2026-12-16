@@ -8,8 +8,6 @@ export const EXTERIOR_LOD1_MAX_M = 135.0
 
 export interface ExteriorLodDecision {
   tier: ExteriorLodTier
-  /** Distance cutoff (m) under which individual coaches render full sculpted GLB vs far proxy */
-  nearCoachCutoffM: number
   /** Gate fine roof insulators, door LED push-buttons, and micro-signage at far distances */
   showMicroExteriorDetails: boolean
   /** Gate spinning under-car bogie wheelsets when occluded or beyond mid-range */
@@ -50,7 +48,6 @@ export function resolveExteriorLodDecision(
   if (isInterior) {
     return {
       tier: 'LOD0',
-      nearCoachCutoffM: 50.0,
       showMicroExteriorDetails: true,
       showUnderCarWheelsets: false,
       showRearLocoDetailed: false
@@ -60,7 +57,6 @@ export function resolveExteriorLodDecision(
   if (lodState.band === 'hero' || lodState.effectiveDistanceM < EXTERIOR_LOD0_MAX_M) {
     return {
       tier: 'LOD0',
-      nearCoachCutoffM: 54.0,
       showMicroExteriorDetails: true,
       showUnderCarWheelsets: cameraMode === 'exterior',
       showRearLocoDetailed: true
@@ -70,7 +66,6 @@ export function resolveExteriorLodDecision(
   if (lodState.band === 'mid' || lodState.effectiveDistanceM < EXTERIOR_LOD1_MAX_M) {
     return {
       tier: 'LOD1',
-      nearCoachCutoffM: 50.0,
       showMicroExteriorDetails: lodState.effectiveDistanceM < 85.0,
       showUnderCarWheelsets: cameraMode === 'exterior' && lodState.effectiveDistanceM < 72.0,
       showRearLocoDetailed: true
@@ -79,7 +74,6 @@ export function resolveExteriorLodDecision(
 
   return {
     tier: 'LOD2',
-    nearCoachCutoffM: 38.0,
     showMicroExteriorDetails: false,
     showUnderCarWheelsets: false,
     showRearLocoDetailed: true

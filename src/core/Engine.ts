@@ -643,7 +643,7 @@ export class Engine {
     )
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
-    this.consist = new TrainConsistCtor(this.assets, this.renderFoundation.uniforms)
+    this.consist = new TrainConsistCtor(this.assets)
     this.scene.add(this.consist.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise

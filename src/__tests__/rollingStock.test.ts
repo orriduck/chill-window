@@ -185,12 +185,10 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
     expect(dHero.showUnderCarWheelsets).toBe(true)
 
     expect(dMid.tier).toBe('LOD1')
-    expect(dMid.nearCoachCutoffM).toBeLessThanOrEqual(dHero.nearCoachCutoffM)
 
     expect(dFar.tier).toBe('LOD2')
     expect(dFar.showMicroExteriorDetails).toBe(false)
     expect(dFar.showUnderCarWheelsets).toBe(false)
-    expect(dFar.nearCoachCutoffM).toBeLessThan(dHero.nearCoachCutoffM)
   })
 
   it('wires RenderFoundation LodState into TrainConsist metrics and wheelset gating', () => {
