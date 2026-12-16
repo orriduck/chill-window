@@ -2160,6 +2160,7 @@ export class StationManager {
   }
 
   private disposeStation(st: BuiltStation): void {
+    st.group.userData.skipPrecompile = true
     st.signTexture?.dispose()
     const sharedMats = new Set<THREE.Material>([
       this.stoneMat,

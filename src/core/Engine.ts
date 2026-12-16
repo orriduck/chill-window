@@ -549,7 +549,8 @@ export class Engine {
   }
 
   private renderPipeline: THREE.RenderPipeline | null = null
-  private scenePassTarget: THREE.RenderTarget | null = null
+  private scenePass: { renderTarget: THREE.RenderTarget; setSize: (w: number, h: number) => void } | null = null
+  private readonly drawingBufferSize = new THREE.Vector2()
   private compileChain: Promise<void> = Promise.resolve()
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
@@ -1015,7 +1016,7 @@ export class Engine {
       }
       this.scene.add(warmupProxyGroup)
 
-      await this.compileForScenePass(this.scene)
+      await this.compileForScenePass(this.scene, false)
       if (this.disposed) return
       this.renderFrame()
 
@@ -1172,14 +1173,14 @@ export class Engine {
 
       this.bloomNode = bloomPass
       this.renderPipeline = pipeline
-      this.scenePassTarget = scenePass.renderTarget
+      this.scenePass = scenePass
       this.pipelineMsaaSamples = msaaSamples
       this.pipelineFxaaActive = useFxaa
       return true
     } catch {
       this.bloomNode = null
       this.renderPipeline = null
-      this.scenePassTarget = null
+      this.scenePass = null
       this.pipelineMsaaSamples = 0
       this.pipelineFxaaActive = false
       return false
@@ -1189,21 +1190,30 @@ export class Engine {
   /**
    * three's compileAsync is not reentrant (one shared precompilation state; an overlapping call crashes in
    * _finishPreCompile and leaks _callDepth), so every precompile runs in one chain. The subtree is drawable only
-   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes.
+   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. The scene pass
+   * target is sized first, as the pass does each frame, so the next frame does not destroy the bound textures.
    */
-  private compileForScenePass(obj: THREE.Object3D): Promise<void> {
+  private compileForScenePass(obj: THREE.Object3D, exposeSubtree = true): Promise<void> {
     const run = (): Promise<void> => {
-      const target = this.renderPipeline ? this.scenePassTarget : null
+      if (obj.userData.skipPrecompile) return Promise.resolve()
+      const pass = this.renderPipeline ? this.scenePass : null
+      if (pass) {
+        this.renderer.getDrawingBufferSize(this.drawingBufferSize)
+        pass.setSize(this.drawingBufferSize.x, this.drawingBufferSize.y)
+      }
+      const target = pass?.renderTarget ?? null
       const prevTarget = this.renderer.getRenderTarget()
       const culled: THREE.Object3D[] = []
-      obj.traverse((o) => {
-        if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
-          o.frustumCulled = false
-          culled.push(o)
-        }
-      })
       const wasVisible = obj.visible
-      obj.visible = true
+      if (exposeSubtree) {
+        obj.traverse((o) => {
+          if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
+            o.frustumCulled = false
+            culled.push(o)
+          }
+        })
+        obj.visible = true
+      }
       if (target) this.renderer.setRenderTarget(target)
       try {
         return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)

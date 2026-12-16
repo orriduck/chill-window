@@ -27,12 +27,13 @@ const { browser, context } = await launchWebGpuBrowser({ width: 1440, height: 90
 const out = {}
 try {
   const page = await context.newPage()
-  page.on('console', (m) => { const t = m.text(); if (t.startsWith('[stall]')) console.log(t) })
+  page.on('console', (m) => { const t = m.text(); if (t.startsWith('[stall]') || m.type() === 'error') console.log(`[console ${m.type()} ${new Date().toISOString().slice(11, 19)}] ${t.slice(0, 200)}`) })
   await page.goto(preview.url, { waitUntil: 'networkidle' })
   await waitForEngine(page); await waitFrames(page, 60)
   const segs = onlyIdx
   for (let i = 0; i < plan.length; i++) {
     if (!segs.includes(i)) continue
+    console.log(`[seg start ${i} ${new Date().toISOString().slice(11, 19)}]`)
     const seg = plan[i]
     await page.evaluate(({ s, seed, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
