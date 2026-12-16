@@ -286,7 +286,7 @@ const ARCH_OPEN_HALF_M = 6
 const ARCH_PIER_M = 4
 const ARCH_PIER_TOP_M = 18
 const ARCH_ATTIC_TOP_M = 25
-const ARCH_SLICES = 8
+const ARCH_SLICES = 16
 
 /** Triumphal-arch portal on the head of a terminus hall, facing the square past the buffers (Zurich HB on Bahnhofplatz). */
 function triumphalArch(acc: Acc, placer: KitPlacer, local: [number, number][]): void {
@@ -306,7 +306,7 @@ function triumphalArch(acc: Acc, placer: KitPlacer, local: [number, number][]): 
   box(a1 - 2, a1 + 3, lc - o - w, lc - o, -1.2, ARCH_PIER_TOP_M, stone, SURF_PLAIN)
   box(a1 - 2, a1 + 3, lc + o, lc + o + w, -1.2, ARCH_PIER_TOP_M, stone, SURF_PLAIN)
   box(a1 - 2, a1 + 3, lc - o - w, lc + o + w, ARCH_PIER_TOP_M, ARCH_ATTIC_TOP_M, stone, SURF_PLAIN)
-  box(a1 - 2.6, a1 - 1.8, lc - o, lc + o, -1.2, ARCH_PIER_TOP_M, rgb(0x2c2a27), SURF_GLASS)
+  box(a1 + 0.05, a1 + 0.35, lc - o, lc + o, -1.2, ARCH_PIER_TOP_M, rgb(0x2c2a27), SURF_GLASS)
   const spring = ARCH_PIER_TOP_M - o
   for (let k = 0; k < ARCH_SLICES; k++) {
     const x0 = -o + (2 * o * k) / ARCH_SLICES, x1 = -o + (2 * o * (k + 1)) / ARCH_SLICES
