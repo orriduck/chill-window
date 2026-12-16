@@ -190,7 +190,8 @@ export function createWindowGlazingMaterial(
     .mul(shared.uInteriorGlow)
     .mul(isSkylight ? 0.02 : 0.065)
 
-  const glassTint = mix(color('#1c2b38'), shared.uSkyHorizon, fresnel.mul(0.55).add(0.08))
+  const glassBody = mix(color('#070b10'), color('#1c2b38'), isInterior)
+  const glassTint = mix(glassBody, shared.uSkyHorizon, fresnel.mul(0.55).add(0.08))
   const frostTint = mix(color('#d2e4f4'), color('#eef6fc'), frostCrystal)
   let surfaceCol = mix(glassTint, frostTint, frostRing.mul(0.82))
   surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.62))
@@ -215,7 +216,7 @@ export function createWindowGlazingMaterial(
 
   // Crystal-clear central window from inside (`baseAlpha = 0.015`, total center alpha <= 0.04 at midnight!)
   // while exterior panes keep rich Fresnel + warm golden cabin glow!
-  const baseAlpha = mix(float(isSkylight ? 0.14 : 0.10), float(isSkylight ? 0.04 : 0.014), isInterior)
+  const baseAlpha = mix(float(isSkylight ? 0.14 : 0.34), float(isSkylight ? 0.04 : 0.014), isInterior)
   const fresnelAlpha = fresnel.mul(mix(float(0.32), float(0.022), isInterior))
   const frostAlpha = frostRing.mul(mix(float(0.52), float(0.34), isInterior))
   const paneAlpha = baseAlpha
@@ -229,6 +230,25 @@ export function createWindowGlazingMaterial(
     .clamp(0.0, 0.88)
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
 
+  return mat
+}
+
+export function createLiveryLetteringMaterial(
+  uOpacity?: THREE.UniformNode<'float', number>
+): THREE.MeshStandardNodeMaterial | null {
+  const tex = getLoadedPbrLibrary()?.liveryLettering
+  if (!tex) return null
+  const mat = new THREE.MeshStandardNodeMaterial({
+    map: tex,
+    roughness: 0.3,
+    metalness: 0.0,
+    alphaTest: 0.5,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  })
+  mat.name = 'ext_livery_lettering'
+  if (uOpacity) mat.opacityNode = texture(tex).a.mul(uOpacity)
   return mat
 }
 
@@ -367,7 +387,7 @@ export class TrainMaterialPalette {
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: extPbr.roughness,
       roughness: extPbr.roughness ? 0.92 : 0.22,
-      metalness: 0.28
+      metalness: 0.0
     })
     // Jet-Black Continuous Panoramic Window Band, Ceramic Frit & Roof Shroud
     this.bodySlateDark = new THREE.MeshStandardNodeMaterial({
@@ -376,8 +396,8 @@ export class TrainMaterialPalette {
       normalMap: extPbr.normal,
       normalScale: new THREE.Vector2(0.38, 0.38),
       roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 1.05 : 0.26,
-      metalness: 0.18
+      roughness: extPbr.roughness ? 0.7 : 0.18,
+      metalness: 0.0
     })
     // Brushed Satin Anodized Aluminum Exterior Trim
     this.bodyIvory = new THREE.MeshStandardNodeMaterial({
@@ -397,7 +417,7 @@ export class TrainMaterialPalette {
       normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: extPbr.roughness,
       roughness: extPbr.roughness ? 0.88 : 0.22,
-      metalness: 0.16
+      metalness: 0.0
     })
     // Pure White Swiss Cross Nose Emblem & Crisp White `1` Headrest Class Numeral
     this.swissWhite = new THREE.MeshStandardNodeMaterial({
@@ -1188,8 +1208,8 @@ export class TrainMaterialPalette {
           cutMat.normalMap = s.normal
           cutMat.normalScale = new THREE.Vector2(0.45, 0.45)
           cutMat.roughnessMap = s.roughness
-          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 1.05 : key === 'ext_swiss_red' ? 0.88 : 0.92
-          cutMat.metalness = key === 'ext_slate_dark' ? 0.18 : key === 'ext_slate' ? 0.28 : 0.16
+          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 0.7 : key === 'ext_swiss_red' ? 0.88 : 0.92
+          cutMat.metalness = 0.0
           if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.set('#df001b')
           if (key === 'ext_slate') cutMat.color.set('#eef2f6')
           if (key === 'ext_slate_dark') cutMat.color.set('#14181e')

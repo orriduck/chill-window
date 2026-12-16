@@ -56,6 +56,7 @@ export interface PbrMaterialLibrary {
   alpineGranite: PbrTextureSet
   snowSastrugi: PbrTextureSet
   forestDuff: PbrTextureSet
+  liveryLettering: THREE.Texture | null
   byId: Record<PbrFamilyId, PbrTextureSet>
   dispose: () => void
 }
@@ -144,6 +145,17 @@ async function loadFamily(
   }
 }
 
+async function loadLiveryLettering(cache: SharedTextureCache, anisotropy: number): Promise<THREE.Texture | null> {
+  try {
+    const tex = await cache.getOrLoad(withAssetVersion('/textures/livery/giruno-sbb-lettering.webp'))
+    applyTextureSamplingDiscipline(tex, { isColor: true, anisotropy, wrapRepeat: false })
+    return tex
+  } catch (err) {
+    console.warn('[PBR] Failed to load Giruno livery lettering:', err)
+    return null
+  }
+}
+
 /**
  * Preload all shared tileable WebP PBR material families ONCE through `SharedTextureCache`
  * with renderer-capped anisotropic filtering & trilinear mipmap discipline.
@@ -156,7 +168,10 @@ export async function loadSharedPbrLibrary(
 
   const targetAniso = resolveTargetAnisotropy(cache.getTargetAnisotropy())
   activePbrAnisotropy = targetAniso
-  const loaded = await Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id, targetAniso)))
+  const [loaded, liveryLettering] = await Promise.all([
+    Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id, targetAniso))),
+    loadLiveryLettering(cache, targetAniso)
+  ])
   const byId = {} as Record<PbrFamilyId, PbrTextureSet>
   for (const set of loaded) {
     if (!set) return null
@@ -182,6 +197,7 @@ export async function loadSharedPbrLibrary(
     alpineGranite: byId['alpine-granite'],
     snowSastrugi: byId['snow-sastrugi'],
     forestDuff: byId['forest-duff'],
+    liveryLettering,
     byId,
     dispose: () => {
       if (activePbrLibrary === lib) activePbrLibrary = null
