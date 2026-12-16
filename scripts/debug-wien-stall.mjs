@@ -1,3 +1,6 @@
+// Rides route-stability segments and lists every render pipeline created while riding (SYNC = first-sight GPU compile).
+//   node scripts/debug-wien-stall.mjs <label> [segment indexes, default 4 = Wien city approach]
+
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
@@ -56,20 +59,18 @@ try {
     console.log(`[seg ${i}] ${seg.label} frames ${r.samples.length}`)
     for (const w of worst) {
       const idx = r.samples.indexOf(w); const prev = r.samples[idx - 1]
-      console.log(`  delta ${w.frameDeltaMs.toFixed(1)} at s=${w.trainS} | this cpu ${w.cpuTotalMs.toFixed(1)} | prev cpu ${prev?.cpuTotalMs.toFixed(1)} world ${prev?.worldStreamMs.toFixed(1)} station ${prev?.stationMs.toFixed(1)} render ${prev?.renderSubmitMs.toFixed(1)} train ${prev?.trainMs.toFixed(1)}`)
-      console.log(`    this: ${JSON.stringify(w)}`)
+      console.log(`  delta ${w.frameDeltaMs.toFixed(1)} at s=${w.trainS} | this cpu ${w.cpuTotalMs.toFixed(1)} | prev cpu ${prev?.cpuTotalMs.toFixed(1)} world ${prev?.worldStreamMs.toFixed(1)} station ${prev?.stationMs.toFixed(1)} render ${prev?.renderSubmitMs.toFixed(1)}`)
     }
     console.log('  longtasks>50:', r.longTasks.filter((x) => x.dur > 50).map((x) => `${(x.start - r.t0).toFixed(0)}+${x.dur.toFixed(0)}`).join(' '))
     const pipes = r.pipes
     console.log(`  pipelines created while recording: ${pipes.length} (sync ${pipes.filter((p) => !p.async).length})`)
-    for (const p of pipes) { const { frag, ...d } = p.detail; console.log(`      key ${p.key} ${JSON.stringify(d)} fragLen ${frag.length}`) }
     out.pipes = pipes
     for (const p of pipes) console.log(`    t=${(p.t - r.t0).toFixed(0)} s=${p.trainS} ${p.async ? 'async' : 'SYNC '} ${p.shadow ? 'shadow' : 'main  '} ${p.ms.toFixed(1)}ms ${p.material} | ${p.object}`)
     const heavy = [...r.samples].sort((a, b) => b.cpuTotalMs - a.cpuTotalMs).slice(0, 4)
     for (const h of heavy) console.log(`  cpu ${h.cpuTotalMs.toFixed(1)} station ${h.stationMs.toFixed(1)} render ${h.renderSubmitMs.toFixed(1)} world ${h.worldStreamMs.toFixed(1)} s=${h.trainS} delta ${h.frameDeltaMs.toFixed(1)}`)
-    for (const w of worst.slice(0, 2)) console.log(`  stall frame ended t=${(w.timestampMs - r.t0).toFixed(0)}`)
     out[i] = r
   }
-} finally { await browser.close(); preview.stop() }
+} finally { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]); preview.stop() }
 mkdirSync('.verify/wien', { recursive: true })
 writeFileSync(resolve('.verify/wien', `${label}.json`), JSON.stringify(out))
+process.exit(0)

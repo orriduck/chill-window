@@ -187,7 +187,6 @@ export interface PipelineTraceEntry {
   material: string
   shadow: boolean
   key: string
-  detail: Record<string, unknown>
   trainS: number
 }
 
@@ -551,6 +550,7 @@ export class Engine {
 
   private renderPipeline: THREE.RenderPipeline | null = null
   private scenePassTarget: THREE.RenderTarget | null = null
+  private compileChain: Promise<void> = Promise.resolve()
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
   private pipelineFxaaActive = false
@@ -1186,20 +1186,36 @@ export class Engine {
     }
   }
 
+  /**
+   * three's compileAsync is not reentrant (one shared precompilation state; an overlapping call crashes in
+   * _finishPreCompile and leaks _callDepth), so every precompile runs in one chain. The subtree is drawable only
+   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes.
+   */
   private compileForScenePass(obj: THREE.Object3D): Promise<void> {
-    const target = this.renderPipeline ? this.scenePassTarget : null
-    const prev = this.renderer.getRenderTarget()
-    if (target) this.renderer.setRenderTarget(target)
-    try {
-      const done = this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
-      if (this.pipelineTrace) {
-        const r = this.renderer as unknown as { _renderLists: { get: (s: THREE.Scene, c: THREE.Camera, l: unknown) => { lightsNode?: { getLights?: () => THREE.Light[] } } }; lighting: unknown }
-        obj.userData.compileLights = r._renderLists.get(this.scene, this.cameraRig.camera, r.lighting).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ')
+    const run = (): Promise<void> => {
+      const target = this.renderPipeline ? this.scenePassTarget : null
+      const prevTarget = this.renderer.getRenderTarget()
+      const culled: THREE.Object3D[] = []
+      obj.traverse((o) => {
+        if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
+          o.frustumCulled = false
+          culled.push(o)
+        }
+      })
+      const wasVisible = obj.visible
+      obj.visible = true
+      if (target) this.renderer.setRenderTarget(target)
+      try {
+        return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+      } finally {
+        if (target) this.renderer.setRenderTarget(prevTarget)
+        obj.visible = wasVisible
+        for (const o of culled) o.frustumCulled = true
       }
-      return done
-    } finally {
-      if (target) this.renderer.setRenderTarget(prev)
     }
+    const next = this.compileChain.then(run, run)
+    this.compileChain = next.catch(() => undefined)
+    return next
   }
 
   private setupPostProcessing(): void {
@@ -2524,24 +2540,6 @@ export class Engine {
       takePipelineTraceForTest: () => {
         if (!this.pipelineTrace) {
           this.pipelineTrace = []
-          type RO = { object: THREE.Object3D; material: THREE.Material; scene: THREE.Scene; lightsNode: { getCacheKey: (f: boolean) => number }; getMaterialCacheKey: () => string; getDynamicCacheKey: () => number; _nodes: { getFogNode: (s: THREE.Scene) => { getCacheKey: () => number } | null; getEnvironmentNode: (s: THREE.Scene) => { getCacheKey: () => number } | null } }
-          const objs = (this.renderer as unknown as { _objects: { get: (...a: unknown[]) => RO } })._objects
-          const origGet = objs.get.bind(objs)
-          objs.get = (...a: unknown[]) => {
-            const ro = origGet(...a)
-            if (ro.object.parent?.parent?.name.startsWith('Station_')) {
-              const k = [
-                `mat=${ro.getMaterialCacheKey().length}:${ro.getMaterialCacheKey().slice(0, 40)}`,
-                `matv=${ro.material.version}`,
-                `fog=${ro._nodes.getFogNode(ro.scene)?.getCacheKey() ?? '-'}`,
-                `env=${ro._nodes.getEnvironmentNode(ro.scene)?.getCacheKey() ?? '-'}`,
-                `rs=${ro.object.receiveShadow}`
-              ].join(' ')
-              const hist = (ro.object.userData.roKeys ??= []) as string[]
-              if (!hist.includes(k)) hist.push(k)
-            }
-            return ro
-          }
           const backend = (this.renderer as unknown as { backend: { createRenderPipeline: (ro: unknown, promises: unknown) => void } }).backend
           const orig = backend.createRenderPipeline.bind(backend)
           backend.createRenderPipeline = (ro, promises) => {
@@ -2558,22 +2556,6 @@ export class Engine {
               material: `${r.material.type}:${r.material.name}`,
               shadow: (r.camera as THREE.OrthographicCamera | undefined)?.isOrthographicCamera === true,
               key: (ro as { pipeline?: { cacheKey?: string } }).pipeline?.cacheKey ?? '',
-              detail: (() => {
-                const x = ro as { object: THREE.Mesh; material: THREE.Material; context?: Record<string, unknown>; pipeline?: { vertexProgram?: { code?: string }; fragmentProgram?: { code?: string } } }
-                const fr = x.pipeline?.fragmentProgram?.code ?? ''
-                return {
-                  obj: x.object.uuid.slice(0, 8),
-                  mat: x.material.uuid.slice(0, 8),
-                  attrs: Object.keys(x.object.geometry?.attributes ?? {}).join(','),
-                  receiveShadow: x.object.receiveShadow,
-                  castShadow: x.object.castShadow,
-                  pre: x.object.userData.precompiled ?? null,
-                  compileLights: x.object.userData.compileLights ?? null,
-                  roKeys: x.object.userData.roKeys ?? null,
-                  lights: (x as unknown as { lightsNode?: { getLights?: () => THREE.Light[] } }).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ') ?? '',
-                  frag: fr
-                }
-              })(),
               trainS: Math.round(this.stationMotion.getSnapshot().s)
             })
           }

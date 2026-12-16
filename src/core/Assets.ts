@@ -342,9 +342,27 @@ export function mergeStaticMeshesByMaterial(
   root: THREE.Object3D,
   skipNode?: (obj: THREE.Object3D) => boolean
 ): void {
+  const job = beginStaticMerge(root, skipNode)
+  while (!stepStaticMerge(job, Number.POSITIVE_INFINITY));
+}
+
+interface StaticMergeBucket {
+  material: THREE.Material
+  name: string
+  meshes: THREE.Mesh[]
+  relMatrices: THREE.Matrix4[]
+}
+
+export interface StaticMergeJob {
+  root: THREE.Object3D
+  buckets: StaticMergeBucket[]
+  next: number
+}
+
+/** Collects the merge buckets of `root`; `stepStaticMerge` then merges them a few at a time. */
+export function beginStaticMerge(root: THREE.Object3D, skipNode?: (obj: THREE.Object3D) => boolean): StaticMergeJob {
   root.updateMatrixWorld(true)
   const rootInv = root.matrixWorld.clone().invert()
-  const tmpMat = new THREE.Matrix4()
 
   const isSkipped = (obj: THREE.Object3D): boolean => {
     let cur: THREE.Object3D | null = obj
@@ -356,14 +374,7 @@ export function mergeStaticMeshesByMaterial(
     return false
   }
 
-  type Bucket = {
-    material: THREE.Material
-    name: string
-    meshes: THREE.Mesh[]
-    geoms: THREE.BufferGeometry[]
-  }
-  const buckets = new Map<string, Bucket>()
-
+  const buckets = new Map<string, StaticMergeBucket>()
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
     if (obj instanceof THREE.InstancedMesh) return
@@ -381,47 +392,50 @@ export function mergeStaticMeshesByMaterial(
 
     let bucket = buckets.get(key)
     if (!bucket) {
-      bucket = {
-        material: mat,
-        name: mat.name || obj.name || 'MergedStatic',
-        meshes: [],
-        geoms: []
-      }
+      bucket = { material: mat, name: mat.name || obj.name || 'MergedStatic', meshes: [], relMatrices: [] }
       buckets.set(key, bucket)
     }
-
-    const baked = obj.geometry.clone()
-    ensureFloat32Attributes(baked)
-    tmpMat.multiplyMatrices(rootInv, obj.matrixWorld)
-    baked.applyMatrix4(tmpMat)
     bucket.meshes.push(obj)
-    bucket.geoms.push(baked)
+    bucket.relMatrices.push(new THREE.Matrix4().multiplyMatrices(rootInv, obj.matrixWorld))
   })
+  return { root, buckets: [...buckets.values()].filter((b) => b.meshes.length > 1), next: 0 }
+}
 
-  for (const bucket of buckets.values()) {
-    if (bucket.meshes.length <= 1) {
-      for (const g of bucket.geoms) g.dispose()
-      continue
-    }
-    const merged = mergeGeometries(bucket.geoms, false)
-    for (const g of bucket.geoms) g.dispose()
-    if (!merged) continue
-    merged.computeBoundingBox()
-    merged.computeBoundingSphere()
+/** Merges buckets until `budgetMs` is spent (at least one); returns true when the job is done. */
+export function stepStaticMerge(job: StaticMergeJob, budgetMs: number): boolean {
+  const t0 = performance.now()
+  while (job.next < job.buckets.length) {
+    mergeStaticBucket(job.root, job.buckets[job.next++])
+    if (performance.now() - t0 >= budgetMs) break
+  }
+  return job.next >= job.buckets.length
+}
 
-    const mergedMesh = new THREE.Mesh(merged, bucket.material)
-    mergedMesh.name = `Merged_${bucket.name}`
-    mergedMesh.castShadow = bucket.meshes.some((m) => m.castShadow)
-    mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
-    root.add(mergedMesh)
+function mergeStaticBucket(root: THREE.Object3D, bucket: StaticMergeBucket): void {
+  const geoms = bucket.meshes.map((m, i) => {
+    const baked = m.geometry.clone()
+    ensureFloat32Attributes(baked)
+    baked.applyMatrix4(bucket.relMatrices[i])
+    return baked
+  })
+  const merged = mergeGeometries(geoms, false)
+  for (const g of geoms) g.dispose()
+  if (!merged) return
+  merged.computeBoundingBox()
+  merged.computeBoundingSphere()
 
-    const disposedOrigGeoms = new Set<THREE.BufferGeometry>()
-    for (const orig of bucket.meshes) {
-      orig.parent?.remove(orig)
-      if (orig.geometry && !orig.userData?.sharedAssetGeom && !disposedOrigGeoms.has(orig.geometry)) {
-        disposedOrigGeoms.add(orig.geometry)
-        orig.geometry.dispose()
-      }
+  const mergedMesh = new THREE.Mesh(merged, bucket.material)
+  mergedMesh.name = `Merged_${bucket.name}`
+  mergedMesh.castShadow = bucket.meshes.some((m) => m.castShadow)
+  mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
+  root.add(mergedMesh)
+
+  const disposedOrigGeoms = new Set<THREE.BufferGeometry>()
+  for (const orig of bucket.meshes) {
+    orig.parent?.remove(orig)
+    if (orig.geometry && !orig.userData?.sharedAssetGeom && !disposedOrigGeoms.has(orig.geometry)) {
+      disposedOrigGeoms.add(orig.geometry)
+      orig.geometry.dispose()
     }
   }
 }
