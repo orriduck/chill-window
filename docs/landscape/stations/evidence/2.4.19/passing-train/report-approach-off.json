@@ -1,0 +1,118 @@
+{
+ "version": "2.4.17",
+ "station": {
+  "id": "zurich-hb",
+  "idx": 0,
+  "number": 1,
+  "lapNumber": 191,
+  "name": "Z\u00fcrich HB",
+  "stopS": 0,
+  "lapStopS": 44770521
+ },
+ "seed": 20261213,
+ "rings": null,
+ "limits": {
+  "triangles": 850000,
+  "platformTriangles": 1100000,
+  "drawCalls": 220,
+  "avgMs": 24,
+  "p95Ms": 34,
+  "maxMs": 50
+ },
+ "bootRequests": [
+  {
+   "url": "/stations/zurich-hb.json?h=74b34d34",
+   "atMs": 1797382525089
+  }
+ ],
+ "approach": [
+  {
+   "label": "approach",
+   "seconds": 320,
+   "frames": 14399,
+   "fps": 45,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 680617,
+   "worst120FrameMeanTriangles": 795906,
+   "maxSecondMeanTriangles": 801349,
+   "maxDrawCalls": 202,
+   "geometries": [
+    583,
+    628
+   ],
+   "textures": [
+    347,
+    348
+   ],
+   "heapMb": [
+    237.85,
+    166.62
+   ]
+  },
+  {
+   "label": "dwell",
+   "seconds": 29,
+   "frames": 1306,
+   "fps": 45.03,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.4,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 671564,
+   "worst120FrameMeanTriangles": 671596,
+   "maxSecondMeanTriangles": 671869,
+   "maxDrawCalls": 191,
+   "geometries": [
+    628,
+    628
+   ],
+   "textures": [
+    348,
+    348
+   ],
+   "heapMb": [
+    160.02,
+    174.57
+   ]
+  },
+  {
+   "label": "depart",
+   "seconds": 316,
+   "frames": 14221,
+   "fps": 45,
+   "avgMs": 22.22,
+   "p95Ms": 33.4,
+   "maxMs": 33.5,
+   "rafGapMaxMs": 16.8,
+   "slowFrames": 0,
+   "slowAt": [],
+   "meanTriangles": 663776,
+   "worst120FrameMeanTriangles": 868162,
+   "maxSecondMeanTriangles": 875455,
+   "maxDrawCalls": 198,
+   "geometries": [
+    628,
+    612
+   ],
+   "textures": [
+    348,
+    347
+   ],
+   "heapMb": [
+    177.6,
+    179.51
+   ]
+  }
+ ],
+ "requests": [],
+ "failures": [
+  "approach depart: 120-frame mean 868162 triangles > 850000"
+ ]
+}

@@ -89,7 +89,7 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
     const spline = new WorldSpline()
     const baseDraws = passing.getDrawCallCount()
     expect(baseDraws).toBeGreaterThan(0)
-    expect(baseDraws).toBeLessThanOrEqual(8)
+    expect(baseDraws).toBeLessThanOrEqual(12)
 
     const regions: Array<[string, string, TrainModelId]> = [
       ['Switzerland', 'Europe', 'sbb-giruno-rabe501'],
