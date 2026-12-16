@@ -727,7 +727,7 @@ const CAR_STEP_M = 6.4
 const PROPS_MAX_DIST_M = 800
 const PROP_CLASS_LAMP_MAX = 7
 const CAR_CLASSES = new Set([4, 5, 6])
-const MAX_CARS = 500
+const MAX_CARS = 350
 const MAX_LAMPS = 600
 const MAX_BOLLARDS = 200
 

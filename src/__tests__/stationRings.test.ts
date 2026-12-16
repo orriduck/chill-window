@@ -148,7 +148,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(props.lamps.length / 4).toBeGreaterThan(100)
     expect(props.lamps.length / 4).toBeLessThanOrEqual(602)
     expect(props.cars.length / 4).toBeGreaterThan(50)
-    expect(props.cars.length / 4).toBeLessThanOrEqual(502)
+    expect(props.cars.length / 4).toBeLessThanOrEqual(352)
     console.log('street', { roadTris: roads.idx.length / 3, zebraTris, lamps: props.lamps.length / 4, cars: props.cars.length / 4, bollards: props.bollards.length / 4 })
   })
 

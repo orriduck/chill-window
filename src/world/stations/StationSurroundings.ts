@@ -30,6 +30,7 @@ import {
   newAcc
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
+import { roadMarkingColours } from './roadMarkingRules'
 import { createStreetPropGeometries } from './streetPropGeometry'
 
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
@@ -342,6 +343,10 @@ export class StationSurroundingsSystem {
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
+    const paint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country)
+    this.mats.uZebraColour.value.setHex(paint.zebra)
+    this.mats.uCentreColour.value.setHex(paint.centre)
+    this.mats.uLaneColour.value.setHex(paint.lane)
     const props: StreetProps = { lamps: [], cars: [], bollards: [] }
     yield* buildStreetProps(data, placer, ex, props)
     this.addStreetProps(kit, props)

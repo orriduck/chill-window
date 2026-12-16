@@ -95,8 +95,15 @@ so it cannot mirror the buildings across the street.
   parked cars along residential, unclassified and tertiary kerbs (random gaps and colours), and bollards where a
   pedestrian street meets traffic ([`buildStreetProps`](../../src/world/stations/StationKitGeometry.ts),
   [`streetPropGeometry.ts`](../../src/world/stations/streetPropGeometry.ts)). Each kind is one `InstancedMesh` with
-  per-instance colour (3 draw calls), capped at 600 lamps, 500 cars and 200 bollards within 800 m, and culled as a
-  whole against the view. Lamps are 36 triangles, cars 24 and bollards 12.
+  per-instance colour (3 draw calls), capped at 600 lamps, 350 cars and 200 bollards within 800 m, and culled as a
+  whole against the view. Lamps are 36 triangles and bollards 12. Since 2.4.23 a car is a 56-triangle hatchback
+  silhouette (body with hood and rear deck, dark glass cabin with a body-coloured roof, dark axle blocks for the
+  wheels); vertex colours keep glass and tyres dark while the instance colour paints the body (it was two 24-triangle
+  boxes at 500 cars, which judges called "black box props").
+- **Paint colour per country** (2.4.23). [`roadMarkingRules.ts`](../../src/world/stations/roadMarkingRules.ts) holds a
+  small table keyed by the station's country: Switzerland paints crossings yellow; the USA, Canada and China paint the
+  centre line yellow; everyone else paints white. The active kit sets three uniforms on the shared road material, so
+  no shader recompiles.
 
 **Not done.** The kit has no OSM tram lines, traffic signals, crossings, lamps or stops: the OSM derive step drops
 tram ways and keeps no street nodes, and no raw OSM cache exists on this machine. Tram tracks in the street, tram
@@ -122,6 +129,35 @@ only because its approach run is missing; read it as 2, unchanged. Judges now na
 cars, and still ask for tram tracks, overhead wires, the station canopy, the Landesmuseum and a real ground texture.
 They also call the parked cars "black box props" and note that Zurich crossings are yellow, not white.
 
+**2.4.25 (country paint, car silhouette).** Zurich HB [2.4.25 scorecard](stations/evidence/2.4.25/zurich-hb/score/scorecard.md)
+against [2.4.22](stations/evidence/2.4.22/zurich-hb/score/scorecard.md), 3 blind judges, 1 capture run: fidelity
+1 → 2, richness 1 → 2, detail 1 → 1, material 1 → 1, completeness 2 → 2, stability 3 → 3 (judge medians 1.42 → 1.5,
+1 → 1.58, 1.08 → 1.33, 1.08 → 1.33, 2 → 2.25). The 2.4.22 card was captured on a branch without the 2.4.21 street layer,
+so this delta covers 2.4.21 and 2.4.25 together. Performance reads 3 only because the approach run is missing; read
+it as 2. Cost of the car change: +8k triangles on `platform` against 2.4.21 (350 cars × 56 instead of 500 × 24), no
+new draw call. Judges now see yellow crossings; one still calls the zebra bars oversized and one saw a car too close
+to the camera.
+
 **Decision.** Keep it: the street views read as streets, at no frame-time cost and within the draw budget.
-Next: an OSM `street` channel (tram ways, signals, crossings, stops, lamps) so the tram tracks, wires and signals come
-from data; a per-country crossing colour; and car shapes with windows and wheels for the nearest rows.
+
+### Next steps: a `street` channel from OSM
+
+Tram tracks, tram poles with overhead wires, traffic signals and stops are what the judges still ask for at Zurich.
+They need data the kits do not carry. Plan:
+
+1. **Extract** (`tools/station-refs/lib/osm.mjs`): add to the raw Overpass query `node[highway~"^(traffic_signals|crossing|street_lamp|bus_stop)$"]`,
+   `node[railway~"^(tram_stop|tram_crossing)$"]`, `node[public_transport=stop_position]` and keep the
+   `way[railway=tram]` ways that are already fetched (radius 1.2 km, ring A and the inner ring B).
+2. **Derive** (`derive.mjs`): stop dropping `railway=tram` (today `continue`); write a new `street` block next to
+   `roads`: `trams` (polylines with `embedded` from `embedded_rails` or a shared road node, and `electrified`),
+   `signals`, `crossings` (with `crossing` / `crossing:markings` type), `lamps`, `stops` (kind, name).
+3. **Kit** (`kit.mjs`): encode `street` in decimetres like `roads` ([kind, x, y] rows for nodes, flat polylines for
+   trams). Keep it optional, so kits without the block stay byte-identical, and re-derive the stations whose OSM has
+   it (`npm run refs:stations -- osm --only <id>` then `cards`); the `stationRings` test pins kit = buildKit(osm).
+4. **Draw:** tram tracks as a road-shader layer (two 1.435 m-gauge dark rails and a groove, from a per-vertex tram
+   flag on the ribbons that share a tram way); tram poles every 30–35 m beside the track as one more instanced mesh,
+   with wires as one thin quad strip per span (contact wire plus a messenger, sag from a cosine); signals and
+   stop shelters as instanced meshes at their OSM nodes; OSM crossings replace the junction rule where present, and
+   OSM lamps replace the 32 m rule where tagged.
+5. **Budget:** about 2 more draw calls (poles and wires, signals and shelters) and under 20k triangles within 800 m.
+   Score Zurich and one tram-free station against the last scorecard.
