@@ -379,6 +379,8 @@ export interface ChillWindowEngineHandle {
     side?: 1 | -1
     fov?: number
     targetAlongTrainM?: number
+    /** Orbit target height above the track (default 2.6 m, the body centre). */
+    targetHeightM?: number
     /** Ground-level camera instead of the orbit: offset left of the track, eye height above the terrain, heading relative to travel (clockwise). */
     ground?: { leftM: number; eyeM: number; headingRelDeg: number; pitchDeg?: number }
     skipRender?: boolean
@@ -397,18 +399,75 @@ export interface ChillWindowEngineHandle {
   getCityPanoramaForTest: () => Promise<string | null>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
-  /** Render only the sky (`sky`), the sky plus one landscape layer, or everything (`null`). */
-  setLandscapeIsolationForTest: (mode: 'sky' | 'horizon' | 'stationKits' | null) => boolean
+  /** Render only the sky (`sky`), the sky plus one landscape layer or the trains, or everything (`null`). */
+  setLandscapeIsolationForTest: (mode: 'sky' | 'horizon' | 'stationKits' | 'train' | null) => boolean
   /** Visible world meshes per landscape layer: triangles, instancing and which texture maps their materials sample. */
-  getLandscapeMaterialAuditForTest: () => {
-    layer: string
-    material: string
-    meshes: number
-    triangles: number
-    instances: number
-    trisPerInstance: number
-    maps: string[]
-  }[]
+  getLandscapeMaterialAuditForTest: () => MaterialAuditRow[]
+  /** The same audit for the trains: the carriage the player sits in, the rest of the consist, the passing train. */
+  getTrainMaterialAuditForTest: () => MaterialAuditRow[]
+  /** Names of the visible train meshes; a change with camera distance means a LOD swap. */
+  getTrainPartsForTest: () => { player: string[]; passing: string[] }
+}
+
+export interface MaterialAuditRow {
+  layer: string
+  material: string
+  meshes: number
+  triangles: number
+  instances: number
+  trisPerInstance: number
+  maps: string[]
+  transparent: boolean
+  roughness: number | null
+  metalness: number | null
+  receiveShadowTriangles: number
+}
+
+/** Visible meshes per layer: triangles, instancing, which texture maps their materials sample, and shadow flags. */
+function auditMaterialsForTest(layers: { layer: string; root: THREE.Object3D }[], byMesh = false): MaterialAuditRow[] {
+  const mapKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'emissiveMap', 'alphaMap'] as const
+  const nodeKeys = ['colorNode', 'normalNode', 'roughnessNode', 'metalnessNode', 'emissiveNode', 'opacityNode', 'aoNode'] as const
+  const samplesTexture = (node: unknown): boolean => {
+    const seen = new Set<unknown>()
+    const stack = [node]
+    while (stack.length && seen.size < 4000) {
+      const n = stack.pop()
+      if (!n || typeof n !== 'object' || seen.has(n)) continue
+      seen.add(n)
+      if ((n as { isTextureNode?: boolean }).isTextureNode) return true
+      for (const v of Object.values(n)) if (v && typeof v === 'object' && !(v as { isTexture?: boolean }).isTexture) stack.push(v)
+    }
+    return false
+  }
+  const rows = new Map<string, MaterialAuditRow>()
+  for (const { layer, root } of layers) {
+    if (!root.visible) continue
+    root.traverseVisible((obj) => {
+      if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+      const g = obj.geometry
+      const per = Math.floor((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3)
+      const count = obj instanceof THREE.InstancedMesh ? obj.count : 1
+      if (!per || !count) return
+      const mat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.Material & Record<string, unknown>
+      const name = (byMesh ? [mat?.name, obj.name].filter(Boolean).join(' / ') : mat?.name) || mat?.type || 'unknown'
+      const instanced = obj instanceof THREE.InstancedMesh
+      const key = instanced ? `${layer}|${name}|${per}` : `${layer}|${name}`
+      let row = rows.get(key)
+      if (!row) {
+        const maps: string[] = mapKeys.filter((k) => Boolean(mat?.[k]))
+        for (const k of nodeKeys) if (mat?.[k] && samplesTexture(mat[k])) maps.push(k)
+        const num = (v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : null)
+        row = { layer, material: name, meshes: 0, triangles: 0, instances: 0, trisPerInstance: instanced ? per : 0, maps, transparent: Boolean(mat?.transparent), roughness: num(mat?.roughness), metalness: num(mat?.metalness), receiveShadowTriangles: 0 }
+        rows.set(key, row)
+      }
+      row.meshes++
+      row.instances += count
+      row.triangles += per * count
+      if (obj.receiveShadow) row.receiveShadowTriangles += per * count
+      if (!instanced) row.trisPerInstance = Math.max(row.trisPerInstance, per)
+    })
+  }
+  return [...rows.values()].sort((a, b) => b.triangles - a.triangles)
 }
 
 declare global {
@@ -2930,48 +2989,34 @@ export class Engine {
       setStationRingsForTest: (flags) => this.worldStreamer.setStationRings(flags),
       getLandscapeMaterialAuditForTest: () => {
         const layers = this.worldStreamer.getLandscapeLayersForTest()
-        const mapKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'emissiveMap', 'alphaMap'] as const
-        const nodeKeys = ['colorNode', 'normalNode', 'roughnessNode', 'metalnessNode', 'emissiveNode', 'opacityNode', 'aoNode'] as const
-        const samplesTexture = (node: unknown): boolean => {
-          const seen = new Set<unknown>()
-          const stack = [node]
-          while (stack.length && seen.size < 4000) {
-            const n = stack.pop()
-            if (!n || typeof n !== 'object' || seen.has(n)) continue
-            seen.add(n)
-            if ((n as { isTextureNode?: boolean }).isTextureNode) return true
-            for (const v of Object.values(n)) if (v && typeof v === 'object' && !(v as { isTexture?: boolean }).isTexture) stack.push(v)
+        return auditMaterialsForTest(
+          this.worldStreamer.group.children.map((top) => ({
+            layer: top === layers.horizon ? 'horizon' : top === layers.stationKits ? 'stationKits' : top.name || top.type,
+            root: top
+          }))
+        )
+      },
+      getTrainMaterialAuditForTest: () => {
+        const active = this.consist.getCarriageById(useTrainStore.getState().activeCarriage).root
+        const rest = this.consist.group.children.filter((c) => c !== active)
+        return auditMaterialsForTest([
+          { layer: 'player-active', root: active },
+          ...rest.map((root) => ({ layer: 'player', root })),
+          { layer: 'passing', root: this.passingTrain.group }
+        ], true)
+      },
+      getTrainPartsForTest: () => {
+        const parts = (root: THREE.Object3D) => {
+          const names: string[] = []
+          const walk = (o: THREE.Object3D) => {
+            if (!o.visible) return
+            if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh && o.count === 0)) names.push(o.name)
+            o.children.forEach(walk)
           }
-          return false
+          walk(root)
+          return names.sort()
         }
-        const rows = new Map<string, { layer: string; material: string; meshes: number; triangles: number; instances: number; trisPerInstance: number; maps: string[] }>()
-        for (const top of this.worldStreamer.group.children) {
-          if (!top.visible) continue
-          const layer = top === layers.horizon ? 'horizon' : top === layers.stationKits ? 'stationKits' : top.name || top.type
-          top.traverseVisible((obj) => {
-            if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
-            const g = obj.geometry
-            const per = Math.floor((g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3)
-            const count = obj instanceof THREE.InstancedMesh ? obj.count : 1
-            if (!per || !count) return
-            const mat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.Material & Record<string, unknown>
-            const name = mat?.name || mat?.type || 'unknown'
-            const instanced = obj instanceof THREE.InstancedMesh
-            const key = instanced ? `${layer}|${name}|${per}` : `${layer}|${name}`
-            let row = rows.get(key)
-            if (!row) {
-              const maps: string[] = mapKeys.filter((k) => Boolean(mat?.[k]))
-              for (const k of nodeKeys) if (mat?.[k] && samplesTexture(mat[k])) maps.push(k)
-              row = { layer, material: name, meshes: 0, triangles: 0, instances: 0, trisPerInstance: instanced ? per : 0, maps }
-              rows.set(key, row)
-            }
-            row.meshes++
-            row.instances += count
-            row.triangles += per * count
-            if (!instanced) row.trisPerInstance = Math.max(row.trisPerInstance, per)
-          })
-        }
-        return [...rows.values()].sort((a, b) => b.triangles - a.triangles)
+        return { player: parts(this.consist.group), passing: parts(this.passingTrain.group) }
       },
       setLandscapeIsolationForTest: (mode) => {
         for (const [obj, vis] of this.isolationSaved) obj.visible = vis
@@ -2979,12 +3024,13 @@ export class Engine {
         if (!mode) return true
         const layers = this.worldStreamer.getLandscapeLayersForTest()
         const keep = mode === 'horizon' ? layers.horizon : mode === 'stationKits' ? layers.stationKits : null
-        if (mode !== 'sky' && !keep) return false
+        if (mode !== 'sky' && mode !== 'train' && !keep) return false
         const hide = (obj: THREE.Object3D) => {
           this.isolationSaved.set(obj, obj.visible)
           obj.visible = false
         }
-        for (const child of this.scene.children) if (child !== this.atmosphere.group && child !== this.worldStreamer.group) hide(child)
+        const trains = mode === 'train' ? [this.consist.group, this.passingTrain.group] : []
+        for (const child of this.scene.children) if (child !== this.atmosphere.group && child !== this.worldStreamer.group && !trains.includes(child as THREE.Group)) hide(child)
         for (const child of this.worldStreamer.group.children) if (child !== keep) hide(child)
         return true
       },
@@ -3103,6 +3149,7 @@ export class Engine {
         side = 1,
         fov = 44,
         targetAlongTrainM = -60,
+        targetHeightM = 2.6,
         ground,
         skipRender = false
       }) => {
@@ -3136,7 +3183,7 @@ export class Engine {
             .addScaledVector(refSmp.flatLeft, -Math.sin(yaw) * Math.cos(pitch) * 100)
           target.y += Math.sin(pitch) * 100
         } else {
-          target.y += 2.6
+          target.y += targetHeightM
           const elevRad = THREE.MathUtils.degToRad(elevationDeg)
           const azimRad = THREE.MathUtils.degToRad(azimuthDeg)
           const horiz = Math.cos(elevRad) * distanceM

@@ -296,9 +296,14 @@ export function scoreJudges(key, answers) {
 const SCORERS = { fidelity: scoreFidelity, detail: scoreDetail, richness: scoreRichness, material: scoreMaterial, completeness: scoreCompleteness, stability: scoreStability, performance: scorePerformance }
 
 export function scoreLandscape(ev, { baseline = null } = {}) {
+  return combineScores(ev, DIMENSIONS, SCORERS, { baseline })
+}
+
+/** One scorecard from per-dimension scorers: the score is the lowest of measured, judged and every cap. */
+export function combineScores(ev, dimensions, scorers, { baseline = null } = {}) {
   const judges = ev.judges ?? null
-  const dims = DIMENSIONS.map((d) => {
-    const { measured, caps } = SCORERS[d.id](ev)
+  const dims = dimensions.map((d) => {
+    const { measured, caps } = scorers[d.id](ev)
     const judged = judges?.dims?.[d.id]?.median ?? null
     const candidates = [measured, judged !== null ? Math.round(judged) : null, ...caps.map((c) => c.level)].filter((v) => v !== null && v !== undefined)
     const score = candidates.length && (measured !== null || judged !== null || caps.length) ? Math.max(0, Math.min(4, ...candidates)) : null

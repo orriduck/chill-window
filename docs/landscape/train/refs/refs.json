@@ -1,0 +1,202 @@
+{
+ "model": "SBB RABe 501 Giruno (Stadler SMILE), the player's train (src/rolling-stock/TrainModelRegistry.ts 'sbb-giruno-rabe501')",
+ "generated": "2026-12-16",
+ "shots": {
+  "seat-day": [
+   {
+    "title": "SBB 501 First Class Interior.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_501_First_Class_Interior.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/SBB_501_First_Class_Interior.jpg/1280px-SBB_501_First_Class_Interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Superalbs",
+    "captured": "2020-08-03"
+   },
+   {
+    "title": "Stadler EC250 - innoTrans 2016 (8).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_-_innoTrans_2016_(8).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Stadler_EC250_-_innoTrans_2016_%288%29.jpg/1280px-Stadler_EC250_-_innoTrans_2016_%288%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "ubahnverleih",
+    "captured": "2016-09-21"
+   },
+   {
+    "title": "InnoTrans 2016 (230) Travelarz.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:InnoTrans_2016_(230)_Travelarz.JPG",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/InnoTrans_2016_%28230%29_Travelarz.JPG/1280px-InnoTrans_2016_%28230%29_Travelarz.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0 pl",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/pl/deed.en",
+    "author": "Travelarz",
+    "captured": "2016-09-22"
+   }
+  ],
+  "seat-dusk": [],
+  "seat-night": [],
+  "aisle": [
+   {
+    "title": "Inside the new Giruno train 2019-05-13 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_1.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Inside_the_new_Giruno_train_2019-05-13_1.jpg/1280px-Inside_the_new_Giruno_train_2019-05-13_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Gefyrotes",
+    "captured": "2019-05-13"
+   },
+   {
+    "title": "SBB Giruno by Stadler (32932027547).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_Giruno_by_Stadler_(32932027547).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/SBB_Giruno_by_Stadler_%2832932027547%29.jpg/1280px-SBB_Giruno_by_Stadler_%2832932027547%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "author": "Kecko from Rural area of Eastern Switzerland",
+    "captured": "2019-05-08"
+   },
+   {
+    "title": "SBB Giruno by Stadler (47824061852).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_Giruno_by_Stadler_(47824061852).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/SBB_Giruno_by_Stadler_%2847824061852%29.jpg/1280px-SBB_Giruno_by_Stadler_%2847824061852%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "author": "Kecko from Rural area of Eastern Switzerland",
+    "captured": "2019-05-08"
+   }
+  ],
+  "window": [
+   {
+    "title": "Inside the new Giruno train 2019-05-13 5.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_5.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Inside_the_new_Giruno_train_2019-05-13_5.jpg/1280px-Inside_the_new_Giruno_train_2019-05-13_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Gefyrotes",
+    "captured": "2019-05-13"
+   },
+   {
+    "title": "Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 015.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_015.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_015.jpg/1280px-Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_015.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0 de",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+    "author": "Raboe001",
+    "captured": "2026-01-12"
+   }
+  ],
+  "table": [
+   {
+    "title": "Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_003.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_003.jpg/1280px-Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_003.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0 de",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+    "author": "Raboe001",
+    "captured": "2026-06-25"
+   },
+   {
+    "title": "InnoTrans 2016 (236) Travelarz.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:InnoTrans_2016_(236)_Travelarz.JPG",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/InnoTrans_2016_%28236%29_Travelarz.JPG/1280px-InnoTrans_2016_%28236%29_Travelarz.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0 pl",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/pl/deed.en",
+    "author": "Travelarz",
+    "captured": "2016-09-22"
+   }
+  ],
+  "ext-front": [
+   {
+    "title": "EC250 \"Giruno\" on test run.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:EC250_%22Giruno%22_on_test_run.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/EC250_%22Giruno%22_on_test_run.jpg/1280px-EC250_%22Giruno%22_on_test_run.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Daniel Wipf",
+    "captured": "2017-05-16"
+   },
+   {
+    "title": "FFS RABe 501 023 Wallis Brescia 20240714.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:FFS_RABe_501_023_Wallis_Brescia_20240714.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/FFS_RABe_501_023_Wallis_Brescia_20240714.jpg/1280px-FFS_RABe_501_023_Wallis_Brescia_20240714.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Moliva",
+    "captured": "2024-07-14"
+   },
+   {
+    "title": "Stadler EC250 - innoTrans 2016 (3).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_-_innoTrans_2016_(3).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Stadler_EC250_-_innoTrans_2016_%283%29.jpg/1280px-Stadler_EC250_-_innoTrans_2016_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "ubahnverleih",
+    "captured": "22 Septemb"
+   }
+  ],
+  "ext-side": [
+   {
+    "title": "Stadler EC250 Innotrans 2016 01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_Innotrans_2016_01.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Stadler_EC250_Innotrans_2016_01.jpg/1280px-Stadler_EC250_Innotrans_2016_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "PetrS.",
+    "captured": "2016-09-20"
+   },
+   {
+    "title": "3 FFS B7 501 93 85 6 501 201-1 Erstfeld 250617.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:3_FFS_B7_501_93_85_6_501_201-1_Erstfeld_250617.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/3_FFS_B7_501_93_85_6_501_201-1_Erstfeld_250617.jpg/1280px-3_FFS_B7_501_93_85_6_501_201-1_Erstfeld_250617.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "NAC",
+    "captured": "2017-06-25"
+   }
+  ],
+  "bogie": [
+   {
+    "title": "Stadler EC250 Innotrans 2016 08.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_Innotrans_2016_08.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Stadler_EC250_Innotrans_2016_08.jpg/1280px-Stadler_EC250_Innotrans_2016_08.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "PetrS.",
+    "captured": "2016-09-20"
+   }
+  ],
+  "roof": [
+   {
+    "title": "Giruno Bellinzona.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Giruno_Bellinzona.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Giruno_Bellinzona.jpg/1280px-Giruno_Bellinzona.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "E235JREMU",
+    "captured": "2019-08-23"
+   }
+  ],
+  "passing": [
+   {
+    "title": "SBB RABe 501 004 Erlen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_004_Erlen.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/SBB_RABe_501_004_Erlen.jpg/1280px-SBB_RABe_501_004_Erlen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Plutowiki",
+    "captured": "2020-05-20"
+   },
+   {
+    "title": "SBB RABe 501 Erlen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_Erlen.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/SBB_RABe_501_Erlen.jpg/1280px-SBB_RABe_501_Erlen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Plutowiki",
+    "captured": "2020-05-20"
+   }
+  ]
+ },
+ "missing": [
+  "seat-dusk",
+  "seat-night"
+ ],
+ "problems": []
+}

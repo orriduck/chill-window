@@ -1,0 +1,17 @@
+{
+ "model": "SBB RABe 501 Giruno (Stadler SMILE), the player's train (src/rolling-stock/TrainModelRegistry.ts 'sbb-giruno-rabe501')",
+ "categories": ["Giruno", "Giruno interior"],
+ "shots": {
+  "seat-day": ["SBB 501 First Class Interior.jpg", "Stadler EC250 - innoTrans 2016 (8).jpg", "InnoTrans 2016 (230) Travelarz.JPG"],
+  "seat-dusk": [],
+  "seat-night": [],
+  "aisle": ["Inside the new Giruno train 2019-05-13 1.jpg", "SBB Giruno by Stadler (32932027547).jpg", "SBB Giruno by Stadler (47824061852).jpg"],
+  "window": ["Inside the new Giruno train 2019-05-13 5.jpg", "Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 015.jpg"],
+  "table": ["Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 003.jpg", "InnoTrans 2016 (236) Travelarz.JPG"],
+  "ext-front": ["EC250 \"Giruno\" on test run.jpg", "FFS RABe 501 023 Wallis Brescia 20240714.jpg", "Stadler EC250 - innoTrans 2016 (3).jpg"],
+  "ext-side": ["Stadler EC250 Innotrans 2016 01.jpg", "3 FFS B7 501 93 85 6 501 201-1 Erstfeld 250617.jpg"],
+  "bogie": ["Stadler EC250 Innotrans 2016 08.jpg"],
+  "roof": ["Giruno Bellinzona.jpg"],
+  "passing": ["SBB RABe 501 004 Erlen.jpg", "SBB RABe 501 Erlen.jpg"]
+ }
+}
