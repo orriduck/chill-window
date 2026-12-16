@@ -474,6 +474,7 @@ export class StationManager {
   private readonly tmpPlatInvMat = new THREE.Matrix4()
   private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
+  private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
 
   private readonly uTime = uniform(0.0)
   private readonly uLampGlow = uniform(1.0)
@@ -1216,6 +1217,27 @@ export class StationManager {
     return clamped
   }
 
+  public setAsyncCompiler(fn: ((obj: THREE.Object3D) => Promise<void>) | null): void {
+    this.asyncCompile = fn
+  }
+
+  private precompileStation(st: BuiltStation): void {
+    if (!this.asyncCompile) return
+    const culled: THREE.Object3D[] = []
+    st.group.traverse((o) => {
+      if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
+        o.frustumCulled = false
+        culled.push(o)
+      }
+    })
+    const wasVisible = st.group.visible
+    st.group.visible = true
+    const done = this.asyncCompile(st.group)
+    st.group.visible = wasVisible
+    for (const o of culled) o.frustumCulled = true
+    done.catch(() => undefined)
+  }
+
   private cancelPendingBuild(): void {
     if (!this.pendingBuild) return
     const job = this.pendingBuild
@@ -1289,6 +1311,7 @@ export class StationManager {
           completed.group.visible = Math.abs(completed.descriptor.stopS - trainS) < 2000
           this.stations.set(idx, completed)
           this.group.add(completed.group)
+          this.precompileStation(completed)
           changed = true
         }
       }
