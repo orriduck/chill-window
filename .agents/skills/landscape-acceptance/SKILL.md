@@ -98,7 +98,7 @@ the spread (max − min). One run is not a number.
   they block calling the station done.
 - **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
   `landscapeScore.mjs` (and its test) before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
-  well under 3 (horizon gaps, flat walls, diamond trees); v2.4.32 Zürich HB must score roads under 3 (no traffic
+  well under 3 (horizon gaps, flat walls, diamond trees); v2.4.34 Zürich HB must score roads under 3 (no traffic
 signals at 168 signalised junctions, none of 75 km of tram track, 38 % of junctions notched or seamed).
 
 ## 4. Matched viewpoints and judges

@@ -1,4 +1,4 @@
-# Landscape scorecard: Zürich HB (`zurich-hb`), v2.4.32
+# Landscape scorecard: Zürich HB (`zurich-hb`), v2.4.34
 
 Rules: [landscape-acceptance skill](../../../../../../../.agents/skills/landscape-acceptance/SKILL.md), numbers in `scripts/lib/landscapeScore.mjs`. Target 3 on every dimension; 4 = a real photo.
 Verdict: **not accepted**; total gap 13 levels; merge blocked by: performance.
