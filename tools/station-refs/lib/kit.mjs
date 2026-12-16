@@ -13,6 +13,7 @@
 //   green: parks, woods and cemeteries [x0, y0, ...] decimetres (outer ring); trees may stand there inside the city
 //   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
+//   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -203,7 +204,7 @@ export function buildFarBlocks(bRows) {
   return out
 }
 
-export function buildKit(osm, massing) {
+export function buildKit(osm, massing, streets = null) {
   const a = []
   for (const b of osm.buildings ?? []) {
     const outer = b.local?.[0]
@@ -295,6 +296,7 @@ export function buildKit(osm, massing) {
     green,
     trees,
     rails,
+    tram: streets?.tram ?? [],
     c,
     d,
     roads,
@@ -306,7 +308,9 @@ export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   const mPath = join(osmDir, `${id}.massing.json.gz`)
   const massing = existsSync(mPath) ? JSON.parse(gunzipSync(readFileSync(mPath)).toString('utf8')) : null
-  const kit = buildKit(osm, massing)
+  const sPath = join(osmDir, '..', 'streets', `${id}.json`)
+  const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
+  const kit = buildKit(osm, massing, streets)
   mkdirSync(outDir, { recursive: true })
   const body = JSON.stringify(kit)
   writeFileSync(join(outDir, `${id}.json`), body + '\n')

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -21,6 +21,7 @@ import {
   buildRingD,
   buildRails,
   buildRoads,
+  buildTram,
   buildStreetProps,
   ROAD_ZEBRA_CODE,
   type StreetProps,
@@ -76,7 +77,9 @@ describe('station kits', () => {
     for (const id of STATION_KIT_IDS) {
       const osm = JSON.parse(readFileSync(resolve('docs/landscape/stations/osm', `${id}.json`), 'utf8'))
       const massing = JSON.parse(gunzipSync(readFileSync(resolve('docs/landscape/stations/osm', `${id}.massing.json.gz`))).toString('utf8'))
-      expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing))))
+      const sPath = resolve('docs/landscape/stations/streets', `${id}.json`)
+      const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
+      expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing, streets))))
     }
   })
 
@@ -185,6 +188,10 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     const groundTris = paved.idx.length / 3
     drain(buildRails(kit, straight, ex, paved, 2000))
     drain(buildRoads(kit, straight, ex, paved, 2000))
+    const beforeTram = paved.idx.length / 3
+    drain(buildTram(kit, straight, ex, paved, 2000))
+    if (id === 'zurich-hb') expect(paved.idx.length / 3 - beforeTram).toBeGreaterThan(5_000)
+    expect(paved.idx.length / 3 - beforeTram).toBeLessThan(60_000)
     expect(groundTris).toBeGreaterThan(1000)
     expect(paved.idx.length / 3 - groundTris).toBeGreaterThan(10_000)
     let down = 0

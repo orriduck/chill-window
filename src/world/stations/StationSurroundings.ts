@@ -21,6 +21,7 @@ import {
   buildGround,
   buildRails,
   buildRoads,
+  buildTram,
   buildStreetProps,
   type StreetProps,
   buildTrackside,
@@ -353,6 +354,7 @@ export class StationSurroundingsSystem {
     yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water)
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
+    yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
     const paint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country)
     this.mats.uZebraColour.value.setHex(paint.zebra)
