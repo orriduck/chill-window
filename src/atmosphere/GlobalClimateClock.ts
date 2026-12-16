@@ -5,6 +5,7 @@ import {
   type LandformWeights
 } from '../world/GlobalRailNetwork'
 import { computeEquationOfTimeMinutes, getUtcDayOfYear } from './atmosphereOptics'
+import { lyingSnowFraction, seasonalSnowLineM } from './seasonalSnow'
 
 export const WEATHER_TRANSITION_DURATION_SEC = 16.0
 
@@ -52,6 +53,12 @@ export interface PlanetaryClimateSnapshot {
   weatherMix: WeatherMix
   wetness: number
   snowCover: number
+  /** Real elevation (m) above which snow lies today, from the corridor's climate normals and the date. */
+  snowLineM: number
+  /** Real ground elevation (m) of the line at the train. */
+  trackElevationM: number
+  /** Lying-snow fraction at the train's real elevation for today's date (0..1), before weather. */
+  seasonSnow: number
   temperatureC: number
   auroraBoost: number
   marshHumidity: number
@@ -244,6 +251,8 @@ export class GlobalClimateClock {
 
   private wetness = 0.16
   private snowCover = 0.85
+  private lastDayOfYear = 172
+  private primed = false
   private override: ClimateTestOverride | null = null
 
   // Cache IANA Intl formatting once per second / zone change (zero per-frame Intl churn!)
@@ -257,6 +266,7 @@ export class GlobalClimateClock {
     clockProvider?: () => number
   }) {
     const initW = options?.initialWeather ?? 'snow'
+    this.primed = Boolean(options?.initialWeather)
     this.fromWeather = initW
     this.targetWeather = initW
     this.clockProvider = options?.clockProvider ?? (() => Date.now())
@@ -323,11 +333,12 @@ export class GlobalClimateClock {
 
   private pickNextWeather(loc: GlobalLocationSample): WeatherPreset {
     const weights = loc.corridorClimate.weatherWeights
+    const snowfall = snowfallPossible(loc, this.lastDayOfYear)
     const scores: Record<WeatherPreset, number> = {
       clear: Math.max(0.01, weights.clear),
       mist: Math.max(0.01, weights.mist),
-      rain: Math.max(0.0, weights.rain),
-      snow: Math.max(0.0, weights.snow)
+      rain: Math.max(0.0, weights.rain + weights.snow * (1 - snowfall)),
+      snow: Math.max(0.0, weights.snow * snowfall)
     }
 
     // Markov persistence: favor staying in current weather when it's still regionally valid
@@ -354,6 +365,17 @@ export class GlobalClimateClock {
     // 1. Real 1:1 wall-clock UTC time (zero synthetic acceleration!)
     const nowMs = typeof this.override?.nowMs === 'number' ? this.override.nowMs : this.clockProvider()
     const { utcHours: realUtcHour, dayOfYear } = getRealUtcTimeInfo(nowMs)
+    this.lastDayOfYear = dayOfYear
+    const snowLineM = seasonalSnowLineM(loc.corridorClimate, dayOfYear)
+    const seasonSnow = lyingSnowFraction(loc.elevationM, snowLineM)
+    const firstStep = !this.primed
+    if (firstStep) {
+      this.primed = true
+      if (!this.override?.weather) {
+        this.targetWeather = this.pickNextWeather(loc)
+        this.fromWeather = this.targetWeather
+      }
+    }
 
     const hasTimeOverride = typeof this.override?.localSolarTime === 'number'
     const localSolarTime = hasTimeOverride
@@ -450,7 +472,7 @@ export class GlobalClimateClock {
     )
     const coldFactor = smoothstep(5.5, -1.5, temperatureC)
     const targetSnow = clamp01(
-      loc.corridorClimate.snowTendency * (0.72 + coldFactor * 0.28) + weatherMix.snow * 0.28 - weatherMix.rain * 0.35
+      seasonSnow * (0.82 + coldFactor * 0.18) + weatherMix.snow * 0.28 - weatherMix.rain * 0.35
     )
 
     const smoothAlpha = dt > 0 ? 1 - Math.exp(-dt * 0.35) : 1.0
@@ -464,7 +486,7 @@ export class GlobalClimateClock {
 
     if (typeof this.override?.snowCover === 'number') {
       this.snowCover = clamp01(this.override.snowCover)
-    } else if (this.override?.weather) {
+    } else if (this.override?.weather || firstStep) {
       this.snowCover = targetSnow
     } else {
       this.snowCover = lerp(this.snowCover, targetSnow, smoothAlpha)
@@ -491,9 +513,18 @@ export class GlobalClimateClock {
       weatherMix,
       wetness: this.wetness,
       snowCover: this.snowCover,
+      snowLineM,
+      trackElevationM: loc.elevationM,
+      seasonSnow,
       temperatureC,
       auroraBoost,
       marshHumidity
     }
   }
+}
+
+function snowfallPossible(loc: GlobalLocationSample, dayOfYear: number): number {
+  const line = seasonalSnowLineM(loc.corridorClimate, dayOfYear)
+  const t = clamp01((line - loc.elevationM) / 900)
+  return 1 - t * t * (3 - 2 * t)
 }

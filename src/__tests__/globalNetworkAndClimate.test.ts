@@ -392,10 +392,12 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
       seed: 777,
       clockProvider: () => fixedNow
     })
-    // Start in snowy Zurich Alps (s = 1200)
+    // Zürich (408 m) in mid-October: the snow line is far above the city, so only the falling snow shows
     const alpineLoc = sampleGlobalLocation(1200)
     let snap = clock.step(0, alpineLoc)
-    expect(snap.snowCover).toBeGreaterThan(0.7)
+    expect(snap.snowLineM).toBeGreaterThan(1500)
+    expect(snap.seasonSnow).toBe(0)
+    expect(snap.snowCover).toBeLessThan(0.35)
 
     // Enter warm dry Kazakh steppe near Almaty
     const almatyS = getGlobalStationById('almaty-2').stationDistanceM
