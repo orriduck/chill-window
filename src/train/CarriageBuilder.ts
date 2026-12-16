@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { color, float, uniform } from 'three/tsl'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   consolidateUntexturedStaticMeshes,
   mergeStaticMeshesByMaterial,
@@ -9,6 +10,7 @@ import {
 import {
   TrainMaterialPalette,
   createCutawayStandardMaterial,
+  createLiveryLetteringMaterial,
   createWindowGlazingMaterial,
   type CutawayPartUniforms
 } from './TrainMaterials'
@@ -704,6 +706,8 @@ function mountCoachShellFromGlb(
   collectDoorsForSide(wallLeft, windowLeft, 1)
   collectDoorsForSide(wallRight, windowRight, -1)
 
+  mountLiveryLettering(shellRoot, wallLeft, cutawayUniforms)
+
   return {
     shellRoot,
     cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight },
@@ -1110,6 +1114,34 @@ export function buildPanoramaLoungeCar(
   }
 }
 
+const LIVERY_LETTERING_HEIGHT_M = 0.4
+const LIVERY_LETTERING_ASPECT = 1664 / 192
+const LIVERY_LETTERING_CENTER = { x: 1.523, y: 1.46, z: -4.6 }
+
+function createLiveryLetteringGeometry(side: 1 | -1): THREE.BufferGeometry {
+  const geom = new THREE.PlaneGeometry(LIVERY_LETTERING_HEIGHT_M * LIVERY_LETTERING_ASPECT, LIVERY_LETTERING_HEIGHT_M)
+  geom.rotateY((side * Math.PI) / 2)
+  geom.translate(side * LIVERY_LETTERING_CENTER.x, LIVERY_LETTERING_CENTER.y, LIVERY_LETTERING_CENTER.z)
+  return geom
+}
+
+function mountLiveryLettering(
+  shellRoot: THREE.Object3D,
+  wallLeft: THREE.Object3D | null,
+  cutawayUniforms: CutawayPartUniforms
+): void {
+  shellRoot.updateMatrixWorld(true)
+  const leftSide = wallLeft ? (new THREE.Box3().setFromObject(wallLeft).getCenter(new THREE.Vector3()).x >= 0 ? 1 : -1) : 1
+  for (const side of [1, -1] as const) {
+    const mat = createLiveryLetteringMaterial(side === leftSide ? cutawayUniforms.wallLeft : cutawayUniforms.wallRight)
+    if (!mat) return
+    const mesh = new THREE.Mesh(createLiveryLetteringGeometry(side), mat)
+    mesh.name = `ext_livery_lettering_${side > 0 ? 'pos' : 'neg'}`
+    mesh.receiveShadow = true
+    shellRoot.add(mesh)
+  }
+}
+
 export interface InstancedCoachExteriorPart {
   name: string
   geometry: THREE.BufferGeometry
@@ -1133,8 +1165,8 @@ export function extractInstancedCoachExteriorParts(
   // Sleek jet-black daytime window backing that warms softly into amber interior glow at dusk/night (`01-ext-giruno-rabe501.jpg`!)
   const duskLiner = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
   const linerMat = new THREE.MeshStandardNodeMaterial({
-    color: '#12161c',
-    roughness: 0.88,
+    color: '#06080b',
+    roughness: 0.6,
     metalness: 0.0
   })
   linerMat.emissiveNode = color('#ffbd6a').mul(
@@ -1220,6 +1252,18 @@ export function extractInstancedCoachExteriorParts(
     consolidateUntexturedStaticMeshes(shell, { preserveMaterials: preserveMats })
     mergeStaticMeshesByMaterial(shell)
     shell.updateMatrixWorld(true)
+
+    const letteringMat = createLiveryLetteringMaterial()
+    if (letteringMat) {
+      parts.push({
+        name: 'InstancedCoach_LiveryLettering',
+        geometry: mergeGeometries([createLiveryLetteringGeometry(1), createLiveryLetteringGeometry(-1)]),
+        material: letteringMat,
+        castShadow: false,
+        receiveShadow: true,
+        ownedMaterial: true
+      })
+    }
 
     let idx = 0
     shell.traverse((obj) => {

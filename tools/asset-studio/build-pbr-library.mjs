@@ -600,35 +600,27 @@ function genPerforatedCeiling(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 2.7), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 8. Swiss/Nordic Exterior Composite Cladding (sleek painted aluminum skin, modular panel joints & metallic clearcoat) */
+/** 8. SBB Giruno livery paint (seamless two-pack clearcoat over a filled aluminium extrusion: no panel seams, fine orange peel) */
 function genExteriorComposite(size) {
   const albedo = new Uint8Array(size * size * 3)
   const height = new Float32Array(size * size)
   const rough = new Float32Array(size * size)
-  const panels = 2
 
   for (let y = 0; y < size; y++) {
     const v = y / size
     for (let x = 0; x < size; x++) {
       const u = x / size
-      const localU = (u * panels) % 1
-      const seamDist = Math.min(localU, 1.0 - localU)
-      const panelSeam = smoothstep(0.0035, 0.011, seamDist)
-      const horizSeam = smoothstep(0.003, 0.0095, Math.min(v, 1.0 - v))
-      const seam = Math.min(panelSeam, 0.30 + 0.70 * horizSeam)
+      const orangePeel = periodicFbm(u, v, 48, 48, 3, 503)
+      const sheenCloud = periodicFbm(u, v, 5, 5, 3, 521)
+      const polishWipe = periodicFbm(u, v, 3, 22, 2, 547)
+      const val = 0.94 + (sheenCloud - 0.5) * 0.03 + (orangePeel - 0.5) * 0.012
 
-      // Subtle architectural metallic clearcoat micro-flake + faint directional sheen
-      const microCoat = periodicFbm(u, v, 40, 40, 3, 503)
-      const sheenCloud = periodicFbm(u, v, 6, 6, 3, 521)
-      const subtleBrush = periodicFbm(u, v, 4, 64, 2, 547)
-      const val = (0.91 + (sheenCloud - 0.5) * 0.05 + (microCoat - 0.5) * 0.025 + (subtleBrush - 0.5) * 0.025) * (0.74 + 0.26 * seam)
-
-      setRgb(albedo, (y * size + x) * 3, clamp(val * 0.99, 0, 1), clamp(val * 0.995, 0, 1), clamp(val * 1.005, 0, 1))
-      height[y * size + x] = seam * (0.72 + (microCoat - 0.5) * 0.08 + (subtleBrush - 0.5) * 0.08)
-      rough[y * size + x] = clamp(0.21 + (1.0 - sheenCloud) * 0.08 + (1.0 - subtleBrush) * 0.03 + (1.0 - seam) * 0.32, 0.20, 0.56)
+      setRgb(albedo, (y * size + x) * 3, clamp(val * 0.995, 0, 1), clamp(val, 0, 1), clamp(val * 1.004, 0, 1))
+      height[y * size + x] = 0.5 + (orangePeel - 0.5) * 0.05 + (sheenCloud - 0.5) * 0.015
+      rough[y * size + x] = clamp(0.24 + (1.0 - sheenCloud) * 0.05 + (1.0 - polishWipe) * 0.04, 0.22, 0.36)
     }
   }
-  return { albedo, normal: bakeNormalRgb(height, size, 2.0), roughness: bakeRoughnessRgb(rough, size) }
+  return { albedo, normal: bakeNormalRgb(height, size, 1.6), roughness: bakeRoughnessRgb(rough, size) }
 }
 
 /** 6. Weathered European & Alpine Ashlar Stone Masonry (1024px crisp recessed mortar + dressed faces) */
@@ -881,14 +873,16 @@ const FAMILIES = [
   { id: 'forest-duff', size: 512, gen: genForestDuff }
 ]
 
-export function buildPbrLibrary() {
+export function buildPbrLibrary(onlyIds = []) {
   mkdirSync(OUT_DIR, { recursive: true })
   const t0 = Date.now()
   let totalBytes = 0
   let fileCount = 0
 
   console.log(`\n==> Generating ${FAMILIES.length} shared tileable WebP PBR material families -> public/textures/pbr/`)
+  const only = new Set(onlyIds)
   for (const fam of FAMILIES) {
+    if (only.size && !only.has(fam.id)) continue
     const maps = fam.gen(fam.size)
     const specs = [
       ['albedo', maps.albedo, 86],
@@ -922,5 +916,5 @@ const isDirectRun =
   import.meta.url === `file://${resolve(process.argv[1])}`
 
 if (isDirectRun) {
-  buildPbrLibrary()
+  buildPbrLibrary(process.argv.slice(2).filter((a) => !a.startsWith('-')))
 }
