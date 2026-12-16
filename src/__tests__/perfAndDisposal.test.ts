@@ -218,7 +218,7 @@ describe('Stage 2 Performance & GPU Resource Hygiene', () => {
     mat.dispose()
   })
 
-  it('time-slices StationManager station construction across 7 incremental frames and disposes cleanly', () => {
+  it('time-slices StationManager station construction across budgeted incremental frames and disposes cleanly', () => {
     const spline = new WorldSpline()
     const manager = new StationManager(spline, null)
     let onChangedCalls = 0
@@ -226,16 +226,17 @@ describe('Stage 2 Performance & GPU Resource Hygiene', () => {
       onChangedCalls++
     }
 
-    // Approach Station 2 (Sargans) at stopS - 2,000m (inside 2,200m spawn window!)
-    // Frames 1..6 advance stages 0..5 (station not mounted yet); Frame 7 finishes stage 6 and mounts!
+    // Approach Station 2 (Sargans) at stopS - 2,000m (inside 2,200m spawn window): stages 0..5, then the static
+    // merge in 3 ms slices (>= 1 frame), then the finalize frame mounts the station exactly once.
     const st2StopS = getStationStopS(2)
     const approachStartS = st2StopS - 2000
-    for (let f = 0; f < 6; f++) {
-      manager.update(approachStartS + f * 0.4, f * 0.016, 0.8, 'cruising', 2, 0.1, 0.6)
-      expect(onChangedCalls).toBe(0)
+    let frames = 0
+    while (onChangedCalls === 0 && frames < 200) {
+      manager.update(approachStartS + frames * 0.4, frames * 0.016, 0.8, 'cruising', 2, 0.1, 0.6)
+      frames++
     }
-    manager.update(approachStartS + 3, 0.12, 0.8, 'cruising', 2, 0.1, 0.6)
     expect(onChangedCalls).toBe(1)
+    expect(frames).toBeGreaterThanOrEqual(8)
 
     // Move past disposal window (stopS + 2,300m) -> disposes station cleanly!
     manager.update(st2StopS + 2300, 1.0, 0.8, 'cruising', 3, 0.1, 0.6)
