@@ -70,6 +70,10 @@ Limits are `ROAD_RULES` in `landscapeScore.mjs`; the measures are in `scripts/li
 - Furniture (present or absent, not art): ≥ 85 % of signalised junctions with signals, of painted crossings with a
   zebra, of OSM tram line with track. Counted only where OSM has 3 or more (0.5 km of tram).
 
+Roads that cross on different levels (OSM `bridge`, `tunnel`, `layer`) are interchanges, not junctions: OSM
+junctions come only from shared nodes, tunnels are left out of the OSM mask, and a kit road end over or under a
+bridge is not a scene junction. Road type from imagery (satellite, aerial photos) is not inferred yet.
+
 Failure signs the roads causes name: patchy stitched road pieces, all roads the same width, missing junction fill
 (notched corners), markings through junctions, signals missing at signalised junctions, tram tracks missing.
 The blind judges score `roads` on the window and air shots (`roads-air`). The scorecard shows
