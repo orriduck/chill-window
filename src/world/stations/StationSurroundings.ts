@@ -78,6 +78,8 @@ export interface StationKitDiagnostics {
   buildMs: number
   /** Slowest single build slice on the main thread (milliseconds). */
   worstStepMs: number
+  /** Most placer samples between two yields of the build job (deterministic work per step). */
+  worstStepSamples: number
   reveal: number
   rings: Record<KitMeshGroup, StationKitRingStat>
   error?: string
@@ -116,6 +118,9 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   }
 }
 
+/** Terrain and track samples taken by kit placers: a machine-independent measure of build work. */
+const placerWork = { samples: 0 }
+
 /** Placer for a kit anchored at the stop's world position (geometry is built relative to it). */
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
@@ -126,18 +131,21 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
     track(x: number, z: number): [number, number] {
+      placerWork.samples++
       const w = surface.evaluateWorldSurface(x + anchor.x, z + anchor.z)
       return [alongFromStop(w.nearestS, stopS), -w.lateralM]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
+      placerWork.samples += 3
       const mid = surface.sampleTerrainHeight(wx, wz)
       const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
       const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
       return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
     },
     line(along: number) {
+      placerWork.samples++
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z }
     }
@@ -154,6 +162,7 @@ interface ActiveKit {
   fetchMs: number
   buildMs: number
   worstStepMs: number
+  worstStepSamples: number
   anchor: THREE.Vector3
   job: Generator<void, void, void> | null
   group: THREE.Group
@@ -236,7 +245,7 @@ export class StationSurroundingsSystem {
     return {
       rings: { ...this.ringOn },
       stations: k
-        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
+        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, worstStepSamples: k.worstStepSamples, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
         : []
     }
   }
@@ -282,6 +291,7 @@ export class StationSurroundingsSystem {
       fetchMs: 0,
       buildMs: 0,
       worstStepMs: 0,
+      worstStepSamples: 0,
       anchor: smp.worldPos.clone(),
       job: null,
       group,
@@ -373,10 +383,10 @@ export class StationSurroundingsSystem {
     const t0 = performance.now()
     let done = false
     while (performance.now() - t0 < BUILD_BUDGET_MS) {
-      if (kit.job!.next().done) {
-        done = true
-        break
-      }
+      const w0 = placerWork.samples
+      done = Boolean(kit.job!.next().done)
+      kit.worstStepSamples = Math.max(kit.worstStepSamples, placerWork.samples - w0)
+      if (done) break
     }
     const spent = performance.now() - t0
     kit.buildMs += spent
