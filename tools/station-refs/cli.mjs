@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | visual | viewpoints | cards | kit | all | status
+// Commands: manifest | osm | visual | viewpoints | cards | kit | train | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
@@ -15,6 +15,7 @@ import { writeCards } from './lib/cards.mjs'
 import { writeKit } from './lib/kit.mjs'
 import { writeTerrainGrid } from './lib/terrainGrid.mjs'
 import { collectViewpoints } from './lib/viewpoints.mjs'
+import { collectTrainRefs } from './lib/trainRefs.mjs'
 
 const args = process.argv.slice(2)
 const cmd = args.find((a) => !a.startsWith('--')) ?? 'status'
@@ -205,6 +206,7 @@ if (cmd === 'viewpoints') {
     console.log(`viewpoints ${st.id}: ${v.viewpoints.length} (panoramax ${v.sources.panoramax}, manual ${v.sources.manual}); missing for ${v.missing.map((m) => m.shot).join(', ') || 'none'}`)
   }
 }
+if (cmd === 'train') console.log('train refs', JSON.stringify(await collectTrainRefs()))
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)
 if (cmd === 'kit') {
