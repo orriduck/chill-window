@@ -93,6 +93,8 @@ export interface KitPlacement {
   /** Footprint in the OSM track-local frame (the kit input). */
   local: [number, number][]
   heightM: number
+  /** Clear height under the part (a hall span over the tracks); absent for parts standing on the ground. */
+  clearM?: number
   /** Outline as placed in the scene, anchor-relative XZ pairs (flattened). */
   xz: number[]
 }
@@ -182,6 +184,24 @@ function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number)
 const v2: THREE.Vector2[] = []
 
 /** Flat cap at height y (normal up). */
+const HALL_SPAN_DEPTH_M = 3
+const HALL_SOFFIT = 0x6f6a62
+
+function capDown(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
+  const n = xs.length
+  v2.length = 0
+  for (let i = 0; i < n; i++) v2.push(new THREE.Vector2(xs[i], zs[i]))
+  const tris = n === 3 ? [[0, 1, 2]] : n === 4 ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(v2, [])
+  const base = acc.pos.length / 3
+  for (let i = 0; i < n; i++) pushVert(acc, xs[i], y, zs[i], 0, -1, 0, c, surf)
+  for (const [i0, i1, i2] of tris) {
+    const ax = xs[i1] - xs[i0], az = zs[i1] - zs[i0]
+    const bx = xs[i2] - xs[i0], bz = zs[i2] - zs[i0]
+    if (az * bx - ax * bz > 0) acc.idx.push(base + i0, base + i2, base + i1)
+    else acc.idx.push(base + i0, base + i1, base + i2)
+  }
+}
+
 function cap(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
   const n = xs.length
   v2.length = 0
@@ -492,7 +512,20 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       if (hall.fill > 0.75 && hall.hv > 8) pitchedRoof(acc, hall, g.top + kit.station.h, g.top + kit.station.h + Math.min(hall.hv * 0.45, 10), false, rgb(ROOF_SLATE[0]), rgb(STATION_STONE))
       out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
     }
-    if (Number.isFinite(ex.trackEndAlong)) triumphalArch(acc, placer, local)
+    if (Number.isFinite(ex.trackEndAlong)) {
+      const span = corridorSpan(local, cut0, cut1, Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity))
+      if (span.length >= 3) {
+        const p = placeOutline(span, placer)
+        const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+        const top = g.top + kit.station.h
+        const soffit = top - HALL_SPAN_DEPTH_M
+        walls(acc, p.xs, p.zs, soffit, () => top, rgb(STATION_STONE), SURF_PLAIN, soffit)
+        cap(acc, p.xs, p.zs, top, rgb(ROOF_SLATE[0]), SURF_ROOF)
+        capDown(acc, p.xs, p.zs, soffit, rgb(HALL_SOFFIT), SURF_PLAIN)
+        out.push({ ring: 'A', index: -1, local: span, heightM: kit.station.h, clearM: kit.station.h - HALL_SPAN_DEPTH_M, xz: flatXZ(p.xs, p.zs) })
+      }
+      triumphalArch(acc, placer, local)
+    }
   }
   for (let i = 0; i < kit.canopies.length; i++) {
     const row = kit.canopies[i]
@@ -530,25 +563,32 @@ function canopyPosts(acc: Acc, placer: KitPlacer, ob: ReturnType<typeof oriented
 }
 
 /** Splits an outline into the parts left and right of the band minLeft < left < maxLeft (Sutherland–Hodgman per side). */
-export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number, endAlong = Infinity): [number, number][][] {
-  const clip = (pts: [number, number][], axis: 0 | 1, keep: (v: number) => boolean, edge: number): [number, number][] => {
-    const out: [number, number][] = []
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i]
-      const q = pts[(i + 1) % pts.length]
-      const pin = keep(p[axis])
-      const qin = keep(q[axis])
-      if (pin) out.push(p)
-      if (pin !== qin) {
-        const t = (edge - p[axis]) / (q[axis] - p[axis])
-        out.push(axis === 1 ? [p[0] + (q[0] - p[0]) * t, edge] : [edge, p[1] + (q[1] - p[1]) * t])
-      }
+function clipHalf(pts: [number, number][], axis: 0 | 1, keep: (v: number) => boolean, edge: number): [number, number][] {
+  const out: [number, number][] = []
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]
+    const q = pts[(i + 1) % pts.length]
+    const pin = keep(p[axis])
+    const qin = keep(q[axis])
+    if (pin) out.push(p)
+    if (pin !== qin) {
+      const t = (edge - p[axis]) / (q[axis] - p[axis])
+      out.push(axis === 1 ? [p[0] + (q[0] - p[0]) * t, edge] : [edge, p[1] + (q[1] - p[1]) * t])
     }
-    return out
   }
-  const beyond = Number.isFinite(endAlong) ? clip(local, 0, (a) => a >= endAlong, endAlong) : []
-  const before = Number.isFinite(endAlong) ? clip(local, 0, (a) => a <= endAlong, endAlong) : local
-  return [beyond, clip(before, 1, (l) => l >= maxLeft, maxLeft), clip(before, 1, (l) => l <= minLeft, minLeft)].filter((p) => p.length >= 3)
+  return out
+}
+
+export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number, endAlong = Infinity): [number, number][][] {
+  const beyond = Number.isFinite(endAlong) ? clipHalf(local, 0, (a) => a >= endAlong, endAlong) : []
+  const before = Number.isFinite(endAlong) ? clipHalf(local, 0, (a) => a <= endAlong, endAlong) : local
+  return [beyond, clipHalf(before, 1, (l) => l >= maxLeft, maxLeft), clipHalf(before, 1, (l) => l <= minLeft, minLeft)].filter((p) => p.length >= 3)
+}
+
+/** The part of a footprint over the corridor before `endAlong`: a terminus hall spans the track ends there. */
+export function corridorSpan(local: [number, number][], minLeft: number, maxLeft: number, endAlong: number): [number, number][] {
+  const before = clipHalf(local, 0, (a) => a <= endAlong, endAlong)
+  return clipHalf(clipHalf(before, 1, (l) => l >= minLeft, minLeft), 1, (l) => l <= maxLeft, maxLeft)
 }
 
 const RING_B_PITCH_MAX_H = 22
