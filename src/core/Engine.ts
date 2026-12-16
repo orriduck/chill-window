@@ -179,6 +179,16 @@ export interface FrameTimingSample {
   drawCalls: number
 }
 
+export interface PipelineTraceEntry {
+  t: number
+  ms: number
+  async: boolean
+  object: string
+  material: string
+  shadow: boolean
+  trainS: number
+}
+
 export interface PerfPhaseStats {
   avg: number
   p50: number
@@ -300,6 +310,8 @@ export interface ChillWindowEngineHandle {
   ) => { x: number; y: number; label: string } | null
   resetPerfProfile: () => void
   takeFrameDeltasForTest: () => number[]
+  takeFrameSamplesForTest: () => FrameTimingSample[]
+  takePipelineTraceForTest: () => PipelineTraceEntry[]
   setFrameCapForTest: (fps: number | null) => void
   getSceneTriangleBreakdown: () => {
     totalVisibleTris: number
@@ -575,6 +587,7 @@ export class Engine {
 
   // Low-overhead rolling performance profiler (up to 600 frames)
   private perfSamples: FrameTimingSample[] = []
+  private pipelineTrace: PipelineTraceEntry[] | null = null
   private perfMemStart = { geometries: 0, textures: 0 }
   private bootSteadyFrames = 0
   private bootRevealed = false
@@ -693,7 +706,8 @@ export class Engine {
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
-    this.worldStreamer.setAsyncCompiler((obj) => this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined))
+    const asyncCompile = (obj: THREE.Object3D): Promise<void> => this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+    this.worldStreamer.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
@@ -702,6 +716,7 @@ export class Engine {
     if (this.disposed) return
     this.stationManager = new StationManagerCtor(this.spline, this.assets)
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
+    this.stationManager.setAsyncCompiler(asyncCompile)
     this.scene.add(this.stationManager.group)
 
     store.setLoadingProgress(
@@ -2482,6 +2497,37 @@ export class Engine {
       },
       takeFrameDeltasForTest: () => {
         const d = this.perfSamples.map((x) => x.frameDeltaMs)
+        this.perfSamples = []
+        return d
+      },
+      takePipelineTraceForTest: () => {
+        if (!this.pipelineTrace) {
+          this.pipelineTrace = []
+          const backend = (this.renderer as unknown as { backend: { createRenderPipeline: (ro: unknown, promises: unknown) => void } }).backend
+          const orig = backend.createRenderPipeline.bind(backend)
+          backend.createRenderPipeline = (ro, promises) => {
+            const r = ro as { object: THREE.Object3D; material: THREE.Material; context?: { depth?: boolean }; camera?: THREE.Camera }
+            const names: string[] = []
+            for (let o: THREE.Object3D | null = r.object; o && names.length < 4; o = o.parent) names.push(o.name || o.type)
+            const t0 = performance.now()
+            orig(ro, promises)
+            this.pipelineTrace?.push({
+              t: t0,
+              ms: performance.now() - t0,
+              async: promises !== null,
+              object: names.join(' < '),
+              material: `${r.material.type}:${r.material.name}`,
+              shadow: (r.camera as THREE.OrthographicCamera | undefined)?.isOrthographicCamera === true,
+              trainS: Math.round(this.stationMotion.getSnapshot().s)
+            })
+          }
+        }
+        const d = this.pipelineTrace
+        this.pipelineTrace = []
+        return d
+      },
+      takeFrameSamplesForTest: () => {
+        const d = this.perfSamples
         this.perfSamples = []
         return d
       },
