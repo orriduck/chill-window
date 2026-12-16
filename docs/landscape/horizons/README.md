@@ -7,7 +7,15 @@ trees, the generic Hongqiao towers) stays 3D.
 | Kind | Where it shows | Shape |
 | --- | --- | --- |
 | Regional band (`horizon-*`) | Every view while the train is in its region; weight follows the region blend at borders | Ring around the camera, radius 4.7 km; the image repeats mirrored, so the ring has no seam |
-| City skyline (`skyline-*`) | Fades in from 30 km route distance to its hub, full weight inside 15 km | Arc at 4.45 km, centred on the bearing from the camera to the city; its width follows the real distance (clamped) |
+| City skyline (`skyline-*`) | Fades in from 30 km route distance to its hub, full weight inside 15 km | Arc at 4.45 km, centred on the bearing from the camera to the city; with `heightM` it keeps true height from the real distance and the image aspect for its width, otherwise its width follows the real distance (clamped) |
+| Procedural far hills (`horizon-procedural`) | Everywhere no textured regional ring shows, and fading out while a city ring shows | Ring at 4.8 km drawn in the shader: two ridge lines from noise on the circle of bearings (no seam), relief from the corridor hill amplitude, region foliage tint. No texture |
+| City ring (`city-ring`) | Full weight within 3 km route distance of a station kit stop, none beyond 7 km; the weight eases in time (0.5 per second), never at the ring edges | Closed 360° ring at 4.6 km painted at runtime from the kit (`StationPanorama.ts`): ring B blocks beyond 1.1 km, ring C tiles split into buildings, ring D towers, and the OSM terrain silhouette (`skyline.terrain`) behind them, seen from the stop. Drawn behind the skyline arcs |
+
+Every band stands on the lower of the mean terrain height on a 3 km circle and 2 m below the camera, so hills
+higher than the eye never lift a band into the sky. `npm run verify:horizon` shoots 8 bearings at five stations
+(parked and moving) and fails when a shot has no full ring; `--strip` writes a 360° strip and the city ring image.
+`horizonBands.test.ts` fails when any station or mid-leg lacks a full ring, when a kit's city ring has a column
+with no silhouette, or when a city skyline has no station kit (pending: `shanghai-hongqiao`).
 
 ## Files
 

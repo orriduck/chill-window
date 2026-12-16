@@ -64,12 +64,15 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
+import { stationKitPanorama } from '../world/stations/stationKits'
 import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
+  STATION_ZONE_KMH,
   getLegAtDistance,
   getNearestStationAtDistance,
   getStationSpecByIndex,
+  legRunSeconds,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
 import {
@@ -389,6 +392,8 @@ export interface ChillWindowEngineHandle {
   renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number }
   getShadowMapRenderCount: () => number
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
+  /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
+  getCityPanoramaForTest: () => Promise<string | null>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
   /** Render only the sky (`sky`), the sky plus one landscape layer, or everything (`null`). */
@@ -1722,17 +1727,18 @@ export class Engine {
     }
 
     const smp = this.spline.sampleLocal(snap.s)
-    // Stable ETA using effective high-speed cruise average (~93% of target incl. coasting & curves) + braking overhead
-    const effectiveCruiseMs = Math.max(12.0, (store.targetCruiseKmh * 0.93) / 3.6)
-    const effectiveSpeedMs =
-      snap.phase === 'braking' || snap.phase === 'approaching'
-        ? Math.max(5.5, snap.speedMs * 0.72)
-        : effectiveCruiseMs
-    const rampOverheadSec = snap.distanceToNextStationM > 3400 ? 48 : 0
+    const etaLeg = getLegAtDistance(snap.s)
+    const brakeFromM = 270
+    const distM = snap.distanceToNextStationM
     const etaSec =
       snap.phase === 'dwelling'
         ? 0
-        : Math.round(snap.distanceToNextStationM / effectiveSpeedMs + rampOverheadSec)
+        : distM <= brakeFromM
+          ? Math.round((2 * distM) / Math.max(1, snap.speedMs))
+          : Math.round(
+              legRunSeconds(etaLeg.leg.lengthM, etaLeg.localS, etaLeg.leg.lengthM - brakeFromM, store.targetCruiseKmh * 0.93) +
+                (2 * brakeFromM) / (STATION_ZONE_KMH / 3.6)
+            )
     const totalJourneyKm = Math.max(0, Math.round(((snap.s - this.initialStartS) / 1000) * 10) / 10)
 
     store.updateTelemetry({
@@ -2901,6 +2907,7 @@ export class Engine {
         useTrainStore.getState().setActiveDrawer(drawer)
       },
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
+      getCityPanoramaForTest: () => import('../world/stations/StationPanorama').then((m) => m.panoramaDataUrl(stationKitPanorama())),
       getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
       setStationRingsForTest: (flags) => this.worldStreamer.setStationRings(flags),
       getLandscapeMaterialAuditForTest: () => {

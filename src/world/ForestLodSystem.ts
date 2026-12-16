@@ -34,12 +34,14 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
-import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt } from './stations/stationKits'
+import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
 const BUILT_UP_MAX_THIN = 0.92
 const BUILT_UP_REACH_M = 6_000
+/** Broadleaf species for OSM street trees and for park trees inside a kit city. */
+const CITY_TREE_SPECIES: TreeSpeciesId = 'street-linden'
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
 import {
   WorldSpline,
@@ -116,6 +118,8 @@ interface SpeciesVisualSpec {
   heightM: number
   radiusM: number
   weeping?: boolean
+  /** Street tree: mid and far tiers draw a round crown on crossed cards over a trunk. */
+  rounded?: boolean
 }
 
 const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
@@ -202,6 +206,21 @@ const SPECIES_LIST: readonly SpeciesVisualSpec[] = [
     snowRetention: 0.08,
     heightM: 11.2,
     radiusM: 4.15
+  },
+  {
+    id: 'street-linden',
+    modelKey: 'tree-silver-birch',
+    isConifer: false,
+    barkHex: '#4a4036',
+    leafBaseHex: '#2c4824',
+    leafTipHex: '#5c8a3c',
+    leafAltHex: '#46703a',
+    translucencyHex: '#8cc060',
+    translucencyWeight: 0.7,
+    snowRetention: 0.05,
+    heightM: 10.5,
+    radiusM: 3.6,
+    rounded: true
   },
   {
     id: 'weeping-willow',
@@ -315,8 +334,22 @@ function finalizeCardGeom(acc: CardAcc): THREE.BufferGeometry {
   return g
 }
 
+function buildRoundCrownGeom(spec: SpeciesVisualSpec, cards: number, flat: boolean): THREE.BufferGeometry {
+  const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
+  const r = spec.radiusM
+  const cy = spec.heightM * 0.56
+  const center: [number, number, number] = [0, cy, 0]
+  for (let i = 0; i < cards; i++) {
+    const a = (i / cards) * Math.PI + 0.3
+    pushTaperedCard(acc, [0, cy - r * 1.05, 0], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)], r * 2, r * 2, r * 2.1, 0, center)
+  }
+  if (flat) pushTaperedCard(acc, [0, cy + r * 0.2, -r], [0, 0, 1], [0, 1, 0], r * 2, r * 2, r * 2, 0, center)
+  return finalizeCardGeom(acc)
+}
+
 function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
   if (spec.weeping) return buildWeepingWillowMid({ heightM: spec.heightM, radiusM: spec.radiusM })
+  if (spec.rounded) return buildRoundCrownGeom(spec, 3, true)
   const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
   const rand = seededRand(spec.isConifer ? 4101 : 5201)
   const h = spec.heightM
@@ -389,6 +422,7 @@ function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
 }
 
 function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  if (spec.rounded) return buildRoundCrownGeom(spec, 2, false)
   const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
   const h = spec.heightM
   const w = spec.radiusM * (spec.isConifer ? 1.88 : 2.18)
@@ -413,7 +447,7 @@ function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
 
 function buildMidTrunkGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
   const h = spec.heightM * (spec.isConifer ? 0.72 : 0.56)
-  const g = new THREE.CylinderGeometry(0.08, 0.28, h, 4, 1, true)
+  const g = spec.rounded ? new THREE.CylinderGeometry(0.2, 0.32, h, 5, 1, true) : new THREE.CylinderGeometry(0.08, 0.28, h, 4, 1, true)
   g.translate(0, h * 0.5 - 0.3, 0)
   return g
 }
@@ -560,6 +594,7 @@ export class ForestLodSystem {
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
   private builtUpVersion = stationKitBuiltUpVersion()
   private readonly staleSlices = new Set<number>()
+  private kitTreesBySlice = new Map<number, number[]>()
   private pendingSliceQueue: number[] = []
   private lastCenterSlice = Number.NaN
   private needsRepack = true
@@ -692,7 +727,7 @@ export class ForestLodSystem {
       }
 
       // Per-instance crown center in world space -> cohesive 3D outward crown-dome normal + per-tree color seed!
-      const crownCenterLocalY = float(spec.heightM * (spec.isConifer ? 0.52 : 0.66))
+      const crownCenterLocalY = float(spec.heightM * (spec.isConifer ? 0.52 : spec.rounded ? 0.56 : 0.66))
       const crownOriginWorld = modelWorldMatrix
         .mul(vec4(float(0.0), crownCenterLocalY, float(0.0), float(1.0)))
         .xyz
@@ -701,7 +736,7 @@ export class ForestLodSystem {
         .add(vec3(float(0.0), float(spec.heightM * 0.16), float(0.0)))
         .normalize()
       const domeView = transformNormalByViewMatrix(domeVecWorld, cameraViewMatrix).normalize()
-      const domeBlend = tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
+      const domeBlend = spec.rounded && tier !== 'near' ? float(1.0) : tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
       mat.normalNode = mix(normalViewGeometry, domeView, domeBlend).normalize()
 
       // Localize foliage softness by per-fragment distance from camera so foreground trees in the
@@ -757,7 +792,7 @@ export class ForestLodSystem {
             : float(1.72)
 
       let baseCol
-      if (ext.leafMap) {
+      if (ext.leafMap && !(spec.rounded && tier !== 'near')) {
         ext.leafMap.colorSpace = THREE.SRGBColorSpace
         const sample = texture(ext.leafMap, uv())
         mat.opacityNode = sample.a.mul(mipBoost).clamp(0.0, 1.0).mul(ditherMask)
@@ -767,6 +802,12 @@ export class ForestLodSystem {
           ? mix(sample.rgb.mul(0.86), gradCol.mul(sample.rgb).mul(2.55), float(0.68))
           : gradCol.mul(leafRgb)
         baseCol = modulated.mul(canopyAO)
+      } else if (spec.rounded) {
+        const cUv = uv().sub(0.5)
+        const clump = tslNoise2D(uv().mul(7.0).add(crownOriginWorld.xz.mul(0.11)))
+        const rDist = cUv.length().add(clump.sub(0.5).mul(0.16))
+        mat.opacityNode = smoothstep(float(0.5), float(0.4), rDist).mul(ditherMask)
+        baseCol = gradCol.mul(canopyAO).mul(mix(float(0.72), float(1.12), clump))
       } else {
         const cUv = uv().sub(0.5)
         const rDist = cUv.x.mul(cUv.x).mul(1.3).add(cUv.y.mul(cUv.y)).sqrt()
@@ -889,7 +930,7 @@ export class ForestLodSystem {
       alphaTest: 0.48
     })
     const midRootAO = mix(float(0.42), float(1.0), smoothstep(float(0.0), float(3.0), positionGeometry.y))
-    if (ext.barkMap) {
+    if (ext.barkMap && !spec.rounded) {
       midBarkMat.colorNode = texture(ext.barkMap, uv()).rgb.mul(midRootAO)
     } else {
       midBarkMat.colorNode = color(spec.barkHex).rgb.mul(midRootAO)
@@ -1047,7 +1088,7 @@ export class ForestLodSystem {
   public forceAllSpeciesVisibleForWarmup(): void {
     for (let i = 0; i < this.poolList.length; i++) {
       const p = this.poolList[i]
-      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor]) {
+      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor, ...(p.spec.rounded ? [p.midTrunk] : [])]) {
         if (im.count === 0) im.count = 1
         im.visible = true
       }
@@ -1163,6 +1204,7 @@ export class ForestLodSystem {
     const builtVersion = stationKitBuiltUpVersion()
     if (builtVersion !== this.builtUpVersion) {
       this.builtUpVersion = builtVersion
+      this.indexKitTrees()
       for (const sl of this.sliceCache.keys()) {
         if (nearestStationKit(sl * TREE_SLICE_STEP_M, BUILT_UP_REACH_M) && !this.staleSlices.has(sl)) {
           this.staleSlices.add(sl)
@@ -1269,6 +1311,18 @@ export class ForestLodSystem {
     return false
   }
 
+  private indexKitTrees(): void {
+    this.kitTreesBySlice = new Map()
+    const t = stationKitTrees()
+    if (!t) return
+    for (let i = 0; i + 3 < t.length; i += 4) {
+      const sl = Math.floor(t[i + 2] / TREE_SLICE_STEP_M)
+      const list = this.kitTreesBySlice.get(sl)
+      if (list) list.push(i)
+      else this.kitTreesBySlice.set(sl, [i])
+    }
+  }
+
   private buildSlice(sl: number): CachedTreeSlice {
     const sStart = sl * TREE_SLICE_STEP_M
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
@@ -1369,7 +1423,8 @@ export class ForestLodSystem {
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
       if (absProjLat < 12.5) continue
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      if (insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7)) && !stationKitGreenAt(wx, wz)) continue
+      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7))
+      if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = stationKitBuiltUpCover(wx, wz)
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
@@ -1426,6 +1481,7 @@ export class ForestLodSystem {
         }
       }
       if (chosen === 'riparian-willow' && regionGrowsSpecies(regionW, 'weeping-willow')) chosen = 'weeping-willow'
+      if (inKitCity) chosen = CITY_TREE_SPECIES
 
       const rootEmbed = (isRing2Band ? 0.85 : 0.58) + effectiveSlope * 0.98
       const placedY = anchorY - rootEmbed
@@ -1443,6 +1499,25 @@ export class ForestLodSystem {
       bSpecies[bIdx].push(this.speciesIndexById.get(chosen) ?? 0)
       bWorldXYZ[bIdx].push(wx, placedY, wz)
       bBasis9[bIdx].push(cy * sx, 0, -syaw * sx, 0, sy, 0, syaw * sz, 0, cy * sz)
+    }
+
+    const kitTrees = stationKitTrees()
+    const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
+    for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+      const wx = kitTrees![t], wz = kitTrees![t + 1], scale = kitTrees![t + 3]
+      const surface = this.surface.evaluateWorldSurface(wx, wz)
+      const projLat = surface.lateralM
+      const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
+      const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
+      let anchorY = Math.min(tri1.y, tri2.y)
+      if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(surface.nearestS, projLat).y)
+      const yaw = hash2D(wx * 0.37, wz * 0.53) * Math.PI * 2
+      const cy = Math.cos(yaw)
+      const syaw = Math.sin(yaw)
+      const bIdx = projLat < -110 ? 0 : projLat < 0 ? 1 : projLat <= 110 ? 2 : 3
+      bSpecies[bIdx].push(cityIdx)
+      bWorldXYZ[bIdx].push(wx, anchorY - 0.58, wz)
+      bBasis9[bIdx].push(cy * scale, 0, -syaw * scale, 0, scale, 0, syaw * scale, 0, cy * scale)
     }
 
     const finalizeBucket = (bIdx: number): CachedTreeBucket => {
@@ -1633,6 +1708,7 @@ export class ForestLodSystem {
 
           // Tier 2: Mid Textured Multi-Plane Foliage Clusters
           if (distSq >= midMinSq && distSq <= midMaxSq && c.mid < MAX_MID) {
+            if (pool.spec.rounded) writeInstance(pool.midTrunk.instanceMatrix.array as Float32Array, c.mid, basis, bOff, lx, ly, lz)
             writeInstance(pool.midCanopy.instanceMatrix.array as Float32Array, c.mid++, basis, bOff, lx, ly, lz)
           }
 
@@ -1665,8 +1741,10 @@ export class ForestLodSystem {
       pool.nearUnshadowCanopy.visible = c.nearU > 0
       if (c.nearU > 0) pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
 
-      pool.midTrunk.count = 0
-      pool.midTrunk.visible = false
+      const midTrunks = pool.spec.rounded ? c.mid : 0
+      pool.midTrunk.count = midTrunks
+      pool.midTrunk.visible = midTrunks > 0
+      if (midTrunks > 0) pool.midTrunk.instanceMatrix.needsUpdate = true
       pool.midCanopy.count = c.mid
       pool.midCanopy.visible = c.mid > 0
       if (c.mid > 0) pool.midCanopy.instanceMatrix.needsUpdate = true

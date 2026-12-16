@@ -46,6 +46,11 @@ export interface SkylineBandSpec extends BandBase {
   widthM: number
   minArcDeg: number
   maxArcDeg: number
+  /**
+   * Real height (m) the full image spans at the city. When set, the arc keeps true vertical scale from the camera
+   * distance and the image's own aspect for its width, instead of `widthM` and the arc clamp.
+   */
+  heightM?: number
 }
 
 export type HorizonBandSpec = RegionalBandSpec | SkylineBandSpec
@@ -84,7 +89,8 @@ export const HORIZON_BANDS: readonly HorizonBandSpec[] = [
     anchorLateralM: 2200,
     widthM: 6000,
     minArcDeg: 40,
-    maxArcDeg: 100
+    maxArcDeg: 100,
+    heightM: 150
   }
 ]
 

@@ -3,7 +3,7 @@
  *
  *   npm run verify:stations -- --station zurich-hb                       # shot pack + 120-frame timing (P1)
  *   npm run verify:stations -- --station zurich-hb --rings A,B           # only these rings on (P1 per-ring cost)
- *   npm run verify:stations -- --station zurich-hb --approach            # real-time approach, dwell, departure (P2, P3)
+ *   npm run verify:stations -- --station zurich-hb --approach            # real-time approach, dwell, departure (P2, P3); --approach-m 10000 starts 10 km out
  *   npm run verify:stations -- --station zurich-hb --layout              # scene placements vs OSM footprints (V1)
  *   npm run verify:stations -- --station zurich-hb --out-dir .verify/stations/base/zurich-hb
  */
@@ -33,7 +33,7 @@ const RIGHT_WINDOW_YAW_DEG = 270
 const TELEPORT_SKIP_S = 2
 
 function parseArgs(argv) {
-  const opts = { station: 'zurich-hb', png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S, earthView: null }
+  const opts = { station: 'zurich-hb', png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S, earthView: null, approachM: APPROACH_M }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--station' && argv[i + 1]) opts.station = argv[++i]
@@ -45,6 +45,7 @@ function parseArgs(argv) {
     else if (a === '--shot' && argv[i + 1]) opts.shots.push(argv[++i])
     else if (a === '--out-dir' && argv[i + 1]) opts.outDir = resolve(argv[++i])
     else if (a === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || opts.port
+    else if (a === '--approach-m' && argv[i + 1]) opts.approachM = Number(argv[++i]) || opts.approachM
     else if (a === '--dwell-seconds' && argv[i + 1]) opts.dwellSeconds = Number(argv[++i]) || opts.dwellSeconds
   }
   opts.outDir ??= resolve('.verify/stations', opts.station + (opts.rings ? `-rings-${opts.rings.join('') || 'none'}` : ''))
@@ -244,8 +245,9 @@ function checkShot(shot, s, failures) {
   if (g.floatingTreeCount !== 0 || g.outOfTerrainBoundsTrees !== 0) failures.push(`${shot.id}: trees floating ${g.floatingTreeCount}, out of bounds ${g.outOfTerrainBoundsTrees}`)
 }
 
-/** P2 and P3: from APPROACH_M before the stop at cruise, dwell with hold, depart to APPROACH_M after. Samples once per second. */
+/** P2 and P3: from `approachM` before the stop, dwell with hold, depart to `approachM` after. Samples once per second. */
 async function runApproach(page, st, opts, requests) {
+  const runMaxS = Math.ceil(opts.approachM / (55 / 3.6)) + 120
   await page.evaluate(
     ({ s, seed, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
@@ -258,7 +260,7 @@ async function runApproach(page, st, opts, requests) {
       e.setCameraMode('window', true)
       e.jumpToS(s)
     },
-    { s: st.lapStopS - APPROACH_M, seed: SEED, nowMs: NOW_MS }
+    { s: st.lapStopS - opts.approachM, seed: SEED, nowMs: NOW_MS }
   )
   requests.length = 0
   const phases = []
@@ -315,15 +317,15 @@ async function runApproach(page, st, opts, requests) {
           }
           requestAnimationFrame(step)
         }),
-      { label, until, slowMs: SLOW_FRAME_MS, stopS: st.lapStopS, endM: APPROACH_M, skipS: TELEPORT_SKIP_S }
+      { label, until, slowMs: SLOW_FRAME_MS, stopS: st.lapStopS, endM: opts.approachM, skipS: TELEPORT_SKIP_S }
     )
-  phases.push(await record('approach', { kind: 'phase', phase: 'dwelling', maxSeconds: 420 }))
+  phases.push(await record('approach', { kind: 'phase', phase: 'dwelling', maxSeconds: runMaxS }))
   const held = await page.locator('button[aria-label="Release Hold"]').count()
   if (!held) await page.locator('button[aria-label="Hold at Station"]').click({ timeout: 5000 }).catch(() => {})
   phases.push(await record('dwell', { kind: 'seconds', seconds: opts.dwellSeconds, maxSeconds: opts.dwellSeconds + 5 }))
   await page.locator('button[aria-label="Release Hold"]').click({ timeout: 5000 }).catch(() => {})
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.departNow())
-  phases.push(await record('depart', { kind: 'distance', maxSeconds: 420 }))
+  phases.push(await record('depart', { kind: 'distance', maxSeconds: runMaxS }))
   return { phases, requests: [...requests] }
 }
 
