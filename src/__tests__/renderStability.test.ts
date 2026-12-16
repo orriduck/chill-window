@@ -513,6 +513,79 @@ describe('Rendering stability baseline: shadows and LOD fades change smoothly', 
   })
 })
 
+describe("Rendering stability baseline: the player's train never reduces detail", () => {
+  it('draws every coach in view with the full model and keeps every part, from 15 m to 1.6 km, day and night', () => {
+    setTerrainSessionSeed(SEED)
+    const spline = new WorldSpline()
+    const consist = new TrainConsist(null)
+    const s = 1500
+    const coachPool = consist.group.getObjectByName('InstancedPassengerCoaches')!
+    const lead = consist.carriages[0].root
+    const shownMeshNames = (root: THREE.Object3D) => {
+      const names: string[] = []
+      const walk = (o: THREE.Object3D) => {
+        if (!o.visible) return
+        if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh && o.count === 0)) names.push(o.name)
+        o.children.forEach(walk)
+      }
+      walk(root)
+      return names.sort()
+    }
+    const camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 8000)
+    const frustum = new THREE.Frustum()
+    const sphere = new THREE.Sphere(new THREE.Vector3(), 12.5)
+    const frame = (daylight: number, distanceM: number, withCamera: boolean) =>
+      consist.update(spline, s, {
+        dt: 1 / 45,
+        elapsed: 1,
+        speedMs: 0,
+        accelerationMs2: 0,
+        daylightFactor: daylight,
+        weather: 'clear',
+        skyHorizon: SKY,
+        cameraMode: 'exterior',
+        cameraWorldPos: camera.position,
+        camera: withCamera ? camera : undefined,
+        lodState: computeLodState(distanceM, 50, 'exterior'),
+        activeCarriage: 'lounge',
+        cabinLampsOn: daylight < 0.5,
+        stoveLit: false,
+        curtainsClosed: false
+      })
+    frame(0.95, 15, false)
+    let coachParts: string[] | null = null
+    for (const daylight of [0.95, 0.05]) {
+      let leadParts: string[] | null = null
+      for (const distanceM of [15, 40, 60, 100, 200, 400, 800, 1600]) {
+        const target = consist.getCarWorldPose(distanceM < 100 ? 0 : 7).position
+        camera.position.copy(target).add(new THREE.Vector3(distanceM * 0.6, 2 + distanceM * 0.2, distanceM * 0.77))
+        camera.lookAt(target)
+        camera.updateMatrixWorld()
+        frame(daylight, distanceM, true)
+        frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+        let inView = 0
+        for (let i = 1; i <= 14; i++) {
+          const p = consist.getCarWorldPose(i).position
+          sphere.center.set(p.x, p.y + 2.1, p.z)
+          if (frustum.intersectsSphere(sphere) || sphere.center.distanceTo(camera.position) <= 34) inView++
+        }
+        const label = `${daylight > 0.5 ? 'day' : 'night'} at ${distanceM} m`
+        const pools = (coachPool.children as THREE.InstancedMesh[]).filter((m) => m.visible)
+        expect(pools.length, `${label}: coaches drawn`).toBeGreaterThan(0)
+        for (const pool of pools) expect(pool.count, `${label}: ${pool.name} draws every coach in view`).toBe(inView)
+        const parts = shownMeshNames(coachPool)
+        coachParts ??= parts
+        expect(parts, `${label}: same coach parts as up close`).toEqual(coachParts)
+        expect(lead.visible, `${label}: lead power car drawn`).toBe(true)
+        const leadNow = shownMeshNames(lead)
+        leadParts ??= leadNow
+        expect(leadNow, `${label}: same lead power car parts as up close`).toEqual(leadParts)
+      }
+    }
+    consist.dispose()
+  })
+})
+
 describe('Rendering stability baseline: exterior lens stays out of tree canopies', () => {
   it('pulls an orbit lens placed inside a trackside canopy toward the train until it clears every tree', () => {
     const rig = makeStreamRig()

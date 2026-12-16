@@ -10,11 +10,9 @@ import {
   WHEEL_RADIUS_M,
   buildDeluxeSuiteCar,
   buildDiningBistroCar,
-  buildFarInstancedCoachParts,
   buildLocomotive,
   buildPanoramaLoungeCar,
   buildRearLocomotive,
-  buildRestaurantFarExteriorGroup,
   buildSleeperBerthCar,
   extractInstancedCoachExteriorParts,
   type BuiltCarriage,
@@ -25,7 +23,7 @@ import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials
 import type { CabinPropId } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
-import type { LodState, RenderFoundationUniforms } from '../engine/RenderFoundation'
+import type { LodState } from '../engine/RenderFoundation'
 import {
   resolveExteriorLodDecision,
   type ExteriorLodTier
@@ -130,7 +128,6 @@ export interface ConsistVisualOptions {
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
-const MAX_FAR_INSTANCED_COACHES = CAR_COUNT - 1 // Cars 1..14 + optional distant non-selected Car 15 Tail proxy!
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
@@ -151,13 +148,10 @@ export class TrainConsist {
     (_, i) => CARRIAGE_PITCH_M * (1 - i)
   )
 
-  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14 -> Near GLB <=50m + Far LOD1 >50m!)
+  // GPU-Instanced Exterior Pool for all non-active passenger coaches (Cars 1..14), full GLB at every distance
   private readonly instancedExteriorGroup = new THREE.Group()
   private readonly instancedParts: InstancedCoachExteriorPart[]
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
-  private readonly farInstancedParts: InstancedCoachExteriorPart[]
-  private readonly farInstancedMeshes: THREE.InstancedMesh[] = []
-  private readonly restaurantFarExterior: THREE.Group
   private lastInstancedCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
   private lastExteriorLodTier: ExteriorLodTier = 'LOD0'
@@ -203,7 +197,7 @@ export class TrainConsist {
   private readonly tmpXAxis = new THREE.Vector3(1, 0, 0)
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
 
-  constructor(assets?: AssetRegistry | null, renderUniforms?: RenderFoundationUniforms) {
+  constructor(assets?: AssetRegistry | null) {
     this.group.name = 'TrainConsist_16CarExpress'
     this.palette = new TrainMaterialPalette()
 
@@ -271,20 +265,6 @@ export class TrainConsist {
       this.instancedMeshes.push(im)
       this.instancedExteriorGroup.add(im)
     }
-    this.farInstancedParts = buildFarInstancedCoachParts(this.palette, renderUniforms)
-    for (const part of this.farInstancedParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_FAR_INSTANCED_COACHES)
-      im.name = part.name
-      im.count = 0
-      im.frustumCulled = false
-      im.castShadow = part.castShadow
-      im.receiveShadow = part.receiveShadow
-      this.farInstancedMeshes.push(im)
-      this.instancedExteriorGroup.add(im)
-    }
-    this.restaurantFarExterior = buildRestaurantFarExteriorGroup(this.palette)
-    this.restaurantFarExterior.visible = false
-    this.group.add(this.restaurantFarExterior)
     this.group.add(this.instancedExteriorGroup)
   }
 
@@ -476,15 +456,10 @@ export class TrainConsist {
           hero.wheelPivots[w].rotation.x = this.wheelAngle * wheelSign
         }
       }
-      if (i === SELECTABLE_CAR_INDICES.bistro) {
-        this.restaurantFarExterior.position.copy(pos)
-        this.restaurantFarExterior.quaternion.copy(quat)
-      }
     }
 
     // 2. Mount full detailed Blender interior ONLY on the active selectable car in `window` / `cabin` modes;
-    //    frustum-cull + distance-LOD all other passenger coaches (Cars 1..14):
-    //    <= 68m from camera -> full sculpted Blender GLB; > 68m -> lean 4-part LOD1 exterior coach proxy!
+    //    frustum-cull all other passenger coaches (Cars 1..14); every drawn coach is the full Blender GLB.
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     this.lastActiveCarIndex = activeCarIndex
@@ -526,52 +501,23 @@ export class TrainConsist {
       ? resolveExteriorLodDecision(opts.lodState, opts.cameraMode)
       : null
     this.lastExteriorLodTier = lodDecision?.tier ?? (isInteriorView ? 'LOD0' : 'LOD1')
-    const nearCutoffM = lodDecision ? lodDecision.nearCoachCutoffM : 50.0
-    const nearLodDistSq = nearCutoffM * nearCutoffM
 
-    // In wide `exterior` view, ALWAYS render the mirrored rear Giruno power car (`rearLoco`) cleanly when in frustum!
-    // In `platform` view (280m down the platform), frustum-cull / skip rear power car to keep platform draw calls lean!
+    // In `exterior` and `platform` views, render the mirrored rear Giruno power car whenever it is in frustum
     const tailPos = this.carPositions[CAR_COUNT - 1]
-    const tailDx = tailPos.x - camPos.x
-    const tailDy = tailPos.y + 2.1 - camPos.y
-    const tailDz = tailPos.z - camPos.z
-    const tailDistSq = tailDx * tailDx + tailDy * tailDy + tailDz * tailDz
     let rearLocoInFrustum = true
     if (useFrustum) {
       this.coachSphere.center.set(tailPos.x, tailPos.y + 2.1, tailPos.z)
       this.coachSphere.radius = 12.5
       rearLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
-    const showRearLoco =
-      opts.cameraMode === 'exterior'
-        ? rearLocoInFrustum
-        : opts.cameraMode === 'platform' && rearLocoInFrustum && tailDistSq < 150 * 150
-
-    // In `exterior` view, show Car 07 (`SBB Restaurant`) with its bold wide SBB Signal Red exterior window band!
-    const bistroIdx = SELECTABLE_CAR_INDICES.bistro
-    const bistroHeroMounted = (isInteriorView || mountHeroForOpenDoors) && activeCarIndex === bistroIdx
-    let showBistroRedExterior = false
-    if (!bistroHeroMounted && opts.cameraMode === 'exterior') {
-      const bp = this.carPositions[bistroIdx]
-      if (useFrustum) {
-        this.coachSphere.center.set(bp.x, bp.y + 2.1, bp.z)
-        this.coachSphere.radius = 12.5
-        showBistroRedExterior = this.coachFrustum.intersectsSphere(this.coachSphere)
-      } else {
-        showBistroRedExterior = true
-      }
-    }
-    this.restaurantFarExterior.visible = showBistroRedExterior
+    const showRearLoco = (opts.cameraMode === 'exterior' || opts.cameraMode === 'platform') && rearLocoInFrustum
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
-    let farInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
       if ((isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && i === activeCarIndex) continue
       totalInstancedLogical++
-      // When Car 07's bold red Restaurant exterior proxy is mounted in exterior view, skip duplicating a white coach there!
-      if (showBistroRedExterior && i === bistroIdx) continue
 
       const cp = this.carPositions[i]
       const dx = cp.x - camPos.x
@@ -589,17 +535,10 @@ export class TrainConsist {
       }
 
       const m = this.carMatrices[i]
-      if (!useFrustum || distSq <= nearLodDistSq) {
-        for (let p = 0; p < this.instancedMeshes.length; p++) {
-          this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
-        }
-        nearInstCount++
-      } else {
-        for (let p = 0; p < this.farInstancedMeshes.length; p++) {
-          this.farInstancedMeshes[p].setMatrixAt(farInstCount, m)
-        }
-        farInstCount++
+      for (let p = 0; p < this.instancedMeshes.length; p++) {
+        this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
       }
+      nearInstCount++
     }
     this.lastInstancedCount = totalInstancedLogical
     for (let p = 0; p < this.instancedMeshes.length; p++) {
@@ -607,14 +546,6 @@ export class TrainConsist {
       im.count = nearInstCount
       im.visible = nearInstCount > 0
       if (nearInstCount > 0) im.instanceMatrix.needsUpdate = true
-    }
-    const farHullShadow = opts.cameraMode === 'exterior'
-    for (let p = 0; p < this.farInstancedMeshes.length; p++) {
-      const im = this.farInstancedMeshes[p]
-      im.count = farInstCount
-      im.visible = farInstCount > 0
-      im.castShadow = farHullShadow && this.farInstancedParts[p].castShadow
-      if (farInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
 
     // 3. Update shared TSL uniforms (separate crystal-clear interior glass vs glowing exterior windows!)
@@ -769,10 +700,7 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels =
-      opts.cameraMode === 'platform' ||
-      isInteriorView ||
-      (lodDecision !== null && !lodDecision.showUnderCarWheelsets)
+    const hideLocoWheels = opts.cameraMode === 'platform' || isInteriorView
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {
@@ -790,9 +718,8 @@ export class TrainConsist {
       }
       if (carIdx === CAR_COUNT - 1) {
         car.root.visible = showRearLoco
-        const hideRearWheels = hideLocoWheels || tailDistSq > 55 * 55
         for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-          car.wheelPivots[wi].visible = !hideRearWheels
+          car.wheelPivots[wi].visible = !hideLocoWheels
         }
         continue
       }
@@ -1001,15 +928,8 @@ export class TrainConsist {
       if (car.cutawayNodes.windowLeft) car.cutawayNodes.windowLeft.visible = true
       if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
     }
-    this.restaurantFarExterior.visible = true
     const m = this.carMatrices[2]
     for (const im of this.instancedMeshes) {
-      im.setMatrixAt(0, m)
-      im.count = Math.max(1, im.count)
-      im.visible = true
-      im.instanceMatrix.needsUpdate = true
-    }
-    for (const im of this.farInstancedMeshes) {
       im.setMatrixAt(0, m)
       im.count = Math.max(1, im.count)
       im.visible = true
@@ -1019,10 +939,6 @@ export class TrainConsist {
 
   public dispose(): void {
     for (const part of this.instancedParts) {
-      part.geometry.dispose()
-      if (part.ownedMaterial) part.material.dispose()
-    }
-    for (const part of this.farInstancedParts) {
       part.geometry.dispose()
       if (part.ownedMaterial) part.material.dispose()
     }

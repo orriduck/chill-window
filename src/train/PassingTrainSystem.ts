@@ -35,8 +35,6 @@ export const PASSING_TRAIN_MIN_INTERVAL_SEC = 35
 export const PASSING_TRAIN_MAX_INTERVAL_SEC = 50
 export const PASSING_TRAIN_SPAWN_AHEAD_M = 820
 export const PASSING_TRAIN_DESPAWN_BEHIND_M = 420
-export const PASSING_TRAIN_FAR_LOD_M = 100
-const ZERO_SCALE = new THREE.Matrix4().makeScale(0, 0, 0)
 
 interface InstancedPartSpec {
   name: string
@@ -247,7 +245,7 @@ function buildBoxCoachParts(liveryMats: PassingLiveryMaterials): InstancedPartSp
  * - Automatically wears the authentic local national railway livery via Layer 2 `TrainModelRegistry`:
  *   SBB Giruno (Europe), CR400BF Fuxing (China), JR E5 Shinkansen (Japan), TGV Lyria (France/UK),
  *   Amtrak Acela (North America).
- * - Total active draw calls: `<= 12` (power-car parts, coach parts, and 4 box parts for cars beyond `PASSING_TRAIN_FAR_LOD_M`)
+ * - Total active draw calls: one per power-car part and coach part; only cars inside the camera view are instanced
  * - Total idle draw calls: `0` (`group.visible = false` between encounters)
  * - Zero runtime BufferGeometry/Material allocations & zero shader recompiles (`geoDelta = 0, texDelta = 0`)
  */
@@ -258,9 +256,6 @@ export class PassingTrainSystem {
   private readonly locoMeshes: THREE.InstancedMesh[] = []
   private readonly coachParts: InstancedPartSpec[]
   private readonly coachMeshes: THREE.InstancedMesh[] = []
-  private readonly farParts: InstancedPartSpec[]
-  private readonly farMeshes: THREE.InstancedMesh[] = []
-  private readonly viewPos = new THREE.Vector3()
 
   private activeSpec: TrainModelSpec = getPlayerFlagshipSpec()
   private active = false
@@ -316,19 +311,6 @@ export class PassingTrainSystem {
       this.coachMeshes.push(im)
       this.group.add(im)
     }
-
-    this.farParts = buildBoxCoachParts(this.liveryMats)
-    for (const part of this.farParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, PASSING_TRAIN_CAR_COUNT)
-      im.name = part.name.replace('PassingCoach_Fallback', 'PassingFar_')
-      im.count = 0
-      im.visible = false
-      im.frustumCulled = false
-      im.castShadow = false
-      im.receiveShadow = true
-      this.farMeshes.push(im)
-      this.group.add(im)
-    }
   }
 
   private nextIntervalSec(): number {
@@ -339,7 +321,7 @@ export class PassingTrainSystem {
   }
 
   public getDrawCallCount(): number {
-    return this.locoMeshes.length + this.coachMeshes.length + this.farMeshes.length
+    return this.locoMeshes.length + this.coachMeshes.length
   }
 
   public getActiveModelSpec(): TrainModelSpec {
@@ -487,7 +469,6 @@ export class PassingTrainSystem {
     camera.updateMatrixWorld()
     this.cullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.viewFrustum = this.cullFrustum.setFromProjectionMatrix(this.cullProj)
-    camera.getWorldPosition(this.viewPos)
     this.updateTransforms(this.lastSpline)
     this.viewFrustum = null
   }
@@ -496,7 +477,6 @@ export class PassingTrainSystem {
     this.lastSpline = spline
     let coachIdx = 0
     let locoIdx = 0
-    let farIdx = 0
     for (let i = 0; i < PASSING_TRAIN_CAR_COUNT; i++) {
       // Head car is at `headS`, trailing cars extend in `+s` behind it as the train runs in `-s`!
       const carS = this.headS + i * CARRIAGE_PITCH_M
@@ -516,11 +496,6 @@ export class PassingTrainSystem {
       if (this.viewFrustum) {
         this.carSphere.center.copy(this.tmpCenter)
         if (!this.viewFrustum.intersectsSphere(this.carSphere)) continue
-        if (this.tmpCenter.distanceTo(this.viewPos) > PASSING_TRAIN_FAR_LOD_M) {
-          for (const im of this.farMeshes) im.setMatrixAt(farIdx, this.tmpCarMat)
-          farIdx += 1
-          continue
-        }
       }
 
       if (i === 0 || i === PASSING_TRAIN_CAR_COUNT - 1) {
@@ -545,20 +520,15 @@ export class PassingTrainSystem {
         im.instanceMatrix.needsUpdate = true
       }
     }
-    if (!this.viewFrustum) {
-      for (const im of this.farMeshes) im.setMatrixAt(0, ZERO_SCALE)
-      farIdx = 1
-    }
     setCount(this.locoMeshes, locoIdx)
     setCount(this.coachMeshes, coachIdx)
-    setCount(this.farMeshes, farIdx)
   }
 
   public dispose(): void {
     for (const p of this.locoParts) {
       p.geometry.dispose()
     }
-    for (const p of [...this.coachParts, ...this.farParts]) {
+    for (const p of this.coachParts) {
       p.geometry.dispose()
     }
     disposePassingLiveryMaterials(this.liveryMats)
