@@ -157,13 +157,15 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     const zebraTris = (codes.get(ROAD_ZEBRA_CODE) ?? 0) / 2
     expect(zebraTris).toBeGreaterThan(50)
     expect(zebraTris).toBeLessThan(6000)
-    const props: StreetProps = { lamps: [], cars: [], bollards: [] }
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     drain(buildStreetProps(kit, straight, ex, props))
     expect(props.lamps.length / 4).toBeGreaterThan(100)
     expect(props.lamps.length / 4).toBeLessThanOrEqual(602)
     expect(props.cars.length / 4).toBeGreaterThan(50)
     expect(props.cars.length / 4).toBeLessThanOrEqual(352)
-    console.log('street', { roadTris: roads.idx.length / 3, zebraTris, lamps: props.lamps.length / 4, cars: props.cars.length / 4, bollards: props.bollards.length / 4 })
+    if (id === 'zurich-hb') expect(props.signals.length / 4).toBeGreaterThanOrEqual(168)
+    expect(props.signals.length / 4).toBeLessThanOrEqual(700)
+    console.log('street', { roadTris: roads.idx.length / 3, zebraTris, lamps: props.lamps.length / 4, cars: props.cars.length / 4, bollards: props.bollards.length / 4, signals: props.signals.length / 4 })
   })
 
   it('gives every wall vertex its street level and eave so the facade shader can place the ground floor and cornice', () => {
