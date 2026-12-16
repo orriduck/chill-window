@@ -1,8 +1,8 @@
 {
  "station": "zurich-hb",
  "version": "2.4.32",
- "commit": "ff80333",
- "generated": "2026-12-16T14:55:23.649Z",
+ "commit": "529b65b",
+ "generated": "2026-12-16T15:23:11.780Z",
  "target": 3,
  "dimensions": [
   {
@@ -104,48 +104,53 @@
    "caps": [
     {
      "level": 3,
-     "cause": "road network within 500 m: top-down road mask overlaps OSM by IoU 0.71 (recall 0.85, precision 0.81; pass ≥ 0.6)",
-     "size": 0.29
+     "cause": "road network within 500 m: top-down road mask overlaps OSM by IoU 0.72 (recall 0.87, precision 0.81; pass ≥ 0.6)",
+     "size": 0.28
     },
     {
      "level": 2,
-     "cause": "166 of 191 OSM junctions within 500 m have a scene junction within 12 m (87 %)",
-     "size": 0.13
+     "cause": "170 of 191 OSM junctions within 500 m have a scene junction within 12 m (89 %)",
+     "size": 0.11
     },
     {
      "level": 2,
-     "cause": "patchy road pieces within 500 m: 9 gaps where OSM is continuous (1 on bridges; 0.41 per km, 18 dangling ends)",
+     "cause": "patchy road pieces within 500 m: 6 gaps where OSM is continuous (0 on bridges; 0.41 per km, 12 dangling ends)",
      "size": 0.21
     },
     {
      "level": 2,
-     "cause": "road widths within 500 m 28.91 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
-     "size": 0.29
+     "cause": "road widths within 500 m 25.78 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+     "size": 0.26
     },
     {
      "level": 1,
-     "cause": "junctions not one surface within 500 m: 38 % of 150 simple junctions (notched corners, missing junction fill 32 %; markings running through 15.33 %)",
+     "cause": "junctions not one surface within 500 m: 37.86 % of 103 simple junctions (notched corners, missing junction fill 32.04 %; markings running through 16.5 %)",
      "size": 0.38
     },
     {
      "level": 3,
-     "cause": "road network within 2000 m: top-down road mask overlaps OSM by IoU 0.66 (recall 0.85, precision 0.75; pass ≥ 0.6)",
+     "cause": "road network within 2000 m: top-down road mask overlaps OSM by IoU 0.66 (recall 0.86, precision 0.75; pass ≥ 0.6)",
      "size": 0.34
     },
     {
      "level": 2,
-     "cause": "road centrelines within 2000 m sit 4.45 m (p90) off OSM (limit 4 m)",
-     "size": 0.22
+     "cause": "road centrelines within 2000 m sit 4.86 m (p90) off OSM (limit 4 m)",
+     "size": 0.24
     },
     {
      "level": 2,
-     "cause": "2359 of 2902 OSM junctions within 2000 m have a scene junction within 12 m (81 %)",
-     "size": 0.19
+     "cause": "2370 of 2902 OSM junctions within 2000 m have a scene junction within 12 m (82 %)",
+     "size": 0.18
     },
     {
      "level": 1,
-     "cause": "patchy road pieces within 2000 m: 231 gaps where OSM is continuous (5 on bridges; 0.74 per km, 462 dangling ends)",
+     "cause": "patchy road pieces within 2000 m: 191 gaps where OSM is continuous (4 on bridges; 0.74 per km, 382 dangling ends)",
      "size": 0.37
+    },
+    {
+     "level": 2,
+     "cause": "road widths within 2000 m 25.25 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+     "size": 0.25
     },
     {
      "level": 0,
@@ -154,8 +159,8 @@
     },
     {
      "level": 2,
-     "cause": "painted crossings within 500 m: 70 % present of 124 in OSM",
-     "size": 0.3
+     "cause": "painted crossings within 500 m: 72 % present of 74 in OSM",
+     "size": 0.28
     },
     {
      "level": 0,
@@ -224,45 +229,45 @@
    "caps": [
     {
      "level": 0,
-     "cause": "aerial: triangles 2.39 × the limit",
-     "size": 1.39
+     "cause": "aerial: triangles 2.36 × the limit",
+     "size": 1.36
     },
     {
      "level": 0,
-     "cause": "horizon-0: triangles 2.39 × the limit",
-     "size": 1.39
+     "cause": "horizon-90: triangles 2.36 × the limit",
+     "size": 1.36
     },
     {
      "level": 0,
-     "cause": "horizon-90: triangles 2.38 × the limit",
-     "size": 1.38
+     "cause": "horizon-180: triangles 2.35 × the limit",
+     "size": 1.35
     },
     {
      "level": 2,
-     "cause": "approach run, approach phase: 120-frame mean 1101691 triangles > 850000",
-     "size": 0.3
+     "cause": "approach run, approach phase: 120-frame mean 1098699 triangles > 850000",
+     "size": 0.29
     },
     {
      "level": 2,
-     "cause": "approach run, depart phase: 120-frame mean 1280641 triangles > 850000",
-     "size": 0.51
+     "cause": "approach run, depart phase: 120-frame mean 1002981 triangles > 850000",
+     "size": 0.18
     }
    ],
    "binding": [
     {
      "level": 0,
-     "cause": "aerial: triangles 2.39 × the limit",
-     "size": 1.39
+     "cause": "aerial: triangles 2.36 × the limit",
+     "size": 1.36
     },
     {
      "level": 0,
-     "cause": "horizon-0: triangles 2.39 × the limit",
-     "size": 1.39
+     "cause": "horizon-90: triangles 2.36 × the limit",
+     "size": 1.36
     },
     {
      "level": 0,
-     "cause": "horizon-90: triangles 2.38 × the limit",
-     "size": 1.38
+     "cause": "horizon-180: triangles 2.35 × the limit",
+     "size": 1.35
     }
    ]
   }
@@ -277,22 +282,22 @@
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "aerial: triangles 2.39 × the limit",
-   "size": 1.39
+   "cause": "aerial: triangles 2.36 × the limit",
+   "size": 1.36
   },
   {
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "horizon-0: triangles 2.39 × the limit",
-   "size": 1.39
+   "cause": "horizon-90: triangles 2.36 × the limit",
+   "size": 1.36
   },
   {
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "horizon-90: triangles 2.38 × the limit",
-   "size": 1.38
+   "cause": "horizon-180: triangles 2.35 × the limit",
+   "size": 1.35
   }
  ],
  "allCauses": [
@@ -300,22 +305,22 @@
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "aerial: triangles 2.39 × the limit",
-   "size": 1.39
+   "cause": "aerial: triangles 2.36 × the limit",
+   "size": 1.36
   },
   {
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "horizon-0: triangles 2.39 × the limit",
-   "size": 1.39
+   "cause": "horizon-90: triangles 2.36 × the limit",
+   "size": 1.36
   },
   {
    "dimension": "performance",
    "lost": 3,
    "level": 0,
-   "cause": "horizon-90: triangles 2.38 × the limit",
-   "size": 1.38
+   "cause": "horizon-180: triangles 2.35 × the limit",
+   "size": 1.35
   },
   {
    "dimension": "roads",
@@ -335,22 +340,15 @@
    "dimension": "roads",
    "lost": 2,
    "level": 1,
-   "cause": "junctions not one surface within 500 m: 38 % of 150 simple junctions (notched corners, missing junction fill 32 %; markings running through 15.33 %)",
+   "cause": "junctions not one surface within 500 m: 37.86 % of 103 simple junctions (notched corners, missing junction fill 32.04 %; markings running through 16.5 %)",
    "size": 0.38
   },
   {
    "dimension": "roads",
    "lost": 2,
    "level": 1,
-   "cause": "patchy road pieces within 2000 m: 231 gaps where OSM is continuous (5 on bridges; 0.74 per km, 462 dangling ends)",
+   "cause": "patchy road pieces within 2000 m: 191 gaps where OSM is continuous (4 on bridges; 0.74 per km, 382 dangling ends)",
    "size": 0.37
-  },
-  {
-   "dimension": "performance",
-   "lost": 1,
-   "level": 2,
-   "cause": "approach run, depart phase: 120-frame mean 1280641 triangles > 850000",
-   "size": 0.51
   },
   {
    "dimension": "fidelity",
@@ -360,46 +358,60 @@
    "size": 0.43
   },
   {
-   "dimension": "roads",
-   "lost": 1,
-   "level": 2,
-   "cause": "painted crossings within 500 m: 70 % present of 124 in OSM",
-   "size": 0.3
-  },
-  {
    "dimension": "performance",
    "lost": 1,
    "level": 2,
-   "cause": "approach run, approach phase: 120-frame mean 1101691 triangles > 850000",
-   "size": 0.3
-  },
-  {
-   "dimension": "roads",
-   "lost": 1,
-   "level": 2,
-   "cause": "road widths within 500 m 28.91 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+   "cause": "approach run, approach phase: 120-frame mean 1098699 triangles > 850000",
    "size": 0.29
   },
   {
    "dimension": "roads",
    "lost": 1,
    "level": 2,
-   "cause": "road centrelines within 2000 m sit 4.45 m (p90) off OSM (limit 4 m)",
-   "size": 0.22
+   "cause": "painted crossings within 500 m: 72 % present of 74 in OSM",
+   "size": 0.28
   },
   {
    "dimension": "roads",
    "lost": 1,
    "level": 2,
-   "cause": "patchy road pieces within 500 m: 9 gaps where OSM is continuous (1 on bridges; 0.41 per km, 18 dangling ends)",
+   "cause": "road widths within 500 m 25.78 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+   "size": 0.26
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "road widths within 2000 m 25.25 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+   "size": 0.25
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "road centrelines within 2000 m sit 4.86 m (p90) off OSM (limit 4 m)",
+   "size": 0.24
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "patchy road pieces within 500 m: 6 gaps where OSM is continuous (0 on bridges; 0.41 per km, 12 dangling ends)",
    "size": 0.21
   },
   {
    "dimension": "roads",
    "lost": 1,
    "level": 2,
-   "cause": "2359 of 2902 OSM junctions within 2000 m have a scene junction within 12 m (81 %)",
-   "size": 0.19
+   "cause": "2370 of 2902 OSM junctions within 2000 m have a scene junction within 12 m (82 %)",
+   "size": 0.18
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "approach run, depart phase: 120-frame mean 1002981 triangles > 850000",
+   "size": 0.18
   },
   {
    "dimension": "fidelity",
@@ -412,8 +424,8 @@
    "dimension": "roads",
    "lost": 1,
    "level": 2,
-   "cause": "166 of 191 OSM junctions within 500 m have a scene junction within 12 m (87 %)",
-   "size": 0.13
+   "cause": "170 of 191 OSM junctions within 500 m have a scene junction within 12 m (89 %)",
+   "size": 0.11
   }
  ],
  "evidence": {
@@ -1739,7 +1751,7 @@
     "left": 73.3,
     "headingDeg": 114,
     "colourDist": 0.585,
-    "edgeRender": 0.246,
+    "edgeRender": 0.245,
     "edgePhoto": 0.246,
     "edgeRatio": 1,
     "paletteRender": 9,
@@ -1757,14 +1769,14 @@
     "along": -104.3,
     "left": 92.8,
     "headingDeg": 289,
-    "colourDist": 0.412,
+    "colourDist": 0.414,
     "edgeRender": 0.247,
     "edgePhoto": 0.384,
     "edgeRatio": 0.64,
     "paletteRender": 9,
     "palettePhoto": 11,
     "paletteRatio": 0.82,
-    "skylineIoU": 0.764
+    "skylineIoU": 0.761
    },
    {
     "id": "panoramax-5fb8c308",
@@ -1776,10 +1788,10 @@
     "along": -130.2,
     "left": 79.8,
     "headingDeg": 114,
-    "colourDist": 0.5,
-    "edgeRender": 0.286,
+    "colourDist": 0.501,
+    "edgeRender": 0.293,
     "edgePhoto": 0.339,
-    "edgeRatio": 0.84,
+    "edgeRatio": 0.86,
     "paletteRender": 9,
     "palettePhoto": 14,
     "paletteRatio": 0.64,
@@ -1796,13 +1808,13 @@
     "left": 94.8,
     "headingDeg": 292,
     "colourDist": 0.423,
-    "edgeRender": 0.217,
+    "edgeRender": 0.22,
     "edgePhoto": 0.299,
-    "edgeRatio": 0.73,
+    "edgeRatio": 0.74,
     "paletteRender": 7,
     "palettePhoto": 13,
     "paletteRatio": 0.54,
-    "skylineIoU": 0.819
+    "skylineIoU": 0.817
    },
    {
     "id": "panoramax-bacac31f",
@@ -1815,9 +1827,9 @@
     "left": 84,
     "headingDeg": 111,
     "colourDist": 0.45,
-    "edgeRender": 0.241,
+    "edgeRender": 0.243,
     "edgePhoto": 0.334,
-    "edgeRatio": 0.72,
+    "edgeRatio": 0.73,
     "paletteRender": 7,
     "palettePhoto": 18,
     "paletteRatio": 0.39,
@@ -1836,53 +1848,53 @@
    {
     "id": "platform",
     "maskSource": "stationKits",
-    "maskPct": 0.854,
-    "edgeDensity": 0.431,
+    "maskPct": 0.772,
+    "edgeDensity": 0.421,
     "periodicity": null,
     "paletteBins": 4,
-    "paletteEntropyBits": 1.037
+    "paletteEntropyBits": 1.188
    },
    {
     "id": "arrive",
     "maskSource": "stationKits",
-    "maskPct": 44.028,
-    "edgeDensity": 0.312,
-    "periodicity": 0.077,
-    "paletteBins": 5,
-    "paletteEntropyBits": 0.966
+    "maskPct": 43.824,
+    "edgeDensity": 0.363,
+    "periodicity": 0.059,
+    "paletteBins": 6,
+    "paletteEntropyBits": 1.131
    },
    {
     "id": "depart",
     "maskSource": "stationKits",
-    "maskPct": 42.999,
-    "edgeDensity": 0.199,
-    "periodicity": 0.026,
+    "maskPct": 42.461,
+    "edgeDensity": 0.356,
+    "periodicity": 0.104,
     "paletteBins": 4,
-    "paletteEntropyBits": 1.899
+    "paletteEntropyBits": 1.106
    },
    {
     "id": "exterior",
     "maskSource": "stationKits",
-    "maskPct": 67.912,
+    "maskPct": 66.727,
     "edgeDensity": 0.356,
-    "periodicity": 0.118,
+    "periodicity": 0.12,
     "paletteBins": 6,
-    "paletteEntropyBits": 1.489
+    "paletteEntropyBits": 1.467
    },
    {
     "id": "aerial",
     "maskSource": "stationKits",
-    "maskPct": 91.469,
-    "edgeDensity": 0.371,
+    "maskPct": 91.438,
+    "edgeDensity": 0.402,
     "periodicity": 0.012,
-    "paletteBins": 4,
-    "paletteEntropyBits": 1.109
+    "paletteBins": 5,
+    "paletteEntropyBits": 1.289
    }
   ],
   "layout": {
    "ringA": {
     "osmBuildings": 561,
-    "drawn": 547,
+    "drawn": 541,
     "medianIoU": 1,
     "centroidErrorP90M": 0,
     "centroidErrorMaxM": 0,
@@ -1896,15 +1908,15 @@
    },
    "ringB": {
     "osmBuildings": 12312,
-    "drawn": 12239,
+    "drawn": 12149,
     "centroidErrorP90M": 0.7,
     "centroidErrorMaxM": 12.94,
     "heightErrorP90Pct": 0,
-    "areaRatio": 0.97
+    "areaRatio": 0.95
    },
    "ringC": {
     "seenTiles": 146,
-    "drawnBlocks": 421,
+    "drawnBlocks": 425,
     "footprintErrorMedianPct": 0,
     "footprintErrorP90Pct": 0
    },
@@ -1926,19 +1938,19 @@
      "camera": "platform",
      "runs": 3,
      "triangles": {
-      "mean": 1953508,
+      "mean": 1937589,
       "spread": 0,
-      "max": 1953508
+      "max": 1937589
      },
      "drawCalls": {
-      "mean": 166,
+      "mean": 169,
       "spread": 0,
-      "max": 166
+      "max": 169
      },
      "fps": {
-      "mean": 45.13,
-      "spread": 0.43,
-      "max": 45.28
+      "mean": 45.27,
+      "spread": 0.03,
+      "max": 45.29
      },
      "avgMs": {
       "mean": 22.22,
@@ -1961,19 +1973,19 @@
      "camera": "window",
      "runs": 3,
      "triangles": {
-      "mean": 723354,
-      "spread": 118,
-      "max": 723413
+      "mean": 724120.33,
+      "spread": 140,
+      "max": 724187
      },
      "drawCalls": {
-      "mean": 191,
+      "mean": 193,
       "spread": 0,
-      "max": 191
+      "max": 193
      },
      "fps": {
-      "mean": 45.02,
-      "spread": 0.41,
-      "max": 45.29
+      "mean": 45.26,
+      "spread": 0.01,
+      "max": 45.27
      },
      "avgMs": {
       "mean": 22.22,
@@ -1996,19 +2008,19 @@
      "camera": "window",
      "runs": 3,
      "triangles": {
-      "mean": 616979.33,
+      "mean": 603539,
       "spread": 54,
-      "max": 617002
+      "max": 603557
      },
      "drawCalls": {
-      "mean": 140,
+      "mean": 139,
       "spread": 0,
-      "max": 140
+      "max": 139
      },
      "fps": {
-      "mean": 45.3,
-      "spread": 0.09,
-      "max": 45.33
+      "mean": 45.25,
+      "spread": 0.11,
+      "max": 45.3
      },
      "avgMs": {
       "mean": 22.22,
@@ -2021,7 +2033,7 @@
       "max": 33.4
      },
      "maxMs": {
-      "mean": 33.47,
+      "mean": 33.43,
       "spread": 0.1,
       "max": 33.5
      }
@@ -2031,9 +2043,9 @@
      "camera": "exterior",
      "runs": 3,
      "triangles": {
-      "mean": 1293539,
+      "mean": 1270140,
       "spread": 0,
-      "max": 1293539
+      "max": 1270140
      },
      "drawCalls": {
       "mean": 131,
@@ -2041,8 +2053,8 @@
       "max": 131
      },
      "fps": {
-      "mean": 44.98,
-      "spread": 0.51,
+      "mean": 45.25,
+      "spread": 0.04,
       "max": 45.27
      },
      "avgMs": {
@@ -2056,9 +2068,9 @@
       "max": 33.4
      },
      "maxMs": {
-      "mean": 33.4,
-      "spread": 0,
-      "max": 33.4
+      "mean": 33.43,
+      "spread": 0.1,
+      "max": 33.5
      }
     },
     {
@@ -2066,19 +2078,19 @@
      "camera": "window",
      "runs": 3,
      "triangles": {
-      "mean": 657982,
-      "spread": 0,
-      "max": 657982
+      "mean": 619814.33,
+      "spread": 106,
+      "max": 619885
      },
      "drawCalls": {
-      "mean": 152,
+      "mean": 154,
       "spread": 0,
-      "max": 152
+      "max": 154
      },
      "fps": {
-      "mean": 45,
-      "spread": 0.38,
-      "max": 45.24
+      "mean": 45.26,
+      "spread": 0.02,
+      "max": 45.27
      },
      "avgMs": {
       "mean": 22.22,
@@ -2101,9 +2113,9 @@
      "camera": "exterior",
      "runs": 3,
      "triangles": {
-      "mean": 1936626,
+      "mean": 1917483,
       "spread": 0,
-      "max": 1936626
+      "max": 1917483
      },
      "drawCalls": {
       "mean": 140,
@@ -2111,44 +2123,9 @@
       "max": 140
      },
      "fps": {
-      "mean": 45.13,
-      "spread": 0.42,
-      "max": 45.27
-     },
-     "avgMs": {
-      "mean": 22.22,
-      "spread": 0,
-      "max": 22.22
-     },
-     "p95Ms": {
-      "mean": 33.4,
-      "spread": 0,
-      "max": 33.4
-     },
-     "maxMs": {
-      "mean": 33.47,
-      "spread": 0.1,
-      "max": 33.5
-     }
-    },
-    {
-     "id": "aerial",
-     "camera": "exterior",
-     "runs": 3,
-     "triangles": {
-      "mean": 2029368,
-      "spread": 0,
-      "max": 2029368
-     },
-     "drawCalls": {
-      "mean": 151,
-      "spread": 0,
-      "max": 151
-     },
-     "fps": {
-      "mean": 45.01,
-      "spread": 0.35,
-      "max": 45.24
+      "mean": 45.27,
+      "spread": 0.03,
+      "max": 45.28
      },
      "avgMs": {
       "mean": 22.22,
@@ -2167,13 +2144,48 @@
      }
     },
     {
+     "id": "aerial",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 2003813,
+      "spread": 0,
+      "max": 2003813
+     },
+     "drawCalls": {
+      "mean": 150,
+      "spread": 0,
+      "max": 150
+     },
+     "fps": {
+      "mean": 45.27,
+      "spread": 0.04,
+      "max": 45.29
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
      "id": "horizon-0",
      "camera": "exterior",
      "runs": 3,
      "triangles": {
-      "mean": 2027272,
+      "mean": 1999941,
       "spread": 0,
-      "max": 2027272
+      "max": 1999941
      },
      "drawCalls": {
       "mean": 152,
@@ -2181,9 +2193,9 @@
       "max": 152
      },
      "fps": {
-      "mean": 45.16,
-      "spread": 0.29,
-      "max": 45.28
+      "mean": 45.27,
+      "spread": 0,
+      "max": 45.27
      },
      "avgMs": {
       "mean": 22.22,
@@ -2206,9 +2218,9 @@
      "camera": "exterior",
      "runs": 3,
      "triangles": {
-      "mean": 2027072,
+      "mean": 2003251,
       "spread": 0,
-      "max": 2027072
+      "max": 2003251
      },
      "drawCalls": {
       "mean": 151,
@@ -2216,9 +2228,9 @@
       "max": 151
      },
      "fps": {
-      "mean": 45.24,
-      "spread": 0.08,
-      "max": 45.28
+      "mean": 45.25,
+      "spread": 0.04,
+      "max": 45.27
      },
      "avgMs": {
       "mean": 22.22,
@@ -2241,44 +2253,9 @@
      "camera": "exterior",
      "runs": 3,
      "triangles": {
-      "mean": 2020440,
+      "mean": 2001219,
       "spread": 0,
-      "max": 2020440
-     },
-     "drawCalls": {
-      "mean": 155,
-      "spread": 0,
-      "max": 155
-     },
-     "fps": {
-      "mean": 45.02,
-      "spread": 0.44,
-      "max": 45.3
-     },
-     "avgMs": {
-      "mean": 22.22,
-      "spread": 0,
-      "max": 22.22
-     },
-     "p95Ms": {
-      "mean": 33.4,
-      "spread": 0,
-      "max": 33.4
-     },
-     "maxMs": {
-      "mean": 33.4,
-      "spread": 0,
-      "max": 33.4
-     }
-    },
-    {
-     "id": "horizon-270",
-     "camera": "exterior",
-     "runs": 3,
-     "triangles": {
-      "mean": 2025482,
-      "spread": 0,
-      "max": 2025482
+      "max": 2001219
      },
      "drawCalls": {
       "mean": 152,
@@ -2286,9 +2263,9 @@
       "max": 152
      },
      "fps": {
-      "mean": 45.1,
-      "spread": 0.39,
-      "max": 45.26
+      "mean": 45.26,
+      "spread": 0.03,
+      "max": 45.28
      },
      "avgMs": {
       "mean": 22.22,
@@ -2302,6 +2279,41 @@
      },
      "maxMs": {
       "mean": 33.43,
+      "spread": 0.1,
+      "max": 33.5
+     }
+    },
+    {
+     "id": "horizon-270",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 1995590,
+      "spread": 0,
+      "max": 1995590
+     },
+     "drawCalls": {
+      "mean": 151,
+      "spread": 0,
+      "max": 151
+     },
+     "fps": {
+      "mean": 45.25,
+      "spread": 0.03,
+      "max": 45.26
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.47,
       "spread": 0.1,
       "max": 33.5
      }
@@ -2319,21 +2331,21 @@
      "rafGapMaxMs": 16.8,
      "slowFrames": 0,
      "slowAt": [],
-     "meanTriangles": 750193,
-     "worst120FrameMeanTriangles": 1101691,
-     "maxSecondMeanTriangles": 1105387,
+     "meanTriangles": 744961,
+     "worst120FrameMeanTriangles": 1098699,
+     "maxSecondMeanTriangles": 1102445,
      "maxDrawCalls": 205,
      "geometries": [
       574,
-      622
+      621
      ],
      "textures": [
       346,
       348
      ],
      "heapMb": [
-      220.91,
-      169.77
+      220.09,
+      180.84
      ]
     },
     {
@@ -2347,56 +2359,56 @@
      "rafGapMaxMs": 16.8,
      "slowFrames": 0,
      "slowAt": [],
-     "meanTriangles": 717156,
-     "worst120FrameMeanTriangles": 717327,
-     "maxSecondMeanTriangles": 717463,
+     "meanTriangles": 700891,
+     "worst120FrameMeanTriangles": 700948,
+     "maxSecondMeanTriangles": 701145,
      "maxDrawCalls": 194,
      "geometries": [
-      622,
-      622
+      621,
+      621
      ],
      "textures": [
       348,
       348
      ],
      "heapMb": [
-      187.45,
-      163.03
+      201.36,
+      170.21
      ]
     },
     {
      "label": "depart",
-     "seconds": 316,
-     "frames": 14220,
+     "seconds": 295,
+     "frames": 13276,
      "fps": 45,
      "avgMs": 22.22,
      "p95Ms": 33.4,
      "maxMs": 33.5,
-     "rafGapMaxMs": 33.3,
+     "rafGapMaxMs": 16.8,
      "slowFrames": 0,
      "slowAt": [],
-     "meanTriangles": 748832,
-     "worst120FrameMeanTriangles": 1280641,
-     "maxSecondMeanTriangles": 1286860,
-     "maxDrawCalls": 209,
+     "meanTriangles": 622708,
+     "worst120FrameMeanTriangles": 1002981,
+     "maxSecondMeanTriangles": 1004248,
+     "maxDrawCalls": 200,
      "geometries": [
-      622,
-      606
+      623,
+      603
      ],
      "textures": [
       348,
       347
      ],
      "heapMb": [
-      168.79,
-      208.4
+      182.02,
+      207.05
      ]
     }
    ],
    "budgets": {
     "ok": true,
     "detail": null,
-    "initialJsGzipKb": 531.6
+    "initialJsGzipKb": 533.4
    },
    "errors": []
   },
@@ -2414,7 +2426,7 @@
     "layer": "stationKits",
     "material": "StationKitFacadeNear",
     "meshes": 16,
-    "triangles": 153249,
+    "triangles": 151932,
     "instances": 16,
     "trisPerInstance": 16425,
     "maps": [
@@ -2432,9 +2444,9 @@
     "layer": "stationKits",
     "material": "StationKitFacadeFar",
     "meshes": 4,
-    "triangles": 57250,
+    "triangles": 56641,
     "instances": 4,
-    "trisPerInstance": 18784,
+    "trisPerInstance": 18705,
     "maps": [
      "colorNode",
      "normalNode",
@@ -2450,9 +2462,9 @@
     "layer": "stationKits",
     "material": "StationKitRoad",
     "meshes": 1,
-    "triangles": 43034,
+    "triangles": 40712,
     "instances": 1,
-    "trisPerInstance": 43034,
+    "trisPerInstance": 40712,
     "maps": [
      "colorNode",
      "roughnessNode"
@@ -2460,7 +2472,7 @@
     "transparent": false,
     "roughness": 0.9,
     "metalness": 0,
-    "receiveShadowTriangles": 43034
+    "receiveShadowTriangles": 40712
    },
    {
     "layer": "ConcentricTerrainSystem",
@@ -2484,22 +2496,6 @@
     "layer": "PooledCorridorProps",
     "material": "MeshStandardNodeMaterial",
     "meshes": 1,
-    "triangles": 29484,
-    "instances": 91,
-    "trisPerInstance": 324,
-    "maps": [
-     "normalMap",
-     "roughnessMap"
-    ],
-    "transparent": false,
-    "roughness": 0.92,
-    "metalness": 0.72,
-    "receiveShadowTriangles": 0
-   },
-   {
-    "layer": "PooledCorridorProps",
-    "material": "MeshStandardNodeMaterial",
-    "meshes": 1,
     "triangles": 29184,
     "instances": 2432,
     "trisPerInstance": 12,
@@ -2512,6 +2508,22 @@
     "roughness": 0.96,
     "metalness": 0.05,
     "receiveShadowTriangles": 29184
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 27540,
+    "instances": 85,
+    "trisPerInstance": 324,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
    },
    {
     "layer": "stationKits",
@@ -2549,9 +2561,9 @@
     "layer": "stationKits",
     "material": "StationKitFacade",
     "meshes": 3,
-    "triangles": 19192,
+    "triangles": 19180,
     "instances": 3,
-    "trisPerInstance": 13962,
+    "trisPerInstance": 13910,
     "maps": [
      "colorNode",
      "normalNode",
@@ -2561,7 +2573,7 @@
     "transparent": false,
     "roughness": 0.82,
     "metalness": 0,
-    "receiveShadowTriangles": 13962
+    "receiveShadowTriangles": 13910
    },
    {
     "layer": "PooledRailRibbon",
@@ -2601,22 +2613,9 @@
    {
     "layer": "ForestLodSystem",
     "material": "MeshStandardNodeMaterial",
-    "meshes": 1,
-    "triangles": 6250,
-    "instances": 625,
-    "trisPerInstance": 10,
-    "maps": [],
-    "transparent": false,
-    "roughness": 0.9,
-    "metalness": 0,
-    "receiveShadowTriangles": 0
-   },
-   {
-    "layer": "ForestLodSystem",
-    "material": "MeshStandardNodeMaterial",
-    "meshes": 1,
-    "triangles": 6092,
-    "instances": 1523,
+    "meshes": 4,
+    "triangles": 12152,
+    "instances": 3038,
     "trisPerInstance": 4,
     "maps": [
      "colorNode",
@@ -2633,28 +2632,21 @@
     "layer": "ForestLodSystem",
     "material": "MeshStandardNodeMaterial",
     "meshes": 1,
-    "triangles": 5888,
-    "instances": 8,
-    "trisPerInstance": 736,
-    "maps": [
-     "normalMap",
-     "roughnessMap",
-     "colorNode",
-     "normalNode",
-     "emissiveNode",
-     "opacityNode"
-    ],
+    "triangles": 6090,
+    "instances": 609,
+    "trisPerInstance": 10,
+    "maps": [],
     "transparent": false,
-    "roughness": 0.88,
+    "roughness": 0.9,
     "metalness": 0,
-    "receiveShadowTriangles": 5888
+    "receiveShadowTriangles": 0
    },
    {
     "layer": "ForestLodSystem",
     "material": "MeshStandardNodeMaterial",
     "meshes": 1,
-    "triangles": 5000,
-    "instances": 625,
+    "triangles": 4872,
+    "instances": 609,
     "trisPerInstance": 8,
     "maps": [
      "normalMap",
@@ -2672,8 +2664,28 @@
     "layer": "ForestLodSystem",
     "material": "MeshStandardNodeMaterial",
     "meshes": 1,
-    "triangles": 2176,
-    "instances": 8,
+    "triangles": 2944,
+    "instances": 4,
+    "trisPerInstance": 736,
+    "maps": [
+     "normalMap",
+     "roughnessMap",
+     "colorNode",
+     "normalNode",
+     "emissiveNode",
+     "opacityNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0,
+    "receiveShadowTriangles": 2944
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 1088,
+    "instances": 4,
     "trisPerInstance": 272,
     "maps": [
      "normalMap",
@@ -2682,7 +2694,7 @@
     "transparent": false,
     "roughness": 0.9,
     "metalness": 0.02,
-    "receiveShadowTriangles": 2176
+    "receiveShadowTriangles": 1088
    },
    {
     "layer": "stationKits",
@@ -2712,21 +2724,6 @@
      "opacityNode"
     ],
     "transparent": true,
-    "roughness": null,
-    "metalness": null,
-    "receiveShadowTriangles": 0
-   },
-   {
-    "layer": "ForestLodSystem",
-    "material": "MeshBasicNodeMaterial",
-    "meshes": 1,
-    "triangles": 56,
-    "instances": 7,
-    "trisPerInstance": 8,
-    "maps": [
-     "colorNode"
-    ],
-    "transparent": false,
     "roughness": null,
     "metalness": null,
     "receiveShadowTriangles": 0
@@ -2783,89 +2780,79 @@
      "radiusM": 500,
      "metresPerPixel": 0.36,
      "minGapM": 3,
-     "iou": 0.71,
-     "recall": 0.85,
+     "iou": 0.72,
+     "recall": 0.87,
      "precision": 0.81,
      "centrelineErrorMedianM": 0.47,
-     "centrelineErrorP90M": 3.44,
-     "missingSharePct": 1.78,
-     "osmKm": 22.21,
-     "gaps": 8,
-     "bridgeGaps": 1,
+     "centrelineErrorP90M": 2.84,
+     "missingSharePct": 0.67,
+     "osmKm": 14.73,
+     "gaps": 6,
+     "bridgeGaps": 0,
      "gapsPerKm": 0.41,
-     "danglingEnds": 18,
-     "sceneParts": 16,
-     "osmParts": 21,
+     "danglingEnds": 12,
+     "sceneParts": 11,
+     "osmParts": 14,
      "worstGapWays": [
       {
-       "id": 4576437,
+       "id": 332455382,
        "cls": "residential",
        "gaps": 2,
        "bridge": false,
        "firstAt": [
-        469,
-        -23
+        -91,
+        -441
        ]
       },
       {
-       "id": 120613500,
-       "cls": "tertiary",
+       "id": 334810150,
+       "cls": "unclassified",
+       "gaps": 2,
+       "bridge": false,
+       "firstAt": [
+        22,
+        -390
+       ]
+      },
+      {
+       "id": 28951462,
+       "cls": "residential",
        "gaps": 1,
        "bridge": false,
        "firstAt": [
-        170,
-        -1
+        -414,
+        -258
        ]
       },
       {
-       "id": 577248825,
-       "cls": "tertiary",
-       "gaps": 1,
-       "bridge": false,
-       "firstAt": [
-        187,
-        -42
-       ]
-      },
-      {
-       "id": 145204590,
-       "cls": "tertiary",
-       "gaps": 1,
-       "bridge": false,
-       "firstAt": [
-        444,
-        -22
-       ]
-      },
-      {
-       "id": 377964918,
+       "id": 326116421,
        "cls": "service",
        "gaps": 1,
        "bridge": false,
        "firstAt": [
-        364,
-        -17
+        -130,
+        -462
        ]
       }
      ],
      "junctions": {
       "osm": 191,
       "scene": 173,
-      "matched": 166,
+      "matched": 170,
       "positionErrorMedianM": 0,
-      "renderedShare": 0.97,
-      "recall": 0.87,
+      "renderedShare": 1,
+      "recall": 0.89,
       "precision": 0.98
      },
      "junctionSurface": {
-      "measured": 150,
-      "notchPct": 32,
-      "paintThroughPct": 15.33,
-      "badPct": 38,
+      "measured": 103,
+      "notchPct": 32.04,
+      "paintThroughPct": 16.5,
+      "badPct": 37.86,
       "medianFill": 0.99
      },
      "hierarchy": {
-      "ways": 463,
+      "ways": 322,
       "sceneWidthM": {
        "major": null,
        "tertiary": 8.53,
@@ -2876,16 +2863,16 @@
        "tertiary": 6.5,
        "minor": 6
       },
-      "widthErrorMedianPct": 28.91,
-      "distinctSceneWidths": 32,
+      "widthErrorMedianPct": 25.78,
+      "distinctSceneWidths": 27,
       "busyGroup": "tertiary",
       "sceneMajorToMinor": 1.33,
       "osmMajorToMinor": 1.08
      },
      "crossings": {
-      "osm": 124,
-      "present": 87,
-      "recall": 0.7
+      "osm": 74,
+      "present": 53,
+      "recall": 0.72
      }
     },
     "outer": {
@@ -2893,18 +2880,18 @@
      "metresPerPixel": 1.21,
      "minGapM": 4.86,
      "iou": 0.66,
-     "recall": 0.85,
+     "recall": 0.86,
      "precision": 0.75,
      "centrelineErrorMedianM": 1.21,
-     "centrelineErrorP90M": 4.45,
-     "missingSharePct": 3.29,
-     "osmKm": 314.22,
-     "gaps": 226,
-     "bridgeGaps": 5,
+     "centrelineErrorP90M": 4.86,
+     "missingSharePct": 2.91,
+     "osmKm": 258.15,
+     "gaps": 187,
+     "bridgeGaps": 4,
      "gapsPerKm": 0.74,
-     "danglingEnds": 462,
-     "sceneParts": 132,
-     "osmParts": 148,
+     "danglingEnds": 382,
+     "sceneParts": 111,
+     "osmParts": 129,
      "worstGapWays": [
       {
        "id": 73848804,
@@ -2932,8 +2919,18 @@
        "gaps": 5,
        "bridge": false,
        "firstAt": [
-        1202,
-        -669
+        1201,
+        -668
+       ]
+      },
+      {
+       "id": 820964111,
+       "cls": "tertiary",
+       "gaps": 4,
+       "bridge": false,
+       "firstAt": [
+        -886,
+        -1687
        ]
       },
       {
@@ -2945,31 +2942,21 @@
         -795,
         -1151
        ]
-      },
-      {
-       "id": 12120192,
-       "cls": "tertiary",
-       "gaps": 4,
-       "bridge": false,
-       "firstAt": [
-        -1308,
-        959
-       ]
       }
      ],
      "junctions": {
       "osm": 2902,
       "scene": 2399,
-      "matched": 2359,
+      "matched": 2370,
       "positionErrorMedianM": 0,
       "renderedShare": 0.99,
-      "recall": 0.81,
+      "recall": 0.82,
       "precision": 0.99
      },
      "hierarchy": {
-      "ways": 4584,
+      "ways": 3892,
       "sceneWidthM": {
-       "major": 18.22,
+       "major": 19.44,
        "tertiary": 10.93,
        "minor": 7.29
       },
@@ -2978,10 +2965,10 @@
        "tertiary": 6.5,
        "minor": 6
       },
-      "widthErrorMedianPct": 21.47,
-      "distinctSceneWidths": 48,
+      "widthErrorMedianPct": 25.25,
+      "distinctSceneWidths": 50,
       "busyGroup": "major",
-      "sceneMajorToMinor": 2.5,
+      "sceneMajorToMinor": 2.67,
       "osmMajorToMinor": 1.08
      }
     }
@@ -2996,11 +2983,7 @@
     "busStops": 132,
     "tramStops": 186
    },
-   "sceneProps": {
-    "lamps": 600,
-    "cars": 350,
-    "bollards": 72
-   },
+   "sceneProps": {},
    "furniture": {
     "signals": {
      "osmNodes": 514,
@@ -3009,9 +2992,9 @@
      "recall": 0
     },
     "crossings": {
-     "osm": 124,
-     "present": 87,
-     "recall": 0.7
+     "osm": 74,
+     "present": 53,
+     "recall": 0.72
     },
     "tram": {
      "osmKm": 74.67,

@@ -111,14 +111,14 @@ export function lineIndex(lines, cell = 25) {
   })
   return {
     /** Nearest distance from (x, y) to any segment, ignoring line `skip`; Infinity beyond one cell. */
-    near(x, y, skip = -1) {
+    near(x, y, skip = -1, accept = null) {
       let best = Infinity
       const gx = Math.floor(x / cell)
       const gy = Math.floor(y / cell)
       for (let dx = -1; dx <= 1; dx++)
         for (let dy = -1; dy <= 1; dy++)
           for (const [li, i] of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
-            if (li === skip) continue
+            if (li === skip || (accept && !accept(li))) continue
             const p = lines[li]
             best = Math.min(best, segDist(x, y, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]))
           }
@@ -129,7 +129,8 @@ export function lineIndex(lines, cell = 25) {
 
 /**
  * Junctions of the runtime kit's street graph: vertices shared by three or more road edges, plus road ends that
- * touch another road (T junctions whose node the kit's line simplification dropped), clustered like OSM's.
+ * touch another road on the same level (T junctions whose node the kit's line simplification dropped), clustered
+ * like OSM's. A road end under or over a bridge is a crossing on another level, not a junction.
  */
 export function kitJunctions(kitRoads, radiusM) {
   const lines = kitRoads.map((row) => {
@@ -150,7 +151,8 @@ export function kitJunctions(kitRoads, radiusM) {
   for (const [k, d] of deg) if (d >= 3) pts.push(at.get(k))
   const idx = lineIndex(lines)
   lines.forEach((l, li) => {
-    for (const p of [l[0], l[l.length - 1]]) if (deg.get(`${p[0]},${p[1]}`) === 1 && idx.near(p[0], p[1], li) <= 1.5) pts.push(p)
+    const level = kitRoads[li][1]
+    for (const p of [l[0], l[l.length - 1]]) if (deg.get(`${p[0]},${p[1]}`) === 1 && idx.near(p[0], p[1], li, (o) => kitRoads[o][1] === level) <= 1.5) pts.push(p)
   })
   return clusterPoints(pts.filter(([x, y]) => Math.hypot(x, y) <= radiusM), JUNCTION_CLUSTER_M)
 }

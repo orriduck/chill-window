@@ -45,6 +45,12 @@ describe('road metrics', () => {
     expect(m.matched).toBe(1)
   })
 
+  it('does not count a road end under a bridge as a junction', () => {
+    const bridge = [4, 1, -1000, 0, 1000, 0]
+    const below = [6, 0, 0, 0, 0, 800]
+    expect(kitJunctions([bridge, below], 500)).toHaveLength(0)
+  })
+
   it('samples ways inside the zone only', () => {
     const s = sampleWays([{ pts: [[-30, 0], [30, 0]] }], 20, 2)
     expect(s.length).toBe(21)
