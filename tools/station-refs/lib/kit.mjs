@@ -14,6 +14,7 @@
 //   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
+//   signals: OSM traffic signal nodes from streets/<id>.json [x0, y0, x1, y1, ...] decimetres
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -297,6 +298,7 @@ export function buildKit(osm, massing, streets = null) {
     trees,
     rails,
     tram: streets?.tram ?? [],
+    signals: (streets?.signals ?? []).flat(),
     c,
     d,
     roads,

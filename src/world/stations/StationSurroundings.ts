@@ -382,7 +382,7 @@ export class StationSurroundingsSystem {
     this.mats.uZebraColour.value.setHex(paint.zebra)
     this.mats.uCentreColour.value.setHex(paint.centre)
     this.mats.uLaneColour.value.setHex(paint.lane)
-    const props: StreetProps = { lamps: [], cars: [], bollards: [] }
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     yield* buildStreetProps(data, placer, ex, props)
     this.addStreetProps(kit, props)
     kit.progress = 0.55
@@ -472,7 +472,8 @@ export class StationSurroundingsSystem {
     const lists: [string, THREE.BufferGeometry, number[], (i: number) => number][] = [
       ['lamps', geos.lamp, props.lamps, () => 0x3c4044],
       ['cars', geos.car, props.cars, (i) => CAR_COLOURS[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % CAR_COLOURS.length)]],
-      ['bollards', geos.bollard, props.bollards, () => 0x50545a]
+      ['bollards', geos.bollard, props.bollards, () => 0x50545a],
+      ['signals', geos.signal, props.signals, () => 0x2b2e31]
     ]
     for (const [name, geo, list, colour] of lists) {
       const n = list.length / 4

@@ -7,7 +7,7 @@ function part(geo: THREE.BufferGeometry, x: number, y: number, z: number): THREE
   return geo
 }
 
-export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car: THREE.BufferGeometry; bollard: THREE.BufferGeometry } {
+export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car: THREE.BufferGeometry; bollard: THREE.BufferGeometry; signal: THREE.BufferGeometry } {
   const lamp = mergeGeometries([
     part(new THREE.BoxGeometry(0.14, 6.6, 0.14), 0, 3.3, 0),
     part(new THREE.BoxGeometry(1.5, 0.08, 0.08), 0.72, 6.55, 0),
@@ -15,11 +15,16 @@ export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car:
   ])!
   const car = createCarGeometry()
   const bollard = part(new THREE.BoxGeometry(0.18, 0.95, 0.18), 0, 0.47, 0)
-  for (const g of [lamp, car, bollard]) {
+  const signal = mergeGeometries([
+    part(new THREE.BoxGeometry(0.12, 3.4, 0.12), 0, 1.7, 0),
+    part(new THREE.BoxGeometry(0.34, 0.95, 0.26), 0, 3.05, 0.16),
+    part(new THREE.BoxGeometry(0.3, 0.3, 0.2), 0, 1.3, 0.13)
+  ])!
+  for (const g of [lamp, car, bollard, signal]) {
     if (g.hasAttribute('uv')) g.deleteAttribute('uv')
     g.computeBoundingSphere()
   }
-  return { lamp, car, bollard }
+  return { lamp, car, bollard, signal }
 }
 
 const BODY = 1

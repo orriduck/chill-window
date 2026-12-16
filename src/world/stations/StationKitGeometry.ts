@@ -30,6 +30,8 @@ export interface StationKitData {
   rails?: number[][]
   /** OSM tram lines outside tunnels: [x0, y0, ...] decimetres. */
   tram?: number[][]
+  /** OSM traffic signal nodes: [x0, y0, x1, y1, ...] decimetres. */
+  signals?: number[]
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
 }
 
@@ -834,6 +836,7 @@ export interface StreetProps {
   lamps: number[]
   cars: number[]
   bollards: number[]
+  signals: number[]
 }
 
 const LAMP_STEP_M = 32
@@ -844,6 +847,9 @@ const CAR_CLASSES = new Set([4, 5, 6])
 const MAX_CARS = 350
 const MAX_LAMPS = 600
 const MAX_BOLLARDS = 200
+const MAX_SIGNALS = 700
+const SIGNAL_MAX_DIST_M = 2_000
+const SIGNAL_CELL_M = 25
 
 /** Street lamps along drivable streets, parked cars along residential kerbs, bollards at pedestrian-street ends (by rule; OSM tags none of these in the kit). */
 export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, out: StreetProps): Generator<void, void, void> {
@@ -907,6 +913,62 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     }
   })
   yield
+  yield* placeSignals(kit, placer, clear, out)
+}
+
+/** A signal pole at the kerb beside each OSM traffic_signals node, facing across the nearest kit street. */
+function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number, z: number, w: number) => boolean, out: StreetProps): Generator<void, void, void> {
+  const sig = kit.signals ?? []
+  if (!sig.length) return
+  const cells = new Map<string, [number, number, number, number, number][]>()
+  const key = (a: number, l: number) => `${Math.floor(a / SIGNAL_CELL_M)},${Math.floor(l / SIGNAL_CELL_M)}`
+  for (const row of kit.roads) {
+    const half = (ROAD_WIDTH_M[row[0]] ?? 6) / 2
+    const pts = outlineFromFlat(row, 2, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i]
+      const [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > SIGNAL_MAX_DIST_M + 50) continue
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / SIGNAL_CELL_M))
+      const seen = new Set<string>()
+      for (let k = 0; k <= n; k++) {
+        const c = key(a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n)
+        if (seen.has(c)) continue
+        seen.add(c)
+        let list = cells.get(c)
+        if (!list) cells.set(c, (list = []))
+        list.push([a0, l0, a1, l1, half])
+      }
+    }
+  }
+  yield
+  for (let i = 0; i + 1 < sig.length && out.signals.length < MAX_SIGNALS * 4; i += 2) {
+    const a = sig[i] / 10, l = sig[i + 1] / 10
+    if (Math.hypot(a, l) > SIGNAL_MAX_DIST_M) continue
+    let best: [number, number, number, number, number] | null = null
+    let bestD = SIGNAL_CELL_M
+    const ca = Math.floor(a / SIGNAL_CELL_M), cl = Math.floor(l / SIGNAL_CELL_M)
+    for (let da = -1; da <= 1; da++) for (let dl = -1; dl <= 1; dl++) {
+      for (const seg of cells.get(`${ca + da},${cl + dl}`) ?? []) {
+        const [a0, l0, a1, l1] = seg
+        const ux = a1 - a0, uy = l1 - l0
+        const t = Math.max(0, Math.min(1, ((a - a0) * ux + (l - l0) * uy) / (ux * ux + uy * uy || 1)))
+        const d = Math.hypot(a - a0 - ux * t, l - l0 - uy * t)
+        if (d < bestD) { bestD = d; best = seg }
+      }
+    }
+    if (!best) continue
+    const [a0, l0, a1, l1, half] = best
+    const len = Math.hypot(a1 - a0, l1 - l0) || 1
+    const ta = (a1 - a0) / len, tl = (l1 - l0) / len
+    const off = half + 0.7
+    const pa = a + tl * off, pl = l - ta * off
+    const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
+    if (!clear(x, z, 1)) continue
+    const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
+    out.signals.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, Math.atan2(fx, fz) + Math.PI)
+    if ((i & 63) === 0) yield
+  }
 }
 
 /** OSM railway tracks as a track field: a ballast band and the darker sleepers-and-rails strip on it. */
