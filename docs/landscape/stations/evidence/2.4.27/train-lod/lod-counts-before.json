@@ -1,0 +1,137 @@
+{
+  "results": [
+    {
+      "id": "day-ext-front",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "day-ext-mid",
+      "tier": "LOD1",
+      "playerBoxCoaches": 6,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "day-ext-back",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "day-ext-whole",
+      "tier": "LOD2",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "day-ext-along",
+      "tier": "LOD0",
+      "playerBoxCoaches": 11,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "day-orbit-default",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-ext-front",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-ext-mid",
+      "tier": "LOD1",
+      "playerBoxCoaches": 6,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-ext-back",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-ext-whole",
+      "tier": "LOD2",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-ext-along",
+      "tier": "LOD0",
+      "playerBoxCoaches": 11,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "night-orbit-default",
+      "tier": "LOD1",
+      "playerBoxCoaches": 13,
+      "restaurantBox": true,
+      "passingActive": false,
+      "passingBoxCars": 1
+    },
+    {
+      "id": "pass-30m",
+      "passHeadAheadOfCamM": 0,
+      "tier": "LOD1",
+      "playerBoxCoaches": 0,
+      "restaurantBox": false,
+      "passingActive": true,
+      "passingBoxCars": 5
+    },
+    {
+      "id": "pass-100m",
+      "passHeadAheadOfCamM": 0,
+      "tier": "LOD1",
+      "playerBoxCoaches": 0,
+      "restaurantBox": false,
+      "passingActive": true,
+      "passingBoxCars": 8
+    },
+    {
+      "id": "pass-200m",
+      "passHeadAheadOfCamM": 0,
+      "tier": "LOD1",
+      "playerBoxCoaches": 0,
+      "restaurantBox": false,
+      "passingActive": true,
+      "passingBoxCars": 9
+    },
+    {
+      "id": "pass-400m",
+      "passHeadAheadOfCamM": 0,
+      "tier": "LOD1",
+      "playerBoxCoaches": 0,
+      "restaurantBox": false,
+      "passingActive": true,
+      "passingBoxCars": 9
+    }
+  ],
+  "errors": []
+}
