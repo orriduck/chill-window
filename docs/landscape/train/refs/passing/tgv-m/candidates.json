@@ -1,0 +1,35 @@
+{
+ "model": "SNCF TGV M (Alstom Avelia Horizon, double-deck), passing-train model 'sncf-tgv-m'",
+ "categories": [
+  "TGV M",
+  "TGV M per train"
+ ],
+ "files": [
+  {
+   "title": "File:TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg/1280px-TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8064,
+   "height": 6048,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Trainsandstations",
+   "captured": "2026-07-16",
+   "description": "A TGV New Generation / TGV M trainset, unit 1011, and a TGV Duplex trainset, unit 226, at Marseille-Saint-Charles station."
+  },
+  {
+   "title": "File:TGV-M et ETR-1000 en gare de Chambéry en soirée (mai 2026).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:TGV-M_et_ETR-1000_en_gare_de_Chamb%C3%A9ry_en_soir%C3%A9e_(mai_2026).JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/TGV-M_et_ETR-1000_en_gare_de_Chamb%C3%A9ry_en_soir%C3%A9e_%28mai_2026%29.JPG/1280px-TGV-M_et_ETR-1000_en_gare_de_Chamb%C3%A9ry_en_soir%C3%A9e_%28mai_2026%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2756,
+   "height": 2092,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Florian Pépellin",
+   "captured": "2026-05-18",
+   "description": "Sight, in the evening, of the new SNCF TGV M high speed train n° 1401 parked at Chambéry depot, while a Frecciarossa ETR 1000 train to Milano ( Italy ) is stopp"
+  }
+ ]
+}

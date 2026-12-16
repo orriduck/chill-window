@@ -15,7 +15,7 @@ import { writeCards } from './lib/cards.mjs'
 import { writeKit } from './lib/kit.mjs'
 import { writeTerrainGrid } from './lib/terrainGrid.mjs'
 import { collectViewpoints } from './lib/viewpoints.mjs'
-import { collectTrainRefs } from './lib/trainRefs.mjs'
+import { TRAIN_REFS_DIR, collectTrainRefs } from './lib/trainRefs.mjs'
 import { writeStreets } from './lib/streets.mjs'
 
 const args = process.argv.slice(2)
@@ -215,7 +215,11 @@ if (cmd === 'viewpoints') {
     console.log(`viewpoints ${st.id}: ${v.viewpoints.length} (panoramax ${v.sources.panoramax}, manual ${v.sources.manual}); missing for ${v.missing.map((m) => m.shot).join(', ') || 'none'}`)
   }
 }
-if (cmd === 'train') console.log('train refs', JSON.stringify(await collectTrainRefs()))
+if (cmd === 'train') {
+  const only = process.argv.find((a) => a.startsWith('--model='))?.split('=')[1]
+  const dirs = only ? [join(TRAIN_REFS_DIR, 'passing', only)] : [TRAIN_REFS_DIR]
+  for (const d of dirs) console.log('train refs', d.replace(ROOT + '/', ''), JSON.stringify(await collectTrainRefs(d)))
+}
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)
 if (cmd === 'kit') {

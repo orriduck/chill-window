@@ -614,6 +614,12 @@ export type ModelKey =
   | 'coach-sleeper'
   | 'coach-deluxe'
   | 'coach-cafe'
+  | 'passing-cr220j-power'
+  | 'passing-cr220j-coach'
+  | 'passing-avelia-liberty-power'
+  | 'passing-avelia-liberty-coach'
+  | 'passing-tgv-m-power'
+  | 'passing-tgv-m-coach'
   | 'armchair'
   | 'lounge-table'
   | 'bistro-bench'
@@ -700,6 +706,13 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'prop-blanket': { url: withAssetVersion('/models/interior/prop-blanket.glb'), wave: 1, category: 'prop' },
 
   // Wave 2: 5 Distinct Contemporary Regional Station Styles, Platform Props & Travelers
+  // Wave 2: Regional passing-train shapes (CR220J, Avelia Liberty, TGV M)
+  'passing-cr220j-power': { url: withAssetVersion('/models/train/passing-cr220j-power.glb'), wave: 2, category: 'train' },
+  'passing-cr220j-coach': { url: withAssetVersion('/models/train/passing-cr220j-coach.glb'), wave: 2, category: 'train' },
+  'passing-avelia-liberty-power': { url: withAssetVersion('/models/train/passing-avelia-liberty-power.glb'), wave: 2, category: 'train' },
+  'passing-avelia-liberty-coach': { url: withAssetVersion('/models/train/passing-avelia-liberty-coach.glb'), wave: 2, category: 'train' },
+  'passing-tgv-m-power': { url: withAssetVersion('/models/train/passing-tgv-m-power.glb'), wave: 2, category: 'train' },
+  'passing-tgv-m-coach': { url: withAssetVersion('/models/train/passing-tgv-m-coach.glb'), wave: 2, category: 'train' },
   'station-house': { url: withAssetVersion('/models/stations/station-house.glb'), wave: 2, category: 'station' },
   'station-canopy-bay': { url: withAssetVersion('/models/stations/station-canopy-bay.glb'), wave: 2, category: 'station' },
   'station-european-stone': { url: withAssetVersion('/models/stations/station-european-stone.glb'), wave: 2, category: 'station' },

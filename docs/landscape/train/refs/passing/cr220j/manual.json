@@ -1,0 +1,23 @@
+{
+ "model": "China Railway CR220J Fuxing (power-concentrated, 220 km/h, blue livery), passing-train model 'cr220j-fuxing'",
+ "categories": [
+  "China Railway CR220J",
+  "China Railways CR220J"
+ ],
+ "shots": {
+  "side": [
+   "CR220J1-2601 at CARS Testing Track (20250219152835).jpg",
+   "FXD3D-J0001 (CR220J) on Mile-Mengzi Railway (Feb 2026).jpg"
+  ],
+  "front-three-quarter": [
+   "CR220J1-2601 at CARS Testing Track (20250219152420).jpg"
+  ],
+  "nose": [
+   "CR220J1-2601 at CARS Testing Track (20250219152835).jpg"
+  ],
+  "livery": [
+   "FXD3D-J0001 (CR220J) on Mile-Mengzi Railway (Feb 2026).jpg"
+  ]
+ },
+ "source": "https://en.wikipedia.org/wiki/China_Railway_CR220J (main reference per Chen, 2026-12-16) and its Commons photos"
+}

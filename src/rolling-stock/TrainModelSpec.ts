@@ -6,6 +6,12 @@ export type TrainModelId =
   | 'e5-shinkansen'
   | 'tgv-lyria'
   | 'amtrak-acela'
+  | 'cr220j-fuxing'
+  | 'amtrak-avelia-liberty'
+  | 'sncf-tgv-m'
+
+/** Dedicated passing-train body shapes from `tools/asset-studio/build-passing-shapes.mjs`; unset = shared shell */
+export type PassingShapeId = 'cr220j' | 'avelia-liberty' | 'tgv-m'
 
 /** Paint split by height above the rail, in the car's own frame (shared body layout of every passing model). */
 export interface LiveryPaintBands {
@@ -79,5 +85,6 @@ export interface TrainModelSpec {
   interiorPalette: InteriorPaletteSpec
   tractionProfile: TractionProfile
   assetPack: RollingStockAssetPack
+  passingShape?: PassingShapeId
   isPlayerFlagship?: boolean
 }
