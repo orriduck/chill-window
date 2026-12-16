@@ -20,6 +20,9 @@ import {
   buildRingD,
   buildRails,
   buildRoads,
+  buildStreetProps,
+  ROAD_ZEBRA_CODE,
+  type StreetProps,
   buildTrackside,
   newAcc,
   splitByCorridor
@@ -124,6 +127,26 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
     expect(ringA.length).toBeGreaterThan(kit.a.length * 0.85)
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
+  })
+
+  it('marks streets, sets zebra crossings at junctions and places street props inside their caps', () => {
+    const roads = newAcc()
+    drain(buildRoads(kit, straight, ex, roads, 2000))
+    const codes = new Map<number, number>()
+    for (let i = 3; i < roads.tint.length; i += 4) {
+      const code = Math.round(roads.tint[i] * 255)
+      codes.set(code, (codes.get(code) ?? 0) + 1)
+    }
+    const zebraTris = (codes.get(ROAD_ZEBRA_CODE) ?? 0) / 2
+    expect(zebraTris).toBeGreaterThan(50)
+    expect(zebraTris).toBeLessThan(6000)
+    const props: StreetProps = { lamps: [], cars: [], bollards: [] }
+    drain(buildStreetProps(kit, straight, ex, props))
+    expect(props.lamps.length / 4).toBeGreaterThan(100)
+    expect(props.lamps.length / 4).toBeLessThanOrEqual(602)
+    expect(props.cars.length / 4).toBeGreaterThan(50)
+    expect(props.cars.length / 4).toBeLessThanOrEqual(502)
+    console.log('street', { roadTris: roads.idx.length / 3, zebraTris, lamps: props.lamps.length / 4, cars: props.cars.length / 4, bollards: props.bollards.length / 4 })
   })
 
   it('gives every wall vertex its street level and eave so the facade shader can place the ground floor and cornice', () => {

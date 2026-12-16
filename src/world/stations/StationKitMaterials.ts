@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, color, dot, float, floor, fract, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
+import { ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 
 type Node = any
 
@@ -16,6 +17,8 @@ export interface StationKitMaterials {
   facadeNear: THREE.MeshStandardNodeMaterial
   facadeFar: THREE.MeshStandardNodeMaterial
   road: THREE.MeshStandardNodeMaterial
+  /** Instanced street props (lamps, parked cars, bollards); colour per instance. */
+  props: THREE.MeshStandardNodeMaterial
   uReveal: THREE.UniformNode<'float', number>
   dispose(): void
 }
@@ -248,10 +251,50 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
 
   const road = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 })
   road.name = 'StationKitRoad'
-  road.colorNode = attribute('tint', 'vec4').xyz
-  const roadCode = floor(attribute('tint', 'vec4').w.mul(255).add(0.5))
+  const rTint = attribute('tint', 'vec4')
+  const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
-  road.roughnessNode = mix(mix(float(0.9), float(0.22), uWetness.mul(0.85)), float(0.06), isWater)
+  // Marked streets carry [across, along] metres in `span` and half width / 16 in tint.r (see buildRoads).
+  const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
+  const isZebra = step(ROAD_ZEBRA_CODE - 0.5, roadCode).mul(step(roadCode, ROAD_ZEBRA_CODE + 0.5))
+  const cls = roadCode.sub(ROAD_MARK_CODE)
+  const rAcross = span.x
+  const rAlong = span.y
+  const halfW = rTint.x.mul(16)
+  const aAbs = rAcross.abs()
+  const major = step(cls, 4.5).mul(isStreet)
+  const lanes = floor(halfW.mul(2).div(3.2)).max(2)
+  const laneW = halfW.mul(2).div(lanes)
+  const dLane = fract(rAcross.add(halfW).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
+  const inner = step(aAbs, halfW.sub(0.8))
+  const centre = step(aAbs, 0.08).mul(step(3.5, lanes))
+  const dash = step(fract(rAlong.div(9)), 0.34)
+  const laneLine = step(dLane, 0.07).mul(inner).mul(dash.max(centre))
+  const edgeLine = step(aAbs.sub(halfW.sub(0.45)).abs(), 0.07)
+  const markLine = major.mul(laneLine.max(edgeLine))
+  const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
+  const gutter = isStreet.mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
+  const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
+  const roadNoise = texture(noiseTex, positionLocal.xz.mul(0.06)).rgba
+  const grit = texture(noiseTex, positionLocal.xz.mul(0.9)).g
+  const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16)))
+  const paverGrid = step(0.06, fract(positionLocal.x.mul(2))).mul(step(0.06, fract(positionLocal.z.mul(4))))
+  const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
+  let streetCol: Node = mix(asphalt, paverCol, pavers)
+  streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
+  streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
+  const paint = markLine.max(zebra)
+  const paintCol = color('#d8d8d0').mul(float(0.8).add(grit.mul(0.25)))
+  const streetish = isStreet.max(isZebra)
+  road.colorNode = mix(rTint.xyz, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish)
+  const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)
+  road.roughnessNode = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), uWetness.mul(0.85)), float(0.06), isWater)
+  const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
+  props.name = 'StationKitStreetProps'
+  const propGrain = texture(noiseTex, positionWorld.xz.mul(0.7).add(positionWorld.y)).g
+  props.colorNode = vec3(1, 1, 1).mul(float(0.85).add(propGrain.mul(0.3)))
+  props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))
+  props.maskNode = ditherMask(uReveal)
   road.polygonOffset = true
   road.polygonOffsetFactor = -2
   road.polygonOffsetUnits = -4
@@ -262,12 +305,14 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     facadeNear,
     facadeFar,
     road,
+    props,
     uReveal,
     dispose() {
       facade.dispose()
       facadeNear.dispose()
       facadeFar.dispose()
       road.dispose()
+      props.dispose()
       atlas.dispose()
     }
   }

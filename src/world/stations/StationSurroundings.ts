@@ -21,6 +21,8 @@ import {
   buildGround,
   buildRails,
   buildRoads,
+  buildStreetProps,
+  type StreetProps,
   buildTrackside,
   buildWater,
   collectStreetTrees,
@@ -28,6 +30,9 @@ import {
   newAcc
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
+import { createStreetPropGeometries } from './streetPropGeometry'
+
+const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
@@ -327,6 +332,9 @@ export class StationSurroundingsSystem {
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
+    const props: StreetProps = { lamps: [], cars: [], bollards: [] }
+    yield* buildStreetProps(data, placer, ex, props)
+    this.addStreetProps(kit, props)
     const bChunks = new Map<string, Acc>()
     yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
     const farChunks = new Map<string, Acc>()
@@ -394,6 +402,42 @@ export class StationSurroundingsSystem {
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
+  }
+
+  private addStreetProps(kit: ActiveKit, props: StreetProps): void {
+    const geos = createStreetPropGeometries()
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    const p = new THREE.Vector3()
+    const one = new THREE.Vector3(1, 1, 1)
+    const c = new THREE.Color()
+    const lists: [string, THREE.BufferGeometry, number[], (i: number) => number][] = [
+      ['lamps', geos.lamp, props.lamps, () => 0x3c4044],
+      ['cars', geos.car, props.cars, (i) => CAR_COLOURS[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % CAR_COLOURS.length)]],
+      ['bollards', geos.bollard, props.bollards, () => 0x50545a]
+    ]
+    for (const [name, geo, list, colour] of lists) {
+      const n = list.length / 4
+      if (!n) {
+        geo.dispose()
+        continue
+      }
+      const mesh = new THREE.InstancedMesh(geo, this.mats.props, n)
+      mesh.name = `StationKit_${kit.id}_${name}`
+      for (let i = 0; i < n; i++) {
+        q.setFromAxisAngle(up, list[i * 4 + 3])
+        mesh.setMatrixAt(i, m.compose(p.set(list[i * 4], list[i * 4 + 1], list[i * 4 + 2]), q, one))
+        mesh.setColorAt(i, c.setHex(colour(i)))
+      }
+      mesh.computeBoundingSphere()
+      mesh.castShadow = false
+      mesh.receiveShadow = false
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      kit.ringMeshes.roads.push(mesh)
+      kit.group.add(mesh)
+    }
   }
 
   private applyRingVisibility(): void {

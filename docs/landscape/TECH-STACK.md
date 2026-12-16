@@ -76,3 +76,52 @@ rows read as buildings (reveals, sills, rooms behind glass, shopfronts at street
 scores on its own; the next gains for Zurich are the ground surface, the backdrop, the landmark buildings and street
 props. Not done: night check of the lit rooms, and glass reflects a fake sky gradient (no screen-space reflections),
 so it cannot mirror the buildings across the street.
+
+## Station streets: road markings and street props
+
+**Technique.** Two cheap layers on top of the OSM street grid of each station kit, the same for every station:
+
+- **Markings in the road shader.** Street ribbons now carry their cross-street and along-street position in metres
+  (the `span` attribute) and their half width and OSM road class in `tint`
+  ([`buildRoads`](../../src/world/stations/StationKitGeometry.ts)). The road material
+  ([`StationKitMaterials.ts`](../../src/world/stations/StationKitMaterials.ts)) draws lane lines (dashed, lane count
+  from the width), a solid centre line on four-lane streets and edge lines on tertiary and busier streets, a darker
+  gutter at each kerb, pavers on living and pedestrian streets, a red busway, asphalt patches and grit from the
+  shared noise LUT, and worn paint. No extra triangles.
+- **Zebra crossings at junctions.** Junctions are the OSM nodes that two kit roads share. Where a tertiary or busier
+  street meets another street, each street arm gets a 3.2 m zebra strip set back by the other street's half width
+  (one quad each; 3,534 triangles at Zurich).
+- **Instanced street props, by rule.** Street lamps every 32 m along drivable streets (both sides on wide streets),
+  parked cars along residential, unclassified and tertiary kerbs (random gaps and colours), and bollards where a
+  pedestrian street meets traffic ([`buildStreetProps`](../../src/world/stations/StationKitGeometry.ts),
+  [`streetPropGeometry.ts`](../../src/world/stations/streetPropGeometry.ts)). Each kind is one `InstancedMesh` with
+  per-instance colour (3 draw calls), capped at 600 lamps, 500 cars and 200 bollards within 800 m, and culled as a
+  whole against the view. Lamps are 36 triangles, cars 24 and bollards 12.
+
+**Not done.** The kit has no OSM tram lines, traffic signals, crossings, lamps or stops: the OSM derive step drops
+tram ways and keeps no street nodes, and no raw OSM cache exists on this machine. Tram tracks in the street, tram
+poles with overhead wires, signals and stops need a new `street` channel in `tools/station-refs` and a re-derive of
+the kits; that is the next step. Props are placed by rule only.
+
+**Source and licence.** Own code. Street classes and junctions come from the OSM data already in the kits
+(© OpenStreetMap contributors, ODbL).
+
+**Cost.** +3 draw calls (max 191 on `arrive`, limit 220) and about +38k triangles in view (props 22k for 600
+lamps at 36 triangles, cars and bollards; zebra strips 3.5k). Frame time with the cap and vsync off
+(`verify:stations --uncapped`, 2 runs each, mean ± spread, base = 2.4.20): platform 2.54 ± 0.03 → 2.43 ± 0.04 ms,
+arrive 2.94 ± 0.11 → 2.80 ± 0.24, depart 2.55 ± 0.16 → 2.44 ± 0.18, exterior 2.28 ± 0.23 → 2.25 ± 0.31: no change
+beyond the run spread. The approach run was not repeated (the GPU queue was full); adding the measured +38k to the
+2.4.20 approach worst 120-frame means gives about 911k / 1.10M triangles, still over the 850k budget as before
+(inferred, not measured). Raw numbers: [`uncapped-ab.json`](stations/evidence/2.4.21/zurich-hb/streets/uncapped-ab.json).
+
+**What it bought.** Zurich HB, [2.4.21 scorecard](stations/evidence/2.4.21/zurich-hb/score/scorecard.md) against
+[2.4.20](stations/evidence/2.4.20/zurich-hb/score/scorecard.md), 3 blind judges each. Scores held on every judged
+dimension (fidelity 1, detail 1, richness 1, material 1, completeness 2, stability 3). The judge medians rose a
+little on richness (1.08 → 1.17) and completeness (1.75 → 1.92); the others held. The 2.4.21 card shows performance 3
+only because its approach run is missing; read it as 2, unchanged. Judges now name the zebra crossings, lamps and
+cars, and still ask for tram tracks, overhead wires, the station canopy, the Landesmuseum and a real ground texture.
+They also call the parked cars "black box props" and note that Zurich crossings are yellow, not white.
+
+**Decision.** Keep it: the street views read as streets, at no frame-time cost and within the draw budget.
+Next: an OSM `street` channel (tram ways, signals, crossings, stops, lamps) so the tram tracks, wires and signals come
+from data; a per-country crossing colour; and car shapes with windows and wheels for the nearest rows.
