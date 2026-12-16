@@ -85,7 +85,10 @@ export interface HorizonBandAtmosphereNodes {
   mist: Node
   night: Node
   light: Node
+  aerial?: (rgb: Node, distM: Node) => Node
 }
+
+const aerialOf = (atm: HorizonBandAtmosphereNodes) => atm.aerial ?? ((rgb: Node) => rgb)
 
 export interface HorizonBandStat {
   id: string
@@ -163,7 +166,7 @@ class Band {
       silhouetteHaze = far.min(mix(float(SKYLINE_FAR_HAZE_MAX), float(WEATHER_HAZE_CAP), weather))
     }
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
-    let rgb: Node = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze)
+    let rgb: Node = mix(aerialOf(atm)(this.albedoNode.rgb.mul(atm.light), spec.kind === 'regional' ? dist : this.uTrueDist), atm.fogColor, haze)
     if (this.emissiveNode) {
       const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
       rgb = rgb.add(lights.mul(float(1).sub(haze.mul(0.7))))
@@ -264,7 +267,7 @@ class ProceduralRing {
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
     const shade = mix(float(0.86), float(1.08), tslNoise2D(vec2(t.mul(180.0), row.mul(6.0))))
     const albedo = vec3(0.26, 0.31, 0.25).mul(REGION_PALETTE_UNIFORMS.uFoliageTint).mul(shade)
-    mat.colorNode = mix(albedo.mul(atm.light), atm.fogColor, haze)
+    mat.colorNode = mix(aerialOf(atm)(albedo.mul(atm.light), dist), atm.fogColor, haze)
     mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
     this.mat = mat
 
@@ -324,7 +327,7 @@ class CityRing {
     const silhouetteHaze = float(1).sub(float(1).sub(atRef).pow(CITY_RING_HAZE_DIST_M / SKYLINE_HAZE_REF_M))
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
     const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
-    mat.colorNode = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
+    mat.colorNode = mix(aerialOf(atm)(this.albedoNode.rgb.mul(atm.light), float(CITY_RING_HAZE_DIST_M)), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
     mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
     this.mat = mat
     this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS), mat)

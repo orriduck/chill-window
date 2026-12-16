@@ -31,10 +31,10 @@ async function waitForServer(url, timeoutMs = 20000) {
 }
 
 export async function startPreview(port) {
-  const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
+  const server = spawn('npx', ['vite', 'preview', ...(process.env.CHILL_DIST ? ['--outDir', process.env.CHILL_DIST] : []), '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
     stdio: ['ignore', 'pipe', 'pipe']
   })
-  const url = `http://127.0.0.1:${port}/`
+  const url = `http://127.0.0.1:${port}/${process.env.CHILL_FX ? `?fx=${process.env.CHILL_FX}` : ''}`
   try {
     await waitForServer(url)
   } catch (err) {
