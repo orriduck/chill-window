@@ -15,8 +15,9 @@ The shot pack, rings and pass tables (V1–V5, P1–P4) are in
 ```sh
 npm run build
 npm run refs:stations -- viewpoints --only <id>      # photos with a known camera (once per station)
+npm run refs:stations -- streets --only <id>         # OSM street graph for the roads dimension (once per station)
 npm run score:landscape -- --station <id> --runs 3 --approach [--earth-view "<Earth URL view>"]
-# --parts sweep,refs recaptures only those parts while you iterate; then the blind judges (section 4), then rescore:
+# --parts sweep,refs,roads recaptures only those parts while you iterate; then the blind judges (section 4), then rescore:
 npm run score:landscape -- --station <id> --skip-capture --baseline <last scorecard.json>
 ```
 
@@ -34,6 +35,7 @@ A dimension's score is the lowest of three numbers: its measured level, the blin
 | **Detail** by view distance | placeholder shapes (diamond trees, plain boxes) | flat untextured walls, one painted window grid | relief on the nearest row only | per ring as below, no visible tiling | photo-level surface detail |
 | **Richness** | one building, one tree, repeated | few colours, the same facade side by side | variety, but no street life | facade, roof, colour, tree and prop variety as in the photos; signs, furniture, parked cars where the photos show them | as rich as the photo |
 | **Material and light** | one plastic sheen everywhere | materials differ only by colour | materials read, light flat | reads right at delivery size | photo-real |
+| **Roads** (OSM street graph) | no streets, or random strips | patchy road pieces stitched together, gaps, all roads one width, or signals and tram missing where OSM has many | network right; junctions notched or seamed; some furniture missing | shape, widths by class, one-piece junctions and furniture match OSM (limits below) | as in a photo from the air and from the window |
 | **Completeness** | horizon missing, holes in terrain | visible gaps, floating or buried objects | small gaps or seams | none noticed at delivery size (≤ 3 % of bearings flagged) | none on close look (≤ 1 %) |
 | **Stability** | constant pop | jump cuts or LOD swaps seen | one swap at a border | V5 rules hold, stability tests pass | V5 capture diff ≤ noise floor |
 | **Performance** | far over budget | > 10 % over | ≤ 10 % over on one shot | within every limit | within limits with ≥ 15 % headroom |
@@ -47,6 +49,31 @@ silhouette and skyline only; the horizon band carries the rest.
 and compares the band with the card's OSM skyline (`rings.skyline`, 0–10 km). Completeness counts open sky where OSM
 has hills or a skyline, and band pieces hanging in the sky. Fidelity counts band height off the OSM profile (RMS, and
 bearings ≥ 1.5° too high). Content beyond 10 km (a skyline 20 km away) cannot be checked and reads as too high: say so.
+
+**Roads.** `refs:stations -- streets` writes `docs/landscape/stations/streets/<id>.json` (2 km of OSM: road graph
+with junction nodes, class, lanes, width, oneway, surface, bridges and tunnels, signals, crossings, tram ways, bus and
+tram stops; derived only, ODbL). The scorer renders top-down tiles of the street surface alone (`stationRoads`
+isolation) and draws the OSM graph at its tagged width (else lanes × 3.25 m, else a class default) into the same
+screen through the engine's own projection, within 0.5 km (about 0.36 m per pixel) and 2 km (about 1.5 m per pixel).
+Top-down shots use a 44° field of view: the exterior camera eases any other value back to 44° every frame, so a
+render at another value no longer matches its projection.
+Limits are `ROAD_RULES` in `landscapeScore.mjs`; the measures are in `scripts/lib/roadMetrics.mjs`.
+
+- Network: mask IoU with OSM ≥ 0.6 per zone, centreline p90 ≤ 4 m (or 3 pixels, if larger), ≥ 90 % of OSM junction
+  clusters matched by a kit junction within 12 m that the render shows.
+- Hierarchy: major roads (motorway to secondary; tertiary where a zone has no major road) at least 85 % as much
+  wider than residential streets as OSM says; median width error per way ≤ 25 %.
+- Continuity: ≤ 0.1 gaps per km where OSM is continuous (a gap is at least 3 m or 4 pixels long; gaps on bridges
+  listed apart; `worstGapWays` gives the OSM way and where), no more than twice OSM's count of separate road pieces.
+- Junction surface: ≤ 5 % of simple junctions with notched corners (fill < 92 % of the junction disc) or lane
+  markings running through the junction.
+- Furniture (present or absent, not art): ≥ 85 % of signalised junctions with signals, of painted crossings with a
+  zebra, of OSM tram line with track. Counted only where OSM has 3 or more (0.5 km of tram).
+
+Failure signs the roads causes name: patchy stitched road pieces, all roads the same width, missing junction fill
+(notched corners), markings through junctions, signals missing at signalised junctions, tram tracks missing.
+The blind judges score `roads` on the window and air shots (`roads-air`). The scorecard shows
+`roads-topdown-*.webp`: render, OSM and an overlay (green both, red OSM only, blue scene only).
 
 **Material and light.** Judge it with the ground-scene-realism skill at
 `/Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md` (plastic look, glass vs wet, contact shadow,
@@ -67,7 +94,8 @@ the spread (max − min). One run is not a number.
   they block calling the station done.
 - **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
   `landscapeScore.mjs` (and its test) before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
-  well under 3 (horizon gaps, flat walls, diamond trees).
+  well under 3 (horizon gaps, flat walls, diamond trees); v2.4.32 Zürich HB must score roads under 3 (no traffic
+signals at 168 signalised junctions, none of 75 km of tram track, 38 % of junctions notched or seamed).
 
 ## 4. Matched viewpoints and judges
 

@@ -647,7 +647,7 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 }
 
 const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4, 6]
-const ROAD_LIFT_M = 0.18
+export const ROAD_LIFT_M = 0.18
 const GROUND_LIFT_M = 0.04
 const WATER_LIFT_M = 0.02
 

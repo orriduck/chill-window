@@ -76,7 +76,19 @@ const goodEvidence = {
   horizon: { visibleGapPct: 0, floatingPct: 0, holePct: 0, worst: [] },
   groundContact: { floatingTreeCount: 0, outOfTerrainBoundsTrees: 0 },
   stability: { ok: true },
-  judges: { dims: Object.fromEntries(['fidelity', 'detail', 'richness', 'material', 'completeness'].map((d) => [d, { median: 3.5 }])) },
+  judges: { dims: Object.fromEntries(['fidelity', 'detail', 'richness', 'material', 'completeness', 'roads'].map((d) => [d, { median: 3.5 }])) },
+  roads: {
+    zones: {
+      inner: {
+        radiusM: 500, iou: 0.7, recall: 0.85, precision: 0.8, centrelineErrorP90M: 2, gaps: 0, bridgeGaps: 0, gapsPerKm: 0, danglingEnds: 0, sceneParts: 3, osmParts: 3,
+        junctions: { osm: 40, scene: 40, matched: 38, recall: 0.95 },
+        hierarchy: { sceneMajorToMinor: 1.9, osmMajorToMinor: 2, widthErrorMedianPct: 12 },
+        junctionSurface: { measured: 30, badPct: 3, notchPct: 3, paintThroughPct: 0 },
+        crossings: { osm: 20, present: 19, recall: 0.95 }
+      }
+    },
+    furniture: { signals: { osmJunctions: 10, scene: 10, recall: 1 }, crossings: { osm: 20, present: 19, recall: 0.95 }, tram: { osmKm: 3, coverage: 0.95 } }
+  },
   perf: {
     shots: [{ id: 'arrive', camera: 'window', triangles: { max: 600000 }, drawCalls: { max: 150 }, avgMs: { max: 22.2 }, p95Ms: { max: 33 }, maxMs: { max: 40 } }],
     approach: [],
@@ -111,6 +123,26 @@ describe('landscape scorecard', () => {
     expect(card.accepted).toBe(false)
     expect(card.mergeBlockedBy).toContain('completeness')
     expect(card.topCauses).toHaveLength(3)
+  })
+
+  it('flags stitched roads, one width for every class and missing signals and tram', () => {
+    const inner = goodEvidence.roads.zones.inner
+    const card = scoreLandscape({
+      ...goodEvidence,
+      roads: {
+        zones: { inner: { ...inner, gaps: 30, gapsPerKm: 1.2, danglingEnds: 60, hierarchy: { sceneMajorToMinor: 1.1, osmMajorToMinor: 2, widthErrorMedianPct: 30 }, junctionSurface: { measured: 30, badPct: 60, notchPct: 55, paintThroughPct: 20 } } },
+        furniture: { signals: { osmJunctions: 12, scene: 0, recall: 0 }, crossings: inner.crossings, tram: { osmKm: 8, coverage: 0 } }
+      }
+    })
+    const roads = card.dimensions.find((d: { id: string }) => d.id === 'roads')
+    expect(roads.score).toBe(0)
+    const causes = roads.caps.map((c: { cause: string }) => c.cause).join(' | ')
+    expect(causes).toContain('all roads the same width')
+    expect(causes).toContain('patchy road pieces')
+    expect(causes).toContain('traffic signals missing')
+    expect(causes).toContain('tram tracks')
+    expect(causes).toContain('junctions not one surface')
+    expect(roads.blocksMerge).toBe(false)
   })
 
   it('flags a regression against the baseline', () => {

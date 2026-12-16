@@ -6,7 +6,7 @@
  *   npm run score:landscape -- --station zurich-hb --approach         # add the approach, dwell and departure run
  *   npm run score:landscape -- --station zurich-hb --skip-capture     # rescore .verify/landscape/<id> (e.g. after judges answered)
  *   npm run score:landscape -- --station zurich-hb --baseline <scorecard.json>   # flag regressions against a baseline
- *   npm run score:landscape -- --station zurich-hb --parts sweep,refs # recapture only these parts (runs, layout, tests, near, sweep, refs)
+ *   npm run score:landscape -- --station zurich-hb --parts sweep,refs # recapture only these parts (runs, layout, tests, near, sweep, refs, roads)
  *   npm run score:landscape -- --train                                # the train profile (scripts/score-train.mjs)
  *
  * Writes .verify/landscape/<id>/ (evidence, judge pack, answer key) and
@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
+import { dataUrlBytes } from './lib/imageDiff.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
 import {
   photoUsable,
@@ -35,7 +36,8 @@ import {
   skylineIoU,
   visibleLayerMask
 } from './lib/landscapeMetrics.mjs'
-import { JUDGED, TARGET, scoreJudges, scoreLandscape, summariseRuns } from './lib/landscapeScore.mjs'
+import { LANDSCAPE_JUDGED as JUDGED, TARGET, scoreJudges, scoreLandscape, summariseRuns } from './lib/landscapeScore.mjs'
+import { captureRoads } from './lib/roadCapture.mjs'
 import { applyShot, buildShots, pinFrames, planStation, readOsm, waitStationReady } from './verify-stations.mjs'
 
 const ANALYSIS_W = 480
@@ -48,7 +50,7 @@ const SWEEP_CROP = (2 * Math.tan((SWEEP_STEP_DEG / 2) * (Math.PI / 180))) / (2 *
 const NEAR_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial']
 const JUDGE_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial', 'skyline']
 const SIDE_W = 640
-const ALL_PARTS = ['runs', 'layout', 'tests', 'near', 'sweep', 'refs']
+const ALL_PARTS = ['runs', 'layout', 'tests', 'near', 'sweep', 'refs', 'roads']
 
 function parseArgs(argv) {
   const o = { station: 'zurich-hb', runs: 1, approach: false, skipCapture: false, baseline: null, earthView: null, port: 4191, outDir: null, parts: new Set(ALL_PARTS) }
@@ -166,8 +168,8 @@ async function capture(opts, st, osm, work, prev) {
   const errors = []
   const preview = await startPreview(await freePort(opts.port))
   let browser
-  const ev = { horizonBins: prev?.horizonBins ?? null, hasKit: prev?.hasKit ?? null, near: prev?.near ?? [], refs: prev?.refs ?? [], materials: prev?.materials ?? [], horizon: prev?.horizon ?? null, missingRefs: prev?.missingRefs ?? null, groundContact: prev?.groundContact ?? null }
-  if (!['near', 'sweep', 'refs'].some(want)) return { ...ev, errors: prev?.errors ?? [], stability, budgets: budgetsRow }
+  const ev = { horizonBins: prev?.horizonBins ?? null, hasKit: prev?.hasKit ?? null, near: prev?.near ?? [], refs: prev?.refs ?? [], materials: prev?.materials ?? [], horizon: prev?.horizon ?? null, missingRefs: prev?.missingRefs ?? null, groundContact: prev?.groundContact ?? null, roads: prev?.roads ?? null }
+  if (!['near', 'sweep', 'refs', 'roads'].some(want)) return { ...ev, errors: prev?.errors ?? [], stability, budgets: budgetsRow }
   try {
     const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5 })
     browser = launched.browser
@@ -331,6 +333,17 @@ async function capture(opts, st, osm, work, prev) {
       writeFileSync(resolve(imgDir, `ref-${vp.id}-photo.webp`), await compose(page, [photoCrop], { width: 960 }))
       console.log(`[score] ref ${vp.id}: colour ${row.colourDist} edges ${row.edgeRatio}× palette ${row.paletteRatio}× skyline ${row.skylineIoU}`)
     }
+    const streets = readJson(resolve('docs/landscape/stations/streets', `${st.id}.json`))
+    const kit = readJson(resolve('public/stations', `${st.id}.json`))
+    if (want('roads') && streets && kit && ev.hasKit) {
+      ev.roads = await captureRoads(page, st, streets, kit, {
+        frameAt,
+        settle,
+        isolate,
+        pose: (p, shot) => frameAt(p, shot, st, 6),
+        writeImage: async (name, url, recompress = false) => writeFileSync(resolve(imgDir, name), recompress ? await compose(page, [url], { width: 960 }) : dataUrlBytes(url))
+      })
+    } else if (want('roads')) ev.roads = { missing: !streets ? `no street channel: npm run refs:stations -- streets --only ${st.id}` : 'no station kit loaded' }
     ev.groundContact = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.auditGroundContact())
   } finally {
     await browser?.close()
@@ -366,7 +379,8 @@ const RUBRIC = `Score each image 0–4 on each dimension. Anchors (4 = a real ph
 - detail: 0 placeholder shapes (boxes, diamond trees); 1 flat walls with a painted window grid; 2 some relief (window depth or cornices) on the nearest row only; 3 window depth, cornices, balconies, shopfronts and roof detail where the view distance shows them, no visible tiling; 4 photo-level surface detail.
 - richness: 0 one building and one tree repeated; 1 a few colours, the same facade side by side; 2 some variety, street life missing; 3 varied facades, roofs, trees and street props as the place has them; 4 as rich as the photo.
 - material: 0 everything the same plastic sheen; 1 materials only differ by colour; 2 materials read but light is flat (no contact shadow, wrong reflections); 3 materials and light read right at this size; 4 photo-real. (Checklist: /Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md)
-- completeness: 0 large holes or missing horizon; 1 visible gaps, floating or buried objects; 2 small gaps or seams you notice; 3 none noticed at this size; 4 none even on close look.`
+- completeness: 0 large holes or missing horizon; 1 visible gaps, floating or buried objects; 2 small gaps or seams you notice; 3 none noticed at this size; 4 none even on close look.
+- roads (from the window and from the air; null when no street is visible): 0 no streets or random strips; 1 patchy road pieces stitched together, gaps or overlaps, all roads one width; 2 the network reads but junctions show seams or notches, or signals, crossings and tram tracks are missing where a city has them; 3 reads as the real street network: main roads clearly wider, each junction one surface, signals, crossings and tram tracks where expected; 4 as in a photo.`
 
 function writeJudgePack(work, evidence) {
   const imgDir = resolve(work, 'images')
@@ -382,7 +396,7 @@ function writeJudgePack(work, evidence) {
     items.push({ files: { A: `ref-${r.id}-${sides[0]}.webp`, B: `ref-${r.id}-${sides[1]}.webp` }, key: { A: sides[0], B: sides[1] } })
   }
   for (const id of JUDGE_SHOTS) if (existsSync(resolve(imgDir, `${id}.webp`))) items.push({ files: { A: `${id}.webp` }, key: { A: 'render' } })
-  for (const f of ['horizon-plain-1.webp', 'horizon-plain-2.webp']) if (existsSync(resolve(imgDir, f))) items.push({ files: { A: f }, key: { A: 'render' } })
+  for (const f of ['horizon-plain-1.webp', 'horizon-plain-2.webp', 'roads-air.webp']) if (existsSync(resolve(imgDir, f))) items.push({ files: { A: f }, key: { A: 'render' } })
   const key = {}
   const listed = []
   shuffle(items).forEach((it, n) => {
@@ -421,9 +435,38 @@ function readJudges(work) {
   if (!key || !existsSync(dir)) return null
   const answers = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => readJson(resolve(dir, f)))
   if (!answers.length) return null
-  const scored = scoreJudges(key, answers)
+  const scored = scoreJudges(key, answers, JUDGED)
   scored.notes = answers.flatMap((a) => Object.entries(a.items ?? {}).map(([item, v]) => (v.notes ? `${a.judge} ${item}: ${v.notes}` : null)).filter(Boolean))
   return scored
+}
+
+function roadsMarkdown(L, R, relImg) {
+  L.push('## Roads (OSM street channel against top-down renders)')
+  L.push('')
+  if (!R || R.missing) {
+    L.push(`Not measured: ${R?.missing ?? 'run with --parts roads'}.`, '')
+    return
+  }
+  L.push('Top-down street-only renders (`stationRoads` isolation) against the OSM street graph drawn at its tagged or class width in the same screen; rules in `scripts/lib/landscapeScore.mjs` (`scoreRoads`).')
+  L.push('')
+  L.push('| Zone | IoU | Recall / precision | Centreline error median / p90 | Junctions matched (OSM, scene) | Gaps (on bridges) per km | Parts scene / OSM |')
+  L.push('| --- | --- | --- | --- | --- | --- | --- |')
+  for (const [id, z] of Object.entries(R.zones)) L.push(`| ${id} (${z.radiusM} m) | ${fmt(z.iou)} | ${fmt(z.recall)} / ${fmt(z.precision)} | ${fmt(z.centrelineErrorMedianM)} / ${fmt(z.centrelineErrorP90M)} m | ${z.junctions.matched} of ${z.junctions.osm} (scene ${z.junctions.scene}) | ${z.gaps} (${z.bridgeGaps}), ${fmt(z.gapsPerKm)} / km | ${z.sceneParts} / ${z.osmParts} |`)
+  const inner = R.zones.inner
+  for (const z of Object.values(R.zones)) {
+    const H = z.hierarchy
+    if (H) L.push('', `Width by class within ${z.radiusM} m (median per way, ${H.ways} ways): scene major ${fmt(H.sceneWidthM.major)} m, tertiary ${fmt(H.sceneWidthM.tertiary)} m, minor ${fmt(H.sceneWidthM.minor)} m; OSM ${fmt(H.osmWidthM.major)} / ${fmt(H.osmWidthM.tertiary)} / ${fmt(H.osmWidthM.minor)} m. ${H.busyGroup ?? 'Major'} to minor: scene ×${fmt(H.sceneMajorToMinor)}, OSM ×${fmt(H.osmMajorToMinor)}; median width error ${fmt(H.widthErrorMedianPct)} %.`)
+  }
+  if (inner?.junctionSurface) {
+    const J = inner.junctionSurface
+    L.push('', `Junction surfaces within ${inner.radiusM} m (${J.measured} simple junctions): notched corners ${J.notchPct} %, markings running through ${J.paintThroughPct} %, either ${J.badPct} % (median fill ${J.medianFill}).`)
+  }
+  const F = R.furniture
+  L.push('', `Street furniture: traffic signals OSM ${F.signals.osmNodes} nodes at ${F.signals.osmJunctions} junctions, scene ${F.signals.scene}; painted crossings within 500 m OSM ${F.crossings?.osm ?? '–'}, scene ${F.crossings?.present ?? '–'}; tram OSM ${fmt(F.tram.osmKm)} km, scene covers ${fmt(F.tram.coverage === null ? null : Math.round(F.tram.coverage * 100))} %; bus stops OSM ${F.busStops.osm}, tram stops OSM ${F.tram.osmStops}. Scene street props: ${Object.entries(R.sceneProps ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}.`)
+  L.push('')
+  L.push(`![roads top-down, 500 m](${relImg}/roads-topdown-inner.webp)`)
+  L.push(`![roads top-down, 2 km](${relImg}/roads-topdown-outer.webp)`)
+  L.push('', '_Street data © OpenStreetMap contributors, ODbL 1.0 (docs/landscape/stations/streets)._', '')
 }
 
 const fmt = (v) => (v === null || v === undefined ? '–' : String(v))
@@ -464,6 +507,7 @@ function markdown(card, ev, st, version, relImg) {
     if (H.worst?.length) L.push('', 'Largest runs: ' + H.worst.map((w) => `${w.kind} ${w.from}–${w.to}°${w.worstDeg ? ` (${w.worstDeg}°)` : ''}`).join('; '))
   }
   L.push('')
+  roadsMarkdown(L, ev.roads, relImg)
   L.push('## Matched viewpoints (fidelity, detail, richness)')
   L.push('')
   if (ev.refs.length) {
@@ -537,7 +581,7 @@ async function main() {
   rmSync(outDir, { recursive: true, force: true })
   mkdirSync(outDir, { recursive: true })
   const imgDir = resolve(work, 'images')
-  const keep = ['horizon-sweep-1.webp', 'horizon-sweep-2.webp', 'horizon-band-1.webp', 'horizon-band-2.webp', ...ev.refs.filter((r) => !r.error && !r.unusable).slice(0, 4).map((r) => `ref-${r.id}.webp`)]
+  const keep = ['horizon-sweep-1.webp', 'horizon-sweep-2.webp', 'horizon-band-1.webp', 'horizon-band-2.webp', 'roads-topdown-inner.webp', 'roads-topdown-outer.webp', ...ev.refs.filter((r) => !r.error && !r.unusable).slice(0, 4).map((r) => `ref-${r.id}.webp`)]
   for (const f of keep) if (existsSync(resolve(imgDir, f))) writeFileSync(resolve(outDir, f), readFileSync(resolve(imgDir, f)))
   const pack = opts.skipCapture ? null : writeJudgePack(work, ev)
   const scorecard = {
@@ -546,7 +590,7 @@ async function main() {
     commit: spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim(),
     generated: new Date().toISOString(),
     ...card,
-    evidence: { horizon: ev.horizon, refs: ev.refs, near: ev.near, layout: ev.layout, groundContact: ev.groundContact, perf: ev.perf, stability: ev.stability, judges: ev.judges, materials: ev.materials.slice(0, 20), missingRefs: ev.missingRefs }
+    evidence: { horizon: ev.horizon, refs: ev.refs, near: ev.near, layout: ev.layout, groundContact: ev.groundContact, perf: ev.perf, stability: ev.stability, judges: ev.judges, materials: ev.materials.slice(0, 20), missingRefs: ev.missingRefs, roads: ev.roads }
   }
   writeFileSync(resolve(outDir, 'scorecard.json'), JSON.stringify(scorecard, null, 1) + '\n')
   writeFileSync(resolve(outDir, 'scorecard.md'), markdown(card, ev, st, version, '.'))
