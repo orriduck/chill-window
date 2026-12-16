@@ -161,3 +161,109 @@ They need data the kits do not carry. Plan:
    OSM lamps replace the 32 m rule where tagged.
 5. **Budget:** about 2 more draw calls (poles and wires, signals and shelters) and under 20k triangles within 800 m.
    Score Zurich and one tram-free station against the last scorecard.
+
+## Add-on techniques measured on Zurich HB: hex tiling, GTAO, aerial perspective
+
+Three community techniques were built behind a `?fx=` URL flag and measured against the same build with the flag
+off (base = 2.4.19, before the facade, street and terrain PRs landed). The code is kept on the unmerged branch
+[`chen-fx-experiments`](https://github.com/orriduck/chill-window/tree/chen-fx-experiments) so a later attempt can start
+from it. **None of the three ships**: none moved a scorer dimension or a visible realism point at Zurich HB, for the
+reasons below.
+
+**How it was measured.** Fixed shots `platform`, `arrive`, `depart`, `skyline`, `horizon-0` from `buildShots`
+(`verify-stations.mjs`), 1440 × 900 at dpr 1.5, real WebGPU on an Apple M4 Max (Metal). Cost: the 45 fps cap
+dropped and vsync off, 150 to 180 rAF frames per shot, configs interleaved per run so heat drift hits all alike
+(3 runs; GTAO with denoise 2 runs, the third browser crashed). Visual: mean absolute pixel difference from base on the
+same shot (0–255 per channel). `platform` is not deterministic between page loads (people, the passing train): its
+difference is about 7 to 12 for every config, including hex, which cannot change it, so it is left out of the
+difference column. Scorer: `npm run score:landscape -- --station zurich-hb` with each flag (`--parts near,sweep,refs`,
+the performance runs come from the base run). All GPU runs went through the shared GPU lock. Raw numbers:
+[`uncapped-ab.json`](stations/evidence/2.4.19/zurich-hb/fx/uncapped-ab.json).
+
+### Hex-tiling anti-repetition
+
+**Technique.** Mikkelsen's hex tiling: three texture reads per sample on a triangle grid, each with its own random
+offset, blended by sharpened barycentric weights; reads use the gradients of the unshifted UV, so no mip seams. A
+small TSL helper (`hexTileCoords` / `hexSample`, about 40 lines), offsets only, so tangent-space normal maps stay valid.
+Applied to the world-space ballast albedo and roughness and the terrain duff albedo, normal and roughness.
+
+**Source and licence.** M. Mikkelsen, "Practical Real-Time Hex-Tiling", JCGT 11(3), 2022
+([paper](https://jcgt.org/published/0011/03/05/paper.pdf)). [three-hex-tiling](https://www.npmjs.com/package/three-hex-tiling)
+(GLSL patch of classic materials) was read as a reference only; no code copied, no dependency.
+
+**Cost.** Six extra texture reads on ballast, nine on terrain. Uncapped frame interval within the run spread on every
+shot (arrive 2.76 vs 2.87 ms, depart 2.35 vs 2.41 ms, skyline 2.38 vs 2.38 ms). Draws and triangles unchanged.
+
+**Benefit.** None at Zurich HB: pixel difference 0.0 on `arrive`, `skyline` and `horizon-0`, 0.1 on `depart`. The
+surfaces it changes are not on screen there. At 2.4.19 the ground around Zurich HB was the station-kit road and paving,
+which sampled no texture at all (`StationKitRoad`, maps: none, in the scorecard's material table), and the judges' first
+complaint is that "empty flat grey ground", not repetition.
+
+**Decision.** Drop for now. The street material that landed after the measurement draws asphalt and pavers
+procedurally from the shared noise LUT, and the facade material draws its detail per window, so neither has a tiled
+photo texture to de-repeat. Same depart shot, base and flag:
+[`hex-depart`](stations/evidence/2.4.19/zurich-hb/fx/hex-depart-before-after.webp).
+
+### GTAO (screen-space ambient occlusion)
+
+**Technique.** three.js `GTAONode` (`three/addons/tsl/display/GTAONode.js`) on the scene pass depth, normals rebuilt from
+depth (the pipeline has no MRT), half resolution, 12 samples, radius 1.6 m, applied as `mix(1, ao, 0.75)` on the scene
+colour before bloom. Second try: the same with `DenoiseNode` (depth-aware, 16 taps, inline in the composite). Both
+modules load in a lazy chunk only when the flag is on.
+
+**Source and licence.** three.js r187 (MIT), [WebGPU AO example](https://threejs.org/examples/webgpu_postprocessing_ao),
+[post-processing manual](https://threejs.org/manual/en/webgpu-postprocessing). GTAO after Jimenez et al., "Practical
+Real-Time Strategies for Accurate Indirect Occlusion", 2016.
+
+**Cost.** Small. Uncapped frame interval, base → GTAO with denoise: arrive 2.84 → 2.86 ms, depart 2.52 → 2.32 ms,
+horizon 2.25 → 2.42 ms (all inside the spread); skyline p95 2.80 → 3.45 ms (+0.65 ms, the one shot outside the
+spread). One extra draw (the AO pass). Every number is far under the 22.2 ms frame budget of the 45 fps cap; what bounds
+this uncapped loop is the CPU side of the frame (inferred: frame interval stays about 2.5 ms whatever the GPU pass
+does).
+
+**Benefit.** Contact darkening does show where a seat meets the sill and where the platform wall meets the floor,
+but it is faint in the station views (pixel difference 2.4 on `arrive`, 1.0 on `skyline`, 0.4 on `horizon-0`, 0.9 on
+`depart`), and it brings a regression: a fine grain on every flat surface (cabin walls, the book, the sill, brick),
+seen in both tries, because the half-resolution GTAO noise needs temporal filtering to settle, and the pipeline has
+FXAA, not TRAA. The platform props (benches, carts, the station house) already get instanced contact-shadow decals
+(`ContactAOSystem`), which answer the ground-scene-realism "sticker or floating" check without noise. Before and after (left base, right GTAO with denoise):
+[`gtao-arrive`](stations/evidence/2.4.19/zurich-hb/fx/gtao-arrive-before-after.webp),
+[`gtao-skyline`](stations/evidence/2.4.19/zurich-hb/fx/gtao-skyline-before-after.webp).
+
+**Decision.** Drop. Grain on every surface costs more realism than the faint contact gain.
+
+### Physical aerial perspective
+
+**Technique.** A port of the idea, not the package: per-channel Rayleigh extinction over the view distance,
+`T = exp(-β·d·k)` with sea-level β = (5.8, 13.5, 33.1) × 10⁻⁶ m⁻¹ and k = 1.6, then in-scatter of the sky blue
+`rgb·T + sky·(1 − T)`, applied in the scene `fogNode` before the existing scalar fog and on the three horizon band
+materials (skyline bands at their true distance).
+
+**Source and licence.** [@takram/three-atmosphere](https://www.npmjs.com/package/@takram/three-atmosphere) (MIT) has a
+WebGPU `AerialPerspectiveNode` (Bruneton precomputed scattering). Not added: 0.19.1 unpacks to 37 MB, ships
+precomputed LUT textures, and lists `@react-three/fiber`, `@react-three/drei` and `postprocessing` as peer
+dependencies, which AGENTS.md bans. Rayleigh coefficients: Bruneton and Neyret, "Precomputed Atmospheric
+Scattering", 2008.
+
+**Cost.** None measurable: uncapped frame interval inside the spread on every shot (skyline 2.58 vs 2.38 ms with a
+0.27 ms spread). Draws and triangles unchanged.
+
+**Benefit.** None visible: pixel difference 0.0 on `arrive`, `depart` and `skyline`, 0.1 / 0.2 / 0.6 (R / G / B) on
+`horizon-0`, a slight blue shift of the far band only. The existing height fog in
+[`Atmosphere.ts`](../../src/atmosphere/Atmosphere.ts) already turns distance blue (valley tint from 220 m, horizon merge
+from 2.6 km), and at Zurich the far content sits inside the fog's range. Before and after (top base, bottom flag):
+[`aerial-horizon-0`](stations/evidence/2.4.19/zurich-hb/fx/aerial-horizon-0-before-after.webp).
+
+**Decision.** Drop. The physically based term adds nothing the tuned fog does not already give. What the horizon
+sweep shows wrong at Zurich is shape (a dark grey regional band standing above the city skyline, open sky at
+230–232°), not haze colour; fix the band, not the scattering.
+
+### Retry conditions
+
+- **GTAO**: retry once TRAA is in the render pipeline. three.js ships `TRAANode`
+  (`three/addons/tsl/display/TRAANode.js`); it needs a velocity MRT on the scene pass. Then turn on
+  `useTemporalFiltering` on the GTAO node, which settles the grain over frames, and remeasure the platform and arrive
+  shots.
+- **Hex tiling**: retry once the station-kit ground gets a tiled paving texture (a photo PBR set from
+  `public/textures/pbr/` on streets, squares or platforms). Start from `hexTileCoords` / `hexSample` on
+  `chen-fx-experiments`, and check the repeat in the `exterior` and `aerial` shots, where the ground fills the frame.
