@@ -356,11 +356,12 @@ function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number
   const pts = trackOutline(placer, xs, zs, cx, cz)
   let neg = false
   let pos = false
-  for (const [, l] of pts) {
+  for (const [a, l] of pts) {
+    if (a >= ex.trackEndAlong) continue
     if (l < 0) neg = true
     else pos = true
   }
-  if (neg && pos && pts.some(([, l]) => Math.abs(l) < 60)) return true
+  if (neg && pos && pts.some(([a, l]) => a < ex.trackEndAlong && Math.abs(l) < 60)) return true
   return blocked(pts, ex)
 }
 
@@ -416,7 +417,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const yard = ex.boxes[0]
     const cut0 = Math.min(ex.trackMinLeft, yard?.left0 ?? 0)
     const cut1 = Math.max(ex.trackMaxLeft, yard?.left1 ?? 0)
-    for (const part of splitByCorridor(local, cut0, cut1)) {
+    for (const part of splitByCorridor(local, cut0, cut1, Number.isFinite(ex.trackEndAlong) ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity)) {
       if (part.length < 3) continue
       const p = placeOutline(part, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
@@ -462,23 +463,25 @@ function canopyPosts(acc: Acc, placer: KitPlacer, ob: ReturnType<typeof oriented
 }
 
 /** Splits an outline into the parts left and right of the band minLeft < left < maxLeft (Sutherland–Hodgman per side). */
-export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number): [number, number][][] {
-  const clip = (pts: [number, number][], keep: (l: number) => boolean, edge: number): [number, number][] => {
+export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number, endAlong = Infinity): [number, number][][] {
+  const clip = (pts: [number, number][], axis: 0 | 1, keep: (v: number) => boolean, edge: number): [number, number][] => {
     const out: [number, number][] = []
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]
       const q = pts[(i + 1) % pts.length]
-      const pin = keep(p[1])
-      const qin = keep(q[1])
+      const pin = keep(p[axis])
+      const qin = keep(q[axis])
       if (pin) out.push(p)
       if (pin !== qin) {
-        const t = (edge - p[1]) / (q[1] - p[1])
-        out.push([p[0] + (q[0] - p[0]) * t, edge])
+        const t = (edge - p[axis]) / (q[axis] - p[axis])
+        out.push(axis === 1 ? [p[0] + (q[0] - p[0]) * t, edge] : [edge, p[1] + (q[1] - p[1]) * t])
       }
     }
     return out
   }
-  return [clip(local, (l) => l >= maxLeft, maxLeft), clip(local, (l) => l <= minLeft, minLeft)].filter((p) => p.length >= 3)
+  const beyond = Number.isFinite(endAlong) ? clip(local, 0, (a) => a >= endAlong, endAlong) : []
+  const before = Number.isFinite(endAlong) ? clip(local, 0, (a) => a <= endAlong, endAlong) : local
+  return [beyond, clip(before, 1, (l) => l >= maxLeft, maxLeft), clip(before, 1, (l) => l <= minLeft, minLeft)].filter((p) => p.length >= 3)
 }
 
 const RING_B_PITCH_MAX_H = 22

@@ -104,6 +104,16 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   const stop = getStationStopS(getStationIndexById(id))
   const ex: KitExclusion = stationExclusion(id, stop)
 
+  it('draws the station building whole beyond the terminus buffers, cut only beside the tracks', () => {
+    const out: KitPlacement[] = []
+    drain(buildRingA(kit, straight, ex, newAcc(), out, { stationBuilding: true }))
+    const area = (pts: [number, number][]) => Math.abs(pts.reduce((s, [a, l], i) => { const [a2, l2] = pts[(i + 1) % pts.length]; return s + a * l2 - a2 * l }, 0)) / 2
+    const drawn = out.filter((p) => p.index === -1).reduce((s, p) => s + area(p.local), 0)
+    const ref: [number, number][] = []
+    for (let i = 0; i + 1 < kit.station!.pts.length; i += 2) ref.push([kit.station!.pts[i] / 10, kit.station!.pts[i + 1] / 10])
+    if (Number.isFinite(ex.trackEndAlong)) expect(drawn / area(ref)).toBeGreaterThan(0.8)
+  })
+
   it('keeps every ring inside the default budget caps with outward faces and nothing in the corridor', () => {
     const out: KitPlacement[] = []
     const a = newAcc()
