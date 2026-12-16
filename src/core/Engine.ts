@@ -2524,6 +2524,24 @@ export class Engine {
       takePipelineTraceForTest: () => {
         if (!this.pipelineTrace) {
           this.pipelineTrace = []
+          type RO = { object: THREE.Object3D; material: THREE.Material; scene: THREE.Scene; lightsNode: { getCacheKey: (f: boolean) => number }; getMaterialCacheKey: () => string; getDynamicCacheKey: () => number; _nodes: { getFogNode: (s: THREE.Scene) => { getCacheKey: () => number } | null; getEnvironmentNode: (s: THREE.Scene) => { getCacheKey: () => number } | null } }
+          const objs = (this.renderer as unknown as { _objects: { get: (...a: unknown[]) => RO } })._objects
+          const origGet = objs.get.bind(objs)
+          objs.get = (...a: unknown[]) => {
+            const ro = origGet(...a)
+            if (ro.object.parent?.parent?.name.startsWith('Station_')) {
+              const k = [
+                `mat=${ro.getMaterialCacheKey().length}:${ro.getMaterialCacheKey().slice(0, 40)}`,
+                `matv=${ro.material.version}`,
+                `fog=${ro._nodes.getFogNode(ro.scene)?.getCacheKey() ?? '-'}`,
+                `env=${ro._nodes.getEnvironmentNode(ro.scene)?.getCacheKey() ?? '-'}`,
+                `rs=${ro.object.receiveShadow}`
+              ].join(' ')
+              const hist = (ro.object.userData.roKeys ??= []) as string[]
+              if (!hist.includes(k)) hist.push(k)
+            }
+            return ro
+          }
           const backend = (this.renderer as unknown as { backend: { createRenderPipeline: (ro: unknown, promises: unknown) => void } }).backend
           const orig = backend.createRenderPipeline.bind(backend)
           backend.createRenderPipeline = (ro, promises) => {
@@ -2551,6 +2569,7 @@ export class Engine {
                   castShadow: x.object.castShadow,
                   pre: x.object.userData.precompiled ?? null,
                   compileLights: x.object.userData.compileLights ?? null,
+                  roKeys: x.object.userData.roKeys ?? null,
                   lights: (x as unknown as { lightsNode?: { getLights?: () => THREE.Light[] } }).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ') ?? '',
                   frag: fr
                 }

@@ -47,3 +47,13 @@ Route stability (`npm run verify:route-stability`, v2.4.35) found one 367 ms fra
 3. Split the station build stage that costs ~20 ms on the completion frame.
 4. Re-run `node scripts/debug-wien-stall.mjs <label> 4` (target: 0 SYNC pipelines while riding), then one
    `npm run verify:route-stability`, the remaining gates, and open the PR.
+
+## Session 3 (paused)
+
+- Added a passive `_objects.get` hook in `takePipelineTraceForTest` that keeps, per station mesh, every distinct
+  (material key, material version, fog key, environment key, receiveShadow) tuple in `userData.roKeys`.
+- Lesson: an earlier version also called `lightsNode.getCacheKey(true)` and `getDynamicCacheKey()` in that
+  hook; forcing the lights key made every material in the scene recompile synchronously. Keep the hook passive.
+- The last two `keys3` runs timed out in `waitForEngine` (45 s), right after a hung earlier run had held the
+  GPU. Not yet known whether the hook or the GPU state caused it; re-run `node scripts/debug-wien-stall.mjs keys3 4`
+  on an idle GPU first.
