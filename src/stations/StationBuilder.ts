@@ -20,7 +20,7 @@ import {
 import { tslFbm3 } from '../core/tslNoise'
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
-import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
+import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
@@ -66,9 +66,12 @@ interface BuiltStation {
   basisQuat: THREE.Quaternion
 }
 
+const STATIC_MERGE_BUDGET_MS = 3
+
 interface PendingStationBuild {
   index: number
   stage: number
+  staticMerge: StaticMergeJob | null
   desc: StationDescriptor
   smpElevation: number
   isSnowy: boolean
@@ -475,7 +478,6 @@ export class StationManager {
   private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
   private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
-  private precompileQueue: { mesh: THREE.Mesh; station: THREE.Group }[] = []
 
   private readonly uTime = uniform(0.0)
   private readonly uLampGlow = uniform(1.0)
@@ -1042,7 +1044,6 @@ export class StationManager {
     this.uWindowGlow.value = THREE.MathUtils.lerp(0.45, 1.44, duskStrength)
 
     this.ensureStationsNear(trainS, true)
-    this.drainPrecompileQueue(1.5)
 
     let nearestLitStation: BuiltStation | null = null
     let nearestLitDist = Number.POSITIVE_INFINITY
@@ -1224,25 +1225,7 @@ export class StationManager {
   }
 
   private precompileStation(st: BuiltStation): void {
-    if (!this.asyncCompile) return
-    st.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && o.visible) this.precompileQueue.push({ mesh: o as THREE.Mesh, station: st.group })
-    })
-  }
-
-  private drainPrecompileQueue(budgetMs: number): void {
-    const compile = this.asyncCompile
-    if (!compile) return
-    const t0 = performance.now()
-    while (this.precompileQueue.length > 0 && performance.now() - t0 < budgetMs) {
-      const { mesh, station } = this.precompileQueue.shift()!
-      if (station.parent !== this.group || !mesh.visible) continue
-      const culled = mesh.frustumCulled
-      mesh.frustumCulled = false
-      mesh.userData.precompiled = performance.now()
-      compile(mesh).catch(() => undefined)
-      mesh.frustumCulled = culled
-    }
+    this.asyncCompile?.(st.group).catch(() => undefined)
   }
 
   private cancelPendingBuild(): void {
@@ -1544,6 +1527,7 @@ export class StationManager {
     return {
       index: desc.index,
       stage: 0,
+      staticMerge: null,
       desc,
       smpElevation: smp.elevation,
       isSnowy,
@@ -2127,8 +2111,14 @@ export class StationManager {
       return null
     }
 
-    // Stage 6: Merge static geometry by material, collect shadow casters & finalize!
-    mergeStaticMeshesByMaterial(staticRoot)
+    // Stage 6: Merge static geometry by material over several frames, then collect shadow casters & finalize
+    if (job.stage === 6) {
+      job.staticMerge ??= beginStaticMerge(staticRoot)
+      if (!stepStaticMerge(job.staticMerge, STATIC_MERGE_BUDGET_MS)) return null
+      job.staticMerge = null
+      job.stage = 7
+      return null
+    }
     mergeStaticMeshesByMaterial(smokeGroup)
     job.chaletSmokeGeom.dispose()
 
