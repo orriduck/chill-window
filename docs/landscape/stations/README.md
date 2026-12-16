@@ -62,7 +62,11 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
    StationBuilder yard are left out; trees and settlement clusters are left out within 2 km of the stop.
    Ring B footprints are simplified (Douglas–Peucker, 3 m) when the kit is packed.
 4. Within 2.1 km of the stop the land flattens to the local track height (blend out to 2.8 km,
-   `applyStationKitFlatten`); the rail bed keeps its grading. Every drivable street within 2 km is kept
+   `applyStationKitFlatten`); the rail bed keeps its grading. Beyond it the real ground replaces the procedural
+   relief out to 7.5 km (blend out to 9 km, and in from 60 to 240 m off the line): `refs:stations -- kit` also writes
+   `public/stations/<id>.terrain.json`, a 150 m grid of AWS Terrain Tiles heights in the track frame, which the
+   engine fetches before the world is built. The ground shader drops its altitude snow line there (real heights are
+   far above the game's compressed snow line); weather snow cover still applies. Every drivable street within 2 km is kept
    (`derive.mjs`) and drawn in dark asphalt on a paved grid. Beside the line: ballast next to and between the
    tracks, then paving to ±104 m; OSM railway tracks draw the track field; OSM water areas draw the rivers and
    lakes. OSM trees within 1.2 km grow in the forest system as broadleaf trees (`stationKitTrees`), with the

@@ -1,0 +1,2558 @@
+{
+ "station": "zurich-hb",
+ "version": "2.4.22",
+ "commit": "50a8218",
+ "generated": "2026-12-16T02:58:27.894Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1.42,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "station building footprint IoU 0.42 against OSM (pass ≥ 0.85)",
+     "size": 0.43
+    },
+    {
+     "level": 3,
+     "cause": "band profile 0.452° RMS from OSM (≤ 0.3° for 4)",
+     "size": 0.05
+    },
+    {
+     "level": 2,
+     "cause": "colour palette distance to matched photos 0.83 (≤ 0.30 to pass)",
+     "size": 0.53
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1.08,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "edge density 0.56 × the matched photos",
+     "size": 0.19
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "colour variety 0.42 × the matched photos (palette bins)",
+     "size": 0.33
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1.08,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": 4,
+   "judged": 2,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 3,
+   "measured": 4,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": 3,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "approach run, approach phase: 120-frame mean 1221660 triangles > 850000",
+     "size": 0.44
+    },
+    {
+     "level": 2,
+     "cause": "approach run, depart phase: 120-frame mean 1375400 triangles > 850000",
+     "size": 0.62
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "approach run, approach phase: 120-frame mean 1221660 triangles > 850000",
+     "size": 0.44
+    },
+    {
+     "level": 2,
+     "cause": "approach run, depart phase: 120-frame mean 1375400 triangles > 850000",
+     "size": 0.62
+    }
+   ]
+  }
+ ],
+ "totalGap": 10,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "performance"
+ ],
+ "topCauses": [
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "approach run, depart phase: 120-frame mean 1375400 triangles > 850000",
+   "size": 0.62
+  },
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "colour palette distance to matched photos 0.83 (≤ 0.30 to pass)",
+   "size": 0.53
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "approach run, approach phase: 120-frame mean 1221660 triangles > 850000",
+   "size": 0.44
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "approach run, depart phase: 120-frame mean 1375400 triangles > 850000",
+   "size": 0.62
+  },
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "colour palette distance to matched photos 0.83 (≤ 0.30 to pass)",
+   "size": 0.53
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "approach run, approach phase: 120-frame mean 1221660 triangles > 850000",
+   "size": 0.44
+  },
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "station building footprint IoU 0.42 against OSM (pass ≥ 0.85)",
+   "size": 0.43
+  },
+  {
+   "dimension": "richness",
+   "lost": 1,
+   "level": 2,
+   "cause": "colour variety 0.42 × the matched photos (palette bins)",
+   "size": 0.33
+  }
+ ],
+ "evidence": {
+  "horizon": {
+   "bins": 180,
+   "bandCoveragePct": 98.889,
+   "visibleGapPct": 0.556,
+   "floatingPct": 0,
+   "overshootPct": 1.111,
+   "holePct": 0.556,
+   "bandRmsDeg": 0.452,
+   "worst": [
+    {
+     "kind": "overshoot",
+     "from": 296,
+     "to": 300,
+     "worstDeg": 2.887,
+     "widthDeg": 4
+    },
+    {
+     "kind": "gap",
+     "from": 230,
+     "to": 232,
+     "worstDeg": 7.5,
+     "widthDeg": 2
+    },
+    {
+     "kind": "holes",
+     "from": 140,
+     "to": 142,
+     "worstDeg": 0,
+     "widthDeg": 2
+    }
+   ],
+   "profile": [
+    [
+     0,
+     2.37,
+     1.893,
+     0.154,
+     null
+    ],
+    [
+     2,
+     2.38,
+     2.199,
+     0.154,
+     null
+    ],
+    [
+     4,
+     2.38,
+     2.302,
+     0.154,
+     null
+    ],
+    [
+     6,
+     2.47,
+     2.404,
+     0.154,
+     null
+    ],
+    [
+     8,
+     2.58,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     10,
+     2.63,
+     2.608,
+     0.154,
+     null
+    ],
+    [
+     12,
+     2.85,
+     2.914,
+     0.154,
+     null
+    ],
+    [
+     14,
+     2.97,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     16,
+     3.12,
+     2.914,
+     0.154,
+     null
+    ],
+    [
+     18,
+     3.51,
+     3.221,
+     0.154,
+     null
+    ],
+    [
+     20,
+     3.42,
+     3.221,
+     0.154,
+     null
+    ],
+    [
+     22,
+     3.67,
+     3.425,
+     0.154,
+     null
+    ],
+    [
+     24,
+     3.68,
+     3.425,
+     0.154,
+     null
+    ],
+    [
+     26,
+     3.8,
+     3.629,
+     0.154,
+     null
+    ],
+    [
+     28,
+     4,
+     3.934,
+     0.154,
+     null
+    ],
+    [
+     30,
+     4.21,
+     4.138,
+     0.154,
+     null
+    ],
+    [
+     32,
+     4.68,
+     4.545,
+     0.154,
+     null
+    ],
+    [
+     34,
+     5.18,
+     5.053,
+     0.154,
+     null
+    ],
+    [
+     36,
+     5.69,
+     5.459,
+     0.154,
+     null
+    ],
+    [
+     38,
+     6.12,
+     5.966,
+     0.154,
+     null
+    ],
+    [
+     40,
+     6.49,
+     6.37,
+     0.154,
+     null
+    ],
+    [
+     42,
+     6.66,
+     6.774,
+     0.154,
+     null
+    ],
+    [
+     44,
+     7.01,
+     6.573,
+     0.154,
+     null
+    ],
+    [
+     46,
+     7.36,
+     6.875,
+     0.154,
+     null
+    ],
+    [
+     48,
+     7.68,
+     7.178,
+     0.154,
+     null
+    ],
+    [
+     50,
+     7.73,
+     7.178,
+     0.154,
+     null
+    ],
+    [
+     52,
+     7.8,
+     7.279,
+     0.154,
+     null
+    ],
+    [
+     54,
+     7.81,
+     7.279,
+     0.154,
+     null
+    ],
+    [
+     56,
+     7.94,
+     7.48,
+     0.154,
+     null
+    ],
+    [
+     58,
+     7.92,
+     7.48,
+     0.154,
+     null
+    ],
+    [
+     60,
+     7.66,
+     7.681,
+     0.154,
+     null
+    ],
+    [
+     62,
+     7.32,
+     7.279,
+     0.154,
+     null
+    ],
+    [
+     64,
+     7.05,
+     6.875,
+     0.154,
+     null
+    ],
+    [
+     66,
+     6.89,
+     6.674,
+     0.154,
+     null
+    ],
+    [
+     68,
+     6.9,
+     6.774,
+     0.154,
+     null
+    ],
+    [
+     70,
+     6.92,
+     6.774,
+     0.154,
+     null
+    ],
+    [
+     72,
+     6.79,
+     6.774,
+     0.154,
+     null
+    ],
+    [
+     74,
+     6.69,
+     6.37,
+     0.154,
+     null
+    ],
+    [
+     76,
+     6.52,
+     6.067,
+     0.154,
+     null
+    ],
+    [
+     78,
+     6.47,
+     5.561,
+     0.154,
+     null
+    ],
+    [
+     80,
+     5.98,
+     5.358,
+     0.154,
+     null
+    ],
+    [
+     82,
+     5.56,
+     5.155,
+     0.154,
+     null
+    ],
+    [
+     84,
+     5.28,
+     4.952,
+     0.154,
+     null
+    ],
+    [
+     86,
+     5.03,
+     4.647,
+     0.154,
+     null
+    ],
+    [
+     88,
+     4.88,
+     4.647,
+     0.154,
+     null
+    ],
+    [
+     90,
+     4.48,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     92,
+     4.49,
+     4.342,
+     0.154,
+     null
+    ],
+    [
+     94,
+     4.51,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     96,
+     4.79,
+     4.545,
+     0.154,
+     null
+    ],
+    [
+     98,
+     4.41,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     100,
+     4.5,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     102,
+     4.55,
+     4.545,
+     0.154,
+     null
+    ],
+    [
+     104,
+     4.46,
+     4.24,
+     0.154,
+     null
+    ],
+    [
+     106,
+     4.27,
+     4.036,
+     0.154,
+     null
+    ],
+    [
+     108,
+     3.93,
+     3.73,
+     0.154,
+     null
+    ],
+    [
+     110,
+     3.54,
+     3.323,
+     0.154,
+     null
+    ],
+    [
+     112,
+     3.38,
+     3.017,
+     0.154,
+     null
+    ],
+    [
+     114,
+     3.37,
+     3.119,
+     0.154,
+     null
+    ],
+    [
+     116,
+     2.95,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     118,
+     2.87,
+     2.71,
+     0.154,
+     null
+    ],
+    [
+     120,
+     2.72,
+     2.608,
+     0.154,
+     null
+    ],
+    [
+     122,
+     2.81,
+     2.404,
+     0.154,
+     null
+    ],
+    [
+     124,
+     2.4,
+     2.199,
+     0.154,
+     null
+    ],
+    [
+     126,
+     2.2,
+     2.097,
+     0.154,
+     null
+    ],
+    [
+     128,
+     2.02,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     130,
+     2.15,
+     2.097,
+     0.154,
+     null
+    ],
+    [
+     132,
+     2.19,
+     2.199,
+     0.154,
+     null
+    ],
+    [
+     134,
+     2.16,
+     2.097,
+     0.154,
+     null
+    ],
+    [
+     136,
+     2.12,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     138,
+     1.9,
+     1.791,
+     0.154,
+     null
+    ],
+    [
+     140,
+     1.73,
+     1.586,
+     0.154,
+     "holes"
+    ],
+    [
+     142,
+     1.51,
+     1.381,
+     0.154,
+     null
+    ],
+    [
+     144,
+     1.36,
+     1.279,
+     0.154,
+     null
+    ],
+    [
+     146,
+     1.28,
+     1.177,
+     0.154,
+     null
+    ],
+    [
+     148,
+     1.33,
+     0.972,
+     0.154,
+     null
+    ],
+    [
+     150,
+     0.85,
+     0.87,
+     0.154,
+     null
+    ],
+    [
+     152,
+     0.77,
+     0.768,
+     0.154,
+     null
+    ],
+    [
+     154,
+     0.66,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     156,
+     0.56,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     158,
+     0.3,
+     0.972,
+     0.154,
+     null
+    ],
+    [
+     160,
+     0.29,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     162,
+     0.2,
+     null,
+     null,
+     null
+    ],
+    [
+     164,
+     0,
+     null,
+     null,
+     null
+    ],
+    [
+     166,
+     0.64,
+     0.563,
+     0.154,
+     null
+    ],
+    [
+     168,
+     0.34,
+     0.358,
+     0.154,
+     null
+    ],
+    [
+     170,
+     0.48,
+     0.461,
+     0.154,
+     null
+    ],
+    [
+     172,
+     0.82,
+     0.768,
+     0.154,
+     null
+    ],
+    [
+     174,
+     0.77,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     176,
+     0.85,
+     0.768,
+     0.154,
+     null
+    ],
+    [
+     178,
+     0.86,
+     0.87,
+     0.154,
+     null
+    ],
+    [
+     180,
+     1.22,
+     1.893,
+     0.051,
+     null
+    ],
+    [
+     182,
+     1.22,
+     1.791,
+     0.051,
+     null
+    ],
+    [
+     184,
+     0.95,
+     1.688,
+     0.051,
+     null
+    ],
+    [
+     186,
+     1.28,
+     1.688,
+     0.051,
+     null
+    ],
+    [
+     188,
+     1.69,
+     1.791,
+     0.051,
+     null
+    ],
+    [
+     190,
+     2.14,
+     2.199,
+     0.051,
+     null
+    ],
+    [
+     192,
+     2.43,
+     2.404,
+     0.051,
+     null
+    ],
+    [
+     194,
+     2.59,
+     2.404,
+     0.154,
+     null
+    ],
+    [
+     196,
+     2.72,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     198,
+     3.27,
+     2.71,
+     0.154,
+     null
+    ],
+    [
+     200,
+     2.75,
+     2.608,
+     0.154,
+     null
+    ],
+    [
+     202,
+     2.72,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     204,
+     2.71,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     206,
+     3.16,
+     3.017,
+     0.154,
+     null
+    ],
+    [
+     208,
+     3.69,
+     3.527,
+     0.154,
+     null
+    ],
+    [
+     210,
+     3.84,
+     3.73,
+     0.154,
+     null
+    ],
+    [
+     212,
+     3.95,
+     3.832,
+     0.154,
+     null
+    ],
+    [
+     214,
+     3.99,
+     3.934,
+     0.154,
+     null
+    ],
+    [
+     216,
+     4.24,
+     4.138,
+     0.154,
+     null
+    ],
+    [
+     218,
+     4.28,
+     4.24,
+     0.154,
+     null
+    ],
+    [
+     220,
+     4.34,
+     4.24,
+     0.154,
+     null
+    ],
+    [
+     222,
+     4.52,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     224,
+     4.67,
+     4.443,
+     0.154,
+     null
+    ],
+    [
+     226,
+     5.12,
+     4.748,
+     0.154,
+     null
+    ],
+    [
+     228,
+     5.76,
+     4.85,
+     0.154,
+     null
+    ],
+    [
+     230,
+     7.5,
+     4.952,
+     0.154,
+     "gap"
+    ],
+    [
+     232,
+     5.12,
+     4.748,
+     0.154,
+     null
+    ],
+    [
+     234,
+     4.86,
+     4.545,
+     0.154,
+     null
+    ],
+    [
+     236,
+     4.53,
+     4.24,
+     0.154,
+     null
+    ],
+    [
+     238,
+     4.42,
+     4.138,
+     0.154,
+     null
+    ],
+    [
+     240,
+     4.18,
+     4.24,
+     0.154,
+     null
+    ],
+    [
+     242,
+     3.91,
+     3.832,
+     0.154,
+     null
+    ],
+    [
+     244,
+     3.91,
+     3.73,
+     0.154,
+     null
+    ],
+    [
+     246,
+     3.57,
+     3.425,
+     0.154,
+     null
+    ],
+    [
+     248,
+     3.32,
+     3.221,
+     0.154,
+     null
+    ],
+    [
+     250,
+     2.89,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     252,
+     2.6,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     254,
+     2.49,
+     2.404,
+     0.154,
+     null
+    ],
+    [
+     256,
+     2.37,
+     2.199,
+     0.154,
+     null
+    ],
+    [
+     258,
+     2.14,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     260,
+     2.03,
+     1.893,
+     0.154,
+     null
+    ],
+    [
+     262,
+     2.04,
+     1.893,
+     0.154,
+     null
+    ],
+    [
+     264,
+     2.06,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     266,
+     2.2,
+     2.097,
+     0.154,
+     null
+    ],
+    [
+     268,
+     2.15,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     270,
+     1.8,
+     1.791,
+     0.154,
+     null
+    ],
+    [
+     272,
+     1.46,
+     1.484,
+     0.154,
+     null
+    ],
+    [
+     274,
+     1.95,
+     1.279,
+     0.154,
+     null
+    ],
+    [
+     276,
+     2.3,
+     1.177,
+     0.154,
+     null
+    ],
+    [
+     278,
+     1.63,
+     0.87,
+     0.154,
+     null
+    ],
+    [
+     280,
+     0.67,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     282,
+     1.33,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     284,
+     0.34,
+     0.563,
+     0.154,
+     null
+    ],
+    [
+     286,
+     0.55,
+     0.256,
+     0.154,
+     null
+    ],
+    [
+     288,
+     1.05,
+     0.358,
+     0.154,
+     null
+    ],
+    [
+     290,
+     0.87,
+     0.358,
+     0.154,
+     null
+    ],
+    [
+     292,
+     0.3,
+     0.461,
+     0.154,
+     null
+    ],
+    [
+     294,
+     1.69,
+     0.665,
+     0.154,
+     null
+    ],
+    [
+     296,
+     0.64,
+     3.527,
+     0.154,
+     "overshoot"
+    ],
+    [
+     298,
+     1.84,
+     3.527,
+     0.154,
+     "overshoot"
+    ],
+    [
+     300,
+     1.51,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     302,
+     1.07,
+     1.075,
+     0.154,
+     null
+    ],
+    [
+     304,
+     1.4,
+     1.381,
+     0.154,
+     null
+    ],
+    [
+     306,
+     1.56,
+     1.484,
+     0.154,
+     null
+    ],
+    [
+     308,
+     1.54,
+     1.484,
+     0.154,
+     null
+    ],
+    [
+     310,
+     1.45,
+     1.381,
+     0.154,
+     null
+    ],
+    [
+     312,
+     1.54,
+     1.484,
+     0.154,
+     null
+    ],
+    [
+     314,
+     2.13,
+     1.586,
+     0.154,
+     null
+    ],
+    [
+     316,
+     2.31,
+     1.995,
+     0.154,
+     null
+    ],
+    [
+     318,
+     2.53,
+     2.302,
+     0.154,
+     null
+    ],
+    [
+     320,
+     2.72,
+     2.506,
+     0.154,
+     null
+    ],
+    [
+     322,
+     2.92,
+     2.71,
+     0.154,
+     null
+    ],
+    [
+     324,
+     3.03,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     326,
+     3.01,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     328,
+     2.95,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     330,
+     2.96,
+     3.017,
+     0.154,
+     null
+    ],
+    [
+     332,
+     2.89,
+     2.914,
+     0.154,
+     null
+    ],
+    [
+     334,
+     2.92,
+     2.812,
+     0.154,
+     null
+    ],
+    [
+     336,
+     2.95,
+     2.71,
+     0.154,
+     null
+    ],
+    [
+     338,
+     2.82,
+     2.71,
+     0.154,
+     null
+    ],
+    [
+     340,
+     2.72,
+     2.608,
+     0.154,
+     null
+    ],
+    [
+     342,
+     2.57,
+     2.404,
+     0.154,
+     null
+    ],
+    [
+     344,
+     2.32,
+     2.199,
+     0.154,
+     null
+    ],
+    [
+     346,
+     2.25,
+     1.791,
+     0.154,
+     null
+    ],
+    [
+     348,
+     2.1,
+     1.484,
+     0.154,
+     null
+    ],
+    [
+     350,
+     2.17,
+     1.586,
+     0.154,
+     null
+    ],
+    [
+     352,
+     2.26,
+     1.688,
+     0.154,
+     null
+    ],
+    [
+     354,
+     2.2,
+     1.791,
+     0.154,
+     null
+    ],
+    [
+     356,
+     2.05,
+     1.893,
+     0.154,
+     null
+    ],
+    [
+     358,
+     2.1,
+     1.995,
+     0.154,
+     null
+    ]
+   ]
+  },
+  "refs": [
+   {
+    "id": "panoramax-005e2eee",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=005e2eee-1b37-43c8-9480-c97d10e2ab06",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2026-08-30",
+    "unusable": "no sky at the top of the frame (indoor, tunnel or night)"
+   },
+   {
+    "id": "panoramax-15fe5792",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=15fe5792-e07d-44c3-82dd-fd95d356443f",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2026-08-30",
+    "unusable": "no sky at the top of the frame (indoor, tunnel or night)"
+   },
+   {
+    "id": "panoramax-58269fe2",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=58269fe2-1686-4539-9fc6-3f50bc0b7d73",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -99.3,
+    "left": 73.3,
+    "headingDeg": 114,
+    "colourDist": 0.878,
+    "edgeRender": 0.199,
+    "edgePhoto": 0.246,
+    "edgeRatio": 0.81,
+    "paletteRender": 8,
+    "palettePhoto": 16,
+    "paletteRatio": 0.5,
+    "skylineIoU": 0.767
+   },
+   {
+    "id": "panoramax-3183f856",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=3183f856-b609-495a-a93f-51f0cfe52c28",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -104.3,
+    "left": 92.8,
+    "headingDeg": 289,
+    "colourDist": 0.616,
+    "edgeRender": 0.154,
+    "edgePhoto": 0.384,
+    "edgeRatio": 0.4,
+    "paletteRender": 5,
+    "palettePhoto": 11,
+    "paletteRatio": 0.45,
+    "skylineIoU": 0.764
+   },
+   {
+    "id": "panoramax-5fb8c308",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=5fb8c308-4bce-451a-b742-92187c986876",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -130.2,
+    "left": 79.8,
+    "headingDeg": 114,
+    "colourDist": 0.876,
+    "edgeRender": 0.201,
+    "edgePhoto": 0.339,
+    "edgeRatio": 0.59,
+    "paletteRender": 6,
+    "palettePhoto": 14,
+    "paletteRatio": 0.43,
+    "skylineIoU": 0.756
+   },
+   {
+    "id": "panoramax-e19d1eaf",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=e19d1eaf-19b4-4109-9db6-8ada7a9c4e25",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -135.4,
+    "left": 94.8,
+    "headingDeg": 292,
+    "colourDist": 0.943,
+    "edgeRender": 0.156,
+    "edgePhoto": 0.299,
+    "edgeRatio": 0.52,
+    "paletteRender": 6,
+    "palettePhoto": 13,
+    "paletteRatio": 0.46,
+    "skylineIoU": 0.806
+   },
+   {
+    "id": "panoramax-bacac31f",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=bacac31f-ff10-4d79-8797-177570649179",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -163.1,
+    "left": 84,
+    "headingDeg": 111,
+    "colourDist": 0.834,
+    "edgeRender": 0.168,
+    "edgePhoto": 0.334,
+    "edgeRatio": 0.5,
+    "paletteRender": 5,
+    "palettePhoto": 18,
+    "paletteRatio": 0.28,
+    "skylineIoU": 0.733
+   },
+   {
+    "id": "panoramax-ba6f7220",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=ba6f7220-0889-4c40-9739-3595e8f2cbf4",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2025-05-23",
+    "unusable": "the \"sky\" is grey and dim (a ceiling or tunnel, not sky)"
+   }
+  ],
+  "near": [
+   {
+    "id": "platform",
+    "maskSource": "stationKits",
+    "maskPct": 0.676,
+    "edgeDensity": 0.438,
+    "periodicity": null,
+    "paletteBins": 4,
+    "paletteEntropyBits": 1.025
+   },
+   {
+    "id": "arrive",
+    "maskSource": "stationKits",
+    "maskPct": 44.025,
+    "edgeDensity": 0.312,
+    "periodicity": 0.077,
+    "paletteBins": 5,
+    "paletteEntropyBits": 0.966
+   },
+   {
+    "id": "depart",
+    "maskSource": "stationKits",
+    "maskPct": 42.999,
+    "edgeDensity": 0.199,
+    "periodicity": 0.025,
+    "paletteBins": 4,
+    "paletteEntropyBits": 1.913
+   },
+   {
+    "id": "exterior",
+    "maskSource": "stationKits",
+    "maskPct": 69.116,
+    "edgeDensity": 0.34,
+    "periodicity": 0.122,
+    "paletteBins": 6,
+    "paletteEntropyBits": 1.351
+   },
+   {
+    "id": "aerial",
+    "maskSource": "stationKits",
+    "maskPct": 76.165,
+    "edgeDensity": 0.284,
+    "periodicity": 0.016,
+    "paletteBins": 3,
+    "paletteEntropyBits": 0.83
+   }
+  ],
+  "layout": {
+   "ringA": {
+    "osmBuildings": 561,
+    "drawn": 547,
+    "medianIoU": 1,
+    "centroidErrorP90M": 0,
+    "centroidErrorMaxM": 0,
+    "heightErrorMaxM": 0
+   },
+   "station": {
+    "parts": 2,
+    "iou": 0.42,
+    "drawnAreaM2": 7957,
+    "osmAreaM2": 19120
+   },
+   "ringB": {
+    "osmBuildings": 12312,
+    "drawn": 12239,
+    "centroidErrorP90M": 0.7,
+    "centroidErrorMaxM": 12.94,
+    "heightErrorP90Pct": 0,
+    "areaRatio": 0.97
+   },
+   "ringC": {
+    "seenTiles": 146,
+    "drawnBlocks": 421,
+    "footprintErrorMedianPct": 0,
+    "footprintErrorP90Pct": 0
+   },
+   "ringD": {
+    "drawn": 102,
+    "bearingErrorMaxDeg": 0,
+    "bearingErrorP90Deg": 0
+   }
+  },
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 3,
+   "shots": [
+    {
+     "id": "platform",
+     "camera": "platform",
+     "runs": 3,
+     "triangles": {
+      "mean": 774774,
+      "spread": 0,
+      "max": 774774
+     },
+     "drawCalls": {
+      "mean": 155,
+      "spread": 0,
+      "max": 155
+     },
+     "fps": {
+      "mean": 44.97,
+      "spread": 0.41,
+      "max": 45.22
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "arrive",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 677749.67,
+      "spread": 123,
+      "max": 677812
+     },
+     "drawCalls": {
+      "mean": 188,
+      "spread": 0,
+      "max": 188
+     },
+     "fps": {
+      "mean": 45.02,
+      "spread": 0.4,
+      "max": 45.28
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "depart",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 571414,
+      "spread": 149,
+      "max": 571493
+     },
+     "drawCalls": {
+      "mean": 137,
+      "spread": 0,
+      "max": 137
+     },
+     "fps": {
+      "mean": 45.01,
+      "spread": 0.79,
+      "max": 45.28
+     },
+     "avgMs": {
+      "mean": 22.34,
+      "spread": 0.37,
+      "max": 22.59
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "exterior",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 537805,
+      "spread": 0,
+      "max": 537805
+     },
+     "drawCalls": {
+      "mean": 111,
+      "spread": 0,
+      "max": 111
+     },
+     "fps": {
+      "mean": 45.3,
+      "spread": 0.06,
+      "max": 45.32
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "skyline",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 612421,
+      "spread": 129,
+      "max": 612507
+     },
+     "drawCalls": {
+      "mean": 149,
+      "spread": 0,
+      "max": 149
+     },
+     "fps": {
+      "mean": 45.27,
+      "spread": 0.04,
+      "max": 45.29
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "top-2km",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 470800,
+      "spread": 0,
+      "max": 470800
+     },
+     "drawCalls": {
+      "mean": 112,
+      "spread": 0,
+      "max": 112
+     },
+     "fps": {
+      "mean": 45.28,
+      "spread": 0.07,
+      "max": 45.32
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "aerial",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 563542,
+      "spread": 0,
+      "max": 563542
+     },
+     "drawCalls": {
+      "mean": 123,
+      "spread": 0,
+      "max": 123
+     },
+     "fps": {
+      "mean": 45.28,
+      "spread": 0.04,
+      "max": 45.3
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "horizon-0",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 561446,
+      "spread": 0,
+      "max": 561446
+     },
+     "drawCalls": {
+      "mean": 124,
+      "spread": 0,
+      "max": 124
+     },
+     "fps": {
+      "mean": 45.24,
+      "spread": 0.12,
+      "max": 45.29
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "horizon-90",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 561246,
+      "spread": 0,
+      "max": 561246
+     },
+     "drawCalls": {
+      "mean": 123,
+      "spread": 0,
+      "max": 123
+     },
+     "fps": {
+      "mean": 45.27,
+      "spread": 0.04,
+      "max": 45.29
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    },
+    {
+     "id": "horizon-180",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 554614,
+      "spread": 0,
+      "max": 554614
+     },
+     "drawCalls": {
+      "mean": 127,
+      "spread": 0,
+      "max": 127
+     },
+     "fps": {
+      "mean": 45.17,
+      "spread": 0.35,
+      "max": 45.3
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.43,
+      "spread": 0.1,
+      "max": 33.5
+     }
+    },
+    {
+     "id": "horizon-270",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 559656,
+      "spread": 0,
+      "max": 559656
+     },
+     "drawCalls": {
+      "mean": 124,
+      "spread": 0,
+      "max": 124
+     },
+     "fps": {
+      "mean": 45.27,
+      "spread": 0.09,
+      "max": 45.32
+     },
+     "avgMs": {
+      "mean": 22.22,
+      "spread": 0,
+      "max": 22.22
+     },
+     "p95Ms": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     },
+     "maxMs": {
+      "mean": 33.4,
+      "spread": 0,
+      "max": 33.4
+     }
+    }
+   ],
+   "approach": [
+    {
+     "label": "approach",
+     "seconds": 320,
+     "frames": 14398,
+     "fps": 44.99,
+     "avgMs": 22.22,
+     "p95Ms": 33.4,
+     "maxMs": 33.5,
+     "rafGapMaxMs": 33.3,
+     "slowFrames": 0,
+     "slowAt": [],
+     "meanTriangles": 751423,
+     "worst120FrameMeanTriangles": 1221660,
+     "maxSecondMeanTriangles": 1227820,
+     "maxDrawCalls": 202,
+     "geometries": [
+      583,
+      628
+     ],
+     "textures": [
+      347,
+      348
+     ],
+     "heapMb": [
+      195.09,
+      166.41
+     ]
+    },
+    {
+     "label": "dwell",
+     "seconds": 179,
+     "frames": 8056,
+     "fps": 45.01,
+     "avgMs": 22.22,
+     "p95Ms": 33.4,
+     "maxMs": 33.5,
+     "rafGapMaxMs": 16.8,
+     "slowFrames": 0,
+     "slowAt": [],
+     "meanTriangles": 671562,
+     "worst120FrameMeanTriangles": 671596,
+     "maxSecondMeanTriangles": 671869,
+     "maxDrawCalls": 191,
+     "geometries": [
+      628,
+      628
+     ],
+     "textures": [
+      348,
+      348
+     ],
+     "heapMb": [
+      185.81,
+      163.27
+     ]
+    },
+    {
+     "label": "depart",
+     "seconds": 316,
+     "frames": 14220,
+     "fps": 45,
+     "avgMs": 22.22,
+     "p95Ms": 33.4,
+     "maxMs": 33.5,
+     "rafGapMaxMs": 33.4,
+     "slowFrames": 0,
+     "slowAt": [],
+     "meanTriangles": 807023,
+     "worst120FrameMeanTriangles": 1375400,
+     "maxSecondMeanTriangles": 1382767,
+     "maxDrawCalls": 206,
+     "geometries": [
+      628,
+      612
+     ],
+     "textures": [
+      348,
+      347
+     ],
+     "heapMb": [
+      166.57,
+      193.5
+     ]
+    }
+   ],
+   "budgets": {
+    "ok": true,
+    "detail": null,
+    "initialJsGzipKb": 530
+   },
+   "errors": []
+  },
+  "stability": {
+   "ok": true,
+   "tests": [
+    "renderStability.test.ts",
+    "stationRings.test.ts"
+   ],
+   "failed": null
+  },
+  "judges": {
+   "judges": 3,
+   "dropped": [],
+   "dims": {
+    "fidelity": {
+     "median": 1.42,
+     "perJudge": [
+      1.42,
+      1.42,
+      1.42
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "detail": {
+     "median": 1.08,
+     "perJudge": [
+      1.08,
+      1.17,
+      1.08
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "richness": {
+     "median": 1,
+     "perJudge": [
+      1.17,
+      1,
+      1
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "material": {
+     "median": 1.08,
+     "perJudge": [
+      1.08,
+      1.17,
+      1.08
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "completeness": {
+     "median": 2,
+     "perJudge": [
+      2.08,
+      2,
+      1.58
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    }
+   },
+   "photoSpotted": 1,
+   "notes": [
+    "judge-1 item-01: Outside the window is a bare grey plaza with repeated slab blocks and blob trees; no street life or station context.",
+    "judge-1 item-02: Same beige slab block with painted window grid repeated everywhere; roofs flat grey, ground empty.",
+    "judge-1 item-03: Render misses the castle-like museum, big trees, construction barriers and the dark hall roof; generic slab blocks instead.",
+    "judge-1 item-04: Panorama has a visible vertical seam band near the left third and repeated slab facades with painted windows.",
+    "judge-1 item-05: Long grey slab with identical window grid dominates; flat roofs and untextured ground read as placeholder.",
+    "judge-1 item-06: Stylised platform with toy-like figures and stone-pillar wall unlike the real hall; reads as a game set, not Zurich HB.",
+    "judge-1 item-07: Render lacks the dark station hall roof, tram tracks, overhead wires and the period buildings; ground is flat grey and teal.",
+    "judge-1 item-08: Render replaces the Landesmuseum with modern slab blocks; no crossings, signs, wires or people.",
+    "judge-1 item-09: Render shows a huge empty teal patch where the real view has the red bike lane, barriers and the hall roof.",
+    "judge-1 item-10: Render has slab housing instead of the museum and big trees, and no overhanging station roof on the right.",
+    "judge-1 item-11: River and track layout read right from above, but buildings are untextured boxes with flat matte light.",
+    "judge-1 item-12: Low box building sits alone on an empty grey plain, looking almost floating with no contact shadow or surroundings.",
+    "judge-2 item-01: Outside the window: identical flat slab blocks with painted window grids over an empty grey plain; interior is fine but the city reads generic.",
+    "judge-2 item-02: Same beige punched-window slab repeated everywhere; large blank grey ground and flat roofs with no street props.",
+    "judge-2 item-03: Render misses the station roof overhang, the museum building, tram tracks, construction barriers and trees; just slab blocks on a bare grey road.",
+    "judge-2 item-04: Panorama shows a visible seam in the track field and endless identical slab facades; ground is flat untextured grey/teal.",
+    "judge-2 item-05: Huge monotone block dominates; distant city is grey boxes, ground untextured, hills read as a flat card.",
+    "judge-2 item-06: Stylised platform with toy-like figures and oval lamp windows; does not resemble the real Zurich HB hall.",
+    "judge-2 item-07: Render has no station canopy, no tram tracks, no overhead wires; the street is a blank grey plane with a teal patch.",
+    "judge-2 item-08: Render replaces the turreted museum with modern slab blocks and the hall roof is far off instead of overhead.",
+    "judge-2 item-09: Render is an empty grey road with a flat teal slab; missing the canopy, red bike lane, barriers and signage.",
+    "judge-2 item-10: Render shows generic slabs where the castle-like museum and big tree stand; no station overhang, no tram tracks.",
+    "judge-2 item-11: River and track layout read right from above, but the bridge over the tracks looks like a translucent blue sheet and all buildings are pale boxes.",
+    "judge-2 item-12: Lone box building floats on an empty plain with no street, props or contact shadow.",
+    "judge-3 item-01: Outside the window: identical slab blocks with painted window grids over an empty grey yard; interior is fine but the city is generic.",
+    "judge-3 item-02: Same cream slab facade repeated everywhere; flat grey roofs and ground; river and station layout plausible but buildings generic.",
+    "judge-3 item-03: Render B: no overhanging station roof, no museum castle, no street props; one tree and two slab blocks on a bare grey road.",
+    "judge-3 item-04: Long uniform slab blocks with flat painted windows; visible seam/stitch lines in the panorama across the track field.",
+    "judge-3 item-05: Huge monotone grey block dominates; city reads as repeated boxes with flat lighting and no street life.",
+    "judge-3 item-06: Stylised platform with toy-like sausage figures and wooden deck; does not resemble Zurich HB despite the sign.",
+    "judge-3 item-07: Render B: station hall roof missing on the left, no tram tracks, wires, fences or cars; empty grey plane with pale-teal patches.",
+    "judge-3 item-08: Render A: modern slab blocks where the castle-like museum stands; blob trees; no overhanging station roof or crossing.",
+    "judge-3 item-09: Render A: station roof and glass tower absent; huge flat teal and beige ground patches look like holes in the terrain.",
+    "judge-3 item-10: Render A: generic slab blocks replace the museum and the overhanging station roof; untextured flat road with teal strip.",
+    "judge-3 item-11: Aerial layout of river fork and track field reads right, but all buildings are flat boxes with matte untextured roofs.",
+    "judge-3 item-12: Lone two-storey box floats over a blank grey plane; no context, no street, no shadows grounding it."
+   ]
+  },
+  "materials": [
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 16,
+    "triangles": 153249,
+    "instances": 16,
+    "trisPerInstance": 16425,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ]
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeFar",
+    "meshes": 4,
+    "triangles": 57250,
+    "instances": 4,
+    "trisPerInstance": 18784,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ]
+   },
+   {
+    "layer": "ConcentricTerrainSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 40000,
+    "instances": 2,
+    "trisPerInstance": 20000,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ]
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 1,
+    "triangles": 39494,
+    "instances": 1,
+    "trisPerInstance": 39494,
+    "maps": []
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 29484,
+    "instances": 91,
+    "trisPerInstance": 324,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ]
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 29184,
+    "instances": 2432,
+    "trisPerInstance": 12,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ]
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacade",
+    "meshes": 3,
+    "triangles": 19192,
+    "instances": 3,
+    "trisPerInstance": 13962,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ]
+   },
+   {
+    "layer": "PooledRailRibbon",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 19110,
+    "instances": 2,
+    "trisPerInstance": 15288,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "roughnessNode"
+    ]
+   },
+   {
+    "layer": "PooledCorridorTerrainGroup",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 18720,
+    "instances": 1,
+    "trisPerInstance": 18720,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ]
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 6250,
+    "instances": 625,
+    "trisPerInstance": 10,
+    "maps": []
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 6092,
+    "instances": 1523,
+    "trisPerInstance": 4,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "emissiveNode",
+     "opacityNode"
+    ]
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 5888,
+    "instances": 8,
+    "trisPerInstance": 736,
+    "maps": [
+     "normalMap",
+     "roughnessMap",
+     "colorNode",
+     "normalNode",
+     "emissiveNode",
+     "opacityNode"
+    ]
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 5000,
+    "instances": 625,
+    "trisPerInstance": 8,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "normalNode",
+     "emissiveNode",
+     "opacityNode"
+    ]
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 2176,
+    "instances": 8,
+    "trisPerInstance": 272,
+    "maps": [
+     "normalMap",
+     "colorNode"
+    ]
+   },
+   {
+    "layer": "horizon",
+    "material": "MeshBasicNodeMaterial",
+    "meshes": 2,
+    "triangles": 272,
+    "instances": 2,
+    "trisPerInstance": 192,
+    "maps": [
+     "colorNode",
+     "opacityNode"
+    ]
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "MeshBasicNodeMaterial",
+    "meshes": 1,
+    "triangles": 56,
+    "instances": 7,
+    "trisPerInstance": 8,
+    "maps": [
+     "colorNode"
+    ]
+   },
+   {
+    "layer": "FjordWaterPlane",
+    "material": "MeshBasicNodeMaterial",
+    "meshes": 1,
+    "triangles": 2,
+    "instances": 1,
+    "trisPerInstance": 2,
+    "maps": [
+     "colorNode"
+    ]
+   }
+  ],
+  "missingRefs": [
+   {
+    "shot": "platform",
+    "how": "Commons platform photo: add it to refs/zurich-hb.manual.json \"viewpoints\" with lat, lon and heading read off the OSM map (platform number, canopy line)"
+   },
+   {
+    "shot": "arrive",
+    "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+   },
+   {
+    "shot": "depart",
+    "how": "As arrive, for the departure side"
+   },
+   {
+    "shot": "exterior",
+    "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+   },
+   {
+    "shot": "skyline",
+    "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+   },
+   {
+    "shot": "aerial",
+    "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+   },
+   {
+    "shot": "horizon",
+    "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+   }
+  ]
+ }
+}

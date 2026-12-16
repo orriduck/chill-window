@@ -72,7 +72,14 @@ import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './r
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
 import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurroundingsSystem } from './stations/StationSurroundings'
 import type { RingId } from './stations/StationKitGeometry'
-import { STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit, stationKitPanorama } from './stations/stationKits'
+import {
+  STATION_KIT_LOAD_M,
+  STATION_KIT_TERRAIN_OUTER_M,
+  hasStationKitTerrain,
+  insideStationKitCity,
+  nearestStationKit,
+  stationKitPanorama
+} from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
@@ -415,6 +422,8 @@ export class WorldStreamer {
   private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
   private readonly uTrainCenter = uniform(new THREE.Vector3())
+  /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
+  private readonly uKitTerrain = uniform(new THREE.Vector3())
   private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
   private readonly uTrainSpill = uniform(0.0)
   private readonly uBridgeShadowActive = uniform(0.0)
@@ -969,8 +978,11 @@ export class WorldStreamer {
       worldY.add(macroNoise.mul(24.0).sub(12.0)).add(rockRidges.mul(10.0))
     ).mul(0.78)
 
+    const kitTerrain = float(1.0)
+      .sub(smoothstep(this.uKitTerrain.z.mul(0.85), this.uKitTerrain.z, positionWorld.xz.sub(vec2(this.uKitTerrain.x, this.uKitTerrain.y)).length()))
+      .mul(smoothstep(float(0.5), float(1.0), this.uKitTerrain.z))
     const effectiveSnow = snowCover
-      .add(organicSnowLine.mul(float(1.0).sub(autumnWeight.mul(0.75)).sub(steppeWeight.mul(0.65)).max(float(0.0))))
+      .add(organicSnowLine.mul(float(1.0).sub(kitTerrain)).mul(float(1.0).sub(autumnWeight.mul(0.75)).sub(steppeWeight.mul(0.65)).max(float(0.0))))
       .sub(slope.mul(1.08))
       .sub(marshWeight.mul(0.28))
       .add(macroNoise.mul(0.28).sub(0.14))
@@ -1363,6 +1375,11 @@ export class WorldStreamer {
     }
   ): void {
     this.uWaterTime.value = elapsed
+    const kit = nearestStationKit(trainS, STATION_KIT_LOAD_M)
+    if (kit && hasStationKitTerrain(kit.id)) {
+      const p = this.spline.sampleLocal(kit.stopS).worldPos
+      this.uKitTerrain.value.set(p.x - this.spline.originOffset.x, p.z - this.spline.originOffset.z, STATION_KIT_TERRAIN_OUTER_M + 500)
+    } else this.uKitTerrain.value.z = 0
     this.uSunDir.value.copy(atmosphereInfo.sunDir)
     this.uSkyHorizon.value.copy(atmosphereInfo.skyHorizon)
     this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)

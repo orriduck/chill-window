@@ -64,7 +64,7 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { stationKitPanorama } from '../world/stations/stationKits'
+import { loadStationKitTerrains, stationKitPanorama } from '../world/stations/stationKits'
 import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
@@ -582,7 +582,8 @@ export class Engine {
           'ASSET FOUNDRY'
         )
       }),
-      loadSharedPbrLibrary(this.assets.getTextureCache())
+      loadSharedPbrLibrary(this.assets.getTextureCache()),
+      loadStationKitTerrains()
     ])
     this.pbrLibrary = pbrLib
     if (this.disposed) {
