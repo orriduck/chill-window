@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { terminusFoldNear } from '../world/terminus'
 import type { StationPhase } from '../store/trainStore'
 import {
   consolidateUntexturedStaticMeshes,
@@ -411,7 +412,8 @@ export class PassingTrainSystem {
       const canSpawn =
         stationPhase === 'cruising' &&
         playerSpeedMs >= 16.0 &&
-        distStation >= 780
+        distStation >= 780 &&
+        terminusFoldNear(trainS, PASSING_TRAIN_SPAWN_AHEAD_M + 600) === null
       if (canSpawn) {
         this.cooldownSec -= Math.max(0, dt)
         if (this.cooldownSec <= 0) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { isTerminusReturnS, terminusWindowMinS } from './terminus'
 import {
   cameraPosition,
   cameraViewMatrix,
@@ -569,6 +570,11 @@ interface CachedTreeSlice {
  * cruising build (<2ms/frame!), and 4-quadrant spatial frustum culling so off-screen trees never
  * enter the WebGPU vertex or shadow pipeline!
  */
+/** Lowest tree slice to keep: near a terminus the window reaches back to the inbound line beside the outbound one. */
+function forestMinSlice(minSlice: number, maxSlice: number): number {
+  return Math.floor(terminusWindowMinS(minSlice * TREE_SLICE_STEP_M, (maxSlice + 1) * TREE_SLICE_STEP_M) / TREE_SLICE_STEP_M)
+}
+
 export class ForestLodSystem {
   public readonly group = new THREE.Group()
 
@@ -1170,8 +1176,8 @@ export class ForestLodSystem {
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
 
-    const minSlice = this.lastCenterSlice - 8
     const maxSlice = this.lastCenterSlice + 19
+    const minSlice = forestMinSlice(this.lastCenterSlice - 8, maxSlice)
     for (let sl = minSlice; sl <= maxSlice; sl++) {
       this.sliceCache.set(sl, this.buildSlice(sl))
     }
@@ -1215,8 +1221,8 @@ export class ForestLodSystem {
     if (centerSlice !== this.lastCenterSlice) {
       this.lastCenterSlice = centerSlice
       this.surface.ensureCacheAround(trainS)
-      const minSlice = centerSlice - 8
       const maxSlice = centerSlice + 19
+      const minSlice = forestMinSlice(centerSlice - 8, maxSlice)
 
       for (const [sl, slice] of this.sliceCache) {
         if (sl > maxSlice || (sl < minSlice && !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
@@ -1368,6 +1374,7 @@ export class ForestLodSystem {
       const rSp = hash2D(sl * 11.3 + i * 2.17, 5.13)
 
       const s = sStart + r1 * TREE_SLICE_STEP_M
+      if (isTerminusReturnS(s)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 16.5 : 13.0
       const lateral = side * (minLat + Math.pow(r3, 1.55) * 504.0)

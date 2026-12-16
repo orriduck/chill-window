@@ -35,6 +35,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
+import { terminusEndAlong } from '../terminus'
 import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
 type Node = any
@@ -47,6 +48,7 @@ const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
 const TRACK_MAX_LEFT = 8
 const YARD_ALONG: [number, number] = [-600, 320]
+const TERMINUS_HALL_AHEAD_M = 40
 const YARD_MARGIN_M = 6
 const MAIN_TRACK_LEFTS = [0, -DOUBLE_TRACK_SPACING_M]
 const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
@@ -103,18 +105,21 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
   const left0 = Math.min(yard.yardMinX, yard.houseLocalX - 12) - YARD_MARGIN_M
   const left1 = Math.max(yard.yardMaxX, yard.houseLocalX + 12) + YARD_MARGIN_M
-  const all: [number, number] = [-Infinity, Infinity]
+  const end = terminusEndAlong(stopS)
+  const all: [number, number] = [-Infinity, end]
+  const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]
   return {
     trackMinLeft: TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
-    boxes: [{ along0: YARD_ALONG[0], along1: YARD_ALONG[1], left0, left1 }],
+    trackEndAlong: end,
+    boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
-      ...yard.extraTrackLocalXs.map((left) => ({ along0: YARD_ALONG[0], along1: YARD_ALONG[1], left }))
+      ...yard.extraTrackLocalXs.map((left) => ({ along0: yardAlong[0], along1: Math.min(yardAlong[1], end), left }))
     ],
     ballast: [
       { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
-      { along0: YARD_ALONG[0], along1: YARD_ALONG[1], left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
+      { along0: yardAlong[0], along1: Math.min(yardAlong[1], end), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
     ]
   }
 }
@@ -126,6 +131,8 @@ const placerWork = { samples: 0 }
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+  const end = terminusEndAlong(stopS)
+  const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   return {
     fx: smp.tangent.x / fl,
     fz: smp.tangent.z / fl,
@@ -133,6 +140,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     lz: smp.flatLeft.z,
     track(x: number, z: number): [number, number] {
       placerWork.samples++
+      const a = fx * x + fz * z
+      if (a > end) return [a, smp.flatLeft.x * x + smp.flatLeft.z * z]
       const w = surface.evaluateWorldSurface(x + anchor.x, z + anchor.z)
       return [alongFromStop(w.nearestS, stopS), -w.lateralM]
     },

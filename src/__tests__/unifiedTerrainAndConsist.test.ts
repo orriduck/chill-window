@@ -31,7 +31,7 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
   it('evaluates continuous heights across Ring 0, Ring 1 and Ring 2 with snapped vertex stability', () => {
     setTerrainSessionSeed(20261213)
     const spline = new WorldSpline()
-    const focusS = 1120 // Swiss Alps viaduct corridor
+    const focusS = 3120 // Swiss Alps corridor past the Zürich HB terminus junction
     spline.recenterOriginImmediate(focusS)
 
     const surface = new UnifiedWorldSurface(spline)
@@ -48,10 +48,10 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     expect(stats0.ring2CoverageRadiusM).toBe(RING2_HALF_EXTENT_M)
     expect(stats0.ring1CoverageRadiusM).toBeGreaterThanOrEqual(1600)
     expect(stats0.ring2CoverageRadiusM).toBeGreaterThanOrEqual(5200)
-    expect(stats0.ring1CenterWX % RING1_GRID_STEP_M).toBe(0)
-    expect(stats0.ring1CenterWZ % RING1_GRID_STEP_M).toBe(0)
-    expect(stats0.ring2CenterWX % RING2_GRID_STEP_M).toBe(0)
-    expect(stats0.ring2CenterWZ % RING2_GRID_STEP_M).toBe(0)
+    expect(Math.abs(stats0.ring1CenterWX % RING1_GRID_STEP_M)).toBe(0)
+    expect(Math.abs(stats0.ring1CenterWZ % RING1_GRID_STEP_M)).toBe(0)
+    expect(Math.abs(stats0.ring2CenterWX % RING2_GRID_STEP_M)).toBe(0)
+    expect(Math.abs(stats0.ring2CenterWZ % RING2_GRID_STEP_M)).toBe(0)
 
     // Moving less than half a Ring 1 grid step must NOT trigger any ring rebuild (zero vertex swimming!)
     const nudgedPos = smp.worldPos.clone().add(new THREE.Vector3(3.0, 0, -2.5))

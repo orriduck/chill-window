@@ -28,6 +28,7 @@ import {
   getStationDescriptor,
   type StationDescriptor
 } from '../world/BiomeRegistry'
+import { terminusFoldForStop } from '../world/terminus'
 import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
 import { hasStationKit } from '../world/stations/stationKits'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
@@ -40,7 +41,8 @@ import {
   computeStationYardLayout,
   createSapporoDepartureBoardTexture,
   type StationYardLayout,
-  type YardArchitectMaterials
+  type YardArchitectMaterials,
+  clipPlatformSpan
 } from './StationYardArchitect'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
@@ -1434,6 +1436,12 @@ export class StationManager {
               : this.chaletPalettes[0]
 
     const yardLayout = computeStationYardLayout(desc.stationTier, sideSign)
+    const terminusFold = terminusFoldForStop(desc.index, desc.stopS)
+    if (terminusFold) {
+      const endZ = terminusFold.foldS - desc.stopS - 1.5
+      yardLayout.terminusEndZ = endZ
+      yardLayout.extraPlatforms = yardLayout.extraPlatforms.map((p) => ({ ...p, ...clipPlatformSpan(p.centerZ, p.length, endZ) }))
+    }
     const isCityStation = desc.stationTier === 'hub' || desc.settlementScale === 'city'
     // Station-scale-adaptive surrounding scenery:
     // - Tier 3 Hub: dense 12-block metropolitan city framing BOTH sides of the 6-track station yard!
@@ -1578,48 +1586,49 @@ export class StationManager {
       const platDeckMat = isModernConcrete ? this.concreteArchMat : this.timberDeckMat
       const platEdgeMat = isEdinburgh ? this.limestoneMat : this.safetyYellowMat
 
+      const platSpan = clipPlatformSpan(PLATFORM_CENTER_Z, PLATFORM_LENGTH_M, job.yardLayout.terminusEndZ)
       const platBody = new THREE.Mesh(
-        new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, PLATFORM_LENGTH_M),
+        new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, platSpan.length),
         platBodyMat
       )
-      platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, PLATFORM_CENTER_Z)
+      platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, platSpan.centerZ)
       platBody.receiveShadow = true
       platBody.castShadow = true
       platBody.userData.baseCastShadow = true
       staticRoot.add(platBody)
 
       const deckPlanks = new THREE.Mesh(
-        new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, PLATFORM_LENGTH_M - 1.0),
+        new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, platSpan.length - 1.0),
         platDeckMat
       )
-      deckPlanks.position.set(platCenterX + (sideSign > 0 ? 0.20 : 0), PLATFORM_TOP_Y + 0.015, PLATFORM_CENTER_Z)
+      deckPlanks.position.set(platCenterX + (sideSign > 0 ? 0.20 : 0), PLATFORM_TOP_Y + 0.015, platSpan.centerZ)
       deckPlanks.receiveShadow = true
       staticRoot.add(deckPlanks)
 
       const safetyEdge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.035, PLATFORM_LENGTH_M - 0.6),
+        new THREE.BoxGeometry(0.22, 0.035, platSpan.length - 0.6),
         platEdgeMat
       )
-      safetyEdge.position.set(innerEdgeX + sideSign * 0.26, PLATFORM_TOP_Y + 0.02, PLATFORM_CENTER_Z)
+      safetyEdge.position.set(innerEdgeX + sideSign * 0.26, PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
       staticRoot.add(safetyEdge)
 
       // On even stations (`sideSign === -1`), Platform 1 is a true Island Platform between Track 1 (0) & Track 2 (-8.76)!
       if (sideSign === -1) {
         const outerEdge = new THREE.Mesh(
-          new THREE.BoxGeometry(0.22, 0.035, PLATFORM_LENGTH_M - 0.6),
+          new THREE.BoxGeometry(0.22, 0.035, platSpan.length - 0.6),
           platEdgeMat
         )
-        outerEdge.position.set(innerEdgeX + sideSign * (PLATFORM_WIDTH_M - 0.26), PLATFORM_TOP_Y + 0.02, PLATFORM_CENTER_Z)
+        outerEdge.position.set(innerEdgeX + sideSign * (PLATFORM_WIDTH_M - 0.26), PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
         staticRoot.add(outerEdge)
       }
 
       const rampGeom = new THREE.BoxGeometry(PLATFORM_WIDTH_M, 0.25, 5.4)
-      for (const endSign of [-1, 1]) {
+      for (const endSign of job.yardLayout.terminusEndZ === undefined ? [-1, 1] : [-1]) {
         const ramp = new THREE.Mesh(rampGeom, platBodyMat)
         ramp.position.set(
           platCenterX,
           PLATFORM_TOP_Y * 0.45,
-          PLATFORM_CENTER_Z + endSign * (PLATFORM_LENGTH_M * 0.5 + 2.4)
+          platSpan.centerZ + endSign * (platSpan.length * 0.5 + 2.4)
         )
         ramp.rotation.x = endSign * 0.20
         staticRoot.add(ramp)
@@ -1635,6 +1644,7 @@ export class StationManager {
               ? this.urbanRegionalMats[3]
               : this.urbanRegionalMats[0]
       const yardMats: YardArchitectMaterials = {
+        signalRedMat: this.swissRedMat,
         stoneMat: this.stoneMat,
         safetyYellowMat: this.safetyYellowMat,
         timberDarkMat: this.timberDarkMat,
@@ -1678,25 +1688,27 @@ export class StationManager {
         }
       }
 
-      // 3-Aspect Trackside Signal Gantry (+44.0m ahead of platform)
-      const sigX = sideSign * 2.55
-      const sigGroup = new THREE.Group()
-      sigGroup.name = 'SignalGantry'
-      sigGroup.position.set(sigX, 0, 44.0)
-      const sigMast = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 0.22), this.ironMat)
-      sigMast.position.set(sigX, 3.1, 44.0)
-      const sigBox = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.45, 0.38), this.ironMat)
-      sigBox.position.set(sigX - sideSign * 0.18, 5.15, 44.0)
-      staticRoot.add(sigMast, sigBox)
-      const lensGeom = new THREE.SphereGeometry(0.13, 10, 8)
-      const lRed = new THREE.Mesh(lensGeom, job.signalRed)
-      lRed.position.set(-sideSign * 0.18, 5.55, -0.18)
-      const lAmber = new THREE.Mesh(lensGeom, job.signalAmber)
-      lAmber.position.set(-sideSign * 0.18, 5.15, -0.18)
-      const lGreen = new THREE.Mesh(lensGeom, job.signalGreen)
-      lGreen.position.set(-sideSign * 0.18, 4.75, -0.18)
-      sigGroup.add(lRed, lAmber, lGreen)
-      group.add(sigGroup)
+      // 3-Aspect Trackside Signal Gantry (+44.0m ahead of platform); a dead-end station has buffers there instead
+      if (job.yardLayout.terminusEndZ === undefined) {
+        const sigX = sideSign * 2.55
+        const sigGroup = new THREE.Group()
+        sigGroup.name = 'SignalGantry'
+        sigGroup.position.set(sigX, 0, 44.0)
+        const sigMast = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 0.22), this.ironMat)
+        sigMast.position.set(sigX, 3.1, 44.0)
+        const sigBox = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.45, 0.38), this.ironMat)
+        sigBox.position.set(sigX - sideSign * 0.18, 5.15, 44.0)
+        staticRoot.add(sigMast, sigBox)
+        const lensGeom = new THREE.SphereGeometry(0.13, 10, 8)
+        const lRed = new THREE.Mesh(lensGeom, job.signalRed)
+        lRed.position.set(-sideSign * 0.18, 5.55, -0.18)
+        const lAmber = new THREE.Mesh(lensGeom, job.signalAmber)
+        lAmber.position.set(-sideSign * 0.18, 5.15, -0.18)
+        const lGreen = new THREE.Mesh(lensGeom, job.signalGreen)
+        lGreen.position.set(-sideSign * 0.18, 4.75, -0.18)
+        sigGroup.add(lRed, lAmber, lGreen)
+        group.add(sigGroup)
+      }
 
       // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
       const hSign = Math.sign(yardLayout.houseLocalX) || sideSign

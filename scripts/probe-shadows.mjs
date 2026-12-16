@@ -87,6 +87,7 @@ async function setupStretch(page, stretch) {
   await page.evaluate(
     ({ stretch, seed, nowMs, hours }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setActiveDrawer('none')
       e.setRouteDistanceForTest(stretch.s)

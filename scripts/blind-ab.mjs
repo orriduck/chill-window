@@ -73,6 +73,7 @@ async function capture(opts) {
         page.evaluate(
           ({ v, seed, nowMs }) => {
             const e = window.__CHILL_WINDOW_ENGINE__
+            e.setConsistForwardForTest?.(true)
             e.setTerrainSeedForTest(seed)
             e.setActiveDrawer('none')
             if (v.camera === 'platform' && v.stationNumber) e.jumpToStationDwell(v.stationNumber)

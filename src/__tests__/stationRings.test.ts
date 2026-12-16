@@ -7,6 +7,7 @@ import { uniform } from 'three/tsl'
 import { buildKit } from '../../tools/station-refs/lib/kit.mjs'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
+import { TERMINUS_BUFFER_AHEAD_M, terminusEndAlong } from '../world/terminus'
 import {
   type KitExclusion,
   type KitPlacement,
@@ -215,12 +216,27 @@ describe('station surroundings system', () => {
 
   it('reads game-line coordinates with left positive to the left of the line', () => {
     settleAuditRig(rig, stop)
-    const smp = rig.spline.sampleLocal(stop + 120)
+    const smp = rig.spline.sampleLocal(stop - 120)
     const anchor = rig.spline.sampleLocal(stop).worldPos.clone()
     const placer = makePlacer(rig.spline, rig.surface, stop, anchor)
     const [along, left] = placer.track(smp.worldPos.x - anchor.x + smp.flatLeft.x * 25, smp.worldPos.z - anchor.z + smp.flatLeft.z * 25)
-    expect(along).toBeCloseTo(120, 0)
+    expect(along).toBeCloseTo(-120, 0)
     expect(left).toBeCloseTo(25, 0)
+  })
+
+  it('ends the game line at the terminus buffers: the city beyond them is free to build', () => {
+    settleAuditRig(rig, stop)
+    const end = terminusEndAlong(stop)
+    expect(end).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
+    expect(end).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
+    const anchor = rig.spline.sampleLocal(stop).worldPos.clone()
+    const placer = makePlacer(rig.spline, rig.surface, stop, anchor)
+    const [along, left] = placer.track(placer.fx * 150 + placer.lx * 10, placer.fz * 150 + placer.lz * 10)
+    expect(along).toBeCloseTo(150, 0)
+    expect(left).toBeCloseTo(10, 0)
+    const ex = stationExclusion(id, stop)
+    expect(blocked([[140, 2], [160, 2], [160, 12], [140, 12]], ex)).toBe(false)
+    expect(blocked([[-160, 2], [-140, 2], [-140, 12], [-160, 12]], ex)).toBe(true)
   })
 
   it('levels the land of the kit city to the local track height, right up to the rail bed', () => {
@@ -272,9 +288,12 @@ describe('station surroundings system', () => {
     expect(d.rings.A.triangles + d.rings.B.triangles + d.rings.C.triangles + d.rings.D.triangles).toBeLessThan(450_000)
     const trees = stationKitTrees()!
     expect(trees.length / 4).toBeGreaterThan(1_000)
+    const anchor = rig.spline.sampleLocal(stop).worldPos.clone()
+    const placer = makePlacer(rig.spline, rig.surface, stop, anchor)
     for (let i = 0; i < trees.length; i += 4) {
       expect(Math.abs(trees[i + 2] - stop)).toBeLessThan(3_000)
-      expect(Math.abs(rig.surface.evaluateWorldSurface(trees[i], trees[i + 1]).lateralM)).toBeGreaterThan(4.4)
+      const [ta, tl] = placer.track(trees[i] - anchor.x, trees[i + 1] - anchor.z)
+      if (ta < terminusEndAlong(stop)) expect(Math.abs(tl)).toBeGreaterThan(4.4)
     }
     sys.update(stop + 40_000, 1 / 45)
     for (let i = 0; i < 200; i++) sys.update(stop + 40_000, 1 / 45)

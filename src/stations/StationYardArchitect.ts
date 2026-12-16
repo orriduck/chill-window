@@ -17,6 +17,14 @@ export interface ExtraPlatformSpec {
   isIsland: boolean
 }
 
+/** Platform span [centerZ, length] cut so it ends `lipM` past terminus buffers at `endZ` (unchanged when it already does). */
+export function clipPlatformSpan(centerZ: number, length: number, endZ: number | undefined, lipM = 3): { centerZ: number; length: number } {
+  if (endZ === undefined) return { centerZ, length }
+  const z0 = centerZ - length * 0.5
+  const z1 = Math.min(centerZ + length * 0.5, endZ + lipM)
+  return { centerZ: (z0 + z1) * 0.5, length: z1 - z0 }
+}
+
 export interface CanopyBaySlot {
   colX: number
   z: number
@@ -44,6 +52,8 @@ export interface StationYardLayout {
   yardMinX: number
   yardMaxX: number
   canopyBaySlots: CanopyBaySlot[]
+  /** Dead-end station: every track ends at buffer stops at this local z (see `src/world/terminus.ts`). */
+  terminusEndZ?: number
 }
 
 /**
@@ -226,6 +236,8 @@ export function computeStationYardLayout(
 }
 
 export interface YardArchitectMaterials {
+  /** Buffer-stop beam paint (falls back to iron). */
+  signalRedMat?: THREE.MeshStandardNodeMaterial
   stoneMat: THREE.MeshStandardNodeMaterial
   safetyYellowMat: THREE.MeshStandardNodeMaterial
   timberDarkMat: THREE.MeshStandardNodeMaterial
@@ -258,11 +270,13 @@ export function buildStationYardTracksAndGantries(
   layout: StationYardLayout,
   mats: YardArchitectMaterials
 ): void {
+  const endZ = layout.terminusEndZ
+  if (endZ !== undefined) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
   if (layout.extraTrackLocalXs.length === 0) return
 
   const isHub = layout.tier === 'hub'
   const yardZMin = isHub ? -355 : -275
-  const yardZMax = isHub ? 175 : 95
+  const yardZMax = Math.min(isHub ? 175 : 95, endZ ?? Infinity)
   const yardLen = yardZMax - yardZMin
   const yardMidZ = (yardZMin + yardZMax) * 0.5
 
@@ -312,7 +326,7 @@ export function buildStationYardTracksAndGantries(
     // Diagonal turnout connector rails fanning smoothly back toward Track 2 at both yard throats!
     const targetX = layout.trackLocalXs[1]
     const dx = targetX - tx
-    for (const endSign of [-1, 1]) {
+    for (const endSign of endZ === undefined ? [-1, 1] : [-1]) {
       const throatZ = endSign > 0 ? zEnd : zStart
       const turnoutLen = Math.min(82, Math.abs(dx) * 3.8 + 26)
       const diagLen = Math.hypot(dx, turnoutLen)
@@ -329,9 +343,9 @@ export function buildStationYardTracksAndGantries(
   const gantryMaxX = Math.max(...layout.trackLocalXs) + 2.6
   const gantrySpan = gantryMaxX - gantryMinX
   const gantryMidX = (gantryMinX + gantryMaxX) * 0.5
-  const gantryZs = isHub
-    ? [-320, -255, -190, 48, 108, 162]
-    : [-240, -175, -105, -35, 38, 86]
+  const gantryZs = (isHub ? [-320, -255, -190, 48, 108, 162] : [-240, -175, -105, -35, 38, 86]).filter(
+    (gz) => endZ === undefined || gz < endZ - 6
+  )
 
   const colGeom = new THREE.BoxGeometry(0.32, 7.8, 0.32)
   const chordGeom = new THREE.BoxGeometry(gantrySpan + 0.5, 0.16, 0.22)
@@ -362,6 +376,32 @@ export function buildStationYardTracksAndGantries(
       const dr = new THREE.Mesh(dropperGeom, mats.ironMat)
       dr.position.set(tx, 6.08, gz)
       staticRoot.add(dr)
+    }
+  }
+}
+
+/** Friction buffer stops ending every track of a dead-end station: steel frame and a red-and-white beam. */
+export function buildBufferStops(staticRoot: THREE.Group, trackXs: readonly number[], z: number, mats: YardArchitectMaterials): void {
+  const postGeom = new THREE.BoxGeometry(0.26, 1.05, 0.26)
+  const strutGeom = new THREE.BoxGeometry(0.18, 0.18, 2.2)
+  const beamGeom = new THREE.BoxGeometry(2.7, 0.38, 0.32)
+  const stripeGeom = new THREE.BoxGeometry(0.42, 0.39, 0.33)
+  for (const tx of trackXs) {
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(postGeom, mats.ironMat)
+      post.position.set(tx + side * YARD_RAIL_HALF_GAUGE, 0.52, z)
+      const strut = new THREE.Mesh(strutGeom, mats.ironMat)
+      strut.position.set(tx + side * YARD_RAIL_HALF_GAUGE, 0.45, z + 1.0)
+      strut.rotation.x = -0.42
+      staticRoot.add(post, strut)
+    }
+    const beam = new THREE.Mesh(beamGeom, mats.signalRedMat ?? mats.ironMat)
+    beam.position.set(tx, 1.05, z - 0.05)
+    staticRoot.add(beam)
+    for (const sx of [-0.85, 0, 0.85]) {
+      const stripe = new THREE.Mesh(stripeGeom, mats.stoneMat)
+      stripe.position.set(tx + sx, 1.05, z - 0.05)
+      staticRoot.add(stripe)
     }
   }
 }
@@ -418,7 +458,7 @@ export function buildExtraPlatforms(
     }
 
     // Sloped end ramps
-    for (const endSign of [-1, 1]) {
+    for (const endSign of layout.terminusEndZ === undefined ? [-1, 1] : [-1]) {
       const ramp = new THREE.Mesh(new THREE.BoxGeometry(plat.width, 0.25, 5.0), bodyMat)
       ramp.position.set(
         plat.centerX,

@@ -70,6 +70,8 @@ export interface GlobalStationSpec {
   stationNumber: number // 1 .. N
   isAnchorHub: boolean
   isWildernessHalt: boolean
+  /** Dead-end station (`src/world/terminus.ts` folds the line at its buffers). */
+  isTerminus: boolean
   name: string
   localName: string
   signTitle: string
@@ -1054,6 +1056,8 @@ interface CompactStationRow {
   trunk?: string
   /** Real January and July mean temperature (°C) at this station, where the profile's reference station is far off. */
   normals?: readonly [number, number]
+  /** Dead-end station: the train runs into the hall, stops at the buffers and leaves the way it came. */
+  terminus?: boolean
 }
 
 /**
@@ -1067,7 +1071,7 @@ interface CompactStationRow {
  */
 const COMPACT_STATIONS: readonly CompactStationRow[] = [
   // ── 1. Central & Southeast Europe (Zürich -> Wien -> Budapest -> İstanbul) ──────────────────
-  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria' },
+  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true },
   { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional' },
   { id: 'innsbruck-hbf', name: 'Innsbruck Hbf', country: 'Austria', lat: 47.26, lon: 11.40, tz: 1, iana: 'Europe/Vienna', elevM: 582, profile: 'swiss-alps', tier: 'regional' },
   { id: 'salzburg-hbf', name: 'Salzburg Hbf', country: 'Austria', lat: 47.81, lon: 13.05, tz: 1, iana: 'Europe/Vienna', elevM: 424, profile: 'swiss-alps', tier: 'regional' },
@@ -1439,6 +1443,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       index: i,
       stationNumber: i + 1,
       isAnchorHub: Boolean(row.anchor),
+      isTerminus: Boolean(row.terminus),
       isWildernessHalt,
       name: row.name,
       localName,

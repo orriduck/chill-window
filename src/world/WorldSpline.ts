@@ -21,6 +21,13 @@ import {
   type TunnelStyle
 } from './GlobalRailNetwork'
 import { sampleLandformWeights } from './TerrainPatchField'
+import {
+  TERMINUS_CROSSOVER_M,
+  TERMINUS_CROSSOVER_START_M,
+  TERMINUS_TRACK_SPACING_M,
+  canonicalCorridorS,
+  terminusFoldNear
+} from './terminus'
 
 export const MIN_CURVE_RADIUS_M = 480
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
@@ -42,6 +49,8 @@ class KnotArray {
   public y: Float64Array
   public z: Float64Array
   public theta: Float64Array
+  /** Heading on the smaller-`s` side of the knot; differs from `theta` only at a terminus fold (cusp). */
+  public thetaIn: Float64Array
 
   constructor(initialCap = 2048) {
     this.cap = initialCap
@@ -50,13 +59,14 @@ class KnotArray {
     this.y = new Float64Array(initialCap)
     this.z = new Float64Array(initialCap)
     this.theta = new Float64Array(initialCap)
+    this.thetaIn = new Float64Array(initialCap)
   }
 
   public reset(): void {
     this.length = 0
   }
 
-  public push(s: number, x: number, y: number, z: number, theta: number): void {
+  public push(s: number, x: number, y: number, z: number, theta: number, thetaIn = theta): void {
     if (this.length >= this.cap) {
       const nextCap = this.cap * 2
       const grow = (src: Float64Array) => {
@@ -69,6 +79,7 @@ class KnotArray {
       this.y = grow(this.y)
       this.z = grow(this.z)
       this.theta = grow(this.theta)
+      this.thetaIn = grow(this.thetaIn)
       this.cap = nextCap
     }
     const i = this.length++
@@ -77,6 +88,7 @@ class KnotArray {
     this.y[i] = y
     this.z[i] = z
     this.theta[i] = theta
+    this.thetaIn[i] = thetaIn
   }
 }
 
@@ -261,7 +273,7 @@ export function getSegmentLevelCrossingS(segIdx: number): number | null {
  * - Soft `tanh` bounding (zero hard-clamp kinks!)
  * - Quintic smootherstep gates at stations, tunnels, and mega-bridges!
  */
-export function evaluateCurvature(s: number): number {
+function evaluateBaseCurvature(s: number): number {
   const stationGate = 1.0 - computeStationFactor(s)
   const tunnelGate = 1.0 - computeTunnelSoftGate(s) * 0.72
   const megaBridgeGate = 1.0 - computeMegaBridgeWeight(s) * 0.78
@@ -282,7 +294,7 @@ export function evaluateCurvature(s: number): number {
  * - Long 740m+ C2 viaduct & subsea dive approaches (zero rollercoaster bumps!)
  * - Dead-level station platforms across `[-300m .. +300m]`
  */
-export function evaluateElevation(s: number): number {
+function evaluateBaseElevation(s: number): number {
   const biome = sampleBiomeAt(s)
   const baseElev =
     biome.primary.baseTrackElevationM * (1 - biome.blend) +
@@ -310,6 +322,49 @@ export function evaluateElevation(s: number): number {
   return baseElev + undulation + viaductLift - subseaDive
 }
 
+
+const TERMINUS_CROSSOVER_KAPPA = (TERMINUS_TRACK_SPACING_M * 2 * Math.PI) / (TERMINUS_CROSSOVER_M * TERMINUS_CROSSOVER_M)
+const TERMINUS_JUNCTION_BIAS = 1 / 900
+
+function softBoundCurvature(raw: number): number {
+  const maxSoft = MAX_CURVATURE * 0.92
+  return maxSoft * Math.tanh(raw / maxSoft)
+}
+
+/**
+ * Curvature of the drawn path. At a terminus the return range retraces the inbound line backwards (mirrored
+ * curvature) with a sinusoidal S-crossover to the other track before the throat; the junction range then blends from
+ * the mirrored inbound curvature to the line's own, with a bias that bends it away from the inbound line.
+ */
+export function evaluateCurvature(s: number): number {
+  const f = terminusFoldNear(s, 0)
+  if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateBaseCurvature(s)
+  const mirrored = -evaluateBaseCurvature(2 * f.foldS - s)
+  if (s < f.throatS) {
+    const u = s - f.foldS - TERMINUS_CROSSOVER_START_M
+    const crossover = u > 0 ? TERMINUS_CROSSOVER_KAPPA * Math.sin((2 * Math.PI * u) / TERMINUS_CROSSOVER_M) : 0
+    return mirrored + crossover
+  }
+  const w = smootherstep(f.throatS, f.junctionEndS, s)
+  const bias = TERMINUS_JUNCTION_BIAS * smootherstep(f.throatS, f.throatS + 260, s) * (1 - smootherstep(f.junctionEndS - 320, f.junctionEndS, s))
+  return softBoundCurvature(mirrored * (1 - w) + evaluateBaseCurvature(s) * w + bias)
+}
+
+/** Track height of the drawn path: the return range takes the mirrored inbound height, the junction blends back. */
+export function evaluateElevation(s: number): number {
+  const f = terminusFoldNear(s, 0)
+  if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateBaseElevation(s)
+  const mirrored = evaluateBaseElevation(2 * f.foldS - s)
+  if (s < f.throatS) return mirrored
+  const w = smootherstep(f.throatS, f.junctionEndS, s)
+  return mirrored * (1 - w) + evaluateBaseElevation(s) * w
+}
+
+function terminusFoldAtKnot(s: number): boolean {
+  const f = terminusFoldNear(s, 0)
+  return f !== null && Math.abs(s - f.foldS) < 1e-6
+}
+
 const AUTO_REBASE_JUMP_M = 120_000
 
 export class WorldSpline {
@@ -334,8 +389,9 @@ export class WorldSpline {
     this.positiveKnots.reset()
     this.negativeKnots.reset()
     const startElev = evaluateElevation(this.anchorS)
-    this.positiveKnots.push(this.anchorS, 0, startElev, 0, 0)
-    this.negativeKnots.push(this.anchorS, 0, startElev, 0, 0)
+    const startIn = terminusFoldAtKnot(this.anchorS) ? -Math.PI : 0
+    this.positiveKnots.push(this.anchorS, 0, startElev, 0, 0, startIn)
+    this.negativeKnots.push(this.anchorS, 0, startElev, 0, 0, startIn)
     this.originOffset.set(0, 0, 0)
     this.ensureCoverage(this.anchorS - 1400, this.anchorS + 4200)
   }
@@ -356,8 +412,9 @@ export class WorldSpline {
       pos.reset()
       neg.reset()
       const startElev = evaluateElevation(this.anchorS)
-      pos.push(this.anchorS, 0, startElev, 0, 0)
-      neg.push(this.anchorS, 0, startElev, 0, 0)
+      const startIn = terminusFoldAtKnot(this.anchorS) ? -Math.PI : 0
+      pos.push(this.anchorS, 0, startElev, 0, 0, startIn)
+      neg.push(this.anchorS, 0, startElev, 0, 0, startIn)
       this.originOffset.set(0, 0, 0)
     }
 
@@ -377,7 +434,8 @@ export class WorldSpline {
       const xNext = x0 + ((Math.sin(th0) + 2 * Math.sin(thHalfA) + 2 * Math.sin(thHalfB) + Math.sin(thEnd)) / 6) * STEP_M
       const zNext = z0 + ((Math.cos(th0) + 2 * Math.cos(thHalfA) + 2 * Math.cos(thHalfB) + Math.cos(thEnd)) / 6) * STEP_M
       const sNext = s0 + STEP_M
-      pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
+      if (terminusFoldAtKnot(sNext)) pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd + Math.PI, thEnd)
+      else pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
     }
 
     while (neg.s[neg.length - 1] > minS) {
@@ -385,7 +443,7 @@ export class WorldSpline {
       const s0 = neg.s[i]
       const x0 = neg.x[i]
       const z0 = neg.z[i]
-      const th0 = neg.theta[i]
+      const th0 = neg.thetaIn[i]
       const k1 = evaluateCurvature(s0)
       const k2 = evaluateCurvature(s0 - STEP_M * 0.5)
       const k4 = evaluateCurvature(s0 - STEP_M)
@@ -395,7 +453,8 @@ export class WorldSpline {
       const xNext = x0 - ((Math.sin(th0) + 2 * Math.sin(thHalfA) + 2 * Math.sin(thHalfB) + Math.sin(thEnd)) / 6) * STEP_M
       const zNext = z0 - ((Math.cos(th0) + 2 * Math.cos(thHalfA) + 2 * Math.cos(thHalfB) + Math.cos(thEnd)) / 6) * STEP_M
       const sNext = s0 - STEP_M
-      neg.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
+      if (terminusFoldAtKnot(sNext)) neg.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd, thEnd - Math.PI)
+      else neg.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
     }
   }
 
@@ -440,7 +499,7 @@ export class WorldSpline {
       const h11 = t3 - t2
 
       const th0 = pos.theta[idx]
-      const th1 = pos.theta[idx + 1]
+      const th1 = pos.thetaIn[idx + 1]
       const mx0 = Math.sin(th0) * STEP_M
       const mz0 = Math.cos(th0) * STEP_M
       const mx1 = Math.sin(th1) * STEP_M
@@ -461,7 +520,7 @@ export class WorldSpline {
       const h01 = -2 * t3 + 3 * t2
       const h11 = t3 - t2
 
-      const th0 = neg.theta[idx]
+      const th0 = neg.thetaIn[idx]
       const th1 = neg.theta[idx + 1]
       // Marching in -s direction => tangent wrt t is -STEP_M * (sin(theta), cos(theta))
       const mx0 = -Math.sin(th0) * STEP_M
@@ -476,13 +535,21 @@ export class WorldSpline {
     }
   }
 
+  /** Sample of the corridor drawn at `s`: inside a terminus return range the mirrored inbound sample (see `terminus.ts`). */
+  public sampleCorridor(s: number): SplineSample {
+    return this.sampleLocal(canonicalCorridorS(s))
+  }
+
   public sampleLocal(s: number): SplineSample {
     const worldPos = this.sampleWorldPosition(s, new THREE.Vector3())
     const pos = worldPos.clone().sub(this.originOffset)
 
     const eps = 0.25
-    const pPrev = this.sampleWorldPosition(s - eps, new THREE.Vector3())
-    const pNext = this.sampleWorldPosition(s + eps, new THREE.Vector3())
+    const fold = terminusFoldNear(s, 0)
+    const lo = fold && s >= fold.foldS && s - eps < fold.foldS ? s : s - eps
+    const hi = fold && s < fold.foldS && s + eps > fold.foldS ? s : s + eps
+    const pPrev = this.sampleWorldPosition(lo, new THREE.Vector3())
+    const pNext = this.sampleWorldPosition(hi, new THREE.Vector3())
     const tangent = pNext.sub(pPrev).normalize()
 
     const worldUp = new THREE.Vector3(0, 1, 0)
