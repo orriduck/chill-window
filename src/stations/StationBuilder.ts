@@ -475,6 +475,7 @@ export class StationManager {
   private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
   private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
+  private precompileQueue: { mesh: THREE.Mesh; station: THREE.Group }[] = []
 
   private readonly uTime = uniform(0.0)
   private readonly uLampGlow = uniform(1.0)
@@ -1041,6 +1042,7 @@ export class StationManager {
     this.uWindowGlow.value = THREE.MathUtils.lerp(0.45, 1.44, duskStrength)
 
     this.ensureStationsNear(trainS, true)
+    this.drainPrecompileQueue(1.5)
 
     let nearestLitStation: BuiltStation | null = null
     let nearestLitDist = Number.POSITIVE_INFINITY
@@ -1223,19 +1225,24 @@ export class StationManager {
 
   private precompileStation(st: BuiltStation): void {
     if (!this.asyncCompile) return
-    const culled: THREE.Object3D[] = []
     st.group.traverse((o) => {
-      if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
-        o.frustumCulled = false
-        culled.push(o)
-      }
+      if ((o as THREE.Mesh).isMesh && o.visible) this.precompileQueue.push({ mesh: o as THREE.Mesh, station: st.group })
     })
-    const wasVisible = st.group.visible
-    st.group.visible = true
-    const done = this.asyncCompile(st.group)
-    st.group.visible = wasVisible
-    for (const o of culled) o.frustumCulled = true
-    done.catch(() => undefined)
+  }
+
+  private drainPrecompileQueue(budgetMs: number): void {
+    const compile = this.asyncCompile
+    if (!compile) return
+    const t0 = performance.now()
+    while (this.precompileQueue.length > 0 && performance.now() - t0 < budgetMs) {
+      const { mesh, station } = this.precompileQueue.shift()!
+      if (station.parent !== this.group || !mesh.visible) continue
+      const culled = mesh.frustumCulled
+      mesh.frustumCulled = false
+      mesh.userData.precompiled = performance.now()
+      compile(mesh).catch(() => undefined)
+      mesh.frustumCulled = culled
+    }
   }
 
   private cancelPendingBuild(): void {

@@ -62,6 +62,8 @@ try {
     console.log('  longtasks>50:', r.longTasks.filter((x) => x.dur > 50).map((x) => `${(x.start - r.t0).toFixed(0)}+${x.dur.toFixed(0)}`).join(' '))
     const pipes = r.pipes
     console.log(`  pipelines created while recording: ${pipes.length} (sync ${pipes.filter((p) => !p.async).length})`)
+    for (const p of pipes) { const { frag, ...d } = p.detail; console.log(`      key ${p.key} ${JSON.stringify(d)} fragLen ${frag.length}`) }
+    out.pipes = pipes
     for (const p of pipes) console.log(`    t=${(p.t - r.t0).toFixed(0)} s=${p.trainS} ${p.async ? 'async' : 'SYNC '} ${p.shadow ? 'shadow' : 'main  '} ${p.ms.toFixed(1)}ms ${p.material} | ${p.object}`)
     const heavy = [...r.samples].sort((a, b) => b.cpuTotalMs - a.cpuTotalMs).slice(0, 4)
     for (const h of heavy) console.log(`  cpu ${h.cpuTotalMs.toFixed(1)} station ${h.stationMs.toFixed(1)} render ${h.renderSubmitMs.toFixed(1)} world ${h.worldStreamMs.toFixed(1)} s=${h.trainS} delta ${h.frameDeltaMs.toFixed(1)}`)

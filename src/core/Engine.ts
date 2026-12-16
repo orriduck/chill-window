@@ -186,6 +186,8 @@ export interface PipelineTraceEntry {
   object: string
   material: string
   shadow: boolean
+  key: string
+  detail: Record<string, unknown>
   trainS: number
 }
 
@@ -548,6 +550,7 @@ export class Engine {
   }
 
   private renderPipeline: THREE.RenderPipeline | null = null
+  private scenePassTarget: THREE.RenderTarget | null = null
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
   private pipelineFxaaActive = false
@@ -706,7 +709,7 @@ export class Engine {
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
-    const asyncCompile = (obj: THREE.Object3D): Promise<void> => this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+    const asyncCompile = (obj: THREE.Object3D): Promise<void> => this.compileForScenePass(obj)
     this.worldStreamer.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
@@ -1012,7 +1015,7 @@ export class Engine {
       }
       this.scene.add(warmupProxyGroup)
 
-      await this.renderer.compileAsync(this.scene, this.cameraRig.camera)
+      await this.compileForScenePass(this.scene)
       if (this.disposed) return
       this.renderFrame()
 
@@ -1169,15 +1172,28 @@ export class Engine {
 
       this.bloomNode = bloomPass
       this.renderPipeline = pipeline
+      this.scenePassTarget = scenePass.renderTarget
       this.pipelineMsaaSamples = msaaSamples
       this.pipelineFxaaActive = useFxaa
       return true
     } catch {
       this.bloomNode = null
       this.renderPipeline = null
+      this.scenePassTarget = null
       this.pipelineMsaaSamples = 0
       this.pipelineFxaaActive = false
       return false
+    }
+  }
+
+  private compileForScenePass(obj: THREE.Object3D): Promise<void> {
+    const target = this.renderPipeline ? this.scenePassTarget : null
+    const prev = this.renderer.getRenderTarget()
+    if (target) this.renderer.setRenderTarget(target)
+    try {
+      return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+    } finally {
+      if (target) this.renderer.setRenderTarget(prev)
     }
   }
 
@@ -2518,6 +2534,21 @@ export class Engine {
               object: names.join(' < '),
               material: `${r.material.type}:${r.material.name}`,
               shadow: (r.camera as THREE.OrthographicCamera | undefined)?.isOrthographicCamera === true,
+              key: (ro as { pipeline?: { cacheKey?: string } }).pipeline?.cacheKey ?? '',
+              detail: (() => {
+                const x = ro as { object: THREE.Mesh; material: THREE.Material; context?: Record<string, unknown>; pipeline?: { vertexProgram?: { code?: string }; fragmentProgram?: { code?: string } } }
+                const fr = x.pipeline?.fragmentProgram?.code ?? ''
+                return {
+                  obj: x.object.uuid.slice(0, 8),
+                  mat: x.material.uuid.slice(0, 8),
+                  attrs: Object.keys(x.object.geometry?.attributes ?? {}).join(','),
+                  receiveShadow: x.object.receiveShadow,
+                  castShadow: x.object.castShadow,
+                  pre: x.object.userData.precompiled ?? null,
+                  lights: (x as unknown as { lightsNode?: { getLights?: () => THREE.Light[] } }).lightsNode?.getLights?.().map((l) => `${l.type}${l.castShadow ? '*' : ''}`).join(' ') ?? '',
+                  frag: fr
+                }
+              })(),
               trainS: Math.round(this.stationMotion.getSnapshot().s)
             })
           }

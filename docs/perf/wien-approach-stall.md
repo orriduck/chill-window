@@ -17,9 +17,30 @@ Route stability (`npm run verify:route-stability`, v2.4.35) found one 367 ms fra
   variant (cache key differs from the precompiled one), probably a render-state or receive-shadow change that
   happens close to the platform. The precompile frame also costs 30.5 ms CPU (station 16.5, render 13.6).
 
+## Session 2 (2026-12-16, rebased on v2.4.38, bumped to 2.4.39)
+
+- Cache-key diff (`takePipelineTraceForTest` now logs `pipeline.cacheKey`): the precompiled variant ended in
+  `...,4,srgb-linear,rgba16float,...` and the late one in `...,1,,rgba16float,...`. `compileAsync` compiled
+  against the 4x MSAA screen target, while the scene draws into the `pass()` render target (1 sample).
+  This hit every async precompile in the app (boot warmup, station kits). Fixed: `Engine.compileForScenePass`
+  sets the scene pass target for the synchronous part of `compileAsync`; the boot warmup, the WorldStreamer
+  kits and the stations use it.
+- Precompile is now time-sliced: `StationManager` queues the meshes of a finished station and compiles them in
+  a 1.5 ms per-frame budget (`drainPrecompileQueue`).
+- Still open: the same merged mesh is flagged precompiled (`userData.precompiled`) yet the live frame at
+  s = 45494191 creates one more SYNC pipeline with different program ids (309/310). The live frame's light list
+  is `DirectionalLight* HemisphereLight PointLight x5 SpotLight` (SpotLight = loco headlight,
+  `CarriageBuilder.ts` `headlightSpot`). The light list or another node-builder input differs between the
+  compile at ~2.2 km and the live frame, so the program differs. Not yet seen in a stalled run after the fix:
+  the stall itself is intermittent (Chrome shader cache), the sync create is the reliable signal.
+- The build-completion frame still costs 27-31 ms CPU; the station build stage itself (`stationMs` ~19-22 ms),
+  not the precompile, is now most of it.
+
 ## Next
 
-1. Log the pipeline cache key (`_getRenderCacheKey`) of the precompiled and the late pipeline and diff them.
-2. Precompile that variant too (or remove the state change that creates it).
-3. Spread the precompile over frames (one station sub-group per frame) to remove the 30 ms CPU frame.
-4. Re-run the debug script and one `verify:route-stability`, then bump the version and open the PR.
+1. Log the compile-time light list (`renderer._renderLists.get(scene, camera).lightsNode.getLights()` right
+   after the precompile call) and the node-builder cache key of the mesh at compile and at render; diff them.
+2. Make the precompile use the live light set (or re-queue a station's meshes when the light set changes).
+3. Split the station build stage that costs ~20 ms on the completion frame.
+4. Re-run `node scripts/debug-wien-stall.mjs <label> 4` (target: 0 SYNC pipelines while riding), then one
+   `npm run verify:route-stability`, the remaining gates, and open the PR.
