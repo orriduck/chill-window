@@ -1,4 +1,4 @@
-# Passing trains: CR220J, Avelia Liberty, TGV M (v2.4.39)
+# Passing trains: CR220J, Avelia Liberty, TGV M (v2.4.40)
 
 Real WebGPU renders (headless Chrome, Metal) from the open line 45 km past Zurich HB, 14:30 local time.
 Each image shows a side view (left) and a nose three-quarter view (right). The spawn hook forces the model;
