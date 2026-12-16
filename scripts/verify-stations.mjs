@@ -6,6 +6,7 @@
  *   npm run verify:stations -- --station zurich-hb --approach            # real-time approach, dwell, departure (P2, P3); --approach-m 10000 starts 10 km out
  *   npm run verify:stations -- --station zurich-hb --layout              # scene placements vs OSM footprints (V1)
  *   npm run verify:stations -- --station zurich-hb --out-dir .verify/stations/base/zurich-hb
+ *   npm run verify:stations -- --station zurich-hb --uncapped            # no 45 fps cap, no vsync: frame time shows the real GPU cost
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -33,7 +34,7 @@ const RIGHT_WINDOW_YAW_DEG = 270
 const TELEPORT_SKIP_S = 2
 
 function parseArgs(argv) {
-  const opts = { station: 'zurich-hb', png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S, earthView: null, approachM: APPROACH_M }
+  const opts = { station: 'zurich-hb', uncapped: false, png: false, rings: null, approach: false, layout: false, shots: [], outDir: null, port: 4189, dwellSeconds: DWELL_S, earthView: null, approachM: APPROACH_M }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--station' && argv[i + 1]) opts.station = argv[++i]
@@ -42,6 +43,7 @@ function parseArgs(argv) {
     else if (a === '--no-passing-train') opts.noPassingTrain = true
     else if (a === '--layout') opts.layout = true
     else if (a === '--png') opts.png = true
+    else if (a === '--uncapped') opts.uncapped = true
     else if (a === '--earth-view' && argv[i + 1]) opts.earthView = argv[++i]
     else if (a === '--shot' && argv[i + 1]) opts.shots.push(argv[++i])
     else if (a === '--out-dir' && argv[i + 1]) opts.outDir = resolve(argv[++i])
@@ -385,7 +387,7 @@ async function run() {
   const preview = await startPreview(opts.port)
   let browser
   try {
-    const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5, extraArgs: ['--enable-precise-memory-info'] })
+    const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5, unthrottled: opts.uncapped, extraArgs: ['--enable-precise-memory-info'] })
     browser = launched.browser
     const page = await launched.context.newPage()
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`))
@@ -396,6 +398,7 @@ async function run() {
     })
     await page.goto(preview.url, { waitUntil: 'networkidle' })
     await waitForEngine(page)
+    if (opts.uncapped) await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest?.(null))
     await waitFrames(page, 60)
     report.bootRequests = [...requests]
 

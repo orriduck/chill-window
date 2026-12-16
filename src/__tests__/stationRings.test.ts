@@ -126,6 +126,21 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
   })
 
+  it('gives every wall vertex its street level and eave so the facade shader can place the ground floor and cornice', () => {
+    const a = newAcc()
+    drain(buildRingA(kit, straight, ex, a, [], { stationBuilding: true }))
+    expect(a.span.length).toBe((a.pos.length / 3) * 2)
+    let walls = 0
+    for (let i = 0; i < a.pos.length / 3; i++) {
+      if (a.nrm[i * 3 + 1] !== 0) continue
+      const [street, eave] = [a.span[i * 2], a.span[i * 2 + 1]]
+      if (eave - street < 2) continue
+      walls++
+      expect(a.pos[i * 3 + 1]).toBeLessThanOrEqual(eave + 1e-3)
+    }
+    expect(walls).toBeGreaterThan(1000)
+  })
+
   it('lays streets and paving facing up so the camera above them sees them', () => {
     const paved = newAcc()
     drain(buildTrackside(straight, ex, paved, 2000))

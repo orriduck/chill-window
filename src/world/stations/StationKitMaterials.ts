@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, color, float, floor, fract, mix, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, uniform, vec2 } from 'three/tsl'
+import { attribute, cameraPosition, color, dot, float, floor, fract, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { getSharedTslNoiseTexture } from '../../core/tslNoise'
+import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 
 type Node = any
 
@@ -31,52 +33,209 @@ function ditherMask(uReveal: Node): Node {
 
 export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnowCover: Node): StationKitMaterials {
   const uReveal = uniform(0)
+  const noiseTex = getSharedTslNoiseTexture()
+  const atlas = createFacadeInteriorAtlas()
   const tint = attribute('tint', 'vec4')
+  const span = attribute('span', 'vec2')
   const code = floor(tint.w.mul(255).add(0.5))
   const style = floor(code.div(4))
   const surf = code.sub(style.mul(4))
   const isRoof = step(0.5, surf).mul(step(surf, 1.5))
   const isGlass = step(1.5, surf).mul(step(surf, 2.5))
   const isWall = step(surf, 0.5)
+  const isPlain = step(2.5, surf)
   const night = float(1).sub(smoothstep(0.22, 0.62, uDaylight))
-
-  // Window grid on walls in the kit's local frame (stable under origin shifts); bay, storey and window size vary by style.
-  const sh = (k: number) => fract(style.mul(k).add(0.13))
-  const bay = float(2.4).add(sh(0.618).mul(1.4))
-  const storey = float(3.0).add(sh(0.381).mul(0.6))
-  const winHalf = float(0.21).add(sh(0.27).mul(0.12))
-  const winLow = float(0.28).add(sh(0.73).mul(0.08))
-  const winHigh = winLow.add(float(0.42).add(sh(0.47).mul(0.2)))
-  const shopfront = step(0.45, sh(0.53))
-  const n = normalLocal
-  const u = positionLocal.x.mul(n.z.negate()).add(positionLocal.z.mul(n.x))
-  const y = positionLocal.y
-  const dist = positionWorld.sub(cameraPosition).length()
-  const near = float(1).sub(smoothstep(700, 2200, dist))
-  const fu = fract(u.div(bay))
-  const fy = fract(y.div(storey))
-  const upper = step(fu.sub(0.5).abs(), winHalf).mul(step(winLow, fy)).mul(step(fy, winHigh)).mul(step(GROUND_FLOOR_M, y))
-  const shop = step(fu.sub(0.5).abs(), float(0.44)).mul(step(0.5, y)).mul(step(y, GROUND_FLOOR_M - 0.6)).mul(shopfront)
-  const win = upper.add(shop).min(1)
-  const wallWin = win.mul(isWall).mul(step(0.35, n.y.abs().oneMinus()))
-  const glassBands = step(0.86, fy).mul(isGlass)
-
   const base = tint.xyz
+
+  const n = normalLocal
+  const vertical = step(0.35, n.y.abs().oneMinus())
+  const N = vec3(n.x, 0, n.z).div(vec2(n.x, n.z).length().max(0.001))
+  const T = vec3(N.z.negate(), 0, N.x)
+  const p = positionLocal
+  const u = p.x.mul(n.z.negate()).add(p.z.mul(n.x))
+  const yb = p.y.sub(span.x)
+  const yt = span.y.sub(p.y)
+  const wallH = span.y.sub(span.x)
+  const dist = positionWorld.sub(cameraPosition).length()
+  const camLocal = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz
+  const V = p.sub(camLocal).normalize()
+  const vt = dot(V, T)
+  const vb = V.y
+  const vn = dot(V, N)
+  const relief = float(1).sub(smoothstep(260, 900, dist))
+  const farFade = smoothstep(500, 1600, dist)
+
+  // Per-style layout: bay, storey, window size and frame colour vary with the style seed in the tint alpha byte.
+  const sh = (k: number) => fract(style.mul(k).add(0.13))
+  const hash3 = (a: Node, b: Node, c: Node) => fract(a.mul(12.9898).add(b.mul(78.233)).add(c.mul(37.719)).sin().mul(43758.5453))
+  const facadeOn = isWall.max(isGlass).mul(vertical)
+  const bay = mix(float(2.4).add(sh(0.618).mul(1.4)), float(1.5).add(sh(0.618).mul(0.3)), isGlass)
+  const storey = float(3.0).add(sh(0.381).mul(0.6))
+  const groundOn = step(7, wallH).mul(isWall)
+  const shopfront = step(0.45, sh(0.53)).mul(groundOn)
+  const isGround = groundOn.mul(step(yb, GROUND_FLOOR_M))
+  const isShop = isGround.mul(shopfront)
+  const yUp = yb.sub(groundOn.mul(GROUND_FLOOR_M))
+  const storeyIdx = floor(yUp.div(storey))
+  const cy = mix(fract(yUp.div(storey)).mul(storey), yb, isGround)
+  const sH = mix(storey, float(GROUND_FLOOR_M), isGround)
+  const cellX = floor(u.div(bay))
+  const cu = fract(u.div(bay)).sub(0.5).mul(bay)
+
+  const upHalf = mix(float(0.21).add(sh(0.27).mul(0.12)).mul(bay), bay.mul(0.5).sub(0.06), isGlass)
+  const upLow = mix(float(0.28).add(sh(0.73).mul(0.08)).mul(storey), float(0.06), isGlass)
+  const upHigh = mix(float(0.7).add(sh(0.47).mul(0.2)).mul(storey).min(storey.sub(0.35)), storey.sub(0.32), isGlass)
+  const wHalf = mix(upHalf, mix(upHalf, bay.mul(0.46), shopfront), isGround)
+  const wl = mix(upLow, mix(float(1.0), float(0.42), shopfront), isGround)
+  const wh = mix(upHigh, mix(float(2.6), float(3.15), shopfront), isGround)
+  const roomTop = yb.sub(cy).add(wh)
+  const allowed = facadeOn.mul(step(roomTop, wallH.sub(0.55)).max(isGlass)).mul(step(1.5, cellX.abs().add(1)))
+  const fw = mix(float(0.07), float(0.05), isGlass)
+  const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh))
+
+  // Window recess by parallax: where the view ray meets the glass plane decides pane, frame or reveal.
+  const kIn = float(1).div(vn.negate().max(0.08))
+  const depth = mix(mix(float(0.26), float(0.14), isShop), float(0.04), isGlass)
+  const gu = cu.add(vt.mul(depth).mul(kIn))
+  const gy = cy.add(vb.mul(depth).mul(kIn))
+  const inRect = step(gu.abs(), wHalf).mul(step(wl, gy)).mul(step(gy, wh))
+  const mullion = step(gu.abs(), fw.mul(0.5)).mul(step(0.62, wHalf)).add(step(fract(gu.div(1.25).add(0.5)).sub(0.5).abs().mul(1.25), fw.mul(0.4)).mul(isShop)).min(1)
+  const transomY = wl.add(wh.sub(wl).mul(0.72))
+  const transom = step(gy.sub(transomY).abs(), fw.mul(0.5)).mul(step(0.5, sh(0.19))).mul(float(1).sub(isGlass))
+  const inPane = step(gu.abs(), wHalf.sub(fw)).mul(step(wl.add(fw), gy)).mul(step(gy, wh.sub(fw))).mul(float(1).sub(mullion)).mul(float(1).sub(transom))
+  const pane = inOpen.mul(inPane)
+  const frame = inOpen.mul(inRect).mul(float(1).sub(inPane))
+  const reveal = inOpen.mul(float(1).sub(inRect))
+  const jambSide = step(wHalf, gu.abs())
+  const revealN = mix(mix(vec3(0, 1, 0), vec3(0, -1, 0), step(wh, gy)), T.mul(gu.sign().negate()), jambSide)
+
+  // Interior mapping: a box room per window behind the glass, faces from the room atlas, picked per window by hash.
+  const wid = hash3(cellX, storeyIdx.add(isGround.mul(17)), style)
+  const wid2 = hash3(cellX.add(31.7), storeyIdx, style.add(5))
+  const rw = mix(bay.mul(0.5), bay.mul(0.5).add(0.6), isShop)
+  const D = mix(float(4.2), float(6.5), isShop)
+  const dz = vn.negate().max(0.002)
+  const sgnT = vt.greaterThan(0).select(float(1), float(-1))
+  const tx = rw.sub(gu.mul(sgnT)).div(vt.abs().max(0.0001))
+  const ty = vb.greaterThan(0).select(sH.sub(gy), gy).div(vb.abs().max(0.0001))
+  const tz = D.div(dz)
+  const t = tx.min(ty).min(tz)
+  const hx = gu.add(vt.mul(t))
+  const hy = gy.add(vb.mul(t))
+  const hz = dz.mul(t)
+  const isBack = step(tz, tx.min(ty))
+  const isSide = step(tx, ty).mul(float(1).sub(isBack))
+  const isCeil = float(1).sub(isBack).sub(isSide).max(0).mul(step(0, vb))
+  const isFloor = float(1).sub(isBack).sub(isSide).sub(isCeil).max(0)
+  const fx = hx.div(rw).mul(0.5).add(0.5)
+  const fz = hz.div(D)
+  const fyRoom = hy.div(sH)
+  const ruv = mix(mix(vec2(fx, fz), vec2(fz, fyRoom), isSide), vec2(fx, fyRoom), isBack)
+  const row = isSide.add(isFloor.mul(2)).add(isCeil.mul(3))
+  const variant = mix(floor(wid.mul(INTERIOR_VARIANTS)), float(3), isShop.mul(step(0.5, wid2)))
+  const atlasUv = vec2(variant.add(ruv.x.clamp(0.03, 0.97)).div(INTERIOR_VARIANTS), row.add(ruv.y.clamp(0.03, 0.97)).div(INTERIOR_FACES))
+  const lod = dist.mul(0.025).max(1).log2().clamp(0, 5)
+  const room = texture(atlas, atlasUv).level(lod).rgb.mul(float(1).div(t.mul(0.1).add(1)))
+  const lit = step(0.5, wid2).max(isShop)
+  const warm = mix(color('#ffd6a0'), color('#f2f4ff'), step(0.8, fract(wid2.mul(7.3))))
+  const roomLight = mix(float(0.04).add(uDaylight.mul(0.26)), float(1.25), lit.mul(night)).mul(mix(float(0.8), float(1.15), isCeil))
+  const interior = room.mul(roomLight).mul(mix(vec3(1, 1, 1), warm, lit.mul(night)))
+  const blindFrac = step(0.45, fract(wid.mul(13.1))).mul(fract(wid2.mul(5.7)).mul(0.65).add(0.15)).mul(float(1).sub(isShop))
+  const blind = step(wh.sub(fw).sub(wh.sub(wl).mul(blindFrac)), gy)
+  const blindCol = mix(color('#e9e3d2'), color('#b9b2a2'), step(0.5, fract(wid.mul(3.1))))
+  const behind = mix(interior, blindCol.mul(mix(float(0.06).add(uDaylight.mul(0.3)), float(0.75), lit.mul(night))), blind)
+  const tiltY = vb.add(wid.sub(0.5).mul(0.18))
+  const skyRefl = mix(mix(color('#4e5650'), color('#a9bccd'), smoothstep(-0.25, 0.35, tiltY.negate())), color('#0d1420'), night).mul(uDaylight.mul(0.5).add(0.12))
+  const fres = mix(float(0.12), float(1), vn.abs().oneMinus().pow(4)).mul(mix(float(1), float(0.6), blind))
+  const glassEmit = mix(behind, skyRefl, fres)
+
+  // Wall surface: floor bands, cornice, plinth, sills, shop fascia, plaster grain and weathering streaks.
+  const grain = texture(noiseTex, vec2(u, p.y).mul(0.11)).rgba
+  const streakN = texture(noiseTex, vec2(u.mul(0.045), p.y.mul(0.006))).g
+  const blotch = texture(noiseTex, vec2(u, p.y).mul(0.013)).a
+  const band = float(1).sub(isGround).mul(step(cy, 0.22)).mul(groundOn.max(step(0.5, storeyIdx))).mul(facadeOn).mul(float(1).sub(isGlass))
+  const cornice = step(yt, 0.6).mul(isWall).mul(vertical).mul(step(5, wallH))
+  const plinth = step(yb, 0.75).mul(isWall).mul(vertical).mul(float(1).sub(isShop))
+  const fascia = isShop.mul(step(3.4, yb)).mul(step(yb, 4.0))
+  const sill = allowed.mul(float(1).sub(isGlass)).mul(float(1).sub(isShop)).mul(step(cu.abs(), wHalf.add(0.07))).mul(step(wl.sub(0.09), cy)).mul(step(cy, wl))
+  const underSill = allowed.mul(float(1).sub(isGlass)).mul(step(cu.abs(), wHalf.add(0.05))).mul(smoothstep(wl.sub(1.6), wl.sub(0.1), cy)).mul(step(cy, wl.sub(0.09)))
+  const grime = float(1).sub(smoothstep(0, 2.8, yb)).mul(0.22)
+    .add(smoothstep(0.5, 0.85, streakN).mul(0.2))
+    .add(underSill.mul(smoothstep(0.35, 0.75, streakN).mul(0.25).add(0.08)))
+    .add(blotch.sub(0.5).mul(0.16))
+    .mul(facadeOn.max(isPlain)).mul(float(1).sub(isGlass.mul(0.7)))
+  const plaster = float(0.93).add(grain.g.mul(0.14))
+  const signCol = mix(mix(color('#7b2a24'), color('#24405e'), step(0.33, wid)), color('#2f4a35'), step(0.66, wid))
+  const frameCol = mix(mix(color('#ece9e0'), color('#3a3631'), step(0.4, sh(0.83))), color('#5a4030'), step(0.75, sh(0.83)))
+  let wallAlb: Node = base.mul(plaster)
+  wallAlb = mix(wallAlb, wallAlb.mul(mix(float(1.08), float(0.9), step(0.5, sh(0.29)))), band)
+  wallAlb = mix(wallAlb, wallAlb.mul(1.12).min(vec3(0.95, 0.95, 0.95)), cornice)
+  wallAlb = mix(wallAlb, wallAlb.mul(0.68), plinth)
+  wallAlb = mix(wallAlb, color('#d7d0c0'), sill.mul(0.8))
+  wallAlb = mix(wallAlb, signCol, fascia)
+  wallAlb = mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen)))
+  wallAlb = wallAlb.mul(float(1).sub(grime))
+  let alb: Node = mix(wallAlb, frameCol, frame)
+  alb = mix(alb, wallAlb.mul(0.72), reveal)
+  alb = mix(alb, color('#0b0e11'), pane)
+  const cover = allowed.mul(wHalf.mul(2).mul(wh.sub(wl)).div(bay.mul(sH))).clamp(0, 0.8)
+  alb = mix(alb, mix(wallAlb, color('#2a333a'), cover.mul(0.8)), farFade)
+
+  // Roofs: clay tile or slate courses on pitched roofs, gravel and patches on flat ones.
+  const slopeH = vec2(n.x, n.z).length().max(0.05)
+  const pitched = isRoof.mul(step(n.y, 0.97))
+  const isTile = step(0.08, base.x.sub(base.z))
+  const course = mix(float(0.22), float(0.32), isTile)
+  const along = p.y.div(slopeH)
+  const across = p.x.mul(n.z.negate()).add(p.z.mul(n.x)).div(slopeH)
+  const rowF = fract(along.div(course))
+  const rowI = floor(along.div(course))
+  const colW = mix(float(0.3), float(0.24), isTile)
+  const colF = fract(across.div(colW).add(rowI.mul(0.5)))
+  const colI = floor(across.div(colW).add(rowI.mul(0.5)))
+  const tileJit = hash3(colI, rowI, style).sub(0.5).mul(mix(float(0.1), float(0.22), isTile))
+  const gap = float(1).sub(smoothstep(0.0, 0.12, rowF).mul(smoothstep(0.0, 0.07, colF)).mul(smoothstep(1.0, 0.93, colF)))
+  const roofGrain = texture(noiseTex, vec2(p.x, p.z).mul(0.05)).g
+  const tileAlb = base.mul(float(1).add(tileJit)).mul(float(1).sub(gap.mul(0.45))).mul(float(0.9).add(roofGrain.mul(0.2)))
+  const flatAlb = base.mul(float(0.82).add(grain.b.mul(0.3))).mul(float(1).sub(smoothstep(0.55, 0.8, blotch).mul(0.18)))
+  const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
   const snowTop = smoothstep(0.55, 0.9, n.y).mul(uSnowCover).mul(isRoof)
-  const windowColour = mix(color('#26323b'), color('#465560'), sh(0.91))
-  let albedo: Node = mix(base, windowColour, wallWin.mul(near).mul(0.85))
-  albedo = mix(albedo, base.mul(0.55), glassBands)
+
+  let albedo: Node = mix(base.mul(float(0.9).add(grain.g.mul(0.2))), alb, facadeOn.max(isPlain))
+  albedo = mix(albedo, roofAlb, isRoof)
   albedo = mix(albedo, color('#eef2f6'), snowTop.mul(0.85))
-  const cell = floor(vec2(u.div(bay), y.div(storey)))
-  const lit = step(0.58, fract(cell.x.mul(12.9898).add(cell.y.mul(78.233)).sin().mul(43758.5453)))
-  const roughness = mix(mix(float(0.86), float(0.32), wallWin.mul(near).max(isGlass)), float(0.3), uWetness.mul(0.6))
-  const emissive = color('#ffcf8a').mul(lit.mul(wallWin.add(glassBands)).mul(night).mul(0.85))
+
+  const wet = uWetness.mul(0.6)
+  const wallRough = float(0.8).add(grain.r.mul(0.16)).sub(cornice.mul(0.1)).sub(sill.mul(0.15))
+  let roughness: Node = mix(mix(wallRough, float(0.45), frame), float(0.06), pane)
+  roughness = mix(roughness, mix(float(0.88).add(grain.b.mul(0.1)), mix(float(0.55), float(0.72), isTile).add(gap.mul(0.2)), pitched), isRoof)
+  roughness = mix(roughness, float(0.3), wet.mul(float(1).sub(pane)))
+
+  const bumpU = grain.g.sub(0.5).mul(0.28)
+  const bumpV = grain.a.sub(0.5).mul(0.28)
+  const bandTilt = smoothstep(0.17, 0.22, cy).mul(band).sub(float(1).sub(smoothstep(0.0, 0.04, cy)).mul(band))
+  const corniceTilt = float(1).sub(smoothstep(0.08, 0.14, yt)).sub(smoothstep(0.42, 0.52, yt)).mul(cornice)
+  const sillTilt = sill.mul(0.9)
+  const tB = bumpV.add(bandTilt.mul(0.6)).add(corniceTilt.mul(0.8)).add(sillTilt)
+  let wallN: Node = N.add(T.mul(bumpU)).add(vec3(0, 1, 0).mul(tB.add(0.0001))).normalize()
+  wallN = mix(wallN, revealN, reveal)
+  wallN = mix(wallN, N, pane.add(frame).min(1))
+  const upRaw = vec3(n.x.mul(n.y).negate(), n.y.mul(n.y).oneMinus(), n.z.mul(n.y).negate())
+  const upS = upRaw.div(upRaw.length().max(0.001))
+  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(gap.mul(-0.2)))).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
+  let nOut: Node = mix(n.add(vec3(bumpU, 0, bumpV).mul(0.4)).normalize(), wallN, facadeOn.max(isPlain.mul(vertical)))
+  nOut = mix(nOut, mix(n, roofN, pitched), isRoof)
+  nOut = mix(n, nOut, relief)
+
+  const farLit = cover.mul(step(0.55, hash3(cellX, storeyIdx, style))).mul(night).mul(farFade)
+  const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(color('#ffcf8a').mul(farLit.mul(0.9)))
   const makeFacade = (name: string, mask: Node) => {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0.0 })
     m.name = name
     m.colorNode = albedo
     m.roughnessNode = roughness
-    m.metalnessNode = isGlass.mul(0.35)
+    m.metalnessNode = float(0)
+    m.normalNode = transformNormalToView(nOut)
     m.emissiveNode = emissive
     m.maskNode = mask
     return m
@@ -109,6 +268,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
       facadeNear.dispose()
       facadeFar.dispose()
       road.dispose()
+      atlas.dispose()
     }
   }
 }

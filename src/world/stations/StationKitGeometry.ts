@@ -95,11 +95,13 @@ export interface Acc {
   pos: number[]
   nrm: number[]
   tint: number[]
+  /** Wall base and eave height per vertex (kit-local metres) so the facade material can place the ground floor and cornice. */
+  span: number[]
   idx: number[]
 }
 
 export function newAcc(): Acc {
-  return { pos: [], nrm: [], tint: [], idx: [] }
+  return { pos: [], nrm: [], tint: [], span: [], idx: [] }
 }
 
 export function accTriangles(acc: Acc): number {
@@ -129,11 +131,12 @@ function rgb(hex: number): [number, number, number] {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
 }
 
-function pushVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], surf: number): number {
+function pushVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], surf: number, base = y, top = y): number {
   const i = acc.pos.length / 3
   acc.pos.push(x, y, z)
   acc.nrm.push(nx, ny, nz)
   acc.tint.push(c[0], c[1], c[2], surf / 255)
+  acc.span.push(base, top)
   return i
 }
 
@@ -147,7 +150,7 @@ function signedArea(xs: number[], zs: number[]): number {
 }
 
 /** Vertical walls between y0 and y1(i) around a closed outline (any winding); normals point outward. */
-function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number): void {
+function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number, street = y0): void {
   const n = xs.length
   const ccw = signedArea(xs, zs) > 0
   for (let i = 0; i < n; i++) {
@@ -160,10 +163,11 @@ function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number)
     const s = ccw ? 1 : -1
     const nx = (s * ez) / len
     const nz = (-s * ex) / len
-    const a = pushVert(acc, xs[i], y0, zs[i], nx, 0, nz, c, surf)
-    const b = pushVert(acc, xs[j], y0, zs[j], nx, 0, nz, c, surf)
-    const t1 = pushVert(acc, xs[j], y1(j), zs[j], nx, 0, nz, c, surf)
-    const t0 = pushVert(acc, xs[i], y1(i), zs[i], nx, 0, nz, c, surf)
+    const top = Math.min(y1(i), y1(j))
+    const a = pushVert(acc, xs[i], y0, zs[i], nx, 0, nz, c, surf, street, top)
+    const b = pushVert(acc, xs[j], y0, zs[j], nx, 0, nz, c, surf, street, top)
+    const t1 = pushVert(acc, xs[j], y1(j), zs[j], nx, 0, nz, c, surf, street, top)
+    const t0 = pushVert(acc, xs[i], y1(i), zs[i], nx, 0, nz, c, surf, street, top)
     if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
     else acc.idx.push(a, b, t1, a, t1, t0)
   }
@@ -393,7 +397,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
     const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : wallSurf(i)
-    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf)
+    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
     if (pitched) {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
       const roofHex = roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
@@ -415,7 +419,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const p = placeOutline(part, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
-      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_WALL)
+      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_WALL, g.top)
       cap(acc, p.xs, p.zs, g.top + kit.station.h, rgb(ROOF_SLATE[0]), SURF_ROOF)
       out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
     }
@@ -500,7 +504,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i))
+    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), g.top)
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
     else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
@@ -524,7 +528,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 5 + 1))
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7))
+    walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(h < 16 ? pick(ROOF_TILE, i) : pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
     if ((i & 31) === 31) yield
   }
@@ -856,6 +860,7 @@ export function accToGeometry(acc: Acc): THREE.BufferGeometry {
   const tint = new Uint8Array(acc.tint.length)
   for (let i = 0; i < acc.tint.length; i++) tint[i] = Math.round(Math.min(1, Math.max(0, acc.tint[i])) * 255)
   g.setAttribute('tint', new THREE.Uint8BufferAttribute(tint, 4, true))
+  g.setAttribute('span', new THREE.Float32BufferAttribute(acc.span, 2))
   const vcount = acc.pos.length / 3
   g.setIndex(vcount > 65535 ? new THREE.Uint32BufferAttribute(acc.idx, 1) : new THREE.Uint16BufferAttribute(acc.idx, 1))
   g.computeBoundingSphere()

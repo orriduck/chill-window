@@ -1,0 +1,78 @@
+# Landscape rendering tech stack
+
+One section per technique: what it is, where it comes from and under which licence, what it costs (measured), what it
+bought (scorer delta), and the decision. Scores come from `npm run score:landscape`
+([landscape-acceptance skill](../../.agents/skills/landscape-acceptance/SKILL.md)).
+
+## Station facades: one TSL material with interior mapping
+
+**Technique.** All station-kit buildings (rings A to D, every station) share one `MeshStandardNodeMaterial` in
+[`StationKitMaterials.ts`](../../src/world/stations/StationKitMaterials.ts). It draws the facade detail in the fragment
+shader, with no extra triangles:
+
+- window grid sized by storey height and bay width (16 style seeds from the tint alpha byte);
+- window recess by parallax: the view ray meets the glass plane 0.26 m behind the wall, so the jambs, head and sill
+  reveal show at a slant; frames, mullions, transoms and stone sills;
+- floor bands, a cornice under the eave, a darker plinth, ground-floor shopfronts with large glazing and a coloured
+  fascia band (the new per-vertex `span` attribute gives each wall its street level and eave);
+- weathering: vertical streaks, grime under each sill and a darker base, from the shared noise LUT
+  ([`tslNoise.ts`](../../src/core/tslNoise.ts));
+- interior mapping behind each pane: a box room ray-cast per window, faces sampled from a 512 × 512 procedural room
+  atlas ([`facadeInteriorAtlas.ts`](../../src/world/stations/facadeInteriorAtlas.ts), 4 room types × back wall, side
+  wall, floor, ceiling); room type, lit or dark, blinds and pane tilt are picked per window by hash; a Fresnel sky
+  reflection sits on top of the glass;
+- roofs: clay tile or slate courses with per-tile colour jitter and a course normal on pitched roofs; gravel grain and
+  patches on flat roofs;
+- curtain-wall (glass) buildings use the same path with full-height panes and spandrels.
+
+Normal and roughness both sample the noise LUT and carry the reveal, band, cornice and sill tilts, so the material audit
+counts every facade triangle as textured.
+
+**Sources and licence.** Interior mapping: Joost van Dongen, "Interior Mapping: A new technique for rendering realistic
+buildings", CGI 2008 ([paper](https://www.proun-game.com/Oogst3D/CODING/InteriorMapping/InteriorMapping.pdf)). The
+three-fenestra package ([jsDelivr](https://www.jsdelivr.com/package/npm/three-fenestra)) was the classic-material
+reference; no code was copied and no dependency was added (the port is TSL only). tsl-textures
+([GitHub](https://github.com/boytchev/tsl-textures), MIT) was checked for building blocks; none were copied, because
+the shared seamless noise LUT already covers grain and streaks with one texture fetch each. The room atlas is drawn
+at runtime from code in this repo; no image asset ships.
+
+**Cost.** No extra triangles or draw calls (draws 155 / 188 / 137 / 112 on platform / arrive / depart / exterior, same as
+base). One 512 × 512 RGBA atlas (1 MB with mips) and a `span` attribute (8 bytes per kit vertex). Frame time with the
+45 fps cap and vsync off (`verify:stations --uncapped`, 3 runs each, mean ± spread, base = 2.4.19):
+
+| Shot | Base avg ms | After avg ms | Base p95 ms | After p95 ms |
+| --- | --- | --- | --- | --- |
+| platform | 2.46 ± 0.05 | 2.51 ± 0.13 | 2.93 ± 0.20 | 2.90 ± 0.20 |
+| arrive | 2.77 ± 0.10 | 2.90 ± 0.20 | 3.37 ± 0.50 | 3.53 ± 0.20 |
+| depart | 2.42 ± 0.13 | 2.44 ± 0.16 | 2.87 ± 0.20 | 3.03 ± 0.20 |
+| exterior | 2.14 ± 0.10 | 2.12 ± 0.06 | 2.53 ± 0.20 | 2.50 ± 0.20 |
+
+The worst case is about +0.13 ms on `arrive`, inside the run spread. Capped approach run (1 run): 45 fps, 0 slow
+frames, max 202 draws, worst 120-frame triangles 872,827 / 1,064,323 (approach / depart), the same as 2.4.19. Initial
+JS 529.4 KB gzip: the material and atlas live in the lazy station-kit chunk. Raw numbers:
+[`uncapped-ab.json`](stations/evidence/2.4.20/zurich-hb/facade/uncapped-ab.json).
+
+**What it bought.** Zurich HB, [2.4.20 scorecard](stations/evidence/2.4.20/zurich-hb/score/scorecard.md) against
+[2.4.17](stations/evidence/2.4.17/zurich-hb/score/scorecard.md), 3 blind judges each:
+
+| Dimension | 2.4.17 | 2.4.20 | Evidence caps 2.4.17 → 2.4.20 | Judges median 2.4.17 → 2.4.20 |
+| --- | --- | --- | --- | --- |
+| Fidelity | 1 | 1 | 2 → 2 | 1.17 → 1.17 |
+| Detail | 1 | 1 | 1 → 3 | 1 → 1.08 |
+| Richness | 1 | 1 | 2 → 2 | 1.08 → 1.08 |
+| Material and light | 1 | 1 | 2 → none | 1.17 → 1.17 |
+| Completeness | 2 | 2 | 4 → 4 | 1.92 → 1.75 |
+| Stability | 3 | 3 | 3 → 3 | – |
+| Performance | 2 | 2 | 2 → 2 | – |
+
+No dimension dropped. The facade caps are gone: detail is now held only by edge density (0.56 × the photos) and
+material by nothing measured. The judges did not move, and their notes say why: the views are judged on the empty
+flat grey ground, the faceted mountain backdrop, the missing Landesmuseum and station canopy, and missing street
+props. At delivery size a window detail of a few pixels does not change those verdicts. Before and after window
+shots: [`facade/`](stations/evidence/2.4.20/zurich-hb/facade/).
+
+**Decision.** Keep it. It removes the facade caps at no measurable cost and makes the near
+rows read as buildings (reveals, sills, rooms behind glass, shopfronts at street level). It does not raise the judged
+scores on its own; the next gains for Zurich are the ground surface, the backdrop, the landmark buildings and street
+props. Not done: night check of the lit rooms, and glass reflects a fake sky gradient (no screen-space reflections),
+so it cannot mirror the buildings across the street.
