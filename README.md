@@ -146,6 +146,7 @@ npm run assets:build            # Rebuild Blender GLBs, WebP PBR maps and foliag
 npm run assets:optimize         # Meshopt / dedup / prune every GLB
 npm run assets:horizons         # Fill the colour under transparent horizon band texels (no dark fringe)
 npm run assets:passing          # Rebuild the CR220J, Avelia Liberty and TGV M passing-train GLBs (pure Node, no Blender)
+npm run assets:passing-fit      # Silhouette IoU and outline error of the passing power cars against traced Commons photos
 npm run verify:stations         # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)
 npm run score:landscape         # Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)
 npm run verify:horizon          # Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)
