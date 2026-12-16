@@ -1,5 +1,4 @@
 import type { CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
-import { formatUtcOffset } from '../world/GlobalRailNetwork'
 
 export function formatClock12(hourFloat: number): string {
   const norm = ((hourFloat % 24) + 24) % 24
@@ -22,17 +21,37 @@ export function formatTemperatureC(tempC: number): string {
   return `${rounded}°C`
 }
 
-export function formatSolarWeatherReadout(
-  hourFloat: number,
-  utcOffsetHours: number,
-  weather: WeatherPreset,
-  tempC: number,
-  localTimeLabel?: string,
-  localZoneLabel?: string
-): string {
-  const clockStr = localTimeLabel && localTimeLabel.length > 0 ? localTimeLabel : formatClock12(hourFloat)
-  const zoneStr = localZoneLabel && localZoneLabel.length > 0 ? localZoneLabel : formatUtcOffset(utcOffsetHours)
-  return `${clockStr} ${zoneStr} · ${formatWeatherLabel(weather)} ${formatTemperatureC(tempC)}`
+export function formatClock24(hourFloat: number): string {
+  const norm = ((hourFloat % 24) + 24) % 24
+  const h24 = Math.floor(norm)
+  const mins = Math.floor((norm - h24) * 60)
+  return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+}
+
+/** Compact first-screen line: what the next stop is, or how long the train still waits here. */
+export function formatNextStop(params: {
+  phase: StationPhase
+  hold: boolean
+  dwellRemainingSec: number
+  nextStationName: string
+  nextStationDistanceM: number
+  currentStationName: string | null
+}): { name: string; detail: string; atStation: boolean } {
+  if (params.phase === 'dwelling') {
+    const mins = Math.floor(params.dwellRemainingSec / 60)
+    const secs = params.dwellRemainingSec % 60
+    return {
+      name: params.currentStationName ?? params.nextStationName,
+      detail: params.hold ? 'Held' : `${mins}:${String(secs).padStart(2, '0')}`,
+      atStation: true
+    }
+  }
+  const m = Math.max(0, params.nextStationDistanceM)
+  return {
+    name: params.nextStationName,
+    detail: m >= 1000 ? `${Math.round(m / 1000)} km` : `${Math.round(m / 10) * 10} m`,
+    atStation: false
+  }
 }
 
 export function formatLegMinutes(minutes: number): string {
@@ -54,54 +73,6 @@ export function formatEtaShort(etaSec: number): string {
     return remM === 0 ? `${hrs}H` : `${hrs}H ${String(remM).padStart(2, '0')}M`
   }
   return secs > 0 && mins < 5 ? `${mins}M ${secs}S` : `${mins} MIN`
-}
-
-export function formatStationStatus(params: {
-  phase: StationPhase
-  hold: boolean
-  dwellRemainingSec: number
-  nextStationName: string
-  nextStationDistanceM: number
-  currentStationName: string | null
-}): { primary: string; detail: string } {
-  if (params.phase === 'dwelling') {
-    const mins = Math.floor(params.dwellRemainingSec / 60)
-    const secs = params.dwellRemainingSec % 60
-    const timer = params.hold
-      ? 'HOLDING'
-      : `DWELLING · ${mins}:${String(secs).padStart(2, '0')}`
-    return {
-      primary: params.currentStationName ?? params.nextStationName,
-      detail: timer
-    }
-  }
-  if (params.phase === 'braking') {
-    return {
-      primary: params.nextStationName,
-      detail: `BRAKING · ${Math.max(1, params.nextStationDistanceM)} M`
-    }
-  }
-  if (params.phase === 'approaching') {
-    return {
-      primary: params.nextStationName,
-      detail: `APPROACHING · ${params.nextStationDistanceM} M`
-    }
-  }
-  if (params.phase === 'departing') {
-    const departedName = params.currentStationName ?? params.nextStationName
-    return {
-      primary: `DEPARTING ${departedName}`,
-      detail: `NEXT · ${params.nextStationName}`
-    }
-  }
-  const distStr =
-    params.nextStationDistanceM >= 1000
-      ? `${(params.nextStationDistanceM / 1000).toFixed(1)} KM`
-      : `${params.nextStationDistanceM} M`
-  return {
-    primary: params.nextStationName,
-    detail: distStr
-  }
 }
 
 export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [

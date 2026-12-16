@@ -76,6 +76,14 @@ export async function waitForEngine(page, timeout = 45000) {
     null,
     { timeout }
   )
+  await enterRide(page)
+}
+
+/** Clicks through the entry choice (continue / start ride) that follows the loading curtain. */
+export async function enterRide(page, timeout = 20000) {
+  const btn = page.locator('[data-entry-action="continue"]')
+  await btn.waitFor({ state: 'visible', timeout })
+  await btn.click()
 }
 
 export async function waitFrames(page, count = 8) {

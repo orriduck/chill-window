@@ -14,7 +14,13 @@
   will-change: opacity, transform;
   transition:
     opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 900ms ease;
+}
+
+.loading-screen.is-choosing {
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(9, 12, 17, 0.72) 0%, rgba(9, 12, 17, 0.42) 100%);
+  transform: scale(1);
 }
 
 .loading-screen.is-revealing {
@@ -34,37 +40,6 @@
     radial-gradient(rgba(246, 243, 236, 0.45) 0.5px, transparent 0.5px);
   background-size: 22px 22px, 13px 13px;
   background-position: 0 0, 7px 9px;
-}
-
-/* Architectural Top & Bottom Editorial Framing Rails */
-.loading-frame-bar {
-  position: absolute;
-  left: 36px;
-  right: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(246, 243, 236, 0.38);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-.loading-frame-top {
-  top: 26px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(246, 243, 236, 0.09);
-}
-
-.loading-frame-bottom {
-  bottom: 26px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(246, 243, 236, 0.09);
 }
 
 .loading-centerpiece {
@@ -127,78 +102,143 @@
   line-height: 1.08;
 }
 
-.loading-boarding-line {
-  margin-top: 10px;
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 400;
-  letter-spacing: 0.20em;
-  text-transform: uppercase;
-  color: rgba(246, 243, 236, 0.62);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Slender Hairline Horizon Track with Gliding SBB Signal-Red Accent Pulse */
-.loading-horizon-track {
-  position: relative;
-  width: min(300px, 72vw);
-  height: 11px;
-  margin: 24px 0 22px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-
-.loading-horizon-rail {
-  width: 100%;
-  height: 1px;
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(246, 243, 236, 0.24) 0px,
-    rgba(246, 243, 236, 0.24) 1px,
-    rgba(246, 243, 236, 0.09) 1px,
-    rgba(246, 243, 236, 0.09) 14px
-  );
-}
-
-@keyframes railSignalGlide {
-  0% {
-    transform: translateX(-48px);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(308px);
-    opacity: 0;
-  }
-}
-
-.loading-horizon-pulse {
-  position: absolute;
-  left: 0;
-  top: 5px;
-  width: 44px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(214, 11, 34, 0) 0%,
-    rgba(214, 11, 34, 0.92) 72%,
-    rgba(246, 243, 236, 0.95) 100%
-  );
-  animation: railSignalGlide 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
-
 /* Real Stage Progress Bar & Tabular Telemetry */
+.loading-stage-swap {
+  display: grid;
+  justify-items: center;
+  margin-top: 30px;
+  width: min(340px, 84vw);
+}
+
+.loading-meter-wrap,
+.entry-choice {
+  grid-area: 1 / 1;
+}
+
 .loading-meter-wrap {
-  width: min(420px, 84vw);
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: opacity 500ms ease;
+}
+
+.is-choosing .loading-meter-wrap {
+  opacity: 0;
+}
+
+.entry-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: entryChoiceIn 900ms cubic-bezier(0.22, 0.61, 0.36, 1) 200ms both;
+}
+
+@keyframes entryChoiceIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.entry-btn {
+  font-family: var(--font-sans);
+  color: var(--ink-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+
+.entry-btn-primary {
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 22px 13px;
+  min-width: 260px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sheet);
+  background: var(--surface-glass);
+}
+
+.entry-btn-primary:hover,
+.entry-btn-primary:focus-visible {
+  border-color: var(--accent-amber-line);
+  background: var(--surface-glass-deep);
+  outline: none;
+}
+
+.entry-btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--accent-amber-bright);
+}
+
+.entry-btn-quiet {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-secondary);
+}
+
+.entry-btn-quiet:hover,
+.entry-btn-quiet:focus-visible {
+  color: var(--ink-primary);
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--hairline-strong);
+}
+
+.place-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ink-float-sub);
+}
+
+.place-line .place-plate {
+  width: 30px;
+  height: 17px;
+}
+
+.place-line-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: var(--tracking-serif);
+  color: var(--ink-primary);
+}
+
+.place-line-glyph {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--ink-secondary);
+}
+
+.place-line-region {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--ink-secondary);
 }
 
 .loading-meter-track {
@@ -224,18 +264,11 @@
   gap: 14px;
 }
 
-.loading-stage-text {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+.loading-stage-pill {
   min-width: 0;
-  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.loading-stage-pill {
   font-family: var(--font-sans);
   font-size: 9px;
   font-weight: 500;
@@ -243,23 +276,6 @@
   text-transform: uppercase;
   color: rgba(246, 243, 236, 0.50);
   flex-shrink: 0;
-}
-
-.loading-stage-sep {
-  color: rgba(246, 243, 236, 0.28);
-  font-size: 10px;
-  flex-shrink: 0;
-}
-
-.loading-progress {
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: rgba(246, 243, 236, 0.74);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .loading-pct {
@@ -489,17 +505,9 @@
   color: rgba(246, 243, 236, 0.44);
 }
 
-@media (max-width: 640px) {
-  .loading-frame-bar {
-    left: 20px;
-    right: 20px;
-    font-size: 8px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .loading-dial-hand,
-  .loading-horizon-pulse {
+  .entry-choice {
     animation: none;
   }
 }

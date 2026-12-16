@@ -18,7 +18,11 @@ import {
   IconPropPlant,
   IconPropSpeaker,
   IconPropThrow,
-  IconRails
+  IconRails,
+  IconTrackPiano,
+  IconTrackPulse,
+  IconTrackRhodes,
+  IconTrackStrings
 } from './HudIcons'
 
 const CARRIAGE_CHIPS: readonly {
@@ -42,11 +46,11 @@ const PROP_ICON_MAP: Record<CabinPropId, React.FC<{ size?: number }>> = {
   spyglass: IconPropLaptop
 }
 
-const RADIO_SHORT_LABELS: Record<RadioChannelId, string> = {
-  'felt-piano': 'Piano',
-  'alpine-rhodes': 'Rhodes',
-  'nocturne-strings': 'Strings',
-  'minimalist-pulse': 'Pulse'
+const TRACK_ICONS: Record<RadioChannelId, React.FC<{ size?: number }>> = {
+  'felt-piano': IconTrackPiano,
+  'alpine-rhodes': IconTrackRhodes,
+  'nocturne-strings': IconTrackStrings,
+  'minimalist-pulse': IconTrackPulse
 }
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -111,20 +115,25 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         <span className="compact-slider-pct">{Math.round(radioVolume * 100)}</span>
       </div>
 
-      <div className="compact-radio-grid" role="radiogroup" aria-label="Focus Music Channel">
-        {RADIO_CHANNELS.map((ch) => (
-          <button
-            key={ch.id}
-            role="radio"
-            aria-checked={radioChannel === ch.id}
-            aria-label={ch.label}
-            title={`${ch.label} · ${ch.tagline}`}
-            className={`compact-chip-btn ${radioChannel === ch.id ? 'active' : ''}`}
-            onClick={() => actions.setRadioChannel?.(ch.id)}
-          >
-            {RADIO_SHORT_LABELS[ch.id]}
-          </button>
-        ))}
+      <div className="compact-radio-grid" role="group" aria-label="Background Music">
+        {RADIO_CHANNELS.map((ch) => {
+          const on = radioChannel === ch.id
+          const TrackIcon = TRACK_ICONS[ch.id]
+          return (
+            <button
+              key={ch.id}
+              aria-pressed={on}
+              aria-label={ch.label}
+              title={`${ch.label} · ${ch.tagline}`}
+              data-tip={ch.label}
+              data-track={ch.id}
+              className={`compact-chip-btn compact-track-btn ${on ? 'active' : ''}`}
+              onClick={() => actions.toggleBackgroundTrack?.(ch.id)}
+            >
+              <TrackIcon size={16} />
+            </button>
+          )
+        })}
       </div>
     </div>
   )

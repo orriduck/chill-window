@@ -41,9 +41,8 @@ const readState = (page) =>
       frames = null
     }
     return {
-      loadingVisible: Boolean(loading && !loading.classList.contains('is-revealing')),
+      loadingVisible: Boolean(loading && !loading.classList.contains('is-revealing') && !loading.classList.contains('is-choosing')),
       stage: document.querySelector('.loading-stage-pill')?.textContent ?? null,
-      status: document.querySelector('.loading-progress')?.textContent ?? null,
       pctText: document.querySelector('.loading-pct')?.textContent ?? null,
       fillPct: fill && track ? Math.round((fill.getBoundingClientRect().width / track.getBoundingClientRect().width) * 100) : null,
       engine: Boolean(engine),
@@ -119,7 +118,7 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
       if (Math.floor(s.t / 5) !== lastLog) {
         lastLog = Math.floor(s.t / 5)
         timeline.push(s)
-        log(`[${s.t.toFixed(1)}s] loading=${s.loadingVisible} ${s.stage ?? ''} ${s.status ?? ''} ${s.pctText ?? ''} fill=${s.fillPct ?? '-'}% engine=${s.engine} hud=${s.hud} frames=${s.frames}`)
+        log(`[${s.t.toFixed(1)}s] loading=${s.loadingVisible} ${s.stage ?? ''} ${s.pctText ?? ''} fill=${s.fillPct ?? '-'}% engine=${s.engine} hud=${s.hud} frames=${s.frames}`)
       }
       if (result.firstFrameS == null && s.engine && s.hud && !s.loadingVisible && s.frames > 0) {
         result.firstFrameS = s.t

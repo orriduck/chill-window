@@ -4,12 +4,9 @@ import {
   savePersistedCabinPrefs,
   type CabinPropId
 } from '../train/cabinThemes'
-import {
-  DEFAULT_RADIO_CHANNEL,
-  resolveRadioChannelId,
-  type RadioChannelId
-} from '../audio/radioChannels'
+import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChannels'
 import type { StationStyle } from '../world/GlobalRailNetwork'
+import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
 
 export interface HoveredInteractableState {
@@ -24,7 +21,6 @@ export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
 const CAMERA_MODE_STORAGE_KEY = 'chill-window:camera-mode:v1'
-const RADIO_CHANNEL_STORAGE_KEY = 'chill-window:radio-channel:v1'
 const JOURNEY_PROGRESS_STORAGE_KEY = 'chill-window:journey-progress:v2'
 
 /**
@@ -79,6 +75,8 @@ export function appendUniqueStationStamp(
 export interface PersistedJourneyProgress {
   routeDistanceM: number
   visitedStationIds: string[]
+  /** Background track the rider left on, or `null` for train sound only. */
+  backgroundTrack?: RadioChannelId | null
 }
 
 export function loadPersistedJourneyProgress(
@@ -98,7 +96,8 @@ export function loadPersistedJourneyProgress(
       : ['zurich-hb']
     return {
       routeDistanceM: parsed.routeDistanceM,
-      visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb']
+      visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
+      backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
     }
   } catch {
     return null
@@ -117,40 +116,10 @@ export function savePersistedJourneyProgress(
       JOURNEY_PROGRESS_STORAGE_KEY,
       JSON.stringify({
         routeDistanceM: Math.round(progress.routeDistanceM * 10) / 10,
-        visitedStationIds: Array.from(new Set(progress.visitedStationIds))
+        visitedStationIds: Array.from(new Set(progress.visitedStationIds)),
+        backgroundTrack: progress.backgroundTrack ?? null
       })
     )
-  } catch {
-    // Ignore privacy/quota storage errors
-  }
-}
-
-export function loadPersistedRadioChannel(
-  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
-): RadioChannelId {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
-  if (!store) return DEFAULT_RADIO_CHANNEL
-  try {
-    const raw = store.getItem(RADIO_CHANNEL_STORAGE_KEY)
-    if (!raw) return DEFAULT_RADIO_CHANNEL
-    const resolved = resolveRadioChannelId(raw)
-    if (raw !== resolved) {
-      store.setItem(RADIO_CHANNEL_STORAGE_KEY, resolved)
-    }
-    return resolved
-  } catch {
-    return DEFAULT_RADIO_CHANNEL
-  }
-}
-
-export function savePersistedRadioChannel(
-  channel: RadioChannelId,
-  storage?: Pick<Storage, 'setItem'> | null
-): void {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
-  if (!store) return
-  try {
-    store.setItem(RADIO_CHANNEL_STORAGE_KEY, resolveRadioChannelId(channel))
   } catch {
     // Ignore privacy/quota storage errors
   }
@@ -230,7 +199,8 @@ export interface TrainActions {
   startFromStation?: (stationZeroIndex: number) => void
   resetCamera?: () => void
   toggleAudio?: () => void
-  setRadioChannel?: (channel: RadioChannelId) => void
+  toggleBackgroundTrack?: (channel: RadioChannelId) => void
+  enterRide?: () => void
 }
 
 export interface TrainState {
@@ -272,8 +242,10 @@ export interface TrainState {
   stationHold: boolean
   dwellRemainingSec: number
   currentBiomeId: BiomeId
-  currentBiomeName: string
   currentRegionSubtitle: string
+  currentCountry: string
+  hasSavedRide: boolean
+  currentRegionId: RegionId
   currentLegIndex: number
   currentStationStyle: StationStyle
   latitudeDeg: number
@@ -299,7 +271,7 @@ export interface TrainState {
   audioUnlocked: boolean
   railsVolume: number
   radioVolume: number
-  radioChannel: RadioChannelId
+  radioChannel: RadioChannelId | null
 
   // Read-Only Visited Station Passport Stamps
   visitedStationIds: string[]
@@ -346,8 +318,9 @@ export interface TrainState {
         | 'stationHold'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
-        | 'currentBiomeName'
         | 'currentRegionSubtitle'
+        | 'currentCountry'
+        | 'currentRegionId'
         | 'currentLegIndex'
         | 'currentStationStyle'
         | 'latitudeDeg'
@@ -374,7 +347,7 @@ export interface TrainState {
   setAudioUnlocked: (unlocked: boolean) => void
   setRailsVolume: (vol: number) => void
   setRadioVolume: (vol: number) => void
-  setRadioChannel: (channel: RadioChannelId) => void
+  setRadioChannel: (channel: RadioChannelId | null) => void
   recordVisitedStation: (stationId: string) => void
   setVisitedStationIds: (stationIds: string[]) => void
   setActiveDrawer: (drawer: ActiveDrawer) => void
@@ -388,7 +361,7 @@ export interface TrainState {
 
 const persistedCabin = loadPersistedCabinPrefs()
 const persistedCarriage = loadPersistedCarriageId()
-const persistedRadioChannel = loadPersistedRadioChannel()
+const persistedRadioChannel = loadPersistedJourneyProgress()?.backgroundTrack ?? null
 // Migrate any legacy persisted `'cabin'` cutaway mode cleanly to `'window'` on boot
 loadPersistedCameraMode()
 
@@ -425,8 +398,10 @@ export const INITIAL_TRAIN_STATE = {
   stationHold: false,
   dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,
-  currentBiomeName: 'Swiss Alps & Jura Corridor',
   currentRegionSubtitle: 'TGV Lyria · Alpine Spruce Valleys',
+  currentCountry: 'Switzerland',
+  hasSavedRide: false,
+  currentRegionId: 'alps' as RegionId,
   currentLegIndex: 0,
   currentStationStyle: 'swiss-gleishalle' as StationStyle,
   latitudeDeg: 47.38,
@@ -529,11 +504,8 @@ export const useTrainStore = create<TrainState>((set) => ({
   setAudioUnlocked: (audioUnlocked) => set({ audioUnlocked }),
   setRailsVolume: (vol) => set({ railsVolume: Math.max(0, Math.min(1, vol)) }),
   setRadioVolume: (vol) => set({ radioVolume: Math.max(0, Math.min(1, vol)) }),
-  setRadioChannel: (radioChannel) => {
-    const resolved = resolveRadioChannelId(radioChannel)
-    savePersistedRadioChannel(resolved)
-    set({ radioChannel: resolved })
-  },
+  setRadioChannel: (radioChannel) =>
+    set({ radioChannel: radioChannel === null ? null : resolveRadioChannelId(radioChannel) }),
   recordVisitedStation: (stationId) =>
     set((s) => ({ visitedStationIds: appendUniqueStationStamp(s.visitedStationIds, stationId) })),
   setVisitedStationIds: (stationIds) =>

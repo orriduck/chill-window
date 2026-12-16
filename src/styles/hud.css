@@ -39,6 +39,10 @@
   }
 }
 
+.hud-shell.is-waiting {
+  opacity: 0;
+}
+
 .hud-shell.is-entered {
   animation: hudEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -77,14 +81,94 @@
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-width: min(360px, 52vw);
+  gap: 6px;
+  flex: none;
+  max-width: min(360px, 60vw);
   opacity: 0.90;
   transition: opacity 420ms ease;
 }
 
 .place-whisper.illuminated {
   opacity: 1;
+}
+
+.place-swap {
+  display: grid;
+}
+
+.place-swap-item {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.place-swap-item {
+  gap: 10px;
+}
+
+.place-swap-item.is-entering {
+  animation: place-swap-in 900ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.place-swap-item.is-leaving {
+  animation: place-swap-out 900ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes place-swap-in {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes place-swap-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  45%,
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+.place-plate,
+.place-region-glyph {
+  flex: none;
+  width: 32px;
+}
+
+.place-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  color: var(--ink-primary);
+  background: rgba(8, 12, 16, 0.22);
+  box-shadow: 0 1px 8px rgba(8, 12, 16, 0.32);
+  text-shadow: var(--float-shadow);
+}
+
+.place-region-glyph {
+  display: inline-flex;
+  justify-content: center;
+  color: var(--ink-primary);
+  filter: drop-shadow(0 1px 2px rgba(8, 12, 16, 0.72));
 }
 
 .place-eyebrow {
@@ -95,6 +179,9 @@
   text-transform: uppercase;
   color: var(--ink-float-sub);
   text-shadow: var(--float-shadow-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .place-title {
@@ -105,6 +192,9 @@
   color: var(--ink-primary);
   line-height: 1.22;
   text-shadow: var(--float-shadow-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Top-Right: Calm Floating Solar Time & Weather Telemetry */
@@ -127,14 +217,26 @@
 }
 
 .solar-weather-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 400;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-shadow: var(--float-shadow-strong);
+}
+
+.solar-weather-clock svg {
+  filter: drop-shadow(0 1px 2px rgba(8, 12, 16, 0.72));
+}
+
+.solar-weather-temp {
+  color: var(--ink-float-sub);
 }
 
 .debug-corner-tag {
@@ -326,19 +428,30 @@
 .station-whisper {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  max-width: min(320px, 70vw);
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--ink-float-sub);
   text-shadow: var(--float-shadow-strong);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.station-whisper svg {
+  flex: none;
+  color: var(--ink-secondary);
+}
+
+.station-whisper-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .station-whisper-accent {
-  color: var(--accent-amber-bright);
-  font-weight: 500;
+  flex: none;
+  color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -350,7 +463,7 @@
 
 .speed-num {
   font-family: var(--font-sans);
-  font-size: clamp(42px, 4.6vw, 56px);
+  font-size: clamp(30px, 3vw, 38px);
   font-weight: 300;
   letter-spacing: -0.03em;
   line-height: 0.88;
@@ -363,7 +476,7 @@
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: var(--tracking-label);
+  letter-spacing: 0.04em;
   color: var(--ink-float-sub);
   text-shadow: var(--float-shadow);
 }
@@ -373,11 +486,8 @@
   font-size: 9.5px;
   font-weight: 400;
   letter-spacing: 0.08em;
-  color: rgba(246, 243, 236, 0.56);
-  text-shadow: var(--float-shadow);
+  color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
-  padding-left: 4px;
-  border-left: 1px solid rgba(246, 243, 236, 0.22);
 }
 
 /* Bottom-Center & Bottom-Right: Ultra-Minimal Icon-First Frosted Pill Groups */
@@ -737,6 +847,13 @@
   color: var(--accent-amber-bright);
   border-color: var(--accent-amber-line);
   background: var(--accent-amber-soft);
+}
+
+.compact-track-btn {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .menu-list {
@@ -1595,18 +1712,43 @@
     padding: 18px 20px;
   }
   .hud-bottom {
-    grid-template-columns: 1fr;
-    gap: 12px;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    row-gap: 14px;
+    column-gap: 6px;
   }
-  .center-nav-wrap,
-  .bottom-right-wrap {
+  .speed-cluster {
+    grid-column: 1 / -1;
+  }
+  .center-nav-wrap {
     justify-self: start;
-    align-items: flex-start;
+  }
+  .bottom-right-wrap {
+    justify-self: end;
+  }
+  .hud-version-tag {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .hud-shell {
+    padding: 16px 14px;
+  }
+  .hud-icon-btn {
+    width: 28px;
+  }
+  .hud-icon-pill-group {
+    padding: 3px 3px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .atlas-beacon-pulse {
     animation: none;
+  }
+  .place-swap-item.is-entering,
+  .place-swap-item.is-leaving {
+    animation-duration: 1ms;
   }
 }

@@ -84,8 +84,8 @@ async function main() {
         const p = e.getPerfProfile()
         const d = e.getVisualDiagnostics()
         return {
-          hudTitle: document.querySelector('.place-title')?.textContent ?? null,
-          hudEyebrow: document.querySelector('.place-eyebrow')?.textContent ?? null,
+          hudStation: document.querySelector('.station-whisper-name')?.textContent ?? null,
+          hudPlace: document.querySelector('[data-testid="place-panel"]')?.getAttribute('aria-label') ?? null,
           loadingVisible: Boolean(document.querySelector('.loading-screen')),
           fps: p.realFps,
           p95Ms: p.phases.frameDeltaMs.p95,
@@ -117,7 +117,7 @@ async function main() {
   for (const r of results) {
     if (r.region.timedOut) failures.push(`${r.stationId}: region assets not ready`)
     if (r.region.failed.length) failures.push(`${r.stationId}: failed assets ${r.region.failed.join(', ')}`)
-    if (r.hudTitle !== r.expectedName) failures.push(`${r.stationId}: HUD shows ${r.hudTitle}, expected ${r.expectedName}`)
+    if (r.hudStation !== r.expectedName) failures.push(`${r.stationId}: HUD shows ${r.hudStation}, expected ${r.expectedName}`)
     if (r.loadingVisible) failures.push(`${r.stationId}: loading screen visible`)
     if (r.store && r.store.phase !== 'dwelling') failures.push(`${r.stationId}: phase ${r.store.phase}`)
     if (r.store && !r.store.audioMuted) failures.push(`${r.stationId}: audio unmuted`)

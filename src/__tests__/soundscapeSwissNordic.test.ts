@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  BACKGROUND_FADE_IN_SEC,
+  BACKGROUND_FADE_OUT_SEC,
   FOCUS_SCHEDULER_INTERVAL_MS,
   FOCUS_SCHEDULER_LOOKAHEAD_SEC,
   RADIO_CHANNELS,
@@ -11,7 +13,7 @@ import {
   type PassingWhooshKind,
   type RadioChannelId
 } from '../audio/Soundscape'
-import { loadPersistedRadioChannel } from '../store/trainStore'
+import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 
 interface FakeAudioParam {
   value: number
@@ -610,21 +612,13 @@ describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
     vi.useFakeTimers()
     const { getLastCtx, setDocumentHidden, getVisibilityListenersCount } = installFakeWebAudio()
 
-    // 1. Legacy channel ID migration (store helper + resolver)
-    const memMap = new Map<string, string>([['chill-window:radio-channel:v1', 'ambient-piano']])
-    const fakeStore = {
-      getItem: (k: string) => memMap.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        memMap.set(k, v)
-      }
-    }
-    expect(loadPersistedRadioChannel(fakeStore)).toBe('felt-piano')
-    expect(memMap.get('chill-window:radio-channel:v1')).toBe('felt-piano')
+    // 1. Legacy channel ID migration (resolver)
     expect(resolveRadioChannelId('warm-rhodes')).toBe('alpine-rhodes')
     expect(resolveRadioChannelId('fireside-cello')).toBe('nocturne-strings')
     expect(resolveRadioChannelId('minimalist-pulse')).toBe('minimalist-pulse')
 
     const s = new Soundscape()
+    s.setRadioChannel('felt-piano')
     await s.unlockAndUnmute(0.76, 0.56)
     const ctx = getLastCtx()!
     expect(s.getTopologyDiagnostics().hasReverb).toBe(true)
@@ -684,5 +678,58 @@ describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
     ctx.currentTime += 5.0
     vi.advanceTimersByTime(2000)
     expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(notesAtDispose)
+  })
+
+  it('starts with train sound only and treats the four background tracks as exclusive toggles with calm fades', async () => {
+    vi.useFakeTimers()
+    const { getLastCtx } = installFakeWebAudio()
+
+    const s = new Soundscape()
+    await s.unlockAndUnmute(0.76, 0.56)
+    const ctx = getLastCtx()!
+    const off = s.getTopologyDiagnostics()
+    expect(off.muted).toBe(false)
+    expect(off.radioChannel).toBeNull()
+    expect(off.radioBusTargetGain).toBe(0)
+    expect(off.focusMusicNoteCount).toBe(0)
+    expect(off.masterTargetGain).toBeGreaterThan(0)
+
+    ctx.currentTime += 3
+    vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS * 4)
+    expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(0)
+
+    const oscBeforeTrack = ctx.createdOscillators.length
+    s.setRadioChannel('nocturne-strings')
+    const on = s.getTopologyDiagnostics()
+    expect(on.radioChannel).toBe('nocturne-strings')
+    expect(on.radioBusTargetGain).toBeCloseTo(0.56)
+    expect(on.focusMusicNoteCount).toBeGreaterThan(0)
+
+    const firstNoteAt = Math.min(...ctx.createdOscillators.slice(oscBeforeTrack).map((o) => o.startedAt ?? Infinity))
+    expect(firstNoteAt).toBeGreaterThanOrEqual(ctx.currentTime + BACKGROUND_FADE_IN_SEC * 0.5 - 1e-6)
+
+    s.setRadioChannel(null)
+    const offAgain = s.getTopologyDiagnostics()
+    expect(offAgain.radioChannel).toBeNull()
+    expect(offAgain.radioBusTargetGain).toBe(0)
+    const sounding = ctx.createdOscillators.filter((o) => o.stoppedAt !== null && o.stoppedAt > ctx.currentTime)
+    for (const o of sounding) expect(o.stoppedAt!).toBeLessThanOrEqual(ctx.currentTime + BACKGROUND_FADE_OUT_SEC + 1e-6)
+    const notes = offAgain.focusMusicNoteCount
+    ctx.currentTime += 3
+    vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS * 4)
+    expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(notes)
+
+    s.dispose()
+  })
+
+  it('saves the background track with the ride and reads it back', () => {
+    const mem = new Map<string, string>()
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
+    savePersistedJourneyProgress({ routeDistanceM: 1200, visitedStationIds: ['zurich-hb'], backgroundTrack: 'alpine-rhodes' }, storage)
+    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBe('alpine-rhodes')
+    savePersistedJourneyProgress({ routeDistanceM: 1300, visitedStationIds: ['zurich-hb'], backgroundTrack: null }, storage)
+    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBeNull()
+    savePersistedJourneyProgress({ routeDistanceM: 1400, visitedStationIds: ['zurich-hb'] }, storage)
+    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBeNull()
   })
 })
