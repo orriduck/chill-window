@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { disposeObject3D } from './disposeUtils'
 import { withAssetVersion } from './assetVersion'
@@ -765,8 +764,7 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
   private readonly loadingManager = new THREE.LoadingManager()
   private readonly sharedTextureCache: SharedTextureCache
   private readonly customModelLoadFn?: CustomModelLoadFn
-  private readonly loader: GLTFLoader
-  private meshoptReady = false
+  private loaderPromise: Promise<GLTFLoader> | null = null
   private disposed = false
 
   constructor(
@@ -783,8 +781,6 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
       /\.(webp|png|jpe?g|avif)(\?.*)?$/i,
       this.sharedTextureCache.createManagerHandler()
     )
-    this.loader = new GLTFLoader(this.loadingManager)
-    this.loader.setMeshoptDecoder(MeshoptDecoder)
   }
 
   getTargetAnisotropy(): number {
@@ -805,11 +801,17 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
     return resolved
   }
 
-  private async ensureMeshoptReady(): Promise<void> {
-    if (this.meshoptReady || this.customModelLoadFn) return
-    await MeshoptDecoder.ready
-    this.loader.setMeshoptDecoder(MeshoptDecoder)
-    this.meshoptReady = true
+  private gltfLoader(): Promise<GLTFLoader> {
+    this.loaderPromise ??= Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/libs/meshopt_decoder.module.js')
+    ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+      await MeshoptDecoder.ready
+      const loader = new GLTFLoader(this.loadingManager)
+      loader.setMeshoptDecoder(MeshoptDecoder)
+      return loader
+    })
+    return this.loaderPromise
   }
 
   private upgradeMaterialsToNode(root: THREE.Object3D, category?: AssetManifestEntry['category']): void {
@@ -897,7 +899,6 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
 
     const entry = ASSET_MANIFEST[key]
     const task = (async (): Promise<boolean> => {
-      await this.ensureMeshoptReady()
       try {
         if (this.customModelLoadFn) {
           const customRoot = await this.customModelLoadFn(key, entry)
@@ -910,7 +911,7 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
           return false
         }
 
-        const gltf = await this.loader.loadAsync(entry.url)
+        const gltf = await (await this.gltfLoader()).loadAsync(entry.url)
         const root = gltf.scene
         this.postProcessLoadedModel(root, entry.category)
         this.templates.set(key, root)
@@ -933,7 +934,6 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
   }
 
   async loadAll(onProgress?: (loaded: number, total: number) => void): Promise<ModelKey[]> {
-    await this.ensureMeshoptReady()
     const total = ALL_MODEL_KEYS.length
     let loaded = 0
     await Promise.all(
@@ -947,7 +947,6 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
   }
 
   async loadWave1(onProgress?: (loaded: number, total: number) => void): Promise<ModelKey[]> {
-    await this.ensureMeshoptReady()
     const total = WAVE1_MODEL_KEYS.length
     let loaded = 0
     await Promise.all(
@@ -968,8 +967,7 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
       return
     }
     if (this.regionTemplates.has(url)) return
-    await this.ensureMeshoptReady()
-    const gltf = await this.loader.loadAsync(url)
+    const gltf = await (await this.gltfLoader()).loadAsync(url)
     if (this.disposed) {
       disposeObject3D(gltf.scene)
       return
