@@ -26,8 +26,8 @@ import { computeTrainSoundMix } from '../audio/Soundscape'
 import {
   CARRIAGE_OPTIONS,
   formatClock12,
-  formatSolarWeatherReadout,
-  formatStationStatus
+  formatClock24,
+  formatNextStop
 } from '../ui/nordicFormat'
 import { App } from '../ui/App'
 import { APP_VERSION_TAG } from '../core/assetVersion'
@@ -148,17 +148,17 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(debugMenuHtml).toContain('Target Cruise Speed')
   })
 
-  it('renders Swiss / Nordic editorial loading curtain with live progress and transitions cleanly on ready', () => {
+  it('renders a calm loading curtain with live progress, then the entry choice once ready', () => {
     useTrainStore.getState().setLoadingProgress(46, 'Loading sculpted 3D assets (26/57)…', 'ASSET FOUNDRY')
     const loadingHtml = renderToStaticMarkup(React.createElement(App))
-    expect(loadingHtml).toContain('TRANSCONTINENTAL EXPRESS · 16-CAR SBB GIRUNO')
     expect(loadingHtml).toContain('Chill Window')
-    expect(loadingHtml).toContain('01 · ZÜRICH HB · PLATFORM DWELL')
     expect(loadingHtml).toContain('role="progressbar"')
     expect(loadingHtml).toContain('aria-valuenow="46"')
     expect(loadingHtml).toContain('46%')
     expect(loadingHtml).toContain('ASSET FOUNDRY')
-    expect(loadingHtml).toContain('Loading sculpted 3D assets (26/57)…')
+    expect(loadingHtml).not.toContain('Loading sculpted 3D assets')
+    expect(loadingHtml).not.toContain('GIRUNO')
+    expect(loadingHtml).not.toContain('data-entry-action')
 
     useTrainStore.getState().setReady(true, 'WebGPU')
     expect(useTrainStore.getState().ready).toBe(true)
@@ -166,6 +166,16 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     const readyHtml = renderToStaticMarkup(React.createElement(App))
     expect(readyHtml).toContain('hud-shell')
     expect(readyHtml).toContain('hud-edge-scrim-top')
+    expect(readyHtml).toContain('data-entry-action="continue"')
+    expect(readyHtml).toContain('data-entry-action="choose-station"')
+    expect(readyHtml).toContain('Start ride')
+
+    useTrainStore.setState({ hasSavedRide: true, currentCountry: 'Scotland, UK', currentRegionId: 'britain' })
+    const returnHtml = renderToStaticMarkup(React.createElement(App))
+    expect(returnHtml).toContain('Continue ride')
+    expect(returnHtml).toContain('Scotland')
+    expect(returnHtml).toContain('>GB<')
+    expect(returnHtml).toContain('Britain')
   })
 
   it('displays accurate 1:1 real-rail circuit & Local Time in Global Rail Atlas with custom scrollbar and strict read-only invariant', () => {
@@ -244,16 +254,16 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(inTunnel.rollingGain).toBeGreaterThan(interior.rollingGain)
     expect(inTunnel.cabinCutoffHz).toBeLessThan(interior.cabinCutoffHz)
     expect(formatClock12(16.67)).toBe('4:40 PM')
-    expect(formatSolarWeatherReadout(16.7, 1, 'snow', -3)).toBe('4:42 PM UTC+1 · SNOW -3°C')
+    expect(formatClock24(16.7)).toBe('16:42')
     expect(
-      formatStationStatus({
+      formatNextStop({
         phase: 'dwelling',
         hold: false,
         dwellRemainingSec: 24,
         nextStationName: 'Zurich Alpenbahnhof',
         nextStationDistanceM: 0,
         currentStationName: 'Zurich Alpenbahnhof'
-      }).detail
-    ).toBe('DWELLING · 0:24')
+      })
+    ).toEqual({ name: 'Zurich Alpenbahnhof', detail: '0:24', atStation: true })
   })
 })

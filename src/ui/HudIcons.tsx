@@ -226,3 +226,136 @@ export const IconClose: React.FC<HudIconProps> = (p) => (
     <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
   </Svg>
 )
+
+// --- Terrain Glyphs (top-left place panel) ---
+
+export const IconTerrainMountain: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 16l5.5-9 3 4.5 2-3L18 16z" />
+    <path d="M6 9.4l1.5 1.1 1.4-1" />
+  </Svg>
+)
+
+export const IconTerrainHills: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 14c2.5-4 5.5-4 8 0" />
+    <path d="M7.5 12c2.6-4.4 6.4-4.6 10.5 2" />
+    <path d="M2 16h16" />
+  </Svg>
+)
+
+export const IconTerrainPlain: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 12.5h16" />
+    <path d="M4 16l1-2.2M8 16l.6-2.2M12 16l-.6-2.2M16 16l-1-2.2" />
+    <circle cx="13.5" cy="7" r="2" />
+  </Svg>
+)
+
+export const IconTerrainDesert: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 15c3-3.5 6-3.5 9 0" />
+    <path d="M8 12.3c3.2-3.6 6.8-3.6 10 1.2" />
+    <circle cx="6" cy="6" r="1.8" />
+  </Svg>
+)
+
+export const IconTerrainWater: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 8c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.6" />
+    <path d="M2 12c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.6" />
+    <path d="M2 16c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.6" />
+  </Svg>
+)
+
+export const IconTerrainForest: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M7 3l-4 7h2.5L3 14.5h8L8.5 10H11z" />
+    <path d="M7 14.5V17" />
+    <path d="M14 7l-3 5.5h6z" />
+    <path d="M14 12.5V17" />
+  </Svg>
+)
+
+export const IconTerrainCoast: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M2 5.5h3.5L8 11.5" />
+    <path d="M2 13c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.6" />
+    <path d="M2 16.5c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.6" />
+  </Svg>
+)
+
+// --- Weather Glyphs (top-right readout) ---
+
+export const IconWeatherClear: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <circle cx="10" cy="10" r="3.2" />
+    <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+  </Svg>
+)
+
+export const IconWeatherNight: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z" />
+  </Svg>
+)
+
+export const IconWeatherSnow: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M10 2.5v15M3.5 6.25l13 7.5M3.5 13.75l13-7.5" />
+    <path d="M8 3.8l2 1.6 2-1.6M8 16.2l2-1.6 2 1.6" />
+  </Svg>
+)
+
+export const IconWeatherRain: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M5.5 11.5a3.5 3.5 0 0 1 .6-6.9 4.5 4.5 0 0 1 8.6 1.4 2.8 2.8 0 0 1-.2 5.5z" />
+    <path d="M7 14l-.8 2.2M10.5 14l-.8 2.2M14 14l-.8 2.2" />
+  </Svg>
+)
+
+export const IconWeatherMist: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M3 7h10M5 10.5h12M3 14h9" />
+  </Svg>
+)
+
+export const IconNextStop: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M3 10h11" />
+    <path d="M10.5 6.5L14 10l-3.5 3.5" />
+    <circle cx="16.5" cy="10" r="1" fill="currentColor" stroke="none" />
+  </Svg>
+)
+
+// --- Background Track Glyphs (sound popover) ---
+
+export const IconTrackPiano: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
+    <path d="M6.25 4.5v11M10 4.5v11M13.75 4.5v11" />
+    <path d="M5 4.5v5M8.75 4.5v5M15 4.5v5" strokeWidth="2.2" />
+  </Svg>
+)
+
+export const IconTrackRhodes: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <rect x="2.5" y="10" width="15" height="6" rx="1.2" />
+    <path d="M6.25 10v6M10 10v6M13.75 10v6" />
+    <path d="M3 6c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0" />
+  </Svg>
+)
+
+export const IconTrackStrings: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M7 3v14M10 3v14M13 3v14" />
+    <path d="M3 12.5l14-5" />
+  </Svg>
+)
+
+export const IconTrackPulse: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M3.5 13v3M7.25 9.5v6.5M11 6v10M14.75 10.5v5.5" />
+    <circle cx="16.5" cy="5" r="1.2" fill="currentColor" stroke="none" />
+  </Svg>
+)

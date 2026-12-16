@@ -25,6 +25,11 @@ export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy' | 'oncom
 export const FOCUS_SCHEDULER_INTERVAL_MS = 350
 export const FOCUS_SCHEDULER_LOOKAHEAD_SEC = 2.5
 
+/** Calm background-track crossfade: the old track fades over ~1.5 s, the new one rises over 2.4 s. */
+export const BACKGROUND_FADE_TIME_CONSTANT = 0.5
+export const BACKGROUND_FADE_OUT_SEC = 1.6
+export const BACKGROUND_FADE_IN_SEC = 2.4
+
 /** Authentic Swiss / Nordic 3-tone harmonic station chime pitches (Hz). */
 export const SWISS_CHIME_FREQUENCIES = {
   arrival: [698.46, 880.0, 1046.5] as readonly [number, number, number], // F5 -> A5 -> C6
@@ -122,7 +127,8 @@ export interface SoundscapeTopologyDiagnostics {
   hasAnalyser: boolean
   hasReverb: boolean
   masterTargetGain: number
-  radioChannel: RadioChannelId
+  radioChannel: RadioChannelId | null
+  radioBusTargetGain: number
   exteriorFilterHz: number
   interiorPresenceFilterHz: number
   interiorPresenceGain: number
@@ -545,7 +551,7 @@ export class Soundscape {
   private muted = true
   private railsVolume = 0.76
   private radioVolume = 0.56
-  private radioChannel: RadioChannelId = DEFAULT_RADIO_CHANNEL
+  private radioChannel: RadioChannelId | null = null
   private running = false
 
   // Scheduler cursors (in AudioContext seconds)
@@ -603,7 +609,7 @@ export class Soundscape {
     return this.muted
   }
 
-  public getRadioChannel(): RadioChannelId {
+  public getRadioChannel(): RadioChannelId | null {
     return this.radioChannel
   }
 
@@ -657,6 +663,7 @@ export class Soundscape {
       hasReverb: this.hasReverb,
       masterTargetGain: this.muted ? 0 : MASTER_ACTIVE_GAIN,
       radioChannel: this.radioChannel,
+      radioBusTargetGain: this.radioTargetGain(),
       exteriorFilterHz: Math.round((this.exteriorFilter?.frequency.value ?? 840) * 10) / 10,
       interiorPresenceFilterHz: Math.round((this.interiorPresenceFilter?.frequency.value ?? 12000) * 10) / 10,
       interiorPresenceGain: Math.round((this.interiorPresenceGainNode?.gain.value ?? 1.0) * 1000) / 1000,
@@ -766,20 +773,25 @@ export class Soundscape {
     }
   }
 
-  public setRadioChannel(channel: RadioChannelId | string): void {
-    const resolved = resolveRadioChannelId(channel)
-    const changed = resolved !== this.radioChannel
+  /** Picks the background track, or `null` for none. Fades out the old track and fades in the new one. */
+  public setRadioChannel(channel: RadioChannelId | string | null): void {
+    const resolved = channel === null ? null : resolveRadioChannelId(channel)
+    if (resolved === this.radioChannel) return
     this.radioChannel = resolved
-    if (this.ctx && this.running && changed) {
-      const now = this.ctx.currentTime
-      this.rotateMusicChannelGeneration(now)
-      this.musicBarIndex = 0
-      this.musicStepIndex = 0
-      this.nextMusicEventAt = now + 0.08
-      if (!this.muted) {
-        this.runLookaheadScheduler()
-      }
+    if (!this.ctx || !this.running) return
+    const now = this.ctx.currentTime
+    this.rotateMusicChannelGeneration(now)
+    this.applyBusGains(BACKGROUND_FADE_TIME_CONSTANT)
+    this.musicBarIndex = 0
+    this.musicStepIndex = 0
+    this.nextMusicEventAt = now + BACKGROUND_FADE_IN_SEC * 0.5
+    if (!this.muted) {
+      this.runLookaheadScheduler()
     }
+  }
+
+  private radioTargetGain(): number {
+    return this.radioChannel ? this.radioVolume : 0
   }
 
   private rotateMusicChannelGeneration(now: number): void {
@@ -789,7 +801,7 @@ export class Soundscape {
 
     // Smoothly fade out currently sounding notes of the previous channel and cancel unstarted future notes
     if (this.activeMusicGenGain) {
-      this.activeMusicGenGain.gain.setTargetAtTime(0.0001, now, 0.1)
+      this.activeMusicGenGain.gain.setTargetAtTime(0.0001, now, BACKGROUND_FADE_TIME_CONSTANT)
     }
     const surviving: TrackedScheduledVoice[] = []
     for (let i = 0; i < this.scheduledMusicVoices.length; i++) {
@@ -801,9 +813,9 @@ export class Soundscape {
           } catch {
             // already stopped
           }
-        } else if (v.endTime > now + 0.35) {
+        } else if (v.endTime > now + BACKGROUND_FADE_OUT_SEC) {
           try {
-            v.source.stop(now + 0.35)
+            v.source.stop(now + BACKGROUND_FADE_OUT_SEC)
           } catch {
             // already stopped
           }
@@ -816,7 +828,7 @@ export class Soundscape {
 
     const nextGain = this.ctx.createGain()
     nextGain.gain.setValueAtTime(0.0001, now)
-    nextGain.gain.linearRampToValueAtTime(1.0, now + 0.14)
+    nextGain.gain.linearRampToValueAtTime(1.0, now + BACKGROUND_FADE_IN_SEC)
     nextGain.connect(this.musicDryBus)
     if (this.musicReverbSend) {
       nextGain.connect(this.musicReverbSend)
@@ -850,7 +862,7 @@ export class Soundscape {
     const now = this.ctx.currentTime
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : MASTER_ACTIVE_GAIN, now, timeConstant)
     this.railsBus.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
-    this.radioBus.gain.setTargetAtTime(this.radioVolume, now, timeConstant)
+    this.radioBus.gain.setTargetAtTime(this.radioTargetGain(), now, timeConstant)
     if (this.hearthBus) {
       this.hearthBus.gain.setTargetAtTime(Math.max(0.22, this.railsVolume * 0.65), now, timeConstant)
     }
@@ -903,7 +915,7 @@ export class Soundscape {
     this.syncScheduleCursorsToNow(now, 0.05)
 
     // 1. Focus Music Composer Lookahead (always active across background tabs when radioVolume > 0)
-    if (this.radioVolume > 0.005) {
+    if (this.radioChannel && this.radioVolume > 0.005) {
       let guard = 0
       while (this.nextMusicEventAt < horizon && guard < 18) {
         guard += 1
@@ -1029,7 +1041,7 @@ export class Soundscape {
     railsBus.connect(exteriorFilter)
 
     const radioBus = ctx.createGain()
-    radioBus.gain.value = this.radioVolume
+    radioBus.gain.value = this.radioTargetGain()
     const radioWarmHp = ctx.createBiquadFilter()
     radioWarmHp.type = 'highpass'
     radioWarmHp.frequency.value = 34
@@ -1600,6 +1612,8 @@ export class Soundscape {
 
   private scheduleNextFocusMusicEvent(time: number): number {
     switch (this.radioChannel) {
+      case null:
+        return 1
       case 'felt-piano':
         return this.scheduleFeltPianoPhrase(time)
       case 'alpine-rhodes':

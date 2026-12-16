@@ -1,12 +1,13 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { MenuSheet, SoundPopover } from './NordicDrawers'
-import { GLOBAL_REAL_CIRCUIT_KM, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
+import { PlaceLine, PlacePanel } from './PlacePanel'
+import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { resolveShortcutAction } from './keyboardShortcuts'
 import {
-  formatSolarWeatherReadout,
-  formatStationStatus
+  formatClock24,
+  formatNextStop
 } from './nordicFormat'
 import {
   IconAudio,
@@ -16,10 +17,16 @@ import {
   IconExteriorTrain,
   IconHold,
   IconJournal,
+  IconNextStop,
   IconPlatformView,
   IconRecenter,
   IconRouteAtlas,
   IconSeatSwitch,
+  IconWeatherClear,
+  IconWeatherMist,
+  IconWeatherNight,
+  IconWeatherRain,
+  IconWeatherSnow,
   IconWindowView
 } from './HudIcons'
 
@@ -49,37 +56,40 @@ const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS
 interface EditorialLoadingCurtainProps {
   loadingProgress: number
   loadingStage: string
-  loadingStatus: string
-  backendLabel: string
+  choosing: boolean
   revealing: boolean
+  hasSavedRide: boolean
+  country: string
+  regionId: RegionId
+  onContinue: () => void
+  onChooseStation: () => void
 }
 
 const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   loadingProgress,
   loadingStage,
-  loadingStatus,
-  backendLabel,
-  revealing
+  choosing,
+  revealing,
+  hasSavedRide,
+  country,
+  regionId,
+  onContinue,
+  onChooseStation
 }) => {
-  const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
+  const clampedPct = choosing ? 100 : Math.max(0, Math.min(100, Math.round(loadingProgress)))
   const strokeOffset = DIAL_CIRCUMFERENCE * (1 - clampedPct / 100)
 
   return (
     <div
-      className={`loading-screen ${revealing ? 'is-revealing' : ''}`}
-      role="status"
+      className={`loading-screen ${choosing ? 'is-choosing' : ''} ${revealing ? 'is-revealing' : ''}`}
+      role={choosing ? 'dialog' : 'status'}
       aria-live="polite"
+      aria-label={choosing ? 'Start your ride' : undefined}
       aria-hidden={revealing}
     >
       <div className="loading-grain" aria-hidden="true" />
 
-      <div className="loading-frame-bar loading-frame-top" aria-hidden="true">
-        <span>SBB · CFF · FFS // EC 01</span>
-        <span>{GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} KM · {GLOBAL_STATION_COUNT}-STATION 1:1 GLOBAL CIRCUIT</span>
-      </div>
-
       <div className="loading-centerpiece">
-        {/* Precision Swiss Railway 12-Station Hairline Dial */}
         <div className="loading-dial-wrap" aria-hidden="true">
           <svg
             viewBox="0 0 68 68"
@@ -147,49 +157,54 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
           </svg>
         </div>
 
-        <div className="loading-eyebrow">
-          TRANSCONTINENTAL EXPRESS · 16-CAR SBB GIRUNO
-        </div>
         <h1 className="loading-title">Chill Window</h1>
-        <div className="loading-boarding-line">
-          01 · ZÜRICH HB · PLATFORM DWELL
-        </div>
 
-        {/* Slender Hairline Horizon Track with SBB Signal-Red Pulse */}
-        <div className="loading-horizon-track" aria-hidden="true">
-          <span className="loading-horizon-rail" />
-          <span className="loading-horizon-pulse" />
-        </div>
-
-        {/* Real Stage Progress Bar & Tabular Telemetry */}
-        <div className="loading-meter-wrap">
-          <div
-            className="loading-meter-track"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={clampedPct}
-            aria-label="Journey boot progress"
-          >
+        <div className="loading-stage-swap">
+          <div className="loading-meter-wrap" aria-hidden={choosing}>
             <div
-              className="loading-meter-fill"
-              style={{ width: `${clampedPct}%` }}
-            />
-          </div>
-          <div className="loading-meter-meta">
-            <span className="loading-stage-text">
+              className="loading-meter-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={clampedPct}
+              aria-label="Loading progress"
+            >
+              <div
+                className="loading-meter-fill"
+                style={{ width: `${clampedPct}%` }}
+              />
+            </div>
+            <div className="loading-meter-meta">
               <span className="loading-stage-pill">{loadingStage}</span>
-              <span className="loading-stage-sep">·</span>
-              <span className="loading-progress">{loadingStatus}</span>
-            </span>
-            <span className="loading-pct">{clampedPct}%</span>
+              <span className="loading-pct">{clampedPct}%</span>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div className="loading-frame-bar loading-frame-bottom" aria-hidden="true">
-        <span>47.4°N · 8.5°E · ZÜRICH HB</span>
-        <span>{backendLabel.toUpperCase()} · AGX · {APP_VERSION_TAG}</span>
+          {choosing && (
+            <div className="entry-choice">
+              <button
+                className="entry-btn entry-btn-primary"
+                data-entry-action="continue"
+                onClick={onContinue}
+                autoFocus
+              >
+                <span className="entry-btn-label">
+                  <IconDepart size={14} />
+                  {hasSavedRide ? 'Continue ride' : 'Start ride'}
+                </span>
+                <PlaceLine country={country} regionId={regionId} />
+              </button>
+              <button
+                className="entry-btn entry-btn-quiet"
+                data-entry-action="choose-station"
+                onClick={onChooseStation}
+              >
+                <IconRouteAtlas size={14} />
+                Choose a station
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -198,10 +213,8 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const bootError = useTrainStore((s) => s.bootError)
-  const loadingStatus = useTrainStore((s) => s.loadingStatus)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
-  const backendLabel = useTrainStore((s) => s.backendLabel)
   const debugMode = useTrainStore((s) => s.debugMode)
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
@@ -210,7 +223,6 @@ export const App: React.FC = () => {
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
   const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
   const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
-  const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const daylightFactor = useTrainStore((s) => s.daylightFactor)
   const snowCover = useTrainStore((s) => s.snowCover)
   const weather = useTrainStore((s) => s.weather)
@@ -219,8 +231,9 @@ export const App: React.FC = () => {
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const dwellRemainingSec = useTrainStore((s) => s.dwellRemainingSec)
-  const currentBiomeName = useTrainStore((s) => s.currentBiomeName)
-  const activeLandformLabel = useTrainStore((s) => s.activeLandformLabel)
+  const currentCountry = useTrainStore((s) => s.currentCountry)
+  const currentRegionId = useTrainStore((s) => s.currentRegionId)
+  const hasSavedRide = useTrainStore((s) => s.hasSavedRide)
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
   const currentStationName = useTrainStore((s) => s.currentStationName)
@@ -239,7 +252,8 @@ export const App: React.FC = () => {
   const showToast = useTrainStore((s) => s.showToast)
 
   const [placeIlluminated, setPlaceIlluminated] = useState(false)
-  const [showLoadingCurtain, setShowLoadingCurtain] = useState(!ready)
+  const [entered, setEntered] = useState(false)
+  const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
 
   // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
   useEffect(() => {
@@ -256,15 +270,15 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [toggleDebugMode, showToast])
 
-  // Silky 680ms dissolve reveal once WebGPU pipelines & first 3 steady frames settle
+  const entering = ready && entered
   useEffect(() => {
-    if (!ready) {
+    if (!entering) {
       setShowLoadingCurtain(true)
       return
     }
     const timer = window.setTimeout(() => setShowLoadingCurtain(false), 720)
     return () => window.clearTimeout(timer)
-  }, [ready])
+  }, [entering])
 
   useEffect(() => {
     if (!toastMessage) return
@@ -304,7 +318,7 @@ export const App: React.FC = () => {
   // Soft restrained top scrim stays legible over BOTH bright snow and white Nightjet Mini Cabin walls
   const topScrimOpacity = Math.min(1, Math.max(0.84, 0.84 + daylightFactor * snowCover * 0.16))
   const bottomScrimOpacity = Math.min(1, Math.max(0.56, daylightFactor * snowCover))
-  const stationInfo = formatStationStatus({
+  const nextStop = formatNextStop({
     phase: stationPhase,
     hold: stationHold,
     dwellRemainingSec,
@@ -313,10 +327,19 @@ export const App: React.FC = () => {
     currentStationName
   })
 
-  const placeTitle =
-    stationPhase === 'dwelling' && currentStationName
-      ? currentStationName
-      : activeLandformLabel
+  const WeatherIcon =
+    weather === 'snow'
+      ? IconWeatherSnow
+      : weather === 'rain'
+        ? IconWeatherRain
+        : weather === 'mist'
+          ? IconWeatherMist
+          : daylightFactor < 0.25
+            ? IconWeatherNight
+            : IconWeatherClear
+  const clockLabel = formatClock24(timeOfDay)
+  const tempLabel = `${Math.round(temperatureC)}°`
+  const weatherAria = `${localTimeLabel || clockLabel} ${localZoneLabel}, ${weather}, ${Math.round(temperatureC)} °C`
 
   const showHoverTag = hoveredInteractable !== null && cameraMode === 'window'
   const hoverTagX = hoveredInteractable
@@ -337,7 +360,7 @@ export const App: React.FC = () => {
   return (
     <>
       {ready && (
-        <div className="hud-shell is-entered">
+        <div className={`hud-shell ${entering ? 'is-entered' : 'is-waiting'}`}>
           <div
             className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
             aria-hidden="true"
@@ -381,41 +404,40 @@ export const App: React.FC = () => {
             </Suspense>
           )}
 
-          {/* Top Row: Pure Borderless Floating Editorial Typography */}
+          {/* Top Row: Country & Region | Local Time & Weather */}
           <div className="hud-top">
-            <div className={`place-whisper ${placeIlluminated ? 'illuminated' : ''}`}>
-              <span className="place-eyebrow">{currentBiomeName}</span>
-              <span className="place-title">{placeTitle}</span>
-            </div>
+            <PlacePanel
+              country={currentCountry}
+              regionId={currentRegionId}
+              illuminated={placeIlluminated}
+            />
 
             <div className="top-right-wrap">
-              <div className="solar-weather-whisper" aria-label="Local time and weather">
+              <div className="solar-weather-whisper" aria-label={weatherAria} title={weatherAria}>
                 <span className="solar-weather-clock">
-                  {formatSolarWeatherReadout(
-                    timeOfDay,
-                    timezoneOffsetHours,
-                    weather,
-                    temperatureC,
-                    localTimeLabel,
-                    localZoneLabel
-                  )}
+                  <WeatherIcon size={14} />
+                  <span>{clockLabel}</span>
+                  <span className="solar-weather-temp">{tempLabel}</span>
                 </span>
                 {debugMode && <span className="debug-corner-tag">Developer Mode</span>}
               </div>
             </div>
           </div>
 
-          {/* Bottom Row: Speed + Version | Icon-First Camera & Seat Bar | 4 Icon Actions */}
+          {/* Bottom Row: Next Stop + Speed | Camera & Seat Bar | 4 Icon Actions */}
           <div className="hud-bottom">
             <div className="speed-cluster">
-              <div className="station-whisper">
-                <span>{stationInfo.primary}</span>
-                <span className="editorial-dot">·</span>
-                <span className="station-whisper-accent">{stationInfo.detail}</span>
+              <div
+                className="station-whisper"
+                aria-label={nextStop.atStation ? `At ${nextStop.name}` : `Next stop ${nextStop.name}`}
+              >
+                {!nextStop.atStation && <IconNextStop size={12} />}
+                <span className="station-whisper-name">{nextStop.name}</span>
+                <span className="station-whisper-accent">{nextStop.detail}</span>
               </div>
               <div className="speed-readout-row">
                 <span className="speed-num">{speedKmh}</span>
-                <span className="speed-unit">KM/H</span>
+                <span className="speed-unit">km/h</span>
                 <span className="hud-version-tag" data-testid="app-version">
                   {APP_VERSION_TAG}
                 </span>
@@ -559,9 +581,20 @@ export const App: React.FC = () => {
         <EditorialLoadingCurtain
           loadingProgress={loadingProgress}
           loadingStage={loadingStage}
-          loadingStatus={loadingStatus}
-          backendLabel={backendLabel}
-          revealing={ready}
+          choosing={ready && !entered}
+          revealing={entering}
+          hasSavedRide={hasSavedRide}
+          country={currentCountry}
+          regionId={currentRegionId}
+          onContinue={() => {
+            setEntered(true)
+            actions.enterRide?.()
+          }}
+          onChooseStation={() => {
+            setEntered(true)
+            actions.enterRide?.()
+            setActiveDrawer('route')
+          }}
         />
       )}
     </>

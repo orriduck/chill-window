@@ -116,7 +116,7 @@ export interface VisualDiagnostics {
   originShiftCount: number
   cutaway: ReturnType<TrainConsist['getCutawayDiagnostics']>
   audioMuted: boolean
-  radioChannel: RadioChannelId
+  radioChannel: RadioChannelId | null
   enabledProps: CabinPropId[]
   timeOfDay: number
   weather: WeatherPreset
@@ -606,6 +606,7 @@ export class Engine {
     this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
     if (savedJourney && savedJourney.routeDistanceM > 25) {
       this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
+      useTrainStore.setState({ hasSavedRide: true })
       store.setVisitedStationIds(savedJourney.visitedStationIds)
     } else {
       // Fresh cold boot with empty localStorage starts peacefully docked at 01 Zürich HB (s = 0, dwelling 16s)!
@@ -1468,7 +1469,7 @@ export class Engine {
         s.showToast(
           s.audioMuted
             ? 'Hi-Fi Speaker · Open Sound to listen'
-            : `Hi-Fi Speaker · ${getRadioChannelLabel(s.radioChannel)}`
+            : `Hi-Fi Speaker · ${s.radioChannel ? getRadioChannelLabel(s.radioChannel) : 'Background off'}`
         )
       } else {
         s.showToast(propLabel)
@@ -1531,31 +1532,20 @@ export class Engine {
       toggleAudio: () => {
         const s = useTrainStore.getState()
         if (s.audioMuted) {
-          this.soundscape.setRadioChannel(s.radioChannel)
-          void this.soundscape.unlockAndUnmute(s.railsVolume, s.radioVolume).then((ok) => {
-            const latest = useTrainStore.getState()
-            latest.setAudioUnlocked(ok)
-            if (ok) {
-              latest.setAudioMuted(false)
-              this.soundscape.playStationChime('arrival')
-            } else {
-              latest.setAudioMuted(true)
-              this.soundscape.setMuted(true)
-              latest.showToast('Audio unavailable — click Sound to retry')
-            }
-          })
+          this.unmuteAudio(true)
         } else {
           s.setAudioMuted(true)
           this.soundscape.setMuted(true)
         }
       },
-      setRadioChannel: (channel: RadioChannelId) => {
+      enterRide: () => {
+        if (useTrainStore.getState().audioMuted) this.unmuteAudio(false)
+      },
+      toggleBackgroundTrack: (channel: RadioChannelId) => {
         const s = useTrainStore.getState()
-        s.setRadioChannel(channel)
-        this.soundscape.setRadioChannel(channel)
-        if (s.audioMuted) {
-          s.actions.toggleAudio?.()
-        }
+        s.setRadioChannel(s.radioChannel === channel ? null : channel)
+        this.persistJourneySnapshot()
+        if (s.audioMuted) this.unmuteAudio(false)
       }
     })
 
@@ -1667,6 +1657,24 @@ export class Engine {
     })
   }
 
+  /** Starts the Web Audio graph from a user gesture: train sound plus the saved background track, if any. */
+  private unmuteAudio(withChime: boolean): void {
+    const s = useTrainStore.getState()
+    this.soundscape.setRadioChannel(s.radioChannel)
+    void this.soundscape.unlockAndUnmute(s.railsVolume, s.radioVolume).then((ok) => {
+      const latest = useTrainStore.getState()
+      latest.setAudioUnlocked(ok)
+      if (ok) {
+        latest.setAudioMuted(false)
+        if (withChime) this.soundscape.playStationChime('arrival')
+      } else {
+        latest.setAudioMuted(true)
+        this.soundscape.setMuted(true)
+        latest.showToast('Audio unavailable — click Sound to retry')
+      }
+    })
+  }
+
   private persistJourneySnapshot(): void {
     if (!this.stationMotion) return
     const store = useTrainStore.getState()
@@ -1675,7 +1683,8 @@ export class Engine {
       GLOBAL_LOOP_LENGTH_M
     savePersistedJourneyProgress({
       routeDistanceM: wrappedS,
-      visitedStationIds: store.visitedStationIds
+      visitedStationIds: store.visitedStationIds,
+      backgroundTrack: store.radioChannel
     })
   }
 
@@ -1762,8 +1771,9 @@ export class Engine {
       stationHold: snap.hold,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
-      currentBiomeName: loc.corridorStation.regionName,
       currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
+      currentCountry: loc.corridorStation.country,
+      currentRegionId: loc.corridorStation.region,
       currentLegIndex: loc.currentLeg,
       currentStationStyle: loc.nearestStation.stationStyle,
       latitudeDeg: loc.lat,

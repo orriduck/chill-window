@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { Soundscape, computeTrainSoundMix } from '../audio/Soundscape'
-import { formatStationStatus } from '../ui/nordicFormat'
+import { formatNextStop } from '../ui/nordicFormat'
 import { resolveAtlasHighlightedStation } from '../ui/RouteAtlasModal'
 import { getGlobalStationById, getStationStopS, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import { isLevelCrossingActiveForConsist } from '../world/WorldStreamer'
@@ -76,8 +76,8 @@ describe('Stage 3 Polish Contracts: Audio, UI, Raycast, Crossings, Aurora & Prod
     s.dispose()
   })
 
-  it('formats departing station name accurately and keeps Atlas dwell highlight consistent', () => {
-    const dep = formatStationStatus({
+  it('formats the next stop after departure and keeps Atlas dwell highlight consistent', () => {
+    const dep = formatNextStop({
       phase: 'departing',
       hold: false,
       dwellRemainingSec: 0,
@@ -85,8 +85,7 @@ describe('Stage 3 Polish Contracts: Audio, UI, Raycast, Crossings, Aurora & Prod
       nextStationDistanceM: 34950,
       currentStationName: 'Zürich HB'
     })
-    expect(dep.primary).toBe('DEPARTING Zürich HB')
-    expect(dep.detail).toContain('Wien Hauptbahnhof')
+    expect(dep).toEqual({ name: 'Wien Hauptbahnhof', detail: '35 km', atStation: false })
 
     const dwellingHighlight = resolveAtlasHighlightedStation({
       stationPhase: 'dwelling',
