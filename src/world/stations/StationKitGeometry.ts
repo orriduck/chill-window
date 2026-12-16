@@ -72,6 +72,8 @@ export interface KitExclusion {
   /** Main line: no footprint may reach into `left` in [minLeft, maxLeft] anywhere. */
   trackMinLeft: number
   trackMaxLeft: number
+  /** Route distance from the stop where the main line ends at terminus buffers (Infinity on through stations). */
+  trackEndAlong: number
   /** Station yard, platforms and house built by StationBuilder: [along0, along1] x [left0, left1] boxes. */
   boxes: { along0: number; along1: number; left0: number; left1: number }[]
   /** Track centre lines whose sleepers stay clear of kit ground (main line everywhere, yard tracks in the yard). */
@@ -298,7 +300,7 @@ export function blocked(local: [number, number][], ex: KitExclusion): boolean {
   for (const [a, l] of local) {
     a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
   }
-  if (l0 < ex.trackMaxLeft && l1 > ex.trackMinLeft) return true
+  if (a0 < ex.trackEndAlong && l0 < ex.trackMaxLeft && l1 > ex.trackMinLeft) return true
   for (const b of ex.boxes) if (a0 < b.along1 && a1 > b.along0 && l0 < b.left1 && l1 > b.left0) return true
   return false
 }
@@ -876,7 +878,7 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     const [ga, gl] = placer.track(x, z)
     if (ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 3 && gl < b.left1 + 3)) continue
-    out.push(x + anchor.x, z + anchor.z, stopS + ga, 0.7 + hash(i * 0.85 + 3) * 0.3)
+    out.push(x + anchor.x, z + anchor.z, stopS + Math.min(ga, ex.trackEndAlong), 0.7 + hash(i * 0.85 + 3) * 0.3)
   }
 }
 
@@ -903,7 +905,8 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
   const n = Math.ceil(radiusM / TRACKSIDE_STEP_M)
   for (let k = -n; k < n; k++) {
     if ((k & 3) === 3) yield
-    const a0 = k * TRACKSIDE_STEP_M, a1 = a0 + TRACKSIDE_STEP_M
+    const a0 = k * TRACKSIDE_STEP_M, a1 = Math.min(a0 + TRACKSIDE_STEP_M, ex.trackEndAlong)
+    if (a1 <= a0) continue
     const p0 = placer.line(a0), p1 = placer.line(a1)
     if (Math.hypot(p0.x, p0.z) > radiusM || Math.hypot(p1.x, p1.z) > radiusM) continue
     let clear: [number, number][] = [[-TRACKSIDE_HALF_M, TRACKSIDE_HALF_M]]
@@ -963,7 +966,7 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     }
     return y
   }
-  const exWide: KitExclusion = { trackMinLeft: -TRACKSIDE_HALF_M + 4, trackMaxLeft: TRACKSIDE_HALF_M - 4, boxes: [], rails: [], ballast: [] }
+  const exWide: KitExclusion = { trackMinLeft: -TRACKSIDE_HALF_M + 4, trackMaxLeft: TRACKSIDE_HALF_M - 4, trackEndAlong: ex.trackEndAlong, boxes: [], rails: [], ballast: [] }
   const quad = (i: number, j: number, size: number): boolean => {
     const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
     const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)

@@ -140,6 +140,7 @@ export async function applyShot(page, shot, rings) {
   await page.evaluate(
     ({ shot, seed, nowMs, elapsedS, rings }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(elapsedS)
       e.setActiveDrawer('none')
@@ -254,6 +255,7 @@ async function runApproach(page, st, opts, requests) {
   await page.evaluate(
     ({ s, seed, nowMs, noPassingTrain }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(null)
       e.setActiveDrawer('none')

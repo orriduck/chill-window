@@ -4,6 +4,8 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 import {
+  GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_STATION_COUNT,
   findNextStationIndexAtS,
   getNearestStationAtDistance,
   stationZoneCapAtS
@@ -14,6 +16,7 @@ import {
   evaluateCurvature,
   evaluateElevation
 } from '../world/WorldSpline'
+import { terminusDepartureS, terminusFoldForStop, terminusFoldNear } from '../world/terminus'
 
 export const DEFAULT_CRUISE_KMH = 192
 export const MIN_CRUISE_KMH = 60
@@ -225,8 +228,18 @@ export class StationMotion {
     this.tractionEffort = 0.12
     this.nextStationIndex += 1
     this.departureChimeFired = false
+    this.reverseAtTerminus(departingStation)
     events.departedFromStation = departingStation
     return events
+  }
+
+  /**
+   * At a dead-end station the train leaves the way it came: the old tail becomes the lead. `s` moves forward to the
+   * mirrored tail position past the buffers (same world spot), so every car stays where it is.
+   */
+  private reverseAtTerminus(station: StationDescriptor): void {
+    const fold = terminusFoldForStop(station.index, station.stopS)
+    if (fold && Math.abs(this.s - station.stopS) < 0.5) this.s = terminusDepartureS(fold)
   }
 
   /**
@@ -333,6 +346,11 @@ export class StationMotion {
   public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC): void {
     const safeS = Math.max(0, Number.isFinite(savedS) ? savedS : 0)
     const nearest = getNearestStationAtDistance(safeS)
+    const fold = terminusFoldNear(safeS, 0)
+    if (fold && Math.abs(safeS - terminusDepartureS(fold)) <= 25) {
+      this.startAtStationDwell(fold.stationIndex1Based + Math.floor(fold.stopS / GLOBAL_LOOP_LENGTH_M) * GLOBAL_STATION_COUNT, bootDwellSec)
+      return
+    }
     if (nearest.distanceM <= 25) {
       this.startAtStationDwell(nearest.stationIndex1Based, bootDwellSec)
       return
@@ -386,6 +404,7 @@ export class StationMotion {
           this.nextStationIndex += 1
           this.dwellElapsedSec = 0
           this.departureChimeFired = false
+          this.reverseAtTerminus(nextSt)
           events.departedFromStation = nextSt
         }
       }

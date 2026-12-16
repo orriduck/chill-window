@@ -53,6 +53,7 @@ async function applyScene(page, scene) {
   await page.evaluate(
     ({ scene, seed, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setActiveDrawer('none')
       e.jumpToBiome(scene.biome, false)

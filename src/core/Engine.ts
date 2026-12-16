@@ -40,6 +40,7 @@ import {
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
+import { setConsistForwardForTest } from '../world/terminus'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
@@ -325,6 +326,8 @@ export interface ChillWindowEngineHandle {
   setRouteDistanceForTest: (targetS: number) => void
   setClimateForTest: (patch: ClimateTestOverride | null) => void
   setTerrainSeedForTest: (seed: number) => void
+  /** Verification captures: car 1 leads everywhere (no terminus reversal). */
+  setConsistForwardForTest: (on: boolean) => void
   setElapsedForTest: (seconds: number | null) => void
   setCabinState: (patch: {
     lamps?: boolean
@@ -2731,6 +2734,7 @@ export class Engine {
         this.climateClock.setOverride(patch, loc)
         this.applyTestClimateImmediate()
       },
+      setConsistForwardForTest: (on: boolean) => setConsistForwardForTest(on),
       setTerrainSeedForTest: (seed: number) => {
         setTerrainSessionSeed(seed)
         this.climateClock.setSeed(seed)

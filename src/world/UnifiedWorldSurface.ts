@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { applyStationKitFlatten } from './stations/stationKits'
+import { canonicalCorridorS } from './terminus'
 import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
@@ -331,10 +332,10 @@ export class UnifiedWorldSurface {
     const autumnArr = new Float32Array(count)
 
     for (let i = 0; i < count; i++) {
-      const s = minS + i * CACHE_STEP_S
+      const s = canonicalCorridorS(minS + i * CACHE_STEP_S)
       this.spline.sampleWorldPosition(s, this.tmpWorldPos)
       this.spline.sampleWorldPosition(s - 1.0, this.tmpPrev)
-      this.spline.sampleWorldPosition(s + 1.0, this.tmpNext)
+      this.spline.sampleWorldPosition(canonicalCorridorS(s + 1.0) === s + 1.0 ? s + 1.0 : s, this.tmpNext)
       const tx = this.tmpNext.x - this.tmpPrev.x
       const tz = this.tmpNext.z - this.tmpPrev.z
       const tLen = Math.hypot(tx, tz) || 1
@@ -493,7 +494,8 @@ export class UnifiedWorldSurface {
     let segT = 0
     let minSegDistSq = Number.POSITIVE_INFINITY
 
-    if (bestIdx > 0) {
+    const maxSegDs = CACHE_STEP_S * 1.5
+    if (bestIdx > 0 && Math.abs(c.sArr[bestIdx] - c.sArr[bestIdx - 1]) <= maxSegDs) {
       const i0 = bestIdx - 1
       const i1 = bestIdx
       const ax = wxArr[i0]
@@ -511,7 +513,7 @@ export class UnifiedWorldSurface {
         segT = t
       }
     }
-    if (bestIdx < n - 1) {
+    if (bestIdx < n - 1 && Math.abs(c.sArr[bestIdx + 1] - c.sArr[bestIdx]) <= maxSegDs) {
       const i0 = bestIdx
       const i1 = bestIdx + 1
       const ax = wxArr[i0]
@@ -531,7 +533,7 @@ export class UnifiedWorldSurface {
     }
 
     const i0 = segIdx
-    const i1 = Math.min(n - 1, segIdx + 1)
+    const i1 = Math.abs(c.sArr[Math.min(n - 1, segIdx + 1)] - c.sArr[segIdx]) <= maxSegDs ? Math.min(n - 1, segIdx + 1) : segIdx
 
     const px = wxArr[i0] + (wxArr[i1] - wxArr[i0]) * segT
     const pz = wzArr[i0] + (wzArr[i1] - wzArr[i0]) * segT
@@ -771,8 +773,8 @@ export class UnifiedWorldSurface {
     const s1 = s0 + RING0_ROW_STEP_S_M
     const v = clamp((s - s0) / RING0_ROW_STEP_S_M, 0, 1)
 
-    const smp0 = this.spline.sampleLocal(s0)
-    const smp1 = this.spline.sampleLocal(s1)
+    const smp0 = this.spline.sampleCorridor(s0)
+    const smp1 = this.spline.sampleCorridor(s1)
 
     const y10 = this.evaluateCorridorPoint(smp0, latB).height
     const y01 = this.evaluateCorridorPoint(smp1, latA).height

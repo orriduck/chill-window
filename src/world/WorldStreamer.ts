@@ -81,6 +81,7 @@ import {
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
+import { isTerminusReturnS } from './terminus'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -1568,7 +1569,7 @@ export class WorldStreamer {
       const arr = meta.adaptiveSamples ?? new Array(ADAPTIVE_RAIL_ROWS)
       meta.adaptiveSamples = arr
       for (let i = 0; i < mid; i++) {
-        arr[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+        arr[i] = this.spline.sampleCorridor(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
       }
       this.pendingCorridorStage = 2
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
@@ -1580,7 +1581,7 @@ export class WorldStreamer {
       const mid = Math.ceil(ADAPTIVE_RAIL_ROWS / 2)
       const arr = meta.adaptiveSamples ?? new Array(ADAPTIVE_RAIL_ROWS)
       for (let i = mid; i < ADAPTIVE_RAIL_ROWS; i++) {
-        arr[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+        arr[i] = this.spline.sampleCorridor(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
       }
       this.pooledRailRibbonGroup.position.set(0, 0, 0)
       this.updatePooledBallastGeometry(arr)
@@ -1749,13 +1750,13 @@ export class WorldStreamer {
       }
       for (let i = keepRows; i < POOLED_CORRIDOR_ROWS; i++) {
         const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
-        allSamples[i] = this.spline.sampleLocal(s)
+        allSamples[i] = this.spline.sampleCorridor(s)
       }
     } else {
       allSamples = new Array(POOLED_CORRIDOR_ROWS)
       for (let i = 0; i < POOLED_CORRIDOR_ROWS; i++) {
         const s = ring0MinChunk * CHUNK_LENGTH_M + (i / STEPS_PER_CHUNK) * CHUNK_LENGTH_M
-        allSamples[i] = this.spline.sampleLocal(s)
+        allSamples[i] = this.spline.sampleCorridor(s)
       }
       this.cachedCorridorSamples = allSamples
     }
@@ -1769,7 +1770,7 @@ export class WorldStreamer {
     const railAnchorS = centerChunk * CHUNK_LENGTH_M
     const adaptiveSamples: SplineSample[] = new Array(ADAPTIVE_RAIL_ROWS)
     for (let i = 0; i < ADAPTIVE_RAIL_ROWS; i++) {
-      adaptiveSamples[i] = this.spline.sampleLocal(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
+      adaptiveSamples[i] = this.spline.sampleCorridor(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
     }
     this.updatePooledBallastGeometry(adaptiveSamples)
     this.updatePooledRailsGeometry(adaptiveSamples)
@@ -1823,14 +1824,17 @@ export class WorldStreamer {
           const totalSleepers = nPairs * 2
           const worldXYZ = new Float64Array(totalSleepers * 3)
           const basis9 = new Float32Array(totalSleepers * 9)
+          let kept = 0
           for (let i = 0; i < nPairs; i++) {
             const s = sStart + (i + 0.5) * sleeperSpacing
+            if (isTerminusReturnS(s)) continue
             const smp = this.spline.sampleLocal(s)
             const t2Lat = evaluateTrack2LateralOffset(s)
             // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight/right)
             const lats = [0, t2Lat]
+            const pairIdx = kept++
             for (let tr = 0; tr < 2; tr++) {
-              const outIdx = i * 2 + tr
+              const outIdx = pairIdx * 2 + tr
               const lat = lats[tr]
               worldXYZ[outIdx * 3] = smp.worldPos.x + smp.right.x * lat - smp.up.x * 0.17
               worldXYZ[outIdx * 3 + 1] = smp.worldPos.y + smp.right.y * lat - smp.up.y * 0.17
@@ -1841,7 +1845,7 @@ export class WorldStreamer {
               basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
             }
           }
-          slCache = { count: totalSleepers, worldXYZ, basis9 }
+          slCache = { count: kept * 2, worldXYZ, basis9 }
           this.sleeperChunkCache.set(idx, slCache)
         }
         const wxyz = slCache.worldXYZ
@@ -1869,6 +1873,7 @@ export class WorldStreamer {
       if (!hasTunnel && !isClosedSpanBridge) {
         for (const ms of [sStart + 15, sStart + 45]) {
           if (mastCount >= MAX_MASTS) break
+          if (isTerminusReturnS(ms)) continue
           const smp = this.spline.sampleLocal(ms)
           // Omit mainline portal gantries inside station platforms/yards (where train sheds & wide yard portals take over!)
           if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
@@ -1899,6 +1904,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
+          if (isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -1927,6 +1933,7 @@ export class WorldStreamer {
           const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
           if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
+          if (isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
@@ -1970,6 +1977,7 @@ export class WorldStreamer {
     // Extend distant double-track catenary portal gantries out to +2,400m ahead of the chunk window!
     for (let ms = (maxChunk + 1) * CHUNK_LENGTH_M + 15; ms <= centerChunk * CHUNK_LENGTH_M + ADAPTIVE_RAIL_AHEAD_M - 15; ms += 30) {
       if (mastCount >= MAX_MASTS) break
+      if (isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue

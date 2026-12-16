@@ -48,6 +48,7 @@ try {
           async ({ n, az, fov, seed, nowMs }) => {
             const e = window.__CHILL_WINDOW_ENGINE__
             const frames = (c) => new Promise((r) => { let i = 0; const f = () => (++i >= c ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
+            e.setConsistForwardForTest?.(true)
             e.setTerrainSeedForTest(seed)
             e.setElapsedForTest(120)
             e.setActiveDrawer('none')
@@ -87,6 +88,7 @@ try {
           async ({ n, offset, az, seed, nowMs }) => {
             const e = window.__CHILL_WINDOW_ENGINE__
             const frames = (k) => new Promise((r) => { let i = 0; const f = () => (++i >= k ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
+            e.setConsistForwardForTest?.(true)
             e.setTerrainSeedForTest(seed)
             e.setElapsedForTest(120)
             e.setActiveDrawer('none')

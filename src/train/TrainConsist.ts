@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { isConsistReversedAtS } from '../world/terminus'
 import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -147,6 +148,14 @@ export class TrainConsist {
     { length: CAR_COUNT },
     (_, i) => CARRIAGE_PITCH_M * (1 - i)
   )
+
+  /** True after an odd number of terminus reversals: Car 16 leads and every car faces against the direction of travel. */
+  public reversed = false
+
+  /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips (Car 16 at `trainS`). */
+  public carArcS(trainS: number, index: number, reversed = this.reversed): number {
+    return reversed ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
+  }
 
   // GPU-Instanced Exterior Pool for all non-active passenger coaches (Cars 1..14), full GLB at every distance
   private readonly instancedExteriorGroup = new THREE.Group()
@@ -414,10 +423,12 @@ export class TrainConsist {
     const speedRatio = THREE.MathUtils.clamp(speedMs / 32.0, 0, 1)
 
     // 1. Independently articulate ALL 16 cars bogie-by-bogie along the continuous 3D railway spline
+    this.reversed = isConsistReversedAtS(trainS)
+    const bogieSign = this.reversed ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
-      const carS = trainS + this.carArcOffsets[i]
-      const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z)
-      const sRear = spline.sampleLocal(carS - BOGIE_OFFSET_Z)
+      const carS = this.carArcS(trainS, i)
+      const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z * bogieSign)
+      const sRear = spline.sampleLocal(carS - BOGIE_OFFSET_Z * bogieSign)
 
       this.tmpFront.copy(sFront.pos)
       this.tmpRear.copy(sRear.pos)
@@ -451,7 +462,7 @@ export class TrainConsist {
       if (hero) {
         hero.root.position.copy(pos)
         hero.root.quaternion.copy(quat)
-        const wheelSign = hero.role === 'rear-loco' ? -1 : 1
+        const wheelSign = (hero.role === 'rear-loco' ? -1 : 1) * bogieSign
         for (let w = 0; w < hero.wheelPivots.length; w++) {
           hero.wheelPivots[w].rotation.x = this.wheelAngle * wheelSign
         }

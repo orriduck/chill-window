@@ -11,6 +11,8 @@ import {
 } from '../world/GlobalRailNetwork'
 import {
   MAJOR_HUB_LABELS,
+  TERMINUS_SPUR_DEG,
+  terminusJunction,
   NATURAL_EARTH_LAND_PATHS,
   WORLD_LEG_WAYPOINTS,
   WORLD_MAP_HEIGHT,
@@ -164,5 +166,22 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     // Ensure App.tsx does NOT import worldMapData directly (0 KB added to initial boot chunk)
     const appSrc = readFileSync(resolve(ROOT, 'src/ui/App.tsx'), 'utf8')
     expect(appSrc).not.toMatch(/worldMapData/)
+  })
+})
+
+describe('terminus spur on the atlas', () => {
+  it('runs both Zürich HB legs through one junction beside the station, so the station hangs off the line as a spur', () => {
+    const idx = GLOBAL_STATIONS.findIndex((s) => s.id === 'zurich-hb')
+    const st = GLOBAL_STATIONS[idx]
+    const inLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.toStationIndex === idx)]
+    const outLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.fromStationIndex === idx)]
+    expect(inLeg).toHaveLength(3)
+    expect(outLeg).toHaveLength(3)
+    expect(inLeg[1]).toEqual(outLeg[1])
+    expect(inLeg[2]).toEqual([st.lonDeg, st.latDeg])
+    const j = terminusJunction(idx)
+    const k = Math.cos((st.latDeg * Math.PI) / 180)
+    expect(Math.hypot((j[0] - st.lonDeg) * k, j[1] - st.latDeg)).toBeCloseTo(TERMINUS_SPUR_DEG, 6)
+    expect(WORLD_LEG_WAYPOINTS.filter((w) => w.length > 2)).toHaveLength(2)
   })
 })

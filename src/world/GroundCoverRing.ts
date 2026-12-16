@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { isTerminusReturnS } from './terminus'
 import {
   attribute,
   cameraPosition,
@@ -525,6 +526,7 @@ export class GroundCoverRing {
       const r4 = hash2D(st * 9.17 + i * 0.53, isShrub ? 73.9 : 41.7)
 
       const s = s0 + r1 * RING_STEP_M
+      if (isTerminusReturnS(s)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 8.2 : 4.4
       const lateral = side * (minLat + Math.pow(r3, 1.38) * 44.0)

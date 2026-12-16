@@ -95,6 +95,7 @@ async function startSegment(page, seg) {
   await page.evaluate(
     ({ seg, seed, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setActiveDrawer('none')
       if (seg.kind === 'dwell') e.jumpToStationDwell(seg.stationNumber)

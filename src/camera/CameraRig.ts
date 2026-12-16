@@ -672,6 +672,15 @@ export class CameraRig {
     return { active, ahead, behind, combined }
   }
 
+  private carOneChaseFrame(consist: TrainConsist): { pos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 } {
+    const car = consist.getCarWorldPose(0)
+    const tangent = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion)
+    tangent.y = 0
+    tangent.normalize()
+    const flatLeft = new THREE.Vector3(tangent.z, 0, -tangent.x)
+    return { pos: car.position, tangent, flatLeft }
+  }
+
   private computeCanonicalPose(
     mode: CameraMode,
     carriage: CarriageId,
@@ -699,17 +708,19 @@ export class CameraRig {
       const locoS = trainS + consist.carArcOffsets[0]
       const locoSmp = spline.sampleLocal(locoS)
       const tun = this.sampleTunnelLookahead(spline, trainS, locoS)
+      // After a terminus reversal Car 1 trails: keep chasing Car 1 from its own front so the view does not jump.
+      const chase = consist.reversed ? this.carOneChaseFrame(consist) : { pos: smp.pos, tangent: smp.tangent, flatLeft: smp.flatLeft }
 
       // Wide scenic 3/4 forward-quarter aerial chase pose showcasing the 16-car (~301m) Giruno + 3.39 km rails
       this.tmpCanonicalTarget
-        .copy(smp.pos)
-        .addScaledVector(smp.tangent, -24.0)
+        .copy(chase.pos)
+        .addScaledVector(chase.tangent, -24.0)
       this.tmpCanonicalTarget.y += 4.5
 
       this.tmpCanonicalEye
         .copy(this.tmpCanonicalTarget)
-        .addScaledVector(smp.flatLeft, 54.0)
-        .addScaledVector(smp.tangent, 86.0)
+        .addScaledVector(chase.flatLeft, 54.0)
+        .addScaledVector(chase.tangent, 86.0)
       this.tmpCanonicalEye.y += 17.5
 
       if (tun.combined > 0.02) {

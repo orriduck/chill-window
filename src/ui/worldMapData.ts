@@ -132,6 +132,27 @@ export const WORLD_GRATICULES: readonly WorldGraticuleLine[] = [
   { id: 'lon-120e', kind: 'lon', deg: 120, label: '120°E', emphasis: 'standard' }
 ]
 
+export const TERMINUS_SPUR_DEG = 1.6
+
+/** Map point where a terminus spur leaves the through line: off the station into the bend between its two legs. */
+export function terminusJunction(stationIndex: number): GeoCoord {
+  const n = GLOBAL_STATIONS.length
+  const st = GLOBAL_STATIONS[stationIndex]
+  const k = Math.cos((st.latDeg * Math.PI) / 180)
+  const unit = (o: (typeof GLOBAL_STATIONS)[number]): [number, number] => {
+    const dlon = ((((o.lonDeg - st.lonDeg) % 360) + 540) % 360) - 180
+    const x = dlon * k, y = o.latDeg - st.latDeg
+    const l = Math.hypot(x, y) || 1
+    return [x / l, y / l]
+  }
+  const a = unit(GLOBAL_STATIONS[(stationIndex - 1 + n) % n])
+  const b = unit(GLOBAL_STATIONS[(stationIndex + 1) % n])
+  let dx = a[0] + b[0], dy = a[1] + b[1]
+  if (Math.hypot(dx, dy) < 0.2) [dx, dy] = [-b[1], b[0]]
+  const l = Math.hypot(dx, dy)
+  return [st.lonDeg + ((dx / l) * TERMINUS_SPUR_DEG) / k, st.latDeg + (dy / l) * TERMINUS_SPUR_DEG]
+}
+
 /**
  * Authoritative 1:1 dense global railway leg polylines indexed by `GlobalRailNetwork` `legIndex`
  * (`0 .. GLOBAL_LEGS.length - 1`), derived directly from the ~190 real station coordinates so
@@ -140,10 +161,11 @@ export const WORLD_GRATICULES: readonly WorldGraticuleLine[] = [
 export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
   const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
   const toSt = GLOBAL_STATIONS[leg.toStationIndex]
-  return [
-    [fromSt.lonDeg, fromSt.latDeg],
-    [toSt.lonDeg, toSt.latDeg]
-  ] as const
+  const pts: GeoCoord[] = [[fromSt.lonDeg, fromSt.latDeg]]
+  if (fromSt.isTerminus) pts.push(terminusJunction(leg.fromStationIndex))
+  if (toSt.isTerminus) pts.push(terminusJunction(leg.toStationIndex))
+  pts.push([toSt.lonDeg, toSt.latDeg])
+  return pts
 })
 
 /**

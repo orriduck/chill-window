@@ -82,6 +82,7 @@ async function applyShot(page, shot, seed) {
   await page.evaluate(
     ({ shot, seed, nowMs, elapsedS }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
+      e.setConsistForwardForTest?.(true)
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(elapsedS)
       e.setActiveDrawer('none')
