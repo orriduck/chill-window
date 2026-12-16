@@ -74,14 +74,13 @@ import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurrou
 import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
-  STATION_KIT_TERRAIN_OUTER_M,
-  hasStationKitTerrain,
   insideStationKitCity,
   nearestStationKit,
   stationKitPanorama
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
+import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -423,7 +422,9 @@ export class WorldStreamer {
   private readonly uWaterActive = uniform(0.0)
   private readonly uTrainCenter = uniform(new THREE.Vector3())
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
-  private readonly uKitTerrain = uniform(new THREE.Vector3())
+  private readonly uSnowLineM = uniform(4000)
+  private readonly uElevDatumM = uniform(0)
+  private readonly uFreshSnow = uniform(0)
   private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
   private readonly uTrainSpill = uniform(0.0)
   private readonly uBridgeShadowActive = uniform(0.0)
@@ -795,7 +796,7 @@ export class WorldStreamer {
     // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=mountainWeight
     const biomeAttr = attribute('aBiomeData', 'vec4')
     const patchAttr = attribute('aPatchData', 'vec4')
-    const snowCover = biomeAttr.x.mul(0.55).add(this.uGlobalSnowBoost.mul(0.45)).clamp(0.0, 1.0)
+    const snowCover = this.uGlobalSnowBoost
     const coastWeight = biomeAttr.y
     const autumnWeight = biomeAttr.z
     const marshWeight = biomeAttr.w
@@ -970,19 +971,10 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
     groundVegetated = mix(groundVegetated, paddy.color, paddyMask)
 
-    // Organic noise-warped snow line (keeps lower coastal/marsh/steppe valleys vivid while snow crowns peaks!)
-    const snowBaseElev = mix(float(18.0), float(34.0), waterLandWeight.max(steppeWeight))
-    const organicSnowLine = smoothstep(
-      snowBaseElev,
-      snowBaseElev.add(42.0),
-      worldY.add(macroNoise.mul(24.0).sub(12.0)).add(rockRidges.mul(10.0))
-    ).mul(0.78)
-
-    const kitTerrain = float(1.0)
-      .sub(smoothstep(this.uKitTerrain.z.mul(0.85), this.uKitTerrain.z, positionWorld.xz.sub(vec2(this.uKitTerrain.x, this.uKitTerrain.y)).length()))
-      .mul(smoothstep(float(0.5), float(1.0), this.uKitTerrain.z))
-    const effectiveSnow = snowCover
-      .add(organicSnowLine.mul(float(1.0).sub(kitTerrain)).mul(float(1.0).sub(autumnWeight.mul(0.75)).sub(steppeWeight.mul(0.65)).max(float(0.0))))
+    const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
+    const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
+    const effectiveSnow = lyingSnow
+      .max(this.uFreshSnow)
       .sub(slope.mul(1.08))
       .sub(marshWeight.mul(0.28))
       .add(macroNoise.mul(0.28).sub(0.14))
@@ -1363,6 +1355,9 @@ export class WorldStreamer {
       exteriorLuminance?: number
       wetness?: number
       snowCover?: number
+      snowLineM?: number
+      trackElevationM?: number
+      seasonSnow?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
       focusPos: THREE.Vector3
@@ -1375,11 +1370,6 @@ export class WorldStreamer {
     }
   ): void {
     this.uWaterTime.value = elapsed
-    const kit = nearestStationKit(trainS, STATION_KIT_LOAD_M)
-    if (kit && hasStationKitTerrain(kit.id)) {
-      const p = this.spline.sampleLocal(kit.stopS).worldPos
-      this.uKitTerrain.value.set(p.x - this.spline.originOffset.x, p.z - this.spline.originOffset.z, STATION_KIT_TERRAIN_OUTER_M + 500)
-    } else this.uKitTerrain.value.z = 0
     this.uSunDir.value.copy(atmosphereInfo.sunDir)
     this.uSkyHorizon.value.copy(atmosphereInfo.skyHorizon)
     this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)
@@ -1391,6 +1381,8 @@ export class WorldStreamer {
     const liveSnow = typeof atmosphereInfo.snowCover === 'number' ? atmosphereInfo.snowCover : biomeNow.snowCover
     const liveWetness = typeof atmosphereInfo.wetness === 'number' ? atmosphereInfo.wetness : 0.05
     this.uGlobalSnowBoost.value = liveSnow
+    this.uSnowLineM.value = atmosphereInfo.snowLineM ?? 4000
+    this.uFreshSnow.value = Math.max(0, liveSnow - (atmosphereInfo.seasonSnow ?? liveSnow))
     this.uWetness.value = liveWetness
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
@@ -1398,6 +1390,7 @@ export class WorldStreamer {
 
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
+    this.uElevDatumM.value = (atmosphereInfo.trackElevationM ?? 0) - trainSmp.pos.y
     this.updateRegionKits(trainS)
     this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null)
     this.uTrainCenter.value.copy(trainSmp.pos)

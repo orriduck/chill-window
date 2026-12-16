@@ -52,6 +52,10 @@ export type BridgeVariant = 'stone-viaduct' | 'steel-truss' | 'cable-stayed' | '
 
 export interface CorridorClimateSpec {
   baseTempC: number
+  /** Real monthly mean air temperature (°C) in January and July at `normalsElevM`, from a reference station's climate normals. */
+  janMeanC: number
+  julMeanC: number
+  normalsElevM: number
   snowTendency: number
   wetTendency: number
   autumnWeight: number
@@ -245,6 +249,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 1.04,
     climate: {
       baseTempC: -2.0,
+      janMeanC: 0.9,
+      julMeanC: 19.0,
+      normalsElevM: 556,
       snowTendency: 0.86,
       wetTendency: 0.32,
       autumnWeight: 0.06,
@@ -274,6 +281,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.94,
     climate: {
       baseTempC: 8.0,
+      janMeanC: 1.2,
+      julMeanC: 21.3,
+      normalsElevM: 198,
       snowTendency: 0.14,
       wetTendency: 0.48,
       autumnWeight: 0.52,
@@ -303,6 +313,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.88,
     climate: {
       baseTempC: 11.5,
+      janMeanC: 1.4,
+      julMeanC: 23.0,
+      normalsElevM: 132,
       snowTendency: 0.04,
       wetTendency: 0.38,
       autumnWeight: 0.48,
@@ -332,6 +345,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.58,
     climate: {
       baseTempC: 7.0,
+      janMeanC: 0.3,
+      julMeanC: 23.6,
+      normalsElevM: 891,
       snowTendency: 0.24,
       wetTendency: 0.24,
       autumnWeight: 0.32,
@@ -361,6 +377,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.78,
     climate: {
       baseTempC: 10.5,
+      janMeanC: 2.4,
+      julMeanC: 25.1,
+      normalsElevM: 490,
       snowTendency: 0.14,
       wetTendency: 0.34,
       autumnWeight: 0.42,
@@ -390,6 +409,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.34,
     climate: {
       baseTempC: 11.0,
+      janMeanC: -6.5,
+      julMeanC: 27.5,
+      normalsElevM: 130,
       snowTendency: 0.06,
       wetTendency: 0.16,
       autumnWeight: 0.42,
@@ -419,6 +441,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.32,
     climate: {
       baseTempC: 8.5,
+      janMeanC: -12.6,
+      julMeanC: 23.7,
+      normalsElevM: 935,
       snowTendency: 0.16,
       wetTendency: 0.14,
       autumnWeight: 0.34,
@@ -448,6 +473,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.90,
     climate: {
       baseTempC: 15.5,
+      janMeanC: 4.0,
+      julMeanC: 29.7,
+      normalsElevM: 23,
       snowTendency: 0.0,
       wetTendency: 0.56,
       autumnWeight: 0.36,
@@ -477,6 +505,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.82,
     climate: {
       baseTempC: 12.5,
+      janMeanC: 2.0,
+      julMeanC: 28.0,
+      normalsElevM: 20,
       snowTendency: 0.04,
       wetTendency: 0.38,
       autumnWeight: 0.50,
@@ -506,6 +537,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.86,
     climate: {
       baseTempC: -3.5,
+      janMeanC: -11.0,
+      julMeanC: 24.6,
+      normalsElevM: 49,
       snowTendency: 0.72,
       wetTendency: 0.24,
       autumnWeight: 0.24,
@@ -535,6 +569,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.96,
     climate: {
       baseTempC: -4.0,
+      janMeanC: -19.5,
+      julMeanC: 21.0,
+      normalsElevM: 72,
       snowTendency: 0.76,
       wetTendency: 0.36,
       autumnWeight: 0.14,
@@ -564,6 +601,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.98,
     climate: {
       baseTempC: -1.5,
+      janMeanC: -4.5,
+      julMeanC: 19.5,
+      normalsElevM: 10,
       snowTendency: 0.84,
       wetTendency: 0.44,
       autumnWeight: 0.16,
@@ -593,6 +633,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.52,
     climate: {
       baseTempC: -10.5,
+      janMeanC: -16.0,
+      julMeanC: 13.0,
+      normalsElevM: 50,
       snowTendency: 0.94,
       wetTendency: 0.22,
       autumnWeight: 0.04,
@@ -622,6 +665,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.34,
     climate: {
       baseTempC: -13.0,
+      janMeanC: -15.0,
+      julMeanC: 7.5,
+      normalsElevM: 10,
       snowTendency: 0.96,
       wetTendency: 0.20,
       autumnWeight: 0.0,
@@ -651,6 +697,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.86,
     climate: {
       baseTempC: -7.5,
+      janMeanC: -19.0,
+      julMeanC: 16.0,
+      normalsElevM: 100,
       snowTendency: 0.90,
       wetTendency: 0.26,
       autumnWeight: 0.08,
@@ -680,6 +729,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.94,
     climate: {
       baseTempC: -6.0,
+      janMeanC: -15.2,
+      julMeanC: 14.3,
+      normalsElevM: 706,
       snowTendency: 0.88,
       wetTendency: 0.28,
       autumnWeight: 0.10,
@@ -709,6 +761,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 1.04,
     climate: {
       baseTempC: 3.0,
+      janMeanC: -7.9,
+      julMeanC: 15.6,
+      normalsElevM: 676,
       snowTendency: 0.46,
       wetTendency: 0.56,
       autumnWeight: 0.24,
@@ -738,6 +793,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.98,
     climate: {
       baseTempC: 12.0,
+      janMeanC: 5.0,
+      julMeanC: 20.5,
+      normalsElevM: 10,
       snowTendency: 0.04,
       wetTendency: 0.62,
       autumnWeight: 0.22,
@@ -767,6 +825,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.72,
     climate: {
       baseTempC: 4.5,
+      janMeanC: 1.1,
+      julMeanC: 24.0,
+      normalsElevM: 1340,
       snowTendency: 0.48,
       wetTendency: 0.22,
       autumnWeight: 0.30,
@@ -796,6 +857,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.62,
     climate: {
       baseTempC: 10.0,
+      janMeanC: -4.5,
+      julMeanC: 23.5,
+      normalsElevM: 849,
       snowTendency: 0.10,
       wetTendency: 0.36,
       autumnWeight: 0.58,
@@ -825,6 +889,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.96,
     climate: {
       baseTempC: 9.5,
+      janMeanC: -2.6,
+      julMeanC: 23.3,
+      normalsElevM: 200,
       snowTendency: 0.10,
       wetTendency: 0.48,
       autumnWeight: 0.78,
@@ -854,6 +921,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.92,
     climate: {
       baseTempC: 5.5,
+      janMeanC: -5.5,
+      julMeanC: 19.5,
+      normalsElevM: 50,
       snowTendency: 0.28,
       wetTendency: 0.66,
       autumnWeight: 0.44,
@@ -883,6 +953,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.38,
     climate: {
       baseTempC: 0.5,
+      janMeanC: -3.5,
+      julMeanC: 8.5,
+      normalsElevM: 20,
       snowTendency: 0.58,
       wetTendency: 0.72,
       autumnWeight: 0.10,
@@ -912,6 +985,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.86,
     climate: {
       baseTempC: 7.5,
+      janMeanC: 4.2,
+      julMeanC: 15.5,
+      normalsElevM: 20,
       snowTendency: 0.06,
       wetTendency: 0.76,
       autumnWeight: 0.30,
@@ -941,6 +1017,9 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeDensity: 0.94,
     climate: {
       baseTempC: 10.5,
+      janMeanC: 4.5,
+      julMeanC: 19.5,
+      normalsElevM: 50,
       snowTendency: 0.04,
       wetTendency: 0.48,
       autumnWeight: 0.46,
@@ -973,6 +1052,8 @@ interface CompactStationRow {
   style?: StationStyle
   operator?: string
   trunk?: string
+  /** Real January and July mean temperature (°C) at this station, where the profile's reference station is far off. */
+  normals?: readonly [number, number]
 }
 
 /**
@@ -1125,7 +1206,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'prince-george', name: 'Prince George', country: 'Canada', lat: 53.91, lon: -122.75, tz: -8, iana: 'America/Vancouver', elevM: 575, profile: 'bc-rockies', tier: 'regional' },
   { id: 'jasper', name: 'Jasper', country: 'Canada', lat: 52.87, lon: -118.08, tz: -7, iana: 'America/Edmonton', elevM: 1062, profile: 'bc-rockies', tier: 'regional', style: 'alpine-halt' },
   { id: 'kamloops', name: 'Kamloops', country: 'Canada', lat: 50.68, lon: -120.33, tz: -8, iana: 'America/Vancouver', elevM: 345, profile: 'bc-rockies', tier: 'regional' },
-  { id: 'vancouver-pacific', name: 'Vancouver Pacific Central', country: 'Canada', lat: 49.27, lon: -123.10, tz: -8, iana: 'America/Vancouver', elevM: 14, profile: 'bc-rockies', region: 'pacific-northwest', tier: 'hub', anchor: true, hasPier: true },
+  { id: 'vancouver-pacific', name: 'Vancouver Pacific Central', country: 'Canada', lat: 49.27, lon: -123.10, tz: -8, iana: 'America/Vancouver', elevM: 14, profile: 'bc-rockies', region: 'pacific-northwest', tier: 'hub', anchor: true, hasPier: true, normals: [4.1, 18.0] },
 
   // ── 12. North America Pacific Coast (Vancouver -> Seattle -> SFO, zero backtracking!) ───────
   { id: 'bellingham', name: 'Bellingham', country: 'USA', lat: 48.72, lon: -122.51, tz: -8, iana: 'America/Los_Angeles', elevM: 12, profile: 'pacific-coast', tier: 'regional', hasPier: true },
@@ -1151,7 +1232,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'helper', name: 'Helper', country: 'USA', lat: 39.68, lon: -110.85, tz: -7, iana: 'America/Denver', elevM: 1773, profile: 'sierra-zephyr', tier: 'halt' },
   { id: 'grand-junction', name: 'Grand Junction', country: 'USA', lat: 39.06, lon: -108.57, tz: -7, iana: 'America/Denver', elevM: 1397, profile: 'sierra-zephyr', tier: 'regional', style: 'na-brick-hub' },
   { id: 'glenwood-springs', name: 'Glenwood Springs', country: 'USA', lat: 39.55, lon: -107.32, tz: -7, iana: 'America/Denver', elevM: 1756, profile: 'sierra-zephyr', tier: 'regional' },
-  { id: 'denver-union', name: 'Denver Union', country: 'USA', lat: 39.75, lon: -105.00, tz: -7, iana: 'America/Denver', elevM: 1580, profile: 'rockies-plains', region: 'great-basin-rockies', tier: 'hub' },
+  { id: 'denver-union', name: 'Denver Union', country: 'USA', lat: 39.75, lon: -105.00, tz: -7, iana: 'America/Denver', elevM: 1580, profile: 'rockies-plains', region: 'great-basin-rockies', tier: 'hub', normals: [-1.0, 23.5] },
   { id: 'fort-morgan', name: 'Fort Morgan', country: 'USA', lat: 40.25, lon: -103.80, tz: -7, iana: 'America/Denver', elevM: 1318, profile: 'rockies-plains', tier: 'regional' },
   { id: 'mccook', name: 'McCook', country: 'USA', lat: 40.20, lon: -100.62, tz: -6, iana: 'America/Chicago', elevM: 764, profile: 'rockies-plains', tier: 'regional' },
   { id: 'hastings-ne', name: 'Hastings', country: 'USA', lat: 40.58, lon: -98.39, tz: -6, iana: 'America/Chicago', elevM: 587, profile: 'rockies-plains', tier: 'regional' },
@@ -1159,7 +1240,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'omaha', name: 'Omaha', country: 'USA', lat: 41.25, lon: -95.93, tz: -6, iana: 'America/Chicago', elevM: 314, profile: 'rockies-plains', tier: 'regional' },
   { id: 'osceola', name: 'Osceola', country: 'USA', lat: 41.03, lon: -93.77, tz: -6, iana: 'America/Chicago', elevM: 345, profile: 'rockies-plains', tier: 'regional' },
   { id: 'galesburg', name: 'Galesburg', country: 'USA', lat: 40.94, lon: -90.36, tz: -6, iana: 'America/Chicago', elevM: 235, profile: 'rockies-plains', tier: 'regional' },
-  { id: 'chicago-union', name: 'Chicago Union Station', country: 'USA', lat: 41.88, lon: -87.64, tz: -6, iana: 'America/Chicago', elevM: 181, profile: 'great-lakes-nec', tier: 'hub', anchor: true },
+  { id: 'chicago-union', name: 'Chicago Union Station', country: 'USA', lat: 41.88, lon: -87.64, tz: -6, iana: 'America/Chicago', elevM: 181, profile: 'great-lakes-nec', tier: 'hub', anchor: true, normals: [-4.6, 23.3] },
 
   // ── 14. Lake Shore Limited & Northeast Corridor (Chicago -> NYC -> Boston) ──────────────────
   { id: 'south-bend', name: 'South Bend', country: 'USA', lat: 41.68, lon: -86.29, tz: -5, iana: 'America/New_York', elevM: 211, profile: 'great-lakes-nec', tier: 'regional' },
@@ -1402,7 +1483,9 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       landformAffinity: profile.landformAffinity,
       treeSpecies: profile.treeSpecies,
       treeDensity: profile.treeDensity,
-      climate: profile.climate,
+      climate: row.normals
+        ? { ...profile.climate, janMeanC: row.normals[0], julMeanC: row.normals[1], normalsElevM: row.elevM }
+        : profile.climate,
       region: row.region ?? profile.region
     }
   }
@@ -1620,6 +1703,8 @@ export interface GlobalLocationSample {
   blendStation: GlobalStationSpec
   corridorBlend: number
   corridorClimate: CorridorClimateSpec
+  /** Real ground elevation (m) of the line here, interpolated between the two stations. */
+  elevationM: number
   isMegaBridge: boolean
   isTunnelZone: boolean
   tunnelStyle: TunnelStyle | null
@@ -1651,6 +1736,9 @@ export function interpolateLongitude(lonA: number, lonB: number, t: number): num
 function blendClimate(a: CorridorClimateSpec, b: CorridorClimateSpec, t: number): CorridorClimateSpec {
   return {
     baseTempC: lerp(a.baseTempC, b.baseTempC, t),
+    janMeanC: lerp(a.janMeanC, b.janMeanC, t),
+    julMeanC: lerp(a.julMeanC, b.julMeanC, t),
+    normalsElevM: lerp(a.normalsElevM, b.normalsElevM, t),
     snowTendency: lerp(a.snowTendency, b.snowTendency, t),
     wetTendency: lerp(a.wetTendency, b.wetTendency, t),
     autumnWeight: lerp(a.autumnWeight, b.autumnWeight, t),
@@ -1748,6 +1836,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
     blendStation,
     corridorBlend,
     corridorClimate: effectiveClimate,
+    elevationM: lerp(prevStation.elevationM, nextStation.elevationM, legProgress),
     isMegaBridge,
     isTunnelZone,
     tunnelStyle: isTunnelZone ? leg.tunnelStyle : null,
