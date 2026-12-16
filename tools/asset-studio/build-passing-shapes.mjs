@@ -62,12 +62,29 @@ function halfProfile(s, yFeatures) {
   return out
 }
 
-/** Smooth nose: section scale and lift as a function of t = 0 (nose root) .. 1 (tip). */
-function noseShape(t, nose) {
-  const top = 1 - (1 - nose.tipHeight) * t ** nose.topPower
-  const width = 1 - (1 - nose.tipWidth) * t ** nose.widthPower
-  const lift = nose.tipLift * t ** 3
-  return { top, width, lift }
+/** Piecewise-linear lookup in a sorted [[u, v], ...] table, clamped at both ends. */
+function lerpTable(tab, u) {
+  if (u <= tab[0][0]) return tab[0][1]
+  for (let i = 1; i < tab.length; i++) {
+    if (u <= tab[i][0]) {
+      const [u0, v0] = tab[i - 1]
+      const [u1, v1] = tab[i]
+      return v0 + ((v1 - v0) * (u - u0)) / (u1 - u0)
+    }
+  }
+  return tab[tab.length - 1][1]
+}
+
+/**
+ * Nose section at distance u back from the tip: side outline from the traced top and bottom tables (metres above the
+ * rail, docs/landscape/train/refs/passing/<model>/outlines.json), plan half-width from a superellipse.
+ */
+function noseShape(u, nose, s) {
+  const top = lerpTable(nose.top, u)
+  const bot = lerpTable(nose.bot, u)
+  const k = Math.min(1, u / nose.planLen)
+  const width = Math.max(nose.tipWidth, (1 - (1 - k) ** nose.planPower) ** (1 / nose.planPower))
+  return { scaleY: (top - bot) / (s.roof - s.bottom), bot, width }
 }
 
 class MeshBuilder {
@@ -146,12 +163,15 @@ function loftBody(mb, spec) {
   const perim = [0]
   for (let i = 1; i < full.length; i++) perim.push(perim[i - 1] + Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]))
   const zs = new Set([spec.z0, spec.z1])
-  const zEnd = spec.nose ? spec.nose.z0 : spec.z1
+  const noseLen = spec.nose ? spec.nose.top[spec.nose.top.length - 1][0] : 0
+  const zEnd = spec.z1 - noseLen
   for (let z = spec.z0; z < zEnd; z += 0.25) zs.add(+z.toFixed(4))
   for (const f of spec.zFeatures) if (f > spec.z0 && f < spec.z1) zs.add(f)
   if (spec.nose) {
-    zs.add(spec.nose.z0)
-    for (let i = 1; i <= 36; i++) zs.add(spec.nose.z0 + (spec.z1 - spec.nose.z0) * (1 - (1 - i / 36) ** 1.6))
+    zs.add(zEnd)
+    const N = 64
+    for (let i = 0; i < N; i++) zs.add(+(spec.z1 - noseLen * (i / N) ** 1.8).toFixed(5))
+    for (const u of spec.nose.uFeatures ?? []) if (u > 0 && u < noseLen) zs.add(+(spec.z1 - u).toFixed(5))
   }
   const rings = [...zs].sort((a, b) => a - b)
   const nr = rings.length
@@ -160,13 +180,13 @@ function loftBody(mb, spec) {
   const raw = []
   for (let r = 0; r < nr; r++) {
     const z = rings[r]
-    const t = spec.nose && z > spec.nose.z0 ? (z - spec.nose.z0) / (spec.z1 - spec.nose.z0) : -1
-    const sh = t >= 0 ? noseShape(t, spec.nose) : { top: 1, width: 1, lift: 0 }
+    const u = spec.nose && z > zEnd ? spec.z1 - z : -1
+    const sh = u >= 0 ? noseShape(u, spec.nose, s) : { scaleY: 1, bot: s.bottom, width: 1 }
     for (let k = 0; k < np; k++) {
       const [x, y] = full[k]
-      const yy = s.bottom + sh.lift + (y - s.bottom) * sh.top
-      P.push([x * sh.width, yy, z])
-      raw.push([x, y, z, t])
+      const q = [x * sh.width, sh.bot + (y - s.bottom) * sh.scaleY, z]
+      P.push(q)
+      raw.push([q[0], q[1], z, u])
     }
   }
   const N = P.map(() => [0, 0, 0])
@@ -272,25 +292,34 @@ function loftBody(mb, spec) {
     const tipC = [0, 0, 0]
     for (let k = 0; k < np; k++) for (let i = 0; i < 2; i++) tipC[i] += P[idx(nr - 1, k)][i] / np
     const ct = mb.vertex([0, tipC[1], tip + 0.02], [0, 0, 1], [0, 0])
-    for (let k = 0; k < np - 1; k++) mb.tri(spec.region(0, tipC[1], tip, 1), ct, base + idx(nr - 1, k), base + idx(nr - 1, k + 1))
+    for (let k = 0; k < np - 1; k++) mb.tri(spec.region(0, tipC[1], tip, 0), ct, base + idx(nr - 1, k), base + idx(nr - 1, k + 1))
   }
 }
 
-function bogies(mb, s) {
-  for (const bz of [-BOGIE_Z, BOGIE_Z]) {
-    mb.box('ext_dark_steel', 0, 0.62, bz, 2.1, 0.32, 3.1)
+function bogies(mb, spec) {
+  const s = spec.section
+  const list = spec.bogies ?? [{ z: -BOGIE_Z }, { z: BOGIE_Z }]
+  for (const { z: bz, axles = 2, spacing = 2.5, r = 0.46 } of list) {
+    const span = spacing * (axles - 1)
+    mb.box('ext_dark_steel', 0, 0.62, bz, 2.1, 0.32, span + 0.6)
     for (const side of [-1, 1]) {
-      mb.box('ext_dark_steel', side * 1.02, 0.55, bz, 0.12, 0.42, 3.0)
+      mb.box('ext_dark_steel', side * 1.02, r + 0.09, bz, 0.12, 0.42, span + 0.5)
       mb.box('ext_dark_steel', side * 1.02, 0.86, bz, 0.22, 0.14, 0.9)
-      for (const az of [-1.25, 1.25]) {
-        mb.cylinderX('ext_wheel_steel', side * 0.75, 0.46, bz + az, 0.46, 0.14, 20)
-        mb.box('ext_dark_steel', side * 1.02, 0.46, bz + az, 0.24, 0.26, 0.34)
+      for (let a = 0; a < axles; a++) {
+        const az = -span / 2 + a * spacing
+        mb.cylinderX('ext_wheel_steel', side * 0.75, r, bz + az, r, 0.14, 20)
+        mb.box('ext_dark_steel', side * 1.02, r, bz + az, 0.24, 0.26, 0.34)
       }
     }
-    mb.cylinderX('ext_dark_steel', 0, 0.46, bz - 1.25, 0.09, 1.5, 10)
-    mb.cylinderX('ext_dark_steel', 0, 0.46, bz + 1.25, 0.09, 1.5, 10)
+    for (let a = 0; a < axles; a++) mb.cylinderX('ext_dark_steel', 0, r, bz - span / 2 + a * spacing, 0.09, 1.5, 10)
+    if (spec.underframe) mb.box('ext_dark_steel', 0, (r + 0.3 + s.bottom + 0.02) / 2, bz, 2.3, s.bottom + 0.02 - r - 0.3, span + 0.4)
   }
-  mb.box('ext_dark_steel', 0, s.bottom - 0.08, 0, 2.4, 0.16, 2 * BOGIE_Z - 3.4)
+  const zs = list.map((b) => b.z).sort((a, b) => a - b)
+  const gap = zs[zs.length - 1] - zs[0] - 3.6
+  if (gap > 0.5) {
+    mb.box('ext_dark_steel', 0, s.bottom - 0.08, (zs[0] + zs[zs.length - 1]) / 2, 2.4, 0.16, gap + 1.6)
+    if (spec.underframe) mb.box('ext_dark_steel', 0, (spec.underframe + s.bottom) / 2, (zs[0] + zs[zs.length - 1]) / 2, 2.5, s.bottom - spec.underframe, gap)
+  }
 }
 
 function gangway(mb, z, h) {
@@ -302,6 +331,58 @@ function pantograph(mb, z, roof) {
   mb.box('ext_dark_steel', 0, roof + 0.45, z - 0.35, 0.08, 0.06, 1.4)
   mb.box('ext_dark_steel', 0, roof + 0.85, z + 0.25, 1.7, 0.05, 0.18)
   for (const sx of [-0.35, 0.35]) mb.box('ext_wheel_steel', sx, roof + 0.32, z, 0.05, 0.45, 0.05)
+}
+
+/** Body half-width at height y (the straight side of halfProfile, before the roof arc). */
+function sideX(s, y) {
+  const y0 = s.bottom + s.lowR
+  return s.halfW - s.tumble * Math.max(0, Math.min(1, (y - y0) / (s.cant - y0))) ** 2
+}
+
+/** Flat paint/seam shapes laid on both body sides: build(side) returns convex [z, y] polygons for that side. */
+function sideDecal(mb, group, s, build, lift = 0.012) {
+  for (const side of [-1, 1]) {
+    for (const poly of build(side)) {
+      const ids = poly.map(([z, y]) => mb.vertex([side * (sideX(s, y) + lift), y, z], [side, 0, 0], [z * 0.55, y * 0.55]))
+      for (let k = 1; k < ids.length - 1; k++) {
+        if (side > 0) mb.tri(group, ids[0], ids[k], ids[k + 1])
+        else mb.tri(group, ids[0], ids[k + 1], ids[k])
+      }
+    }
+  }
+}
+
+const rect = (z0, z1, y0, y1) => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]]
+
+function arcBand(cz, cy, r0, r1, a0, a1, seg) {
+  const out = []
+  for (let i = 0; i < seg; i++) {
+    const p = a0 + ((a1 - a0) * i) / seg
+    const q = a0 + ((a1 - a0) * (i + 1)) / seg
+    out.push([[cz + r0 * Math.cos(p), cy + r0 * Math.sin(p)], [cz + r1 * Math.cos(p), cy + r1 * Math.sin(p)], [cz + r1 * Math.cos(q), cy + r1 * Math.sin(q)], [cz + r0 * Math.cos(q), cy + r0 * Math.sin(q)]])
+  }
+  return out
+}
+
+/** Door outline: four thin strips round the leaf. */
+const doorSeam = (zc, w, y0, y1, t = 0.025) => [rect(zc - w / 2 - t, zc - w / 2, y0, y1), rect(zc + w / 2, zc + w / 2 + t, y0, y1), rect(zc - w / 2, zc + w / 2, y0 - t, y0), rect(zc - w / 2, zc + w / 2, y1, y1 + t)]
+
+/**
+ * "inOui" wordmark (SNCF INOUI livery) in strokes, centred at zc with its baseline at y0; k scales the 1.87 m layout.
+ * Reads left to right from either side of the car.
+ */
+function inouiShapes(side, zc, y0, k) {
+  const xh = 0.5
+  const w = 0.11
+  const local = [
+    rect(0, w, 0, xh), rect(0, w, xh + 0.08, xh + 0.19),
+    rect(0.2, 0.2 + w, 0, xh), ...arcBand(0.41, xh - 0.21, 0.1, 0.21, 0, Math.PI, 10), rect(0.51, 0.62, 0, xh - 0.21),
+    ...arcBand(0.88, 0.27, 0.19, 0.31, 0, 2 * Math.PI, 28),
+    rect(1.25, 1.36, 0.21, xh), ...arcBand(1.46, 0.21, 0.1, 0.21, Math.PI, 2 * Math.PI, 10), rect(1.56, 1.67, 0, xh),
+    rect(1.76, 1.87, 0, xh), rect(1.76, 1.87, xh + 0.08, xh + 0.19)
+  ]
+  const half = 0.935
+  return local.map((poly) => poly.map(([a, b]) => [side > 0 ? zc + (half - a) * k : zc + (a - half) * k, y0 + b * k]))
 }
 
 const inBand = (v, a, b) => v >= a && v <= b
@@ -328,29 +409,39 @@ const MODELS = {
       if (y < 1.02) return 'ext_slate_dark'
       return 'ext_slate'
     }
-    const nose = { z0: 6.4, tipHeight: 0.5, tipWidth: 0.74, topPower: 2.2, widthPower: 3.4, tipLift: 0.12 }
-    const powerRegion = (x, y, z, t) => {
-      if (t >= 0) {
-        const capLow = 2.62 - 0.5 * t
-        const sweep = roofBand.y0 + 0.2 - 1.0 * t
-        if (y > capLow && y < sweep - 0.12 && t < 0.9) {
-          if (t > 0.62 && inBand(y, capLow, capLow + 0.2) && Math.abs(x) > 0.5 && Math.abs(x) < 1.0) return 'headlamp_lens'
+    const nose = {
+      top: [[0, 1.37], [0.03, 1.47], [0.11, 1.6], [0.27, 1.76], [0.46, 1.95], [0.72, 2.17], [0.98, 2.41], [1.3, 2.66], [1.62, 2.88], [1.94, 3.08], [2.26, 3.25], [2.59, 3.42], [2.91, 3.56], [3.23, 3.67], [3.55, 3.76], [3.87, 3.85], [4.19, 3.9], [4.77, 3.95]],
+      bot: [[0, 1.11], [0.03, 0.79], [0.08, 0.37], [0.21, 0.28], [1.62, 0.26], [3.6, 0.3], [3.9, 0.98]],
+      planLen: 1.6,
+      planPower: 3,
+      tipWidth: 0.05
+    }
+    const blueLo = [[0.2, 1.8], [1, 2.35], [2, 2.85], [3, 3.05], [4.6, 3.08]]
+    const blueHi = [[0.2, 1.94], [1, 2.56], [2, 3.06], [3, 3.36], [4, 3.55], [4.77, 3.62]]
+    const greyLo = [[0, 1.42], [0.8, 1.7], [2, 1.88], [3, 1.9]]
+    const greyHi = [[0, 9], [1.9, 3.0], [3.2, 2.75], [4.77, 2.62]]
+    const powerRegion = (x, y, z, u) => {
+      if (u >= 0) {
+        const lo = lerpTable(greyLo, u)
+        const bl = lerpTable(blueLo, u)
+        if (u > 0.15 && y >= bl && y <= lerpTable(blueHi, u)) return 'ext_swiss_red'
+        if (y >= lo && y < Math.min(bl, lerpTable(greyHi, u))) {
+          if (u < 0.5 && y < lo + 0.16 && Math.abs(x) > 0.45 && Math.abs(x) < 1.1) return 'headlamp_lens'
           return 'ext_slate_dark'
         }
-        if (Math.abs(y - sweep) < 0.12 && t < 0.92) return 'ext_swiss_red'
-        if (y > sweep && t < 0.9) return inBand(y, roofBand.y0, roofBand.y1 + 0.3 * t) ? 'ext_swiss_red' : 'ext_slate'
-        if (y < 1.12 + 0.18 * t) return 'ext_slate_dark'
+        if (u > 2.2 && inBand(y, stripe.y0, stripe.y1)) return 'ext_swiss_red'
+        if (y < 0.75) return 'ext_slate_dark'
         return 'ext_slate'
       }
       if (inBand(y, roofBand.y0, roofBand.y1)) return 'ext_swiss_red'
-      if (inBand(y, stripe.y0, stripe.y1) && z < 5.6) return 'ext_swiss_red'
+      if (inBand(y, stripe.y0, stripe.y1)) return 'ext_swiss_red'
       if (inBand(y, win.y0, win.y1) && z > -7.6) return 'ext_slate_dark'
       if (y < 1.02) return 'ext_slate_dark'
       return 'ext_slate'
     }
     return {
-      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02], zFeatures: [5.6, -7.6], region: powerRegion, extras: (mb) => { pantograph(mb, -2.4, section.roof); gangway(mb, -HALF_LEN, 2.6) } },
-      coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02], zFeatures: [...edges(coachWin, 0.86), -7.6, 7.6], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 2.6); gangway(mb, HALF_LEN, 2.6) } }
+      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 3.54, axles: 3, spacing: 1.85, r: 0.625 }, { z: -5.6, axles: 3, spacing: 1.85, r: 0.625 }], underframe: 0.42, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02, 0.75], zFeatures: [-7.6], region: powerRegion, extras: (mb) => { pantograph(mb, 2.9, section.roof); gangway(mb, -HALF_LEN, 2.6); sideDecal(mb, 'ext_slate_dark', section, () => doorSeam(2.19, 0.86, 1.18, 3.28)); sideDecal(mb, 'ext_dark_steel', section, () => [rect(1.62, 1.66, 1.3, 3.0), rect(2.72, 2.76, 1.3, 3.0)], 0.03) } },
+      coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02], zFeatures: [...edges(coachWin, 0.86), -7.6, 7.6], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 2.6); gangway(mb, HALF_LEN, 2.6); sideDecal(mb, 'ext_slate_dark', section, () => [...doorSeam(-8.3, 0.86, 1.12, 3.2), ...doorSeam(8.3, 0.86, 1.12, 3.2)]) } }
     }
   })(),
   'avelia-liberty': (() => {
@@ -363,22 +454,30 @@ const MODELS = {
       if (y < 1.0) return 'ext_slate_dark'
       return 'ext_slate'
     }
-    const nose = { z0: 2.6, tipHeight: 0.34, tipWidth: 0.6, topPower: 1.5, widthPower: 2.8, tipLift: 0.2 }
-    const powerRegion = (x, y, z, t) => {
-      if (t >= 0) {
-        const screenLow = 3.05 - 0.9 * t
-        if (inBand(t, 0.3, 0.8) && y > screenLow && y < screenLow + 0.9) return 'ext_slate_dark'
-        if (y > 3.25 - 0.75 * t && t < 0.82) return 'ext_swiss_red'
-        if (t > 0.7 && inBand(y, 1.7, 1.86) && Math.abs(x) > 0.5 && Math.abs(x) < 1.0) return 'headlamp_lens'
-        if (y < 1.12 + 0.2 * t) return 'ext_slate_dark'
+    const nose = {
+      top: [[0, 1.89], [0.05, 1.98], [0.16, 2.09], [0.34, 2.21], [0.51, 2.32], [0.69, 2.42], [0.87, 2.51], [1.05, 2.6], [1.22, 2.71], [1.4, 2.83], [1.58, 2.94], [1.75, 3.03], [1.93, 3.13], [2.11, 3.26], [2.29, 3.38], [2.46, 3.47], [2.64, 3.54], [2.99, 3.6], [3.39, 3.79], [4.17, 3.86]],
+      bot: [[0, 1.89], [0.02, 1.72], [0.09, 1.63], [0.19, 1.57], [0.35, 1.2], [0.5, 0.45], [2.2, 0.45], [2.6, 0.96]],
+      planLen: 2.6,
+      planPower: 2.4,
+      tipWidth: 0.05
+    }
+    const blueLo = [[0.45, 2.36], [1.2, 2.88], [2.4, 3.22], [3.2, 3.08], [4.17, 3.0]]
+    const screenLo = [[0.45, 2.24], [1.2, 2.5], [2.3, 2.98]]
+    const powerRegion = (x, y, z, u) => {
+      if (u >= 0) {
+        const bl = lerpTable(blueLo, u)
+        if (u > 0.4 && y > bl) return 'ext_swiss_red'
+        if (inBand(u, 0.5, 2.3) && y > lerpTable(screenLo, u) && Math.abs(x) < 1.3) return 'ext_slate_dark'
+        if (inBand(u, 0.3, 0.85) && inBand(y, 2.02, 2.22) && inBand(Math.abs(x), 0.55, 1.2)) return 'headlamp_lens'
+        if (y < 1.5 && u > 0.25) return 'ext_slate_dark'
         return 'ext_slate'
       }
-      if (y > 3.0 + 0.004 * (z + 9)) return 'ext_swiss_red'
+      if (y > 3.0) return 'ext_swiss_red'
       if (y < 1.0) return 'ext_slate_dark'
       return 'ext_slate'
     }
     return {
-      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, yFeatures: [1.0, 1.7, 1.86, 3.0], zFeatures: [], region: powerRegion, extras: (mb) => { pantograph(mb, -3.0, section.roof); gangway(mb, -HALF_LEN, 2.55); for (let z = -7.8; z < 1.8; z += 0.36) mb.box('ext_slate_dark', 0, section.roof + 0.03, z, 1.6, 0.05, 0.16) } },
+      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 6.94, spacing: 3 }, { z: -6.5, spacing: 3 }], underframe: 0.5, yFeatures: [1.0, 1.5, 3.0], zFeatures: [], region: powerRegion, extras: (mb) => { pantograph(mb, -3.0, section.roof); gangway(mb, -HALF_LEN, 2.55); for (let z = -7.8; z < 1.8; z += 0.36) mb.box('ext_slate_dark', 0, section.roof + 0.03, z, 1.6, 0.05, 0.16) } },
       coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [win.y0, win.y1, 1.92, 1.0], zFeatures: [...edges(coachWin, 0.78), -7.5, 7.5], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 2.55); gangway(mb, HALF_LEN, 2.55) } }
     }
   })(),
@@ -392,30 +491,47 @@ const MODELS = {
       if (y < 0.98) return 'ext_slate_dark'
       return 'ext_slate'
     }
-    const nose = { z0: 1.6, tipHeight: 0.3, tipWidth: 0.58, topPower: 1.35, widthPower: 2.7, tipLift: 0.2 }
-    const powerRegion = (x, y, z, t) => {
-      if (t >= 0) {
-        if (t > 0.18 && t < 0.86 && y > 3.6 - 1.75 * t) return 'ext_slate_dark'
-        if (t > 0.72 && inBand(y, 1.42, 1.56) && Math.abs(x) > 0.45 && Math.abs(x) < 0.95) return 'headlamp_lens'
-        if (y < 1.05 + 0.3 * t) return 'ext_slate_dark'
+    const nose = {
+      top: [[0, 1.37], [0.02, 1.45], [0.07, 1.57], [0.2, 1.78], [0.36, 1.98], [0.61, 2.25], [1.02, 2.6], [1.43, 2.94], [1.84, 3.26], [2.25, 3.54], [2.66, 3.79], [3.07, 3.99], [3.48, 4.16], [3.89, 4.28]],
+      bot: [[0, 1.21], [0.02, 1.21], [0.07, 1.0], [0.2, 0.88], [0.44, 0.81], [1.43, 0.71], [2.6, 0.63], [3.0, 0.92]],
+      planLen: 2.6,
+      planPower: 2.2,
+      tipWidth: 0.05
+    }
+    const blackLo = [[0, 1.5], [0.5, 1.58], [1.2, 1.66], [2, 1.82], [2.9, 2.2], [3.45, 2.8], [3.8, 3.98], [3.89, 4.3]]
+    const cabWindow = (y, u) => inBand(u, 3.75, 4.57) && inBand(y, 2.56, 3.27)
+    const powerRegion = (x, y, z, u) => {
+      if (u >= 0) {
+        if (inBand(u, 0.25, 0.8) && inBand(y, 1.72, 1.9) && inBand(Math.abs(x), 0.5, 1.0)) return 'headlamp_lens'
+        if (y > lerpTable(blackLo, u) || cabWindow(y, u)) return 'ext_slate_dark'
         return 'ext_slate'
       }
-      if (inBand(y, 2.5, 3.1) && inBand(z, -0.4, 0.6) && x !== 0) return 'ext_slate_dark'
+      if (cabWindow(y, 9.84 - z) && x !== 0) return 'ext_slate_dark'
       if (y < 0.98) return 'ext_slate_dark'
       return 'ext_slate'
     }
     return {
-      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, yFeatures: [0.98, 1.42, 1.56, 2.5, 3.1], zFeatures: [-0.4, 0.6], region: powerRegion, extras: (mb) => { pantograph(mb, -4.2, section.roof); gangway(mb, -HALF_LEN, 3.0); for (let z = -8.2; z < -1.0; z += 0.4) mb.box('ext_slate_dark', 0, section.roof + 0.02, z, 1.4, 0.04, 0.18) } },
+      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 6.94, spacing: 3 }, { z: -6.5, spacing: 3 }], underframe: 0.5, yFeatures: [0.98, 2.56, 3.27], zFeatures: [5.27], region: powerRegion, extras: (mb) => { pantograph(mb, -4.2, section.roof); gangway(mb, -HALF_LEN, 3.0); for (let z = -2.0; z < 4.6; z += 0.4) mb.box('ext_slate_dark', 0, section.roof + 0.02, z, 1.4, 0.04, 0.18); sideDecal(mb, 'ext_swiss_red', section, (side) => inouiShapes(side, 3.49, 2.05, 0.72)) } },
       coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [lower.y0, lower.y1, upper.y0, upper.y1, 0.98], zFeatures: [...edges(coachWin, 1.18), -7.3, 7.3], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 3.0); gangway(mb, HALF_LEN, 3.0) } }
     }
   })()
 }
 
-async function writeCar(io, file, spec) {
+export function buildCarMesh(spec) {
   const mb = new MeshBuilder()
   loftBody(mb, spec)
-  bogies(mb, spec.section)
+  bogies(mb, spec)
   spec.extras?.(mb)
+  return mb
+}
+
+/** Power-car meshes for the silhouette fit (tools/asset-studio/passing-fit.mjs). */
+export function buildPowerMeshes() {
+  return Object.fromEntries(Object.entries(MODELS).map(([id, m]) => [id, buildCarMesh(m.power)]))
+}
+
+async function writeCar(io, file, spec) {
+  const mb = buildCarMesh(spec)
   const doc = new Document()
   const buffer = doc.createBuffer()
   const scene = doc.createScene()
