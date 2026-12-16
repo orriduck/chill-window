@@ -19,6 +19,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { optimizeGlbFile } from './optimize-assets.mjs'
 import { buildPbrLibrary } from './build-pbr-library.mjs'
+import { buildLiveryDecals } from './build-livery-decals.mjs'
 import { generateAssetHashesFile } from '../../scripts/generate-asset-hashes.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -191,6 +192,7 @@ async function main() {
 
   if (!onlyArg || onlyArg === 'pbr') {
     buildPbrLibrary()
+    await buildLiveryDecals()
   }
   if (!onlyArg || onlyArg === 'train') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_train.py'), [MODELS_DIR])
