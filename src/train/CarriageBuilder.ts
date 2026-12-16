@@ -1120,6 +1120,8 @@ const LIVERY_LETTERING_CENTER = { x: 1.523, y: 1.46, z: -4.6 }
 
 function createLiveryLetteringGeometry(side: 1 | -1): THREE.BufferGeometry {
   const geom = new THREE.PlaneGeometry(LIVERY_LETTERING_HEIGHT_M * LIVERY_LETTERING_ASPECT, LIVERY_LETTERING_HEIGHT_M)
+  const uvs = geom.getAttribute('uv')
+  for (let i = 0; i < uvs.count; i++) uvs.setY(i, 1 - uvs.getY(i))
   geom.rotateY((side * Math.PI) / 2)
   geom.translate(side * LIVERY_LETTERING_CENTER.x, LIVERY_LETTERING_CENTER.y, LIVERY_LETTERING_CENTER.z)
   return geom
