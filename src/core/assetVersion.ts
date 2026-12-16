@@ -8,7 +8,7 @@ export { ASSET_HASHES }
  * `ASSET_HASHES` is auto-generated from live file contents by `scripts/generate-asset-hashes.mjs`.
  */
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__.length > 0 ? __APP_VERSION__ : '2.4.21'
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__.length > 0 ? __APP_VERSION__ : '2.4.22'
 
 export const APP_VERSION_TAG = `v${APP_VERSION}`
 

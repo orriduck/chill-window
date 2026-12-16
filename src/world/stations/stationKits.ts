@@ -1,3 +1,4 @@
+import { withAssetVersion } from '../../core/assetVersion'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 
 /**
@@ -46,20 +47,90 @@ export function nearestStationKit(s: number, rangeM: number): { id: string; stop
   return best
 }
 
-export type StopWorldPos = (stopS: number) => { x: number; y: number; z: number }
+/** World position of a stop; `fx/fz` (direction of travel) and `lx/lz` (left) are the horizontal axes of the kit frame. */
+export interface StopPose {
+  x: number
+  y: number
+  z: number
+  fx?: number
+  fz?: number
+  lx?: number
+  lz?: number
+}
 
-const stopPosCaches = new WeakMap<StopWorldPos, Map<number, { x: number; y: number; z: number }>>()
+export type StopWorldPos = (stopS: number) => StopPose
 
-function stopPosition(stopS: number, stopPos: StopWorldPos): { x: number; y: number; z: number } {
+const stopPosCaches = new WeakMap<StopWorldPos, Map<number, StopPose>>()
+
+function stopPosition(stopS: number, stopPos: StopWorldPos): StopPose {
   let cache = stopPosCaches.get(stopPos)
   if (!cache) stopPosCaches.set(stopPos, (cache = new Map()))
   let p = cache.get(stopS)
   if (!p) {
-    const w = stopPos(stopS)
-    p = { x: w.x, y: w.y, z: w.z }
+    p = { ...stopPos(stopS) }
     cache.set(stopS, p)
   }
   return p
+}
+
+/** Real ground heights around a kit stop (`public/stations/<id>.terrain.json`), decimetres relative to the stop. */
+export interface StationKitTerrain {
+  cellM: number
+  n: number
+  h: Int16Array
+}
+
+/** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
+export const STATION_KIT_TERRAIN_FULL_M = 7_500
+export const STATION_KIT_TERRAIN_OUTER_M = 9_000
+const TERRAIN_LAT_INNER_M = 60
+const TERRAIN_LAT_OUTER_M = 240
+
+const kitTerrains = new Map<string, StationKitTerrain>()
+
+export function hasStationKitTerrain(id: string): boolean {
+  return kitTerrains.has(id)
+}
+
+export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
+  if (terrain) kitTerrains.set(id, terrain)
+  else kitTerrains.delete(id)
+}
+
+export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string }): StationKitTerrain {
+  const bin = atob(json.h)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer) }
+}
+
+/** Fetches every kit's terrain grid. The world reads it synchronously, so call this before the terrain is built. */
+export async function loadStationKitTerrains(): Promise<void> {
+  await Promise.all(
+    STATION_KIT_IDS.map(async (id) => {
+      try {
+        const res = await fetch(withAssetVersion(`/stations/${id}.terrain.json`))
+        if (res.ok) setStationKitTerrain(id, decodeStationKitTerrain(await res.json()))
+      } catch {
+        setStationKitTerrain(id, null)
+      }
+    })
+  )
+}
+
+/** Ground height in metres relative to the stop at track-local (along, left), bilinear between cells. */
+export function sampleStationKitTerrain(t: StationKitTerrain, along: number, left: number): number {
+  const c = (t.n - 1) / 2
+  const fi = Math.min(t.n - 1.001, Math.max(0, along / t.cellM + c))
+  const fj = Math.min(t.n - 1.001, Math.max(0, left / t.cellM + c))
+  const i = Math.floor(fi)
+  const j = Math.floor(fj)
+  const a = fi - i
+  const b = fj - j
+  const h = t.h
+  const r0 = i * t.n + j
+  const r1 = r0 + t.n
+  return ((h[r0] * (1 - b) + h[r0 + 1] * b) * (1 - a) + (h[r1] * (1 - b) + h[r1 + 1] * b) * a) / 10
 }
 
 /** The land of a kit city is flat at the stop's track height out to this radius, then blends back by the outer one. */
@@ -77,10 +148,20 @@ const FLAT_BED_OUTER_M = 16
  * embankments. The rail bed itself keeps its grading. `y` is the final terrain height at (wx, wz).
  */
 export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos): number {
-  const k = nearestStationKit(s, STATION_KIT_FLAT_OUTER_M * 2)
+  const k = nearestStationKit(s, STATION_KIT_TERRAIN_OUTER_M * 1.5)
   if (!k) return y
   const p = stopPosition(k.stopS, stopPos)
-  const r = Math.hypot(wx - p.x, wz - p.z)
+  const dx = wx - p.x
+  const dz = wz - p.z
+  const r = Math.hypot(dx, dz)
+  const terrain = kitTerrains.get(k.id)
+  if (terrain && p.fx !== undefined && r < STATION_KIT_TERRAIN_OUTER_M) {
+    const rel = sampleStationKitTerrain(terrain, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
+    const t = Math.min(1, Math.max(0, (r - STATION_KIT_TERRAIN_FULL_M) / (STATION_KIT_TERRAIN_OUTER_M - STATION_KIT_TERRAIN_FULL_M)))
+    const l = Math.min(1, Math.max(0, (Math.abs(lateralM) - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M)))
+    const w = (1 - t * t * (3 - 2 * t)) * l * l * (3 - 2 * l)
+    y += (p.y - STATION_KIT_GROUND_BELOW_RAIL_M + rel - y) * w
+  }
   if (r >= STATION_KIT_FLAT_OUTER_M) return y
   const t = Math.min(1, Math.max(0, (r - STATION_KIT_FLAT_INNER_M) / (STATION_KIT_FLAT_OUTER_M - STATION_KIT_FLAT_INNER_M)))
   const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)

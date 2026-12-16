@@ -13,6 +13,7 @@ import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
 import { writeCards } from './lib/cards.mjs'
 import { writeKit } from './lib/kit.mjs'
+import { writeTerrainGrid } from './lib/terrainGrid.mjs'
 import { collectViewpoints } from './lib/viewpoints.mjs'
 
 const args = process.argv.slice(2)
@@ -211,4 +212,5 @@ if (cmd === 'kit') {
   const listed = [...(line?.[1] ?? '').matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
   const ids = opt('only')?.split(',').map((s) => s.trim()) ?? listed
   for (const id of ids) console.log('kit', JSON.stringify(writeKit(id, OSM_DIR, join(ROOT, 'public/stations'))))
+  for (const id of ids) console.log('terrain', JSON.stringify(await writeTerrainGrid(id, OSM_DIR, join(ROOT, 'public/stations'))))
 }

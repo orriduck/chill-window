@@ -235,7 +235,11 @@ const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
  */
 export class UnifiedWorldSurface {
   private readonly spline: WorldSpline
-  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private readonly stopWorldPos = (stopS: number) => {
+    const p = this.spline.sampleLocal(stopS)
+    const fl = Math.hypot(p.tangent.x, p.tangent.z) || 1
+    return { x: p.worldPos.x, y: p.worldPos.y, z: p.worldPos.z, fx: p.tangent.x / fl, fz: p.tangent.z / fl, lx: p.flatLeft.x, lz: p.flatLeft.z }
+  }
   private cache: SplineCacheState | null = null
 
   // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
