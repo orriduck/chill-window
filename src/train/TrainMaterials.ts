@@ -372,7 +372,6 @@ export class TrainMaterialPalette {
     const extPbr = clonePbrSetWithRepeat(pbr?.exteriorComposite, 0.55, 0.55)
     const aluPbr = clonePbrSetWithRepeat(pbr?.brushedAluminum, 1.6, 1.6)
     const mineralPbr = clonePbrSetWithRepeat(pbr?.mineralComposite, 1.0, 1.0)
-    const terrazzoPbr = clonePbrSetWithRepeat(pbr?.acousticTerrazzo, 1.45, 1.45)
     const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
     const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
     const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 3.4, 3.4)
@@ -476,21 +475,22 @@ export class TrainMaterialPalette {
     }
 
     // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
+    const carpetPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 6.0, 6.0)
     this.oakFloor = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
-      normalMap: terrazzoPbr.normal,
-      normalScale: new THREE.Vector2(0.78, 0.78),
-      roughnessMap: terrazzoPbr.roughness,
-      roughness: terrazzoPbr.roughness ? 1.0 : 0.50,
-      metalness: 0.04
+      normalMap: carpetPbr.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: carpetPbr.roughness,
+      roughness: carpetPbr.roughness ? 1.0 : 0.95,
+      metalness: 0.0
     })
-    const floorSubtle = tslFbm3(vec2(positionLocal.x.mul(2.2), positionLocal.z.mul(1.4)))
-    const themedTerrazzoBase = mix(this.uFloorDark, this.uFloorLight, floorSubtle.mul(0.55).add(0.25))
-    if (pbr?.acousticTerrazzo.albedo) {
-      const terrazzoSample = texture(pbr.acousticTerrazzo.albedo, uv().mul(vec2(1.45, 1.45))).rgb
-      this.oakFloor.colorNode = themedTerrazzoBase.mul(terrazzoSample.mul(1.38))
+    const carpetWear = tslFbm3(vec2(positionLocal.x.mul(0.6), positionLocal.z.mul(0.35)))
+    const carpetBase = mix(this.uFloorDark, this.uFloorLight, carpetWear.mul(0.25).add(0.2))
+    if (pbr?.kvadratWool.albedo) {
+      const pile = texture(pbr.kvadratWool.albedo, uv().mul(vec2(6.0, 6.0))).rgb
+      this.oakFloor.colorNode = carpetBase.mul(pile.mul(1.2))
     } else {
-      this.oakFloor.colorNode = themedTerrazzoBase
+      this.oakFloor.colorNode = carpetBase
     }
 
     // Micro-Perforated Acoustic Aluminum Ceiling Panels (canonical SBB Giruno palette)
@@ -850,10 +850,14 @@ export class TrainMaterialPalette {
     const steamFadeY = smoothstep(float(0.0), float(0.25), steamUv.y).mul(
       float(1.0).sub(smoothstep(float(0.28), float(1.0), steamUv.y))
     )
+    const wisp = tslFbm3(vec2(steamUv.x.mul(3.2).add(steamDrift), steamUv.y.mul(5.0).sub(this.shared.uTime.mul(0.9))))
+    const wispMask = smoothstep(float(0.42), float(0.78), wisp)
     this.steamMat.colorNode = color('#f5efe6')
     this.steamMat.opacityNode = steamFadeX
+      .mul(steamFadeX)
       .mul(steamFadeY)
-      .mul(float(0.24).add(this.shared.uSteamBoost.mul(0.42)))
+      .mul(wispMask)
+      .mul(float(0.14).add(this.shared.uSteamBoost.mul(0.3)))
 
     // Soft additive locomotive volumetric headlight cone + illuminated drifting snowflakes sparkling inside the beam!
     this.headlightConeMat = new THREE.MeshBasicNodeMaterial({
