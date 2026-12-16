@@ -1,4 +1,4 @@
-# Train scorecard: SBB Giruno RABe 501 (player's train), v2.4.30
+# Train scorecard: SBB Giruno RABe 501 (player's train), v2.4.32
 
 Rules: [train-acceptance skill](../../../../../../.agents/skills/train-acceptance/SKILL.md), numbers in `scripts/lib/trainScore.mjs`. Target 3 on every dimension; 4 = a real photo.
 Verdict: **not accepted**; total gap 8 levels; merge blocked by: completeness.
