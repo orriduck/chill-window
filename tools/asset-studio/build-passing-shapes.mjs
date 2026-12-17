@@ -63,6 +63,8 @@ function halfProfile(s, yFeatures) {
 }
 
 /** Piecewise-linear lookup in a sorted [[u, v], ...] table, clamped at both ends. */
+const smoothstep01 = (t) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
+
 function lerpTable(tab, u) {
   if (u <= tab[0][0]) return tab[0][1]
   for (let i = 1; i < tab.length; i++) {
@@ -353,6 +355,7 @@ function sideDecal(mb, group, s, build, lift = 0.012) {
 }
 
 const rect = (z0, z1, y0, y1) => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]]
+const frame = (z0, z1, y0, y1, w) => [rect(z0, z1, y0, y0 + w), rect(z0, z1, y1 - w, y1), rect(z0, z0 + w, y0, y1), rect(z1 - w, z1, y0, y1)]
 
 function arcBand(cz, cy, r0, r1, a0, a1, seg) {
   const out = []
@@ -440,7 +443,7 @@ const MODELS = {
       return 'ext_slate'
     }
     return {
-      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 3.54, axles: 3, spacing: 1.85, r: 0.625 }, { z: -5.6, axles: 3, spacing: 1.85, r: 0.625 }], underframe: 0.42, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02, 0.75], zFeatures: [-7.6], region: powerRegion, extras: (mb) => { pantograph(mb, 2.9, section.roof); gangway(mb, -HALF_LEN, 2.6); sideDecal(mb, 'ext_slate_dark', section, () => doorSeam(2.19, 0.86, 1.18, 3.28)); sideDecal(mb, 'ext_dark_steel', section, () => [rect(1.62, 1.66, 1.3, 3.0), rect(2.72, 2.76, 1.3, 3.0)], 0.03) } },
+      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 3.54, axles: 3, spacing: 1.85, r: 0.625 }, { z: -5.6, axles: 3, spacing: 1.85, r: 0.625 }], underframe: 0.42, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02, 0.75], zFeatures: [-7.6], region: powerRegion, extras: (mb) => { pantograph(mb, 2.9, section.roof); gangway(mb, -HALF_LEN, 2.6); sideDecal(mb, 'ext_slate_dark', section, () => doorSeam(2.19, 0.86, 1.18, 3.28)); sideDecal(mb, 'ext_dark_steel', section, () => [rect(1.62, 1.66, 1.3, 3.0), rect(2.72, 2.76, 1.3, 3.0)], 0.03); sideDecal(mb, 'ext_slate', section, () => [...frame(5.27, 5.99, 2.06, 2.56, 0.06), ...frame(6.05, 6.5, 2.1, 2.5, 0.06)], 0.035) } },
       coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [win.y0, win.y1, roofBand.y0, roofBand.y1, stripe.y0, stripe.y1, 1.02], zFeatures: [...edges(coachWin, 0.86), -7.6, 7.6], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 2.6); gangway(mb, HALF_LEN, 2.6); sideDecal(mb, 'ext_slate_dark', section, () => [...doorSeam(-8.3, 0.86, 1.12, 3.2), ...doorSeam(8.3, 0.86, 1.12, 3.2)]) } }
     }
   })(),
@@ -511,7 +514,7 @@ const MODELS = {
       return 'ext_slate'
     }
     return {
-      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 6.94, spacing: 3 }, { z: -6.5, spacing: 3 }], underframe: 0.5, yFeatures: [0.98, 2.56, 3.27], zFeatures: [5.27], region: powerRegion, extras: (mb) => { pantograph(mb, -4.2, section.roof); gangway(mb, -HALF_LEN, 3.0); for (let z = -2.0; z < 4.6; z += 0.4) mb.box('ext_slate_dark', 0, section.roof + 0.02, z, 1.4, 0.04, 0.18); sideDecal(mb, 'ext_swiss_red', section, (side) => inouiShapes(side, 3.49, 2.05, 0.72)) } },
+      power: { section, z0: -HALF_LEN + 0.1, z1: 9.84, nose, bogies: [{ z: 6.94, spacing: 3 }, { z: -6.5, spacing: 3 }], underframe: 0.5, yFeatures: [0.98, 2.56, 3.27], zFeatures: [5.27], paintLift: (x, y, z) => 0.62 * smoothstep01((z - 1.2) / 6.6), region: powerRegion, extras: (mb) => { pantograph(mb, -4.2, section.roof); gangway(mb, -HALF_LEN, 3.0); for (let z = -2.0; z < 4.6; z += 0.4) mb.box('ext_slate_dark', 0, section.roof + 0.02, z, 1.4, 0.04, 0.18); sideDecal(mb, 'ext_swiss_red', section, (side) => inouiShapes(side, 3.49, 2.05, 0.72)) } },
       coach: { section, z0: -HALF_LEN + 0.12, z1: HALF_LEN - 0.12, yFeatures: [lower.y0, lower.y1, upper.y0, upper.y1, 0.98], zFeatures: [...edges(coachWin, 1.18), -7.3, 7.3], region: coachRegion, extras: (mb) => { gangway(mb, -HALF_LEN, 3.0); gangway(mb, HALF_LEN, 3.0) } }
     }
   })()
@@ -540,6 +543,9 @@ async function writeCar(io, file, spec) {
   const pos = doc.createAccessor().setType('VEC3').setArray(new Float32Array(mb.pos)).setBuffer(buffer)
   const nrm = doc.createAccessor().setType('VEC3').setArray(new Float32Array(mb.nrm)).setBuffer(buffer)
   const uv = doc.createAccessor().setType('VEC2').setArray(new Float32Array(mb.uv)).setBuffer(buffer)
+  const lift = spec.paintLift
+    ? doc.createAccessor().setType('SCALAR').setArray(Float32Array.from({ length: mb.pos.length / 3 }, (_, i) => spec.paintLift(mb.pos[3 * i], mb.pos[3 * i + 1], mb.pos[3 * i + 2]))).setBuffer(buffer)
+    : null
   const mats = new Map()
   const material = (name) => {
     if (!mats.has(name)) {
@@ -558,6 +564,7 @@ async function writeCar(io, file, spec) {
       .setAttribute('TEXCOORD_0', uv)
       .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(list)).setBuffer(buffer))
       .setMaterial(material(matName))
+    if (lift) prim.setAttribute('_PAINTLIFT', lift)
     tris += list.length / 3
     const nodeName = group === 'win_l' ? 'window_left' : group === 'win_r' ? 'window_right' : `body_${group}`
     root.addChild(doc.createNode(nodeName).setMesh(doc.createMesh(nodeName).addPrimitive(prim)))

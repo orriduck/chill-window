@@ -1,7 +1,10 @@
 import * as THREE from 'three/webgpu'
-import { abs, color, float, mix, positionGeometry, smoothstep, texture, uniform } from 'three/tsl'
+import { abs, attribute, color, float, mix, positionGeometry, smoothstep, texture, uniform } from 'three/tsl'
 import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import type { TrainMaterialPalette } from '../train/TrainMaterials'
+
+/** Per-vertex rise of the lower paint split (glTF `_PAINTLIFT`, e.g. the TGV M swoosh); 0 on every other part. */
+export const PAINT_LIFT_ATTRIBUTE = '_paintlift'
 
 export interface PassingLiveryMaterials {
   body: THREE.MeshStandardNodeMaterial
@@ -59,7 +62,8 @@ export function createPassingLiveryMaterials(
   setBands(bands, initialSpec)
   const y = positionGeometry.y
   const edge = float(0.006)
-  const banded = mix(bands.lower, bands.upper, smoothstep(bands.split.sub(edge), bands.split.add(edge), y))
+  const split = bands.split.add(attribute(PAINT_LIFT_ATTRIBUTE, 'float'))
+  const banded = mix(bands.lower, bands.upper, smoothstep(split.sub(edge), split.add(edge), y))
   const inStripe = float(1).sub(smoothstep(bands.stripeHalfWidth.sub(edge), bands.stripeHalfWidth.add(edge), abs(y.sub(bands.stripeCenter))))
   const bodyPaint = mix(banded, bands.stripe, inStripe.mul(bands.stripeHalfWidth.greaterThan(0).select(float(1), float(0))))
   const paintMap = palette.bodySlate.map

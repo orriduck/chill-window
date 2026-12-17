@@ -102,7 +102,9 @@ Every task that uses this skill adds what it learned here, one line, with an evi
 - Static triangle caps are diagnostics only; performance is route frame-time stability (PR [#254](https://github.com/orriduck/chill-window/pull/254)).
 - Judged scores from different judge sets are not comparable; compare measured caps when the judge set changed (Chen's scale-out brief, 2026-12-16; no PR record yet).
 - Scorer cameras ease any other field of view back to 44°; set shots at 44° or hold the FOV. Near shots must wait for the kit fade-in to reach 1 (PR [#251](https://github.com/orriduck/chill-window/pull/251)).
-- The train scorer passing shot shows one model only (Giruno on the Swiss route); new models need their own shots ([train-acceptance](../train-acceptance/SKILL.md)).
+- The train scorer passing shot shows one model only (Giruno on the Swiss route); new models need their own shots. `passing-cr220j`, `passing-avelia-liberty` and `passing-tgv-m` now spawn their model (`passingModel` in `TRAIN_SHOTS`, v2.4.45).
+- Paint that is not a function of height (the TGV M rising swoosh) goes in a per-vertex glTF attribute (`_PAINTLIFT`, three loads it as `_paintlift`). A TSL `attribute()` missing on a geometry warns and reads 0, so fill zeros on every geometry that shares the material (v2.4.45, `PassingTrainSystem.addShapeSet`).
+- With parallel workers, a GPU run can wait 10+ minutes for the lock; queue the scorer early and do CPU work meanwhile. `/tmp` is cleared on restart: keep evidence in the repo or `.verify/` (v2.4.45 session).
 - OSM roads that cross on another level (bridge, tunnel, `layer` tag) are not junctions (PR [#251](https://github.com/orriduck/chill-window/pull/251), [b30946b](https://github.com/orriduck/chill-window/commit/b30946b)).
 - Snow comes from real elevation and season, never from per-kit special cases (PR [#248](https://github.com/orriduck/chill-window/pull/248)).
 - Terminus stations are a generic per-station flag with same-track reversal (PR [#250](https://github.com/orriduck/chill-window/pull/250), landed as [5588886](https://github.com/orriduck/chill-window/commit/5588886)).

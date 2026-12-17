@@ -44,7 +44,12 @@ export const TRAIN_SHOTS = [
   { id: 'ext-side', camera: 'exterior', ext: { distanceM: 24, elevationDeg: 3, azimuthDeg: 90, side: -1, fov: 45, targetAlongTrainM: 0 }, ...day },
   { id: 'bogie', camera: 'exterior', ext: { distanceM: 7, elevationDeg: -2, azimuthDeg: 85, side: -1, fov: 45, targetAlongTrainM: 6.2, targetHeightM: 0.7 }, ...day },
   { id: 'roof', camera: 'exterior', ext: { distanceM: 26, elevationDeg: 30, azimuthDeg: 70, side: -1, fov: 40, targetAlongTrainM: 4 }, ...day },
-  { id: 'passing', camera: 'exterior', passingAheadM: 25, pinFrames: 2, ext: { distanceM: 34, elevationDeg: 4, azimuthDeg: 75, side: -1, fov: 45, targetAlongTrainM: 10 }, ...day }
+  { id: 'passing', camera: 'exterior', passingAheadM: 25, pinFrames: 2, ext: { distanceM: 34, elevationDeg: 4, azimuthDeg: 75, side: -1, fov: 45, targetAlongTrainM: 10 }, ...day },
+  ...[
+    ['passing-cr220j', 'cr220j-fuxing'],
+    ['passing-avelia-liberty', 'amtrak-avelia-liberty'],
+    ['passing-tgv-m', 'sncf-tgv-m']
+  ].map(([id, passingModel]) => ({ id, camera: 'exterior', passingAheadM: 2, passingModel, pinFrames: 2, ext: { distanceM: 22, elevationDeg: 7, azimuthDeg: 40, side: -1, fov: 45, targetAlongTrainM: -6 }, ...day }))
 ]
 const SWEEP_M = [15, 30, 60, 120, 250, 500, 1000, 1600]
 
@@ -136,7 +141,10 @@ async function frame(page, shot, routeS, { time }) {
   await waitFrames(page, 90)
   const stats = time ? { id: shot.id, camera: shot.camera, ...(await timing(page)) } : null
   await applyShot(page, shot, routeS)
-  if (shot.passingAheadM !== undefined) await page.evaluate((m) => window.__CHILL_WINDOW_ENGINE__.spawnPassingTrainForTest(m), shot.passingAheadM)
+  if (shot.passingAheadM !== undefined) {
+    await page.evaluate(([m, id]) => window.__CHILL_WINDOW_ENGINE__.spawnPassingTrainForTest(m, id), [shot.passingAheadM, shot.passingModel])
+    if (shot.passingModel) await page.evaluate((ext) => window.__CHILL_WINDOW_ENGINE__.setExteriorZoomForTest(ext), shot.ext)
+  }
   await pin(page, shot, routeS, shot.pinFrames ?? 30)
   return { stats, png: await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.captureFrame()) }
 }
