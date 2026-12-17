@@ -250,7 +250,7 @@ export function buildKit(osm, massing, streets = null, palette = null) {
   for (const x of osm.rings?.farLandmarks ?? []) pushD(x)
   const sb = osm.station?.building
   const parts = (sb?.parts ?? []).filter((p) => p.local?.[0]?.length >= 4).map((p) => [dm(p.h), dm(p.minH ?? 0), code(ROOF_CODES, p.rs), ...ringPts(p.local[0], dm)])
-  const station = sb?.local?.[0] ? { h: Number(sb.tags?.height) || sb.hEst || (parts.length ? Math.min(...parts.map((p) => p[0] / 10)) : 20), pts: ringPts(sb.local[0], dm), ...(parts.length ? { parts } : {}) } : null
+  const station = sb?.local?.[0] ? { h: Number(sb.tags?.height) || sb.hEst || (parts.length ? Math.min(...parts.map((p) => p[0] / 10)) : 20), pts: ringPts(sb.local[0], dm), ...(parts.length ? { parts } : {}), ...(sb.tags?.['roof:shape'] ? { roof: code(ROOF_CODES, sb.tags['roof:shape']) } : {}) } : null
   const canopies = []
   for (const cn of osm.station?.canopies ?? []) {
     const outer = cn.local?.[0]

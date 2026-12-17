@@ -1,4 +1,5 @@
-// Facade palette measured from the open-licence Commons photos in refs/<id>.json (the `visual` command).
+// Facade palette measured from the matched viewpoint photos (refs/<id>.viewpoints.json) and the open-licence Commons
+// photos in refs/<id>.json (the `visual` command).
 // Only derived colours are stored (hex values and shares) with the photo list as attribution; no pixels.
 // Written to docs/landscape/stations/palettes/<id>.json and packed into the station kit by `kit`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -102,7 +103,11 @@ export async function measurePalette(id) {
   const refsPath = join(REFS_DIR, `${id}.json`)
   if (!existsSync(refsPath)) throw new Error(`no refs/${id}.json: run the visual command first`)
   const refs = JSON.parse(readFileSync(refsPath, 'utf8'))
-  const photos = (refs.photos ?? []).filter((p) => CLASSES.has(p.shows) && p.thumb && p.open !== false).slice(0, MAX_PHOTOS)
+  const vpPath = join(REFS_DIR, `${id}.viewpoints.json`)
+  const matched = existsSync(vpPath)
+    ? (JSON.parse(readFileSync(vpPath, 'utf8')).viewpoints ?? []).filter((v) => v.image && !v.pano).map((v) => ({ title: v.id, page: v.page, licence: v.licence, shows: 'street', thumb: v.image }))
+    : []
+  const photos = [...matched, ...(refs.photos ?? []).filter((p) => CLASSES.has(p.shows) && p.thumb && p.open !== false)].slice(0, MAX_PHOTOS)
   const all = []
   const used = []
   for (const p of photos) {
@@ -127,7 +132,7 @@ export async function measurePalette(id) {
   const out = {
     id,
     generated: new Date().toISOString().slice(0, 10),
-    method: `k-means (k=${K}) over building-like pixels of up to ${MAX_PHOTOS} Commons photos (classes ${[...CLASSES].join(', ')}), ${SAMPLE_W} px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is ${P90_TARGET} (gain 1 to 2.2); wall colours are clusters with share >= ${MIN_SHARE * 100} %, value >= ${MIN_WALL_V} and saturation <= ${MAX_WALL_S}`,
+    method: `k-means (k=${K}) over building-like pixels of up to ${MAX_PHOTOS} photos (the matched viewpoints first, then Commons classes ${[...CLASSES].join(', ')}), ${SAMPLE_W} px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is ${P90_TARGET} (gain 1 to 2.2); wall colours are clusters with share >= ${MIN_SHARE * 100} %, value >= ${MIN_WALL_V} and saturation <= ${MAX_WALL_S}`,
     wall: wall.map((c) => ({ hex: hex(c.c), share: Math.round((1000 * c.share) / total) / 1000 })),
     clusters: clusters.map((c) => ({ hex: hex(c.c), share: Math.round(1000 * c.share) / 1000 })),
     sources: used

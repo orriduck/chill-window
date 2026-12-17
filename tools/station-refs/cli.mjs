@@ -215,7 +215,7 @@ if (cmd === 'visual' || cmd === 'all') await runVisual(manifest)
 if (cmd === 'viewpoints') {
   for (const st of selectStations(manifest, { defaultPilot: true })) {
     const v = await collectViewpoints(st)
-    console.log(`viewpoints ${st.id}: ${v.viewpoints.length} (panoramax ${v.sources.panoramax}, manual ${v.sources.manual}); missing for ${v.missing.map((m) => m.shot).join(', ') || 'none'}`)
+    console.log(`viewpoints ${st.id}: ${v.viewpoints.length} (panoramax ${v.sources.panoramax}, commons ${v.sources.commons}, manual ${v.sources.manual}); missing for ${v.missing.map((m) => m.shot).join(', ') || 'none'}`)
   }
 }
 if (cmd === 'train') {

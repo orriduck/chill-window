@@ -3,17 +3,61 @@
  "generated": "2026-12-17",
  "frame": {
   "origin": [
-   47.547623,
-   7.589642
+   47.5472592,
+   7.5894679
   ],
-  "travelBearingDeg": 107.9
+  "travelBearingDeg": 108
  },
  "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
  "sources": {
   "panoramax": "empty",
+  "commons": "ok",
   "manual": 0
  },
- "viewpoints": [],
+ "viewpoints": [
+  {
+   "id": "commons-20851563",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_2012-08_Mattes_1_(250).JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Basel_2012-08_Mattes_1_%28250%29.JPG/1280px-Basel_2012-08_Mattes_1_%28250%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY 2.0 de",
+   "captured": "Taken on 2",
+   "lat": 47.54805139,
+   "lon": 7.58971139,
+   "headingDeg": 80.75,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 90,
+   "serves": [
+    "street"
+   ],
+   "along": -9.8,
+   "left": 89.4,
+   "headingRelDeg": -27
+  },
+  {
+   "id": "commons-20851580",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_2012-08_Mattes_1_(251).JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Basel_2012-08_Mattes_1_%28251%29.JPG/1280px-Basel_2012-08_Mattes_1_%28251%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY 2.0 de",
+   "captured": "Taken on 2",
+   "lat": 47.54804833,
+   "lon": 7.58985139,
+   "headingDeg": 121,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 92,
+   "serves": [
+    "street"
+   ],
+   "along": 0.3,
+   "left": 92.3,
+   "headingRelDeg": 13
+  }
+ ],
  "missing": [
   {
    "shot": "platform",

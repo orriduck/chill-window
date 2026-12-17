@@ -19,6 +19,7 @@ import {
   buildRingC,
   buildRingD,
   buildGround,
+  groundClasses,
   buildRails,
   buildRoads,
   buildTram,
@@ -45,7 +46,7 @@ type Node = any
 const BUILD_BUDGET_MS = 3
 const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
-const RING_B_CHUNK_M = 1_000
+const RING_B_CHUNK_M = 2_000
 const RING_B_FAR_CHUNK_M = 2_000
 const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
@@ -393,7 +394,7 @@ export class StationSurroundingsSystem {
     const water = kitWater(data)
     yield* buildWater(data, placer, paved)
     yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water)
-    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water)
+    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, groundClasses(data))
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
