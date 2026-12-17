@@ -46,7 +46,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     },
     interiorPalette: {
       wallHex: '#edf1f5',
-      upholsteryHex: '#464e5a',
+      upholsteryHex: '#5a6069',
       headrestAccentHex: '#d60b22',
       floorHex: '#252a32',
       trimMetalHex: '#d0d8e0'

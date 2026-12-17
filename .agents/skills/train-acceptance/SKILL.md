@@ -73,3 +73,15 @@ both frames; exterior photos are judged by the judges, not by pixels.
 As in landscape-acceptance: lead with the verdict and the top three causes, attach the scorecard and side-by-sides,
 classify each finding as proven or inferred. **Calibration:** v2.4.27 (the first baseline) must show what the shots
 plainly show; if the card disagrees with the renders, fix the rule in `trainScore.mjs` and its test before you report.
+
+## Gotchas
+
+- **Cold, dim cabin = sky light through the roof, not paint.** The scene hemisphere light and sky environment ignore
+  the roof, so cabin whites render as saturated dark blue (histogram bins `cyan s2 v0`) and the fidelity colour
+  distance stays high whatever wall colour you pick. v2.4.54 adds `applyCabinCeilingFill` (bounce light as emission
+  scaled by each cabin material's own diffuse albedo); put every new cabin material through it. Its day strength
+  does not depend on the lamp toggle. Raising it past about 0.45 gains almost nothing: AgX and the grade compress the
+  whites below the photos' bright bins (`grey s0 v3`), so the next fidelity gain is not more fill.
+- **Diagnose fidelity by histogram bins before you edit.** Compare render and photo bins per shot (8 hue × 3
+  saturation × 4 value, `colourHistogram` in `scripts/lib/landscapeMetrics.mjs`) and fix the bins with the largest
+  difference; guessing from the side-by-sides picked the wrong cause first.
