@@ -1,0 +1,2476 @@
+{
+ "profile": "train",
+ "model": "sbb-giruno-rabe501",
+ "version": "2.4.66",
+ "commit": "7eef2ab",
+ "generated": "2026-12-17T17:53:49.729Z",
+ "route": {
+  "station": "zurich-hb",
+  "afterM": 45000,
+  "routeS": 44815521
+ },
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": 2,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "cabin edge density 0.61 × the reference photos",
+     "size": 0.14
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": 2,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": 3,
+   "judged": 2,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "gaps, seams, z-fighting and light leaks are not measured automatically; the judges decide above 3",
+     "size": 0
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 3,
+   "measured": 4,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "frame-to-frame pop check during a passing encounter is not automated; tests and the live sweep cap stability at 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "frame-to-frame pop check during a passing encounter is not automated; tests and the live sweep cap stability at 3",
+     "size": 0
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 4,
+   "measured": 4,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 0,
+   "caps": [],
+   "binding": []
+  }
+ ],
+ "totalGap": 7,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 14,
+   "classes": [
+    "glass"
+   ],
+   "cause": "judges name glass in 14 note clauses, e.g. \"seat-night: no cabin reflection\"",
+   "judged": true,
+   "seatShare": 0.525,
+   "routeShare": 0.533,
+   "rank": 1.066
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 5,
+   "classes": [
+    "cabin-shell"
+   ],
+   "cause": "judges name cabin-shell in 5 note clauses, e.g. \"seat-night: Night cabin reads plausibly\"",
+   "judged": true,
+   "seatShare": 0.316,
+   "routeShare": 0.307,
+   "rank": 0.614
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 21,
+   "classes": [
+    "seats"
+   ],
+   "cause": "judges name seats in 21 note clauses, e.g. \"seat-night: seat cushion\"",
+   "judged": true,
+   "seatShare": 0.106,
+   "routeShare": 0.106,
+   "rank": 0.212
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 14,
+   "classes": [
+    "glass"
+   ],
+   "cause": "judges name glass in 14 note clauses, e.g. \"seat-night: no cabin reflection\"",
+   "judged": true,
+   "seatShare": 0.525,
+   "routeShare": 0.533,
+   "rank": 1.066
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 5,
+   "classes": [
+    "cabin-shell"
+   ],
+   "cause": "judges name cabin-shell in 5 note clauses, e.g. \"seat-night: Night cabin reads plausibly\"",
+   "judged": true,
+   "seatShare": 0.316,
+   "routeShare": 0.307,
+   "rank": 0.614
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 21,
+   "classes": [
+    "seats"
+   ],
+   "cause": "judges name seats in 21 note clauses, e.g. \"seat-night: seat cushion\"",
+   "judged": true,
+   "seatShare": 0.106,
+   "routeShare": 0.106,
+   "rank": 0.212
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 15,
+   "classes": [
+    "table-props"
+   ],
+   "cause": "judges name table-props in 15 note clauses, e.g. \"seat-night: table props look soft\"",
+   "judged": true,
+   "seatShare": 0.085,
+   "routeShare": 0.086,
+   "rank": 0.172
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 2,
+   "classes": [
+    "window-frame"
+   ],
+   "cause": "judges name window-frame in 2 note clauses, e.g. \"table: the window-sill vent repeats uniformly.\"",
+   "judged": true,
+   "seatShare": 0.037,
+   "routeShare": 0.035,
+   "rank": 0.07
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 87,
+   "classes": [
+    "train-exterior"
+   ],
+   "cause": "judges name train-exterior in 87 note clauses, e.g. \"passing-cr220j: Render car body is a smooth blank shell with painted stripes: no windows\"",
+   "judged": true,
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "shots": [
+   {
+    "shot": "seat-day",
+    "maskPct": 48.089,
+    "edgeDensity": 0.179,
+    "periodicity": 0.02,
+    "paletteBins": 11,
+    "paletteEntropyBits": 2.986,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 198974,
+     "passing": 0,
+     "total": 198974
+    }
+   },
+   {
+    "shot": "seat-dusk",
+    "maskPct": 48.206,
+    "edgeDensity": 0.202,
+    "periodicity": 0.026,
+    "paletteBins": 16,
+    "paletteEntropyBits": 3.439,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 199038,
+     "passing": 0,
+     "total": 199038
+    }
+   },
+   {
+    "shot": "seat-night",
+    "maskPct": 52.965,
+    "edgeDensity": 0.191,
+    "periodicity": 0.026,
+    "paletteBins": 14,
+    "paletteEntropyBits": 3.331,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 199038,
+     "passing": 0,
+     "total": 199038
+    }
+   },
+   {
+    "shot": "aisle",
+    "maskPct": 83.453,
+    "edgeDensity": 0.169,
+    "periodicity": 0.024,
+    "paletteBins": 11,
+    "paletteEntropyBits": 3.157,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 198974,
+     "passing": 0,
+     "total": 198974
+    }
+   },
+   {
+    "shot": "window",
+    "maskPct": 38.208,
+    "edgeDensity": 0.18,
+    "periodicity": 0.057,
+    "paletteBins": 8,
+    "paletteEntropyBits": 2.252,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 173472,
+     "passing": 0,
+     "total": 173472
+    }
+   },
+   {
+    "shot": "table",
+    "maskPct": 85.974,
+    "edgeDensity": 0.097,
+    "periodicity": 0.04,
+    "paletteBins": 7,
+    "paletteEntropyBits": 2.682,
+    "trainTriangles": {
+     "active": 173472,
+     "consist": 198974,
+     "passing": 0,
+     "total": 198974
+    }
+   },
+   {
+    "shot": "ext-front",
+    "maskPct": 4.705,
+    "edgeDensity": 0.628,
+    "periodicity": null,
+    "paletteBins": 10,
+    "paletteEntropyBits": 3.211,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 952068,
+     "passing": 0,
+     "total": 952068
+    }
+   },
+   {
+    "shot": "ext-side",
+    "maskPct": 24.348,
+    "edgeDensity": 0.376,
+    "periodicity": 0.055,
+    "paletteBins": 10,
+    "paletteEntropyBits": 2.945,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 158214,
+     "passing": 0,
+     "total": 158214
+    }
+   },
+   {
+    "shot": "bogie",
+    "maskPct": 58.783,
+    "edgeDensity": 0.203,
+    "periodicity": 0.028,
+    "paletteBins": 9,
+    "paletteEntropyBits": 2.94,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 158214,
+     "passing": 0,
+     "total": 158214
+    }
+   },
+   {
+    "shot": "roof",
+    "maskPct": 18.953,
+    "edgeDensity": 0.468,
+    "periodicity": 0.077,
+    "paletteBins": 11,
+    "paletteEntropyBits": 2.894,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 221778,
+     "passing": 0,
+     "total": 221778
+    }
+   },
+   {
+    "shot": "passing",
+    "maskPct": 5.215,
+    "edgeDensity": 0.402,
+    "periodicity": null,
+    "paletteBins": 12,
+    "paletteEntropyBits": 2.906,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 158214,
+     "passing": 134016,
+     "total": 292230
+    }
+   },
+   {
+    "shot": "passing-cr220j",
+    "maskPct": 14.942,
+    "edgeDensity": 0.164,
+    "periodicity": 0.061,
+    "paletteBins": 7,
+    "paletteEntropyBits": 2.06,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 952068,
+     "passing": 107258,
+     "total": 1059326
+    }
+   },
+   {
+    "shot": "passing-avelia-liberty",
+    "maskPct": 14.751,
+    "edgeDensity": 0.113,
+    "periodicity": 0.026,
+    "paletteBins": 5,
+    "paletteEntropyBits": 1.59,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 952068,
+     "passing": 76038,
+     "total": 1028106
+    }
+   },
+   {
+    "shot": "passing-tgv-m",
+    "maskPct": 21.818,
+    "edgeDensity": 0.063,
+    "periodicity": 0.036,
+    "paletteBins": 5,
+    "paletteEntropyBits": 1.543,
+    "trainTriangles": {
+     "active": 0,
+     "consist": 952068,
+     "passing": 95686,
+     "total": 1047754
+    }
+   }
+  ],
+  "refs": [
+   {
+    "shot": "seat-day",
+    "title": "SBB 501 First Class Interior.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_501_First_Class_Interior.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Superalbs",
+    "colourDist": 0.55,
+    "edgeRender": 0.254,
+    "edgePhoto": 0.343,
+    "edgeRatio": 0.74,
+    "paletteRender": 15,
+    "palettePhoto": 21,
+    "paletteRatio": 0.71
+   },
+   {
+    "shot": "seat-day",
+    "title": "Stadler EC250 - innoTrans 2016 (8).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_-_innoTrans_2016_(8).jpg",
+    "licence": "CC0",
+    "author": "ubahnverleih",
+    "colourDist": 0.644,
+    "edgeRender": 0.254,
+    "edgePhoto": 0.435,
+    "edgeRatio": 0.58,
+    "paletteRender": 15,
+    "palettePhoto": 17,
+    "paletteRatio": 0.88
+   },
+   {
+    "shot": "seat-day",
+    "title": "InnoTrans 2016 (230) Travelarz.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:InnoTrans_2016_(230)_Travelarz.JPG",
+    "licence": "CC BY-SA 3.0 pl",
+    "author": "Travelarz",
+    "colourDist": 0.498,
+    "edgeRender": 0.254,
+    "edgePhoto": 0.305,
+    "edgeRatio": 0.83,
+    "paletteRender": 15,
+    "palettePhoto": 16,
+    "paletteRatio": 0.94
+   },
+   {
+    "shot": "aisle",
+    "title": "Inside the new Giruno train 2019-05-13 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_1.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Gefyrotes",
+    "colourDist": 0.594,
+    "edgeRender": 0.245,
+    "edgePhoto": 0.37,
+    "edgeRatio": 0.66,
+    "paletteRender": 14,
+    "palettePhoto": 19,
+    "paletteRatio": 0.74
+   },
+   {
+    "shot": "aisle",
+    "title": "SBB Giruno by Stadler (32932027547).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_Giruno_by_Stadler_(32932027547).jpg",
+    "licence": "CC BY 2.0",
+    "author": "Kecko from Rural area of Eastern Switzerland",
+    "colourDist": 0.578,
+    "edgeRender": 0.245,
+    "edgePhoto": 0.412,
+    "edgeRatio": 0.59,
+    "paletteRender": 14,
+    "palettePhoto": 15,
+    "paletteRatio": 0.93
+   },
+   {
+    "shot": "aisle",
+    "title": "SBB Giruno by Stadler (47824061852).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_Giruno_by_Stadler_(47824061852).jpg",
+    "licence": "CC BY 2.0",
+    "author": "Kecko from Rural area of Eastern Switzerland",
+    "colourDist": 0.556,
+    "edgeRender": 0.245,
+    "edgePhoto": 0.349,
+    "edgeRatio": 0.7,
+    "paletteRender": 14,
+    "palettePhoto": 14,
+    "paletteRatio": 1
+   },
+   {
+    "shot": "window",
+    "title": "Inside the new Giruno train 2019-05-13 5.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_5.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Gefyrotes"
+   },
+   {
+    "shot": "window",
+    "title": "Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 015.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_015.jpg",
+    "licence": "CC BY-SA 3.0 de",
+    "author": "Raboe001"
+   },
+   {
+    "shot": "table",
+    "title": "Stadler SMILE 2026 - ECE 9 Hamburg Basel - by-RaBoe 003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_SMILE_2026_-_ECE_9_Hamburg_Basel_-_by-RaBoe_003.jpg",
+    "licence": "CC BY-SA 3.0 de",
+    "author": "Raboe001",
+    "colourDist": 0.451,
+    "edgeRender": 0.138,
+    "edgePhoto": 0.396,
+    "edgeRatio": 0.35,
+    "paletteRender": 7,
+    "palettePhoto": 14,
+    "paletteRatio": 0.5
+   },
+   {
+    "shot": "table",
+    "title": "InnoTrans 2016 (236) Travelarz.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:InnoTrans_2016_(236)_Travelarz.JPG",
+    "licence": "CC BY-SA 3.0 pl",
+    "author": "Travelarz",
+    "colourDist": 0.453,
+    "edgeRender": 0.138,
+    "edgePhoto": 0.294,
+    "edgeRatio": 0.47,
+    "paletteRender": 7,
+    "palettePhoto": 18,
+    "paletteRatio": 0.39
+   },
+   {
+    "shot": "ext-front",
+    "title": "EC250 \"Giruno\" on test run.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:EC250_%22Giruno%22_on_test_run.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Daniel Wipf"
+   },
+   {
+    "shot": "ext-front",
+    "title": "FFS RABe 501 023 Wallis Brescia 20240714.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:FFS_RABe_501_023_Wallis_Brescia_20240714.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Moliva"
+   },
+   {
+    "shot": "ext-front",
+    "title": "Stadler EC250 - innoTrans 2016 (3).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_-_innoTrans_2016_(3).jpg",
+    "licence": "CC0",
+    "author": "ubahnverleih"
+   },
+   {
+    "shot": "ext-side",
+    "title": "Stadler EC250 Innotrans 2016 01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_Innotrans_2016_01.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "PetrS."
+   },
+   {
+    "shot": "ext-side",
+    "title": "3 FFS B7 501 93 85 6 501 201-1 Erstfeld 250617.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:3_FFS_B7_501_93_85_6_501_201-1_Erstfeld_250617.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "NAC"
+   },
+   {
+    "shot": "bogie",
+    "title": "Stadler EC250 Innotrans 2016 08.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_Innotrans_2016_08.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "PetrS."
+   },
+   {
+    "shot": "roof",
+    "title": "Giruno Bellinzona.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Giruno_Bellinzona.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "E235JREMU"
+   },
+   {
+    "shot": "passing",
+    "title": "SBB RABe 501 004 Erlen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_004_Erlen.jpg",
+    "licence": "CC0",
+    "author": "Plutowiki"
+   },
+   {
+    "shot": "passing",
+    "title": "SBB RABe 501 Erlen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_Erlen.jpg",
+    "licence": "CC0",
+    "author": "Plutowiki"
+   },
+   {
+    "shot": "passing-cr220j",
+    "title": "CR220J1-2601 at CARS Testing Track (20250219152835).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J1-2601_at_CARS_Testing_Track_(20250219152835).jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "N509FZ"
+   },
+   {
+    "shot": "passing-cr220j",
+    "title": "CR220J CRCC.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J_CRCC.jpg",
+    "licence": "CC0",
+    "author": "Bibin7259"
+   },
+   {
+    "shot": "passing-cr220j",
+    "title": "CR220J.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J.jpg",
+    "licence": "CC0",
+    "author": "Bibin7259"
+   },
+   {
+    "shot": "passing-avelia-liberty",
+    "title": "Avelia Liberty at South Station November 2025 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Avelia_Liberty_at_South_Station_November_2025_1.jpg",
+    "licence": "CC BY 4.0",
+    "author": "4300streetcar"
+   },
+   {
+    "shot": "passing-avelia-liberty",
+    "title": "Avelia Liberty test set at South Station (6), April 2021.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Avelia_Liberty_test_set_at_South_Station_(6),_April_2021.JPG",
+    "licence": "CC BY-SA 4.0",
+    "author": "Ari Ofsevit"
+   },
+   {
+    "shot": "passing-tgv-m",
+    "title": "TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg",
+    "licence": "CC BY 4.0",
+    "author": "Trainsandstations"
+   }
+  ],
+  "refNoise": {
+   "seat-day": 0.461,
+   "aisle": 0.393,
+   "table": 0.488,
+   "all": 0.447
+  },
+  "light": [
+   {
+    "shot": "seat-day",
+    "crushedPct": 0.15,
+    "blownPct": 0,
+    "meanLuma": 92.2
+   },
+   {
+    "shot": "seat-dusk",
+    "crushedPct": 4.03,
+    "blownPct": 0.01,
+    "meanLuma": 94.16
+   },
+   {
+    "shot": "seat-night",
+    "crushedPct": 3.48,
+    "blownPct": 0.01,
+    "meanLuma": 94.52
+   }
+  ],
+  "viewpoints": [
+   {
+    "shot": "seat-day",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   },
+   {
+    "shot": "seat-dusk",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   },
+   {
+    "shot": "seat-night",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   },
+   {
+    "shot": "aisle",
+    "occluded": false,
+    "hit": "LoungeInterior",
+    "minDistM": 1.488
+   },
+   {
+    "shot": "window",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   },
+   {
+    "shot": "table",
+    "occluded": false,
+    "hit": "Merged_ArmchairRoot_matte_slate",
+    "minDistM": 1.447
+   }
+  ],
+  "partsSweep": {
+   "player": [
+    {
+     "label": "day 15 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 30 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 60 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 120 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 250 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 500 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 1000 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "day 1600 m",
+     "parts": 53,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 15 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 30 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 60 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 120 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 250 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 500 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 1000 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "night 1600 m",
+     "parts": 55,
+     "lost": [],
+     "added": [],
+     "changed": false
+    }
+   ],
+   "passing": [
+    {
+     "label": "250 m",
+     "parts": 8,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "500 m",
+     "parts": 8,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "1000 m",
+     "parts": 8,
+     "lost": [],
+     "added": [],
+     "changed": false
+    },
+    {
+     "label": "1600 m",
+     "parts": 8,
+     "lost": [],
+     "added": [],
+     "changed": false
+    }
+   ]
+  },
+  "perf": {
+   "runs": 3,
+   "shots": [
+    {
+     "id": "seat-day",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 661329.67,
+      "spread": 128,
+      "max": 661394
+     },
+     "drawCalls": {
+      "mean": 168,
+      "spread": 0,
+      "max": 168
+     },
+     "fps": {
+      "mean": 44.41,
+      "spread": 0.71,
+      "max": 44.72
+     },
+     "avgMs": {
+      "mean": 22.52,
+      "spread": 0.36,
+      "max": 22.72
+     },
+     "p95Ms": {
+      "mean": 31.53,
+      "spread": 6,
+      "max": 34.3
+     },
+     "maxMs": {
+      "mean": 42.3,
+      "spread": 5.5,
+      "max": 45.5
+     },
+     "gpuAvgMs": {
+      "mean": 3.15,
+      "spread": 0.56,
+      "max": 3.49
+     },
+     "gpuP95Ms": {
+      "mean": 3.67,
+      "spread": 0.5,
+      "max": 4
+     }
+    },
+    {
+     "id": "seat-dusk",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 671474,
+      "spread": 1363,
+      "max": 672245
+     },
+     "drawCalls": {
+      "mean": 172,
+      "spread": 0,
+      "max": 172
+     },
+     "fps": {
+      "mean": 44.74,
+      "spread": 0.5,
+      "max": 45.02
+     },
+     "avgMs": {
+      "mean": 22.37,
+      "spread": 0.24,
+      "max": 22.49
+     },
+     "p95Ms": {
+      "mean": 28.9,
+      "spread": 1.2,
+      "max": 29.5
+     },
+     "maxMs": {
+      "mean": 37.03,
+      "spread": 11.5,
+      "max": 41.2
+     },
+     "gpuAvgMs": {
+      "mean": 3.12,
+      "spread": 0.24,
+      "max": 3.26
+     },
+     "gpuP95Ms": {
+      "mean": 3.57,
+      "spread": 0.2,
+      "max": 3.7
+     }
+    },
+    {
+     "id": "seat-night",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 671968.33,
+      "spread": 1856,
+      "max": 672605
+     },
+     "drawCalls": {
+      "mean": 172,
+      "spread": 0,
+      "max": 172
+     },
+     "fps": {
+      "mean": 44.56,
+      "spread": 1.19,
+      "max": 45.29
+     },
+     "avgMs": {
+      "mean": 22.45,
+      "spread": 0.61,
+      "max": 22.69
+     },
+     "p95Ms": {
+      "mean": 28.97,
+      "spread": 1,
+      "max": 29.5
+     },
+     "maxMs": {
+      "mean": 42.57,
+      "spread": 5.8,
+      "max": 44.9
+     },
+     "gpuAvgMs": {
+      "mean": 3,
+      "spread": 0.05,
+      "max": 3.02
+     },
+     "gpuP95Ms": {
+      "mean": 3.5,
+      "spread": 0,
+      "max": 3.5
+     }
+    },
+    {
+     "id": "aisle",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 670761,
+      "spread": 1232,
+      "max": 671500
+     },
+     "drawCalls": {
+      "mean": 168,
+      "spread": 0,
+      "max": 168
+     },
+     "fps": {
+      "mean": 45.02,
+      "spread": 0.17,
+      "max": 45.13
+     },
+     "avgMs": {
+      "mean": 22.23,
+      "spread": 0.07,
+      "max": 22.27
+     },
+     "p95Ms": {
+      "mean": 28.63,
+      "spread": 0.5,
+      "max": 28.8
+     },
+     "maxMs": {
+      "mean": 40.7,
+      "spread": 7.1,
+      "max": 44.1
+     },
+     "gpuAvgMs": {
+      "mean": 2.96,
+      "spread": 0.2,
+      "max": 3.04
+     },
+     "gpuP95Ms": {
+      "mean": 3.47,
+      "spread": 0.1,
+      "max": 3.5
+     }
+    },
+    {
+     "id": "window",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 547403.67,
+      "spread": 883,
+      "max": 547927
+     },
+     "drawCalls": {
+      "mean": 134,
+      "spread": 0,
+      "max": 134
+     },
+     "fps": {
+      "mean": 44.93,
+      "spread": 0.45,
+      "max": 45.13
+     },
+     "avgMs": {
+      "mean": 22.28,
+      "spread": 0.21,
+      "max": 22.41
+     },
+     "p95Ms": {
+      "mean": 28.6,
+      "spread": 0.8,
+      "max": 29.1
+     },
+     "maxMs": {
+      "mean": 38.43,
+      "spread": 15.6,
+      "max": 45
+     },
+     "gpuAvgMs": {
+      "mean": 2.97,
+      "spread": 0.09,
+      "max": 3
+     },
+     "gpuP95Ms": {
+      "mean": 5.13,
+      "spread": 0.6,
+      "max": 5.5
+     }
+    },
+    {
+     "id": "table",
+     "camera": "window",
+     "runs": 3,
+     "triangles": {
+      "mean": 587448.33,
+      "spread": 1752,
+      "max": 588299
+     },
+     "drawCalls": {
+      "mean": 157,
+      "spread": 0,
+      "max": 157
+     },
+     "fps": {
+      "mean": 44.59,
+      "spread": 0.57,
+      "max": 44.93
+     },
+     "avgMs": {
+      "mean": 22.46,
+      "spread": 0.32,
+      "max": 22.6
+     },
+     "p95Ms": {
+      "mean": 28.87,
+      "spread": 0.6,
+      "max": 29.2
+     },
+     "maxMs": {
+      "mean": 44,
+      "spread": 3.9,
+      "max": 46.2
+     },
+     "gpuAvgMs": {
+      "mean": 2.86,
+      "spread": 0.08,
+      "max": 2.91
+     },
+     "gpuP95Ms": {
+      "mean": 3.43,
+      "spread": 0.1,
+      "max": 3.5
+     }
+    },
+    {
+     "id": "ext-front",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 1928485.33,
+      "spread": 474,
+      "max": 1928682
+     },
+     "drawCalls": {
+      "mean": 123,
+      "spread": 0,
+      "max": 123
+     },
+     "fps": {
+      "mean": 44.65,
+      "spread": 0.49,
+      "max": 44.84
+     },
+     "avgMs": {
+      "mean": 22.39,
+      "spread": 0.22,
+      "max": 22.52
+     },
+     "p95Ms": {
+      "mean": 31.43,
+      "spread": 8.5,
+      "max": 36.9
+     },
+     "maxMs": {
+      "mean": 43.57,
+      "spread": 2.8,
+      "max": 45.1
+     },
+     "gpuAvgMs": {
+      "mean": 2.64,
+      "spread": 0.11,
+      "max": 2.68
+     },
+     "gpuP95Ms": {
+      "mean": 3.2,
+      "spread": 0.2,
+      "max": 3.3
+     }
+    },
+    {
+     "id": "ext-side",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 639954.33,
+      "spread": 938,
+      "max": 640576
+     },
+     "drawCalls": {
+      "mean": 93,
+      "spread": 0,
+      "max": 93
+     },
+     "fps": {
+      "mean": 44.56,
+      "spread": 0.4,
+      "max": 44.75
+     },
+     "avgMs": {
+      "mean": 22.54,
+      "spread": 0.1,
+      "max": 22.58
+     },
+     "p95Ms": {
+      "mean": 29.4,
+      "spread": 2.5,
+      "max": 30.5
+     },
+     "maxMs": {
+      "mean": 41.77,
+      "spread": 7.1,
+      "max": 45.8
+     },
+     "gpuAvgMs": {
+      "mean": 2.41,
+      "spread": 0.4,
+      "max": 2.59
+     },
+     "gpuP95Ms": {
+      "mean": 3.07,
+      "spread": 0.4,
+      "max": 3.2
+     }
+    },
+    {
+     "id": "bogie",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 622513,
+      "spread": 901,
+      "max": 623078
+     },
+     "drawCalls": {
+      "mean": 93,
+      "spread": 0,
+      "max": 93
+     },
+     "fps": {
+      "mean": 44.72,
+      "spread": 0.43,
+      "max": 44.95
+     },
+     "avgMs": {
+      "mean": 22.4,
+      "spread": 0.18,
+      "max": 22.49
+     },
+     "p95Ms": {
+      "mean": 32.23,
+      "spread": 7.3,
+      "max": 35.9
+     },
+     "maxMs": {
+      "mean": 42.23,
+      "spread": 2.3,
+      "max": 43.4
+     },
+     "gpuAvgMs": {
+      "mean": 2.41,
+      "spread": 0.47,
+      "max": 2.64
+     },
+     "gpuP95Ms": {
+      "mean": 2.83,
+      "spread": 0.5,
+      "max": 3.1
+     }
+    },
+    {
+     "id": "roof",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 694985.67,
+      "spread": 2095,
+      "max": 696108
+     },
+     "drawCalls": {
+      "mean": 93,
+      "spread": 0,
+      "max": 93
+     },
+     "fps": {
+      "mean": 44.16,
+      "spread": 0.32,
+      "max": 44.28
+     },
+     "avgMs": {
+      "mean": 22.63,
+      "spread": 0.16,
+      "max": 22.74
+     },
+     "p95Ms": {
+      "mean": 29.53,
+      "spread": 3.7,
+      "max": 31.9
+     },
+     "maxMs": {
+      "mean": 40.37,
+      "spread": 16.2,
+      "max": 45.8
+     },
+     "gpuAvgMs": {
+      "mean": 2.32,
+      "spread": 0.12,
+      "max": 2.38
+     },
+     "gpuP95Ms": {
+      "mean": 2.87,
+      "spread": 0.1,
+      "max": 2.9
+     }
+    },
+    {
+     "id": "passing",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 634357,
+      "spread": 1617,
+      "max": 635013
+     },
+     "drawCalls": {
+      "mean": 98,
+      "spread": 0,
+      "max": 98
+     },
+     "fps": {
+      "mean": 44.57,
+      "spread": 1.04,
+      "max": 45.17
+     },
+     "avgMs": {
+      "mean": 22.45,
+      "spread": 0.44,
+      "max": 22.63
+     },
+     "p95Ms": {
+      "mean": 32.8,
+      "spread": 11.4,
+      "max": 39.9
+     },
+     "maxMs": {
+      "mean": 42,
+      "spread": 5.9,
+      "max": 45.3
+     },
+     "gpuAvgMs": {
+      "mean": 2.45,
+      "spread": 0.11,
+      "max": 2.5
+     },
+     "gpuP95Ms": {
+      "mean": 2.97,
+      "spread": 0.1,
+      "max": 3
+     }
+    },
+    {
+     "id": "passing-cr220j",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 1311346.33,
+      "spread": 25077,
+      "max": 1319968
+     },
+     "drawCalls": {
+      "mean": 102,
+      "spread": 0,
+      "max": 102
+     },
+     "fps": {
+      "mean": 44.92,
+      "spread": 0.46,
+      "max": 45.11
+     },
+     "avgMs": {
+      "mean": 22.28,
+      "spread": 0.22,
+      "max": 22.38
+     },
+     "p95Ms": {
+      "mean": 28.8,
+      "spread": 1.6,
+      "max": 29.8
+     },
+     "maxMs": {
+      "mean": 38,
+      "spread": 14.5,
+      "max": 45.3
+     },
+     "gpuAvgMs": {
+      "mean": 2.51,
+      "spread": 0.28,
+      "max": 2.64
+     },
+     "gpuP95Ms": {
+      "mean": 3.1,
+      "spread": 0.2,
+      "max": 3.2
+     }
+    },
+    {
+     "id": "passing-avelia-liberty",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 1315745.33,
+      "spread": 9786,
+      "max": 1319220
+     },
+     "drawCalls": {
+      "mean": 102,
+      "spread": 0,
+      "max": 102
+     },
+     "fps": {
+      "mean": 44.9,
+      "spread": 0.43,
+      "max": 45.06
+     },
+     "avgMs": {
+      "mean": 22.28,
+      "spread": 0.23,
+      "max": 22.43
+     },
+     "p95Ms": {
+      "mean": 31.5,
+      "spread": 9.7,
+      "max": 37.8
+     },
+     "maxMs": {
+      "mean": 42.07,
+      "spread": 5.3,
+      "max": 44.3
+     },
+     "gpuAvgMs": {
+      "mean": 2.38,
+      "spread": 0.05,
+      "max": 2.4
+     },
+     "gpuP95Ms": {
+      "mean": 3,
+      "spread": 0.2,
+      "max": 3.1
+     }
+    },
+    {
+     "id": "passing-tgv-m",
+     "camera": "exterior",
+     "runs": 3,
+     "triangles": {
+      "mean": 1311579.33,
+      "spread": 17320,
+      "max": 1320141
+     },
+     "drawCalls": {
+      "mean": 102,
+      "spread": 0,
+      "max": 102
+     },
+     "fps": {
+      "mean": 44.82,
+      "spread": 0.71,
+      "max": 45.27
+     },
+     "avgMs": {
+      "mean": 22.38,
+      "spread": 0.42,
+      "max": 22.54
+     },
+     "p95Ms": {
+      "mean": 32.7,
+      "spread": 10,
+      "max": 37.9
+     },
+     "maxMs": {
+      "mean": 41.67,
+      "spread": 2,
+      "max": 42.4
+     },
+     "gpuAvgMs": {
+      "mean": 2.34,
+      "spread": 0.07,
+      "max": 2.38
+     },
+     "gpuP95Ms": {
+      "mean": 2.9,
+      "spread": 0.2,
+      "max": 3
+     }
+    }
+   ],
+   "budgets": {
+    "ok": true,
+    "detail": null,
+    "initialJsGzipKb": 537.2
+   },
+   "errors": []
+  },
+  "stability": {
+   "ok": true,
+   "tests": [
+    "renderStability.test.ts",
+    "rollingStock.test.ts",
+    "doubleTrackAndStations.test.ts"
+   ],
+   "failed": null
+  },
+  "interiors": {
+   "ok": true,
+   "detail": "[PASS] Prop GLB geometry & forbidden duplicate sub-mesh scan: 0 forbidden duplicate sub-meshes across 8 prop GLBs; [PASS] Blender socket_* Empty contract & duplicate-ID check: All 4 coach GLBs (30 sockets) + 6 interior module GLBs (26 sockets) verified with 0 duplicates"
+  },
+  "judges": {
+   "judges": 3,
+   "dropped": [],
+   "dims": {
+    "fidelity": {
+     "median": 2,
+     "perJudge": [
+      2.07,
+      1.86,
+      2.07
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "detail": {
+     "median": 1,
+     "perJudge": [
+      1.43,
+      1.43,
+      1.43
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "richness": {
+     "median": 2,
+     "perJudge": [
+      1.64,
+      1.64,
+      1.57
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "material": {
+     "median": 1,
+     "perJudge": [
+      1.43,
+      1.43,
+      1.43
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "completeness": {
+     "median": 2,
+     "perJudge": [
+      2.43,
+      2.14,
+      2.21
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    }
+   },
+   "photoSpotted": 1,
+   "perShot": {
+    "passing-cr220j": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-night": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "passing-avelia-liberty": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "table": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "passing": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 2,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-dusk": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "aisle": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 3,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "seat-day": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "passing-tgv-m": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "window": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 1,
+      "material": 2,
+      "completeness": 3
+     },
+     "carried": true
+    },
+    "ext-front": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 3
+     },
+     "carried": true
+    },
+    "ext-side": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 2,
+      "material": 1,
+      "completeness": 2
+     },
+     "carried": true
+    },
+    "bogie": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     },
+     "carried": true
+    },
+    "roof": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 2,
+      "material": 1,
+      "completeness": 2
+     },
+     "carried": true
+    }
+   },
+   "notes": [
+    "j1 passing-cr220j: Render car body is a smooth blank shell with painted stripes: no windows, doors, bogies or nose glazing visible, and the blue band shape differs from the photo's swept window band.",
+    "j1 seat-night: Night window is almost black with a single glowing blob and no cabin reflection; seat cushion and table props look soft and flat-lit.",
+    "j1 passing-avelia-liberty: Render power car is a featureless tube with a blue roof cap and slat-like roof vents; no cab windows, headlights, doors or bogies, unlike the photo's sculpted nose.",
+    "j1 table: Render table is a flat grey slab with blocky dark undersupports and visible panel seams; seat fabric pattern is flat and the window-sill vent repeats uniformly.",
+    "j1 passing: Render cars have flat painted windows and doors with no glazing depth, bogies are vague, and the nose car clips into the trees with a dark undersized cab.",
+    "j1 seat-dusk: Dusk scene reads well but the window shows no interior reflection and the seat cushion and table look soft-edged and flat-lit.",
+    "j1 aisle: Render seats use too-pale raw wood shells and flat red headrests; light is even with weak contact shadows, though the layout, signs, racks and display are present.",
+    "j1 seat-day: Render window seat area is flat-lit with no contact shadows; seat cushion has a blobby lump and the window glass shows no reflection.",
+    "j1 passing-tgv-m: Render power car is a plain white shell with only an inoui logo: no grey skirt, nose stripe, cab glass, doors or panel seams that the real TGV shows.",
+    "j2 passing-cr220j: Render nose is a blunt flat-sided slab with no cab windows, doors, headlights or bogie detail; stripes painted on a featureless body.",
+    "j2 seat-night: Night cabin reads plausibly but the seat cushion and table props look soft and blobby, and light pools are flat with weak contact shadows.",
+    "j2 passing-avelia-liberty: Render power car is a smooth white-and-blue tube with no windscreen, nose shape, doors or panel seams; roof grilles are the only relief.",
+    "j2 table: Render table is a flat tiled slab hovering with an odd dark block beneath it; seat edges are simple extrusions with no stitching.",
+    "j2 passing: Render SBB coaches have the right livery but the power car nose is a small detached wedge that does not match the Giruno cab shape.",
+    "j2 seat-dusk: Dusk cabin light is flat across walls and seats; the folded cushion on the seat looks like a lumpy placeholder.",
+    "j2 aisle: Render layout and props are right but wood seat shells and fabrics are flat-shaded, with little contact shadow under seats and tables.",
+    "j2 seat-day: Render seat lacks the wood shell and handle detail of the real first-class seat; the cushion and notebook on the table read as soft blobs.",
+    "j2 passing-tgv-m: Render TGV nose is a plain white tube with no black windscreen band, cab door, headlights or panel seams; only an inOui logo identifies it.",
+    "j3 passing-cr220j: Render body is a smooth tube with painted stripes only: no doors, no window band, no nose lights or cab glass, bogies hidden under a flat black skirt.",
+    "j3 seat-night: Night window is near-black with one glowing blob, and the seat cushion and table props have flat lighting with weak contact shadows.",
+    "j3 passing-avelia-liberty: Render power car is a plain blue-and-white capsule with roof slats only: no cab windscreen, headlights, doors or visible bogies.",
+    "j3 table: Render table and wall are flat untextured panels with visible seams, the table support is a floating dark block, and no contact shadows under props.",
+    "j3 passing: Render SBB coaches have the livery but flat sides, windows as dark boxes, bogies barely shown, and the following car's window band is one black slab.",
+    "j3 seat-dusk: Dusk scene reads well but the kettle and book sit on a flat table with no shadow, and the seat cushion geometry looks lumpy.",
+    "j3 aisle: Render layout and seats are close, but seat fabric and wood shells are flat with no stitching, lighting is flat, and the ceiling has a visible tiled pattern.",
+    "j3 seat-day: Render window side reads right but the table and kettle have no contact shadow and the wall panels and seat fabric are flat.",
+    "j3 passing-tgv-m: Render TGV is a blank white tube with one inOui logo: no dark nose band, cab glass, doors, window band or grey skirt line.",
+    "judge-1 bogie: A: windows are flat matte grey panels with no reflections, the bogie is two axle caps on a dark block with no wheels or dampers readable, and there are jagged notches in the black band beside the door.",
+    "judge-1 window: A: the glass shows no reflection or thickness and the wall and sill are plain flat panels; the frit dots and grille are the only fine detail.",
+    "judge-1 ext-side: B: windows are matte grey panels with ragged edges and no reflections, the body is one flat matte surface with no panel seams, vents or number labels, and the bogies are barely modelled.",
+    "judge-1 ext-front: A: the nose is simplified (no coupler hatch lines, wipers, grilles or cab door seams) and the body paint and glass have the same dull finish with no sky reflection.",
+    "judge-1 roof: A: the roof is a flat dark sheet with a few discs and a thin pantograph; no roof boxes, cables, insulators or panel seams, and the right-hand car has a solid black band with no windows.",
+    "judge-2 bogie: Render bogie is a pair of dark discs under a flat skirt with no springs, dampers, axle boxes or cables; the gangway is a black ribbed box and the body paint has no gloss.",
+    "judge-2 window: Render window has a dot-frit border but the glass shows no reflection of the cabin, and the sill and wall are plain flat panels with no table or props.",
+    "judge-2 ext-side: Render coach body is flat matte with grey opaque windows (rectangular, not the photo's rounded panes), no roof grilles, UIC number labels or visible bogie springs; the gangway bellows bulge past the body.",
+    "judge-2 ext-front: Render nose has the right red-white livery but no wiper, vents or coupler cover, the body is gloss-free and the windscreen has no reflections.",
+    "judge-2 roof: Render roof is flat dark navy with a few white disc placeholders instead of the photo's light grey roof equipment covers; the black gangway block between cars reads as a gap.",
+    "judge-3 bogie: Render bogie is a near-empty dark void with two small discs: no frame, springs, dampers or brake discs; windows are matte grey with no reflection.",
+    "judge-3 window: Render window glass shows no reflection or tint and the sill and wall are plain flat panels with no props.",
+    "judge-3 ext-side: Render coach has square matte windows with posts between them, no roof grilles, UIC number or underframe detail.",
+    "judge-3 ext-front: Render nose is too short and flat-fronted compared with the Giruno, with no red wrap around the windscreen or visible bogies.",
+    "judge-3 roof: Render roof is a flat navy slab with placeholder white disc stickers instead of real roof equipment; roof should be light grey."
+   ],
+   "carried": {
+    "from": "2.4.64",
+    "maxDiff": 0.3,
+    "diffs": {
+     "window": 0.26,
+     "ext-front": 0.12,
+     "ext-side": 0,
+     "bogie": 0,
+     "roof": 0.04
+    }
+   }
+  },
+  "materials": [
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_6",
+    "meshes": 1,
+    "triangles": 261240,
+    "instances": 14,
+    "trisPerInstance": 18660,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 261240
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_5",
+    "meshes": 1,
+    "triangles": 216048,
+    "instances": 14,
+    "trisPerInstance": 15432,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 216048
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_3",
+    "meshes": 1,
+    "triangles": 122528,
+    "instances": 14,
+    "trisPerInstance": 8752,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.96,
+    "metalness": 0.9,
+    "receiveShadowTriangles": 122528
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_0",
+    "meshes": 1,
+    "triangles": 103464,
+    "instances": 3,
+    "trisPerInstance": 34488,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 103464
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_0",
+    "meshes": 1,
+    "triangles": 78064,
+    "instances": 14,
+    "trisPerInstance": 5576,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1.3,
+    "metalness": 0.78,
+    "receiveShadowTriangles": 78064
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_4",
+    "meshes": 1,
+    "triangles": 67144,
+    "instances": 14,
+    "trisPerInstance": 4796,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0,
+    "receiveShadowTriangles": 67144
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_1",
+    "meshes": 1,
+    "triangles": 63616,
+    "instances": 14,
+    "trisPerInstance": 4544,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.82,
+    "receiveShadowTriangles": 63616
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_2",
+    "meshes": 1,
+    "triangles": 57680,
+    "instances": 14,
+    "trisPerInstance": 4120,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 57680
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_0_tgv-m",
+    "meshes": 1,
+    "triangles": 46544,
+    "instances": 4,
+    "trisPerInstance": 11636,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.06,
+    "receiveShadowTriangles": 46544
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_0_cr220j",
+    "meshes": 1,
+    "triangles": 31008,
+    "instances": 4,
+    "trisPerInstance": 7752,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.06,
+    "receiveShadowTriangles": 31008
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_1",
+    "meshes": 1,
+    "triangles": 28020,
+    "instances": 3,
+    "trisPerInstance": 9340,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 28020
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_matte_slate",
+    "meshes": 1,
+    "triangles": 24496,
+    "instances": 1,
+    "trisPerInstance": 24496,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.72,
+    "metalness": 0,
+    "receiveShadowTriangles": 24496
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_0_cr220j",
+    "meshes": 1,
+    "triangles": 20481,
+    "instances": 1,
+    "trisPerInstance": 20481,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.06,
+    "receiveShadowTriangles": 20481
+   },
+   {
+    "layer": "player",
+    "material": "Merged_bogie_0_cast_iron",
+    "meshes": 2,
+    "triangles": 19432,
+    "instances": 2,
+    "trisPerInstance": 9716,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1.3,
+    "metalness": 0.78,
+    "receiveShadowTriangles": 19432
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_0_avelia-liberty",
+    "meshes": 1,
+    "triangles": 19392,
+    "instances": 3,
+    "trisPerInstance": 6464,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.86,
+    "metalness": 0.16,
+    "receiveShadowTriangles": 19392
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_theme_upholstery_primary",
+    "meshes": 2,
+    "triangles": 19152,
+    "instances": 2,
+    "trisPerInstance": 10944,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0,
+    "receiveShadowTriangles": 19152
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_0_tgv-m",
+    "meshes": 1,
+    "triangles": 18097,
+    "instances": 1,
+    "trisPerInstance": 18097,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.06,
+    "receiveShadowTriangles": 18097
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_3_cr220j",
+    "meshes": 1,
+    "triangles": 16427,
+    "instances": 1,
+    "trisPerInstance": 16427,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 16427
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_1_avelia-liberty",
+    "meshes": 1,
+    "triangles": 15060,
+    "instances": 3,
+    "trisPerInstance": 5020,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.08,
+    "receiveShadowTriangles": 15060
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_1_avelia-liberty",
+    "meshes": 1,
+    "triangles": 14871,
+    "instances": 1,
+    "trisPerInstance": 14871,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.08,
+    "receiveShadowTriangles": 14871
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_3_tgv-m",
+    "meshes": 1,
+    "triangles": 13781,
+    "instances": 1,
+    "trisPerInstance": 13781,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 13781
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_1_cr220j",
+    "meshes": 1,
+    "triangles": 13056,
+    "instances": 4,
+    "trisPerInstance": 3264,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.86,
+    "metalness": 0.1,
+    "receiveShadowTriangles": 13056
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_ext_swiss_white",
+    "meshes": 1,
+    "triangles": 12936,
+    "instances": 1,
+    "trisPerInstance": 12936,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.24,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 12936
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_theme_brass",
+    "meshes": 1,
+    "triangles": 12376,
+    "instances": 1,
+    "trisPerInstance": 12376,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 12376
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_2_cr220j",
+    "meshes": 1,
+    "triangles": 12136,
+    "instances": 4,
+    "trisPerInstance": 3034,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 12136
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_3_avelia-liberty",
+    "meshes": 1,
+    "triangles": 9785,
+    "instances": 1,
+    "trisPerInstance": 9785,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 9785
+   },
+   {
+    "layer": "player-active",
+    "material": "SeatShellVeneer / Merged_SeatShellVeneer",
+    "meshes": 1,
+    "triangles": 9240,
+    "instances": 1,
+    "trisPerInstance": 9240,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.44,
+    "metalness": 0,
+    "receiveShadowTriangles": 9240
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_9",
+    "meshes": 1,
+    "triangles": 9072,
+    "instances": 14,
+    "trisPerInstance": 648,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0,
+    "receiveShadowTriangles": 9072
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_1_tgv-m",
+    "meshes": 1,
+    "triangles": 8608,
+    "instances": 4,
+    "trisPerInstance": 2152,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 8608
+   },
+   {
+    "layer": "player",
+    "material": "InstancedCoach_Part_8",
+    "meshes": 1,
+    "triangles": 8512,
+    "instances": 14,
+    "trisPerInstance": 608,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.2,
+    "metalness": 0,
+    "receiveShadowTriangles": 8512
+   },
+   {
+    "layer": "passing",
+    "material": "PassingLoco_Part_1_cr220j",
+    "meshes": 1,
+    "triangles": 7706,
+    "instances": 1,
+    "trisPerInstance": 7706,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.86,
+    "metalness": 0.1,
+    "receiveShadowTriangles": 7706
+   },
+   {
+    "layer": "player",
+    "material": "Merged_bogie_0_ext_ivory",
+    "meshes": 2,
+    "triangles": 7368,
+    "instances": 2,
+    "trisPerInstance": 3684,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.82,
+    "receiveShadowTriangles": 7368
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_2_tgv-m",
+    "meshes": 1,
+    "triangles": 6656,
+    "instances": 4,
+    "trisPerInstance": 1664,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.16,
+    "metalness": 0.28,
+    "receiveShadowTriangles": 6656
+   },
+   {
+    "layer": "player",
+    "material": "Merged_chassis_ext_slate_dark",
+    "meshes": 2,
+    "triangles": 6636,
+    "instances": 2,
+    "trisPerInstance": 3318,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 6636
+   },
+   {
+    "layer": "player",
+    "material": "Merged_bogie_0_ext_wheel_steel",
+    "meshes": 2,
+    "triangles": 6624,
+    "instances": 2,
+    "trisPerInstance": 3312,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.96,
+    "metalness": 0.9,
+    "receiveShadowTriangles": 6624
+   },
+   {
+    "layer": "passing",
+    "material": "PassingCoach_Part_2_avelia-liberty",
+    "meshes": 1,
+    "triangles": 6588,
+    "instances": 3,
+    "trisPerInstance": 2196,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 6588
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate_dark / wall_left_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 6028,
+    "instances": 1,
+    "trisPerInstance": 6028,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 6028
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate_dark / wall_right_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 6028,
+    "instances": 1,
+    "trisPerInstance": 6028,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 6028
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_brass / wall_left_theme_brass",
+    "meshes": 1,
+    "triangles": 6024,
+    "instances": 1,
+    "trisPerInstance": 6024,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 6024
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_brass / wall_right_theme_brass",
+    "meshes": 1,
+    "triangles": 6024,
+    "instances": 1,
+    "trisPerInstance": 6024,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 6024
+   }
+  ],
+  "missingRefs": [
+   "seat-dusk",
+   "seat-night"
+  ]
+ }
+}
