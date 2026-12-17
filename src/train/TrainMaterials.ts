@@ -15,6 +15,7 @@ import {
   reflect,
   sin,
   smoothstep,
+  step,
   texture,
   uniform,
   uv,
@@ -206,14 +207,21 @@ export function createWindowGlazingMaterial(
     .mul(shared.uInteriorGlow)
     .mul(isSkylight ? 0.02 : 0.065)
 
-  const glassBody = mix(color('#070b10'), color('#1c2b38'), isInterior)
+  const glassBody = mix(color('#070b10'), color('#1f2a27'), isInterior)
   const glassTint = mix(glassBody, shared.uSkyHorizon, fresnel.mul(0.55).add(0.08))
   const frostTint = mix(color('#d2e4f4'), color('#eef6fc'), frostCrystal)
+
+  const fritZone = smoothstep(float(0.88), float(0.985), edgeDist)
+  const fritCell = fract(paneUv.mul(vec2(168.0, 84.0))).sub(0.5).length()
+  const fritRadius = fritZone.mul(0.8)
+  const frit = float(1.0).sub(smoothstep(fritRadius.sub(0.05), fritRadius.add(0.05), fritCell)).mul(step(float(0.02), fritZone))
+
   let surfaceCol = mix(glassTint, frostTint, frostRing.mul(0.82))
   surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.62))
   surfaceCol = mix(surfaceCol, color('#cfe0ee'), rainStreaks.mul(0.50))
+  surfaceCol = mix(surfaceCol, color('#0b0c0d'), frit)
   mat.colorNode = surfaceCol
-  mat.roughnessNode = mix(float(0.06), float(0.52), frostRing.max(snowFlecks.mul(0.35)))
+  mat.roughnessNode = mix(float(0.06), float(0.52), frostRing.max(snowFlecks.mul(0.35)).max(frit))
 
   // Warm inviting amber glow strictly on OUTWARD-FACING exterior panes (`isExterior`) at dusk & night!
   const duskMask = float(1.0).sub(shared.uDaylight).clamp(0.0, 1.0)
@@ -236,15 +244,23 @@ export function createWindowGlazingMaterial(
     .mul(isInterior)
     .mul(shared.uInteriorGlow.clamp(0.0, 1.2))
     .mul(isSkylight ? 0.4 : 1.0)
+  const daylight = shared.uDaylight.clamp(0.0, 1.0)
+  const wallBands = mix(float(0.6), float(1.0), smoothstep(float(0.2), float(0.45), abs(fract(cabinReflDir.z.mul(1.6).add(0.3)).sub(0.5))))
+  const dayReflCol = mix(color('#0c0d0e'), color('#d4d8da'), smoothstep(float(-0.05), float(0.3), cabinReflDir.y))
+    .add(color('#ffffff').mul(ceilingStrip.mul(1.2)))
+    .mul(wallBands)
+  const dayRefl = daylight.mul(isInterior).mul(fresnel.mul(0.9).add(0.15)).mul(isSkylight ? 0.3 : 1.0).mul(float(1.0).sub(frit))
   mat.emissiveNode = color('#ffbc68')
     .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
     .add(interiorEdgeCol)
     .add(precipGlintCol)
     .add(cabinReflCol.mul(cabinRefl.mul(1.8)))
+    .add(dayReflCol.mul(dayRefl.mul(3.0)))
+    .mul(float(1.0).sub(frit))
 
   // Crystal-clear central window from inside (`baseAlpha = 0.015`, total center alpha <= 0.04 at midnight!)
   // while exterior panes keep rich Fresnel + warm golden cabin glow!
-  const baseAlpha = mix(float(isSkylight ? 0.14 : 0.34), float(isSkylight ? 0.04 : 0.014), isInterior)
+  const baseAlpha = mix(float(isSkylight ? 0.14 : 0.34), mix(float(isSkylight ? 0.04 : 0.014), float(isSkylight ? 0.05 : 0.035), daylight), isInterior)
   const fresnelAlpha = fresnel.mul(mix(float(0.32), float(0.022), isInterior))
   const frostAlpha = frostRing.mul(mix(float(0.52), float(0.34), isInterior))
   const paneAlpha = baseAlpha
@@ -256,7 +272,9 @@ export function createWindowGlazingMaterial(
     .add(edgeWarmReflect.mul(0.65))
     .add(warmGlowStrength.mul(0.34))
     .add(cabinRefl.mul(fresnel.mul(0.25).add(0.13)))
+    .add(dayRefl.mul(0.04))
     .clamp(0.0, 0.88)
+    .max(frit.mul(0.96))
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
 
   return mat

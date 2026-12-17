@@ -103,3 +103,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
 - **Glass is the biggest surface in the seat view.** The frame-share mask puts 53 % of the seat frame behind glass
   (v2.4.57), so a glass fault (no reflection, no tint) outranks every cabin part. Exterior-shot notes about windows
   belong to the train exterior, not to the cabin glass (`judgedCauses` maps them by shot id).
+- **Day glass: frit and a ceiling reflection, never a veil.** v2.4.59 adds a black ceramic dot-frit band (dots grow
+  toward the pane edge, `fritZone` in `createWindowGlazingMaterial`), a 3.5 % grey-green day tint and a day cabin
+  reflection that only lifts the upper pane (it mirrors the ceiling) and grows at grazing angles. The view outside
+  is most of the glass share, so each extra point of day opacity dims the largest part of the frame. Mask the
+  glazing emission by the frit, or the dots glow white under the night cabin reflection.
