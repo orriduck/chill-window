@@ -207,6 +207,12 @@ export interface PerfProfileReport {
   memEnd: { geometries: number; textures: number }
 }
 
+/** Upper bound on the loading screen waiting for the start station; past it the ride opens anyway. */
+const BOOT_SETTLE_TIMEOUT_MS = 45_000
+/** Loading-bar share of the start station kit: the heaviest boot step, so it gets the widest band. */
+const BOOT_STATION_PROGRESS_FROM = 70
+const BOOT_STATION_PROGRESS_TO = 96
+
 const PERF_PHASE_KEYS = [
   'frameDeltaMs',
   'cpuTotalMs',
@@ -595,6 +601,8 @@ export class Engine {
   private perfMemStart = { geometries: 0, textures: 0 }
   private bootSteadyFrames = 0
   private bootRevealed = false
+  private bootStartMs = 0
+  private compilesPending = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -652,7 +660,7 @@ export class Engine {
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
 
     store.setLoadingProgress(
-      14,
+      10,
       'Loading 3D assets & WebP PBR library…',
       'ASSET FOUNDRY'
     )
@@ -660,7 +668,7 @@ export class Engine {
     this.assets = new AssetRegistry(undefined, { maxAnisotropy })
     const [, pbrLib] = await Promise.all([
       this.assets.loadAll((loaded, total) => {
-        const pct = 14 + (loaded / Math.max(1, total)) * 54
+        const pct = 10 + (loaded / Math.max(1, total)) * 40
         store.setLoadingProgress(
           pct,
           `Loading 3D assets (${loaded}/${total})…`,
@@ -678,7 +686,7 @@ export class Engine {
     }
 
     store.setLoadingProgress(
-      72,
+      52,
       `Building ${GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km 1:1 global rail corridor…`,
       'WORLD CORRIDOR'
     )
@@ -710,7 +718,12 @@ export class Engine {
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
-    const asyncCompile = (obj: THREE.Object3D): Promise<void> => this.compileForScenePass(obj)
+    const asyncCompile = (obj: THREE.Object3D): Promise<void> => {
+      this.compilesPending++
+      return this.compileForScenePass(obj).finally(() => {
+        this.compilesPending--
+      })
+    }
     this.worldStreamer.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
@@ -724,7 +737,7 @@ export class Engine {
     this.scene.add(this.stationManager.group)
 
     store.setLoadingProgress(
-      79,
+      56,
       'Assembling 16-car SBB Giruno consist…',
       'ROLLING STOCK'
     )
@@ -921,7 +934,7 @@ export class Engine {
     })
 
     store.setLoadingProgress(
-      86,
+      60,
       'Warming WebGPU/TSL shaders…',
       'TSL PIPELINES'
     )
@@ -1115,13 +1128,15 @@ export class Engine {
 
     this.syncTelemetryToStore()
     store.setLoadingProgress(
-      98,
-      'Stabilizing Zurich platform view…',
-      'READY FOR BOARDING'
+      BOOT_STATION_PROGRESS_FROM,
+      'Building the start station…',
+      'STATION SURROUNDINGS'
     )
 
     this.bootSteadyFrames = 0
     this.bootRevealed = false
+    this.bootStartMs = performance.now()
+    this.worldStreamer.setStationKitBooting(true)
     this.lastFrameMs = performance.now()
     this.frameLimiter.reset()
     this.rafId = requestAnimationFrame(this.tick)
@@ -2216,9 +2231,19 @@ export class Engine {
     const tRender1 = performance.now()
 
     if (!this.bootRevealed) {
-      this.bootSteadyFrames++
+      const kit = this.worldStreamer.getStationKitBootState(snap.s)
+      const settled =
+        (!kit.pending && this.stationManager.isSettled() && this.compilesPending === 0) ||
+        performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS
+      this.bootSteadyFrames = settled ? this.bootSteadyFrames + 1 : 0
+      if (!settled) {
+        const span = kit.pending ? kit.progress * (BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM) : BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM + 2
+        const pct = Math.max(store.loadingProgress, Math.min(98, Math.floor(BOOT_STATION_PROGRESS_FROM + span)))
+        if (pct !== store.loadingProgress) store.setLoadingProgress(pct, kit.pending ? 'Building the start station…' : 'Compiling station shaders…', 'STATION SURROUNDINGS')
+      }
       if (this.bootSteadyFrames >= 3) {
         this.bootRevealed = true
+        this.worldStreamer.setStationKitBooting(false)
         const liveStore = useTrainStore.getState()
         liveStore.setLoadingProgress(100, 'Platform 01 · Boarding open', 'READY FOR BOARDING')
         liveStore.setReady(true, this.backendLabel)

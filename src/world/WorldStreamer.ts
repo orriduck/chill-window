@@ -437,6 +437,7 @@ export class WorldStreamer {
   private hubSkyline: HubSkylineSystem | null = null
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false
+  private stationKitBooting = false
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
   private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
   private lastKitElapsed = -1
@@ -1212,6 +1213,18 @@ export class WorldStreamer {
   }
 
   /** P1 per-ring cost: turn rings of the station kits on or off (test hook). */
+  /** Loading-screen mode for the station kit: build in bigger slices and show it at once when ready. */
+  public setStationKitBooting(on: boolean): void {
+    this.stationKitBooting = on
+    this.stationSurroundings?.setBooting(on)
+  }
+
+  /** Whether the station kit near `trainS` is still loading, building or compiling, and its progress (0..1). */
+  public getStationKitBootState(trainS: number): { pending: boolean; progress: number } {
+    if (this.stationSurroundings) return this.stationSurroundings.bootState(trainS)
+    return nearestStationKit(trainS, STATION_KIT_LOAD_M) ? { pending: true, progress: 0 } : { pending: false, progress: 1 }
+  }
+
   public setStationRings(flags: Partial<Record<RingId, boolean>>): void {
     this.stationRingFlags = { ...this.stationRingFlags, ...flags }
     this.stationSurroundings?.setRingVisible(this.stationRingFlags)
@@ -1235,6 +1248,7 @@ export class WorldStreamer {
             (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve())
           )
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
+          this.stationSurroundings.setBooting(this.stationKitBooting)
           this.group.add(this.stationSurroundings.group)
         },
         () => {
