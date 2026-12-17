@@ -110,6 +110,7 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   glazing emission by the frit, or the dots glow white under the night cabin reflection.
 - **Judge only the shots that changed.** Judges gave unchanged renders (mean pixel difference under 1/255) lower scores
   from run to run, and that noise blocked two merges. With `--baseline` on the capture run, a shot whose render is within
-  `UNCHANGED_SHOT_MAX_DIFF` (1 level of 255, mean absolute difference) of the baseline render keeps its earlier judged
+  `UNCHANGED_SHOT_MAX_DIFF` (0.3 level of 255, mean absolute difference) of the baseline render keeps its earlier judged
   score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
-  v2.4.59 have no `perShot`, so they cannot carry.
+  v2.4.59 have no `perShot`, so they cannot carry. Do not raise the limit to 1: unchanged shots measure 0–0.17, but a
+  visible cabin wall change measured only 0.57–0.91 on the window shots, because the wall is a small part of the frame.

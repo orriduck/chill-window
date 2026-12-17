@@ -369,10 +369,11 @@ export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}
 
 /**
  * A shot whose render differs from the baseline render by less than this mean absolute difference (0–255 levels per
- * channel, so under 1/255 of the range) keeps its earlier judged score and is not judged again: judges gave such
- * unchanged renders different scores from run to run, and that noise blocked merges.
+ * channel) keeps its earlier judged score and is not judged again: judges gave unchanged renders different scores from
+ * run to run, and that noise blocked merges. Unchanged train shots measure 0–0.17; a cabin wall change that the judges
+ * can see measured 0.57–0.91 on the window shots, so the limit sits well below that.
  */
-export const UNCHANGED_SHOT_MAX_DIFF = 1
+export const UNCHANGED_SHOT_MAX_DIFF = 0.3
 
 /** The earlier judged scores to carry for shots whose render did not change, from the baseline scorecard. */
 export function carriedJudgeScores(baselineJudges, diffs) {
