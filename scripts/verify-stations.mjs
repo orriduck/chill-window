@@ -205,10 +205,10 @@ export async function captureShot(page, shot, st, rings) {
       new Promise((res) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         e.resetPerfProfile()
-        let i = 0
+        const t0 = performance.now()
         const step = () => {
-          if (++i < frames) return requestAnimationFrame(step)
           const p = e.getPerfProfile()
+          if (p.frameCount < frames && performance.now() - t0 < 15000) return requestAnimationFrame(step)
           const d = e.getVisualDiagnostics()
           const f = p.phases.frameDeltaMs
           res({

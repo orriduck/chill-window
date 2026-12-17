@@ -102,7 +102,7 @@ async function pin(page, shot, routeS, frames) {
   )
 }
 
-/** 120 frames at the 45 fps cap (what the player sees), then 120 uncapped frames (the real GPU cost, vsync off). */
+/** 120 drawn frames at the 45 fps cap (what the player sees), then 120 uncapped drawn frames (the real GPU cost, vsync off). */
 async function timing(page) {
   const capped = await sampleFrames(page)
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFrameCapForTest(null))
@@ -117,10 +117,10 @@ async function sampleFrames(page) {
       new Promise((res) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         e.resetPerfProfile()
-        let i = 0
+        const t0 = performance.now()
         const step = () => {
-          if (++i < frames) return requestAnimationFrame(step)
           const p = e.getPerfProfile()
+          if (p.frameCount < frames && performance.now() - t0 < 15000) return requestAnimationFrame(step)
           const f = p.phases.frameDeltaMs
           res({ frames: p.frameCount, fps: p.realFps, avgMs: f.avg, p95Ms: f.p95, maxMs: f.max, drawCalls: p.phases.drawCalls.max, triangles: Math.round(p.phases.triangles.avg) })
         }
