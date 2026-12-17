@@ -23,8 +23,8 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 6,499 (239) |
-| Building cover | 17.2 % |
+| Buildings (within 500 m) | 6,500 (239) |
+| Building cover | 17.3 % |
 | Height or levels tagged | 5.4 % (median 2 levels, median 6.4 m, max 140 m) |
 | Height spread | 0-6 m: 119, 6-12 m: 172, 12-20 m: 46, 20-40 m: 13, 40-80 m: 1, 80+ m: 1 |
 | Roof shapes (0.3 % tagged) | flat 59.1 %, gabled 22.7 %, hipped 9.1 %, quadruple_saltbox 4.5 %, round 4.5 % |
@@ -40,9 +40,9 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 239 | 0.15 | 49 % | 48.5 % | 5,714 | 12 |
-| B 0.5–2 km massing | 6,260 | 2.03 | 3.8 % | 7 % | 93,545 | 16 |
+| B 0.5–2 km massing | 6,261 | 2.04 | 3.8 % | 7 % | 93,573 | 16 |
 | C 2–5 km tiles (seen tiles only) | 36,800 | 9.69 | 1.2 % | 4.7 % | 7,910 | 8 |
-| **Total** | | | | | **107,169** (17.6 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| **Total** | | | | | **107,197** (17.6 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -63,4 +63,4 @@ Far landmarks: KOPB-AM (tower, 2.4 km); Global Scholars Hall (worship:?, 2.5 km)
 Visual references not collected yet: `npm run refs:stations -- visual --only eugene`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/eugene.json](osm/eugene.json), [ring B massing](osm/eugene.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/eugene.json](osm/eugene.json), [ring B massing](osm/eugene.massing.json.gz).

@@ -22,16 +22,16 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 11,262 (497) |
+| Buildings (within 500 m) | 11,264 (497) |
 | Building cover | 22.5 % |
-| Height or levels tagged | 19.6 % (median 4 levels, median 12.8 m, max 98.5 m) |
-| Height spread | 0-6 m: 251, 6-12 m: 791, 12-20 m: 944, 20-40 m: 204, 40-80 m: 11, 80+ m: 1 |
+| Height or levels tagged | 19.7 % (median 4 levels, median 12.8 m, max 98.5 m) |
+| Height spread | 0-6 m: 251, 6-12 m: 794, 12-20 m: 956, 20-40 m: 207, 40-80 m: 13, 80+ m: 1 |
 | Roof shapes (16.3 % tagged) | gabled 41.4 %, flat 23.9 %, hipped 14.7 %, side_hipped 5.8 %, pitched 4.9 %, quadruple_saltbox 3.7 % |
-| Building types | apartments 35.2 %, house 18.5 %, yes 15.5 %, garage 12.3 %, cabin 7.5 %, roof 2.1 %, office 1.1 %, shed 1 % |
+| Building types | apartments 35.2 %, house 18.5 %, yes 15.4 %, garage 12.3 %, cabin 7.5 %, roof 2.1 %, office 1.1 %, shed 1.1 % |
 | Materials / colours | plaster (482), glass (40), brick (5), stone (4), mdf (1), #E3CDB7 (43), #CEC0A8 (32), #D2C8B1 (22), #ffffff (21), #F8E5D4 (15) |
 | Roads | 309.3 km, 24.6 km/km² (main roads 4.76 km/km²) |
 | Rail | rail:yard 39.23 km, rail 38.99 km, rail:siding 14.77 km, tram 13.02 km, rail:crossover 3.97 km |
-| Land use | residential 35.2 %, unmapped 17.5 %, park 11.7 %, commercial 7.3 %, railway 5.7 %, farmland 5.2 %, civic 4.9 % |
+| Land use | residential 35.2 %, unmapped 17.5 %, park 11.7 %, commercial 7.4 %, railway 5.7 %, farmland 5.2 %, civic 4.9 % |
 | Platforms / canopies / landmarks | 13 / 27 / 661 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -39,10 +39,10 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 497 | 0.25 | 27.6 % | 24.1 % | 8,059 | 12 |
-| B 0.5–2 km massing | 10,765 | 2.59 | 19.2 % | 7.2 % | 127,438 | 16 |
+| B 0.5–2 km massing | 10,767 | 2.59 | 19.4 % | 7.2 % | 127,470 | 16 |
 | C 2–5 km tiles (seen tiles only) | 29,010 | 7.79 | 26.4 % | 0.6 % | 1,360 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 5 | 0.01 | 100 % | 0 % | 0 | 0 |
-| **Total** | | | | | **136,857** (22.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| **Total** | | | | | **136,889** (22.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000 m along the track (no surface track at 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -60,4 +60,4 @@ Far landmarks: Oberösterreichische Versicherung AG (building:office, 2.0 km); A
 Visual references not collected yet: `npm run refs:stations -- visual --only linz-hbf`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/linz-hbf.json](osm/linz-hbf.json), [ring B massing](osm/linz-hbf.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/linz-hbf.json](osm/linz-hbf.json), [ring B massing](osm/linz-hbf.massing.json.gz).

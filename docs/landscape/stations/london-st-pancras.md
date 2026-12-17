@@ -23,13 +23,13 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 19,004 (499) |
+| Buildings (within 500 m) | 19,005 (499) |
 | Building cover | 32.8 % |
 | Height or levels tagged | 33.6 % (median 4 levels, median 12.8 m, max 188.4 m) |
-| Height spread | 0-6 m: 347, 6-12 m: 2436, 12-20 m: 3328, 20-40 m: 230, 40-80 m: 30, 80+ m: 5 |
-| Roof shapes (3.9 % tagged) | flat 35.8 %, gabled 22 %, gambrel 16.2 %, hipped 7.1 %, mansard 5.4 %, quadruple_saltbox 2.8 % |
+| Height spread | 0-6 m: 347, 6-12 m: 2437, 12-20 m: 3328, 20-40 m: 230, 40-80 m: 30, 80+ m: 5 |
+| Roof shapes (3.9 % tagged) | flat 35.8 %, gabled 22 %, gambrel 16.4 %, hipped 7.1 %, mansard 5.4 %, quadruple_saltbox 2.8 % |
 | Building types | yes 52.2 %, house 22.9 %, apartments 5.6 %, residential 5 %, retail 2.9 %, semidetached_house 2.6 %, commercial 2.3 %, office 1.6 % |
-| Materials / colours | brick (1545), plaster (221), stone (41), glass (13), concrete (11), brown (690), white (280), light_brown (90), grey (40), lightgrey (17) |
+| Materials / colours | brick (1546), plaster (221), stone (41), glass (13), concrete (11), brown (691), white (280), light_brown (90), grey (40), lightgrey (17) |
 | Roads | 297.4 km, 23.7 km/km² (main roads 6.01 km/km²) |
 | Rail | rail 73.02 km, subway 50.99 km, rail:siding 5.46 km, disused 5.35 km, rail:crossover 3.03 km |
 | Land use | unmapped 37.1 %, residential 29.2 %, park 11.7 %, commercial 8.8 %, civic 3.9 %, railway 2.3 %, industrial 1.6 % |
@@ -40,10 +40,10 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 499 | 0.32 | 33.5 % | 11.6 % | 9,863 | 12 |
-| B 0.5–2 km massing | 18,505 | 3.87 | 33.6 % | 3.4 % | 222,277 | 16 |
+| B 0.5–2 km massing | 18,506 | 3.87 | 33.6 % | 3.4 % | 222,293 | 16 |
 | C 2–5 km tiles (seen tiles only) | 79,258 | 18.90 | 39.6 % | 0.3 % | 2,410 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 470 | 0.60 | 100 % | 1.1 % | 50 | 1 |
-| **Total** | | | | | **234,600** (38.5 % of the 610,000 headroom) | **37** (16.8 % of 220) |
+| **Total** | | | | | **234,616** (38.5 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0 m along the track (no surface track at 1000, 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 

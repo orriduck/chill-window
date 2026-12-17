@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 89 | 0.07 | 0 % | 52.8 % | 1,115 | 12 |
 | B 0.5–2 km massing | 2,085 | 0.90 | 2.8 % | 37.1 % | 24,594 | 12 |
-| C 2–5 km tiles (seen tiles only) | 1,573 | 0.86 | 2.9 % | 26.9 % | 3,810 | 8 |
+| C 2–5 km tiles (seen tiles only) | 1,574 | 0.86 | 2.9 % | 26.9 % | 3,810 | 8 |
 | **Total** | | | | | **29,519** (4.8 % of the 610,000 headroom) | **32** (14.5 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -1000, 0, 2000 m along the track (no surface track at -2000, 1000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
@@ -64,4 +64,4 @@ Far landmarks: Adalet Kasrı (tower, 4.3 km); Mihran Hanım Konağı Butik Otel 
 Visual references not collected yet: `npm run refs:stations -- visual --only edirne`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/edirne.json](osm/edirne.json), [ring B massing](osm/edirne.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/edirne.json](osm/edirne.json), [ring B massing](osm/edirne.massing.json.gz).

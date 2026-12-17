@@ -33,17 +33,17 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roads | 248.8 km, 19.8 km/km² (main roads 4.3 km/km²) |
 | Rail | rail:yard 25.51 km, tram 24.62 km, subway 20.65 km, rail 15.31 km, tram:yard 6.29 km |
 | Land use | residential 55.7 %, park 13.1 %, unmapped 9.5 %, cemetery 5 %, civic 4.5 %, commercial 3 %, railway 2.6 % |
-| Platforms / canopies / landmarks | 16 / 10 / 882 |
+| Platforms / canopies / landmarks | 16 / 10 / 883 |
 
 ## Rings to 10 km: size, visibility and cost
 
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 415 | 0.29 | 25.8 % | 25.8 % | 10,253 | 12 |
-| B 0.5–2 km massing | 6,408 | 4.12 | 36.3 % | 4.2 % | 109,623 | 16 |
+| B 0.5–2 km massing | 6,408 | 4.12 | 36.3 % | 4.2 % | 109,626 | 16 |
 | C 2–5 km tiles (seen tiles only) | 32,046 | 13.80 | 34.4 % | 0.5 % | 2,190 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 50 | 0.04 | 100 % | 6 % | 30 | 1 |
-| **Total** | | | | | **122,096** (20 % of the 610,000 headroom) | **37** (16.8 % of 220) |
+| **Total** | | | | | **122,099** (20 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at 0, 1000, 2000 m along the track (no surface track at -2000, -1000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -62,4 +62,4 @@ Far landmarks: Száva utcai adótorony (communications_tower, 4.7 km); Szent Lá
 Visual references not collected yet: `npm run refs:stations -- visual --only budapest-keleti`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/budapest-keleti.json](osm/budapest-keleti.json), [ring B massing](osm/budapest-keleti.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/budapest-keleti.json](osm/budapest-keleti.json), [ring B massing](osm/budapest-keleti.massing.json.gz).

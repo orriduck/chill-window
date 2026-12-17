@@ -23,16 +23,16 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 4,666 (248) |
+| Buildings (within 500 m) | 4,667 (248) |
 | Building cover | 14.1 % |
-| Height or levels tagged | 29.4 % (median 2 levels, median 6.4 m, max 54.4 m) |
-| Height spread | 0-6 m: 444, 6-12 m: 380, 12-20 m: 468, 20-40 m: 74, 40-80 m: 6, 80+ m: 0 |
-| Roof shapes (0.8 % tagged) | hipped 40 %, flat 31.4 %, gabled 20 %, dome 8.6 % |
+| Height or levels tagged | 29.5 % (median 2 levels, median 6.4 m, max 54.4 m) |
+| Height spread | 0-6 m: 446, 6-12 m: 381, 12-20 m: 468, 20-40 m: 74, 40-80 m: 6, 80+ m: 0 |
+| Roof shapes (0.7 % tagged) | hipped 40 %, flat 31.4 %, gabled 20 %, dome 8.6 % |
 | Building types | house 42.9 %, yes 30.6 %, apartments 11.7 %, commercial 3 %, retail 2.5 %, garages 1.8 %, detached 1.8 %, service 1.6 % |
 | Materials / colours | plaster (1), concrete (1), metal (1), grey (1) |
 | Roads | 243 km, 19.3 km/km² (main roads 2.9 km/km²) |
 | Rail | rail:yard 9.27 km, rail 6.61 km, rail:siding 2.05 km, narrow_gauge:spur 0.2 km, rail:spur 0.04 km |
-| Land use | residential 35 %, unmapped 28.3 %, industrial 11.9 %, commercial 6.5 %, park 4.6 %, civic 3.5 %, forest 2.6 % |
+| Land use | residential 35 %, unmapped 28.2 %, industrial 11.9 %, commercial 6.5 %, park 4.6 %, civic 3.5 %, forest 2.6 % |
 | Platforms / canopies / landmarks | 2 / 5 / 102 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -40,10 +40,10 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 248 | 0.14 | 56 % | 21 % | 3,925 | 12 |
-| B 0.5–2 km massing | 4,418 | 1.63 | 27.9 % | 10 % | 50,837 | 16 |
-| C 2–5 km tiles (seen tiles only) | 11,437 | 3.38 | 11.2 % | 3.5 % | 3,460 | 8 |
+| B 0.5–2 km massing | 4,419 | 1.63 | 28 % | 10 % | 50,859 | 16 |
+| C 2–5 km tiles (seen tiles only) | 11,438 | 3.38 | 11.3 % | 3.5 % | 3,460 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 12 | 0.01 | 100 % | 41.7 % | 50 | 1 |
-| **Total** | | | | | **58,272** (9.6 % of the 610,000 headroom) | **37** (16.8 % of 220) |
+| **Total** | | | | | **58,294** (9.6 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -63,4 +63,4 @@ Far landmarks: Собор Рождества Христова (worship:christian
 Visual references not collected yet: `npm run refs:stations -- visual --only yuzhno-sakhalinsk`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/yuzhno-sakhalinsk.json](osm/yuzhno-sakhalinsk.json), [ring B massing](osm/yuzhno-sakhalinsk.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/yuzhno-sakhalinsk.json](osm/yuzhno-sakhalinsk.json), [ring B massing](osm/yuzhno-sakhalinsk.massing.json.gz).

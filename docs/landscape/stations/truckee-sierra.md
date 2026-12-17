@@ -61,4 +61,4 @@ Far landmarks: water_tower (water_tower, 2.1 km); water_tower (water_tower, 2.1 
 Visual references not collected yet: `npm run refs:stations -- visual --only truckee-sierra`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/truckee-sierra.json](osm/truckee-sierra.json), [ring B massing](osm/truckee-sierra.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/truckee-sierra.json](osm/truckee-sierra.json), [ring B massing](osm/truckee-sierra.massing.json.gz).

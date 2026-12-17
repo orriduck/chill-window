@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | flat 100 % |
 | Building types | yes 97.9 %, apartments 0.9 %, retail 0.2 %, school 0.2 %, commercial 0.2 %, office 0.1 %, residential 0.1 %, hospital 0 % |
 | Materials / colours | – |
-| Roads | 188.2 km, 15 km/km² (main roads 3.43 km/km²) |
+| Roads | 188.3 km, 15 km/km² (main roads 3.43 km/km²) |
 | Rail | rail:spur 15.95 km, rail:siding 15.29 km, rail:yard 12.83 km, rail 8.09 km, rail:crossover 0.31 km |
 | Land use | unmapped 93.7 %, cemetery 3 %, residential 1.3 %, park 1.1 %, civic 0.5 %, water 0.4 %, parking 0.1 % |
 | Platforms / canopies / landmarks | 2 / 0 / 12 |
@@ -65,4 +65,4 @@ Far landmarks: chimney (chimney, 3.3 km).
 Visual references not collected yet: `npm run refs:stations -- visual --only kyzylorda`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/kyzylorda.json](osm/kyzylorda.json), [ring B massing](osm/kyzylorda.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/kyzylorda.json](osm/kyzylorda.json), [ring B massing](osm/kyzylorda.massing.json.gz).

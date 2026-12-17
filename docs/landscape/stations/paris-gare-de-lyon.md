@@ -47,7 +47,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -1000, 0, 1000, 2000 m along the track (no surface track at -2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
-Ring D (5–10 km): 735.6 km of main road and 753.1 km of main line within 10 km; land use residential 62 %, park 9.8 %, forest 4.3 %, industrial 4.2 %, civic 4 %.
+Ring D (5–10 km): 735.6 km of main road and 752.5 km of main line within 10 km; land use residential 62 %, park 9.8 %, forest 4.3 %, industrial 4.2 %, civic 4 %.
 
 Far landmarks: Tour Montparnasse (attraction, 3.8 km); Tour Duo 1 (building:office, 2.2 km); L'Été (artwork, 3.6 km); La Nymphe (artwork, 3.6 km); Les Mercuriales - Tour Ponant (building:tower, 3.9 km); Pullman Paris Montparnasse (hotel, 3.9 km).
 

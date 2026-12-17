@@ -64,4 +64,4 @@ Far landmarks: chimney (chimney, 3.5 km); Наб. вышка (tower, 4.6 km); К
 Visual references not collected yet: `npm run refs:stations -- visual --only vanino-portal`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/vanino-portal.json](osm/vanino-portal.json), [ring B massing](osm/vanino-portal.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/vanino-portal.json](osm/vanino-portal.json), [ring B massing](osm/vanino-portal.massing.json.gz).

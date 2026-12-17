@@ -23,12 +23,12 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 10,240 (713) |
+| Buildings (within 500 m) | 10,241 (714) |
 | Building cover | 15.4 % |
 | Height or levels tagged | 1.2 % (median 2 levels, median 6.4 m, max 38.4 m) |
 | Height spread | 0-6 m: 14, 6-12 m: 94, 12-20 m: 10, 20-40 m: 7, 40-80 m: 0, 80+ m: 0 |
 | Roof shapes (0.1 % tagged) | gabled 64.3 %, hipped 28.6 %, flat 7.1 % |
-| Building types | yes 80.5 %, house 11.2 %, terrace 2.2 %, semidetached_house 1.3 %, detached 1 %, residential 0.9 %, apartments 0.8 %, garages 0.3 % |
+| Building types | yes 80.5 %, house 11.2 %, terrace 2.2 %, semidetached_house 1.2 %, detached 1 %, residential 0.9 %, apartments 0.8 %, garages 0.3 % |
 | Materials / colours | brick (2), beige (1) |
 | Roads | 224.4 km, 17.9 km/km² (main roads 3.65 km/km²) |
 | Rail | rail 28.07 km, rail:siding 15.46 km, rail:yard 12.3 km, rail:crossover 0.62 km |
@@ -39,14 +39,14 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
-| A 0–0.5 km detail | 713 | 0.18 | 2.2 % | 18.9 % | 11,162 | 12 |
+| A 0–0.5 km detail | 714 | 0.19 | 2.2 % | 18.9 % | 11,172 | 12 |
 | B 0.5–2 km massing | 9,527 | 1.72 | 1.1 % | 5.4 % | 123,602 | 16 |
 | C 2–5 km tiles (seen tiles only) | 30,400 | 5.51 | 0.6 % | 0.6 % | 1,820 | 8 |
-| **Total** | | | | | **136,584** (22.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| **Total** | | | | | **136,594** (22.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
-Ring D (5–10 km): 189.8 km of main road and 132.2 km of main line within 10 km; land use farmland 59.3 %, unmapped 13.6 %, water 7.3 %, residential 5.2 %, park 4.7 %.
+Ring D (5–10 km): 189.8 km of main road and 132.2 km of main line within 10 km; land use farmland 59.3 %, unmapped 13.6 %, water 7.3 %, residential 5.2 %, park 4.8 %.
 
 Far landmarks: Longthorpe Tower (attraction, 2.5 km); St Margaret's Church, Fletton (worship:christian, 2.1 km); St Botolph's (worship:christian, 2.4 km); Blue Bell (worship:?, 2.5 km); The Gordon Arms (worship:?, 2.5 km); Orton Mere (NVR) (heritage_railway, 2.6 km).
 
@@ -63,4 +63,4 @@ Far landmarks: Longthorpe Tower (attraction, 2.5 km); St Margaret's Church, Flet
 Visual references not collected yet: `npm run refs:stations -- visual --only peterborough`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/peterborough.json](osm/peterborough.json), [ring B massing](osm/peterborough.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/peterborough.json](osm/peterborough.json), [ring B massing](osm/peterborough.massing.json.gz).

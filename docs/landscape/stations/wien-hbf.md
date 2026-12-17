@@ -32,8 +32,8 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Materials / colours | brick (44), glass (17), plaster (4), wood (2), concrete (1), white (9), grey (8), lightyellow (8), teal (3), beige (3) |
 | Roads | 280.8 km, 22.3 km/km² (main roads 6.18 km/km²) |
 | Rail | tram 48.86 km, rail 26.55 km, rail:yard 25.53 km, subway 17.7 km, rail:siding 7.92 km |
-| Land use | residential 60.1 %, park 13.8 %, unmapped 7.1 %, commercial 4.6 %, civic 3.2 %, industrial 2.9 %, railway 2.9 % |
-| Platforms / canopies / landmarks | 58 / 59 / 2227 |
+| Land use | residential 60 %, park 13.7 %, unmapped 7.1 %, commercial 4.6 %, civic 3.3 %, industrial 2.9 %, railway 2.9 % |
+| Platforms / canopies / landmarks | 58 / 59 / 2225 |
 
 ## Rings to 10 km: size, visibility and cost
 
@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 410 | 0.34 | 80.2 % | 12.9 % | 12,725 | 12 |
 | B 0.5–2 km massing | 8,536 | 4.15 | 69.4 % | 2.8 % | 156,934 | 16 |
-| C 2–5 km tiles (seen tiles only) | 50,551 | 17.15 | 44.9 % | 0.2 % | 1,050 | 8 |
+| C 2–5 km tiles (seen tiles only) | 50,548 | 17.15 | 44.9 % | 0.2 % | 1,050 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 69 | 0.14 | 100 % | 15.9 % | 110 | 1 |
 | **Total** | | | | | **170,819** (28 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
@@ -154,4 +154,4 @@ _Timestamps come from chapter titles or, for cab rides, from where the station s
 Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/wien-hbf.json](osm/wien-hbf.json), [ring B massing](osm/wien-hbf.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/wien-hbf.json](osm/wien-hbf.json), [ring B massing](osm/wien-hbf.massing.json.gz).

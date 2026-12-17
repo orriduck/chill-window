@@ -13,7 +13,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **Station building** (right of the track, centre 87 m along): about 165 m along the track × 145 m deep, footprint 19,115 m², 20 m high, roof shape not in OSM (take it from photos).
 - **Platforms and canopies**: 60 platform features within 800 m (55 tagged covered or sheltered), 40 roof or canopy outlines within 600 m (roof shapes: flat). In game the platform is on the left.
 - **First row (within 150 m)**: left: 5 buildings, median 3.2 m (kiosk, commercial); right: 19 buildings, median 15 m (commercial, roof).
-- **Road pattern**: 26.1 km of road per km² (dense urban grid); main roads near the station: Gessnerbrücke, Bahnhofquai, Museumstrasse, Sihlquai, Bahnhofbrücke.
+- **Road pattern**: 26.2 km of road per km² (dense urban grid); main roads near the station: Gessnerbrücke, Bahnhofquai, Museumstrasse, Sihlquai, Bahnhofbrücke.
 - **Landmarks**: Bahnhofkirche (worship:christian, 70 m); Alfred Escher-Statue (memorial, 117 m); Landesmuseum (museum, 129 m); Hotel Schweizerhof (building:hotel, 142 m).
 - **Water**: Schanzengraben, Oberwasserkanal, Resiweiher.
 - **Far ring (2–5 km)**: 3.2 % of its buildings are seen from the track (146 of 868 tiles); the far skyline rises above the near one in 40 of 180 bearings. Put the rest in a horizon band.
@@ -25,12 +25,12 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- |
 | Buildings (within 500 m) | 12,873 (561) |
 | Building cover | 26.8 % |
-| Height or levels tagged | 26.2 % (median 4 levels, median 14.4 m, max 126 m) |
-| Height spread | 0-6 m: 167, 6-12 m: 771, 12-20 m: 2192, 20-40 m: 230, 40-80 m: 17, 80+ m: 2 |
+| Height or levels tagged | 26.3 % (median 4 levels, median 14.4 m, max 126 m) |
+| Height spread | 0-6 m: 167, 6-12 m: 772, 12-20 m: 2192, 20-40 m: 230, 40-80 m: 17, 80+ m: 2 |
 | Roof shapes (8.5 % tagged) | gabled 31.3 %, flat 28.9 %, hipped 14.2 %, quadruple_saltbox 8.9 %, mansard 5.7 %, gambrel 2.6 % |
 | Building types | yes 46.4 %, apartments 30.7 %, residential 4.7 %, commercial 3.2 %, roof 3 %, office 2.5 %, retail 1.1 %, school 1 % |
 | Materials / colours | brick (11), plaster (8), concrete (6), sandstone (2), wood (2), grey (11), #ffe0a0 (5), beige (4), #757A78 (3), #d14836 (3) |
-| Roads | 328.5 km, 26.1 km/km² (main roads 6.21 km/km²) |
+| Roads | 329 km, 26.2 km/km² (main roads 6.21 km/km²) |
 | Rail | rail 67 km, tram 64.72 km, rail:yard 35.24 km, tram:yard 6.02 km, tram:siding 3.84 km |
 | Land use | residential 59.1 %, unmapped 10.3 %, water 6.6 %, park 5.4 %, civic 4.1 %, railway 3.9 %, commercial 3.4 % |
 | Platforms / canopies / landmarks | 60 / 40 / 778 |
@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 561 | 0.28 | 47.1 % | 20.9 % | 11,198 | 12 |
 | B 0.5–2 km massing | 12,312 | 3.11 | 25.3 % | 7.7 % | 150,933 | 16 |
-| C 2–5 km tiles (seen tiles only) | 33,007 | 8.02 | 38.1 % | 3.2 % | 5,330 | 8 |
+| C 2–5 km tiles (seen tiles only) | 33,010 | 8.02 | 38.2 % | 3.2 % | 5,330 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 43 | 0.05 | 100 % | 2.3 % | 10 | 1 |
 | **Total** | | | | | **167,471** (27.5 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
@@ -156,4 +156,4 @@ _Timestamps come from chapter titles or, for cab rides, from where the station s
 Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/zurich-hb.json](osm/zurich-hb.json), [ring B massing](osm/zurich-hb.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/zurich-hb.json](osm/zurich-hb.json), [ring B massing](osm/zurich-hb.massing.json.gz).

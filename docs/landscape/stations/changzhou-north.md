@@ -64,4 +64,4 @@ Far landmarks: 江南环球港 (building:retail, 2.6 km); building:commercial (b
 Visual references not collected yet: `npm run refs:stations -- visual --only changzhou-north`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/changzhou-north.json](osm/changzhou-north.json), [ring B massing](osm/changzhou-north.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/changzhou-north.json](osm/changzhou-north.json), [ring B massing](osm/changzhou-north.massing.json.gz).

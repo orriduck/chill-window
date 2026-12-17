@@ -63,4 +63,4 @@ Far landmarks: 大佛寺 (attraction, 2.5 km); 土塔 (tower, 2.6 km).
 Visual references not collected yet: `npm run refs:stations -- visual --only zhangye-west`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/zhangye-west.json](osm/zhangye-west.json), [ring B massing](osm/zhangye-west.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/zhangye-west.json](osm/zhangye-west.json), [ring B massing](osm/zhangye-west.massing.json.gz).

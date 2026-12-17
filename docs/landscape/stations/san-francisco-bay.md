@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 199 | 0.25 | 11.1 % | 18.1 % | 4,732 | 12 |
 | B 0.5–2 km massing | 9,502 | 2.24 | 2 % | 1.4 % | 109,657 | 14 |
-| C 2–5 km tiles (seen tiles only) | 51,997 | 10.69 | 5.3 % | 0.4 % | 2,360 | 8 |
+| C 2–5 km tiles (seen tiles only) | 51,993 | 10.69 | 5.3 % | 0.4 % | 2,360 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 13 | 0.03 | 100 % | 46.2 % | 60 | 1 |
 | **Total** | | | | | **116,809** (19.1 % of the 610,000 headroom) | **35** (15.9 % of 220) |
 
@@ -64,4 +64,4 @@ Far landmarks: Ordway Building (building:yes, 4.2 km); Ronald V. Dellums Federal
 Visual references not collected yet: `npm run refs:stations -- visual --only san-francisco-bay`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/san-francisco-bay.json](osm/san-francisco-bay.json), [ring B massing](osm/san-francisco-bay.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/san-francisco-bay.json](osm/san-francisco-bay.json), [ring B massing](osm/san-francisco-bay.massing.json.gz).

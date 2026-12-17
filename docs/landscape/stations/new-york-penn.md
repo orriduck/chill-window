@@ -23,10 +23,10 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 10,341 (637) |
+| Buildings (within 500 m) | 10,342 (637) |
 | Building cover | 42.4 % |
 | Height or levels tagged | 94.3 % (median 9 levels, median 17.5 m, max 443.2 m) |
-| Height spread | 0-6 m: 312, 6-12 m: 1066, 12-20 m: 4934, 20-40 m: 1847, 40-80 m: 1309, 80+ m: 281 |
+| Height spread | 0-6 m: 312, 6-12 m: 1066, 12-20 m: 4934, 20-40 m: 1848, 40-80 m: 1309, 80+ m: 281 |
 | Roof shapes (10.3 % tagged) | flat 98.3 %, gabled 0.8 %, dome 0.3 %, skillion 0.2 %, pyramidal 0.2 %, quadruple_saltbox 0.1 % |
 | Building types | yes 76 %, apartments 15.6 %, commercial 1.7 %, office 1.3 %, hotel 1.1 %, retail 0.7 %, roof 0.6 %, church 0.5 % |
 | Materials / colours | brick (500), glass (88), plaster (29), concrete (7), stone (2), black (19), beige (11), #9A8E80 (11), #9C8272 (11), white (8) |
@@ -40,10 +40,10 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 637 | 0.44 | 92.5 % | 11.8 % | 10,416 | 12 |
-| B 0.5–2 km massing | 9,704 | 5.05 | 94.4 % | 1 % | 124,211 | 15 |
-| C 2–5 km tiles (seen tiles only) | 53,417 | 16.17 | 53.2 % | 0.2 % | 880 | 8 |
+| B 0.5–2 km massing | 9,705 | 5.05 | 94.4 % | 1 % | 124,209 | 15 |
+| C 2–5 km tiles (seen tiles only) | 53,422 | 16.18 | 53.2 % | 0.2 % | 880 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 1,109 | 1.59 | 100 % | 1.8 % | 200 | 1 |
-| **Total** | | | | | **135,707** (22.2 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| **Total** | | | | | **135,705** (22.2 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -1000, 0 m along the track (no surface track at -2000, 1000, 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -146,4 +146,4 @@ _Timestamps come from chapter titles or, for cab rides, from where the station s
 Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/new-york-penn.json](osm/new-york-penn.json), [ring B massing](osm/new-york-penn.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/new-york-penn.json](osm/new-york-penn.json), [ring B massing](osm/new-york-penn.massing.json.gz).

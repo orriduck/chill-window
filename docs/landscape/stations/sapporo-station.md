@@ -13,7 +13,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **Station building** (left of the track, centre -10 m along): about 224 m along the track × 93 m deep, footprint 19,780 m², 2 levels, roof flat.
 - **Platforms and canopies**: 18 platform features within 800 m (6 tagged covered or sheltered), 32 roof or canopy outlines within 600 m. In game the platform is on the right.
 - **First row (within 150 m)**: left: 15 buildings, median 8 m (yes, roof); right: 15 buildings, median 8 m (yes, commercial).
-- **Road pattern**: 23.1 km of road per km² (dense urban grid); main roads near the station: 札幌停車場線, 創成川通, 北8条通, 西7丁目通, 創成トンネル.
+- **Road pattern**: 23.1 km of road per km² (dense urban grid); main roads near the station: 札幌停車場線, 国道5号, 北8条通, 西7丁目通, 創成トンネル.
 - **Landmarks**: 札幌駅 (building:train_station, 16 m); 札幌北ビル (building:commercial, 111 m); 札幌駅 (building:train_station, 122 m); JRタワーホテル日航札幌 (hotel, 122 m).
 - **Water**: 豊平川, サクシュコトニ川.
 - **Far ring (2–5 km)**: 0.1 % of its buildings are seen from the track (37 of 1118 tiles); the far skyline rises above the near one in 4 of 180 bearings. Put the rest in a horizon band.
@@ -25,15 +25,15 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- |
 | Buildings (within 500 m) | 12,839 (406) |
 | Building cover | 27.4 % |
-| Height or levels tagged | 18.4 % (median 7 levels, median 22.4 m, max 175.2 m) |
-| Height spread | 0-6 m: 111, 6-12 m: 395, 12-20 m: 593, 20-40 m: 976, 40-80 m: 259, 80+ m: 30 |
+| Height or levels tagged | 18.5 % (median 7 levels, median 22.4 m, max 175.2 m) |
+| Height spread | 0-6 m: 112, 6-12 m: 395, 12-20 m: 595, 20-40 m: 977, 40-80 m: 260, 80+ m: 30 |
 | Roof shapes (0.5 % tagged) | flat 58.3 %, gabled 26.7 %, hipped 5 %, round 5 %, cone 3.3 %, pyramidal 1.7 % |
-| Building types | yes 79.3 %, apartments 10.8 %, office 2.4 %, commercial 1.9 %, university 1.1 %, residential 1.1 %, retail 0.7 %, roof 0.5 % |
-| Materials / colours | reinforced_concrete (130), concrete_reinforced (97), wood (32), steel_reinforced_concrete (21), steel_structure (2), brown (15), #d1d1d1 (6), #c3d7df (6), #c7c7c7 (5), #8d3d1b (5) |
+| Building types | yes 79.3 %, apartments 10.8 %, office 2.5 %, commercial 1.9 %, university 1.1 %, residential 1.1 %, retail 0.7 %, roof 0.5 % |
+| Materials / colours | reinforced_concrete (130), concrete_reinforced (97), wood (32), steel_reinforced_concrete (21), steel_structure (2), brown (15), #d1d1d1 (6), #c3d7df (6), #bababa (6), #c7c7c7 (5) |
 | Roads | 290.1 km, 23.1 km/km² (main roads 10.8 km/km²) |
 | Rail | subway 23.61 km, rail 14.73 km, construction 7.91 km, rail:yard 7.75 km, rail:siding 6.01 km |
 | Land use | unmapped 72.9 %, civic 9 %, park 5.9 %, parking 4.8 %, forest 2 %, farmland 1.9 %, water 1.2 % |
-| Platforms / canopies / landmarks | 18 / 32 / 450 |
+| Platforms / canopies / landmarks | 18 / 32 / 449 |
 
 ## Rings to 10 km: size, visibility and cost
 
@@ -149,4 +149,4 @@ _Timestamps come from chapter titles or, for cab rides, from where the station s
 Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/sapporo-station.json](osm/sapporo-station.json), [ring B massing](osm/sapporo-station.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/sapporo-station.json](osm/sapporo-station.json), [ring B massing](osm/sapporo-station.massing.json.gz).

@@ -64,4 +64,4 @@ Far landmarks: chimney (chimney, 2.0 km); tower (tower, 2.3 km); water_tower (wa
 Visual references not collected yet: `npm run refs:stations -- visual --only tianshui-south`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/tianshui-south.json](osm/tianshui-south.json), [ring B massing](osm/tianshui-south.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/tianshui-south.json](osm/tianshui-south.json), [ring B massing](osm/tianshui-south.massing.json.gz).

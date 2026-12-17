@@ -62,4 +62,4 @@ Far landmarks: 稚内灯台 (lighthouse, 4.4 km); 北海道宗谷総合振興局
 Visual references not collected yet: `npm run refs:stations -- visual --only wakkanai`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/wakkanai.json](osm/wakkanai.json), [ring B massing](osm/wakkanai.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/wakkanai.json](osm/wakkanai.json), [ring B massing](osm/wakkanai.massing.json.gz).

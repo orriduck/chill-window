@@ -64,4 +64,4 @@ Far landmarks: Partnership House (building:yes, 4.7 km); Wills Building (buildin
 Visual references not collected yet: `npm run refs:stations -- visual --only newcastle`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/newcastle.json](osm/newcastle.json), [ring B massing](osm/newcastle.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/newcastle.json](osm/newcastle.json), [ring B massing](osm/newcastle.massing.json.gz).

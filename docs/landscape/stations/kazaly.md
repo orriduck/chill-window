@@ -28,7 +28,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | – |
 | Building types | yes 99.9 %, house 0 %, school 0 %, train_station 0 %, university 0 %, residential 0 % |
 | Materials / colours | – |
-| Roads | 137.1 km, 10.9 km/km² (main roads 1.34 km/km²) |
+| Roads | 137.3 km, 10.9 km/km² (main roads 1.34 km/km²) |
 | Rail | rail:spur 17.33 km, rail:siding 16.81 km, rail 5.35 km, rail:yard 2.71 km, rail:crossover 0.02 km |
 | Land use | residential 96.5 %, unmapped 2.9 %, park 0.5 %, civic 0.1 %, cemetery 0.1 %, water 0 % |
 | Platforms / canopies / landmarks | 3 / 0 / 10 |
@@ -62,4 +62,4 @@ Far landmarks: water_tower (water_tower, 3.1 km); телевышка (tower, 3.9
 Visual references not collected yet: `npm run refs:stations -- visual --only kazaly`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/kazaly.json](osm/kazaly.json), [ring B massing](osm/kazaly.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/kazaly.json](osm/kazaly.json), [ring B massing](osm/kazaly.massing.json.gz).

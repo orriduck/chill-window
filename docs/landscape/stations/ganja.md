@@ -59,4 +59,4 @@ Far landmarks: Zəfər Tağı (memorial, 4.2 km); Aleksandr Nevski kilsəsi (att
 Visual references not collected yet: `npm run refs:stations -- visual --only ganja`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/ganja.json](osm/ganja.json), [ring B massing](osm/ganja.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/ganja.json](osm/ganja.json), [ring B massing](osm/ganja.massing.json.gz).

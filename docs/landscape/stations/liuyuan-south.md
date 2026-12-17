@@ -59,4 +59,4 @@ Ring D (5–10 km): 33.8 km of main road and 65 km of main line within 10 km; la
 Visual references not collected yet: `npm run refs:stations -- visual --only liuyuan-south`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/liuyuan-south.json](osm/liuyuan-south.json), [ring B massing](osm/liuyuan-south.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/liuyuan-south.json](osm/liuyuan-south.json), [ring B massing](osm/liuyuan-south.massing.json.gz).

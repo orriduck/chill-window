@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 245 | 0.15 | 15.5 % | 41.2 % | 3,734 | 12 |
 | B 0.5–2 km massing | 8,951 | 2.72 | 18.6 % | 6.9 % | 107,057 | 16 |
-| C 2–5 km tiles (seen tiles only) | 33,129 | 9.41 | 20.1 % | 1.6 % | 5,200 | 8 |
+| C 2–5 km tiles (seen tiles only) | 33,136 | 9.41 | 20.1 % | 1.6 % | 5,200 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 243 | 0.19 | 100 % | 12.3 % | 300 | 1 |
 | **Total** | | | | | **116,291** (19.1 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
@@ -64,4 +64,4 @@ Far landmarks: Телевизионна кула „София“ (tower, 4.3 km
 Visual references not collected yet: `npm run refs:stations -- visual --only sofia-central`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/sofia-central.json](osm/sofia-central.json), [ring B massing](osm/sofia-central.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/sofia-central.json](osm/sofia-central.json), [ring B massing](osm/sofia-central.massing.json.gz).

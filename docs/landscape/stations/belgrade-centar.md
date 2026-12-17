@@ -31,7 +31,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Building types | yes 39 %, apartments 33.7 %, house 20.2 %, hospital 0.8 %, retail 0.7 %, commercial 0.7 %, office 0.6 %, school 0.6 % |
 | Materials / colours | concrete (6), cement (1), glass (1), #C0C0C0 (6), grey (2), #dcdadb (1), brown and beige (1) |
 | Roads | 254.6 km, 20.3 km/km² (main roads 6.06 km/km²) |
-| Rail | rail 17.58 km, tram 16.21 km, disused 4.55 km, rail:siding 2.76 km, construction 1.3 km |
+| Rail | rail 17.58 km, tram 16.21 km, disused 4.55 km, rail:siding 2.76 km, construction 1.46 km |
 | Land use | residential 30.7 %, unmapped 28.2 %, park 10.8 %, civic 8.4 %, water 5.7 %, forest 5.2 %, construction 3.2 % |
 | Platforms / canopies / landmarks | 7 / 5 / 541 |
 
@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 297 | 0.14 | 24.6 % | 51.5 % | 5,548 | 12 |
 | B 0.5–2 km massing | 7,539 | 2.30 | 50.9 % | 17.7 % | 91,959 | 16 |
-| C 2–5 km tiles (seen tiles only) | 39,112 | 9.57 | 35.2 % | 2.5 % | 6,560 | 8 |
+| C 2–5 km tiles (seen tiles only) | 39,113 | 9.57 | 35.2 % | 2.5 % | 6,560 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 215 | 0.09 | 100 % | 3.7 % | 80 | 1 |
 | **Total** | | | | | **104,147** (17.1 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
@@ -62,4 +62,4 @@ Far landmarks: Кула Вест 65 (building:apartments, 4.5 km); Кула Уш
 Visual references not collected yet: `npm run refs:stations -- visual --only belgrade-centar`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/belgrade-centar.json](osm/belgrade-centar.json), [ring B massing](osm/belgrade-centar.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/belgrade-centar.json](osm/belgrade-centar.json), [ring B massing](osm/belgrade-centar.massing.json.gz).

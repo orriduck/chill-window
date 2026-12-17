@@ -63,4 +63,4 @@ Far landmarks: Tasiilaq Vandkraftvæbrk (building:industrial, 2.4 km); Aammangaa
 Visual references not collected yet: `npm run refs:stations -- visual --only tasiilaq`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/tasiilaq.json](osm/tasiilaq.json), [ring B massing](osm/tasiilaq.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/tasiilaq.json](osm/tasiilaq.json), [ring B massing](osm/tasiilaq.massing.json.gz).

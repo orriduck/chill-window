@@ -62,4 +62,4 @@ Far landmarks: 甘肃省博物馆 (museum, 2.0 km); 甘肃简牍博物馆 (museu
 Visual references not collected yet: `npm run refs:stations -- visual --only lanzhou-west`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/lanzhou-west.json](osm/lanzhou-west.json), [ring B massing](osm/lanzhou-west.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/lanzhou-west.json](osm/lanzhou-west.json), [ring B massing](osm/lanzhou-west.massing.json.gz).

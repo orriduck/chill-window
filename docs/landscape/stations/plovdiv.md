@@ -25,12 +25,12 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- |
 | Buildings (within 500 m) | 10,498 (448) |
 | Building cover | 20.9 % |
-| Height or levels tagged | 7.1 % (median 4 levels, median 12.8 m, max 54.4 m) |
-| Height spread | 0-6 m: 43, 6-12 m: 253, 12-20 m: 241, 20-40 m: 195, 40-80 m: 15, 80+ m: 0 |
+| Height or levels tagged | 7.2 % (median 4 levels, median 12.8 m, max 54.4 m) |
+| Height spread | 0-6 m: 44, 6-12 m: 253, 12-20 m: 246, 20-40 m: 197, 40-80 m: 15, 80+ m: 0 |
 | Roof shapes (1.2 % tagged) | flat 43.2 %, hipped 26.4 %, side_hipped 16 %, gabled 8.8 %, pyramidal 3.2 %, many 1.6 % |
 | Building types | yes 78.6 %, apartments 10.1 %, residential 3.5 %, detached 1.4 %, house 1.4 %, retail 1 %, commercial 0.4 %, school 0.3 % |
 | Materials / colours | plaster (43), concrete (2), metal (2), limestone (1), pebbledash (1), #cccccc (13), beige (9), grey (9), #708090 (6), #ff9e6b (3) |
-| Roads | 301.9 km, 24 km/km² (main roads 6.38 km/km²) |
+| Roads | 302 km, 24 km/km² (main roads 6.38 km/km²) |
 | Rail | rail:yard 34.6 km, rail 10.79 km, rail:siding 7.09 km, rail:spur 1.8 km, rail:crossover 0.17 km |
 | Land use | residential 69 %, park 11.5 %, industrial 6.6 %, civic 4.1 %, unmapped 2.6 %, railway 2.1 %, parking 1.8 % |
 | Platforms / canopies / landmarks | 6 / 1 / 324 |
@@ -40,9 +40,9 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 448 | 0.16 | 8.9 % | 23.4 % | 5,704 | 12 |
-| B 0.5–2 km massing | 10,050 | 2.46 | 7 % | 5.8 % | 116,517 | 16 |
-| C 2–5 km tiles (seen tiles only) | 11,115 | 5.48 | 6.8 % | 2.3 % | 2,350 | 8 |
-| **Total** | | | | | **124,571** (20.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| B 0.5–2 km massing | 10,050 | 2.47 | 7.1 % | 5.8 % | 116,523 | 16 |
+| C 2–5 km tiles (seen tiles only) | 11,120 | 5.48 | 6.9 % | 2.3 % | 2,350 | 8 |
+| **Total** | | | | | **124,577** (20.4 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000 m along the track (no surface track at 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -62,4 +62,4 @@ Far landmarks: Марица (hotel, 2.5 km); Подлез Модър-Царев�
 Visual references not collected yet: `npm run refs:stations -- visual --only plovdiv`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/plovdiv.json](osm/plovdiv.json), [ring B massing](osm/plovdiv.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/plovdiv.json](osm/plovdiv.json), [ring B massing](osm/plovdiv.massing.json.gz).

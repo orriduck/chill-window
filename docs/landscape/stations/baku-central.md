@@ -39,11 +39,11 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
-| A 0–0.5 km detail | 186 | 0.21 | 68.8 % | 38.7 % | 3,293 | 12 |
+| A 0–0.5 km detail | 186 | 0.21 | 68.8 % | 38.7 % | 3,290 | 12 |
 | B 0.5–2 km massing | 2,176 | 2.14 | 63.2 % | 13.7 % | 35,692 | 15 |
 | C 2–5 km tiles (seen tiles only) | 7,160 | 6.63 | 65.1 % | 3.2 % | 2,720 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 341 | 0.47 | 100 % | 1.8 % | 60 | 1 |
-| **Total** | | | | | **41,765** (6.8 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| **Total** | | | | | **41,762** (6.8 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at 0, 1000, 2000 m along the track (no surface track at -2000, -1000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -63,4 +63,4 @@ Far landmarks: Bakı Televiziya Qülləsi (communications_tower, 3.9 km); Milli 
 Visual references not collected yet: `npm run refs:stations -- visual --only baku-central`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/baku-central.json](osm/baku-central.json), [ring B massing](osm/baku-central.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/baku-central.json](osm/baku-central.json), [ring B massing](osm/baku-central.massing.json.gz).

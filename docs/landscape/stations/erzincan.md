@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Materials / colours | – |
 | Roads | 186.7 km, 14.9 km/km² (main roads 4.48 km/km²) |
 | Rail | rail:yard 5.85 km, rail:siding 5.4 km, rail 4.2 km, disused 0.21 km, rail:crossover 0.05 km |
-| Land use | residential 43 %, unmapped 39.9 %, farmland 11.7 %, civic 2.1 %, industrial 1.5 %, park 0.9 %, cemetery 0.7 % |
+| Land use | residential 43 %, unmapped 39.5 %, farmland 11.7 %, civic 2.1 %, industrial 1.5 %, park 0.9 %, cemetery 0.7 % |
 | Platforms / canopies / landmarks | 2 / 0 / 56 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -61,4 +61,4 @@ Far landmarks: Hilton Garden Inn Erzincan (hotel, 2.0 km); Erzincan Yıldırım 
 Visual references not collected yet: `npm run refs:stations -- visual --only erzincan`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/erzincan.json](osm/erzincan.json), [ring B massing](osm/erzincan.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/erzincan.json](osm/erzincan.json), [ring B massing](osm/erzincan.massing.json.gz).

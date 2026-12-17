@@ -64,4 +64,4 @@ Far landmarks: Pelican Cinemas 10 (worship:?, 2.7 km); Mazama High School (build
 Visual references not collected yet: `npm run refs:stations -- visual --only klamath-falls`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/klamath-falls.json](osm/klamath-falls.json), [ring B massing](osm/klamath-falls.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/klamath-falls.json](osm/klamath-falls.json), [ring B massing](osm/klamath-falls.massing.json.gz).

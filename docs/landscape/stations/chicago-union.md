@@ -33,7 +33,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roads | 394.2 km, 31.4 km/km² (main roads 14.59 km/km²) |
 | Rail | rail 64.78 km, subway 36.29 km, rail:yard 33.86 km, rail:crossover 4.88 km, disused:spur 3.39 km |
 | Land use | commercial 24 %, unmapped 20.8 %, residential 14.9 %, park 13.1 %, parking 6.6 %, railway 4.9 %, civic 4.7 % |
-| Platforms / canopies / landmarks | 46 / 66 / 1216 |
+| Platforms / canopies / landmarks | 46 / 66 / 1217 |
 
 ## Rings to 10 km: size, visibility and cost
 
@@ -62,4 +62,4 @@ Far landmarks: 875 N Michigan (building:commercial, 2.6 km); 400 Lake Shore - No
 Visual references not collected yet: `npm run refs:stations -- visual --only chicago-union`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/chicago-union.json](osm/chicago-union.json), [ring B massing](osm/chicago-union.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/chicago-union.json](osm/chicago-union.json), [ring B massing](osm/chicago-union.massing.json.gz).

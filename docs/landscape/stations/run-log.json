@@ -9,12 +9,12 @@
    "rings": {
     "A": 561,
     "B": 12312,
-    "C": 33007,
+    "C": 33010,
     "D": 43
    },
-   "committedBytes": 1251767,
-   "bytes": 938001,
-   "png": 55705
+   "committedBytes": 1253691,
+   "bytes": 939921,
+   "png": 55708
   },
   "sargans": {
    "ok": true,
@@ -27,8 +27,8 @@
     "B": 4334,
     "C": 6041
    },
-   "committedBytes": 331296,
-   "bytes": 210185,
+   "committedBytes": 482957,
+   "bytes": 361846,
    "png": 35577
   },
   "wien-hbf": {
@@ -40,12 +40,12 @@
    "rings": {
     "A": 410,
     "B": 8536,
-    "C": 50551,
+    "C": 50548,
     "D": 69
    },
-   "committedBytes": 744688,
-   "bytes": 454237,
-   "png": 53039
+   "committedBytes": 1251152,
+   "bytes": 960700,
+   "png": 53040
   },
   "innsbruck-hbf": {
    "ok": true,
@@ -56,44 +56,44 @@
    "rings": {
     "A": 508,
     "B": 7732,
-    "C": 16009,
+    "C": 16013,
     "D": 2
    },
-   "committedBytes": 597464,
-   "bytes": 382686,
-   "png": 50916
+   "committedBytes": 1031800,
+   "bytes": 817019,
+   "png": 50917
   },
   "salzburg-hbf": {
    "ok": true,
    "endpoint": "geofabrik:austria+oberbayern",
    "method": "name-match",
    "offsetFromTableM": 460,
-   "buildings": 9529,
+   "buildings": 9543,
    "rings": {
-    "A": 490,
-    "B": 9039,
-    "C": 26725,
+    "A": 493,
+    "B": 9050,
+    "C": 26735,
     "D": 3
    },
-   "committedBytes": 605503,
-   "bytes": 355575,
-   "png": 53516
+   "committedBytes": 1104949,
+   "bytes": 854821,
+   "png": 53488
   },
   "linz-hbf": {
    "ok": true,
    "endpoint": "geofabrik:austria",
    "method": "name-match",
    "offsetFromTableM": 140,
-   "buildings": 11262,
+   "buildings": 11264,
    "rings": {
     "A": 497,
-    "B": 10765,
+    "B": 10767,
     "C": 29010,
     "D": 5
    },
-   "committedBytes": 659802,
-   "bytes": 384876,
-   "png": 55825
+   "committedBytes": 1276990,
+   "bytes": 1001984,
+   "png": 55831
   },
   "gyor": {
    "ok": true,
@@ -106,8 +106,8 @@
     "B": 6223,
     "C": 10401
    },
-   "committedBytes": 415054,
-   "bytes": 243052,
+   "committedBytes": 612768,
+   "bytes": 440766,
    "png": 44780
   },
   "budapest-keleti": {
@@ -122,9 +122,9 @@
     "C": 32046,
     "D": 50
    },
-   "committedBytes": 534042,
-   "bytes": 318104,
-   "png": 46748
+   "committedBytes": 757441,
+   "bytes": 541499,
+   "png": 46754
   },
   "szeged": {
    "ok": true,
@@ -137,8 +137,8 @@
     "B": 6189,
     "C": 19835
    },
-   "committedBytes": 398488,
-   "bytes": 230499,
+   "committedBytes": 555638,
+   "bytes": 387649,
    "png": 39481
   },
   "belgrade-centar": {
@@ -150,12 +150,12 @@
    "rings": {
     "A": 297,
     "B": 7539,
-    "C": 39112,
+    "C": 39113,
     "D": 215
    },
-   "committedBytes": 474726,
-   "bytes": 265186,
-   "png": 50038
+   "committedBytes": 696039,
+   "bytes": 486501,
+   "png": 50036
   },
   "nis": {
    "ok": true,
@@ -168,8 +168,8 @@
     "B": 14667,
     "C": 33228
    },
-   "committedBytes": 580168,
-   "bytes": 294572,
+   "committedBytes": 699561,
+   "bytes": 413965,
    "png": 38599
   },
   "shanghai-hongqiao": {
@@ -184,8 +184,8 @@
     "C": 1758,
     "D": 261
    },
-   "committedBytes": 244415,
-   "bytes": 207017,
+   "committedBytes": 298718,
+   "bytes": 261320,
    "png": 25608
   },
   "suzhou-north": {
@@ -199,8 +199,8 @@
     "B": 4,
     "C": 36
    },
-   "committedBytes": 90514,
-   "bytes": 71498,
+   "committedBytes": 98025,
+   "bytes": 79009,
    "png": 18433
   },
   "sapporo-station": {
@@ -215,9 +215,9 @@
     "C": 109989,
     "D": 20
    },
-   "committedBytes": 551431,
-   "bytes": 276691,
-   "png": 51322
+   "committedBytes": 728225,
+   "bytes": 453481,
+   "png": 51323
   },
   "jasper": {
    "ok": true,
@@ -230,8 +230,8 @@
     "B": 905,
     "C": 153
    },
-   "committedBytes": 169382,
-   "bytes": 125435,
+   "committedBytes": 213255,
+   "bytes": 169308,
    "png": 24127
   },
   "jinzhai": {
@@ -245,8 +245,8 @@
     "B": 68,
     "C": 71
    },
-   "committedBytes": 46689,
-   "bytes": 32149,
+   "committedBytes": 51794,
+   "bytes": 37254,
    "png": 12727
   },
   "hefei-south": {
@@ -261,8 +261,8 @@
     "C": 982,
     "D": 113
    },
-   "committedBytes": 159667,
-   "bytes": 136925,
+   "committedBytes": 200754,
+   "bytes": 178012,
    "png": 20554
   },
   "wuhu": {
@@ -277,8 +277,8 @@
     "C": 493,
     "D": 12
    },
-   "committedBytes": 114461,
-   "bytes": 96459,
+   "committedBytes": 137254,
+   "bytes": 119252,
    "png": 16655
   },
   "bengbu-south": {
@@ -293,8 +293,8 @@
     "C": 120,
     "D": 3
    },
-   "committedBytes": 59041,
-   "bytes": 45428,
+   "committedBytes": 72982,
+   "bytes": 59369,
    "png": 11248
   },
   "ganja": {
@@ -308,8 +308,8 @@
     "B": 1651,
     "C": 3216
    },
-   "committedBytes": 185563,
-   "bytes": 128356,
+   "committedBytes": 266995,
+   "bytes": 209788,
    "png": 24439
   },
   "kurdamir": {
@@ -323,8 +323,8 @@
     "B": 259,
     "C": 67
    },
-   "committedBytes": 64097,
-   "bytes": 33652,
+   "committedBytes": 139029,
+   "bytes": 108584,
    "png": 24020
   },
   "baku-central": {
@@ -339,8 +339,8 @@
     "C": 7160,
     "D": 341
    },
-   "committedBytes": 305794,
-   "bytes": 204129,
+   "committedBytes": 576796,
+   "bytes": 475131,
    "png": 41898
   },
   "beijing-south": {
@@ -353,10 +353,10 @@
     "A": 48,
     "B": 1561,
     "C": 8048,
-    "D": 192
+    "D": 193
    },
-   "committedBytes": 274704,
-   "bytes": 201987,
+   "committedBytes": 342774,
+   "bytes": 270057,
    "png": 28285
   },
   "sens": {
@@ -364,15 +364,15 @@
    "endpoint": "geofabrik:bourgogne",
    "method": "name-match",
    "offsetFromTableM": 297,
-   "buildings": 10482,
+   "buildings": 10490,
    "rings": {
     "A": 990,
-    "B": 9492,
-    "C": 13025
+    "B": 9500,
+    "C": 13024
    },
-   "committedBytes": 588876,
-   "bytes": 364643,
-   "png": 39562
+   "committedBytes": 806259,
+   "bytes": 581809,
+   "png": 39609
   },
   "dijon-ville": {
    "ok": true,
@@ -386,8 +386,8 @@
     "C": 38627,
     "D": 1
    },
-   "committedBytes": 800267,
-   "bytes": 419267,
+   "committedBytes": 1163404,
+   "bytes": 782404,
    "png": 51849
   },
   "sofia-central": {
@@ -399,11 +399,11 @@
    "rings": {
     "A": 245,
     "B": 8951,
-    "C": 33129,
+    "C": 33136,
     "D": 243
    },
-   "committedBytes": 507882,
-   "bytes": 270239,
+   "committedBytes": 776058,
+   "bytes": 538416,
    "png": 50957
   },
   "plovdiv": {
@@ -415,25 +415,25 @@
    "rings": {
     "A": 448,
     "B": 10050,
-    "C": 11115
+    "C": 11120
    },
-   "committedBytes": 477616,
-   "bytes": 231931,
-   "png": 47318
+   "committedBytes": 718679,
+   "bytes": 472960,
+   "png": 47338
   },
   "peterborough": {
    "ok": true,
    "endpoint": "geofabrik:cambridgeshire+northamptonshire+rutland+lincolnshire",
    "method": "name-match",
    "offsetFromTableM": 512,
-   "buildings": 10240,
+   "buildings": 10241,
    "rings": {
-    "A": 713,
+    "A": 714,
     "B": 9527,
     "C": 30400
    },
-   "committedBytes": 571885,
-   "bytes": 326440,
+   "committedBytes": 819423,
+   "bytes": 573978,
    "png": 46827
   },
   "khabarovsk-1": {
@@ -448,8 +448,8 @@
     "C": 12482,
     "D": 24
    },
-   "committedBytes": 334450,
-   "bytes": 197613,
+   "committedBytes": 496585,
+   "bytes": 359748,
    "png": 48323
   },
   "komsomolsk-amur": {
@@ -464,8 +464,8 @@
     "C": 6518,
     "D": 3
    },
-   "committedBytes": 242608,
-   "bytes": 136476,
+   "committedBytes": 496442,
+   "bytes": 390310,
    "png": 40888
   },
   "vanino-portal": {
@@ -479,8 +479,8 @@
     "B": 1642,
     "C": 3297
    },
-   "committedBytes": 132817,
-   "bytes": 70876,
+   "committedBytes": 179621,
+   "bytes": 117680,
    "png": 26801
   },
   "kholmsk": {
@@ -494,8 +494,8 @@
     "B": 1464,
     "C": 1231
    },
-   "committedBytes": 173796,
-   "bytes": 115021,
+   "committedBytes": 267851,
+   "bytes": 209076,
    "png": 25809
   },
   "yuzhno-sakhalinsk": {
@@ -503,16 +503,16 @@
    "endpoint": "geofabrik:far-eastern-fed-district",
    "method": "nearest-train-station",
    "offsetFromTableM": 422,
-   "buildings": 4666,
+   "buildings": 4667,
    "rings": {
     "A": 248,
-    "B": 4418,
-    "C": 11437,
+    "B": 4419,
+    "C": 11438,
     "D": 12
    },
-   "committedBytes": 310844,
-   "bytes": 179981,
-   "png": 47097
+   "committedBytes": 557712,
+   "bytes": 426791,
+   "png": 47110
   },
   "kuril-north-portal": {
    "ok": true,
@@ -525,8 +525,8 @@
     "B": 0,
     "C": 0
    },
-   "committedBytes": 13748,
-   "bytes": 8918,
+   "committedBytes": 13770,
+   "bytes": 8940,
    "png": 4458
   },
   "petropavlovsk-kam": {
@@ -541,8 +541,8 @@
     "C": 4982,
     "D": 3
    },
-   "committedBytes": 127971,
-   "bytes": 90051,
+   "committedBytes": 198518,
+   "bytes": 160598,
    "png": 19565
   },
   "milkovo-halt": {
@@ -556,8 +556,8 @@
     "B": 845,
     "C": 144
    },
-   "committedBytes": 146428,
-   "bytes": 108579,
+   "committedBytes": 188204,
+   "bytes": 150355,
    "png": 19864
   },
   "klyuchi-boreal": {
@@ -571,8 +571,8 @@
     "B": 487,
     "C": 175
    },
-   "committedBytes": 90025,
-   "bytes": 65166,
+   "committedBytes": 119301,
+   "bytes": 94442,
    "png": 14782
   },
   "palana-halt": {
@@ -586,8 +586,8 @@
     "B": 363,
     "C": 37
    },
-   "committedBytes": 49294,
-   "bytes": 30075,
+   "committedBytes": 79031,
+   "bytes": 59812,
    "png": 11594
   },
   "tilichiki-halt": {
@@ -601,8 +601,8 @@
     "B": 164,
     "C": 200
    },
-   "committedBytes": 19880,
-   "bytes": 9881,
+   "committedBytes": 25470,
+   "bytes": 15471,
    "png": 6031
   },
   "beringovsky-halt": {
@@ -616,8 +616,8 @@
     "B": 55,
     "C": 111
    },
-   "committedBytes": 29617,
-   "bytes": 21996,
+   "committedBytes": 33678,
+   "bytes": 26057,
    "png": 5918
   },
   "anadyr-boreal": {
@@ -631,8 +631,8 @@
     "B": 545,
     "C": 285
    },
-   "committedBytes": 59508,
-   "bytes": 33994,
+   "committedBytes": 83178,
+   "bytes": 57664,
    "png": 13191
   },
   "provideniya-portal": {
@@ -646,8 +646,8 @@
     "B": 20,
     "C": 157
    },
-   "committedBytes": 19526,
-   "bytes": 14027,
+   "committedBytes": 22169,
+   "bytes": 16670,
    "png": 4710
   },
   "torshavn": {
@@ -661,8 +661,8 @@
     "B": 3930,
     "C": 2379
    },
-   "committedBytes": 361690,
-   "bytes": 248328,
+   "committedBytes": 477796,
+   "bytes": 364434,
    "png": 30445
   },
   "liuyuan-south": {
@@ -676,8 +676,8 @@
     "B": 0,
     "C": 8
    },
-   "committedBytes": 14155,
-   "bytes": 10715,
+   "committedBytes": 14177,
+   "bytes": 10737,
    "png": 3071
   },
   "jiayuguan-south": {
@@ -691,8 +691,8 @@
     "B": 20,
     "C": 144
    },
-   "committedBytes": 71530,
-   "bytes": 56996,
+   "committedBytes": 79646,
+   "bytes": 65112,
    "png": 13690
   },
   "zhangye-west": {
@@ -706,8 +706,8 @@
     "B": 101,
     "C": 446
    },
-   "committedBytes": 53810,
-   "bytes": 35708,
+   "committedBytes": 68491,
+   "bytes": 50389,
    "png": 15263
   },
   "lanzhou-west": {
@@ -722,8 +722,8 @@
     "C": 4940,
     "D": 248
    },
-   "committedBytes": 194414,
-   "bytes": 109882,
+   "committedBytes": 274317,
+   "bytes": 189785,
    "png": 37203
   },
   "dingxi-north": {
@@ -737,8 +737,8 @@
     "B": 173,
     "C": 1153
    },
-   "committedBytes": 72628,
-   "bytes": 50502,
+   "committedBytes": 89322,
+   "bytes": 67196,
    "png": 17683
   },
   "tianshui-south": {
@@ -753,8 +753,8 @@
     "C": 2089,
     "D": 4
    },
-   "committedBytes": 71863,
-   "bytes": 49069,
+   "committedBytes": 93745,
+   "bytes": 70951,
    "png": 16890
   },
   "akhalkalaki": {
@@ -768,8 +768,8 @@
     "B": 2923,
     "C": 886
    },
-   "committedBytes": 281474,
-   "bytes": 197551,
+   "committedBytes": 330033,
+   "bytes": 246110,
    "png": 25538
   },
   "tbilisi-central": {
@@ -784,8 +784,8 @@
     "C": 32636,
     "D": 453
    },
-   "committedBytes": 579335,
-   "bytes": 344336,
+   "committedBytes": 923869,
+   "bytes": 688869,
    "png": 53919
   },
   "london-st-pancras": {
@@ -793,16 +793,16 @@
    "endpoint": "geofabrik:greater-london+surrey+hertfordshire+essex",
    "method": "name-match",
    "offsetFromTableM": 367,
-   "buildings": 19004,
+   "buildings": 19005,
    "rings": {
     "A": 499,
-    "B": 18505,
+    "B": 18506,
     "C": 79258,
     "D": 470
    },
-   "committedBytes": 1016684,
-   "bytes": 612699,
-   "png": 57439
+   "committedBytes": 1570758,
+   "bytes": 1166757,
+   "png": 57436
   },
   "nuuk-greenland": {
    "ok": true,
@@ -815,9 +815,9 @@
     "B": 1888,
     "C": 335
    },
-   "committedBytes": 170874,
-   "bytes": 101749,
-   "png": 26814
+   "committedBytes": 243966,
+   "bytes": 174794,
+   "png": 26861
   },
   "tasiilaq": {
    "ok": true,
@@ -830,9 +830,9 @@
     "B": 357,
     "C": 2
    },
-   "committedBytes": 84904,
-   "bytes": 66896,
-   "png": 10264
+   "committedBytes": 99504,
+   "bytes": 81434,
+   "png": 10326
   },
   "tangshan": {
    "ok": true,
@@ -843,11 +843,11 @@
    "rings": {
     "A": 150,
     "B": 1510,
-    "C": 4503,
+    "C": 4506,
     "D": 73
    },
-   "committedBytes": 216352,
-   "bytes": 160609,
+   "committedBytes": 348776,
+   "bytes": 293033,
    "png": 22127
   },
   "qinhuangdao": {
@@ -862,8 +862,8 @@
     "C": 2101,
     "D": 1
    },
-   "committedBytes": 81623,
-   "bytes": 70464,
+   "committedBytes": 86406,
+   "bytes": 75247,
    "png": 10184
   },
   "harbin-west": {
@@ -878,8 +878,8 @@
     "C": 4804,
     "D": 50
    },
-   "committedBytes": 168804,
-   "bytes": 121969,
+   "committedBytes": 190370,
+   "bytes": 143535,
    "png": 28617
   },
   "mudanjiang": {
@@ -893,8 +893,8 @@
     "B": 1071,
     "C": 1758
    },
-   "committedBytes": 151617,
-   "bytes": 94706,
+   "committedBytes": 182102,
+   "bytes": 125191,
    "png": 32379
   },
   "jiamusi": {
@@ -908,8 +908,8 @@
     "B": 109,
     "C": 78
    },
-   "committedBytes": 78813,
-   "bytes": 55062,
+   "committedBytes": 106637,
+   "bytes": 82886,
    "png": 21241
   },
   "fuyuan": {
@@ -923,8 +923,8 @@
     "B": 1412,
     "C": 427
    },
-   "committedBytes": 131571,
-   "bytes": 82803,
+   "committedBytes": 161817,
+   "bytes": 113049,
    "png": 19503
   },
   "wakkanai": {
@@ -938,8 +938,8 @@
     "B": 2610,
     "C": 16080
    },
-   "committedBytes": 245197,
-   "bytes": 180209,
+   "committedBytes": 280015,
+   "bytes": 215027,
    "png": 17592
   },
   "asahikawa": {
@@ -947,15 +947,15 @@
    "endpoint": "geofabrik:hokkaido",
    "method": "name-match",
    "offsetFromTableM": 348,
-   "buildings": 16376,
+   "buildings": 16372,
    "rings": {
     "A": 512,
-    "B": 15864,
-    "C": 89636
+    "B": 15860,
+    "C": 89694
    },
-   "committedBytes": 575159,
-   "bytes": 248639,
-   "png": 50009
+   "committedBytes": 700657,
+   "bytes": 374094,
+   "png": 50052
   },
   "abashiri": {
    "ok": true,
@@ -968,8 +968,8 @@
     "B": 5569,
     "C": 8488
    },
-   "committedBytes": 320900,
-   "bytes": 187637,
+   "committedBytes": 400421,
+   "bytes": 267158,
    "png": 28353
   },
   "shiyan-east": {
@@ -984,8 +984,8 @@
     "C": 419,
     "D": 11
    },
-   "committedBytes": 61168,
-   "bytes": 45448,
+   "committedBytes": 73844,
+   "bytes": 58124,
    "png": 14433
   },
   "xiangyang-east": {
@@ -1000,8 +1000,8 @@
     "C": 1727,
     "D": 26
    },
-   "committedBytes": 109425,
-   "bytes": 71767,
+   "committedBytes": 145725,
+   "bytes": 108067,
    "png": 20380
   },
   "wuhan": {
@@ -1016,8 +1016,8 @@
     "C": 2116,
     "D": 25
    },
-   "committedBytes": 167800,
-   "bytes": 137995,
+   "committedBytes": 219278,
+   "bytes": 189473,
    "png": 22057
   },
   "reykjavik": {
@@ -1032,8 +1032,8 @@
     "C": 10558,
     "D": 4
    },
-   "committedBytes": 392477,
-   "bytes": 253139,
+   "committedBytes": 578903,
+   "bytes": 439565,
    "png": 30033
   },
   "hofn": {
@@ -1047,8 +1047,8 @@
     "B": 568,
     "C": 73
    },
-   "committedBytes": 108189,
-   "bytes": 80120,
+   "committedBytes": 156542,
+   "bytes": 128473,
    "png": 15170
   },
   "paris-gare-de-lyon": {
@@ -1063,9 +1063,9 @@
     "C": 89944,
     "D": 506
    },
-   "committedBytes": 872305,
-   "bytes": 493801,
-   "png": 53050
+   "committedBytes": 1452602,
+   "bytes": 1074097,
+   "png": 53051
   },
   "kamloops": {
    "ok": true,
@@ -1078,9 +1078,9 @@
     "B": 4440,
     "C": 11197
    },
-   "committedBytes": 280301,
-   "bytes": 150253,
-   "png": 33215
+   "committedBytes": 468019,
+   "bytes": 337944,
+   "png": 33244
   },
   "changzhou-north": {
    "ok": true,
@@ -1094,8 +1094,8 @@
     "C": 2993,
     "D": 513
    },
-   "committedBytes": 168769,
-   "bytes": 118206,
+   "committedBytes": 270509,
+   "bytes": 219946,
    "png": 30246
   },
   "nanjing-south": {
@@ -1110,8 +1110,8 @@
     "C": 6082,
     "D": 1195
    },
-   "committedBytes": 217388,
-   "bytes": 175751,
+   "committedBytes": 238475,
+   "bytes": 196838,
    "png": 26216
   },
   "xuzhou-east": {
@@ -1125,9 +1125,9 @@
     "B": 20,
     "C": 151
    },
-   "committedBytes": 95143,
-   "bytes": 77899,
-   "png": 16211
+   "committedBytes": 104946,
+   "bytes": 87823,
+   "png": 16090
   },
   "siping-east": {
    "ok": true,
@@ -1140,8 +1140,8 @@
     "B": 35,
     "C": 508
    },
-   "committedBytes": 53409,
-   "bytes": 38767,
+   "committedBytes": 58027,
+   "bytes": 43385,
    "png": 13445
   },
   "changchun-west": {
@@ -1156,8 +1156,8 @@
     "C": 566,
     "D": 146
    },
-   "committedBytes": 81935,
-   "bytes": 62270,
+   "committedBytes": 112552,
+   "bytes": 92887,
    "png": 18188
   },
   "fuyu-north": {
@@ -1171,8 +1171,8 @@
     "B": 2,
     "C": 15
    },
-   "committedBytes": 33546,
-   "bytes": 21101,
+   "committedBytes": 42903,
+   "bytes": 30458,
    "png": 12011
   },
   "aktau-port": {
@@ -1186,9 +1186,9 @@
     "B": 1805,
     "C": 10551
    },
-   "committedBytes": 157978,
-   "bytes": 68935,
-   "png": 36544
+   "committedBytes": 287482,
+   "bytes": 198396,
+   "png": 36593
   },
   "beyneu": {
    "ok": true,
@@ -1201,8 +1201,8 @@
     "B": 2969,
     "C": 5922
    },
-   "committedBytes": 148895,
-   "bytes": 69552,
+   "committedBytes": 164850,
+   "bytes": 85507,
    "png": 21214
   },
   "shalkar": {
@@ -1216,9 +1216,9 @@
     "B": 3975,
     "C": 1235
    },
-   "committedBytes": 230765,
-   "bytes": 129265,
-   "png": 26566
+   "committedBytes": 259647,
+   "bytes": 158129,
+   "png": 26584
   },
   "aral": {
    "ok": true,
@@ -1231,8 +1231,8 @@
     "B": 4171,
     "C": 3179
    },
-   "committedBytes": 226957,
-   "bytes": 120513,
+   "committedBytes": 263407,
+   "bytes": 156963,
    "png": 26223
   },
   "kazaly": {
@@ -1246,9 +1246,9 @@
     "B": 6436,
     "C": 2804
    },
-   "committedBytes": 231665,
-   "bytes": 90711,
-   "png": 28348
+   "committedBytes": 262326,
+   "bytes": 121357,
+   "png": 28363
   },
   "kyzylorda": {
    "ok": true,
@@ -1261,9 +1261,9 @@
     "B": 6941,
     "C": 19425
    },
-   "committedBytes": 318159,
-   "bytes": 148944,
-   "png": 35884
+   "committedBytes": 390946,
+   "bytes": 221727,
+   "png": 35888
   },
   "turkistan": {
    "ok": true,
@@ -1276,8 +1276,8 @@
     "B": 7967,
     "C": 17821
    },
-   "committedBytes": 310109,
-   "bytes": 133074,
+   "committedBytes": 367617,
+   "bytes": 190582,
    "png": 36951
   },
   "shymkent": {
@@ -1289,12 +1289,12 @@
    "rings": {
     "A": 716,
     "B": 7836,
-    "C": 32464,
+    "C": 32466,
     "D": 4
    },
-   "committedBytes": 447816,
-   "bytes": 255825,
-   "png": 41812
+   "committedBytes": 592041,
+   "bytes": 400035,
+   "png": 41833
   },
   "taraz": {
    "ok": true,
@@ -1307,8 +1307,8 @@
     "B": 9525,
     "C": 24930
    },
-   "committedBytes": 330712,
-   "bytes": 119599,
+   "committedBytes": 394600,
+   "bytes": 183487,
    "png": 34613
   },
   "shu": {
@@ -1322,8 +1322,8 @@
     "B": 11013,
     "C": 9619
    },
-   "committedBytes": 485867,
-   "bytes": 235499,
+   "committedBytes": 552562,
+   "bytes": 302194,
    "png": 34531
   },
   "almaty-2": {
@@ -1338,9 +1338,9 @@
     "C": 32517,
     "D": 280
    },
-   "committedBytes": 383291,
-   "bytes": 213579,
-   "png": 44155
+   "committedBytes": 671345,
+   "bytes": 501632,
+   "png": 44156
   },
   "jinzhou-south": {
    "ok": true,
@@ -1353,8 +1353,8 @@
     "B": 1,
     "C": 12
    },
-   "committedBytes": 39188,
-   "bytes": 28605,
+   "committedBytes": 40459,
+   "bytes": 29876,
    "png": 10157
   },
   "shenyang-north": {
@@ -1369,9 +1369,9 @@
     "C": 1934,
     "D": 22
    },
-   "committedBytes": 125768,
-   "bytes": 101868,
-   "png": 18392
+   "committedBytes": 148714,
+   "bytes": 124806,
+   "png": 18400
   },
   "moncton": {
    "ok": true,
@@ -1384,8 +1384,8 @@
     "B": 4853,
     "C": 19401
    },
-   "committedBytes": 282488,
-   "bytes": 144509,
+   "committedBytes": 412489,
+   "bytes": 274510,
    "png": 34803
   },
   "port-aux-basques": {
@@ -1399,8 +1399,8 @@
     "B": 1388,
     "C": 823
    },
-   "committedBytes": 103464,
-   "bytes": 61707,
+   "committedBytes": 121340,
+   "bytes": 79583,
    "png": 14616
   },
   "deer-lake": {
@@ -1414,8 +1414,8 @@
     "B": 155,
     "C": 197
    },
-   "committedBytes": 60855,
-   "bytes": 41744,
+   "committedBytes": 81231,
+   "bytes": 62120,
    "png": 15159
   },
   "gander": {
@@ -1429,8 +1429,8 @@
     "B": 764,
     "C": 178
    },
-   "committedBytes": 110641,
-   "bytes": 75694,
+   "committedBytes": 148140,
+   "bytes": 113193,
    "png": 18047
   },
   "st-johns": {
@@ -1444,8 +1444,8 @@
     "B": 4048,
     "C": 4769
    },
-   "committedBytes": 209629,
-   "bytes": 103953,
+   "committedBytes": 410644,
+   "bytes": 304968,
    "png": 30932
   },
   "dunsmuir": {
@@ -1459,8 +1459,8 @@
     "B": 699,
     "C": 450
    },
-   "committedBytes": 162299,
-   "bytes": 130725,
+   "committedBytes": 198737,
+   "bytes": 167163,
    "png": 17081
   },
   "redding": {
@@ -1474,9 +1474,9 @@
     "B": 5151,
     "C": 15918
    },
-   "committedBytes": 366223,
-   "bytes": 210673,
-   "png": 44780
+   "committedBytes": 590783,
+   "bytes": 435232,
+   "png": 44781
   },
   "chico": {
    "ok": true,
@@ -1489,8 +1489,8 @@
     "B": 2589,
     "C": 7553
    },
-   "committedBytes": 304502,
-   "bytes": 209156,
+   "committedBytes": 446435,
+   "bytes": 351089,
    "png": 38249
   },
   "davis": {
@@ -1504,8 +1504,8 @@
     "B": 4749,
     "C": 10321
    },
-   "committedBytes": 367264,
-   "bytes": 210483,
+   "committedBytes": 509175,
+   "bytes": 352394,
    "png": 37435
   },
   "san-francisco-bay": {
@@ -1517,12 +1517,12 @@
    "rings": {
     "A": 199,
     "B": 9502,
-    "C": 51997,
+    "C": 51993,
     "D": 13
    },
-   "committedBytes": 415134,
-   "bytes": 203376,
-   "png": 39485
+   "committedBytes": 579360,
+   "bytes": 367595,
+   "png": 39492
   },
   "roseville": {
    "ok": true,
@@ -1535,9 +1535,9 @@
     "B": 7154,
     "C": 28465
    },
-   "committedBytes": 425088,
-   "bytes": 222870,
-   "png": 39232
+   "committedBytes": 593980,
+   "bytes": 391497,
+   "png": 39497
   },
   "truckee-sierra": {
    "ok": true,
@@ -1550,8 +1550,8 @@
     "B": 1330,
     "C": 1308
    },
-   "committedBytes": 220868,
-   "bytes": 154155,
+   "committedBytes": 472184,
+   "bytes": 405471,
    "png": 33802
   },
   "calais-frethun": {
@@ -1566,8 +1566,8 @@
     "C": 10978,
     "D": 5
    },
-   "committedBytes": 191484,
-   "bytes": 146945,
+   "committedBytes": 234505,
+   "bytes": 189966,
    "png": 20736
   },
   "lille-europe": {
@@ -1582,8 +1582,8 @@
     "C": 118601,
     "D": 6
    },
-   "committedBytes": 907763,
-   "bytes": 330772,
+   "committedBytes": 1361695,
+   "bytes": 784704,
    "png": 52783
   },
   "dease-lake-halt": {
@@ -1597,8 +1597,8 @@
     "B": 117,
     "C": 103
    },
-   "committedBytes": 61896,
-   "bytes": 48407,
+   "committedBytes": 71540,
+   "bytes": 58051,
    "png": 10789
   },
   "smithers": {
@@ -1612,8 +1612,8 @@
     "B": 1148,
     "C": 60
    },
-   "committedBytes": 145384,
-   "bytes": 96371,
+   "committedBytes": 184198,
+   "bytes": 135185,
    "png": 24046
   },
   "prince-george": {
@@ -1627,8 +1627,8 @@
     "B": 3194,
     "C": 11384
    },
-   "committedBytes": 225525,
-   "bytes": 129772,
+   "committedBytes": 287845,
+   "bytes": 192092,
    "png": 27053
   },
   "york": {
@@ -1642,8 +1642,8 @@
     "B": 10051,
     "C": 35021
    },
-   "committedBytes": 543371,
-   "bytes": 257076,
+   "committedBytes": 940555,
+   "bytes": 654260,
    "png": 52940
   },
   "halifax": {
@@ -1658,8 +1658,8 @@
     "C": 27360,
     "D": 7
    },
-   "committedBytes": 295609,
-   "bytes": 191426,
+   "committedBytes": 437674,
+   "bytes": 333491,
    "png": 29338
   },
   "sydney-ns": {
@@ -1673,8 +1673,8 @@
     "B": 3237,
     "C": 8468
    },
-   "committedBytes": 219548,
-   "bytes": 131295,
+   "committedBytes": 279556,
+   "bytes": 191303,
    "png": 26685
   },
   "xining": {
@@ -1688,8 +1688,8 @@
     "B": 435,
     "C": 1144
    },
-   "committedBytes": 106058,
-   "bytes": 72875,
+   "committedBytes": 138217,
+   "bytes": 105034,
    "png": 22979
   },
   "inverness": {
@@ -1703,8 +1703,8 @@
     "B": 10833,
     "C": 19353
    },
-   "committedBytes": 500315,
-   "bytes": 251874,
+   "committedBytes": 736343,
+   "bytes": 487902,
    "png": 44679
   },
   "perth-uk": {
@@ -1718,8 +1718,8 @@
     "B": 7356,
     "C": 11995
    },
-   "committedBytes": 529721,
-   "bytes": 338057,
+   "committedBytes": 750399,
+   "bytes": 558735,
    "png": 41324
   },
   "edinburgh-waverley": {
@@ -1734,8 +1734,8 @@
     "C": 79314,
     "D": 9
    },
-   "committedBytes": 763981,
-   "bytes": 421394,
+   "committedBytes": 1561829,
+   "bytes": 1219242,
    "png": 52774
   },
   "baoji-south": {
@@ -1750,8 +1750,8 @@
     "C": 1220,
     "D": 1
    },
-   "committedBytes": 106555,
-   "bytes": 78063,
+   "committedBytes": 130143,
+   "bytes": 101651,
    "png": 19312
   },
   "xian-north": {
@@ -1766,8 +1766,8 @@
     "C": 3685,
     "D": 19
    },
-   "committedBytes": 143933,
-   "bytes": 111343,
+   "committedBytes": 186060,
+   "bytes": 153470,
    "png": 23507
   },
   "qufu-east": {
@@ -1781,8 +1781,8 @@
     "B": 3,
     "C": 47
    },
-   "committedBytes": 52511,
-   "bytes": 41396,
+   "committedBytes": 58876,
+   "bytes": 47761,
    "png": 10676
   },
   "jinan-west": {
@@ -1797,8 +1797,8 @@
     "C": 470,
     "D": 57
    },
-   "committedBytes": 142672,
-   "bytes": 121526,
+   "committedBytes": 167129,
+   "bytes": 145983,
    "png": 17172
   },
   "dezhou-east": {
@@ -1812,8 +1812,8 @@
     "B": 19,
     "C": 44
    },
-   "committedBytes": 33778,
-   "bytes": 24471,
+   "committedBytes": 36424,
+   "bytes": 27117,
    "png": 8512
   },
   "vancouver-pacific": {
@@ -1825,12 +1825,12 @@
    "rings": {
     "A": 216,
     "B": 6938,
-    "C": 57595,
+    "C": 57626,
     "D": 218
    },
-   "committedBytes": 432192,
-   "bytes": 237370,
-   "png": 41976
+   "committedBytes": 845493,
+   "bytes": 650715,
+   "png": 41953
   },
   "basel-sbb": {
    "ok": true,
@@ -1860,8 +1860,8 @@
     "C": 833,
     "D": 2
    },
-   "committedBytes": 99547,
-   "bytes": 76243,
+   "committedBytes": 114939,
+   "bytes": 91635,
    "png": 18950
   },
   "edirne": {
@@ -1873,10 +1873,10 @@
    "rings": {
     "A": 89,
     "B": 2085,
-    "C": 1573
+    "C": 1574
    },
-   "committedBytes": 188593,
-   "bytes": 108595,
+   "committedBytes": 310365,
+   "bytes": 230367,
    "png": 36061
   },
   "istanbul-marmaray": {
@@ -1884,16 +1884,16 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 642,
-   "buildings": 11721,
+   "buildings": 11720,
    "rings": {
     "A": 487,
-    "B": 11234,
-    "C": 45946,
-    "D": 528
+    "B": 11233,
+    "C": 45945,
+    "D": 529
    },
-   "committedBytes": 511718,
-   "bytes": 275081,
-   "png": 33334
+   "committedBytes": 698885,
+   "bytes": 462252,
+   "png": 33333
   },
   "izmit": {
    "ok": true,
@@ -1907,9 +1907,9 @@
     "C": 13969,
     "D": 28
    },
-   "committedBytes": 357889,
-   "bytes": 204751,
-   "png": 29958
+   "committedBytes": 564267,
+   "bytes": 411134,
+   "png": 29953
   },
   "eskisehir": {
    "ok": true,
@@ -1922,9 +1922,9 @@
     "B": 12972,
     "C": 45240
    },
-   "committedBytes": 462401,
-   "bytes": 187930,
-   "png": 45109
+   "committedBytes": 643194,
+   "bytes": 368730,
+   "png": 45102
   },
   "ankara-yht": {
    "ok": true,
@@ -1938,8 +1938,8 @@
     "C": 29426,
     "D": 329
    },
-   "committedBytes": 400164,
-   "bytes": 228457,
+   "committedBytes": 603632,
+   "bytes": 431925,
    "png": 46174
   },
   "yozgat": {
@@ -1953,8 +1953,8 @@
     "B": 0,
     "C": 139
    },
-   "committedBytes": 18372,
-   "bytes": 12938,
+   "committedBytes": 18394,
+   "bytes": 12960,
    "png": 5069
   },
   "sivas": {
@@ -1962,15 +1962,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 605,
-   "buildings": 10499,
+   "buildings": 10498,
    "rings": {
     "A": 171,
-    "B": 10328,
-    "C": 15364
+    "B": 10327,
+    "C": 15362
    },
-   "committedBytes": 392148,
-   "bytes": 144462,
-   "png": 44763
+   "committedBytes": 564271,
+   "bytes": 316606,
+   "png": 44762
   },
   "erzincan": {
    "ok": true,
@@ -1983,9 +1983,9 @@
     "B": 2179,
     "C": 1827
    },
-   "committedBytes": 136901,
-   "bytes": 71634,
-   "png": 24389
+   "committedBytes": 199375,
+   "bytes": 134083,
+   "png": 24414
   },
   "erzurum": {
    "ok": true,
@@ -1998,8 +1998,8 @@
     "B": 3540,
     "C": 1757
    },
-   "committedBytes": 196568,
-   "bytes": 96620,
+   "committedBytes": 331877,
+   "bytes": 231929,
    "png": 34309
   },
   "kars": {
@@ -2013,8 +2013,8 @@
     "B": 447,
     "C": 788
    },
-   "committedBytes": 117053,
-   "bytes": 83406,
+   "committedBytes": 180305,
+   "bytes": 146658,
    "png": 23773
   },
   "newcastle": {
@@ -2029,8 +2029,8 @@
     "C": 57420,
     "D": 7
    },
-   "committedBytes": 546073,
-   "bytes": 358129,
+   "committedBytes": 893409,
+   "bytes": 705465,
    "png": 52141
   },
   "wales-nome-portal": {
@@ -2044,8 +2044,8 @@
     "B": 22,
     "C": 4
    },
-   "committedBytes": 52828,
-   "bytes": 44219,
+   "committedBytes": 56555,
+   "bytes": 47946,
    "png": 7753
   },
   "galena-halt": {
@@ -2059,8 +2059,8 @@
     "B": 100,
     "C": 317
    },
-   "committedBytes": 28056,
-   "bytes": 18160,
+   "committedBytes": 32504,
+   "bytes": 22608,
    "png": 7182
   },
   "fairbanks-depot": {
@@ -2074,8 +2074,8 @@
     "B": 3624,
     "C": 8102
    },
-   "committedBytes": 244184,
-   "bytes": 127859,
+   "committedBytes": 423940,
+   "bytes": 307615,
    "png": 36991
   },
   "denali-park-halt": {
@@ -2089,8 +2089,8 @@
     "B": 260,
     "C": 204
    },
-   "committedBytes": 62248,
-   "bytes": 45156,
+   "committedBytes": 76190,
+   "bytes": 59098,
    "png": 10999
   },
   "talkeetna-halt": {
@@ -2104,8 +2104,8 @@
     "B": 323,
     "C": 127
    },
-   "committedBytes": 71801,
-   "bytes": 52972,
+   "committedBytes": 90431,
+   "bytes": 71602,
    "png": 12062
   },
   "anchorage-depot": {
@@ -2117,11 +2117,11 @@
    "rings": {
     "A": 129,
     "B": 3023,
-    "C": 13580
+    "C": 13582
    },
-   "committedBytes": 220766,
-   "bytes": 122640,
-   "png": 29301
+   "committedBytes": 385115,
+   "bytes": 286985,
+   "png": 29305
   },
   "glennallen-halt": {
    "ok": true,
@@ -2134,8 +2134,8 @@
     "B": 42,
     "C": 54
    },
-   "committedBytes": 39627,
-   "bytes": 29326,
+   "committedBytes": 64389,
+   "bytes": 54088,
    "png": 8932
   },
   "tok-junction-halt": {
@@ -2149,8 +2149,8 @@
     "B": 71,
     "C": 39
    },
-   "committedBytes": 28703,
-   "bytes": 17808,
+   "committedBytes": 41762,
+   "bytes": 30867,
    "png": 8730
   },
   "grand-junction": {
@@ -2164,8 +2164,8 @@
     "B": 3977,
     "C": 17451
    },
-   "committedBytes": 342585,
-   "bytes": 218825,
+   "committedBytes": 502793,
+   "bytes": 379033,
    "png": 31472
   },
   "glenwood-springs": {
@@ -2179,8 +2179,8 @@
     "B": 1169,
     "C": 2060
    },
-   "committedBytes": 211253,
-   "bytes": 159742,
+   "committedBytes": 263019,
+   "bytes": 211508,
    "png": 25000
   },
   "denver-union": {
@@ -2195,9 +2195,9 @@
     "C": 80526,
     "D": 21
    },
-   "committedBytes": 597072,
-   "bytes": 376181,
-   "png": 54572
+   "committedBytes": 1454254,
+   "bytes": 1233362,
+   "png": 54573
   },
   "fort-morgan": {
    "ok": true,
@@ -2210,8 +2210,8 @@
     "B": 3359,
     "C": 211
    },
-   "committedBytes": 200361,
-   "bytes": 116621,
+   "committedBytes": 243427,
+   "bytes": 159687,
    "png": 19310
   },
   "new-haven-union": {
@@ -2225,9 +2225,9 @@
     "B": 4970,
     "C": 36050
    },
-   "committedBytes": 401977,
-   "bytes": 251518,
-   "png": 41153
+   "committedBytes": 577575,
+   "bytes": 427119,
+   "png": 41150
   },
   "galesburg": {
    "ok": true,
@@ -2240,8 +2240,8 @@
     "B": 467,
     "C": 1051
    },
-   "committedBytes": 110081,
-   "bytes": 81917,
+   "committedBytes": 154182,
+   "bytes": 126018,
    "png": 16436
   },
   "chicago-union": {
@@ -2256,8 +2256,8 @@
     "C": 51391,
     "D": 175
    },
-   "committedBytes": 599036,
-   "bytes": 461614,
+   "committedBytes": 1104292,
+   "bytes": 966870,
    "png": 38894
   },
   "south-bend": {
@@ -2271,8 +2271,8 @@
     "B": 8670,
     "C": 16446
    },
-   "committedBytes": 326966,
-   "bytes": 127184,
+   "committedBytes": 480941,
+   "bytes": 281159,
    "png": 35805
   },
   "osceola": {
@@ -2286,8 +2286,8 @@
     "B": 691,
     "C": 271
    },
-   "committedBytes": 109320,
-   "bytes": 75474,
+   "committedBytes": 157395,
+   "bytes": 123549,
    "png": 17899
   },
   "portland-me": {
@@ -2301,8 +2301,8 @@
     "B": 2091,
     "C": 6328
    },
-   "committedBytes": 208225,
-   "bytes": 124405,
+   "committedBytes": 347629,
+   "bytes": 263809,
    "png": 33497
   },
   "bangor": {
@@ -2316,8 +2316,8 @@
     "B": 5990,
     "C": 4698
    },
-   "committedBytes": 327080,
-   "bytes": 164061,
+   "committedBytes": 452668,
+   "bytes": 289649,
    "png": 38295
   },
   "boston-south": {
@@ -2332,8 +2332,8 @@
     "C": 39825,
     "D": 22
    },
-   "committedBytes": 628438,
-   "bytes": 400213,
+   "committedBytes": 922042,
+   "bytes": 693817,
    "png": 45850
   },
   "mccook": {
@@ -2347,8 +2347,8 @@
     "B": 901,
     "C": 298
    },
-   "committedBytes": 109944,
-   "bytes": 76125,
+   "committedBytes": 158626,
+   "bytes": 124807,
    "png": 16519
   },
   "hastings-ne": {
@@ -2362,9 +2362,9 @@
     "B": 562,
     "C": 904
    },
-   "committedBytes": 92675,
-   "bytes": 67126,
-   "png": 13413
+   "committedBytes": 142086,
+   "bytes": 116533,
+   "png": 13417
   },
   "lincoln-ne": {
    "ok": true,
@@ -2377,8 +2377,8 @@
     "B": 4246,
     "C": 35161
    },
-   "committedBytes": 287885,
-   "bytes": 165666,
+   "committedBytes": 487761,
+   "bytes": 365542,
    "png": 34703
   },
   "omaha": {
@@ -2393,8 +2393,8 @@
     "C": 21120,
     "D": 2
    },
-   "committedBytes": 329683,
-   "bytes": 232890,
+   "committedBytes": 526200,
+   "bytes": 429407,
    "png": 30955
   },
   "reno": {
@@ -2409,8 +2409,8 @@
     "C": 35444,
     "D": 1
    },
-   "committedBytes": 464722,
-   "bytes": 210661,
+   "committedBytes": 736308,
+   "bytes": 482247,
    "png": 49937
   },
   "winnemucca": {
@@ -2424,8 +2424,8 @@
     "B": 3096,
     "C": 1243
    },
-   "committedBytes": 324332,
-   "bytes": 216111,
+   "committedBytes": 538274,
+   "bytes": 430053,
    "png": 39725
   },
   "elko": {
@@ -2433,15 +2433,15 @@
    "endpoint": "geofabrik:us/nevada",
    "method": "name-match",
    "offsetFromTableM": 1075,
-   "buildings": 1104,
+   "buildings": 1115,
    "rings": {
     "A": 90,
-    "B": 1014,
+    "B": 1025,
     "C": 666
    },
-   "committedBytes": 114882,
-   "bytes": 60753,
-   "png": 30428
+   "committedBytes": 209111,
+   "bytes": 154759,
+   "png": 30457
   },
   "buffalo-depew": {
    "ok": true,
@@ -2455,8 +2455,8 @@
     "C": 4561,
     "D": 1
    },
-   "committedBytes": 127240,
-   "bytes": 88067,
+   "committedBytes": 200243,
+   "bytes": 161070,
    "png": 18934
   },
   "rochester": {
@@ -2470,8 +2470,8 @@
     "B": 2634,
     "C": 7243
    },
-   "committedBytes": 317639,
-   "bytes": 214744,
+   "committedBytes": 527998,
+   "bytes": 425103,
    "png": 39374
   },
   "syracuse": {
@@ -2486,8 +2486,8 @@
     "C": 37128,
     "D": 4
    },
-   "committedBytes": 278768,
-   "bytes": 118228,
+   "committedBytes": 372710,
+   "bytes": 212170,
    "png": 35973
   },
   "albany-rensselaer": {
@@ -2502,8 +2502,8 @@
     "C": 20080,
     "D": 5
    },
-   "committedBytes": 239684,
-   "bytes": 158462,
+   "committedBytes": 390667,
+   "bytes": 309445,
    "png": 35116
   },
   "poughkeepsie": {
@@ -2517,8 +2517,8 @@
     "B": 3907,
     "C": 8496
    },
-   "committedBytes": 277398,
-   "bytes": 168353,
+   "committedBytes": 386389,
+   "bytes": 277344,
    "png": 29777
   },
   "new-york-penn": {
@@ -2526,16 +2526,16 @@
    "endpoint": "geofabrik:us/new-york+us/new-jersey",
    "method": "name-match",
    "offsetFromTableM": 238,
-   "buildings": 10341,
+   "buildings": 10342,
    "rings": {
     "A": 637,
-    "B": 9704,
-    "C": 53417,
+    "B": 9705,
+    "C": 53422,
     "D": 1109
    },
-   "committedBytes": 653876,
-   "bytes": 430732,
-   "png": 44792
+   "committedBytes": 845543,
+   "bytes": 622419,
+   "png": 44771
   },
   "toledo": {
    "ok": true,
@@ -2549,8 +2549,8 @@
     "C": 41162,
     "D": 1
    },
-   "committedBytes": 310377,
-   "bytes": 165259,
+   "committedBytes": 433428,
+   "bytes": 288310,
    "png": 35655
   },
   "cleveland": {
@@ -2565,40 +2565,28 @@
     "C": 20517,
     "D": 16
    },
-   "committedBytes": 217977,
-   "bytes": 160644,
+   "committedBytes": 367755,
+   "bytes": 310422,
    "png": 31275
   },
   "portland-union": {
-   "ok": true,
-   "endpoint": "geofabrik:us/oregon+us/washington",
-   "method": "name-match",
-   "offsetFromTableM": 260,
-   "buildings": 5097,
-   "rings": {
-    "A": 219,
-    "B": 4878,
-    "C": 60081,
-    "D": 1
-   },
-   "committedBytes": 490817,
-   "bytes": 331150,
-   "png": 44176
+   "ok": false,
+   "error": "Command failed: osmium extract -b -122.866145,45.399599,-122.493855,45.660401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/portland-union.1.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "eugene": {
    "ok": true,
    "endpoint": "geofabrik:us/oregon",
    "method": "name-match",
    "offsetFromTableM": 588,
-   "buildings": 6499,
+   "buildings": 6500,
    "rings": {
     "A": 239,
-    "B": 6260,
+    "B": 6261,
     "C": 36800
    },
-   "committedBytes": 405342,
-   "bytes": 210682,
-   "png": 41041
+   "committedBytes": 708885,
+   "bytes": 514169,
+   "png": 41048
   },
   "klamath-falls": {
    "ok": true,
@@ -2611,8 +2599,8 @@
     "B": 5048,
     "C": 8410
    },
-   "committedBytes": 322916,
-   "bytes": 184098,
+   "committedBytes": 379221,
+   "bytes": 240403,
    "png": 31457
   },
   "erie": {
@@ -2626,8 +2614,8 @@
     "B": 7144,
     "C": 19962
    },
-   "committedBytes": 350916,
-   "bytes": 172552,
+   "committedBytes": 573471,
+   "bytes": 395107,
    "png": 42964
   },
   "providence": {
@@ -2641,8 +2629,8 @@
     "B": 10199,
     "C": 43933
    },
-   "committedBytes": 525879,
-   "bytes": 254052,
+   "committedBytes": 851910,
+   "bytes": 580083,
    "png": 54338
   },
   "wendover": {
@@ -2650,15 +2638,15 @@
    "endpoint": "geofabrik:us/utah+us/nevada",
    "method": "table-fallback",
    "offsetFromTableM": 0,
-   "buildings": 587,
+   "buildings": 588,
    "rings": {
     "A": 81,
-    "B": 506,
-    "C": 876
+    "B": 507,
+    "C": 881
    },
-   "committedBytes": 75584,
-   "bytes": 49853,
-   "png": 14758
+   "committedBytes": 108463,
+   "bytes": 82707,
+   "png": 14762
   },
   "salt-lake-city": {
    "ok": true,
@@ -2672,8 +2660,8 @@
     "C": 41024,
     "D": 3
    },
-   "committedBytes": 394732,
-   "bytes": 239309,
+   "committedBytes": 730864,
+   "bytes": 575441,
    "png": 36291
   },
   "helper": {
@@ -2687,55 +2675,21 @@
     "B": 1127,
     "C": 231
    },
-   "committedBytes": 156998,
-   "bytes": 117822,
+   "committedBytes": 179622,
+   "bytes": 140446,
    "png": 15928
   },
   "bellingham": {
-   "ok": true,
-   "endpoint": "geofabrik:us/washington",
-   "method": "name-match",
-   "offsetFromTableM": 104,
-   "buildings": 4015,
-   "rings": {
-    "A": 217,
-    "B": 3798,
-    "C": 9906
-   },
-   "committedBytes": 216706,
-   "bytes": 109931,
-   "png": 21387
+   "ok": false,
+   "error": "Command failed: osmium extract -b -122.707656,48.589599,-122.312344,48.850401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/bellingham.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "seattle-king-street": {
-   "ok": true,
-   "endpoint": "geofabrik:us/washington",
-   "method": "name-match",
-   "offsetFromTableM": 165,
-   "buildings": 4965,
-   "rings": {
-    "A": 267,
-    "B": 4698,
-    "C": 38933,
-    "D": 15
-   },
-   "committedBytes": 450001,
-   "bytes": 313296,
-   "png": 37478
+   "ok": false,
+   "error": "Command failed: osmium extract -b -122.523387,47.469599,-122.136613,47.730401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/seattle-king-street.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "centralia": {
-   "ok": true,
-   "endpoint": "geofabrik:us/washington",
-   "method": "name-match",
-   "offsetFromTableM": 366,
-   "buildings": 5889,
-   "rings": {
-    "A": 606,
-    "B": 5283,
-    "C": 5484
-   },
-   "committedBytes": 393376,
-   "bytes": 244888,
-   "png": 36263
+   "ok": false,
+   "error": "Command failed: osmium extract -b -123.140210,46.589599,-122.759790,46.850401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/centralia.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "altynkol-khorgos": {
    "ok": true,
@@ -2748,8 +2702,8 @@
     "B": 42,
     "C": 971
    },
-   "committedBytes": 36222,
-   "bytes": 26819,
+   "committedBytes": 40027,
+   "bytes": 30624,
    "png": 7982
   },
   "yining": {
@@ -2764,8 +2718,8 @@
     "C": 1519,
     "D": 5
    },
-   "committedBytes": 60550,
-   "bytes": 43935,
+   "committedBytes": 67868,
+   "bytes": 51253,
    "png": 13145
   },
   "kuitun": {
@@ -2780,8 +2734,8 @@
     "C": 597,
     "D": 4
    },
-   "committedBytes": 85925,
-   "bytes": 56025,
+   "committedBytes": 98404,
+   "bytes": 68504,
    "png": 14132
   },
   "shihezi": {
@@ -2795,8 +2749,8 @@
     "B": 55,
     "C": 731
    },
-   "committedBytes": 51828,
-   "bytes": 39324,
+   "committedBytes": 56539,
+   "bytes": 44035,
    "png": 10825
   },
   "urumqi": {
@@ -2811,8 +2765,8 @@
     "C": 5339,
     "D": 169
    },
-   "committedBytes": 148971,
-   "bytes": 114561,
+   "committedBytes": 178157,
+   "bytes": 143747,
    "png": 20973
   },
   "turpan-north": {
@@ -2826,8 +2780,8 @@
     "B": 9,
     "C": 167
    },
-   "committedBytes": 56644,
-   "bytes": 45595,
+   "committedBytes": 61886,
+   "bytes": 50837,
    "png": 10447
   },
   "hami": {
@@ -2841,8 +2795,8 @@
     "B": 487,
     "C": 1607
    },
-   "committedBytes": 81366,
-   "bytes": 50883,
+   "committedBytes": 98684,
+   "bytes": 68201,
    "png": 19856
   },
   "haines-junction-halt": {
@@ -2856,8 +2810,8 @@
     "B": 382,
     "C": 66
    },
-   "committedBytes": 79700,
-   "bytes": 56476,
+   "committedBytes": 99425,
+   "bytes": 76201,
    "png": 15024
   },
   "whitehorse-depot": {
@@ -2865,15 +2819,15 @@
    "endpoint": "geofabrik:yukon",
    "method": "nearest-train-station",
    "offsetFromTableM": 18,
-   "buildings": 1473,
+   "buildings": 1470,
    "rings": {
     "A": 217,
-    "B": 1256,
-    "C": 2985
+    "B": 1253,
+    "C": 2984
    },
-   "committedBytes": 175713,
-   "bytes": 120514,
-   "png": 27799
+   "committedBytes": 298707,
+   "bytes": 243639,
+   "png": 27782
   },
   "teslin-lake-halt": {
    "ok": true,
@@ -2886,8 +2840,8 @@
     "B": 194,
     "C": 0
    },
-   "committedBytes": 40850,
-   "bytes": 25062,
+   "committedBytes": 66441,
+   "bytes": 50653,
    "png": 11423
   },
   "watson-lake-halt": {
@@ -2901,8 +2855,8 @@
     "B": 600,
     "C": 189
    },
-   "committedBytes": 87857,
-   "bytes": 56802,
+   "committedBytes": 197028,
+   "bytes": 165973,
    "png": 17557
   },
   "hangzhou-east": {
@@ -2917,8 +2871,8 @@
     "C": 4853,
     "D": 990
    },
-   "committedBytes": 275224,
-   "bytes": 220892,
+   "committedBytes": 355660,
+   "bytes": 301328,
    "png": 34601
   }
  },

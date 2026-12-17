@@ -64,4 +64,4 @@ Far landmarks: 腊山 (peak, 3.5 km); tower (tower, 4.0 km); 任家山口 (peak,
 Visual references not collected yet: `npm run refs:stations -- visual --only jinan-west`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/jinan-west.json](osm/jinan-west.json), [ring B massing](osm/jinan-west.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/jinan-west.json](osm/jinan-west.json), [ring B massing](osm/jinan-west.massing.json.gz).

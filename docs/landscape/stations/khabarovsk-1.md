@@ -63,4 +63,4 @@ Far landmarks: Успенский собор (worship:christian, 2.9 km); Дом
 Visual references not collected yet: `npm run refs:stations -- visual --only khabarovsk-1`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/khabarovsk-1.json](osm/khabarovsk-1.json), [ring B massing](osm/khabarovsk-1.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/khabarovsk-1.json](osm/khabarovsk-1.json), [ring B massing](osm/khabarovsk-1.massing.json.gz).

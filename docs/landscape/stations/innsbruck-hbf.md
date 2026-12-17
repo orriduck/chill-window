@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 508 | 0.25 | 61.2 % | 15.6 % | 9,117 | 12 |
 | B 0.5–2 km massing | 7,732 | 2.38 | 50.3 % | 6.5 % | 96,901 | 16 |
-| C 2–5 km tiles (seen tiles only) | 16,009 | 3.61 | 13.8 % | 7.5 % | 5,740 | 8 |
+| C 2–5 km tiles (seen tiles only) | 16,013 | 3.61 | 13.8 % | 7.5 % | 5,740 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 2 | 0.00 | 100 % | 0 % | 0 | 0 |
 | **Total** | | | | | **111,758** (18.3 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
@@ -61,4 +61,4 @@ Far landmarks: building:apartments (building:apartments, 2.2 km); Wohnheim Olymp
 Visual references not collected yet: `npm run refs:stations -- visual --only innsbruck-hbf`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/innsbruck-hbf.json](osm/innsbruck-hbf.json), [ring B massing](osm/innsbruck-hbf.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/innsbruck-hbf.json](osm/innsbruck-hbf.json), [ring B massing](osm/innsbruck-hbf.massing.json.gz).

@@ -23,12 +23,12 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 1,104 (90) |
+| Buildings (within 500 m) | 1,115 (90) |
 | Building cover | 4.1 % |
-| Height or levels tagged | 2.4 % (median 1 levels, median 4.8 m, max 12.8 m) |
+| Height or levels tagged | 2.3 % (median 1 levels, median 4.8 m, max 12.8 m) |
 | Height spread | 0-6 m: 14, 6-12 m: 11, 12-20 m: 1, 20-40 m: 0, 40-80 m: 0, 80+ m: 0 |
 | Roof shapes (0 % tagged) | – |
-| Building types | yes 73.3 %, house 14.2 %, school 1.8 %, commercial 1.7 %, shed 1.4 %, college 1.3 %, roof 1.1 %, static_caravan 1.1 % |
+| Building types | yes 73.5 %, house 14.1 %, school 1.8 %, commercial 1.7 %, shed 1.4 %, college 1.3 %, roof 1.1 %, static_caravan 1.1 % |
 | Materials / colours | – |
 | Roads | 183 km, 14.6 km/km² (main roads 2.83 km/km²) |
 | Rail | rail 8.08 km |
@@ -40,9 +40,9 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 90 | 0.04 | 0 % | 74.4 % | 1,113 | 12 |
-| B 0.5–2 km massing | 1,014 | 0.47 | 2.6 % | 58.5 % | 13,110 | 14 |
+| B 0.5–2 km massing | 1,025 | 0.47 | 2.5 % | 57.9 % | 13,226 | 14 |
 | C 2–5 km tiles (seen tiles only) | 666 | 0.43 | 0.9 % | 41.7 % | 2,340 | 8 |
-| **Total** | | | | | **16,563** (2.7 % of the 610,000 headroom) | **34** (15.5 % of 220) |
+| **Total** | | | | | **16,679** (2.7 % of the 610,000 headroom) | **34** (15.5 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -62,4 +62,4 @@ Far landmarks: Elko Cinema 6 (worship:?, 3.7 km); Elko Interagency Dispatch Cent
 Visual references not collected yet: `npm run refs:stations -- visual --only elko`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/elko.json](osm/elko.json), [ring B massing](osm/elko.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/elko.json](osm/elko.json), [ring B massing](osm/elko.massing.json.gz).

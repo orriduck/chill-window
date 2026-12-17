@@ -65,4 +65,4 @@ Far landmarks: building:commercial (building:commercial, 2.7 km); building:comme
 Visual references not collected yet: `npm run refs:stations -- visual --only hefei-south`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/hefei-south.json](osm/hefei-south.json), [ring B massing](osm/hefei-south.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/hefei-south.json](osm/hefei-south.json), [ring B massing](osm/hefei-south.massing.json.gz).

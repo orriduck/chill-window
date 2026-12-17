@@ -64,4 +64,4 @@ Far landmarks: Ukkusissat (peak, 4.2 km); Nuuk Air Traffic Control Tower (tower,
 Visual references not collected yet: `npm run refs:stations -- visual --only nuuk-greenland`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/nuuk-greenland.json](osm/nuuk-greenland.json), [ring B massing](osm/nuuk-greenland.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/nuuk-greenland.json](osm/nuuk-greenland.json), [ring B massing](osm/nuuk-greenland.massing.json.gz).

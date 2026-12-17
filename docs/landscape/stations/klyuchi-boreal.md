@@ -62,4 +62,4 @@ Ring D (5–10 km): 21.6 km of main road and 0 km of main line within 10 km; lan
 Visual references not collected yet: `npm run refs:stations -- visual --only klyuchi-boreal`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/klyuchi-boreal.json](osm/klyuchi-boreal.json), [ring B massing](osm/klyuchi-boreal.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/klyuchi-boreal.json](osm/klyuchi-boreal.json), [ring B massing](osm/klyuchi-boreal.massing.json.gz).
