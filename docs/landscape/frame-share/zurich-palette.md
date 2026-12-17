@@ -43,6 +43,9 @@ band (35–55 % of the height, mostly buildings):
 | Hemisphere fill ground colour `#2b3642` → warm `#4a443b` | 0.469 → 0.469 |
 | Station kit paving 15 % darker (`PAVING`) | (same run as above) |
 | Day valley fog colour `#5a8cba` → `#8296a8` | 0.469 → 0.469 |
+| Noon IBL ground bounce `#5d6b6e` → warm `#857a6c` | 0.469 → 0.467; buildings B − R falls by about 4; palette ratio of panoramax-3183f856 falls 0.82 → 0.73 (richness risk) |
 
-Next test: the noon IBL bake's ground bounce (`IBL_BAKE_SPECS.noon.ground`, teal grey `#5d6b6e`), the light that
-fills shaded facades from below, and the road-class brightness (asphalt albedo under the 4.35 noon sun).
+The IBL ground bounce is the only lever that moved the building hue, and it moved it little. The tone and level of
+the whole frame (ground 20 to 70 levels too bright, cool shade) point at the exposure and the sky light balance
+(`recommendedExposure`, `envIntensity`, the noon zenith `#1e58a4`), which touch every region: run them through
+`npm run bench:lighting` and a judged pass on more than one region, not as a Zurich-only change.
