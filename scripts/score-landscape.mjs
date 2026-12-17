@@ -182,7 +182,7 @@ async function capture(opts, st, osm, work, prev) {
     if (!(await page.evaluate(() => typeof window.__CHILL_WINDOW_ENGINE__.setLandscapeIsolationForTest === 'function'))) throw new Error(`the preview at ${preview.url} is not this checkout's build (no landscape test hooks); run npm run build`)
     await waitFrames(page, 60)
     const shots = buildShots(st, osm)
-    ev.hasKit = await page.evaluate((id) => Boolean(window.__CHILL_WINDOW_ENGINE__.getStationSurroundingsDiagnostics?.()?.stations?.some((s) => s.id === id)), st.id)
+    ev.hasKit = await page.evaluate((id) => Boolean(window.__CHILL_WINDOW_ENGINE__.hasStationKitForTest(id)), st.id)
 
     // Near shots: the visible station kit (or every non-sky pixel without a kit) for detail and richness.
     const materials = new Map()

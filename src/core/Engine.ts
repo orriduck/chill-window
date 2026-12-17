@@ -66,7 +66,7 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { loadStationKitTerrains, stationKitPanorama } from '../world/stations/stationKits'
+import { hasStationKit, loadStationKitTerrains, stationKitPanorama } from '../world/stations/stationKits'
 import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
@@ -422,6 +422,8 @@ export interface ChillWindowEngineHandle {
   /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
   getCityPanoramaForTest: () => Promise<string | null>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
+  /** Whether this station has a surroundings kit in this page (built in or enabled by `?kits=`), loaded or not. */
+  hasStationKitForTest: (id: string) => boolean
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
   /** Render only the sky (`sky`), the sky plus one landscape layer or the trains, or everything (`null`). `blank` hides everything; `stationRoads` and `stationZebras` show only the kit's street surfaces or zebras, without sky or clouds. */
   setLandscapeIsolationForTest: (mode: 'sky' | 'blank' | 'horizon' | 'stationKits' | 'stationRoads' | 'stationZebras' | 'train' | null) => boolean
@@ -3133,6 +3135,7 @@ export class Engine {
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
       getCityPanoramaForTest: () => import('../world/stations/StationPanorama').then((m) => m.panoramaDataUrl(stationKitPanorama())),
       getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
+      hasStationKitForTest: (id: string) => hasStationKit(id),
       setStationRingsForTest: (flags) => this.worldStreamer.setStationRings(flags),
       getLandscapeMaterialAuditForTest: () => {
         const layers = this.worldStreamer.getLandscapeLayersForTest()
