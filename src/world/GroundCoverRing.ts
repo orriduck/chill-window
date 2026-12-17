@@ -26,6 +26,7 @@ import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import {
   WorldSpline,
+  evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS
 } from './WorldSpline'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
@@ -174,10 +175,11 @@ export function buildShrubClumpGeometry(): THREE.BufferGeometry {
   return g
 }
 
-const MAX_GRASS_INSTANCES = 2600
+const MAX_GRASS_INSTANCES = 6400
 const MAX_SHRUB_INSTANCES = 640
 const MAX_REED_INSTANCES = 420
 const RING_STEP_M = 12
+const NEAR_SHOULDER_EDGE_M = 4.5
 
 interface CachedCoverSubBucket {
   kind: Uint8Array // 0 = grass, 1 = shrub, 2 = reed near the track, 3 = reed away from it
@@ -477,6 +479,7 @@ export class GroundCoverRing {
   private buildStep(st: number): CachedCoverStep {
     const s0 = st * RING_STEP_M
     const grassPerStep = 210
+    const nearPerStep = 300
     const shrubPerStep = 48
     const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
@@ -518,18 +521,24 @@ export class GroundCoverRing {
     const zeroPos = new THREE.Vector3()
     const mat4 = new THREE.Matrix4()
 
-    for (let i = 0; i < grassPerStep + shrubPerStep; i++) {
-      const isShrub = i >= grassPerStep
-      const r1 = hash2D(st * 4.13 + i * 0.67, isShrub ? 31.7 : 7.3)
-      const r2 = hash2D(st * 7.29 + i * 1.19, isShrub ? 47.1 : 19.9)
-      const r3 = hash2D(st * 2.83 + i * 1.71, isShrub ? 61.3 : 29.1)
-      const r4 = hash2D(st * 9.17 + i * 0.53, isShrub ? 73.9 : 41.7)
+    for (let i = 0; i < grassPerStep + shrubPerStep + nearPerStep; i++) {
+      const isShrub = i >= grassPerStep && i < grassPerStep + shrubPerStep
+      const isNear = i >= grassPerStep + shrubPerStep
+      const salt = isShrub ? 1 : isNear ? 2 : 0
+      const r1 = hash2D(st * 4.13 + i * 0.67, [7.3, 31.7, 83.1][salt])
+      const r2 = hash2D(st * 7.29 + i * 1.19, [19.9, 47.1, 91.3][salt])
+      const r3 = hash2D(st * 2.83 + i * 1.71, [29.1, 61.3, 97.7][salt])
+      const r4 = hash2D(st * 9.17 + i * 0.53, [41.7, 73.9, 103.9][salt])
 
       const s = s0 + r1 * RING_STEP_M
       if (isTerminusReturnS(s)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 8.2 : 4.4
-      const lateral = side * (minLat + Math.pow(r3, 1.38) * 44.0)
+      const lateral = isNear
+        ? side < 0
+          ? -(NEAR_SHOULDER_EDGE_M + Math.pow(r3, 1.7) * 16.0)
+          : evaluateTrack2LateralOffset(s) + NEAR_SHOULDER_EDGE_M + Math.pow(r3, 1.7) * 16.0
+        : side * (minLat + Math.pow(r3, 1.38) * 44.0)
 
       const fIdx = r1 * KNOTS
       const k0 = Math.min(KNOTS - 1, Math.floor(fIdx))
@@ -592,7 +601,12 @@ export class GroundCoverRing {
         scaleV.set(rScale, rScale * (0.85 + r2 * 0.45), rScale)
       } else {
         const reedBoost = isWetlandEdge && y < 2.4 && !isShrub ? 1.85 : 1.0
-        const scale = isShrub ? 0.58 + r4 * 0.88 : 0.48 + Math.pow(r4, 1.35) * 0.92
+        const tussock = isNear && r4 > 0.72
+        const scale = isShrub
+          ? 0.58 + r4 * 0.88
+          : isNear
+            ? (tussock ? 1.35 + r1 * 0.75 : 0.85 + Math.pow(r4, 1.2) * 0.7)
+            : 0.48 + Math.pow(r4, 1.35) * 0.92
         const heightMult = (0.68 + r2 * 0.56) * reedBoost
         scaleV.set(scale * (0.85 + r1 * 0.35), scale * heightMult, scale * (0.85 + r3 * 0.35))
       }
