@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { horizonAudit, periodicity, colourHistogram, histogramDistance, sweepBins } from '../../scripts/lib/landscapeMetrics.mjs'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
-import { scoreJudges, scoreLandscape } from '../../scripts/lib/landscapeScore.mjs'
+import { UNCHANGED_SHOT_MAX_DIFF, carriedJudgeScores, scoreJudges, scoreLandscape } from '../../scripts/lib/landscapeScore.mjs'
 
 type Img = { w: number; h: number; data: Uint8Array }
 
@@ -181,5 +181,18 @@ describe('landscape scorecard', () => {
     expect(res.dims.detail.median).toBe(1.5)
     expect(res.dims.detail.agreement).toBe(1)
     expect(res.photoSpotted).toBe(1)
+  })
+
+  it('keeps the earlier judged score of a shot whose render did not change and judges only the changed shots', () => {
+    const baseline = { perShot: { table: { dims: { detail: 1 } }, aisle: { dims: { detail: 2 } } } }
+    const carried = carriedJudgeScores(baseline, { table: UNCHANGED_SHOT_MAX_DIFF - 0.01, aisle: UNCHANGED_SHOT_MAX_DIFF, roof: 0 })
+    expect(carried).toEqual({ table: { detail: 1 } })
+    const key = { 'item-01': { A: 'render', shot: 'aisle' } }
+    const res = scoreJudges(key, [
+      { judge: 'a', items: { 'item-01': { scores: { A: { detail: 3 } } } } },
+      { judge: 'b', items: { 'item-01': { scores: { A: { detail: 2 } } } } }
+    ], ['detail'], { carried })
+    expect(res.dims.detail.perJudge).toEqual([2, 1.5])
+    expect(res.perShot).toEqual({ aisle: { dims: { detail: 2.5 } }, table: { dims: { detail: 1 }, carried: true } })
   })
 })

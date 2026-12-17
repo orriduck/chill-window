@@ -291,8 +291,11 @@ export function scorePerformance(ev) {
  * Judge answers: { judge, items: { <itemId>: { real?: 'A'|'B', scores: { A: {dim: 0-4}, B?: {...} } } } }.
  * The key maps each item to { A: 'render'|'photo', B?: ... }. A judge who scores the real photos below 3 on
  * average is dropped (they do not use the scale). Agreement: share of judge pairs within one level.
+ * `carried` ({ <shot>: { <dim>: score } }) holds the earlier judged score of each shot left out of the pack because
+ * its render did not change (see UNCHANGED_SHOT_MAX_DIFF); it counts as one more render item for every kept judge.
+ * `perShot` gives each shot's median render score over the kept judges, so the next run can carry it.
  */
-export function scoreJudges(key, answers, judged = JUDGED) {
+export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}) {
   const kept = []
   const dropped = []
   for (const a of answers) {
@@ -323,6 +326,7 @@ export function scoreJudges(key, answers, judged = JUDGED) {
           else if (k[side] === 'photo') p.push(v)
         }
       }
+      for (const c of Object.values(carried)) if (typeof c?.[d] === 'number') r.push(c[d])
       if (r.length) perJudge.push(mean(r))
       if (p.length) photoPerJudge.push(mean(p))
     }
@@ -348,7 +352,37 @@ export function scoreJudges(key, answers, judged = JUDGED) {
       realTotal++
       if (k[ans.real] === 'photo') realRight++
     }
-  return { judges: kept.length, dropped, dims, photoSpotted: realTotal ? r2(realRight / realTotal) : null }
+  const perShot = {}
+  for (const [item, k] of Object.entries(key)) {
+    const side = ['A', 'B'].find((x) => k[x] === 'render')
+    if (!k.shot || !side) continue
+    const shotDims = {}
+    for (const d of judged) {
+      const vals = kept.map((a) => a.items?.[item]?.scores?.[side]?.[d]).filter((v) => typeof v === 'number')
+      if (vals.length) shotDims[d] = r2(median(vals))
+    }
+    perShot[k.shot] = { dims: shotDims }
+  }
+  for (const [shot, c] of Object.entries(carried)) perShot[shot] = { dims: c, carried: true }
+  return { judges: kept.length, dropped, dims, photoSpotted: realTotal ? r2(realRight / realTotal) : null, perShot }
+}
+
+/**
+ * A shot whose render differs from the baseline render by less than this mean absolute difference (0–255 levels per
+ * channel, so under 1/255 of the range) keeps its earlier judged score and is not judged again: judges gave such
+ * unchanged renders different scores from run to run, and that noise blocked merges.
+ */
+export const UNCHANGED_SHOT_MAX_DIFF = 1
+
+/** The earlier judged scores to carry for shots whose render did not change, from the baseline scorecard. */
+export function carriedJudgeScores(baselineJudges, diffs) {
+  const out = {}
+  const per = baselineJudges?.perShot ?? {}
+  for (const [shot, diff] of Object.entries(diffs)) {
+    if (typeof diff !== 'number' || diff >= UNCHANGED_SHOT_MAX_DIFF) continue
+    if (per[shot]?.dims && Object.keys(per[shot].dims).length) out[shot] = per[shot].dims
+  }
+  return out
 }
 
 const SCORERS = { fidelity: scoreFidelity, detail: scoreDetail, richness: scoreRichness, material: scoreMaterial, roads: scoreRoads, completeness: scoreCompleteness, stability: scoreStability, performance: scorePerformance }

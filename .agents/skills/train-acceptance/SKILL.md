@@ -17,7 +17,7 @@ lists the differences. The tool is `npm run score:landscape -- --train`; every n
 ```sh
 npm run build
 npm run refs:stations -- train                           # resolve docs/landscape/train/refs/manual.json picks (once)
-python3 /tmp/gpu-flock.py /tmp/chill-window-gpu.lock npm run score:landscape -- --train --runs 3
+python3 /tmp/gpu-flock.py /tmp/chill-window-gpu.lock npm run score:landscape -- --train --runs 3 --baseline <last scorecard.json>
 # then the blind judges (landscape-acceptance section 4) on .verify/train/judge/pack/, then rescore:
 npm run score:landscape -- --train --skip-capture --baseline <last scorecard.json>
 # --shots seat-day,table recaptures only those shots while you iterate
@@ -108,3 +108,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   reflection that only lifts the upper pane (it mirrors the ceiling) and grows at grazing angles. The view outside
   is most of the glass share, so each extra point of day opacity dims the largest part of the frame. Mask the
   glazing emission by the frit, or the dots glow white under the night cabin reflection.
+- **Judge only the shots that changed.** Judges gave unchanged renders (mean pixel difference under 1/255) lower scores
+  from run to run, and that noise blocked two merges. With `--baseline` on the capture run, a shot whose render is within
+  `UNCHANGED_SHOT_MAX_DIFF` (1 level of 255, mean absolute difference) of the baseline render keeps its earlier judged
+  score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
+  v2.4.59 have no `perShot`, so they cannot carry.

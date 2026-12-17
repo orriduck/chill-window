@@ -1232,6 +1232,7 @@ export class WorldStreamer {
 
   /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
   private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null): void {
+    if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
@@ -1662,6 +1663,7 @@ export class WorldStreamer {
   }
 
   public rebuildAround(trainS: number, camera?: THREE.Camera): void {
+    this.stationSurroundings?.dropUnlessNear(trainS)
     for (const chunk of this.chunks.values()) {
       this.chunksGroup.remove(chunk.group)
       this.disposeChunkUniqueGeometry(chunk.group)

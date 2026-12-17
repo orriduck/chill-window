@@ -323,4 +323,26 @@ describe('station surroundings system', () => {
     expect(stationKitTrees()).toBeNull()
     sys.dispose()
   }, { timeout: 120_000 })
+
+  it('drops the kit at once on a jump away from it or when the spline frame moves, instead of fading it out', () => {
+    settleAuditRig(rig, stop - 1500)
+    const urls: string[] = []
+    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) => {
+      urls.push(url)
+      return new Promise<string>(() => {})
+    })
+    sys.update(stop - 1500, 1 / 45)
+    sys.dropUnlessNear(stop + 1500)
+    expect(sys.getDiagnostics().stations).toHaveLength(1)
+    sys.dropUnlessNear(stop + 5_000_000)
+    expect(sys.getDiagnostics().stations).toHaveLength(0)
+    expect(sys.group.children).toHaveLength(0)
+    sys.update(stop - 1500, 1 / 45)
+    expect(urls).toHaveLength(2)
+    rig.spline.rebaseToS(stop + 20_000)
+    sys.update(stop - 1500, 1 / 45)
+    expect(urls).toHaveLength(3)
+    expect(sys.getDiagnostics().stations).toHaveLength(1)
+    sys.dispose()
+  })
 })

@@ -59,6 +59,7 @@ const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 export interface StationSplineLike {
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
+  getAnchorS(): number
 }
 
 export interface StationSurfaceLike {
@@ -177,6 +178,7 @@ interface ActiveKit {
   worstStepMs: number
   worstStepSamples: number
   anchor: THREE.Vector3
+  frameAnchorS: number
   job: Generator<void, void, void> | null
   group: THREE.Group
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
@@ -224,6 +226,7 @@ export class StationSurroundingsSystem {
   }
 
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
+    if (this.kit && this.kit.frameAnchorS !== this.spline.getAnchorS()) this.free()
     const k = this.kit
     if (k) {
       const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
@@ -249,6 +252,17 @@ export class StationSurroundingsSystem {
       this.cameraPos = cameraPos
       this.applyRingVisibility()
     }
+  }
+
+  /**
+   * A jump or a clock reset: a kit the train is no longer near goes at once instead of fading out over
+   * REVEAL_SECONDS, which would draw it for seconds around the new stop.
+   */
+  dropUnlessNear(trainS: number): void {
+    const k = this.kit
+    if (!k) return
+    const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
+    if (k.releasing || !keep || keep.id !== k.id || Math.abs(keep.stopS - k.stopS) > 1) this.free()
   }
 
   /** While the loading screen is up: a bigger build slice per frame, and the kit shows at once when ready. */
@@ -329,6 +343,7 @@ export class StationSurroundingsSystem {
       worstStepMs: 0,
       worstStepSamples: 0,
       anchor: smp.worldPos.clone(),
+      frameAnchorS: this.spline.getAnchorS(),
       job: null,
       group,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
