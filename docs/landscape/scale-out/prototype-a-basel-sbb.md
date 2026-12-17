@@ -180,3 +180,33 @@ Both stay behind `?kits=`. What still holds them back:
   the measured palettes are mostly grey.
 - Roads: junction surfaces and road widths, shared with Zürich.
 - York: the 333 ms approach frame.
+
+## Round 3: compiler fixes (v2.4.62)
+
+Goal: close the four gaps left after round 2 inside the compiler, with no hand edits.
+
+| Gap | Fix | Where |
+| --- | --- | --- |
+| No matched photos (richness held to the absolute 6-bin rule) | `viewpoints` adds Commons photos with a camera point (GeoData primary coordinate) and a `{{Location}}` heading; a busy-search error is no longer cached. York had no viewpoints file at all: it now has 7 Panoramax and 1 Commons picture, Basel 2 Commons | `tools/station-refs/lib/viewpoints.mjs` |
+| Palette mostly grey | `palette` measures the matched photos first, then the Commons class photos (York: warm stone `#846855`, `#ba8f70`, `#e7bf93` now in the wall set) | `tools/station-refs/lib/palette.mjs` |
+| Kit ground one pale plane | The road material used the sRGB tint as linear albedo (paving at 0.56); it now converts it. Ground cells inside OSM green are grass; the rest are asphalt lots or paving by 120 m block | `StationKitMaterials.ts`, `groundClasses` |
+| York shed roof a flat slab | Through train sheds get a round vault (ridged when `roof:shape` is gabled or hipped) with a glazed crown band, iron ribs and glazed end screens; the wings get parallel vaults of about 25 m span. Crowns sit at the building height | `shedRoof`, `shedSpans` |
+| York 333 ms approach frame | The kit precompile skipped ring B meshes that the distance LOD had hidden, so their pipeline compiled on first sight. While the kit compiles (before it joins the scene) every mesh is visible | `StationSurroundings.applyRingVisibility` |
+| Basel approach draw calls 213 of 220 | Ring B chunks 2 km instead of 1 km: at most 4 facade draws instead of 16 | `RING_B_CHUNK_M` |
+
+### York scorer pass, run 1 (before the vault-height fix)
+
+Same scorer and settings as v2.4.61; no judges.
+
+| Measure | v2.4.61 | v2.4.62 run 1 |
+| --- | --- | --- |
+| Approach max frame, slow frames | 333 ms, 1 | **33.5 ms, 0** |
+| Approach max draw calls | 203 | **200** |
+| Fidelity | 3 (no matched photo) | 2 (palette distance 0.61 to 5 matched photos) |
+| Detail | – | 2 (edge density 0.28 × the matched photos) |
+| Richness | 2 (5 bins, absolute rule) | 2 (colour variety 0.40 × the matched photos) |
+| Completeness | 4 | 2 (the vaults stood on top of the 12 m walls and crossed the horizon in the 25 m sweep) |
+
+The matched photos replace the "unmeasured" caps with measured ones, so fidelity and detail now show real gaps.
+The completeness drop came from the vault height; the fix keeps the crown at the building height. Run 2 of York and
+the Basel SBB pass follow in this PR.
