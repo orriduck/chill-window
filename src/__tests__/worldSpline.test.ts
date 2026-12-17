@@ -26,6 +26,8 @@ import {
   getStationDescriptor,
   sampleBiomeAt
 } from '../world/BiomeRegistry'
+import { realTrackCurvatureAt } from '../world/realTrack'
+import { REAL_TRACK_MAX_CURVATURE } from '../generated/realTrack'
 import {
   GLOBAL_LEGS,
   GLOBAL_STATION_COUNT,
@@ -59,7 +61,7 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     for (let s = ds; s <= 70000; s += ds) {
       const k = evaluateCurvature(s)
       const y = evaluateElevation(s)
-      expect(Math.abs(k)).toBeLessThanOrEqual(MAX_CURVATURE + 1e-9)
+      expect(Math.abs(k)).toBeLessThanOrEqual((realTrackCurvatureAt(s) ? REAL_TRACK_MAX_CURVATURE : MAX_CURVATURE) + 1e-9)
       // Smooth curvature rate |dk/ds| (no abrupt kinks!)
       expect(Math.abs(k - prevK) / ds).toBeLessThan(0.00008)
       // Gentle mainline vertical grade |dy/ds| <= 1.8%

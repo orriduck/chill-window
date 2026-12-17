@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { REAL_TRACK_BLEND_END_M, REAL_TRACK_LINES, REAL_TRACK_MAX_CURVATURE, REAL_TRACK_ZONE_M } from '../generated/realTrack'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { terminusFoldForStop } from '../world/terminus'
+import { WorldSpline, evaluateCurvature } from '../world/WorldSpline'
+
+function distToLine(line: number[][], a: number, l: number): number {
+  let best = Infinity
+  for (let i = 1; i < line.length; i++) {
+    const [a0, l0] = line[i - 1]
+    const [a1, l1] = line[i]
+    const dx = a1 - a0
+    const dy = l1 - l0
+    const len2 = dx * dx + dy * dy
+    const t = len2 ? Math.max(0, Math.min(1, ((a - a0) * dx + (l - l0) * dy) / len2)) : 0
+    best = Math.min(best, Math.hypot(a - a0 - t * dx, l - l0 - t * dy))
+  }
+  return best
+}
+
+describe('real track near kit stations', () => {
+  for (const id of Object.keys(REAL_TRACK_LINES)) {
+    const file = JSON.parse(readFileSync(`docs/landscape/stations/osm/${id}.line.json`, 'utf8'))
+    const idx = getStationIndexById(id)
+    const stopS = getStationStopS(idx)
+    const outStart = REAL_TRACK_LINES[id].terminus ? terminusFoldForStop(idx, stopS)!.foldS : stopS
+
+    it(`${id}: the drawn path runs on the real OSM line within ${REAL_TRACK_ZONE_M / 1000} km of the stop`, () => {
+      const spline = new WorldSpline(stopS)
+      const o = spline.sampleLocal(stopS)
+      const fl = Math.hypot(o.tangent.x, o.tangent.z)
+      const local = (s: number): [number, number] => {
+        const p = spline.sampleLocal(s).worldPos
+        const dx = p.x - o.worldPos.x
+        const dz = p.z - o.worldPos.z
+        return [(dx * o.tangent.x + dz * o.tangent.z) / fl, dx * o.flatLeft.x + dz * o.flatLeft.z]
+      }
+      for (const [leg, s0, sign] of [['inbound', stopS, -1], ['outbound', outStart, 1]] as const) {
+        const errs: number[] = []
+        for (let d = 1000; d <= REAL_TRACK_ZONE_M; d += 50) errs.push(distToLine(file[leg].line, ...local(s0 + sign * d)))
+        errs.sort((a, b) => a - b)
+        expect(errs[Math.floor(errs.length * 0.9)], `${id} ${leg} p90`).toBeLessThan(5)
+        expect(errs[errs.length - 1], `${id} ${leg} max`).toBeLessThan(12)
+      }
+    })
+
+    it(`${id}: curvature stays smooth and under the real-zone limit through the blend`, () => {
+      for (const [s0, sign] of [[stopS, -1], [outStart, 1]] as const) {
+        let prev = evaluateCurvature(s0)
+        for (let d = 10; d <= REAL_TRACK_BLEND_END_M + 1000; d += 10) {
+          const k = evaluateCurvature(s0 + sign * d)
+          expect(Math.abs(k)).toBeLessThanOrEqual(REAL_TRACK_MAX_CURVATURE + 1e-9)
+          expect(Math.abs(k - prev) / 10).toBeLessThan(0.00008)
+          prev = k
+        }
+      }
+    })
+  }
+})
