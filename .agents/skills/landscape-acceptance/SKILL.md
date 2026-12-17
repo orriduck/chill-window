@@ -174,6 +174,21 @@ proven (seen in a real render) or inferred (code reading), as in `~/.claude/rule
   Swiss and alpine shots (v2.4.66). Two fine luma samples of the same texture, rotated against each other, plus a
   dry/lush tuft mix that fades out by 110 m lift it to 0.16–0.18 (v2.4.69) at no draw-call cost. Edge density is still
   far under the photos: the next step is real geometry (grass blades, tussocks, a ballast shoulder), not more noise.
+- **The near grass lived 4–48 m out at 0.2 tufts per m².** `GroundCoverRing` spread 210 tufts per 12 m step over
+  44 m of lateral range per side, so the band the seat actually sees (5–20 m) held a few small tufts. v2.4.71 adds a
+  second population in the same instanced mesh (300 per step, 4.5–20.5 m, a quarter tussock-sized): no new draw
+  call, and the ring's own sink-out fades it, so nothing swaps. Raise `MAX_GRASS_INSTANCES` with it, or the pack
+  silently drops the far tufts first.
+- **A ballast slope that ends below the ground has no edge.** The bed toe sat at −0.58 m and the corridor ground at
+  −0.45 m, so the visible edge was wherever the ring-0 triangles cut the slope: a ragged line. Ending the slope in a
+  flat cess strip 5 cm above the ground gives one straight toe line. Start the near grass where the cess ends, and
+  offset the right side by the track-2 lateral, or tufts grow through the second track's ballast.
+- **Near conifer trunks tapered to a spike at the ground.** The GLB trunk narrows to almost nothing at its base, so
+  from the seat a spruce stood on a point (Chen's dusk screenshot, 2026-12-17). A flared base cylinder merged into
+  the near trunk geometry, from 0.8 m under the ground, fixes the contact and stays buried on slopes.
+- **Orange trees in June come from a fixed species palette, not the date.** `autumn-maple` and `silver-birch` carry
+  autumn leaf colours all year and the region's `autumnWeight` picks them; the open-line scorer renders 21 June.
+  The fix is one season model from date, latitude and hemisphere that feeds leaves, grass, ground and snow.
 - **Tree shade was blue paint too.** The crown shade in `ForestLodSystem` mixed 44 % toward `#4e6e8f`, so every
   shaded leaf went grey-blue on top of the sky fill. Use a neutral dark green; measure leaf colour per class first.
 - **Open-line photo boxes must be checked on the centre crop.** The scorer centre-crops each photo to 480 × 300;
