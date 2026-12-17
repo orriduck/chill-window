@@ -289,6 +289,7 @@ describe('station surroundings system', () => {
     expect(urls).toHaveLength(1)
     await Promise.resolve()
     await new Promise((r) => setTimeout(r, 0))
+    expect(sys.bootState(stop - 1500)).toEqual({ pending: true, progress: 0 })
     let frames = 0
     while (sys.getDiagnostics().stations[0]?.state !== 'ready' && frames < 5000) {
       sys.update(stop - 1500, 1 / 45)
@@ -296,6 +297,8 @@ describe('station surroundings system', () => {
     }
     const d = sys.getDiagnostics().stations[0]
     expect(d.state).toBe('ready')
+    expect(sys.bootState(stop - 1500)).toEqual({ pending: false, progress: 1 })
+    expect(sys.bootState(stop + 60_000).pending).toBe(false)
     expect(d.worstStepSamples).toBeGreaterThan(0)
     expect(d.worstStepSamples).toBeLessThan(STATION_KIT_STEP_SAMPLE_BUDGET)
     for (let i = 0; i < 200; i++) sys.update(stop - 1500, 1 / 45)

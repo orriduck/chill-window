@@ -91,6 +91,8 @@ Run all four, before and after, on the same shots and the same build settings:
 
 Every task that uses this skill adds what it learned here, one line, with an evidence link (PR, commit or doc).
 
+- Finish the start station behind the loading screen: kit build in big slices, compile, then ready. Built at 3 ms a frame after entry, Zurich showed no buildings for about 7 s (live v2.4.44, [zurich-cold-start.md](../../../docs/perf/zurich-cold-start.md)); gate it with `npm run probe:zurich`.
+- A frozen 3D view passes frame-time and long-task checks (the HUD and rAF keep running); compare shots of the scene region over time, as `probe:zurich` does ([zurich-cold-start.md](../../../docs/perf/zurich-cold-start.md)).
 - Precompile render pipelines against the target that really draws them; compiling against the scene pass target before that pass drew a frame left the canvas black (PR [#259](https://github.com/orriduck/chill-window/pull/259) broke it, [#260](https://github.com/orriduck/chill-window/pull/260) fixed it; live v2.4.41 black for about an hour).
 - A whole-station precompile in one go spiked ui-stress from 33 ms to 133–183 ms; precompile one mesh per material and layout, one frame apart (PR [#261](https://github.com/orriduck/chill-window/pull/261), [wien-approach-stall.md](../../../docs/perf/wien-approach-stall.md)).
 - `compileAsync` is not reentrant in three r187; overlapping calls leaked `renderer._callDepth`; serialise every precompile (PR [#259](https://github.com/orriduck/chill-window/pull/259)).

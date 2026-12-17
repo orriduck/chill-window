@@ -43,6 +43,7 @@ import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKe
 type Node = any
 
 const BUILD_BUDGET_MS = 3
+const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
 const RING_B_CHUNK_M = 1_000
 const RING_B_FAR_CHUNK_M = 2_000
@@ -184,6 +185,7 @@ interface ActiveKit {
   releasing: boolean
   error?: string
   aborted: boolean
+  progress: number
 }
 
 type KitMeshGroup = RingId | 'Bfar' | 'roads'
@@ -208,6 +210,7 @@ export class StationSurroundingsSystem {
   private cameraPos: THREE.Vector3 | null = null
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
+  private booting = false
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -246,6 +249,21 @@ export class StationSurroundingsSystem {
       this.cameraPos = cameraPos
       this.applyRingVisibility()
     }
+  }
+
+  /** While the loading screen is up: a bigger build slice per frame, and the kit shows at once when ready. */
+  setBooting(on: boolean): void {
+    this.booting = on
+  }
+
+  /** Whether the kit near `trainS` still has work to do before it is drawn, and how far it got (0..1). */
+  bootState(trainS: number): { pending: boolean; progress: number } {
+    const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
+    if (!near) return { pending: false, progress: 1 }
+    const k = this.kit
+    if (!k || k.id !== near.id) return { pending: true, progress: 0 }
+    if (k.state === 'ready' || k.state === 'error') return { pending: false, progress: 1 }
+    return { pending: true, progress: k.state === 'compiling' ? 0.97 : k.progress }
   }
 
   setRingVisible(flags: Partial<Record<RingId, boolean>>): void {
@@ -312,7 +330,8 @@ export class StationSurroundingsSystem {
       ringStats: emptyStats(),
       placements: [],
       releasing: false,
-      aborted: false
+      aborted: false,
+      progress: 0
     }
     this.kit = kit
     this.reveal = 0
@@ -342,11 +361,13 @@ export class StationSurroundingsSystem {
     const a = newAcc()
     yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: true })
     accs.A.push(a)
+    kit.progress = 0.1
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
     setStationKitTrees(Float64Array.from(trees))
     yield
     yield* this.registerPanorama(kit, data)
+    kit.progress = 0.2
     const paved = newAcc()
     const water = kitWater(data)
     yield* buildWater(data, placer, paved)
@@ -356,6 +377,7 @@ export class StationSurroundingsSystem {
     yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
+    kit.progress = 0.5
     const paint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country)
     this.mats.uZebraColour.value.setHex(paint.zebra)
     this.mats.uCentreColour.value.setHex(paint.centre)
@@ -363,18 +385,22 @@ export class StationSurroundingsSystem {
     const props: StreetProps = { lamps: [], cars: [], bollards: [] }
     yield* buildStreetProps(data, placer, ex, props)
     this.addStreetProps(kit, props)
+    kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
     yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
+    kit.progress = 0.8
     const farChunks = new Map<string, Acc>()
     yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks)
     accs.B.push(...bChunks.values())
     accs.Bfar.push(...farChunks.values())
+    kit.progress = 0.88
     const c = newAcc()
     yield* buildRingC(data, placer, ex, c, kit.placements)
     accs.C.push(c)
     const d = newAcc()
     yield* buildRingD(data, placer, ex, d, kit.placements)
     accs.D.push(d)
+    kit.progress = 0.92
     for (const ring of MESH_GROUPS) {
       for (const acc of accs[ring]) {
         if (acc.idx.length === 0) continue
@@ -400,7 +426,8 @@ export class StationSurroundingsSystem {
   private stepBuild(kit: ActiveKit): void {
     const t0 = performance.now()
     let done = false
-    while (performance.now() - t0 < BUILD_BUDGET_MS) {
+    const budget = this.booting ? BOOT_BUILD_BUDGET_MS : BUILD_BUDGET_MS
+    while (performance.now() - t0 < budget) {
       const w0 = placerWork.samples
       done = Boolean(kit.job!.next().done)
       kit.worstStepSamples = Math.max(kit.worstStepSamples, placerWork.samples - w0)
@@ -427,6 +454,8 @@ export class StationSurroundingsSystem {
   private finish(kit: ActiveKit): void {
     if (kit.aborted) return
     kit.state = 'ready'
+    kit.progress = 1
+    if (this.booting) this.reveal = 1
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)

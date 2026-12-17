@@ -464,6 +464,7 @@ export class StationManager {
   private readonly assets: AssetRegistry | null
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
+  private precompilesPending = 0
   private readonly canopyLightPool: THREE.PointLight[] = []
   private readonly travelerPool: PooledTravelerSlot[] = []
   private readonly travelerPoolGroup = new THREE.Group()
@@ -1220,6 +1221,11 @@ export class StationManager {
     return clamped
   }
 
+  /** True when no station is mid-build and every queued station precompile has finished. */
+  public isSettled(): boolean {
+    return this.pendingBuild === null && this.precompilesPending === 0
+  }
+
   public setAsyncCompiler(fn: ((obj: THREE.Object3D) => Promise<void>) | null): void {
     this.asyncCompile = fn
   }
@@ -1242,11 +1248,15 @@ export class StationManager {
     })
     const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
     let chain = Promise.resolve()
+    this.precompilesPending += picks.length
     for (const m of picks) {
       chain = chain
         .then(nextFrame)
         .then(() => (st.group.userData.skipPrecompile ? undefined : compile(m)))
         .catch(() => undefined)
+        .then(() => {
+          this.precompilesPending--
+        })
     }
   }
 
