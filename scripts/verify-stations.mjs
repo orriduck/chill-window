@@ -178,16 +178,18 @@ export async function pinFrames(page, shot, frames) {
   )
 }
 
-export async function waitStationReady(page, id, timeoutMs = 30_000) {
+/** Waits until the kit of `id` is ready; with `stopS`, the ready kit must be the one built for that stop (a jump to another lap rebuilds it). */
+export async function waitStationReady(page, id, timeoutMs = 30_000, stopS = null) {
   const t0 = Date.now()
   while (Date.now() - t0 < timeoutMs) {
-    const ready = await page.evaluate((id) => {
+    const ready = await page.evaluate(({ id, stopS }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
       const d = e.getStationSurroundingsDiagnostics?.()
       if (!d) return true
       const s = d.stations.find((x) => x.id === id)
-      return s ? s.state === 'ready' : !e.hasStationKitForTest?.(id)
-    }, id)
+      if (!s) return !e.hasStationKitForTest?.(id)
+      return s.state === 'ready' && (stopS === null || Math.abs(s.stopS - stopS) < 1)
+    }, { id, stopS })
     if (ready) return true
     await waitFrames(page, 15)
   }
@@ -197,7 +199,7 @@ export async function waitStationReady(page, id, timeoutMs = 30_000) {
 export async function captureShot(page, shot, st, rings) {
   await applyShot(page, shot, rings)
   await waitFrames(page, SETTLE_FRAMES)
-  if (!(await waitStationReady(page, st.id))) throw new Error(`${shot.id}: station surroundings for ${st.id} never became ready`)
+  if (!(await waitStationReady(page, st.id, 30_000, st.lapStopS))) throw new Error(`${shot.id}: station surroundings for ${st.id} never became ready`)
   await applyShot(page, shot, rings)
   await waitFrames(page, 30)
   const stats = await page.evaluate(
@@ -408,7 +410,7 @@ async function run() {
     if (opts.layout) {
       await applyShot(page, buildShots(st, osm)[0], null)
       await waitFrames(page, 30)
-      const ready = await waitStationReady(page, st.id, 60_000)
+      const ready = await waitStationReady(page, st.id, 60_000, st.lapStopS)
       const exported = await page.evaluate((id) => window.__CHILL_WINDOW_ENGINE__.getStationLayoutForTest?.(id) ?? null, st.id)
       if (!exported) failures.push(`layout: no scene placements for ${st.id} (ready ${ready})`)
       report.layout = exported ? compareLayout(osm, massing, exported) : null
