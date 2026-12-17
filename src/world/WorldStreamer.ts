@@ -909,8 +909,8 @@ export class WorldStreamer {
     const duffDetailMod = duffAlbedoTex
       ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
       : vec3(1.0, 1.0, 1.0)
-    const pineDuff = mix(color('#132217'), color('#293d24'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
-    const mossyHeather = mix(color('#274026'), color('#4c6036'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+    const pineDuff = mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+    const mossyHeather = mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const coastalMeadow = mix(
       mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroNoise)),
       color('#3e4750'),
@@ -964,6 +964,18 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, riverFloor, riverWeight.mul(0.76))
     groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
+
+    const nearFade = float(1.0).sub(smoothstep(float(28.0), float(110.0), camDist))
+    const nearUvA = vec2(positionWorld.x.mul(0.62).add(positionWorld.z.mul(0.21)), positionWorld.z.mul(0.62).sub(positionWorld.x.mul(0.21)))
+    const nearUvB = vec2(positionWorld.x.mul(-0.53).add(positionWorld.z.mul(1.93)), positionWorld.z.mul(-0.53).sub(positionWorld.x.mul(1.93)))
+    const nearLumaA = duffAlbedoTex ? texture(duffAlbedoTex, nearUvA).rgb.dot(vec3(0.3, 0.59, 0.11)) : tslFbm3(positionWorld.xz.mul(0.9))
+    const nearLumaB = duffAlbedoTex ? texture(duffAlbedoTex, nearUvB).rgb.dot(vec3(0.3, 0.59, 0.11)) : tslFbm3(positionWorld.xz.mul(2.6))
+    const nearGrain = nearLumaA.mul(0.55).add(nearLumaB.mul(0.45)).mul(2.6).clamp(0.45, 1.6)
+    const tuftNoise = tslFbm3(positionWorld.xz.mul(0.47))
+    const dryTuft = groundVegetated.mul(vec3(1.32, 1.24, 0.96))
+    const lushTuft = groundVegetated.mul(vec3(0.86, 1.08, 0.84))
+    const tufted = mix(lushTuft, dryTuft, smoothstep(float(0.35), float(0.7), tuftNoise.mul(0.7).add(litterSpeck.mul(0.3))))
+    groundVegetated = mix(groundVegetated, tufted.mul(nearGrain), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
 
     // Region paddy grid on the flat delta plain (Jiangnan): flat, low, away from towns and cliffs.
     const paddy = paddyFieldNodes(positionWorld.xz, camDist)

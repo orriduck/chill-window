@@ -25,6 +25,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:route-stability': 'WebGPU route run through city, mountains, approaches and open country in two countries: frame-time stability at the 45 fps cap (local GPU)',
   'score:landscape': 'Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)',
   'score:frame-share': 'Frame share per class along the route (object-ID render) and the scorecard causes ranked by share x gap (local GPU)',
+  'score:open-line': 'Open-line scorecard: near ground and trees from the seat and window vs matched photos, per class from the object-ID mask (local GPU)',
   'verify:stations': 'Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)',
   'verify:horizon': 'Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)',
   'probe:zurich': 'Zurich HB cold start: ready time, station buildings shown at entry, no main-thread block or long frame after entry (local GPU; needs a build)',

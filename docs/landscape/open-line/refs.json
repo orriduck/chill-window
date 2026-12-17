@@ -1,0 +1,197 @@
+{
+ "note": "Open-line reference photos per region (Wikimedia Commons, licence per photo). boxes: [x0,y0,x1,y1] as fractions of the 480x300 centre crop; the scorer measures the photo inside each box.",
+ "regions": {
+  "seat-day": [
+   {
+    "title": "10 Moosseedorf 120818.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:10_Moosseedorf_120818.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/10_Moosseedorf_120818.jpg/1280px-10_Moosseedorf_120818.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "NAC",
+    "captured": "2018-08-12",
+    "boxes": {
+     "near-ground": [
+      0.45,
+      0.7,
+      0.78,
+      1.0
+     ],
+     "trees": [
+      0.1,
+      0.33,
+      0.25,
+      0.6
+     ]
+    }
+   },
+   {
+    "title": "SBB RABe 501 Erlen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_RABe_501_Erlen.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/SBB_RABe_501_Erlen.jpg/1280px-SBB_RABe_501_Erlen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Plutowiki",
+    "captured": "2020-05-20",
+    "boxes": {
+     "near-ground": [
+      0.0,
+      0.78,
+      1.0,
+      1.0
+     ],
+     "trees": [
+      0.0,
+      0.06,
+      0.3,
+      0.45
+     ]
+    }
+   }
+  ],
+  "alps": [
+   {
+    "title": "EC164 Transalpin 20200808 112301 (50262543832).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:EC164_Transalpin_20200808_112301_(50262543832).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/EC164_Transalpin_20200808_112301_%2850262543832%29.jpg/1280px-EC164_Transalpin_20200808_112301_%2850262543832%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "author": "Dining Car from Wien, Austria",
+    "captured": "2020-08-08",
+    "boxes": {
+     "near-ground": [
+      0.0,
+      0.62,
+      0.55,
+      0.93
+     ],
+     "trees": [
+      0.0,
+      0.5,
+      0.35,
+      0.56
+     ]
+    }
+   },
+   {
+    "title": "EC164 Transalpin 20200808 134645 (50261704723).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:EC164_Transalpin_20200808_134645_(50261704723).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/EC164_Transalpin_20200808_134645_%2850261704723%29.jpg/1280px-EC164_Transalpin_20200808_134645_%2850261704723%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "author": "Dining Car from Wien, Austria",
+    "captured": "2020-08-08",
+    "boxes": {
+     "near-ground": [
+      0.33,
+      0.82,
+      0.62,
+      0.95
+     ],
+     "trees": [
+      0.2,
+      0.3,
+      0.55,
+      0.5
+     ]
+    }
+   }
+  ],
+  "france": [
+   {
+    "title": "Paysage Alsacien.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Paysage_Alsacien.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Paysage_Alsacien.jpg/1280px-Paysage_Alsacien.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "author": "Jef132",
+    "captured": "2009-07-09",
+    "boxes": {
+     "near-ground": [
+      0.1,
+      0.88,
+      1.0,
+      1.0
+     ],
+     "trees": [
+      0.0,
+      0.36,
+      1.0,
+      0.48
+     ]
+    }
+   },
+   {
+    "title": "France, May 2026.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:France,_May_2026.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/France%2C_May_2026.jpg/1280px-France%2C_May_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "author": "Dr. Matthias Ripp",
+    "captured": "2026-05-09",
+    "boxes": {
+     "near-ground": [
+      0.0,
+      0.6,
+      1.0,
+      1.0
+     ],
+     "trees": [
+      0.32,
+      0.29,
+      1.0,
+      0.36
+     ]
+    }
+   }
+  ],
+  "danube": [
+   {
+    "title": "10 Moosseedorf 120818.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:10_Moosseedorf_120818.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/10_Moosseedorf_120818.jpg/1280px-10_Moosseedorf_120818.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "NAC",
+    "captured": "2018-08-12",
+    "boxes": {
+     "near-ground": [
+      0.45,
+      0.7,
+      0.78,
+      1.0
+     ],
+     "trees": [
+      0.1,
+      0.33,
+      0.25,
+      0.6
+     ]
+    }
+   },
+   {
+    "title": "Paysage Alsacien.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Paysage_Alsacien.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Paysage_Alsacien.jpg/1280px-Paysage_Alsacien.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "author": "Jef132",
+    "captured": "2009-07-09",
+    "boxes": {
+     "near-ground": [
+      0.1,
+      0.88,
+      1.0,
+      1.0
+     ],
+     "trees": [
+      0.0,
+      0.36,
+      1.0,
+      0.48
+     ]
+    }
+   }
+  ]
+ }
+}

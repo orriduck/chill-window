@@ -150,6 +150,7 @@ npm run assets:passing-fit      # Silhouette IoU and outline error of the passin
 npm run verify:stations         # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)
 npm run score:landscape         # Landscape acceptance scorecard for a station: 7 dimensions 0-4, horizon sweep, matched photos, judge pack (local GPU)
 npm run score:frame-share       # Frame share per class along the route (object-ID render) and the scorecard causes ranked by share x gap (local GPU)
+npm run score:open-line         # Open-line scorecard: near ground and trees from the seat and window vs matched photos, per class from the object-ID mask (local GPU)
 npm run verify:horizon          # Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)
 npm run probe:zurich            # Zurich HB cold start: ready time, station buildings shown at entry, no main-thread block or long frame after entry (local GPU; needs a build)
 npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packaging

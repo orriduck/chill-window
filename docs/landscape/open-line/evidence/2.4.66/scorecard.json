@@ -1,0 +1,453 @@
+{
+ "version": "2.4.66",
+ "generated": "2026-12-17T18:39:55.924Z",
+ "rules": {
+  "detail": [
+   0.35,
+   0.6,
+   0.8,
+   0.95
+  ],
+  "variation": [
+   0.35,
+   0.55,
+   0.75,
+   0.9
+  ],
+  "colour": [
+   0.24,
+   0.17,
+   0.11,
+   0.06
+  ],
+  "tilingCap": {
+   "periodicity": 0.5,
+   "level": 2
+  }
+ },
+ "regions": [
+  "alps",
+  "france",
+  "danube"
+ ],
+ "summary": {
+  "near-ground": {
+   "median": 0,
+   "min": 0
+  },
+  "trees": {
+   "median": 1,
+   "min": 1
+  }
+ },
+ "baseline": null,
+ "shots": [
+  {
+   "region": "seat-day",
+   "id": "seat-day-seat",
+   "routeS": 44815521,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "classes": {
+    "near-ground": {
+     "level": 0,
+     "levels": {
+      "detail": 0,
+      "variation": 0,
+      "colour": 3
+     },
+     "detail": 0.131,
+     "variation": 0.313,
+     "colour": 0.107,
+     "periodicity": 0.031,
+     "tiled": false,
+     "renderMean": [
+      57,
+      62,
+      51
+     ],
+     "photoMean": [
+      103,
+      95,
+      74
+     ],
+     "share": 0.196
+    },
+    "trees": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 1,
+      "colour": 4
+     },
+     "detail": 0.465,
+     "variation": 0.528,
+     "colour": 0.024,
+     "periodicity": 0.019,
+     "tiled": false,
+     "renderMean": [
+      86,
+      81,
+      67
+     ],
+     "photoMean": [
+      76,
+      76,
+      70
+     ],
+     "share": 0.246
+    }
+   }
+  },
+  {
+   "region": "alps",
+   "id": "alps-seat",
+   "routeS": 44603133,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "classes": {
+    "near-ground": {
+     "level": 0,
+     "levels": {
+      "detail": 0,
+      "variation": 1,
+      "colour": 1
+     },
+     "detail": 0.117,
+     "variation": 0.5,
+     "colour": 0.229,
+     "periodicity": 0.016,
+     "tiled": false,
+     "renderMean": [
+      49,
+      56,
+      48
+     ],
+     "photoMean": [
+      151,
+      143,
+      94
+     ],
+     "share": 0.236
+    },
+    "trees": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 2,
+      "colour": 4
+     },
+     "detail": 0.413,
+     "variation": 0.74,
+     "colour": 0.033,
+     "periodicity": 0.02,
+     "tiled": false,
+     "renderMean": [
+      75,
+      88,
+      76
+     ],
+     "photoMean": [
+      75,
+      94,
+      95
+     ],
+     "share": 0.202
+    }
+   }
+  },
+  {
+   "region": "alps",
+   "id": "alps-window",
+   "routeS": 44603133,
+   "seatIndex": 1,
+   "yawDeg": 270,
+   "pitchDeg": -12,
+   "classes": {
+    "near-ground": {
+     "level": 0,
+     "levels": {
+      "detail": 0,
+      "variation": 2,
+      "colour": 3
+     },
+     "detail": 0.248,
+     "variation": 0.705,
+     "colour": 0.077,
+     "periodicity": 0.037,
+     "tiled": false,
+     "renderMean": [
+      95,
+      96,
+      84
+     ],
+     "photoMean": [
+      151,
+      143,
+      94
+     ],
+     "share": 0.128
+    },
+    "trees": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 4,
+      "colour": 3
+     },
+     "detail": 0.433,
+     "variation": 1.149,
+     "colour": 0.092,
+     "periodicity": 0.032,
+     "tiled": false,
+     "renderMean": [
+      117,
+      121,
+      96
+     ],
+     "photoMean": [
+      75,
+      94,
+      95
+     ],
+     "share": 0.294
+    }
+   }
+  },
+  {
+   "region": "france",
+   "id": "france-seat",
+   "routeS": 44045940,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "classes": {
+    "near-ground": {
+     "level": 3,
+     "levels": {
+      "detail": 3,
+      "variation": 4,
+      "colour": 3
+     },
+     "detail": 0.892,
+     "variation": 1.017,
+     "colour": 0.065,
+     "periodicity": 0.05,
+     "tiled": false,
+     "renderMean": [
+      67,
+      64,
+      53
+     ],
+     "photoMean": [
+      107,
+      135,
+      88
+     ],
+     "share": 0.273
+    },
+    "trees": {
+     "level": 2,
+     "levels": {
+      "detail": 2,
+      "variation": 2,
+      "colour": 4
+     },
+     "detail": 0.728,
+     "variation": 0.672,
+     "colour": 0.044,
+     "periodicity": 0.042,
+     "tiled": false,
+     "renderMean": [
+      88,
+      83,
+      69
+     ],
+     "photoMean": [
+      120,
+      152,
+      159
+     ],
+     "share": 0.188
+    }
+   }
+  },
+  {
+   "region": "france",
+   "id": "france-window",
+   "routeS": 44045940,
+   "seatIndex": 1,
+   "yawDeg": 270,
+   "pitchDeg": -12,
+   "classes": {
+    "near-ground": {
+     "level": 2,
+     "levels": {
+      "detail": 2,
+      "variation": 4,
+      "colour": 4
+     },
+     "detail": 0.753,
+     "variation": 1.277,
+     "colour": 0.056,
+     "periodicity": 0.087,
+     "tiled": false,
+     "renderMean": [
+      104,
+      98,
+      85
+     ],
+     "photoMean": [
+      107,
+      135,
+      88
+     ],
+     "share": 0.123
+    },
+    "trees": {
+     "level": 2,
+     "levels": {
+      "detail": 2,
+      "variation": 4,
+      "colour": 2
+     },
+     "detail": 0.67,
+     "variation": 1.095,
+     "colour": 0.127,
+     "periodicity": 0.018,
+     "tiled": false,
+     "renderMean": [
+      126,
+      99,
+      78
+     ],
+     "photoMean": [
+      120,
+      152,
+      159
+     ],
+     "share": 0.263
+    }
+   }
+  },
+  {
+   "region": "danube",
+   "id": "danube-seat",
+   "routeS": 637378,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "classes": {
+    "near-ground": {
+     "level": 0,
+     "levels": {
+      "detail": 0,
+      "variation": 2,
+      "colour": 3
+     },
+     "detail": 0.308,
+     "variation": 0.65,
+     "colour": 0.078,
+     "periodicity": 0.034,
+     "tiled": false,
+     "renderMean": [
+      76,
+      74,
+      62
+     ],
+     "photoMean": [
+      103,
+      95,
+      74
+     ],
+     "share": 0.242
+    },
+    "trees": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 2,
+      "colour": 4
+     },
+     "detail": 0.509,
+     "variation": 0.716,
+     "colour": 0.044,
+     "periodicity": 0.06,
+     "tiled": false,
+     "renderMean": [
+      100,
+      84,
+      72
+     ],
+     "photoMean": [
+      76,
+      76,
+      70
+     ],
+     "share": 0.125
+    }
+   }
+  },
+  {
+   "region": "danube",
+   "id": "danube-window",
+   "routeS": 637378,
+   "seatIndex": 1,
+   "yawDeg": 270,
+   "pitchDeg": -12,
+   "classes": {
+    "near-ground": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 4,
+      "colour": 4
+     },
+     "detail": 0.48,
+     "variation": 1.193,
+     "colour": 0.02,
+     "periodicity": 0.079,
+     "tiled": false,
+     "renderMean": [
+      98,
+      94,
+      83
+     ],
+     "photoMean": [
+      103,
+      95,
+      74
+     ],
+     "share": 0.19
+    },
+    "trees": {
+     "level": 1,
+     "levels": {
+      "detail": 1,
+      "variation": 3,
+      "colour": 2
+     },
+     "detail": 0.574,
+     "variation": 0.769,
+     "colour": 0.167,
+     "periodicity": 0.044,
+     "tiled": false,
+     "renderMean": [
+      156,
+      112,
+      82
+     ],
+     "photoMean": [
+      76,
+      76,
+      70
+     ],
+     "share": 0.319
+    }
+   }
+  }
+ ],
+ "errors": []
+}

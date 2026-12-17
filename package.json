@@ -39,6 +39,7 @@
     "verify:stations": "node scripts/verify-stations.mjs",
     "score:landscape": "node scripts/score-landscape.mjs",
     "score:frame-share": "node scripts/score-frame-share.mjs",
+    "score:open-line": "node scripts/score-open-line.mjs",
     "verify:horizon": "node scripts/verify-horizon.mjs",
     "probe:zurich": "node scripts/probe-zurich-cold.mjs --check"
   },

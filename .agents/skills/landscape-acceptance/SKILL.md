@@ -130,6 +130,16 @@ signals at 168 signalised junctions, none of 75 km of tram track, 38 % of juncti
 - **Photos left out.** A photo with no open daylight sky (tunnel, hall, night) is left out automatically; cameras within
   6 m of the track axis are skipped (inside the train or under the tracks). Add other bad ones to `excludeViewpoints` in the manual file.
 
+## 4b. Open line (near ground and trees from the seat)
+
+`npm run score:open-line` scores the two classes that fill the ride frame outside the glass: near ground and trees.
+It renders the seat view at Zürich HB +45 km and a seat and a window shot (seat 1, yaw 270, pitch -12) in each of
+`alps`, `france`, `danube`, takes the object-ID mask of the same pose, and compares each class with matched photos in
+`docs/landscape/open-line/refs.json` (one box per class per photo). Per class and shot: detail = edge density ratio,
+variation = luma spread ratio, colour = mean-colour distance, periodicity caps a tiled class at 2. Limits are
+`OPEN_LINE_RULES` in `scripts/score-open-line.mjs`. It writes `docs/landscape/open-line/evidence/<version>/` and a
+blind judge pack in `.verify/open-line/judge/pack/` (scores `ground` and `trees` 0–4). Use `--baseline` to compare.
+
 ## 5. Report
 
 Lead with the verdict and the top three causes. Attach the scorecard and the side-by-sides. Classify each finding as
