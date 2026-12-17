@@ -25,6 +25,7 @@ import {
   type ResolvedSocketTransform
 } from './cabinProps'
 import { SbbPidDisplay } from './SbbPidDisplay'
+import { buildCabinSigns, buildRackLuggage, buildTableKettle, removeTeaServiceCarafe } from './cabinDetails'
 import { buildWindowSurrounds } from './WindowSurround'
 
 export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
@@ -283,6 +284,7 @@ function cloneInteriorGlb(
     if (key === 'armchair') {
       model.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+        if (obj.material === palette.walnut) obj.material = palette.seatVeneer
         if (!/headrest_bolster/i.test(obj.name || '')) return
         const triCount = obj.geometry.index
           ? obj.geometry.index.count / 3
@@ -950,6 +952,10 @@ export function buildPanoramaLoungeCar(
       teaGroup.rotation.y = loungeTeaSpec.rotY
       if (Math.abs(loungeTeaSpec.scale - 1) > 1e-4) teaGroup.scale.setScalar(loungeTeaSpec.scale)
       teaGroup.userData.socketSource = loungeTeaSpec.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
+      removeTeaServiceCarafe(teaGroup)
+      const kettle = buildTableKettle(palette)
+      kettle.position.set(0.06, 0, 0.1)
+      teaGroup.add(kettle)
       consolidateUntexturedStaticMeshes(teaGroup, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(teaGroup)
       tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
@@ -1007,6 +1013,9 @@ export function buildPanoramaLoungeCar(
   pidDisplay.group.position.set(0.14, 1.88, 3.30)
   interior.add(pidDisplay.group)
 
+  staticFurniture.add(buildRackLuggage(palette))
+  const cabinSigns = buildCabinSigns(palette, WINDOW_BAY_CENTERS)
+  if (cabinSigns) staticFurniture.add(cabinSigns)
   mergeStaticMeshesByMaterial(staticFurniture)
 
   // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
