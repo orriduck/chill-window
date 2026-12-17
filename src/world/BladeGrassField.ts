@@ -1,0 +1,619 @@
+import * as THREE from 'three/webgpu'
+import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
+import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+import { isTerminusReturnS } from './terminus'
+import { insideStationKitCity } from './stations/stationKits'
+
+interface VendorClock {
+  getElapsed(): number
+  getDelta(): number
+}
+
+interface VendorTerrainData {
+  heightTexture?: { dispose(): void }
+}
+
+interface VendorTileMaterialHooks {
+  setTerrainData?: (data: VendorTerrainData) => void
+}
+
+interface VendorGrass {
+  update(clock: VendorClock): void
+  refreshTerrain(): Promise<VendorTerrainData>
+  setEnabled(enabled: boolean): VendorGrass
+  setInteraction(enabled: boolean): VendorGrass
+  setGrassParams(params: Record<string, unknown>): VendorGrass
+  getStats(): Record<string, unknown>
+  dispose(): void
+}
+
+interface VendorGrassModule {
+  create(config: Record<string, unknown>): Promise<VendorGrass>
+}
+
+const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/grassworks.min.js')
+
+const FIELD_SIZE_M = 352
+const GRID_VERTS = 129
+const GRID_STEP_M = FIELD_SIZE_M / (GRID_VERTS - 1)
+const MASK_RES = 512
+const MAX_DISTANCE_M = 96
+const TILE_SIZE_M = 16
+const RECENTER_AFTER_M = 48
+const LEAD_M = 40
+const SHOULDER_EDGE_M = 4.5
+const SHOULDER_RAMP_M = 2.6
+const BLADE_HEIGHT_M = 0.36
+const HEIGHT_WINDOW_BELOW_M = 14
+const HEIGHT_WINDOW_ABOVE_M = 16
+const ROWS_PER_SLICE = 8
+const MASK_ROWS_PER_SLICE = 128
+const SHIFT_WAIT_MAX_FRAMES = 90
+
+export interface NearGrassSeason {
+  snowCover: number
+  autumn: number
+  steppe: number
+  marsh: number
+  season: number | null
+}
+
+interface Palette {
+  base: THREE.Color
+  tip: THREE.Color
+  variation: THREE.Color
+  heightScale: number
+}
+
+const PAL = {
+  greenBase: new THREE.Color('#22361a'),
+  greenTip: new THREE.Color('#4f6e33'),
+  greenVar: new THREE.Color('#6b7c3c'),
+  autumnBase: new THREE.Color('#4a3018'),
+  autumnTip: new THREE.Color('#b47a2c'),
+  autumnVar: new THREE.Color('#c99a46'),
+  steppeBase: new THREE.Color('#5a502e'),
+  steppeTip: new THREE.Color('#b29c58'),
+  steppeVar: new THREE.Color('#cbb268'),
+  marshBase: new THREE.Color('#1f2e19'),
+  marshTip: new THREE.Color('#66713a'),
+  marshVar: new THREE.Color('#9a8948'),
+  winterBase: new THREE.Color('#5e5342'),
+  winterTip: new THREE.Color('#b8ab92'),
+  winterVar: new THREE.Color('#dce3ea')
+}
+
+export function nearGrassPalette(input: NearGrassSeason, out: Palette): Palette {
+  const a = input.autumn
+  const st = Math.min(1, input.steppe) * 0.86
+  const m = Math.min(1, input.marsh) * 0.88
+  const sn = Math.min(1, input.snowCover) * 0.88
+  out.base.copy(PAL.greenBase).lerp(PAL.autumnBase, a).lerp(PAL.marshBase, m).lerp(PAL.steppeBase, st).lerp(PAL.winterBase, sn)
+  out.tip.copy(PAL.greenTip).lerp(PAL.autumnTip, a).lerp(PAL.marshTip, m).lerp(PAL.steppeTip, st).lerp(PAL.winterTip, sn)
+  out.variation.copy(PAL.greenVar).lerp(PAL.autumnVar, a).lerp(PAL.marshVar, m).lerp(PAL.steppeVar, st).lerp(PAL.winterVar, sn)
+  out.heightScale = (1 + m * 0.45 + st * 0.2) * (1 - sn * 0.45)
+  return out
+}
+
+interface FieldBuffer {
+  grass: VendorGrass
+  group: THREE.Scene
+  proxy: THREE.Mesh
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
+  mask: THREE.CanvasTexture
+  heightTexture: { dispose(): void } | null
+  chain: Promise<void>
+  centerX: number
+  centerZ: number
+}
+
+interface FieldJob {
+  target: FieldBuffer
+  centerX: number
+  centerZ: number
+  originX: number
+  originZ: number
+  shiftDelta: THREE.Vector3 | null
+  row: number
+  heights: Float32Array
+  cover: Float32Array
+  lat: Float32Array
+  rightEdge: Float32Array
+  refY: number
+  memo: Map<number, number>
+  img: ImageData | null
+  maskRow: number
+  phase: 'grid' | 'mask' | 'refresh' | 'ready'
+}
+
+export interface BladeGrassContext {
+  renderer: THREE.WebGPURenderer
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  spline: WorldSpline
+  surface: UnifiedWorldSurface
+}
+
+function smooth01(e0: number, e1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
+  return t * t * (3 - 2 * t)
+}
+
+function buildProxyGeometry(): THREE.PlaneGeometry {
+  const g = new THREE.PlaneGeometry(FIELD_SIZE_M, FIELD_SIZE_M, GRID_VERTS - 1, GRID_VERTS - 1)
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+
+export class BladeGrassField {
+  public readonly root = new THREE.Group()
+  private readonly ctx: BladeGrassContext
+  private readonly buffers: FieldBuffer[] = []
+  private active = 0
+  private job: FieldJob | null = null
+  private lost = false
+  private shiftWaitFrames = 0
+  private readonly clock = { elapsed: 0, delta: 0, getElapsed: () => this.clock.elapsed, getDelta: () => this.clock.delta }
+  private readonly palette: Palette = { base: new THREE.Color(), tip: new THREE.Color(), variation: new THREE.Color(), heightScale: 1 }
+  private readonly lastPalette = { base: '', tip: '', variation: '', heightScale: -1 }
+  private readonly stopWorldPos = (stopS: number) => this.ctx.spline.sampleLocal(stopS).worldPos
+  private readonly forward = new THREE.Vector3(0, 0, -1)
+  private recenters = 0
+  private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0 }
+  private lastBake = { coverShare: 0, minY: 0, maxY: 0, refY: 0, centerX: 0, centerZ: 0 }
+
+  private constructor(ctx: BladeGrassContext) {
+    this.ctx = ctx
+    this.root.name = 'BladeGrassField'
+  }
+
+  public static async create(ctx: BladeGrassContext, forward: THREE.Vector3): Promise<BladeGrassField | null> {
+    const loader = Object.values(vendorModules)[0]
+    if (!loader) return null
+    const mod = await loader()
+    const field = new BladeGrassField(ctx)
+    field.forward.copy(forward).setY(0).normalize()
+    ctx.scene.add(field.root)
+    const cx = ctx.camera.position.x + field.forward.x * LEAD_M
+    const cz = ctx.camera.position.z + field.forward.z * LEAD_M
+    for (let i = 0; i < 2; i++) {
+      const proxy = new THREE.Mesh(buildProxyGeometry(), new THREE.MeshBasicNodeMaterial())
+      proxy.name = `BladeGrassTerrainProxy${i}`
+      proxy.position.set(cx, 0, cz)
+      const canvas = document.createElement('canvas')
+      canvas.width = MASK_RES
+      canvas.height = MASK_RES
+      const c2d = canvas.getContext('2d', { willReadFrequently: false })!
+      c2d.fillStyle = '#fff'
+      c2d.fillRect(0, 0, MASK_RES, MASK_RES)
+      const mask = new THREE.CanvasTexture(canvas)
+      mask.flipY = false
+      mask.colorSpace = THREE.NoColorSpace
+      mask.generateMipmaps = false
+      mask.minFilter = THREE.LinearFilter
+      mask.magFilter = THREE.LinearFilter
+      const group = new THREE.Scene()
+      group.name = `BladeGrassBuffer${i}`
+      group.visible = false
+      field.root.add(group)
+      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz } as unknown as FieldBuffer
+      const job = field.startJob(buf, cx, cz, null)
+      field.runJobSync(job)
+      buf.grass = await mod.default.create({
+        camera: ctx.camera,
+        scene: group,
+        renderer: ctx.renderer,
+        terrain: proxy,
+        grassMap: mask,
+        tileSize: TILE_SIZE_M,
+        maxDistance: MAX_DISTANCE_M,
+        grassType: 'blade',
+        castShadow: false,
+        receiveShadow: true,
+        lodTransitionWidth: 0.06,
+        lodEndTransitionWidth: 0.22,
+        lod: {
+          high: { detail: 4, density: 9, distance: 0.3 },
+          medium: { detail: 3, density: 6, distance: 0.5 },
+          low: { detail: 2, density: 4, distance: 0.75 },
+          veryLow: { detail: 1, density: 2.5, distance: 1.0 }
+        },
+        grassParams: {
+          bladeWidth: 0.06,
+          bladeHeight: BLADE_HEIGHT_M,
+          bladeStiffness: 0.7,
+          baseBend: 0.15,
+          baseBendScale: 1,
+          windIntensity: 0.55,
+          windDirection: 0.6,
+          windNoiseScale: 0.08,
+          simulationSpeed: 0.45,
+          sheen: 0.12,
+          aoIntensity: 0.55,
+          heightVariationIntensity: 0.55,
+          widthVariationIntensity: 0.4,
+          colorVariationIntensity: 0.35,
+          colorNoiseScale: 0.06,
+          baseColor: '#22361a',
+          tipColor: '#4f6e33',
+          variationColor: '#6b7c3c'
+        }
+      })
+      buf.grass.setInteraction(false)
+      buf.grass.setEnabled(i === 0)
+      field.buffers.push(buf)
+      field.job = null
+    }
+    field.active = 0
+    field.buffers[0].group.visible = true
+    return field
+  }
+
+  public applyOriginShift(delta: THREE.Vector3): void {
+    const job = this.job
+    if (job && job.shiftDelta && job.phase === 'ready' && job.shiftDelta.equals(delta)) {
+      this.swapTo(job)
+      return
+    }
+    this.invalidate(this.ctx.camera.position.clone().sub(delta), this.forward)
+  }
+
+  public invalidate(focus: THREE.Vector3, forward: THREE.Vector3): void {
+    this.lost = true
+    for (const b of this.buffers) b.group.visible = false
+    if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
+    const act = this.buffers[this.active]
+    const job = this.startJob(act, focus.x + this.forward.x * LEAD_M, focus.z + this.forward.z * LEAD_M, null)
+    this.job = job
+    while (job.phase === 'grid') this.sampleRows(job, GRID_VERTS)
+    while (!this.paintMask(job, MASK_RES)) {}
+    this.startRefresh(job)
+  }
+
+  /** Delays the floating-origin shift until the standby field is baked in the post-shift frame. */
+  public gateOriginShift(spline: WorldSpline, s: number): THREE.Vector3 | null {
+    const pending = spline.peekOriginShift(s)
+    if (!pending) {
+      this.shiftWaitFrames = 0
+      return null
+    }
+    this.shiftWaitFrames++
+    if (this.shiftWaitFrames > SHIFT_WAIT_MAX_FRAMES) {
+      this.shiftWaitFrames = 0
+      return spline.shiftOriginBy(this.job?.shiftDelta ?? pending)
+    }
+    const job = this.job
+    if (job && !job.shiftDelta) return null
+    if (!job) {
+      const cam = this.ctx.camera.position
+      const cx = cam.x - pending.x + this.forward.x * LEAD_M
+      const cz = cam.z - pending.z + this.forward.z * LEAD_M
+      this.job = this.startJob(this.buffers[1 - this.active], cx, cz, pending)
+      return null
+    }
+    if (job.phase !== 'ready') return null
+    this.shiftWaitFrames = 0
+    return spline.shiftOriginBy(job.shiftDelta!)
+  }
+
+  public update(elapsed: number, dt: number, forward: THREE.Vector3, season: NearGrassSeason): void {
+    this.clock.elapsed = elapsed
+    this.clock.delta = dt
+    if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
+    this.applySeason(season)
+
+    const cam = this.ctx.camera.position
+    const act = this.buffers[this.active]
+
+    if (!this.job) {
+      const dx = cam.x - act.centerX
+      const dz = cam.z - act.centerZ
+      if (this.lost || Math.hypot(dx, dz) > RECENTER_AFTER_M) {
+        const target = this.lost ? act : this.buffers[1 - this.active]
+        this.job = this.startJob(target, cam.x + this.forward.x * LEAD_M, cam.z + this.forward.z * LEAD_M, null)
+      }
+    }
+    if (this.job) {
+      this.advanceJob(this.job)
+      if (this.job.phase === 'ready' && !this.job.shiftDelta) this.swapTo(this.job)
+    }
+
+    if (!this.lost) act.grass.update(this.clock)
+    const nowAct = this.buffers[this.active]
+    if (nowAct !== act && !this.lost) nowAct.grass.update(this.clock)
+  }
+
+  public getStats(): Record<string, unknown> {
+    const act = this.buffers[this.active]
+    return {
+      ...(act?.grass.getStats() ?? {}),
+      recenters: this.recenters,
+      msPerRow: Math.round((this.timing.rowMs / Math.max(1, this.timing.rows)) * 100) / 100,
+      maskMs: Math.round(this.timing.maskMs * 10) / 10,
+      refreshMs: Math.round(this.timing.refreshMs * 10) / 10,
+      bake: this.lastBake,
+      camera: this.ctx.camera.position.toArray().map((v) => Math.round(v)),
+      lost: this.lost,
+      jobPhase: this.job?.phase ?? null
+    }
+  }
+
+  public dispose(): void {
+    for (const b of this.buffers) {
+      b.grass.dispose()
+      b.heightTexture?.dispose()
+      b.mask.dispose()
+      b.proxy.geometry.dispose()
+      ;(b.proxy.material as THREE.Material).dispose()
+    }
+    this.root.removeFromParent()
+  }
+
+  private applySeason(season: NearGrassSeason): void {
+    const p = nearGrassPalette(season, this.palette)
+    const base = `#${p.base.getHexString()}`
+    const tip = `#${p.tip.getHexString()}`
+    const variation = `#${p.variation.getHexString()}`
+    const h = Math.round(p.heightScale * 100) / 100
+    const lp = this.lastPalette
+    if (lp.base === base && lp.tip === tip && lp.variation === variation && lp.heightScale === h) return
+    lp.base = base
+    lp.tip = tip
+    lp.variation = variation
+    lp.heightScale = h
+    const params = { baseColor: base, tipColor: tip, variationColor: variation, bladeHeight: BLADE_HEIGHT_M * h }
+    for (const b of this.buffers) b.grass.setGrassParams(params)
+  }
+
+  private swapTo(job: FieldJob): void {
+    const next = job.target
+    const prevIdx = this.active
+    const nextIdx = this.buffers.indexOf(next)
+    this.job = null
+    this.lost = false
+    if (nextIdx !== prevIdx) {
+      const prev = this.buffers[prevIdx]
+      prev.group.visible = false
+      prev.grass.setEnabled(false)
+    }
+    next.grass.setEnabled(true)
+    next.group.visible = true
+    this.active = nextIdx
+    this.recenters++
+  }
+
+  private startJob(target: FieldBuffer, centerX: number, centerZ: number, shiftDelta: THREE.Vector3 | null): FieldJob {
+    const origin = this.ctx.spline.originOffset
+    const n = GRID_VERTS * GRID_VERTS
+    return {
+      target,
+      centerX,
+      centerZ,
+      originX: origin.x + (shiftDelta?.x ?? 0),
+      originZ: origin.z + (shiftDelta?.z ?? 0),
+      shiftDelta: shiftDelta ? shiftDelta.clone() : null,
+      row: 0,
+      heights: new Float32Array(n),
+      cover: new Float32Array(n),
+      lat: new Float32Array(n),
+      rightEdge: new Float32Array(n),
+      refY: Number.NaN,
+      memo: new Map(),
+      img: null,
+      maskRow: 0,
+      phase: 'grid'
+    }
+  }
+
+  private runJobSync(job: FieldJob): void {
+    while (job.phase === 'grid') this.sampleRows(job, GRID_VERTS)
+    while (!this.paintMask(job, MASK_RES)) {}
+    this.commitProxy(job)
+    job.phase = 'ready'
+  }
+
+  private advanceJob(job: FieldJob): void {
+    if (job.phase === 'grid') {
+      const t0 = performance.now()
+      const r0 = job.row
+      this.sampleRows(job, ROWS_PER_SLICE)
+      this.timing.rowMs += performance.now() - t0
+      this.timing.rows += job.row - r0
+      return
+    }
+    if (job.phase === 'mask') {
+      const t0 = performance.now()
+      const done = this.paintMask(job, MASK_ROWS_PER_SLICE)
+      this.timing.maskMs = Math.max(this.timing.maskMs, performance.now() - t0)
+      if (!done) return
+      const t1 = performance.now()
+      this.startRefresh(job)
+      this.timing.refreshMs = performance.now() - t1
+    }
+  }
+
+  private startRefresh(job: FieldJob): void {
+    this.commitProxy(job)
+    job.phase = 'refresh'
+    const buf = job.target
+    buf.chain = buf.chain
+      .then(() => buf.grass.refreshTerrain())
+      .then((td) => {
+        buf.group.traverse((o) => {
+          const mat = (o as THREE.Mesh).material as THREE.Material | undefined
+          ;(mat?.userData as VendorTileMaterialHooks | undefined)?.setTerrainData?.(td)
+        })
+        if (buf.heightTexture !== td?.heightTexture) buf.heightTexture?.dispose()
+        buf.heightTexture = td?.heightTexture ?? null
+        if (this.job === job) job.phase = 'ready'
+      })
+      .catch(() => {
+        if (this.job === job) this.job = null
+      })
+  }
+
+  private sampleRows(job: FieldJob, rows: number): void {
+    const surface = this.ctx.surface
+    const half = FIELD_SIZE_M / 2
+    const rowEnd = Math.min(GRID_VERTS, job.row + rows)
+    for (let r = job.row; r < rowEnd; r++) {
+      const lz = job.centerZ - half + r * GRID_STEP_M
+      for (let c = 0; c < GRID_VERTS; c++) {
+        const lx = job.centerX - half + c * GRID_STEP_M
+        const gx = lx + job.originX
+        const gz = lz + job.originZ
+        const proj = surface.projectWorldXZToSpline(gx, gz)
+        const tri = surface.sampleRing0TriangleHeight(proj.s, proj.lateralM, job.memo)
+        const i = r * GRID_VERTS + c
+        job.heights[i] = tri.y
+        job.lat[i] = proj.lateralM
+        job.rightEdge[i] = evaluateTrack2LateralOffset(proj.s) + SHOULDER_EDGE_M
+        if (Number.isNaN(job.refY) && r >= GRID_VERTS >> 1) job.refY = proj.trackElev
+        job.cover[i] = this.coverAt(proj, tri.y, tri.slope, gx, gz)
+      }
+    }
+    job.row = rowEnd
+    if (job.row >= GRID_VERTS) job.phase = 'mask'
+  }
+
+  private coverAt(
+    proj: { s: number; lateralM: number; viaductFactor: number; tunnelFactor: number; stationFactor: number },
+    y: number,
+    slope: number,
+    gx: number,
+    gz: number
+  ): number {
+    const s = proj.s
+    const lateral = proj.lateralM
+    if (isTerminusReturnS(s)) return 0
+    const absLat = Math.abs(lateral)
+    if (proj.viaductFactor > 0.22 && absLat < 32) return 0
+    if (proj.tunnelFactor > 0.14 && absLat < 22) return 0
+    if (proj.stationFactor > 0.1) {
+      const platLat = lateral * -getStationPlatformSideAtS(s)
+      if (absLat < 44 || (platLat > -42 && platLat < 78)) return 0
+    }
+    const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
+    if (crS !== null && Math.abs(s - crS) < 12 && absLat < 56) return 0
+    if (slope > 0.78 || y < 0.04) return 0
+    if (y < 1.4) {
+      const lw = sampleLandformWeights(s, lateral)
+      const wet = lw.marsh + lw.riverForest > 0.26
+      if (!wet && lw.coast > 0.2) return 0
+    }
+    if (insideStationKitCity(s, gx, gz, this.stopWorldPos)) return 0
+    let cover = 1 - smooth01(0.6, 0.78, slope) * 0.6
+    if (absLat < 42 && sampleSettlementDensity(s).zone === 'approach') cover *= 0.55
+    return cover
+  }
+
+  private paintMask(job: FieldJob, rows: number): boolean {
+    const N = GRID_VERTS
+    if (!job.img) {
+      const lo = job.refY - HEIGHT_WINDOW_BELOW_M
+      const hi = job.refY + HEIGHT_WINDOW_ABOVE_M
+      for (let i = 0; i < N * N; i++) {
+        const y = job.heights[i]
+        if (y < lo || y > hi) {
+          job.cover[i] = -1
+          job.heights[i] = Math.min(hi, Math.max(lo, y))
+        }
+      }
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (job.cover[r * N + c] !== -1) continue
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const rr = r + dr
+              const cc = c + dc
+              if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue
+              const j = rr * N + cc
+              if (job.cover[j] > 0) job.cover[j] = 0
+            }
+          }
+        }
+      }
+      for (let i = 0; i < N * N; i++) if (job.cover[i] < 0) job.cover[i] = 0
+      job.img = job.target.ctx.createImageData(MASK_RES, MASK_RES)
+      job.maskRow = 0
+    }
+    const px = job.img.data
+    const scale = (N - 1) / (MASK_RES - 1)
+    const vEnd = Math.min(MASK_RES, job.maskRow + rows)
+    for (let v = job.maskRow; v < vEnd; v++) {
+      const fr = v * scale
+      const r0 = Math.min(N - 2, Math.floor(fr))
+      const tr = fr - r0
+      for (let u = 0; u < MASK_RES; u++) {
+        const fc = u * scale
+        const c0 = Math.min(N - 2, Math.floor(fc))
+        const tc = fc - c0
+        const i00 = r0 * N + c0
+        const i01 = i00 + 1
+        const i10 = i00 + N
+        const i11 = i10 + 1
+        const k00 = job.cover[i00]
+        const k01 = job.cover[i01]
+        const k10 = job.cover[i10]
+        const k11 = job.cover[i11]
+        let h = 0
+        if (k00 + k01 + k10 + k11 > 0) {
+          const w00 = (1 - tr) * (1 - tc)
+          const w01 = (1 - tr) * tc
+          const w10 = tr * (1 - tc)
+          const w11 = tr * tc
+          const cov = k00 * w00 + k01 * w01 + k10 * w10 + k11 * w11
+          const lat = job.lat[i00] * w00 + job.lat[i01] * w01 + job.lat[i10] * w10 + job.lat[i11] * w11
+          const re = job.rightEdge[i00] * w00 + job.rightEdge[i01] * w01 + job.rightEdge[i10] * w10 + job.rightEdge[i11] * w11
+          const beyond = lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re
+          const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
+          h = cov * shoulder
+        }
+        const o = (v * MASK_RES + u) * 4
+        const g = Math.round((1 - h) * 255)
+        px[o] = g
+        px[o + 1] = g
+        px[o + 2] = g
+        px[o + 3] = 255
+      }
+    }
+    job.maskRow = vEnd
+    if (vEnd < MASK_RES) return false
+    let covered = 0
+    for (let o = 0; o < px.length; o += 4) if (px[o] < 250) covered++
+    let minY = Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < N * N; i++) {
+      minY = Math.min(minY, job.heights[i])
+      maxY = Math.max(maxY, job.heights[i])
+    }
+    this.lastBake = { coverShare: covered / (MASK_RES * MASK_RES), minY, maxY, refY: job.refY, centerX: job.centerX, centerZ: job.centerZ }
+    job.target.ctx.putImageData(job.img, 0, 0)
+    job.target.mask.needsUpdate = true
+    return true
+  }
+
+  private commitProxy(job: FieldJob): void {
+    const buf = job.target
+    const pos = buf.proxy.geometry.getAttribute('position') as THREE.BufferAttribute
+    const arr = pos.array as Float32Array
+    const half = FIELD_SIZE_M / 2
+    for (let i = 0; i < pos.count; i++) {
+      const lx = arr[i * 3]
+      const lz = arr[i * 3 + 2]
+      const c = Math.round((lx + half) / GRID_STEP_M)
+      const r = Math.round((lz + half) / GRID_STEP_M)
+      arr[i * 3 + 1] = job.heights[r * GRID_VERTS + c]
+    }
+    pos.needsUpdate = true
+    buf.proxy.geometry.computeBoundingBox()
+    buf.proxy.geometry.computeBoundingSphere()
+    buf.proxy.position.set(job.centerX, 0, job.centerZ)
+    buf.proxy.updateMatrixWorld(true)
+    buf.centerX = job.centerX
+    buf.centerZ = job.centerZ
+  }
+}

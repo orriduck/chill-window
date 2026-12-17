@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
@@ -73,7 +73,17 @@ const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'))
 }
 const APP_VERSION = pkg.version || '2.4.19'
 
+const LOCAL_VENDOR_FILE = resolve(__dirname, 'vendor/grassworks/grassworks.min.js')
+const localVendorReal = existsSync(LOCAL_VENDOR_FILE) ? resolve(realpathSync(LOCAL_VENDOR_FILE), '..') : null
+
 export default defineConfig({
+  ...(localVendorReal
+    ? {
+        resolve: { preserveSymlinks: true, alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
+        server: { fs: { allow: [__dirname, localVendorReal] } },
+        optimizeDeps: { entries: ['index.html'] }
+      }
+    : {}),
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION)
   },

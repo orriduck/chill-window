@@ -751,7 +751,8 @@ export class UnifiedWorldSurface {
    */
   public sampleRing0TriangleHeight(
     s: number,
-    lateralM: number
+    lateralM: number,
+    memo?: Map<number, number>
   ): { y: number; slope: number } {
     const offs = TERRAIN_LATERAL_OFFSETS
     const lastCol = offs.length - 1
@@ -773,20 +774,30 @@ export class UnifiedWorldSurface {
     const s1 = s0 + RING0_ROW_STEP_S_M
     const v = clamp((s - s0) / RING0_ROW_STEP_S_M, 0, 1)
 
-    const smp0 = this.spline.sampleCorridor(s0)
-    const smp1 = this.spline.sampleCorridor(s1)
+    const row0 = Math.round(s0 / RING0_ROW_STEP_S_M)
+    let smp0: SplineSample | null = null
+    let smp1: SplineSample | null = null
+    const vertexY = (row: number, col: number): number => {
+      const key = row * 256 + col
+      const hit = memo?.get(key)
+      if (hit !== undefined) return hit
+      const smp = row === row0 ? (smp0 ??= this.spline.sampleCorridor(s0)) : (smp1 ??= this.spline.sampleCorridor(s1))
+      const y = this.evaluateCorridorPoint(smp, offs[col]).height
+      memo?.set(key, y)
+      return y
+    }
 
-    const y10 = this.evaluateCorridorPoint(smp0, latB).height
-    const y01 = this.evaluateCorridorPoint(smp1, latA).height
+    const y10 = vertexY(row0, hiCol)
+    const y01 = vertexY(row0 + 1, loCol)
 
     if (u + v <= 1.0) {
-      const y00 = this.evaluateCorridorPoint(smp0, latA).height
+      const y00 = vertexY(row0, loCol)
       const dhdu = (y10 - y00) / colSpan
       const dhdv = (y01 - y00) / RING0_ROW_STEP_S_M
       const y = y00 + (y10 - y00) * u + (y01 - y00) * v
       return { y, slope: Math.hypot(dhdu, dhdv) }
     } else {
-      const y11 = this.evaluateCorridorPoint(smp1, latB).height
+      const y11 = vertexY(row0 + 1, hiCol)
       const dhdu = (y11 - y01) / colSpan
       const dhdv = (y11 - y10) / RING0_ROW_STEP_S_M
       const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)

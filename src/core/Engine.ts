@@ -1,3 +1,4 @@
+import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
 import * as THREE from 'three/webgpu'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { resolveShortcutAction } from '../ui/keyboardShortcuts'
@@ -417,6 +418,7 @@ export interface ChillWindowEngineHandle {
     target: [number, number, number]
   }
   captureFrame: () => string | null
+  getNearGrassStatsForTest: () => Record<string, unknown> | null
   renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number }
   getShadowMapRenderCount: () => number
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
@@ -521,6 +523,9 @@ export class Engine {
   private contactAo!: ContactAOSystem
   private spline!: WorldSpline
   private worldStreamer!: WorldStreamer
+  private bladeGrass: BladeGrassField | null = null
+  private bladeGrassError: string | null = null
+  private readonly nearGrassSeason: NearGrassSeason = { snowCover: 0, autumn: 0, steppe: 0, marsh: 0, season: null }
   private assets!: AssetRegistry
   private pbrLibrary: PbrMaterialLibrary | null = null
   private consist!: TrainConsist
@@ -1119,6 +1124,28 @@ export class Engine {
       carriagePos: initPose.cabinCenter
     })
 
+    if (new URLSearchParams(location.search).get('nearGrass') !== 'classic') {
+      try {
+        const { BladeGrassField: BladeGrassFieldCtor } = await import('../world/BladeGrassField')
+        this.bladeGrass = await BladeGrassFieldCtor.create(
+          {
+            renderer: this.renderer,
+            scene: this.scene,
+            camera: this.cameraRig.camera,
+            spline: this.spline,
+            surface: this.worldStreamer.unifiedSurface
+          },
+          focusSmp.tangent
+        )
+        if (this.bladeGrass) this.worldStreamer.groundCover.setGrassSuppressed(true)
+      } catch (err) {
+        console.warn('Near blade grass unavailable; keeping the classic grass.', err)
+        this.bladeGrassError = String((err as Error)?.stack ?? err)
+        this.bladeGrass = null
+      }
+      if (this.disposed) return
+    }
+
     // Render one clean warmed frame, then let 3 steady RAF frames settle before dissolving the loading curtain
     const { Soundscape: SoundscapeCtor } = await soundscapeModulePromise
     if (this.disposed) return
@@ -1327,6 +1354,7 @@ export class Engine {
     this.passingTrain?.reset(this.passingTrainOffForTest ? Infinity : undefined)
 
     const focusSmp = this.spline.sampleLocal(snap.s)
+    this.bladeGrass?.invalidate(focusSmp.pos, focusSmp.tangent)
     const loc = sampleGlobalLocation(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, loc, landform)
@@ -1985,8 +2013,11 @@ export class Engine {
     const snap = this.stationMotion.getSnapshot()
 
     // 2. Seamless floating-origin recentering so world render coordinates stay small forever
-    const originDelta = this.spline.recenterOriginIfNeeded(snap.s)
+    const originDelta = this.bladeGrass
+      ? this.bladeGrass.gateOriginShift(this.spline, snap.s)
+      : this.spline.recenterOriginIfNeeded(snap.s)
     if (originDelta) {
+      this.bladeGrass?.applyOriginShift(originDelta)
       this.worldStreamer.applyOriginShift(originDelta)
       this.stationManager.applyOriginShift(originDelta)
       this.valleyMist.applyOriginShift(originDelta)
@@ -2114,6 +2145,14 @@ export class Engine {
       shadowPolicy: rfState.shadowPolicy,
       lodState: rfState.lodState
     })
+    if (this.bladeGrass) {
+      const season = this.nearGrassSeason
+      season.snowCover = this.lastClimate.snowCover
+      season.autumn = sampleBiomeAt(snap.s).autumnWeight
+      season.marsh = Math.min(1, landformNow.marsh * 1.6 + landformNow.riverForest * 0.65)
+      season.steppe = Math.min(1, landformNow.steppe * 1.5)
+      this.bladeGrass.update(this.elapsed, dt, focusSmp.tangent, season)
+    }
     const tWorld1 = performance.now()
     this.stationManager.update(
       snap.s,
@@ -2400,6 +2439,7 @@ export class Engine {
 
   private exposeDiagnosticsHandle(): void {
     const handle: ChillWindowEngineHandle = {
+      getNearGrassStatsForTest: () => this.bladeGrass?.getStats() ?? (this.bladeGrassError ? { error: this.bladeGrassError } : null),
       getVisualDiagnostics: () => {
         const s = useTrainStore.getState()
         const snap = this.stationMotion.getSnapshot()
@@ -3496,6 +3536,8 @@ export class Engine {
   }
 
   public dispose(): void {
+    this.bladeGrass?.dispose()
+    this.bladeGrass = null
     if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.rafId)
