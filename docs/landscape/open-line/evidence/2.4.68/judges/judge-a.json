@@ -1,0 +1,22 @@
+{
+  "img-01": {"ground": 1, "trees": 1, "note": "dark flat ground with visible hex-like tiling, sparse tufts; card-leaf stylised trees, flat birch canopy"},
+  "img-02": {"ground": 1, "trees": 1, "note": "flat ground with faint tiling, repeated identical grass tufts; low-poly cartoon trees, clean floating look"},
+  "img-03": {"ground": 1, "trees": 1, "note": "very dark uniform ground, hex tiling visible, almost no detail; conifers read as flat billboard cards"},
+  "img-04": {"ground": 1, "trees": 1, "note": "slightly brighter ground but tiling and repeated tufts; stylised low-poly trees"},
+  "img-05": {"ground": 1, "trees": 1, "note": "green ground smoother, faint tiling, few tufts; stylised cards, birch trunks too clean"},
+  "img-06": {"ground": 4, "trees": 4, "note": "photo: natural mown grass and corn rows; real tree clumps and forested hill"},
+  "img-07": {"ground": 4, "trees": 4, "note": "photo through glass: real grass verge and mown field; natural bushes and trees"},
+  "img-08": {"ground": 1, "trees": 1, "note": "flat blurred grass, gravel strip, little variation; washed-out card conifers with dark shadow patches"},
+  "img-09": {"ground": 1, "trees": 1, "note": "uniform green ground with hex tiling and odd dark band; billboard-like conifers"},
+  "img-10": {"ground": 1, "trees": 1, "note": "flat grey-green ground, sparse identical tufts; cartoon leaf-card canopies, shading ok but stylised"},
+  "img-11": {"ground": 4, "trees": 4, "note": "photo: real ballast, grass and hedge edge; natural deciduous trees"},
+  "img-12": {"ground": 1, "trees": 1, "note": "brown ground with clear hex tiling, repeated tufts; stylised trees, birch cluster too uniform"},
+  "img-13": {"ground": 1, "trees": 1, "note": "warmer ground, tiling still visible, repeated tufts; stylised trees, decent shadows"},
+  "img-14": {"ground": 1, "trees": 1, "note": "same as img-10: flat ground, repeated tufts; cartoon leaf cards"},
+  "img-15": {"ground": 1, "trees": 1, "note": "flat grey ground with no texture; washed-out card conifers"},
+  "img-16": {"ground": 4, "trees": 4, "note": "photo: tall meadow grass with natural variation; dense real woodland and shrub"},
+  "img-17": {"ground": 4, "trees": 4, "note": "photo with motion blur: natural rough grass and track; real tree lines"},
+  "img-18": {"ground": 4, "trees": 4, "note": "photo: real ballast with weedy grass strips; natural tree and shrubs"},
+  "img-19": {"ground": 1, "trees": 1, "note": "flat smooth ground, sparse tufts; big paper-like leaf cards on vines, orange cartoon bushes"},
+  "img-20": {"ground": 1, "trees": 1, "note": "same as img-19: flat ground, paper leaf cards, stylised bushes"}
+}
