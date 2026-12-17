@@ -1016,7 +1016,7 @@ export class Engine {
       }
       this.scene.add(warmupProxyGroup)
 
-      await this.compileForScenePass(this.scene, false)
+      await this.compileForScenePass(this.scene, { exposeSubtree: false, passTarget: false })
       if (this.disposed) return
       this.renderFrame()
 
@@ -1192,11 +1192,13 @@ export class Engine {
    * _finishPreCompile and leaks _callDepth), so every precompile runs in one chain. The subtree is drawable only
    * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. The scene pass
    * target is sized first, as the pass does each frame, so the next frame does not destroy the bound textures.
+   * The boot warm-up compiles against the canvas: run against the scene pass target before the pass has drawn a
+   * frame, it left every later frame off the canvas (black view, v2.4.39-v2.4.41).
    */
-  private compileForScenePass(obj: THREE.Object3D, exposeSubtree = true): Promise<void> {
+  private compileForScenePass(obj: THREE.Object3D, { exposeSubtree = true, passTarget = true } = {}): Promise<void> {
     const run = (): Promise<void> => {
       if (obj.userData.skipPrecompile) return Promise.resolve()
-      const pass = this.renderPipeline ? this.scenePass : null
+      const pass = this.renderPipeline && passTarget ? this.scenePass : null
       if (pass) {
         this.renderer.getDrawingBufferSize(this.drawingBufferSize)
         pass.setSize(this.drawingBufferSize.x, this.drawingBufferSize.y)
