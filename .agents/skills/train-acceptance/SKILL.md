@@ -100,3 +100,6 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   It makes three draw calls for the whole car. The contact shade near the glass lives in the liner's vertex colours,
   so there is no extra decal. The night glass reflection is a direction-based fake (`reflect(view, normal)` → ceiling
   strip and wall bands) faded by dusk and the cabin lamps. Opacity above about 0.15 makes the glass read as fog.
+- **Glass is the biggest surface in the seat view.** The frame-share mask puts 53 % of the seat frame behind glass
+  (v2.4.57), so a glass fault (no reflection, no tint) outranks every cabin part. Exterior-shot notes about windows
+  belong to the train exterior, not to the cabin glass (`judgedCauses` maps them by shot id).

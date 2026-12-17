@@ -19,6 +19,7 @@ import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { dataUrlBytes } from './lib/imageDiff.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
+import { readRouteFrameShare } from './lib/frameShare.mjs'
 import {
   photoUsable,
   denoise,
@@ -487,9 +488,9 @@ function markdown(card, ev, st, version, relImg) {
     L.push(`| ${d.name}${d.blocksMerge ? ' (blocks merge)' : ''} | **${fmt(d.score)}** | ${d.gap} | ${fmt(d.measured)} | ${j ? `${fmt(j.median)} (${fmt(j.agreement)})` : '–'} | ${d.binding.map((c) => c.cause).join('; ') || '–'} |`)
   }
   L.push('')
-  L.push('## Top causes (largest gap first)')
+  L.push(card.frameShareVersion ? `## Top causes (route frame share × gap first; shares from \`docs/landscape/frame-share/route.json\`, v${card.frameShareVersion})` : '## Top causes (largest gap first)')
   L.push('')
-  card.topCauses.forEach((c, i) => L.push(`${i + 1}. **${c.dimension}** (caps at ${c.level}, −${c.lost}): ${c.cause}`))
+  card.topCauses.forEach((c, i) => L.push(`${i + 1}. **${c.dimension}** (caps at ${c.level}, −${c.lost}${c.rank !== undefined && c.rank !== null ? `; ${c.classes.join(' + ')}: route ${Math.round(c.routeShare * 100)} %, seat ${Math.round(c.seatShare * 100)} %, rank ${c.rank}` : ''}): ${c.cause}`))
   const rest = card.allCauses.slice(3)
   if (rest.length) {
     L.push('')
@@ -586,6 +587,7 @@ async function main() {
   }
   const ev = collectEvidence(work, captured, osm)
   ev.judges = readJudges(work)
+  ev.frameShare = readRouteFrameShare()
   writeFileSync(evPath, JSON.stringify({ captured, scored: { ...ev, captured: undefined } }, null, 1))
   const baseline = opts.baseline ? readJson(opts.baseline) : null
   const card = scoreLandscape(ev, { baseline })

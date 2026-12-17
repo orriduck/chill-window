@@ -1,0 +1,1587 @@
+{
+ "version": "2.4.57",
+ "generated": "2026-12-17T09:00:46.853Z",
+ "note": "Share of the frame per class (object-ID render, src/core/frameClasses.ts). glass = pixels seen through glass; the other classes sum to 1.",
+ "seat": {
+  "pose": "zurich-hb +45 km (train seat-day pose)",
+  "shares": {
+   "sky": 0.002,
+   "far-terrain": 0.004,
+   "near-ground": 0.189,
+   "track": 0,
+   "trees": 0.262,
+   "buildings": 0,
+   "roads": 0,
+   "water": 0,
+   "station": 0,
+   "train-exterior": 0,
+   "cabin-shell": 0.316,
+   "seats": 0.106,
+   "table-props": 0.085,
+   "window-frame": 0.037,
+   "other": 0,
+   "glass": 0.525
+  }
+ },
+ "route": {
+  "regions": [
+   "alps",
+   "danube",
+   "france",
+   "britain",
+   "jiangnan",
+   "hexi-desert",
+   "kazakh-steppe",
+   "great-plains",
+   "california-sierra",
+   "subarctic-wild"
+  ],
+  "shares": {
+   "sky": 0.027,
+   "far-terrain": 0.003,
+   "near-ground": 0.289,
+   "track": 0.002,
+   "trees": 0.145,
+   "buildings": 0,
+   "roads": 0,
+   "water": 0,
+   "station": 0,
+   "train-exterior": 0,
+   "cabin-shell": 0.307,
+   "seats": 0.106,
+   "table-props": 0.086,
+   "window-frame": 0.035,
+   "other": 0,
+   "glass": 0.533
+  }
+ },
+ "shots": [
+  {
+   "id": "seat-day",
+   "label": "zurich-hb +45 km (train seat-day pose)",
+   "routeS": 44815521,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.002,
+    "far-terrain": 0.004,
+    "near-ground": 0.189,
+    "track": 0,
+    "trees": 0.262,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.316,
+    "seats": 0.106,
+    "table-props": 0.085,
+    "window-frame": 0.037,
+    "other": 0,
+    "glass": 0.525
+   },
+   "kits": [
+    "zurich-hb ready reveal 0.92"
+   ],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSnowFences | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_city-ring | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_tundra-pine | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_tundra-pine | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "alps",
+   "label": "Alps · dijon-ville → basel-sbb, left window",
+   "routeS": 44603133,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.005,
+    "far-terrain": 0,
+    "near-ground": 0.257,
+    "track": 0.004,
+    "trees": 0.206,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.303,
+    "seats": 0.106,
+    "table-props": 0.086,
+    "window-frame": 0.034,
+    "other": 0,
+    "glass": 0.538
+   },
+   "kits": [
+    "zurich-hb ready reveal 0.12"
+   ],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSnowFences | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestShadowProxy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "danube",
+   "label": "Danube · linz-hbf → wien-hbf, left window",
+   "routeS": 637378,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.071,
+    "far-terrain": 0.002,
+    "near-ground": 0.22,
+    "track": 0.002,
+    "trees": 0.17,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.311,
+    "seats": 0.105,
+    "table-props": 0.083,
+    "window-frame": 0.036,
+    "other": 0,
+    "glass": 0.532
+   },
+   "kits": [
+    "zurich-hb ready reveal 0.01"
+   ],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_autumn-maple | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "france",
+   "label": "France · lille-europe → paris-gare-de-lyon, left window",
+   "routeS": 44045940,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0,
+    "far-terrain": 0,
+    "near-ground": 0.289,
+    "track": 0.001,
+    "trees": 0.173,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.308,
+    "seats": 0.107,
+    "table-props": 0.087,
+    "window-frame": 0.035,
+    "other": 0,
+    "glass": 0.53
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/GroundCoverRing/WetlandMarshReeds | ",
+     "terrain | WorldStreamer/GroundCoverRing/WetlandMarshReedsFar | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_riparian-willow | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_riparian-willow | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_autumn-maple | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "britain",
+   "label": "Britain · torshavn → inverness, left window",
+   "routeS": 42577016,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0,
+    "far-terrain": 0,
+    "near-ground": 0.464,
+    "track": 0,
+    "trees": 0,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.31,
+    "seats": 0.106,
+    "table-props": 0.084,
+    "window-frame": 0.035,
+    "other": 0,
+    "glass": 0.532
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | ",
+    "train | Car_0_Locomotive | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldChunk_709611/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709614/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709617/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709620/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709623/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709612/SubseaBoredTunnel/Merged_MergedStatic | ",
+     "terrain | WorldChunk_709613/SubseaBoredTunnel/Merged_MergedStatic | "
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_scots-pine | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "jiangnan",
+   "label": "Jiangnan · wuhu → hangzhou-east, left window",
+   "routeS": 12648365,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.111,
+    "far-terrain": 0.032,
+    "near-ground": 0.219,
+    "track": 0.004,
+    "trees": 0.104,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.302,
+    "seats": 0.106,
+    "table-props": 0.088,
+    "window-frame": 0.034,
+    "other": 0,
+    "glass": 0.536
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/GroundCoverRing/WetlandMarshReedsFar | ",
+     "terrain | WorldStreamer/GroundCoverRing/WetlandMarshReeds | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-jiangnan-plain | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_weeping-willow | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_weeping-willow | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_weeping-willow | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestShadowProxy_weeping-willow | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_weeping-willow | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_2_near | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_2_far | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_bridges | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_0_near | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_quays | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_0_far | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_1_near | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_1_far | ",
+     "terrain | WorldStreamer/JiangnanWaterTowns/WaterTown_canals | ",
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "hexi-desert",
+   "label": "Hexi Corridor & Xinjiang · turpan-north → hami, left window",
+   "routeS": 9112574,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0,
+    "far-terrain": 0,
+    "near-ground": 0.314,
+    "track": 0,
+    "trees": 0.155,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.304,
+    "seats": 0.106,
+    "table-props": 0.087,
+    "window-frame": 0.034,
+    "other": 0,
+    "glass": 0.535
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_scots-pine | "
+    ]
+   }
+  },
+  {
+   "id": "kazakh-steppe",
+   "label": "Kazakh Steppe · beyneu → shalkar, left window",
+   "routeS": 5627508,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.064,
+    "far-terrain": 0,
+    "near-ground": 0.328,
+    "track": 0,
+    "trees": 0.069,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.309,
+    "seats": 0.107,
+    "table-props": 0.087,
+    "window-frame": 0.035,
+    "other": 0,
+    "glass": 0.529
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_silver-birch | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "great-plains",
+   "label": "Great Plains · osceola → galesburg, left window",
+   "routeS": 33328878,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.006,
+    "far-terrain": 0,
+    "near-ground": 0.361,
+    "track": 0,
+    "trees": 0.102,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.304,
+    "seats": 0.106,
+    "table-props": 0.086,
+    "window-frame": 0.034,
+    "other": 0,
+    "glass": 0.535
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_silver-birch | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "california-sierra",
+   "label": "California & Sierra · eugene → klamath-falls, left window",
+   "routeS": 29431015,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0,
+    "far-terrain": 0,
+    "near-ground": 0.202,
+    "track": 0,
+    "trees": 0.257,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.315,
+    "seats": 0.105,
+    "table-props": 0.083,
+    "window-frame": 0.037,
+    "other": 0,
+    "glass": 0.53
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_nordic-spruce | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_autumn-maple | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_scots-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_autumn-maple | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  },
+  {
+   "id": "subarctic-wild",
+   "label": "Subarctic Wilderness · kuril-north-portal → petropavlovsk-kam, left window",
+   "routeS": 19537835,
+   "seatIndex": 0,
+   "yawDeg": 0,
+   "pitchDeg": 0,
+   "shares": {
+    "sky": 0.009,
+    "far-terrain": 0,
+    "near-ground": 0.239,
+    "track": 0.004,
+    "trees": 0.216,
+    "buildings": 0,
+    "roads": 0,
+    "water": 0,
+    "station": 0,
+    "train-exterior": 0,
+    "cabin-shell": 0.307,
+    "seats": 0.106,
+    "table-props": 0.085,
+    "window-frame": 0.035,
+    "other": 0,
+    "glass": 0.535
+   },
+   "kits": [],
+   "overlays": [
+    "glass: cabin | CoachRoot/end_bulkheads/end_bulkheads_glass_clear | glass_clear",
+    "glass: cabin | CoachRoot/wall_left/luggage_glass_shelf_+1 | frosted_glass",
+    "glass: cabin | CoachRoot/wall_right/luggage_glass_shelf_-1 | frosted_glass",
+    "glass: cabin | CoachRoot/window_left/Merged_pane_win_+1_0 | ",
+    "glass: cabin | CoachRoot/window_right/Merged_pane_win_-1_0 | ",
+    "cabin | CabinCozyProps_lounge/LoungeGoldenSunbeams/Merged_MergedStatic | ",
+    "cabin | CabinCozyProps_lounge/LoungeSunlitDustMotes/Merged_MergedStatic | "
+   ],
+   "unmatched": [],
+   "byClass": {
+    "cabin-shell": [
+     "cabin | CoachRoot/wall_left/wall_left_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_right/wall_right_ext_slate_dark | ext_slate_dark",
+     "cabin | CoachRoot/wall_left/wall_left_theme_brass | theme_brass",
+     "cabin | CoachRoot/wall_right/wall_right_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_cast_iron | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_theme_brass | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_bogie_0_ext_ivory | ",
+     "cabin | CoachRoot/roof/roof_theme_brass | theme_brass",
+     "cabin | Car_1_PanoramaLounge/Scene/Merged_end_bulkheads_ext_slate_dark | ",
+     "cabin | CoachRoot/floor_chassis/floor_chassis_floor_led_dot | "
+    ],
+    "window-frame": [
+     "cabin | LoungeInterior/WindowSurrounds/window_reveal_liner | ",
+     "cabin | LoungeInterior/WindowSurrounds/window_gasket | ",
+     "cabin | CoachRoot/wall_left/int_window_sill_+1 | theme_wood",
+     "cabin | CoachRoot/wall_right/int_window_sill_-1 | theme_wood",
+     "cabin | wall_left/SbbRollerBlinds_L/Merged_theme_curtain | theme_curtain",
+     "cabin | wall_right/SbbRollerBlinds_R/Merged_theme_curtain | theme_curtain",
+     "cabin | LoungeInterior/WindowSurrounds/window_sill_grille | ",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_left/pane_vest_door_+1_1 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_0 | ext_slate_dark",
+     "cabin | CoachRoot/window_right/pane_vest_door_-1_1 | ext_slate_dark"
+    ],
+    "seats": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_matte_slate | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_upholstery_primary | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_ext_swiss_white | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_brass | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_wood | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_cab_console_glow | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_ArmchairRoot_theme_headrest_accent | "
+    ],
+    "table-props": [
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_LoungeTableRoot_espresso_chrome | ",
+     "cabin | LoungeInterior/LoungeStaticFurniture/Merged_tabletop_main | ",
+     "cabin | LoungeInterior/InteractiveTeaService/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "cabin | Scene/PropGramophoneRoot/PropGramophoneRoot_theme_brass | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_cream | ",
+     "cabin | Scene/PropFernRoot/PropFernRoot_fern_foliage | fern_foliage",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_theme_brass | ",
+     "cabin | Scene/PropFernRoot/fern_pot | terracotta",
+     "cabin | Scene/PropSketchbookRoot/PropSketchbookRoot_book_cover | ",
+     "cabin | InteractiveTeaService/TeaServiceRoot/TeaServiceRoot_matte_slate | ",
+     "cabin | PropGramophoneRoot/turntable/dial_platter | ",
+     "cabin | Scene/PropBlanketRoot/PropBlanketRoot_wool_stripe | "
+    ],
+    "train-exterior": [
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_cast_iron | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_ivory | ",
+     "train | Car_0_Locomotive/Scene/Merged_chassis_ext_slate_dark | ",
+     "train | Car_0_Locomotive/Scene/Merged_bogie_0_ext_wheel_steel | ",
+     "train | Car_0_Locomotive/Scene/Consolidated_matte-dielectric_Trim | Consolidated_matte-dielectric",
+     "train | Car_0_Locomotive/Scene/Consolidated_gloss-dielectric_Trim | Consolidated_gloss-dielectric",
+     "train | LocomotiveRoot/chassis/chassis_ext_slate | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_red | ",
+     "train | LocomotiveRoot/chassis/chassis_headlamp_lens | ",
+     "train | LocomotiveRoot/chassis/chassis_ext_swiss_white | ",
+     "train | Car_0_Locomotive/Scene/Merged_pane_cab_side_+1 | ",
+     "train | LocomotiveRoot/chassis/hv_busbar | ext_copper"
+    ],
+    "track": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledCatenaryMasts | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSleepers | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledDoubleTrackRails | ",
+     "terrain | WorldStreamer/PooledRailRibbon/PooledBallast | "
+    ],
+    "near-ground": [
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsA | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledGraniteCragsB | ",
+     "terrain | WorldStreamer/GroundCoverRing/NearFieldGrassTufts | ",
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField | ",
+     "terrain | WorldStreamer/PooledCorridorTerrainGroup/PooledCorridorTerrain | ",
+     "terrain | WorldStreamer/PooledCorridorProps/PooledSnowFences | "
+    ],
+    "far-terrain": [
+     "terrain | WorldStreamer/ConcentricTerrainSystem/TerrainRing2_FarHorizon | ",
+     "terrain | WorldStreamer/HorizonBands/HorizonBand_horizon-procedural | "
+    ],
+    "trees": [
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearCanopy_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_nordic-spruce | ",
+     "terrain | WorldStreamer/GroundCoverRing/TracksideHeatherShrubs | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestNearTrunk_silver-birch | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_tundra-pine | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestFarImp_nordic-spruce | ",
+     "terrain | WorldStreamer/ForestLodSystem/ForestMidCanopy_silver-birch | "
+    ],
+    "water": [
+     "terrain | WorldStreamer/FjordWaterPlane | "
+    ]
+   }
+  }
+ ],
+ "errors": []
+}

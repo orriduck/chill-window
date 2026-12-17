@@ -23,6 +23,7 @@ import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
+import { renderClassMask, type ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import {
   RenderFoundation,
@@ -437,6 +438,8 @@ export interface ChillWindowEngineHandle {
   getTrainMaterialAuditForTest: () => MaterialAuditRow[]
   /** Names of the visible train meshes; a change with camera distance means a LOD swap. */
   getTrainPartsForTest: () => { player: string[]; passing: string[] }
+  /** Object-ID render of the current pose for the scorer's frame-share number (`src/core/frameClasses.ts`). */
+  captureClassMaskForTest: (only?: string) => ClassMaskResult
 }
 
 export interface MaterialAuditRow {
@@ -3167,6 +3170,27 @@ export class Engine {
           return names.sort()
         }
         return { player: parts(this.consist.group), passing: parts(this.passingTrain.group) }
+      },
+      captureClassMaskForTest: (only) => {
+        this.renderFrame()
+        const active = this.consist.getCarriageById(useTrainStore.getState().activeCarriage).root
+        const cam = this.cameraRig.camera
+        cam.updateMatrixWorld()
+        return renderClassMask(
+          this.renderer,
+          this.scene,
+          cam,
+          [
+            { tag: 'cabin', root: active },
+            ...this.consist.group.children.filter((c) => c !== active).map((root) => ({ tag: 'train', root })),
+            { tag: 'train', root: this.passingTrain.group },
+            { tag: 'station', root: this.stationManager.group },
+            { tag: 'terrain', root: this.worldStreamer.group }
+          ],
+          [this.atmosphere.group, this.valleyMist.group, this.contactAo.group, this.worldStreamer.getStationSurroundingsForTest()?.releasingGroupForTest() ?? null].filter((o): o is THREE.Object3D => o !== null),
+          this.canvas,
+          only ?? null
+        )
       },
       setLandscapeIsolationForTest: (mode) => {
         for (const [obj, vis] of this.isolationSaved) obj.visible = vis

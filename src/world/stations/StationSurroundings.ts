@@ -271,6 +271,11 @@ export class StationSurroundingsSystem {
     this.applyRingVisibility()
   }
 
+  /** The kit group while it fades out after the train left its range (test hook: a jump leaves it behind). */
+  releasingGroupForTest(): THREE.Object3D | null {
+    return this.kit?.releasing ? this.kit.group : null
+  }
+
   getDiagnostics(): StationSurroundingsDiagnostics {
     const k = this.kit
     return {

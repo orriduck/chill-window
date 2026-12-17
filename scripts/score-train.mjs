@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { colourHistogram, edgeDensity, histogramDistance, paletteRichness, shotMeasures, visibleLayerMask } from './lib/landscapeMetrics.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
+import { readRouteFrameShare } from './lib/frameShare.mjs'
 import { captureSelfCheck } from './lib/captureCheck.mjs'
 import { AUTO_REF_SHOTS, INTERIOR_SHOTS, JUDGED, NIGHT_SHOTS, TARGET, GPU_BUDGET_MS, TRAIN_TRIANGLES, compareParts, lightStats, sceneryOverBudget, scoreJudges, scoreTrain, summariseTrainRuns } from './lib/trainScore.mjs'
 import { SEED, planStation } from './verify-stations.mjs'
@@ -409,9 +410,9 @@ function markdown(card, ev, version) {
     L.push(`| ${d.name}${d.blocksMerge ? ' (blocks merge)' : ''} | **${fmt(d.score)}** | ${d.gap} | ${fmt(d.measured)} | ${j ? `${fmt(j.median)} (${fmt(j.agreement)})` : '–'} | ${d.binding.map((c) => c.cause).join('; ') || '–'} |`)
   }
   L.push('')
-  L.push('## Top causes (largest gap first)')
+  L.push(card.frameShareVersion ? `## Top causes (route frame share × gap first; shares from \`docs/landscape/frame-share/route.json\`, v${card.frameShareVersion})` : '## Top causes (largest gap first)')
   L.push('')
-  card.topCauses.forEach((c, i) => L.push(`${i + 1}. **${c.dimension}** (caps at ${c.level}, −${c.lost}): ${c.cause}`))
+  card.topCauses.forEach((c, i) => L.push(`${i + 1}. **${c.dimension}** (caps at ${c.level}, −${c.lost}${c.rank !== undefined && c.rank !== null ? `; ${c.classes.join(' + ')}: route ${Math.round(c.routeShare * 100)} %, seat ${Math.round(c.seatShare * 100)} %, rank ${c.rank}` : ''}): ${c.cause}`))
   const rest = card.allCauses.slice(3)
   if (rest.length) L.push('', 'Other causes: ' + rest.map((c) => `${c.dimension} ≤ ${c.level}: ${c.cause}`).join('; '))
   L.push('')
@@ -492,6 +493,7 @@ export async function main(argv) {
   } else captured = await capture(opts, routeS, work, readJson(evPath)?.captured ?? null)
   const ev = { ...captured, perf: { runs: captured.perfRuns.length, shots: summariseTrainRuns(captured.perfRuns), budgets: captured.budgets, errors: captured.errors ?? [] } }
   ev.judges = readJudges(work)
+  ev.frameShare = readRouteFrameShare()
   writeFileSync(evPath, JSON.stringify({ captured }, null, 1))
   const baseline = opts.baseline ? readJson(opts.baseline) : null
   const card = scoreTrain(ev, { baseline })

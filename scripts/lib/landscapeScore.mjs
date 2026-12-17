@@ -2,6 +2,8 @@
 // A dimension's score is the lowest of: its measured level (when the evidence fixes it), the blind judges' median,
 // and every cap the evidence forces. Each cap carries a cause, so "how much worse" always names what to fix.
 
+import { judgedCauses, rankByFrameShare } from './frameShare.mjs'
+
 export const TARGET = 3
 
 export const DIMENSIONS = [
@@ -356,7 +358,7 @@ export function scoreLandscape(ev, { baseline = null } = {}) {
 }
 
 /** One scorecard from per-dimension scorers: the score is the lowest of measured, judged and every cap. */
-export function combineScores(ev, dimensions, scorers, { baseline = null } = {}) {
+export function combineScores(ev, dimensions, scorers, { baseline = null, profile = 'landscape' } = {}) {
   const judges = ev.judges ?? null
   const dims = dimensions.map((d) => {
     const { measured, caps } = scorers[d.id](ev)
@@ -377,9 +379,10 @@ export function combineScores(ev, dimensions, scorers, { baseline = null } = {})
       binding
     }
   })
-  const causes = dims
+  let causes = dims
     .flatMap((d) => d.caps.filter((c) => c.level < TARGET).map((c) => ({ dimension: d.id, lost: TARGET - c.level, ...c })))
     .sort((a, b) => b.lost - a.lost || b.size - a.size)
+  if (ev.frameShare) causes = rankByFrameShare([...causes, ...judgedCauses(judges?.notes, dims, TARGET, profile)], ev.frameShare, profile)
   const regressions = baseline
     ? dims.filter((d) => {
         const b = baseline.dimensions?.find((x) => x.id === d.id)
@@ -394,6 +397,7 @@ export function combineScores(ev, dimensions, scorers, { baseline = null } = {})
     totalGap: dims.reduce((a, d) => a + d.gap, 0),
     accepted,
     mergeBlockedBy,
+    frameShareVersion: ev.frameShare?.version ?? null,
     topCauses: causes.slice(0, 3),
     allCauses: causes
   }
