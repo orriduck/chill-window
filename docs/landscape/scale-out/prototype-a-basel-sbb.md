@@ -37,10 +37,27 @@ script that starts a preview (`scripts/lib/browser.mjs`).
 One scorer run on 2026-12-16 (v2.4.44 base, headless WebGPU, Apple GPU, under the shared GPU lock). The run waited
 about 13 minutes for the lock behind other workers' jobs.
 
-**Shot-based scores are invalid.** All 11 shot pack images of this run have the same MD5 (each shows the platform
-view). A Zürich HB run in another worktree the same evening has the same fault, so it is in the capture path, not in
-the Basel kit. Fidelity, detail, richness and the horizon sweep from this run mean nothing until that is fixed. Another
-worker owns the fix.
+**Rescore on the fixed scorer (2026-12-17, v2.4.48 build).** The first run's shot images were all one frame
+(fixed on main in v2.4.47). The rescore found one more fault: the scorer asked "is the kit loaded" before the camera
+reached Basel, so it scored "no station kit". It now asks the engine whether the station has a kit
+(`hasStationKitForTest`). Scorecard: [`evidence/2.4.48/basel-sbb/score`](../stations/evidence/2.4.48/basel-sbb/score/scorecard.md).
+Zürich: the v2.4.49 run of the arch branch on the same scorer. No judges took part in either.
+
+| Dimension | Basel SBB (compiled) | Zürich HB (hand-tuned) | Basel binding cause |
+| --- | --- | --- | --- |
+| Fidelity | 2 | 2 | station building footprint IoU 0.24 |
+| Detail | – | – | needs judges |
+| Richness | 2 | 3 | 4 colour bins hold ≥ 1 % of buildings in view |
+| Material and light | – | – | needs judges |
+| Roads | 0 | 0 | 0 of 58 OSM traffic signals drawn (shared gap) |
+| Completeness | 3 | 3 | open sky over OSM hills in 1.7 % of bearings |
+| Stability | 3 | 3 | V5 border capture not automated |
+| Performance | 4 | 4 | – |
+| Total gap to 3 | 11 | 10 | |
+
+Basel needs a station building override and a wider facade palette (the Zürich colours were measured in Zürich).
+Roads share every top cause with Zürich, so a roads fix lifts both. Basel has fewer road gaps (51 against 190 within
+2 km).
 
 **Layout (V1), geometry only, valid.** Scene placements against OSM footprints:
 
@@ -61,11 +78,11 @@ can measure its frame share.
 (level 4). The route does not pass Basel, so this shows only that the flag costs nothing when Basel is not near.
 
 **Shot pack cost at Basel.** 133–169 draw calls (limit 220), 0.63–2.07 M triangles, 45 fps with max frame 33.5 ms in
-every shot. Valid as frame-time numbers; the frames themselves may not be the intended camera. The static
+every shot. The static
 triangle caps (850 k, 1.1 M) fail in 8 shots; they are diagnostics only (PR #254), and Zürich exceeds them too.
 
-**Approach, dwell, departure (P2, P3).** Not measured: the real-time approach run was still going at the 22:12 stop
-and was stopped. No scorecard was written.
+**Approach, dwell, departure (P2, P3).** Approach 320 s, dwell 180 s, departure 316 s: 45 fps, p95 33.4 ms, max
+33.5 ms, 0 slow frames in each. Draw calls peak at 208 on the approach (limit 220), the closest margin in the run.
 
 ## Time from zero to scored
 
