@@ -1841,11 +1841,11 @@
    "rings": {
     "A": 615,
     "B": 14231,
-    "C": 41002,
+    "C": 40998,
     "D": 10
    },
-   "committedBytes": 750253,
-   "bytes": 419611,
+   "committedBytes": 1009927,
+   "bytes": 679285,
    "png": 49424
   },
   "tianjin-south": {
