@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { isTerminusReturnS, terminusWindowMinS } from './terminus'
 import {
   cameraPosition,
@@ -453,6 +454,32 @@ function buildMidTrunkGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
   return g
 }
 
+function withRootFlare(trunk: THREE.BufferGeometry, spec: SpeciesVisualSpec): THREE.BufferGeometry {
+  const scale = spec.heightM / 13
+  const top = 2.6
+  const flare = new THREE.CylinderGeometry(1, 1, top + 0.8, 10, 4, true)
+  const pos = flare.getAttribute('position') as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) + (top - 0.8) * 0.5
+    const a = Math.atan2(pos.getZ(i), pos.getX(i))
+    const t = Math.min(1, Math.max(0, y / top))
+    const root = Math.exp(-Math.max(0, y) * 2.4) * (0.17 + 0.09 * Math.max(0, Math.cos(a * 5)))
+    const rad = (0.21 - 0.07 * t + root) * scale
+    pos.setXYZ(i, Math.cos(a) * rad, y, Math.sin(a) * rad)
+  }
+  flare.computeVertexNormals()
+  const base = trunk.index ? trunk.toNonIndexed() : trunk
+  const parts = [base, flare.toNonIndexed()]
+  for (const g of parts) {
+    for (const name of Object.keys(g.attributes)) {
+      if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name)
+    }
+  }
+  if (!base.getAttribute('uv') || !base.getAttribute('normal')) return trunk
+  const merged = mergeGeometries(parts, false)
+  return merged ?? trunk
+}
+
 interface ExtractedTree {
   trunkGeom: THREE.BufferGeometry
   canopyGeom: THREE.BufferGeometry
@@ -478,8 +505,9 @@ function extractTreeFromAssets(assets: AssetRegistry | null | undefined, spec: S
       const tm = trunkMesh as THREE.Mesh
       const cm = canopyMesh as THREE.Mesh
       tpl.updateMatrixWorld(true)
-      const trunkGeom = tm.geometry.clone()
-      trunkGeom.applyMatrix4(tm.matrixWorld)
+      const glbTrunk = tm.geometry.clone()
+      glbTrunk.applyMatrix4(tm.matrixWorld)
+      const trunkGeom = spec.isConifer ? withRootFlare(glbTrunk, spec) : glbTrunk
       const canopyGeom = cm.geometry.clone()
       canopyGeom.applyMatrix4(cm.matrixWorld)
       const tMat = (Array.isArray(tm.material) ? tm.material[0] : tm.material) as THREE.MeshStandardNodeMaterial
