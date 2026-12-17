@@ -9,7 +9,7 @@ export { DIMENSIONS, TARGET, JUDGED, scoreJudges, summariseRuns } from './landsc
 /** Interior shots whose reference photos are framed like the render (cabin fills both), so colour and edges compare. */
 export const AUTO_REF_SHOTS = ['seat-day', 'aisle', 'table']
 /** Shots that need a reference photo for fidelity; dusk and night are judged on light, not likeness. */
-export const FIDELITY_SHOTS = ['seat-day', 'aisle', 'window', 'table', 'ext-front', 'ext-side', 'bogie', 'roof', 'passing']
+export const FIDELITY_SHOTS = ['seat-day', 'aisle', 'window', 'table', 'ext-front', 'ext-side', 'bogie', 'roof', 'passing', 'passing-cr220j', 'passing-avelia-liberty', 'passing-tgv-m']
 export const INTERIOR_SHOTS = ['seat-day', 'seat-dusk', 'seat-night', 'aisle', 'window', 'table']
 export const NIGHT_SHOTS = ['seat-dusk', 'seat-night']
 

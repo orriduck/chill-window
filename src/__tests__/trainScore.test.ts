@@ -18,7 +18,7 @@ const row = (material: string, triangles: number, maps: string[], extra: Partial
 
 const stat = (v: number) => ({ mean: v, spread: 0, max: v })
 const perfShot = (id: string) => ({ id, camera: 'window', runs: 3, triangles: stat(400_000), drawCalls: stat(150), fps: stat(45), avgMs: stat(22), p95Ms: stat(24), maxMs: stat(30), gpuAvgMs: stat(9), gpuP95Ms: stat(12) })
-const allShots = ['seat-day', 'aisle', 'window', 'table', 'ext-front', 'ext-side', 'bogie', 'roof', 'passing']
+const allShots = ['seat-day', 'aisle', 'window', 'table', 'ext-front', 'ext-side', 'bogie', 'roof', 'passing', 'passing-cr220j', 'passing-avelia-liberty', 'passing-tgv-m']
 
 function evidence(over: Record<string, unknown> = {}) {
   const cabin = ['seat_fabric', 'table_laminate', 'trim_metal', 'carpet', 'wall_panel', 'headrest', 'rubber', 'signage'].map((m) => row(m, 10_000, ['map', 'normalMap', 'roughnessMap']))

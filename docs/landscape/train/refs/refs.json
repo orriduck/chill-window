@@ -1,6 +1,6 @@
 {
  "model": "SBB RABe 501 Giruno (Stadler SMILE), the player's train (src/rolling-stock/TrainModelRegistry.ts 'sbb-giruno-rabe501')",
- "generated": "2026-12-16",
+ "generated": "2026-12-17",
  "shots": {
   "seat-day": [
    {
@@ -191,6 +191,66 @@
     "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "author": "Plutowiki",
     "captured": "2020-05-20"
+   }
+  ],
+  "passing-cr220j": [
+   {
+    "title": "CR220J1-2601 at CARS Testing Track (20250219152835).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J1-2601_at_CARS_Testing_Track_(20250219152835).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg/1280px-CR220J1-2601_at_CARS_Testing_Track_%2820250219152835%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "N509FZ",
+    "captured": "2025-02-19"
+   },
+   {
+    "title": "CR220J CRCC.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J_CRCC.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e1/CR220J_CRCC.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Bibin7259",
+    "captured": "2026-05-21"
+   },
+   {
+    "title": "CR220J.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:CR220J.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/07/CR220J.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "licence": "CC0",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Bibin7259",
+    "captured": "2026-05-21"
+   }
+  ],
+  "passing-avelia-liberty": [
+   {
+    "title": "Avelia Liberty at South Station November 2025 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Avelia_Liberty_at_South_Station_November_2025_1.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Avelia_Liberty_at_South_Station_November_2025_1.jpg/1280px-Avelia_Liberty_at_South_Station_November_2025_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "author": "4300streetcar",
+    "captured": "2025-11-14"
+   },
+   {
+    "title": "Avelia Liberty test set at South Station (6), April 2021.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Avelia_Liberty_test_set_at_South_Station_(6),_April_2021.JPG",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Avelia_Liberty_test_set_at_South_Station_%286%29%2C_April_2021.JPG/1280px-Avelia_Liberty_test_set_at_South_Station_%286%29%2C_April_2021.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Ari Ofsevit",
+    "captured": "Taken on 8"
+   }
+  ],
+  "passing-tgv-m": [
+   {
+    "title": "TGV M Nouvelle Génération 1011 et TGV Duplex 226 à Marseille Saint-Charles.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg/1280px-TGV_M_Nouvelle_G%C3%A9n%C3%A9ration_1011_et_TGV_Duplex_226_%C3%A0_Marseille_Saint-Charles.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+    "author": "Trainsandstations",
+    "captured": "2026-07-16"
    }
   ]
  },
