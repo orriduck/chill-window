@@ -7,6 +7,25 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
  */
 export const STATION_KIT_IDS: readonly string[] = ['zurich-hb']
 
+/**
+ * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
+ * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
+ */
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['basel-sbb']
+
+function previewKitIds(): string[] {
+  if (typeof window === 'undefined' || !window.location) return []
+  const asked = new URLSearchParams(window.location.search).get('kits')?.split(',') ?? []
+  return asked.map((id) => id.trim()).filter((id) => STATION_KIT_PREVIEW_IDS.includes(id))
+}
+
+let activeIds: string[] | null = null
+
+export function activeStationKitIds(): readonly string[] {
+  activeIds ??= [...STATION_KIT_IDS, ...previewKitIds().filter((id) => !STATION_KIT_IDS.includes(id))]
+  return activeIds
+}
+
 /** Rings A and B (0–2 km) replace the procedural forest and settlement clusters around a kit station. */
 export const STATION_KIT_CITY_RADIUS_M = 2_000
 /** Trees thin out over this band outside the city radius instead of stopping at a hard circle. */
@@ -23,12 +42,12 @@ export interface StationKitStop {
 let stops: StationKitStop[] | null = null
 
 export function stationKitStops(): readonly StationKitStop[] {
-  stops ??= STATION_KIT_IDS.map((id) => ({ id, stopS: getStationStopS(getStationIndexById(id)) }))
+  stops ??= activeStationKitIds().map((id) => ({ id, stopS: getStationStopS(getStationIndexById(id)) }))
   return stops
 }
 
 export function hasStationKit(id: string): boolean {
-  return STATION_KIT_IDS.includes(id)
+  return activeStationKitIds().includes(id)
 }
 
 /** Signed route distance from the kit stop nearest to `s` (handles the loop wrap). */
@@ -107,7 +126,7 @@ export function decodeStationKitTerrain(json: { cellM: number; n: number; h: str
 /** Fetches every kit's terrain grid. The world reads it synchronously, so call this before the terrain is built. */
 export async function loadStationKitTerrains(): Promise<void> {
   await Promise.all(
-    STATION_KIT_IDS.map(async (id) => {
+    activeStationKitIds().map(async (id) => {
       try {
         const res = await fetch(withAssetVersion(`/stations/${id}.terrain.json`))
         if (res.ok) setStationKitTerrain(id, decodeStationKitTerrain(await res.json()))
