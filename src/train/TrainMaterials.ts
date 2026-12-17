@@ -544,10 +544,10 @@ export class TrainMaterialPalette {
     const veneerFigure = tslFbm3(vec2(veneerAcross.mul(7.0), positionLocal.y.mul(0.8)))
     const veneerPores = tslNoise2D(vec2(veneerAcross.mul(96.0), positionLocal.y.mul(14.0)))
     this.seatVeneer.colorNode = mix(
-      color('#4c3322'),
-      color('#93694a'),
-      veneerLine.mul(0.5).add(veneerFigure.mul(0.4)).add(0.12).clamp(0.0, 1.0)
-    ).mul(veneerPores.mul(0.1).add(0.95))
+      color('#a8977f'),
+      color('#d9ccb6'),
+      veneerLine.mul(0.35).add(veneerFigure.mul(0.3)).add(0.35).clamp(0.0, 1.0)
+    ).mul(veneerPores.mul(0.06).add(0.97))
     this.seatVeneer.roughnessNode = mix(float(0.36), float(0.52), float(1.0).sub(veneerLine).mul(0.7).add(veneerPores.mul(0.3)))
 
     this.windowLiner = new THREE.MeshStandardNodeMaterial({
