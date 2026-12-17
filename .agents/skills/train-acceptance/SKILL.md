@@ -131,3 +131,30 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   kettle, rack luggage and cabin signs. The judges stopped naming those objects as missing, but the medians stayed at
   1.43–2.36. Their notes moved to flat light, missing contact shadows and glass with no reflection. Walnut veneer read
   as "orange strips" to all three judges; the reference seats show a pale veneer, so use pale ash (`#a8977f`–`#d9ccb6`).
+- **Sun patches are traced in the active car's frame, so they follow the real sun.** v2.4.67 (`cabinLight.ts`) traces
+  each cabin fragment toward the sun to the window wall, looks up the window openings (baked per car from the
+  `pane_win_*` boxes) and tests four samples against a baked top/bottom height map of the furniture
+  (`CabinLightBake.ts`). On the judged route at 14:30 the sun stands on the −x side at about 44°: the pair seats
+  shadow most of the aisle floor and the seat view looks at the shade side, so no judged day shot shows a large
+  patch. That is correct; do not fake a patch on the shade side. The scene's own sun never enters the cabin (inferred:
+  the glass casts into the shadow map).
+- **Directional day light comes from the windows, not from more fill.** The same pass lowers the flat ceiling fill
+  (0.85 → 0.6) and adds a window-sky term: surfaces near and facing a window opening get more daylight. Seat and
+  table luma stayed within 3 levels of v2.4.66 (seat-day mean 92.2 → 92.9).
+- **Contact shadow from a baked furniture map shows only on light surfaces.** The floor channel darkens the carpet
+  under seats and tables, but the carpet is so dark that the change is hard to see. The table-top channel (props
+  whose base sits on a table top) is what the judges can see: keep its blur near 7 cm.
+- **Night glass mirrors a real cube capture of the cabin, one face per frame.** The active car's meshes (not the
+  glazing, which samples the cube) and the interior light rig sit on layer 7. A 512 px HalfFloat cube camera, a
+  child of the car root, renders only that layer, one face per frame, and only when the car, the lamps, the glow
+  or the dusk level changes. The glass box-projects the reflection inside the cabin. A 256 px cube read as blocky
+  in the seat view. Do not precompile the capture with `compileAsync` while the cube target is bound: it froze the
+  canvas on the boot frame for every later shot, even when serialised.
+- **A mirror-strength night reflection reads as a ghost room.** At v2.4.67 all three judges called the cube
+  reflection "a doubled, blocky ghost cabin over the scene" on `seat-dusk` and `seat-night`, and both shots' fidelity
+  median fell 3 → 2. The reflection was about 40 % of the cabin radiance and aliased (no MSAA in the cube). Real
+  double glazing reflects under 10 % at this angle; next step: lower the gain about 3×, blur the cube (mips or a
+  rougher sample) and keep the outside readable through it.
+- **Exterior medians move without an exterior change.** In the same pass `ext-side` (render diff 1.02/255) and
+  `passing` lost one richness level each, which moved the 14-shot richness median 2 → 1 while every cabin shot kept
+  its richness median. Check per-shot medians before you blame the change.
