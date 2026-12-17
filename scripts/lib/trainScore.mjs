@@ -245,5 +245,5 @@ export function lightStats(img, mask = null) {
 const SCORERS = { fidelity: scoreFidelity, detail: scoreDetail, richness: scoreRichness, material: scoreMaterial, completeness: scoreCompleteness, stability: scoreStability, performance: scorePerformance }
 
 export function scoreTrain(ev, { baseline = null } = {}) {
-  return combineScores(ev, DIMENSIONS, SCORERS, { baseline })
+  return combineScores(ev, DIMENSIONS, SCORERS, { baseline, profile: 'train' })
 }

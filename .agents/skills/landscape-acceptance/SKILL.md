@@ -98,6 +98,13 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
 - **How much worse:** the scorecard gives the gap to 3 per dimension, the total gap, and the top three causes,
   ordered by points lost and then by size. Each cause is a measured fact ("facades sample no texture on 100 % of their
   triangles"), not an opinion. Fix the top cause first.
+- **Order of work: frame share × gap.** `npm run score:frame-share` renders an object-ID mask (one flat colour per
+  class: sky, far terrain, near ground, track, trees, buildings, roads, water, station, cabin parts, glass) at the
+  seat view and at the left-window shot of ten regions, and writes `docs/landscape/frame-share/route.json`. Both
+  scorers read that file, add `classes`, `seatShare`, `routeShare` and `rank` = route share × points lost to every
+  cause, and sort by rank. Judged dimensions with no measured cause get one cause per class the judges name.
+  `docs/landscape/frame-share/RANKED.md` ranks the causes of the newest train and station scorecards together. Start
+  each round with the top rank. Rerun it when the cabin or the camera changes; scenery changes rarely move it.
 - **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
   they block calling the station done.
@@ -127,3 +134,18 @@ signals at 168 signalised junctions, none of 75 km of tram track, 38 % of juncti
 
 Lead with the verdict and the top three causes. Attach the scorecard and the side-by-sides. Classify each finding as
 proven (seen in a real render) or inferred (code reading), as in `~/.claude/rules/review-evidence-standard.md`.
+
+## Gotchas
+
+- **An ID render must match the real frame, so check it side by side once.** Three traps in the frame-share mask:
+  WebGPU applies the renderer's tone mapping on the canvas output even with `toneMapped = false` (set
+  `renderer.toneMapping` to none for the pass); `LoungeGoldenSunbeams` and the dust motes are `transparent` with
+  opacity 1, so drop overlays by blending, opacity and name, not by opacity alone; window panes face outward, so
+  the glass pass draws them double-sided. A material with `visible = false` (seat triggers) draws nothing.
+- **Never reset the clock per shot after a jump.** `setElapsedForTest(120)` at every shot puts `elapsed` behind
+  the station kit's last update, so its fade-out gets dt = 0 and the released kit stays drawn, in the wrong place:
+  a Zürich facade showed up over a Jiangnan field. The frame-share tool moves the clock forward per pose and hides a
+  releasing kit. `verify-regions` and the train scorer still reset the clock per shot (same trap, not fixed yet).
+- **What fills the seat view is the cabin, not the land.** At v2.4.57 glass is 53 % of the seat frame, cabin walls
+  31 %, near ground 29 %, trees 15 %, seats 11 %; roads, buildings and stations are under 1 % along the open line.
+  A station-only cause (roads, facades) ranks near zero for the ride even with a gap of 3.
