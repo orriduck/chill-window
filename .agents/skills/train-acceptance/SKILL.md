@@ -90,3 +90,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   first got worse: the haze had been masking dark navy shadows. Fix the blue at the same time. In v2.4.55 the cabin
   materials take `aoNode` 0.5 (the roof hides half the sky) and neutral dark albedos, because the grade's shadow
   split-toning adds blue to every dark pixel.
+- **Neutral dark fabric reads brown under a warm fill.** v2.4.55 made the seats neutral grey to kill the navy cast.
+  Under the warm cabin fill, the judges then saw brown-black seats where the photos show blue-grey dotted fabric. Keep
+  the SBB fabric a light blue-grey (v2.4.56: `#666d7b`). A light albedo keeps it out of the deep-shadow band, where
+  the grade turns every pixel navy. Also check mean luma against the photos (about 110 for the seat, aisle and table
+  references) before you trust a "cleaner" darker frame.

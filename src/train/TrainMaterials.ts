@@ -110,9 +110,9 @@ export function applyCutawayOpacityState(
  */
 export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms): void {
   const facingCeiling = mix(float(0.45), float(1.0), normalWorld.y.mul(0.5).add(0.5))
-  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.55), shared.uDaylight.clamp(0.0, 1.0))
+  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.85), shared.uDaylight.clamp(0.0, 1.0))
   mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
-  mat.aoNode = float(0.5)
+  mat.aoNode = float(0.65)
 }
 
 export function createWindowGlazingMaterial(
