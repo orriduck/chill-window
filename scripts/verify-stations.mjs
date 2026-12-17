@@ -31,7 +31,7 @@ export const LIMITS = { triangles: 850_000, platformTriangles: 1_100_000, drawCa
 const APPROACH_M = 5_000
 const DWELL_S = 180
 const SLOW_FRAME_MS = 50
-const RIGHT_WINDOW_YAW_DEG = 270
+export const RIGHT_WINDOW_YAW_DEG = 270
 const TELEPORT_SKIP_S = 2
 
 function parseArgs(argv) {
