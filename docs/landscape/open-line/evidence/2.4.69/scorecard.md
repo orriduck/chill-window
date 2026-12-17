@@ -1,4 +1,4 @@
-# Open-line scorecard v2.4.68
+# Open-line scorecard v2.4.69
 
 Seat view (Zürich HB +45 km) and the seat and left-window shots of alps, france, danube. Real WebGPU renders; classes from the object-ID mask of the same pose; photos and boxes in `docs/landscape/open-line/refs.json`.
 
@@ -30,8 +30,8 @@ Levels: detail ≥ 0.35 / 0.6 / 0.8 / 0.95, variation ≥ 0.35 / 0.55 / 0.75 / 0
 
 ## Blind judges (three, one pass)
 
-One shuffled pack of 7 v2.4.66 renders, 7 v2.4.68 renders and 6 matched photos (`judges/key.json`).
-Medians: photos ground 4, trees 4; v2.4.66 renders ground 1, trees 1; v2.4.68 renders ground 1, trees 1.
+One shuffled pack of 7 v2.4.66 renders, 7 v2.4.69 renders and 6 matched photos (`judges/key.json`).
+Medians: photos ground 4, trees 4; v2.4.66 renders ground 1, trees 1; v2.4.69 renders ground 1, trees 1.
 No shot dropped on either class. The judges see the change as too small to move a level.
 
 ![before (left) and after (right)](./before-after.webp)
