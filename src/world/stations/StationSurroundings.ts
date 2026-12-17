@@ -38,7 +38,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { terminusEndAlong } from '../terminus'
-import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
+import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
 type Node = any
 
@@ -107,8 +107,9 @@ export interface StationLayoutExport {
 export function stationExclusion(stationId: string, stopS: number): KitExclusion {
   const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
-  const left0 = Math.min(yard.yardMinX, yard.houseLocalX - 12) - YARD_MARGIN_M
-  const left1 = Math.max(yard.yardMaxX, yard.houseLocalX + 12) + YARD_MARGIN_M
+  const house = kitDrawsStationHouse(stationId) ? [yard.yardMinX, yard.yardMaxX] : [yard.houseLocalX - 12, yard.houseLocalX + 12]
+  const left0 = Math.min(yard.yardMinX, house[0]) - YARD_MARGIN_M
+  const left1 = Math.max(yard.yardMaxX, house[1]) + YARD_MARGIN_M
   const end = terminusEndAlong(stopS)
   const all: [number, number] = [-Infinity, end]
   const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]

@@ -5,7 +5,7 @@
 //   b: ring B massing    [heightDm, x0, y0, ...] metres (Douglas-Peucker to RING_B_SIMPLIFY_M)
 //   c: ring C tiles seen from the track [along, left, footprintM2, meanHdm, p90Hdm, maxHdm, count] (tile centre, metres)
 //   d: ring D and far landmarks [along, left, heightM, footprintM2]
-//   station: station building {h, pts (decimetres)}; canopies: [heightDm, x0, y0, ...] decimetres
+//   station: station building {h, pts (decimetres), parts?: [[heightDm, minHeightDm, roof, x0, y0, ...]]}; canopies: [heightDm, x0, y0, ...] decimetres
 //   roads: [class, bridge (0|1), x0, y0, ...] decimetres
 //   bf: ring B far blocks [heightDm, x0, y0, ...] metres: touching buildings merged into one hull, towers kept apart
 //   bt: built-up 250 m tiles 2-5 km out [i, j, footprintPct] (tile i along, j left; trees thin with cover)
@@ -14,6 +14,7 @@
 //   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
+//   pal: facade palette measured from reference photos (palettes/<id>.json) [0xRRGGBB, share per mille, ...]
 //   signals: OSM traffic signal nodes from streets/<id>.json [x0, y0, x1, y1, ...] decimetres
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -205,7 +206,7 @@ export function buildFarBlocks(bRows) {
   return out
 }
 
-export function buildKit(osm, massing, streets = null) {
+export function buildKit(osm, massing, streets = null, palette = null) {
   const a = []
   for (const b of osm.buildings ?? []) {
     const outer = b.local?.[0]
@@ -248,7 +249,8 @@ export function buildKit(osm, massing, streets = null) {
   for (const x of osm.rings?.D?.landmarks ?? []) pushD(x)
   for (const x of osm.rings?.farLandmarks ?? []) pushD(x)
   const sb = osm.station?.building
-  const station = sb?.local?.[0] ? { h: Number(sb.tags?.height) || sb.hEst || 20, pts: ringPts(sb.local[0], dm) } : null
+  const parts = (sb?.parts ?? []).filter((p) => p.local?.[0]?.length >= 4).map((p) => [dm(p.h), dm(p.minH ?? 0), code(ROOF_CODES, p.rs), ...ringPts(p.local[0], dm)])
+  const station = sb?.local?.[0] ? { h: Number(sb.tags?.height) || sb.hEst || (parts.length ? Math.min(...parts.map((p) => p[0] / 10)) : 20), pts: ringPts(sb.local[0], dm), ...(parts.length ? { parts } : {}) } : null
   const canopies = []
   for (const cn of osm.station?.canopies ?? []) {
     const outer = cn.local?.[0]
@@ -288,6 +290,7 @@ export function buildKit(osm, massing, streets = null) {
     platformSideInGame: osm.frame.platformSideInGame,
     tileM: tiles?.tileM ?? 250,
     station,
+    ...(palette?.wall?.length ? { pal: palette.wall.flatMap((w) => [colourCode(w.hex), Math.round(w.share * 1000)]) } : {}),
     canopies,
     a,
     b: bRows,
@@ -312,7 +315,9 @@ export function writeKit(id, osmDir, outDir) {
   const massing = existsSync(mPath) ? JSON.parse(gunzipSync(readFileSync(mPath)).toString('utf8')) : null
   const sPath = join(osmDir, '..', 'streets', `${id}.json`)
   const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
-  const kit = buildKit(osm, massing, streets)
+  const pPath = join(osmDir, '..', 'palettes', `${id}.json`)
+  const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
+  const kit = buildKit(osm, massing, streets, palette)
   mkdirSync(outDir, { recursive: true })
   const body = JSON.stringify(kit)
   writeFileSync(join(outDir, `${id}.json`), body + '\n')

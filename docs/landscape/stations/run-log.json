@@ -1636,15 +1636,15 @@
    "endpoint": "geofabrik:north-yorkshire+east-yorkshire-with-hull",
    "method": "name-match",
    "offsetFromTableM": 353,
-   "buildings": 10397,
+   "buildings": 10403,
    "rings": {
-    "A": 346,
-    "B": 10051,
-    "C": 35021
+    "A": 348,
+    "B": 10055,
+    "C": 35012
    },
-   "committedBytes": 940555,
-   "bytes": 654260,
-   "png": 52940
+   "committedBytes": 941093,
+   "bytes": 654441,
+   "png": 52934
   },
   "halifax": {
    "ok": true,
@@ -1837,16 +1837,16 @@
    "endpoint": "geofabrik:switzerland+alsace+freiburg-regbez",
    "method": "name-match",
    "offsetFromTableM": 266,
-   "buildings": 14846,
+   "buildings": 14714,
    "rings": {
-    "A": 615,
-    "B": 14231,
-    "C": 40998,
+    "A": 642,
+    "B": 14072,
+    "C": 40908,
     "D": 10
    },
-   "committedBytes": 1009927,
-   "bytes": 679285,
-   "png": 49424
+   "committedBytes": 1016406,
+   "bytes": 688295,
+   "png": 49489
   },
   "tianjin-south": {
    "ok": true,
@@ -2936,6 +2936,26 @@
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "ok"
+  },
+  "york": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "basel-sbb": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
   }
  },
  "overpassEndpoints": {
