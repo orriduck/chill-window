@@ -36,6 +36,15 @@ Goal: a station is the output of one compiler run over open data, not a hand-wri
   Prefer it to OSM heights where both exist.
 - Store derived data only, with its licence (ODbL for OSM), as the streets pipeline does.
 
+**The track follows the real railway near a kit station (Chen, 2026-12-17).** The buildings come from the real map, so
+the line must too. Within 5 km of a kit stop the game track runs on the real OSM main-line track (`railway=rail`, not
+yards or sidings) that the real trains of that route use. Between 5 and 10 km it blends from the game route into the
+real track, keeping the route continuous in position, heading and grade. A terminus keeps its reversal: the train
+arrives on a real platform track, reverses on the same track and leaves on the real outbound line. Fetch the real
+track out to 10 km with the station's OSM data. Never move buildings to make room for a game-made line; a kit building
+on the train's path is a track bug. Check every new kit with the whole-path test in `stationRings.test.ts`, the route
+45 fps run, and the approach and departure shots (Zürich and Basel first).
+
 **Region style packs.** One pack per landscape region: facade, roof and material rules. Measure the palette and the
 window statistics (window size, spacing, rows per floor, wall-to-window ratio) from the reference photos of that region's
 stations; do not pick them by eye. Buildings with no tags take the pack's measured distribution.
@@ -148,4 +157,4 @@ Every task that uses this skill adds what it learned here, one line, with an evi
 - `compileAsync` skips invisible meshes: the kit precompile ran after the distance LOD had hidden the ring B blocks, so York compiled their pipeline on first sight 2.6 km out (one 333 ms frame). Keep every mesh visible while the kit compiles off-scene; York's approach max frame went 333 ms → 33.5 ms ([prototype A round 3](../../../docs/landscape/scale-out/prototype-a-basel-sbb.md#round-3-compiler-fixes-v2462)).
 - A roof added on top of the building height breaks the horizon sweep (camera 25 m above the stop): York vaults on 12 m walls dropped completeness 4 → 2. Keep generated roofs inside the OSM height ([prototype A round 3](../../../docs/landscape/scale-out/prototype-a-basel-sbb.md#round-3-compiler-fixes-v2462)).
 - With matched photos the scorer measures fidelity, detail and richness against them instead of capping them as unmeasured; scores can drop when photos arrive (York fidelity 3 → 2 at palette distance 0.61). Compare against the same reference set ([prototype A round 3](../../../docs/landscape/scale-out/prototype-a-basel-sbb.md#round-3-compiler-fixes-v2462)).
-- At a terminus the game path does not end at the buffers: past the fold it retraces the platform track, crosses over and leaves on the outbound line. `placer.track()` returned the route distance of the nearest path point, so next to the outbound line it gave an `along` past `trackEndAlong`, and `blocked()` let the building stand. Zürich drew 58 ring B and C buildings on the departure line (from 960 m past the stop). Past the fold, `track()` now keeps the straight `along`, so the corridor holds on every line the train runs. `stationRings.test.ts` walks the whole real path (inbound, return, outbound) with the car width and fails on any footprint on it; check new kits with it, not only the inbound corridor.
+- At a terminus the game path does not end at the buffers: past the fold it retraces the platform track, crosses over and leaves on the outbound line. `placer.track()` returned the route distance of the nearest path point, so next to the outbound line it gave an `along` past `trackEndAlong`, and `blocked()` let the building stand. Zürich drew 58 ring B and C buildings on the departure line (from 960 m past the stop). Past the fold, `track()` now keeps the straight `along`, so the corridor holds on every line the train runs. That is a guard, not the fix: the outbound line was game-made and cut through the real city, so it left a gap through real blocks; the fix is the real-track rule in section 2. `stationRings.test.ts` walks the whole real path (inbound, return, outbound) with the car width and fails on any footprint on it; check new kits with it, not only the inbound corridor.
