@@ -343,6 +343,7 @@ export class TrainMaterialPalette {
 
   // 100% Non-Wood Authentic SBB Giruno & Speisewagen interior materials
   public readonly walnut: THREE.MeshStandardNodeMaterial
+  public readonly seatVeneer: THREE.MeshStandardNodeMaterial
   public readonly windowLiner: THREE.MeshStandardNodeMaterial
   public readonly windowGasket: THREE.MeshStandardNodeMaterial
   public readonly sillGrille: THREE.MeshStandardNodeMaterial
@@ -523,6 +524,31 @@ export class TrainMaterialPalette {
     } else {
       this.walnut.colorNode = themedMineral
     }
+
+    this.seatVeneer = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughness: 0.44,
+      metalness: 0.0
+    })
+    this.seatVeneer.name = 'SeatShellVeneer'
+    const veneerAcross = positionLocal.x.add(positionLocal.z)
+    const veneerWarp = tslFbm3(vec2(positionLocal.y.mul(1.4), veneerAcross.mul(2.6)))
+    const veneerRing = fract(
+      veneerAcross.mul(34.0).add(veneerWarp.mul(5.5)).add(sin(positionLocal.y.mul(2.1).add(veneerAcross.mul(3.0))).mul(0.5))
+    )
+    const veneerLine = smoothstep(float(0.0), float(0.18), veneerRing).mul(
+      float(1.0).sub(smoothstep(float(0.5), float(1.0), veneerRing))
+    )
+    const veneerFigure = tslFbm3(vec2(veneerAcross.mul(7.0), positionLocal.y.mul(0.8)))
+    const veneerPores = tslNoise2D(vec2(veneerAcross.mul(96.0), positionLocal.y.mul(14.0)))
+    this.seatVeneer.colorNode = mix(
+      color('#4c3322'),
+      color('#93694a'),
+      veneerLine.mul(0.5).add(veneerFigure.mul(0.4)).add(0.12).clamp(0.0, 1.0)
+    ).mul(veneerPores.mul(0.1).add(0.95))
+    this.seatVeneer.roughnessNode = mix(float(0.36), float(0.52), float(1.0).sub(veneerLine).mul(0.7).add(veneerPores.mul(0.3)))
 
     this.windowLiner = new THREE.MeshStandardNodeMaterial({
       color: CANONICAL_CABIN_STYLE.wallComposite,
@@ -1022,6 +1048,7 @@ export class TrainMaterialPalette {
 
     for (const mat of [
       this.walnut,
+      this.seatVeneer,
       this.oakFloor,
       this.rugNordic,
       this.velvetTerracotta,
