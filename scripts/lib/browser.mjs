@@ -41,7 +41,8 @@ export async function startPreview(port) {
     server.kill('SIGTERM')
     throw err
   }
-  return { url, stop: () => server.kill('SIGTERM') }
+  const query = process.env.CHILL_PAGE_QUERY?.replace(/^\?/, '')
+  return { url: query ? `${url}?${query}` : url, stop: () => server.kill('SIGTERM') }
 }
 
 export async function launchWebGpuBrowser({ width = 1280, height = 800, dpr = 1.5, unthrottled = false, extraArgs = [] } = {}) {
