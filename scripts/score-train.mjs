@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { colourHistogram, edgeDensity, histogramDistance, paletteRichness, shotMeasures, visibleLayerMask } from './lib/landscapeMetrics.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
+import { captureSelfCheck } from './lib/captureCheck.mjs'
 import { AUTO_REF_SHOTS, INTERIOR_SHOTS, JUDGED, NIGHT_SHOTS, TARGET, GPU_BUDGET_MS, TRAIN_TRIANGLES, compareParts, lightStats, sceneryOverBudget, scoreJudges, scoreTrain, summariseTrainRuns } from './lib/trainScore.mjs'
 import { SEED, planStation } from './verify-stations.mjs'
 
@@ -121,7 +122,7 @@ async function sampleFrames(page) {
           if (++i < frames) return requestAnimationFrame(step)
           const p = e.getPerfProfile()
           const f = p.phases.frameDeltaMs
-          res({ fps: p.realFps, avgMs: f.avg, p95Ms: f.p95, maxMs: f.max, drawCalls: p.phases.drawCalls.max, triangles: Math.round(p.phases.triangles.avg) })
+          res({ frames: p.frameCount, fps: p.realFps, avgMs: f.avg, p95Ms: f.p95, maxMs: f.max, drawCalls: p.phases.drawCalls.max, triangles: Math.round(p.phases.triangles.avg) })
         }
         requestAnimationFrame(step)
       }),
@@ -204,6 +205,7 @@ async function capture(opts, routeS, work, prev) {
   mkdirSync(imgDir, { recursive: true })
   const refs = readJson(REFS)
   const errors = []
+  const selfCheck = []
   const want = (id) => !opts.shots || opts.shots.has(id)
   const keep = (list) => (opts.shots ? (list ?? []).filter((x) => !opts.shots.has(x.shot ?? x.id)) : [])
   const ev = {
@@ -234,9 +236,11 @@ async function capture(opts, routeS, work, prev) {
     const h = Math.round((ANALYSIS_W * 900) / 1440)
     for (let run = 1; run <= opts.runs; run++) {
       const stats = []
+      const runCaptures = []
       for (const shot of TRAIN_SHOTS.filter((s) => want(s.id))) {
         const { stats: st, png } = await frame(page, shot, routeS, { time: true })
         stats.push(st)
+        runCaptures.push({ id: shot.id, png, frames: st.frames })
         if (run > 1) continue
         const layers = await layered(page, shot, routeS)
         const full = await pixels(page, png, ANALYSIS_W, h)
@@ -292,6 +296,7 @@ async function capture(opts, routeS, work, prev) {
         console.log(`[train] ${shot.id}: mask ${m.maskPct} % edges ${m.edgeDensity} palette ${m.paletteBins} | ${st.fps} fps avg ${st.avgMs} p95 ${st.p95Ms} draws ${st.drawCalls} tris ${st.triangles}`)
       }
       ev.perfRuns.push({ shots: stats })
+      selfCheck.push(...captureSelfCheck(runCaptures).map((f) => `run ${run}: ${f}`))
     }
     ev.materials = [...materials.values()].sort((a, b) => b.triangles - a.triangles)
     const noise = Object.entries(ev.refNoise).filter(([k]) => k !== 'all').map(([, v]) => v)
@@ -302,6 +307,7 @@ async function capture(opts, routeS, work, prev) {
     preview.stop()
   }
   if (opts.shots && prev?.perfRuns) ev.perfRuns = prev.perfRuns.map((r, i) => ({ shots: [...r.shots.filter((s) => !opts.shots.has(s.id)), ...(ev.perfRuns[i]?.shots ?? [])] }))
+  if (selfCheck.length) throw new Error(`shot pack self-check failed:\n  ${selfCheck.join('\n  ')}`)
   ev.errors = errors
   Object.assign(ev, runTests())
   return ev

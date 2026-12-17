@@ -10,6 +10,7 @@
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { captureSelfCheck } from './lib/captureCheck.mjs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
@@ -434,8 +435,10 @@ async function run() {
     } else {
       const shots = buildShots(st, osm, opts.earthView).filter((s) => !opts.shots.length || opts.shots.includes(s.id))
       report.shots = []
+      const captured = []
       for (const shot of shots) {
         const { stats, png } = await captureShot(page, shot, st, ringFlags)
+        captured.push({ id: shot.id, png, frames: stats.frames })
         checkShot(shot, stats, failures)
         if (opts.png) writeFileSync(resolve(opts.outDir, `${shot.id}.png`), dataUrlBytes(png))
         writeFileSync(resolve(opts.outDir, `${shot.id}.webp`), dataUrlBytes(await encodeWebp(page, png, { width: PREVIEW_WIDTH })))
@@ -444,6 +447,7 @@ async function run() {
           `[shot] ${st.id}/${shot.id.padEnd(11)} draws ${stats.drawCalls} tris ${stats.triangles} (max ${stats.trianglesMax}) | ${stats.fps} fps avg ${stats.avgMs} p95 ${stats.p95Ms} max ${stats.maxMs} ms | s ${stats.trainS}`
         )
       }
+      failures.push(...captureSelfCheck(captured))
     }
   } finally {
     await browser?.close()

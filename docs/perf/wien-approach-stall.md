@@ -55,3 +55,22 @@ the reliable signal and shows on every run.
 - World chunks still create a few pipelines at first sight on other segments (seen once each: a Swiss
   settlement `Merged_MergedStatic`, `WetlandMarshReedsFar`). No hitch in the route run. Same remedy applies:
   route `WorldStreamer` chunk builds through `compileForScenePass`.
+
+## v2.4.47: precompiles back on the canvas
+
+Precompiling in the scene pass context froze the composited view on the frame of the first station precompile: the
+live loop kept drawing (draw counts follow the camera), but the canvas, screenshots and `captureFrame` showed the
+old frame, with post-processing on or off. Seen with the pass target set from outside the pipeline, with a separate
+target of the same attachment state, and with the precompile started inside the pass render. Bisect on two Zurich HB
+shots: 6f9c857 (v2.4.40) distinct, 1aed668 and 28730f7 identical.
+
+| Check (headless WebGPU) | v2.4.46 | v2.4.47 (canvas precompile) |
+|---|---|---|
+| Zurich HB platform vs aerial shot | identical image | distinct |
+| `verify:visual` view change over 3 s cruising | 0 | 92.26 |
+| Wien approach worst frame | 33.5 ms | 33.5 ms |
+| Sync pipelines on the Wien approach | 0 | 1 (`Merged_MergedStatic`, 0.1 ms create) |
+
+Caveat (inferred): canvas keys miss the pass pipeline for the Wien merged static mesh again; Chrome's shader cache hid
+its cost in this run, the v2.4.35 route run did not (367 ms). A pass-keyed precompile needs a way to compile for the
+pass attachment state without touching the live render contexts.

@@ -555,8 +555,6 @@ export class Engine {
   }
 
   private renderPipeline: THREE.RenderPipeline | null = null
-  private scenePass: { renderTarget: THREE.RenderTarget; setSize: (w: number, h: number) => void } | null = null
-  private readonly drawingBufferSize = new THREE.Vector2()
   private compileChain: Promise<void> = Promise.resolve()
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
@@ -1029,7 +1027,7 @@ export class Engine {
       }
       this.scene.add(warmupProxyGroup)
 
-      await this.compileForScenePass(this.scene, { exposeSubtree: false, passTarget: false })
+      await this.compileForScenePass(this.scene, { exposeSubtree: false })
       if (this.disposed) return
       this.renderFrame()
 
@@ -1188,14 +1186,12 @@ export class Engine {
 
       this.bloomNode = bloomPass
       this.renderPipeline = pipeline
-      this.scenePass = scenePass
       this.pipelineMsaaSamples = msaaSamples
       this.pipelineFxaaActive = useFxaa
       return true
     } catch {
       this.bloomNode = null
       this.renderPipeline = null
-      this.scenePass = null
       this.pipelineMsaaSamples = 0
       this.pipelineFxaaActive = false
       return false
@@ -1205,21 +1201,13 @@ export class Engine {
   /**
    * three's compileAsync is not reentrant (one shared precompilation state; an overlapping call crashes in
    * _finishPreCompile and leaks _callDepth), so every precompile runs in one chain. The subtree is drawable only
-   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. The scene pass
-   * target is sized first, as the pass does each frame, so the next frame does not destroy the bound textures.
-   * The boot warm-up compiles against the canvas: run against the scene pass target before the pass has drawn a
-   * frame, it left every later frame off the canvas (black view, v2.4.39-v2.4.41).
+   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. Precompiles run
+   * against the canvas: run in the scene pass context (pass target bound, from outside or inside the pass render),
+   * they froze the view on the frame of the first station precompile (v2.4.39-v2.4.46) and blacked it out at boot.
    */
-  private compileForScenePass(obj: THREE.Object3D, { exposeSubtree = true, passTarget = true } = {}): Promise<void> {
+  private compileForScenePass(obj: THREE.Object3D, { exposeSubtree = true } = {}): Promise<void> {
     const run = (): Promise<void> => {
       if (obj.userData.skipPrecompile) return Promise.resolve()
-      const pass = this.renderPipeline && passTarget ? this.scenePass : null
-      if (pass) {
-        this.renderer.getDrawingBufferSize(this.drawingBufferSize)
-        pass.setSize(this.drawingBufferSize.x, this.drawingBufferSize.y)
-      }
-      const target = pass?.renderTarget ?? null
-      const prevTarget = this.renderer.getRenderTarget()
       const culled: THREE.Object3D[] = []
       const wasVisible = obj.visible
       if (exposeSubtree) {
@@ -1231,11 +1219,9 @@ export class Engine {
         })
         obj.visible = true
       }
-      if (target) this.renderer.setRenderTarget(target)
       try {
         return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
       } finally {
-        if (target) this.renderer.setRenderTarget(prevTarget)
         obj.visible = wasVisible
         for (const o of culled) o.frustumCulled = true
       }
