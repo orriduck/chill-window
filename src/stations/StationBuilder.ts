@@ -1224,8 +1224,30 @@ export class StationManager {
     this.asyncCompile = fn
   }
 
+  /** One mesh per material and draw kind, one frame apart: a whole station at once stalls frames for 130-180 ms. */
   private precompileStation(st: BuiltStation): void {
-    this.asyncCompile?.(st.group).catch(() => undefined)
+    const compile = this.asyncCompile
+    if (!compile) return
+    const seen = new Set<string>()
+    const picks: THREE.Mesh[] = []
+    st.group.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const mats = Array.isArray(m.material) ? m.material : [m.material]
+      const attrs = Object.keys(m.geometry.attributes).sort().join(',')
+      const key = `${mats.map((x) => x.uuid).join(',')}|${attrs}|${m.geometry.index !== null}|${(m as THREE.InstancedMesh).isInstancedMesh === true}|${m.castShadow}`
+      if (seen.has(key)) return
+      seen.add(key)
+      picks.push(m)
+    })
+    const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
+    let chain = Promise.resolve()
+    for (const m of picks) {
+      chain = chain
+        .then(nextFrame)
+        .then(() => (st.group.userData.skipPrecompile ? undefined : compile(m)))
+        .catch(() => undefined)
+    }
   }
 
   private cancelPendingBuild(): void {

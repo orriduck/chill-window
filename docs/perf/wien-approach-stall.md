@@ -36,6 +36,9 @@ the reliable signal and shows on every run.
   made drawable for that step only (compileAsync skips hidden roots and frustum-culled meshes).
 - `StationManager` precompiles each station when its build finishes (about 2.2 km out, still hidden). Until a
   pipeline is ready, three skips that draw rather than waiting, so a precompile cannot stall a frame.
+- v2.4.43: a whole-station precompile still held frames for 133-183 ms (GPU process busy with many pipelines;
+  `verify:visual` ui-stress, v2.4.40: 33 ms). It now compiles one mesh per material and geometry layout, one
+  frame apart: ui-stress 33.4 ms, Wien approach worst frame 33.5 ms, no station pipeline created at first sight.
 - The station static merge (14 ms in one frame) now runs in 3 ms slices (`beginStaticMerge` / `stepStaticMerge`).
 
 ## After (v2.4.41)
