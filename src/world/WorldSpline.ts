@@ -481,6 +481,20 @@ export class WorldSpline {
     return delta
   }
 
+  public peekOriginShift(focusS: number, thresholdM = FLOATING_ORIGIN_THRESHOLD_M): THREE.Vector3 | null {
+    const wp = this.sampleWorldPosition(focusS)
+    const dx = wp.x - this.originOffset.x
+    const dz = wp.z - this.originOffset.z
+    if (Math.hypot(dx, dz) < thresholdM) return null
+    return new THREE.Vector3(dx, 0, dz)
+  }
+
+  public shiftOriginBy(delta: THREE.Vector3): THREE.Vector3 {
+    this.originOffset.add(delta)
+    this.originShiftCount += 1
+    return delta
+  }
+
   public recenterOriginImmediate(focusS: number): THREE.Vector3 {
     const wp = this.sampleWorldPosition(focusS)
     const delta = new THREE.Vector3(wp.x - this.originOffset.x, 0, wp.z - this.originOffset.z)

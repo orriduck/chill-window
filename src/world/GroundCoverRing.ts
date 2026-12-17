@@ -240,6 +240,7 @@ export class GroundCoverRing {
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
   private readonly tmpCamDir = new THREE.Vector3()
+  private grassSuppressed = false
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
     this.spline = spline
@@ -406,6 +407,12 @@ export class GroundCoverRing {
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
     this.lastPackCamPos.sub(delta)
+    this.needsRepack = true
+  }
+
+  public setGrassSuppressed(suppressed: boolean): void {
+    if (this.grassSuppressed === suppressed) return
+    this.grassSuppressed = suppressed
     this.needsRepack = true
   }
 
@@ -743,7 +750,7 @@ export class GroundCoverRing {
             writeM(rfArr, rfCount++, basis, bOff, lx, ly, lz)
           } else if (k === 1 && sCount < MAX_SHRUB_INSTANCES) {
             writeM(sArr, sCount++, basis, bOff, lx, ly, lz)
-          } else if (k === 0 && gCount < MAX_GRASS_INSTANCES) {
+          } else if (k === 0 && !this.grassSuppressed && gCount < MAX_GRASS_INSTANCES) {
             writeM(gArr, gCount++, basis, bOff, lx, ly, lz)
           }
         }

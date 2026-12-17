@@ -273,19 +273,22 @@ function buildMergedMastGeometry(): THREE.BufferGeometry {
   return merged
 }
 
+const SNOW_FENCE_BAY_M = CHUNK_LENGTH_M / 6
+const SNOW_FENCE_POSTS_PER_BAY = 4
+
 function buildMergedSnowFenceGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = []
-  const post = new THREE.BoxGeometry(0.12, 1.35, 0.12)
-  post.translate(0, 0.62, 0)
-  parts.push(post)
+  for (let i = 0; i < SNOW_FENCE_POSTS_PER_BAY; i++) {
+    const post = new THREE.BoxGeometry(0.12, 1.35, 0.12)
+    post.translate(0, 0.62, (i * SNOW_FENCE_BAY_M) / SNOW_FENCE_POSTS_PER_BAY)
+    parts.push(post)
+  }
 
-  const r1 = new THREE.BoxGeometry(0.06, 0.14, 5.1)
-  r1.translate(0.06, 0.96, 2.5)
-  parts.push(r1)
-
-  const r2 = new THREE.BoxGeometry(0.06, 0.14, 5.1)
-  r2.translate(0.06, 0.56, 2.5)
-  parts.push(r2)
+  for (const y of [0.96, 0.56]) {
+    const rail = new THREE.BoxGeometry(0.06, 0.14, SNOW_FENCE_BAY_M + 0.06)
+    rail.translate(0.06, y, SNOW_FENCE_BAY_M / 2)
+    parts.push(rail)
+  }
 
   const merged = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
@@ -1953,8 +1956,12 @@ export class WorldStreamer {
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
           pos.set(smp.pos.x + smp.flatRight.x * lat, py, smp.pos.z + smp.flatRight.z * lat)
-          fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
-          leftFlat.crossVectors(up, fwdFlat).normalize()
+          const next = this.spline.sampleLocal(s + SNOW_FENCE_BAY_M)
+          const nextY = this.unifiedSurface.evaluateCorridorPoint(next, lat).height
+          fwdFlat
+            .set(next.pos.x + next.flatRight.x * lat - pos.x, nextY - py, next.pos.z + next.flatRight.z * lat - pos.z)
+            .divideScalar(SNOW_FENCE_BAY_M)
+          leftFlat.set(fwdFlat.z, 0, -fwdFlat.x).normalize()
           basis.makeBasis(leftFlat, up, fwdFlat)
           mat.copy(basis).setPosition(pos)
           this.fenceMesh.setMatrixAt(fenceCount++, mat)
