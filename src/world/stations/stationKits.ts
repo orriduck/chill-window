@@ -11,7 +11,7 @@ export const STATION_KIT_IDS: readonly string[] = ['zurich-hb']
  * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
  */
-export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['basel-sbb']
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['basel-sbb', 'york']
 
 function previewKitIds(): string[] {
   if (typeof window === 'undefined' || !window.location) return []
@@ -48,6 +48,13 @@ export function stationKitStops(): readonly StationKitStop[] {
 
 export function hasStationKit(id: string): boolean {
   return activeStationKitIds().includes(id)
+}
+
+/** Kits kept with the procedural station house and yard reserve; every compiled kit draws its real station building instead. */
+const HAND_TUNED_KIT_IDS: readonly string[] = ['zurich-hb']
+
+export function kitDrawsStationHouse(id: string): boolean {
+  return hasStationKit(id) && !HAND_TUNED_KIT_IDS.includes(id)
 }
 
 /** Signed route distance from the kit stop nearest to `s` (handles the loop wrap). */

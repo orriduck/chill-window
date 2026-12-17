@@ -10,7 +10,10 @@ export interface StationKitData {
   travelBearingDeg: number
   platformSideInGame: 'left' | 'right'
   tileM: number
-  station: { h: number; pts: number[] } | null
+  /** Station building outline; parts: OSM building:part rows [heightDm, minHeightDm, roof, x0, y0, ...] decimetres. */
+  station: { h: number; pts: number[]; parts?: number[][] } | null
+  /** Facade palette measured from the station's reference photos: [0xRRGGBB, share per mille, ...]. */
+  pal?: number[]
   canopies: number[][]
   a: number[][]
   b: number[][]
@@ -139,6 +142,21 @@ function pick<T>(list: readonly T[], n: number): T {
   return list[Math.floor(hash(n) * list.length) % list.length]
 }
 
+const plasterCache = new WeakMap<StationKitData, readonly number[]>()
+
+/** Wall colours for untagged buildings: the kit's measured palette (weighted by share), else the Swiss pack. */
+function plasterOf(kit: StationKitData): readonly number[] {
+  const pal = kit.pal
+  if (!pal || pal.length < 2) return SWISS_PLASTER
+  let list = plasterCache.get(kit)
+  if (!list) {
+    const out: number[] = []
+    for (let i = 0; i + 1 < pal.length; i += 2) for (let k = Math.max(1, Math.round(pal[i + 1] / 25)); k > 0; k--) out.push(pal[i])
+    plasterCache.set(kit, (list = out))
+  }
+  return list
+}
+
 function rgb(hex: number): [number, number, number] {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
 }
@@ -189,6 +207,8 @@ const v2: THREE.Vector2[] = []
 
 /** Flat cap at height y (normal up). */
 const HALL_SPAN_DEPTH_M = 3
+/** A station building that spans the line (a through train shed) gets a roof over the corridor only above this clearance. */
+const SHED_MIN_CLEAR_M = 7
 const HALL_SOFFIT = 0x6f6a62
 
 function capDown(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number, number], surf: number): void {
@@ -479,7 +499,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const glass = MATERIAL_GLASS.has(material)
-    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3)
+    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
     const untaggedPitch = roof === 0 && h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
@@ -505,19 +525,32 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const yard = ex.boxes[0]
     const cut0 = Math.min(ex.trackMinLeft, yard?.left0 ?? 0)
     const cut1 = Math.max(ex.trackMaxLeft, yard?.left1 ?? 0)
-    for (const part of splitByCorridor(local, cut0, cut1, Number.isFinite(ex.trackEndAlong) ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity)) {
-      if (part.length < 3) continue
-      const p = placeOutline(part, placer)
-      if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
-      const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
-      walls(acc, p.xs, p.zs, g.base, () => g.top + kit.station!.h, rgb(STATION_STONE), SURF_ARCH_WALL, g.top)
-      cap(acc, p.xs, p.zs, g.top + kit.station.h, rgb(ROOF_SLATE[0]), SURF_ROOF)
-      const hall = orientedBox(p.xs, p.zs)
-      if (hall.fill > 0.75 && hall.hv > 8) pitchedRoof(acc, hall, g.top + kit.station.h, g.top + kit.station.h + Math.min(hall.hv * 0.45, 10), false, rgb(ROOF_SLATE[0]), rgb(STATION_STONE))
-      out.push({ ring: 'A', index: -1, local: part, heightM: kit.station.h, xz: flatXZ(p.xs, p.zs) })
+    const endAlong = Number.isFinite(ex.trackEndAlong) ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity
+    const stone = rgb(STATION_STONE)
+    const slate = rgb(ROOF_SLATE[0])
+    for (const sp of stationParts(kit.station, local)) {
+      for (const part of splitByCorridor(sp.local, cut0, cut1, endAlong)) {
+        if (part.length < 3) continue
+        const p = placeOutline(part, placer)
+        if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+        const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+        const hall = orientedBox(p.xs, p.zs)
+        const tagged = sp.roof > 0 && ROOF_PITCHED.has(sp.roof)
+        const pitched = sp.roof < 0 ? hall.fill > 0.75 && hall.hv > 8 : tagged && hall.fill > 0.6 && hall.hv > 2
+        const roofH = pitched ? (sp.roof < 0 ? Math.min(hall.hv * 0.45, 10) : Math.min(hall.hv * 0.6, Math.max(2.5, sp.h * 0.3))) : 0
+        const eave = g.top + (sp.roof < 0 ? sp.h : sp.h - roofH)
+        walls(acc, p.xs, p.zs, sp.minH > 0 ? g.top + sp.minH : g.base, () => eave, stone, SURF_ARCH_WALL, g.top)
+        if (sp.minH > 0) capDown(acc, p.xs, p.zs, g.top + sp.minH, stone, SURF_PLAIN)
+        cap(acc, p.xs, p.zs, eave, slate, SURF_ROOF)
+        if (pitched) pitchedRoof(acc, hall, eave, eave + roofH, ROOF_HIPPED.has(sp.roof), slate, stone)
+        out.push({ ring: 'A', index: -1, local: part, heightM: sp.h, xz: flatXZ(p.xs, p.zs) })
+      }
     }
-    if (Number.isFinite(ex.trackEndAlong)) {
-      const span = corridorSpan(local, cut0, cut1, Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity))
+    const terminus = Number.isFinite(ex.trackEndAlong)
+    const lefts = local.map((q) => q[1])
+    const shed = !terminus && Math.min(...lefts) < cut0 && Math.max(...lefts) > cut1 && kit.station.h - HALL_SPAN_DEPTH_M >= SHED_MIN_CLEAR_M
+    if (terminus || shed) {
+      const span = corridorSpan(local, cut0, cut1, terminus ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity)
       if (span.length >= 3) {
         const p = placeOutline(span, placer)
         const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
@@ -528,7 +561,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         capDown(acc, p.xs, p.zs, soffit, rgb(HALL_SOFFIT), SURF_PLAIN)
         out.push({ ring: 'A', index: -1, local: span, heightM: kit.station.h, clearM: kit.station.h - HALL_SPAN_DEPTH_M, xz: flatXZ(p.xs, p.zs) })
       }
-      triumphalArch(acc, placer, local)
+      if (terminus) triumphalArch(acc, placer, local)
     }
   }
   for (let i = 0; i < kit.canopies.length; i++) {
@@ -583,6 +616,20 @@ function clipHalf(pts: [number, number][], axis: 0 | 1, keep: (v: number) => boo
   return out
 }
 
+/**
+ * The station building as drawn: the whole outline at the building height (roof -1: shape from the outline), plus the
+ * OSM building:part rows that rise above it, from the outline top up. OSM parts often cover only some of the outline.
+ */
+export function stationParts(station: NonNullable<StationKitData['station']>, outline: [number, number][]): { local: [number, number][]; h: number; minH: number; roof: number }[] {
+  const out = [{ local: outline, h: station.h, minH: 0, roof: -1 }]
+  for (const row of station.parts ?? []) {
+    const h = row[0] / 10
+    const local = outlineFromFlat(row, 3, 0.1)
+    if (local.length >= 3 && h > station.h + 0.5) out.push({ local, h, minH: Math.max(row[1] / 10, station.h), roof: row[2] })
+  }
+  return out
+}
+
 export function splitByCorridor(local: [number, number][], minLeft: number, maxLeft: number, endAlong = Infinity): [number, number][][] {
   const beyond = Number.isFinite(endAlong) ? clipHalf(local, 0, (a) => a >= endAlong, endAlong) : []
   const before = Number.isFinite(endAlong) ? clipHalf(local, 0, (a) => a <= endAlong, endAlong) : local
@@ -615,7 +662,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 7 + 3))
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
     const ob = h <= RING_B_PITCH_MAX_H ? orientedBox(p.xs, p.zs) : null
     const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
@@ -643,7 +690,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(SWISS_PLASTER, i * 5 + 1))
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(h < 16 ? pick(ROOF_TILE, i) : pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
     if ((i & 31) === 31) yield
@@ -668,7 +715,7 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
       const g = placer.ground(p.cx, p.cz)
-      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 3, g.mid + h, rgb(pick(SWISS_PLASTER, i * 5 + k)), SURF_WALL)
+      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 3, g.mid + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
       out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     }
     if ((i & 15) === 15) yield

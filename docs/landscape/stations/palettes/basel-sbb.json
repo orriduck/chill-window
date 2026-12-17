@@ -1,0 +1,274 @@
+{
+ "id": "basel-sbb",
+ "generated": "2026-12-17",
+ "method": "k-means (k=14) over building-like pixels of up to 30 Commons photos (classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#8a857f",
+   "share": 0.18
+  },
+  {
+   "hex": "#9e9d97",
+   "share": 0.174
+  },
+  {
+   "hex": "#6f6e6b",
+   "share": 0.172
+  },
+  {
+   "hex": "#b6b9b8",
+   "share": 0.145
+  },
+  {
+   "hex": "#d4d6d2",
+   "share": 0.12
+  },
+  {
+   "hex": "#f3f3ec",
+   "share": 0.092
+  },
+  {
+   "hex": "#c5b08c",
+   "share": 0.065
+  },
+  {
+   "hex": "#e2d2ac",
+   "share": 0.053
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#8a857f",
+   "share": 0.126
+  },
+  {
+   "hex": "#9e9d97",
+   "share": 0.122
+  },
+  {
+   "hex": "#6f6e6b",
+   "share": 0.121
+  },
+  {
+   "hex": "#535556",
+   "share": 0.111
+  },
+  {
+   "hex": "#b6b9b8",
+   "share": 0.102
+  },
+  {
+   "hex": "#d4d6d2",
+   "share": 0.084
+  },
+  {
+   "hex": "#3d3731",
+   "share": 0.08
+  },
+  {
+   "hex": "#f3f3ec",
+   "share": 0.065
+  },
+  {
+   "hex": "#c5b08c",
+   "share": 0.045
+  },
+  {
+   "hex": "#5275ac",
+   "share": 0.045
+  },
+  {
+   "hex": "#e2d2ac",
+   "share": 0.037
+  },
+  {
+   "hex": "#c28208",
+   "share": 0.027
+  },
+  {
+   "hex": "#243752",
+   "share": 0.019
+  },
+  {
+   "hex": "#83452a",
+   "share": 0.018
+  }
+ ],
+ "sources": [
+  {
+   "title": "Basel SBB.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_SBB.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Chiccodoro"
+  },
+  {
+   "title": "Basel Bahnhof SBB 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_03.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Basel Bahnhof SBB 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_04.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Basel Bahnhof SBB 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_05.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Basel Bahnhof SBB 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_06.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Basel Bahnhof SBB 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_07.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Basel Bahnhof SBB 09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_09.jpg",
+   "licence": "CC BY 2.0 de",
+   "shows": "exterior",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Lijn 50 naar EuroAirport in Bazel SBB.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lijn_50_naar_EuroAirport_in_Bazel_SBB.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Smiley.toerist"
+  },
+  {
+   "title": "L03 362 Bf Basel SBB West, Systemtrennstelle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:L03_362_Bf_Basel_SBB_West,_Systemtrennstelle.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Falk2"
+  },
+  {
+   "title": "Train station exit to Centralbahnstrasse, SBB Basel, Basel, Switzerland julesvernex2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_station_exit_to_Centralbahnstrasse,_SBB_Basel,_Basel,_Switzerland_julesvernex2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Jules Verne Times Two"
+  },
+  {
+   "title": "Train station exit to Centralbahnstrasse, SBB Basel, Basel, Switzerland julesvernex2-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_station_exit_to_Centralbahnstrasse,_SBB_Basel,_Basel,_Switzerland_julesvernex2-2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Jules Verne Times Two"
+  },
+  {
+   "title": "Basel SBB - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_SBB_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "urskalberer"
+  },
+  {
+   "title": "14-06-30-basel-fahrrad-by-RalfR-28.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-06-30-basel-fahrrad-by-RalfR-28.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "area",
+   "author": "Ralf Roletschek"
+  },
+  {
+   "title": "14-06-30-basel-fahrrad-by-RalfR-29.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-06-30-basel-fahrrad-by-RalfR-29.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "area",
+   "author": "Ralf Roletschek"
+  },
+  {
+   "title": "Basel 2012-08 Mattes 1 (264).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_2012-08_Mattes_1_(264).JPG",
+   "licence": "CC BY 2.0 de",
+   "shows": "area",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Bâle - panoramio (9).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:B%C3%A2le_-_panoramio_(9).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Patrick Nouhailler's…"
+  },
+  {
+   "title": "Elisabethenanlage, Das Strassburgerdenkmal, Basel, Switzerland - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Elisabethenanlage,_Das_Strassburgerdenkmal,_Basel,_Switzerland_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "M.Strīķis"
+  },
+  {
+   "title": "Berna, Suiza - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Berna,_Suiza_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Nelson Pérez"
+  },
+  {
+   "title": "Elisabethenanlage, Das Strassburgerdenkmal, Basel, Switzerland - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Elisabethenanlage,_Das_Strassburgerdenkmal,_Basel,_Switzerland_-_panoramio_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "M.Strīķis"
+  },
+  {
+   "title": "Basel, Strassburger Denkmal IMG 1586 2022-05-15 12.49.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel,_Strassburger_Denkmal_IMG_1586_2022-05-15_12.49.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Michielverbeek"
+  },
+  {
+   "title": "Strassburger Denkmal - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Strassburger_Denkmal_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Mister No"
+  },
+  {
+   "title": "Tram Basel Switzerland.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tram_Basel_Switzerland.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "hrs51"
+  },
+  {
+   "title": "Tram Basel Switzerland 2012 - 8082736567.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tram_Basel_Switzerland_2012_-_8082736567.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "hrs51"
+  },
+  {
+   "title": "Tram Basel Switzerland 2012 - 8082781900.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tram_Basel_Switzerland_2012_-_8082781900.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "hrs51"
+  },
+  {
+   "title": "Basel strassburger-denkmal 0d sculptor signature DSC 6046.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_strassburger-denkmal_0d_sculptor_signature_DSC_6046.jpg",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Seauton , 27 April 2023"
+  }
+ ]
+}

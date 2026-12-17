@@ -140,6 +140,96 @@ function findStationBuilding(feats, st, resolved) {
   return best?.f ?? null
 }
 
+/**
+ * Floor-to-floor height of station buildings: median height / levels of the 122 OSM station buildings with both tags
+ * in the Switzerland and Yorkshire extracts (2026-12-17; p25 2.6 m, p75 6.0 m). Houses use 3.2 m.
+ */
+export const STATION_LEVEL_M = 4
+const STATION_KINDS = new Set(['train_station', 'transportation'])
+
+/** Station building or part height: the height tag, else levels at the station level height, minus min_height. */
+export function stationHeight(t, inStation = true) {
+  const h = parseFloat(String(t.height ?? '').replace(/[^0-9.]/g, ''))
+  const minH = parseFloat(String(t.min_height ?? '').replace(/[^0-9.]/g, ''))
+  const minLv = parseFloat(t['building:min_level'])
+  const lvH = inStation || STATION_KINDS.has(t.building) ? STATION_LEVEL_M : 3.2
+  const min = Number.isFinite(minH) ? minH : Number.isFinite(minLv) ? minLv * lvH : 0
+  if (Number.isFinite(h) && h > 0 && h < 400) return { h: round(h, 1), minH: round(min, 1), src: 'height' }
+  const lv = parseFloat(t['building:levels'])
+  if (Number.isFinite(lv) && lv > 0 && lv < 100) {
+    const roof = parseFloat(t['roof:levels'])
+    return { h: round(lv * lvH + (Number.isFinite(roof) ? roof * lvH * 0.5 : 0), 1), minH: round(min, 1), src: 'levels' }
+  }
+  return null
+}
+
+function inRing([x, y], ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** OSM building:part areas whose centre lies inside the station building: height, min height, roof shape, outline. */
+function stationParts(feats, sb, frame) {
+  const outer = sb.rings.reduce((x, y) => (y.length > x.length ? y : x))
+  const fallback = stationHeight(sb.tags)?.h ?? 12
+  const parts = []
+  for (const f of feats) {
+    const t = f.tags
+    if (f.kind !== 'area' || !t['building:part'] || t['building:part'] === 'roof' || f === sb) continue
+    if (!inRing(featureCentre(f), outer)) continue
+    const hi = stationHeight(t)
+    const h = hi?.h ?? fallback
+    const minH = hi?.minH ?? 0
+    if (h <= minH) continue
+    const { ll, ...enc } = encodeRings(f.rings, frame, 0.3)
+    parts.push({ id: f.id, h, minH, hSrc: hi?.src ?? 'station', rs: t['roof:shape'], areaM2: Math.round(ringsArea(f.rings)), ...enc })
+  }
+  return parts.length ? parts : undefined
+}
+
+const SNAP_MAX_M = 250
+const SNAP_SKIP_SERVICE = ['yard', 'spur', 'crossover']
+
+/**
+ * The game line runs through the card origin. An OSM station node often sits on the station building, so the line
+ * would cut the building in two. Move the origin across the travel axis onto the nearest open-air railway track
+ * (station tracks are often tagged service=siding), so the stop lies on a real track and the building beside it.
+ */
+export function snapToTrack(st, resolved, raw) {
+  const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
+  const feats = toFeatures(raw, frame0)
+  const axis = travelAxis(feats, st)
+  const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
+  let best = null
+  for (const f of feats) {
+    const t = f.tags
+    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    for (const line of f.lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [a0, l0] = frame.enToTrack(...line[i - 1])
+        const [a1, l1] = frame.enToTrack(...line[i])
+        if (a0 === a1 || Math.min(a0, a1) > 0 || Math.max(a0, a1) < 0) continue
+        const l = l0 + ((l1 - l0) * -a0) / (a1 - a0)
+        if (Math.abs(l) <= SNAP_MAX_M && (!best || Math.abs(l) < Math.abs(best.l))) best = { l, id: f.id, service: t.service, usage: t.usage }
+      }
+    }
+  }
+  if (!best || Math.abs(best.l) < 0.5) return resolved
+  const b = (axis.bearingDeg * Math.PI) / 180
+  const [lat, lon] = frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7))
+  return {
+    ...resolved,
+    lat,
+    lon,
+    snap: { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air rail across the travel axis within ${SNAP_MAX_M} m` }
+  }
+}
+
 /** Build the committed per-station JSON and the 2 km map PNG from a raw Overpass result. */
 function nearBox(f, h) {
   const pts = f.kind === 'point' ? [f.pt] : f.kind === 'area' ? f.rings.flat() : f.lines.flat()
@@ -405,10 +495,12 @@ export function derive(st, resolved, src, ground = null) {
             Object.entries(stationBuilding.tags).filter(([k]) => /^(building|height|min_height|building:|roof:|name|wikidata|architect|start_date|heritage|operator)/.test(k) && !/^name:(?!en|de|fr|ja|zh)/.test(k))
           ),
           areaM2: Math.round(ringsArea(stationBuilding.rings)),
-          hEst: heightOf(stationBuilding.tags) ? round(heightOf(stationBuilding.tags).h, 1) : undefined,
+          hEst: stationHeight(stationBuilding.tags)?.h ?? buildingHeight(stationBuilding.tags).h,
+          hSrc: stationHeight(stationBuilding.tags)?.src ?? 'default',
           side: l >= 0 ? 'left' : 'right',
           c: [round(a, 1), round(l, 1)],
-          ...encodeRings(stationBuilding.rings, frame, 0.3)
+          ...encodeRings(stationBuilding.rings, frame, 0.3),
+          parts: stationParts(feats, stationBuilding, frame)
         }
       })()
     : null

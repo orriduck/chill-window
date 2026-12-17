@@ -8,7 +8,7 @@ import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR, ROOT } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
 import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
-import { derive } from './lib/derive.mjs'
+import { derive, snapToTrack } from './lib/derive.mjs'
 import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
 import { writeCards } from './lib/cards.mjs'
@@ -17,6 +17,7 @@ import { writeTerrainGrid } from './lib/terrainGrid.mjs'
 import { collectViewpoints } from './lib/viewpoints.mjs'
 import { TRAIN_REFS_DIR, collectTrainRefs } from './lib/trainRefs.mjs'
 import { writeStreets } from './lib/streets.mjs'
+import { measurePalette } from './lib/palette.mjs'
 
 const args = process.argv.slice(2)
 const cmd = args.find((a) => !a.startsWith('--')) ?? 'status'
@@ -83,8 +84,10 @@ async function loadSource(st) {
 }
 
 async function processStation(st, out) {
-  const { resolved, src, endpoint } = await loadSource(st)
+  const loaded = await loadSource(st)
+  const { src, endpoint } = loaded
   const raw = src.raw
+  const resolved = snapToTrack(st, loaded.resolved, raw)
   const terrain = await loadGround(resolved.lat, resolved.lon, src.full ? 10300 : 5200)
   const { data, png, massing } = derive(st, resolved, src, terrain.ground)
   if (terrain.error) data.rings.terrainError = terrain.error
@@ -219,6 +222,9 @@ if (cmd === 'train') {
   const only = process.argv.find((a) => a.startsWith('--model='))?.split('=')[1]
   const dirs = only ? [join(TRAIN_REFS_DIR, 'passing', only)] : [TRAIN_REFS_DIR]
   for (const d of dirs) console.log('train refs', d.replace(ROOT + '/', ''), JSON.stringify(await collectTrainRefs(d)))
+}
+if (cmd === 'palette') {
+  for (const st of selectStations(manifest, { defaultPilot: true })) console.log('palette', JSON.stringify(await measurePalette(st.id)))
 }
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)

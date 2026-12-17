@@ -30,7 +30,7 @@ import {
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
 import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
-import { hasStationKit } from '../world/stations/stationKits'
+import { hasStationKit, kitDrawsStationHouse } from '../world/stations/stationKits'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -1756,21 +1756,23 @@ export class StationManager {
         group.add(sigGroup)
       }
 
-      // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
-      const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
-      const roadX = yardLayout.houseLocalX + hSign * 8.2
-      const roadLen = desc.stationTier === 'hub' ? 210 : desc.stationTier === 'regional' ? 160 : 90
-      const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, roadLen), this.roadMat)
-      road.position.set(roadX, -0.08, -16.0)
-      road.receiveShadow = true
-      staticRoot.add(road)
-      const lampRange = desc.stationTier === 'halt' ? 24 : 64
-      for (let lz = -lampRange; lz <= Math.min(44, lampRange); lz += 16) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 4.7, 8), this.ironMat)
-        pole.position.set(roadX - hSign * 3.4, 2.25, lz)
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), this.lampBulbMat)
-        head.position.set(roadX - hSign * 3.4, 4.65, lz)
-        staticRoot.add(pole, head)
+      if (!kitDrawsStationHouse(desc.stationId)) {
+        // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
+        const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
+        const roadX = yardLayout.houseLocalX + hSign * 8.2
+        const roadLen = desc.stationTier === 'hub' ? 210 : desc.stationTier === 'regional' ? 160 : 90
+        const road = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, roadLen), this.roadMat)
+        road.position.set(roadX, -0.08, -16.0)
+        road.receiveShadow = true
+        staticRoot.add(road)
+        const lampRange = desc.stationTier === 'halt' ? 24 : 64
+        for (let lz = -lampRange; lz <= Math.min(44, lampRange); lz += 16) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 4.7, 8), this.ironMat)
+          pole.position.set(roadX - hSign * 3.4, 2.25, lz)
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), this.lampBulbMat)
+          head.position.set(roadX - hSign * 3.4, 4.65, lz)
+          staticRoot.add(pole, head)
+        }
       }
 
       job.stage = 1
@@ -1951,62 +1953,64 @@ export class StationManager {
         group.add(holder)
       }
 
-      const houseX = yardLayout.houseLocalX
-      const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
-      const houseAnchor = new THREE.Group()
-      houseAnchor.name = 'HeroStationHouse'
-      houseAnchor.position.set(houseX, houseGroundY, -3.5)
-      houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
+      if (!kitDrawsStationHouse(desc.stationId)) {
+        const houseX = yardLayout.houseLocalX
+        const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
+        const houseAnchor = new THREE.Group()
+        houseAnchor.name = 'HeroStationHouse'
+        houseAnchor.position.set(houseX, houseGroundY, -3.5)
+        houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
 
-      if (desc.stationStyle === 'granite-terminal' && desc.stationTier === 'regional' && desc.settlementScale !== 'arctic-hub') {
-        // Real-photo Granite Stone Regional Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
-        buildBergenGraniteTerminal(staticRoot, houseX, houseGroundY, {
-          stoneMat: this.stoneMat,
-          safetyYellowMat: this.safetyYellowMat,
-          timberDarkMat: this.timberDarkMat,
-          cedarSlatMat: this.cedarSlatMat,
-          limestoneMat: this.limestoneMat,
-          concreteArchMat: this.concreteArchMat,
-          brushedSteelMat: this.brushedSteelMat,
-          timberDeckMat: this.timberDeckMat,
-          roofSnowMat: this.roofSnowMat,
-          glassCanopyMat: this.glassCanopyMat,
-          ironMat: this.ironMat,
-          lampBulbMat: this.lampBulbMat,
-          villageWindowMat: this.villageWindowMat,
-          roadMat: this.roadMat,
-          clockMat: this.clockMat,
-          swissRedMat: this.swissRedMat,
-          urbanRegionalMat: this.urbanRegionalMats[0],
-          brickFacadeMat: this.brickFacadeMat,
-          cnCanopyWhiteMat: this.cnCanopyWhiteMat,
-          parisSteelMat: this.parisSteelMat
-        })
-      } else if (this.assets && this.assets.hasModel(job.houseKey)) {
-        const sh = this.assets.cloneModel(job.houseKey, { cloneMaterials: false })
-        this.bindStationGlb(sh, {
-          wallMat: desc.stationStyle === 'alpine-halt' ? job.stationHousePalette : undefined,
-          hideSnow: !isSnowy,
-          castShadow: true
-        })
-        sh.position.copy(houseAnchor.position)
-        sh.rotation.y = flipYaw
-        if (desc.stationTier === 'halt') {
-          sh.scale.setScalar(0.76)
+        if (desc.stationStyle === 'granite-terminal' && desc.stationTier === 'regional' && desc.settlementScale !== 'arctic-hub') {
+          // Real-photo Granite Stone Regional Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
+          buildBergenGraniteTerminal(staticRoot, houseX, houseGroundY, {
+            stoneMat: this.stoneMat,
+            safetyYellowMat: this.safetyYellowMat,
+            timberDarkMat: this.timberDarkMat,
+            cedarSlatMat: this.cedarSlatMat,
+            limestoneMat: this.limestoneMat,
+            concreteArchMat: this.concreteArchMat,
+            brushedSteelMat: this.brushedSteelMat,
+            timberDeckMat: this.timberDeckMat,
+            roofSnowMat: this.roofSnowMat,
+            glassCanopyMat: this.glassCanopyMat,
+            ironMat: this.ironMat,
+            lampBulbMat: this.lampBulbMat,
+            villageWindowMat: this.villageWindowMat,
+            roadMat: this.roadMat,
+            clockMat: this.clockMat,
+            swissRedMat: this.swissRedMat,
+            urbanRegionalMat: this.urbanRegionalMats[0],
+            brickFacadeMat: this.brickFacadeMat,
+            cnCanopyWhiteMat: this.cnCanopyWhiteMat,
+            parisSteelMat: this.parisSteelMat
+          })
+        } else if (this.assets && this.assets.hasModel(job.houseKey)) {
+          const sh = this.assets.cloneModel(job.houseKey, { cloneMaterials: false })
+          this.bindStationGlb(sh, {
+            wallMat: desc.stationStyle === 'alpine-halt' ? job.stationHousePalette : undefined,
+            hideSnow: !isSnowy,
+            castShadow: true
+          })
+          sh.position.copy(houseAnchor.position)
+          sh.rotation.y = flipYaw
+          if (desc.stationTier === 'halt') {
+            sh.scale.setScalar(0.76)
+          }
+          staticRoot.add(sh)
         }
-        staticRoot.add(sh)
-      }
-      if (desc.stationStyle === 'alpine-halt') {
-        const smokeGeom = new THREE.PlaneGeometry(2.2, 6.8)
-        for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
-          const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
-          smoke.name = 'ChimneySmoke'
-          smoke.position.set(houseX - sideSign * 1.35, houseGroundY + (desc.stationTier === 'halt' ? 9.8 : 12.6), -3.5 + (sideSign > 0 ? -3.8 : 3.8))
-          smoke.rotation.y = rotY
-          smokeGroup.add(smoke)
+        if (desc.stationStyle === 'alpine-halt') {
+          const smokeGeom = new THREE.PlaneGeometry(2.2, 6.8)
+          for (const rotY of [Math.PI * 0.2, Math.PI * 0.7]) {
+            const smoke = new THREE.Mesh(smokeGeom, this.smokeMat)
+            smoke.name = 'ChimneySmoke'
+            smoke.position.set(houseX - sideSign * 1.35, houseGroundY + (desc.stationTier === 'halt' ? 9.8 : 12.6), -3.5 + (sideSign > 0 ? -3.8 : 3.8))
+            smoke.rotation.y = rotY
+            smokeGroup.add(smoke)
+          }
         }
+        group.add(houseAnchor)
       }
-      group.add(houseAnchor)
 
       job.stage = 3
       return null

@@ -96,3 +96,87 @@ the GPU queue; neither repeats per station once the extracts are kept.
 2. Rederive all old station cards from the extracts (one batch, `--keep-extracts`) and kit them behind the flag.
 3. Batch-score them and rank causes by frame share times gap.
 4. Station building parts: take them from swissBUILDINGS3D or OSM `building:part` where a card has one part only.
+
+## Round 2: compiler fixes (v2.4.61)
+
+Goal: fix the station building and the palette in the compiler, not by hand, then compile a second station with no
+hand edits.
+
+### Why the Basel building was off (IoU 0.24)
+
+The OSM station node (`node/3080746011`) sits on the station building, and the game line runs through the card
+origin. The track corridor and the yard reserve then cut the building to one 2,218 m² part. The real tracks start
+42.5 m to the right.
+
+| Fix | Where | Effect on Basel SBB |
+| --- | --- | --- |
+| Move the card origin onto the nearest open-air track across the travel axis (station tracks count even when tagged `service=siding`) | `snapToTrack` in `tools/station-refs/lib/derive.mjs`, recorded as `resolved.snap` | origin moved 42.5 m; building now 4–81 m left of the line |
+| Station level height 4.0 m (median of 122 OSM station buildings with `height` and `building:levels`, Switzerland and Yorkshire extracts) | `STATION_LEVEL_M`, `stationHeight` | 6.4 m → 8 m |
+| OSM `building:part` rows inside the outline; parts that rise above the outline are drawn on top of it | `stationParts` (derive and `StationKitGeometry.ts`) | 3 parts, one 12 m part shows |
+| A building that spans the line gets a roof over the corridor when it clears 7 m | `buildRingA` | York train shed |
+| Compiled kits draw their real station building; the procedural station house, its avenue and its yard reserve are skipped (Zürich HB keeps them) | `kitDrawsStationHouse` | yard reserve 30.6 m → 13.8 m |
+
+### Why the palette was flat (4 colour bins)
+
+Almost no Basel building carries a colour tag (1 of 642 in ring A), so every wall came from the Swiss pack, whose
+colours all render as low-saturation greys. The new `palette` command measures the facade colours from the station's
+Commons photos (exposure-normalised k-means, sky, vegetation and saturated clusters dropped) and the kit uses them for
+untagged walls (`pal`). Basel's measured palette is mostly grey too (6 of 8 colours under saturation 0.12), so the
+render gained little.
+
+### Basel SBB scorer pass
+
+Scorecard: [`evidence/2.4.61/basel-sbb/score`](../stations/evidence/2.4.61/basel-sbb/score/scorecard.md). Same
+scorer, settings and shots as the v2.4.48 run; no judges.
+
+| Measure | v2.4.48 | v2.4.61 | Zürich HB (v2.4.52) |
+| --- | --- | --- | --- |
+| Station building IoU (parts, drawn / OSM m²) | 0.24 (1, 2,218 / 9,375) | **0.99** (2, 10,218 / 9,366) | 1.0 |
+| Fidelity | 2 | **3** | 2 |
+| Richness (median colour bins) | 2 (4) | 2 (4.5) | 3 (matched photos) |
+| Roads | 0 | 1 | 0 |
+| Completeness, stability, performance | 3, 3, 4 | 3, 3, 4 | 3, 3, 4 |
+| Total gap | 11 | **9** | 10 |
+| Approach max draw calls (limit 220) | 208 | 213 | – |
+
+Route: six segments at 45 fps, p95 33.4 ms, max 33.5 ms, 0 hitches. Approach, dwell and departure: 45 fps, 0 slow
+frames. Richness is the one dimension still under Zürich: Zürich scores it against matched viewpoint photos, which
+Basel lacks (Panoramax: 0), so Basel is held to the absolute 6-bin rule.
+
+### Second station: York, compiled with no hand edits
+
+Why York: a mid-size through station (11 platforms) with dense, well-tagged OSM (station `building:part` rows nearby,
+212 traffic signals), 41 open-licence Commons photos, small extracts (North and East Yorkshire, 82 MB against 730 MB for
+Basel), and a second region (`britain`), so the measured palette and the station rules are tested outside the Swiss
+pack. Hands-on work: `streets`, `osm --rederive`, `visual`, `palette`, `kit` with `--only york`, and one line in
+`STATION_KIT_PREVIEW_IDS`. The origin moved 2.2 m (the OSM node already sat on a track). The station building has no
+height tag, so it takes the train-station default of 12 m; it spans the line, so the corridor part is a train-shed roof
+with 9 m clearance.
+
+Scorecard: [`evidence/2.4.61/york/score`](../stations/evidence/2.4.61/york/score/scorecard.md).
+
+| Dimension | York (compiled) | Basel SBB (v2.4.61) |
+| --- | --- | --- |
+| Fidelity | 3 | 3 |
+| Richness (median colour bins) | 2 (5) | 2 (4.5) |
+| Roads | 1 | 1 |
+| Completeness | 4 | 3 |
+| Stability | 3 | 3 |
+| Performance | 4 | 4 |
+| Total gap | **9** | **9** |
+| Station building IoU (parts) | 1.0 (3) | 0.99 (2) |
+
+Route: six segments at 45 fps, 0 hitches. Dwell and departure: 0 slow frames. **Approach: one 333 ms frame** at
+2,620 m before the stop (t = 144 s), with the kit ready since t ≈ 10 s and one new geometry first drawn in that second
+(611 → 612). Basel's approach has none. Cause not found yet; it looks like a first-sight pipeline compile
+([wien-approach-stall.md](../../perf/wien-approach-stall.md)).
+
+### Neither kit is accepted
+
+Both stay behind `?kits=`. What still holds them back:
+
+- Detail and material and light need judges (gap 3 each, unscored).
+- Richness: both stations lack matched viewpoint photos (Panoramax: 0 for Basel), so the absolute 6-bin rule applies;
+  the measured palettes are mostly grey.
+- Roads: junction surfaces and road widths, shared with Zürich.
+- York: the 333 ms approach frame.

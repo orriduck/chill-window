@@ -9,6 +9,8 @@ import { Raster } from '../../tools/station-refs/lib/raster.mjs'
 import { analyseRings } from '../../tools/station-refs/lib/rings.mjs'
 // @ts-expect-error -- ESM Node tool without TypeScript declaration file
 import { classifyPhoto } from '../../tools/station-refs/lib/visual.mjs'
+// @ts-expect-error -- ESM Node tool without TypeScript declaration file
+import { snapToTrack, stationHeight } from '../../tools/station-refs/lib/derive.mjs'
 
 describe('station reference pipeline helpers', () => {
   it('maps lat/lon into the track-local frame and back', () => {
@@ -68,5 +70,26 @@ describe('station reference pipeline helpers', () => {
     expect(out.rings.D.buildings).toBe(1)
     expect(out.rings.D.visibleFromTrackPct).toBe(100)
     expect(out.cost.total.triangles).toBeGreaterThan(0)
+  })
+  it('moves the card origin from the station building onto the nearest open-air track', () => {
+    const frame = makeFrame(47.5, 7.6, 90)
+    const line = (left: number) => [-300, 300].map((a) => frame.fromEN(a, left)).map(([lat, lon]) => [lon, lat])
+    const raw = {
+      elements: [
+        { type: 'way', id: 1, tags: { railway: 'rail', usage: 'main' }, line: line(-140) },
+        { type: 'way', id: 2, tags: { railway: 'rail', service: 'siding' }, line: line(-42) },
+        { type: 'way', id: 3, tags: { railway: 'rail', service: 'yard' }, line: line(-20) },
+        { type: 'way', id: 4, tags: { railway: 'rail', tunnel: 'yes' }, line: line(-5) }
+      ]
+    }
+    const st = { bearingFromPrevDeg: 90, bearingToNextDeg: 90 }
+    const snapped = snapToTrack(st, { lat: 47.5, lon: 7.6 }, raw)
+    expect(snapped.snap.track).toBe('way/2')
+    expect(Math.abs(makeFrame(47.5, 7.6, 90).toTrack(snapped.lat, snapped.lon)[1] + 42)).toBeLessThan(0.2)
+  })
+
+  it('gives station buildings the measured station level height', () => {
+    expect(stationHeight({ building: 'train_station', 'building:levels': '2' }).h).toBe(8)
+    expect(stationHeight({ building: 'train_station', height: '20', min_height: '6' })).toMatchObject({ h: 20, minH: 6 })
   })
 })

@@ -1,0 +1,1036 @@
+{
+ "id": "york",
+ "name": "York",
+ "generated": "2026-12-17",
+ "point": {
+  "lat": 53.957704,
+  "lon": -1.09373
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 41,
+   "candidates": 436,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 10
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q2269429",
+  "label": "York railway station",
+  "commonsCategory": "York railway station",
+  "image": "York railway station and Royal York Hotel - April 10 2005.jpg",
+  "aerialImage": "York Station and National Railway Museum - geograph.org.uk - 105307.jpg",
+  "url": "https://www.wikidata.org/wiki/Q2269429",
+  "enwiki": "https://en.wikipedia.org/wiki/York_railway_station"
+ },
+ "photos": [
+  {
+   "title": "York railway station and Royal York Hotel - April 10 2005.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_and_Royal_York_Hotel_-_April_10_2005.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/York_railway_station_and_Royal_York_Hotel_-_April_10_2005.jpg/960px-York_railway_station_and_Royal_York_Hotel_-_April_10_2005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1585,
+   "height": 913,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "The original uploader was Tagishsimon at English Wikipedia .",
+   "captured": "17 April 2",
+   "shows": "exterior",
+   "description": "en:York railway station and Royal York Hotel - April 10 2005 By copyright -- Tagishsimon (talk)",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "York Station and National Railway Museum - geograph.org.uk - 105307.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_Station_and_National_Railway_Museum_-_geograph.org.uk_-_105307.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/b/ba/York_Station_and_National_Railway_Museum_-_geograph.org.uk_-_105307.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 480,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "DACP",
+   "captured": "2005-09-12",
+   "shows": "aerial",
+   "description": "York Station and National Railway Museum. Taken from a balloon on an early September evening",
+   "via": "wikidata-aerial"
+  },
+  {
+   "title": "York railway station MMB 02 91128.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_MMB_02_91128.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/York_railway_station_MMB_02_91128.jpg/960px-York_railway_station_MMB_02_91128.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3687,
+   "height": 2316,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "mattbuck ( category )",
+   "captured": "2011-07-08",
+   "shows": "exterior",
+   "description": "East Coast loco 91128 arrives at York.",
+   "via": "category",
+   "distM": 91
+  },
+  {
+   "title": "York railway station MMB 34.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_MMB_34.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/York_railway_station_MMB_34.jpg/960px-York_railway_station_MMB_34.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3909,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "mattbuck ( category )",
+   "captured": "2011-07-08",
+   "shows": "exterior",
+   "description": "Looking north from York railway station.",
+   "via": "category",
+   "distM": 97
+  },
+  {
+   "title": "York railway station (4) - geograph.org.uk - 5051444.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_(4)_-_geograph.org.uk_-_5051444.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/York_railway_station_%284%29_-_geograph.org.uk_-_5051444.jpg/960px-York_railway_station_%284%29_-_geograph.org.uk_-_5051444.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1920,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Michael Dibb",
+   "captured": "2016-06-20",
+   "shows": "exterior",
+   "description": "York railway station [4]",
+   "via": "category",
+   "distM": 103
+  },
+  {
+   "title": "National Railway Museum York 15 March 2009 outside balcony panorama 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_1.jpg/960px-National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4480,
+   "height": 1776,
+   "licence": "Public domain",
+   "open": true,
+   "author": "User:Ultra7",
+   "captured": "2009-03-15",
+   "shows": "skyline",
+   "description": "The right hand view from the viewing balcony at the National Railway Museum in York, overlooking the East Coast Main Line and York railway station. See also the",
+   "via": "category",
+   "distM": 272
+  },
+  {
+   "title": "National Railway Museum York 15 March 2009 outside balcony panorama 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_3.jpg/960px-National_Railway_Museum_York_15_March_2009_outside_balcony_panorama_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6480,
+   "height": 1760,
+   "licence": "Public domain",
+   "open": true,
+   "author": "User:Ultra7",
+   "captured": "2009-03-15",
+   "shows": "skyline",
+   "description": "The middle view from the viewing balcony at the National Railway Museum in York, looking east over the northern end of the platforms of York railway station. Se",
+   "via": "category",
+   "distM": 272
+  },
+  {
+   "title": "Refurbished subway at York station - geograph.org.uk - 3489850.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Refurbished_subway_at_York_station_-_geograph.org.uk_-_3489850.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Refurbished_subway_at_York_station_-_geograph.org.uk_-_3489850.jpg/960px-Refurbished_subway_at_York_station_-_geograph.org.uk_-_3489850.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 768,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Stephen Craven",
+   "captured": "2013-04-22",
+   "shows": "exterior",
+   "description": "Refurbished subway at York station",
+   "via": "category",
+   "distM": 37
+  },
+  {
+   "title": "Europcar and left luggage, York - geograph.org.uk - 4648054.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Europcar_and_left_luggage,_York_-_geograph.org.uk_-_4648054.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Europcar_and_left_luggage%2C_York_-_geograph.org.uk_-_4648054.jpg/960px-Europcar_and_left_luggage%2C_York_-_geograph.org.uk_-_4648054.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 768,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Stephen Craven",
+   "captured": "2015-08-31",
+   "shows": "exterior",
+   "description": "Europcar and left luggage, York",
+   "via": "category",
+   "distM": 115
+  },
+  {
+   "title": "A view from The Yorkshire Wheel, National Rail Museum, York - geograph.org.uk - 851587.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_view_from_The_Yorkshire_Wheel,_National_Rail_Museum,_York_-_geograph.org.uk_-_851587.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/4/47/A_view_from_The_Yorkshire_Wheel%2C_National_Rail_Museum%2C_York_-_geograph.org.uk_-_851587.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 480,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Brian Robert Marshall",
+   "captured": "2008-06-16",
+   "shows": "skyline",
+   "description": "A view south over the southern approach to York railway station , from the top of the 54 metre high Yorkshire Wheel , that was installed at the National Railway",
+   "via": "category",
+   "distM": 287
+  },
+  {
+   "title": "Aerialyorkrailway.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerialyorkrailway.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Aerialyorkrailway.JPG/960px-Aerialyorkrailway.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1920,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Mammal4 at English Wikipedia",
+   "captured": "28 July 20",
+   "shows": "aerial",
+   "description": "Taken by Mammal4 and uploaded 28-07-06",
+   "via": "category"
+  },
+  {
+   "title": "Bench with four seats and armrests.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bench_with_four_seats_and_armrests.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Bench_with_four_seats_and_armrests.jpg/960px-Bench_with_four_seats_and_armrests.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3965,
+   "height": 1474,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Max.spicer",
+   "captured": "Taken on 1",
+   "shows": "platform",
+   "description": "A metal bench with four separate seats and armrests at both ends and in the middle, on the platform at York railway station, England.",
+   "via": "category"
+  },
+  {
+   "title": "Curves - geograph.org.uk - 7358413.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Curves_-_geograph.org.uk_-_7358413.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Curves_-_geograph.org.uk_-_7358413.jpg/960px-Curves_-_geograph.org.uk_-_7358413.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6252,
+   "height": 4164,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Bob Harvey",
+   "captured": "2022-09-07",
+   "shows": "platform",
+   "description": "Curves",
+   "via": "category"
+  },
+  {
+   "title": "Former Engine Sheds at York Railway Station, Station Road, York (July 2023) (Entrance from Car Park).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Former_Engine_Sheds_at_York_Railway_Station,_Station_Road,_York_(July_2023)_(Entrance_from_Car_Park).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Former_Engine_Sheds_at_York_Railway_Station%2C_Station_Road%2C_York_%28July_2023%29_%28Entrance_from_Car_Park%29.jpg/960px-Former_Engine_Sheds_at_York_Railway_Station%2C_Station_Road%2C_York_%28July_2023%29_%28Entrance_from_Car_Park%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3800,
+   "height": 2000,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "User:Hassocks5489",
+   "captured": "2023-07-10",
+   "shows": "street",
+   "description": "Former Engine Sheds at York Railway Station, Station Road, York, City of York, North Yorkshire, England.",
+   "via": "category"
+  },
+  {
+   "title": "Stationary passengers in front of a stationary train - geograph.org.uk - 5441082.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stationary_passengers_in_front_of_a_stationary_train_-_geograph.org.uk_-_5441082.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Stationary_passengers_in_front_of_a_stationary_train_-_geograph.org.uk_-_5441082.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 534,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Ceri Thomas",
+   "captured": "2015-09-26",
+   "shows": "rolling-stock",
+   "description": "Stationary passengers in front of a stationary train",
+   "via": "category"
+  },
+  {
+   "title": "Railway Station from bridge over Leeman Road - geograph.org.uk - 6703231.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_Station_from_bridge_over_Leeman_Road_-_geograph.org.uk_-_6703231.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Railway_Station_from_bridge_over_Leeman_Road_-_geograph.org.uk_-_6703231.jpg/960px-Railway_Station_from_bridge_over_Leeman_Road_-_geograph.org.uk_-_6703231.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 683,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "DS Pugh",
+   "captured": "2020-12-12",
+   "shows": "street",
+   "description": "Railway Station from bridge over Leeman Road",
+   "via": "category"
+  },
+  {
+   "title": "The modern railway - geograph.org.uk - 8435691.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_modern_railway_-_geograph.org.uk_-_8435691.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/9c/The_modern_railway_-_geograph.org.uk_-_8435691.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 800,
+   "height": 600,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Jonathan Wilkins",
+   "captured": "2026-09-28",
+   "shows": "rolling-stock",
+   "description": "The modern railway",
+   "via": "category"
+  },
+  {
+   "title": "York railway station concourse - DSC07750.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_concourse_-_DSC07750.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/York_railway_station_concourse_-_DSC07750.JPG/960px-York_railway_station_concourse_-_DSC07750.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Rept0n1x",
+   "captured": "2010-08-07",
+   "shows": "interior",
+   "description": "York railway station concourse.",
+   "via": "subcategory:Platform Signal Box and bookshop, York railway station",
+   "distM": 60
+  },
+  {
+   "title": "WH Smith.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:WH_Smith.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/WH_Smith.JPG/960px-WH_Smith.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 1728,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Sean Whitton ( User:Xyrael )",
+   "captured": "2006-05-30",
+   "shows": "platform",
+   "description": "Shot of the outside of a WH Smith shop in York railway station, for enwiki-p.",
+   "via": "subcategory:Platform Signal Box and bookshop, York railway station",
+   "distM": 68
+  },
+  {
+   "title": "York - panoramio (29).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_-_panoramio_(29).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/York_-_panoramio_%2829%29.jpg/960px-York_-_panoramio_%2829%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2288,
+   "height": 1712,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Tanya Dedyukhina",
+   "captured": "15 Februar",
+   "shows": "street",
+   "description": "York",
+   "via": "subcategory:Tea Room Square, York railway station",
+   "distM": 173
+  },
+  {
+   "title": "Flying aboard Dakota G-AMPY.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flying_aboard_Dakota_G-AMPY.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Flying_aboard_Dakota_G-AMPY.jpg/960px-Flying_aboard_Dakota_G-AMPY.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1105,
+   "height": 733,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Ian Gratton",
+   "captured": "1987-06-21",
+   "shows": "aerial",
+   "description": "Flying above Leeds York 21st June 1987 [Adding: Camera approximately over Dinghouses, York. The green triangle, bottom right, is part of York Racecourse. York r",
+   "via": "category",
+   "distM": 2398
+  },
+  {
+   "title": "Platform Signal Box, York Station 01.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_Signal_Box,_York_Station_01.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Platform_Signal_Box%2C_York_Station_01.JPG/960px-Platform_Signal_Box%2C_York_Station_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Edgepedia",
+   "captured": "2014-10-13",
+   "shows": "platform",
+   "description": "The signal box and bookstore was built on the platform at York Station in 1900–09",
+   "via": "subcategory:Platform Signal Box and bookshop, York railway station"
+  },
+  {
+   "title": "Platform Signal Box, York Station 02.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_Signal_Box,_York_Station_02.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Platform_Signal_Box%2C_York_Station_02.JPG/960px-Platform_Signal_Box%2C_York_Station_02.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Edgepedia",
+   "captured": "2014-10-13",
+   "shows": "platform",
+   "description": "The signal box and bookstore was built on the platform at York Station in 1900–09",
+   "via": "subcategory:Platform Signal Box and bookshop, York railway station"
+  },
+  {
+   "title": "Platform Signal Box, York Station 03.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_Signal_Box,_York_Station_03.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Platform_Signal_Box%2C_York_Station_03.JPG/960px-Platform_Signal_Box%2C_York_Station_03.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Edgepedia",
+   "captured": "2014-10-13",
+   "shows": "platform",
+   "description": "The signal box and bookstore was built on the platform at York Station in 1900–09",
+   "via": "subcategory:Platform Signal Box and bookshop, York railway station"
+  },
+  {
+   "title": "BTP vans at York.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:BTP_vans_at_York.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/BTP_vans_at_York.JPG/960px-BTP_vans_at_York.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3440,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Harry Mitchell",
+   "captured": "2013-07-16",
+   "shows": "interior",
+   "description": "British Transport Police vans parked outside York railway station, viewed from the city walls",
+   "via": "subcategory:Tea Room Square, York railway station"
+  },
+  {
+   "title": "York tram shelter & Pullman bus 2011-02-10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:York_tram_shelter_%26_Pullman_bus_2011-02-10.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/York_tram_shelter_%26_Pullman_bus_2011-02-10.jpg/960px-York_tram_shelter_%26_Pullman_bus_2011-02-10.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 3872,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dan Sellers",
+   "captured": "2011-02-10",
+   "shows": "street",
+   "description": "York Pullman bus outside York railway station, taken from the City Walls.",
+   "via": "subcategory:Tea Room Square, York railway station"
+  },
+  {
+   "title": "Tea room square York railway station Nov24.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tea_room_square_York_railway_station_Nov24.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Tea_room_square_York_railway_station_Nov24.jpg/960px-Tea_room_square_York_railway_station_Nov24.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4073,
+   "height": 3378,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Malcolmxl5",
+   "captured": "2024-11-26",
+   "shows": "street",
+   "description": "Tea room square, York railway station. Occupied by British Transport Police vehicles and the York Tap public house.",
+   "via": "subcategory:Tea Room Square, York railway station"
+  },
+  {
+   "title": "Tea Room Square - geograph.org.uk - 7279160.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tea_Room_Square_-_geograph.org.uk_-_7279160.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Tea_Room_Square_-_geograph.org.uk_-_7279160.jpg/960px-Tea_Room_Square_-_geograph.org.uk_-_7279160.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6171,
+   "height": 4047,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Bob Harvey",
+   "captured": "2022-09-07",
+   "shows": "street",
+   "description": "Tea Room Square",
+   "via": "subcategory:Tea Room Square, York railway station"
+  },
+  {
+   "title": "Train for Doncaster - geograph.org.uk - 3501018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_for_Doncaster_-_geograph.org.uk_-_3501018.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/24/Train_for_Doncaster_-_geograph.org.uk_-_3501018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 427,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "DS Pugh",
+   "captured": "2013-06-08",
+   "shows": "rolling-stock",
+   "description": "Train for Doncaster",
+   "via": "subcategory:Platforms at York railway station"
+  },
+  {
+   "title": "National Railway Museum - I.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/National_Railway_Museum_-_I.jpg/960px-National_Railway_Museum_-_I.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "interior",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "National Railway Museum - I - 15206486407.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15206486407.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/National_Railway_Museum_-_I_-_15206486407.jpg/960px-National_Railway_Museum_-_I_-_15206486407.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "National Railway Museum - I - 15389842711.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15389842711.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/National_Railway_Museum_-_I_-_15389842711.jpg/960px-National_Railway_Museum_-_I_-_15389842711.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "National Railway Museum - I - 15206224709.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15206224709.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/National_Railway_Museum_-_I_-_15206224709.jpg/960px-National_Railway_Museum_-_I_-_15206224709.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "National Railway Museum - I - 15206496417.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15206496417.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/National_Railway_Museum_-_I_-_15206496417.jpg/960px-National_Railway_Museum_-_I_-_15206496417.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "National Railway Museum - I - 15206499547.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15206499547.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/National_Railway_Museum_-_I_-_15206499547.jpg/960px-National_Railway_Museum_-_I_-_15206499547.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 4608,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Booking Hall, York Railway Station - geograph.org.uk - 730521.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Booking_Hall,_York_Railway_Station_-_geograph.org.uk_-_730521.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/fc/Booking_Hall%2C_York_Railway_Station_-_geograph.org.uk_-_730521.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 377,
+   "height": 640,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Kevin Gordon",
+   "captured": "2008-03-19",
+   "shows": "interior",
+   "description": "Booking Hall, York Railway Station",
+   "via": "geosearch",
+   "distM": 44
+  },
+  {
+   "title": "Main Concourse, York Railway Station - geograph.org.uk - 730517.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Main_Concourse,_York_Railway_Station_-_geograph.org.uk_-_730517.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Main_Concourse%2C_York_Railway_Station_-_geograph.org.uk_-_730517.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 401,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Kevin Gordon",
+   "captured": "2008-03-19",
+   "shows": "interior",
+   "description": "Main Concourse, York Railway Station",
+   "via": "geosearch",
+   "distM": 48
+  },
+  {
+   "title": "National Railway Museum - I - 15392726382.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15392726382.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/National_Railway_Museum_-_I_-_15392726382.jpg/960px-National_Railway_Museum_-_I_-_15392726382.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch"
+  },
+  {
+   "title": "National Railway Museum - I - 15206372140.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15206372140.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/National_Railway_Museum_-_I_-_15206372140.jpg/960px-National_Railway_Museum_-_I_-_15206372140.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch"
+  },
+  {
+   "title": "National Railway Museum - I - 15392735682.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15392735682.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/National_Railway_Museum_-_I_-_15392735682.jpg/960px-National_Railway_Museum_-_I_-_15392735682.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "landmark",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch"
+  },
+  {
+   "title": "National Railway Museum - I - 15392905212.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Railway_Museum_-_I_-_15392905212.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/National_Railway_Museum_-_I_-_15392905212.jpg/960px-National_Railway_Museum_-_I_-_15392905212.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Juan Enrique Gilardi",
+   "captured": "2014-06-06",
+   "shows": "interior",
+   "description": "York (Inglaterra). Foto Juan Enrique Gilardi. 6 de junio de 2014. York (England). Photo Juan Enrique Gilardi. June 6, 2014.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "2db243e3-2a5c-4300-b083-19169b0bf82a",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=2db243e3-2a5c-4300-b083-19169b0bf82a",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/2d/b2/43/e3/2a5c-4300-b083-19169b0bf82a/thumb.jpg",
+    "captured": "2022-10-17",
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 41
+   },
+   {
+    "id": "f276503a-2b78-43a1-86e3-96b0fa7227dd",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=f276503a-2b78-43a1-86e3-96b0fa7227dd",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/f2/76/50/3a/2b78-43a1-86e3-96b0fa7227dd/thumb.jpg",
+    "captured": "2025-03-12",
+    "azimuthDeg": 181,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 96
+   },
+   {
+    "id": "88231527-a3bf-42a3-bb06-1b55971d7007",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=88231527-a3bf-42a3-bb06-1b55971d7007",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/88/23/15/27/a3bf-42a3-bb06-1b55971d7007/thumb.jpg",
+    "captured": "2025-03-12",
+    "azimuthDeg": 200,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 98
+   },
+   {
+    "id": "e9a51440-b567-4da5-9cf8-4186e503ee48",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=e9a51440-b567-4da5-9cf8-4186e503ee48",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/e9/a5/14/40/b567-4da5-9cf8-4186e503ee48/thumb.jpg",
+    "captured": "2022-10-18",
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 133
+   },
+   {
+    "id": "d74a6d36-2966-41a1-8dea-39b4b69278f6",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=d74a6d36-2966-41a1-8dea-39b4b69278f6",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/d7/4a/6d/36/2966-41a1-8dea-39b4b69278f6/thumb.jpg",
+    "captured": "2022-10-18",
+    "azimuthDeg": 290,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 137
+   },
+   {
+    "id": "b0afe5d2-258c-4ad3-8fb6-444d2d4b8495",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=b0afe5d2-258c-4ad3-8fb6-444d2d4b8495",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/b0/af/e5/d2/258c-4ad3-8fb6-444d2d4b8495/thumb.jpg",
+    "captured": "2022-10-18",
+    "azimuthDeg": 290,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 146
+   },
+   {
+    "id": "4a9ded3e-6204-44b7-8ed0-74d364c3325f",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=4a9ded3e-6204-44b7-8ed0-74d364c3325f",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/4a/9d/ed/3e/6204-44b7-8ed0-74d364c3325f/thumb.jpg",
+    "captured": "2022-10-26",
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 149
+   },
+   {
+    "id": "ea7cd727-dbb3-409b-a217-e0bb1f779e87",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=ea7cd727-dbb3-409b-a217-e0bb1f779e87",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/ea/7c/d7/27/dbb3-409b-a217-e0bb1f779e87/thumb.jpg",
+    "captured": "2022-10-18",
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 151
+   },
+   {
+    "id": "cde35b08-3461-4765-8ed8-96cc7534d165",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=cde35b08-3461-4765-8ed8-96cc7534d165",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/cd/e3/5b/08/3461-4765-8ed8-96cc7534d165/thumb.jpg",
+    "captured": "2022-10-18",
+    "azimuthDeg": 260,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 172
+   },
+   {
+    "id": "a7caad20-42ec-4a58-9c4a-a58c0c4a2f76",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=a7caad20-42ec-4a58-9c4a-a58c0c4a2f76",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/a7/ca/ad/20/42ec-4a58-9c4a-a58c0c4a2f76/thumb.jpg",
+    "captured": "2025-03-17",
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 181
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "York to Newcastle | Real Time Cab Ride in 4K",
+   "url": "https://www.youtube.com/watch?v=gaqZQxR1Bu0",
+   "channel": "London North Eastern Railway",
+   "length": "1:03:51",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=gaqZQxR1Bu0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Blackpool North to York Cab Ride - Beautiful Britain through stunning countryside",
+   "url": "https://www.youtube.com/watch?v=hG6F9xqkMCM",
+   "channel": "Don Coffey",
+   "length": "2:19:59",
+   "published": "2mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "2:14:59",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=hG6F9xqkMCM&t=8099s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Beautiful York, Shambles to Station 4k Walking Tour | 4K HD 60fps",
+   "url": "https://www.youtube.com/watch?v=-EEqji8nYJM",
+   "channel": "Living Walks",
+   "length": "44:21",
+   "published": "8mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:53",
+     "shows": "chapter: York Castle Museum",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-EEqji8nYJM&t=53s"
+    },
+    {
+     "t": "14:05",
+     "shows": "chapter: York Market",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-EEqji8nYJM&t=845s"
+    },
+    {
+     "t": "16:00",
+     "shows": "chapter: York Chocolate Story",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-EEqji8nYJM&t=960s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "A Walk Through York Railway Station, York, England",
+   "url": "https://www.youtube.com/watch?v=IQksZSC6YIc",
+   "channel": "Michael Jiroch",
+   "length": "5:04",
+   "published": "11y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=IQksZSC6YIc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "York, England 🇬🇧 | 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=qVIHCfd9WeA",
+   "channel": "MTI Aerials",
+   "length": "4:44",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=qVIHCfd9WeA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "York - Cinematic Drone Footage",
+   "url": "https://www.youtube.com/watch?v=N86wysMjrnU",
+   "channel": "markhumephotography",
+   "length": "6:23",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=N86wysMjrnU&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Environment Agency LiDAR composite DSM/DTM (England)",
+    "url": "https://environment.data.gov.uk/survey",
+    "licence": "Open Government Licence v3",
+    "use": "surface heights may be used with attribution",
+    "lod": "1 m / 50 cm surface model"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Chapter House | York Minster",
+    "url": "https://sketchfab.com/3d-models/none-e4d83e1383ac45138d339176d1bc7bfa",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "nickmason",
+    "published": "2021-02-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "SF Street Art 26 - 24th & York Mini Park",
+    "url": "https://sketchfab.com/3d-models/none-d978d8b9a4f44b00861d11ee8c683584",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "edemaistre",
+    "published": "2021-01-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York City. Manhattan",
+    "url": "https://sketchfab.com/3d-models/none-372bc495b3a941308f4a3198bc45e17b",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "truekit",
+    "published": "2020-10-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York downtown",
+    "url": "https://sketchfab.com/3d-models/none-dd11841bba9e449f93a1bca38688753c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "333DDD-oficial",
+    "published": "2022-10-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "New York blvd.",
+    "url": "https://sketchfab.com/3d-models/none-ed0701bcb94c4b1692bd97a54df19ad7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "matousekfoto",
+    "published": "2021-02-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Penn Station",
+    "url": "https://sketchfab.com/3d-models/none-aee7c1431f64499bb07e36467c6f2100",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "katiewolfe",
+    "published": "2021-07-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Broadway Station, Subway G Train, Brooklyn",
+    "url": "https://sketchfab.com/3d-models/none-cd87f2ad57ca41b6acbcca9a2f343c7e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "nytrd",
+    "published": "2021-06-01",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Aerial Scan Radar Station Camp Hero, Montauk NY",
+    "url": "https://sketchfab.com/3d-models/none-cfcc5b989fa5450999ec1126e786a51d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "tushevs",
+    "published": "2016-08-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Wall Street Subway Station - Real Virtual Zone",
+    "url": "https://sketchfab.com/3d-models/none-f9fcbdb048c1441eb24358201409c8a1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "realvirtualzone",
+    "published": "2016-01-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Grand Central Terminal, New York - Vault",
+    "url": "https://sketchfab.com/3d-models/none-d9be382209094dd59e211937c2eab53c",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "iliedom",
+    "published": "2020-02-19",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/53.957704/-1.09373",
+  "overture": "https://explore.overturemaps.org/#16.5/53.957704/-1.09373",
+  "googleEarth3d": "https://earth.google.com/web/@53.957704,-1.09373,16a,1500d,35y,196h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/53.957704/-1.09373",
+  "mapillary": "https://www.mapillary.com/app/?lat=53.957704&lng=-1.09373&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/53.957704/-1.09373",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=York%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=York%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=York%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=York&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
