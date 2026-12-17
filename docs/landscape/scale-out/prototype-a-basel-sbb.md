@@ -211,11 +211,35 @@ The matched photos replace the "unmeasured" caps with measured ones, so fidelity
 The completeness drop came from the vault height; the fix keeps the crown at the building height. Run 2 of York and
 the Basel SBB pass follow in this PR.
 
-Basel SBB approach after the change: 45 fps, 0 slow frames, max draw calls 210 (213 in v2.4.61). The Basel shot pack
-stopped on a runner time limit before the scorecard; it needs one more run.
+### Scorer passes after the vault-height fix
+
+Scorecards: [`evidence/2.4.62/york/score`](../stations/evidence/2.4.62/york/score/scorecard.md),
+[`evidence/2.4.62/basel-sbb/score`](../stations/evidence/2.4.62/basel-sbb/score/scorecard.md). No judges.
+
+| Dimension | York v2.4.61 | York v2.4.62 | Basel v2.4.61 | Basel v2.4.62 | Zürich HB (v2.4.52) |
+| --- | --- | --- | --- | --- | --- |
+| Fidelity | 3 (unmeasured) | 2 (palette 0.61) | 3 (unmeasured) | 2 (palette 0.69) | 2 |
+| Detail | – | 2 (edges 0.29) | – | 3 | – |
+| Richness | 2 | 2 (variety 0.40) | 2 | 2 (variety 0.46) | 3 |
+| Roads | 1 | 1 | 1 | 1 | 0 |
+| Completeness | 4 | 4 | 3 | 3 | 3 |
+| Stability, performance | 3, 4 | 3, 4 | 3, 4 | 3, 4 | 3, 4 |
+
+York approach: 45 fps, max frame 33.5 ms, 0 slow frames, max draw calls 200. York departure: one 117 ms frame 2.9 km
+past the stop (run 1 of the same route had none; not reproduced, cause unknown). Basel SBB approach (earlier run,
+same code for Basel): 0 slow frames, max draw calls 210 (213 in v2.4.61).
+
+Neither kit reaches Zürich on every dimension: richness stays at 2 against Zürich's 3, now measured against matched
+photos. Both stay behind `?kits=`.
+
+Shared-code check on Zürich HB (boot kit): `probe:zurich` passes (ready 7.2 s, longest block after entry 0 ms, no frame
+over 250 ms, view never frozen). `verify:visual` (run muted, sound steps skipped) shows the same failures as earlier
+versions (window cruise 203 draw calls, triangle caps, empty ground cover); window-cruise triangles rose about 8 %
+(1.25 M against 1.15–1.17 M) with the 2 km ring B chunks.
 
 | Kit | v2.4.61 | v2.4.62 |
 | --- | --- | --- |
 | York exterior | ![York before](round-3/york-exterior-before.webp) | ![York after](round-3/york-exterior-after.webp) |
 | Basel SBB exterior | ![Basel before](round-3/basel-sbb-exterior-before.webp) | ![Basel after](round-3/basel-sbb-exterior-after.webp) |
+| Zürich HB exterior | – | ![Zurich after](round-3/zurich-hb-exterior-after.webp) |
 
