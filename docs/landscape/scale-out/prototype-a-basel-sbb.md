@@ -57,11 +57,15 @@ The compiler matches Zürich on rings A to D with no hand work. The one gap is t
 part of 2,218 m² where OSM has 9,375 m². That is the landmark override case from the scale-out skill, once the scorer
 can measure its frame share.
 
-**Route stability (P2), valid.** All four route segments: 45 fps held, p95 and p99 33.4 ms, max 33.5 ms, 0 hitches
+**Route stability (P2), valid.** All six route segments: 45 fps held, p95 and p99 33.4 ms, max 33.5 ms, 0 hitches
 (level 4). The route does not pass Basel, so this shows only that the flag costs nothing when Basel is not near.
 
 **Shot pack cost at Basel.** 133–169 draw calls (limit 220), 0.63–2.07 M triangles, 45 fps with max frame 33.5 ms in
-every shot. Valid as frame-time numbers; the frames themselves may not be the intended camera.
+every shot. Valid as frame-time numbers; the frames themselves may not be the intended camera. The static
+triangle caps (850 k, 1.1 M) fail in 8 shots; they are diagnostics only (PR #254), and Zürich exceeds them too.
+
+**Approach, dwell, departure (P2, P3).** Not measured: the real-time approach run was still going at the 22:12 stop
+and was stopped. No scorecard was written.
 
 ## Time from zero to scored
 
