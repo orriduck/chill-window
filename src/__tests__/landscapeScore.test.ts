@@ -183,6 +183,25 @@ describe('landscape scorecard', () => {
     expect(res.photoSpotted).toBe(1)
   })
 
+  it('scores a dimension on the median of per-shot medians, so judge noise on unchanged shots cannot flip it (PR 284)', () => {
+    const cabin = ['seat-day', 'seat-dusk', 'seat-night', 'aisle', 'window', 'table']
+    const outside = ['ext-side', 'ext-front', 'bogie', 'roof', 'passing', 'passing-tgv-m', 'passing-cr220j', 'passing-avelia-liberty']
+    const shots = [...cabin, ...outside]
+    const key = Object.fromEntries(shots.map((shot, i) => [`item-${i}`, { A: 'render', shot }]))
+    const run = (raised: Record<string, string[]>) =>
+      scoreJudges(key, ['a', 'b', 'c'].map((judge) => ({
+        judge,
+        items: Object.fromEntries(shots.map((shot, i) => [`item-${i}`, { scores: { A: { material: (cabin.includes(shot) ? 2 : 1) + (raised[judge]?.includes(shot) ? 1 : 0) } } }]))
+      })), ['material'])
+    const v2459 = run({ b: ['bogie'], c: ['ext-side', 'ext-front', 'passing'] })
+    const v2464 = run({ a: ['bogie', 'roof'] })
+    expect(v2459.dims.material.perJudge).toEqual([1.43, 1.5, 1.64])
+    expect(v2464.dims.material.perJudge).toEqual([1.57, 1.43, 1.43])
+    expect(v2464.perShot).toEqual(v2459.perShot)
+    expect(v2459.dims.material.median).toBe(1)
+    expect(v2464.dims.material.median).toBe(1)
+  })
+
   it('keeps the earlier judged score of a shot whose render did not change and judges only the changed shots', () => {
     const baseline = { perShot: { table: { dims: { detail: 1 } }, aisle: { dims: { detail: 2 } } } }
     const carried = carriedJudgeScores(baseline, { table: UNCHANGED_SHOT_MAX_DIFF - 0.01, aisle: UNCHANGED_SHOT_MAX_DIFF, roof: 0 })

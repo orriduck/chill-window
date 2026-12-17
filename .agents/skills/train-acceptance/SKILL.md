@@ -114,6 +114,13 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
   v2.4.59 have no `perShot`, so they cannot carry. Do not raise the limit to 1: unchanged shots measure 0–0.17, but a
   visible cabin wall change measured only 0.57–0.91 on the window shots, because the wall is a small part of the frame.
+- **A judged score is the median of per-shot medians.** Until v2.4.65 it was the median of each judge's mean over all
+  shots. On PR 284 every shot's material median was unchanged from v2.4.59 (2 on the 6 cabin shots, 1 on the 8
+  exterior and passing shots), but the per-judge means moved from 1.43/1.50/1.64 to 1.57/1.43/1.43, so the median
+  crossed the 1.5 rounding edge and material fell 2 → 1. One judge scoring one extra shot one level higher was enough.
+  `scoreJudges` now takes each shot's median over the kept judges (carried shots included) and the median of those;
+  under it material is 1 at both v2.4.59 and v2.4.64. Per-judge means stay in the scorecard for agreement only. Read a
+  drop as real only when a shot's median fell.
 - **Less sky fill does not make the cabin directional.** v2.4.64 lowered the day hemisphere and IBL and pulled them
   neutral (an outdoor fix). In the seat view mean luma fell 3–4 levels and the luma spread did not move (46 → 46);
   the judges still named flat light and weak contact shadows, and the table palette fell 10 → 7 bins (richness and

@@ -294,6 +294,8 @@ export function scorePerformance(ev) {
  * `carried` ({ <shot>: { <dim>: score } }) holds the earlier judged score of each shot left out of the pack because
  * its render did not change (see UNCHANGED_SHOT_MAX_DIFF); it counts as one more render item for every kept judge.
  * `perShot` gives each shot's median render score over the kept judges, so the next run can carry it.
+ * A dimension's judged score is the median of those per-shot medians (carried shots included), not the median of
+ * per-judge means: per-judge means moved a score across a rounding edge although no shot's median changed.
  */
 export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}) {
   const kept = []
@@ -309,8 +311,21 @@ export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}
     if (pm !== null && pm < 3) dropped.push({ judge: a.judge, photoMean: r2(pm) })
     else kept.push(a)
   }
+  const shotMedians = {}
+  for (const [item, k] of Object.entries(key)) {
+    const side = ['A', 'B'].find((x) => k[x] === 'render')
+    if (!side) continue
+    const shotDims = {}
+    for (const d of judged) {
+      const vals = kept.map((a) => a.items?.[item]?.scores?.[side]?.[d]).filter((v) => typeof v === 'number')
+      if (vals.length) shotDims[d] = r2(median(vals))
+    }
+    shotMedians[k.shot ?? item] = shotDims
+  }
+  for (const [shot, c] of Object.entries(carried)) shotMedians[shot] = c
   const dims = {}
   for (const d of judged) {
+    const shotVals = Object.values(shotMedians).map((m) => m?.[d]).filter((v) => typeof v === 'number')
     const perJudge = []
     const photoPerJudge = []
     for (const a of kept) {
@@ -337,7 +352,7 @@ export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}
       if (Math.abs(perJudge[i] - perJudge[j]) <= 1) agree++
     }
     dims[d] = {
-      median: perJudge.length ? r2(median(perJudge)) : null,
+      median: shotVals.length ? r2(median(shotVals)) : null,
       perJudge: perJudge.map(r2),
       photoMedian: photoPerJudge.length ? r2(median(photoPerJudge)) : null,
       agreement: pairs ? r2(agree / pairs) : null
@@ -353,16 +368,7 @@ export function scoreJudges(key, answers, judged = JUDGED, { carried = {} } = {}
       if (k[ans.real] === 'photo') realRight++
     }
   const perShot = {}
-  for (const [item, k] of Object.entries(key)) {
-    const side = ['A', 'B'].find((x) => k[x] === 'render')
-    if (!k.shot || !side) continue
-    const shotDims = {}
-    for (const d of judged) {
-      const vals = kept.map((a) => a.items?.[item]?.scores?.[side]?.[d]).filter((v) => typeof v === 'number')
-      if (vals.length) shotDims[d] = r2(median(vals))
-    }
-    perShot[k.shot] = { dims: shotDims }
-  }
+  for (const k of Object.values(key)) if (k.shot && ['A', 'B'].some((x) => k[x] === 'render')) perShot[k.shot] = { dims: shotMedians[k.shot] }
   for (const [shot, c] of Object.entries(carried)) perShot[shot] = { dims: c, carried: true }
   return { judges: kept.length, dropped, dims, photoSpotted: realTotal ? r2(realRight / realTotal) : null, perShot }
 }

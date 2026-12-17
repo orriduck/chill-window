@@ -562,7 +562,7 @@ function markdown(card, ev, st, version, relImg) {
     L.push('')
     L.push(`Real photo spotted in ${fmt(ev.judges.photoSpotted === null ? null : Math.round(ev.judges.photoSpotted * 100))} % of pairs.`)
     L.push('')
-    L.push('| Dimension | Render median | Per judge | Photo median | Agreement (pairs within 1) |')
+    L.push('| Dimension | Median of shot medians | Per judge (mean) | Photo median | Agreement (pairs within 1) |')
     L.push('| --- | --- | --- | --- | --- |')
     for (const d of JUDGED) {
       const j = ev.judges.dims[d]
