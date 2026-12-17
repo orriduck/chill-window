@@ -197,7 +197,7 @@ if (cmd === 'track') {
   const terminusIds = new Set((opt('terminus') ?? 'zurich-hb').split(','))
   for (const st of selectStations(manifest)) {
     const r = await buildRealLine(st, { refresh: flag('refresh'), terminus: terminusIds.has(st.id) })
-    for (const leg of ['inbound', 'outbound']) console.log(`${st.id} ${leg}: ${r[leg].kappa.length * r.stepM} m, off the real line max ${r[leg].maxErrM} m, p90 ${r[leg].p90ErrM} m within 5 km`)
+    for (const leg of ['inbound', 'outbound']) console.log(`${st.id} ${leg}: ${r[leg].kappa.length * r.stepM} m, off the real line max ${r[leg].maxErrM} m, p90 ${r[leg].p90ErrM} m within 9.6 km`)
   }
   const { readdirSync } = await import('node:fs')
   writeRealTrackModule(readdirSync(OSM_DIR).filter((f) => f.endsWith('.line.json')).map((f) => f.replace('.line.json', '')))

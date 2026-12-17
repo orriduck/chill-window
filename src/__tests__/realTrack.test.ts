@@ -26,7 +26,7 @@ describe('real track near kit stations', () => {
     const stopS = getStationStopS(idx)
     const outStart = REAL_TRACK_LINES[id].terminus ? terminusFoldForStop(idx, stopS)!.foldS : stopS
 
-    it(`${id}: the drawn path runs on the real OSM line within ${REAL_TRACK_ZONE_M / 1000} km of the stop`, () => {
+    it(`${id}: the drawn path runs on the real OSM line out to ${REAL_TRACK_ZONE_M / 1000} km from the stop`, () => {
       const spline = new WorldSpline(stopS)
       const o = spline.sampleLocal(stopS)
       const fl = Math.hypot(o.tangent.x, o.tangent.z)

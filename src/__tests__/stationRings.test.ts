@@ -357,7 +357,7 @@ describe('station surroundings system', () => {
     }
     const fold = terminusFoldForStop(getStationIndexById(id), stop)
     const hits = new Set<string>()
-    for (let s = stop - 2_500; s <= (fold ? fold.junctionEndS : stop) + 2_500; s += 2) {
+    for (let s = stop - 10_500; s <= (fold ? fold.foldS : stop) + 10_500; s += 2) {
       const smp = rig.spline.sampleLocal(s)
       for (const off of [-TRAIN_HALF_WIDTH_M, 0, TRAIN_HALF_WIDTH_M]) {
         const [a, l] = toLocal(smp.worldPos.x + smp.flatLeft.x * off, smp.worldPos.z + smp.flatLeft.z * off)
