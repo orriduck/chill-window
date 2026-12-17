@@ -25,6 +25,7 @@ import {
   type ResolvedSocketTransform
 } from './cabinProps'
 import { SbbPidDisplay } from './SbbPidDisplay'
+import { buildWindowSurrounds } from './WindowSurround'
 
 export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
@@ -484,6 +485,7 @@ function mountCoachShellFromGlb(
   cutawayNodes: BuiltCarriage['cutawayNodes']
   shellSockets: Map<string, ResolvedSocketTransform>
   usingBlender: boolean
+  windowPanes: THREE.Box3[]
 } {
   if (!assets || !assets.hasModel(modelKey)) {
     const fb = buildFallbackCoachShell(palette, cutawayUniforms)
@@ -495,7 +497,7 @@ function mountCoachShellFromGlb(
         mountSculptedCurtains(null, palette, fb.cutawayNodes.wallRight, cutawayUniforms.wallRight, -1, curtainPanels)
       }
     }
-    return { ...fb, shellSockets: new Map(), usingBlender: false }
+    return { ...fb, shellSockets: new Map(), usingBlender: false, windowPanes: [] }
   }
 
   const shellRoot = assets.cloneModel(modelKey, { cloneMaterials: false })
@@ -519,6 +521,13 @@ function mountCoachShellFromGlb(
   const wallRight = shellRoot.getObjectByName('wall_right') ?? null
   const windowLeft = shellRoot.getObjectByName('window_left') ?? null
   const windowRight = shellRoot.getObjectByName('window_right') ?? null
+  shellRoot.updateMatrixWorld(true)
+  const windowPanes: THREE.Box3[] = []
+  for (const side of [windowLeft, windowRight]) {
+    side?.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && /^pane_win_/i.test(obj.name || '')) windowPanes.push(new THREE.Box3().setFromObject(obj))
+    })
+  }
 
   // Bind & merge ALL non-cutaway, non-wheel structural parts in ONE pass by material!
   const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
@@ -712,7 +721,8 @@ function mountCoachShellFromGlb(
     shellRoot,
     cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight },
     shellSockets,
-    usingBlender: true
+    usingBlender: true,
+    windowPanes
   }
 }
 
@@ -840,7 +850,7 @@ export function buildPanoramaLoungeCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender, windowPanes } = mountCoachShellFromGlb(
     'coach-lounge',
     assets,
     palette,
@@ -856,6 +866,7 @@ export function buildPanoramaLoungeCar(
   const interior = new THREE.Group()
   interior.name = 'LoungeInterior'
   interior.position.y = CARRIAGE_FLOOR_Y
+  if (windowPanes.length) interior.add(buildWindowSurrounds(windowPanes, palette, -CARRIAGE_FLOOR_Y))
 
   // Non-interactive static furniture subgroup merged by material for Overland-grade draw-call efficiency!
   const staticFurniture = new THREE.Group()
