@@ -1,104 +1,136 @@
 {
  "id": "york",
  "generated": "2026-12-17",
- "method": "k-means (k=14) over building-like pixels of up to 30 Commons photos (classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
  "wall": [
   {
-   "hex": "#62666c",
-   "share": 0.182
+   "hex": "#7f7c7d",
+   "share": 0.198
   },
   {
-   "hex": "#877669",
-   "share": 0.159
+   "hex": "#959395",
+   "share": 0.168
   },
   {
-   "hex": "#928e8c",
-   "share": 0.157
+   "hex": "#b6b0ac",
+   "share": 0.135
   },
   {
-   "hex": "#b2aca9",
+   "hex": "#dad4cf",
+   "share": 0.124
+  },
+  {
+   "hex": "#846855",
    "share": 0.116
   },
   {
-   "hex": "#d7d3d3",
+   "hex": "#ba8f70",
    "share": 0.104
   },
   {
-   "hex": "#c19170",
-   "share": 0.08
+   "hex": "#f6f4ef",
+   "share": 0.089
   },
   {
-   "hex": "#f6f5f0",
-   "share": 0.076
-  },
-  {
-   "hex": "#eac59a",
-   "share": 0.064
-  },
-  {
-   "hex": "#697ea0",
-   "share": 0.063
+   "hex": "#e7bf93",
+   "share": 0.065
   }
  ],
  "clusters": [
   {
-   "hex": "#62666c",
+   "hex": "#554d4a",
+   "share": 0.128
+  },
+  {
+   "hex": "#7f7c7d",
    "share": 0.121
   },
   {
-   "hex": "#353335",
-   "share": 0.114
+   "hex": "#61646a",
+   "share": 0.108
   },
   {
-   "hex": "#4a4c50",
-   "share": 0.112
+   "hex": "#959395",
+   "share": 0.103
   },
   {
-   "hex": "#877669",
-   "share": 0.106
+   "hex": "#3d3532",
+   "share": 0.093
   },
   {
-   "hex": "#928e8c",
-   "share": 0.105
+   "hex": "#b6b0ac",
+   "share": 0.082
   },
   {
-   "hex": "#b2aca9",
-   "share": 0.077
+   "hex": "#dad4cf",
+   "share": 0.076
   },
   {
-   "hex": "#6b5041",
-   "share": 0.072
+   "hex": "#846855",
+   "share": 0.071
   },
   {
-   "hex": "#d7d3d3",
-   "share": 0.07
+   "hex": "#ba8f70",
+   "share": 0.063
   },
   {
-   "hex": "#c19170",
+   "hex": "#f6f4ef",
    "share": 0.054
   },
   {
-   "hex": "#f6f5f0",
-   "share": 0.051
+   "hex": "#e7bf93",
+   "share": 0.04
   },
   {
-   "hex": "#eac59a",
-   "share": 0.043
+   "hex": "#1d3656",
+   "share": 0.028
   },
   {
-   "hex": "#697ea0",
-   "share": 0.042
+   "hex": "#3a6ba5",
+   "share": 0.017
   },
   {
-   "hex": "#1e4d86",
-   "share": 0.023
-  },
-  {
-   "hex": "#e44639",
-   "share": 0.013
+   "hex": "#de4539",
+   "share": 0.016
   }
  ],
  "sources": [
+  {
+   "title": "commons-18777620",
+   "page": "https://commons.wikimedia.org/wiki/File:York_Station_down_Whit_Monday_excursion_passing_through_geograph-2847068-by-Ben-Brooksbank.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-f276503a",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=f276503a-2b78-43a1-86e3-96b0fa7227dd",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-0257c965",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=0257c965-24e9-41e2-943c-8e31333bc80f",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-241d86d0",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=241d86d0-079c-4ede-9938-84860757dfc8",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-a8b83614",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=a8b83614-6cb5-4754-b9ea-c96ed5a5154e",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-f9afd210",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=f9afd210-3e11-4414-bc28-3126e5c90024",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
   {
    "title": "York railway station and Royal York Hotel - April 10 2005.jpg",
    "page": "https://commons.wikimedia.org/wiki/File:York_railway_station_and_Royal_York_Hotel_-_April_10_2005.jpg",

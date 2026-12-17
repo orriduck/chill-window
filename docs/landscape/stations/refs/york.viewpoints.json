@@ -1,0 +1,217 @@
+{
+ "id": "york",
+ "generated": "2026-12-17",
+ "frame": {
+  "origin": [
+   53.9576986,
+   -1.0936974
+  ],
+  "travelBearingDeg": 195.7
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-18777620",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:York_Station_down_Whit_Monday_excursion_passing_through_geograph-2847068-by-Ben-Brooksbank.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/York_Station_down_Whit_Monday_excursion_passing_through_geograph-2847068-by-Ben-Brooksbank.jpg/1280px-York_Station_down_Whit_Monday_excursion_passing_through_geograph-2847068-by-Ben-Brooksbank.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 2.0",
+   "captured": "Taken on 2",
+   "lat": 53.9577,
+   "lon": -1.09395,
+   "headingDeg": 180,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 17,
+   "serves": [
+    "street"
+   ],
+   "along": 4.3,
+   "left": -16,
+   "headingRelDeg": -16
+  },
+  {
+   "id": "panoramax-f276503a",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=f276503a-2b78-43a1-86e3-96b0fa7227dd",
+   "image": "https://panoramax.openstreetmap.fr/derivates/f2/76/50/3a/2b78-43a1-86e3-96b0fa7227dd/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-12",
+   "lat": 53.957609,
+   "lon": -1.092271,
+   "headingDeg": 181,
+   "pano": false,
+   "fovDeg": 76,
+   "eyeM": 2.2,
+   "distM": 94,
+   "serves": [
+    "street"
+   ],
+   "along": -15.7,
+   "left": 92.5,
+   "headingRelDeg": -15
+  },
+  {
+   "id": "panoramax-0257c965",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=0257c965-24e9-41e2-943c-8e31333bc80f",
+   "image": "https://panoramax.openstreetmap.fr/derivates/02/57/c9/65/24e9-41e2-943c-8e31333bc80f/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-12",
+   "lat": 53.9573881,
+   "lon": -1.0922774,
+   "headingDeg": 337,
+   "pano": false,
+   "fovDeg": 76,
+   "eyeM": 2.2,
+   "distM": 99,
+   "serves": [
+    "street"
+   ],
+   "along": 8.1,
+   "left": 98.8,
+   "headingRelDeg": 141
+  },
+  {
+   "id": "panoramax-241d86d0",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=241d86d0-079c-4ede-9938-84860757dfc8",
+   "image": "https://panoramax.openstreetmap.fr/derivates/24/1d/86/d0/079c-4ede-9938-84860757dfc8/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-12",
+   "lat": 53.9573543,
+   "lon": -1.0921456,
+   "headingDeg": 311,
+   "pano": false,
+   "fovDeg": 76,
+   "eyeM": 2.2,
+   "distM": 109,
+   "serves": [
+    "street"
+   ],
+   "along": 9.4,
+   "left": 108.1,
+   "headingRelDeg": 115
+  },
+  {
+   "id": "panoramax-a8b83614",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=a8b83614-6cb5-4754-b9ea-c96ed5a5154e",
+   "image": "https://panoramax.openstreetmap.fr/derivates/a8/b8/36/14/6cb5-4754-b9ea-c96ed5a5154e/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-12",
+   "lat": 53.9572598,
+   "lon": -1.0921923,
+   "headingDeg": 170,
+   "pano": false,
+   "fovDeg": 76,
+   "eyeM": 2.2,
+   "distM": 110,
+   "serves": [
+    "street"
+   ],
+   "along": 20.3,
+   "left": 108,
+   "headingRelDeg": -26
+  },
+  {
+   "id": "panoramax-f9afd210",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=f9afd210-3e11-4414-bc28-3126e5c90024",
+   "image": "https://panoramax.openstreetmap.fr/derivates/f9/af/d2/10/3e11-4414-bc28-3126e5c90024/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-12",
+   "lat": 53.9572195,
+   "lon": -1.0921852,
+   "headingDeg": 62,
+   "pano": false,
+   "fovDeg": 108,
+   "eyeM": 2.2,
+   "distM": 112,
+   "serves": [
+    "street"
+   ],
+   "along": 24.5,
+   "left": 109.7,
+   "headingRelDeg": -134
+  },
+  {
+   "id": "panoramax-b0afe5d2",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=b0afe5d2-258c-4ad3-8fb6-444d2d4b8495",
+   "image": "https://panoramax.openstreetmap.fr/derivates/b0/af/e5/d2/258c-4ad3-8fb6-444d2d4b8495/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2022-10-18",
+   "lat": 53.957251389,
+   "lon": -1.091631944,
+   "headingDeg": 290,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 144,
+   "serves": [
+    "street"
+   ],
+   "along": 11.3,
+   "left": 143.5,
+   "headingRelDeg": 94
+  },
+  {
+   "id": "panoramax-cde35b08",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=cde35b08-3461-4765-8ed8-96cc7534d165",
+   "image": "https://panoramax.openstreetmap.fr/derivates/cd/e3/5b/08/3461-4765-8ed8-96cc7534d165/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2022-10-18",
+   "lat": 53.9572075,
+   "lon": -1.091239444,
+   "headingDeg": 260,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 170,
+   "serves": [
+    "street"
+   ],
+   "along": 9.1,
+   "left": 169.6,
+   "headingRelDeg": 64
+  }
+ ],
+ "missing": [
+  {
+   "shot": "platform",
+   "how": "Commons platform photo: add it to refs/york.manual.json \"viewpoints\" with lat, lon and heading read off the OSM map (platform number, canopy line)"
+  },
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

@@ -298,7 +298,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.12))
   const paintCol = mix(lineCol, uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
-  road.colorNode = mix(rTint.xyz, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish)
+  road.colorNode = mix(rTint.xyz.pow(2.2), mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish)
   const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)
   road.roughnessNode = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), uWetness.mul(0.85)), float(0.06), isWater)
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })

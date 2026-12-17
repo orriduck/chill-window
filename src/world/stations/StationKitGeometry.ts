@@ -11,7 +11,7 @@ export interface StationKitData {
   platformSideInGame: 'left' | 'right'
   tileM: number
   /** Station building outline; parts: OSM building:part rows [heightDm, minHeightDm, roof, x0, y0, ...] decimetres. */
-  station: { h: number; pts: number[]; parts?: number[][] } | null
+  station: { h: number; pts: number[]; parts?: number[][]; roof?: number } | null
   /** Facade palette measured from the station's reference photos: [0xRRGGBB, share per mille, ...]. */
   pal?: number[]
   canopies: number[][]
@@ -556,9 +556,11 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
         const top = g.top + kit.station.h
         const soffit = top - HALL_SPAN_DEPTH_M
-        walls(acc, p.xs, p.zs, soffit, () => top, rgb(STATION_STONE), SURF_PLAIN, soffit)
-        cap(acc, p.xs, p.zs, top, rgb(ROOF_SLATE[0]), SURF_ROOF)
-        capDown(acc, p.xs, p.zs, soffit, rgb(HALL_SOFFIT), SURF_PLAIN)
+        if (terminus) {
+          walls(acc, p.xs, p.zs, soffit, () => top, rgb(STATION_STONE), SURF_PLAIN, soffit)
+          cap(acc, p.xs, p.zs, top, rgb(ROOF_SLATE[0]), SURF_ROOF)
+          capDown(acc, p.xs, p.zs, soffit, rgb(HALL_SOFFIT), SURF_PLAIN)
+        } else shedRoof(acc, placer, span, soffit, kit.station.roof ?? -1)
         out.push({ ring: 'A', index: -1, local: span, heightM: kit.station.h, clearM: kit.station.h - HALL_SPAN_DEPTH_M, xz: flatXZ(p.xs, p.zs) })
       }
       if (terminus) triumphalArch(acc, placer, local)
@@ -575,6 +577,94 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     walls(acc, p.xs, p.zs, y1 - 0.6, () => y1, rgb(CANOPY), SURF_PLAIN)
     cap(acc, p.xs, p.zs, y1, rgb(CANOPY), SURF_PLAIN)
     canopyPosts(acc, placer, orientedBox(p.xs, p.zs), y1 - 0.6)
+  }
+}
+
+/** Train-shed vault: rise per metre of span, and its cap. */
+const SHED_RISE_PER_SPAN = 0.28
+const SHED_MAX_RISE_M = 12
+const SHED_SLICES = 12
+const SHED_SHELL_M = 0.5
+const SHED_RIB_SPACING_M = 9
+const SHED_IRON = 0x4a4f52
+/** Share of the span, centred on the crown, glazed (the smoke-vent and skylight band of iron-and-glass sheds). */
+const SHED_GLAZED_SHARE = 0.5
+const ROOF_RIDGED = new Set([1, 2, 3, 5, 11])
+
+/**
+ * Roof over the corridor of a through train shed: a vault across the tracks (ridged when OSM tags a gabled or hipped
+ * roof, round otherwise), a glazed band along the crown, iron ribs, and glazed end screens above the springing line.
+ */
+function shedRoof(acc: Acc, placer: KitPlacer, span: [number, number][], spring: number, roof: number): void {
+  let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+  for (const [a, l] of span) {
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
+  }
+  const w = l1 - l0
+  if (!(w > 2 && a1 - a0 > 2)) return
+  const rise = Math.min(SHED_MAX_RISE_M, w * SHED_RISE_PER_SPAN)
+  const ridged = ROOF_RIDGED.has(roof)
+  const prof = (t: number) => (ridged ? 1 - Math.abs(2 * t - 1) : Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)))
+  const P = (a: number, l: number, y: number) => [placer.fx * a + placer.lx * l, y, placer.fz * a + placer.lz * l]
+  const n = ridged ? 2 : SHED_SLICES
+  const ls: number[] = []
+  const ys: number[] = []
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    ls.push(l0 + w * t)
+    ys.push(spring + rise * prof(t))
+  }
+  const mid = (a0 + a1) / 2
+  const below = P(mid, (l0 + l1) / 2, spring - 50)
+  const above = P(mid, (l0 + l1) / 2, spring + rise + 50)
+  const slate = rgb(ROOF_SLATE[0])
+  const glass = rgb(GLASS)
+  const iron = rgb(SHED_IRON)
+  const soffit = rgb(HALL_SOFFIT)
+  const glazed0 = 0.5 - SHED_GLAZED_SHARE / 2
+  const glazed1 = 0.5 + SHED_GLAZED_SHARE / 2
+  const bands = ridged ? [0, glazed0, glazed1, 1] : null
+  const strips: [number, number, boolean][] = []
+  if (bands) {
+    for (let k = 0; k < 3; k++) strips.push([bands[k], bands[k + 1], k === 1])
+  } else for (let i = 0; i < n; i++) strips.push([i / n, (i + 1) / n, (i + 0.5) / n > glazed0 && (i + 0.5) / n < glazed1])
+  const at = (t: number) => {
+    const l = l0 + w * t
+    return [l, spring + rise * prof(t)] as const
+  }
+  for (const [t0, t1, isGlass] of strips) {
+    const [la, ya] = at(t0)
+    const [lb, yb] = at(t1)
+    const q = [P(a0, la, ya), P(a1, la, ya), P(a1, lb, yb), P(a0, lb, yb)]
+    const c = isGlass ? glass : slate
+    const s = isGlass ? SURF_GLASS : SURF_ROOF
+    tri(acc, [q[0], q[1], q[2]], c, s, below)
+    tri(acc, [q[0], q[2], q[3]], c, s, below)
+    const d = q.map((v) => [v[0], v[1] - SHED_SHELL_M, v[2]])
+    tri(acc, [d[0], d[1], d[2]], isGlass ? glass : soffit, isGlass ? SURF_GLASS : SURF_PLAIN, above)
+    tri(acc, [d[0], d[2], d[3]], isGlass ? glass : soffit, isGlass ? SURF_GLASS : SURF_PLAIN, above)
+  }
+  const ribs = Math.max(2, Math.round((a1 - a0) / SHED_RIB_SPACING_M) + 1)
+  for (let r = 0; r < ribs; r++) {
+    const a = a0 + ((a1 - a0) * r) / (ribs - 1)
+    for (let i = 0; i < ls.length - 1; i++) {
+      const o = [P(a - 0.2, ls[i], ys[i] - SHED_SHELL_M), P(a + 0.2, ls[i], ys[i] - SHED_SHELL_M), P(a + 0.2, ls[i + 1], ys[i + 1] - SHED_SHELL_M), P(a - 0.2, ls[i + 1], ys[i + 1] - SHED_SHELL_M)]
+      const d = o.map((v) => [v[0], v[1] - 0.6, v[2]])
+      tri(acc, [d[0], d[1], d[2]], iron, SURF_PLAIN, above)
+      tri(acc, [d[0], d[2], d[3]], iron, SURF_PLAIN, above)
+      tri(acc, [o[3], o[0], d[0]], iron, SURF_PLAIN, P(a + 5, ls[i], ys[i]))
+      tri(acc, [o[3], d[0], d[3]], iron, SURF_PLAIN, P(a + 5, ls[i], ys[i]))
+      tri(acc, [o[1], o[2], d[2]], iron, SURF_PLAIN, P(a - 5, ls[i], ys[i]))
+      tri(acc, [o[1], d[2], d[1]], iron, SURF_PLAIN, P(a - 5, ls[i], ys[i]))
+    }
+  }
+  for (const [a, out] of [[a0, -1], [a1, 1]] as const) {
+    const base = P(a, (l0 + l1) / 2, spring)
+    const inside = P(a - out * 5, (l0 + l1) / 2, spring + rise / 2)
+    for (let i = 0; i < ls.length - 1; i++) tri(acc, [base, P(a, ls[i], ys[i]), P(a, ls[i + 1], ys[i + 1])], glass, SURF_GLASS, inside)
+    const e = [P(a, l0, spring - 0.8), P(a, l1, spring - 0.8), P(a, l1, spring), P(a, l0, spring)]
+    tri(acc, [e[0], e[1], e[2]], iron, SURF_PLAIN, inside)
+    tri(acc, [e[0], e[2], e[3]], iron, SURF_PLAIN, inside)
   }
 }
 
@@ -1196,12 +1286,33 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
 
 const GROUND_CELL_M = 40
 const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
+/** Open ground classes under the city: OSM green (parks, woods, cemeteries) is grass; the rest is paving or asphalt lots by block. */
+const GRASS = [0x5b6a3c, 0x55643a, 0x637042, 0x5f6b45]
+const LOT_ASPHALT = [0x4c4d4f, 0x47484a, 0x515254]
+const LOT_BLOCK_CELLS = 3
+const LOT_SHARE = 0.4
+
+/** Ground class colours at kit-local (along, left): grass inside OSM green, else an asphalt lot or paving per block of cells. */
+export function groundClasses(kit: Pick<StationKitData, 'green'> | null): (a: number, l: number, i: number, j: number) => readonly number[] {
+  const rings = (kit?.green ?? []).map((flat) => {
+    const ring = outlineFromFlat(flat, 0, 0.1)
+    let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+    for (const [a, l] of ring) {
+      a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
+    }
+    return { ring, a0, a1, l0, l1 }
+  })
+  return (a, l, i, j) => {
+    for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return GRASS
+    return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
+  }
+}
 
 /**
  * Paved city ground to `radiusM`: a 40 m grid laid just above the terrain, so the city does not stand on open
  * fields or snow. Cells that reach the game line or the station yard are left out; the rim thins out at random.
  */
-export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>): Generator<void, void, void> {
+export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null)): Generator<void, void, void> {
   const n = 2 * Math.ceil(radiusM / (2 * GROUND_CELL_M))
   const ys = new Map<string, number>()
   const yAt = (i: number, j: number) => {
@@ -1222,7 +1333,9 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     const ca = (i + size / 2) * GROUND_CELL_M, cl = (j + size / 2) * GROUND_CELL_M
     if (water && [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]].some(([fa, fl]) => water.contains((i + size * fa) * GROUND_CELL_M, (j + size * fl) * GROUND_CELL_M))) return size > 1 ? false : true
     if (placedBlocked(placer, xs, zs, placer.fx * ca + placer.lx * cl, placer.fz * ca + placer.lz * cl, exWide)) return false
-    const c = rgb(pick(PAVING, i * 131 + j * 17))
+    const cls = classOf(ca, cl, i, j)
+    if (size > 1 && corners.some(([ci, cj]) => classOf((ci + (ci > i ? -0.25 : 0.25)) * GROUND_CELL_M, (cj + (cj > j ? -0.25 : 0.25)) * GROUND_CELL_M, i, j) !== cls)) return false
+    const c = rgb(pick(cls, i * 131 + j * 17))
     const base = acc.pos.length / 3
     for (let k = 0; k < 4; k++) pushVert(acc, xs[k], yAt(corners[k][0], corners[k][1]), zs[k], 0, 1, 0, c, SURF_PLAIN)
     upTri(acc, base, base + 1, base + 2)

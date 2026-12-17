@@ -11,6 +11,8 @@ import { analyseRings } from '../../tools/station-refs/lib/rings.mjs'
 import { classifyPhoto } from '../../tools/station-refs/lib/visual.mjs'
 // @ts-expect-error -- ESM Node tool without TypeScript declaration file
 import { snapToTrack, stationHeight } from '../../tools/station-refs/lib/derive.mjs'
+// @ts-expect-error -- ESM Node tool without TypeScript declaration file
+import { commonsHeading } from '../../tools/station-refs/lib/viewpoints.mjs'
 
 describe('station reference pipeline helpers', () => {
   it('maps lat/lon into the track-local frame and back', () => {
@@ -91,5 +93,13 @@ describe('station reference pipeline helpers', () => {
   it('gives station buildings the measured station level height', () => {
     expect(stationHeight({ building: 'train_station', 'building:levels': '2' }).h).toBe(8)
     expect(stationHeight({ building: 'train_station', height: '20', min_height: '6' })).toMatchObject({ h: 20, minH: 6 })
+  })
+
+  it('reads the camera heading from a Commons location template', () => {
+    expect(commonsHeading('{{Location|53.95|-1.09|heading:180}}')).toBe(180)
+    expect(commonsHeading('{{Location dec|47.5|7.6|heading:NE}}')).toBe(45)
+    expect(commonsHeading('{{Camera location|47.5|7.6|heading:-10}}')).toBe(350)
+    expect(commonsHeading('{{Object location|47.5|7.6|heading:90}}')).toBeNull()
+    expect(commonsHeading('{{Location|47.5|7.6}}')).toBeNull()
   })
 })

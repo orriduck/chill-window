@@ -1,100 +1,112 @@
 {
  "id": "basel-sbb",
  "generated": "2026-12-17",
- "method": "k-means (k=14) over building-like pixels of up to 30 Commons photos (classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
  "wall": [
   {
-   "hex": "#8a857f",
+   "hex": "#a3a097",
    "share": 0.18
   },
   {
-   "hex": "#9e9d97",
-   "share": 0.174
+   "hex": "#6e6c6a",
+   "share": 0.166
   },
   {
-   "hex": "#6f6e6b",
-   "share": 0.172
+   "hex": "#858684",
+   "share": 0.157
   },
   {
-   "hex": "#b6b9b8",
-   "share": 0.145
+   "hex": "#b6bab9",
+   "share": 0.138
   },
   {
-   "hex": "#d4d6d2",
-   "share": 0.12
+   "hex": "#d8d7ce",
+   "share": 0.133
   },
   {
-   "hex": "#f3f3ec",
-   "share": 0.092
+   "hex": "#f3f3ed",
+   "share": 0.09
   },
   {
-   "hex": "#c5b08c",
-   "share": 0.065
+   "hex": "#d6c39d",
+   "share": 0.087
   },
   {
-   "hex": "#e2d2ac",
-   "share": 0.053
+   "hex": "#a3866a",
+   "share": 0.048
   }
  ],
  "clusters": [
   {
-   "hex": "#8a857f",
-   "share": 0.126
+   "hex": "#a3a097",
+   "share": 0.128
   },
   {
-   "hex": "#9e9d97",
-   "share": 0.122
+   "hex": "#6e6c6a",
+   "share": 0.118
   },
   {
-   "hex": "#6f6e6b",
-   "share": 0.121
+   "hex": "#858684",
+   "share": 0.112
   },
   {
-   "hex": "#535556",
-   "share": 0.111
+   "hex": "#4e5459",
+   "share": 0.099
   },
   {
-   "hex": "#b6b9b8",
-   "share": 0.102
+   "hex": "#b6bab9",
+   "share": 0.098
   },
   {
-   "hex": "#d4d6d2",
-   "share": 0.084
+   "hex": "#d8d7ce",
+   "share": 0.095
   },
   {
-   "hex": "#3d3731",
-   "share": 0.08
+   "hex": "#383535",
+   "share": 0.087
   },
   {
-   "hex": "#f3f3ec",
-   "share": 0.065
+   "hex": "#f3f3ed",
+   "share": 0.064
   },
   {
-   "hex": "#c5b08c",
-   "share": 0.045
+   "hex": "#d6c39d",
+   "share": 0.062
   },
   {
-   "hex": "#5275ac",
-   "share": 0.045
+   "hex": "#5276ad",
+   "share": 0.041
   },
   {
-   "hex": "#e2d2ac",
+   "hex": "#6e4a37",
    "share": 0.037
   },
   {
-   "hex": "#c28208",
-   "share": 0.027
+   "hex": "#a3866a",
+   "share": 0.034
   },
   {
-   "hex": "#243752",
-   "share": 0.019
+   "hex": "#b29804",
+   "share": 0.017
   },
   {
-   "hex": "#83452a",
-   "share": 0.018
+   "hex": "#df4e14",
+   "share": 0.009
   }
  ],
  "sources": [
+  {
+   "title": "commons-20851563",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_2012-08_Mattes_1_(250).JPG",
+   "licence": "CC BY 2.0 de",
+   "shows": "street"
+  },
+  {
+   "title": "commons-20851580",
+   "page": "https://commons.wikimedia.org/wiki/File:Basel_2012-08_Mattes_1_(251).JPG",
+   "licence": "CC BY 2.0 de",
+   "shows": "street"
+  },
   {
    "title": "Basel SBB.jpg",
    "page": "https://commons.wikimedia.org/wiki/File:Basel_SBB.jpg",
