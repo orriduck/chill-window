@@ -31,7 +31,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Materials / colours | – |
 | Roads | 114.7 km, 9.1 km/km² (main roads 7.58 km/km²) |
 | Rail | rail 35.03 km, rail:siding 27.49 km, subway:yard 12.5 km, subway 8.35 km, rail:yard 3.85 km |
-| Land use | unmapped 75.7 %, residential 8.1 %, civic 4.6 %, railway 3.2 %, industrial 2 %, forest 1.8 %, commercial 1.4 % |
+| Land use | unmapped 77.5 %, residential 8.1 %, railway 3.2 %, civic 2.7 %, industrial 2 %, forest 1.8 %, commercial 1.4 % |
 | Platforms / canopies / landmarks | 9 / 6 / 7 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -45,7 +45,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
-Ring D (5–10 km): 469.1 km of main road and 248.7 km of main line within 10 km; land use unmapped 78.6 %, residential 6 %, industrial 4 %, water 4 %, civic 2.2 %.
+Ring D (5–10 km): 469.1 km of main road and 248.7 km of main line within 10 km; land use unmapped 79.4 %, residential 6 %, industrial 4 %, water 4 %, forest 1.6 %.
 
 Far landmarks: chimney (chimney, 4.1 km); chimney (chimney, 4.2 km).
 
@@ -56,11 +56,11 @@ Far landmarks: chimney (chimney, 4.1 km); chimney (chimney, 4.2 km).
 - Station building has no material or colour tags.
 - Only 0 % of buildings have height or levels: heights must come from photos or 3D data.
 - Roof shape tagged on only 0 % of buildings.
-- 75.7 % of the circle has no land-use polygon.
+- 77.5 % of the circle has no land-use polygon.
 
 ## References
 
 Visual references not collected yet: `npm run refs:stations -- visual --only xuzhou-east`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/xuzhou-east.json](osm/xuzhou-east.json), [ring B massing](osm/xuzhou-east.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/xuzhou-east.json](osm/xuzhou-east.json), [ring B massing](osm/xuzhou-east.massing.json.gz).

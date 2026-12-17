@@ -32,7 +32,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Materials / colours | wood (1) |
 | Roads | 276.6 km, 22 km/km² (main roads 3.96 km/km²) |
 | Rail | rail:yard 45.4 km, rail 11.2 km, rail:siding 0.34 km, rail:crossover 0.11 km |
-| Land use | unmapped 63 %, residential 10.5 %, park 8.8 %, railway 6.1 %, commercial 4.8 %, parking 2.3 %, civic 2.1 % |
+| Land use | unmapped 56.9 %, residential 16.6 %, park 8.8 %, railway 6.1 %, commercial 4.8 %, parking 2.3 %, civic 2.1 % |
 | Platforms / canopies / landmarks | 1 / 4 / 68 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -46,7 +46,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
-Ring D (5–10 km): 251.7 km of main road and 52.7 km of main line within 10 km; land use unmapped 58.8 %, residential 19.8 %, park 4.9 %, farmland 4.8 %, water 2.9 %.
+Ring D (5–10 km): 251.7 km of main road and 52.7 km of main line within 10 km; land use unmapped 56.5 %, residential 22 %, park 4.9 %, farmland 4.8 %, water 2.9 %.
 
 Far landmarks: Lee Castle (building:castle, 2.2 km); United Artists Olympus Pointe 12 (worship:?, 2.7 km); Maidu Museum (museum, 3.7 km); tower (tower, 3.9 km); tower (tower, 2.3 km); tower (tower, 2.7 km).
 
@@ -57,11 +57,11 @@ Far landmarks: Lee Castle (building:castle, 2.2 km); United Artists Olympus Poin
 - Station building has no material or colour tags.
 - Only 1 % of buildings have height or levels: heights must come from photos or 3D data.
 - Roof shape tagged on only 0 % of buildings.
-- 63 % of the circle has no land-use polygon.
+- 56.9 % of the circle has no land-use polygon.
 
 ## References
 
 Visual references not collected yet: `npm run refs:stations -- visual --only roseville`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/roseville.json](osm/roseville.json), [ring B massing](osm/roseville.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/roseville.json](osm/roseville.json), [ring B massing](osm/roseville.massing.json.gz).

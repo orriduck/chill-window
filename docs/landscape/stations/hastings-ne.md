@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | – |
 | Building types | yes 87.8 %, house 7.2 %, industrial 1.6 %, roof 1 %, retail 0.6 %, church 0.6 %, commercial 0.6 %, school 0.4 % |
 | Materials / colours | – |
-| Roads | 198.1 km, 15.8 km/km² (main roads 3.07 km/km²) |
+| Roads | 198.1 km, 15.8 km/km² (main roads 3.16 km/km²) |
 | Rail | rail:yard 15.64 km, rail 5.77 km, rail:siding 4.39 km, rail:spur 2.18 km |
 | Land use | residential 50.6 %, unmapped 34.9 %, park 4.2 %, commercial 3.3 %, civic 2.9 %, industrial 2.4 %, railway 1 % |
 | Platforms / canopies / landmarks | 1 / 0 / 43 |
@@ -46,7 +46,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 2000 m along the track (no surface track at 1000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
-Ring D (5–10 km): 50.3 km of main road and 88.7 km of main line within 10 km; land use unmapped 94.2 %, civic 2.1 %, farmland 1.5 %, park 0.8 %, industrial 0.7 %.
+Ring D (5–10 km): 51.4 km of main road and 88.7 km of main line within 10 km; land use unmapped 94.2 %, civic 2.1 %, farmland 1.5 %, park 0.8 %, industrial 0.7 %.
 
 Far landmarks: Chatauqua Pavilion (attraction, 2.1 km); KICS-AM (Hastings) (tower, 2.5 km); KEZH-FM (Hastings) (tower, 2.5 km); chimney (chimney, 2.7 km).
 
@@ -64,4 +64,4 @@ Far landmarks: Chatauqua Pavilion (attraction, 2.1 km); KICS-AM (Hastings) (towe
 Visual references not collected yet: `npm run refs:stations -- visual --only hastings-ne`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/hastings-ne.json](osm/hastings-ne.json), [ring B massing](osm/hastings-ne.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/hastings-ne.json](osm/hastings-ne.json), [ring B massing](osm/hastings-ne.massing.json.gz).

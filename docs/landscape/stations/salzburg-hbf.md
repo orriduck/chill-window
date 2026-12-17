@@ -12,7 +12,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 - **Station building** (left of the track, centre 39 m along): about 81 m along the track × 21 m deep, footprint 1,269 m², 12 m high, roof shape not in OSM (take it from photos).
 - **Platforms and canopies**: 7 platform features within 800 m (6 tagged covered or sheltered), 25 roof or canopy outlines within 600 m (roof shapes: hipped). In game the platform is on the right.
-- **First row (within 150 m)**: left: 9 buildings, median 14 m (office, train_station); right: 12 buildings, median 11.2 m (apartments, roof).
+- **First row (within 150 m)**: left: 9 buildings, median 14 m (office, train_station); right: 14 buildings, median 9.6 m (apartments, roof).
 - **Road pattern**: 22.2 km of road per km² (dense urban grid); main roads near the station: Haunspergstraße, Sterneckstraße, Saint-Julien-Straße, Rainerstraße, Ferdinand-Porsche-Straße.
 - **Landmarks**: Hotel Europa Austria Trend (hotel, 171 m); Hotel Europa Austria Trend (hotel, 187 m); Rosenkranzweg Maria Plain (III) (wayside_shrine, 300 m); Rosenkranzweg Maria Plain (IV) (wayside_shrine, 324 m).
 - **Water**: Salzachsee, Vier-Elemente-Brunnen, Schleiferbachteich.
@@ -23,14 +23,14 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 9,529 (490) |
+| Buildings (within 500 m) | 9,543 (493) |
 | Building cover | 21.3 % |
-| Height or levels tagged | 45.2 % (median 3 levels, median 9.6 m, max 78 m) |
-| Height spread | 0-6 m: 588, 6-12 m: 2140, 12-20 m: 1353, 20-40 m: 212, 40-80 m: 10, 80+ m: 0 |
-| Roof shapes (25.5 % tagged) | hipped 32.2 %, gabled 30.5 %, flat 24.2 %, half-hipped 4.7 %, pyramidal 2.1 %, skillion 2 % |
-| Building types | yes 32.5 %, apartments 29 %, detached 10.3 %, garage 6.7 %, shed 2.9 %, roof 2.7 %, house 2.1 %, office 1.6 % |
+| Height or levels tagged | 45 % (median 3 levels, median 9.6 m, max 78 m) |
+| Height spread | 0-6 m: 589, 6-12 m: 2131, 12-20 m: 1351, 20-40 m: 211, 40-80 m: 10, 80+ m: 0 |
+| Roof shapes (25.3 % tagged) | hipped 32.1 %, gabled 30.5 %, flat 24.3 %, half-hipped 4.8 %, pyramidal 2.1 %, skillion 2 % |
+| Building types | yes 32.7 %, apartments 28.9 %, detached 10.2 %, garage 6.7 %, shed 2.9 %, roof 2.7 %, house 2.1 %, office 1.6 % |
 | Materials / colours | wood (23), plaster (6), glass (4), concrete (4), metal (3), #FFFFFF (43), #fef8e8 (33), #FFF8DC (27), #f5deb3 (15), #FFB6C1 (15) |
-| Roads | 279.1 km, 22.2 km/km² (main roads 3.41 km/km²) |
+| Roads | 279.2 km, 22.2 km/km² (main roads 3.41 km/km²) |
 | Rail | rail:yard 62.35 km, rail 25.32 km, rail:siding 22.72 km, rail:crossover 2.34 km, rail:spur 2.27 km |
 | Land use | residential 41.2 %, unmapped 9.8 %, park 8.9 %, forest 8.2 %, commercial 6.6 %, railway 5.3 %, industrial 4.9 % |
 | Platforms / canopies / landmarks | 7 / 25 / 991 |
@@ -39,11 +39,11 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
-| A 0–0.5 km detail | 490 | 0.23 | 61.8 % | 18.8 % | 9,745 | 12 |
-| B 0.5–2 km massing | 9,039 | 2.45 | 44.3 % | 4.1 % | 112,800 | 16 |
-| C 2–5 km tiles (seen tiles only) | 26,725 | 5.69 | 17.8 % | 1.9 % | 2,990 | 8 |
+| A 0–0.5 km detail | 493 | 0.23 | 61.3 % | 19.1 % | 9,821 | 12 |
+| B 0.5–2 km massing | 9,050 | 2.45 | 44.1 % | 4.1 % | 112,937 | 16 |
+| C 2–5 km tiles (seen tiles only) | 26,735 | 5.69 | 17.8 % | 1.9 % | 2,990 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 3 | 0.00 | 100 % | 33.3 % | 10 | 1 |
-| **Total** | | | | | **125,545** (20.6 % of the 610,000 headroom) | **37** (16.8 % of 220) |
+| **Total** | | | | | **125,758** (20.6 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at 0, 1000, 2000 m along the track (no surface track at -2000, -1000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -61,4 +61,4 @@ Far landmarks: building:apartments (building:apartments, 2.0 km); building:apart
 Visual references not collected yet: `npm run refs:stations -- visual --only salzburg-hbf`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/salzburg-hbf.json](osm/salzburg-hbf.json), [ring B massing](osm/salzburg-hbf.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/salzburg-hbf.json](osm/salzburg-hbf.json), [ring B massing](osm/salzburg-hbf.massing.json.gz).

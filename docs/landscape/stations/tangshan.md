@@ -15,7 +15,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **First row (within 150 m)**: left: 1 buildings, median 5 m (roof); right: 2 buildings, median 5 m (roof).
 - **Road pattern**: 17.1 km of road per km² (town streets); main roads near the station: 竹安南路, 广场南路, 新华西道, 站前南路, 西山道.
 - **Water**: 青龙河, 环城水系, 月池.
-- **Far ring (2–5 km)**: 11 % of its buildings are seen from the track (184 of 498 tiles); the far skyline rises above the near one in 61 of 180 bearings. Put the rest in a horizon band.
+- **Far ring (2–5 km)**: 11.1 % of its buildings are seen from the track (185 of 498 tiles); the far skyline rises above the near one in 61 of 180 bearings. Put the rest in a horizon band.
 - **Horizon (5–10 km)**: 25 of 73 buildings of 40 m and taller are seen from the track; landmarks 唐山抗震纪念碑 (91°, 5.5 km), 唐山博物馆 (84°, 6.3 km), 唐山机车车辆厂原铸钢车间遗址 (119°, 6.4 km), 河钢集团供应链管理有限公司 (73°, 6.5 km); highest terrain silhouette 0.53° at bearing 74°. This ring is the horizon band's content.
 
 ## OSM summary (0–2 km)
@@ -40,9 +40,9 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 150 | 0.16 | 3.3 % | 70 % | 2,004 | 12 |
 | B 0.5–2 km massing | 1,510 | 1.13 | 9.3 % | 27.9 % | 22,285 | 13 |
-| C 2–5 km tiles (seen tiles only) | 4,503 | 4.02 | 14.8 % | 11 % | 6,120 | 8 |
+| C 2–5 km tiles (seen tiles only) | 4,506 | 4.02 | 14.8 % | 11.1 % | 6,160 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 73 | 0.08 | 100 % | 34.2 % | 250 | 1 |
-| **Total** | | | | | **30,659** (5 % of the 610,000 headroom) | **34** (15.5 % of 220) |
+| **Total** | | | | | **30,699** (5 % of the 610,000 headroom) | **34** (15.5 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000, 2000 m along the track. Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -62,4 +62,4 @@ Far landmarks: 唐山金融中心A座 (building:yes, 3.9 km); 唐山金融中心
 Visual references not collected yet: `npm run refs:stations -- visual --only tangshan`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/tangshan.json](osm/tangshan.json), [ring B massing](osm/tangshan.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/tangshan.json](osm/tangshan.json), [ring B massing](osm/tangshan.massing.json.gz).

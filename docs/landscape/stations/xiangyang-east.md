@@ -64,4 +64,4 @@ Far landmarks: 民发瑞际酒店 (hotel, 2.6 km); building:commercial (building
 Visual references not collected yet: `npm run refs:stations -- visual --only xiangyang-east`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/xiangyang-east.json](osm/xiangyang-east.json), [ring B massing](osm/xiangyang-east.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/xiangyang-east.json](osm/xiangyang-east.json), [ring B massing](osm/xiangyang-east.massing.json.gz).

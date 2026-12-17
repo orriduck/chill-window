@@ -61,4 +61,4 @@ Ring D (5–10 km): 0 km of main road and 0 km of main line within 10 km; land u
 Visual references not collected yet: `npm run refs:stations -- visual --only beringovsky-halt`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/beringovsky-halt.json](osm/beringovsky-halt.json), [ring B massing](osm/beringovsky-halt.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/beringovsky-halt.json](osm/beringovsky-halt.json), [ring B massing](osm/beringovsky-halt.massing.json.gz).

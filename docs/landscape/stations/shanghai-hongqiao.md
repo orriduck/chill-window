@@ -136,4 +136,4 @@ _Timestamps come from chapter titles or, for cab rides, from where the station s
 Splat search (2026-12-15): web search for public Gaussian splats or NeRFs of this station and its 10 km surroundings found none; only professional laser-scan projects, which are not open. Recheck Polycam, Luma and Sketchfab by hand before the art pass.
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/shanghai-hongqiao.json](osm/shanghai-hongqiao.json), [ring B massing](osm/shanghai-hongqiao.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/shanghai-hongqiao.json](osm/shanghai-hongqiao.json), [ring B massing](osm/shanghai-hongqiao.massing.json.gz).

@@ -63,4 +63,4 @@ Far landmarks: building:yes (building:yes, 4.3 km); building:yes (building:yes, 
 Visual references not collected yet: `npm run refs:stations -- visual --only turpan-north`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/turpan-north.json](osm/turpan-north.json), [ring B massing](osm/turpan-north.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/turpan-north.json](osm/turpan-north.json), [ring B massing](osm/turpan-north.massing.json.gz).

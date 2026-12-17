@@ -17,7 +17,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **Landmarks**: 北京古代建筑博物馆 (museum, 1708 m); 燕墩 (memorial, 1782 m); 燕墩 (memorial, 1789 m); 先农坛体育场 (building:stadium, 1793 m).
 - **Water**: 凉水河, 马草河, 南护城河.
 - **Far ring (2–5 km)**: 2 % of its buildings are seen from the track (89 of 839 tiles); the far skyline rises above the near one in 31 of 180 bearings. Put the rest in a horizon band.
-- **Horizon (5–10 km)**: 52 of 192 buildings of 40 m and taller are seen from the track; landmarks 中国尊 (54°, 9.2 km), 中央电视塔 (315°, 8.7 km), 中国国际贸易中心三期A座 (52°, 8.6 km), 中央电视台总部大楼 (53°, 9.2 km); highest terrain silhouette 1.13° at bearing 114°. This ring is the horizon band's content.
+- **Horizon (5–10 km)**: 52 of 193 buildings of 40 m and taller are seen from the track; landmarks 中国尊 (54°, 9.2 km), 中央电视塔 (315°, 8.7 km), 中国国际贸易中心三期A座 (52°, 8.6 km), 中央电视台总部大楼 (53°, 9.2 km); highest terrain silhouette 1.13° at bearing 114°. This ring is the horizon band's content.
 
 ## OSM summary (0–2 km)
 
@@ -42,7 +42,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | A 0–0.5 km detail | 48 | 0.18 | 75 % | 95.8 % | 936 | 12 |
 | B 0.5–2 km massing | 1,561 | 1.57 | 44.5 % | 25.8 % | 25,372 | 16 |
 | C 2–5 km tiles (seen tiles only) | 8,048 | 7.15 | 44.5 % | 2 % | 2,700 | 8 |
-| D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 192 | 0.37 | 100 % | 27.1 % | 520 | 1 |
+| D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 193 | 0.37 | 100 % | 26.9 % | 520 | 1 |
 | **Total** | | | | | **29,528** (4.8 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -2000, -1000, 0, 1000 m along the track (no surface track at 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
@@ -64,4 +64,4 @@ Far landmarks: 丽泽SOHO (building:yes, 4.1 km); 中央广播电视总台复兴
 Visual references not collected yet: `npm run refs:stations -- visual --only beijing-south`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/beijing-south.json](osm/beijing-south.json), [ring B massing](osm/beijing-south.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/beijing-south.json](osm/beijing-south.json), [ring B massing](osm/beijing-south.massing.json.gz).

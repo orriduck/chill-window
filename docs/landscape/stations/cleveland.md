@@ -29,7 +29,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Height spread | 0-6 m: 20, 6-12 m: 73, 12-20 m: 119, 20-40 m: 53, 40-80 m: 33, 80+ m: 20 |
 | Roof shapes (8.3 % tagged) | flat 91.6 %, hipped 3.6 %, dome 2.4 %, pyramidal 2.4 % |
 | Building types | yes 60.4 %, commercial 15.5 %, apartments 10.5 %, industrial 1.9 %, house 1.3 %, parking 1 %, office 1 %, university 1 % |
-| Materials / colours | brick (13), glass (4), concrete/glass (1), stone (1), brown (18), beige (13), blue (2), black (2), tan (1) |
+| Materials / colours | brick (13), glass (4), concrete/glass (1), stone (1), brown (18), beige (13), black (3), blue (2), tan (1) |
 | Roads | 185 km, 14.7 km/km² (main roads 5.29 km/km²) |
 | Rail | rail 27.46 km, subway 7.86 km, light_rail 6.59 km, disused:spur 1.6 km, disused 1.28 km |
 | Land use | water 38.1 %, commercial 18.1 %, industrial 12.4 %, park 8.7 %, unmapped 7.9 %, parking 6.2 %, civic 2.3 % |
@@ -63,4 +63,4 @@ Far landmarks: Fenn Tower (building:university, 2.1 km); Willson Tower (building
 Visual references not collected yet: `npm run refs:stations -- visual --only cleveland`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/cleveland.json](osm/cleveland.json), [ring B massing](osm/cleveland.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/cleveland.json](osm/cleveland.json), [ring B massing](osm/cleveland.massing.json.gz).

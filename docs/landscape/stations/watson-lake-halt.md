@@ -62,4 +62,4 @@ Far landmarks: chimney (chimney, 2.3 km); chimney (chimney, 2.7 km); chimney (ch
 Visual references not collected yet: `npm run refs:stations -- visual --only watson-lake-halt`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-09T21:20:55Z). Terrain: AWS Terrain Tiles. Data: [osm/watson-lake-halt.json](osm/watson-lake-halt.json), [ring B massing](osm/watson-lake-halt.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-01T20:58:13Z). Terrain: AWS Terrain Tiles. Data: [osm/watson-lake-halt.json](osm/watson-lake-halt.json), [ring B massing](osm/watson-lake-halt.massing.json.gz).

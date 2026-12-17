@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | – |
 | Building types | house 46 %, yes 32.3 %, garage 8.6 %, apartments 4.4 %, commercial 2.5 %, retail 1.4 %, school 1.3 %, shed 1.1 % |
 | Materials / colours | – |
-| Roads | 228.1 km, 18.2 km/km² (main roads 3.82 km/km²) |
+| Roads | 228.2 km, 18.2 km/km² (main roads 3.82 km/km²) |
 | Rail | rail 4.43 km, rail:siding 4.35 km, rail:spur 1.14 km, disused 0.29 km |
 | Land use | unmapped 32.4 %, residential 22.5 %, park 10.6 %, commercial 9 %, water 6.1 %, forest 5.6 %, parking 4.4 % |
 | Platforms / canopies / landmarks | 2 / 16 / 164 |
@@ -63,4 +63,4 @@ Far landmarks: Cinemark Movies 14 (worship:?, 3.9 km); Bethel Redding (worship:c
 Visual references not collected yet: `npm run refs:stations -- visual --only redding`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/redding.json](osm/redding.json), [ring B massing](osm/redding.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/redding.json](osm/redding.json), [ring B massing](osm/redding.massing.json.gz).

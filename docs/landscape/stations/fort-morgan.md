@@ -64,4 +64,4 @@ Far landmarks: Rainbow Arch Bridge (yes, 2.5 km); tower (tower, 2.2 km); tower (
 Visual references not collected yet: `npm run refs:stations -- visual --only fort-morgan`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/fort-morgan.json](osm/fort-morgan.json), [ring B massing](osm/fort-morgan.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/fort-morgan.json](osm/fort-morgan.json), [ring B massing](osm/fort-morgan.massing.json.gz).

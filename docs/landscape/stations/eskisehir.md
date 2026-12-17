@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | – |
 | Building types | yes 96.7 %, apartments 1.4 %, industrial 0.4 %, school 0.3 %, mosque 0.2 %, house 0.2 %, university 0.1 %, hospital 0.1 % |
 | Materials / colours | – |
-| Roads | 315.9 km, 25.1 km/km² (main roads 6.02 km/km²) |
+| Roads | 315.8 km, 25.1 km/km² (main roads 6.02 km/km²) |
 | Rail | tram 21.53 km, rail 20.86 km, rail:spur 16.64 km, rail:yard 6.19 km, rail:crossover 0.24 km |
 | Land use | residential 73.6 %, civic 7.9 %, park 7 %, industrial 5.3 %, forest 3.3 %, water 1.2 %, parking 0.9 % |
 | Platforms / canopies / landmarks | 4 / 0 / 167 |
@@ -63,4 +63,4 @@ Far landmarks: Eskişehir Anadolu Lisesi (building:school, 2.6 km); Çağdaş Ca
 Visual references not collected yet: `npm run refs:stations -- visual --only eskisehir`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/eskisehir.json](osm/eskisehir.json), [ring B massing](osm/eskisehir.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/eskisehir.json](osm/eskisehir.json), [ring B massing](osm/eskisehir.massing.json.gz).

@@ -32,7 +32,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Materials / colours | wood (1) |
 | Roads | 188.1 km, 15 km/km² (main roads 3.44 km/km²) |
 | Rail | rail:yard 12.29 km, rail 11.46 km, rail:spur 2.52 km, rail:siding 1.06 km |
-| Land use | unmapped 33.9 %, residential 23.9 %, park 13.7 %, water 9.5 %, industrial 4.9 %, commercial 4.6 %, parking 2.1 % |
+| Land use | unmapped 33.9 %, residential 23.9 %, park 13.7 %, water 9.5 %, industrial 4.9 %, commercial 4.5 %, parking 2.2 % |
 | Platforms / canopies / landmarks | 1 / 6 / 85 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -61,4 +61,4 @@ Far landmarks: Moccasin Square Garden Community Centre (worship:?, 2.1 km); Moun
 Visual references not collected yet: `npm run refs:stations -- visual --only kamloops`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/kamloops.json](osm/kamloops.json), [ring B massing](osm/kamloops.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/kamloops.json](osm/kamloops.json), [ring B massing](osm/kamloops.massing.json.gz).

@@ -62,4 +62,4 @@ Far landmarks: ბავრის ეკლესია (ruins, 2.9 km); tower (
 Visual references not collected yet: `npm run refs:stations -- visual --only akhalkalaki`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/akhalkalaki.json](osm/akhalkalaki.json), [ring B massing](osm/akhalkalaki.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/akhalkalaki.json](osm/akhalkalaki.json), [ring B massing](osm/akhalkalaki.massing.json.gz).

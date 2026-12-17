@@ -65,4 +65,4 @@ Far landmarks: İzmit Deprem Farkındalık ve Anma Müzesi (museum, 3.7 km); Pas
 Visual references not collected yet: `npm run refs:stations -- visual --only izmit`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/izmit.json](osm/izmit.json), [ring B massing](osm/izmit.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/izmit.json](osm/izmit.json), [ring B massing](osm/izmit.massing.json.gz).

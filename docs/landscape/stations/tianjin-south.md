@@ -64,4 +64,4 @@ Far landmarks: 高银117 (building:construction, 4.3 km); 天津工业大学教�
 Visual references not collected yet: `npm run refs:stations -- visual --only tianjin-south`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/tianjin-south.json](osm/tianjin-south.json), [ring B massing](osm/tianjin-south.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/tianjin-south.json](osm/tianjin-south.json), [ring B massing](osm/tianjin-south.massing.json.gz).

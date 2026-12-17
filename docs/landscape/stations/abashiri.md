@@ -64,4 +64,4 @@ Far landmarks: 網走地方気象台 (observatory, 2.0 km); 天都山 (peak, 2.4
 Visual references not collected yet: `npm run refs:stations -- visual --only abashiri`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/abashiri.json](osm/abashiri.json), [ring B massing](osm/abashiri.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/abashiri.json](osm/abashiri.json), [ring B massing](osm/abashiri.massing.json.gz).

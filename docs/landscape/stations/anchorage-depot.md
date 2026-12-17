@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | dome 100 % |
 | Building types | yes 83.6 %, residential 6.1 %, house 3.2 %, storage_tank 2.2 %, commercial 1.4 %, apartments 0.5 %, retail 0.5 %, office 0.4 % |
 | Materials / colours | glass (1), steel (1) |
-| Roads | 203 km, 16.2 km/km² (main roads 2.9 km/km²) |
+| Roads | 203.3 km, 16.2 km/km² (main roads 2.9 km/km²) |
 | Rail | rail:yard 28.2 km, rail:spur 15.63 km, rail 7.09 km, rail:siding 3.43 km, disused 1.04 km |
 | Land use | unmapped 32.9 %, residential 19.3 %, industrial 12.1 %, scrub 6.5 %, commercial 5.7 %, parking 5.2 %, forest 5.1 % |
 | Platforms / canopies / landmarks | 3 / 0 / 160 |
@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 129 | 0.10 | 14 % | 72.9 % | 2,547 | 12 |
 | B 0.5–2 km massing | 3,023 | 1.16 | 1.7 % | 11.3 % | 39,725 | 14 |
-| C 2–5 km tiles (seen tiles only) | 13,580 | 4.26 | 0.9 % | 1.7 % | 1,920 | 8 |
+| C 2–5 km tiles (seen tiles only) | 13,582 | 4.26 | 0.9 % | 1.7 % | 1,920 | 8 |
 | **Total** | | | | | **44,192** (7.2 % of the 610,000 headroom) | **34** (15.5 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -1000, 0, 1000, 2000 m along the track (no surface track at -2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
@@ -63,4 +63,4 @@ Far landmarks: Seawolf Sports Complex (building:university, 4.9 km); Bear's Toot
 Visual references not collected yet: `npm run refs:stations -- visual --only anchorage-depot`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/anchorage-depot.json](osm/anchorage-depot.json), [ring B massing](osm/anchorage-depot.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/anchorage-depot.json](osm/anchorage-depot.json), [ring B massing](osm/anchorage-depot.massing.json.gz).

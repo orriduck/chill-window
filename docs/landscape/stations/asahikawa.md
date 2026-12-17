@@ -23,16 +23,16 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 
 | Measure | Value |
 | --- | --- |
-| Buildings (within 500 m) | 16,376 (512) |
-| Building cover | 18.2 % |
+| Buildings (within 500 m) | 16,372 (512) |
+| Building cover | 18.1 % |
 | Height or levels tagged | 1.6 % (median 4 levels, median 12.8 m, max 54.4 m) |
 | Height spread | 0-6 m: 11, 6-12 m: 119, 12-20 m: 66, 20-40 m: 69, 40-80 m: 5, 80+ m: 0 |
 | Roof shapes (0 % tagged) | – |
-| Building types | yes 98.5 %, house 0.4 %, apartments 0.3 %, commercial 0.2 %, retail 0.1 %, hotel 0.1 %, roof 0.1 %, school 0 % |
+| Building types | yes 98.5 %, house 0.4 %, apartments 0.3 %, retail 0.2 %, commercial 0.2 %, hotel 0.1 %, roof 0.1 %, school 0 % |
 | Materials / colours | #FFEAEA (1), #5B2B0B (1), #ABB2B8 (1), #746A55 (1), #42272E (1) |
 | Roads | 257.2 km, 20.5 km/km² (main roads 6 km/km²) |
 | Rail | rail 12.09 km, rail:siding 3.58 km, rail:yard 0.7 km, rail:crossover 0.24 km, rail:spur 0.05 km |
-| Land use | residential 51.7 %, park 14.6 %, unmapped 14.1 %, forest 6.8 %, water 4.9 %, parking 2.7 %, civic 1.9 % |
+| Land use | residential 51.7 %, park 14.6 %, unmapped 14.1 %, forest 6.8 %, water 4.9 %, parking 2.8 %, civic 1.9 % |
 | Platforms / canopies / landmarks | 4 / 7 / 141 |
 
 ## Rings to 10 km: size, visibility and cost
@@ -40,9 +40,9 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Ring | Buildings | Footprint km² | Height tagged | Seen from track | Triangles (est.) | Draw calls (est.) |
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 512 | 0.14 | 8.8 % | 35.5 % | 7,022 | 12 |
-| B 0.5–2 km massing | 15,864 | 2.14 | 1.4 % | 5.4 % | 173,778 | 16 |
-| C 2–5 km tiles (seen tiles only) | 89,636 | 9.22 | 0 % | 1.2 % | 4,110 | 8 |
-| **Total** | | | | | **184,910** (30.3 % of the 610,000 headroom) | **36** (16.4 % of 220) |
+| B 0.5–2 km massing | 15,860 | 2.14 | 1.4 % | 5.4 % | 173,726 | 16 |
+| C 2–5 km tiles (seen tiles only) | 89,694 | 9.22 | 0 % | 1.2 % | 4,110 | 8 |
+| **Total** | | | | | **184,858** (30.3 % of the 610,000 headroom) | **36** (16.4 % of 220) |
 
 _Visibility: terrain from AWS Terrain Tiles z12 (60 m cells as occluders, building bases on the ground), buildings as occluders, eye 3.5 m above ground, 0.25 deg azimuth bins, 5 viewpoints along the track; far-ring footprints are bounding box x 0.7; unknown heights use a default per building type. Viewpoints at -1000, 0, 1000 m along the track (no surface track at -2000, 2000 m). Cost model: see [VERIFY.md](VERIFY.md#cost-model)._
 
@@ -63,4 +63,4 @@ Far landmarks: 旭川厚生病院 (worship:?, 2.2 km); 旭川東警察署 (worsh
 Visual references not collected yet: `npm run refs:stations -- visual --only asahikawa`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/asahikawa.json](osm/asahikawa.json), [ring B massing](osm/asahikawa.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/asahikawa.json](osm/asahikawa.json), [ring B massing](osm/asahikawa.massing.json.gz).

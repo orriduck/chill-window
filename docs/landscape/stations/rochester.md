@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0.2 % tagged) | gabled 83.3 %, flat 16.7 % |
 | Building types | yes 81.7 %, house 5.2 %, residential 4.8 %, commercial 3 %, apartments 1.2 %, retail 0.6 %, terrace 0.6 %, roof 0.5 % |
 | Materials / colours | brick (25), stone (3), sandstone (1), cement_block (1), wood (1), lightblue (4), beige (3), white (3), grey (2), black (2) |
-| Roads | 323 km, 25.7 km/km² (main roads 7.65 km/km²) |
+| Roads | 323.1 km, 25.7 km/km² (main roads 7.65 km/km²) |
 | Rail | rail 13.91 km, rail:siding 1.49 km, disused 1.41 km, rail:yard 1.15 km, rail:spur 0.56 km |
 | Land use | unmapped 78.6 %, parking 6.4 %, park 3.3 %, water 2.7 %, residential 2.3 %, commercial 2.1 %, civic 2 % |
 | Platforms / canopies / landmarks | 1 / 0 / 193 |
@@ -64,4 +64,4 @@ Far landmarks: Rush Rhees Library (worship:?, 4.2 km); Edward E. Boynton House (
 Visual references not collected yet: `npm run refs:stations -- visual --only rochester`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/rochester.json](osm/rochester.json), [ring B massing](osm/rochester.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/rochester.json](osm/rochester.json), [ring B massing](osm/rochester.massing.json.gz).

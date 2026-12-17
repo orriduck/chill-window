@@ -33,7 +33,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roads | 311.9 km, 24.8 km/km² (main roads 7.7 km/km²) |
 | Rail | rail 39.92 km, subway 18.01 km, rail:yard 14.61 km, tram 4.91 km, rail:crossover 3.79 km |
 | Land use | residential 67.1 %, park 10 %, unmapped 6 %, civic 3.9 %, parking 3.1 %, railway 2.1 %, commercial 1.6 % |
-| Platforms / canopies / landmarks | 21 / 19 / 613 |
+| Platforms / canopies / landmarks | 21 / 19 / 612 |
 
 ## Rings to 10 km: size, visibility and cost
 
@@ -64,4 +64,4 @@ Far landmarks: Tour Hertzienne de Villeneuve d'Ascq (communications_tower, 3.4 k
 Visual references not collected yet: `npm run refs:stations -- visual --only lille-europe`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/lille-europe.json](osm/lille-europe.json), [ring B massing](osm/lille-europe.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/lille-europe.json](osm/lille-europe.json), [ring B massing](osm/lille-europe.massing.json.gz).

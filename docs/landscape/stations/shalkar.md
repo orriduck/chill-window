@@ -13,7 +13,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **Station building** (right of the track, centre 9 m along): about 73 m along the track × 14 m deep, footprint 973 m², height not in OSM, roof shape not in OSM (take it from photos).
 - **Platforms and canopies**: 2 platform features within 800 m (0 tagged covered or sheltered), 0 roof or canopy outlines within 600 m. In game the platform is on the left.
 - **First row (within 150 m)**: left: 6 buildings, median 8 m (yes); right: 42 buildings, median 8 m (yes, commercial).
-- **Road pattern**: 8.3 km of road per km² (town streets); main roads near the station: улица Карагулин, улица Желтоксан, улица Галатудин Резванов, улица Привокзальная.
+- **Road pattern**: 8.4 km of road per km² (town streets); main roads near the station: улица Карагулин, улица Желтоксан, улица Галатудин Резванов, улица Привокзальная.
 - **Landmarks**: Мечеть имени Матея Коканулы (worship:muslim, 1055 m); Мечеть имени Матея Коканулы (worship:muslim, 1058 m); Жанаман ахун Сейтімұлы атындағы мешіт (worship:muslim, 1356 m); Жанаман ахун Сейтімұлы атындағы мешіт (worship:muslim, 1368 m).
 - **Water**: Шалқар көлі.
 - **Far ring (2–5 km)**: 24.5 % of its buildings are seen from the track (64 of 83 tiles); the far skyline rises above the near one in 8 of 180 bearings. Put the rest in a horizon band.
@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0 % tagged) | – |
 | Building types | yes 99 %, residential 0.3 %, school 0.2 %, house 0.2 %, garages 0.1 %, commercial 0.1 %, retail 0 %, hospital 0 % |
 | Materials / colours | – |
-| Roads | 104.6 km, 8.3 km/km² (main roads 1.08 km/km²) |
+| Roads | 105 km, 8.4 km/km² (main roads 1.08 km/km²) |
 | Rail | rail:siding 18.02 km, rail:yard 10.1 km, rail 8.03 km, rail:spur 6.53 km, rail:crossover 0.4 km |
 | Land use | unmapped 64.3 %, residential 21.1 %, water 9.7 %, industrial 1.6 %, scrub 1.1 %, cemetery 1 %, park 0.7 % |
 | Platforms / canopies / landmarks | 2 / 0 / 11 |
@@ -63,4 +63,4 @@ Ring D (5–10 km): 18.6 km of main road and 52.7 km of main line within 10 km; 
 Visual references not collected yet: `npm run refs:stations -- visual --only shalkar`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/shalkar.json](osm/shalkar.json), [ring B massing](osm/shalkar.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/shalkar.json](osm/shalkar.json), [ring B massing](osm/shalkar.massing.json.gz).

@@ -13,7 +13,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 - **Station building**: not mapped in OSM; take the form from photos and satellite views.
 - **Platforms and canopies**: 0 platform features within 800 m (0 tagged covered or sheltered), 1 roof or canopy outlines within 600 m. In game the platform is on the left.
 - **First row (within 150 m)**: left: 0 buildings, median – m (none); right: 0 buildings, median – m (none).
-- **Road pattern**: 17.2 km of road per km² (town streets); main roads near the station: Нұрсұлтан Назарбаев даңғылы, Сәтбаев көшесі, Сәтбаев Көшесі, улица Каниша Сатбаева.
+- **Road pattern**: 17.3 km of road per km² (town streets); main roads near the station: Нұрсұлтан Назарбаев даңғылы, Сәтбаев көшесі, Сәтбаев Көшесі, улица Каниша Сатбаева.
 - **Landmarks**: Тарасу Шевченко (memorial, 1592 m).
 - **Water**: Hazar deňzi / Xəzər dənizi / Каспий теңізі / Каспийское море / دریای خزر / دریای مازندران.
 - **Far ring (2–5 km)**: 0 % of its buildings are seen from the track (1 of 514 tiles); the far skyline rises above the near one in 4 of 180 bearings. Put the rest in a horizon band.
@@ -30,7 +30,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | Roof shapes (0.5 % tagged) | flat 88.9 %, onion 11.1 % |
 | Building types | yes 79 %, apartments 12.5 %, house 2.9 %, retail 1.2 %, residential 1.1 %, school 1 %, commercial 0.5 %, kindergarten 0.5 % |
 | Materials / colours | concrete (2), blue (1), yelow (1), 3 (1) |
-| Roads | 216.5 km, 17.2 km/km² (main roads 3.97 km/km²) |
+| Roads | 217.2 km, 17.3 km/km² (main roads 3.97 km/km²) |
 | Rail | – |
 | Land use | residential 62.6 %, water 14.1 %, unmapped 10.3 %, civic 4.6 %, park 4.1 %, industrial 2.4 %, parking 0.9 % |
 | Platforms / canopies / landmarks | 0 / 1 / 33 |
@@ -62,4 +62,4 @@ Far landmarks: building:apartments (building:apartments, 2.7 km); building:apart
 Visual references not collected yet: `npm run refs:stations -- visual --only aktau-port`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/aktau-port.json](osm/aktau-port.json), [ring B massing](osm/aktau-port.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/aktau-port.json](osm/aktau-port.json), [ring B massing](osm/aktau-port.massing.json.gz).

@@ -41,7 +41,7 @@ _North up, 2 km circle, dashed 500 m ring, blue arrow = direction of travel. Red
 | --- | --- | --- | --- | --- | --- | --- |
 | A 0–0.5 km detail | 615 | 0.32 | 25.2 % | 10.9 % | 13,249 | 12 |
 | B 0.5–2 km massing | 14,231 | 2.96 | 12.9 % | 4.3 % | 175,316 | 16 |
-| C 2–5 km tiles (seen tiles only) | 41,002 | 7.97 | 17 % | 1.5 % | 4,010 | 8 |
+| C 2–5 km tiles (seen tiles only) | 40,998 | 7.97 | 17 % | 1.5 % | 4,010 | 8 |
 | D 5–10 km, ≥ 40 m tagged (seen only; rest in horizon band) | 10 | 0.01 | 100 % | 30 % | 30 | 1 |
 | **Total** | | | | | **192,605** (31.6 % of the 610,000 headroom) | **37** (16.8 % of 220) |
 

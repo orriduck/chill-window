@@ -63,4 +63,4 @@ Far landmarks: tower (tower, 2.0 km).
 Visual references not collected yet: `npm run refs:stations -- visual --only dezhou-east`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/dezhou-east.json](osm/dezhou-east.json), [ring B massing](osm/dezhou-east.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/dezhou-east.json](osm/dezhou-east.json), [ring B massing](osm/dezhou-east.massing.json.gz).

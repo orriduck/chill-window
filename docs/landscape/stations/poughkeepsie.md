@@ -63,4 +63,4 @@ Far landmarks: Noyes House (building:dormitory, 4.1 km); Cushing House (building
 Visual references not collected yet: `npm run refs:stations -- visual --only poughkeepsie`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-14T21:21:21Z). Terrain: AWS Terrain Tiles. Data: [osm/poughkeepsie.json](osm/poughkeepsie.json), [ring B massing](osm/poughkeepsie.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-16T21:21:18Z). Terrain: AWS Terrain Tiles. Data: [osm/poughkeepsie.json](osm/poughkeepsie.json), [ring B massing](osm/poughkeepsie.massing.json.gz).

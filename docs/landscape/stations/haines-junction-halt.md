@@ -61,4 +61,4 @@ Ring D (5–10 km): 33.6 km of main road and 0 km of main line within 10 km; lan
 Visual references not collected yet: `npm run refs:stations -- visual --only haines-junction-halt`. See [COLLECTING.md](COLLECTING.md).
 
 ---
-Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-09T21:20:55Z). Terrain: AWS Terrain Tiles. Data: [osm/haines-junction-halt.json](osm/haines-junction-halt.json), [ring B massing](osm/haines-junction-halt.massing.json.gz).
+Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-01T20:58:13Z). Terrain: AWS Terrain Tiles. Data: [osm/haines-junction-halt.json](osm/haines-junction-halt.json), [ring B massing](osm/haines-junction-halt.massing.json.gz).
