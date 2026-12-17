@@ -528,6 +528,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const endAlong = Number.isFinite(ex.trackEndAlong) ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity
     const stone = rgb(STATION_STONE)
     const slate = rgb(ROOF_SLATE[0])
+    const terminus = Number.isFinite(ex.trackEndAlong)
+    const lefts = local.map((q) => q[1])
+    const shed = !terminus && Math.min(...lefts) < cut0 && Math.max(...lefts) > cut1 && kit.station.h - HALL_SPAN_DEPTH_M >= SHED_MIN_CLEAR_M
     for (const sp of stationParts(kit.station, local)) {
       for (const part of splitByCorridor(sp.local, cut0, cut1, endAlong)) {
         if (part.length < 3) continue
@@ -543,12 +546,10 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         if (sp.minH > 0) capDown(acc, p.xs, p.zs, g.top + sp.minH, stone, SURF_PLAIN)
         cap(acc, p.xs, p.zs, eave, slate, SURF_ROOF)
         if (pitched) pitchedRoof(acc, hall, eave, eave + roofH, ROOF_HIPPED.has(sp.roof), slate, stone)
+        else if (shed && sp.minH <= 0) shedSpans(acc, placer, part, eave, kit.station.roof ?? -1)
         out.push({ ring: 'A', index: -1, local: part, heightM: sp.h, xz: flatXZ(p.xs, p.zs) })
       }
     }
-    const terminus = Number.isFinite(ex.trackEndAlong)
-    const lefts = local.map((q) => q[1])
-    const shed = !terminus && Math.min(...lefts) < cut0 && Math.max(...lefts) > cut1 && kit.station.h - HALL_SPAN_DEPTH_M >= SHED_MIN_CLEAR_M
     if (terminus || shed) {
       const span = corridorSpan(local, cut0, cut1, terminus ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity)
       if (span.length >= 3) {
@@ -590,6 +591,23 @@ const SHED_IRON = 0x4a4f52
 /** Share of the span, centred on the crown, glazed (the smoke-vent and skylight band of iron-and-glass sheds). */
 const SHED_GLAZED_SHARE = 0.5
 const ROOF_RIDGED = new Set([1, 2, 3, 5, 11])
+
+const SHED_SPAN_M = 25
+
+/** The station wings of a through train shed: parallel vaults across the tracks, one per span of about SHED_SPAN_M. */
+function shedSpans(acc: Acc, placer: KitPlacer, part: [number, number][], eave: number, roof: number): void {
+  let l0 = Infinity, l1 = -Infinity
+  for (const q of part) {
+    l0 = Math.min(l0, q[1]); l1 = Math.max(l1, q[1])
+  }
+  const n = Math.max(1, Math.round((l1 - l0) / SHED_SPAN_M))
+  for (let k = 0; k < n; k++) {
+    const b0 = l0 + ((l1 - l0) * k) / n
+    const b1 = l0 + ((l1 - l0) * (k + 1)) / n
+    const band = clipHalf(clipHalf(part, 1, (l) => l >= b0, b0), 1, (l) => l <= b1, b1)
+    if (band.length >= 3) shedRoof(acc, placer, band, eave, roof)
+  }
+}
 
 /**
  * Roof over the corridor of a through train shed: a vault across the tracks (ridged when OSM tags a gabled or hipped
