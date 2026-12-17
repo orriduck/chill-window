@@ -1,7 +1,7 @@
 {
  "profile": "train",
  "model": "sbb-giruno-rabe501",
- "version": "2.4.62",
+ "version": "2.4.63",
  "commit": "6999993",
  "generated": "2026-12-17T15:56:33.688Z",
  "route": {
