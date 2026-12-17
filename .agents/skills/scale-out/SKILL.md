@@ -1,0 +1,111 @@
+---
+name: scale-out
+description: The plan for taking Chill Window scenery from one hand-built station to all stations and every distance. Load before you build or improve any station, any en-route or far scenery, or any new region, and before you pick what to work on next. Read its Gotchas first, and add to them what your task learned.
+---
+
+# Scale-out
+
+One station was built by hand. The other stations must come from the same data, rules and bake, not from more hand work.
+This skill says how. It does not restate the other skills and docs; it points to them:
+
+- Judge scenery with [`landscape-acceptance`](../landscape-acceptance/SKILL.md); judge trains with
+  [`train-acceptance`](../train-acceptance/SKILL.md); build rolling stock with [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md).
+- Techniques already measured (kept, dropped, retry conditions): [`docs/landscape/TECH-STACK.md`](../../../docs/landscape/TECH-STACK.md).
+- Frame stalls and pipeline compiles: [`docs/perf/`](../../../docs/perf/) (start with
+  [`wien-approach-stall.md`](../../../docs/perf/wien-approach-stall.md)).
+- Station cards, shot pack and pass tables: [`docs/landscape/stations/`](../../../docs/landscape/stations/README.md) and
+  [`VERIFY.md`](../../../docs/landscape/stations/VERIFY.md).
+
+## 1. When to use
+
+- You build or improve a station (any of the stations in `src/world/GlobalRailNetwork.ts`).
+- You build or improve en-route scenery (between stations) or far scenery (beyond the station rings).
+- You add a landscape region (`src/world/regions/`).
+- You choose the next scenery task.
+
+## 2. Station compiler
+
+Goal: a station is the output of one compiler run over open data, not a hand-written kit.
+
+**Data in.** Fetch and derive with the reference pipeline in [`tools/station-refs`](../../../tools/station-refs)
+(`npm run refs:stations -- <command>`). Use, per station:
+
+- OSM buildings: `height`, `building:levels`, `roof:shape`, `building:material`, `building:colour`, `roof:colour`.
+- OSM rail: platforms, platform roofs, station buildings, train sheds, tracks.
+- Open 3D building data where it exists: swissBUILDINGS3D (Switzerland), 3D BAG (Netherlands), PLATEAU (Japan).
+  Prefer it to OSM heights where both exist.
+- Store derived data only, with its licence (ODbL for OSM), as the streets pipeline does.
+
+**Region style packs.** One pack per landscape region: facade, roof and material rules. Measure the palette and the
+window statistics (window size, spacing, rows per floor, wall-to-window ratio) from the reference photos of that region's
+stations; do not pick them by eye. Buildings with no tags take the pack's measured distribution.
+
+**Landmark overrides.** Hand-model a station building only where the scorer's frame share shows it dominates the shots.
+Everything else comes from the compiler.
+
+**Offline bake, per station.**
+
+- Merge meshes per material; pack textures into atlases.
+- Bake far impostors for the rings beyond Ring A.
+- Write the list of render pipelines (material × geometry layout) the station will draw, so the client can precompile them
+  (see Gotchas on how).
+- Write one streamed file per station.
+
+**Batch scoring.** Score all stations in one batch with `landscape-acceptance`. Rank the top causes across all stations by
+`frame share × gap` (gap = 3 minus the dimension score). That ranking drives section 4.
+
+## 3. One rule for all distances
+
+**Screen-space error budget.** Every object picks its level of detail so its geometric error, projected to the screen, stays
+under N pixels. The far coach LOD used N = 0.25 px
+([7a8b5b2](https://github.com/orriduck/chill-window/commit/7a8b5b2), `FAR_COACH_MAX_ERROR_PX`). Near objects keep full
+detail by construction, because their error projects large (Chen's near-object rule). No fixed distance switch, no box
+proxies.
+
+**Terrain.** Real DEM with quadtree or clipmap LOD under the same error budget.
+
+**Ground and vegetation.** Ground material and vegetation density from global land cover (for example ESA WorldCover
+10 m), not per-region guesses.
+
+**Far ring (beyond 10 km).** A continuous horizon built from DEM ridgelines, plus town impostors placed by OSM building
+density. Add aerial perspective only under its retry condition in
+[`TECH-STACK.md`](../../../docs/landscape/TECH-STACK.md#physical-aerial-perspective) (fix the band shape first).
+
+## 4. Order of work
+
+1. Biggest `frame share × gap` first, from the batch ranking.
+2. Shared tech (compiler, style pack, bake, LOD rule) before any single landmark.
+3. A landmark override only when the ranking puts that building at the top.
+
+## 5. Verification
+
+Run all four, before and after, on the same shots and the same build settings:
+
+- The `landscape-acceptance` scorecard (commit it with the PR).
+- Route stability: 45 fps held, no hitches (the performance dimension, PR
+  [#254](https://github.com/orriduck/chill-window/pull/254)).
+- `npm run verify:visual`: no blank or black view.
+- Before and after images of the same shots.
+
+## 6. Gotchas
+
+Every task that uses this skill adds what it learned here, one line, with an evidence link (PR, commit or doc).
+
+- Precompile render pipelines against the target that really draws them; compiling against the scene pass target before that pass drew a frame left the canvas black (PR [#259](https://github.com/orriduck/chill-window/pull/259) broke it, [#260](https://github.com/orriduck/chill-window/pull/260) fixed it; live v2.4.41 black for about an hour).
+- A whole-station precompile in one go spiked ui-stress from 33 ms to 133–183 ms; precompile one mesh per material and layout, one frame apart (PR [#261](https://github.com/orriduck/chill-window/pull/261), [wien-approach-stall.md](../../../docs/perf/wien-approach-stall.md)).
+- `compileAsync` is not reentrant in three r187; overlapping calls leaked `renderer._callDepth`; serialise every precompile (PR [#259](https://github.com/orriduck/chill-window/pull/259)).
+- A first-sight synchronous pipeline compile in the GPU process shows as a long frame with only 3–5 ms of JS; look at pipeline creation, not JS ([wien-approach-stall.md](../../../docs/perf/wien-approach-stall.md)).
+- Route stability measures frame time only; it passed on a black canvas. Always run `verify:visual` too (PR [#260](https://github.com/orriduck/chill-window/pull/260)).
+- Never swap near trains to box models; PR [#239](https://github.com/orriduck/chill-window/pull/239) and an older player-train swap drew box cars at 40–100 m (fixed in PR [#247](https://github.com/orriduck/chill-window/pull/247)). Use the screen-space error rule.
+- Static triangle caps are diagnostics only; performance is route frame-time stability (PR [#254](https://github.com/orriduck/chill-window/pull/254)).
+- Judged scores from different judge sets are not comparable; compare measured caps when the judge set changed (Chen's scale-out brief, 2026-12-16; no PR record yet).
+- Scorer cameras ease any other field of view back to 44°; set shots at 44° or hold the FOV. Near shots must wait for the kit fade-in to reach 1 (PR [#251](https://github.com/orriduck/chill-window/pull/251)).
+- The train scorer passing shot shows one model only (Giruno on the Swiss route); new models need their own shots ([train-acceptance](../train-acceptance/SKILL.md)).
+- OSM roads that cross on another level (bridge, tunnel, `layer` tag) are not junctions (PR [#251](https://github.com/orriduck/chill-window/pull/251), [b30946b](https://github.com/orriduck/chill-window/commit/b30946b)).
+- Snow comes from real elevation and season, never from per-kit special cases (PR [#248](https://github.com/orriduck/chill-window/pull/248)).
+- Terminus stations are a generic per-station flag with same-track reversal (PR [#250](https://github.com/orriduck/chill-window/pull/250), landed as [5588886](https://github.com/orriduck/chill-window/commit/5588886)).
+- Headless and headed WebGPU can differ; check both before you claim a render result (PR [#260](https://github.com/orriduck/chill-window/pull/260)).
+- A hung GPU run can hold the GPU and time out later runs; wrap every GPU run in the GPU lock and check for leftovers you started ([TECH-STACK.md](../../../docs/landscape/TECH-STACK.md#add-on-techniques-measured-on-zurich-hb-hex-tiling-gtao-aerial-perspective)).
+- Parallel PRs collide on the patch version; take the next free version at rebase time (Chen's scale-out brief, 2026-12-16; no PR record yet).
+- Stacked PRs landed by fast-forward leave the upper PR open; close it with a note (PR [#250](https://github.com/orriduck/chill-window/pull/250)).
+- The local wrangler dry run needs a CodeArtifact login; skip it locally, CI covers it ([shadows report](../../../docs/shadows/evidence/2.4.11/report.md)).
