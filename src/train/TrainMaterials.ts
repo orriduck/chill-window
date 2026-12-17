@@ -106,12 +106,13 @@ export function applyCutawayOpacityState(
 /**
  * Light bounced around the carriage (window daylight by day, the cabin lamps by night), added to cabin surfaces as
  * emission scaled by their own diffuse albedo. Scene hemisphere and sky environment light ignore the roof, so without
- * this the cabin reads cold and dim.
+ * this the cabin reads cold and dim; the roof also occludes half of that sky light (`aoNode`).
  */
 export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms): void {
   const facingCeiling = mix(float(0.45), float(1.0), normalWorld.y.mul(0.5).add(0.5))
-  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.45), shared.uDaylight.clamp(0.0, 1.0))
+  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.55), shared.uDaylight.clamp(0.0, 1.0))
   mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
+  mat.aoNode = float(0.5)
 }
 
 export function createWindowGlazingMaterial(
@@ -917,10 +918,16 @@ export class TrainMaterialPalette {
       float(1.0).sub(smoothstep(float(0.32), float(1.0), sbUv.y))
     )
     const sbShimmer = sin(sbUv.x.mul(12.0).add(this.shared.uTime.mul(0.35))).mul(0.14).add(0.86)
-    this.sunbeamMat.colorNode = color('#ffda96')
+    const sbToCamera = cameraPosition.sub(positionWorld)
+    const sbNearFade = smoothstep(float(1.2), float(3.4), sbToCamera.length())
+    const sbFaceOn = abs(normalWorld.dot(sbToCamera.normalize())).clamp(0.0, 1.0)
+    const sbEdgeOnFade = smoothstep(float(0.15), float(0.55), sbFaceOn)
+    this.sunbeamMat.colorNode = color('#fff3e2')
     this.sunbeamMat.opacityNode = sbEdgeX
       .mul(sbEdgeY)
       .mul(sbShimmer)
+      .mul(sbNearFade)
+      .mul(sbEdgeOnFade)
       .mul(this.shared.uSunbeamStrength)
       .mul(0.11)
       .clamp(0.0, 0.14)

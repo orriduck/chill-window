@@ -85,3 +85,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
 - **Diagnose fidelity by histogram bins before you edit.** Compare render and photo bins per shot (8 hue × 3
   saturation × 4 value, `colourHistogram` in `scripts/lib/landscapeMetrics.mjs`) and fix the bins with the largest
   difference; guessing from the side-by-sides picked the wrong cause first.
+- **An additive warm haze can hide a blue cast.** The fixed `LoungeGoldenSunbeams` planes drew a brown wedge over the
+  aisle side of the seat view. Fading them near the camera and edge-on removed the wedge, but the colour distance
+  first got worse: the haze had been masking dark navy shadows. Fix the blue at the same time. In v2.4.55 the cabin
+  materials take `aoNode` 0.5 (the roof hides half the sky) and neutral dark albedos, because the grade's shadow
+  split-toning adds blue to every dark pixel.
