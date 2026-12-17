@@ -186,7 +186,7 @@ export async function waitStationReady(page, id, timeoutMs = 30_000) {
       const d = e.getStationSurroundingsDiagnostics?.()
       if (!d) return true
       const s = d.stations.find((x) => x.id === id)
-      return !s || s.state === 'ready'
+      return s ? s.state === 'ready' : !e.hasStationKitForTest?.(id)
     }, id)
     if (ready) return true
     await waitFrames(page, 15)
