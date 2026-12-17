@@ -210,3 +210,12 @@ Same scorer and settings as v2.4.61; no judges.
 The matched photos replace the "unmeasured" caps with measured ones, so fidelity and detail now show real gaps.
 The completeness drop came from the vault height; the fix keeps the crown at the building height. Run 2 of York and
 the Basel SBB pass follow in this PR.
+
+Basel SBB approach after the change: 45 fps, 0 slow frames, max draw calls 210 (213 in v2.4.61). The Basel shot pack
+stopped on a runner time limit before the scorecard; it needs one more run.
+
+| Kit | v2.4.61 | v2.4.62 |
+| --- | --- | --- |
+| York exterior | ![York before](round-3/york-exterior-before.webp) | ![York after](round-3/york-exterior-after.webp) |
+| Basel SBB exterior | ![Basel before](round-3/basel-sbb-exterior-before.webp) | ![Basel after](round-3/basel-sbb-exterior-after.webp) |
+
