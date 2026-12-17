@@ -1,8 +1,11 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import sharp from 'sharp'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 
 const MAX_DRAW_CALLS = 200
+/** Luminance range (max - min, 0-255) of the central scene crop; a blank 3D view is one flat colour */
+const MIN_SCENE_RANGE = 16
 const MAX_TRIANGLES = 850000
 const MAX_PLATFORM_TRIANGLES = 1100000
 const TARGET_FPS = 45
@@ -20,6 +23,21 @@ function parseArgs(argv) {
     else if (argv[i] === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || opts.port
   }
   return opts
+}
+
+/** The HUD sits on the frame edges, so the central 40 % of the screenshot is the 3D canvas. */
+async function sceneLumaRange(path) {
+  const img = sharp(path)
+  const { width, height } = await img.metadata()
+  const crop = { left: Math.round(width * 0.3), top: Math.round(height * 0.3), width: Math.round(width * 0.4), height: Math.round(height * 0.4) }
+  const px = await img.extract(crop).greyscale().raw().toBuffer()
+  let lo = 255
+  let hi = 0
+  for (const v of px) {
+    if (v < lo) lo = v
+    if (v > hi) hi = v
+  }
+  return hi - lo
 }
 
 async function run() {
@@ -90,6 +108,10 @@ async function run() {
           `grass=${diag.groundCoverInstances}`
       )
 
+      const sceneRange = await sceneLumaRange(outPath)
+      if (sceneRange < MIN_SCENE_RANGE) {
+        assertionFailures.push(`${filename}: the 3D view is blank (luminance range ${sceneRange} < ${MIN_SCENE_RANGE})`)
+      }
       if (pngBytes < 18000) {
         assertionFailures.push(`${filename}: suspiciously small/blank PNG (${pngBytes} bytes)`)
       }
