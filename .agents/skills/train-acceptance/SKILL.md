@@ -114,3 +114,10 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
   v2.4.59 have no `perShot`, so they cannot carry. Do not raise the limit to 1: unchanged shots measure 0–0.17, but a
   visible cabin wall change measured only 0.57–0.91 on the window shots, because the wall is a small part of the frame.
+- **Less sky fill does not make the cabin directional.** v2.4.64 lowered the day hemisphere and IBL and pulled them
+  neutral (an outdoor fix). In the seat view mean luma fell 3–4 levels and the luma spread did not move (46 → 46);
+  the judges still named flat light and weak contact shadows, and the table palette fell 10 → 7 bins (richness and
+  material medians 1.57/1.50 → 1.43). The cabin has no sun patch at all: interior surfaces never see the sun through
+  the glass. Directional contrast needs a sun patch or window-shaped key, and contact shadow under the props, not a
+  change to the fill.
+

@@ -56,10 +56,10 @@ interface IblBakeSpec {
 
 const IBL_BAKE_SPECS: Record<IblPresetId, IblBakeSpec> = {
   noon: {
-    zenith: '#1e58a4',
-    horizon: '#c2dcf0',
+    zenith: '#4a6a94',
+    horizon: '#c9d6de',
     sunDisc: '#fff3d6',
-    ground: '#5d6b6e',
+    ground: '#857a6c',
     sunDir: [0.42, 0.72, 0.45],
     sunGlowScale: 1.05
   },
@@ -962,8 +962,9 @@ export class Atmosphere {
     const coolShadowSky = this.cTmpHemiSky
       .set('#263d5c')
       .lerp(zenith, 0.38)
+      .lerp(this.cTmpWeather.set('#5a5e64'), daylightFactor * (1 - goldenFactor * 0.6) * 0.7)
       .lerp(this.cTmpWeather.set('#16243a'), goldenFactor * 0.55 + nightFactor * 0.72)
-    this.cTmpHemiGround.set('#2b3642').lerp(coolShadowSky, 0.25)
+    this.cTmpHemiGround.set('#2b3642').lerp(this.cTmpWeather.set('#4a443b'), daylightFactor * 0.8).lerp(coolShadowSky, 0.25)
     this.hemiLight.color.copy(coolShadowSky)
     this.hemiLight.groundColor.copy(this.cTmpHemiGround)
     this.hemiLight.intensity = profile.hemiIntensity

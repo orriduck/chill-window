@@ -558,7 +558,7 @@ export class WorldStreamer {
       metalness: 0.04
     })
     const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
-    const ballastDryBase = mix(color('#444a52'), color('#727982'), ballastNoise)
+    const ballastDryBase = mix(color('#48474a'), color('#77767a'), ballastNoise)
     const ballastDry = ballastSet.albedo
       ? ballastDryBase.mul(texture(ballastSet.albedo, positionWorld.xz.mul(0.42)).rgb.mul(1.25).clamp(0.65, 1.28))
       : ballastDryBase
