@@ -461,12 +461,13 @@ export class StationSurroundingsSystem {
     if (!done) return
     kit.job = null
     kit.data = null
-    this.applyRingVisibility()
     if (!this.compile) {
+      this.applyRingVisibility()
       this.finish(kit)
       return
     }
     kit.state = 'compiling'
+    this.applyRingVisibility()
     this.compile(kit.group).then(
       () => this.finish(kit),
       () => this.finish(kit)
@@ -481,6 +482,7 @@ export class StationSurroundingsSystem {
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
+    this.applyRingVisibility()
   }
 
   private addStreetProps(kit: ActiveKit, props: StreetProps): void {
@@ -523,6 +525,10 @@ export class StationSurroundingsSystem {
   private applyRingVisibility(): void {
     const k = this.kit
     if (!k) return
+    if (k.state === 'compiling') {
+      for (const child of k.group.children) child.visible = true
+      return
+    }
     for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
     for (const m of k.ringMeshes.roads) m.visible = this.ringOn.A
     const cam = this.cameraPos
