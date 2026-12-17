@@ -541,15 +541,18 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         const tagged = sp.roof > 0 && ROOF_PITCHED.has(sp.roof)
         const pitched = sp.roof < 0 ? hall.fill > 0.75 && hall.hv > 8 : tagged && hall.fill > 0.6 && hall.hv > 2
         const roofH = pitched ? (sp.roof < 0 ? Math.min(hall.hv * 0.45, 10) : Math.min(hall.hv * 0.6, Math.max(2.5, sp.h * 0.3))) : 0
-        const eave = g.top + (sp.roof < 0 ? sp.h : sp.h - roofH)
+        const vaulted = shed && !pitched && sp.minH <= 0
+        const eave = g.top + (sp.roof < 0 ? sp.h : sp.h - roofH) - (vaulted ? shedWingRise(sp.h) : 0)
         walls(acc, p.xs, p.zs, sp.minH > 0 ? g.top + sp.minH : g.base, () => eave, stone, SURF_ARCH_WALL, g.top)
         if (sp.minH > 0) capDown(acc, p.xs, p.zs, g.top + sp.minH, stone, SURF_PLAIN)
         cap(acc, p.xs, p.zs, eave, slate, SURF_ROOF)
         if (pitched) pitchedRoof(acc, hall, eave, eave + roofH, ROOF_HIPPED.has(sp.roof), slate, stone)
-        else if (shed && sp.minH <= 0) shedSpans(acc, placer, part, eave, kit.station.roof ?? -1)
+        else if (vaulted) shedSpans(acc, placer, part, eave + shedWingRise(sp.h), shedWingRise(sp.h), kit.station.roof ?? -1)
         out.push({ ring: 'A', index: -1, local: part, heightM: sp.h, xz: flatXZ(p.xs, p.zs) })
       }
     }
+    const stationH = kit.station.h
+    const stationRoof = kit.station.roof ?? -1
     if (terminus || shed) {
       const span = corridorSpan(local, cut0, cut1, terminus ? Math.max(ex.trackEndAlong, yard?.along1 ?? -Infinity) : Infinity)
       if (span.length >= 3) {
@@ -561,8 +564,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
           walls(acc, p.xs, p.zs, soffit, () => top, rgb(STATION_STONE), SURF_PLAIN, soffit)
           cap(acc, p.xs, p.zs, top, rgb(ROOF_SLATE[0]), SURF_ROOF)
           capDown(acc, p.xs, p.zs, soffit, rgb(HALL_SOFFIT), SURF_PLAIN)
-        } else shedRoof(acc, placer, span, soffit, kit.station.roof ?? -1)
-        out.push({ ring: 'A', index: -1, local: span, heightM: kit.station.h, clearM: kit.station.h - HALL_SPAN_DEPTH_M, xz: flatXZ(p.xs, p.zs) })
+        }
+        const spring = terminus ? soffit : shedRoof(acc, placer, span, top, (w) => Math.min(SHED_MAX_RISE_M, w * SHED_RISE_PER_SPAN, stationH - SHED_MIN_CLEAR_M), stationRoof)
+        out.push({ ring: 'A', index: -1, local: span, heightM: kit.station.h, clearM: spring - g.top, xz: flatXZ(p.xs, p.zs) })
       }
       if (terminus) triumphalArch(acc, placer, local)
     }
@@ -595,7 +599,11 @@ const ROOF_RIDGED = new Set([1, 2, 3, 5, 11])
 const SHED_SPAN_M = 25
 
 /** The station wings of a through train shed: parallel vaults across the tracks, one per span of about SHED_SPAN_M. */
-function shedSpans(acc: Acc, placer: KitPlacer, part: [number, number][], eave: number, roof: number): void {
+function shedWingRise(h: number): number {
+  return Math.min(SHED_SPAN_M * SHED_RISE_PER_SPAN, h * 0.4)
+}
+
+function shedSpans(acc: Acc, placer: KitPlacer, part: [number, number][], crown: number, rise: number, roof: number): void {
   let l0 = Infinity, l1 = -Infinity
   for (const q of part) {
     l0 = Math.min(l0, q[1]); l1 = Math.max(l1, q[1])
@@ -605,7 +613,7 @@ function shedSpans(acc: Acc, placer: KitPlacer, part: [number, number][], eave: 
     const b0 = l0 + ((l1 - l0) * k) / n
     const b1 = l0 + ((l1 - l0) * (k + 1)) / n
     const band = clipHalf(clipHalf(part, 1, (l) => l >= b0, b0), 1, (l) => l <= b1, b1)
-    if (band.length >= 3) shedRoof(acc, placer, band, eave, roof)
+    if (band.length >= 3) shedRoof(acc, placer, band, crown, () => rise, roof)
   }
 }
 
@@ -613,14 +621,15 @@ function shedSpans(acc: Acc, placer: KitPlacer, part: [number, number][], eave: 
  * Roof over the corridor of a through train shed: a vault across the tracks (ridged when OSM tags a gabled or hipped
  * roof, round otherwise), a glazed band along the crown, iron ribs, and glazed end screens above the springing line.
  */
-function shedRoof(acc: Acc, placer: KitPlacer, span: [number, number][], spring: number, roof: number): void {
+function shedRoof(acc: Acc, placer: KitPlacer, span: [number, number][], crown: number, riseFor: (spanM: number) => number, roof: number): number {
   let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
   for (const [a, l] of span) {
     a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
   }
   const w = l1 - l0
-  if (!(w > 2 && a1 - a0 > 2)) return
-  const rise = Math.min(SHED_MAX_RISE_M, w * SHED_RISE_PER_SPAN)
+  const rise = Math.max(0, riseFor(w))
+  const spring = crown - rise
+  if (!(w > 2 && a1 - a0 > 2)) return spring
   const ridged = ROOF_RIDGED.has(roof)
   const prof = (t: number) => (ridged ? 1 - Math.abs(2 * t - 1) : Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)))
   const P = (a: number, l: number, y: number) => [placer.fx * a + placer.lx * l, y, placer.fz * a + placer.lz * l]
@@ -684,6 +693,7 @@ function shedRoof(acc: Acc, placer: KitPlacer, span: [number, number][], spring:
     tri(acc, [e[0], e[1], e[2]], iron, SURF_PLAIN, inside)
     tri(acc, [e[0], e[2], e[3]], iron, SURF_PLAIN, inside)
   }
+  return spring
 }
 
 const CANOPY_POST_SPACING_M = 12
