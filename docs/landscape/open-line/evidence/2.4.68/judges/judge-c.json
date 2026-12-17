@@ -1,0 +1,22 @@
+{
+  "img-01": {"ground": 1, "trees": 2, "note": "dark flat ground with visible hexagonal tile pattern; stylized card-leaf trees, conifers read OK"},
+  "img-02": {"ground": 1, "trees": 2, "note": "hex tiling visible near window, sparse cartoon tufts; trees stylized low-poly, decent ground contact"},
+  "img-03": {"ground": 1, "trees": 2, "note": "very dark uniform ground, tiling faint; conifers dense but painterly, flat shading"},
+  "img-04": {"ground": 1, "trees": 2, "note": "same scene brighter; tile pattern still visible, tufts repetitive; stylized trees"},
+  "img-05": {"ground": 2, "trees": 2, "note": "brighter green, smoother grain, little tiling; trees stylized card foliage"},
+  "img-06": {"ground": 4, "trees": 4, "note": "real photo; natural grass and woodland"},
+  "img-07": {"ground": 4, "trees": 4, "note": "real photo through window; natural verge and bushes"},
+  "img-08": {"ground": 1, "trees": 2, "note": "featureless blurry grey-green ground; washed-out painterly trees, shadows OK"},
+  "img-09": {"ground": 2, "trees": 2, "note": "green ground with mild variation, faint tiling; stylized conifers"},
+  "img-10": {"ground": 2, "trees": 2, "note": "flat ground lifted by tufts; autumn trees cartoonish but shaded, good contact shadows"},
+  "img-11": {"ground": 4, "trees": 4, "note": "real photo; ballast-grass edge and trees natural"},
+  "img-12": {"ground": 1, "trees": 2, "note": "hex tile pattern clearly visible lower left; birches and maples stylized"},
+  "img-13": {"ground": 2, "trees": 2, "note": "better lit, some grain, tiling still faintly visible; stylized trees"},
+  "img-14": {"ground": 2, "trees": 2, "note": "near-identical to img-10; flat ground with tufts; stylized autumn trees"},
+  "img-15": {"ground": 1, "trees": 2, "note": "grey featureless ground, no grass detail; painterly trees"},
+  "img-16": {"ground": 4, "trees": 4, "note": "real photo; tall meadow grass and dense trees"},
+  "img-17": {"ground": 4, "trees": 4, "note": "real photo with motion blur; natural vegetation"},
+  "img-18": {"ground": 4, "trees": 4, "note": "real photo; ballast with weeds, natural trees"},
+  "img-19": {"ground": 2, "trees": 1, "note": "flat ground with tufts; odd trellis-like poles and oversized leaf cards read artificial"},
+  "img-20": {"ground": 2, "trees": 1, "note": "same as img-19; artificial pole/leaf-card shrubs"}
+}
