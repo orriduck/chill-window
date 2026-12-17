@@ -21,6 +21,7 @@ import {
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
+import { CABIN_REFLECTION_LAYER, loadCabinLightBake } from './cabinLight'
 import type { CabinPropId } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
@@ -128,6 +129,8 @@ export interface ConsistVisualOptions {
   pidRoute?: SbbPidRouteState
 }
 
+const CABIN_SUN_PATCH_GAIN = 2.4
+
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
 
 export class TrainConsist {
@@ -142,6 +145,18 @@ export class TrainConsist {
   private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
   private readonly selectableCars: Record<CarriageId, BuiltCarriage>
+  private sunDirWorld: THREE.Vector3 | null = null
+  private sunLight: THREE.DirectionalLight | null = null
+  private loadedBakeCar: BuiltCarriage | null = null
+  private activeHero: BuiltCarriage | null = null
+  private interiorViewActive = false
+  private cabinLampsOn = false
+  private readonly cabinCamLocal = new THREE.Vector3()
+  private readonly cabinInvQuat = new THREE.Quaternion()
+  private readonly reflectionCamera: THREE.CubeCamera
+  private reflectionKey = ''
+  private reflectionFace = -1
+  private lastReflectionCaptureS = -1e9
 
   /** Arc-length offsets of all 16 cars relative to `trainS` (trainS = Car 1 Lounge center!) */
   public readonly carArcOffsets: readonly number[] = Array.from(
@@ -239,6 +254,19 @@ export class TrainConsist {
     this.activeInteriorLightRig.name = 'ActiveCarriageInteriorLightRig'
     this.activeInteriorLightRig.add(this.rigLampA, this.rigLampB, this.rigStoveLight)
     this.group.add(this.activeInteriorLightRig)
+    for (const l of [this.rigLampA, this.rigLampB, this.rigStoveLight]) l.layers.enable(CABIN_REFLECTION_LAYER)
+
+    this.reflectionCamera = new THREE.CubeCamera(0.04, 20, this.palette.shared.cabin.reflectionTarget)
+    for (const cam of this.reflectionCamera.children) cam.layers.set(CABIN_REFLECTION_LAYER)
+    for (const car of [lounge, sleeper, deluxe, bistro]) {
+      if (!car.cabinLightBake) continue
+      car.root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        const m = Array.isArray(o.material) ? o.material[0] : o.material
+        if (!m || m.userData?.samplesCabinReflection || m.blending === THREE.AdditiveBlending) return
+        o.layers.enable(CABIN_REFLECTION_LAYER)
+      })
+    }
 
     // Keep locomotive SpotLight permanently mounted on an always-visible rig on `this.group`
     // so frustum-culling `loco.root` in interior views NEVER toggles LightsNode or triggers
@@ -802,6 +830,7 @@ export class TrainConsist {
         const lampIntensity = showDetailedInterior && opts.cabinLampsOn ? 2.25 * nightLampBoost : 0.0
         this.activeInteriorLightRig.position.copy(car.root.position)
         this.activeInteriorLightRig.quaternion.copy(car.root.quaternion)
+        this.syncCabinLight(car, showDetailedInterior, Boolean(opts.cabinLampsOn), camPos)
 
         const lA = car.interiorLights[0]
         if (lA) {
@@ -945,6 +974,79 @@ export class TrainConsist {
       im.count = Math.max(1, im.count)
       im.visible = true
       im.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  /** The sun the cabin windows let in: its world direction and the scene's directional light (colour, intensity). */
+  public bindSun(dirWorld: THREE.Vector3, light: THREE.DirectionalLight): void {
+    this.sunDirWorld = dirWorld
+    this.sunLight = light
+  }
+
+  private syncCabinLight(car: BuiltCarriage, interiorShown: boolean, lampsOn: boolean, camPos: THREE.Vector3): void {
+    const cl = this.palette.shared.cabin
+    this.activeHero = car
+    this.interiorViewActive = interiorShown
+    this.cabinLampsOn = lampsOn
+    if (this.loadedBakeCar !== car) {
+      loadCabinLightBake(cl, car.cabinLightBake)
+      this.loadedBakeCar = car
+      this.reflectionKey = ''
+      this.reflectionFace = -1
+      cl.uReflOn.value = 0
+    }
+    car.root.updateWorldMatrix(true, false)
+    cl.uFromWorld.value.copy(car.root.matrixWorld).invert()
+    this.cabinCamLocal.copy(camPos).applyMatrix4(cl.uFromWorld.value)
+    if (!this.sunDirWorld || !this.sunLight) {
+      cl.uSunColor.value.setRGB(0, 0, 0)
+      return
+    }
+    car.root.getWorldQuaternion(this.cabinInvQuat).invert()
+    cl.uSunLocal.value.copy(this.sunDirWorld).normalize().applyQuaternion(this.cabinInvQuat)
+    const shared = this.palette.shared
+    const gain = CABIN_SUN_PATCH_GAIN * shared.uSunbeamStrength.value * shared.uTunnelGlassMask.value * (1 - this.curtainProgress)
+    cl.uSunColor.value.copy(this.sunLight.color).multiplyScalar((this.sunLight.intensity * gain) / Math.PI)
+  }
+
+  /**
+   * Re-capture the cabin cube map the night glass mirrors when the cabin light changes (car, lamps, glow, dusk), one
+   * face per frame so no frame pays for six. Call before the frame's main render.
+   */
+  public updateCabinReflection(renderer: THREE.WebGPURenderer, scene: THREE.Scene, elapsed: number): void {
+    const car = this.activeHero
+    const cl = this.palette.shared.cabin
+    if (!car?.cabinLightBake || !this.interiorViewActive) return
+    const cam = this.reflectionCamera
+    if (this.reflectionFace < 0) {
+      const shared = this.palette.shared
+      const night = (1 - THREE.MathUtils.clamp(shared.uDaylight.value, 0, 1)) * Math.min(shared.uInteriorGlow.value, 1.2)
+      if (night < 0.04) return
+      const probeZ = THREE.MathUtils.clamp(Math.round(this.cabinCamLocal.z / 1.1) * 1.1, -6.6, 6.6)
+      const key = `${car.role}|${this.cabinLampsOn}|${Math.round(shared.uInteriorGlow.value * 5)}|${Math.round(shared.uDaylight.value * 6)}|${probeZ}`
+      if (key === this.reflectionKey || elapsed - this.lastReflectionCaptureS < 2) return
+      if (cam.parent !== car.root) car.root.add(cam)
+      if (cam.coordinateSystem !== renderer.coordinateSystem) {
+        cam.coordinateSystem = renderer.coordinateSystem
+        cam.updateCoordinateSystem()
+      }
+      cam.position.set(0, cl.uFloorY.value + 1.25, probeZ)
+      this.reflectionKey = key
+      this.lastReflectionCaptureS = elapsed
+      this.reflectionFace = 0
+    }
+    cam.updateMatrixWorld(true)
+    const prevTarget = renderer.getRenderTarget()
+    const prevFace = renderer.getActiveCubeFace()
+    const prevLevel = renderer.getActiveMipmapLevel()
+    renderer.setRenderTarget(cl.reflectionTarget, this.reflectionFace)
+    renderer.render(scene, cam.children[this.reflectionFace] as THREE.Camera)
+    renderer.setRenderTarget(prevTarget, prevFace, prevLevel)
+    this.reflectionFace++
+    if (this.reflectionFace >= cam.children.length) {
+      this.reflectionFace = -1
+      cl.uProbeLocal.value.copy(cam.position)
+      cl.uReflOn.value = 1
     }
   }
 

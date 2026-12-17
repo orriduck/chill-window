@@ -747,6 +747,7 @@ export class Engine {
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
     this.consist = new TrainConsistCtor(this.assets)
+    this.consist.bindSun(this.atmosphere.sunDirection, this.atmosphere.sunLight)
     this.scene.add(this.consist.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
@@ -1250,6 +1251,7 @@ export class Engine {
 
   private renderFrame(): void {
     if (this.debugSkipRender) return
+    this.consist?.updateCabinReflection(this.renderer, this.scene, this.elapsed)
     this.renderer.info.reset()
     if (this.renderPipeline && !this.debugDisablePostProcess) {
       try {

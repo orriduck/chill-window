@@ -27,6 +27,7 @@ import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
 import { CANONICAL_CABIN_STYLE } from './cabinThemes'
+import { cabinLightTerms, cabinReflectionSample, createCabinLightUniforms, type CabinLightUniforms } from './cabinLight'
 
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
@@ -48,6 +49,7 @@ export interface TrainSharedUniforms {
   uSteamBoost: THREE.UniformNode<'float', number>
   uSkyHorizon: THREE.UniformNode<'color', THREE.Color>
   uDaylight: THREE.UniformNode<'float', number>
+  cabin: CabinLightUniforms
 }
 
 /**
@@ -114,9 +116,13 @@ export function applyCutawayOpacityState(
  */
 export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms): void {
   const facingCeiling = mix(float(0.45), float(1.0), normalWorld.y.mul(0.5).add(0.5))
-  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.85), shared.uDaylight.clamp(0.0, 1.0))
-  mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
-  mat.aoNode = float(0.65)
+  const daylight = shared.uDaylight.clamp(0.0, 1.0)
+  const { ao, sun, windowSky } = cabinLightTerms(shared.cabin)
+  const baseFill = mix(float(0.85), float(0.6), shared.cabin.uBakeOn)
+  const strength = mix(shared.uInteriorGlow.mul(0.34), baseFill, daylight)
+  const fill = color('#fff0dc').mul(facingCeiling).mul(strength).add(color('#fff8f0').mul(windowSky.mul(daylight).mul(1.25)))
+  mat.emissiveNode = diffuseColor.rgb.mul(fill.mul(ao).add(sun))
+  mat.aoNode = ao.mul(0.65)
 }
 
 export function createWindowGlazingMaterial(
@@ -133,6 +139,7 @@ export function createWindowGlazingMaterial(
     side: THREE.DoubleSide
   })
   mat.userData.alwaysTransparent = true
+  mat.userData.samplesCabinReflection = true
 
   const viewDir = cameraPosition.sub(positionWorld).normalize()
   const ndotv = abs(normalWorld.dot(viewDir)).clamp(0.0, 1.0)
@@ -240,6 +247,7 @@ export function createWindowGlazingMaterial(
   const cabinReflCol = mix(color('#2b2622'), color('#bfae98'), smoothstep(float(-0.15), float(0.35), cabinReflDir.y))
     .add(color('#fff1d8').mul(ceilingStrip.mul(1.4)))
     .mul(mix(float(0.55), float(1.0), smoothstep(float(0.2), float(0.45), abs(fract(cabinReflDir.z.mul(1.6).add(0.3)).sub(0.5)))))
+  const cabinReflLive = mix(cabinReflCol, cabinReflectionSample(shared.cabin).mul(0.42), shared.cabin.uReflOn)
   const cabinRefl = duskMask
     .mul(isInterior)
     .mul(shared.uInteriorGlow.clamp(0.0, 1.2))
@@ -254,7 +262,7 @@ export function createWindowGlazingMaterial(
     .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
     .add(interiorEdgeCol)
     .add(precipGlintCol)
-    .add(cabinReflCol.mul(cabinRefl.mul(1.8)))
+    .add(cabinReflLive.mul(cabinRefl.mul(1.8)))
     .add(dayReflCol.mul(dayRefl.mul(3.0)))
     .mul(float(1.0).sub(frit))
 
@@ -416,7 +424,8 @@ export class TrainMaterialPalette {
       uHeadlightBeam: uniform(0.0),
       uSteamBoost: uniform(0.0),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
-      uDaylight: uniform(0.75)
+      uDaylight: uniform(0.75),
+      cabin: createCabinLightUniforms()
     }
 
     const pbr = getLoadedPbrLibrary()

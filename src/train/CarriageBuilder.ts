@@ -1,3 +1,4 @@
+import { bakeCabinLightMaps, type CabinLightBake } from './CabinLightBake'
 import * as THREE from 'three/webgpu'
 import { color, float, uniform } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -126,6 +127,8 @@ export interface BuiltCarriage {
   seatPoses: readonly CarriageSeatPose[]
   /** Cutaway orbital focus center in carriage local coordinates */
   cabinCenter: THREE.Vector3
+  /** Baked contact-shadow, sun-occluder and window-opening maps for the cabin light (lounge car only). */
+  cabinLightBake?: CabinLightBake | null
 }
 
 /** Zero-draw-call invisible raycast trigger box so players can click seats/berths/barstools to sit in them! */
@@ -891,6 +894,7 @@ export function buildPanoramaLoungeCar(
   // Strict 1-to-1 alignment: cantilevered grey window table centered on each 1.62m window; solid matte-white 0.58m piers strictly behind seatbacks!
   // Zero hotel bedside lamps on empty tables — lighting comes naturally from sculpted white dual-cove ceiling & illuminated frosted luggage racks!
   const PLINTH_H = 0.065
+  let tableTopY = CARRIAGE_FLOOR_Y + 0.805
   for (let i = 0; i < WINDOW_BAY_CENTERS.length; i++) {
     const bz = WINDOW_BAY_CENTERS[i]
     const uphVariant = i % 2 === 0 ? 'primary' : 'secondary'
@@ -907,6 +911,7 @@ export function buildPanoramaLoungeCar(
     const soloTable = cloneInteriorGlb(assets, 'lounge-table', palette)
     soloTable.position.set(1.08, PLINTH_H, bz)
     soloTable.rotation.y = 0
+    if (i === 0) tableTopY = CARRIAGE_FLOOR_Y + new THREE.Box3().setFromObject(soloTable).max.y
 
     staticFurniture.add(soloA, soloB, soloTable)
 
@@ -1130,7 +1135,8 @@ export function buildPanoramaLoungeCar(
       look: loungeSeats[0].look.clone()
     },
     seatPoses: loungeSeats,
-    cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0.0)
+    cabinCenter: new THREE.Vector3(0, CARRIAGE_FLOOR_Y + 1.05, 0.0),
+    cabinLightBake: bakeCabinLightMaps(root, [interior, builtProps.root], windowPanes, CARRIAGE_FLOOR_Y, tableTopY)
   }
 }
 
