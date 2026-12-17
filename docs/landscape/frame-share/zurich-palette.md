@@ -49,3 +49,28 @@ The IBL ground bounce is the only lever that moved the building hue, and it move
 the whole frame (ground 20 to 70 levels too bright, cool shade) point at the exposure and the sky light balance
 (`recommendedExposure`, `envIntensity`, the noon zenith `#1e58a4`), which touch every region: run them through
 `npm run bench:lighting` and a judged pass on more than one region, not as a Zurich-only change.
+
+## Shared lighting pass (v2.4.64)
+
+One change for every region, not a Zurich patch (`atmosphereOptics.ts`, `Atmosphere.ts`, route ballast):
+
+- Day hemisphere fill pulled toward neutral grey `#5a5e64` (70 % at full daylight, less at golden hour, none at
+  night); its ground colour warms toward `#4a443b` by day.
+- Noon IBL: zenith `#1e58a4` → `#4a6a94`, horizon `#c2dcf0` → `#c9d6de`, ground bounce `#5d6b6e` → `#857a6c`.
+- Noon exposure 0.96 → 0.90, hemisphere 0.78 → 0.64, IBL 0.64 → 0.56 (golden-hour lift on exposure 0.05 → 0.08).
+- Route ballast albedo `#444a52`–`#727982` → neutral `#48474a`–`#77767a`.
+
+Measured (real WebGPU renders, `--parts refs`, 14:30 clear):
+
+| Viewpoint | Distance before → after | buildings B − R before → after | palette ratio before → after |
+| --- | --- | --- | --- |
+| panoramax-58269fe2 | 0.587 → 0.527 | 20 → 8 | 0.56 → 0.50 |
+| panoramax-3183f856 | 0.384 → 0.369 | 13 → 6 | 0.82 → 0.64 |
+| panoramax-5fb8c308 | 0.502 → 0.484 | 20 → 8 | 0.64 → 0.64 |
+| panoramax-e19d1eaf | 0.423 → 0.408 | 10 → 3 | 0.54 → 0.54 |
+| panoramax-bacac31f | 0.450 → 0.437 | 23 → 15 | 0.39 → 0.33 |
+
+Mean distance 0.469 → **0.445** (the fidelity colour cap moves from 2 to 3). Other regions, same camera, 12:30 and
+14:30 clear: shaded ballast B − R 40 → 16–25 (autumn valley), train side in shade 13 → 0, nordic trees 24 → 12; mean
+frame luma falls 3–4 levels. The ground is still brighter than the photos: the roads class is mostly sunlit, so the
+remaining gap is the asphalt and paving albedo, not the shade light.

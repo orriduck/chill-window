@@ -151,11 +151,11 @@ export function computeAtmosphereLightingProfile(params: {
     lerp(0.44, 4.35, daylightFactor) + goldenFactor * 0.45 * daylightFactor
   let hemiIntensity = Math.max(
     0.36,
-    lerp(0.40, 0.78, daylightFactor) - goldenFactor * 0.12 + twilightFactor * 0.08
+    lerp(0.40, 0.64, daylightFactor) - goldenFactor * 0.08 + twilightFactor * 0.08
   )
-  let envIntensity = lerp(0.38, 0.64, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor)
+  let envIntensity = lerp(0.38, 0.56, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor)
   let recommendedExposure =
-    lerp(1.06, 0.96, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor * 0.5)
+    lerp(1.06, 0.90, daylightFactor) + goldenFactor * 0.08 * (1 - nightFactor * 0.5)
 
   // Dynamic Bloom: crisp highlight roll-off at noon, luminous warm halo for lamps & windows at dusk/night
   const bloomThreshold = lerp(0.82, 1.18, daylightFactor) - goldenFactor * 0.08

@@ -149,3 +149,13 @@ proven (seen in a real render) or inferred (code reading), as in `~/.claude/rule
 - **What fills the seat view is the cabin, not the land.** At v2.4.57 glass is 53 % of the seat frame, cabin walls
   31 %, near ground 29 %, trees 15 %, seats 11 %; roads, buildings and stations are under 1 % along the open line.
   A station-only cause (roads, facades) ranks near zero for the ride even with a gap of 3.
+- **Blue shade is the fill light, not the paint.** Four material tweaks left the Zürich colour distance at 0.469. The
+  shade was lit by a cool-indigo hemisphere fill pulled toward the noon zenith `#1e58a4` and a saturated noon IBL, so
+  every shaded facade, ballast bed and train side went blue (B − R up to 40). v2.4.64 pulls the day fill toward a
+  neutral grey, warms its ground colour, desaturates the noon IBL and lowers noon exposure, hemisphere and IBL
+  strength: distance 0.469 → 0.445, all five viewpoints better, buildings B − R 8–20 → 3–15. Measure the shade hue per
+  class (`renderByClass`) on more than one region before you touch a material. The cost is colour variety: palette
+  ratio 0.59 → 0.53 (cap 3 still holds at 0.5), so watch richness when you neutralise light.
+- **Route ballast was blue-grey albedo.** `ballastMat` used `#444a52`–`#727982`; under any sky fill it read navy in
+  shade. Real ballast is neutral grey; keep it `#48474a`–`#77767a`.
+

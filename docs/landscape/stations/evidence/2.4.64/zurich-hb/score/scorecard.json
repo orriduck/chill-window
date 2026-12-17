@@ -1,0 +1,1109 @@
+{
+ "station": "zurich-hb",
+ "version": "2.4.64",
+ "commit": "3e09430",
+ "generated": "2026-12-17T17:03:15.136Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": 1.6,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 3,
+     "cause": "colour palette distance to matched photos 0.44 (≤ 0.30 for 4)",
+     "size": 0.14
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": 1.6,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1.2,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "colour variety 0.53 × the matched photos (palette bins)",
+     "size": 0.22
+    }
+   ],
+   "binding": []
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": 1,
+   "measured": null,
+   "judged": 1,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "roads",
+   "name": "Roads against the OSM network",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": 2,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": 1.6,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ]
+  }
+ ],
+ "totalGap": 10,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "stability",
+  "performance",
+  "richness (regressed)",
+  "completeness (regressed)",
+  "stability (regressed)",
+  "performance (regressed)"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 1,
+   "classes": [
+    "far-terrain",
+    "near-ground",
+    "track",
+    "trees",
+    "buildings",
+    "roads",
+    "water",
+    "station"
+   ],
+   "cause": "judges name far-terrain + near-ground + track + trees + buildings + roads + water + station in 1 note clauses, e.g. \"item-05: B: everything is one pale grey stone colour with flat light\"",
+   "judged": true,
+   "seatShare": 0.455,
+   "routeShare": 0.439,
+   "rank": 0.878
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 4,
+   "classes": [
+    "near-ground"
+   ],
+   "cause": "judges name near-ground in 4 note clauses, e.g. \"item-02: beige ground patches with a visible seam line fill the right half\"",
+   "judged": true,
+   "seatShare": 0.189,
+   "routeShare": 0.289,
+   "rank": 0.578
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 3,
+   "classes": [
+    "trees"
+   ],
+   "cause": "judges name trees in 3 note clauses, e.g. \"item-03: the big tree mass\"",
+   "judged": true,
+   "seatShare": 0.262,
+   "routeShare": 0.145,
+   "rank": 0.29
+  },
+  {
+   "dimension": "completeness",
+   "lost": 1,
+   "level": 2,
+   "cause": "horizon sweep not measured",
+   "size": 1,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 19,
+   "classes": [
+    "buildings"
+   ],
+   "cause": "judges name buildings in 19 note clauses, e.g. \"item-01: grey slab blocks)\"",
+   "judged": true,
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 13,
+   "classes": [
+    "roads"
+   ],
+   "cause": "judges name roads in 13 note clauses, e.g. \"item-01: ground beside the road is a flat pale teal sheet\"",
+   "judged": true,
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "detail/richness/material",
+   "level": 1,
+   "lost": 2,
+   "size": 7,
+   "classes": [
+    "station"
+   ],
+   "cause": "judges name station in 7 note clauses, e.g. \"item-01: B: the big dark station roof on the left is missing (only a low far canopy\"",
+   "judged": true,
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "roads not measured",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "horizon": null,
+  "refs": [
+   {
+    "id": "panoramax-005e2eee",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=005e2eee-1b37-43c8-9480-c97d10e2ab06",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2026-08-30",
+    "unusable": "no sky at the top of the frame (indoor, tunnel or night)"
+   },
+   {
+    "id": "panoramax-15fe5792",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=15fe5792-e07d-44c3-82dd-fd95d356443f",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2026-08-30",
+    "unusable": "no sky at the top of the frame (indoor, tunnel or night)"
+   },
+   {
+    "id": "panoramax-58269fe2",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=58269fe2-1686-4539-9fc6-3f50bc0b7d73",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -99.3,
+    "left": 73.3,
+    "headingDeg": 114,
+    "colourDist": 0.527,
+    "edgeRender": 0.233,
+    "edgePhoto": 0.246,
+    "edgeRatio": 0.95,
+    "paletteRender": 8,
+    "palettePhoto": 16,
+    "paletteRatio": 0.5,
+    "renderByClass": {
+     "roads": {
+      "share": 0.526,
+      "rgb": [
+       133,
+       130,
+       120
+      ]
+     },
+     "buildings": {
+      "share": 0.263,
+      "rgb": [
+       114,
+       120,
+       122
+      ]
+     },
+     "sky": {
+      "share": 0.185,
+      "rgb": [
+       136,
+       153,
+       174
+      ]
+     },
+     "station": {
+      "share": 0.017,
+      "rgb": [
+       68,
+       74,
+       82
+      ]
+     },
+     "train-exterior": {
+      "share": 0.005,
+      "rgb": [
+       101,
+       105,
+       103
+      ]
+     },
+     "table-props": {
+      "share": 0.002,
+      "rgb": [
+       150,
+       160,
+       168
+      ]
+     },
+     "far-terrain": {
+      "share": 0.002,
+      "rgb": [
+       157,
+       164,
+       168
+      ]
+     },
+     "track": {
+      "share": 0,
+      "rgb": [
+       157,
+       163,
+       163
+      ]
+     },
+     "other": {
+      "share": 0,
+      "rgb": [
+       141,
+       138,
+       132
+      ]
+     }
+    },
+    "skylineIoU": 0.798
+   },
+   {
+    "id": "panoramax-3183f856",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=3183f856-b609-495a-a93f-51f0cfe52c28",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -104.3,
+    "left": 92.8,
+    "headingDeg": 289,
+    "colourDist": 0.369,
+    "edgeRender": 0.263,
+    "edgePhoto": 0.384,
+    "edgeRatio": 0.68,
+    "paletteRender": 7,
+    "palettePhoto": 11,
+    "paletteRatio": 0.64,
+    "renderByClass": {
+     "roads": {
+      "share": 0.497,
+      "rgb": [
+       139,
+       137,
+       123
+      ]
+     },
+     "sky": {
+      "share": 0.372,
+      "rgb": [
+       138,
+       156,
+       176
+      ]
+     },
+     "buildings": {
+      "share": 0.114,
+      "rgb": [
+       136,
+       141,
+       142
+      ]
+     },
+     "train-exterior": {
+      "share": 0.007,
+      "rgb": [
+       121,
+       123,
+       124
+      ]
+     },
+     "station": {
+      "share": 0.004,
+      "rgb": [
+       69,
+       78,
+       89
+      ]
+     },
+     "table-props": {
+      "share": 0.003,
+      "rgb": [
+       155,
+       166,
+       174
+      ]
+     },
+     "near-ground": {
+      "share": 0.002,
+      "rgb": [
+       166,
+       178,
+       173
+      ]
+     },
+     "trees": {
+      "share": 0.001,
+      "rgb": [
+       165,
+       177,
+       173
+      ]
+     },
+     "track": {
+      "share": 0,
+      "rgb": [
+       123,
+       128,
+       131
+      ]
+     },
+     "far-terrain": {
+      "share": 0,
+      "rgb": [
+       138,
+       141,
+       141
+      ]
+     },
+     "other": {
+      "share": 0,
+      "rgb": [
+       109,
+       112,
+       114
+      ]
+     },
+     "water": {
+      "share": 0,
+      "rgb": [
+       164,
+       177,
+       187
+      ]
+     }
+    },
+    "skylineIoU": 0.762
+   },
+   {
+    "id": "panoramax-5fb8c308",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=5fb8c308-4bce-451a-b742-92187c986876",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -130.2,
+    "left": 79.8,
+    "headingDeg": 114,
+    "colourDist": 0.484,
+    "edgeRender": 0.294,
+    "edgePhoto": 0.339,
+    "edgeRatio": 0.87,
+    "paletteRender": 9,
+    "palettePhoto": 14,
+    "paletteRatio": 0.64,
+    "renderByClass": {
+     "roads": {
+      "share": 0.497,
+      "rgb": [
+       123,
+       122,
+       115
+      ]
+     },
+     "buildings": {
+      "share": 0.247,
+      "rgb": [
+       123,
+       128,
+       131
+      ]
+     },
+     "sky": {
+      "share": 0.228,
+      "rgb": [
+       132,
+       150,
+       171
+      ]
+     },
+     "station": {
+      "share": 0.016,
+      "rgb": [
+       68,
+       76,
+       85
+      ]
+     },
+     "train-exterior": {
+      "share": 0.004,
+      "rgb": [
+       95,
+       99,
+       102
+      ]
+     },
+     "trees": {
+      "share": 0.002,
+      "rgb": [
+       112,
+       120,
+       113
+      ]
+     },
+     "near-ground": {
+      "share": 0.002,
+      "rgb": [
+       118,
+       125,
+       121
+      ]
+     },
+     "table-props": {
+      "share": 0.002,
+      "rgb": [
+       135,
+       147,
+       158
+      ]
+     },
+     "far-terrain": {
+      "share": 0.001,
+      "rgb": [
+       152,
+       159,
+       163
+      ]
+     },
+     "water": {
+      "share": 0.001,
+      "rgb": [
+       159,
+       170,
+       181
+      ]
+     },
+     "other": {
+      "share": 0.001,
+      "rgb": [
+       92,
+       95,
+       94
+      ]
+     },
+     "track": {
+      "share": 0,
+      "rgb": [
+       156,
+       165,
+       170
+      ]
+     }
+    },
+    "skylineIoU": 0.829
+   },
+   {
+    "id": "panoramax-e19d1eaf",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=e19d1eaf-19b4-4109-9db6-8ada7a9c4e25",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -135.4,
+    "left": 94.8,
+    "headingDeg": 292,
+    "colourDist": 0.408,
+    "edgeRender": 0.243,
+    "edgePhoto": 0.299,
+    "edgeRatio": 0.81,
+    "paletteRender": 7,
+    "palettePhoto": 13,
+    "paletteRatio": 0.54,
+    "renderByClass": {
+     "roads": {
+      "share": 0.479,
+      "rgb": [
+       118,
+       120,
+       115
+      ]
+     },
+     "sky": {
+      "share": 0.33,
+      "rgb": [
+       136,
+       154,
+       175
+      ]
+     },
+     "buildings": {
+      "share": 0.172,
+      "rgb": [
+       135,
+       139,
+       138
+      ]
+     },
+     "near-ground": {
+      "share": 0.005,
+      "rgb": [
+       159,
+       172,
+       167
+      ]
+     },
+     "train-exterior": {
+      "share": 0.004,
+      "rgb": [
+       142,
+       143,
+       139
+      ]
+     },
+     "table-props": {
+      "share": 0.003,
+      "rgb": [
+       154,
+       167,
+       178
+      ]
+     },
+     "water": {
+      "share": 0.002,
+      "rgb": [
+       152,
+       165,
+       177
+      ]
+     },
+     "trees": {
+      "share": 0.002,
+      "rgb": [
+       114,
+       125,
+       117
+      ]
+     },
+     "station": {
+      "share": 0.001,
+      "rgb": [
+       75,
+       85,
+       95
+      ]
+     },
+     "other": {
+      "share": 0.001,
+      "rgb": [
+       86,
+       89,
+       77
+      ]
+     },
+     "track": {
+      "share": 0,
+      "rgb": [
+       108,
+       114,
+       120
+      ]
+     },
+     "far-terrain": {
+      "share": 0,
+      "rgb": [
+       126,
+       131,
+       134
+      ]
+     }
+    },
+    "skylineIoU": 0.818
+   },
+   {
+    "id": "panoramax-bacac31f",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=bacac31f-ff10-4d79-8797-177570649179",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2016-01-14",
+    "pano": false,
+    "along": -163.1,
+    "left": 84,
+    "headingDeg": 111,
+    "colourDist": 0.437,
+    "edgeRender": 0.262,
+    "edgePhoto": 0.334,
+    "edgeRatio": 0.78,
+    "paletteRender": 6,
+    "palettePhoto": 18,
+    "paletteRatio": 0.33,
+    "renderByClass": {
+     "roads": {
+      "share": 0.483,
+      "rgb": [
+       121,
+       122,
+       117
+      ]
+     },
+     "sky": {
+      "share": 0.265,
+      "rgb": [
+       135,
+       153,
+       174
+      ]
+     },
+     "buildings": {
+      "share": 0.218,
+      "rgb": [
+       121,
+       130,
+       136
+      ]
+     },
+     "station": {
+      "share": 0.014,
+      "rgb": [
+       66,
+       75,
+       85
+      ]
+     },
+     "train-exterior": {
+      "share": 0.006,
+      "rgb": [
+       111,
+       113,
+       113
+      ]
+     },
+     "near-ground": {
+      "share": 0.005,
+      "rgb": [
+       148,
+       157,
+       151
+      ]
+     },
+     "table-props": {
+      "share": 0.003,
+      "rgb": [
+       140,
+       155,
+       170
+      ]
+     },
+     "trees": {
+      "share": 0.002,
+      "rgb": [
+       134,
+       141,
+       132
+      ]
+     },
+     "water": {
+      "share": 0.001,
+      "rgb": [
+       111,
+       136,
+       164
+      ]
+     },
+     "far-terrain": {
+      "share": 0.001,
+      "rgb": [
+       157,
+       167,
+       172
+      ]
+     },
+     "other": {
+      "share": 0,
+      "rgb": [
+       138,
+       136,
+       131
+      ]
+     },
+     "track": {
+      "share": 0,
+      "rgb": [
+       144,
+       152,
+       158
+      ]
+     }
+    },
+    "skylineIoU": 0.796
+   },
+   {
+    "id": "panoramax-ba6f7220",
+    "source": "panoramax",
+    "page": "https://api.panoramax.xyz/#focus=pic&pic=ba6f7220-0889-4c40-9739-3595e8f2cbf4",
+    "licence": "CC-BY-SA-4.0",
+    "captured": "2025-05-23",
+    "unusable": "the \"sky\" is grey and dim (a ceiling or tunnel, not sky)"
+   }
+  ],
+  "near": [],
+  "layout": null,
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 0,
+   "shots": [],
+   "approach": null,
+   "route": null,
+   "budgets": null,
+   "errors": []
+  },
+  "stability": null,
+  "judges": {
+   "judges": 3,
+   "dropped": [],
+   "dims": {
+    "fidelity": {
+     "median": 1.6,
+     "perJudge": [
+      1.6,
+      1.2,
+      1.6
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "detail": {
+     "median": 1.6,
+     "perJudge": [
+      1.4,
+      1.6,
+      1.6
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "richness": {
+     "median": 1.2,
+     "perJudge": [
+      1.4,
+      1,
+      1.2
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "material": {
+     "median": 1,
+     "perJudge": [
+      1,
+      1,
+      1
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "completeness": {
+     "median": 1.6,
+     "perJudge": [
+      1.6,
+      1.6,
+      2
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "roads": {
+     "median": 2,
+     "perJudge": [
+      2,
+      1.6,
+      2
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    }
+   },
+   "photoSpotted": 1,
+   "perShot": {},
+   "notes": [
+    "judge-1 item-01: B: the big dark station roof on the left is missing (only a low far canopy and grey slab blocks), ground beside the road is a flat pale teal sheet, facades are flat walls with a painted window grid, no overhead tram wires.",
+    "judge-1 item-02: B: large flat teal and beige ground patches with a visible seam line fill the right half, the station roof is missing, buildings are small generic grid boxes far away, no street life or kerb detail.",
+    "judge-1 item-03: B: the towered museum and the station hall are in the right places but read as pale grey untextured blocks, the big tree mass and the station roof over the street are missing, teal flat strips sit where pavement and kerbs should be.",
+    "judge-1 item-04: B: a grey slab object with dark boxes sits oddly in the left foreground, the museum is a row of plain grey arched-window blocks with no roofs or towers, trees are dark smooth blobs, the station roof does not overhang the street.",
+    "judge-1 item-05: B: everything is one pale grey stone colour with flat light, the museum has no brown roofs or green spires, the large foreground tree and the dark station roof edge are missing, teal flat ground patches beside the road.",
+    "judge-2 item-01: Render has no station roof over the road, no overhead tram wires or construction fences; the right side is a flat pale-teal void and the buildings are generic boxes with painted windows.",
+    "judge-2 item-02: Render puts a large flat teal slab where the red bike lane and the construction area are, and the slab has a visible hard edge; there is no station canopy.",
+    "judge-2 item-03: The render's museum is grey and plain, with a low-poly spire and no brown roofs. The station canopy is set back across an empty plaza, not hanging over the road.",
+    "judge-2 item-04: Render shows repeated grey arch-window blocks instead of the turreted museum. There is a large empty pale plaza where the dark station overhang should be, and a floating grey slab in the foreground.",
+    "judge-2 item-05: The render's left side is one repeated grey facade module with no brown roofs or towers. The right side has no overhanging station roof, only an open teal and grey plaza.",
+    "judge-3 item-01: Render misses the large dark station canopy over the left side; the right side is a flat pale-blue empty slab instead of the street edge and buildings; no tram wires.",
+    "judge-3 item-02: Render has no station canopy, a flat pale-blue and beige ground plane on the right with a visible seam, and generic boxy blocks in the distance.",
+    "judge-3 item-03: Render puts a grey gabled hall where the long dark canopy over the road should be; the museum is all one grey with no brown roofs; flat pale-blue ground fills the verges.",
+    "judge-3 item-04: The canopy that should cover the right side is missing and replaced by an open beige plaza; the museum is uniform grey with repeated arched windows; there is a floating grey slab at the left edge.",
+    "judge-3 item-05: Render has no station canopy and no tram wires; the museum is one flat grey with no roof colour or towers; the right verge is an empty pale-blue slab."
+   ]
+  },
+  "materials": [],
+  "missingRefs": [
+   {
+    "shot": "platform",
+    "how": "Commons platform photo: add it to refs/zurich-hb.manual.json \"viewpoints\" with lat, lon and heading read off the OSM map (platform number, canopy line)"
+   },
+   {
+    "shot": "arrive",
+    "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+   },
+   {
+    "shot": "depart",
+    "how": "As arrive, for the departure side"
+   },
+   {
+    "shot": "exterior",
+    "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+   },
+   {
+    "shot": "skyline",
+    "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+   },
+   {
+    "shot": "aerial",
+    "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+   },
+   {
+    "shot": "horizon",
+    "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+   }
+  ],
+  "roads": null
+ }
+}
