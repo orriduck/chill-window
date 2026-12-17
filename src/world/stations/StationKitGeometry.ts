@@ -1148,11 +1148,11 @@ const SLEEPER_TOP_M = 0.1
 const SLEEPER_HALF_M = 1.3
 const SLEEPER_PITCH_M = 0.6
 const SLEEPER_DEPTH_M = 0.26
-/** 0.25 px rule at the window camera (about 965 px focal length): a 72 mm rail head stays above 0.25 px out to about 270 m. */
-const RAIL_3D_MAX_M = 270
+/** 3D rails within 150 m (a 72 mm head is about 0.46 px there at 965 px focal length); past it the filtered bed pattern draws them. */
+const RAIL_3D_MAX_M = 150
 /** Sleepers stand out in relief only close to the window; past this they are the bed pattern. */
 const SLEEPER_3D_MAX_M = 25
-const BED_STEP_M = 4
+const BED_STEP_M = 8
 const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
 const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
 const SLEEPER_CONCRETE: [number, number, number] = rgb(0x8b877f)
