@@ -5,11 +5,11 @@ import { makeFrame } from './geo.mjs'
 import { overpass } from './osm.mjs'
 import { OSM_DIR, ROOT } from './paths.mjs'
 
-export const REAL_ZONE_M = 5_000
+export const REAL_ZONE_M = 9_600
 export const REAL_BLEND_END_M = 10_000
 export const REAL_STEP_M = 8
 export const REAL_MAX_CURVATURE = 1 / 190
-const FETCH_RADIUS_M = 10_500
+const FETCH_RADIUS_M = 11_500
 const SKIP_SERVICE = new Set(['yard', 'spur'])
 const START_RAMP_M = 130
 const PLATFORM_STRAIGHT_M = 330
@@ -19,7 +19,7 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
-  'zurich-hb': { outbound: [47.2953, 8.565] }
+  'zurich-hb': { outbound: [47.2766, 8.5786] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {
@@ -134,7 +134,7 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
     if (seen.has(key)) continue
     seen.add(key)
     const trail = { n: s.n, prev: s.trail, way: s.way }
-    if (viaNode ? s.n === viaNode : Math.hypot(s.n.a, s.n.l) >= REAL_BLEND_END_M) {
+    if (viaNode ? s.n === viaNode : Math.hypot(s.n.a, s.n.l) >= REAL_BLEND_END_M + 600) {
       const pts = []
       const ways = new Set()
       for (let x = trail; x; x = x.prev) pts.push([x.n.a, x.n.l]), x.way && ways.add(x.way)

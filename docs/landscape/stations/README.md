@@ -64,8 +64,8 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
    Ring B footprints are simplified (Douglas–Peucker, 3 m) when the kit is packed.
    `npm run refs:stations -- track` traces the real OSM main line out to 10 km on both sides of the stop
    (`tools/station-refs/lib/track.mjs`, written to `osm/<id>.line.json`) and steers a curvature profile onto it
-   (`src/generated/realTrack.ts`). The drawn track runs on the real line within 5 km, at most 190 m radius and
-   straight along the platform, and blends back to the game route by 10 km (`src/world/realTrack.ts`). A terminus
+   (`src/generated/realTrack.ts`). The drawn track runs on the real line out to 9.6 km, at most 190 m radius and
+   straight along the platform, and joins the game route in a short curvature blend from 9.6 to 10 km (`src/world/realTrack.ts`). A terminus
    keeps its stub and joins the real departure line at the throat.
 4. Within 2.1 km of the stop the land flattens to the local track height (blend out to 2.8 km,
    `applyStationKitFlatten`); the rail bed keeps its grading. Beyond it the real ground replaces the procedural

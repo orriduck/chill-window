@@ -38,11 +38,14 @@ Goal: a station is the output of one compiler run over open data, not a hand-wri
 
 **The track follows the real railway near a kit station (Chen, 2026-12-17).** The buildings come from the real map, so
 the line must too. Within 5 km of a kit stop the game track runs on the real OSM main-line track (`railway=rail`, not
-yards or sidings) that the real trains of that route use. Between 5 and 10 km it blends from the game route into the
-real track, keeping the route continuous in position, heading and grade. A terminus keeps its reversal: the train
+yards or sidings) that the real trains of that route use. The kit's buildings come from the real map out to 10 km, so
+from 5 to 10 km the track keeps following the real line and leaves it only as far as the join needs, finished by
+10 km; minimise the distance from the real line, never a long linear blend. The game route has no fixed position (the
+spline is built from curvature), so the join is a short curvature blend (9.6 to 10 km) and nothing else. A terminus keeps its reversal: the train
 arrives on a real platform track, reverses on the same track and leaves on the real outbound line. Fetch the real
 track out to 10 km with the station's OSM data. Never move buildings to make room for a game-made line; a kit building
-on the train's path is a track bug. Check every new kit with the whole-path test in `stationRings.test.ts`, the route
+on the train's path is a track bug. Check every new kit with the whole-path test in `stationRings.test.ts` (out to
+10.5 km on both sides), `realTrack.test.ts`, the route
 45 fps run, and the approach and departure shots (Zürich and Basel first).
 
 **Region style packs.** One pack per landscape region: facade, roof and material rules. Measure the palette and the

@@ -46,7 +46,7 @@ const wrap = (x: number): number => ((x % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LE
 
 /**
  * Curvature that keeps the drawn path on the real railway near a kit station (OSM main line, see
- * `npm run refs:stations -- track`): `w` is 1 within 5 km of the stop and fades to 0 at 10 km. A terminus keeps its
+ * `npm run refs:stations -- track`): `w` is 1 out to 9.6 km from the stop and fades to 0 at 10 km. A terminus keeps its
  * stub (the return retraces the platform track and crosses over) and joins the real outbound line at the throat.
  */
 export function realTrackCurvatureAt(s: number): { k: number; w: number } | null {
