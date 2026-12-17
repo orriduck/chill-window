@@ -825,13 +825,13 @@ export class ForestLodSystem {
       const sunDot = domeVecWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
       const topLitFac = smoothstep(float(-0.42), float(0.75), domeVecWorld.y)
-      const shadowCoolTint = mix(color('#4e6e8f'), color('#6a89a8'), localFoliageSoftness.mul(0.65))
+      const shadowCoolTint = mix(color('#4a5a44'), color('#66755c'), localFoliageSoftness.mul(0.65))
       const crownShade = mix(
         shadowCoolTint,
         color('#fff6e4'),
         sunlitFac.mul(0.58).add(topLitFac.mul(0.42)).clamp(0.0, 1.0)
       )
-      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.44)))
+      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.5)))
 
       // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far):
       // Smoothly catches soft sunlit snow cushions on alpine upper boughs when terrain is snow-covered
