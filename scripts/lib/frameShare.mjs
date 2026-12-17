@@ -45,6 +45,37 @@ export function meanShares(list) {
   return Object.fromEntries(Object.entries(out).map(([id, v]) => [id, r3(v)]))
 }
 
+/**
+ * Share and mean sRGB colour of `img` per class of the object-ID render `mask` (same size), for palette work by class.
+ * Edge blends (further than `maxDist` from every class colour) are left out.
+ */
+export function classColours(img, mask, classes, maxDist = 40) {
+  const acc = new Map()
+  let total = 0
+  for (let i = 0; i < mask.data.length; i += 4) {
+    let best = null
+    let bestD = Infinity
+    for (const c of classes) {
+      const d = (Math.abs(mask.data[i] - c.rgb[0]) + Math.abs(mask.data[i + 1] - c.rgb[1]) + Math.abs(mask.data[i + 2] - c.rgb[2])) / 3
+      if (d < bestD) {
+        bestD = d
+        best = c.id
+      }
+    }
+    if (bestD > maxDist) continue
+    const a = acc.get(best) ?? [0, 0, 0, 0]
+    a[0] += img.data[i]
+    a[1] += img.data[i + 1]
+    a[2] += img.data[i + 2]
+    a[3]++
+    acc.set(best, a)
+    total++
+  }
+  return Object.fromEntries(
+    [...acc].sort((x, y) => y[1][3] - x[1][3]).map(([id, a]) => [id, { share: r3(a[3] / total), rgb: a.slice(0, 3).map((v) => Math.round(v / a[3])) }])
+  )
+}
+
 export const OUTDOOR = ['far-terrain', 'near-ground', 'track', 'trees', 'buildings', 'roads', 'water', 'station']
 export const CABIN = ['cabin-shell', 'seats', 'table-props', 'window-frame']
 const WHOLE = 'frame'

@@ -19,7 +19,7 @@ import { resolve } from 'node:path'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { dataUrlBytes } from './lib/imageDiff.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
-import { readRouteFrameShare } from './lib/frameShare.mjs'
+import { classColours, readFrameClasses, readRouteFrameShare } from './lib/frameShare.mjs'
 import {
   photoUsable,
   denoise,
@@ -279,6 +279,8 @@ async function capture(opts, st, osm, work, prev) {
       const crop = vp.pano ? { wFrac: 60 / 360, cxFrac: 0.5, cyFrac: 0.5 } : null
       const photo = await pixels(page, photoUrl, ANALYSIS_W, h, crop)
       const renderMask = denoise(stableDiff(full, sky, await pixels(page, r.sky2, ANALYSIS_W, h), 6), ANALYSIS_W, h)
+      const classMask = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.captureClassMaskForTest?.())
+      const byClass = classMask?.png ? classColours(full, await pixels(page, classMask.png, ANALYSIS_W, h), readFrameClasses()) : null
       const photoMask = photoNonSkyMask(photo)
       const usable = photoUsable(photo, photoMask)
       if (!usable.ok) {
@@ -309,6 +311,7 @@ async function capture(opts, st, osm, work, prev) {
         paletteRender: rp,
         palettePhoto: pp,
         paletteRatio: pp ? Math.round((rp / pp) * 100) / 100 : null,
+        renderByClass: byClass,
         skylineIoU: photoMask ? skylineIoU(skylineFromMask(renderMask, full.w, full.h), skylineFromMask(photoMask, photo.w, photo.h)) : null
       }
       ev.refs.push(row)
