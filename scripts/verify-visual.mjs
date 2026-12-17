@@ -6,6 +6,9 @@ import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './
 const MAX_DRAW_CALLS = 200
 /** Luminance range (max - min, 0-255) of the central scene crop; a blank 3D view is one flat colour */
 const MIN_SCENE_RANGE = 16
+/** Mean luminance change (0-255) of the central scene crop over MOTION_WINDOW_MS while the train cruises */
+const MIN_MOTION_DIFF = 2
+const MOTION_WINDOW_MS = 3000
 const MAX_TRIANGLES = 850000
 const MAX_PLATFORM_TRIANGLES = 1100000
 const TARGET_FPS = 45
@@ -26,11 +29,22 @@ function parseArgs(argv) {
 }
 
 /** The HUD sits on the frame edges, so the central 40 % of the screenshot is the 3D canvas. */
-async function sceneLumaRange(path) {
-  const img = sharp(path)
+async function sceneCrop(input) {
+  const img = sharp(input)
   const { width, height } = await img.metadata()
   const crop = { left: Math.round(width * 0.3), top: Math.round(height * 0.3), width: Math.round(width * 0.4), height: Math.round(height * 0.4) }
-  const px = await img.extract(crop).greyscale().raw().toBuffer()
+  return img.extract(crop).greyscale().raw().toBuffer()
+}
+
+async function sceneMotion(a, b) {
+  const [pa, pb] = await Promise.all([sceneCrop(a), sceneCrop(b)])
+  let sum = 0
+  for (let i = 0; i < pa.length; i++) sum += Math.abs(pa[i] - pb[i])
+  return Math.round((sum / pa.length) * 100) / 100
+}
+
+async function sceneLumaRange(path) {
+  const px = await sceneCrop(path)
   let lo = 255
   let hi = 0
   for (const v of px) {
@@ -259,6 +273,17 @@ async function run() {
     )
     if (Math.abs(totalGeoDelta) > 2 || Math.abs(totalTexDelta) > 2) {
       assertionFailures.push(`GPU resource leak across a repeated cruise: geoΔ=${totalGeoDelta}, texΔ=${totalTexDelta}`)
+    }
+
+    await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setCameraMode('window', true))
+    await waitFrames(page, 30)
+    const motionA = await page.screenshot({ path: resolve(OUT_DIR, 'motion-a.png') })
+    await page.waitForTimeout(MOTION_WINDOW_MS)
+    const motionB = await page.screenshot({ path: resolve(OUT_DIR, 'motion-b.png') })
+    const motion = await sceneMotion(motionA, motionB)
+    console.log(`[MOTION] window view change over ${MOTION_WINDOW_MS} ms while cruising: ${motion}`)
+    if (motion < MIN_MOTION_DIFF) {
+      assertionFailures.push(`the 3D view did not change over ${MOTION_WINDOW_MS} ms of cruising (mean luminance change ${motion} < ${MIN_MOTION_DIFF}): frozen view`)
     }
 
     // 0b. Click every HUD control in sequence: no hangs, maxFrameMs <= 50ms
