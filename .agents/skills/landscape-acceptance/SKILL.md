@@ -169,3 +169,14 @@ proven (seen in a real render) or inferred (code reading), as in `~/.claude/rule
 - **Route ballast was blue-grey albedo.** `ballastMat` used `#444a52`–`#727982`; under any sky fill it read navy in
   shade. Real ballast is neutral grey; keep it `#48474a`–`#77767a`.
 
+- **Near ground had no grain inside 30 m.** The terrain's finest texture was the forest-duff albedo on a 12 m tile,
+  so from the seat the meadow was a smooth olive plane: open-line edge density 0.12–0.31 of matched photos in the
+  Swiss and alpine shots (v2.4.66). Two fine luma samples of the same texture, rotated against each other, plus a
+  dry/lush tuft mix that fades out by 110 m lift it to 0.16–0.18 (v2.4.68) at no draw-call cost. Edge density is still
+  far under the photos: the next step is real geometry (grass blades, tussocks, a ballast shoulder), not more noise.
+- **Tree shade was blue paint too.** The crown shade in `ForestLodSystem` mixed 44 % toward `#4e6e8f`, so every
+  shaded leaf went grey-blue on top of the sky fill. Use a neutral dark green; measure leaf colour per class first.
+- **Open-line photo boxes must be checked on the centre crop.** The scorer centre-crops each photo to 480 × 300;
+  a box drawn on the full photo landed on sky (tree mean `113,135,164`). Draw the boxes on the crop and look once.
+- **A 96-bin histogram distance cannot match a render to a photo of another day.** It sat at 0.7–0.9 for every
+  open-line class, photo to render, so it ranked nothing. The open-line scorer uses mean-colour distance instead.
