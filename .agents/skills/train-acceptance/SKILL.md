@@ -114,3 +114,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
   v2.4.59 have no `perShot`, so they cannot carry. Do not raise the limit to 1: unchanged shots measure 0–0.17, but a
   visible cabin wall change measured only 0.57–0.91 on the window shots, because the wall is a small part of the frame.
+- **Wall texture alone does not lift the cabin-shell class.** v2.4.61 gave the side walls pier joints, a tone step per
+  panel, laminate grain, a 0.6 roughness sheen and contact shade at the floor and under the sill
+  (`applyCabinWallLaminate`). The judges saw the panel lines but still called the walls flat white or grey, and material
+  fell 1.50 -> 1.43 (score 2 -> 1). Their cabin-shell notes name missing objects (wood-veneer seat shells, signs,
+  overhead racks with magazines, glass partitions), not wall texture. Build those objects before more wall shading.

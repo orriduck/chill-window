@@ -2,8 +2,8 @@
  "profile": "train",
  "model": "sbb-giruno-rabe501",
  "version": "2.4.61",
- "commit": "284513d",
- "generated": "2026-12-17T09:45:42.157Z",
+ "commit": "73f0f63",
+ "generated": "2026-12-17T09:53:42.594Z",
  "route": {
   "station": "zurich-hb",
   "afterM": 45000,
@@ -15,11 +15,11 @@
    "id": "fidelity",
    "name": "Fidelity to references",
    "blocksMerge": false,
-   "score": 3,
+   "score": 2,
    "measured": null,
-   "judged": null,
-   "gap": 0,
-   "toPhoto": 1,
+   "judged": 1.79,
+   "gap": 1,
+   "toPhoto": 2,
    "caps": [
     {
      "level": 3,
@@ -27,23 +27,17 @@
      "size": 0.06
     }
    ],
-   "binding": [
-    {
-     "level": 3,
-     "cause": "cabin colours sit 0.11 further from the reference photos than the photos sit from each other (≤ 0.05 for 4)",
-     "size": 0.06
-    }
-   ]
+   "binding": []
   },
   {
    "id": "detail",
    "name": "Detail by view distance",
    "blocksMerge": false,
-   "score": 3,
+   "score": 2,
    "measured": null,
-   "judged": null,
-   "gap": 0,
-   "toPhoto": 1,
+   "judged": 1.5,
+   "gap": 1,
+   "toPhoto": 2,
    "caps": [
     {
      "level": 3,
@@ -51,23 +45,17 @@
      "size": 0.14
     }
    ],
-   "binding": [
-    {
-     "level": 3,
-     "cause": "cabin edge density 0.61 × the reference photos",
-     "size": 0.14
-    }
-   ]
+   "binding": []
   },
   {
    "id": "richness",
    "name": "Richness",
    "blocksMerge": false,
-   "score": null,
+   "score": 2,
    "measured": null,
-   "judged": null,
-   "gap": 3,
-   "toPhoto": 4,
+   "judged": 1.5,
+   "gap": 1,
+   "toPhoto": 2,
    "caps": [],
    "binding": []
   },
@@ -75,11 +63,11 @@
    "id": "material",
    "name": "Material and light",
    "blocksMerge": false,
-   "score": null,
+   "score": 1,
    "measured": null,
-   "judged": null,
-   "gap": 3,
-   "toPhoto": 4,
+   "judged": 1.43,
+   "gap": 2,
+   "toPhoto": 3,
    "caps": [],
    "binding": []
   },
@@ -87,11 +75,11 @@
    "id": "completeness",
    "name": "Completeness and correctness",
    "blocksMerge": true,
-   "score": 3,
+   "score": 2,
    "measured": 3,
-   "judged": null,
-   "gap": 0,
-   "toPhoto": 1,
+   "judged": 2.29,
+   "gap": 1,
+   "toPhoto": 2,
    "caps": [
     {
      "level": 3,
@@ -99,13 +87,7 @@
      "size": 0
     }
    ],
-   "binding": [
-    {
-     "level": 3,
-     "cause": "gaps, seams, z-fighting and light leaks are not measured automatically; the judges decide above 3",
-     "size": 0
-    }
-   ]
+   "binding": []
   },
   {
    "id": "stability",
@@ -146,10 +128,141 @@
  ],
  "totalGap": 6,
  "accepted": false,
- "mergeBlockedBy": [],
+ "mergeBlockedBy": [
+  "completeness",
+  "material (regressed)"
+ ],
  "frameShareVersion": "2.4.57",
- "topCauses": [],
- "allCauses": [],
+ "topCauses": [
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 20,
+   "classes": [
+    "glass"
+   ],
+   "cause": "judges name glass in 20 note clauses, e.g. \"seat-dusk: the window shows the outside with no interior reflection\"",
+   "judged": true,
+   "seatShare": 0.525,
+   "routeShare": 0.533,
+   "rank": 1.066
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 11,
+   "classes": [
+    "cabin-shell"
+   ],
+   "cause": "judges name cabin-shell in 11 note clauses, e.g. \"seat-dusk: Night cabin is plausible\"",
+   "judged": true,
+   "seatShare": 0.316,
+   "routeShare": 0.307,
+   "rank": 0.614
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 16,
+   "classes": [
+    "seats"
+   ],
+   "cause": "judges name seats in 16 note clauses, e.g. \"table: the seat cushion is a lumpy blob\"",
+   "judged": true,
+   "seatShare": 0.106,
+   "routeShare": 0.106,
+   "rank": 0.212
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 20,
+   "classes": [
+    "glass"
+   ],
+   "cause": "judges name glass in 20 note clauses, e.g. \"seat-dusk: the window shows the outside with no interior reflection\"",
+   "judged": true,
+   "seatShare": 0.525,
+   "routeShare": 0.533,
+   "rank": 1.066
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 11,
+   "classes": [
+    "cabin-shell"
+   ],
+   "cause": "judges name cabin-shell in 11 note clauses, e.g. \"seat-dusk: Night cabin is plausible\"",
+   "judged": true,
+   "seatShare": 0.316,
+   "routeShare": 0.307,
+   "rank": 0.614
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 16,
+   "classes": [
+    "seats"
+   ],
+   "cause": "judges name seats in 16 note clauses, e.g. \"table: the seat cushion is a lumpy blob\"",
+   "judged": true,
+   "seatShare": 0.106,
+   "routeShare": 0.106,
+   "rank": 0.212
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 14,
+   "classes": [
+    "table-props"
+   ],
+   "cause": "judges name table-props in 14 note clauses, e.g. \"seat-dusk: book are low-poly with flat shading.\"",
+   "judged": true,
+   "seatShare": 0.085,
+   "routeShare": 0.086,
+   "rank": 0.172
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 4,
+   "classes": [
+    "window-frame"
+   ],
+   "cause": "judges name window-frame in 4 note clauses, e.g. \"window: gasket look right\"",
+   "judged": true,
+   "seatShare": 0.037,
+   "routeShare": 0.035,
+   "rank": 0.07
+  },
+  {
+   "dimension": "fidelity/detail/richness/material/completeness",
+   "level": 1,
+   "lost": 2,
+   "size": 116,
+   "classes": [
+    "train-exterior"
+   ],
+   "cause": "judges name train-exterior in 116 note clauses, e.g. \"passing-cr220j: Render end car is a smooth white tube with flat painted stripes\"",
+   "judged": true,
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
  "evidence": {
   "shots": [
    {
@@ -1446,7 +1559,249 @@
    "ok": true,
    "detail": "[PASS] Prop GLB geometry & forbidden duplicate sub-mesh scan: 0 forbidden duplicate sub-meshes across 8 prop GLBs; [PASS] Blender socket_* Empty contract & duplicate-ID check: All 4 coach GLBs (30 sockets) + 6 interior module GLBs (26 sockets) verified with 0 duplicates"
   },
-  "judges": null,
+  "judges": {
+   "judges": 3,
+   "dropped": [],
+   "dims": {
+    "fidelity": {
+     "median": 1.79,
+     "perJudge": [
+      1.79,
+      1.79,
+      1.86
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "detail": {
+     "median": 1.5,
+     "perJudge": [
+      1.5,
+      1.5,
+      1.43
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "richness": {
+     "median": 1.5,
+     "perJudge": [
+      1.5,
+      1.5,
+      1.5
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "material": {
+     "median": 1.43,
+     "perJudge": [
+      1.43,
+      1.5,
+      1.36
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    },
+    "completeness": {
+     "median": 2.29,
+     "perJudge": [
+      2.29,
+      2.07,
+      2.29
+     ],
+     "photoMedian": 4,
+     "agreement": 1
+    }
+   },
+   "photoSpotted": 1,
+   "perShot": {
+    "passing-cr220j": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-dusk": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "table": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-day": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "passing-tgv-m": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 1
+     }
+    },
+    "passing": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "aisle": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 3,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "window": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 1,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "passing-avelia-liberty": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-night": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "ext-front": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 3
+     },
+     "carried": true
+    },
+    "ext-side": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     },
+     "carried": true
+    },
+    "bogie": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 1
+     },
+     "carried": true
+    },
+    "roof": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     },
+     "carried": true
+    }
+   },
+   "notes": [
+    "judge-1 passing-cr220j: Render end car is a smooth white tube with flat painted stripes; no cab glazing shape, doors, panel seams or bogie detail visible.",
+    "judge-1 seat-dusk: Night cabin is plausible, but the window shows the outside with no interior reflection, and the teapot and book are low-poly with flat shading.",
+    "judge-1 table: Render table is a flat grey slab with visible tile seams, the seat cushion is a lumpy blob, and the props float without contact shadows.",
+    "judge-1 seat-day: Render cabin has all-white walls and no wood laminate seat backs, signage, luggage racks or glass partitions like the real first-class car.",
+    "judge-1 passing-tgv-m: Render power car is a featureless white tube with only a logo; there is no cab glazing, nose, doors or seams, and a dark post looks stuck on the body.",
+    "judge-1 passing: Render livery is close, but the car next to the cab has a wide black band with no window frames, and the nose is very small.",
+    "judge-1 aisle: Render seats repeat with blocky white side frames and the walls are uniform white; the wood laminate, magazine holders and real glass doors are missing.",
+    "judge-1 window: The render's frit dots and gasket look right, but the glass has no reflection and the walls are plain flat panels.",
+    "judge-1 passing-avelia-liberty: Render end car is a blue-roofed tube with roof slats and no cab windscreen, headlights or nose shape; the render does not match the Avelia nose at all.",
+    "judge-1 seat-night: The night window is almost black and has a weak glow; there is no clear reflection of the lit cabin. The props are low-poly.",
+    "judge-2 passing-cr220j: Render power car is a smooth tube with painted stripes: no cab windscreen, headlights, doors, bogies or panel seams; the window band is a flat dark painted shape.",
+    "judge-2 seat-dusk: Night cabin is lit evenly with no warm light pools on seats or table, and the window shows no interior reflection; the seat cushions and kettle look like blobs.",
+    "judge-2 table: Render table and wall laminate are flat grey slabs with visible panel lines; the folded table leaves and bracket read as boxes, and there is no contact shadow under the props.",
+    "judge-2 seat-day: Render cabin has no wood-veneer seat shells, no signs, labels or overhead racks of the real coach; the walls and seat frames are plain white plastic.",
+    "judge-2 passing-tgv-m: Render TGV car is a blank white tube with only an inOui logo: no dark nose, cab window, doors, roof equipment or skirts, and an odd black post sits on the body.",
+    "judge-2 passing: Render livery is close, but its window band is split into separate boxes with posts, the red roofline stripe is thin, and the bogies and gangways are simple dark shapes.",
+    "judge-2 aisle: Render seats have white plastic shells and blocky bases instead of slim frames; the headrest weave reads as a big pattern and the light is flat with no shadows under seats.",
+    "judge-2 window: Render glass frit is a thin dot band only, the glass has almost no reflection, and the sill and wall are plain grey with no visible seams or gaskets.",
+    "judge-2 passing-avelia-liberty: Render Avelia car is a smooth blue-over-white tube with flat roof slats: no cab glazing, red headlights, nose cone or doors, and the bogies are hidden under a dark band.",
+    "judge-2 seat-night: Night window is an almost black pane with one glow spot and no reflection of the lit cabin; the cabin light is flat and the seat cushions look like soft blobs.",
+    "judge-3 passing-cr220j: Render body is a smooth tube with flat painted stripes: no cab windscreen visible, no doors, no panel seams, no window band; nose shape and livery do not match the photo.",
+    "judge-3 seat-dusk: Night cabin is lit but flat: no reflection of the lit interior on the dark window glass, the teapot and book read as simple untextured shapes, and seat fabric has little relief.",
+    "judge-3 table: Render table is a flat grey slab with visible tile seams; no contact shadows under the cup or pot, the wall laminate is flat, and the seat cushion reads as a blob.",
+    "judge-3 seat-day: Render cabin lacks the wood-veneer seat backs, signs, labels and luggage racks of the real coach; white seat frames are flat plastic with no contact shadow.",
+    "judge-3 passing-tgv-m: Render power car is a blank white tube with no cab windscreen, nose, doors or grey skirt; a dark bracket floats at the coach joint and the roof grille is a flat slab.",
+    "judge-3 passing: Render coaches have a broad red band and a different nose; windows are dark boxes without frames, and bogies and roof equipment are barely modelled.",
+    "judge-3 aisle: Render seat frames and armrests are flat white plastic, lighting is even with weak shadows, and the real coach's wood-veneer panels and magazines are missing.",
+    "judge-3 window: Render window glass has the dot frit but almost no reflection; the wall panel is plain and flat, and the scene has none of the sill grille depth or table props.",
+    "judge-3 passing-avelia-liberty: Render end car is a smooth blue-and-white tube: no windscreen, headlights or nose shape like the photo; roof vents are floating slats.",
+    "judge-3 seat-night: Night window shows no reflection of the lit cabin, only a dark pane with a glow; props remain simple shapes with no contact shadows.",
+    "judge-1 ext-side: Render: seven separate square windows with dark posts instead of the continuous black glazing band with rounded inset windows; red doors at both car ends the real coach lacks; flat grey panes, no roof grilles, bogies barely visible, no UIC number/labels.",
+    "judge-1 ext-front: Render: nose shape and red mask are close but simplified; side windows are a flat black block, no door outlines, no bogie detail or skirts, no headlight clusters or grilles; uniform matte paint.",
+    "judge-1 roof: Render: separate windows with posts and red end doors the real train does not have; roof is a flat navy slab with a few round blobs instead of the grey roof with equipment fairings; dark matte panes; next car has a different blank window band.",
+    "judge-1 bogie: Render: bogie is two simple discs with no springs, dampers, brake discs or cables; separate windows with posts instead of the glossy black band; an odd notched step in the black band next to the door and a floating trim strip; bulky ribbed gangway.",
+    "judge-2 ext-side: Render: separate framed windows with black posts and a red door on the white body, unlike the real continuous black band with rounded windows; flat grey glass with no reflection, bogies are dark blobs, no number plates, roof grilles missing.",
+    "judge-2 ext-front: Render: nose is a small boxy cab with no red-wrapped front, headlights or bogie detail; red stripe is a thin line rather than the swept red band; body flat-lit with no visible bogies or skirts.",
+    "judge-2 roof: Render: roof is a flat navy panel with a few round vents and no pantograph wells or equipment; posted windows and red doors unlike the real train; gangway bellows look like black blocks.",
+    "judge-2 bogie: Render: the bogie is two dark discs under a flat skirt, with no springs, dampers, brake units or cables; the door is a flat red slab; windows are grey panels; and the gangway is ribbed black blocks with a visible step at the body edge.",
+    "judge-3 ext-side: Render coach side: flat grey window panes with no reflection or interior, separate posts between windows where the real car has a continuous black band with rounded framed windows, bogies barely visible, no underframe equipment or markings.",
+    "judge-3 ext-front: Render Giruno nose is too blunt and low-poly, with a dark windscreen band; bogies hidden in black skirt, no doors with yellow-red markings, no pantograph detail, plain flat body panels.",
+    "judge-3 roof: Render from above: roof is a flat navy plane with sticker-like white discs instead of real roof equipment; windows flat grey with posts; front car has no windows; bogies and gangway barely modelled.",
+    "judge-3 bogie: Render: no visible bogie detail (just dark wheel discs), no air springs, dampers or cables; door is a flat red slab, windows flat grey, bellows are stacked black planks with a gap; window band posts the real car lacks."
+   ],
+   "carried": {
+    "from": "2.4.59",
+    "maxDiff": 0.3,
+    "diffs": {
+     "ext-front": 0.17,
+     "ext-side": 0,
+     "bogie": 0,
+     "roof": 0.04
+    }
+   }
+  },
   "materials": [
    {
     "layer": "player",

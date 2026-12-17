@@ -7,6 +7,8 @@ import {
   diffuseColor,
   float,
   fract,
+  fwidth,
+  materialColor,
   mix,
   normalWorld,
   positionLocal,
@@ -21,6 +23,7 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
   vertexColor
 } from 'three/tsl'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
@@ -117,6 +120,37 @@ export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, share
   const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.85), shared.uDaylight.clamp(0.0, 1.0))
   mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
   mat.aoNode = float(0.65)
+}
+
+/** Window bays repeat every 2.2 m with the window centred on z = k * 2.2 (CarriageBuilder WINDOW_BAY_CENTERS). */
+const WALL_BAY_PITCH_M = 2.2
+const WALL_FLOOR_Y = 1.08
+const WALL_SILL_Y = 1.855
+
+/**
+ * Side-wall laminate in coach coordinates (metres; `toCoach` maps the mesh's own space): a panel joint at every pier
+ * centre, a slight tone step between panels, laminate grain (fine stipple near the camera, centimetre mottling), and contact shade where the wall
+ * meets the floor and under the window sill. Joints and stipple fade out once a pixel covers them, so they never shimmer.
+ */
+export function applyCabinWallLaminate(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms, toCoach: THREE.Matrix4): void {
+  const p = uniform(toCoach.clone()).mul(vec4(positionLocal, 1.0)).xyz
+  const bay = p.z.sub(WALL_BAY_PITCH_M * 0.5).div(WALL_BAY_PITCH_M)
+  const seamDist = abs(fract(bay.add(0.5)).sub(0.5)).mul(WALL_BAY_PITCH_M)
+  const px = fwidth(p.z).max(1e-5)
+  const seamVis = float(0.004).div(px.max(0.004))
+  const groove = float(1.0).sub(smoothstep(float(0.0018), px.add(0.0018), seamDist)).mul(seamVis)
+  const lip = smoothstep(float(0.0018), float(0.004), seamDist).mul(float(1.0).sub(smoothstep(float(0.004), px.add(0.0055), seamDist))).mul(seamVis)
+  const panelTone = fract(sin(bay.add(0.5).floor().mul(12.9898)).mul(43758.5453)).sub(0.5).mul(0.03).add(1.0)
+  const stipple = tslNoise2D(vec2(p.z, p.y).mul(260.0)).sub(0.5).mul(0.05).mul(float(0.002).div(fwidth(p.y).max(0.002)))
+    .add(tslNoise2D(vec2(p.z, p.y).mul(38.0).add(vec2(7.3, 1.9))).sub(0.5).mul(0.035))
+  const h = p.y.sub(WALL_FLOOR_Y)
+  const floorShade = mix(float(0.6), float(1.0), smoothstep(float(0.0), float(0.32), h))
+  const belowSill = float(WALL_SILL_Y).sub(p.y)
+  const sillShade = mix(float(0.78), float(1.0), smoothstep(float(0.0), float(0.18), belowSill)).max(step(belowSill, float(0.0)))
+  const contact = floorShade.mul(sillShade)
+  mat.colorNode = materialColor.mul(panelTone.add(stipple).mul(mix(float(1.0), float(0.52), groove)).add(lip.mul(0.05)).mul(contact.mul(0.5).add(0.5)))
+  applyCabinCeilingFill(mat, shared)
+  mat.aoNode = float(0.65).mul(contact)
 }
 
 export function createWindowGlazingMaterial(
@@ -1242,6 +1276,10 @@ export class TrainMaterialPalette {
       root.userData.interactiveKind = options.interactiveKind
     }
 
+    const isSideWall = /^wall_(left|right)$/i.test(root.name || '')
+    root.updateMatrixWorld(true)
+    const rootInverse = root.matrixWorld.clone().invert()
+
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
       if (options?.interactiveKind) {
@@ -1290,7 +1328,8 @@ export class TrainMaterialPalette {
       }
 
       const isPrimaryCutawayHull = key === 'ext_slate'
-      const existing = cache.get(key || src.uuid)
+      const wallLaminate = isSideWall && key === 'theme_wainscot'
+      const existing = wallLaminate ? undefined : cache.get(key || src.uuid)
       if (existing) {
         obj.material = existing
         obj.castShadow = isPrimaryCutawayHull
@@ -1377,6 +1416,10 @@ export class TrainMaterialPalette {
         )
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
+      } else if (wallLaminate) {
+        cutMat.color.set(CANONICAL_CABIN_STYLE.wallComposite)
+        cutMat.roughness = 0.6
+        applyCabinWallLaminate(cutMat, this.shared, new THREE.Matrix4().multiplyMatrices(rootInverse, obj.matrixWorld))
       } else if (key === 'theme_wainscot' || key === 'theme_wood') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.wallComposite)
         applyCabinCeilingFill(cutMat, this.shared)
@@ -1393,7 +1436,7 @@ export class TrainMaterialPalette {
         cutMat.color.set(CANONICAL_CABIN_STYLE.ceilingPanel)
         applyCabinCeilingFill(cutMat, this.shared)
       }
-      cache.set(key || src.uuid, cutMat)
+      if (!wallLaminate) cache.set(key || src.uuid, cutMat)
       obj.material = cutMat
       obj.castShadow = isPrimaryCutawayHull
       obj.userData.baseCastShadow = isPrimaryCutawayHull
