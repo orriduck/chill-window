@@ -136,6 +136,12 @@ export function buildAdaptiveRailOffsets(): number[] {
 
 const ADAPTIVE_RAIL_OFFSETS: readonly number[] = buildAdaptiveRailOffsets()
 const ADAPTIVE_RAIL_ROWS = ADAPTIVE_RAIL_OFFSETS.length
+// Double-track bed cross-section, track 1 to track 2 (right half is offset by the track-2 lateral): a flat cess
+// shoulder 5 cm above the corridor ground (track elevation - 0.45 m), a crisp toe line, the ballast slope, the crown.
+const BALLAST_PROFILE_LAT = [-4.45, -3.06, -3.0, -2.2, 2.2, 3.0, 3.06, 4.45]
+const BALLAST_PROFILE_H = [-0.42, -0.4, -0.4, -0.15, -0.15, -0.4, -0.4, -0.42]
+const BALLAST_PROFILE_NR = [-0.02, -0.02, -0.3, -0.16, 0.16, 0.3, 0.02, 0.02]
+const BALLAST_PROFILE_CESS = [1, 1, 0, 0, 0, 0, 1, 1]
 
 const MAX_SLEEPERS = 3400
 const MAX_MASTS = 140
@@ -562,7 +568,12 @@ export class WorldStreamer {
     const ballastDry = ballastSet.albedo
       ? ballastDryBase.mul(texture(ballastSet.albedo, positionWorld.xz.mul(0.42)).rgb.mul(1.25).clamp(0.65, 1.28))
       : ballastDryBase
-    this.ballastMat.colorNode = mix(ballastDry, ballastDry.mul(0.60), this.uWetness.mul(0.75))
+    const cessNoise = tslFbm3(positionWorld.xz.mul(2.3))
+    const cessDry = mix(color('#5b554b'), color('#827b6d'), cessNoise).mul(
+      ballastSet.albedo ? texture(ballastSet.albedo, positionWorld.xz.mul(1.1)).rgb.mul(1.3).clamp(0.6, 1.3) : vec3(1.0, 1.0, 1.0)
+    )
+    const bedDry = mix(ballastDry, cessDry, attribute('aCess', 'float'))
+    this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
     const ballastBaseRough = ballastSet.roughness
       ? texture(ballastSet.roughness, positionWorld.xz.mul(0.42)).r
       : float(0.92)
@@ -2535,7 +2546,7 @@ export class WorldStreamer {
 
   private allocatePooledBallastMesh(): THREE.Mesh {
     const rows = ADAPTIVE_RAIL_ROWS
-    const cols = 4
+    const cols = BALLAST_PROFILE_LAT.length
     const vertCount = rows * cols
     const positions = new Float32Array(vertCount * 3)
     const normals = new Float32Array(vertCount * 3)
@@ -2553,6 +2564,11 @@ export class WorldStreamer {
     geom.setAttribute('position', posA)
     geom.setAttribute('normal', normA)
     geom.setAttribute('uv', uvA)
+    const cessA = new THREE.BufferAttribute(new Float32Array(vertCount), 1)
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) cessA.array[r * cols + c] = BALLAST_PROFILE_CESS[c]
+    }
+    geom.setAttribute('aCess', cessA)
     geom.setIndex(idxA)
     geom.setDrawRange(0, 0)
     const mesh = new THREE.Mesh(geom, this.ballastMat)
@@ -2567,7 +2583,7 @@ export class WorldStreamer {
     // Widened double-track crushed-granite ballast bed dynamically hugging Track 1 (0) & Track 2 (+track2Lat)
     const geom = this.pooledBallastMesh.geometry
     const rows = samples.length
-    const cols = 4
+    const cols = BALLAST_PROFILE_LAT.length
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
@@ -2589,48 +2605,20 @@ export class WorldStreamer {
       const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
       const t2Lat = evaluateTrack2LateralOffset(smp.s)
 
-      // Zero-allocation unrolled 4-column double-track ballast cross-section
-      // col 0: (-3.45, -0.58)
-      positions[pIdx++] = px + rx * -3.45 + ux * -0.58
-      positions[pIdx++] = py + ry * -3.45 + uy * -0.58
-      positions[pIdx++] = pz + rz * -3.45 + uz * -0.58
-      normals[nIdx++] = rx * -0.325 + ux * 0.946
-      normals[nIdx++] = ry * -0.325 + uy * 0.946
-      normals[nIdx++] = rz * -0.325 + uz * 0.946
-      uvs[uvIdx++] = -3.45 * 0.42
-      uvs[uvIdx++] = relS * 0.42
-
-      // col 1: (-2.20, -0.15)
-      positions[pIdx++] = px + rx * -2.20 + ux * -0.15
-      positions[pIdx++] = py + ry * -2.20 + uy * -0.15
-      positions[pIdx++] = pz + rz * -2.20 + uz * -0.15
-      normals[nIdx++] = rx * -0.165 + ux * 0.986
-      normals[nIdx++] = ry * -0.165 + uy * 0.986
-      normals[nIdx++] = rz * -0.165 + uz * 0.986
-      uvs[uvIdx++] = -2.20 * 0.42
-      uvs[uvIdx++] = relS * 0.42
-
-      // col 2: (t2Lat + 2.20, -0.15)
-      const rCrown = t2Lat + 2.20
-      positions[pIdx++] = px + rx * rCrown + ux * -0.15
-      positions[pIdx++] = py + ry * rCrown + uy * -0.15
-      positions[pIdx++] = pz + rz * rCrown + uz * -0.15
-      normals[nIdx++] = rx * 0.165 + ux * 0.986
-      normals[nIdx++] = ry * 0.165 + uy * 0.986
-      normals[nIdx++] = rz * 0.165 + uz * 0.986
-      uvs[uvIdx++] = rCrown * 0.42
-      uvs[uvIdx++] = relS * 0.42
-
-      // col 3: (t2Lat + 3.45, -0.58)
-      const rToe = t2Lat + 3.45
-      positions[pIdx++] = px + rx * rToe + ux * -0.58
-      positions[pIdx++] = py + ry * rToe + uy * -0.58
-      positions[pIdx++] = pz + rz * rToe + uz * -0.58
-      normals[nIdx++] = rx * 0.325 + ux * 0.946
-      normals[nIdx++] = ry * 0.325 + uy * 0.946
-      normals[nIdx++] = rz * 0.325 + uz * 0.946
-      uvs[uvIdx++] = rToe * 0.42
-      uvs[uvIdx++] = relS * 0.42
+      for (let c = 0; c < cols; c++) {
+        const lat = BALLAST_PROFILE_LAT[c] + (c >= cols / 2 ? t2Lat : 0)
+        const h = BALLAST_PROFILE_H[c]
+        const nr = BALLAST_PROFILE_NR[c]
+        const nu = Math.sqrt(1 - nr * nr)
+        positions[pIdx++] = px + rx * lat + ux * h
+        positions[pIdx++] = py + ry * lat + uy * h
+        positions[pIdx++] = pz + rz * lat + uz * h
+        normals[nIdx++] = rx * nr + ux * nu
+        normals[nIdx++] = ry * nr + uy * nu
+        normals[nIdx++] = rz * nr + uz * nu
+        uvs[uvIdx++] = lat * 0.42
+        uvs[uvIdx++] = relS * 0.42
+      }
     }
 
     // Per-row viaduct abutment feathering (zero chunk-boundary ballast gaps!)
