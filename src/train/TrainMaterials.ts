@@ -4,6 +4,7 @@ import {
   cameraPosition,
   color,
   cos,
+  diffuseColor,
   float,
   mix,
   normalWorld,
@@ -102,6 +103,17 @@ export function applyCutawayOpacityState(
  * - Warm amber interior emissive glow visible from exterior at dusk/night
  * - Smooth cutaway opacity gating
  */
+/**
+ * Light bounced around the carriage (window daylight by day, the cabin lamps by night), added to cabin surfaces as
+ * emission scaled by their own diffuse albedo. Scene hemisphere and sky environment light ignore the roof, so without
+ * this the cabin reads cold and dim.
+ */
+export function applyCabinCeilingFill(mat: THREE.MeshStandardNodeMaterial, shared: TrainSharedUniforms): void {
+  const facingCeiling = mix(float(0.45), float(1.0), normalWorld.y.mul(0.5).add(0.5))
+  const strength = mix(shared.uInteriorGlow.mul(0.34), float(0.45), shared.uDaylight.clamp(0.0, 1.0))
+  mat.emissiveNode = diffuseColor.rgb.mul(color('#fff0dc')).mul(facingCeiling).mul(strength)
+}
+
 export function createWindowGlazingMaterial(
   shared: TrainSharedUniforms,
   uPartOpacity: THREE.UniformNode<'float', number>,
@@ -372,7 +384,6 @@ export class TrainMaterialPalette {
     const extPbr = clonePbrSetWithRepeat(pbr?.exteriorComposite, 0.55, 0.55)
     const aluPbr = clonePbrSetWithRepeat(pbr?.brushedAluminum, 1.6, 1.6)
     const mineralPbr = clonePbrSetWithRepeat(pbr?.mineralComposite, 1.0, 1.0)
-    const terrazzoPbr = clonePbrSetWithRepeat(pbr?.acousticTerrazzo, 1.45, 1.45)
     const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
     const woolPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 3.0, 3.0)
     const sbbDotPbr = clonePbrSetWithRepeat(pbr?.sbbDottedFabric, 3.4, 3.4)
@@ -476,21 +487,22 @@ export class TrainMaterialPalette {
     }
 
     // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
+    const carpetPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 6.0, 6.0)
     this.oakFloor = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
-      normalMap: terrazzoPbr.normal,
-      normalScale: new THREE.Vector2(0.78, 0.78),
-      roughnessMap: terrazzoPbr.roughness,
-      roughness: terrazzoPbr.roughness ? 1.0 : 0.50,
-      metalness: 0.04
+      normalMap: carpetPbr.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: carpetPbr.roughness,
+      roughness: carpetPbr.roughness ? 1.0 : 0.95,
+      metalness: 0.0
     })
-    const floorSubtle = tslFbm3(vec2(positionLocal.x.mul(2.2), positionLocal.z.mul(1.4)))
-    const themedTerrazzoBase = mix(this.uFloorDark, this.uFloorLight, floorSubtle.mul(0.55).add(0.25))
-    if (pbr?.acousticTerrazzo.albedo) {
-      const terrazzoSample = texture(pbr.acousticTerrazzo.albedo, uv().mul(vec2(1.45, 1.45))).rgb
-      this.oakFloor.colorNode = themedTerrazzoBase.mul(terrazzoSample.mul(1.38))
+    const carpetWear = tslFbm3(vec2(positionLocal.x.mul(0.6), positionLocal.z.mul(0.35)))
+    const carpetBase = mix(this.uFloorDark, this.uFloorLight, carpetWear.mul(0.25).add(0.2))
+    if (pbr?.kvadratWool.albedo) {
+      const pile = texture(pbr.kvadratWool.albedo, uv().mul(vec2(6.0, 6.0))).rgb
+      this.oakFloor.colorNode = carpetBase.mul(pile.mul(1.2))
     } else {
-      this.oakFloor.colorNode = themedTerrazzoBase
+      this.oakFloor.colorNode = carpetBase
     }
 
     // Micro-Perforated Acoustic Aluminum Ceiling Panels (canonical SBB Giruno palette)
@@ -534,7 +546,7 @@ export class TrainMaterialPalette {
 
     // Authentic SBB Giruno Dotted Technical Rail Wool Upholstery & Signature SBB Red Headrest Antimacassar!
     this.velvetTerracotta = new THREE.MeshStandardNodeMaterial({
-      color: '#464e5a',
+      color: CANONICAL_CABIN_STYLE.upholsteryPrimary,
       map: sbbDotPbr.albedo ?? woolPbr.albedo,
       normalMap: sbbDotPbr.normal ?? woolPbr.normal,
       normalScale: new THREE.Vector2(1.15, 1.15),
@@ -543,7 +555,7 @@ export class TrainMaterialPalette {
       metalness: 0.0
     })
     this.velvetForest = new THREE.MeshStandardNodeMaterial({
-      color: '#38404b',
+      color: CANONICAL_CABIN_STYLE.upholsterySecondary,
       map: sbbDotPbr.albedo ?? woolPbr.albedo,
       normalMap: sbbDotPbr.normal ?? woolPbr.normal,
       normalScale: new THREE.Vector2(1.15, 1.15),
@@ -755,9 +767,12 @@ export class TrainMaterialPalette {
     })
     this.cabConsoleGlow.emissiveNode = color('#74d4ff').mul(float(2.4))
     this.matteSlate = new THREE.MeshStandardNodeMaterial({
-      color: '#242a32',
-      roughness: 0.40,
-      metalness: 0.16
+      color: '#2a2e33',
+      normalMap: woolPbr.normal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: woolPbr.roughness,
+      roughness: woolPbr.roughness ? 0.72 : 0.62,
+      metalness: 0.0
     })
     this.pastryGolden = new THREE.MeshStandardNodeMaterial({
       color: '#c48646',
@@ -850,10 +865,14 @@ export class TrainMaterialPalette {
     const steamFadeY = smoothstep(float(0.0), float(0.25), steamUv.y).mul(
       float(1.0).sub(smoothstep(float(0.28), float(1.0), steamUv.y))
     )
+    const wisp = tslFbm3(vec2(steamUv.x.mul(3.2).add(steamDrift), steamUv.y.mul(5.0).sub(this.shared.uTime.mul(0.9))))
+    const wispMask = smoothstep(float(0.42), float(0.78), wisp)
     this.steamMat.colorNode = color('#f5efe6')
     this.steamMat.opacityNode = steamFadeX
+      .mul(steamFadeX)
       .mul(steamFadeY)
-      .mul(float(0.24).add(this.shared.uSteamBoost.mul(0.42)))
+      .mul(wispMask)
+      .mul(float(0.14).add(this.shared.uSteamBoost.mul(0.3)))
 
     // Soft additive locomotive volumetric headlight cone + illuminated drifting snowflakes sparkling inside the beam!
     this.headlightConeMat = new THREE.MeshBasicNodeMaterial({
@@ -929,6 +948,23 @@ export class TrainMaterialPalette {
       .mul(this.shared.uSunbeamStrength.mul(0.65).add(this.shared.uInteriorGlow.mul(0.28)))
       .mul(0.42)
       .clamp(0.0, 0.55)
+
+    for (const mat of [
+      this.walnut,
+      this.oakFloor,
+      this.rugNordic,
+      this.velvetTerracotta,
+      this.velvetForest,
+      this.headrestAccent,
+      this.girunoTableGrey,
+      this.acousticPanel,
+      this.brass,
+      this.linenCream,
+      this.creamCeiling,
+      this.matteSlate
+    ]) {
+      applyCabinCeilingFill(mat, this.shared)
+    }
   }
 
   /**
@@ -1269,14 +1305,19 @@ export class TrainMaterialPalette {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
       } else if (key === 'theme_wainscot' || key === 'theme_wood') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.wallComposite)
+        applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_brass') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.metalTrim)
+        applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_curtain') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.shade)
+        applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_acoustic_panel') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.acousticPanel)
+        applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_ceiling') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.ceilingPanel)
+        applyCabinCeilingFill(cutMat, this.shared)
       }
       cache.set(key || src.uuid, cutMat)
       obj.material = cutMat
