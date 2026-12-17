@@ -64,11 +64,11 @@ function decodePng(buf) {
   return { w, h, bpp, px: out }
 }
 
-async function tile(x, y) {
+async function tile(x, y, zoom = ZOOM) {
   const dir = join(CACHE_DIR, 'terrain')
-  const path = join(dir, `${ZOOM}-${x}-${y}.png`)
+  const path = join(dir, `${zoom}-${x}-${y}.png`)
   if (!existsSync(path)) {
-    const res = await fetch(TILE_URL(ZOOM, x, y), { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30000) })
+    const res = await fetch(TILE_URL(zoom, x, y), { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30000) })
     if (!res.ok) throw new Error(`terrain tile HTTP ${res.status}`)
     mkdirSync(dir, { recursive: true })
     writeFileSync(path, Buffer.from(await res.arrayBuffer()))
@@ -82,23 +82,23 @@ async function tile(x, y) {
   return { w: img.w, elev }
 }
 
-const lonToX = (lon) => ((lon + 180) / 360) * 2 ** ZOOM
-const latToY = (lat) => {
+const lonToX = (lon, zoom = ZOOM) => ((lon + 180) / 360) * 2 ** zoom
+const latToY = (lat, zoom = ZOOM) => {
   const r = (lat * Math.PI) / 180
-  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** ZOOM
+  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** zoom
 }
 
 /** Returns ground(lat, lon) in metres for the area within radiusM of the point, or null when tiles fail. */
-export async function loadGround(lat, lon, radiusM) {
+export async function loadGround(lat, lon, radiusM, zoom = ZOOM) {
   const dLat = (radiusM / 6371008.8) * (180 / Math.PI)
   const dLon = dLat / Math.cos((lat * Math.PI) / 180)
-  const x0 = Math.floor(lonToX(lon - dLon))
-  const x1 = Math.floor(lonToX(lon + dLon))
-  const y0 = Math.floor(latToY(lat + dLat))
-  const y1 = Math.floor(latToY(lat - dLat))
+  const x0 = Math.floor(lonToX(lon - dLon, zoom))
+  const x1 = Math.floor(lonToX(lon + dLon, zoom))
+  const y0 = Math.floor(latToY(lat + dLat, zoom))
+  const y1 = Math.floor(latToY(lat - dLat, zoom))
   const tiles = new Map()
   try {
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.set(`${x},${y}`, await tile(x, y))
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) tiles.set(`${x},${y}`, await tile(x, y, zoom))
   } catch (err) {
     return { ground: null, error: String(err.message ?? err) }
   }
@@ -113,8 +113,8 @@ export async function loadGround(lat, lon, radiusM) {
   }
   return {
     ground(la, lo) {
-      const fx = lonToX(lo)
-      const fy = latToY(la)
+      const fx = lonToX(lo, zoom)
+      const fy = latToY(la, zoom)
       const step = 1 / 256
       const gx = fx - step / 2
       const gy = fy - step / 2

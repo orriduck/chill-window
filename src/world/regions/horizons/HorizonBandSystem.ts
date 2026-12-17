@@ -16,6 +16,7 @@ import {
 } from '../HorizonCatalog'
 import { regionWeightOf, sampleRegionWeights } from '../RegionSampler'
 import type { RegionId } from '../RegionSpec'
+import { DemRidgeRing, demRidgeEnabled } from './DemRidgeRing'
 
 type Node = any
 
@@ -404,6 +405,7 @@ export class HorizonBandSystem {
   private readonly bands: Band[]
   private readonly procedural: ProceduralRing
   private readonly cityRing: CityRing
+  private readonly demRidge: DemRidgeRing | null
   private readonly spline: HorizonBandSpline
   private readonly surface: HorizonBandSurface
   private readonly sources: HorizonBandSources
@@ -426,16 +428,19 @@ export class HorizonBandSystem {
     this.group.add(this.procedural.mesh)
     this.cityRing = new CityRing(atm)
     this.group.add(this.cityRing.mesh)
+    this.demRidge = demRidgeEnabled() ? new DemRidgeRing(atm) : null
+    if (this.demRidge) this.group.add(this.demRidge.group)
   }
 
   update(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
     const weights = sampleRegionWeights(trainS)
     this.updateGround(cameraPos, dt)
     this.baseY = Math.min(this.groundY, cameraPos.y - BASE_BELOW_CAMERA_M)
+    const dem = this.demRidge?.update(trainS, cameraPos, this.baseY, this.spline) ?? 0
     for (const band of this.bands) {
       this.syncTextures(band)
       if (!band.albedo) continue
-      const w = band.spec.kind === 'regional' ? regionWeightOf(weights, band.spec.region) : this.placeSkyline(band, band.spec, trainS, cameraPos)
+      const w = band.spec.kind === 'regional' ? regionWeightOf(weights, band.spec.region) * (1 - dem) : this.placeSkyline(band, band.spec, trainS, cameraPos)
       band.uWeight.value = w
       band.uGroundY.value = this.baseY
       band.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
@@ -446,7 +451,7 @@ export class HorizonBandSystem {
     this.updateCityRing(trainS, cameraPos, dt)
     let textured = 0
     for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
-    const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (this.cityRing.panorama ? this.cityRing.weight : 0))
+    const pw = Math.max(0, 1 - Math.min(1, textured) - dem) * (1 - (this.cityRing.panorama ? this.cityRing.weight : 0))
     const ring = this.procedural
     ring.update(trainS, dt)
     ring.uWeight.value = pw
@@ -485,7 +490,8 @@ export class HorizonBandSystem {
         distM: Math.round(b.trueDistM)
       })),
       { id: PROCEDURAL_RING_ID, bound: true, weight: r(this.procedural.uWeight.value), arcDeg: 360, bearingDeg: 0, distM: 0 },
-      { id: CITY_RING_ID, bound: Boolean(this.cityRing.panorama), weight: r(this.cityRing.weight), arcDeg: cityRingClosed(this.cityRing.panorama) ? 360 : 0, bearingDeg: 0, distM: 0 }
+      { id: CITY_RING_ID, bound: Boolean(this.cityRing.panorama), weight: r(this.cityRing.weight), arcDeg: cityRingClosed(this.cityRing.panorama) ? 360 : 0, bearingDeg: 0, distM: 0 },
+      ...(this.demRidge ? [{ id: 'dem-ridge', bound: true, weight: r(this.demRidge.weight), arcDeg: 360, bearingDeg: 0, distM: 0 }] : [])
     ]
   }
 
@@ -500,6 +506,7 @@ export class HorizonBandSystem {
     for (const b of this.bands) b.dispose()
     this.procedural.dispose()
     this.cityRing.dispose()
+    this.demRidge?.dispose()
     this.group.removeFromParent()
   }
 

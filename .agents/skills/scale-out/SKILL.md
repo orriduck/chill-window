@@ -116,3 +116,6 @@ Every task that uses this skill adds what it learned here, one line, with an evi
 - Parallel PRs collide on the patch version; take the next free version at rebase time (Chen's scale-out brief, 2026-12-16; no PR record yet).
 - Stacked PRs landed by fast-forward leave the upper PR open; close it with a note (PR [#250](https://github.com/orriduck/chill-window/pull/250)).
 - The local wrangler dry run needs a CodeArtifact login; skip it locally, CI covers it ([shadows report](../../../docs/shadows/evidence/2.4.11/report.md)).
+- Shot positions use lap 2 (`lapStopS`, one loop past the first stop); compare any route distance with a stop modulo `GLOBAL_LOOP_LENGTH_M`, or lap-2 shots miss the feature ([prototype B](../../../docs/landscape/scale-out/prototype-b-dem-ridge.md)).
+- On a DEM horizon the 0.25 px budget asks for every 0.1° column (3,600); below that the DEM cell size, not the rule, limits detail ([prototype B](../../../docs/landscape/scale-out/prototype-b-dem-ridge.md)).
+- From the window seat, near forest hides the horizon on Swiss legs; check far-view work from the seat and from the exterior camera before you rank its value ([prototype B](../../../docs/landscape/scale-out/prototype-b-dem-ridge.md)).
