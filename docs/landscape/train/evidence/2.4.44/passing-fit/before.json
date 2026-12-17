@@ -1,0 +1,28 @@
+{
+ "cr220j": {
+  "side": {
+   "iou": 0.824,
+   "maxErrorM": 0.77,
+   "meanErrorM": 0.217
+  }
+ },
+ "avelia-liberty": {
+  "side": {
+   "iou": 0.805,
+   "maxErrorM": 0.63,
+   "meanErrorM": 0.137
+  },
+  "front": {
+   "iou": 0.947,
+   "maxErrorM": 0.16,
+   "meanErrorM": 0.034
+  }
+ },
+ "tgv-m": {
+  "side": {
+   "iou": 0.795,
+   "maxErrorM": 0.93,
+   "meanErrorM": 0.207
+  }
+ }
+}
