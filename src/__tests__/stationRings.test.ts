@@ -191,7 +191,12 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     drain(buildTrackside(straight, ex, paved, 2000))
     drain(buildGround(straight, ex, paved, 2000))
     const groundTris = paved.idx.length / 3
-    drain(buildRails(kit, straight, ex, paved, 2000))
+    const beforeRails = paved.idx.length / 3
+    const railStats = { bedM: 0, rail3dM: 0, sleepers3d: 0 }
+    drain(buildRails(kit, straight, ex, paved, 2000, railStats))
+    if (id === 'zurich-hb') expect(railStats.bedM).toBeGreaterThan(20_000)
+    expect(railStats.rail3dM).toBeLessThanOrEqual(railStats.bedM)
+    expect(paved.idx.length / 3 - beforeRails).toBeLessThan(260_000)
     drain(buildRoads(kit, straight, ex, paved, 2000))
     const beforeTram = paved.idx.length / 3
     drain(buildTram(kit, straight, ex, paved, 2000))

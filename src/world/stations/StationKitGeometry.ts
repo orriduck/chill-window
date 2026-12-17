@@ -932,9 +932,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
 }
 
 const ASPHALT = 0x3b3d40
-const RAIL_STEEL = 0x3a3430
 const ROAD_STEP_M = 40
-const RAIL_STEP_M = 30
 
 /** Tint alpha code of a marked street vertex: ROAD_MARK_CODE + OSM road class; the road material draws its markings. */
 export const ROAD_MARK_CODE = 16
@@ -1136,13 +1134,148 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
   }
 }
 
-/** OSM railway tracks as a track field: a ballast band and the darker sleepers-and-rails strip on it. */
-export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
-  const bands = [
-    { half: 1.9, colour: rgb(BALLAST[0]), lift: GROUND_LIFT_M + 0.03 },
-    { half: 0.85, colour: rgb(RAIL_STEEL), lift: GROUND_LIFT_M + 0.08 }
-  ]
-  yield* ribbons(placer, ex, acc, (kit.rails ?? []).map((row) => ({ pts: outlineFromFlat(row, 0, 0.1), bands })), maxDistM, RAIL_STEP_M)
+/** Tint alpha code of an OSM rail bed vertex; the road material draws ballast, sleepers and rails from [across, along] in `span`. */
+export const RAIL_BED_CODE = 8
+/** Tint alpha code of 3D rail steel (vertex colour, metallic). */
+export const RAIL_STEEL_CODE = 9
+const BED_TOP_HALF_M = 1.7
+const BED_TOE_HALF_M = 2.6
+const BED_HEIGHT_M = 0.3
+const GAUGE_HALF_M = 0.7175
+const RAIL_HEAD_M = 0.072
+const RAIL_HEIGHT_M = 0.17
+const SLEEPER_TOP_M = 0.1
+const SLEEPER_HALF_M = 1.3
+const SLEEPER_PITCH_M = 0.6
+const SLEEPER_DEPTH_M = 0.26
+/** 0.25 px rule at the window camera (about 965 px focal length): a 72 mm rail head stays above 0.25 px out to about 270 m. */
+const RAIL_3D_MAX_M = 270
+/** Sleepers stand out in relief only close to the window; past this they are the bed pattern. */
+const SLEEPER_3D_MAX_M = 25
+const BED_STEP_M = 4
+const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
+const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
+const SLEEPER_CONCRETE: [number, number, number] = rgb(0x8b877f)
+
+export interface KitRailStats {
+  bedM: number
+  rail3dM: number
+  sleepers3d: number
+}
+
+function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], n: [number, number, number], col: [number, number, number], code: number): void {
+  const i0 = acc.pos.length / 3
+  for (const v of [a, b, c, d]) pushVert(acc, v[0], v[1], v[2], n[0], n[1], n[2], col, code)
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+  const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+  const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0]
+  if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) acc.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
+  else acc.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2)
+}
+
+/**
+ * Every OSM railway track in the kit (not tram, not disused) as real track: a ballast bed with sloped shoulders whose
+ * top carries the sleeper and rail pattern (filtered by the material, so it holds at any distance), 3D rails within the
+ * 0.25 px distance of the line and 3D sleepers next to it. All of it goes into the road mesh: no extra draw calls.
+ * Tracks on the game's own ballast are left to the game line.
+ */
+export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats): Generator<void, void, void> {
+  let work = 0
+  const onGameBallast = (ga: number, gl: number, w: number) => ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 0.5 && gl + w > b.left0 - 0.5)
+  for (const row of kit.rails ?? []) {
+    const pts = outlineFromFlat(row, 0, 0.1)
+    const dense: [number, number][] = []
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a0, l0] = pts[i]
+      const [a1, l1] = pts[i + 1]
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / BED_STEP_M))
+      for (let k = 0; k < n; k++) dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
+    }
+    if (pts.length) dense.push(pts[pts.length - 1])
+    type Station = { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number }
+    let prev: Station | null = null
+    let along = 0
+    for (let i = 0; i < dense.length; i++) {
+      if (++work % 32 === 0) yield
+      const [a, l] = dense[i]
+      if (i > 0) along += Math.hypot(a - dense[i - 1][0], l - dense[i - 1][1])
+      const j = Math.min(dense.length - 1, i + 1)
+      const k = Math.max(0, i - 1)
+      const ta = dense[j][0] - dense[k][0]
+      const tl = dense[j][1] - dense[k][1]
+      const tlen = Math.hypot(ta, tl) || 1
+      const pa = -tl / tlen
+      const pl = ta / tlen
+      const x = placer.fx * a + placer.lx * l
+      const z = placer.fz * a + placer.lz * l
+      const [ga, gl] = placer.track(x, z)
+      if (Math.hypot(a, l) > maxDistM || onGameBallast(ga, gl, BED_TOE_HALF_M) || (prev && Math.sign(gl) !== Math.sign(prev.dLine) && onGameBallast(ga, 0, BED_TOE_HALF_M))) {
+        prev = null
+        continue
+      }
+      const cur: Station = { x, z, px: placer.fx * pa + placer.lx * pl, pz: placer.fz * pa + placer.lz * pl, y: placer.ground(x, z).high, along, dLine: gl }
+      if (prev) emitTrackSegment(acc, prev, cur, stats)
+      prev = cur
+    }
+  }
+}
+
+function emitTrackSegment(
+  acc: Acc,
+  p: { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number },
+  q: { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number },
+  stats?: KitRailStats
+): void {
+  const len = q.along - p.along
+  if (stats) stats.bedM += len
+  const at = (s: typeof p, across: number, h: number): [number, number, number] => [s.x + s.px * across, s.y + h, s.z + s.pz * across]
+  const top = BED_HEIGHT_M
+  const lift = GROUND_LIFT_M + 0.01
+  const bedBand = (a0: number, h0: number, a1: number, h1: number) => {
+    const i0 = acc.pos.length / 3
+    const slope = (h1 - h0) / (a1 - a0 || 1)
+    const nl = Math.hypot(slope, 1)
+    for (const [s, across, h] of [[p, a0, h0], [p, a1, h1], [q, a1, h1], [q, a0, h0]] as const) {
+      const v = at(s, across, h + lift)
+      pushVert(acc, v[0], v[1], v[2], (-s.px * slope) / nl, 1 / nl, (-s.pz * slope) / nl, rgb(0x6a6660), RAIL_BED_CODE, across, s.along)
+    }
+    upTri(acc, i0, i0 + 1, i0 + 2)
+    upTri(acc, i0, i0 + 2, i0 + 3)
+  }
+  bedBand(-BED_TOE_HALF_M, 0, -BED_TOP_HALF_M, top)
+  bedBand(-BED_TOP_HALF_M, top, BED_TOP_HALF_M, top)
+  bedBand(BED_TOP_HALF_M, top, BED_TOE_HALF_M, 0)
+
+  const near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
+  const base = top + lift + SLEEPER_TOP_M
+  if (near < SLEEPER_3D_MAX_M) {
+    const first = Math.ceil(p.along / SLEEPER_PITCH_M)
+    const last = Math.floor((q.along - 1e-6) / SLEEPER_PITCH_M)
+    for (let n = first; n <= last; n++) {
+      const t = (n * SLEEPER_PITCH_M - p.along) / (len || 1)
+      const c = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, px: p.px, pz: p.pz, y: p.y + (q.y - p.y) * t, along: 0, dLine: 0 }
+      const fx = (q.x - p.x) / (len || 1), fz = (q.z - p.z) / (len || 1)
+      const h = SLEEPER_DEPTH_M / 2
+      const corner = (across: number, f: number, y: number): [number, number, number] => [c.x + c.px * across + fx * f, c.y + y, c.z + c.pz * across + fz * f]
+      const lo = top + lift, hi = base
+      sideQuad(acc, corner(-SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [0, 1, 0], SLEEPER_CONCRETE, SURF_PLAIN)
+      sideQuad(acc, corner(-SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, hi), corner(-SLEEPER_HALF_M, -h, hi), [-fx, 0, -fz], SLEEPER_CONCRETE, SURF_PLAIN)
+      sideQuad(acc, corner(-SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [fx, 0, fz], SLEEPER_CONCRETE, SURF_PLAIN)
+      if (stats) stats.sleepers3d++
+    }
+  }
+  if (near < RAIL_3D_MAX_M) {
+    if (stats) stats.rail3dM += len
+    const railBase = near < SLEEPER_3D_MAX_M ? base : top + lift
+    for (const side of [-1, 1]) {
+      const c = side * GAUGE_HALF_M
+      const w = RAIL_HEAD_M / 2
+      const y0 = railBase, y1 = railBase + RAIL_HEIGHT_M
+      sideQuad(acc, at(p, c - w, y1), at(p, c + w, y1), at(q, c + w, y1), at(q, c - w, y1), [0, 1, 0], RAIL_HEAD, RAIL_STEEL_CODE)
+      sideQuad(acc, at(p, c - w, y0), at(q, c - w, y0), at(q, c - w, y1), at(p, c - w, y1), [-p.px, 0, -p.pz], RAIL_RUST, RAIL_STEEL_CODE)
+      sideQuad(acc, at(p, c + w, y0), at(q, c + w, y0), at(q, c + w, y1), at(p, c + w, y1), [p.px, 0, p.pz], RAIL_RUST, RAIL_STEEL_CODE)
+    }
+  }
 }
 
 const TRAM_GAUGE_M = 1
