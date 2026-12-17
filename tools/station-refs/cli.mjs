@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | streets | visual | viewpoints | cards | kit | train | all | status
+// Commands: manifest | osm | streets | visual | viewpoints | cards | kit | track | train | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
@@ -192,6 +192,16 @@ if (cmd === 'manifest' || cmd === 'all') {
   console.log(`manifest: ${m.stationCount} stations`)
 }
 const manifest = readManifest()
+if (cmd === 'track') {
+  const { buildRealLine, writeRealTrackModule } = await import('./lib/track.mjs')
+  const terminusIds = new Set((opt('terminus') ?? 'zurich-hb').split(','))
+  for (const st of selectStations(manifest)) {
+    const r = await buildRealLine(st, { refresh: flag('refresh'), terminus: terminusIds.has(st.id) })
+    for (const leg of ['inbound', 'outbound']) console.log(`${st.id} ${leg}: ${r[leg].kappa.length * r.stepM} m, off the real line max ${r[leg].maxErrM} m, p90 ${r[leg].p90ErrM} m within 5 km`)
+  }
+  const { readdirSync } = await import('node:fs')
+  writeRealTrackModule(readdirSync(OSM_DIR).filter((f) => f.endsWith('.line.json')).map((f) => f.replace('.line.json', '')))
+}
 if (cmd === 'prefetch') {
   const todo = selectStations(manifest).filter((st) => {
     const out = join(OSM_DIR, `${st.id}.json`)

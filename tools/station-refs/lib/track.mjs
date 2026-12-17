@@ -1,0 +1,312 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { cachePath, readCache, writeCache } from './http.mjs'
+import { makeFrame } from './geo.mjs'
+import { overpass } from './osm.mjs'
+import { OSM_DIR, ROOT } from './paths.mjs'
+
+export const REAL_ZONE_M = 5_000
+export const REAL_BLEND_END_M = 10_000
+export const REAL_STEP_M = 8
+export const REAL_MAX_CURVATURE = 1 / 190
+const FETCH_RADIUS_M = 10_500
+const SKIP_SERVICE = new Set(['yard', 'spur'])
+const START_RAMP_M = 130
+const PLATFORM_STRAIGHT_M = 330
+const LOOKAHEAD_M = 80
+const PURSUIT_STEP_M = 4
+const MAX_KAPPA_RATE = 7.5e-5
+
+/** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
+const LINE_VIA = {
+  'zurich-hb': { outbound: [47.2953, 8.565] }
+}
+
+async function rawTrack(st, lat, lon, refresh) {
+  const path = cachePath('osm-track', st.id)
+  let raw = refresh ? null : readCache(path)
+  if (!raw || raw.center?.lat !== lat || raw.center?.lon !== lon) {
+    const q = `[out:json][timeout:180];way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});out tags geom;`
+    const res = await overpass(q, st.country)
+    raw = { center: { lat, lon }, endpoint: res.endpoint, osmBase: res.json.osm3s?.timestamp_osm_base, elements: res.json.elements }
+    writeCache(path, raw)
+  }
+  return raw
+}
+
+function buildGraph(raw, frame) {
+  const nodes = new Map()
+  const node = (a, l) => {
+    const k = `${a.toFixed(2)},${l.toFixed(2)}`
+    let n = nodes.get(k)
+    if (!n) nodes.set(k, (n = { k, a, l, out: [] }))
+    return n
+  }
+  for (const el of raw.elements) {
+    if (el.type !== 'way' || !el.geometry) continue
+    const t = el.tags ?? {}
+    if (SKIP_SERVICE.has(t.service) || t.tunnel === 'building_passage') continue
+    const f = t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
+    let prev = null
+    for (const g of el.geometry) {
+      const [a, l] = frame.toTrack(g.lat, g.lon)
+      const n = node(a, l)
+      if (prev && prev !== n) {
+        const len = Math.hypot(n.a - prev.a, n.l - prev.l)
+        prev.out.push({ to: n, len, f, way: el.id })
+        n.out.push({ to: prev, len, f, way: el.id })
+      }
+      prev = n
+    }
+  }
+  return nodes
+}
+
+class Heap {
+  items = []
+  push(x) {
+    const h = this.items
+    h.push(x)
+    let i = h.length - 1
+    while (i) {
+      const p = (i - 1) >> 1
+      if (h[p].c <= x.c) break
+      h[i] = h[p]
+      i = p
+    }
+    h[i] = x
+  }
+  pop() {
+    const h = this.items
+    const top = h[0]
+    const last = h.pop()
+    if (h.length) {
+      let i = 0
+      for (;;) {
+        let m = i
+        const l = 2 * i + 1
+        const r = l + 1
+        if (l < h.length && h[l].c < h[m].c) m = l
+        if (r < h.length && h[r].c < h[m].c) m = r
+        if (m === i) break
+        h[i] = h[m]
+        i = m
+      }
+      h[i] = last
+    }
+    return top
+  }
+  get size() {
+    return this.items.length
+  }
+}
+
+const unit = (p, q) => {
+  const d = Math.hypot(q.a - p.a, q.l - p.l)
+  return [(q.a - p.a) / d, (q.l - p.l) / d]
+}
+
+/**
+ * Cheapest rail path that leaves the stop heading `startSign` along the axis, never turns more than 12° at a node, and
+ * ends at the via point or at the blend radius. Ways in `avoid` cost more, so a terminus leaves on another track.
+ */
+function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
+  let viaNode = null
+  if (via) {
+    let best = Infinity
+    for (const n of nodes.values()) {
+      const d = Math.hypot(n.a - via[0], n.l - via[1])
+      if (d < best && n.out.some((e) => e.f < 2)) (best = d), (viaNode = n)
+    }
+  }
+  const heap = new Heap()
+  const seen = new Set()
+  for (const n of nodes.values()) {
+    if (Math.abs(n.l - start[1]) > 12 || Math.abs(n.a - start[0]) > 200) continue
+    for (const e of n.out) {
+      const v = unit(n, e.to)
+      if (v[0] * startSign > 0.95) heap.push({ c: Math.abs(n.l - start[1]) * 4 + e.len * e.f, n: e.to, from: n, trail: { n, prev: null, way: null }, v, way: e.way })
+    }
+  }
+  while (heap.size) {
+    const s = heap.pop()
+    const key = `${s.n.k}|${s.from.k}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const trail = { n: s.n, prev: s.trail, way: s.way }
+    if (viaNode ? s.n === viaNode : Math.hypot(s.n.a, s.n.l) >= REAL_BLEND_END_M) {
+      const pts = []
+      const ways = new Set()
+      for (let x = trail; x; x = x.prev) pts.push([x.n.a, x.n.l]), x.way && ways.add(x.way)
+      return { pts: [start, ...pts.reverse()], ways }
+    }
+    for (const e of s.n.out) {
+      if (e.to === s.from) continue
+      const v = unit(s.n, e.to)
+      if (v[0] * s.v[0] + v[1] * s.v[1] < Math.cos((12 * Math.PI) / 180)) continue
+      const off = goal ? Math.max(0, 1 - (v[0] * goal[0] + v[1] * goal[1])) * 0.5 : 0
+      const avoidF = avoid.has(e.way) ? 1.6 : 1
+      heap.push({ c: s.c + e.len * e.f * avoidF * (1 + off), n: e.to, from: s.n, trail, v, way: e.way })
+    }
+  }
+  return null
+}
+
+function resample(pts, step) {
+  const out = [pts[0]]
+  let carry = 0
+  for (let i = 1; i < pts.length; i++) {
+    const [a0, l0] = pts[i - 1]
+    const [a1, l1] = pts[i]
+    const d = Math.hypot(a1 - a0, l1 - l0)
+    let t = step - carry
+    while (t <= d) {
+      out.push([a0 + ((a1 - a0) * t) / d, l0 + ((l1 - l0) * t) / d])
+      t += step
+    }
+    carry = d - (t - step)
+  }
+  return out
+}
+
+const smootherstep = (e0, e1, x) => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
+  return t * t * t * (t * (t * 6 - 15) + 10)
+}
+
+/**
+ * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
+ * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
+ */
+function pursue(line, start, heading, lead = null) {
+  const leadEnd = lead?.endM ?? PLATFORM_STRAIGHT_M
+  let leadK = 0
+  const P = resample(line, 2)
+  const cum = [0]
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+  let [x, y] = start
+  let th = heading
+  let j = 0
+  const kappa = []
+  const err = []
+  for (let d = 0; d < REAL_BLEND_END_M; d += PURSUIT_STEP_M) {
+    let best = Infinity
+    for (let i = j; i < Math.min(P.length, j + 200); i++) {
+      const dd = Math.hypot(P[i][0] - x, P[i][1] - y)
+      if (dd < best) (best = dd), (j = i)
+    }
+    if (d >= leadEnd) err.push(best)
+    const target = cum[j] + LOOKAHEAD_M
+    let t = j
+    while (t < P.length - 1 && cum[t] < target) t++
+    if (t >= P.length - 1 && cum[j] > cum[P.length - 1] - 20) break
+    const alpha = Math.atan2(P[t][1] - y, P[t][0] - x) - th
+    const sa = Math.sin(alpha)
+    let k = (2 * sa) / Math.max(30, Math.hypot(P[t][0] - x, P[t][1] - y))
+    k = Math.max(-REAL_MAX_CURVATURE, Math.min(REAL_MAX_CURVATURE, k))
+    if (d < leadEnd) k = leadK = lead ? lead.kappa(d) : 0
+    else k = leadK + (k - leadK) * smootherstep(leadEnd, leadEnd + START_RAMP_M, d)
+    if (d >= leadEnd && kappa.length) {
+      const prev = kappa[kappa.length - 1]
+      k = Math.max(prev - MAX_KAPPA_RATE * PURSUIT_STEP_M, Math.min(prev + MAX_KAPPA_RATE * PURSUIT_STEP_M, k))
+    }
+    kappa.push(k)
+    const thMid = th + k * PURSUIT_STEP_M * 0.5
+    x += Math.cos(thMid) * PURSUIT_STEP_M
+    y += Math.sin(thMid) * PURSUIT_STEP_M
+    th += k * PURSUIT_STEP_M
+  }
+  const per = REAL_STEP_M / PURSUIT_STEP_M
+  const out = []
+  for (let i = 0; i + per <= kappa.length; i += per) {
+    let s = 0
+    for (let q = 0; q < per; q++) s += kappa[i + q]
+    out.push(s / per)
+  }
+  const zoneErr = err.slice(0, REAL_ZONE_M / PURSUIT_STEP_M)
+  return { kappa: out, raw: kappa, maxErrM: Math.max(...zoneErr), p90ErrM: zoneErr.sort((a, b) => a - b)[Math.floor(zoneErr.length * 0.9)] }
+}
+
+const TERMINUS_CROSSOVER_START_M = 350
+const TERMINUS_CROSSOVER_M = 140
+const TERMINUS_TRACK_SPACING_M = 4.2
+
+/** The game's terminus stub (src/world/terminus.ts): retrace the platform track from the buffers, then cross to the left. */
+function terminusStub(inboundRaw, fold) {
+  const kx = (TERMINUS_TRACK_SPACING_M * 2 * Math.PI) / (TERMINUS_CROSSOVER_M * TERMINUS_CROSSOVER_M)
+  return {
+    endM: TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M,
+    kappa(u) {
+      const back = u < fold ? 0 : inboundRaw[Math.min(inboundRaw.length - 1, Math.floor((u - fold) / PURSUIT_STEP_M))]
+      const x = u - TERMINUS_CROSSOVER_START_M
+      return back + (x > 0 ? kx * Math.sin((2 * Math.PI * x) / TERMINUS_CROSSOVER_M) : 0)
+    }
+  }
+}
+
+/**
+ * Real main line within 10 km of a kit stop (OSM `railway=rail`), and the curvature the game track needs to run on it.
+ * A terminus leaves backwards from the buffer stop on another track of the same throat.
+ */
+export async function buildRealLine(st, { refresh = false, terminus = false } = {}) {
+  const osm = JSON.parse(readFileSync(join(OSM_DIR, `${st.id}.json`), 'utf8'))
+  const [lat, lon] = osm.frame.origin
+  const raw = await rawTrack(st, lat, lon, refresh)
+  const frame = makeFrame(lat, lon, osm.frame.travelBearingDeg)
+  const nodes = buildGraph(raw, frame)
+  const via = LINE_VIA[st.id] ?? {}
+  const toLocal = (ll) => (ll ? frame.toTrack(ll[0], ll[1]) : null)
+  const inbound = tracePath(nodes, { start: [0, 0], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound) })
+  if (!inbound) throw new Error(`${st.id}: no real inbound line`)
+  const fold = terminus ? 32 : 0
+  const outbound = tracePath(nodes, {
+    start: [fold, 0],
+    startSign: terminus ? -1 : 1,
+    goal: terminus ? null : [1, 0],
+    via: toLocal(via.outbound),
+    avoid: terminus ? inbound.ways : new Set()
+  })
+  if (!outbound) throw new Error(`${st.id}: no real outbound line`)
+  const legIn = pursue(inbound.pts, [0, 0], Math.PI)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, terminus ? terminusStub(legIn.raw, fold) : null)
+  const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
+  const out = {
+    id: st.id,
+    attribution: '© OpenStreetMap contributors',
+    license: 'ODbL 1.0',
+    osmBase: raw.osmBase,
+    frame: osm.frame,
+    terminus,
+    stepM: REAL_STEP_M,
+    inbound: { line: round(resample(inbound.pts, 25)), maxErrM: +legIn.maxErrM.toFixed(1), p90ErrM: +legIn.p90ErrM.toFixed(1), kappa: legIn.kappa.map((k) => Math.round(k * 1e6)) },
+    outbound: { line: round(resample(outbound.pts, 25)), maxErrM: +legOut.maxErrM.toFixed(1), p90ErrM: +legOut.p90ErrM.toFixed(1), kappa: legOut.kappa.map((k) => Math.round(k * 1e6)) }
+  }
+  writeFileSync(join(OSM_DIR, `${st.id}.line.json`), JSON.stringify(out) + '\n')
+  return out
+}
+
+/** `src/generated/realTrack.ts`: curvature (1e-6 / m, left positive, away from the stop) of every station with a line file. */
+export function writeRealTrackModule(ids) {
+  const rows = []
+  for (const id of [...ids].sort()) {
+    const l = JSON.parse(readFileSync(join(OSM_DIR, `${id}.line.json`), 'utf8'))
+    rows.push(`  '${id}': { terminus: ${l.terminus}, inbound: [${l.inbound.kappa.join(',')}], outbound: [${l.outbound.kappa.join(',')}] }`)
+  }
+  const src = `// Generated by \`npm run refs:stations -- track\` from docs/landscape/stations/osm/<id>.line.json. Do not edit.
+export const REAL_TRACK_STEP_M = ${REAL_STEP_M}
+export const REAL_TRACK_ZONE_M = ${REAL_ZONE_M}
+export const REAL_TRACK_BLEND_END_M = ${REAL_BLEND_END_M}
+export const REAL_TRACK_MAX_CURVATURE = ${REAL_MAX_CURVATURE}
+
+export interface RealTrackLine {
+  terminus: boolean
+  inbound: readonly number[]
+  outbound: readonly number[]
+}
+
+export const REAL_TRACK_LINES: Readonly<Record<string, RealTrackLine>> = {
+${rows.join(',\n')}
+}
+`
+  writeFileSync(join(ROOT, 'src/generated/realTrack.ts'), src)
+}

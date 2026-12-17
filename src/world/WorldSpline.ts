@@ -28,6 +28,7 @@ import {
   canonicalCorridorS,
   terminusFoldNear
 } from './terminus'
+import { realTrackCurvatureAt } from './realTrack'
 
 export const MIN_CURVE_RADIUS_M = 480
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
@@ -336,10 +337,16 @@ function softBoundCurvature(raw: number): number {
  * curvature) with a sinusoidal S-crossover to the other track before the throat; the junction range then blends from
  * the mirrored inbound curvature to the line's own, with a bias that bends it away from the inbound line.
  */
+function evaluateLineCurvature(s: number): number {
+  const g = evaluateBaseCurvature(s)
+  const real = realTrackCurvatureAt(s)
+  return real ? g + (real.k - g) * real.w : g
+}
+
 export function evaluateCurvature(s: number): number {
   const f = terminusFoldNear(s, 0)
-  if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateBaseCurvature(s)
-  const mirrored = -evaluateBaseCurvature(2 * f.foldS - s)
+  if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateLineCurvature(s)
+  const mirrored = -evaluateLineCurvature(2 * f.foldS - s)
   if (s < f.throatS) {
     const u = s - f.foldS - TERMINUS_CROSSOVER_START_M
     const crossover = u > 0 ? TERMINUS_CROSSOVER_KAPPA * Math.sin((2 * Math.PI * u) / TERMINUS_CROSSOVER_M) : 0
@@ -347,7 +354,9 @@ export function evaluateCurvature(s: number): number {
   }
   const w = smootherstep(f.throatS, f.junctionEndS, s)
   const bias = TERMINUS_JUNCTION_BIAS * smootherstep(f.throatS, f.throatS + 260, s) * (1 - smootherstep(f.junctionEndS - 320, f.junctionEndS, s))
-  return softBoundCurvature(mirrored * (1 - w) + evaluateBaseCurvature(s) * w + bias)
+  const junction = softBoundCurvature(mirrored * (1 - w) + evaluateBaseCurvature(s) * w + bias)
+  const real = realTrackCurvatureAt(s)
+  return real ? junction + (real.k - junction) * real.w : junction
 }
 
 /** Track height of the drawn path: the return range takes the mirrored inbound height, the junction blends back. */

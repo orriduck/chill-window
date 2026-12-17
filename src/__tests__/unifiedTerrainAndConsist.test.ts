@@ -54,7 +54,11 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     expect(Math.abs(stats0.ring2CenterWZ % RING2_GRID_STEP_M)).toBe(0)
 
     // Moving less than half a Ring 1 grid step must NOT trigger any ring rebuild (zero vertex swimming!)
-    const nudgedPos = smp.worldPos.clone().add(new THREE.Vector3(3.0, 0, -2.5))
+    const inCells = (p: number, c1: number, c2: number) =>
+      [3, -3, 1, -1, 0].find((d) => Math.abs(p + d - c1) < RING1_GRID_STEP_M / 2 && Math.abs(p + d - c2) < RING2_GRID_STEP_M / 2) ?? 0
+    const nudgedPos = smp.worldPos
+      .clone()
+      .add(new THREE.Vector3(inCells(smp.worldPos.x, stats0.ring1CenterWX, stats0.ring2CenterWX), 0, inCells(smp.worldPos.z, stats0.ring1CenterWZ, stats0.ring2CenterWZ)))
     rings.update(focusS, nudgedPos, focusS - 720, focusS + 1440)
     const stats1 = rings.getStats()
     expect(stats1.ring1Rebuilds).toBe(stats0.ring1Rebuilds)

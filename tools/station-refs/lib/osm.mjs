@@ -38,7 +38,7 @@ const ENDPOINTS = [
 
 export const endpointLog = []
 
-async function overpass(query, country) {
+export async function overpass(query, country) {
   const errors = []
   for (const ep of ENDPOINTS) {
     if (ep.countries && !ep.countries.includes(country)) continue
