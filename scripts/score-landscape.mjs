@@ -126,7 +126,7 @@ async function layered(page, shot, st, layer, frames = 12) {
 async function settle(page, shot, st) {
   await applyShot(page, shot, null)
   await waitFrames(page, 60)
-  if (!(await waitStationReady(page, st.id, 60_000))) console.warn(`[score] ${shot.id}: surroundings not ready`)
+  if (!(await waitStationReady(page, st.id, 60_000, st.lapStopS))) console.warn(`[score] ${shot.id}: surroundings not ready`)
   await pinFrames(page, shot, 20)
 }
 
