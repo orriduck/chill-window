@@ -127,7 +127,7 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   material medians 1.57/1.50 → 1.43). The cabin has no sun patch at all: interior surfaces never see the sun through
   the glass. Directional contrast needs a sun patch or window-shaped key, and contact shadow under the props, not a
   change to the fill.
-- **New cabin objects do not move the judged medians by themselves.** v2.4.63 added wood-veneer seat shells, a steel
+- **New cabin objects do not move the judged medians by themselves.** v2.4.63 (shipped as v2.4.66) added wood-veneer seat shells, a steel
   kettle, rack luggage and cabin signs. The judges stopped naming those objects as missing, but the medians stayed at
   1.43–2.36. Their notes moved to flat light, missing contact shadows and glass with no reflection. Walnut veneer read
   as "orange strips" to all three judges; the reference seats show a pale veneer, so use pale ash (`#a8977f`–`#d9ccb6`).
