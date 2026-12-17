@@ -1671,7 +1671,135 @@
     "judge-3 passing-avelia-liberty: Render: blue-roofed car is a long smooth tube with painted stripes and a roof grille of floating slats; no nose, headlights or cab glass like the Avelia Liberty; no seams or bogies.",
     "judge-3 window: Render window: frit dots and gasket good, but the glass shows no reflection and the sill grille is a flat texture; little else in view; outside is clear and bright.",
     "judge-3 bogie: Render: no visible bogie detail (just dark wheel discs), no air springs, dampers or cables; door is a flat red slab, windows flat grey, bellows are stacked black planks with a gap; window band posts the real car lacks."
-   ]
+   ],
+   "perShot": {
+    "ext-side": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "passing-tgv-m": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "table": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "ext-front": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 3
+     }
+    },
+    "passing": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "passing-cr220j": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "seat-night": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 2
+     }
+    },
+    "roof": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "aisle": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 3,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "seat-day": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "seat-dusk": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "passing-avelia-liberty": {
+     "dims": {
+      "fidelity": 1,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 2
+     }
+    },
+    "window": {
+     "dims": {
+      "fidelity": 3,
+      "detail": 2,
+      "richness": 2,
+      "material": 2,
+      "completeness": 3
+     }
+    },
+    "bogie": {
+     "dims": {
+      "fidelity": 2,
+      "detail": 1,
+      "richness": 1,
+      "material": 1,
+      "completeness": 1
+     }
+    }
+   }
   },
   "materials": [
    {

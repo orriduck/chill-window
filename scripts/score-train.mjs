@@ -14,12 +14,15 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
+import { dirname, resolve } from 'node:path'
+import { chromium } from 'playwright-core'
+import { findChromeExecutable, launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { colourHistogram, edgeDensity, histogramDistance, paletteRichness, shotMeasures, visibleLayerMask } from './lib/landscapeMetrics.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
 import { readRouteFrameShare } from './lib/frameShare.mjs'
 import { captureSelfCheck } from './lib/captureCheck.mjs'
+import { diffImages } from './lib/imageDiff.mjs'
+import { UNCHANGED_SHOT_MAX_DIFF, carriedJudgeScores } from './lib/landscapeScore.mjs'
 import { AUTO_REF_SHOTS, INTERIOR_SHOTS, JUDGED, NIGHT_SHOTS, TARGET, GPU_BUDGET_MS, TRAIN_TRIANGLES, compareParts, lightStats, sceneryOverBudget, scoreJudges, scoreTrain, summariseTrainRuns } from './lib/trainScore.mjs'
 import { SEED, planStation } from './verify-stations.mjs'
 
@@ -331,7 +334,25 @@ const RUBRIC = `Score each image 0–4 on each dimension. Anchors (4 = a real ph
 
 On the outside views, compare the body with the photos line by line: panel seams, posts between windows or stripes that the real train does not have count against fidelity and detail, and so do missing ones.`
 
-function writeJudgePack(work, ev) {
+/** Mean absolute difference of each shot's render against the baseline scorecard's render of that shot. */
+async function diffAgainstBaseline(imgDir, baseDir) {
+  const browser = await chromium.launch({ headless: true, executablePath: findChromeExecutable() })
+  try {
+    const page = await browser.newPage()
+    const url = (p) => `data:image/webp;base64,${readFileSync(p).toString('base64')}`
+    const diffs = {}
+    for (const s of TRAIN_SHOTS) {
+      const a = resolve(imgDir, `${s.id}.webp`)
+      const b = resolve(baseDir, `${s.id}.webp`)
+      if (existsSync(a) && existsSync(b)) diffs[s.id] = (await diffImages(page, url(a), url(b))).meanAbsDiff
+    }
+    return diffs
+  } finally {
+    await browser.close()
+  }
+}
+
+function writeJudgePack(work, ev, carried = {}) {
   const imgDir = resolve(work, 'images')
   const packDir = resolve(work, 'judge', 'pack')
   const keyDir = resolve(work, 'judge-key')
@@ -341,7 +362,7 @@ function writeJudgePack(work, ev) {
   mkdirSync(keyDir, { recursive: true })
   const items = []
   for (const s of TRAIN_SHOTS) {
-    if (!existsSync(resolve(imgDir, `${s.id}.webp`))) continue
+    if (!existsSync(resolve(imgDir, `${s.id}.webp`)) || carried[s.id]) continue
     if (existsSync(resolve(imgDir, `ref-${s.id}-1-photo.webp`))) {
       const sides = shuffle(['render', 'photo'])
       const file = (k) => (k === 'render' ? `${s.id}.webp` : `ref-${s.id}-1-photo.webp`)
@@ -386,11 +407,19 @@ ${listed.map((l) => `- ${l.id}: A = ${l.A}${l.B ? `, B = ${l.B}` : ''}`).join('\
 function readJudges(work) {
   const key = readJson(resolve(work, 'judge-key', 'key.json'))
   const dir = resolve(work, 'judge', 'answers')
-  if (!key || !existsSync(dir)) return null
-  const answers = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => readJson(resolve(dir, f)))
-  if (!answers.length) return null
-  const scored = scoreJudges(key, answers)
-  scored.notes = answers.flatMap((a) => Object.entries(a.items ?? {}).map(([item, v]) => (v.notes ? `${a.judge} ${key[item]?.shot ?? item}: ${v.notes}` : null)).filter(Boolean))
+  const carry = readJson(resolve(work, 'judge-key', 'carried.json'))
+  const carried = Object.fromEntries(Object.entries(carry?.shots ?? {}).map(([shot, c]) => [shot, c.dims]))
+  if (!key) return null
+  let answers = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => readJson(resolve(dir, f))) : []
+  if (!answers.length && Object.keys(key).length) return null
+  if (!answers.length && !Object.keys(carried).length) return null
+  if (!answers.length) answers = [{ judge: 'carried', items: {} }]
+  const scored = scoreJudges(key, answers, JUDGED, { carried })
+  scored.notes = [
+    ...answers.flatMap((a) => Object.entries(a.items ?? {}).map(([item, v]) => (v.notes ? `${a.judge} ${key[item]?.shot ?? item}: ${v.notes}` : null)).filter(Boolean)),
+    ...(carry?.notes ?? [])
+  ]
+  if (carry && Object.keys(carried).length) scored.carried = { from: carry.from, maxDiff: carry.maxDiff, diffs: Object.fromEntries(Object.entries(carry.shots).map(([shot, c]) => [shot, c.diff])) }
   return scored
 }
 
@@ -473,6 +502,7 @@ function markdown(card, ev, version) {
       L.push(`| ${d} | ${fmt(j.median)} | ${j.perJudge.join(', ')} | ${fmt(j.photoMedian)} | ${fmt(j.agreement)} |`)
     }
     L.push('')
+    if (ev.judges.carried) L.push(`Not judged again (render within ${ev.judges.carried.maxDiff}/255 mean difference of v${ev.judges.carried.from}, earlier score kept): ${Object.entries(ev.judges.carried.diffs).map(([shot, d]) => `${shot} (${d})`).join(', ')}.`, '')
     L.push('Judge notes: ' + ev.judges.notes.slice(0, 40).join(' · '))
   }
   return L.join('\n') + '\n'
@@ -496,6 +526,23 @@ export async function main(argv) {
   ev.frameShare = readRouteFrameShare()
   writeFileSync(evPath, JSON.stringify({ captured }, null, 1))
   const baseline = opts.baseline ? readJson(opts.baseline) : null
+  let carried = {}
+  if (!(opts.skipCapture && !opts.repack)) {
+    rmSync(resolve(work, 'judge-key', 'carried.json'), { force: true })
+    if (baseline?.evidence?.judges) {
+      const diffs = await diffAgainstBaseline(resolve(work, 'images'), dirname(opts.baseline))
+      carried = carriedJudgeScores(baseline.evidence.judges, diffs)
+      const shotOf = (note) => note.split(' ')[1]?.replace(/:$/, '')
+      mkdirSync(resolve(work, 'judge-key'), { recursive: true })
+      writeFileSync(resolve(work, 'judge-key', 'carried.json'), JSON.stringify({
+        from: baseline.version,
+        maxDiff: UNCHANGED_SHOT_MAX_DIFF,
+        shots: Object.fromEntries(Object.entries(carried).map(([shot, dims]) => [shot, { diff: diffs[shot], dims }])),
+        notes: (baseline.evidence.judges.notes ?? []).filter((n) => carried[shotOf(n)])
+      }, null, 2))
+      console.log(`[train] render diff against v${baseline.version}: ${Object.entries(diffs).map(([s, d]) => `${s} ${d}`).join(', ')}; kept earlier judged score for ${Object.keys(carried).join(', ') || 'no shot'}`)
+    }
+  }
   const card = scoreTrain(ev, { baseline })
   const outDir = opts.outDir ?? resolve('docs/landscape/train/evidence', version, 'score')
   rmSync(outDir, { recursive: true, force: true })
@@ -503,7 +550,7 @@ export async function main(argv) {
   const imgDir = resolve(work, 'images')
   const keepImgs = [...TRAIN_SHOTS.map((s) => `${s.id}.webp`), ...TRAIN_SHOTS.map((s) => `ref-${s.id}.webp`)]
   for (const f of keepImgs) if (existsSync(resolve(imgDir, f))) writeFileSync(resolve(outDir, f), readFileSync(resolve(imgDir, f)))
-  const pack = opts.skipCapture && !opts.repack ? null : writeJudgePack(work, ev)
+  const pack = opts.skipCapture && !opts.repack ? null : writeJudgePack(work, ev, carried)
   const scorecard = {
     profile: 'train',
     model: 'sbb-giruno-rabe501',
