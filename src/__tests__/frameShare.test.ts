@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs module without types
-import { causeClasses, classShares, judgedCauses, meanShares, rankByFrameShare, readFrameClasses } from '../../scripts/lib/frameShare.mjs'
+import { causeClasses, classColours, classShares, judgedCauses, meanShares, rankByFrameShare, readFrameClasses } from '../../scripts/lib/frameShare.mjs'
 // @ts-expect-error plain .mjs module without types
 import { combineScores, DIMENSIONS } from '../../scripts/lib/landscapeScore.mjs'
 import { FRAME_CLASSES, classifyMesh } from '../core/frameClasses'
@@ -103,5 +103,11 @@ describe('frame share', () => {
     expect(classifyMesh('terrain', 'WorldStreamer/JiangnanWaterTowns/WaterTown_canals')).toBe('water')
     expect(classifyMesh('terrain', 'WorldStreamer/PooledRailRibbon/PooledBallast')).toBe('track')
     expect(classifyMesh('terrain', 'WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField')).toBe('near-ground')
+  })
+
+  it('gives the share and mean render colour per mask class, skipping edge blends', () => {
+    const mask = { w: 4, h: 1, data: new Uint8ClampedArray([0, 0, 255, 255, 0, 0, 250, 255, 0, 128, 0, 255, 120, 60, 60, 255]) }
+    const img = { w: 4, h: 1, data: new Uint8ClampedArray([100, 150, 200, 255, 120, 170, 220, 255, 30, 90, 20, 255, 9, 9, 9, 255]) }
+    expect(classColours(img, mask, CLASSES)).toEqual({ sky: { share: 0.667, rgb: [110, 160, 210] }, trees: { share: 0.333, rgb: [30, 90, 20] } })
   })
 })
