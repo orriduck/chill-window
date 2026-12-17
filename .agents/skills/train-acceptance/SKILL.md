@@ -95,3 +95,8 @@ plainly show; if the card disagrees with the renders, fix the rule in `trainScor
   the SBB fabric a light blue-grey (v2.4.56: `#666d7b`). A light albedo keeps it out of the deep-shadow band, where
   the grade turns every pixel navy. Also check mean luma against the photos (about 110 for the seat, aisle and table
   references) before you trust a "cleaner" darker frame.
+- **Window surround without Blender.** `WindowSurround.ts` builds the reveal liner, gasket bead and sill grille at
+  runtime from the `pane_win_*` boxes, collected in `mountCoachShellFromGlb` before the panes are merged by material.
+  It makes three draw calls for the whole car. The contact shade near the glass lives in the liner's vertex colours,
+  so there is no extra decal. The night glass reflection is a direction-based fake (`reflect(view, normal)` → ceiling
+  strip and wall bands) faded by dusk and the cabin lamps. Opacity above about 0.15 makes the glass read as fog.

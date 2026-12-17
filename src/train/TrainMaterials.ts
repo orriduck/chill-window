@@ -6,18 +6,21 @@ import {
   cos,
   diffuseColor,
   float,
+  fract,
   mix,
   normalWorld,
   positionLocal,
   positionWorld,
   pow,
+  reflect,
   sin,
   smoothstep,
   texture,
   uniform,
   uv,
   vec2,
-  vec3
+  vec3,
+  vertexColor
 } from 'three/tsl'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
@@ -222,10 +225,22 @@ export function createWindowGlazingMaterial(
   const precipGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.35)).mul(
     snowFlecks.mul(0.22).add(rainStreaks.mul(0.16))
   )
+  const cabinReflDir = reflect(viewDir.negate(), normalWorld)
+  const ceilingStrip = smoothstep(float(0.4), float(0.47), cabinReflDir.y).mul(
+    float(1.0).sub(smoothstep(float(0.53), float(0.6), cabinReflDir.y))
+  )
+  const cabinReflCol = mix(color('#2b2622'), color('#bfae98'), smoothstep(float(-0.15), float(0.35), cabinReflDir.y))
+    .add(color('#fff1d8').mul(ceilingStrip.mul(1.4)))
+    .mul(mix(float(0.55), float(1.0), smoothstep(float(0.2), float(0.45), abs(fract(cabinReflDir.z.mul(1.6).add(0.3)).sub(0.5)))))
+  const cabinRefl = duskMask
+    .mul(isInterior)
+    .mul(shared.uInteriorGlow.clamp(0.0, 1.2))
+    .mul(isSkylight ? 0.4 : 1.0)
   mat.emissiveNode = color('#ffbc68')
     .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
     .add(interiorEdgeCol)
     .add(precipGlintCol)
+    .add(cabinReflCol.mul(cabinRefl.mul(1.8)))
 
   // Crystal-clear central window from inside (`baseAlpha = 0.015`, total center alpha <= 0.04 at midnight!)
   // while exterior panes keep rich Fresnel + warm golden cabin glow!
@@ -240,6 +255,7 @@ export function createWindowGlazingMaterial(
     .add(lampGhostRaw.mul(0.85))
     .add(edgeWarmReflect.mul(0.65))
     .add(warmGlowStrength.mul(0.34))
+    .add(cabinRefl.mul(fresnel.mul(0.25).add(0.13)))
     .clamp(0.0, 0.88)
   mat.opacityNode = paneAlpha.mul(uPartOpacity)
 
@@ -309,6 +325,9 @@ export class TrainMaterialPalette {
 
   // 100% Non-Wood Authentic SBB Giruno & Speisewagen interior materials
   public readonly walnut: THREE.MeshStandardNodeMaterial
+  public readonly windowLiner: THREE.MeshStandardNodeMaterial
+  public readonly windowGasket: THREE.MeshStandardNodeMaterial
+  public readonly sillGrille: THREE.MeshStandardNodeMaterial
   public readonly oakFloor: THREE.MeshStandardNodeMaterial
   public readonly creamCeiling: THREE.MeshStandardNodeMaterial
   public readonly acousticPanel: THREE.MeshStandardNodeMaterial
@@ -486,6 +505,33 @@ export class TrainMaterialPalette {
     } else {
       this.walnut.colorNode = themedMineral
     }
+
+    this.windowLiner = new THREE.MeshStandardNodeMaterial({
+      color: CANONICAL_CABIN_STYLE.wallComposite,
+      normalMap: mineralPbr.normal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: mineralPbr.roughness,
+      roughness: mineralPbr.roughness ? 0.82 : 0.6,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    })
+    this.windowLiner.colorNode = color(CANONICAL_CABIN_STYLE.wallComposite).mul(vertexColor().x)
+    this.windowGasket = new THREE.MeshStandardNodeMaterial({
+      color: '#16181b',
+      roughness: 0.62,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    })
+    this.sillGrille = new THREE.MeshStandardNodeMaterial({
+      color: '#b8bdc3',
+      roughness: 0.45,
+      metalness: 0.55
+    })
+    const slot = fract(uv().y.mul(11.0))
+    const bar = smoothstep(float(0.18), float(0.3), slot).mul(float(1.0).sub(smoothstep(float(0.62), float(0.74), slot)))
+    this.sillGrille.colorNode = mix(color('#121416'), color('#b8bdc3'), bar)
+    this.sillGrille.metalnessNode = bar.mul(0.55)
+    this.sillGrille.roughnessNode = mix(float(0.9), float(0.42), bar)
 
     // Dark Speckled Acoustic Quartz-Terrazzo Composite Train Flooring (100% NON-WOOD!)
     const carpetPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 6.0, 6.0)
@@ -968,7 +1014,10 @@ export class TrainMaterialPalette {
       this.brass,
       this.linenCream,
       this.creamCeiling,
-      this.matteSlate
+      this.matteSlate,
+      this.windowLiner,
+      this.windowGasket,
+      this.sillGrille
     ]) {
       applyCabinCeilingFill(mat, this.shared)
     }
