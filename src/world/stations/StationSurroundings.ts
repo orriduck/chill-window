@@ -101,7 +101,7 @@ export interface StationSurroundingsDiagnostics {
 export interface StationLayoutExport {
   id: string
   /** Scene placements turned back into the straight track-local frame of the stop (the frame of osm/<id>.json). */
-  placements: { ring: RingId; index: number; heightM: number; local: [number, number][] }[]
+  placements: { ring: RingId; index: number; heightM: number; clearM?: number; local: [number, number][] }[]
 }
 
 /** Track-local exclusion for one station: the main line plus the StationBuilder yard, platforms and house. */
@@ -149,7 +149,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const a = fx * x + fz * z
       if (a > end) return [a, smp.flatLeft.x * x + smp.flatLeft.z * z]
       const w = surface.evaluateWorldSurface(x + anchor.x, z + anchor.z)
-      return [alongFromStop(w.nearestS, stopS), -w.lateralM]
+      const along = alongFromStop(w.nearestS, stopS)
+      return [along >= end ? a : along, -w.lateralM]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
@@ -318,7 +319,7 @@ export class StationSurroundingsSystem {
           const dx = p.xz[i] - ox, dz = p.xz[i + 1] - oz
           local.push([Math.round((dx * fx + dz * fz) * 100) / 100, Math.round((dx * lx + dz * lz) * 100) / 100])
         }
-        return { ring: p.ring, index: p.index, heightM: p.heightM, local }
+        return { ring: p.ring, index: p.index, heightM: p.heightM, ...(p.clearM ? { clearM: p.clearM } : {}), local }
       })
     }
   }
