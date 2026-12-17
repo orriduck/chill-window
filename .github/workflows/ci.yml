@@ -18,6 +18,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - id: grassworks
+        env:
+          GRASSWORKS_DEPLOY_KEY: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
+        run: if [ -n "$GRASSWORKS_DEPLOY_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.grassworks.outputs.ready == 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: orriduck/grassworks
+          ssh-key: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
+          path: vendor/grassworks
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -53,6 +64,18 @@ jobs:
           fi
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@v5
+      - id: grassworks
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          GRASSWORKS_DEPLOY_KEY: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
+        run: if [ -n "$GRASSWORKS_DEPLOY_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.grassworks.outputs.ready == 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: orriduck/grassworks
+          ssh-key: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
+          path: vendor/grassworks
+          persist-credentials: false
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/setup-node@v5
         with:
