@@ -31,7 +31,7 @@ import {
   CSM_CASCADE_MAP_SIZE,
   type CsmDiagnostics
 } from './RailCSMShadowNode'
-import { computeAtmosphereLightingProfile } from './atmosphereOptics'
+import { computeBlendedAtmosphereProfile, easeToward, type WeatherWeights } from './atmosphereOptics'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
@@ -244,6 +244,8 @@ export class Atmosphere {
   }
   private hasWarmedPrecip = false
   private disposed = false
+  private readonly easedMix: WeatherWeights = { clear: 1, mist: 0, rain: 0, snow: 0 }
+  private easedMarsh = 0
 
   // Reusable scratch colors
   private readonly cDayZenith = new THREE.Color('#1a54a0')
@@ -811,13 +813,22 @@ export class Atmosphere {
     marshHumidity = 0.0,
     weatherMix?: { clear: number; mist: number; rain: number; snow: number },
     wetnessOverride?: number,
-    dayOfYear?: number
+    dayOfYear?: number,
+    easeDt?: number
   ): void {
     this.uTime.value = elapsed
     this.uSnowLineWeight.value = snowLineWeight
     this.skyMesh.position.copy(focusPos)
 
-    const profile = computeAtmosphereLightingProfile({ timeOfDay, weather, latDeg, marshHumidity, dayOfYear })
+    const snap = easeDt === undefined
+    const mix = this.easedMix
+    for (const k of ['clear', 'mist', 'rain', 'snow'] as const) {
+      const target = weatherMix ? weatherMix[k] : weather === k ? 1 : 0
+      mix[k] = snap ? target : easeToward(mix[k], target, easeDt)
+    }
+    this.easedMarsh = snap ? marshHumidity : easeToward(this.easedMarsh, marshHumidity, easeDt)
+
+    const profile = computeBlendedAtmosphereProfile({ timeOfDay, mix, latDeg, marshHumidity: this.easedMarsh, dayOfYear })
     const { sunElev, sunAzimuth, daylightFactor, goldenFactor, nightFactor } = profile
 
     this.sunDirection.set(sunAzimuth * 0.85, Math.max(-0.45, sunElev), 0.48).normalize()
@@ -847,9 +858,9 @@ export class Atmosphere {
     const warmingUp = !this.hasWarmedPrecip && elapsed === 0
     if (elapsed > 0) this.hasWarmedPrecip = true
 
-    const snowMixW = weatherMix ? weatherMix.snow : weather === 'snow' ? 1 : 0
-    const rainMixW = weatherMix ? weatherMix.rain : weather === 'rain' ? 1 : 0
-    const mistMixW = weatherMix ? weatherMix.mist : weather === 'mist' ? 1 : 0
+    const snowMixW = mix.snow
+    const rainMixW = mix.rain
+    const mistMixW = mix.mist
 
     if (snowMixW > 0.01) {
       const snowZenith = this.cTmpWeather
@@ -905,7 +916,7 @@ export class Atmosphere {
     this.skyZenithColor.copy(zenith)
     this.skyHorizonColor.copy(horizon)
 
-    const clearNightBoost = weather === 'clear' || weather === 'snow' ? 1.0 : 0.24
+    const clearNightBoost = 1.0 - 0.76 * Math.min(1, rainMixW + mistMixW)
     this.uStarVisibility.value = nightFactor * clearNightBoost
     const auroraBase = Math.max(0, (nightFactor - 0.16) / 0.84)
     // Strict Arctic Aurora latitude & sky clarity gate:
@@ -914,10 +925,7 @@ export class Atmosphere {
     const absLat = Math.abs(latDeg)
     const latGate =
       absLat < 58.0 ? 0.0 : THREE.MathUtils.smoothstep(absLat, 58.0, 61.5)
-    const skyClearForAurora =
-      weather === 'rain' || weather === 'mist'
-        ? 0.0
-        : THREE.MathUtils.clamp(1.0 - rainMixW * 2.5 - mistMixW * 1.4, 0, 1)
+    const skyClearForAurora = THREE.MathUtils.clamp(1.0 - rainMixW * 2.5 - mistMixW * 1.4, 0, 1)
     const arcticBrilliance = 1.0 + Math.min(0.65, Math.max(0, absLat - 58.0) * 0.085)
     this.auroraVisibility =
       auroraBase * latGate * skyClearForAurora * (0.55 + auroraBoost * 1.25) * arcticBrilliance
@@ -930,7 +938,7 @@ export class Atmosphere {
       .lerp(this.cCloudNight, nightFactor)
     this.uCloudColor.value.copy(cloudCol)
     this.uCloudCoverage.value =
-      0.38 * (weatherMix?.clear ?? (weather === 'clear' ? 1 : 0)) +
+      0.38 * mix.clear +
       0.58 * snowMixW +
       0.76 * mistMixW +
       0.84 * rainMixW

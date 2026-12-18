@@ -19,6 +19,7 @@ import type { WeatherPreset } from '../store/trainStore'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import { worldXZ } from '../core/worldAnchor'
+import { easeToward } from './atmosphereOptics'
 
 const MAX_MIST_RIBBONS = 24
 const MIST_STEP_M = 140
@@ -128,7 +129,8 @@ export class ValleyMistSystem {
       skyHorizon: THREE.Color
       skyZenith: THREE.Color
       daylightFactor: number
-    }
+    },
+    easeDt?: number
   ): void {
     this.uTime.value = elapsed
     this.uSunDir.value.copy(atmosphereInfo.sunDir)
@@ -140,7 +142,8 @@ export class ValleyMistSystem {
     const lwNow = sampleLandformWeights(trainS, -40)
     const marshMistBoost = lwNow.marsh * 0.16 + lwNow.riverForest * 0.08
     const weatherBoost = weather === 'mist' ? 0.42 : weather === 'snow' ? 0.24 : weather === 'rain' ? 0.28 : 0.18
-    this.uMistOpacity.value = Math.min(0.46, weatherBoost + marshMistBoost)
+    const target = Math.min(0.46, weatherBoost + marshMistBoost)
+    this.uMistOpacity.value = easeDt === undefined ? target : easeToward(this.uMistOpacity.value, target, easeDt)
 
     const stepIdx = Math.floor(trainS / MIST_STEP_M)
     if (stepIdx !== this.lastMistStep) {

@@ -217,3 +217,53 @@ export function computeAtmosphereLightingProfile(params: {
     bloomStrength
   }
 }
+
+export const WEATHER_EASE_TAU_SEC = 2.5
+
+export function easeToward(current: number, target: number, dt: number, tau = WEATHER_EASE_TAU_SEC): number {
+  return dt > 0 ? target + (current - target) * Math.exp(-dt / tau) : current
+}
+
+export type WeatherWeights = Record<WeatherPreset, number>
+
+const PROFILE_WEATHERS: readonly WeatherPreset[] = ['clear', 'mist', 'rain', 'snow']
+const BLEND_KEYS = [
+  'sunIntensity',
+  'hemiIntensity',
+  'envIntensity',
+  'recommendedExposure',
+  'fogDensity',
+  'heightFogDensity',
+  'fogHeightFalloff',
+  'mieG',
+  'mieScatterStrength',
+  'rayleighCoolStrength',
+  'weatherMistFactor',
+  'maxFogOpacity'
+] as const
+
+export function computeBlendedAtmosphereProfile(params: {
+  timeOfDay: number
+  mix: WeatherWeights
+  latDeg?: number
+  marshHumidity?: number
+  dayOfYear?: number
+}): AtmosphereLightingProfile {
+  let out: AtmosphereLightingProfile | null = null
+  let total = 0
+  for (const weather of PROFILE_WEATHERS) {
+    const w = params.mix[weather]
+    if (!(w > 1e-4)) continue
+    const p = computeAtmosphereLightingProfile({ ...params, weather })
+    if (!out) {
+      out = p
+      for (const k of BLEND_KEYS) out[k] *= w
+    } else {
+      for (const k of BLEND_KEYS) out[k] += p[k] * w
+    }
+    total += w
+  }
+  if (!out) return computeAtmosphereLightingProfile({ ...params, weather: 'clear' })
+  for (const k of BLEND_KEYS) out[k] /= total
+  return out
+}
