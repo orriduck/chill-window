@@ -9,7 +9,6 @@ import {
   cos,
   float,
   mix,
-  normalViewGeometry,
   normalWorld,
   positionWorld,
   pow,
@@ -93,6 +92,11 @@ import { worldXZ } from '../core/worldAnchor'
 export const CHUNK_LENGTH_M = 60
 /** Brightness the near band carried before the photo scan, so regional palettes keep their tuned level. */
 const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
+const MACRO_RELIEF_FREQ = 0.012
+const FAR_ROCK_SCALE = 1 / 80
+const HILL_SCAN_SCALE = 0.2
+const MACRO_RELIEF_STEP_M = 6
+const MACRO_RELIEF_GAIN = 9.0
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
 export const CHUNK_AHEAD_COUNT = 32 // +1,980m ahead of train
 export const RING0_BACK_CHUNKS = 12 // -720m Ring 0 high-detail corridor terrain
@@ -1002,6 +1006,26 @@ export class WorldStreamer {
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }
 
+    // Mid and far hills: the ground scan at hill scale for detail, macro colour patches, bare soil and rock by slope.
+    const midFar = smoothstep(float(45.0), float(160.0), camDist)
+    const wideMix = smoothstep(float(500.0), float(1600.0), camDist)
+    const meadowScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE)) : null
+    const meadowWide = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE * 0.25)) : null
+    const cragAlbedo = graniteAlbedoTex ? texture(graniteAlbedoTex, worldXZ().mul(FAR_ROCK_SCALE)).rgb : null
+    const macroHue = tslFbm3(worldXZ().mul(0.0021))
+    const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
+    if (meadowScan && meadowWide) {
+      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.6).add(1.0).clamp(0.45, 1.8)
+      groundVegetated = mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar)
+    }
+    const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
+    const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
+    groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6))
+    groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55))
+    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
+    const soilPatch = smoothstep(float(0.62), float(0.86), macroTone.add(slope.mul(1.4))).mul(midFar)
+    groundVegetated = mix(groundVegetated, hillSoil, soilPatch.mul(0.6))
+
     // Region paddy grid on the flat delta plain (Jiangnan): flat, low, away from towns and cliffs.
     const paddy = paddyFieldNodes(positionWorld.xz, camDist)
     const paddyMask = REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(1.2), float(1.6), worldY))
@@ -1030,6 +1054,13 @@ export class WorldStreamer {
 
     let col = mix(groundVegetated, snowField, snowMask)
     col = mix(col, graniteCliff, cliffMask.mul(0.95))
+    const farRock = smoothstep(float(0.3), float(0.55), slope.add(rockRidges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
+      .mul(midFar)
+      .mul(float(1.0).sub(snowMask))
+    if (cragAlbedo) {
+      const cragDetail = cragAlbedo.dot(vec3(0.2126, 0.7152, 0.0722)).mul(2.2).clamp(0.6, 1.4)
+      col = mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7))
+    }
     col = mix(col, wetShoreRock, wetShoreMask.mul(0.90))
     // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
     const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
@@ -1071,9 +1102,28 @@ export class WorldStreamer {
       ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
       : reliefWorld
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
+    // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
+    const macroP = worldXZ().mul(MACRO_RELIEF_FREQ)
+    const macroH0 = tslFbm3(macroP)
+    const macroHx = tslFbm3(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)))
+    const macroHz = tslFbm3(macroP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ)))
+    const mesoP = worldXZ().mul(MACRO_RELIEF_FREQ * 3.7).add(vec2(41.0, 13.0))
+    const mesoH0 = tslFbm3(mesoP)
+    const mesoHx = tslFbm3(mesoP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7, 0.0)))
+    const mesoHz = tslFbm3(mesoP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7)))
+    const macroTilt = vec3(macroH0.sub(macroHx), float(0.0), macroH0.sub(macroHz))
+      .mul(MACRO_RELIEF_GAIN)
+      .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
+      .mul(midFar)
+    let farWorld = normalWorld.add(macroTilt).normalize()
+    if (meadowScan && meadowWide) {
+      const scanN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
+      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(float(1.0).sub(snowMask)).mul(0.7)).normalize()
+    }
+    const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
     const normalBlend = mix(float(0.76), float(0.38), farContinuity)
-    mat.normalNode = mix(normalViewGeometry, perturbedView, normalBlend).normalize()
+    mat.normalNode = mix(farView, perturbedView, normalBlend).normalize()
 
     // Snow sastrugi sparkle micro-roughness vs forest-duff vs triplanar alpine granite vs wet shoreline & rain sheen!
     const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
