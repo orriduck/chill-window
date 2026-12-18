@@ -60,6 +60,7 @@ import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
+import { worldXZ } from '../core/worldAnchor'
 
 export const FOREST_LOD_THRESHOLDS = {
   // Tree shadows come from a box along the track that follows the camera view. A shadow shrinks to nothing
@@ -736,10 +737,10 @@ export class ForestLodSystem {
     //    - View-dependent Golden Backlit Subsurface Translucency
     //    - Per-instance micro hue/value variation + root-to-ground AO + crisp upper-bough snow cushions
     const swayWeight = smoothstep(float(1.5), float(spec.heightM), positionGeometry.y)
-    const swayX = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.16)).add(positionWorld.z.mul(0.13)))
+    const swayX = sin(this.uWindTime.mul(1.65).add(worldXZ().x.mul(0.16)).add(worldXZ().y.mul(0.13)))
       .mul(0.20)
       .mul(swayWeight)
-    const swayZ = cos(this.uWindTime.mul(1.28).add(positionWorld.z.mul(0.18))).mul(0.15).mul(swayWeight)
+    const swayZ = cos(this.uWindTime.mul(1.28).add(worldXZ().y.mul(0.18))).mul(0.15).mul(swayWeight)
     const windSwayed = positionLocal.add(vec3(swayX, float(0), swayZ))
 
     const makeCanopyMaterial = (tier: 'near' | 'mid' | 'far') => {
@@ -791,7 +792,7 @@ export class ForestLodSystem {
       // Per-instance micro hue & value variation (distinct individual trees inside groves)
       const instHue = tslNoise2D(crownOriginWorld.xz.mul(0.19))
       const instVal = tslNoise2D(crownOriginWorld.xz.mul(0.37).add(vec2(19.3, 7.1)))
-      const groveHue = tslNoise2D(positionWorld.xz.mul(0.028))
+      const groveHue = tslNoise2D(worldXZ().mul(0.028))
       const tipGrad = float(1.0).sub(uv().y)
       const tipCol = mix(color(spec.leafTipHex), color(spec.leafAltHex), instHue.mul(0.72).add(groveHue.mul(0.28)))
       const gradCol = mix(color(spec.leafBaseHex), tipCol, tipGrad.mul(0.58).add(instHue.mul(0.24)).add(0.18))
@@ -867,7 +868,7 @@ export class ForestLodSystem {
       const boughUp = domeVecWorld.y
       const crownHeightFrac = positionGeometry.y.div(float(Math.max(1.0, spec.heightM))).clamp(0.0, 1.0)
       const snowCatchDir = spec.isConifer ? boughUp.max(crownHeightFrac.mul(0.66)) : boughUp
-      const snowClump = tslNoise2D(positionWorld.xz.mul(0.30).add(vec2(positionGeometry.y.mul(0.36), float(0.0))))
+      const snowClump = tslNoise2D(worldXZ().mul(0.30).add(vec2(positionGeometry.y.mul(0.36), float(0.0))))
       const effectiveTreeSnow = smoothstep(float(0.04), float(0.28), this.uSnowCover)
         .mul(0.38)
         .add(this.uSnowCover.mul(0.62))

@@ -62,3 +62,24 @@ describe('near grass: buffer swaps keep every blade in place', () => {
     expect(Math.abs(snap / cell - Math.round(snap / cell))).toBeLessThan(1e-9)
   })
 })
+
+describe('world anchor across floating-origin shifts', () => {
+  it('keeps every world-space pattern coordinate in place when the origin shifts', async () => {
+    const { setWorldAnchor, worldAnchorValue, WORLD_ANCHOR_PERIOD_M } = await import('../core/worldAnchor')
+    for (const tile of [1.8, 2, 3]) expect(Math.abs(WORLD_ANCHOR_PERIOD_M / tile - Math.round(WORLD_ANCHOR_PERIOD_M / tile))).toBeLessThan(1e-9)
+    let origin = 1_234_567.25
+    const local = 37.5
+    setWorldAnchor(origin, -origin)
+    const before = local + worldAnchorValue().x
+    for (let i = 0; i < 40; i++) {
+      const delta = 400.37
+      origin += delta
+      setWorldAnchor(origin, -origin)
+      const after = local - delta * (i + 1) + worldAnchorValue().x
+      const diff = after - before
+      const tiles = diff / WORLD_ANCHOR_PERIOD_M
+      expect(Math.abs(tiles - Math.round(tiles))).toBeLessThan(1e-6)
+      expect(Math.abs(worldAnchorValue().x)).toBeLessThan(WORLD_ANCHOR_PERIOD_M)
+    }
+  })
+})

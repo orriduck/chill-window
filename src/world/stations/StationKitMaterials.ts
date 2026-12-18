@@ -5,6 +5,7 @@ import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { worldXZ } from '../../core/worldAnchor'
 
 type Node = any
 
@@ -321,7 +322,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   road.metalnessNode = isSteel.mul(0.3)
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
-  const propGrain = texture(noiseTex, positionWorld.xz.mul(0.7).add(positionWorld.y)).g
+  const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
   props.vertexColors = true
   props.colorNode = vec3(1, 1, 1).mul(float(0.85).add(propGrain.mul(0.3)))
   props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))

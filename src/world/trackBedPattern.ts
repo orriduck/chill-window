@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, cameraPosition, color, float, fract, fwidth, mix, positionWorld, screenCoordinate, sin, smoothstep, step, uv } from 'three/tsl'
 import { getLoadedGroundPbr, groundSurfaceNodes } from '../core/groundPbr'
+import { worldXZ } from '../core/worldAnchor'
 
 type FloatNode = any
 
@@ -70,7 +71,7 @@ export function createSleeperMaterial(base: { color: string; map?: THREE.Texture
 /** Ballast bed with the filtered sleeper pattern; geometry uv = [across, along] in metres from the track centre. */
 export function ballastAlbedoNode(): FloatNode {
   const scans = getLoadedGroundPbr()
-  return scans ? groundSurfaceNodes(scans.ballast, positionWorld.xz).albedo : color('#6b6560')
+  return scans ? groundSurfaceNodes(scans.ballast, worldXZ()).albedo : color('#6b6560')
 }
 
 export function createTrackBedMaterial(sleeperColor: string | null): THREE.MeshStandardNodeMaterial {

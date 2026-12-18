@@ -32,6 +32,7 @@ import {
   type HouseVariant,
   type TownSite
 } from '../WaterTownLayout'
+import { worldXZ } from '../../../core/worldAnchor'
 
 type Node = any
 
@@ -242,7 +243,7 @@ function roofColor(): Node {
   const fade = float(1).sub(smoothstep(60, 260, camDist))
   const rows = smoothstep(0.2, 0.5, abs(fract(p.x.div(0.24)).sub(0.5)).mul(2))
   const courses = smoothstep(0.8, 0.95, fract(p.y.div(0.32)))
-  const tone = tslNoise2D(positionWorld.xz.mul(0.11))
+  const tone = tslNoise2D(worldXZ().mul(0.11))
   const base = mix(color('#222427'), color('#33363a'), tone)
   return base.mul(float(1).sub(rows.mul(0.22).add(courses.mul(0.14)).mul(fade)))
 }
@@ -276,7 +277,7 @@ function makeHouseMaterial(variant: HouseVariant, uNight: Node, uDusk: Node): TH
   const doorCell = fract(p.x.div(3.1).add(0.13))
   const door = step(0.62, doorCell).mul(step(doorCell, 0.86)).mul(groundBand).mul(float(1).sub(smoothstep(2.3, 2.35, p.y)))
 
-  const grime = tslNoise2D(positionWorld.xz.mul(0.21).add(vec2(p.y.mul(0.6), float(0))))
+  const grime = tslNoise2D(worldXZ().mul(0.21).add(vec2(p.y.mul(0.6), float(0))))
   const plaster = mix(color('#f4f1e8'), color('#e2ddd0'), grime.mul(0.5))
   const stain = smoothstep(float(0.45), float(1.8 + 0.6), p.y.add(grime.mul(0.7)))
   let col: Node = mix(color('#b3ae9f'), plaster, stain.mul(0.8).add(0.2))
@@ -291,7 +292,7 @@ function makeHouseMaterial(variant: HouseVariant, uNight: Node, uDusk: Node): TH
   const limeCool = mix(vec3(1, 1, 1), vec3(0.6, 0.73, 1.0), uDusk)
   mat.colorNode = mix(col.mul(limeCool), roofColor(), roof)
 
-  const cellId = floor(positionWorld.xz.div(2.1))
+  const cellId = floor(worldXZ().div(2.1))
   const lit = step(0.42, hash2(cellId.add(vec2(floor(positionWorld.y.div(3)), 0))))
   const glow = upperWin.mul(float(1).sub(lattice.mul(0.7))).add(groundBand.mul(door.oneMinus()).mul(0.18))
   const skyBounce = color('#9fb2d0').mul(uDusk).mul(0.1).mul(float(1).sub(upperWin).mul(float(1).sub(groundBand)))

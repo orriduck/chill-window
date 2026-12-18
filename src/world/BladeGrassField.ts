@@ -17,6 +17,7 @@ interface VendorTerrainData {
 
 interface VendorTileMaterialHooks {
   setTerrainData?: (data: VendorTerrainData) => void
+  setWorldOffset?: (x: number, z: number) => void
 }
 
 interface VendorGrass {
@@ -33,7 +34,7 @@ interface VendorGrassModule {
   create(config: Record<string, unknown>): Promise<VendorGrass>
 }
 
-const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/grassworks.min.js')
+const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/src/index.js')
 
 const FIELD_SIZE_M = 384
 const GRID_VERTS = 129
@@ -257,6 +258,8 @@ export class BladeGrassField {
     return field
   }
 
+  private setWorldOffset: ((x: number, z: number) => void) | null = null
+
   public applyOriginShift(delta: THREE.Vector3): void {
     const job = this.job
     if (job && job.shiftDelta && job.phase === 'ready' && job.shiftDelta.equals(delta)) {
@@ -304,7 +307,13 @@ export class BladeGrassField {
     return spline.shiftOriginBy(job.shiftDelta!)
   }
 
+  private syncWorldOffset(): void {
+    const o = this.ctx.spline.originOffset
+    this.setWorldOffset?.(o.x, o.z)
+  }
+
   public update(elapsed: number, dt: number, forward: THREE.Vector3, season: NearGrassSeason): void {
+    this.syncWorldOffset()
     this.clock.elapsed = elapsed
     this.clock.delta = dt
     if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
@@ -390,6 +399,7 @@ export class BladeGrassField {
     }
     next.grass.setEnabled(true)
     next.group.visible = true
+    this.syncWorldOffset()
     this.active = nextIdx
     this.recenters++
   }
@@ -455,7 +465,9 @@ export class BladeGrassField {
       .then((td) => {
         buf.group.traverse((o) => {
           const mat = (o as THREE.Mesh).material as THREE.Material | undefined
-          ;(mat?.userData as VendorTileMaterialHooks | undefined)?.setTerrainData?.(td)
+          const hooks = mat?.userData as VendorTileMaterialHooks | undefined
+          hooks?.setTerrainData?.(td)
+          if (hooks?.setWorldOffset) this.setWorldOffset = hooks.setWorldOffset
         })
         if (buf.heightTexture !== td?.heightTexture) buf.heightTexture?.dispose()
         buf.heightTexture = td?.heightTexture ?? null
