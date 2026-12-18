@@ -398,9 +398,10 @@ export function evaluateBudgets(rootDir = process.cwd()) {
         typeof cfg.compatibility_date === 'string' &&
         cfg.workers_dev === true &&
         cfg.assets?.directory === './dist' &&
-        cfg.assets?.not_found_handling === 'single-page-application' &&
+        cfg.main === './worker/index.js' &&
+        cfg.assets?.not_found_handling === 'none' &&
         cfg.assets?.html_handling === 'auto-trailing-slash'
-      wranglerDetail = `name=${cfg.name}, assets.directory=${cfg.assets?.directory}, not_found=${cfg.assets?.not_found_handling}, html_handling=${cfg.assets?.html_handling}`
+      wranglerDetail = `name=${cfg.name}, assets.directory=${cfg.assets?.directory}, main=${cfg.main}, not_found=${cfg.assets?.not_found_handling}, html_handling=${cfg.assets?.html_handling}`
     } catch (err) {
       wranglerDetail = `invalid JSONC: ${err instanceof Error ? err.message : String(err)}`
     }
