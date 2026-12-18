@@ -24,10 +24,10 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 <!-- docs:begin shortcuts -->
 | Key / Action | Effect |
 | --- | --- |
-| `1` / `2` / `3` / `4` | Switch view: **Window** · **Exterior** · **Platform** · **Aerial** (fixed far overview) |
+| `1` / `2` / `3` | Switch view: **Window** · **Exterior** (fixed far overview) · **Platform** |
 | `[` / `]` | Cycle in-seat / berth / armchair / corridor viewpoints inside active carriage |
 | Click interior object (`Window`) | Toggle Cabin Lamps, Ambient Cove, Motorized Window Shades, Berth Privacy Curtains, Compartment Sliding Doors, pour fresh Coffee/Tea steam, write in Travel Journal, or switch seats |
-| Drag / Scroll | Freelook (`Window`) or smooth orbital camera (`Exterior` / `Platform`) |
+| Drag / Scroll | Freelook (`Window`) or smooth orbital camera (`Platform`) |
 | `R` / Double-click | Recenter camera |
 | `M` | Toggle Sound |
 | `Esc` | Close active popover or modal |

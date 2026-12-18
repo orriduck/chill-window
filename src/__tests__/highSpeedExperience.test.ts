@@ -198,10 +198,10 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     rig.update(0.28, 1.28, 50, consist, spline, stations, trainS, surface)
     const midModeDiag = rig.getDiagnostics()
     expect(midModeDiag.isTransitioning).toBe(true)
-    expect(rig.camera.fov).toBeLessThan(53.5)
-    expect(rig.camera.fov).toBeGreaterThan(44.2)
+    expect(rig.camera.fov).toBeLessThan(53.9)
+    expect(rig.camera.fov).toBeGreaterThan(40.2)
 
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 70; i++) {
       rig.update(0.02, 1.28 + i * 0.02, 50, consist, spline, stations, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
@@ -263,7 +263,7 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
       expect(diag.clearanceM).toBeGreaterThanOrEqual(MIN_CAMERA_TERRAIN_CLEARANCE_M - 0.05)
     }
 
-    // Verify 180m tunnel portal lookahead initiates automatic tunnel clearance glide BEFORE portal arrival
+    // The fixed far exterior view flies high above a tunnel portal instead of diving into it
     const [t0] = GLOBAL_LEGS[0].tunnelRangeInLeg!
     const prePortalS = t0 - 110
     spline.recenterOriginImmediate(prePortalS)
@@ -273,7 +273,7 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     for (let i = 0; i < 35; i++) {
       rig.update(1 / 30, i / 30, 48, consist, spline, stations, prePortalS + i * 1.6, realSurface)
     }
-    expect(rig.getDiagnostics().tunnelAvoidBlend).toBeGreaterThan(0.5)
+    expect(rig.getDiagnostics().clearanceM).toBeGreaterThan(200)
 
     // Verify UnifiedWorldSurface.sampleTerrainHeight matches evaluateWorldSurface identically
     const wp = spline.sampleWorldPosition(prePortalS)

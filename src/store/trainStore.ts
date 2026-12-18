@@ -16,7 +16,7 @@ export interface HoveredInteractableState {
   screenY: number
 }
 
-export type CameraMode = 'window' | 'exterior' | 'platform' | 'aerial'
+export type CameraMode = 'window' | 'exterior' | 'platform'
 export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
@@ -30,7 +30,6 @@ const JOURNEY_PROGRESS_STORAGE_KEY = 'chill-window:journey-progress:v2'
 export function resolveCameraMode(raw: unknown): CameraMode {
   if (raw === 'exterior') return 'exterior'
   if (raw === 'platform') return 'platform'
-  if (raw === 'aerial') return 'aerial'
   return 'window'
 }
 
