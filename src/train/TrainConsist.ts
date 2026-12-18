@@ -184,6 +184,7 @@ export class TrainConsist {
   )
 
   private wheelAngle = 0
+  private swayPhase = 0
   private curtainProgress = 0
   private berthCurtainProgress = 0
   private compartmentDoorProgress = 0
@@ -421,6 +422,7 @@ export class TrainConsist {
     )
 
     const speedRatio = THREE.MathUtils.clamp(speedMs / 32.0, 0, 1)
+    this.swayPhase = (this.swayPhase + dt * (1.45 + speedRatio * 1.15)) % (Math.PI * 2)
 
     // 1. Independently articulate ALL 16 cars bogie-by-bogie along the continuous 3D railway spline
     this.reversed = isConsistReversedAtS(trainS)
@@ -446,7 +448,7 @@ export class TrainConsist {
       quat.setFromRotationMatrix(this.tmpBasis)
 
       // Gentle speed-proportional lateral sway & silky Swiss/Nordic express air-suspension micro-cadence
-      const swayPhase = elapsed * (1.45 + speedRatio * 1.15) + i * 0.78
+      const swayPhase = this.swayPhase + i * 0.78
       const swayRoll = Math.sin(swayPhase) * 0.0036 * speedRatio
       this.tmpSwayQuat.setFromAxisAngle(this.tmpZAxis, swayRoll)
       quat.multiply(this.tmpSwayQuat)

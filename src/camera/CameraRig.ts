@@ -49,6 +49,8 @@ export interface CameraRigDiagnostics {
   tunnelAvoidBlend: number
 }
 
+const TWO_PI = Math.PI * 2
+
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 }
@@ -100,6 +102,8 @@ export class CameraRig {
   private freelookLastY = 0
   private windowYaw = 0
   private windowPitch = 0
+  private microPhaseY = 0
+  private microPhaseX = 0
   private targetWindowYaw = 0
   private targetWindowPitch = 0
 
@@ -975,8 +979,10 @@ export class CameraRig {
 
       // Subtle cozy rail micro-cadence scaled smoothly up to 200 km/h (55.6 m/s)
       const spdNorm = THREE.MathUtils.clamp(speedMs / 55.6, 0, 1)
-      const microY = Math.sin(elapsed * (3.6 + spdNorm * 2.2)) * 0.0055 * spdNorm
-      const microX = Math.cos(elapsed * (1.8 + spdNorm * 1.1)) * 0.0038 * spdNorm
+      this.microPhaseY = (this.microPhaseY + dt * (3.6 + spdNorm * 2.2)) % TWO_PI
+      this.microPhaseX = (this.microPhaseX + dt * (1.8 + spdNorm * 1.1)) % TWO_PI
+      const microY = Math.sin(this.microPhaseY) * 0.0055 * spdNorm
+      const microX = Math.cos(this.microPhaseX) * 0.0038 * spdNorm
 
       this.tmpEye.copy(canonical.eye)
       this.tmpEye.y += microY
