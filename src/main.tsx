@@ -9,6 +9,14 @@ import { App } from './ui/App'
 import { Engine } from './core/Engine'
 import { useTrainStore } from './store/trainStore'
 
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('cw-chunk-reload') ?? 0)
+  if (Date.now() - last < 10_000) return
+  sessionStorage.setItem('cw-chunk-reload', String(Date.now()))
+  event.preventDefault()
+  location.reload()
+})
+
 const uiRootEl = document.getElementById('ui-root')
 if (uiRootEl) {
   createRoot(uiRootEl).render(
