@@ -20,6 +20,7 @@ import {
 import { tslFbm3 } from '../core/tslNoise'
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
+import { createSleeperMaterial, createTrackBedMaterial } from '../world/trackBedPattern'
 import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
@@ -489,6 +490,9 @@ export class StationManager {
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly safetyYellowMat: THREE.MeshStandardNodeMaterial
   private readonly timberDarkMat: THREE.MeshStandardNodeMaterial
+  private readonly yardSleeperMat: THREE.MeshStandardNodeMaterial
+  private readonly yardTrackBedMat: THREE.MeshStandardNodeMaterial
+  private readonly yardBallastMat: THREE.MeshStandardNodeMaterial
   private readonly cedarSlatMat: THREE.MeshStandardNodeMaterial
   private readonly limestoneMat: THREE.MeshStandardNodeMaterial
   private readonly concreteArchMat: THREE.MeshStandardNodeMaterial
@@ -570,6 +574,9 @@ export class StationManager {
       roughness: cedarPbr.roughness ? 1.0 : 0.78,
       metalness: 0.02
     })
+    this.yardSleeperMat = createSleeperMaterial({ color: '#5a3d28', map: this.timberDarkMat.map, normalMap: this.timberDarkMat.normalMap })
+    this.yardTrackBedMat = createTrackBedMaterial('#4a3a2e')
+    this.yardBallastMat = createTrackBedMaterial(null)
 
     // Sapporo Kita-Terminal textured vertical cedar wood-slat canopy & Nordic timber fascia!
     this.cedarSlatMat = new THREE.MeshStandardNodeMaterial({
@@ -1694,6 +1701,9 @@ export class StationManager {
         stoneMat: this.stoneMat,
         safetyYellowMat: this.safetyYellowMat,
         timberDarkMat: this.timberDarkMat,
+        yardSleeperMat: this.yardSleeperMat,
+        yardTrackBedMat: this.yardTrackBedMat,
+        yardBallastMat: this.yardBallastMat,
         cedarSlatMat: this.cedarSlatMat,
         limestoneMat: this.limestoneMat,
         concreteArchMat: this.concreteArchMat,
@@ -1967,6 +1977,9 @@ export class StationManager {
             stoneMat: this.stoneMat,
             safetyYellowMat: this.safetyYellowMat,
             timberDarkMat: this.timberDarkMat,
+            yardSleeperMat: this.yardSleeperMat,
+            yardTrackBedMat: this.yardTrackBedMat,
+            yardBallastMat: this.yardBallastMat,
             cedarSlatMat: this.cedarSlatMat,
             limestoneMat: this.limestoneMat,
             concreteArchMat: this.concreteArchMat,

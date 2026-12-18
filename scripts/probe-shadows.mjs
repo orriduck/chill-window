@@ -14,6 +14,7 @@
  *   npm run probe:shadows -- --label after --compare before
  *   npm run probe:shadows -- --stretch salzburg-linz --frames 60 --images
  *   npm run probe:shadows -- --max-toggle 0.6              # gate: fail if mean toggle % exceeds 0.6
+ *   npm run verify:stability                               # whole frame, wind frozen: fail if one frame toggles > 2 %
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -40,11 +41,12 @@ export const STRETCHES = [
   { id: 'basel-zurich', label: 'Basel SBB -> Zürich HB', s: 44_683_351 + 41_000, camera: 'window' },
   { id: 'zurich-sargans', label: 'Zürich HB -> Sargans', s: 52_000, camera: 'window' },
   { id: 'salzburg-linz', label: 'Salzburg Hbf -> Linz Hbf', s: 431_191 + 56_000, camera: 'window' },
-  { id: 'salzburg-linz-ext', label: 'Salzburg Hbf -> Linz Hbf, exterior', s: 431_191 + 56_000, camera: 'exterior' }
+  { id: 'salzburg-linz-ext', label: 'Salzburg Hbf -> Linz Hbf, exterior', s: 431_191 + 56_000, camera: 'exterior' },
+  { id: 'salzburg-yard', label: 'Into Salzburg Hbf, multi-track station', s: 431_191 - 600, camera: 'window' }
 ]
 
 function parseArgs(argv) {
-  const opts = { stretches: [], frames: 90, label: null, compare: null, images: false, noShadows: false, dump: [], maxToggle: null, outDir: resolve('.verify/shadows'), port: 4191 }
+  const opts = { stretches: [], frames: 90, label: null, compare: null, images: false, noShadows: false, dump: [], maxToggle: null, maxSpike: null, roiTop: ROI_TOP, freezeWind: false, outDir: resolve('.verify/shadows'), port: 4191 }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--stretch' && argv[i + 1]) opts.stretches.push(argv[++i])
@@ -53,8 +55,11 @@ function parseArgs(argv) {
     else if (a === '--compare' && argv[i + 1]) opts.compare = argv[++i]
     else if (a === '--images') opts.images = true
     else if (a === '--no-shadows') opts.noShadows = true
+    else if (a === '--full-frame') opts.roiTop = 0
+    else if (a === '--freeze-wind') opts.freezeWind = true
     else if (a === '--dump' && argv[i + 1]) opts.dump = argv[++i].split(',').map(Number)
     else if (a === '--max-toggle' && argv[i + 1]) opts.maxToggle = Number(argv[++i])
+    else if (a === '--max-spike' && argv[i + 1]) opts.maxSpike = Number(argv[++i])
     else if (a === '--out-dir' && argv[i + 1]) opts.outDir = resolve(argv[++i])
     else if (a === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || opts.port
   }
@@ -102,7 +107,7 @@ async function setupStretch(page, stretch) {
 }
 
 /** Runs entirely in the page: steps the engine on the virtual clock and scores each frame pair. */
-async function measure(page, frames, settle, wantImages, dump = []) {
+async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI_TOP) {
   return page.evaluate(
     ({ frames, settle, wantImages, dump, heatFullScale, jumpM, roiTop, ratio, floor }) =>
       new Promise((resolveRun, rejectRun) => {
@@ -223,7 +228,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
                 heatPng = await toUrl(await hc.convertToBlob({ type: 'image/png' }))
                 framePng = firstA.url
               }
-              resolveRun({ steps, dumps, skipped, jumps, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics() })
+              resolveRun({ steps, dumps, skipped, jumps, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics(), grass: e.getNearGrassStatsForTest?.() ?? null })
             }
             finish().catch(rejectRun)
           } catch (err) {
@@ -234,7 +239,7 @@ async function measure(page, frames, settle, wantImages, dump = []) {
         clock.on = true
         next(true)
       }),
-    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, jumpM: CAMERA_JUMP_M, roiTop: ROI_TOP, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
+    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, jumpM: CAMERA_JUMP_M, roiTop, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
   )
 }
 
@@ -261,6 +266,7 @@ function summarize(stretch, r) {
     speedKmh: r.diag?.speedKmh ?? null,
     skippedOriginShiftSteps: r.skipped,
     skippedCameraJumpSteps: r.jumps,
+    grass: r.grass ? { lost: r.grass.lost, jobPhase: r.grass.jobPhase, recenters: r.grass.recenters, camera: r.grass.camera, bake: r.grass.bake } : null,
     steps: r.steps.map((x) => [+x.mad.toFixed(3), +x.togglePct.toFixed(3)]),
     csm: r.diag?.csmDiagnostics ?? null
   }
@@ -285,10 +291,11 @@ async function run() {
     await page.goto(preview.url, { waitUntil: 'networkidle' })
     await waitForEngine(page)
     if (opts.noShadows) await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setDebugIsolation({ shadows: false }))
+    if (opts.freezeWind) await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setFreezeForTest({ time: true }))
     for (const stretch of stretches) {
       await page.evaluate(() => (window.__probeClock.on = false))
       await setupStretch(page, stretch)
-      const r = await measure(page, opts.frames, SETTLE_FRAMES, opts.images, opts.dump)
+      const r = await measure(page, opts.frames, SETTLE_FRAMES, opts.images, opts.dump, opts.roiTop)
       for (const d of r.dumps) {
         writeFileSync(resolve(opts.outDir, `${stretch.id}-step${d.step}-a.png`), dataUrlBytes(d.prev))
         writeFileSync(resolve(opts.outDir, `${stretch.id}-step${d.step}-b.png`), dataUrlBytes(d.next))
@@ -334,6 +341,11 @@ async function run() {
   if (opts.maxToggle !== null) {
     for (const row of rows) {
       if (row.togglePctMean > opts.maxToggle) failures.push(`${row.id}: mean toggle ${row.togglePctMean}% > ${opts.maxToggle}%`)
+    }
+  }
+  if (opts.maxSpike !== null) {
+    for (const row of rows) {
+      if (row.togglePctMax > opts.maxSpike) failures.push(`${row.id}: one frame toggled ${row.togglePctMax}% > ${opts.maxSpike}%`)
     }
   }
   if (failures.length) {

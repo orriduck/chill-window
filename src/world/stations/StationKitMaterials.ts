@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu'
+import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
+import { getLoadedGroundPbr } from '../../core/groundPbr'
 import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
@@ -303,17 +305,14 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   // Rail beds carry [across, along] metres in `span`: sleepers every 0.6 m and two rails, box-filtered by the pixel footprint.
   const bAcross = span.x
   const bAlong = span.y
-  const alongPx = fwidth(bAlong).max(0.0005)
   const acrossPx = fwidth(bAcross).max(0.0005)
-  const sleeperPh = fract(bAlong.div(0.6))
-  const sleeperSharp = smoothstep(float(0.43).add(alongPx.div(0.6)), float(0.43).sub(alongPx.div(0.6)), sleeperPh)
-  const sleeperCov = mix(sleeperSharp, float(0.43), smoothstep(0.12, 0.45, alongPx)).mul(step(abs(bAcross), 1.3))
+  const sleeperCov = sleeperCoverage(bAcross, bAlong)
   const railD = abs(abs(bAcross).sub(0.7175))
   const railSharp = smoothstep(float(0.036).add(acrossPx), float(0.036).sub(acrossPx), railD)
   const railCov = mix(railSharp, float(0.072).div(acrossPx.mul(2).max(0.072)), smoothstep(0.05, 0.2, acrossPx).mul(step(railD, acrossPx.add(0.036))))
   const stoneGrain = texture(noiseTex, positionLocal.xz.mul(2.3)).r
   const shoulder = smoothstep(1.6, 1.9, abs(bAcross))
-  const ballastCol = mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3))).mul(float(1).sub(shoulder.mul(0.18)))
+  const ballastCol = (getLoadedGroundPbr() ? ballastAlbedoNode() : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))).mul(float(1).sub(shoulder.mul(0.18)))
   const bedCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))
   road.colorNode = mix(mix(rTint.xyz.pow(2.2), mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
   const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)

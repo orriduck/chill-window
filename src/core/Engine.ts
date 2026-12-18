@@ -353,6 +353,8 @@ export interface ChillWindowEngineHandle {
   /** Verification captures: car 1 leads everywhere (no terminus reversal). */
   setConsistForwardForTest: (on: boolean) => void
   setElapsedForTest: (seconds: number | null) => void
+  /** Stability captures: hold the train in place and/or stop animation time. */
+  setFreezeForTest: (freeze: { motion?: boolean; time?: boolean }) => void
   setCabinState: (patch: {
     lamps?: boolean
     stove?: boolean
@@ -582,6 +584,8 @@ export class Engine {
   private readonly frameLimiter = new FrameLimiter()
   private elapsed = 0
   private fixedStepElapsedForTest = false
+  private freezeMotionForTest = false
+  private freezeTimeForTest = false
   private passingTrainOffForTest = false
   private initialStartS = 0
   private telemetryTimer = 0
@@ -1981,7 +1985,7 @@ export class Engine {
     const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
     const dt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000))
     this.lastFrameMs = nowMs
-    this.elapsed += this.fixedStepElapsedForTest ? 1 / TARGET_FPS : dt
+    if (!this.freezeTimeForTest) this.elapsed += this.fixedStepElapsedForTest ? 1 / TARGET_FPS : dt
 
     const store = useTrainStore.getState()
 
@@ -1991,7 +1995,7 @@ export class Engine {
 
     // 1. Advance live station stop-start kinematics
     const tMotion0 = performance.now()
-    const events = this.stationMotion.step(dt)
+    const events = this.stationMotion.step(this.freezeMotionForTest ? 0 : dt)
     if (events.approachingStation) {
       store.showToast(`Approaching ${events.approachingStation.name}`)
       store.illuminatePlace(5500)
@@ -2153,7 +2157,7 @@ export class Engine {
       season.autumn = sampleBiomeAt(snap.s).autumnWeight
       season.marsh = Math.min(1, landformNow.marsh * 1.6 + landformNow.riverForest * 0.65)
       season.steppe = Math.min(1, landformNow.steppe * 1.5)
-      this.bladeGrass.update(this.elapsed, dt, focusSmp.tangent, season)
+      this.bladeGrass.update(this.elapsed, this.freezeTimeForTest ? 0 : dt, focusSmp.tangent, season)
     }
     const tWorld1 = performance.now()
     this.stationManager.update(
@@ -2894,6 +2898,10 @@ export class Engine {
       setElapsedForTest: (seconds: number | null) => {
         this.fixedStepElapsedForTest = seconds !== null
         if (seconds !== null) this.elapsed = seconds
+      },
+      setFreezeForTest: ({ motion, time }: { motion?: boolean; time?: boolean }) => {
+        if (motion !== undefined) this.freezeMotionForTest = motion
+        if (time !== undefined) this.freezeTimeForTest = time
       },
       setClimateForTest: (patch: ClimateTestOverride | null) => {
         const loc = sampleGlobalLocation(this.stationMotion.s)

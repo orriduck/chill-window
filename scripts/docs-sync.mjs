@@ -35,6 +35,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'audit:loop': 'Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)',
   'bench:lighting': 'Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)',
   'probe:shadows': 'Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)',
+  'verify:stability': 'Fixed-view temporal stability gate: full-frame flicker on fixed stretches with wind frozen, including a multi-track station; fails above a 2% spike (local GPU)',
   'refs:stations': 'Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)',
   'assets:hashes': 'Regenerate src/generated/assetHashes.ts',
   'assets:build': 'Rebuild Blender GLBs, WebP PBR maps and foliage textures',
