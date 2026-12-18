@@ -1103,6 +1103,7 @@ export class WorldStreamer {
       : reliefWorld
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
     // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
+    const farReliefFade = float(1.0).sub(smoothstep(float(450.0), float(1200.0), camDist))
     const macroP = worldXZ().mul(MACRO_RELIEF_FREQ)
     const macroH0 = tslFbm3(macroP)
     const macroHx = tslFbm3(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)))
@@ -1115,10 +1116,11 @@ export class WorldStreamer {
       .mul(MACRO_RELIEF_GAIN)
       .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
       .mul(midFar)
+      .mul(farReliefFade)
     let farWorld = normalWorld.add(macroTilt).normalize()
     if (meadowScan && meadowWide) {
       const scanN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
-      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(float(1.0).sub(snowMask)).mul(0.7)).normalize()
+      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.7)).normalize()
     }
     const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
@@ -1136,7 +1138,8 @@ export class WorldStreamer {
     const baseRough = mix(nearRough, snowSparkleRough, snowMask)
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
-    mat.roughnessNode = mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.16), wetShoreMask.mul(0.94))
+    const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(rainSurfaceWet))
+    mat.roughnessNode = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
 
     return mat
   }
