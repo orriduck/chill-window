@@ -15,6 +15,10 @@ export function worldXZ(): any {
   return positionWorld.xz.add(uWorldAnchor)
 }
 
+export function anchoredXZ(xz: any): any {
+  return xz.add(uWorldAnchor)
+}
+
 export function setWorldAnchor(originX: number, originZ: number): void {
   uWorldAnchor.value.set(wrap(originX), wrap(originZ))
 }
