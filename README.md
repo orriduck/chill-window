@@ -19,6 +19,14 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 - **Overland-Grade Rendering Efficiency**: A steady **45 FPS** cap (evenly paced, all motion time-based) and **`<= 220` draw calls** via 3-tier GPU-instanced `ForestLodSystem` (`tslScreenIgn` dithered handoffs), pooled `GroundCoverRing` (with single-draw-call wetland marsh reeds), 1-draw-call `ValleyMistSystem`, 1-draw-call `ContactAOSystem`, and `consolidateUntexturedStaticMeshes` PBR trim batching.
 - **Zero-Switch Immersion, Lazy-Loaded Natural Earth 110m Global Rail Atlas & Swiss/Nordic Soundscape**: Zero manual biome/time/weather switch controls in UI; lazy-loaded frosted **Global Rail Atlas** (`src/ui/RouteAtlasModal.tsx` + `src/ui/worldMapData.ts`, `0 KB` added to initial boot JS) rendering a real **Natural Earth 110m equirectangular vector world map** with antimeridian-safe Bering Strait polylines, color-coded OSM trunk / red-dashed subsea tunnel / amber wilderness legs, <!-- docs:begin hub-count -->23<!-- docs:end hub-count --> bright anchor hubs + <!-- docs:begin intermediate-count -->167<!-- docs:end intermediate-count --> subtle intermediate stops, a live pulsing express beacon, and a click-to-board auto-scrolling bilingual <!-- docs:begin station-count -->190<!-- docs:end station-count -->-station planetary timetable with real 1:1 km & `~XX min` leg durations, with no focus timer (focus comes from the ride itself), and 100% pure native Web Audio synthesis featuring an **SBB Giruno / Stadler electric traction & regenerative braking inverter sweep**, pressurized cabin HVAC airflow, tunnel pressure-whoosh & cavity resonance, **3-tone Swiss/Nordic station chimes**, pneumatic sliding plug-door foley, tactile cabin interaction foley, and **4 generative background tracks** (Piano, Rhodes, Strings, Pulse) as exclusive toggles, all off by default. After loading, an entry screen offers **Continue ride** (the saved position, background track included) or **Choose a station** (opens the atlas); the entry click starts the train sound. The top-left panel shows only where you are: a country plate and a terrain glyph with the region name.
 
+## Views and Tool Stack
+
+- **Views**: `1` **Window** (the passenger seats, drag to look around) and `2` **Exterior** (a fixed far oblique view about 1.5 km behind and 1.2 km above the train). There are no other views.
+- **Forest**: on WebGPU, spruce, pine, birch, maple and street trees are [@casmo/tree.js](https://github.com/Casmo/tree.js) Forests (MIT) with real-date seasons and snow. The classic 3-tier `ForestLodSystem` draws willows and every tree on the WebGL2 fallback.
+- **Near grass**: Three.js Grassworks (commercial licence) loads only from a private `vendor/grassworks/` checkout, which is never committed. Without it (CI and forks), the classic `GroundCoverRing` grass cards draw the grass.
+- **Materials**: CC0 only: Poly Haven photo-scan ground, cess and ballast (KTX2), and ambientCG / Poly Haven leaf, needle and bark atlases. Sources are listed in [`REFERENCES.md`](REFERENCES.md).
+- **Atmosphere**: our own TSL sky and height fog. `@takram/three-atmosphere` was evaluated and not adopted (37 MB, banned `@react-three/*` peers, no visible gain); see [`docs/landscape/TECH-STACK.md`](docs/landscape/TECH-STACK.md).
+
 ## Keyboard & Interaction
 
 <!-- docs:begin shortcuts -->
@@ -43,7 +51,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.89<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.90<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)

@@ -101,10 +101,6 @@ let activeSessionSeed =
 let activeNoiseBank: NoiseBank = buildNoiseBank(activeSessionSeed)
 const cachedBanks = new Map<number, NoiseBank>([[activeSessionSeed, activeNoiseBank]])
 
-export function getTerrainSessionSeed(): number {
-  return activeSessionSeed
-}
-
 export function setTerrainSessionSeed(seed: number): number {
   const next = (Math.floor(seed) >>> 0) || 1
   activeSessionSeed = next

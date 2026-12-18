@@ -12,7 +12,6 @@ CameraControls.install({ THREE: THREE as any })
 export const WINDOW_MIN_PITCH_RAD = THREE.MathUtils.degToRad(-55)
 export const WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(60)
 export const MIN_CAMERA_TERRAIN_CLEARANCE_M = 2.2
-export const TUNNEL_LOOKAHEAD_M = 180
 export const FAR_VIEW_HEIGHT_M = 1200
 export const FAR_VIEW_BACK_M = 1500
 const FAR_VIEW_AHEAD_M = 900
@@ -44,19 +43,12 @@ export interface CameraRigDiagnostics {
   terrainHeightAtCam: number
   clearanceM: number
   avoidLift: number
-  avoidPullIn: number
-  tunnelAvoidBlend: number
 }
 
 const TWO_PI = Math.PI * 2
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = THREE.MathUtils.clamp((x - edge0) / Math.max(1e-6, edge1 - edge0), 0, 1)
-  return t * t * (3 - 2 * t)
 }
 
 interface CraneTransition {
@@ -79,7 +71,6 @@ interface CraneTransition {
  *    interpolating position, look direction, and FOV cleanly.
  * 2. Continuous zero-allocation multi-point + ray line-of-sight mountain/cliff collision avoidance
  *    guaranteeing `>= 2.2 m` vertical clearance and unobstructed sightlines to the train.
- * 3. Automatic 180 m tunnel portal lookahead clearance glide.
  */
 export class CameraRig {
   public readonly camera: THREE.PerspectiveCamera
@@ -131,17 +122,11 @@ export class CameraRig {
     arcLift: 1.6
   }
 
-  // Smoothed continuous obstacle-avoidance & tunnel-clearance states (zero GC!)
+  // Smoothed continuous obstacle-avoidance state (zero GC!)
   private avoidLift = 0
-  private avoidPullIn = 0
-  private avoidValleyYaw = 0
-  private tunnelAvoidBlend = 0
   private lastTerrainHeightAtCam = 0
   private lastClearanceM = 10
 
-  // Saved scenic exterior offset before tunnel glide so camera smoothly relaxes back out on exit
-  private savedPreTunnelOffset = new THREE.Vector3()
-  private hasPreTunnelOffset = false
 
   // Pre-allocated scratch vectors/quaternions (ZERO per-frame heap allocations!)
   private readonly tmpEye = new THREE.Vector3()
@@ -153,12 +138,9 @@ export class CameraRig {
   private readonly tmpQuatYaw = new THREE.Quaternion()
   private readonly tmpQuatPitch = new THREE.Quaternion()
   private readonly tmpRight = new THREE.Vector3()
-  private readonly tmpOffset = new THREE.Vector3()
   private readonly tmpCanonicalEye = new THREE.Vector3()
   private readonly tmpCanonicalTarget = new THREE.Vector3()
   private readonly tmpCanonicalAnchor = new THREE.Vector3()
-  private readonly tmpTunnelEye = new THREE.Vector3()
-  private readonly tmpTunnelTarget = new THREE.Vector3()
   private readonly tmpUp = new THREE.Vector3(0, 1, 0)
 
   private readonly onPointerDown = (e: PointerEvent): void => {
@@ -281,9 +263,7 @@ export class CameraRig {
       transitionProgress: Math.round(rawT * 1000) / 1000,
       terrainHeightAtCam: Math.round(this.lastTerrainHeightAtCam * 100) / 100,
       clearanceM: Math.round(this.lastClearanceM * 100) / 100,
-      avoidLift: Math.round(this.avoidLift * 100) / 100,
-      avoidPullIn: Math.round(this.avoidPullIn * 1000) / 1000,
-      tunnelAvoidBlend: Math.round(this.tunnelAvoidBlend * 1000) / 1000
+      avoidLift: Math.round(this.avoidLift * 100) / 100
     }
   }
 
@@ -360,9 +340,6 @@ export class CameraRig {
     this.activeSeatIndex = seatIndex
     if (prevMode !== nextMode || prevCarriage !== carriage) {
       this.avoidLift = 0
-      this.avoidPullIn = 0
-      this.avoidValleyYaw = 0
-      this.hasPreTunnelOffset = false
     }
 
     // Configure smooth damped transitions:
@@ -508,11 +485,10 @@ export class CameraRig {
   }
 
   /**
-   * Continuous zero-allocation obstacle-aware terrain & cliff collision avoidance:
+   * Zero-allocation terrain clearance for the exterior camera:
    * - Multi-point perimeter probe around camera (`±2.5 m`)
-   * - 5-point line-of-sight ray probe from target carriage -> camera
-   * - Critically-damped / asymmetric-rate smoothed avoidance (fast attack, gentle hysteresis relaxation)
-   * - Subtle valley-side yaw bias when a steep cliff wall intrudes on one flank
+   * - 5-point line-of-sight ray probe from target carriage -> camera (walls needing > 20 m of lift are ignored)
+   * - Asymmetric smoothed lift (fast attack, gentle relaxation); `dt = 0` snaps to the required lift
    * - Hard `>= minClearanceM` (`2.2 m`) vertical clearance guarantee!
    */
   public applyObstacleAvoidance(
@@ -521,20 +497,16 @@ export class CameraRig {
     spline: WorldSpline,
     surface: TerrainHeightSampler | undefined,
     dt: number,
-    minClearanceM = MIN_CAMERA_TERRAIN_CLEARANCE_M,
-    allowPullAndYaw = true
+    minClearanceM = MIN_CAMERA_TERRAIN_CLEARANCE_M
   ): void {
     if (!surface) return
 
     const ox = spline.originOffset.x
     const oz = spline.originOffset.z
 
-    // 1. Multi-point probe at camera footprint + 5-point ray line-of-sight probe
     const footTerrainY = this.sampleCameraFootprintTerrainY(eye, spline, surface)
     const camMinY = Math.max(WATER_LEVEL_Y + minClearanceM, footTerrainY + minClearanceM)
     let requiredLift = Math.max(0, camMinY - eye.y)
-    let severeWallOccluded = false
-    let maxRayWallExcess = 0
 
     for (let i = 0; i < 5; i++) {
       const frac = i === 0 ? 0.20 : i === 1 ? 0.40 : i === 2 ? 0.60 : i === 3 ? 0.80 : 0.95
@@ -546,76 +518,18 @@ export class CameraRig {
       const intrusion = rayMinY - py
       if (intrusion > 0) {
         const neededEyeLift = intrusion / frac
-        if (neededEyeLift > 20.0) {
-          severeWallOccluded = true
-          if (neededEyeLift > maxRayWallExcess) maxRayWallExcess = neededEyeLift
-        } else if (neededEyeLift > requiredLift) {
-          requiredLift = neededEyeLift
-        }
+        if (neededEyeLift <= 20.0 && neededEyeLift > requiredLift) requiredLift = neededEyeLift
       }
     }
 
-    // 2. Compute desired inward pull & subtle valley-side yaw bias when a steep cliff intrudes
-    let desiredPullIn = 0
-    let desiredValleyYaw = 0
-    if (allowPullAndYaw && (severeWallOccluded || requiredLift > 14.0)) {
-      desiredPullIn = THREE.MathUtils.clamp(
-        severeWallOccluded ? 0.36 + Math.min(0.32, (maxRayWallExcess - 20) * 0.012) : 0.24,
-        0,
-        0.68
-      )
-      // Probe terrain height slightly left vs right of the camera vector to nudge subtly toward open valley
-      this.tmpOffset.subVectors(eye, target)
-      const horizLen = Math.hypot(this.tmpOffset.x, this.tmpOffset.z)
-      if (horizLen > 2.0) {
-        const perpX = (-this.tmpOffset.z / horizLen) * 18.0
-        const perpZ = (this.tmpOffset.x / horizLen) * 18.0
-        const hPlus = surface.sampleTerrainHeight(eye.x + perpX + ox, eye.z + perpZ + oz)
-        const hMinus = surface.sampleTerrainHeight(eye.x - perpX + ox, eye.z - perpZ + oz)
-        const valleyDelta = hMinus - hPlus // >0 means +perp side is lower (open valley)
-        if (Math.abs(valleyDelta) > 3.0) {
-          desiredValleyYaw = THREE.MathUtils.clamp(valleyDelta * 0.008, -0.34, 0.34)
-        }
-      }
-    }
-
-    // 3. Asymmetric smooth spring / critically-damped smoothing (fast attack, calm hysteresis relaxation)
     const safeDt = Math.max(0, Math.min(0.1, dt))
     if (safeDt <= 0) {
       this.avoidLift = requiredLift
-      this.avoidPullIn = desiredPullIn
-      this.avoidValleyYaw = desiredValleyYaw
     } else {
       const liftRate = requiredLift > this.avoidLift ? 13.5 : 2.6
-      const pullRate = desiredPullIn > this.avoidPullIn ? 10.5 : 2.2
-      const yawRate = Math.abs(desiredValleyYaw) > Math.abs(this.avoidValleyYaw) ? 5.5 : 2.0
       this.avoidLift = THREE.MathUtils.lerp(this.avoidLift, requiredLift, 1 - Math.exp(-liftRate * safeDt))
-      this.avoidPullIn = THREE.MathUtils.lerp(this.avoidPullIn, desiredPullIn, 1 - Math.exp(-pullRate * safeDt))
-      this.avoidValleyYaw = THREE.MathUtils.lerp(
-        this.avoidValleyYaw,
-        desiredValleyYaw,
-        1 - Math.exp(-yawRate * safeDt)
-      )
     }
 
-    // 4. Apply subtle valley-side yaw & inward pull along clear ray
-    if (allowPullAndYaw && (this.avoidPullIn > 0.002 || Math.abs(this.avoidValleyYaw) > 0.002)) {
-      this.tmpOffset.subVectors(eye, target)
-      if (Math.abs(this.avoidValleyYaw) > 0.002) {
-        const c = Math.cos(this.avoidValleyYaw)
-        const s = Math.sin(this.avoidValleyYaw)
-        const nx = this.tmpOffset.x * c - this.tmpOffset.z * s
-        const nz = this.tmpOffset.x * s + this.tmpOffset.z * c
-        this.tmpOffset.x = nx
-        this.tmpOffset.z = nz
-      }
-      if (this.avoidPullIn > 0.002) {
-        this.tmpOffset.multiplyScalar(1 - this.avoidPullIn)
-      }
-      eye.copy(target).add(this.tmpOffset)
-    }
-
-    // 5. Apply smooth lift AND enforce hard non-negotiable vertical clearance >= minClearanceM!
     eye.y += this.avoidLift
     const finalFootTerrainY = this.sampleCameraFootprintTerrainY(eye, spline, surface)
     const hardMinY = Math.max(WATER_LEVEL_Y + minClearanceM, finalFootTerrainY + minClearanceM)
@@ -625,40 +539,6 @@ export class CameraRig {
 
     this.lastTerrainHeightAtCam = finalFootTerrainY
     this.lastClearanceM = eye.y - Math.max(WATER_LEVEL_Y, finalFootTerrainY)
-  }
-
-  /**
-   * Compute continuous `[0..1]` tunnel avoidance blend with 180m lookahead BEFORE portal entry.
-   */
-  private sampleTunnelLookahead(spline: WorldSpline, refS: number, locoS: number): {
-    active: number
-    ahead: number
-    behind: number
-    combined: number
-  } {
-    const active = Math.max(spline.sampleLocal(refS).tunnelFactor, spline.sampleLocal(locoS).tunnelFactor)
-    const ahead = Math.max(
-      spline.sampleLocal(locoS + 35).tunnelFactor,
-      spline.sampleLocal(locoS + 85).tunnelFactor,
-      spline.sampleLocal(locoS + 135).tunnelFactor,
-      spline.sampleLocal(locoS + TUNNEL_LOOKAHEAD_M).tunnelFactor
-    )
-    const behind = Math.max(
-      spline.sampleLocal(refS - 32).tunnelFactor,
-      spline.sampleLocal(refS - 75).tunnelFactor
-    )
-    // Glide cleanly into tunnel clearance BEFORE portal arrives and hold until tail clears!
-    const combined = Math.max(active, smoothstep(0.04, 0.32, ahead), smoothstep(0.18, 0.55, behind) * 0.65)
-    return { active, ahead, behind, combined }
-  }
-
-  private carOneChaseFrame(consist: TrainConsist): { pos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 } {
-    const car = consist.getCarWorldPose(0)
-    const tangent = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion)
-    tangent.y = 0
-    tangent.normalize()
-    const flatLeft = new THREE.Vector3(tangent.z, 0, -tangent.x)
-    return { pos: car.position, tangent, flatLeft }
   }
 
   private computeCanonicalPose(
@@ -705,53 +585,9 @@ export class CameraRig {
     }
 
     if (mode === 'exterior') {
-      const locoS = trainS + consist.carArcOffsets[0]
-      const locoSmp = spline.sampleLocal(locoS)
-      const tun = this.sampleTunnelLookahead(spline, trainS, locoS)
-      // After a terminus reversal Car 1 trails: keep chasing Car 1 from its own front so the view does not jump.
-      const chase = consist.reversed ? this.carOneChaseFrame(consist) : { pos: smp.pos, tangent: smp.tangent, flatLeft: smp.flatLeft }
-
-      // Wide scenic 3/4 forward-quarter aerial chase pose showcasing the 16-car (~301m) Giruno + 3.39 km rails
-      this.tmpCanonicalTarget
-        .copy(chase.pos)
-        .addScaledVector(chase.tangent, -24.0)
-      this.tmpCanonicalTarget.y += 4.5
-
-      this.tmpCanonicalEye
-        .copy(this.tmpCanonicalTarget)
-        .addScaledVector(chase.flatLeft, 54.0)
-        .addScaledVector(chase.tangent, 86.0)
-      this.tmpCanonicalEye.y += 17.5
-
-      if (tun.combined > 0.02) {
-        // Low-profile unobstructed cab-roof / prow chase strictly inside the tunnel vault clearance envelope
-        this.tmpTunnelTarget
-          .copy(locoSmp.pos)
-          .addScaledVector(locoSmp.tangent, 24.0)
-        this.tmpTunnelTarget.y += 2.35
-
-        this.tmpTunnelEye
-          .copy(locoSmp.pos)
-          .addScaledVector(locoSmp.tangent, -14.0)
-          .addScaledVector(locoSmp.flatLeft, 0.72)
-        this.tmpTunnelEye.y += 3.95
-
-        const blend = smoothstep(0.02, 0.42, tun.combined)
-        this.tmpCanonicalEye.lerp(this.tmpTunnelEye, blend)
-        this.tmpCanonicalTarget.lerp(this.tmpTunnelTarget, blend)
-      } else if (surface) {
-        this.applyObstacleAvoidance(
-          this.tmpCanonicalEye,
-          this.tmpCanonicalTarget,
-          spline,
-          surface,
-          0,
-          MIN_CAMERA_TERRAIN_CLEARANCE_M,
-          true
-        )
-      }
-
-      this.tmpCanonicalAnchor.copy(this.tmpCanonicalTarget)
+      this.controls.getPosition(this.tmpCanonicalEye)
+      this.controls.getTarget(this.tmpCanonicalTarget)
+      this.tmpCanonicalAnchor.copy(smp.pos)
       return {
         eye: this.tmpCanonicalEye,
         target: this.tmpCanonicalTarget,
@@ -824,9 +660,7 @@ export class CameraRig {
           this.tmpTarget,
           spline,
           surface,
-          dt,
-          MIN_CAMERA_TERRAIN_CLEARANCE_M,
-          false
+          dt
         )
       }
 
@@ -925,73 +759,17 @@ export class CameraRig {
       )
       this.prevAnchorPos.copy(canonical.anchor)
       this.hasAnchorPos = true
-      this.tunnelAvoidBlend = 0
       return
     }
 
-    // 3. `exterior` test-pose orbit:
-    //    - Pin relative orbit to moving train
-    //    - 180m lookahead tunnel clearance glide BEFORE portal arrives -> hold steady inside -> relax back out after exit
-    //    - Continuous multi-point + ray-LOS mountain/cliff obstacle avoidance (>= 2.2m clearance, zero clipping!)
+    // 3. `exterior` test pose (scorer shots): follow the moving train and keep terrain clearance
     if (this.hasAnchorPos) {
       this.tmpDelta.subVectors(canonical.anchor, this.prevAnchorPos)
       this.controls.getPosition(this.tmpEye)
       this.controls.getTarget(this.tmpTarget)
       this.tmpEye.add(this.tmpDelta)
       this.tmpTarget.add(this.tmpDelta)
-
-      if (this.mode === 'exterior') {
-        const locoS = trainS + consist.carArcOffsets[0]
-        const tun = this.sampleTunnelLookahead(spline, trainS, locoS)
-        const targetTunBlend = smoothstep(0.03, 0.36, tun.combined)
-        const tunRate = targetTunBlend > this.tunnelAvoidBlend ? 5.2 : 2.1
-        const prevTunBlend = this.tunnelAvoidBlend
-        this.tunnelAvoidBlend = THREE.MathUtils.lerp(
-          this.tunnelAvoidBlend,
-          targetTunBlend,
-          1 - Math.exp(-tunRate * Math.min(dt, 0.1))
-        )
-
-        if (this.tunnelAvoidBlend > 0.02) {
-          if (!this.hasPreTunnelOffset && prevTunBlend <= 0.02) {
-            this.savedPreTunnelOffset.subVectors(this.tmpEye, this.tmpTarget)
-            this.hasPreTunnelOffset = true
-          }
-          // Smoothly glide into clean unobstructed cab-roof / low-profile tunnel chase BEFORE portal arrives
-          const locoSmp = spline.sampleLocal(locoS)
-          this.tmpTunnelTarget.copy(locoSmp.pos).addScaledVector(locoSmp.tangent, 24.0)
-          this.tmpTunnelTarget.y += 2.35
-          this.tmpTunnelEye
-            .copy(locoSmp.pos)
-            .addScaledVector(locoSmp.tangent, -14.0)
-            .addScaledVector(locoSmp.flatLeft, 0.72)
-          this.tmpTunnelEye.y += 3.95
-
-          const guideAlpha = 1 - Math.exp(-(4.5 + this.tunnelAvoidBlend * 5.0) * Math.min(dt, 0.1))
-          if (targetTunBlend > 0.04) {
-            this.tmpEye.lerp(this.tmpTunnelEye, guideAlpha)
-            this.tmpTarget.lerp(this.tmpTunnelTarget, guideAlpha)
-          } else if (this.hasPreTunnelOffset) {
-            // Smoothly relax back out to wide scenic framing after exiting tunnel!
-            this.tmpOffset.copy(canonical.target).add(this.savedPreTunnelOffset)
-            this.tmpEye.lerp(this.tmpOffset, 1 - Math.exp(-2.6 * Math.min(dt, 0.1)))
-            this.tmpTarget.lerp(canonical.target, 1 - Math.exp(-2.6 * Math.min(dt, 0.1)))
-          }
-          this.updateClearanceTelemetry(this.tmpEye, spline, surface)
-        } else {
-          this.hasPreTunnelOffset = false
-          this.applyObstacleAvoidance(
-            this.tmpEye,
-            this.tmpTarget,
-            spline,
-            surface,
-            dt,
-            MIN_CAMERA_TERRAIN_CLEARANCE_M,
-            true
-          )
-        }
-      }
-
+      this.applyObstacleAvoidance(this.tmpEye, this.tmpTarget, spline, surface, 0)
       this.controls.setLookAt(
         this.tmpEye.x,
         this.tmpEye.y,
@@ -1005,10 +783,8 @@ export class CameraRig {
     this.prevAnchorPos.copy(canonical.anchor)
     this.hasAnchorPos = true
     this.controls.update(dt)
-    if (this.mode === 'exterior') {
-      this.controls.getTarget(this.tmpTarget, false)
-      this.keepLensClearOfObstacles(this.tmpTarget, dt)
-    }
+    this.controls.getTarget(this.tmpTarget, false)
+    this.keepLensClearOfObstacles(this.tmpTarget, dt)
   }
 
   /** Spring-arm the rendered lens toward `target` while it would sit inside a tree or mast; the orbit distance is kept. */

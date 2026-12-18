@@ -114,10 +114,6 @@ const TERRAIN_LAT_OUTER_M = 240
 
 const kitTerrains = new Map<string, StationKitTerrain>()
 
-export function hasStationKitTerrain(id: string): boolean {
-  return kitTerrains.has(id)
-}
-
 export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
   if (terrain) kitTerrains.set(id, terrain)
   else kitTerrains.delete(id)

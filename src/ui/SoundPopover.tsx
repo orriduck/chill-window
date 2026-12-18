@@ -31,7 +31,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const setRadioVolume = useTrainStore((s) => s.setRadioVolume)
 
   return (
-    <div className="nordic-sheet sound-drawer compact-drawer" role="dialog" aria-label="Sound and Focus Music">
+    <div className="nordic-sheet sound-drawer compact-drawer" role="dialog" aria-label="Sound and Music">
       <div className="compact-drawer-bar">
         <button
           className={`compact-toggle-chip ${!audioMuted ? 'active' : ''}`}
@@ -66,7 +66,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       </div>
 
       <div className="compact-slider-row">
-        <span className="compact-row-icon" title="Focus Music">
+        <span className="compact-row-icon" title="Background Music">
           <IconMusic size={15} />
         </span>
         <input
@@ -76,7 +76,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={radioVolume}
-          aria-label="Focus Music Volume"
+          aria-label="Background Music Volume"
           onChange={(e) => setRadioVolume(parseFloat(e.target.value))}
         />
         <span className="compact-slider-pct">{Math.round(radioVolume * 100)}</span>

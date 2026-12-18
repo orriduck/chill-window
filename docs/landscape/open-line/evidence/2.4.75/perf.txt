@@ -1,9 +1,0 @@
-{"label":"after","region":"alps","km":1,"fps":44.97,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.55,"cpuP95":6.4,"worldP95":2.1,"draws":165,"tris":2036655}
-{"label":"after","region":"france","km":1,"fps":44.98,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.94,"cpuP95":8.8,"worldP95":4.8,"draws":171,"tris":2138364}
-{"label":"after","region":"danube","km":1,"fps":45.06,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":33,"hitches":0,"cpuAvg":5.17,"cpuP95":8.6,"worldP95":4.6,"draws":168,"tris":2368637}
-errors after 0
-stability basel-zurich toggleMax 0.055
-stability zurich-sargans toggleMax 0.023
-stability salzburg-linz toggleMax 0.465
-stability salzburg-linz-ext toggleMax 1.093
-stability salzburg-yard toggleMax 0.01

@@ -1,7 +1,0 @@
-{"label":"before (main 9fb9fbd)","region":"alps","km":1,"fps":44.98,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":33,"hitches":0,"cpuAvg":4.78,"cpuP95":6.7,"worldP95":2.4,"draws":157,"tris":2119929}
-{"label":"before (main 9fb9fbd)","region":"france","km":1,"fps":44.98,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":5.13,"cpuP95":9.4,"worldP95":5,"draws":161,"tris":2268324}
-{"label":"before (main 9fb9fbd)","region":"danube","km":1,"fps":44.98,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.97,"cpuP95":8.4,"worldP95":4.4,"draws":171,"tris":2423685}
-{"label":"after","region":"alps","km":1,"fps":44.97,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.92,"cpuP95":6.7,"worldP95":2.3,"draws":158,"tris":2120369}
-{"label":"after","region":"france","km":1,"fps":44.99,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.85,"cpuP95":8.5,"worldP95":4.6,"draws":164,"tris":2279703}
-{"label":"after","region":"danube","km":1,"fps":44.98,"frames":600,"p50":16.7,"p95":33.4,"p99":33.4,"max":34,"hitches":0,"cpuAvg":4.94,"cpuP95":8.4,"worldP95":4.5,"draws":163,"tris":2423025}
-errors before 0, after 0

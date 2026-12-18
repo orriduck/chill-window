@@ -1,7 +1,6 @@
 import type { BiomeId } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import {
-  CORRIDOR_TRANSITION_M,
   GLOBAL_LEGS,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
@@ -19,8 +18,6 @@ import {
   type TunnelStyle
 } from './GlobalRailNetwork'
 export type { BiomeId, BridgeVariant, LegKind, StationTier, TunnelStyle }
-
-export const BIOME_TRANSITION_M = CORRIDOR_TRANSITION_M
 
 export interface BiomeSpec {
   id: BiomeId

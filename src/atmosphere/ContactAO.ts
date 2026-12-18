@@ -2,15 +2,6 @@ import * as THREE from 'three/webgpu'
 import { abs, color, float, smoothstep, uniform, uv } from 'three/tsl'
 import { disposeObject3D } from '../core/disposeUtils'
 
-export interface ContactAoFootprint {
-  x: number
-  y: number
-  z: number
-  rotY: number
-  width: number
-  depth: number
-}
-
 const MAX_CONTACT_AO = 512
 
 /**
