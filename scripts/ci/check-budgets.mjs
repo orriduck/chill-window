@@ -133,10 +133,7 @@ export const BUDGET_LIMITS = {
     'alpine-granite_roughness.webp',
     'snow-sastrugi_albedo.webp',
     'snow-sastrugi_normal.webp',
-    'snow-sastrugi_roughness.webp',
-    'forest-duff_albedo.webp',
-    'forest-duff_normal.webp',
-    'forest-duff_roughness.webp'
+    'snow-sastrugi_roughness.webp'
   ],
   forbiddenPackages: [
     'howler',

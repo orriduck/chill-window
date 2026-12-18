@@ -21,8 +21,7 @@ export const PBR_FAMILY_IDS = [
   'arch-concrete',
   'platform-deck',
   'alpine-granite',
-  'snow-sastrugi',
-  'forest-duff'
+  'snow-sastrugi'
 ] as const
 
 export type PbrFamilyId = (typeof PBR_FAMILY_IDS)[number]
@@ -55,7 +54,6 @@ export interface PbrMaterialLibrary {
   platformDeck: PbrTextureSet
   alpineGranite: PbrTextureSet
   snowSastrugi: PbrTextureSet
-  forestDuff: PbrTextureSet
   liveryLettering: THREE.Texture | null
   byId: Record<PbrFamilyId, PbrTextureSet>
   dispose: () => void
@@ -196,7 +194,6 @@ export async function loadSharedPbrLibrary(
     platformDeck: byId['platform-deck'],
     alpineGranite: byId['alpine-granite'],
     snowSastrugi: byId['snow-sastrugi'],
-    forestDuff: byId['forest-duff'],
     liveryLettering,
     byId,
     dispose: () => {
