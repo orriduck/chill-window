@@ -845,9 +845,9 @@ export class WorldStreamer {
     const snowNormalTex = webp?.snowSastrugi.normal ?? null
     const snowRoughTex = webp?.snowSastrugi.roughness ?? pbr?.snowMicro.roughness ?? null
     const groundScans = getLoadedGroundPbr()
-    const duffAlbedoTex = groundScans?.ground.albedo ?? webp?.forestDuff.albedo ?? null
-    const duffNormalTex = groundScans?.ground.normal ?? webp?.forestDuff.normal ?? null
-    const duffRoughTex = groundScans?.ground.roughness ?? webp?.forestDuff.roughness ?? null
+    const duffAlbedoTex = groundScans?.ground.albedo ?? null
+    const duffNormalTex = groundScans?.ground.normal ?? null
+    const duffRoughTex = groundScans?.ground.roughness ?? null
 
     const triGraniteRgb = graniteAlbedoTex
       ? texture(graniteAlbedoTex, triUvX)

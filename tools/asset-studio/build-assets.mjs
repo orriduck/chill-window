@@ -211,6 +211,12 @@ async function main() {
   }
   if (!onlyArg || onlyArg === 'trees') {
     runBlenderScript(blenderBin, resolve(__dirname, 'build-foliage-textures.py'))
+    const photoRes = spawnSync('uv', ['run', '--quiet', '--with', 'numpy', '--with', 'pillow', 'python', resolve(__dirname, 'build-foliage-photo.py')], {
+      stdio: 'inherit'
+    })
+    if (photoRes.status !== 0) {
+      throw new Error(`build-foliage-photo.py failed with exit code ${photoRes.status}`)
+    }
     console.log('\n==> Baking 5 multi-species 2-mesh tree GLBs...')
     const treeRes = spawnSync(process.execPath, [resolve(__dirname, 'bake-trees.mjs')], {
       stdio: 'inherit'

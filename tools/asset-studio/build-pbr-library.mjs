@@ -825,34 +825,6 @@ function genSnowSastrugi(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 2.2), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 11. Boreal Forest Duff, Moss, Leaf-Litter & Crushed Gravel Ballast Micro-Detail */
-function genForestDuff(size) {
-  const albedo = new Uint8Array(size * size * 3)
-  const height = new Float32Array(size * size)
-  const rough = new Float32Array(size * size)
-
-  for (let y = 0; y < size; y++) {
-    const v = y / size
-    for (let x = 0; x < size; x++) {
-      const u = x / size
-      const pebbleA = periodicWorley(u, v, 24, 24, 1201)
-      const pebbleB = periodicWorley(u, v, 48, 48, 1213)
-      const humus = periodicFbm(u, v, 12, 12, 4, 1229)
-      const needles = periodicFbm(u, v, 48, 48, 3, 1249)
-
-      const grain = clamp((1.0 - pebbleA.d1) * 0.45 + (1.0 - pebbleB.d1) * 0.30 + needles * 0.25, 0, 1)
-      const h = clamp(grain * 0.72 + humus * 0.28, 0, 1)
-
-      // Neutral-warm high-contrast organic detail so terrain TSL biome colors & gravel ballast tint cleanly!
-      const lum = 0.56 + h * 0.42 - (1.0 - smoothstep(0.02, 0.14, pebbleA.edge)) * 0.16
-      setRgb(albedo, (y * size + x) * 3, lum * 1.01, lum * 0.99, lum * 0.94)
-      height[y * size + x] = h
-      rough[y * size + x] = clamp(0.72 + (1.0 - h) * 0.22, 0.68, 0.96)
-    }
-  }
-  return { albedo, normal: bakeNormalRgb(height, size, 3.6), roughness: bakeRoughnessRgb(rough, size) }
-}
-
 const FAMILIES = [
   // Contemporary Swiss/Nordic Non-Wood Train & Luxury Interior PBR Suite
   { id: 'brushed-aluminum', size: 512, gen: genBrushedAluminum },
@@ -869,8 +841,7 @@ const FAMILIES = [
   { id: 'arch-concrete', size: 1024, gen: genArchConcrete },
   { id: 'platform-deck', size: 1024, gen: genPlatformDeck },
   { id: 'alpine-granite', size: 1024, gen: genAlpineGranite },
-  { id: 'snow-sastrugi', size: 512, gen: genSnowSastrugi },
-  { id: 'forest-duff', size: 512, gen: genForestDuff }
+  { id: 'snow-sastrugi', size: 512, gen: genSnowSastrugi }
 ]
 
 export function buildPbrLibrary(onlyIds = []) {

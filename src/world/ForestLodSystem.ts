@@ -1122,7 +1122,7 @@ export class ForestLodSystem {
   public forceAllSpeciesVisibleForWarmup(): void {
     for (let i = 0; i < this.poolList.length; i++) {
       const p = this.poolList[i]
-      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor, ...(p.spec.rounded ? [p.midTrunk] : [])]) {
+      for (const im of [p.shadowProxy, p.nearTrunk, p.nearUnshadowCanopy, p.midCanopy, p.farImpostor, ...(p.spec.isConifer ? [] : [p.midTrunk])]) {
         if (im.count === 0) im.count = 1
         im.visible = true
       }
@@ -1743,7 +1743,7 @@ export class ForestLodSystem {
 
           // Tier 2: Mid Textured Multi-Plane Foliage Clusters
           if (distSq >= midMinSq && distSq <= midMaxSq && c.mid < MAX_MID) {
-            if (pool.spec.rounded) writeInstance(pool.midTrunk.instanceMatrix.array as Float32Array, c.mid, basis, bOff, lx, ly, lz)
+            if (!pool.spec.isConifer) writeInstance(pool.midTrunk.instanceMatrix.array as Float32Array, c.mid, basis, bOff, lx, ly, lz)
             writeInstance(pool.midCanopy.instanceMatrix.array as Float32Array, c.mid++, basis, bOff, lx, ly, lz)
           }
 
@@ -1776,7 +1776,7 @@ export class ForestLodSystem {
       pool.nearUnshadowCanopy.visible = c.nearU > 0
       if (c.nearU > 0) pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
 
-      const midTrunks = pool.spec.rounded ? c.mid : 0
+      const midTrunks = pool.spec.isConifer ? 0 : c.mid
       pool.midTrunk.count = midTrunks
       pool.midTrunk.visible = midTrunks > 0
       if (midTrunks > 0) pool.midTrunk.instanceMatrix.needsUpdate = true
