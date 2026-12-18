@@ -586,7 +586,7 @@ export class ConcentricTerrainSystem {
       }
     } else {
       // Also index-mask every Ring 2 quad completely inside Ring 1's active footprint (±1,440m)
-      // so coarse 104m Ring 2 mountain triangles NEVER poke through Ring 0/1 tunnel portals or track cuttings!
+      // so coarse Ring 2 mountain triangles NEVER poke through Ring 0/1 tunnel portals or track cuttings!
       const idxAttr = geom.getIndex()
       if (idxAttr) {
         const idxArr = idxAttr.array as Uint16Array | Uint32Array

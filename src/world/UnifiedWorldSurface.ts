@@ -21,7 +21,7 @@ export const RING0_MAX_LATERAL_M = 220.0
 export const RING0_ROW_STEP_S_M = 6.0
 export const RING1_GRID_STEP_M = 32.0
 export const RING1_HALF_EXTENT_M = 1600.0
-export const RING2_GRID_STEP_M = 104.0
+export const RING2_GRID_STEP_M = 52.0
 export const RING2_HALF_EXTENT_M = 5200.0
 
 export const CORRIDOR_BLEND_INNER_M = 148.0

@@ -1,0 +1,118 @@
+{
+  "url": "http://127.0.0.1:4719/?debug=1",
+  "label": "after",
+  "regions": {
+    "alps": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.96,
+          "frame": {
+            "avg": 22.22,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 129,
+          "drawCallsMean": 119
+        },
+        "window": {
+          "realFps": 44.7,
+          "frame": {
+            "avg": 22.28,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 50
+          },
+          "drawCallsMax": 140,
+          "drawCallsMean": 137
+        },
+        "chase": {
+          "realFps": 44.84,
+          "frame": {
+            "avg": 22.25,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.4
+          },
+          "drawCallsMax": 117,
+          "drawCallsMean": 115
+        }
+      }
+    },
+    "maine": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.95,
+          "frame": {
+            "avg": 22.24,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 121,
+          "drawCallsMean": 120
+        },
+        "window": {
+          "realFps": 44.81,
+          "frame": {
+            "avg": 22.22,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.4
+          },
+          "drawCallsMax": 141,
+          "drawCallsMean": 138
+        },
+        "chase": {
+          "realFps": 44.97,
+          "frame": {
+            "avg": 22.21,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 120,
+          "drawCallsMean": 117
+        }
+      }
+    },
+    "danube": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.9,
+          "frame": {
+            "avg": 22.21,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 118,
+          "drawCallsMean": 116
+        },
+        "window": {
+          "realFps": 44.8,
+          "frame": {
+            "avg": 22.3,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 50
+          },
+          "drawCallsMax": 141,
+          "drawCallsMean": 138
+        },
+        "chase": {
+          "realFps": 44.62,
+          "frame": {
+            "avg": 22.39,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 50.1
+          },
+          "drawCallsMax": 118,
+          "drawCallsMean": 114
+        }
+      }
+    }
+  },
+  "errors": []
+}
