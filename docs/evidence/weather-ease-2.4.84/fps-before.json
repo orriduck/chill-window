@@ -1,0 +1,10 @@
+{
+  "label": "before",
+  "perf": {
+    "frames": 361,
+    "fps": 44.9,
+    "p95Ms": 33.4,
+    "maxMs": 33.5
+  },
+  "errors": []
+}

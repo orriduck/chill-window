@@ -351,7 +351,7 @@ export interface ChillWindowEngineHandle {
   setDebugTimeOverride: (localHours: number | null) => void
   setWeather: (weather: WeatherPreset) => void
   setRouteDistanceForTest: (targetS: number) => void
-  setClimateForTest: (patch: ClimateTestOverride | null) => void
+  setClimateForTest: (patch: ClimateTestOverride | null, ease?: boolean) => void
   setTerrainSeedForTest: (seed: number) => void
   /** Verification captures: car 1 leads everywhere (no terminus reversal). */
   setConsistForwardForTest: (on: boolean) => void
@@ -1385,7 +1385,7 @@ export class Engine {
     }
   }
 
-  private syncAfterJump(immediateCamera = true): void {
+  private syncAfterJump(immediateCamera = true, easeWeather = false): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
     if (Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
@@ -1414,7 +1414,8 @@ export class Engine {
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
       this.lastClimate.wetness,
-      this.lastClimate.dayOfYear
+      this.lastClimate.dayOfYear,
+      easeWeather ? 0 : undefined
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -1455,7 +1456,7 @@ export class Engine {
       skyHorizon: this.atmosphere.skyHorizonColor,
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
-    })
+    }, easeWeather ? 0 : undefined)
     this.contactAo.setDaylight(this.atmosphere.daylightFactor)
     this.refreshContactAo()
     this.consist.update(this.spline, snap.s, {
@@ -1749,7 +1750,7 @@ export class Engine {
             const st = this.stationMotion.startFromStation(stationZeroIndex)
             this.initialStartS += this.stationMotion.s - prevS
             this.worldStreamer.setStationKitBooting(true)
-            this.syncAfterJump(true)
+            this.syncAfterJump(true, true)
             jump.name = st.name
             jump.jumped = true
             useTrainStore.getState().recordVisitedStation(st.stationId)
@@ -2099,7 +2100,8 @@ export class Engine {
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
       this.lastClimate.wetness,
-      this.lastClimate.dayOfYear
+      this.lastClimate.dayOfYear,
+      dt
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -2228,7 +2230,7 @@ export class Engine {
       skyHorizon: this.atmosphere.skyHorizonColor,
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
-    })
+    }, dt)
     this.contactAo.setDaylight(this.atmosphere.daylightFactor)
     const tMist1 = performance.now()
 
@@ -2383,7 +2385,7 @@ export class Engine {
     })
   }
 
-  private applyTestClimateImmediate(): void {
+  private applyTestClimateImmediate(ease = false): void {
     const s = useTrainStore.getState()
     const snap = this.stationMotion.getSnapshot()
     const smp = this.spline.sampleLocal(snap.s)
@@ -2401,7 +2403,8 @@ export class Engine {
       this.lastClimate.marshHumidity,
       this.lastClimate.weatherMix,
       this.lastClimate.wetness,
-      this.lastClimate.dayOfYear
+      this.lastClimate.dayOfYear,
+      ease ? 0 : undefined
     )
     this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
     if (this.bloomNode) {
@@ -2446,7 +2449,7 @@ export class Engine {
       skyHorizon: this.atmosphere.skyHorizonColor,
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
-    })
+    }, ease ? 0 : undefined)
     // Settle headlamps & interior glow cleanly for immediate visual inspection
     for (let i = 0; i < 6; i++) {
       this.consist.update(this.spline, snap.s, {
@@ -2955,10 +2958,10 @@ export class Engine {
         if (motion !== undefined) this.freezeMotionForTest = motion
         if (time !== undefined) this.freezeTimeForTest = time
       },
-      setClimateForTest: (patch: ClimateTestOverride | null) => {
+      setClimateForTest: (patch: ClimateTestOverride | null, ease = false) => {
         const loc = sampleGlobalLocation(this.stationMotion.s)
         this.climateClock.setOverride(patch, loc)
-        this.applyTestClimateImmediate()
+        this.applyTestClimateImmediate(ease)
       },
       setConsistForwardForTest: (on: boolean) => setConsistForwardForTest(on),
       setTerrainSeedForTest: (seed: number) => {

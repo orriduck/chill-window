@@ -1,0 +1,10 @@
+{
+  "label": "after",
+  "perf": {
+    "frames": 361,
+    "fps": 45,
+    "p95Ms": 33.4,
+    "maxMs": 33.5
+  },
+  "errors": []
+}
