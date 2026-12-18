@@ -3,6 +3,7 @@ export type ShortcutAction =
   | 'view-window'
   | 'view-exterior'
   | 'view-platform'
+  | 'view-aerial'
   | 'seat-prev'
   | 'seat-next'
   | 'recenter'
@@ -32,12 +33,13 @@ export interface ShortcutRow {
 
 export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   {
-    keys: '`1` / `2` / `3`',
-    effect: 'Switch view: **Window** · **Exterior** · **Platform**',
+    keys: '`1` / `2` / `3` / `4`',
+    effect: 'Switch view: **Window** · **Exterior** · **Platform** · **Aerial** (fixed far overview)',
     bindings: [
       { action: 'view-window', key: '1' },
       { action: 'view-exterior', key: '2' },
-      { action: 'view-platform', key: '3' }
+      { action: 'view-platform', key: '3' },
+      { action: 'view-aerial', key: '4' }
     ]
   },
   {

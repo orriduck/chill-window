@@ -18,6 +18,7 @@ import {
   IconJournal,
   IconNextStop,
   IconPlatformView,
+  IconAerialView,
   IconRecenter,
   IconRouteAtlas,
   IconSeatSwitch,
@@ -47,7 +48,8 @@ const VIEW_MODES: readonly {
 }[] = [
   { id: 'window', label: 'Window', shortcut: '1', Icon: IconWindowView },
   { id: 'exterior', label: 'Exterior', shortcut: '2', Icon: IconExteriorTrain },
-  { id: 'platform', label: 'Platform', shortcut: '3', Icon: IconPlatformView }
+  { id: 'platform', label: 'Platform', shortcut: '3', Icon: IconPlatformView },
+  { id: 'aerial', label: 'Aerial', shortcut: '4', Icon: IconAerialView }
 ] as const
 
 const DIAL_TICKS = Array.from({ length: 12 }, (_, idx) => idx)

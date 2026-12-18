@@ -183,6 +183,8 @@ export class Atmosphere {
   private readonly scene: THREE.Scene
 
   // Sky & atmosphere TSL uniforms
+  public readonly uFogEye = uniform(new THREE.Vector3())
+  public readonly uFogEyeBlend = uniform(0)
   private readonly uZenithColor = uniform(new THREE.Color('#1f59a4'))
   private readonly uHorizonColor = uniform(new THREE.Color('#e8b88a'))
   private readonly uGroundBounceColor = uniform(new THREE.Color('#5a676a'))
@@ -437,12 +439,13 @@ export class Atmosphere {
     this.fog = new THREE.FogExp2(0xd8cbb8, 0.00042)
     scene.fog = this.fog
 
-    const viewVec = positionWorld.sub(cameraPosition)
+    const fogEye = mix(cameraPosition, this.uFogEye, this.uFogEyeBlend)
+    const viewVec = positionWorld.sub(fogEye)
     const viewDist = viewVec.length()
     const viewDir = viewVec.div(viewDist.max(float(0.001)))
     const nearDist = viewDist.sub(float(22.0)).max(float(0.0))
 
-    const camY = cameraPosition.y.max(float(-2.0))
+    const camY = fogEye.y.max(float(-2.0))
     const targetY = positionWorld.y.max(float(-2.0))
     const distanceOpticalDepth = nearDist.mul(this.uFogDensity)
 
