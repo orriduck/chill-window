@@ -266,8 +266,7 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
       spline.rebaseToS(stopS)
       sm.rebuildAround(stopS)
       sm.update(stopS, 2.0, 0.85, 'dwelling', st.stationNumber, 0.1, 0.4, 10.5)
-      const camPose = sm.getNearestPlatformCameraPose(stopS)
-      expect(camPose).not.toBeNull()
+      expect(sm.group.children.length).toBeGreaterThan(0)
     }
     sm.dispose()
   })

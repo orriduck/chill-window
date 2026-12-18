@@ -475,8 +475,6 @@ export class StationManager {
   private readonly tmpTravPos = new THREE.Vector3()
   private readonly tmpTravQuat = new THREE.Quaternion()
   private readonly tmpTravYawQuat = new THREE.Quaternion()
-  private readonly tmpPlatLocal = new THREE.Vector3()
-  private readonly tmpPlatInvMat = new THREE.Matrix4()
   private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
   private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
@@ -1148,84 +1146,6 @@ export class StationManager {
         this.travelerPool[ti].group.visible = false
       }
     }
-  }
-
-  public getNearestPlatformCameraPose(trainS: number): {
-    station: StationDescriptor
-    eye: THREE.Vector3
-    look: THREE.Vector3
-  } | null {
-    let best: BuiltStation | null = null
-    let bestDist = Number.POSITIVE_INFINITY
-    for (const st of this.stations.values()) {
-      const d = Math.abs(st.descriptor.stopS - trainS)
-      if (d < bestDist) {
-        bestDist = d
-        best = st
-      }
-    }
-    if (!best || bestDist > 340) return null
-
-    // Unobstructed pedestrian promenade vantage clear of canopy pillars (columns at x = sideSign * 4.63):
-    // Frames crisp Swiss clock, enamel station sign, waiting travelers & sweeping 16-car train on active side!
-    const sideSign = best.descriptor.platformSide
-    const eyeLocal = new THREE.Vector3(sideSign * 3.12, PLATFORM_TOP_Y + 1.90, 13.8)
-    const lookLocal = new THREE.Vector3(sideSign * 3.05, 2.30, -26.0)
-    best.group.updateMatrixWorld(true)
-    const eye = eyeLocal.applyMatrix4(best.group.matrixWorld)
-    const look = lookLocal.applyMatrix4(best.group.matrixWorld)
-    return { station: best.descriptor, eye, look }
-  }
-
-  /**
-   * Clamp a `platform`-mode camera eye cleanly inside the unobstructed platform corridor envelope
-   * (zero clipping into platform deck, overhead canopy trusses, canopy columns, or station walls!).
-   */
-  public clampPlatformCameraPosition(eye: THREE.Vector3, trainS: number): boolean {
-    let best: BuiltStation | null = null
-    let bestDist = Number.POSITIVE_INFINITY
-    for (const st of this.stations.values()) {
-      const d = Math.abs(st.descriptor.stopS - trainS)
-      if (d < bestDist) {
-        bestDist = d
-        best = st
-      }
-    }
-    if (!best || bestDist > 340) return false
-
-    best.group.updateMatrixWorld(true)
-    this.tmpPlatInvMat.copy(best.group.matrixWorld).invert()
-    this.tmpPlatLocal.copy(eye).applyMatrix4(this.tmpPlatInvMat)
-
-    const sideSign = best.descriptor.platformSide
-    const origX = this.tmpPlatLocal.x
-    const origY = this.tmpPlatLocal.y
-    const origZ = this.tmpPlatLocal.z
-
-    // Keep height strictly above the platform deck (+1.18m) and safely below canopy trusses (<= 3.72m)!
-    this.tmpPlatLocal.y = THREE.MathUtils.clamp(origY, PLATFORM_TOP_Y + 1.18, 3.72)
-
-    // Keep lateral coordinate cleanly on the active promenade clear of train hull (1.52m) & station wall (7.0m)
-    let latOut = origX * sideSign
-    latOut = THREE.MathUtils.clamp(latOut, 2.08, 6.45)
-    // Gently keep clear of the canopy pillar line at x = 4.63m (avoid sitting inside a column!)
-    if (Math.abs(latOut - 4.63) < 0.42) {
-      latOut = latOut < 4.63 ? 4.21 : 5.05
-    }
-    this.tmpPlatLocal.x = latOut * sideSign
-
-    // Keep within platform longitudinal bounds
-    this.tmpPlatLocal.z = THREE.MathUtils.clamp(origZ, -262.0, 29.0)
-
-    const clamped =
-      Math.abs(this.tmpPlatLocal.x - origX) > 1e-4 ||
-      Math.abs(this.tmpPlatLocal.y - origY) > 1e-4 ||
-      Math.abs(this.tmpPlatLocal.z - origZ) > 1e-4
-
-    if (clamped) {
-      eye.copy(this.tmpPlatLocal).applyMatrix4(best.group.matrixWorld)
-    }
-    return clamped
   }
 
   /** True when no station is mid-build and every queued station precompile has finished. */

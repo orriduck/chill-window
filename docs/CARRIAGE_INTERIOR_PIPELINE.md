@@ -2,7 +2,7 @@
 
 This document codifies Chill Window 2.0's reusable **Carriage Interior Craft Pipeline** for authoring, auditing, and verifying any current (`Car 02`, `Car 04`, `Car 05`, `Car 07`) or future rolling-stock interior inside **Layer 3B (`src/train-interior/`)**. For the full end-to-end single-train-model workflow (both exterior rolling stock and interiors), see the repo skill [`.agents/skills/rolling-stock-craft/SKILL.md`](../.agents/skills/rolling-stock-craft/SKILL.md).
 
-All interior craft is evaluated strictly from **real first-person passenger viewpoints (`WINDOW` mode)**—never from immersion-breaking dollhouse cutaway views. The application maintains strictly **3 immersive camera modes**: `WINDOW` (`1`), `EXTERIOR` (`2`), and `PLATFORM` (`3`), with permanently solid, opaque carriage roofs and walls.
+All interior craft is evaluated strictly from **real first-person passenger viewpoints (`WINDOW` mode)**—never from immersion-breaking dollhouse cutaway views. The application has **2 camera modes**: `WINDOW` (`1`) and `EXTERIOR` (`2`), with permanently solid, opaque carriage roofs and walls.
 
 ---
 
@@ -51,7 +51,7 @@ node scripts/verify-interior-pipeline.mjs --out-dir /path/to/captures
 ```
 
 The harness boots at `1280x800` (`dpr = 1.5`), asserts:
-- Strictly **3 camera modes** (`Window`, `Exterior`, `Platform`) with zero cutaway button
+- **2 camera modes** (`Window`, `Exterior`) with zero cutaway button
 - Full **4-carriage × all-seat × `0° / 180°` yaw matrix sweep** (`22` viewpoints) with center-frustum near-occlusion raycasting (`dist < 0.55 m` against opaque meshes = FAIL)
 - `100%` of props resolved from Blender GLB sockets, `0` duplicate interactable IDs, `100%` of `/models/*` and `/textures/*` requests carrying valid `?h=<8-char-sha256>` hashes
 - `0` console errors, `0` page errors, `floatingTreeCount === 0`, `outOfTerrainBoundsTrees === 0`

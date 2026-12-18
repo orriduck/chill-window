@@ -47,15 +47,6 @@ export const IconExteriorTrain: React.FC<HudIconProps> = (p) => (
   </Svg>
 )
 
-export const IconPlatformView: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M2.5 6.5L10 3.5l7.5 3" />
-    <path d="M5.5 6.5V14M14.5 6.5V14" />
-    <path d="M2 14h16" />
-    <path d="M3.5 16.5h13" />
-  </Svg>
-)
-
 // --- Seat / Camera / Dwell Icons ---
 
 export const IconSeatSwitch: React.FC<HudIconProps> = (p) => (

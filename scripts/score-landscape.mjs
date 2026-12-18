@@ -48,8 +48,8 @@ const SWEEP_EYE_M = 25
 const BAND_DIFF = 3
 /** Share of a sweep frame's width that covers its own 30° step, so the strips join without overlap. */
 const SWEEP_CROP = (2 * Math.tan((SWEEP_STEP_DEG / 2) * (Math.PI / 180))) / (2 * Math.tan((SWEEP_VFOV_DEG / 2) * (Math.PI / 180)) * (1440 / 900))
-const NEAR_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial']
-const JUDGE_SHOTS = ['platform', 'arrive', 'depart', 'exterior', 'aerial', 'skyline']
+const NEAR_SHOTS = ['arrive', 'depart', 'exterior', 'aerial']
+const JUDGE_SHOTS = ['arrive', 'depart', 'exterior', 'aerial', 'skyline']
 const SIDE_W = 640
 const ALL_PARTS = ['runs', 'route', 'layout', 'tests', 'near', 'sweep', 'refs', 'roads']
 

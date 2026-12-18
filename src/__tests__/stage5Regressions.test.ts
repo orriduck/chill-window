@@ -26,7 +26,7 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
     const camPos = new THREE.Vector3(3.12, 2.86, 13.8)
     const skyHorizon = new THREE.Color('#c2dcf0')
 
-    // 1. Dwelling at Zurich (platformSide = +1) in Platform view -> doors open, platform-facing wallLeft visible!
+    // 1. Dwelling at Zurich (platformSide = +1) in window view -> doors open, platform-facing wallLeft visible!
     const dwellSnap = motion.getSnapshot()
     expect(dwellSnap.phase).toBe('dwelling')
     expect(dwellSnap.doorsOpen).toBe(true)
@@ -40,7 +40,7 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
       daylightFactor: 0.72,
       weather: 'snow',
       skyHorizon,
-      cameraMode: 'platform',
+      cameraMode: 'window',
       cameraWorldPos: camPos,
       activeCarriage: 'lounge',
       cabinLampsOn: true,
@@ -78,7 +78,7 @@ describe('Stage 5 Regression Guards: Departure Wall Lock, Arctic Bridge Latitude
         daylightFactor: 0.72,
         weather: 'snow',
         skyHorizon,
-        cameraMode: 'platform',
+        cameraMode: 'window',
         cameraWorldPos: camPos,
         activeCarriage: 'lounge',
         cabinLampsOn: true,

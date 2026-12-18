@@ -83,7 +83,7 @@ describe('7-Layer Composable Architecture, 3-Mode Camera & 7 Interior Interactab
   it('enforces strictly 3 immersive camera modes and migrates legacy cabin cutaway state cleanly', () => {
     expect(resolveCameraMode('window')).toBe('window')
     expect(resolveCameraMode('exterior')).toBe('exterior')
-    expect(resolveCameraMode('platform')).toBe('platform')
+    expect(resolveCameraMode('platform')).toBe('window')
     expect(resolveCameraMode('cabin')).toBe('window')
     expect(resolveCameraMode('unknown')).toBe('window')
 

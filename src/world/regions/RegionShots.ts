@@ -10,17 +10,15 @@ export const REGION_SHOT_IDS: readonly RegionShotId[] = [
   'window-dusk',
   'exterior-bridge',
   'hub-approach',
-  'hub-platform',
   'border-in',
   'border-out',
-  'platform-wet',
   'bridge-low-sun',
   'window-glass',
   'cabin-night'
 ]
 
 /** Fixed material shots (ground-scene realism): wet surfaces, water, glass, contact shadows, dark sides. */
-export const MATERIAL_SHOT_IDS: readonly RegionShotId[] = ['platform-wet', 'bridge-low-sun', 'window-glass', 'cabin-night']
+export const MATERIAL_SHOT_IDS: readonly RegionShotId[] = ['bridge-low-sun', 'window-glass', 'cabin-night']
 
 export const HUB_APPROACH_OFFSET_M = 1_500
 export const SHOT_SEED = 20261213
@@ -38,7 +36,6 @@ const GLASS_PITCH_DEG = -20
 const LOW_SUN_HOURS = 17.8
 const NIGHT_HOURS = 22.5
 const DRY = 0.1
-const SOAKED = 0.95
 const DUSK_HOURS = 18.6
 
 export interface RegionShot extends RegionShotSpec {
@@ -134,10 +131,6 @@ export function buildRegionShotPlan(region: RegionId): RegionShot[] {
       camera: 'exterior'
     }),
     shot('hub-approach', `${hub.id} approach`, hub.stationDistanceM - HUB_APPROACH_OFFSET_M),
-    shot('hub-platform', `${hub.id} platform`, hub.stationDistanceM, {
-      camera: 'platform',
-      stationNumber: hub.index + 1
-    }),
     shot(
       'border-in',
       inbound ? `border ${inbound.from} → ${inbound.to}` : 'first leg start',
@@ -148,12 +141,6 @@ export function buildRegionShotPlan(region: RegionId): RegionShot[] {
       outbound ? `border ${outbound.from} → ${outbound.to}` : 'last leg end',
       borderS(outbound, BORDER_OUT_AT, legs[legs.length - 1].endS - 8_000)
     ),
-    shot('platform-wet', `${hub.id} platform, rain`, hub.stationDistanceM, {
-      camera: 'platform',
-      stationNumber: hub.index + 1,
-      weather: 'rain',
-      wetness: SOAKED
-    }),
     shot('bridge-low-sun', `${bridgeLeg.toStationId} bridge, low sun`, bridgeMiddle(bridgeLeg), {
       camera: 'exterior',
       localHours: LOW_SUN_HOURS

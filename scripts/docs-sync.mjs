@@ -49,8 +49,13 @@ export const SCRIPT_DESCRIPTIONS = {
 export const RETIRED = [
   {
     name: 'CABIN dollhouse cutaway camera mode',
-    note: 'migrated to `window`; three camera modes remain',
+    note: 'migrated to `window`',
     guard: { file: 'src/store/trainStore.ts', absent: /export type CameraMode =[^\n]*'cabin'/ }
+  },
+  {
+    name: 'Platform camera view',
+    note: 'removed in v2.4.89; the views are the window seats and the fixed far exterior',
+    guard: { file: 'src/store/trainStore.ts', absent: /export type CameraMode =[^\n]*'platform'/ }
   },
   {
     name: 'Focus Journey timer',

@@ -321,9 +321,7 @@ points fully inside the region for the in-region shots); a region spec can pin a
 | `window-dusk` | Seat 0 on another leg, 18:36 | Lighting and window glow in the new palette |
 | `exterior-bridge` | Exterior chase on the region's signature bridge | Bridge kit, piers, water |
 | `hub-approach` | Window, 1.5 km before the busiest hub | Buildings, skyline cards, frame time |
-| `hub-platform` | Platform view at the busiest hub | Station style + surrounding kit |
 | `border-in`, `border-out` | Window, 75 % into the inbound band and 25 % into the outbound band | Blend quality |
-| `platform-wet` | Busiest hub platform, rain, wetness 0.95 | Dry edge under the canopy, damp edge, standing water |
 | `bridge-low-sun` | Same bridge chase at 17:48 | Lake and far-water reflections, train dark side |
 | `window-glass` | Seat 0 turned 30° back and 20° down across the glass and table, 14:30 | Glass reflections, contact shadows of the mug and journal on the table |
 | `cabin-night` | Seat 0 at 22:30 | Night glass reflection, dark-side detail under the cabin lights |
@@ -352,7 +350,7 @@ changed by more than 16 (two runs of the same build differ by a mean of 2–4 an
 
 `npm run review:regions` captures the shot pack with `--review` (audited regions plus `alps` and the
 neighbours of each), then builds `.verify/review/pack/`: the window, bridge and hub-approach shots
-(not the platform shot, whose sign names the station, and not the border shots), shuffled under
+(not the border shots), shuffled under
 neutral names, with a multiple-choice list. The answer key stays in `.verify/review/key/`.
 `-- --serve` opens `review.html` on a local server; Chen submits and the page writes
 `review-result.json`, which is scored at once. The PR for a region attaches the score and the
@@ -380,8 +378,8 @@ is the only review that approves a region. No API SDK or key is needed in the re
    runs a full ground-contact audit and itself causes 50 ms stalls when called every second.
 3. Fail on: steady growth in post-GC heap or GPU counts (linear fit after a 10 s warm-up), p95
    rendered frame > 34 ms, any stall > 50 ms, any audit failure.
-4. Then hold 3 minutes at the region's busiest hub (the HUD hold button), half in `platform` and half
-   in `window` view, with tighter growth limits. For the pilot this is Shanghai Hongqiao.
+4. Then hold 3 minutes at the region's busiest hub (the HUD hold button) in `window` view, with
+   tighter growth limits. For the pilot this is Shanghai Hongqiao.
 
 ### 4.6 How it plugs into the release guard
 

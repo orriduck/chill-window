@@ -116,7 +116,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).toContain(APP_VERSION_TAG)
     expect(normalAppHtml).toContain('aria-label="Window"')
     expect(normalAppHtml).toContain('aria-label="Exterior"')
-    expect(normalAppHtml).toContain('aria-label="Platform"')
+    expect(normalAppHtml).not.toContain('aria-label="Platform"')
     expect(normalAppHtml).toContain('aria-label="Route Atlas"')
     expect(normalAppHtml).toContain('aria-label="Travel Journal"')
     expect(normalAppHtml).toContain('aria-label="Cabin Menu"')
@@ -233,7 +233,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(atlasSrc).toMatch(/onClick=\{\(\) => startFromStation\?\.\(st\.index\)\}/)
   })
 
-  it('muffles cabin interior audio while opening exterior/platform views to crisp air', () => {
+  it('muffles cabin interior audio while opening the exterior view to crisp air', () => {
     const interior = computeTrainSoundMix({
       speedRatio: 0.7,
       acceleration: 0,

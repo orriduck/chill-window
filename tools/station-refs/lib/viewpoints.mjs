@@ -15,7 +15,6 @@ const TRACK_CLEAR_M = 6
 
 /** The fixed shots (VERIFY.md section 3) and how to get a reference with a known camera for each. */
 const SHOT_SOURCES = {
-  platform: 'Commons platform photo: add it to refs/<id>.manual.json "viewpoints" with lat, lon and heading read off the OSM map (platform number, canopy line)',
   arrive: 'Cab-ride or window video in the card (look only): note the timestamp and the route distance in "viewpoints" with "serves": ["arrive"]; no frame is copied',
   depart: 'As arrive, for the departure side',
   exterior: 'Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point',

@@ -113,9 +113,6 @@ export function computeAdaptiveCameraClip(
 
   if (cameraMode === 'window') {
     near = RENDER_CAMERA_NEAR_MIN_M
-  } else if (cameraMode === 'platform') {
-    const t = clamp01((dist - 4.0) / 36.0)
-    near = lerp(0.12, 0.44, t)
   } else {
     // Exterior orbital & zoom-out framing: strictly monotonic piecewise-smooth curve
     if (dist <= 12.0) {
@@ -145,7 +142,7 @@ export function computeAdaptiveCameraClip(
 
 /**
  * Multi-scale zoom-adaptive CSM shadow & far-distance grounding policy (`computeZoomShadowPolicy`):
- * - Preserves tight close-up `[35, 120, 300] m` cascades in cabin/window/platform/close exterior views
+ * - Preserves tight close-up `[35, 120, 300] m` cascades in cabin/window/close exterior views
  * - Smoothly extends Cascade 2 reach up to `420 m` (and redistributes Cascade 0/1 splits) as exterior
  *   camera zooms out from `55 m -> 340 m` so the full 301 m 16-car train and viaduct stay grounded
  * - Drives asymmetric structure shadow range covering the full train behind `trainS` (Car 02 -> Car 16 tail)
@@ -169,7 +166,7 @@ export function computeZoomShadowPolicy(
     blendBand01M: Math.round(lerp(8.0, 16.0, zoomT) * 10) / 10,
     blendBand12M: Math.round(lerp(24.0, 38.0, zoomT) * 10) / 10,
     farFadeOutM: Math.round(lerp(42.0, 52.0, zoomT) * 10) / 10,
-    // Keep tight 150m shadow-caster envelope in interior/platform views for the steady 45 FPS cap;
+    // Keep tight 150m shadow-caster envelope in interior views for the steady 45 FPS cap;
     // expand asymmetrically in exterior mode to cover the full 301m 16-car train + viaduct!
     structureShadowBackM: isExterior ? Math.round(lerp(325.0, 425.0, zoomT)) : 150,
     structureShadowAheadM: isExterior ? Math.round(lerp(185.0, 275.0, zoomT)) : 150,

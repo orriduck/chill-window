@@ -495,10 +495,8 @@ export class TrainConsist {
         this.doorOpenProgress = targetDoorsOpen
       }
     }
-    // Only mount detailed hero shell for animated sliding plug doors in close-up `platform` view (keeps distant `exterior` draw calls lean!)
-    const mountHeroForOpenDoors = this.doorOpenProgress > 0.01 && opts.cameraMode === 'platform'
     // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is explicitly selected in `exterior` view, mount its dedicated hero shell
-    // so authentic sleeper/deluxe window patterns & warm interior suite glow render cleanly with ZERO impact on Platform/Car 02 views!
+    // so authentic sleeper/deluxe window patterns & warm interior suite glow render cleanly with ZERO impact on Car 02 views!
     const mountHeroForSleeperExterior =
       opts.cameraMode === 'exterior' &&
       (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
@@ -515,7 +513,7 @@ export class TrainConsist {
       : null
     this.lastExteriorLodTier = lodDecision?.tier ?? (isInteriorView ? 'LOD0' : 'LOD1')
 
-    // In `exterior` and `platform` views, render the mirrored rear Giruno power car whenever it is in frustum
+    // In `exterior` view, render the mirrored rear Giruno power car whenever it is in frustum
     const tailPos = this.carPositions[CAR_COUNT - 1]
     let rearLocoInFrustum = true
     if (useFrustum) {
@@ -523,13 +521,13 @@ export class TrainConsist {
       this.coachSphere.radius = 12.5
       rearLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
-    const showRearLoco = (opts.cameraMode === 'exterior' || opts.cameraMode === 'platform') && rearLocoInFrustum
+    const showRearLoco = opts.cameraMode === 'exterior' && rearLocoInFrustum
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
-      if ((isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && i === activeCarIndex) continue
+      if ((isInteriorView || mountHeroForSleeperExterior) && i === activeCarIndex) continue
       totalInstancedLogical++
 
       const cp = this.carPositions[i]
@@ -542,7 +540,7 @@ export class TrainConsist {
         this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
         this.coachSphere.radius = isInteriorView ? 8.2 : 12.5
         if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
-          // Keep adjacent coach within 32m only if in exterior/platform shadow range; in window/cabin cull fully!
+          // Keep adjacent coach within 32m only if in exterior shadow range; in window/cabin cull fully!
           if (isInteriorView || distSq > 34 * 34) continue
         }
       }
@@ -713,7 +711,7 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels = opts.cameraMode === 'platform' || isInteriorView
+    const hideLocoWheels = isInteriorView
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {
@@ -740,15 +738,12 @@ export class TrainConsist {
       const isSelected = car === activeCar
 
       // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`,
-      // when their platform-side sliding plug doors are animated open in close-up `platform` view,
       // OR when Car 04 (`sleeper`) is selected in `exterior` view to showcase `coach-sleeper.glb`'s double-row windows!
-      const isPlatformDoorHeroOnly = !isInteriorView && mountHeroForOpenDoors && isSelected
-      car.root.visible = (isInteriorView || mountHeroForOpenDoors || mountHeroForSleeperExterior) && isSelected
+      car.root.visible = (isInteriorView || mountHeroForSleeperExterior) && isSelected
 
-      // In interior views (`window`/`cabin`) wheels sit underneath the solid carriage floor; in `platform` view
-      // they sit occluded behind the 0.96m concrete platform wall. Skipping them saves ~12 draw calls cleanly!
+      // In interior views (`window`/`cabin`) wheels sit underneath the solid carriage floor. Skipping them saves ~12 draw calls cleanly!
       for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-        car.wheelPivots[wi].visible = !isPlatformDoorHeroOnly && !isInteriorView
+        car.wheelPivots[wi].visible = !isInteriorView
       }
 
       // Update sliding plug doors on this hero car (only active car's platform side opens!)
@@ -787,16 +782,6 @@ export class TrainConsist {
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, 1.0, 0)
-      if (isPlatformDoorHeroOnly) {
-        if (activeDoorSide > 0 && car.cutawayNodes.wallRight) car.cutawayNodes.wallRight.visible = false
-        if (activeDoorSide < 0 && car.cutawayNodes.wallLeft) car.cutawayNodes.wallLeft.visible = false
-      }
-      if (car.cutawayNodes.windowLeft) {
-        car.cutawayNodes.windowLeft.visible = !(isPlatformDoorHeroOnly && activeDoorSide < 0)
-      }
-      if (car.cutawayNodes.windowRight) {
-        car.cutawayNodes.windowRight.visible = !(isPlatformDoorHeroOnly && activeDoorSide > 0)
-      }
 
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
       if (isSelected) {
