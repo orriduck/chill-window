@@ -951,7 +951,7 @@ export class Engine {
       lodState: initRf.lodState
     })
 
-    if (this.backendLabel === 'WebGPU' && !location.search.includes('treejs=0')) await this.worldStreamer.forestLod.enableTreeJs()
+    if (this.backendLabel === 'WebGPU') await this.worldStreamer.forestLod.enableTreeJs()
 
     store.setLoadingProgress(
       60,
@@ -1136,27 +1136,25 @@ export class Engine {
       carriagePos: initPose.cabinCenter
     })
 
-    if (new URLSearchParams(location.search).get('nearGrass') !== 'classic') {
-      try {
-        const { BladeGrassField: BladeGrassFieldCtor } = await import('../world/BladeGrassField')
-        this.bladeGrass = await BladeGrassFieldCtor.create(
-          {
-            renderer: this.renderer,
-            scene: this.scene,
-            camera: this.cameraRig.camera,
-            spline: this.spline,
-            surface: this.worldStreamer.unifiedSurface
-          },
-          focusSmp.tangent
-        )
-        if (this.bladeGrass) this.worldStreamer.groundCover.setGrassSuppressed(true)
-      } catch (err) {
-        console.warn('Near blade grass unavailable; keeping the classic grass.', err)
-        this.bladeGrassError = String((err as Error)?.stack ?? err)
-        this.bladeGrass = null
-      }
-      if (this.disposed) return
+    try {
+      const { BladeGrassField: BladeGrassFieldCtor } = await import('../world/BladeGrassField')
+      this.bladeGrass = await BladeGrassFieldCtor.create(
+        {
+          renderer: this.renderer,
+          scene: this.scene,
+          camera: this.cameraRig.camera,
+          spline: this.spline,
+          surface: this.worldStreamer.unifiedSurface
+        },
+        focusSmp.tangent
+      )
+      if (this.bladeGrass) this.worldStreamer.groundCover.setGrassSuppressed(true)
+    } catch (err) {
+      console.warn('Near blade grass unavailable; keeping the classic grass.', err)
+      this.bladeGrassError = String((err as Error)?.stack ?? err)
+      this.bladeGrass = null
     }
+    if (this.disposed) return
 
     // Render one clean warmed frame, then let 3 steady RAF frames settle before dissolving the loading curtain
     const { Soundscape: SoundscapeCtor } = await soundscapeModulePromise

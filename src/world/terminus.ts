@@ -33,10 +33,6 @@ export interface TerminusFold {
 
 const TERMINUS_STATION_INDICES: readonly number[] = GLOBAL_STATIONS.filter((st) => st.isTerminus).map((st) => st.index + 1)
 
-export function hasTerminusStations(): boolean {
-  return TERMINUS_STATION_INDICES.length > 0
-}
-
 export function isTerminusStationIndex(stationIndex1Based: number): boolean {
   const n = GLOBAL_STATIONS.length
   const inLap = ((((stationIndex1Based - 1) % n) + n) % n) + 1

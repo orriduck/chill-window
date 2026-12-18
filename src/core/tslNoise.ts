@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, dot, float, fract, sin, texture, vec2 } from 'three/tsl'
+import { abs, float, texture, vec2 } from 'three/tsl'
 
 const NOISE_TEX_SIZE = 256
 const NOISE_BASE_PERIOD = 16
@@ -98,10 +98,6 @@ export function getSharedTslNoiseTexture(): THREE.DataTexture {
     cachedNoiseTexture = bakeSeamlessNoiseTexture()
   }
   return cachedNoiseTexture
-}
-
-export function tslHash2(p: any): any {
-  return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123))
 }
 
 export function tslNoise2D(p: any): any {

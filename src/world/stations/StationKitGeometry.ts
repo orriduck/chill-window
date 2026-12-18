@@ -54,7 +54,6 @@ export const ARCH_STYLE = 63
 const SURF_ARCH_WALL = SURF_WALL + 4 * ARCH_STYLE
 const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
 
-export const ROOF_FLAT = 0
 const ROOF_PITCHED = new Set([1, 2, 3, 4, 5, 7, 11])
 const ROOF_HIPPED = new Set([2, 3, 7, 11])
 const MATERIAL_GLASS = new Set([6, 7])
