@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
-import { useTrainStore, type CameraMode } from '../store/trainStore'
-import { MenuSheet, SoundPopover } from './NordicDrawers'
+import { useTrainStore, type CameraMode, type JumpLoading } from '../store/trainStore'
 import { PlaceLine, PlacePanel } from './PlacePanel'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
@@ -34,6 +33,8 @@ const LazyRouteAtlasModal = lazy(() =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
 )
 
+const LazyMenuSheet = lazy(() => import('./NordicDrawers').then((m) => ({ default: m.MenuSheet })))
+const LazySoundPopover = lazy(() => import('./SoundPopover').then((m) => ({ default: m.SoundPopover })))
 const LazyTravelJournalModal = lazy(() =>
   import('./TravelJournalModal').then((m) => ({ default: m.TravelJournalModal }))
 )
@@ -54,6 +55,7 @@ const DIAL_RADIUS = 26
 const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS
 
 interface EditorialLoadingCurtainProps {
+  title?: string
   loadingProgress: number
   loadingStage: string
   choosing: boolean
@@ -66,6 +68,7 @@ interface EditorialLoadingCurtainProps {
 }
 
 const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
+  title = 'Chill Window',
   loadingProgress,
   loadingStage,
   choosing,
@@ -87,6 +90,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       aria-label={choosing ? 'Start your ride' : undefined}
       aria-hidden={revealing}
     >
+      <div className="loading-carpet" aria-hidden="true" />
       <div className="loading-grain" aria-hidden="true" />
 
       <div className="loading-centerpiece">
@@ -157,7 +161,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
           </svg>
         </div>
 
-        <h1 className="loading-title">Chill Window</h1>
+        <h1 className="loading-title">{title}</h1>
 
         <div className="loading-stage-swap">
           <div className="loading-meter-wrap" aria-hidden={choosing}>
@@ -215,6 +219,7 @@ export const App: React.FC = () => {
   const bootError = useTrainStore((s) => s.bootError)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
+  const jumpLoading = useTrainStore((s) => s.jumpLoading)
   const debugMode = useTrainStore((s) => s.debugMode)
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
@@ -254,6 +259,8 @@ export const App: React.FC = () => {
   const [placeIlluminated, setPlaceIlluminated] = useState(false)
   const [entered, setEntered] = useState(false)
   const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
+  const [jumpCurtain, setJumpCurtain] = useState<JumpLoading | null>(null)
+  const [jumpRevealing, setJumpRevealing] = useState(false)
 
   // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
   useEffect(() => {
@@ -279,6 +286,17 @@ export const App: React.FC = () => {
     const timer = window.setTimeout(() => setShowLoadingCurtain(false), 720)
     return () => window.clearTimeout(timer)
   }, [entering])
+
+  useEffect(() => {
+    if (jumpLoading) {
+      setJumpCurtain(jumpLoading)
+      setJumpRevealing(false)
+      return
+    }
+    setJumpRevealing(true)
+    const timer = window.setTimeout(() => setJumpCurtain(null), 720)
+    return () => window.clearTimeout(timer)
+  }, [jumpLoading])
 
   useEffect(() => {
     if (!toastMessage) return
@@ -518,10 +536,14 @@ export const App: React.FC = () => {
 
             <div className="bottom-right-wrap">
               {activeDrawer === 'sound' && (
-                <SoundPopover onClose={() => setActiveDrawer('none')} />
+                <Suspense fallback={null}>
+                  <LazySoundPopover onClose={() => setActiveDrawer('none')} />
+                </Suspense>
               )}
               {activeDrawer === 'menu' && (
-                <MenuSheet onClose={() => setActiveDrawer('none')} />
+                <Suspense fallback={null}>
+                  <LazyMenuSheet onClose={() => setActiveDrawer('none')} />
+                </Suspense>
               )}
 
               <div
@@ -575,6 +597,21 @@ export const App: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {!showLoadingCurtain && jumpCurtain && (
+        <EditorialLoadingCurtain
+          title={jumpCurtain.stationName}
+          loadingProgress={jumpRevealing ? 100 : jumpCurtain.progress}
+          loadingStage={jumpCurtain.stage}
+          choosing={false}
+          revealing={jumpRevealing}
+          hasSavedRide={hasSavedRide}
+          country={currentCountry}
+          regionId={currentRegionId}
+          onContinue={() => {}}
+          onChooseStation={() => {}}
+        />
       )}
 
       {showLoadingCurtain && (
