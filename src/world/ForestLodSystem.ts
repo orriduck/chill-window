@@ -61,6 +61,7 @@ import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { anchoredXZ, worldXZ } from '../core/worldAnchor'
+import type { TreeJsForestLayer } from './treejs/TreeJsForestLayer'
 
 export const FOREST_LOD_THRESHOLDS = {
   // Tree shadows come from a box along the track that follows the camera view. A shadow shrinks to nothing
@@ -568,6 +569,30 @@ interface CanopyProfile {
   radii: Float32Array
   maxR: number
 }
+
+/** Largest radius from the trunk axis per height bin, in tree-local units. */
+function canopyProfileOf(geoms: readonly THREE.BufferGeometry[]): CanopyProfile {
+  let minY = Number.POSITIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const g of geoms) {
+    const pos = g.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i)
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  const binH = Math.max(1e-3, (maxY - minY) / CANOPY_PROFILE_BINS)
+  const radii = new Float32Array(CANOPY_PROFILE_BINS)
+  for (const g of geoms) {
+    const pos = g.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const bin = Math.min(CANOPY_PROFILE_BINS - 1, Math.floor((pos.getY(i) - minY) / binH))
+      radii[bin] = Math.max(radii[bin], Math.hypot(pos.getX(i), pos.getZ(i)))
+    }
+  }
+  return { minY, binH, radii, maxR: Math.max(...radii) }
+}
 const MAX_RETAINED_SLICES_BEHIND = 80
 const BUCKETS_PER_SLICE = 4 // 0: farLeft (<-110), 1: nearLeft (-110..0), 2: nearRight (0..110), 3: farRight (>110)
 
@@ -648,6 +673,10 @@ export class ForestLodSystem {
   private shadowCenterS = 0
   private lastPackShadowCenterS = 0
   private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
+  private treeJs: TreeJsForestLayer | null = null
+  private treeJsHandled: boolean[] = []
+  private treeJsDay = 172
+  private treeJsLat = 45
 
   constructor(
     spline: WorldSpline,
@@ -669,6 +698,37 @@ export class ForestLodSystem {
       this.speciesIndexById.set(spec.id, i)
       this.packCounters.push({ nearS: 0, nearU: 0, nearT: 0, mid: 0, far: 0 })
     }
+  }
+
+  /** Draws the species tree.js knows with tree.js Forests (WebGPU only: its Detail Levels need compute and indirect draws). */
+  public async enableTreeJs(): Promise<void> {
+    if (this.treeJs) return
+    const { TreeJsForestLayer } = await import('./treejs/TreeJsForestLayer')
+    const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset)
+    await layer.build()
+    this.treeJs = layer
+    this.treeJsHandled = SPECIES_LIST.map((_, i) => layer.handles(i))
+    this.canopyProfiles = this.poolList.map((p, i) => this.speciesProfile(p, i))
+    this.group.add(layer.group)
+    for (const [sl, slice] of this.sliceCache) layer.setSlice(sl, slice.buckets)
+    this.needsRepack = true
+  }
+
+
+  /** Day of year and latitude for tree.js Season (leaf colour and leaf drop follow the real calendar). */
+  public setSeason(dayOfYear: number, latDeg: number): void {
+    this.treeJsDay = dayOfYear
+    this.treeJsLat = latDeg
+  }
+
+  private storeSlice(sl: number, slice: CachedTreeSlice): void {
+    this.sliceCache.set(sl, slice)
+    this.treeJs?.setSlice(sl, slice.buckets)
+  }
+
+  private dropSlice(sl: number): void {
+    this.sliceCache.delete(sl)
+    this.treeJs?.dropSlice(sl)
   }
 
   private createSpeciesPool(spec: SpeciesVisualSpec, assets?: AssetRegistry | null): SpeciesPool {
@@ -1015,28 +1075,9 @@ export class ForestLodSystem {
     }
   }
 
-  private speciesProfile(pool: SpeciesPool): CanopyProfile {
-    const geoms = [pool.nearUnshadowCanopy.geometry, pool.nearTrunk.geometry, pool.midCanopy.geometry]
-    let minY = Number.POSITIVE_INFINITY
-    let maxY = Number.NEGATIVE_INFINITY
-    for (const g of geoms) {
-      const pos = g.getAttribute('position')
-      for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i)
-        if (y < minY) minY = y
-        if (y > maxY) maxY = y
-      }
-    }
-    const binH = Math.max(1e-3, (maxY - minY) / CANOPY_PROFILE_BINS)
-    const radii = new Float32Array(CANOPY_PROFILE_BINS)
-    for (const g of geoms) {
-      const pos = g.getAttribute('position')
-      for (let i = 0; i < pos.count; i++) {
-        const bin = Math.min(CANOPY_PROFILE_BINS - 1, Math.floor((pos.getY(i) - minY) / binH))
-        radii[bin] = Math.max(radii[bin], Math.hypot(pos.getX(i), pos.getZ(i)))
-      }
-    }
-    return { minY, binH, radii, maxR: Math.max(...radii) }
+  private speciesProfile(pool: SpeciesPool, spIdx: number): CanopyProfile {
+    const treeJsGeoms = this.treeJsHandled[spIdx] ? this.treeJs?.geometries(spIdx) : null
+    return canopyProfileOf(treeJsGeoms ?? [pool.nearUnshadowCanopy.geometry, pool.nearTrunk.geometry, pool.midCanopy.geometry])
   }
 
   /**
@@ -1057,7 +1098,7 @@ export class ForestLodSystem {
     const midZ = target.z + boomZ * 0.5 + oz
     const reach = boomLen * 0.5 + clearM + 40
 
-    const profiles = (this.canopyProfiles ??= this.poolList.map((p) => this.speciesProfile(p)))
+    const profiles = (this.canopyProfiles ??= this.poolList.map((p, i) => this.speciesProfile(p, i)))
     const near: { x: number; y: number; z: number; sH: number; sY: number; p: CanopyProfile }[] = []
     const horizLenSq = Math.max(1e-6, boomX * boomX + boomZ * boomZ)
     for (const slice of this.sliceCache.values()) {
@@ -1069,8 +1110,9 @@ export class ForestLodSystem {
         for (let i = 0; i < bucket.count; i++) {
           const tx = xyz[i * 3] - ox
           const tz = xyz[i * 3 + 2] - oz
-          const prof = profiles[bucket.speciesIdx[i]]
-          const sH = Math.hypot(basis[i * 9], basis[i * 9 + 2])
+          const spIdx = bucket.speciesIdx[i]
+          const prof = profiles[spIdx]
+          const sH = this.treeJsHandled[spIdx] ? basis[i * 9 + 4] : Math.hypot(basis[i * 9], basis[i * 9 + 2])
           const segT = THREE.MathUtils.clamp(((tx - target.x) * boomX + (tz - target.z) * boomZ) / horizLenSq, 0, 1)
           if (Math.hypot(target.x + boomX * segT - tx, target.z + boomZ * segT - tz) > prof.maxR * sH + clearM) continue
           near.push({ x: tx, y: xyz[i * 3 + 1], z: tz, sH, sY: basis[i * 9 + 4], p: prof })
@@ -1203,6 +1245,7 @@ export class ForestLodSystem {
     this.group.position.set(0, 0, 0)
     this.uFocusPos.value.copy(focusPos)
     this.sliceCache.clear()
+    this.treeJs?.clear()
     this.pendingSliceQueue.length = 0
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
@@ -1210,7 +1253,7 @@ export class ForestLodSystem {
     const maxSlice = this.lastCenterSlice + 19
     const minSlice = forestMinSlice(this.lastCenterSlice - 8, maxSlice)
     for (let sl = minSlice; sl <= maxSlice; sl++) {
-      this.sliceCache.set(sl, this.buildSlice(sl))
+      this.storeSlice(sl, this.buildSlice(sl))
     }
     this.updateShadowBox(trainS, camera)
     this.needsRepack = true
@@ -1257,7 +1300,7 @@ export class ForestLodSystem {
 
       for (const [sl, slice] of this.sliceCache) {
         if (sl > maxSlice || (sl < minSlice && !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
-          this.sliceCache.delete(sl)
+          this.dropSlice(sl)
           this.needsRepack = true
         }
       }
@@ -1277,7 +1320,7 @@ export class ForestLodSystem {
     if (this.pendingSliceQueue.length > 0) {
       const nextSl = this.pendingSliceQueue.shift()!
       if (!this.sliceCache.has(nextSl) || this.staleSlices.delete(nextSl)) {
-        this.sliceCache.set(nextSl, this.buildSlice(nextSl))
+        this.storeSlice(nextSl, this.buildSlice(nextSl))
         this.needsRepack = true
       }
     }
@@ -1295,6 +1338,13 @@ export class ForestLodSystem {
 
     if (this.needsRepack) {
       this.packVisibleInstances(focusPos, camera)
+    }
+    if (this.treeJs) {
+      if (this.treeJs.syncOrigin()) {
+        this.treeJs.clear()
+        for (const [sl, slice] of this.sliceCache) this.treeJs.setSlice(sl, slice.buckets)
+      }
+      this.treeJs.update(this.treeJsDay, this.treeJsLat, snowCover, elapsed, camera)
     }
   }
 
@@ -1724,6 +1774,7 @@ export class ForestLodSystem {
           if (distSq > farSpawnMaxSq) continue
 
           const spIdx = spArr[i]
+          if (this.treeJsHandled[spIdx]) continue
           const pool = this.poolList[spIdx]
           const c = this.packCounters[spIdx]
           const bOff = i * 9
@@ -1801,6 +1852,8 @@ export class ForestLodSystem {
   }
 
   public dispose(): void {
+    this.treeJs?.dispose()
+    this.treeJs?.group.removeFromParent()
     this.sliceCache.clear()
     this.pendingSliceQueue.length = 0
     for (const pool of this.pools.values()) {

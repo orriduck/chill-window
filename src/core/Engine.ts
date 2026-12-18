@@ -949,6 +949,8 @@ export class Engine {
       lodState: initRf.lodState
     })
 
+    if (this.backendLabel === 'WebGPU' && !location.search.includes('treejs=0')) await this.worldStreamer.forestLod.enableTreeJs()
+
     store.setLoadingProgress(
       60,
       'Warming WebGPU/TSL shaders…',
@@ -2154,6 +2156,7 @@ export class Engine {
       shadowPolicy: rfState.shadowPolicy,
       lodState: rfState.lodState
     })
+    this.worldStreamer.forestLod.setSeason(this.lastClimate.dayOfYear, this.lastClimate.latDeg)
     if (this.bladeGrass) {
       const season = this.nearGrassSeason
       season.snowCover = this.lastClimate.snowCover
