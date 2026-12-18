@@ -16,6 +16,7 @@ if (!ci) {
   steps.push(['player baseline (WebGPU)', 'npm', ['run', 'verify:player']])
   steps.push(['visual, ground contact & FPS (WebGPU)', 'npm', ['run', 'verify:visual']])
   steps.push(['region shot pack & baselines (WebGPU)', 'npm', ['run', 'verify:regions']])
+  steps.push(['fixed-view temporal stability (WebGPU)', 'npm', ['run', 'verify:stability']])
 }
 
 const results = []

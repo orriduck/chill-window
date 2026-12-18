@@ -446,7 +446,7 @@ export class HorizonBandSystem {
     this.updateCityRing(trainS, cameraPos, dt)
     let textured = 0
     for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
-    const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (this.cityRing.panorama ? this.cityRing.weight : 0))
+    const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (cityRingClosed(this.cityRing.panorama) ? this.cityRing.weight : 0))
     const ring = this.procedural
     ring.update(trainS, dt)
     ring.uWeight.value = pw

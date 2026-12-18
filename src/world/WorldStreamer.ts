@@ -18,6 +18,7 @@ import {
   texture,
   transformNormalByViewMatrix,
   uniform,
+  uv,
   vec2,
   vec3
 } from 'three/tsl'
@@ -51,6 +52,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
+import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
 import {
   buildBiomeLandmark,
   buildCableStayedBridge,
@@ -145,6 +147,8 @@ const BALLAST_PROFILE_LAT = [-4.45, -3.06, -3.0, -2.2, 2.2, 3.0, 3.06, 4.45]
 const BALLAST_PROFILE_H = [-0.42, -0.4, -0.4, -0.15, -0.15, -0.4, -0.4, -0.42]
 const BALLAST_PROFILE_NR = [-0.02, -0.02, -0.3, -0.16, 0.16, 0.3, 0.02, 0.02]
 const BALLAST_PROFILE_CESS = [1, 1, 0, 0, 0, 0, 1, 1]
+const BALLAST_UV_SCALE = 0.42
+const BALLAST_UV_ORIGIN_STEP_M = 600
 
 const MAX_SLEEPERS = 3400
 const MAX_MASTS = 140
@@ -561,21 +565,29 @@ export class WorldStreamer {
     const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
     const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
 
+    const bedLat = uv().x.div(BALLAST_UV_SCALE)
+    const bedAcross = abs(bedLat).min(abs(bedLat.sub(attribute('aTrack2Lat', 'float'))))
+    const sleeperCov = sleeperCoverage(bedAcross, uv().y.div(BALLAST_UV_SCALE))
+    const sleeperAlbedo = sleeperWoodSet.albedo
+      ? texture(sleeperWoodSet.albedo, vec2(bedAcross, uv().y.div(BALLAST_UV_SCALE)).mul(0.8)).rgb.mul(color('#4e3b2e'))
+      : color('#3a2c22')
+
     const groundScans = getLoadedGroundPbr()
     if (groundScans) {
       this.ballastMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04 })
       const cessW = attribute('aCess', 'float')
       const ballastScan = groundSurfaceNodes(groundScans.ballast, positionWorld.xz)
       const cessScan = groundSurfaceNodes(groundScans.cess, positionWorld.xz)
-      const bedDry = mix(ballastScan.albedo, cessScan.albedo, cessW)
+      const bedDry = mix(mix(ballastScan.albedo, cessScan.albedo, cessW), sleeperAlbedo, sleeperCov)
       this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
       const bedNormalTS = vec3(mix(ballastScan.normalTS, cessScan.normalTS, cessW)).normalize()
       const bedNormalWorld = planarXzNormalWorld(bedNormalTS, normalWorld, mix(float(1.15), float(1.1), cessW))
       this.ballastMat.normalNode = transformNormalByViewMatrix(bedNormalWorld, cameraViewMatrix).normalize()
       const bedRough = mix(ballastScan.roughness, cessScan.roughness, cessW)
-      this.ballastMat.roughnessNode = mix(bedRough, float(0.26), this.uWetness.mul(0.84))
+      this.ballastMat.roughnessNode = mix(mix(bedRough, float(0.9), sleeperCov), float(0.26), this.uWetness.mul(0.84))
     } else {
-      this.ballastMat = new THREE.MeshStandardNodeMaterial({ color: '#6b6560', roughness: 0.94, metalness: 0.04 })
+      this.ballastMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04 })
+      this.ballastMat.colorNode = mix(color('#6b6560'), sleeperAlbedo, sleeperCov)
     }
     this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.44)
 
@@ -596,8 +608,10 @@ export class WorldStreamer {
       normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: sleeperWoodSet.roughness,
       roughness: sleeperWoodSet.roughness ? 0.96 : 0.88,
-      metalness: 0.05
+      metalness: 0.05,
+      alphaTest: 0.5
     })
+    this.sleeperMat.opacityNode = sleeper3dOpacity(cameraPosition.sub(positionWorld).length())
 
     // 3. Weathered Ashlar Stone Masonry Viaduct (1024px WebP PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!)
     const stoneNormalMap = ashlarSet.normal ?? pbr?.ashlarStone.normal ?? null
@@ -721,7 +735,7 @@ export class WorldStreamer {
     })
 
     // Global Pooled Corridor InstancedMeshes
-    this.sleeperGeom = new THREE.BoxGeometry(2.45, 0.14, 0.24)
+    this.sleeperGeom = sharedSleeperGeometry()
     this.sleeperMesh = new THREE.InstancedMesh(this.sleeperGeom, this.sleeperMat, MAX_SLEEPERS)
     this.sleeperMesh.name = 'PooledSleepers'
     this.sleeperMesh.count = 0
@@ -1847,7 +1861,6 @@ export class WorldStreamer {
     const fwdFlat = new THREE.Vector3()
     const leftFlat = new THREE.Vector3()
 
-    const sleeperSpacing = 0.78
     const sleeperArr = this.sleeperMesh.instanceMatrix.array as Float32Array
     const originX = this.spline.originOffset.x
     const originZ = this.spline.originOffset.z
@@ -1868,13 +1881,14 @@ export class WorldStreamer {
       if (idx >= sleeperMinChunk && idx <= sleeperMaxChunk) {
         let slCache = this.sleeperChunkCache.get(idx)
         if (!slCache) {
-          const nPairs = Math.floor(CHUNK_LENGTH_M / sleeperSpacing)
+          const nPairs = Math.round(CHUNK_LENGTH_M / SLEEPER_PITCH_M)
+          const firstIndex = Math.round(sStart / SLEEPER_PITCH_M)
           const totalSleepers = nPairs * 2
           const worldXYZ = new Float64Array(totalSleepers * 3)
           const basis9 = new Float32Array(totalSleepers * 9)
           let kept = 0
           for (let i = 0; i < nPairs; i++) {
-            const s = sStart + (i + 0.5) * sleeperSpacing
+            const s = (firstIndex + i) * SLEEPER_PITCH_M
             if (isTerminusReturnS(s)) continue
             const smp = this.spline.sampleLocal(s)
             const t2Lat = evaluateTrack2LateralOffset(s)
@@ -2577,6 +2591,9 @@ export class WorldStreamer {
       for (let c = 0; c < cols; c++) cessA.array[r * cols + c] = BALLAST_PROFILE_CESS[c]
     }
     geom.setAttribute('aCess', cessA)
+    const t2A = new THREE.BufferAttribute(new Float32Array(vertCount), 1)
+    t2A.setUsage(THREE.DynamicDrawUsage)
+    geom.setAttribute('aTrack2Lat', t2A)
     geom.setIndex(idxA)
     geom.setDrawRange(0, 0)
     const mesh = new THREE.Mesh(geom, this.ballastMat)
@@ -2600,7 +2617,9 @@ export class WorldStreamer {
     const normals = normAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
     const indices = idxAttr.array as Uint16Array
-    const sOriginUv = Math.floor(samples[0].s / 1000) * 1000
+    const sOriginUv = Math.floor(samples[0].s / BALLAST_UV_ORIGIN_STEP_M) * BALLAST_UV_ORIGIN_STEP_M
+    const t2Attr = geom.getAttribute('aTrack2Lat') as THREE.BufferAttribute
+    const t2Arr = t2Attr.array as Float32Array
 
     let pIdx = 0
     let nIdx = 0
@@ -2624,8 +2643,9 @@ export class WorldStreamer {
         normals[nIdx++] = rx * nr + ux * nu
         normals[nIdx++] = ry * nr + uy * nu
         normals[nIdx++] = rz * nr + uz * nu
-        uvs[uvIdx++] = lat * 0.42
-        uvs[uvIdx++] = relS * 0.42
+        t2Arr[r * cols + c] = t2Lat
+        uvs[uvIdx++] = lat * BALLAST_UV_SCALE
+        uvs[uvIdx++] = relS * BALLAST_UV_SCALE
       }
     }
 
@@ -2650,6 +2670,7 @@ export class WorldStreamer {
     posAttr.needsUpdate = true
     normAttr.needsUpdate = true
     uvAttr.needsUpdate = true
+    t2Attr.needsUpdate = true
     idxAttr.needsUpdate = true
     geom.setDrawRange(0, iPtr)
     this.pooledBallastMesh.visible = iPtr > 0

@@ -35,7 +35,7 @@ interface VendorGrassModule {
 
 const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/grassworks.min.js')
 
-const FIELD_SIZE_M = 352
+const FIELD_SIZE_M = 384
 const GRID_VERTS = 129
 const GRID_STEP_M = FIELD_SIZE_M / (GRID_VERTS - 1)
 const MASK_RES = 512
@@ -51,6 +51,7 @@ const HEIGHT_WINDOW_ABOVE_M = 16
 const ROWS_PER_SLICE = 8
 const MASK_ROWS_PER_SLICE = 128
 const SHIFT_WAIT_MAX_FRAMES = 90
+const CENTER_SNAP_M = 48
 
 export interface NearGrassSeason {
   snowCover: number
@@ -135,6 +136,10 @@ export interface BladeGrassContext {
   camera: THREE.PerspectiveCamera
   spline: WorldSpline
   surface: UnifiedWorldSurface
+}
+
+export function snapToWorldGrid(local: number, origin: number, step = CENTER_SNAP_M): number {
+  return Math.round((local + origin) / step) * step - origin
 }
 
 function smooth01(e0: number, e1: number, x: number): number {
@@ -311,9 +316,13 @@ export class BladeGrassField {
     if (!this.job) {
       const dx = cam.x - act.centerX
       const dz = cam.z - act.centerZ
-      if (this.lost || Math.hypot(dx, dz) > RECENTER_AFTER_M) {
+      const origin = this.ctx.spline.originOffset
+      const tx = snapToWorldGrid(cam.x + this.forward.x * LEAD_M, origin.x)
+      const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
+      const moved = tx !== act.centerX || tz !== act.centerZ
+      if (this.lost || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
         const target = this.lost ? act : this.buffers[1 - this.active]
-        this.job = this.startJob(target, cam.x + this.forward.x * LEAD_M, cam.z + this.forward.z * LEAD_M, null)
+        this.job = this.startJob(target, tx, tz, null)
       }
     }
     if (this.job) {
@@ -388,12 +397,14 @@ export class BladeGrassField {
   private startJob(target: FieldBuffer, centerX: number, centerZ: number, shiftDelta: THREE.Vector3 | null): FieldJob {
     const origin = this.ctx.spline.originOffset
     const n = GRID_VERTS * GRID_VERTS
+    const originX = origin.x + (shiftDelta?.x ?? 0)
+    const originZ = origin.z + (shiftDelta?.z ?? 0)
     return {
       target,
-      centerX,
-      centerZ,
-      originX: origin.x + (shiftDelta?.x ?? 0),
-      originZ: origin.z + (shiftDelta?.z ?? 0),
+      centerX: snapToWorldGrid(centerX, originX),
+      centerZ: snapToWorldGrid(centerZ, originZ),
+      originX,
+      originZ,
       shiftDelta: shiftDelta ? shiftDelta.clone() : null,
       row: 0,
       heights: new Float32Array(n),

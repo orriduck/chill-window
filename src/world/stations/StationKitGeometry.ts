@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -1145,8 +1146,7 @@ const GAUGE_HALF_M = 0.7175
 const RAIL_HEAD_M = 0.072
 const RAIL_HEIGHT_M = 0.17
 const SLEEPER_TOP_M = 0.1
-const SLEEPER_HALF_M = 1.3
-const SLEEPER_PITCH_M = 0.6
+const SLEEPER_HALF_M = SLEEPER_HALF_LENGTH_M
 const SLEEPER_DEPTH_M = 0.26
 /** 3D rails within 150 m (a 72 mm head is about 0.46 px there at 965 px focal length); past it the filtered bed pattern draws them. */
 const RAIL_3D_MAX_M = 150

@@ -231,6 +231,18 @@ describe('closed city skyline rings', () => {
     expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)
   })
 
+  it('keeps the far hills ring on every bearing an open city ring leaves empty', () => {
+    const open = { ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH).fill(4) }
+    open.profile.fill(0, 0, PANORAMA_WIDTH >> 1)
+    expect(cityRingClosed(open)).toBe(false)
+    const sources = { texture: () => null, isRegionReady: () => true, cityPanorama: () => open }
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    const cam = rig.spline.sampleLocal(open.stopS).pos.clone()
+    for (let i = 0; i < 30; i++) sys.update(open.stopS, cam, 0.5)
+    expect(sys.ringCoverage()).toBeGreaterThan(0.999)
+    sys.dispose()
+  })
+
   it('has station data behind every city skyline arc except the listed pending hubs', () => {
     const hubs = HORIZON_BANDS.flatMap((b) => (b.kind === 'skyline' ? [b.hubStationId] : []))
     expect(hubs.filter((id) => !STATION_KIT_IDS.includes(id))).toEqual(['shanghai-hongqiao'])
