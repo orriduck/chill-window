@@ -26,6 +26,7 @@ import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
 import { renderClassMask, type ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
+import { loadGroundPbrLibrary } from './groundPbr'
 import {
   RenderFoundation,
   type RenderFoundationDiagnostics
@@ -684,6 +685,7 @@ export class Engine {
         )
       }),
       loadSharedPbrLibrary(this.assets.getTextureCache()),
+      loadGroundPbrLibrary(this.renderer, this.assets.getTextureCache().getTargetAnisotropy()),
       loadStationKitTerrains()
     ])
     this.pbrLibrary = pbrLib

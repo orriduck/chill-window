@@ -36,11 +36,12 @@ function walkFiles(dir: string, ext: string): string[] {
 }
 
 describe('v2.1.1 Structural Anti-Regression Guards', () => {
-  it('hashes every on-disk GLB & WebP asset with live SHA-256 (8 hex chars) and forbids raw unhashed URLs in src/', () => {
+  it('hashes every on-disk GLB, WebP & KTX2 asset with live SHA-256 (8 hex chars) and forbids raw unhashed URLs in src/', () => {
     const publicDir = join(ROOT, 'public')
     const diskAssets = [
       ...walkFiles(join(publicDir, 'models'), '.glb'),
       ...walkFiles(join(publicDir, 'textures'), '.webp'),
+      ...walkFiles(join(publicDir, 'textures'), '.ktx2'),
       ...walkFiles(join(publicDir, 'stations'), '.json')
     ]
     expect(diskAssets.length).toBeGreaterThanOrEqual(115)
