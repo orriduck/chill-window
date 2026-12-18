@@ -3,7 +3,6 @@ export type ShortcutAction =
   | 'view-window'
   | 'view-exterior'
   | 'view-platform'
-  | 'view-aerial'
   | 'seat-prev'
   | 'seat-next'
   | 'recenter'
@@ -33,13 +32,12 @@ export interface ShortcutRow {
 
 export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   {
-    keys: '`1` / `2` / `3` / `4`',
-    effect: 'Switch view: **Window** · **Exterior** · **Platform** · **Aerial** (fixed far overview)',
+    keys: '`1` / `2` / `3`',
+    effect: 'Switch view: **Window** · **Exterior** (fixed far overview) · **Platform**',
     bindings: [
       { action: 'view-window', key: '1' },
       { action: 'view-exterior', key: '2' },
-      { action: 'view-platform', key: '3' },
-      { action: 'view-aerial', key: '4' }
+      { action: 'view-platform', key: '3' }
     ]
   },
   {
@@ -58,7 +56,7 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     keys: 'Drag / Scroll',
-    effect: 'Freelook (`Window`) or smooth orbital camera (`Exterior` / `Platform`)',
+    effect: 'Freelook (`Window`) or smooth orbital camera (`Platform`)',
     bindings: []
   },
   {

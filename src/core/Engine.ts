@@ -1954,7 +1954,6 @@ export class Engine {
         } else if (action === 'view-window') s.setCameraMode('window')
         else if (action === 'view-exterior') s.setCameraMode('exterior')
         else if (action === 'view-platform') s.setCameraMode('platform')
-        else if (action === 'view-aerial') s.setCameraMode('aerial')
         else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()

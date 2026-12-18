@@ -1,8 +1,8 @@
 /**
- * Far-field probe: the aerial reference view (key 4) plus window and chase views, at 13:00 and night, in the Alps,
+ * Far-field probe: the fixed far exterior view (key 2) plus window and chase views, at 13:00 and night, in the Alps,
  * the Maine snow coast and the Danube. Writes one grid and fps / draw-call numbers of moving runs per view.
  *
- *   node scripts/probe-far-camera.mjs --label after [--views aerial,aerialNoHorizon,window,chase] [--perf-views aerial,window]
+ *   node scripts/probe-far-camera.mjs --label after [--views exterior,exteriorNoHorizon,window,chase] [--perf-views exterior,window]
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -18,8 +18,8 @@ const LABEL = arg('label', 'probe')
 const OUT = resolve(arg('out', '.verify/far-camera'))
 const REGIONS = arg('regions', 'alps,maine,danube').split(',')
 const HOURS = arg('hours', '13,22.5').split(',').map(Number)
-const VIEWS = arg('views', 'aerial').split(',')
-const PERF_VIEWS = arg('perf-views', 'aerial,window').split(',').filter(Boolean)
+const VIEWS = arg('views', 'exterior').split(',')
+const PERF_VIEWS = arg('perf-views', 'exterior,window').split(',').filter(Boolean)
 const PERF_SEC = Number(arg('perf', '8'))
 
 const STATIONS = { alps: 2, maine: 164, danube: 5 }
@@ -27,14 +27,14 @@ const SNOW = { alps: 0.35, maine: 0.9, danube: 0 }
 const NOW_MS = Date.parse('2026-12-18T12:00:00Z')
 
 const VIEW_SETUPS = {
-  aerial: (api) => {
+  exterior: (api) => {
     api.setLandscapeIsolationForTest(null)
     api.setDebugIsolation({ valleyMist: true, forest: true })
-    api.setCameraMode('aerial', true)
+    api.setCameraMode('exterior', true)
   },
-  aerialNoHorizon: (api) => {
+  exteriorNoHorizon: (api) => {
     api.setDebugIsolation({ valleyMist: true, forest: true })
-    api.setCameraMode('aerial', true)
+    api.setCameraMode('exterior', true)
     api.setLandscapeIsolationForTest('noHorizon')
   },
   window: (api) => {
