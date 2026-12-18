@@ -427,6 +427,7 @@ export interface ChillWindowEngineHandle {
   getNearGrassStatsForTest: () => Record<string, unknown> | null
   renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number; origin: number[] }
   getOriginOffsetForTest: () => number[]
+  getCameraPoseForTest: () => number[]
   getShadowMapRenderCount: () => number
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
   /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
@@ -3567,6 +3568,15 @@ export class Engine {
         }
       },
       getOriginOffsetForTest: () => this.spline.originOffset.toArray(),
+      getCameraPoseForTest: () => {
+        const st = useTrainStore.getState()
+        const { carPos, carQuat } = this.consist.getActiveCarriageWorldPose(st.activeCarriage, st.activeSeatIndex)
+        const cam = this.cameraRig.camera
+        const inv = carQuat.clone().invert()
+        const local = cam.position.clone().sub(carPos).applyQuaternion(inv)
+        const rel = inv.multiply(cam.quaternion)
+        return [...local.toArray(), ...rel.toArray(), this.elapsed, this.stationMotion.s]
+      },
       renderShadowProbeView: (pose: number[] | null) => {
         const cam = this.cameraRig.camera
         const live = [...cam.position.toArray(), ...cam.quaternion.toArray()]

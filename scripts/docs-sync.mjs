@@ -32,6 +32,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'review:regions': 'Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)',
   'review:ab': 'Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)',
   'soak:borders': 'Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)',
+  'soak:ride': 'Long-ride soak: camera shake vs ride time (--mode quick) and a real-time ride with heap / GPU growth (--mode soak) (local GPU)',
   'audit:loop': 'Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)',
   'bench:lighting': 'Fixed-scene lighting benchmark: frame time, draw calls and a reference image (local GPU)',
   'probe:shadows': 'Shadow flicker probe: frame-to-frame shadow change and shadow-map renders per second on fixed stretches (local GPU)',
