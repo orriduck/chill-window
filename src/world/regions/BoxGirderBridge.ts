@@ -3,6 +3,7 @@ import { color, float, fract, mix, normalWorld, positionWorld, smoothstep, step,
 import { tslNoise2D } from '../../core/tslNoise'
 import type { SplineSample } from '../WorldSpline'
 import { mergeStaticMeshesByMaterial } from '../../core/Assets'
+import { worldXZ } from '../../core/worldAnchor'
 
 /**
  * Chinese high-speed rail box-girder viaduct (Jiangnan bridge kit): a continuous concrete box girder
@@ -40,7 +41,7 @@ export function createBoxGirderMaterial(): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 })
   const y = positionWorld.y
   const u = positionWorld.x.add(positionWorld.z)
-  const tone = tslNoise2D(positionWorld.xz.mul(0.021)).mul(0.6).add(tslNoise2D(positionWorld.xz.mul(0.13)).mul(0.4))
+  const tone = tslNoise2D(worldXZ().mul(0.021)).mul(0.6).add(tslNoise2D(worldXZ().mul(0.13)).mul(0.4))
   const streak = smoothstep(0.45, 0.9, tslNoise2D(vec2(u.mul(0.55), y.mul(0.035))))
   const hJoint = smoothstep(0.93, 0.98, fract(y.div(1.2)))
   const vJoint = smoothstep(0.95, 0.99, fract(u.div(2.4)))

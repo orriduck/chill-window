@@ -57,6 +57,7 @@ function parseArgs(argv) {
     else if (a === '--no-shadows') opts.noShadows = true
     else if (a === '--full-frame') opts.roiTop = 0
     else if (a === '--freeze-wind') opts.freezeWind = true
+    else if (a === '--across-shifts') opts.acrossShifts = true
     else if (a === '--dump' && argv[i + 1]) opts.dump = argv[++i].split(',').map(Number)
     else if (a === '--max-toggle' && argv[i + 1]) opts.maxToggle = Number(argv[++i])
     else if (a === '--max-spike' && argv[i + 1]) opts.maxSpike = Number(argv[++i])
@@ -107,9 +108,9 @@ async function setupStretch(page, stretch) {
 }
 
 /** Runs entirely in the page: steps the engine on the virtual clock and scores each frame pair. */
-async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI_TOP) {
+async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI_TOP, acrossShifts = false) {
   return page.evaluate(
-    ({ frames, settle, wantImages, dump, heatFullScale, jumpM, roiTop, ratio, floor }) =>
+    ({ frames, settle, wantImages, dump, heatFullScale, jumpM, roiTop, ratio, floor, acrossShifts }) =>
       new Promise((resolveRun, rejectRun) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const src = document.querySelector('canvas')
@@ -141,6 +142,8 @@ async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI
         let shadowStart = 0
         let i = 0
         let shifts = -1
+        let prevOrigin = null
+        let crossed = 0
         let skipped = 0
         const clock = window.__probeClock
         let phase = 'advance'
@@ -156,7 +159,13 @@ async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI
             }
             if (i === settle && phase === 'advance' && shadowStart === 0) shadowStart = e.getShadowMapRenderCount()
             if (phase === 'advance') {
-              const shifted = e.getVisualDiagnostics().originShiftCount !== shifts
+              let shifted = e.getVisualDiagnostics().originShiftCount !== shifts
+              if (shifted && acrossShifts && prevPose && prevOrigin) {
+                const o = e.getOriginOffsetForTest()
+                prevPose = [prevPose[0] - (o[0] - prevOrigin[0]), prevPose[1] - (o[1] - prevOrigin[1]), prevPose[2] - (o[2] - prevOrigin[2]), ...prevPose.slice(3)]
+                crossed++
+                shifted = false
+              }
               if (shifted) skipped++
               phase = prevPose && !shifted ? 'B' : 'A'
               return next(false)
@@ -194,6 +203,7 @@ async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI
               pending = null
             }
             prevPose = live.pose
+            prevOrigin = live.origin
             shifts = live.originShifts
             prevA = luma()
             if (dump.length) prevUrl = src.toDataURL('image/png')
@@ -228,7 +238,7 @@ async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI
                 heatPng = await toUrl(await hc.convertToBlob({ type: 'image/png' }))
                 framePng = firstA.url
               }
-              resolveRun({ steps, dumps, skipped, jumps, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics(), grass: e.getNearGrassStatsForTest?.() ?? null })
+              resolveRun({ steps, dumps, skipped, crossed, jumps, liveShadowRenders, frames, heatPng, framePng, diag: e.getVisualDiagnostics(), grass: e.getNearGrassStatsForTest?.() ?? null })
             }
             finish().catch(rejectRun)
           } catch (err) {
@@ -239,7 +249,7 @@ async function measure(page, frames, settle, wantImages, dump = [], roiTop = ROI
         clock.on = true
         next(true)
       }),
-    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, jumpM: CAMERA_JUMP_M, roiTop, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR }
+    { frames: frames + 1, settle, wantImages, dump, heatFullScale: HEAT_FULL_SCALE, jumpM: CAMERA_JUMP_M, roiTop, ratio: TOGGLE_RATIO, floor: TOGGLE_FLOOR, acrossShifts }
   )
 }
 
@@ -265,6 +275,7 @@ function summarize(stretch, r) {
     biome: r.diag?.biomeName ?? null,
     speedKmh: r.diag?.speedKmh ?? null,
     skippedOriginShiftSteps: r.skipped,
+    crossedOriginShiftSteps: r.crossed,
     skippedCameraJumpSteps: r.jumps,
     grass: r.grass ? { lost: r.grass.lost, jobPhase: r.grass.jobPhase, recenters: r.grass.recenters, camera: r.grass.camera, bake: r.grass.bake } : null,
     steps: r.steps.map((x) => [+x.mad.toFixed(3), +x.togglePct.toFixed(3)]),
@@ -295,7 +306,7 @@ async function run() {
     for (const stretch of stretches) {
       await page.evaluate(() => (window.__probeClock.on = false))
       await setupStretch(page, stretch)
-      const r = await measure(page, opts.frames, SETTLE_FRAMES, opts.images, opts.dump, opts.roiTop)
+      const r = await measure(page, opts.frames, SETTLE_FRAMES, opts.images, opts.dump, opts.roiTop, opts.acrossShifts)
       for (const d of r.dumps) {
         writeFileSync(resolve(opts.outDir, `${stretch.id}-step${d.step}-a.png`), dataUrlBytes(d.prev))
         writeFileSync(resolve(opts.outDir, `${stretch.id}-step${d.step}-b.png`), dataUrlBytes(d.next))

@@ -97,6 +97,7 @@ import {
   type CarriageId,
   type WeatherPreset
 } from '../store/trainStore'
+import { setWorldAnchor } from './worldAnchor'
 
 export interface VisualDiagnostics {
   backend: 'WebGPU' | 'WebGL 2'
@@ -422,7 +423,8 @@ export interface ChillWindowEngineHandle {
   }
   captureFrame: () => string | null
   getNearGrassStatsForTest: () => Record<string, unknown> | null
-  renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number }
+  renderShadowProbeView: (pose: number[] | null) => { pose: number[]; originShifts: number; origin: number[] }
+  getOriginOffsetForTest: () => number[]
   getShadowMapRenderCount: () => number
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
   /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
@@ -1282,6 +1284,7 @@ export class Engine {
   }
 
   private renderFrame(): void {
+    setWorldAnchor(this.spline.originOffset.x, this.spline.originOffset.z)
     if (this.debugSkipRender) return
     this.renderer.info.reset()
     if (this.renderPipeline && !this.debugDisablePostProcess) {
@@ -3501,6 +3504,7 @@ export class Engine {
           ]
         }
       },
+      getOriginOffsetForTest: () => this.spline.originOffset.toArray(),
       renderShadowProbeView: (pose: number[] | null) => {
         const cam = this.cameraRig.camera
         const live = [...cam.position.toArray(), ...cam.quaternion.toArray()]
@@ -3520,7 +3524,7 @@ export class Engine {
         cam.position.fromArray(live, 0)
         cam.quaternion.fromArray(live, 3)
         cam.updateMatrixWorld()
-        return { pose: live, originShifts: this.spline.originShiftCount }
+        return { pose: live, originShifts: this.spline.originShiftCount, origin: this.spline.originOffset.toArray() }
       },
       getShadowMapRenderCount: () => {
         if (this.shadowMapRenderCount < 0) {

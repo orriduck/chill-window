@@ -29,6 +29,7 @@ import {
 } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
+import { worldXZ } from '../core/worldAnchor'
 
 export interface AnimatedCrossing {
   s: number
@@ -153,12 +154,12 @@ export function createStructureMaterials(
   // Thaw cleanly from snowy white into dark wet slate roof when uSnowCover drops in warm corridors!
   const slateRoof = mix(color('#3b444e'), color('#252d36'), uWetness.mul(0.55))
   const snowSastrugiTex = snowSet.albedo
-    ? texture(snowSet.albedo, positionWorld.xz.mul(0.08)).rgb
+    ? texture(snowSet.albedo, worldXZ().mul(0.08)).rgb
     : color('#edf4fb')
   snowCapMat.colorNode = mix(slateRoof, snowSastrugiTex, smoothstep(float(0.22), float(0.62), uSnowCover))
   snowCapMat.roughnessNode = mix(
     mix(float(0.68), float(0.22), uWetness.mul(0.88)),
-    snowSet.roughness ? texture(snowSet.roughness, positionWorld.xz.mul(0.10)).r : float(0.74),
+    snowSet.roughness ? texture(snowSet.roughness, worldXZ().mul(0.10)).r : float(0.74),
     smoothstep(float(0.22), float(0.62), uSnowCover)
   )
 
@@ -208,7 +209,7 @@ export function createStructureMaterials(
   })
   const foamUv = uv().sub(0.5).mul(2.0)
   const foamR = foamUv.length()
-  const foamNoise = tslFbm3(positionWorld.xz.mul(0.65))
+  const foamNoise = tslFbm3(worldXZ().mul(0.65))
   const foamBand = smoothstep(float(0.32), float(0.62), foamR).mul(
     float(1.0).sub(smoothstep(float(0.68), float(0.98), foamR))
   )
@@ -1153,8 +1154,8 @@ export function buildLevelCrossing(
   const laneUv = uv()
   const laneDistCenter = abs(laneUv.y.sub(0.5)).mul(2.0) // 0 at center, 1 at +/-4.6m skirt
   const laneEndMask = smoothstep(float(0.74), float(0.96), abs(laneUv.x.sub(0.5)).mul(2.0))
-  const roadNoiseA = tslFbm3(positionWorld.xz.mul(0.28))
-  const roadNoiseB = tslFbm3(positionWorld.xz.mul(1.15))
+  const roadNoiseA = tslFbm3(worldXZ().mul(0.28))
+  const roadNoiseB = tslFbm3(worldXZ().mul(1.15))
 
   // Two-lane packed winter tire ruts (left & right wheel pairs)
   const rutRightLane = abs(abs(laneUv.y.sub(0.65)).sub(0.068))

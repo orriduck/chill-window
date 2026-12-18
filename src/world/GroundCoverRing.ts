@@ -32,6 +32,7 @@ import {
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
 import { insideStationKitCity } from './stations/stationKits'
+import { worldXZ } from '../core/worldAnchor'
 
 function seededRand(seed: number): () => number {
   let s = seed >>> 0
@@ -289,7 +290,7 @@ export class GroundCoverRing {
         })
         const rH = positionGeometry.y.div(1.6).clamp(0.0, 1.0)
         const rBend = rH.mul(rH)
-        const rWind = sin(this.uWindTime.mul(1.65).add(positionWorld.x.mul(0.22)).add(positionWorld.z.mul(0.18)))
+        const rWind = sin(this.uWindTime.mul(1.65).add(worldXZ().x.mul(0.22)).add(worldXZ().y.mul(0.18)))
         const rDist = positionWorld.xz.sub(this.uFocusPos.xz).length()
         const rFade = float(1.0).sub(smoothstep(float(52.0), float(68.0), rDist))
         const rSink = float(1.0).sub(rFade).mul(1.8)
@@ -337,8 +338,8 @@ export class GroundCoverRing {
     const bend = hFrac.mul(hFrac)
 
     // Multi-wave wind sway + gentle distance sink-out at corridor ring perimeter (54m..68m)
-    const windA = sin(this.uWindTime.mul(1.9).add(positionWorld.x.mul(0.24)).add(positionWorld.z.mul(0.18)))
-    const windB = cos(this.uWindTime.mul(1.15).add(positionWorld.x.mul(0.09)).sub(positionWorld.z.mul(0.12)))
+    const windA = sin(this.uWindTime.mul(1.9).add(worldXZ().x.mul(0.24)).add(worldXZ().y.mul(0.18)))
+    const windB = cos(this.uWindTime.mul(1.15).add(worldXZ().x.mul(0.09)).sub(worldXZ().y.mul(0.12)))
     const amp = isShrub ? 0.055 : 0.088
     const wx = windA.mul(amp).add(windB.mul(amp * 0.45)).mul(bend)
     const wz = windA.mul(amp * 0.6).sub(windB.mul(amp * 0.35)).mul(bend)
@@ -349,8 +350,8 @@ export class GroundCoverRing {
     mat.positionNode = positionLocal.add(vec3(wx, sinkY.negate(), wz))
 
     // Biome-driven natural ground cover palette with organic clumping & frost-rime tips:
-    const patchNoise = tslNoise2D(positionWorld.xz.mul(0.068))
-    const microHue = tslNoise2D(positionWorld.xz.mul(0.26))
+    const patchNoise = tslNoise2D(worldXZ().mul(0.068))
+    const microHue = tslNoise2D(worldXZ().mul(0.26))
 
     const coastalBase = isShrub ? color('#183322') : color('#1e3a24')
     const coastalTip = isShrub

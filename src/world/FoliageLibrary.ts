@@ -7,7 +7,6 @@ import {
   normalWorld,
   positionGeometry,
   positionLocal,
-  positionWorld,
   sin,
   smoothstep,
   texture,
@@ -17,6 +16,7 @@ import {
 } from 'three/tsl'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
+import { worldXZ } from '../core/worldAnchor'
 
 export type TreeSpeciesId =
   | 'nordic-spruce'
@@ -437,8 +437,8 @@ export class FoliageLibrary {
       })
 
       const canopyAO = mix(float(0.62), float(1.08), smoothstep(float(1.2), float(9.5), positionGeometry.y))
-      const groveNoise = tslNoise2D(positionWorld.xz.mul(0.032))
-      const snowNoise = tslFbm3(positionWorld.xz.mul(0.24))
+      const groveNoise = tslNoise2D(worldXZ().mul(0.032))
+      const snowNoise = tslFbm3(worldXZ().mul(0.24))
       const tipGrad = float(1.0).sub(uv().y)
 
       let leafColor: any = mix(color(params.baseHex), color(params.tipHex), tipGrad.mul(0.55).add(groveNoise.mul(0.45)))
@@ -465,10 +465,10 @@ export class FoliageLibrary {
 
       // Subtle organic TSL wind sway anchored cleanly at trunk base
       const heightW = smoothstep(float(1.4), float(10.5), positionGeometry.y)
-      const swayX = sin(this.uWindTime.mul(1.55).add(positionWorld.x.mul(0.14)).add(positionWorld.z.mul(0.11)))
+      const swayX = sin(this.uWindTime.mul(1.55).add(worldXZ().x.mul(0.14)).add(worldXZ().y.mul(0.11)))
         .mul(float(params.windAmp))
         .mul(heightW)
-      const swayZ = cos(this.uWindTime.mul(1.25).add(positionWorld.z.mul(0.16)))
+      const swayZ = cos(this.uWindTime.mul(1.25).add(worldXZ().y.mul(0.16)))
         .mul(float(params.windAmp * 0.72))
         .mul(heightW)
       mat.positionNode = positionLocal.add(vec3(swayX, float(0.0), swayZ))

@@ -88,6 +88,7 @@ import { isTerminusReturnS } from './terminus'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
+import { worldXZ } from '../core/worldAnchor'
 
 export const CHUNK_LENGTH_M = 60
 /** Brightness the near band carried before the photo scan, so regional palettes keep their tuned level. */
@@ -576,8 +577,8 @@ export class WorldStreamer {
     if (groundScans) {
       this.ballastMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04 })
       const cessW = attribute('aCess', 'float')
-      const ballastScan = groundSurfaceNodes(groundScans.ballast, positionWorld.xz)
-      const cessScan = groundSurfaceNodes(groundScans.cess, positionWorld.xz)
+      const ballastScan = groundSurfaceNodes(groundScans.ballast, worldXZ())
+      const cessScan = groundSurfaceNodes(groundScans.cess, worldXZ())
       const bedDry = mix(mix(ballastScan.albedo, cessScan.albedo, cessW), sleeperAlbedo, sleeperCov)
       this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
       const bedNormalTS = vec3(mix(ballastScan.normalTS, cessScan.normalTS, cessW)).normalize()
@@ -836,11 +837,11 @@ export class WorldStreamer {
     const farContinuity = smoothstep(float(140.0), float(720.0), camDist)
 
     // Multi-scale domain-warped fBM + ridged granite strata via single-fetch seamless noise LUT!
-    const warpOffset = tslFbm3Pair(positionWorld.xz.mul(0.011)).mul(22.0)
+    const warpOffset = tslFbm3Pair(worldXZ().mul(0.011)).mul(22.0)
     const warpedXZ = positionWorld.xz.add(warpOffset)
     const macroNoise = tslFbm3(warpedXZ.mul(0.018))
     const midNoise = tslFbm3(warpedXZ.mul(0.055))
-    const detailNoise = tslFbm3(positionWorld.xz.mul(0.14))
+    const detailNoise = tslFbm3(worldXZ().mul(0.14))
     const rockRidges = tslRidgedFbm2(warpedXZ.mul(0.046))
     const triRock = tslTriplanarFbm(positionWorld, normalWorld, 0.085)
 
@@ -849,7 +850,7 @@ export class WorldStreamer {
     const triWeightSum = triWeightsRaw.x.add(triWeightsRaw.y).add(triWeightsRaw.z)
     const triW = triWeightsRaw.div(triWeightSum)
     const triUvX = positionWorld.zy.mul(0.024)
-    const triUvY = positionWorld.xz.mul(0.024)
+    const triUvY = worldXZ().mul(0.024)
     const triUvZ = positionWorld.xy.mul(0.024)
 
     const graniteAlbedoTex = webp?.alpineGranite.albedo ?? null
@@ -916,9 +917,9 @@ export class WorldStreamer {
     )
 
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
-    const snowUv = positionWorld.xz.mul(0.038)
+    const snowUv = worldXZ().mul(0.038)
     const snowSample = snowAlbedoTex ? texture(snowAlbedoTex, snowUv).rgb : color('#edf3f9')
-    const driftBand = sin(positionWorld.x.mul(0.18).add(positionWorld.z.mul(0.11)).add(midNoise.mul(4.5)))
+    const driftBand = sin(worldXZ().x.mul(0.18).add(worldXZ().y.mul(0.11)).add(midNoise.mul(4.5)))
       .mul(0.5)
       .add(0.5)
     const snowField = mix(
@@ -928,9 +929,9 @@ export class WorldStreamer {
     ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.58)))
 
     // Rich forest-duff / moss / alpine meadow micro-variation (deep pine duff + mossy heather + slate rock veins)
-    const microFleck = tslFbm3(positionWorld.xz.mul(0.36))
-    const litterSpeck = tslFbm3(positionWorld.xz.mul(0.78))
-    const duffUv = positionWorld.xz.mul(0.085)
+    const microFleck = tslFbm3(worldXZ().mul(0.36))
+    const litterSpeck = tslFbm3(worldXZ().mul(0.78))
+    const duffUv = worldXZ().mul(0.085)
     const duffDetailMod = groundScans
       ? texture(groundScans.ground.albedo, duffUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.68, 1.32)
       : duffAlbedoTex
@@ -993,10 +994,10 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
     const nearFade = float(1.0).sub(smoothstep(float(28.0), float(110.0), camDist))
-    const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, positionWorld.xz) : null
+    const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ()) : null
     if (nearScan && groundScans) {
       const meanLuma = vec3(...GROUND_PBR_SPECS.ground.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
-      const fineLuma = texture(groundScans.ground.albedo, positionWorld.xz.div(0.65)).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(meanLuma)
+      const fineLuma = texture(groundScans.ground.albedo, worldXZ().div(0.65)).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(meanLuma)
       const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8)
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }

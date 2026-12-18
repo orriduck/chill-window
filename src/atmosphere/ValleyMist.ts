@@ -18,6 +18,7 @@ import { disposeObject3D } from '../core/disposeUtils'
 import type { WeatherPreset } from '../store/trainStore'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
+import { worldXZ } from '../core/worldAnchor'
 
 const MAX_MIST_RIBBONS = 24
 const MIST_STEP_M = 140
@@ -62,10 +63,10 @@ export class ValleyMistSystem {
 
     // Multi-scale drifting fBM wisps + warped radial edge fade (zero hard quad edges!)
     const driftA = tslFbm3(
-      positionWorld.xz.mul(0.011).add(vec2(this.uTime.mul(0.018), this.uTime.mul(-0.012)))
+      worldXZ().mul(0.011).add(vec2(this.uTime.mul(0.018), this.uTime.mul(-0.012)))
     )
     const driftB = tslFbm3(
-      positionWorld.xz.mul(0.024).add(vec2(this.uTime.mul(-0.014), this.uTime.mul(0.016)))
+      worldXZ().mul(0.024).add(vec2(this.uTime.mul(-0.014), this.uTime.mul(0.016)))
     )
     const wisp = driftA.mul(0.64).add(driftB.mul(0.36))
 
