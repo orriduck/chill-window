@@ -4,7 +4,7 @@
   "regions": {
     "alps": {
       "perf": {
-        "aerial": {
+        "exterior": {
           "realFps": 44.96,
           "frame": {
             "avg": 22.22,
@@ -41,7 +41,7 @@
     },
     "maine": {
       "perf": {
-        "aerial": {
+        "exterior": {
           "realFps": 44.95,
           "frame": {
             "avg": 22.24,
@@ -78,7 +78,7 @@
     },
     "danube": {
       "perf": {
-        "aerial": {
+        "exterior": {
           "realFps": 44.9,
           "frame": {
             "avg": 22.21,
