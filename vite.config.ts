@@ -68,6 +68,31 @@ function assetHashManifestPlugin(): Plugin {
   }
 }
 
+const BASIS_DIR = resolve(__dirname, 'node_modules/three/examples/jsm/libs/basis')
+const BASIS_FILES: Record<string, string> = {
+  'basis_transcoder.js': 'application/javascript; charset=utf-8',
+  'basis_transcoder.wasm': 'application/wasm'
+}
+
+function basisTranscoderPlugin(): Plugin {
+  return {
+    name: 'chill-window-basis-transcoder',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = (req.url || '').split('?')[0].replace(/^\/basis\//, '')
+        if (!req.url?.startsWith('/basis/') || !BASIS_FILES[name]) return next()
+        res.setHeader('Content-Type', BASIS_FILES[name])
+        res.end(readFileSync(resolve(BASIS_DIR, name)))
+      })
+    },
+    generateBundle() {
+      for (const name of Object.keys(BASIS_FILES)) {
+        this.emitFile({ type: 'asset', fileName: `basis/${name}`, source: readFileSync(resolve(BASIS_DIR, name)) })
+      }
+    }
+  }
+}
+
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
   version?: string
 }
@@ -87,7 +112,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION)
   },
-  plugins: [assetHashManifestPlugin(), react(), previewGzipPlugin()],
+  plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), previewGzipPlugin()],
   test: {
     exclude: ['**/node_modules/**', '**/dist/**', '.verify/**']
   },

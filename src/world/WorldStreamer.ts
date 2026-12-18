@@ -25,6 +25,7 @@ import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/ts
 import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
+import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
 import {
   mergeStaticMeshesByMaterial,
@@ -87,6 +88,8 @@ import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 
 export const CHUNK_LENGTH_M = 60
+/** Brightness the near band carried before the photo scan, so regional palettes keep their tuned level. */
+const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
 export const CHUNK_AHEAD_COUNT = 32 // +1,980m ahead of train
 export const RING0_BACK_CHUNKS = 12 // -720m Ring 0 high-detail corridor terrain
@@ -553,34 +556,27 @@ export class WorldStreamer {
     }
 
     // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (Shared WebP PBR + weather-wetness reactive!)
-    const ballastSet = clonePbrSetWithRepeat(webp?.forestDuff, 0.5, 0.5)
     const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
     const sleeperWoodSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.8, 0.8)
     const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
     const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
 
-    this.ballastMat = new THREE.MeshStandardNodeMaterial({
-      color: '#5a5f66',
-      normalMap: ballastSet.normal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughness: 0.94,
-      metalness: 0.04
-    })
-    const ballastNoise = tslFbm3(positionWorld.xz.mul(0.95))
-    const ballastDryBase = mix(color('#48474a'), color('#77767a'), ballastNoise)
-    const ballastDry = ballastSet.albedo
-      ? ballastDryBase.mul(texture(ballastSet.albedo, positionWorld.xz.mul(0.42)).rgb.mul(1.25).clamp(0.65, 1.28))
-      : ballastDryBase
-    const cessNoise = tslFbm3(positionWorld.xz.mul(2.3))
-    const cessDry = mix(color('#5b554b'), color('#827b6d'), cessNoise).mul(
-      ballastSet.albedo ? texture(ballastSet.albedo, positionWorld.xz.mul(1.1)).rgb.mul(1.3).clamp(0.6, 1.3) : vec3(1.0, 1.0, 1.0)
-    )
-    const bedDry = mix(ballastDry, cessDry, attribute('aCess', 'float'))
-    this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
-    const ballastBaseRough = ballastSet.roughness
-      ? texture(ballastSet.roughness, positionWorld.xz.mul(0.42)).r
-      : float(0.92)
-    this.ballastMat.roughnessNode = mix(ballastBaseRough, float(0.26), this.uWetness.mul(0.84))
+    const groundScans = getLoadedGroundPbr()
+    if (groundScans) {
+      this.ballastMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04 })
+      const cessW = attribute('aCess', 'float')
+      const ballastScan = groundSurfaceNodes(groundScans.ballast, positionWorld.xz)
+      const cessScan = groundSurfaceNodes(groundScans.cess, positionWorld.xz)
+      const bedDry = mix(ballastScan.albedo, cessScan.albedo, cessW)
+      this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
+      const bedNormalTS = vec3(mix(ballastScan.normalTS, cessScan.normalTS, cessW)).normalize()
+      const bedNormalWorld = planarXzNormalWorld(bedNormalTS, normalWorld, mix(float(1.15), float(1.1), cessW))
+      this.ballastMat.normalNode = transformNormalByViewMatrix(bedNormalWorld, cameraViewMatrix).normalize()
+      const bedRough = mix(ballastScan.roughness, cessScan.roughness, cessW)
+      this.ballastMat.roughnessNode = mix(bedRough, float(0.26), this.uWetness.mul(0.84))
+    } else {
+      this.ballastMat = new THREE.MeshStandardNodeMaterial({ color: '#6b6560', roughness: 0.94, metalness: 0.04 })
+    }
     this.ballastMat.emissiveNode = buildTrainWindowSpill(4.6, 0.44)
 
     this.railMat = new THREE.MeshStandardNodeMaterial({
@@ -848,9 +844,10 @@ export class WorldStreamer {
     const snowAlbedoTex = webp?.snowSastrugi.albedo ?? pbr?.snowMicro.albedo ?? null
     const snowNormalTex = webp?.snowSastrugi.normal ?? null
     const snowRoughTex = webp?.snowSastrugi.roughness ?? pbr?.snowMicro.roughness ?? null
-    const duffAlbedoTex = webp?.forestDuff.albedo ?? null
-    const duffNormalTex = webp?.forestDuff.normal ?? null
-    const duffRoughTex = webp?.forestDuff.roughness ?? null
+    const groundScans = getLoadedGroundPbr()
+    const duffAlbedoTex = groundScans?.ground.albedo ?? webp?.forestDuff.albedo ?? null
+    const duffNormalTex = groundScans?.ground.normal ?? webp?.forestDuff.normal ?? null
+    const duffRoughTex = groundScans?.ground.roughness ?? webp?.forestDuff.roughness ?? null
 
     const triGraniteRgb = graniteAlbedoTex
       ? texture(graniteAlbedoTex, triUvX)
@@ -920,9 +917,11 @@ export class WorldStreamer {
     const microFleck = tslFbm3(positionWorld.xz.mul(0.36))
     const litterSpeck = tslFbm3(positionWorld.xz.mul(0.78))
     const duffUv = positionWorld.xz.mul(0.085)
-    const duffDetailMod = duffAlbedoTex
-      ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
-      : vec3(1.0, 1.0, 1.0)
+    const duffDetailMod = groundScans
+      ? texture(groundScans.ground.albedo, duffUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.68, 1.32)
+      : duffAlbedoTex
+        ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
+        : vec3(1.0, 1.0, 1.0)
     const pineDuff = mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const mossyHeather = mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const coastalMeadow = mix(
@@ -980,16 +979,13 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
     const nearFade = float(1.0).sub(smoothstep(float(28.0), float(110.0), camDist))
-    const nearUvA = vec2(positionWorld.x.mul(0.62).add(positionWorld.z.mul(0.21)), positionWorld.z.mul(0.62).sub(positionWorld.x.mul(0.21)))
-    const nearUvB = vec2(positionWorld.x.mul(-0.53).add(positionWorld.z.mul(1.93)), positionWorld.z.mul(-0.53).sub(positionWorld.x.mul(1.93)))
-    const nearLumaA = duffAlbedoTex ? texture(duffAlbedoTex, nearUvA).rgb.dot(vec3(0.3, 0.59, 0.11)) : tslFbm3(positionWorld.xz.mul(0.9))
-    const nearLumaB = duffAlbedoTex ? texture(duffAlbedoTex, nearUvB).rgb.dot(vec3(0.3, 0.59, 0.11)) : tslFbm3(positionWorld.xz.mul(2.6))
-    const nearGrain = nearLumaA.mul(0.55).add(nearLumaB.mul(0.45)).mul(2.6).clamp(0.45, 1.6)
-    const tuftNoise = tslFbm3(positionWorld.xz.mul(0.47))
-    const dryTuft = groundVegetated.mul(vec3(1.32, 1.24, 0.96))
-    const lushTuft = groundVegetated.mul(vec3(0.86, 1.08, 0.84))
-    const tufted = mix(lushTuft, dryTuft, smoothstep(float(0.35), float(0.7), tuftNoise.mul(0.7).add(litterSpeck.mul(0.3))))
-    groundVegetated = mix(groundVegetated, tufted.mul(nearGrain), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
+    const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, positionWorld.xz) : null
+    if (nearScan && groundScans) {
+      const meanLuma = vec3(...GROUND_PBR_SPECS.ground.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
+      const fineLuma = texture(groundScans.ground.albedo, positionWorld.xz.div(0.65)).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(meanLuma)
+      const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8)
+      groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
+    }
 
     // Region paddy grid on the flat delta plain (Jiangnan): flat, low, away from towns and cliffs.
     const paddy = paddyFieldNodes(positionWorld.xz, camDist)
@@ -1054,7 +1050,11 @@ export class WorldStreamer {
           return vec3(dN.x, float(0.0), dN.y)
         })()
       : vec3(0.0, 0.0, 0.0)
-    const perturbedWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize()
+    const nearOpenGround = nearFade.mul(float(1.0).sub(snowMask)).mul(float(1.0).sub(cliffMask))
+    const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize()
+    const perturbedWorld = nearScan
+      ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
+      : reliefWorld
     const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
     const normalBlend = mix(float(0.76), float(0.38), farContinuity)
@@ -1067,7 +1067,8 @@ export class WorldStreamer {
       ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
       : duffRoughProc
     const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
-    const baseRough = mix(marshDampRough, snowSparkleRough, snowMask)
+    const nearRough = nearScan ? mix(marshDampRough, nearScan.roughness, nearFade) : marshDampRough
+    const baseRough = mix(nearRough, snowSparkleRough, snowMask)
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
     mat.roughnessNode = mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.16), wetShoreMask.mul(0.94))
