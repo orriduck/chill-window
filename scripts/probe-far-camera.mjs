@@ -46,14 +46,14 @@ const VIEW_SETUPS = {
   side: (api) => {
     api.setLandscapeIsolationForTest(null)
     api.setDebugIsolation({ valleyMist: true, forest: true })
-    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6, eyeM: 4, headingRelDeg: -90, pitchDeg: 2 } })
+    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6 * (window.__FAR_SIDE__ ?? 1), eyeM: 4, headingRelDeg: -90 * (window.__FAR_SIDE__ ?? 1), pitchDeg: 2 } })
   },
   sideNoHorizon: (api) => {
-    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6, eyeM: 4, headingRelDeg: -90, pitchDeg: 2 } })
+    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6 * (window.__FAR_SIDE__ ?? 1), eyeM: 4, headingRelDeg: -90 * (window.__FAR_SIDE__ ?? 1), pitchDeg: 2 } })
     api.setLandscapeIsolationForTest('noHorizon')
   },
   sideTerrainOnly: (api) => {
-    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6, eyeM: 4, headingRelDeg: -90, pitchDeg: 2 } })
+    api.setExteriorZoomForTest({ distanceM: 10, fov: 50, ground: { leftM: 6 * (window.__FAR_SIDE__ ?? 1), eyeM: 4, headingRelDeg: -90 * (window.__FAR_SIDE__ ?? 1), pitchDeg: 2 } })
     api.setLandscapeIsolationForTest('noHorizon')
     api.setDebugIsolation({ valleyMist: false, forest: false })
   },
@@ -89,6 +89,7 @@ try {
     await page.waitForTimeout(6000)
     await waitFrames(page, 60)
     const r = (report.regions[region] = { perf: {} })
+    await page.evaluate((side) => (window.__FAR_SIDE__ = side), region === 'alps' ? -1 : 1)
     for (const hour of HOURS) {
       await page.evaluate(
         ({ h, snow, now }) => window.__CHILL_WINDOW_ENGINE__.setClimateForTest({ localSolarTime: h, weather: 'clear', wetness: 0, snowCover: snow, freezeClock: true, nowMs: now }),
