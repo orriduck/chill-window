@@ -1,0 +1,85 @@
+{
+  "url": "http://127.0.0.1:4719/?debug=1",
+  "label": "far-camera-2.4.85",
+  "regions": {
+    "alps": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.82,
+          "frame": {
+            "avg": 22.24,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 126,
+          "drawCallsMean": 119
+        },
+        "window": {
+          "realFps": 44.84,
+          "frame": {
+            "avg": 22.31,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 50.1
+          },
+          "drawCallsMax": 140,
+          "drawCallsMean": 136
+        }
+      }
+    },
+    "maine": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.95,
+          "frame": {
+            "avg": 22.19,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.4
+          },
+          "drawCallsMax": 121,
+          "drawCallsMean": 120
+        },
+        "window": {
+          "realFps": 45,
+          "frame": {
+            "avg": 22.25,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 141,
+          "drawCallsMean": 138
+        }
+      }
+    },
+    "danube": {
+      "perf": {
+        "aerial": {
+          "realFps": 44.74,
+          "frame": {
+            "avg": 22.3,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 116,
+          "drawCallsMean": 114
+        },
+        "window": {
+          "realFps": 44.95,
+          "frame": {
+            "avg": 22.21,
+            "p50": 16.7,
+            "p95": 33.4,
+            "max": 33.5
+          },
+          "drawCallsMax": 138,
+          "drawCallsMean": 134
+        }
+      }
+    }
+  },
+  "errors": []
+}

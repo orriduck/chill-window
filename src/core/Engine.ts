@@ -24,7 +24,7 @@ import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
 import { stripAssetQuery } from './assetVersion'
-import { renderClassMask, type ClassMaskResult } from './frameClassMask'
+import type { ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import { loadGroundPbrLibrary } from './groundPbr'
 import {
@@ -436,7 +436,7 @@ export interface ChillWindowEngineHandle {
   hasStationKitForTest: (id: string) => boolean
   setStationRingsForTest: (flags: Parameters<WorldStreamer['setStationRings']>[0]) => void
   /** Render only the sky (`sky`), the sky plus one landscape layer or the trains, or everything (`null`). `blank` hides everything; `stationRoads` and `stationZebras` show only the kit's street surfaces or zebras, without sky or clouds. */
-  setLandscapeIsolationForTest: (mode: 'sky' | 'blank' | 'horizon' | 'stationKits' | 'stationRoads' | 'stationZebras' | 'train' | null) => boolean
+  setLandscapeIsolationForTest: (mode: 'sky' | 'blank' | 'horizon' | 'noHorizon' | 'stationKits' | 'stationRoads' | 'stationZebras' | 'train' | null) => boolean
   /** Screen NDC [x, y, ...] of kit-local [along, left, ...] points on the street surface of the loaded kit, for the current camera. */
   projectStationPointsForTest: (id: string, flat: number[]) => number[] | null
   /** Instance count per street prop kind of the loaded kit. */
@@ -448,7 +448,7 @@ export interface ChillWindowEngineHandle {
   /** Names of the visible train meshes; a change with camera distance means a LOD swap. */
   getTrainPartsForTest: () => { player: string[]; passing: string[] }
   /** Object-ID render of the current pose for the scorer's frame-share number (`src/core/frameClasses.ts`). */
-  captureClassMaskForTest: (only?: string) => ClassMaskResult
+  captureClassMaskForTest: (only?: string) => Promise<ClassMaskResult>
 }
 
 export interface MaterialAuditRow {
@@ -1954,6 +1954,7 @@ export class Engine {
         } else if (action === 'view-window') s.setCameraMode('window')
         else if (action === 'view-exterior') s.setCameraMode('exterior')
         else if (action === 'view-platform') s.setCameraMode('platform')
+        else if (action === 'view-aerial') s.setCameraMode('aerial')
         else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()
@@ -2175,6 +2176,8 @@ export class Engine {
       snap.s,
       this.worldStreamer.unifiedSurface
     )
+    this.atmosphere.uFogEye.value.copy(this.cameraRig.fogEye)
+    this.atmosphere.uFogEyeBlend.value = this.cameraRig.fogEyeBlend
     this.passingTrain.cullToCamera(this.cameraRig.camera)
     const rfState = this.syncRenderFoundation(store.cameraMode)
     const tCam1 = performance.now()
@@ -3276,7 +3279,8 @@ export class Engine {
         }
         return { player: parts(this.consist.group), passing: parts(this.passingTrain.group) }
       },
-      captureClassMaskForTest: (only) => {
+      captureClassMaskForTest: async (only) => {
+        const { renderClassMask } = await import('./frameClassMask')
         this.renderFrame()
         const active = this.consist.getCarriageById(useTrainStore.getState().activeCarriage).root
         const cam = this.cameraRig.camera
@@ -3304,6 +3308,13 @@ export class Engine {
         kits?.setRoadIsolationForTest(mode === 'stationRoads' ? 1 : mode === 'stationZebras' ? 2 : 0)
         if (!mode) return true
         const layers = this.worldStreamer.getLandscapeLayersForTest()
+        if (mode === 'noHorizon') {
+          if (layers.horizon) {
+            this.isolationSaved.set(layers.horizon, layers.horizon.visible)
+            layers.horizon.visible = false
+          }
+          return Boolean(layers.horizon)
+        }
         const keep = mode === 'horizon' ? layers.horizon : mode === 'stationKits' || mode === 'stationRoads' || mode === 'stationZebras' ? layers.stationKits : null
         if (mode !== 'sky' && mode !== 'blank' && mode !== 'train' && !keep) return false
         const hide = (obj: THREE.Object3D) => {

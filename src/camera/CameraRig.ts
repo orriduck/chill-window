@@ -14,6 +14,9 @@ export const WINDOW_MIN_PITCH_RAD = THREE.MathUtils.degToRad(-55)
 export const WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(60)
 export const MIN_CAMERA_TERRAIN_CLEARANCE_M = 2.2
 export const TUNNEL_LOOKAHEAD_M = 180
+export const AERIAL_HEIGHT_M = 1200
+export const AERIAL_BACK_M = 1500
+const AERIAL_AHEAD_M = 900
 
 /**
  * Compute the nearest multiple of `2π` to `currentYawRad` so recentering smoothly back to
@@ -103,6 +106,11 @@ export class CameraRig {
   // Orbital follow tracking (keeps relative offset smoothly pinned to the moving train!)
   private prevAnchorPos = new THREE.Vector3()
   private hasAnchorPos = false
+  private readonly aerialHeading = new THREE.Vector3()
+  private aerialLiftY = Number.NaN
+  private aerialDt = 0
+  public readonly fogEye = new THREE.Vector3()
+  public fogEyeBlend = 0
   private isUserOrbiting = false
   private userHasOrbitedPlatform = false
   private lastPlatformStationIndex = -1
@@ -324,6 +332,8 @@ export class CameraRig {
       this.crane.fromTarget.sub(delta)
     }
     this.tracksideAnchorEye.sub(delta)
+    if (Number.isFinite(this.aerialLiftY)) this.aerialLiftY -= delta.y
+    this.fogEye.sub(delta)
     this.controls.getPosition(this.tmpEye)
     this.controls.getTarget(this.tmpTarget)
     this.controls.setLookAt(
@@ -383,9 +393,11 @@ export class CameraRig {
       this.crane.isSeatGlide = seatOnlyChange
       this.crane.duration = seatOnlyChange
         ? 0.48
-        : nextMode === 'exterior'
-          ? 0.70
-          : 0.64
+        : nextMode === 'aerial'
+          ? 1.4
+          : nextMode === 'exterior'
+            ? 0.70
+            : 0.64
       this.crane.fromEye.copy(this.camera.position)
       if (prevMode === 'window') {
         // OrbitControls is disabled in seated window mode; anchor fromTarget to live camera gaze!
@@ -410,6 +422,11 @@ export class CameraRig {
       this.targetWindowPitch = 0
       this.windowYaw = 0
       this.windowPitch = 0
+    } else if (nextMode === 'aerial') {
+      this.controls.enabled = false
+      this.controls.maxDistance = Infinity
+      this.aerialLiftY = Number.NaN
+      this.aerialDt = 0
     } else if (nextMode === 'exterior') {
       this.controls.enabled = true
       this.controls.minDistance = 16.0
@@ -437,6 +454,7 @@ export class CameraRig {
     this.prevAnchorPos.copy(anchor)
     this.hasAnchorPos = true
 
+    if (immediate) this.fogEyeBlend = nextMode === 'aerial' ? 1 : 0
     if (immediate || !this.crane.active) {
       this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
       this.camera.position.copy(eye)
@@ -490,6 +508,7 @@ export class CameraRig {
   private getTargetFov(mode: CameraMode): number {
     if (mode === 'window') return 54
     if (mode === 'platform') return 46
+    if (mode === 'aerial') return 40
     return 44
   }
 
@@ -704,6 +723,27 @@ export class CameraRig {
       }
     }
 
+    if (mode === 'aerial') {
+      const h = this.aerialHeading
+      const k = Number.isFinite(this.aerialLiftY) ? 1 - Math.exp(-0.5 * this.aerialDt) : 1
+      h.lerp(smp.tangent, k).setY(0).normalize()
+      this.tmpCanonicalAnchor.copy(smp.pos)
+      this.fogEye.copy(smp.pos).y += 3
+      this.tmpCanonicalTarget.copy(smp.pos).addScaledVector(h, AERIAL_AHEAD_M)
+      const eye = this.tmpCanonicalEye.copy(smp.pos).addScaledVector(h, -AERIAL_BACK_M)
+      let want = smp.pos.y + AERIAL_HEIGHT_M
+      if (surface) want = Math.max(want, surface.sampleTerrainHeight(eye.x + spline.originOffset.x, eye.z + spline.originOffset.z) + 250)
+      const lift = this.aerialLiftY
+      this.aerialLiftY = Math.abs(want - lift) < 1500 ? lift + (want - lift) * (1 - Math.exp(-0.8 * this.aerialDt)) : want
+      this.aerialDt = 0
+      eye.y = this.aerialLiftY
+      return {
+        eye: this.tmpCanonicalEye,
+        target: this.tmpCanonicalTarget,
+        anchor: this.tmpCanonicalAnchor
+      }
+    }
+
     if (mode === 'exterior') {
       const locoS = trainS + consist.carArcOffsets[0]
       const locoSmp = spline.sampleLocal(locoS)
@@ -823,6 +863,8 @@ export class CameraRig {
     surface?: UnifiedWorldSurface | TerrainHeightSampler
   ): void {
     const targetFov = this.getTargetFov(this.mode)
+    this.aerialDt = Math.min(Math.max(dt, 0), 0.1)
+    this.fogEyeBlend += ((this.mode === 'aerial' ? 1 : 0) - this.fogEyeBlend) * (1 - Math.exp(-3 * this.aerialDt))
     const canonical = this.computeCanonicalPose(
       this.mode,
       this.activeCarriage,
@@ -906,6 +948,17 @@ export class CameraRig {
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 8.0))
       this.camera.updateProjectionMatrix()
+    }
+
+    if (this.mode === 'aerial') {
+      const c = canonical
+      this.controls.setLookAt(c.eye.x, c.eye.y, c.eye.z, c.target.x, c.target.y, c.target.z, false)
+      this.camera.position.copy(c.eye)
+      this.camera.lookAt(c.target)
+      this.prevAnchorPos.copy(c.anchor)
+      this.hasAnchorPos = true
+      this.updateClearanceTelemetry(c.eye, spline, surface)
+      return
     }
 
     // 2. Seated `window` mode with full 360° horizontal pointer freelook & high-speed air-suspension micro-cadence
