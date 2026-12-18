@@ -76,6 +76,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     for (const rel of [
       'src/ui/App.tsx',
       'src/ui/NordicDrawers.tsx',
+      'src/ui/SoundPopover.tsx',
       'src/ui/RouteAtlasModal.tsx',
       'src/ui/nordicFormat.ts'
     ]) {
@@ -99,7 +100,9 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       debugMode: false,
       activeDrawer: 'menu'
     })
-    const normalAppHtml = renderToStaticMarkup(React.createElement(App))
+    const normalAppHtml =
+      renderToStaticMarkup(React.createElement(App)) +
+      renderToStaticMarkup(React.createElement(MenuSheet, { onClose: () => {} }))
     expect(normalAppHtml).not.toMatch(/Display Clarity/i)
     expect(normalAppHtml).not.toMatch(/Cruise Speed/i)
     expect(normalAppHtml).not.toMatch(/Developer/i)
@@ -198,6 +201,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     const uiFiles = [
       'src/ui/App.tsx',
       'src/ui/NordicDrawers.tsx',
+      'src/ui/SoundPopover.tsx',
       'src/ui/RouteAtlasModal.tsx'
     ]
     const forbiddenUiPatterns = [

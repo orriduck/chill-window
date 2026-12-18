@@ -203,12 +203,19 @@ export interface TrainActions {
   enterRide?: () => void
 }
 
+export interface JumpLoading {
+  stationName: string
+  progress: number
+  stage: string
+}
+
 export interface TrainState {
   ready: boolean
   bootError: string | null
   loadingStatus: string
   loadingStage: string
   loadingProgress: number
+  jumpLoading: JumpLoading | null
   backendLabel: string
   debugMode: boolean
 
@@ -290,6 +297,7 @@ export interface TrainState {
   setBootError: (message: string | null) => void
   setLoadingStatus: (status: string) => void
   setLoadingProgress: (progress: number, status?: string, stage?: string) => void
+  setJumpLoading: (jumpLoading: JumpLoading | null) => void
   setDebugMode: (enabled: boolean) => void
   toggleDebugMode: () => void
   setCameraMode: (mode: CameraMode) => void
@@ -371,6 +379,7 @@ export const INITIAL_TRAIN_STATE = {
   loadingStatus: 'Initializing WebGPU renderer…',
   loadingStage: 'GRAPHICS ENGINE',
   loadingProgress: 4,
+  jumpLoading: null as JumpLoading | null,
   backendLabel: 'WebGPU',
   debugMode: false,
   cameraMode: 'window' as CameraMode,
@@ -452,6 +461,7 @@ export const useTrainStore = create<TrainState>((set) => ({
       loadingStatus: status ?? s.loadingStatus,
       loadingStage: stage ?? s.loadingStage
     })),
+  setJumpLoading: (jumpLoading) => set({ jumpLoading }),
   setDebugMode: (debugMode) =>
     set((s) => ({
       debugMode,

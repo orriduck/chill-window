@@ -213,6 +213,8 @@ export interface PerfProfileReport {
 
 /** Upper bound on the loading screen waiting for the start station; past it the ride opens anyway. */
 const BOOT_SETTLE_TIMEOUT_MS = 45_000
+const JUMP_SETTLE_TIMEOUT_MS = 15_000
+const JUMP_MIN_CURTAIN_MS = 900
 /** Loading-bar share of the start station kit: the heaviest boot step, so it gets the widest band. */
 const BOOT_STATION_PROGRESS_FROM = 70
 const BOOT_STATION_PROGRESS_TO = 96
@@ -617,6 +619,7 @@ export class Engine {
   private bootSteadyFrames = 0
   private bootRevealed = false
   private bootStartMs = 0
+  private jumpSettle: { name: string; startMs: number; steady: number; jumped: boolean } | null = null
   private compilesPending = 0
 
   constructor(canvas: HTMLCanvasElement) {
@@ -1351,6 +1354,37 @@ export class Engine {
     return this.atmosphere.daylightFactor * weatherAtten * (1.0 - Math.min(1, tunnelFactor) * 0.90)
   }
 
+  private stepJumpSettle(trainS: number): void {
+    const jump = this.jumpSettle
+    if (!jump?.jumped) return
+    const store = useTrainStore.getState()
+    const kit = this.worldStreamer.getStationKitBootState(trainS)
+    const elapsedMs = performance.now() - jump.startMs
+    const settled =
+      (elapsedMs > JUMP_MIN_CURTAIN_MS &&
+        !kit.pending &&
+        !this.worldStreamer.sceneryChunksLoading() &&
+        this.stationManager.isSettled() &&
+        this.compilesPending === 0) ||
+      elapsedMs > JUMP_SETTLE_TIMEOUT_MS
+    jump.steady = settled ? jump.steady + 1 : 0
+    if (jump.steady >= 3) {
+      this.jumpSettle = null
+      this.worldStreamer.setStationKitBooting(false)
+      store.setJumpLoading(null)
+      store.showToast(`Boarding at ${jump.name}`)
+      store.illuminatePlace(6000)
+      return
+    }
+    const prev = store.jumpLoading?.progress ?? 0
+    const pct = settled ? 99 : kit.pending ? 10 + kit.progress * 80 : Math.min(94, 10 + (84 * elapsedMs) / JUMP_MIN_CURTAIN_MS)
+    const stage = kit.pending ? 'Building the station…' : 'Settling the scenery…'
+    const next = Math.max(prev, Math.floor(pct))
+    if (next !== prev || store.jumpLoading?.stage !== stage) {
+      store.setJumpLoading({ stationName: jump.name, progress: next, stage })
+    }
+  }
+
   private syncAfterJump(immediateCamera = true): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
@@ -1700,17 +1734,28 @@ export class Engine {
         }
       },
       startFromStation: (stationZeroIndex: number) => {
+        if (this.jumpSettle) return
         const store = useTrainStore.getState()
-        const prevS = this.stationMotion.s
+        const name = getStationSpecByIndex(Math.max(0, Math.floor(stationZeroIndex)) + 1).name
+        const jump = { name, startMs: performance.now(), steady: 0, jumped: false }
+        this.jumpSettle = jump
         store.showToast(null)
-        const st = this.stationMotion.startFromStation(stationZeroIndex)
-        this.initialStartS += this.stationMotion.s - prevS
-        this.syncAfterJump(true)
-        store.recordVisitedStation(st.stationId)
         store.setActiveDrawer('none')
-        this.persistJourneySnapshot()
-        store.showToast(`Boarding at ${st.name}`)
-        store.illuminatePlace(6000)
+        store.setJumpLoading({ stationName: name, progress: 4, stage: 'Moving the train…' })
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (this.jumpSettle !== jump) return
+            const prevS = this.stationMotion.s
+            const st = this.stationMotion.startFromStation(stationZeroIndex)
+            this.initialStartS += this.stationMotion.s - prevS
+            this.worldStreamer.setStationKitBooting(true)
+            this.syncAfterJump(true)
+            jump.name = st.name
+            jump.jumped = true
+            useTrainStore.getState().recordVisitedStation(st.stationId)
+            this.persistJourneySnapshot()
+          })
+        )
       },
       resetCamera: () => {
         this.cameraRig.resetCamera(
@@ -2292,6 +2337,7 @@ export class Engine {
         liveStore.illuminatePlace(5000)
       }
     }
+    if (this.jumpSettle) this.stepJumpSettle(snap.s)
 
     const renderInfo = this.renderer.info.render as {
       drawCalls?: number

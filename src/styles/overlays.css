@@ -1,6 +1,7 @@
 /* Bespoke Swiss / Nordic Editorial Loading Curtain & Cinematic First-Frame Reveal */
 .loading-screen {
   position: fixed;
+  overflow: hidden;
   inset: 0;
   background: radial-gradient(ellipse 82% 72% at 50% 42%, #141b24 0%, #0c1016 74%, #090c11 100%);
   display: flex;
@@ -19,8 +20,59 @@
 }
 
 .loading-screen.is-choosing {
-  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(9, 12, 17, 0.72) 0%, rgba(9, 12, 17, 0.42) 100%);
   transform: scale(1);
+}
+
+/* Dark woven carpet: diamond lattice, medallions and a slow drift, pure CSS */
+.loading-carpet {
+  position: absolute;
+  inset: -96px;
+  pointer-events: none;
+  background-color: #0d0f15;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(217, 165, 92, 0.16) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 50% 50%, transparent 0 17px, rgba(217, 165, 92, 0.11) 17.5px 18.5px, transparent 19px),
+    radial-gradient(circle at 0 0, rgba(122, 28, 38, 0.34) 0 14px, transparent 26px),
+    repeating-linear-gradient(45deg, transparent 0 33px, rgba(217, 165, 92, 0.07) 33px 34px),
+    repeating-linear-gradient(-45deg, transparent 0 33px, rgba(217, 165, 92, 0.07) 33px 34px),
+    conic-gradient(from 45deg at 50% 50%, #151a26 0 25%, #10131c 0 50%, #151a26 0 75%, #10131c 0);
+  background-size: 96px 96px, 96px 96px, 96px 96px, 96px 96px, 96px 96px, 96px 96px;
+  animation: carpetDrift 48s linear infinite;
+}
+
+.loading-carpet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 52% at 50% 46%, rgba(217, 165, 92, 0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 30%, rgba(6, 8, 12, 0.88) 100%);
+  animation: carpetBreathe 7s ease-in-out infinite alternate;
+}
+
+@keyframes carpetDrift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(96px, 96px, 0);
+  }
+}
+
+@keyframes carpetBreathe {
+  from {
+    opacity: 0.82;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-carpet,
+  .loading-carpet::after {
+    animation: none;
+  }
 }
 
 .loading-screen.is-revealing {

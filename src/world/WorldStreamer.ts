@@ -1320,6 +1320,11 @@ export class WorldStreamer {
     return nearestStationKit(trainS, STATION_KIT_LOAD_M) ? { pending: true, progress: 0 } : { pending: false, progress: 1 }
   }
 
+  /** True while a scenery chunk (station kit, water towns, horizon bands) is still being fetched. */
+  public sceneryChunksLoading(): boolean {
+    return this.stationSurroundingsLoading || this.waterTownsLoading || this.horizonBandsLoading
+  }
+
   public setStationRings(flags: Partial<Record<RingId, boolean>>): void {
     this.stationRingFlags = { ...this.stationRingFlags, ...flags }
     this.stationSurroundings?.setRingVisible(this.stationRingFlags)
