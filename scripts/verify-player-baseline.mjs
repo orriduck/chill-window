@@ -7,7 +7,6 @@ const YAWS_DEG = [0, 45, 90, 135, 180, 225, 270, 315]
 const LENS_OCCLUSION_M = 0.55
 const EXTERIOR_LENS_CLEAR_M = 1.5
 const MAX_DRAW_CALLS = 220
-const PLATFORM_STATIONS = [1, 2]
 
 function parseArgs(argv) {
   const opts = { outDir: resolve('.verify/player-baseline'), port: 4196 }
@@ -173,20 +172,6 @@ async function run() {
         if (lens.clearanceM < 0) failures.push(`${id}: camera below terrain (clearance ${lens.clearanceM} m)`)
       }
       if (car === 0 || car === carCount - 1) await page.screenshot({ path: resolve(opts.outDir, `exterior-car${car + 1}.png`) })
-    }
-
-    for (const stationIndex of PLATFORM_STATIONS) {
-      await page.evaluate((idx) => {
-        const e = window.__CHILL_WINDOW_ENGINE__
-        e.jumpToStationDwell(idx)
-        e.setCameraMode('platform', true)
-      }, stationIndex)
-      await waitFrames(page, 10)
-      const lens = await page.evaluate((m) => window.__CHILL_WINDOW_ENGINE__.auditCameraLens(m), EXTERIOR_LENS_CLEAR_M)
-      const id = `platform station ${stationIndex}`
-      viewpoints.push({ id, kind: 'platform', ...lens })
-      if (lens.blocked) failures.push(`${id}: lens blocked by '${lens.nearestHitName}' at ${lens.nearestHitM} m`)
-      await page.screenshot({ path: resolve(opts.outDir, `platform-${stationIndex}.png`) })
     }
 
     const badAssets = assetRequests.filter((r) => !r.ok)

@@ -10,8 +10,8 @@ Every phase 1 PR must bring the evidence below. References: [`README.md`](README
 | Jiangnan zone | Route distances `s` where `sampleRegionWeights(s)` gives `jiangnan` a weight above 0: the legs of stations 61–66 (Wuhu → Nanjing South) plus the two 25 km blend bands into `central-china` and `north-china-plain` |
 | Outside | Every other `s`. Nothing there may change |
 | Base | The `origin/main` commit the pilot starts from (phase 0 part 3 merged). Its shots are the "before" side of every comparison |
-| Shot pack | The 12 fixed shots of `npm run verify:regions -- --region jiangnan` (seed 20261213), see section 3 |
-| Material shots | `platform-wet`, `bridge-low-sun`, `window-glass`, `cabin-night`: the 4 shots that follow Chen's ground-scene realism rule |
+| Shot pack | The 10 fixed shots of `npm run verify:regions -- --region jiangnan` (seed 20261213), see section 3 |
+| Material shots | `bridge-low-sun`, `window-glass`, `cabin-night`: the 3 shots that follow Chen's ground-scene realism rule |
 | Noise floor | The largest 320 px mean diff between two runs of the same commit. Phase 0 measured 2–4; since v2.4.12 (fixed-step animation clock, both sides diffed as the same 640 px WebP) it is 0–2.3 |
 
 ## 2. Evidence each PR attaches
@@ -46,9 +46,7 @@ The 12 shots come from `src/world/regions/RegionShots.ts` (phase 0 part 3). Jian
 | `window-dusk` | Same land at 18:36, lit windows in the houses, haze over water |
 | `exterior-bridge` | Pinned to a canal or lake crossing: box-girder viaduct on T-piers, water below |
 | `hub-approach` | Shanghai Hongqiao approach: slab towers, far skyline cards (Lujiazui mixture) |
-| `hub-platform` | Hongqiao platform with the surrounding kit, no alpine ridges behind |
 | `border-in`, `border-out` | Kits mixed at 75 % and 25 % of the band; no seam, no hard edge |
-| `platform-wet` | Rain on the Hongqiao platform (material) |
 | `bridge-low-sun` | Same crossing as `exterior-bridge` at 17:48, sun path on the water (material) |
 | `window-glass` | Oblique view across glass and table with the Jiangnan scene behind (material) |
 | `cabin-night` | Seat 0 at 22:30 (material) |
@@ -66,7 +64,6 @@ surfaces records, per item: what is seen, the likely cause, and the next test.
 | Canal water | `window-left`, `exterior-bridge` | Walls and bridges reflect only where the water is still and open; the bank shows a darker wet band at the waterline; no floating look where walls meet water |
 | Paddy water | `window-right` | Flooded cells reflect the sky between rows of plants; bunds stay dry and matte; the reflection breaks where plants stand |
 | Bridge piers in water | `exterior-bridge`, `bridge-low-sun` | A contact shadow and wet band at each pier foot; no gap or halo at the waterline |
-| Wet platform | `platform-wet` | Dry, damp and pooled zones on one slab; reflections only in pools; joints and texture still readable through the damp film |
 | Window glass | `window-glass` | The outside outline stays readable through the glass; the reflection edge moves with the view; no white-out over the Jiangnan scene |
 | Train paint | `exterior-bridge` | Paint and glass reflect the bright sky and dark ground differently from the concrete deck; no shared plastic sheen |
 | Cabin at night | `cabin-night` | One clear key light; the dark side of seats and table keeps depth; window shows the dark landscape, not a flat grey |
@@ -79,11 +76,11 @@ bright reflected source, or flatten one roughness map) and compare. Attach both 
 | PR (planned) | Shots that should change | Shots that must not change beyond the noise floor |
 | --- | --- | --- |
 | Terrain and water palette | window-*, border-*, hub-approach, exterior-bridge ground | cabin-night interior, all control shots |
-| Canals and lakes | window-*, exterior-bridge, bridge-low-sun | hub-platform, cabin-night interior, controls |
-| Water-town building kit | window-*, window-dusk, border-* | platform shots, controls |
-| Paddies and field pattern | window-*, border-* | platform shots, controls |
-| Arch bridges and box-girder viaduct | exterior-bridge, bridge-low-sun, window-* | platform shots, controls |
-| Shanghai skyline mixture | hub-approach, hub-platform | window-left/right mid-leg, controls |
+| Canals and lakes | window-*, exterior-bridge, bridge-low-sun | cabin-night interior, controls |
+| Water-town building kit | window-*, window-dusk, border-* | controls |
+| Paddies and field pattern | window-*, border-* | controls |
+| Arch bridges and box-girder viaduct | exterior-bridge, bridge-low-sun, window-* | controls |
+| Shanghai skyline mixture | hub-approach | window-left/right mid-leg, controls |
 
 A shot that changes when the table says it must not is a finding: explain it in the PR or fix it.
 

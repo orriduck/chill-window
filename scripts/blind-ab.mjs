@@ -76,8 +76,7 @@ async function capture(opts) {
             e.setConsistForwardForTest?.(true)
             e.setTerrainSeedForTest(seed)
             e.setActiveDrawer('none')
-            if (v.camera === 'platform' && v.stationNumber) e.jumpToStationDwell(v.stationNumber)
-            else e.setRouteDistanceForTest(v.routeS)
+            e.setRouteDistanceForTest(v.routeS)
             e.setClimateForTest({ localSolarTime: v.localHours, weather: v.weather, wetness: v.wetness, snowCover: 0, freezeClock: true, nowMs })
             e.setCarriage('lounge', true)
             e.setSeatIndex(v.seatIndex, true)
@@ -95,10 +94,8 @@ async function capture(opts) {
             const e = window.__CHILL_WINDOW_ENGINE__
             let i = 0
             const step = () => {
-              if (v.camera !== 'platform') {
-                e.setRouteDistanceForTest(v.routeS)
-                if (v.camera === 'window') e.setWindowLookForTest(v.yawDeg, v.pitchDeg)
-              }
+              e.setRouteDistanceForTest(v.routeS)
+              if (v.camera === 'window') e.setWindowLookForTest(v.yawDeg, v.pitchDeg)
               if (++i >= frames) res(e.captureFrame())
               else requestAnimationFrame(step)
             }

@@ -28,11 +28,6 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
     expect(windowClip.near).toBeLessThanOrEqual(0.12)
     expect(windowClip.far).toBe(RENDER_CAMERA_FAR_M)
 
-    const platformClip = computeAdaptiveCameraClip(12.0, 'platform')
-    expect(platformClip.near).toBeGreaterThanOrEqual(0.12)
-    expect(platformClip.near).toBeLessThanOrEqual(0.44)
-    expect(platformClip.far).toBe(RENDER_CAMERA_FAR_M)
-
     const distances = [8, 18, 40, 65, 110, 150, 190, 260, 340, 420]
     let prevNear = 0
     for (const d of distances) {
@@ -118,7 +113,6 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
   it('renders the far cascades less often from a window seat and keeps the base cadence outside the train', () => {
     expect(computeZoomShadowPolicy(5, 'window').cascadeUpdateEvery).toEqual([1, 4, 8])
     expect(computeZoomShadowPolicy(34, 'exterior').cascadeUpdateEvery).toEqual([1, 1, 2])
-    expect(computeZoomShadowPolicy(12, 'platform').cascadeUpdateEvery).toEqual([1, 1, 2])
   })
 
   it('synchronizes camera clip planes, CSM shadow policy, and TSL uniforms via RenderFoundation', () => {

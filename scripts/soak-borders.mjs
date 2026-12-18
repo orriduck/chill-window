@@ -1,6 +1,6 @@
 /**
  * Border soak (docs/LANDSCAPE_PLAN.md 4.5). Drives through the full blend band of each audited region's
- * borders in real time, then holds 3 minutes at its busiest hub (half platform view, half window view).
+ * borders in real time, then holds 3 minutes at its busiest hub (window view).
  * Samples JS heap and GPU geometry/texture counts every second. Fails on steady growth (linear fit),
  * slow frames or ground-contact misses.
  *
@@ -63,10 +63,7 @@ async function planSegments(opts) {
         }
       }
       const hub = shots.regionHub(region)
-      const half = Math.round(opts.dwellSeconds / 2)
-      for (const view of ['platform', 'window']) {
-        segments.push({ kind: 'dwell', region, view, label: `${hub.id} hold (${view})`, stationNumber: hub.index + 1, seconds: half })
-      }
+      segments.push({ kind: 'dwell', region, view: 'window', label: `${hub.id} hold (window)`, stationNumber: hub.index + 1, seconds: opts.dwellSeconds })
     }
     const regionAt = (s) => sampler.dominantRegion(sampler.sampleRegionWeights(s))
     return { segments, regionAt, close: () => server.close() }

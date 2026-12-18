@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { getGlobalStationById } from '../world/GlobalRailNetwork'
 import { REGION_IDS } from '../world/regions/RegionSpec'
 import { REGION_SHOT_IDS, buildRegionShotPlan, regionHub } from '../world/regions/RegionShots'
 import { auditedRegions } from '../world/regions/RegionTransects'
@@ -10,7 +10,7 @@ import { dominantRegion, regionWeightOf, sampleRegionWeights } from '../world/re
 import { MIN_REVIEW_ACCURACY, NOT_SURE, scoreReview } from '../../scripts/lib/reviewScore.mjs'
 
 describe('region shot plan (plan 4.1)', () => {
-  it('builds the same 8 shots in a fixed order for every region', () => {
+  it('builds the same shots in a fixed order for every region', () => {
     for (const id of REGION_IDS) {
       const plan = buildRegionShotPlan(id)
       expect(plan.map((s) => s.id)).toEqual([...REGION_SHOT_IDS])
@@ -38,7 +38,7 @@ describe('region shot plan (plan 4.1)', () => {
     }
   })
 
-  it('uses the right seats, the dusk hour and the busiest hub platform', () => {
+  it('uses the right seats, the dusk hour and the busiest hub', () => {
     const plan = Object.fromEntries(buildRegionShotPlan('jiangnan').map((s) => [s.id, s]))
     expect(plan['window-left'].seatIndex).toBe(0)
     expect(plan['window-right'].seatIndex).toBe(1)
@@ -47,16 +47,11 @@ describe('region shot plan (plan 4.1)', () => {
     expect(plan['window-dusk'].localHours).toBeGreaterThan(18)
     expect(plan['exterior-bridge'].camera).toBe('exterior')
     expect(regionHub('jiangnan').id).toBe('shanghai-hongqiao')
-    const hub = plan['hub-platform']
-    expect(hub.camera).toBe('platform')
-    expect(GLOBAL_STATIONS[hub.stationNumber! - 1].id).toBe('shanghai-hongqiao')
-    expect(hub.routeS - plan['hub-approach'].routeS).toBe(1500)
+    expect(getGlobalStationById('shanghai-hongqiao').stationDistanceM - plan['hub-approach'].routeS).toBe(1500)
   })
 
-  it('adds fixed material shots for wet surfaces, water, glass and night', () => {
+  it('adds fixed material shots for water, glass and night', () => {
     const plan = Object.fromEntries(buildRegionShotPlan('jiangnan').map((s) => [s.id, s]))
-    expect(plan['platform-wet']).toMatchObject({ camera: 'platform', weather: 'rain', stationNumber: plan['hub-platform'].stationNumber })
-    expect(plan['platform-wet'].wetness).toBeGreaterThan(0.9)
     expect(plan['bridge-low-sun']).toMatchObject({ camera: 'exterior', routeS: plan['exterior-bridge'].routeS })
     expect(plan['bridge-low-sun'].localHours).toBeGreaterThan(17)
     expect(plan['window-glass']).toMatchObject({ routeS: plan['window-left'].routeS, seatIndex: 0, yawDeg: -30, pitchDeg: -20 })

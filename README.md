@@ -24,10 +24,10 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 <!-- docs:begin shortcuts -->
 | Key / Action | Effect |
 | --- | --- |
-| `1` / `2` / `3` | Switch view: **Window** · **Exterior** (fixed far overview) · **Platform** |
+| `1` / `2` | Switch view: **Window** · **Exterior** (fixed far overview) |
 | `[` / `]` | Cycle in-seat / berth / armchair / corridor viewpoints inside active carriage |
 | Click interior object (`Window`) | Toggle Cabin Lamps, Ambient Cove, Motorized Window Shades, Berth Privacy Curtains, Compartment Sliding Doors, pour fresh Coffee/Tea steam, write in Travel Journal, or switch seats |
-| Drag / Scroll | Freelook (`Window`) or smooth orbital camera (`Platform`) |
+| Drag | Freelook (`Window`) |
 | `R` / Double-click | Recenter camera |
 | `M` | Toggle Sound |
 | `Esc` | Close active popover or modal |
@@ -43,7 +43,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.88<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.89<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -164,10 +164,10 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 `npm run verify:release` is the one pre-release command. It runs every gate above, then the WebGPU player baseline (`npm run verify:player`), the visual check (`npm run verify:visual`) and the region shot pack (`npm run verify:regions`):
 
 - **Latest assets**: every `/models/*` and `/textures/*` request carries the current `?h=<sha256>` and returns 200; `index.html` is served `must-revalidate`, hashed assets `immutable`.
-- **Every car, every seat**: each selectable carriage and seat is swept through 8 yaw angles (360°) with a near-lens occlusion raycast, socket-mounted props, no duplicate props and zero floating trees; exterior and platform views run along all cars.
+- **Every car, every seat**: each selectable carriage and seat is swept through 8 yaw angles (360°) with a near-lens occlusion raycast, socket-mounted props, no duplicate props and zero floating trees; exterior views run along all cars.
 - **Version tag**: the bottom HUD shows the `package.json` version, visible and uncovered.
 - **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 45 FPS with even frame pacing, within the draw-call and triangle budgets; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
-- **Regions**: 12 fixed shots per audited region (window seats, dusk, bridge, hub approach and platform, both borders, plus wet platform, low-sun water, window glass and night cabin) within 220 draw calls and the frame budget, zero floating trees, and an image diff against `tests/baselines/regions/` (`-- --update-baseline` to approve a change).
+- **Regions**: 10 fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within 220 draw calls and the frame budget, zero floating trees, and an image diff against `tests/baselines/regions/` (`-- --update-baseline` to approve a change).
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same steps as `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before/after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
 
@@ -178,7 +178,8 @@ A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`
 ## Retired
 
 <!-- docs:begin retired -->
-- CABIN dollhouse cutaway camera mode — migrated to `window`; three camera modes remain
+- CABIN dollhouse cutaway camera mode — migrated to `window`
+- Platform camera view — removed in v2.4.89; the views are the window seats and the fixed far exterior
 - Focus Journey timer — removed in v2.1.2; focus comes from the ride itself
 - Manual biome / time-of-day / weather controls — zero-switch immersion; the Global Rail Atlas only boards a clicked station
 - Synthetic accelerated day/night cycle — real UTC wall clock and astronomical sun position

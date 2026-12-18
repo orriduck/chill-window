@@ -10,7 +10,6 @@ const MIN_SCENE_RANGE = 16
 const MIN_MOTION_DIFF = 2
 const MOTION_WINDOW_MS = 3000
 const MAX_TRIANGLES = 850000
-const MAX_PLATFORM_TRIANGLES = 1100000
 const TARGET_FPS = 45
 const FPS_TOLERANCE = 2
 const MAX_AVG_FRAME_MS = 24.0
@@ -156,8 +155,8 @@ async function run() {
       window.__CHILL_WINDOW_ENGINE__.setTerrainSeedForTest(20261213)
     })
 
-    // 0. 120-frame moving cruise in all 3 camera modes
-    const cruiseModes = ['window', 'exterior', 'platform']
+    // 0. 120-frame moving cruise in both camera modes
+    const cruiseModes = ['window', 'exterior']
     const cruiseBench = []
     const readMem = () =>
       page.evaluate(() => {
@@ -235,9 +234,8 @@ async function run() {
             `cpu(avg=${row.cpuAvgMs},max=${row.cpuMaxMs}) renderMax=${row.renderMaxMs}ms | ` +
             `tris avg=${row.triangles} max=${row.trianglesMax} draws max=${row.drawCalls} geoΔ=${row.geoDelta} texΔ=${row.texDelta} s=${row.trainS}`
         )
-        const triangleLimit = mode === 'platform' ? MAX_PLATFORM_TRIANGLES : MAX_TRIANGLES
-        if (row.triangles > triangleLimit) {
-          assertionFailures.push(`cruise[${mode}]: mean triangles over 120 frames=${row.triangles} exceeded ${triangleLimit}`)
+        if (row.triangles > MAX_TRIANGLES) {
+          assertionFailures.push(`cruise[${mode}]: mean triangles over 120 frames=${row.triangles} exceeded ${MAX_TRIANGLES}`)
         }
         if (row.drawCalls > MAX_DRAW_CALLS) {
           assertionFailures.push(`cruise[${mode}]: max drawCalls over 120 frames=${row.drawCalls} exceeded ${MAX_DRAW_CALLS}`)
@@ -289,7 +287,6 @@ async function run() {
     // 0b. Click every HUD control in sequence: no hangs, maxFrameMs <= 50ms
     const uiStressSteps = [
       { name: 'Camera: Exterior', selector: '.view-switcher-row button[data-camera-mode="exterior"]' },
-      { name: 'Camera: Platform', selector: '.view-switcher-row button[data-camera-mode="platform"]' },
       { name: 'Camera: Window', selector: '.view-switcher-row button[data-camera-mode="window"]' },
       { name: 'Open Sound', selector: '.hud-right-actions button[aria-label^="Sound"]' },
       { name: 'Radio: Felt Piano', selector: '.sound-drawer button[data-track][aria-label="Felt Piano"]' },
@@ -448,7 +445,7 @@ async function run() {
       { allowOpenWater: true }
     )
 
-    // 5-7. Platform view during station dwells (stations clear ground cover around the platforms)
+    // 5-7. Window view during station dwells (stations clear ground cover around the platforms)
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
@@ -460,11 +457,11 @@ async function run() {
         snowCover: 0.02,
         freezeClock: true
       })
-      e.setCameraMode('platform', true)
+      e.setCameraMode('window', true)
     })
     await captureShot(
       '05-station-3-dwell-rain.png',
-      'Platform view, station 3 dwell, rain',
+      'Window view, station 3 dwell, rain',
       { stationDwell: true }
     )
 
@@ -479,11 +476,11 @@ async function run() {
         snowCover: 0.04,
         freezeClock: true
       })
-      e.setCameraMode('platform', true)
+      e.setCameraMode('window', true)
     })
     await captureShot(
       '06-station-4-dwell-dusk.png',
-      'Platform view, station 4 dwell, clear dusk',
+      'Window view, station 4 dwell, clear dusk',
       { stationDwell: true }
     )
 
@@ -498,11 +495,11 @@ async function run() {
         snowCover: 0.90,
         freezeClock: true
       })
-      e.setCameraMode('platform', true)
+      e.setCameraMode('window', true)
     })
     await captureShot(
       '07-station-8-dwell-snow.png',
-      'Platform view, station 8 dwell, snow',
+      'Window view, station 8 dwell, snow',
       { stationDwell: true }
     )
 

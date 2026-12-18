@@ -2,7 +2,6 @@ export type ShortcutAction =
   | 'close-overlay'
   | 'view-window'
   | 'view-exterior'
-  | 'view-platform'
   | 'seat-prev'
   | 'seat-next'
   | 'recenter'
@@ -32,12 +31,11 @@ export interface ShortcutRow {
 
 export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   {
-    keys: '`1` / `2` / `3`',
-    effect: 'Switch view: **Window** · **Exterior** (fixed far overview) · **Platform**',
+    keys: '`1` / `2`',
+    effect: 'Switch view: **Window** · **Exterior** (fixed far overview)',
     bindings: [
       { action: 'view-window', key: '1' },
-      { action: 'view-exterior', key: '2' },
-      { action: 'view-platform', key: '3' }
+      { action: 'view-exterior', key: '2' }
     ]
   },
   {
@@ -55,8 +53,8 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
     bindings: []
   },
   {
-    keys: 'Drag / Scroll',
-    effect: 'Freelook (`Window`) or smooth orbital camera (`Platform`)',
+    keys: 'Drag',
+    effect: 'Freelook (`Window`)',
     bindings: []
   },
   {

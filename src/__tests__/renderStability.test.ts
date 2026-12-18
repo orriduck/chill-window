@@ -379,7 +379,7 @@ describe('Rendering stability baseline: permanent light pool', () => {
     expect(baseline.length).toBeGreaterThan(0)
 
     const cars: CarriageId[] = ['lounge', 'sleeper', 'deluxe', 'bistro']
-    const modes: CameraMode[] = ['window', 'exterior', 'platform']
+    const modes: CameraMode[] = ['window', 'exterior']
     const spots = [0, 11_450, getGlobalStationById('shanghai-hongqiao').stationDistanceM, getGlobalStationById('boston-south').stationDistanceM]
     let frames = 0
     for (const s of spots) {

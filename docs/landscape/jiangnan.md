@@ -44,10 +44,8 @@ CC BY-SA). List every source used in an asset here and in [`REFERENCES.md`](../.
 | `window-dusk` | Hangzhou East → Shanghai Hongqiao, middle of the leg, 18:36 |
 | `exterior-bridge` | Longest cable-stayed crossing in the region (exterior chase) |
 | `hub-approach` | 1.5 km before Shanghai Hongqiao |
-| `hub-platform` | Shanghai Hongqiao platform |
 | `border-in` | 75 % into the Central China → Jiangnan blend band |
 | `border-out` | 25 % into the Jiangnan → North China Plain blend band |
-| `platform-wet` | Shanghai Hongqiao platform, rain, wetness 0.95 |
 | `bridge-low-sun` | Same bridge as `exterior-bridge`, 17:48 |
 | `window-glass` | Seat 0 turned 30° back and 20° down across the glass and table, same point as `window-left` |
 | `cabin-night` | Seat 0, same point as `window-left`, 22:30 |

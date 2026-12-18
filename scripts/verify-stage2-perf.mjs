@@ -291,7 +291,6 @@ async function run() {
               if (durationSec >= 60) {
                 modeSwitchIdx++
                 if (modeSwitchIdx === 3) e.setCameraMode('exterior', false)
-                else if (modeSwitchIdx === 5) e.setCameraMode('platform', false)
                 else if (modeSwitchIdx === 7) e.setCameraMode('window', false)
               }
             }
@@ -436,16 +435,6 @@ async function run() {
             e.setClimateForTest({ localSolarTime: 15.65, weather: 'clear', wetness: 0.06, snowCover: 0.86, freezeClock: true })
             e.setCarriage('lounge', true)
             e.setCameraMode('exterior', true)
-          }
-        },
-        {
-          file: 's2-03-station-platform.png',
-          setup: () => {
-            const e = window.__CHILL_WINDOW_ENGINE__
-            e.setActiveDrawer('none')
-            e.jumpToStationDwell(3)
-            e.setClimateForTest({ localSolarTime: 18.2, weather: 'rain', wetness: 0.94, snowCover: 0.02, freezeClock: true })
-            e.setCameraMode('platform', true)
           }
         }
       ]

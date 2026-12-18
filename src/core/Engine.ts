@@ -781,7 +781,6 @@ export class Engine {
       this.cameraRig.resetCamera(
         this.consist,
         this.spline,
-        this.stationManager,
         this.stationMotion.s,
         this.worldStreamer.unifiedSurface
       )
@@ -921,7 +920,6 @@ export class Engine {
       store.activeCarriage,
       this.consist,
       this.spline,
-      this.stationManager,
       snap.s,
       true,
       store.activeSeatIndex,
@@ -1497,7 +1495,6 @@ export class Engine {
       store.activeCarriage,
       this.consist,
       this.spline,
-      this.stationManager,
       snap.s,
       immediateCamera,
       store.activeSeatIndex,
@@ -1587,7 +1584,6 @@ export class Engine {
       s.activeCarriage,
       this.consist,
       this.spline,
-      this.stationManager,
       this.stationMotion.s,
       immediate,
       safeIdx,
@@ -1763,7 +1759,6 @@ export class Engine {
         this.cameraRig.resetCamera(
           this.consist,
           this.spline,
-          this.stationManager,
           this.stationMotion.s,
           this.worldStreamer.unifiedSurface
         )
@@ -1812,7 +1807,6 @@ export class Engine {
             state.activeCarriage,
             this.consist,
             this.spline,
-            this.stationManager,
             this.stationMotion.s,
             true,
             safeSeatIdx,
@@ -1832,7 +1826,6 @@ export class Engine {
               targetCarriage,
               this.consist,
               this.spline,
-              this.stationManager,
               this.stationMotion.s,
               true,
               latest.activeSeatIndex,
@@ -1855,7 +1848,6 @@ export class Engine {
             state.activeCarriage,
             this.consist,
             this.spline,
-            this.stationManager,
             this.stationMotion.s,
             false,
             state.activeSeatIndex,
@@ -1954,7 +1946,6 @@ export class Engine {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
         } else if (action === 'view-window') s.setCameraMode('window')
         else if (action === 'view-exterior') s.setCameraMode('exterior')
-        else if (action === 'view-platform') s.setCameraMode('platform')
         else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()
@@ -2172,7 +2163,6 @@ export class Engine {
       snap.speedMs,
       this.consist,
       this.spline,
-      this.stationManager,
       snap.s,
       this.worldStreamer.unifiedSurface
     )
@@ -2793,7 +2783,6 @@ export class Engine {
               s.activeCarriage,
               this.consist,
               this.spline,
-              this.stationManager,
               this.stationMotion.s,
               false,
               s.activeSeatIndex,
@@ -2811,7 +2800,6 @@ export class Engine {
           s.activeCarriage,
           this.consist,
           this.spline,
-          this.stationManager,
           this.stationMotion.s,
           true,
           s.activeSeatIndex,
@@ -2887,7 +2875,6 @@ export class Engine {
           carriage,
           this.consist,
           this.spline,
-          this.stationManager,
           this.stationMotion.s,
           immediate,
           safeSeatIdx,
@@ -3025,7 +3012,6 @@ export class Engine {
           snap.speedMs,
           this.consist,
           this.spline,
-          this.stationManager,
           snap.s,
           this.worldStreamer.unifiedSurface
         )
@@ -3462,7 +3448,6 @@ export class Engine {
           s.activeCarriage,
           this.consist,
           this.spline,
-          this.stationManager,
           snap.s,
           true,
           s.activeSeatIndex,

@@ -1019,7 +1019,7 @@ export function buildPanoramaLoungeCar(
   mergeStaticMeshesByMaterial(staticFurniture)
 
   // Subtle warm volumetric golden-hour sunlight shafts slanting through panoramic windows + floating dust motes!
-  // Merged cleanly into 2 draw calls total, auto-hidden in exterior/platform views via `interior.visible`!
+  // Merged cleanly into 2 draw calls total, auto-hidden in exterior view via `interior.visible`!
   const sunbeamsGroup = new THREE.Group()
   sunbeamsGroup.name = 'LoungeGoldenSunbeams'
   const shaftGeom = new THREE.PlaneGeometry(1.55, 2.55)

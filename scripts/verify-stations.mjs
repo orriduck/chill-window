@@ -122,7 +122,6 @@ export function buildShots(st, osm, earthView = null) {
   const seat = (left) => (left ? { seatIndex: 0, yawDeg: 0 } : { seatIndex: 1, yawDeg: RIGHT_WINDOW_YAW_DEG })
   const base = { localHours: LOCAL_HOURS, weather: 'clear', wetness: 0.1 }
   const shots = [
-    { id: 'platform', camera: 'platform', stationNumber: st.lapNumber, ...base },
     { id: 'arrive', camera: 'window', routeS: st.lapStopS - 600, ...seat(platformLeft), ...base },
     { id: 'depart', camera: 'window', routeS: st.lapStopS + 600, ...seat(!platformLeft), ...base },
     { id: 'exterior', camera: 'exterior', stationNumber: st.lapNumber, ext: { distanceM: 155, elevationDeg: 15, azimuthDeg: 90, side: -stationSide, fov: 50, targetAlongTrainM: 0 }, ...base },
@@ -242,8 +241,7 @@ export async function captureShot(page, shot, st, rings) {
 }
 
 function checkShot(shot, s, failures) {
-  const lim = shot.camera === 'platform' ? LIMITS.platformTriangles : LIMITS.triangles
-  if (s.triangles > lim) failures.push(`${shot.id}: mean ${s.triangles} triangles > ${lim}`)
+  if (s.triangles > LIMITS.triangles) failures.push(`${shot.id}: mean ${s.triangles} triangles > ${LIMITS.triangles}`)
   if (s.drawCalls > LIMITS.drawCalls) failures.push(`${shot.id}: max ${s.drawCalls} draw calls > ${LIMITS.drawCalls}`)
   if (s.avgMs > LIMITS.avgMs) failures.push(`${shot.id}: avg frame ${s.avgMs} ms > ${LIMITS.avgMs}`)
   if (s.p95Ms > LIMITS.p95Ms) failures.push(`${shot.id}: p95 frame ${s.p95Ms} ms > ${LIMITS.p95Ms}`)

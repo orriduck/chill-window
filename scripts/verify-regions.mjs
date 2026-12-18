@@ -17,7 +17,6 @@ import { loadSourceModules } from './lib/ssr.mjs'
 
 const MAX_DRAW_CALLS = 220
 const MAX_TRIANGLES = 850000
-const MAX_PLATFORM_TRIANGLES = 1100000
 const MAX_AVG_FRAME_MS = 24
 const MAX_P95_FRAME_MS = 34
 const MAX_FRAME_MS = 50
@@ -86,8 +85,7 @@ async function applyShot(page, shot, seed) {
       e.setTerrainSeedForTest(seed)
       e.setElapsedForTest(elapsedS)
       e.setActiveDrawer('none')
-      if (shot.camera === 'platform' && shot.stationNumber) e.jumpToStationDwell(shot.stationNumber)
-      else e.setRouteDistanceForTest(shot.routeS)
+      e.setRouteDistanceForTest(shot.routeS)
       e.setClimateForTest({ localSolarTime: shot.localHours, weather: shot.weather, wetness: shot.wetness, snowCover: 0, freezeClock: true, nowMs })
       e.setCarriage('lounge', true)
       e.setSeatIndex(shot.seatIndex, true)
@@ -137,7 +135,6 @@ async function captureShot(page, shot, seed) {
       new Promise((res) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         const pin = () => {
-          if (shot.camera === 'platform') return
           e.setRouteDistanceForTest(shot.routeS)
           if (shot.camera === 'window') e.setWindowLookForTest(shot.yawDeg, shot.pitchDeg)
         }
@@ -159,8 +156,7 @@ function checkShot(shot, r, failures) {
   const tag = `${shot.region}/${shot.id}`
   const a = r.diag.groundContactAudit
   if (r.diag.drawCalls > MAX_DRAW_CALLS) failures.push(`${tag}: max ${r.diag.drawCalls} draw calls > ${MAX_DRAW_CALLS}`)
-  const triangleLimit = shot.camera === 'platform' ? MAX_PLATFORM_TRIANGLES : MAX_TRIANGLES
-  if (r.diag.triangles > triangleLimit) failures.push(`${tag}: mean ${r.diag.triangles} triangles > ${triangleLimit}`)
+  if (r.diag.triangles > MAX_TRIANGLES) failures.push(`${tag}: mean ${r.diag.triangles} triangles > ${MAX_TRIANGLES}`)
   if (r.timing.avgMs > MAX_AVG_FRAME_MS) failures.push(`${tag}: avg frame ${r.timing.avgMs} ms > ${MAX_AVG_FRAME_MS} ms`)
   if (r.timing.p95Ms > MAX_P95_FRAME_MS) failures.push(`${tag}: p95 frame ${r.timing.p95Ms} ms > ${MAX_P95_FRAME_MS} ms`)
   if (r.timing.maxMs > MAX_FRAME_MS) failures.push(`${tag}: frame of ${r.timing.maxMs} ms > ${MAX_FRAME_MS} ms`)

@@ -175,12 +175,12 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     })
 
     const rig = new CameraRig(canvas, 1440 / 900)
-    rig.setMode('window', 'lounge', consist, spline, stations, trainS, true, 0, surface)
+    rig.setMode('window', 'lounge', consist, spline, trainS, true, 0, surface)
     const seat0Pos = rig.camera.position.clone()
 
     // 1. Seat-to-seat glide (Seat 0 -> Seat 1): non-zero intermediate blend, converges cleanly
-    rig.setMode('window', 'lounge', consist, spline, stations, trainS, false, 1, surface)
-    rig.update(0.20, 0.20, 50, consist, spline, stations, trainS, surface)
+    rig.setMode('window', 'lounge', consist, spline, trainS, false, 1, surface)
+    rig.update(0.20, 0.20, 50, consist, spline, trainS, surface)
     const midSeatDiag = rig.getDiagnostics()
     const midSeatPos = rig.camera.position.clone()
     expect(midSeatDiag.isTransitioning).toBe(true)
@@ -189,30 +189,30 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     expect(midSeatPos.distanceTo(seat0Pos)).toBeGreaterThan(0.1)
 
     for (let i = 0; i < 40; i++) {
-      rig.update(0.02, 0.20 + i * 0.02, 50, consist, spline, stations, trainS, surface)
+      rig.update(0.02, 0.20 + i * 0.02, 50, consist, spline, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
 
     // 2. Mode switch Window -> Exterior: smooth FOV & position transition across immersive views
-    rig.setMode('exterior', 'lounge', consist, spline, stations, trainS, false, 1, surface)
-    rig.update(0.28, 1.28, 50, consist, spline, stations, trainS, surface)
+    rig.setMode('exterior', 'lounge', consist, spline, trainS, false, 1, surface)
+    rig.update(0.28, 1.28, 50, consist, spline, trainS, surface)
     const midModeDiag = rig.getDiagnostics()
     expect(midModeDiag.isTransitioning).toBe(true)
     expect(rig.camera.fov).toBeLessThan(53.9)
     expect(rig.camera.fov).toBeGreaterThan(40.2)
 
     for (let i = 0; i < 70; i++) {
-      rig.update(0.02, 1.28 + i * 0.02, 50, consist, spline, stations, trainS, surface)
+      rig.update(0.02, 1.28 + i * 0.02, 50, consist, spline, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
     expect(rig.getDiagnostics().mode).toBe('exterior')
 
     // 3. Mode switch Exterior -> Window: smoothly settles back into seated window view
-    rig.setMode('window', 'lounge', consist, spline, stations, trainS, false, 0, surface)
-    rig.update(0.22, 2.5, 50, consist, spline, stations, trainS, surface)
+    rig.setMode('window', 'lounge', consist, spline, trainS, false, 0, surface)
+    rig.update(0.22, 2.5, 50, consist, spline, trainS, surface)
     expect(rig.getDiagnostics().isTransitioning).toBe(true)
     for (let i = 0; i < 45; i++) {
-      rig.update(0.02, 2.5 + i * 0.02, 50, consist, spline, stations, trainS, surface)
+      rig.update(0.02, 2.5 + i * 0.02, 50, consist, spline, trainS, surface)
     }
     expect(rig.getDiagnostics().isTransitioning).toBe(false)
     expect(rig.getDiagnostics().mode).toBe('window')
@@ -254,10 +254,10 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     }
 
     const rig = new CameraRig(canvas, 1440 / 900)
-    rig.setMode('exterior', 'lounge', consist, spline, stations, trainS, true, 0, mockMountainSurface)
+    rig.setMode('exterior', 'lounge', consist, spline, trainS, true, 0, mockMountainSurface)
 
     for (let i = 0; i < 30; i++) {
-      rig.update(1 / 30, i / 30, 52, consist, spline, stations, trainS + i * 1.5, mockMountainSurface)
+      rig.update(1 / 30, i / 30, 52, consist, spline, trainS + i * 1.5, mockMountainSurface)
       const diag = rig.getDiagnostics()
       expect(rig.camera.position.y).toBeGreaterThanOrEqual(steepCliffHeight + MIN_CAMERA_TERRAIN_CLEARANCE_M - 0.01)
       expect(diag.clearanceM).toBeGreaterThanOrEqual(MIN_CAMERA_TERRAIN_CLEARANCE_M - 0.05)
@@ -269,9 +269,9 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     spline.recenterOriginImmediate(prePortalS)
     const realSurface = new UnifiedWorldSurface(spline)
     realSurface.ensureCacheAround(prePortalS)
-    rig.setMode('exterior', 'lounge', consist, spline, stations, prePortalS, true, 0, realSurface)
+    rig.setMode('exterior', 'lounge', consist, spline, prePortalS, true, 0, realSurface)
     for (let i = 0; i < 35; i++) {
-      rig.update(1 / 30, i / 30, 48, consist, spline, stations, prePortalS + i * 1.6, realSurface)
+      rig.update(1 / 30, i / 30, 48, consist, spline, prePortalS + i * 1.6, realSurface)
     }
     expect(rig.getDiagnostics().clearanceM).toBeGreaterThan(200)
 
