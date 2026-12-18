@@ -180,10 +180,6 @@ export class ConcentricTerrainSystem {
     const uvAttr = new THREE.BufferAttribute(uvs, 2)
     const biomeAttr = new THREE.BufferAttribute(biomeData, 4)
     const patchAttr = new THREE.BufferAttribute(patchData, 4)
-    posAttr.setUsage(THREE.DynamicDrawUsage)
-    normAttr.setUsage(THREE.DynamicDrawUsage)
-    biomeAttr.setUsage(THREE.DynamicDrawUsage)
-    patchAttr.setUsage(THREE.DynamicDrawUsage)
 
     geom.setAttribute('position', posAttr)
     geom.setAttribute('normal', normAttr)
@@ -191,7 +187,6 @@ export class ConcentricTerrainSystem {
     geom.setAttribute('aBiomeData', biomeAttr)
     geom.setAttribute('aPatchData', patchAttr)
     const indexAttr = new THREE.BufferAttribute(indices, 1)
-    indexAttr.setUsage(THREE.DynamicDrawUsage)
     geom.setIndex(indexAttr)
 
     const mesh = new THREE.Mesh(geom, material)

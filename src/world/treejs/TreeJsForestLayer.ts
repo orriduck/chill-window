@@ -33,6 +33,8 @@ const VARIANTS = 3
 const LIGHT_M = 70
 const IMPOSTOR_M = 260
 const REBASE_M = 4_000
+const FLUSH_S = 0.75
+const SEASON_STEP = 0.01
 /** Snow holds on flat tops only and never whitens a whole crown. */
 const SNOW_LOOK = { slope: 48, softness: 30, strength: { bark: 0.6, leaves: 0.55, fruit: 0.3, flowers: 0.5 } }
 const SNOW_AMOUNT_SCALE = 0.75
@@ -194,6 +196,9 @@ export class TreeJsForestLayer {
   private readonly forests = new Map<number, SpeciesForest>()
   private readonly sliceKeys = new Map<number, { spIdx: number; key: string }[]>()
   private readonly pending = new Map<number, TreeJsTreeBatch[]>()
+  private readonly queued = new Map<number, TreeJsTreeBatch[] | null>()
+  private lastFlush = -Infinity
+  private flushNow = false
   private readonly baseOrigin = new THREE.Vector3()
   private readonly snowHooks = snowCoverHooks()
   public ready = false
@@ -242,16 +247,32 @@ export class TreeJsForestLayer {
     }
     await Promise.all(jobs)
     this.ready = true
-    for (const [sl, batches] of this.pending) this.setSlice(sl, batches)
+    for (const [sl, batches] of this.pending) this.applySlice(sl, batches)
     this.pending.clear()
   }
 
   public setSlice(sl: number, batches: TreeJsTreeBatch[]): void {
+    this.queued.set(sl, batches)
+  }
+
+  public dropSlice(sl: number): void {
+    this.queued.set(sl, null)
+  }
+
+  private flush(): void {
+    for (const [sl, batches] of this.queued) {
+      if (batches) this.applySlice(sl, batches)
+      else this.applyDrop(sl)
+    }
+    this.queued.clear()
+  }
+
+  private applySlice(sl: number, batches: TreeJsTreeBatch[]): void {
     if (!this.ready) {
       this.pending.set(sl, batches)
       return
     }
-    this.dropSlice(sl)
+    this.applyDrop(sl)
     const ox = this.baseOrigin.x
     const oz = this.baseOrigin.z
     const keys: { spIdx: number; key: string }[] = []
@@ -281,7 +302,7 @@ export class TreeJsForestLayer {
     this.sliceKeys.set(sl, keys)
   }
 
-  public dropSlice(sl: number): void {
+  private applyDrop(sl: number): void {
     this.pending.delete(sl)
     const keys = this.sliceKeys.get(sl)
     if (!keys) return
@@ -293,8 +314,10 @@ export class TreeJsForestLayer {
   }
 
   public clear(): void {
-    for (const sl of [...this.sliceKeys.keys()]) this.dropSlice(sl)
+    for (const sl of [...this.sliceKeys.keys()]) this.applyDrop(sl)
     this.pending.clear()
+    this.queued.clear()
+    this.flushNow = true
   }
 
   /** Keeps the forest group at the scene position of its base origin; returns true when the trees must be re-added. */
@@ -319,11 +342,16 @@ export class TreeJsForestLayer {
 
 
   public update(dayOfYear: number, latDeg: number, snow: number, elapsed: number, camera?: THREE.Camera): void {
-    const season = treeJsSeason(dayOfYear, latDeg)
+    const season = Math.round(treeJsSeason(dayOfYear, latDeg) / SEASON_STEP) * SEASON_STEP
+    if (this.queued.size > 0 && (this.flushNow || elapsed - this.lastFlush >= FLUSH_S || elapsed < this.lastFlush)) {
+      this.flush()
+      this.flushNow = false
+      this.lastFlush = elapsed
+    }
     sceneWind.time = elapsed
     sceneSnow.amount = THREE.MathUtils.clamp(snow * SNOW_AMOUNT_SCALE, 0, 1)
     for (const { forest } of this.forests.values()) {
-      if (Math.abs(forest.season - season) > 0.002) forest.season = season
+      if (Math.abs(forest.season - season) > SEASON_STEP * 0.5) forest.season = season
       if (camera && forest.lod && forest.lod.camera !== camera) forest.lod = { camera }
     }
   }
