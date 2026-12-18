@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { cameraPosition, cos, exp, float, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, cos, exp, float, max, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
 import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
@@ -15,6 +15,7 @@ import {
   type SkylineBandSpec
 } from '../HorizonCatalog'
 import { regionWeightOf, sampleRegionWeights } from '../RegionSampler'
+import { RING2_GRID_STEP_M, RING2_HALF_EXTENT_M } from '../../UnifiedWorldSurface'
 import type { RegionId } from '../RegionSpec'
 
 type Node = any
@@ -44,7 +45,7 @@ const WARM_FRAMES = 3
 const ASPECT = HORIZON_IMAGE_HEIGHT / HORIZON_IMAGE_WIDTH
 /** Procedural far-hills ring: shows wherever no textured regional ring does, so every bearing has a band. */
 export const PROCEDURAL_RING_ID = 'horizon-procedural'
-export const PROCEDURAL_RADIUS_M = 4800
+export const PROCEDURAL_RADIUS_M = 7800
 const PROCEDURAL_RELIEF_PER_HILL_M = 3.4
 const PROCEDURAL_RELIEF_MIN_M = 45
 const PROCEDURAL_RELIEF_MAX_M = 330
@@ -52,6 +53,45 @@ const PROCEDURAL_BELOW_GROUND_M = 40
 const PROCEDURAL_RELIEF_EASE_PER_S = 0.25
 const PROCEDURAL_NEAR_HAZE = 0.62
 const PROCEDURAL_FAR_HAZE = 0.8
+const RIDGE_SCAN_NEAR_M = 1600
+const RIDGE_SCAN_STEP_M = 200
+const RIDGE_EDGE_MARGIN_M = RING2_GRID_STEP_M + 60
+const RIDGE_CAP_M = 1400
+const RIDGE_FILL_QUANTILE = 0.75
+const RIDGE_RESCAN_M = 200
+const RIDGE_COLUMNS_PER_FRAME = 16
+const RIDGE_EASE_PER_S = 0.5
+const RIDGE_COVER_GAIN = 1.04
+const RIDGE_TOP_GAIN = 1.25
+
+/**
+ * Real terrain silhouette on each ring column, projected out to the ring radius (m above base). The ring2
+ * square ends at RING2_HALF_EXTENT_M, so a ridge that crosses it is cut; the ring must stand above this
+ * height so the cut never shows against the sky. Neighbour columns are dilated so a peak between two
+ * column rays is still covered.
+ */
+export function scanRidgeColumn(sample: (wx: number, wz: number) => number, wx: number, wz: number, baseWY: number, angle: number): number {
+  const sx = Math.sin(angle)
+  const sz = Math.cos(angle)
+  const edge = (RING2_HALF_EXTENT_M - RIDGE_EDGE_MARGIN_M) / Math.max(Math.abs(sx), Math.abs(sz))
+  let best = 0
+  for (let step = RIDGE_SCAN_NEAR_M; ; step += RIDGE_SCAN_STEP_M) {
+    const d = Math.min(step, edge)
+    best = Math.max(best, ((sample(wx + sx * d, wz + sz * d) - baseWY) * PROCEDURAL_RADIUS_M) / d)
+    if (d >= edge) break
+  }
+  return Math.min(RIDGE_CAP_M, best)
+}
+
+export function dilateColumns(raw: Float32Array, out: Float32Array): void {
+  const n = raw.length
+  for (let i = 0; i < n; i++) out[i] = Math.max(raw[(i + n - 1) % n], raw[i], raw[(i + 1) % n])
+}
+
+export function fillRelief(cols: Float32Array): number {
+  const sorted = Array.from(cols).sort((a, b) => a - b)
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * RIDGE_FILL_QUANTILE))]
+}
 /** Closed city ring painted from the station kit: drawn just behind the skyline arcs, faded in time as the train enters its range. */
 export const CITY_RING_ID = 'city-ring'
 export const CITY_RING_RADIUS_M = 4600
@@ -231,7 +271,12 @@ class ProceduralRing {
   readonly uRelief = uniform(PROCEDURAL_RELIEF_MIN_M)
   readonly uGroundY = uniform(0)
   private readonly mat: THREE.MeshBasicNodeMaterial
+  private readonly edgeAttr: THREE.BufferAttribute
+  readonly raw = new Float32Array(RING_SEGMENTS)
+  readonly target = new Float32Array(RING_SEGMENTS)
+  readonly edge = new Float32Array(RING_SEGMENTS)
   relief = Number.NaN
+  biomeRelief = PROCEDURAL_RELIEF_MIN_M
 
   constructor(atm: HorizonBandAtmosphereNodes) {
     const t = positionGeometry.x
@@ -245,15 +290,20 @@ class ProceduralRing {
     const ridgeFar = tslNoise2D(circle.mul(1.7).add(vec2(29.5, 61.2))).mul(0.55)
       .add(tslNoise2D(circle.mul(6.5).add(vec2(17.9, 2.4))).mul(0.2))
       .add(0.22)
+    const edge = attribute('aRidge', 'float')
+    const relief = this.uRelief
+    const top = max(relief, edge.mul(RIDGE_TOP_GAIN))
     const h = float(1).sub(row)
-    const groundShare = float(PROCEDURAL_BELOW_GROUND_M).div(this.uRelief.add(PROCEDURAL_BELOW_GROUND_M))
-    const above01 = h.sub(groundShare).div(float(1).sub(groundShare))
-    const aa = float(0.012)
-    const nearMask = smoothstep(ridgeNear.add(aa), ridgeNear.sub(aa), above01)
-    const farMask = smoothstep(ridgeFar.add(aa), ridgeFar.sub(aa), above01)
+    const y = h.mul(top.add(PROCEDURAL_BELOW_GROUND_M)).sub(PROCEDURAL_BELOW_GROUND_M)
+    const cover = edge.mul(float(RIDGE_COVER_GAIN).add(tslNoise2D(circle.mul(23.0).add(vec2(5.5, 9.1))).mul(RIDGE_TOP_GAIN - RIDGE_COVER_GAIN - 0.02)))
+    const nearLine = ridgeNear.mul(relief)
+    const farLine = max(ridgeFar.mul(relief), cover)
+    const aa = top.mul(0.012)
+    const nearMask = smoothstep(nearLine.add(aa), nearLine.sub(aa), y)
+    const farMask = smoothstep(farLine.add(aa), farLine.sub(aa), y)
 
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
-    mat.positionNode = vec3(sin(ang).mul(PROCEDURAL_RADIUS_M), h.mul(this.uRelief.add(PROCEDURAL_BELOW_GROUND_M)).sub(PROCEDURAL_BELOW_GROUND_M), cos(ang).mul(PROCEDURAL_RADIUS_M))
+    mat.positionNode = vec3(sin(ang).mul(PROCEDURAL_RADIUS_M), y, cos(ang).mul(PROCEDURAL_RADIUS_M))
     const above = positionWorld.y.sub(this.uGroundY)
     const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
     const dist = positionWorld.sub(cameraPosition).length()
@@ -268,7 +318,10 @@ class ProceduralRing {
     mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
     this.mat = mat
 
-    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS), mat)
+    const geom = stripGeometry(RING_SEGMENTS)
+    this.edgeAttr = new THREE.Float32BufferAttribute(new Float32Array((RING_SEGMENTS + 1) * 2), 1)
+    geom.setAttribute('aRidge', this.edgeAttr)
+    this.mesh = new THREE.Mesh(geom, mat)
     this.mesh.name = `HorizonBand_${PROCEDURAL_RING_ID}`
     this.mesh.frustumCulled = false
     this.mesh.castShadow = false
@@ -280,10 +333,20 @@ class ProceduralRing {
   update(trainS: number, dt: number): void {
     const b = sampleBiomeAt(trainS)
     const hill = b.primary.hillAmplitudeM
-    const target = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M)
+    this.biomeRelief = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M)
+    const target = Math.max(this.biomeRelief, Math.min(RIDGE_CAP_M, fillRelief(this.target)))
+    const ease = Math.min(1, dt * PROCEDURAL_RELIEF_EASE_PER_S)
     if (!Number.isFinite(this.relief) || dt <= 0) this.relief = target
-    else this.relief += (target - this.relief) * Math.min(1, dt * PROCEDURAL_RELIEF_EASE_PER_S)
+    else this.relief += (target - this.relief) * ease
     this.uRelief.value = this.relief
+    const k = dt <= 0 ? 1 : Math.min(1, dt * RIDGE_EASE_PER_S)
+    const arr = this.edgeAttr.array as Float32Array
+    for (let i = 0; i <= RING_SEGMENTS; i++) {
+      const c = i % RING_SEGMENTS
+      if (i < RING_SEGMENTS) this.edge[c] += (this.target[c] - this.edge[c]) * k
+      arr[i * 2] = arr[i * 2 + 1] = this.edge[c]
+    }
+    this.edgeAttr.needsUpdate = true
   }
 
   dispose(): void {
@@ -414,6 +477,9 @@ export class HorizonBandSystem {
   private baseY = 0
   private groundSampledAt = new THREE.Vector3(Number.NaN, 0, 0)
   private groundTarget = 0
+  private readonly ridgeScanAt = new THREE.Vector3(Number.NaN, 0, 0)
+  private readonly ridgeScanBase = new THREE.Vector3()
+  private ridgeCursor = RING_SEGMENTS
 
   constructor(spline: HorizonBandSpline, surface: HorizonBandSurface, sources: HorizonBandSources, atm: HorizonBandAtmosphereNodes, specs: readonly HorizonBandSpec[] = HORIZON_BANDS) {
     this.spline = spline
@@ -448,6 +514,7 @@ export class HorizonBandSystem {
     for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
     const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (cityRingClosed(this.cityRing.panorama) ? this.cityRing.weight : 0))
     const ring = this.procedural
+    this.scanRidges(cameraPos, dt)
     ring.update(trainS, dt)
     ring.uWeight.value = pw
     ring.uGroundY.value = this.baseY
@@ -549,6 +616,32 @@ export class HorizonBandSystem {
   }
 
   /** Mean terrain height on a 3 km circle round the camera, eased so the bands never jump. */
+  private scanRidges(cameraPos: THREE.Vector3, dt: number): void {
+    const moved = this.ridgeScanAt.distanceTo(cameraPos)
+    const jump = !(moved < GROUND_SNAP_M) || dt <= 0
+    if (jump || (this.ridgeCursor >= RING_SEGMENTS && !(moved < RIDGE_RESCAN_M))) {
+      const o = this.spline.originOffset
+      this.ridgeScanAt.copy(cameraPos)
+      this.ridgeScanBase.set(cameraPos.x + o.x, this.baseY + o.y, cameraPos.z + o.z)
+      this.ridgeCursor = 0
+    }
+    if (this.ridgeCursor >= RING_SEGMENTS) return
+    const ring = this.procedural
+    const end = jump ? RING_SEGMENTS : Math.min(RING_SEGMENTS, this.ridgeCursor + RIDGE_COLUMNS_PER_FRAME)
+    const sample = (x: number, z: number) => this.surface.sampleTerrainHeight(x, z)
+    const b = this.ridgeScanBase
+    for (; this.ridgeCursor < end; this.ridgeCursor++) {
+      ring.raw[this.ridgeCursor] = scanRidgeColumn(sample, b.x, b.z, b.y, (this.ridgeCursor / RING_SEGMENTS) * Math.PI * 2)
+    }
+    if (this.ridgeCursor >= RING_SEGMENTS) dilateColumns(ring.raw, ring.target)
+  }
+
+  /** Far ring silhouette per column (m above base at the ring radius) and the shared relief, for tests. */
+  ridgeForTest(): { edge: Float32Array; relief: number; columns: number; baseWY: number } {
+    const r = this.procedural
+    return { edge: r.edge.slice(), relief: r.relief, columns: RING_SEGMENTS, baseWY: this.ridgeScanBase.y }
+  }
+
   private updateGround(cameraPos: THREE.Vector3, dt: number): void {
     const moved = this.groundSampledAt.distanceTo(cameraPos)
     const snap = !(moved < GROUND_SNAP_M)

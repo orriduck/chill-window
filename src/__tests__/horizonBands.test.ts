@@ -6,7 +6,7 @@ import { HORIZON_BANDS, HORIZON_IMAGE_HEIGHT, HORIZON_IMAGE_WIDTH, SKYLINE_FADE_
 import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
 import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { CITY_RING_ID, HorizonBandSystem, PROCEDURAL_RING_ID, SKYLINE_RADIUS_M, cityRingClosed, curvatureDropM } from '../world/regions/horizons/HorizonBandSystem'
+import { CITY_RING_ID, HorizonBandSystem, PROCEDURAL_RING_ID, SKYLINE_RADIUS_M, cityRingClosed, curvatureDropM, scanRidgeColumn } from '../world/regions/horizons/HorizonBandSystem'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { STATION_KIT_IDS, type StationKitPanorama } from '../world/stations/stationKits'
@@ -266,6 +266,48 @@ describe('closed city skyline rings', () => {
     expect(stat()).toMatchObject({ bound: true, weight: 1, arcDeg: 360 })
     for (let i = 0; i < 200; i++) sys.update(p.stopS + 20_000, cam, 1 / 45)
     expect(stat().weight).toBe(0)
+    sys.dispose()
+  })
+})
+
+describe('far hills ring against the real terrain edge', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+  const sources = { texture: () => null, isRegionReady: () => false }
+  const mountainsWest = {
+    sampleTerrainHeight: (wx: number, wz: number) => rig.spline.originOffset.y + (wx - rig.spline.originOffset.x < -1800 ? 420 + 160 * Math.sin(wz / 700) : 0)
+  }
+
+  it('stands above every real ridge the terrain square cuts, on all 360 degrees', () => {
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    const s = getStationStopS(1) + 20_000
+    const cam = rig.spline.sampleLocal(s).pos.clone()
+    sys.update(s, cam, 0)
+    const { edge, columns, baseWY } = sys.ridgeForTest()
+    const o = rig.spline.originOffset
+    for (let i = 0; i < columns * 4; i++) {
+      const a = (i / (columns * 4)) * Math.PI * 2
+      const real = scanRidgeColumn((x, z) => rig.surface.sampleTerrainHeight(x, z), cam.x + o.x, cam.z + o.z, baseWY, a)
+      const c = (a / (Math.PI * 2)) * columns
+      const c0 = Math.floor(c) % columns
+      const c1 = (c0 + 1) % columns
+      const ring = edge[c0] + (edge[c1] - edge[c0]) * (c - Math.floor(c))
+      expect(ring, `bearing ${(a * 180 / Math.PI).toFixed(1)}`).toBeGreaterThanOrEqual(real * 0.9)
+    }
+    expect(sys.ringCoverage()).toBeGreaterThan(0.999)
+    sys.dispose()
+  })
+
+  it('raises hills on the flat half to match the mountains on the other half', () => {
+    const cam = new THREE.Vector3()
+    const sys = new HorizonBandSystem(rig.spline, mountainsWest, sources, atmosphere())
+    sys.update(getStationStopS(1) + 20_000, cam, 0)
+    const { edge, relief, columns } = sys.ridgeForTest()
+    const west = Array.from(edge).filter((_, i) => Math.sin((i / columns) * Math.PI * 2) < -0.7)
+    const east = Array.from(edge).filter((_, i) => Math.sin((i / columns) * Math.PI * 2) > 0.7)
+    expect(Math.min(...west)).toBeGreaterThan(400)
+    expect(Math.max(...east)).toBeLessThan(15)
+    expect(relief).toBeGreaterThan(0.5 * Math.min(...west))
     sys.dispose()
   })
 })
