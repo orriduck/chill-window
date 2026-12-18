@@ -60,7 +60,7 @@ import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { pickRegion, regionGrowsSpecies, sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
-import { worldXZ } from '../core/worldAnchor'
+import { anchoredXZ, worldXZ } from '../core/worldAnchor'
 
 export const FOREST_LOD_THRESHOLDS = {
   // Tree shadows come from a box along the track that follows the camera view. A shadow shrinks to nothing
@@ -763,9 +763,11 @@ export class ForestLodSystem {
 
       // Per-instance crown center in world space -> cohesive 3D outward crown-dome normal + per-tree color seed!
       const crownCenterLocalY = float(spec.heightM * (spec.isConifer ? 0.52 : spec.rounded ? 0.56 : 0.66))
+      const crownInstanceMatrix = referenceAttribute('instanceMatrix', 'mat4') as unknown as THREE.Node<'mat4'>
       const crownOriginWorld = modelWorldMatrix
-        .mul(vec4(float(0.0), crownCenterLocalY, float(0.0), float(1.0)))
+        .mul(crownInstanceMatrix.mul(vec4(float(0.0), crownCenterLocalY, float(0.0), float(1.0))))
         .xyz
+      const crownSeedXZ = anchoredXZ(crownOriginWorld.xz)
       const domeVecWorld = positionWorld
         .sub(crownOriginWorld)
         .add(vec3(float(0.0), float(spec.heightM * 0.16), float(0.0)))
@@ -790,8 +792,8 @@ export class ForestLodSystem {
         smoothstep(float(0.9), float(spec.heightM * 0.86), positionGeometry.y)
       )
       // Per-instance micro hue & value variation (distinct individual trees inside groves)
-      const instHue = tslNoise2D(crownOriginWorld.xz.mul(0.19))
-      const instVal = tslNoise2D(crownOriginWorld.xz.mul(0.37).add(vec2(19.3, 7.1)))
+      const instHue = tslNoise2D(crownSeedXZ.mul(0.19))
+      const instVal = tslNoise2D(crownSeedXZ.mul(0.37).add(vec2(19.3, 7.1)))
       const groveHue = tslNoise2D(worldXZ().mul(0.028))
       const tipGrad = float(1.0).sub(uv().y)
       const tipCol = mix(color(spec.leafTipHex), color(spec.leafAltHex), instHue.mul(0.72).add(groveHue.mul(0.28)))
@@ -839,7 +841,7 @@ export class ForestLodSystem {
         baseCol = modulated.mul(canopyAO)
       } else if (spec.rounded) {
         const cUv = uv().sub(0.5)
-        const clump = tslNoise2D(uv().mul(7.0).add(crownOriginWorld.xz.mul(0.11)))
+        const clump = tslNoise2D(uv().mul(7.0).add(crownSeedXZ.mul(0.11)))
         const rDist = cUv.length().add(clump.sub(0.5).mul(0.16))
         mat.opacityNode = smoothstep(float(0.5), float(0.4), rDist).mul(ditherMask)
         baseCol = gradCol.mul(canopyAO).mul(mix(float(0.72), float(1.12), clump))
