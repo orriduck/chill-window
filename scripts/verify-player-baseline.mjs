@@ -31,7 +31,7 @@ async function run() {
   const preview = await startPreview(opts.port)
   let browser
   try {
-    const launched = await launchWebGpuBrowser()
+    const launched = await launchWebGpuBrowser({ extraArgs: ['--mute-audio'] })
     browser = launched.browser
     const page = await launched.context.newPage()
     page.on('console', (msg) => {

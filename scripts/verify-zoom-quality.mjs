@@ -7,7 +7,7 @@ function parseArgs(argv) {
   const opts = {
     outDir:
       process.env.CHILL_ZOOM_OUT_DIR ||
-      '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/arch-p1-verify/baseline',
+      resolve('.verify/zoom-quality'),
     port: 4189,
     includeBoot: false,
     soakSec: 0
@@ -82,7 +82,8 @@ async function run() {
         '--disable-background-timer-throttling',
         '--disable-renderer-backgrounding',
         '--disable-backgrounding-occluded-windows',
-        '--window-size=1280,800'
+        '--window-size=1280,800',
+        '--mute-audio'
       ]
     })
 
