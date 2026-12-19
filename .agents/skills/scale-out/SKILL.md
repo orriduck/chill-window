@@ -202,4 +202,5 @@ Gotchas (each proven on the Zürich run, v2.4.107):
 - Corridor far blocks in 4 km chunks: 2 km chunks pushed the station cruise to 220 draw calls.
 - A shot taken right after a jump of more than 40 km shows the scene before the kit is rebuilt; wait for `getStationSurroundingsDiagnostics().stations[0].state === 'ready'` and `reveal >= 1`.
 - `score:landscape`, `probe:zurich` and `verify:visual` click the entry button, which starts the train sound; use muted shots (`probe-track-joins.mjs` or a debug-camera script) when the brief says previews stay muted.
-- Forest still covers parts of 6 to 10 km where the real map has fields; the land-cover grid (salzburg worker) handles that, not the corridor.
+- Forest beyond the corridor follows the land-cover grid (`lc`, v2.4.109): rebuild the kit after `osm --rederive` so ring D carries `cover`. Zürich lost the region trees on the fields at 8 km on the departure side and on the arrival side.
+- After a tracer change, a rerun of `track` can move the line by tens of metres (Zürich v2.4.109: outbound 60 m off the old line past 9 km, still 2.9 m from the real track) and break the curvature-rate tests (`realTrack`, `worldSpline`) and the far-hills ring test. Run the full test suite after `track`; keep the last passing `line.json` and report the tracer result to the rail owner instead of shipping it.
