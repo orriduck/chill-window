@@ -204,3 +204,17 @@ Gotchas (each proven on the Zürich run, v2.4.107):
 - `score:landscape`, `probe:zurich` and `verify:visual` click the entry button, which starts the train sound; use muted shots (`probe-track-joins.mjs` or a debug-camera script) when the brief says previews stay muted.
 - Forest beyond the corridor follows the land-cover grid (`lc`, v2.4.109): rebuild the kit after `osm --rederive` so ring D carries `cover`. Zürich lost the region trees on the fields at 8 km on the departure side and on the arrival side.
 - After a tracer change, a rerun of `track` can move the line by tens of metres (Zürich v2.4.109: outbound 60 m off the old line past 9 km, still 2.9 m from the real track) and break the curvature-rate tests (`realTrack`, `worldSpline`) and the far-hills ring test. Run the full test suite after `track`; keep the last passing `line.json` and report the tracer result to the rail owner instead of shipping it.
+
+#### Linz Hbf (station 5, v2.4.113)
+
+Station 5 in route order is index 4 of `GLOBAL_STATIONS` (`linz-hbf`, `stationDistanceM = 550,480`). Before: no kit, so the stop showed generic forest and two timber houses. Chain that worked (about 30 min, most of it the 818 MB Austria extract): `streets`, `osm --rederive`, `viewpoints`, `visual`, `palette`, `track`, `corridor`, `kit`, all with `--only linz-hbf --keep-extracts`, then `assets:hashes`.
+
+Gotchas (each from the Linz run, v2.4.102–v2.4.113):
+- Run `track` after every `osm --rederive`: the rederive moves the origin (snap 5.3 m, axis 26.7° → 29.9°), and a line built on the old card is off by that much.
+- Read the line's error per distance band, not only the printed max: the tracer measures from the end of the straight, and `realTrack.test.ts` from 1 km out, so 27 m at 400 m passed both. Integrate `kappa` and measure against `line` in the `.line.json`.
+- At Linz, turnouts and sidings within 12 m of the stop track pulled the all-tracks axis fit 3.2° the wrong way; the axis now follows the stop track itself where the train stands (PR [#330](https://github.com/orriduck/chill-window/pull/330)).
+- Each real-track line added about 3.8 KB gzip to the initial JS; the first new station broke the 550 KB limit. The tables load as a lazy chunk now (PR [#323](https://github.com/orriduck/chill-window/pull/323)).
+- The whole-path test (no kit building on the game path) ran for the first kit in `STATION_KIT_IDS` only; it now runs for every listed kit.
+- `probe-track-joins.mjs` and `probe-debug-views.mjs` import `/src/...` for the stop position, so point them at a dev server (`--url`); against `vite preview` they time out. Never rebuild `dist/` or switch branches while a shot run serves the tree; do other branches in a second `git worktree`.
+- `npm ci` failed on a self-signed certificate here; `cp -Rc` the `node_modules` of a sibling worktree with the same lockfile (APFS clone, seconds).
+- The station shed-wing vaults show concentric arcs from 100–200 m in the exterior shot. Fading the roof-tile courses by pixel footprint did not change them, so the cause is not the tile pattern (inferred: shadow acne or AO banding on a large gently curved surface; open).

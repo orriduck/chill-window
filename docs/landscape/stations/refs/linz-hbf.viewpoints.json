@@ -1,0 +1,66 @@
+{
+ "id": "linz-hbf",
+ "generated": "2026-12-19",
+ "frame": {
+  "origin": [
+   48.2902192,
+   14.2919251
+  ],
+  "travelBearingDeg": 27.5
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-46248157",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Bushaltestelle_K%C3%A4rntner_Stra%C3%9Fe.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Linz_Hauptbahnhof_Bushaltestelle_K%C3%A4rntner_Stra%C3%9Fe.JPG/1280px-Linz_Hauptbahnhof_Bushaltestelle_K%C3%A4rntner_Stra%C3%9Fe.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2014-07-10",
+   "lat": 48.29082222,
+   "lon": 14.290125,
+   "headingDeg": 22.5,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 149,
+   "serves": [
+    "street"
+   ],
+   "along": -2,
+   "left": 149.1,
+   "headingRelDeg": -5
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

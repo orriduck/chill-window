@@ -241,6 +241,47 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   })
 })
 
+async function kitPathHits(rig: ReturnType<typeof createAuditRig>, id: string, stop: number): Promise<string[]> {
+  settleAuditRig(rig, stop - 200)
+  const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) =>
+    readFileSync(resolve('public', url.split('?')[0].slice(1)), 'utf8')
+  )
+  sys.update(stop - 200, 0.02)
+  await Promise.resolve()
+  await new Promise((r) => setTimeout(r, 0))
+  for (let f = 0; f < 8000 && sys.getDiagnostics().stations[0]?.state !== 'ready'; f++) sys.update(stop - 200, 1 / 45)
+  const layout = sys.getLayout(id)!
+  const o = rig.spline.sampleLocal(stop)
+  const fl = Math.hypot(o.tangent.x, o.tangent.z)
+  const fx = o.tangent.x / fl, fz = o.tangent.z / fl
+  const toLocal = (x: number, z: number): [number, number] => {
+    const dx = x - o.worldPos.x, dz = z - o.worldPos.z
+    return [dx * fx + dz * fz, dx * o.flatLeft.x + dz * o.flatLeft.z]
+  }
+  const footprints = layout.placements.filter((p) => !(p.clearM && p.clearM > TRAIN_CLEAR_HEIGHT_M)).map((p) => {
+    const as = p.local.map((q) => q[0]), ls = p.local.map((q) => q[1])
+    return { p, a0: Math.min(...as), a1: Math.max(...as), l0: Math.min(...ls), l1: Math.max(...ls) }
+  })
+  const inside = (q: (typeof footprints)[number], a: number, l: number): boolean => {
+    if (a < q.a0 || a > q.a1 || l < q.l0 || l > q.l1) return false
+    let c = false
+    const r = q.p.local
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > l !== r[j][1] > l && a < ((r[j][0] - r[i][0]) * (l - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c
+    return c
+  }
+  const fold = terminusFoldForStop(getStationIndexById(id), stop)
+  const hits = new Set<string>()
+  for (let s = stop - 10_500; s <= (fold ? fold.foldS : stop) + 10_500; s += 2) {
+    const smp = rig.spline.sampleLocal(s)
+    for (const off of [-TRAIN_HALF_WIDTH_M, 0, TRAIN_HALF_WIDTH_M]) {
+      const [a, l] = toLocal(smp.worldPos.x + smp.flatLeft.x * off, smp.worldPos.z + smp.flatLeft.z * off)
+      for (const q of footprints) if (inside(q, a, l)) hits.add(`${q.p.ring}#${q.p.index} at ${Math.round(s - stop)} m`)
+    }
+  }
+  sys.dispose()
+  return [...hits]
+}
+
 describe('station surroundings system', () => {
   const rig = createAuditRig()
   afterAll(() => rig.dispose())
@@ -339,44 +380,7 @@ describe('station surroundings system', () => {
   }, { timeout: 120_000 })
 
   it('keeps every kit building off the whole game path through the station: inbound, return and outbound', async () => {
-    settleAuditRig(rig, stop - 200)
-    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) =>
-      readFileSync(resolve('public', url.split('?')[0].slice(1)), 'utf8')
-    )
-    sys.update(stop - 200, 0.02)
-    await Promise.resolve()
-    await new Promise((r) => setTimeout(r, 0))
-    for (let f = 0; f < 8000 && sys.getDiagnostics().stations[0]?.state !== 'ready'; f++) sys.update(stop - 200, 1 / 45)
-    const layout = sys.getLayout(id)!
-    const o = rig.spline.sampleLocal(stop)
-    const fl = Math.hypot(o.tangent.x, o.tangent.z)
-    const fx = o.tangent.x / fl, fz = o.tangent.z / fl
-    const toLocal = (x: number, z: number): [number, number] => {
-      const dx = x - o.worldPos.x, dz = z - o.worldPos.z
-      return [dx * fx + dz * fz, dx * o.flatLeft.x + dz * o.flatLeft.z]
-    }
-    const footprints = layout.placements.filter((p) => !(p.clearM && p.clearM > TRAIN_CLEAR_HEIGHT_M)).map((p) => {
-      const as = p.local.map((q) => q[0]), ls = p.local.map((q) => q[1])
-      return { p, a0: Math.min(...as), a1: Math.max(...as), l0: Math.min(...ls), l1: Math.max(...ls) }
-    })
-    const inside = (q: (typeof footprints)[number], a: number, l: number): boolean => {
-      if (a < q.a0 || a > q.a1 || l < q.l0 || l > q.l1) return false
-      let c = false
-      const r = q.p.local
-      for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > l !== r[j][1] > l && a < ((r[j][0] - r[i][0]) * (l - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c
-      return c
-    }
-    const fold = terminusFoldForStop(getStationIndexById(id), stop)
-    const hits = new Set<string>()
-    for (let s = stop - 10_500; s <= (fold ? fold.foldS : stop) + 10_500; s += 2) {
-      const smp = rig.spline.sampleLocal(s)
-      for (const off of [-TRAIN_HALF_WIDTH_M, 0, TRAIN_HALF_WIDTH_M]) {
-        const [a, l] = toLocal(smp.worldPos.x + smp.flatLeft.x * off, smp.worldPos.z + smp.flatLeft.z * off)
-        for (const q of footprints) if (inside(q, a, l)) hits.add(`${q.p.ring}#${q.p.index} at ${Math.round(s - stop)} m`)
-      }
-    }
-    expect([...hits]).toEqual([])
-    sys.dispose()
+    expect(await kitPathHits(rig, id, stop)).toEqual([])
   }, { timeout: 120_000 })
 
   it('drops the kit at once on a jump away from it or when the spline frame moves, instead of fading it out', () => {
@@ -400,4 +404,13 @@ describe('station surroundings system', () => {
     expect(sys.getDiagnostics().stations).toHaveLength(1)
     sys.dispose()
   })
+})
+
+describe.each(STATION_KIT_IDS.slice(1))('station kit %s path', (id) => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+
+  it('keeps every kit building off the whole game path through the station', async () => {
+    expect(await kitPathHits(rig, id, getStationStopS(getStationIndexById(id)))).toEqual([])
+  }, { timeout: 120_000 })
 })
