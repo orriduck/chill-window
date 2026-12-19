@@ -748,6 +748,11 @@ export function buildLocomotive(
   if (assets && assets.hasModel('locomotive')) {
     const locoGlb = assets.cloneModel('locomotive', { cloneMaterials: false })
     palette.bindGlbMaterials(locoGlb)
+    locoGlb.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material === palette.headlampLens && /top_led_bar/i.test(obj.name || '')) {
+        obj.material = palette.headlampTopBar
+      }
+    })
     collectWheelPivots(locoGlb, wheelPivots)
     for (const axle of wheelPivots) {
       consolidateUntexturedStaticMeshes(axle)
@@ -762,7 +767,8 @@ export function buildLocomotive(
         palette.bodyIvory,
         palette.swissRed,
         palette.swissWhite,
-        palette.headlampLens
+        palette.headlampLens,
+        palette.headlampTopBar
       ])
     })
     mergeStaticMeshesByMaterial(locoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
@@ -2573,7 +2579,7 @@ export function buildRearLocomotive(
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
       if (mat === palette.headlampLens) {
         if (/top_led_bar/i.test(obj.name || '')) {
-          obj.material = palette.bodySlateDark
+          obj.material = palette.rearTopBar
         } else {
           obj.material = palette.tailLampLens
         }
@@ -2594,7 +2600,8 @@ export function buildRearLocomotive(
         palette.bodyIvory,
         palette.swissRed,
         palette.swissWhite,
-        palette.tailLampLens
+        palette.tailLampLens,
+        palette.rearTopBar
       ])
     })
     mergeStaticMeshesByMaterial(rearLocoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
