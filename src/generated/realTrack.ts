@@ -10,4 +10,4 @@ export interface RealTrackLine {
   outbound: readonly number[]
 }
 
-export const REAL_TRACK_IDS: readonly string[] = ['basel-sbb', 'zurich-hb']
+export const REAL_TRACK_IDS: readonly string[] = ['basel-sbb', 'linz-hbf', 'zurich-hb']

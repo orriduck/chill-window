@@ -6,7 +6,8 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
  * Adding a station: add its id here, run the kit command, then follow docs/landscape/stations/VERIFY.md.
  */
 export const STATION_KIT_IDS: readonly string[] = [
-  'zurich-hb'
+  'zurich-hb',
+  'linz-hbf'
 ]
 
 /**

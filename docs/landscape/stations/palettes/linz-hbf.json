@@ -1,0 +1,308 @@
+{
+ "id": "linz-hbf",
+ "generated": "2026-12-19",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#dfdedb",
+   "share": 0.174
+  },
+  {
+   "hex": "#767169",
+   "share": 0.17
+  },
+  {
+   "hex": "#908d85",
+   "share": 0.166
+  },
+  {
+   "hex": "#c2c1bb",
+   "share": 0.14
+  },
+  {
+   "hex": "#a4a6a3",
+   "share": 0.14
+  },
+  {
+   "hex": "#647b8f",
+   "share": 0.08
+  },
+  {
+   "hex": "#f8f9f4",
+   "share": 0.069
+  },
+  {
+   "hex": "#e2d2b3",
+   "share": 0.062
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#4d4f4d",
+   "share": 0.11
+  },
+  {
+   "hex": "#dfdedb",
+   "share": 0.106
+  },
+  {
+   "hex": "#767169",
+   "share": 0.104
+  },
+  {
+   "hex": "#908d85",
+   "share": 0.101
+  },
+  {
+   "hex": "#c2c1bb",
+   "share": 0.086
+  },
+  {
+   "hex": "#a4a6a3",
+   "share": 0.085
+  },
+  {
+   "hex": "#55626a",
+   "share": 0.084
+  },
+  {
+   "hex": "#3c352f",
+   "share": 0.081
+  },
+  {
+   "hex": "#647b8f",
+   "share": 0.049
+  },
+  {
+   "hex": "#253546",
+   "share": 0.047
+  },
+  {
+   "hex": "#f8f9f4",
+   "share": 0.042
+  },
+  {
+   "hex": "#e2d2b3",
+   "share": 0.038
+  },
+  {
+   "hex": "#cca662",
+   "share": 0.035
+  },
+  {
+   "hex": "#8d5b35",
+   "share": 0.032
+  }
+ ],
+ "sources": [
+  {
+   "title": "commons-46248157",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Bushaltestelle_K%C3%A4rntner_Stra%C3%9Fe.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street"
+  },
+  {
+   "title": "Hauptbahnhof Linz 2023 mit Brunnen.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Linz_2023_mit_Brunnen.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Geolina163"
+  },
+  {
+   "title": "Linz Hauptbahnhof Bahnhofsplatz-4435.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Bahnhofsplatz-4435.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Isiwal"
+  },
+  {
+   "title": "Linz 2023 001 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_2023_001_10.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Sebastian Wallroth"
+  },
+  {
+   "title": "Linz Hauptbahnhof Bushaltestelle Kärntner Straße.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Bushaltestelle_K%C3%A4rntner_Stra%C3%9Fe.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Linie29"
+  },
+  {
+   "title": "Linz Hauptbahnhof 2018-10-13.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_2018-10-13.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "Linz Busterminal Hauptbahnhof.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Busterminal_Hauptbahnhof.jpg",
+   "licence": "CC BY-SA 3.0 at",
+   "shows": "exterior",
+   "author": "Walter Isack ( isiwal )"
+  },
+  {
+   "title": "Linz Hauptbahnhof Lift K012 C.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Lift_K012_C.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Anneli Salo"
+  },
+  {
+   "title": "Linz Zentralstellwerk.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Zentralstellwerk.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Linie29"
+  },
+  {
+   "title": "BD 13785 230 Linz Hbf.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:BD_13785_230_Linz_Hbf.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Linie29"
+  },
+  {
+   "title": "Linz OBB 2014 07661.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_OBB_2014_07661.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "G.Garitan"
+  },
+  {
+   "title": "Linz, nordmazedonischer Bus auf dem Bahnhofplatz, 1.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz,_nordmazedonischer_Bus_auf_dem_Bahnhofplatz,_1.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Renardo la vulpo"
+  },
+  {
+   "title": "Linz, nordmazedonischer Bus auf dem Bahnhofplatz, 2.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz,_nordmazedonischer_Bus_auf_dem_Bahnhofplatz,_2.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Renardo la vulpo"
+  },
+  {
+   "title": "Alex Braga Live ARS ELECTRONICA 2019 .3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Alex_Braga_Live_ARS_ELECTRONICA_2019_.3.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Sadbaars"
+  },
+  {
+   "title": "Wissensturm Linz 2019-05-11 a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wissensturm_Linz_2019-05-11_a.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "Wissensturm Linz 2019-05-11 b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wissensturm_Linz_2019-05-11_b.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "Industrie Linz 2019-03-02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Industrie_Linz_2019-03-02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "Linz Höhenrausch-Turm 2018-10-13 b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_H%C3%B6henrausch-Turm_2018-10-13_b.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "Edit-a-thon Linz 2018-03-03 I.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edit-a-thon_Linz_2018-03-03_I.jpg",
+   "licence": "CC0",
+   "shows": "area",
+   "author": "Raimund Liebert (WMAT)"
+  },
+  {
+   "title": "Edit-a-thon Linz 2018-03-03 II.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edit-a-thon_Linz_2018-03-03_II.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Raimund Liebert (WMAT)"
+  },
+  {
+   "title": "Edit-a-thon Linz 2018-03-03 III.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edit-a-thon_Linz_2018-03-03_III.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Raimund Liebert (WMAT)"
+  },
+  {
+   "title": "WikiVielfalt im Linzer Wissensturm 2018-06-09 b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WikiVielfalt_im_Linzer_Wissensturm_2018-06-09_b.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "WikiVielfalt im Linzer Wissensturm 2019-03-02 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WikiVielfalt_im_Linzer_Wissensturm_2019-03-02_06.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "WikiVielfalt im Linzer Wissensturm 2018-06-09 a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WikiVielfalt_im_Linzer_Wissensturm_2018-06-09_a.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Manfred Werner (WMAT)"
+  },
+  {
+   "title": "ÖBB 1189 in der Hauptwerkstätte Linz, Herbst 1989.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_1189_in_der_Hauptwerkst%C3%A4tte_Linz,_Herbst_1989.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Gerhard Epple"
+  },
+  {
+   "title": "Linz Hauptbahnhof Panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Panorama.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Raimund Liebert (WMAT)"
+  },
+  {
+   "title": "20180303 Wissensturm Aussicht I.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180303_Wissensturm_Aussicht_I.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Funke"
+  },
+  {
+   "title": "20180303 Wissensturm Aussicht III.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180303_Wissensturm_Aussicht_III.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Funke"
+  },
+  {
+   "title": "20180303 Wissensturm Aussicht II.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180303_Wissensturm_Aussicht_II.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Funke"
+  },
+  {
+   "title": "20180303 Wissensturm Aussicht IV.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180303_Wissensturm_Aussicht_IV.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Funke"
+  }
+ ]
+}

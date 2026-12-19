@@ -84,16 +84,16 @@
    "endpoint": "geofabrik:austria",
    "method": "name-match",
    "offsetFromTableM": 140,
-   "buildings": 11264,
+   "buildings": 11270,
    "rings": {
-    "A": 497,
-    "B": 10767,
-    "C": 29010,
+    "A": 498,
+    "B": 10772,
+    "C": 29016,
     "D": 5
    },
-   "committedBytes": 1276990,
-   "bytes": 1001984,
-   "png": 55831
+   "committedBytes": 1297938,
+   "bytes": 1022462,
+   "png": 56205
   },
   "gyor": {
    "ok": true,
@@ -2948,6 +2948,16 @@
    "manual": "none"
   },
   "basel-sbb": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "linz-hbf": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
