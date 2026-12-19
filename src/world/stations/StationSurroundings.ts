@@ -517,8 +517,9 @@ export class StationSurroundingsSystem {
     const cityTiles = new Set((data.ct ?? []).filter(([, , pct]) => pct / 100 >= STATION_KIT_CITY_TILE_COVER).map(([i, j]) => builtUpTileKey(i, j)))
     const tileM = data.tileM
     yield* buildWater(data, placer, paved, reachM)
-    yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water)
-    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, groundClasses(data), { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
+    const classOf = groundClasses(data)
+    yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf)
+    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
     yield* buildRoads(data, placer, ex, paved, reachM)
     yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)

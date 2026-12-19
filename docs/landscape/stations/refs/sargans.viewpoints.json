@@ -1,0 +1,171 @@
+{
+ "id": "sargans",
+ "generated": "2026-12-19",
+ "frame": {
+  "origin": [
+   47.0450709,
+   9.4450051
+  ],
+  "travelBearingDeg": 127.9
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-3106a668",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=3106a668-4825-4869-8190-bd0febaf705d",
+   "image": "https://panoramax.openstreetmap.fr/derivates/31/06/a6/68/4825-4869-8190-bd0febaf705d/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2019-02-24",
+   "lat": 47.04519308,
+   "lon": 9.44493537,
+   "headingDeg": 34,
+   "pano": false,
+   "fovDeg": 59,
+   "eyeM": 2.2,
+   "distM": 15,
+   "serves": [
+    "street"
+   ],
+   "along": -12.5,
+   "left": 7.5,
+   "headingRelDeg": -94
+  },
+  {
+   "id": "panoramax-1cce554d",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1cce554d-16f5-479e-a6f0-ba90bff75bac",
+   "image": "https://panoramax.openstreetmap.fr/derivates/1c/ce/55/4d/16f5-479e-a6f0-ba90bff75bac/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2019-02-24",
+   "lat": 47.04523625,
+   "lon": 9.444964822,
+   "headingDeg": 291,
+   "pano": false,
+   "fovDeg": 59,
+   "eyeM": 2.2,
+   "distM": 19,
+   "serves": [
+    "street"
+   ],
+   "along": -13.7,
+   "left": 12.6,
+   "headingRelDeg": 163
+  },
+  {
+   "id": "panoramax-ddeab8d8",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=ddeab8d8-2226-41fb-88ac-dc431a1d664a",
+   "image": "https://panoramax.openstreetmap.fr/derivates/dd/ea/b8/d8/2226-41fb-88ac-dc431a1d664a/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2019-02-24",
+   "lat": 47.045260566,
+   "lon": 9.444818306,
+   "headingDeg": 119,
+   "pano": false,
+   "fovDeg": 59,
+   "eyeM": 2.2,
+   "distM": 25,
+   "serves": [
+    "street"
+   ],
+   "along": -24.1,
+   "left": 7.9,
+   "headingRelDeg": -9
+  },
+  {
+   "id": "commons-82181123",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_Railway_Station_in_2019.11.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Sargans_Railway_Station_in_2019.11.jpg/1280px-Sargans_Railway_Station_in_2019.11.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2019-09-07",
+   "lat": 47.045422,
+   "lon": 9.444975,
+   "headingDeg": 150.07096864501682,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 39,
+   "serves": [
+    "street"
+   ],
+   "along": -25.8,
+   "left": 29.4,
+   "headingRelDeg": 22
+  },
+  {
+   "id": "commons-82181128",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_Railway_Station_in_2019.22.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Sargans_Railway_Station_in_2019.22.jpg/1280px-Sargans_Railway_Station_in_2019.22.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2019-09-07",
+   "lat": 47.045444,
+   "lon": 9.444958,
+   "headingDeg": 59.849029543933455,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 42,
+   "serves": [
+    "street"
+   ],
+   "along": -28.3,
+   "left": 30.5,
+   "headingRelDeg": -68
+  },
+  {
+   "id": "panoramax-1c8b7ef0",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1c8b7ef0-916c-4231-802e-613643a06a05",
+   "image": "https://panoramax.openstreetmap.fr/derivates/1c/8b/7e/f0/916c-4231-802e-613643a06a05/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2019-02-24",
+   "lat": 47.04550548,
+   "lon": 9.44402252,
+   "headingDeg": 103,
+   "pano": false,
+   "fovDeg": 59,
+   "eyeM": 2.2,
+   "distM": 89,
+   "serves": [
+    "street"
+   ],
+   "along": -88.4,
+   "left": -7.6,
+   "headingRelDeg": -25
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}
