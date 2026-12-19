@@ -452,20 +452,6 @@
   border-color: rgba(246, 243, 236, 0.24);
 }
 
-.view-switcher-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.hud-pill-divider {
-  width: 1px;
-  height: 14px;
-  margin: 0 3px;
-  background: rgba(246, 243, 236, 0.16);
-  pointer-events: none;
-}
-
 .hud-icon-btn {
   position: relative;
   display: inline-flex;

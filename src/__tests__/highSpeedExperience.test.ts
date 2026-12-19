@@ -263,7 +263,7 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
       expect(diag.clearanceM).toBeGreaterThanOrEqual(MIN_CAMERA_TERRAIN_CLEARANCE_M - 0.05)
     }
 
-    // The fixed far exterior view flies high above a tunnel portal instead of diving into it
+    // The default exterior chase pose keeps terrain clearance on a tunnel approach
     const [t0] = GLOBAL_LEGS[0].tunnelRangeInLeg!
     const prePortalS = t0 - 110
     spline.recenterOriginImmediate(prePortalS)
@@ -273,7 +273,7 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     for (let i = 0; i < 35; i++) {
       rig.update(1 / 30, i / 30, 48, consist, spline, prePortalS + i * 1.6, realSurface)
     }
-    expect(rig.getDiagnostics().clearanceM).toBeGreaterThan(200)
+    expect(rig.getDiagnostics().clearanceM).toBeGreaterThanOrEqual(MIN_CAMERA_TERRAIN_CLEARANCE_M - 0.05)
 
     // Verify UnifiedWorldSurface.sampleTerrainHeight matches evaluateWorldSurface identically
     const wp = spline.sampleWorldPosition(prePortalS)

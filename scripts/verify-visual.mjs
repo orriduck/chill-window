@@ -286,8 +286,6 @@ async function run() {
 
     // 0b. Click every HUD control in sequence: no hangs, maxFrameMs <= 50ms
     const uiStressSteps = [
-      { name: 'Camera: Exterior', selector: '.view-switcher-row button[data-camera-mode="exterior"]' },
-      { name: 'Camera: Window', selector: '.view-switcher-row button[data-camera-mode="window"]' },
       { name: 'Open Sound', selector: '.hud-right-actions button[aria-label^="Sound"]' },
       { name: 'Radio: Felt Piano', selector: '.sound-drawer button[data-track][aria-label="Felt Piano"]' },
       { name: 'Radio: Alpine Rhodes', selector: '.sound-drawer button[data-track][aria-label="Alpine Rhodes"]' },

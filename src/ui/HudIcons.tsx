@@ -26,27 +26,6 @@ const Svg: React.FC<{ size?: number; className?: string; children: React.ReactNo
   </svg>
 )
 
-// --- Camera Mode Icons ---
-
-export const IconWindowView: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <rect x="2.5" y="4" width="15" height="12" rx="2.5" />
-    <path d="M3.5 13.5l3.8-4 2.9 2.6 2.6-2.8 3.7 4.2" />
-    <circle cx="13.5" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
-  </Svg>
-)
-
-export const IconExteriorTrain: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M2.5 13.5h13.6c1 0 1.6-.6 1.4-1.6l-.8-3.4c-.3-1.2-1.2-2-2.5-2H2.5" />
-    <path d="M2.5 10h14.4" />
-    <path d="M6 6.5V10M10.5 6.5V10" />
-    <path d="M2 16h16" />
-    <circle cx="6.5" cy="14.5" r="1" />
-    <circle cx="13.5" cy="14.5" r="1" />
-  </Svg>
-)
-
 // --- Seat / Camera / Dwell Icons ---
 
 export const IconSeatSwitch: React.FC<HudIconProps> = (p) => (

@@ -142,18 +142,12 @@ async function run() {
       )
     }
 
-    // 1. Assert strictly 3 immersive camera modes in HUD (ZERO CABIN cutaway button!)
-    const viewModeButtons = await page.locator('.view-switcher-row button[role="tab"]').allTextContents()
+    // 1. The window seats are the only player view: no camera view switcher in the HUD
     const viewModeAria = await page
-      .locator('.view-switcher-row button[role="tab"]')
+      .locator('[aria-label="Camera Views"] button')
       .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
-    if (
-      viewModeAria.length !== 3 ||
-      viewModeAria[0] !== 'Window' ||
-      viewModeAria[1] !== 'Exterior' ||
-      viewModeAria[2] !== 'Platform'
-    ) {
-      throw new Error(`Expected strictly 3 camera mode tabs [Window, Exterior, Platform], got: ${JSON.stringify(viewModeAria)}`)
+    if (viewModeAria.length !== 0) {
+      throw new Error(`Expected no camera view switcher, got: ${JSON.stringify(viewModeAria)}`)
     }
 
     // Set clear Alpine daylight for crisp interior & exterior visibility
@@ -358,7 +352,6 @@ async function run() {
       timestamp: new Date().toISOString(),
       viewport: [1280, 800],
       deviceScaleFactor: 1.5,
-      viewModeButtons,
       viewModeAria,
       matrixViewpointsChecked: matrixResults.length,
       matrixFailures,

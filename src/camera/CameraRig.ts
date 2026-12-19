@@ -12,9 +12,10 @@ CameraControls.install({ THREE: THREE as any })
 export const WINDOW_MIN_PITCH_RAD = THREE.MathUtils.degToRad(-55)
 export const WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(60)
 export const MIN_CAMERA_TERRAIN_CLEARANCE_M = 2.2
-export const FAR_VIEW_HEIGHT_M = 1200
-export const FAR_VIEW_BACK_M = 1500
-const FAR_VIEW_AHEAD_M = 900
+export const CHASE_BACK_M = 46
+export const CHASE_SIDE_M = 16
+export const CHASE_UP_M = 11
+const CHASE_AHEAD_M = 30
 
 /**
  * Compute the nearest multiple of `2π` to `currentYawRad` so recentering smoothly back to
@@ -66,7 +67,8 @@ interface CraneTransition {
 }
 
 /**
- * Camera rig built on `camera-controls` for the seated `window` view and the fixed far `exterior` view:
+ * Camera rig built on `camera-controls` for the seated `window` view (the only player view) and the
+ * test/debug `exterior` poses (scorer close-ups, `?debugCamera=1` free camera, default chase pose):
  * 1. Smooth cubic-eased / critically-damped mode (`0.60–0.70 s`) & seat (`0.48 s`) transitions
  *    interpolating position, look direction, and FOV cleanly.
  * 2. Continuous zero-allocation multi-point + ray line-of-sight mountain/cliff collision avoidance
@@ -100,12 +102,8 @@ export class CameraRig {
   // Orbital follow tracking (keeps relative offset smoothly pinned to the moving train!)
   private prevAnchorPos = new THREE.Vector3()
   private hasAnchorPos = false
-  private readonly aerialHeading = new THREE.Vector3()
-  private aerialLiftY = Number.NaN
-  private aerialDt = 0
   private testPose = false
-  public readonly fogEye = new THREE.Vector3()
-  public fogEyeBlend = 0
+  private debugPose: 'follow' | 'pinned' | null = null
 
   // Smooth crane-arc / interior seat-glide transition state
   private readonly crane: CraneTransition = {
@@ -142,6 +140,7 @@ export class CameraRig {
   private readonly tmpCanonicalTarget = new THREE.Vector3()
   private readonly tmpCanonicalAnchor = new THREE.Vector3()
   private readonly tmpUp = new THREE.Vector3(0, 1, 0)
+  private readonly debugLook = new THREE.Vector3()
 
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (this.mode !== 'window') return
@@ -276,7 +275,7 @@ export class CameraRig {
   public setDirectLookAt(eye: THREE.Vector3, target: THREE.Vector3, fov?: number): void {
     this.crane.active = false
     this.testPose = true
-    this.fogEyeBlend = 0
+    this.debugPose = null
     const dist = eye.distanceTo(target)
     this.controls.minDistance = Math.min(4.0, Math.max(1.0, dist * 0.5))
     this.controls.maxDistance = Math.max(this.controls.maxDistance, dist + 40.0)
@@ -291,15 +290,39 @@ export class CameraRig {
     }
   }
 
+  /**
+   * Debug free camera (`?debugCamera=1`): put the lens at an exact local-space pose with no
+   * terrain lift or lens spring-arm. `follow` keeps the offset to the moving train; `pinned` stays put.
+   */
+  public setDebugPose(eye: THREE.Vector3, target: THREE.Vector3, fov: number, follow: boolean, trainPos: THREE.Vector3): void {
+    this.mode = 'exterior'
+    this.crane.active = false
+    this.testPose = true
+    this.debugPose = follow ? 'follow' : 'pinned'
+    this.debugLook.copy(target)
+    this.prevAnchorPos.copy(trainPos)
+    this.hasAnchorPos = true
+    this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
+    this.camera.position.copy(eye)
+    this.camera.lookAt(target)
+    this.camera.fov = fov
+    this.camera.updateProjectionMatrix()
+  }
+
+  public getDebugLook(out: THREE.Vector3): THREE.Vector3 {
+    if (this.debugPose) return out.copy(this.debugLook)
+    this.camera.getWorldDirection(out)
+    return out.multiplyScalar(20).add(this.camera.position)
+  }
+
   public applyOriginShift(delta: THREE.Vector3): void {
     this.camera.position.sub(delta)
     if (this.hasAnchorPos) this.prevAnchorPos.sub(delta)
+    if (this.debugPose) this.debugLook.sub(delta)
     if (this.crane.active) {
       this.crane.fromEye.sub(delta)
       this.crane.fromTarget.sub(delta)
     }
-    if (Number.isFinite(this.aerialLiftY)) this.aerialLiftY -= delta.y
-    this.fogEye.sub(delta)
     this.controls.getPosition(this.tmpEye)
     this.controls.getTarget(this.tmpTarget)
     this.controls.setLookAt(
@@ -336,6 +359,7 @@ export class CameraRig {
 
     this.mode = nextMode
     this.testPose = false
+    this.debugPose = null
     this.activeCarriage = carriage
     this.activeSeatIndex = seatIndex
     if (prevMode !== nextMode || prevCarriage !== carriage) {
@@ -381,8 +405,6 @@ export class CameraRig {
     } else {
       this.controls.minDistance = 0
       this.controls.maxDistance = Infinity
-      this.aerialLiftY = Number.NaN
-      this.aerialDt = 0
     }
 
     // Compute canonical target pose for the requested view
@@ -398,7 +420,6 @@ export class CameraRig {
     this.prevAnchorPos.copy(anchor)
     this.hasAnchorPos = true
 
-    if (immediate) this.fogEyeBlend = nextMode === 'exterior' ? 1 : 0
     if (immediate || !this.crane.active) {
       this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
       this.camera.position.copy(eye)
@@ -447,7 +468,7 @@ export class CameraRig {
 
   private getTargetFov(mode: CameraMode): number {
     if (mode === 'window') return 54
-    return this.testPose ? 44 : 40
+    return 44
   }
 
   /**
@@ -564,19 +585,14 @@ export class CameraRig {
     }
 
     if (mode === 'exterior' && !this.testPose) {
-      const h = this.aerialHeading
-      const k = Number.isFinite(this.aerialLiftY) ? 1 - Math.exp(-0.5 * this.aerialDt) : 1
-      h.lerp(smp.tangent, k).setY(0).normalize()
       this.tmpCanonicalAnchor.copy(smp.pos)
-      this.fogEye.copy(smp.pos).y += 3
-      this.tmpCanonicalTarget.copy(smp.pos).addScaledVector(h, FAR_VIEW_AHEAD_M)
-      const eye = this.tmpCanonicalEye.copy(smp.pos).addScaledVector(h, -FAR_VIEW_BACK_M)
-      let want = smp.pos.y + FAR_VIEW_HEIGHT_M
-      if (surface) want = Math.max(want, surface.sampleTerrainHeight(eye.x + spline.originOffset.x, eye.z + spline.originOffset.z) + 250)
-      const lift = this.aerialLiftY
-      this.aerialLiftY = Math.abs(want - lift) < 1500 ? lift + (want - lift) * (1 - Math.exp(-0.8 * this.aerialDt)) : want
-      this.aerialDt = 0
-      eye.y = this.aerialLiftY
+      this.tmpCanonicalTarget.copy(smp.pos).addScaledVector(smp.tangent, CHASE_AHEAD_M)
+      this.tmpCanonicalTarget.y += 2.5
+      this.tmpCanonicalEye
+        .copy(smp.pos)
+        .addScaledVector(smp.tangent, -CHASE_BACK_M)
+        .addScaledVector(smp.flatLeft, CHASE_SIDE_M)
+      this.tmpCanonicalEye.y += CHASE_UP_M
       return {
         eye: this.tmpCanonicalEye,
         target: this.tmpCanonicalTarget,
@@ -614,9 +630,18 @@ export class CameraRig {
     trainS: number,
     surface?: UnifiedWorldSurface | TerrainHeightSampler
   ): void {
+    if (this.debugPose) {
+      if (this.debugPose === 'follow' && this.hasAnchorPos) {
+        const anchor = spline.sampleLocal(trainS).pos
+        this.tmpDelta.subVectors(anchor, this.prevAnchorPos)
+        this.camera.position.add(this.tmpDelta)
+        this.debugLook.add(this.tmpDelta)
+        this.camera.lookAt(this.debugLook)
+        this.prevAnchorPos.copy(anchor)
+      }
+      return
+    }
     const targetFov = this.getTargetFov(this.mode)
-    this.aerialDt = Math.min(Math.max(dt, 0), 0.1)
-    this.fogEyeBlend += ((this.mode === 'exterior' && !this.testPose ? 1 : 0) - this.fogEyeBlend) * (1 - Math.exp(-3 * this.aerialDt))
     const canonical = this.computeCanonicalPose(
       this.mode,
       this.activeCarriage,
@@ -701,12 +726,13 @@ export class CameraRig {
 
     if (this.mode === 'exterior' && !this.testPose) {
       const c = canonical
+      this.applyObstacleAvoidance(c.eye, c.target, spline, surface, dt)
       this.controls.setLookAt(c.eye.x, c.eye.y, c.eye.z, c.target.x, c.target.y, c.target.z, false)
       this.camera.position.copy(c.eye)
+      this.keepLensClearOfObstacles(c.target, dt)
       this.camera.lookAt(c.target)
       this.prevAnchorPos.copy(c.anchor)
       this.hasAnchorPos = true
-      this.updateClearanceTelemetry(c.eye, spline, surface)
       return
     }
 
