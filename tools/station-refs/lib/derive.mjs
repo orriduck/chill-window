@@ -19,7 +19,7 @@ import {
   nameScore
 } from './osm.mjs'
 import { Raster } from './raster.mjs'
-import { clipLineToCircle, clipRingToSquare, principalAxisDeg } from './geo.mjs'
+import { PLATFORM_SPAN_M, clipLineToCircle, clipRingToSquare, principalAxisDeg } from './geo.mjs'
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
 
@@ -202,7 +202,7 @@ const SNAP_SKIP_SERVICE = ['yard', 'spur', 'crossover']
  */
 /**
  * Stops that slide along the line from the station node, in metres towards the next station. The game platform runs
- * 277 m behind the stop and 33 m ahead on straight track (`PLATFORM_LENGTH_M`, `PLATFORM_STRAIGHT_M`), so the stop goes
+ * 277 m behind the stop and 33 m ahead on straight track (`PLATFORM_LENGTH_M`, `PLATFORM_SPAN_M`), so the stop goes
  * where that span lies on the real platforms and on straight real track.
  */
 const STOP_ALONG_M = {
@@ -237,22 +237,22 @@ export function snapToTrack(st, resolved0, raw) {
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
-  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis) }
+  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id) }
   if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air rail across the travel axis within ${SNAP_MAX_M} m` }
   return out
 }
 
-/** The game line is straight for 330 m on both sides of a stop (`PLATFORM_STRAIGHT_M` in track.mjs). */
-const PLATFORM_SPAN_M = [-330, 330]
 const PLATFORM_TRACK_LEFT_M = 12
 
 /**
  * The game draws the platform straight along the card axis, so the axis must follow the real track under the platform,
  * not the mean of every main line within 450 m (2 degrees off at Salzburg, 20-37 m off the real track 330 m out).
  */
-function platformAxis(raw, lat, lon, coarse) {
+function platformAxis(raw, lat, lon, coarse, trackId) {
   const frameN = makeFrame(lat, lon, 0)
   const frame = makeFrame(lat, lon, coarse.bearingDeg)
+  const stop = stopTrackAxis(raw, frameN, frame, coarse, trackId)
+  if (stop) return stop
   const lines = []
   for (const f of toFeatures(raw, frameN)) {
     const t = f.tags
@@ -280,6 +280,101 @@ function platformAxis(raw, lat, lon, coarse) {
   const diff = (a, c) => Math.abs(((a - c + 540) % 360) - 180)
   const oriented = diff(deg, coarse.bearingDeg) <= 90 ? deg : (deg + 180) % 360
   return { ...coarse, bearingDeg: round(oriented, 1), source: `real track under the game platform (${PLATFORM_SPAN_M[0]} to ${PLATFORM_SPAN_M[1]} m along, within ${PLATFORM_TRACK_LEFT_M} m)`, coarseBearingDeg: coarse.bearingDeg }
+}
+
+const STOP_TRACK_MAX_TURN = Math.cos((20 * Math.PI) / 180)
+const STOP_TRACK_MIN_M = 300
+const STOP_TRACK_MAX_WALK_M = 1500
+const STOP_TRACK_FIT_MIN_M = 200
+
+/**
+ * The stop track itself, followed from the origin through connected rail ways (straightest continuation at each
+ * node) out to the ends of the platform straight, fitted where the train stands. Nearby turnouts and sidings within a
+ * few metres pulled the all-tracks fit 3 degrees off at Linz Hbf.
+ */
+function stopTrackAxis(raw, frameN, frame, coarse, trackId) {
+  const key = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`
+  const adj = new Map()
+  const link = (p, q) => {
+    const k = key(p)
+    if (!adj.has(k)) adj.set(k, [])
+    adj.get(k).push([p, q])
+  }
+  let start = null
+  for (const f of toFeatures(raw, frameN)) {
+    const t = f.tags
+    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    for (const line of f.lines) {
+      for (let i = 1; i < line.length; i++) {
+        const p = line[i - 1]
+        const q = line[i]
+        link(p, q)
+        link(q, p)
+        const [a0, l0] = frame.enToTrack(...p)
+        const [a1, l1] = frame.enToTrack(...q)
+        if (f.id !== trackId) continue
+        const da = a1 - a0
+        const dl = l1 - l0
+        const u = Math.max(0, Math.min(1, -(a0 * da + l0 * dl) / (da * da + dl * dl || 1)))
+        const d = Math.hypot(a0 + da * u, l0 + dl * u)
+        if (!start || d < start.d) start = { d, p, q }
+      }
+    }
+  }
+  if (!start) return null
+  const [sa0, sl0] = frame.enToTrack(...start.p)
+  const [sa1, sl1] = frame.enToTrack(...start.q)
+  if (Math.abs(sa1 - sa0) < Math.cos((30 * Math.PI) / 180) * Math.hypot(sa1 - sa0, sl1 - sl0)) return null
+  const walk = (from, to) => {
+    const pts = [from, to]
+    let [p, q] = [from, to]
+    let walked = Math.hypot(to[0] - from[0], to[1] - from[1])
+    while (Math.abs(frame.enToTrack(...q)[0]) < -PLATFORM_SPAN_M[0] && walked < STOP_TRACK_MAX_WALK_M) {
+      const d = [q[0] - p[0], q[1] - p[1]]
+      const dl = Math.hypot(...d) || 1
+      let next = null
+      let bestCos = STOP_TRACK_MAX_TURN
+      for (const [, r] of adj.get(key(q)) ?? []) {
+        const e = [r[0] - q[0], r[1] - q[1]]
+        const c = (d[0] * e[0] + d[1] * e[1]) / (dl * (Math.hypot(...e) || 1))
+        if (c > bestCos) (bestCos = c), (next = r)
+      }
+      if (!next) break
+      walked += Math.hypot(next[0] - q[0], next[1] - q[1])
+      ;[p, q] = [q, next]
+      pts.push(q)
+    }
+    return pts
+  }
+  const ahead = walk(start.p, start.q)
+  const back = walk(start.q, start.p)
+  const span = Math.abs(frame.enToTrack(...ahead[ahead.length - 1])[0] - frame.enToTrack(...back[back.length - 1])[0])
+  if (span < STOP_TRACK_MIN_M) return null
+  let fitM = 0
+  const clip = (pts) => {
+    const out = []
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1]
+      const q = pts[i]
+      const [a0, l0] = frame.enToTrack(...p)
+      const [a1, l1] = frame.enToTrack(...q)
+      const t0 = a1 === a0 ? 0 : Math.max(0, Math.min(1, (PLATFORM_SPAN_M[0] - a0) / (a1 - a0)))
+      const t1 = a1 === a0 ? 1 : Math.max(0, Math.min(1, (PLATFORM_SPAN_M[1] - a0) / (a1 - a0)))
+      const [u0, u1] = [Math.min(t0, t1), Math.max(t0, t1)]
+      if (u1 - u0 < 1e-6 || Math.max(Math.abs(l0 + (l1 - l0) * u0), Math.abs(l0 + (l1 - l0) * u1)) > PLATFORM_TRACK_LEFT_M) continue
+      const at = (u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
+      fitM += Math.hypot(q[0] - p[0], q[1] - p[1]) * (u1 - u0)
+      out.push(at(u0), at(u1))
+    }
+    return out
+  }
+  const fit = [clip(ahead), clip(back)]
+  if (fitM < STOP_TRACK_FIT_MIN_M) return null
+  const deg = principalAxisDeg(fit)
+  if (deg == null) return null
+  const diff = (a, c) => Math.abs(((a - c + 540) % 360) - 180)
+  const oriented = diff(deg, coarse.bearingDeg) <= 90 ? deg : (deg + 180) % 360
+  return { ...coarse, bearingDeg: round(oriented, 1), source: `stop track under the platform (${PLATFORM_SPAN_M[0]} to ${PLATFORM_SPAN_M[1]} m along, ${Math.round(span)} m followed)`, coarseBearingDeg: coarse.bearingDeg }
 }
 
 /** Build the committed per-station JSON and the 2 km map PNG from a raw Overpass result. */

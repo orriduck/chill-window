@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cachePath, readCache, writeCache } from './http.mjs'
-import { makeFrame } from './geo.mjs'
+import { PLATFORM_SPAN_M, makeFrame } from './geo.mjs'
 import { overpass } from './osm.mjs'
 import { OSM_DIR, ROOT } from './paths.mjs'
 
@@ -12,7 +12,6 @@ export const REAL_MAX_CURVATURE = 1 / 190
 const FETCH_RADIUS_M = 11_500
 const SKIP_SERVICE = new Set(['yard', 'spur'])
 const START_RAMP_M = 130
-const PLATFORM_STRAIGHT_M = 330
 const LOOKAHEAD_M = 80
 const PURSUIT_STEP_M = 4
 const MAX_KAPPA_RATE = 7.5e-5
@@ -228,8 +227,8 @@ const smootherstep = (e0, e1, x) => {
  * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
  * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
  */
-function pursue(line, start, heading, lead = null) {
-  const leadEnd = lead?.endM ?? PLATFORM_STRAIGHT_M
+function pursue(line, start, heading, straightM, lead = null) {
+  const leadEnd = lead?.endM ?? straightM
   let leadK = 0
   const P = resample(line, 2)
   const cum = [0]
@@ -321,8 +320,8 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
     avoid: terminus ? inbound.ways : new Set()
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
-  const legIn = pursue(inbound.pts, [0, 0], Math.PI, terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
-  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, terminus ? terminusStub(legIn.raw, fold) : null)
+  const legIn = pursue(inbound.pts, [0, 0], Math.PI, -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
     id: st.id,
