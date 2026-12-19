@@ -40,7 +40,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
 type Node = any
 
@@ -717,7 +717,7 @@ export class StationSurroundingsSystem {
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}) })
+    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {

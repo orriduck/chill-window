@@ -23,6 +23,8 @@ export interface StationKitData {
   bf?: number[][]
   /** Built-up 250 m tiles beyond the city: [i along, j left, footprint %]. */
   bt?: number[][]
+  /** OSM land cover 0-10 km: 100 m cells, run-length coded class letters (tools/station-refs/lib/outer.mjs). */
+  lc?: { cellM: number; n: number; rle: string }
   /** Water areas: [[outer x0, y0, ...], [hole ...], ...] decimetres. */
   water?: number[][][]
   /** Parks, woods, cemeteries: outer ring [x0, y0, ...] decimetres. */

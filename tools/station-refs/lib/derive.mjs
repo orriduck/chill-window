@@ -19,7 +19,7 @@ import {
   nameScore
 } from './osm.mjs'
 import { Raster } from './raster.mjs'
-import { clipLineToCircle, clipRingToSquare } from './geo.mjs'
+import { clipLineToCircle, clipRingToSquare, principalAxisDeg } from './geo.mjs'
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
 
@@ -200,10 +200,24 @@ const SNAP_SKIP_SERVICE = ['yard', 'spur', 'crossover']
  * would cut the building in two. Move the origin across the travel axis onto the nearest open-air railway track
  * (station tracks are often tagged service=siding), so the stop lies on a real track and the building beside it.
  */
-export function snapToTrack(st, resolved, raw) {
+/**
+ * Stops that slide along the line from the station node, in metres towards the next station. The game platform runs
+ * 277 m behind the stop and 33 m ahead on straight track (`PLATFORM_LENGTH_M`, `PLATFORM_STRAIGHT_M`), so the stop goes
+ * where that span lies on the real platforms and on straight real track.
+ */
+const STOP_ALONG_M = {
+  'salzburg-hbf': 220
+}
+
+export function snapToTrack(st, resolved0, raw) {
+  const frameN = makeFrame(resolved0.lat, resolved0.lon, 0)
+  const axis = travelAxis(toFeatures(raw, frameN), st)
+  const alongM = STOP_ALONG_M[st.id] ?? 0
+  const b0 = (axis.bearingDeg * Math.PI) / 180
+  const [slat, slon] = alongM ? frameN.fromEN(alongM * Math.sin(b0), alongM * Math.cos(b0)).map((v) => round(v, 7)) : [resolved0.lat, resolved0.lon]
+  const resolved = alongM ? { ...resolved0, lat: slat, lon: slon, stopAlongM: alongM } : resolved0
   const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
   const feats = toFeatures(raw, frame0)
-  const axis = travelAxis(feats, st)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
   let best = null
   for (const f of feats) {
@@ -219,15 +233,53 @@ export function snapToTrack(st, resolved, raw) {
       }
     }
   }
-  if (!best || Math.abs(best.l) < 0.5) return resolved
+  if (!best) return resolved
+  const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
-  const [lat, lon] = frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7))
-  return {
-    ...resolved,
-    lat,
-    lon,
-    snap: { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air rail across the travel axis within ${SNAP_MAX_M} m` }
+  const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
+  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis) }
+  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air rail across the travel axis within ${SNAP_MAX_M} m` }
+  return out
+}
+
+/** The game line is straight for 330 m on both sides of a stop (`PLATFORM_STRAIGHT_M` in track.mjs). */
+const PLATFORM_SPAN_M = [-330, 330]
+const PLATFORM_TRACK_LEFT_M = 12
+
+/**
+ * The game draws the platform straight along the card axis, so the axis must follow the real track under the platform,
+ * not the mean of every main line within 450 m (2 degrees off at Salzburg, 20-37 m off the real track 330 m out).
+ */
+function platformAxis(raw, lat, lon, coarse) {
+  const frameN = makeFrame(lat, lon, 0)
+  const frame = makeFrame(lat, lon, coarse.bearingDeg)
+  const lines = []
+  for (const f of toFeatures(raw, frameN)) {
+    const t = f.tags
+    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    for (const line of f.lines) {
+      for (let i = 1; i < line.length; i++) {
+        const p = line[i - 1]
+        const q = line[i]
+        const [a0, l0] = frame.enToTrack(...p)
+        const [a1, l1] = frame.enToTrack(...q)
+        if (Math.max(a0, a1) < PLATFORM_SPAN_M[0] || Math.min(a0, a1) > PLATFORM_SPAN_M[1] || a0 === a1) continue
+        const t0 = Math.max(0, Math.min(1, (PLATFORM_SPAN_M[0] - a0) / (a1 - a0)))
+        const t1 = Math.max(0, Math.min(1, (PLATFORM_SPAN_M[1] - a0) / (a1 - a0)))
+        const [u0, u1] = [Math.min(t0, t1), Math.max(t0, t1)]
+        const lu0 = l0 + (l1 - l0) * u0
+        const lu1 = l0 + (l1 - l0) * u1
+        if (Math.max(Math.abs(lu0), Math.abs(lu1)) > PLATFORM_TRACK_LEFT_M || u1 - u0 < 1e-6) continue
+        const at = (u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
+        lines.push([at(u0), at(u1)])
+      }
+    }
   }
+  const deg = principalAxisDeg(lines)
+  if (deg == null) return coarse
+  const diff = (a, c) => Math.abs(((a - c + 540) % 360) - 180)
+  const oriented = diff(deg, coarse.bearingDeg) <= 90 ? deg : (deg + 180) % 360
+  return { ...coarse, bearingDeg: round(oriented, 1), source: `real track under the game platform (${PLATFORM_SPAN_M[0]} to ${PLATFORM_SPAN_M[1]} m along, within ${PLATFORM_TRACK_LEFT_M} m)`, coarseBearingDeg: coarse.bearingDeg }
 }
 
 /** Build the committed per-station JSON and the 2 km map PNG from a raw Overpass result. */
@@ -254,7 +306,7 @@ export function derive(st, resolved, src, ground = null) {
   const { raw, farRaw, full } = src
   const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
   const allFeats = toFeatures(raw, frame0)
-  const axis = travelAxis(allFeats, st)
+  const axis = resolved.axis ?? travelAxis(allFeats, st)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
   const feats = allFeats.filter((f) => nearBox(f, RADIUS_M * 1.05))
 

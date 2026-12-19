@@ -36,7 +36,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
-import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTrees } from './stations/stationKits'
+import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1515,6 +1515,8 @@ export class ForestLodSystem {
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = stationKitBuiltUpCover(wx, wz)
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
+      const treeKeep = stationKitTreeKeep(wx, wz)
+      if (treeKeep < 1 && hash2D(sl * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
       if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
       if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 

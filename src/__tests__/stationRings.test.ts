@@ -84,7 +84,9 @@ describe('station kits', () => {
       const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
       const cPath = resolve('docs/landscape/stations/osm', `${id}.corridor.json.gz`)
       const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
-      expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing, streets, null, corridor))))
+      const pPath = resolve('docs/landscape/stations/palettes', `${id}.json`)
+      const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
+      expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing, streets, palette, corridor))))
     }
   })
 
