@@ -1,0 +1,4 @@
+# npm run verify:visual, this branch
+[CRUISE-120f] window   | fps=45.25 | avg=22.22ms p50=16.7ms p95=33.4ms max=33.4ms spread=16.7ms | cpu(avg=5.68,max=7.7) renderMax=6.4ms | tris avg=1447061 max=1515993 draws max=211 geoΔ=0 texΔ=0 s=276.1
+[CRUISE-120f] exterior | fps=45.35 | avg=22.22ms p50=16.7ms p95=33.4ms max=33.4ms spread=16.7ms | cpu(avg=6.22,max=11.6) renderMax=10.6ms | tris avg=2276286 max=2438097 draws max=153 geoΔ=2 texΔ=1 s=310.4
+Console errors: 0, Console warnings: 0, Page errors: 0

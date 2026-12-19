@@ -86,6 +86,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow
 import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
+import { CONCRETE_SLEEPER_TINT, TIMBER_SLEEPER_TINT, concreteSleeperWeightAtS } from './trackside/sleepers'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -392,6 +393,7 @@ export class WorldStreamer {
   private readonly ballastMat: THREE.MeshStandardNodeMaterial
   private readonly railMat: THREE.MeshStandardNodeMaterial
   private readonly sleeperMat: THREE.MeshStandardNodeMaterial
+  private readonly concreteSleeperMat: THREE.MeshStandardNodeMaterial
   private readonly viaductStoneMat: THREE.MeshStandardNodeMaterial
   private readonly catenarySteelMat: THREE.MeshStandardNodeMaterial
   private readonly wireMat: THREE.MeshBasicNodeMaterial
@@ -403,6 +405,7 @@ export class WorldStreamer {
   // Pooled global InstancedMeshes -> drops ~200+ per-chunk draw calls down to 5!
   private readonly sleeperGeom: THREE.BoxGeometry
   private readonly sleeperMesh: THREE.InstancedMesh
+  private readonly concreteSleeperMesh: THREE.InstancedMesh
   private readonly mastGeom: THREE.BufferGeometry
   private readonly mastMesh: THREE.InstancedMesh
   private readonly mastInstances: CatenaryMastInstance[] = []
@@ -421,7 +424,7 @@ export class WorldStreamer {
   private readonly cragMeshA: THREE.InstancedMesh
   private readonly cragMeshB: THREE.InstancedMesh
   private readonly cragChunkCache = new Map<number, CachedCragItem[]>()
-  private readonly sleeperChunkCache = new Map<number, { count: number; worldXYZ: Float64Array; basis9: Float32Array }>()
+  private readonly sleeperChunkCache = new Map<number, { count: number; worldXYZ: Float64Array; basis9: Float32Array; concrete: Uint8Array }>()
   private lastPooledMinChunk = Number.NaN
   private cachedCorridorSamples: SplineSample[] = []
   private cragsNeedRepack = true
@@ -555,15 +558,17 @@ export class WorldStreamer {
     // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (Shared WebP PBR + weather-wetness reactive!)
     const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
     const sleeperWoodSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.8, 0.8)
+    const sleeperConcreteSet = clonePbrSetWithRepeat(webp?.archConcrete, 0.8, 0.8)
     const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
     const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
 
     const bedLat = uv().x.div(BALLAST_UV_SCALE)
     const bedAcross = abs(bedLat).min(abs(bedLat.sub(attribute('aTrack2Lat', 'float'))))
     const sleeperCov = sleeperCoverage(bedAcross, uv().y.div(BALLAST_UV_SCALE))
-    const sleeperAlbedo = sleeperWoodSet.albedo
-      ? texture(sleeperWoodSet.albedo, vec2(bedAcross, uv().y.div(BALLAST_UV_SCALE)).mul(0.8)).rgb.mul(color('#4e3b2e'))
-      : color('#3a2c22')
+    const sleeperUv = vec2(bedAcross, uv().y.div(BALLAST_UV_SCALE)).mul(0.8)
+    const timberAlbedo = sleeperWoodSet.albedo ? texture(sleeperWoodSet.albedo, sleeperUv).rgb.mul(color(TIMBER_SLEEPER_TINT)) : color('#3a2c22')
+    const concreteAlbedo = sleeperConcreteSet.albedo ? texture(sleeperConcreteSet.albedo, sleeperUv).rgb.mul(color(CONCRETE_SLEEPER_TINT)) : color('#8f8b83')
+    const sleeperAlbedo = mix(timberAlbedo, concreteAlbedo, attribute('aConcrete', 'float'))
 
     const groundScans = getLoadedGroundPbr()
     if (groundScans) {
@@ -595,7 +600,7 @@ export class WorldStreamer {
     this.railMat.emissiveNode = buildTrainWindowSpill(3.2, 0.56)
 
     this.sleeperMat = new THREE.MeshStandardNodeMaterial({
-      color: '#4e3b2e',
+      color: TIMBER_SLEEPER_TINT,
       map: sleeperWoodSet.albedo,
       normalMap: sleeperWoodSet.normal,
       normalScale: new THREE.Vector2(0.75, 0.75),
@@ -605,6 +610,18 @@ export class WorldStreamer {
       alphaTest: 0.5
     })
     this.sleeperMat.opacityNode = sleeper3dOpacity(cameraPosition.sub(positionWorld).length())
+    this.concreteSleeperMat = new THREE.MeshStandardNodeMaterial({
+      color: CONCRETE_SLEEPER_TINT,
+      map: sleeperConcreteSet.albedo,
+      normalMap: sleeperConcreteSet.normal,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: sleeperConcreteSet.roughness,
+      roughness: 0.9,
+      metalness: 0.02,
+      alphaTest: 0.5
+    })
+    this.concreteSleeperMat.name = 'TrackSleeperConcrete'
+    this.concreteSleeperMat.opacityNode = sleeper3dOpacity(cameraPosition.sub(positionWorld).length())
 
     // 3. Weathered Ashlar Stone Masonry Viaduct (1024px WebP PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!)
     const stoneNormalMap = ashlarSet.normal ?? pbr?.ashlarStone.normal ?? null
@@ -735,6 +752,13 @@ export class WorldStreamer {
     this.sleeperMesh.frustumCulled = false
     this.sleeperMesh.receiveShadow = true
     this.sleeperMesh.castShadow = false
+    this.concreteSleeperMesh = new THREE.InstancedMesh(this.sleeperGeom, this.concreteSleeperMat, MAX_SLEEPERS)
+    this.concreteSleeperMesh.name = 'PooledSleepersConcrete'
+    this.concreteSleeperMesh.count = 0
+    this.concreteSleeperMesh.visible = false
+    this.concreteSleeperMesh.frustumCulled = false
+    this.concreteSleeperMesh.receiveShadow = true
+    this.concreteSleeperMesh.castShadow = false
 
     this.mastGeom = buildMergedMastGeometry()
     this.mastMesh = new THREE.InstancedMesh(this.mastGeom, this.catenarySteelMat, MAX_MASTS)
@@ -777,6 +801,7 @@ export class WorldStreamer {
 
     this.pooledPropsGroup.add(
       this.sleeperMesh,
+      this.concreteSleeperMesh,
       this.mastMesh,
       this.fenceMesh,
       this.cragMeshA,
@@ -1916,6 +1941,8 @@ export class WorldStreamer {
     const leftFlat = new THREE.Vector3()
 
     const sleeperArr = this.sleeperMesh.instanceMatrix.array as Float32Array
+    const concreteArr = this.concreteSleeperMesh.instanceMatrix.array as Float32Array
+    let concreteCount = 0
     const originX = this.spline.originOffset.x
     const originZ = this.spline.originOffset.z
 
@@ -1940,6 +1967,7 @@ export class WorldStreamer {
           const totalSleepers = nPairs * 2
           const worldXYZ = new Float64Array(totalSleepers * 3)
           const basis9 = new Float32Array(totalSleepers * 9)
+          const concrete = new Uint8Array(totalSleepers)
           let kept = 0
           for (let i = 0; i < nPairs; i++) {
             const s = (firstIndex + i) * SLEEPER_PITCH_M
@@ -1949,8 +1977,10 @@ export class WorldStreamer {
             // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight/right)
             const lats = [0, t2Lat]
             const pairIdx = kept++
+            const isConcrete = concreteSleeperWeightAtS(s) > 0.5 ? 1 : 0
             for (let tr = 0; tr < 2; tr++) {
               const outIdx = pairIdx * 2 + tr
+              concrete[outIdx] = isConcrete
               const lat = lats[tr]
               worldXYZ[outIdx * 3] = smp.worldPos.x + smp.right.x * lat - smp.up.x * 0.17
               worldXYZ[outIdx * 3 + 1] = smp.worldPos.y + smp.right.y * lat - smp.up.y * 0.17
@@ -1961,19 +1991,22 @@ export class WorldStreamer {
               basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
             }
           }
-          slCache = { count: kept * 2, worldXYZ, basis9 }
+          slCache = { count: kept * 2, worldXYZ, basis9, concrete }
           this.sleeperChunkCache.set(idx, slCache)
         }
         const wxyz = slCache.worldXYZ
         const b9 = slCache.basis9
-        for (let i = 0; i < slCache.count && sleeperCount < MAX_SLEEPERS; i++) {
-          const o = sleeperCount++ * 16
+        for (let i = 0; i < slCache.count; i++) {
+          const isConcrete = slCache.concrete[i] === 1
+          if (isConcrete ? concreteCount >= MAX_SLEEPERS : sleeperCount >= MAX_SLEEPERS) continue
+          const arr = isConcrete ? concreteArr : sleeperArr
+          const o = (isConcrete ? concreteCount++ : sleeperCount++) * 16
           const bOff = i * 9
           const pOff = i * 3
-          sleeperArr[o] = b9[bOff]; sleeperArr[o + 1] = b9[bOff + 1]; sleeperArr[o + 2] = b9[bOff + 2]; sleeperArr[o + 3] = 0
-          sleeperArr[o + 4] = b9[bOff + 3]; sleeperArr[o + 5] = b9[bOff + 4]; sleeperArr[o + 6] = b9[bOff + 5]; sleeperArr[o + 7] = 0
-          sleeperArr[o + 8] = b9[bOff + 6]; sleeperArr[o + 9] = b9[bOff + 7]; sleeperArr[o + 10] = b9[bOff + 8]; sleeperArr[o + 11] = 0
-          sleeperArr[o + 12] = wxyz[pOff] - originX; sleeperArr[o + 13] = wxyz[pOff + 1]; sleeperArr[o + 14] = wxyz[pOff + 2] - originZ; sleeperArr[o + 15] = 1
+          arr[o] = b9[bOff]; arr[o + 1] = b9[bOff + 1]; arr[o + 2] = b9[bOff + 2]; arr[o + 3] = 0
+          arr[o + 4] = b9[bOff + 3]; arr[o + 5] = b9[bOff + 4]; arr[o + 6] = b9[bOff + 5]; arr[o + 7] = 0
+          arr[o + 8] = b9[bOff + 6]; arr[o + 9] = b9[bOff + 7]; arr[o + 10] = b9[bOff + 8]; arr[o + 11] = 0
+          arr[o + 12] = wxyz[pOff] - originX; arr[o + 13] = wxyz[pOff + 1]; arr[o + 14] = wxyz[pOff + 2] - originZ; arr[o + 15] = 1
         }
       }
 
@@ -2117,6 +2150,9 @@ export class WorldStreamer {
     this.sleeperMesh.count = sleeperCount
     this.sleeperMesh.visible = sleeperCount > 0
     if (sleeperCount > 0) this.sleeperMesh.instanceMatrix.needsUpdate = true
+    this.concreteSleeperMesh.count = concreteCount
+    this.concreteSleeperMesh.visible = concreteCount > 0
+    if (concreteCount > 0) this.concreteSleeperMesh.instanceMatrix.needsUpdate = true
 
     this.mastMesh.count = mastCount
     this.mastMesh.visible = mastCount > 0
@@ -2640,6 +2676,7 @@ export class WorldStreamer {
     geom.setAttribute('aCess', cessA)
     const t2A = new THREE.BufferAttribute(new Float32Array(vertCount), 1)
     geom.setAttribute('aTrack2Lat', t2A)
+    geom.setAttribute('aConcrete', new THREE.BufferAttribute(new Float32Array(vertCount), 1))
     geom.setIndex(idxA)
     geom.setDrawRange(0, 0)
     const mesh = new THREE.Mesh(geom, this.ballastMat)
@@ -2666,6 +2703,8 @@ export class WorldStreamer {
     const sOriginUv = Math.floor(samples[0].s / BALLAST_UV_ORIGIN_STEP_M) * BALLAST_UV_ORIGIN_STEP_M
     const t2Attr = geom.getAttribute('aTrack2Lat') as THREE.BufferAttribute
     const t2Arr = t2Attr.array as Float32Array
+    const concreteAttr = geom.getAttribute('aConcrete') as THREE.BufferAttribute
+    const concreteArr = concreteAttr.array as Float32Array
 
     let pIdx = 0
     let nIdx = 0
@@ -2677,8 +2716,10 @@ export class WorldStreamer {
       const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
       const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
       const t2Lat = evaluateTrack2LateralOffset(smp.s)
+      const concreteW = concreteSleeperWeightAtS(smp.s)
 
       for (let c = 0; c < cols; c++) {
+        concreteArr[r * cols + c] = concreteW
         const lat = BALLAST_PROFILE_LAT[c] + (c >= cols / 2 ? t2Lat : 0)
         const h = BALLAST_PROFILE_H[c]
         const nr = BALLAST_PROFILE_NR[c]
@@ -2717,6 +2758,7 @@ export class WorldStreamer {
     normAttr.needsUpdate = true
     uvAttr.needsUpdate = true
     t2Attr.needsUpdate = true
+    concreteAttr.needsUpdate = true
     idxAttr.needsUpdate = true
     geom.setDrawRange(0, iPtr)
     this.pooledBallastMesh.visible = iPtr > 0

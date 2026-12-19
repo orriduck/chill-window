@@ -58,9 +58,9 @@ OSM: `railway=milestone` with `railway:position` ([wiki](https://wiki.openstreet
 | USA / Canada | Creosoted timber ("ties"), concrete on busy main lines | 19.5 in (0.495 m) timber, 24 in (0.61 m) concrete | Dark brown, tie plates and spikes | [Railway sleeper](https://en.wikipedia.org/wiki/Railway_sleeper) |
 | UK | Concrete (F27 / G44), timber on old lines and in switches | about 0.65 m (1,540 per km) | Pandrol e-clips | [Railway sleeper](https://en.wikipedia.org/wiki/Railway_sleeper) |
 
-Today every track uses one layout (`SLEEPER_PITCH_M = 0.6`, timber look, `src/world/trackBedPattern.ts`):
+Every track uses one pitch (`SLEEPER_PITCH_M = 0.6`, `src/world/trackBedPattern.ts`); the material follows the country (`src/world/trackside/sleepers.ts`: timber in North America, concrete elsewhere):
 3D instanced sleepers to 60 m, dithered out by 90 m onto a box-filtered stripe pattern in the ballast shader, so
-the far blend has no pop. A per-country follow-up changes pitch and material by station country.
+the far blend has no pop. The bed pattern reads the same per-position material weight as the 3D sleepers. Per-country pitch is a follow-up.
 
 ## Turnouts and crossings
 
