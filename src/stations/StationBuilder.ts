@@ -18,6 +18,7 @@ import {
   vec2
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
+import { trainWindowSpillNode } from '../world/trainWindowSpill'
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { createSleeperMaterial, createTrackBedMaterial } from '../world/trackBedPattern'
@@ -562,6 +563,7 @@ export class StationManager {
       roughness: 0.56,
       metalness: 0.02
     })
+    this.safetyYellowMat.emissiveNode = trainWindowSpillNode(6.5, 0.4)
 
     this.timberDarkMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a3d28',
@@ -618,6 +620,7 @@ export class StationManager {
       : color('#c2c1ba')
     this.concreteArchMat.colorNode = mix(concBase, concBase.mul(0.64), this.uWetness.mul(0.68))
     this.concreteArchMat.roughnessNode = mix(float(0.78), float(0.22), this.uWetness.mul(0.84))
+    this.concreteArchMat.emissiveNode = trainWindowSpillNode(6.5, 0.5).mul(this.uWetness.mul(0.5).add(0.6))
 
     // Brushed Architectural Steel & Anodized Canopy Trusses
     this.brushedSteelMat = new THREE.MeshStandardNodeMaterial({
@@ -683,22 +686,11 @@ export class StationManager {
       .mul(pow(lampZCycle, float(2.1)))
       .mul(lampSpan)
 
-    const trainEdgeX = abs(absLocalX.sub(PLATFORM_INNER_EDGE_ABS_X + 0.92))
-    const trainWinCycle = cos(positionLocal.z.mul(1.96)).mul(0.38).add(0.62)
-    const trainSpan = smoothstep(float(-276.0), float(-260.0), positionLocal.z).mul(
-      float(1.0).sub(smoothstep(float(22.0), float(34.0), positionLocal.z))
-    )
-    const trainWindowReflect = float(1.0)
-      .sub(smoothstep(float(0.12), float(2.65), trainEdgeX))
-      .mul(trainWinCycle)
-      .mul(trainSpan)
-
     const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
-    this.timberDeckMat.emissiveNode = color('#ffb24d').mul(
-      lampReflect.mul(0.58).add(trainWindowReflect.mul(0.52))
-        .mul(wetReflectBoost)
-        .mul(this.uLampGlow)
-    )
+    const cabinSpill = trainWindowSpillNode(6.5, 0.62).mul(wetGlaze.mul(0.7).add(0.55)).mul(float(1.0).sub(boardGap.mul(0.6)))
+    this.timberDeckMat.emissiveNode = color('#ffb24d')
+      .mul(lampReflect.mul(0.58).mul(wetReflectBoost).mul(this.uLampGlow))
+      .add(cabinSpill)
 
     this.roofSnowMat = new THREE.MeshStandardNodeMaterial({
       color: '#edf3f9',

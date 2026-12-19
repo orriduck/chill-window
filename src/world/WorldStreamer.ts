@@ -8,7 +8,6 @@ import {
   color,
   cos,
   float,
-  floor,
   mix,
   normalWorld,
   positionWorld,
@@ -86,6 +85,7 @@ import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
 import type { Trackside } from './trackside'
+import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -452,14 +452,14 @@ export class WorldStreamer {
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
-  private readonly uTrainCenter = uniform(new THREE.Vector3())
+  private readonly uTrainCenter = uTrainCenter
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
   private readonly uSnowLineM = uniform(4000)
   private readonly uElevDatumM = uniform(0)
   private readonly uFreshSnow = uniform(0)
-  private readonly uTrainForward = uniform(new THREE.Vector3(0, 0, 1))
-  private readonly uTrainSpill = uniform(0.0)
-  private readonly uTrainSpillShiftM = uniform(0.0)
+  private readonly uTrainForward = uTrainForward
+  private readonly uTrainSpill = uTrainSpill
+  private readonly uTrainSpillShiftM = uTrainSpillShiftM
   private readonly uBridgeShadowActive = uniform(0.0)
   private readonly uWireFade: THREE.UniformNode<'float', number>
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
@@ -550,36 +550,7 @@ export class WorldStreamer {
         })
       : null
 
-    // Helper: analytical warm golden passenger-carriage window light spill onto viaduct parapet, rails & ballast at dusk/night!
-    // Softly kisses upward-facing snow coping & rails right beside all 16 passenger coaches!
-    const buildTrainWindowSpill = (latMaxM: number, intensityScale: number) => {
-      const rel = positionWorld.sub(this.uTrainCenter)
-      const along = rel.x.mul(this.uTrainForward.x).add(rel.z.mul(this.uTrainForward.z))
-      const perpX = rel.x.sub(this.uTrainForward.x.mul(along))
-      const perpZ = rel.z.sub(this.uTrainForward.z.mul(along))
-      const latDist = perpX.mul(perpX).add(perpZ.mul(perpZ)).sqrt()
-      const vertDist = abs(rel.y.sub(0.65))
-
-      const coachAlong = along.sub(this.uTrainSpillShiftM)
-      const longMask = smoothstep(float(-13 * CARRIAGE_PITCH_M - 8.4), float(-13 * CARRIAGE_PITCH_M - 7.0), coachAlong).mul(
-        float(1.0).sub(smoothstep(float(7.0), float(8.4), coachAlong))
-      )
-      const carLocal = along.sub(floor(along.div(CARRIAGE_PITCH_M).add(0.5)).mul(CARRIAGE_PITCH_M))
-      const bayPitch = 2.2
-      const bayLocal = abs(carLocal.sub(floor(carLocal.div(bayPitch).add(0.5)).mul(bayPitch)))
-      const spread = latDist.mul(0.09).add(0.08)
-      const windowPatch = float(1.0)
-        .sub(smoothstep(float(0.62).sub(spread), float(0.62).add(spread), bayLocal))
-        .mul(float(1.0).sub(smoothstep(float(7.2), float(7.9), abs(carLocal))))
-      const latMask = smoothstep(float(1.35), float(1.75), latDist).mul(
-        float(1.0).sub(smoothstep(float(1.9), float(latMaxM), latDist))
-      )
-      const vertMask = float(1.0).sub(smoothstep(float(0.35), float(2.15), vertDist))
-      const upCatch = normalWorld.y.clamp(0.0, 1.0).mul(normalWorld.y.clamp(0.0, 1.0)).mul(0.86).add(0.14)
-      return color('#ffad4d').mul(
-        longMask.mul(latMask).mul(vertMask).mul(windowPatch.mul(0.85).add(0.15)).mul(upCatch).mul(this.uTrainSpill).mul(intensityScale)
-      )
-    }
+    const buildTrainWindowSpill = trainWindowSpillNode
 
     // 2. Crushed Granite Ballast, Brushed Steel Rails & Timber Sleepers (Shared WebP PBR + weather-wetness reactive!)
     const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
