@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
-import { useTrainStore, type JumpLoading } from '../store/trainStore'
+import { useTrainStore, type CameraMode, type JumpLoading } from '../store/trainStore'
 import { PlaceLine, PlacePanel } from './PlacePanel'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
@@ -13,6 +13,7 @@ import {
   IconAudioMuted,
   IconCabinMenu,
   IconDepart,
+  IconExteriorTrain,
   IconHold,
   IconJournal,
   IconNextStop,
@@ -23,7 +24,8 @@ import {
   IconWeatherMist,
   IconWeatherNight,
   IconWeatherRain,
-  IconWeatherSnow
+  IconWeatherSnow,
+  IconWindowView
 } from './HudIcons'
 
 const LazyRouteAtlasModal = lazy(() =>
@@ -35,6 +37,16 @@ const LazySoundPopover = lazy(() => import('./SoundPopover').then((m) => ({ defa
 const LazyTravelJournalModal = lazy(() =>
   import('./TravelJournalModal').then((m) => ({ default: m.TravelJournalModal }))
 )
+
+const VIEW_MODES: readonly {
+  id: CameraMode
+  label: string
+  shortcut: string
+  Icon: React.FC<{ size?: number }>
+}[] = [
+  { id: 'window', label: 'Window', shortcut: '1', Icon: IconWindowView },
+  { id: 'exterior', label: 'Exterior', shortcut: '2', Icon: IconExteriorTrain }
+] as const
 
 const DIAL_TICKS = Array.from({ length: 12 }, (_, idx) => idx)
 const DIAL_RADIUS = 26
@@ -236,6 +248,7 @@ export const App: React.FC = () => {
   const carriageTransitionActive = useTrainStore((s) => s.carriageTransitionActive)
   const actions = useTrainStore((s) => s.actions)
 
+  const setCameraMode = useTrainStore((s) => s.setCameraMode)
   const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const toggleDrawer = useTrainStore((s) => s.toggleDrawer)
   const toggleDebugMode = useTrainStore((s) => s.toggleDebugMode)
@@ -448,8 +461,27 @@ export const App: React.FC = () => {
             </div>
 
             <div className="center-nav-wrap">
-              {hasCenterExtras && (
               <div className="hud-icon-pill-group">
+                <div className="view-switcher-row" role="tablist" aria-label="Camera Views">
+                  {VIEW_MODES.map(({ id, label, shortcut, Icon }) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={cameraMode === id}
+                      aria-label={label}
+                      title={`${label} (${shortcut})`}
+                      data-tip={`${label} (${shortcut})`}
+                      data-camera-mode={id}
+                      className={`hud-icon-btn ${cameraMode === id ? 'active' : ''}`}
+                      onClick={() => setCameraMode(id)}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  ))}
+                </div>
+
+                {hasCenterExtras && <span className="hud-pill-divider" aria-hidden="true" />}
+
                 {showSeatAction && (
                   <button
                     className="hud-icon-btn"
@@ -498,7 +530,6 @@ export const App: React.FC = () => {
                   </>
                 )}
               </div>
-              )}
             </div>
 
             <div className="bottom-right-wrap">

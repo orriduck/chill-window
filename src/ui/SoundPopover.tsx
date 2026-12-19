@@ -1,17 +1,8 @@
 import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
-import {
-  IconAudio,
-  IconAudioMuted,
-  IconClose,
-  IconMusic,
-  IconRails,
-  IconTrackPiano,
-  IconTrackPulse,
-  IconTrackRhodes,
-  IconTrackStrings
-} from './HudIcons'
+import { IconAudio, IconAudioMuted } from './HudIcons'
+import { IconClose, IconMusic, IconRails, IconTrackPiano, IconTrackPulse, IconTrackRhodes, IconTrackStrings } from './PanelIcons'
 
 const TRACK_ICONS: Record<RadioChannelId, React.FC<{ size?: number }>> = {
   'felt-piano': IconTrackPiano,

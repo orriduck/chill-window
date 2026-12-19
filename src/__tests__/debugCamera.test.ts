@@ -27,9 +27,9 @@ function fakeContext(applied: unknown[]): DebugCameraContext {
 }
 
 describe('debug free camera', () => {
-  it('has no player view keys and only installs behind ?debugCamera=1', () => {
-    expect(resolveShortcutAction({ key: '1' })).toBeNull()
-    expect(resolveShortcutAction({ key: '2' })).toBeNull()
+  it('only installs behind ?debugCamera=1, next to the player view keys', () => {
+    expect(resolveShortcutAction({ key: '1' })).toBe('view-window')
+    expect(resolveShortcutAction({ key: '2' })).toBe('view-exterior')
     expect(debugCameraRequested('?debugCamera=1')).toBe(true)
     expect(debugCameraRequested('?debug=1')).toBe(false)
   })

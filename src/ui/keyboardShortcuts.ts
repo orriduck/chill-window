@@ -1,5 +1,7 @@
 export type ShortcutAction =
   | 'close-overlay'
+  | 'view-window'
+  | 'view-exterior'
   | 'seat-prev'
   | 'seat-next'
   | 'recenter'
@@ -29,6 +31,14 @@ export interface ShortcutRow {
 
 export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   {
+    keys: '`1` / `2`',
+    effect: 'Switch view: **Window** · **Exterior** (far oblique view; drag or `←` / `→` orbits it)',
+    bindings: [
+      { action: 'view-window', key: '1' },
+      { action: 'view-exterior', key: '2' }
+    ]
+  },
+  {
     keys: '`[` / `]`',
     effect: 'Cycle in-seat / berth / armchair / corridor viewpoints inside active carriage',
     bindings: [
@@ -44,7 +54,7 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     keys: 'Drag',
-    effect: 'Freelook (`Window`)',
+    effect: 'Freelook (`Window`) · orbit around the train (`Exterior`)',
     bindings: []
   },
   {

@@ -12,10 +12,16 @@ CameraControls.install({ THREE: THREE as any })
 export const WINDOW_MIN_PITCH_RAD = THREE.MathUtils.degToRad(-55)
 export const WINDOW_MAX_PITCH_RAD = THREE.MathUtils.degToRad(60)
 export const MIN_CAMERA_TERRAIN_CLEARANCE_M = 2.2
-export const CHASE_BACK_M = 46
-export const CHASE_SIDE_M = 16
-export const CHASE_UP_M = 11
-const CHASE_AHEAD_M = 30
+export const FAR_VIEW_HEIGHT_M = 240
+export const FAR_VIEW_BACK_M = 420
+const FAR_VIEW_AHEAD_M = 100
+const FAR_VIEW_MIN_TERRAIN_CLEARANCE_M = 90
+export const FAR_VIEW_FOV_DEG = 42
+/** Horizontal orbit of the far view: radians per dragged pixel and per second with an arrow key held. */
+export const FAR_VIEW_REAR_QUARTER_RAD = 0.6
+const FAR_ORBIT_DRAG_RAD_PER_PX = 0.0062
+const FAR_ORBIT_KEY_RAD_PER_S = 1.25
+const FAR_ORBIT_EASE_PER_S = 7
 
 /**
  * Compute the nearest multiple of `2π` to `currentYawRad` so recentering smoothly back to
@@ -67,8 +73,8 @@ interface CraneTransition {
 }
 
 /**
- * Camera rig built on `camera-controls` for the seated `window` view (the only player view) and the
- * test/debug `exterior` poses (scorer close-ups, `?debugCamera=1` free camera, default chase pose):
+ * Camera rig built on `camera-controls` for the seated `window` view, the fixed far oblique `exterior` view
+ * (yaw-only orbit around the train) and the test/debug poses (scorer close-ups, `?debugCamera=1` free camera):
  * 1. Smooth cubic-eased / critically-damped mode (`0.60–0.70 s`) & seat (`0.48 s`) transitions
  *    interpolating position, look direction, and FOV cleanly.
  * 2. Continuous zero-allocation multi-point + ray line-of-sight mountain/cliff collision avoidance
@@ -104,6 +110,17 @@ export class CameraRig {
   private hasAnchorPos = false
   private testPose = false
   private debugPose: 'follow' | 'pinned' | null = null
+  private readonly aerialHeading = new THREE.Vector3()
+  private aerialLiftY = Number.NaN
+  private aerialDt = 0
+  private orbitYaw = 0
+  private targetOrbitYaw = 0
+  private orbitDragging = false
+  private orbitPointerId: number | null = null
+  private orbitLastX = 0
+  private orbitKeys = 0
+  public readonly fogEye = new THREE.Vector3()
+  public fogEyeBlend = 0
 
   // Smooth crane-arc / interior seat-glide transition state
   private readonly crane: CraneTransition = {
@@ -142,7 +159,30 @@ export class CameraRig {
   private readonly tmpUp = new THREE.Vector3(0, 1, 0)
   private readonly debugLook = new THREE.Vector3()
 
+  private isFarView(): boolean {
+    return this.mode === 'exterior' && !this.testPose
+  }
+
+  private readonly onOrbitKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+    const bit = e.key === 'ArrowLeft' ? 1 : 2
+    if (e.type === 'keyup') {
+      this.orbitKeys &= ~bit
+      return
+    }
+    if (!this.isFarView()) return
+    this.orbitKeys |= bit
+    e.preventDefault()
+  }
+
   private readonly onPointerDown = (e: PointerEvent): void => {
+    if (this.isFarView() && (e.button === 0 || e.button === 2)) {
+      this.orbitDragging = true
+      this.orbitPointerId = e.pointerId
+      this.orbitLastX = e.clientX
+      return
+    }
     if (this.mode !== 'window') return
     if (e.button !== 0 && e.button !== 2) return
     // User drag immediately yields cleanly without fighting an active seat/mode glide
@@ -156,6 +196,12 @@ export class CameraRig {
   }
 
   private readonly onPointerMove = (e: PointerEvent): void => {
+    if (this.orbitDragging) {
+      if (this.orbitPointerId !== null && e.pointerId !== this.orbitPointerId) return
+      if (this.isFarView()) this.targetOrbitYaw -= (e.clientX - this.orbitLastX) * FAR_ORBIT_DRAG_RAD_PER_PX
+      this.orbitLastX = e.clientX
+      return
+    }
     if (!this.freelookDragging || this.mode !== 'window') return
     if (this.freelookPointerId !== null && e.pointerId !== this.freelookPointerId) return
     const dx = e.clientX - this.freelookLastX
@@ -173,6 +219,11 @@ export class CameraRig {
   }
 
   private readonly onPointerUp = (e: PointerEvent): void => {
+    if (this.orbitDragging && (this.orbitPointerId === null || e.pointerId === this.orbitPointerId)) {
+      this.orbitDragging = false
+      this.orbitPointerId = null
+      return
+    }
     if (!this.freelookDragging) return
     if (this.freelookPointerId !== null && e.pointerId !== this.freelookPointerId) return
     this.freelookDragging = false
@@ -213,6 +264,11 @@ export class CameraRig {
       window.addEventListener('pointercancel', this.onPointerUp, { signal })
     }
     canvas.addEventListener('dblclick', this.onDoubleClick, { signal })
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.onOrbitKey, { signal })
+      window.addEventListener('keyup', this.onOrbitKey, { signal })
+      window.addEventListener('blur', () => (this.orbitKeys = 0), { signal })
+    }
   }
 
   public resize(width: number, height: number): void {
@@ -276,6 +332,7 @@ export class CameraRig {
     this.crane.active = false
     this.testPose = true
     this.debugPose = null
+    this.fogEyeBlend = 0
     const dist = eye.distanceTo(target)
     this.controls.minDistance = Math.min(4.0, Math.max(1.0, dist * 0.5))
     this.controls.maxDistance = Math.max(this.controls.maxDistance, dist + 40.0)
@@ -299,6 +356,7 @@ export class CameraRig {
     this.crane.active = false
     this.testPose = true
     this.debugPose = follow ? 'follow' : 'pinned'
+    this.fogEyeBlend = 0
     this.debugLook.copy(target)
     this.prevAnchorPos.copy(trainPos)
     this.hasAnchorPos = true
@@ -319,6 +377,8 @@ export class CameraRig {
     this.camera.position.sub(delta)
     if (this.hasAnchorPos) this.prevAnchorPos.sub(delta)
     if (this.debugPose) this.debugLook.sub(delta)
+    if (Number.isFinite(this.aerialLiftY)) this.aerialLiftY -= delta.y
+    this.fogEye.sub(delta)
     if (this.crane.active) {
       this.crane.fromEye.sub(delta)
       this.crane.fromTarget.sub(delta)
@@ -405,6 +465,9 @@ export class CameraRig {
     } else {
       this.controls.minDistance = 0
       this.controls.maxDistance = Infinity
+      this.aerialLiftY = Number.NaN
+      this.aerialDt = 0
+      if (prevMode !== 'exterior') this.orbitYaw = this.targetOrbitYaw = 0
     }
 
     // Compute canonical target pose for the requested view
@@ -420,6 +483,7 @@ export class CameraRig {
     this.prevAnchorPos.copy(anchor)
     this.hasAnchorPos = true
 
+    if (immediate) this.fogEyeBlend = nextMode === 'exterior' ? 1 : 0
     if (immediate || !this.crane.active) {
       this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
       this.camera.position.copy(eye)
@@ -441,6 +505,10 @@ export class CameraRig {
   ): void {
     if (this.mode === 'window') {
       this.resetFreelook()
+      return
+    }
+    if (this.isFarView()) {
+      this.targetOrbitYaw = Math.round(this.targetOrbitYaw / TWO_PI) * TWO_PI
       return
     }
     this.camera.getWorldDirection(this.crane.fromDir)
@@ -468,7 +536,7 @@ export class CameraRig {
 
   private getTargetFov(mode: CameraMode): number {
     if (mode === 'window') return 54
-    return 44
+    return this.testPose ? 44 : FAR_VIEW_FOV_DEG
   }
 
   /**
@@ -585,14 +653,21 @@ export class CameraRig {
     }
 
     if (mode === 'exterior' && !this.testPose) {
-      this.tmpCanonicalAnchor.copy(smp.pos)
-      this.tmpCanonicalTarget.copy(smp.pos).addScaledVector(smp.tangent, CHASE_AHEAD_M)
-      this.tmpCanonicalTarget.y += 2.5
-      this.tmpCanonicalEye
-        .copy(smp.pos)
-        .addScaledVector(smp.tangent, -CHASE_BACK_M)
-        .addScaledVector(smp.flatLeft, CHASE_SIDE_M)
-      this.tmpCanonicalEye.y += CHASE_UP_M
+      const h = this.aerialHeading
+      const k = Number.isFinite(this.aerialLiftY) ? 1 - Math.exp(-0.5 * this.aerialDt) : 1
+      const mid = spline.sampleLocal((consist.carArcS(trainS, 0) + consist.carArcS(trainS, consist.carArcOffsets.length - 1)) / 2)
+      h.lerp(mid.tangent, k).setY(0).normalize()
+      const dir = this.tmpDir.copy(h).applyAxisAngle(this.tmpUp, this.orbitYaw + FAR_VIEW_REAR_QUARTER_RAD)
+      this.tmpCanonicalAnchor.copy(mid.pos)
+      this.fogEye.copy(mid.pos).y += 3
+      this.tmpCanonicalTarget.copy(mid.pos).addScaledVector(dir, FAR_VIEW_AHEAD_M)
+      const eye = this.tmpCanonicalEye.copy(mid.pos).addScaledVector(dir, -FAR_VIEW_BACK_M)
+      let want = mid.pos.y + FAR_VIEW_HEIGHT_M
+      if (surface) want = Math.max(want, surface.sampleTerrainHeight(eye.x + spline.originOffset.x, eye.z + spline.originOffset.z) + FAR_VIEW_MIN_TERRAIN_CLEARANCE_M)
+      const lift = this.aerialLiftY
+      this.aerialLiftY = Math.abs(want - lift) < 1500 ? lift + (want - lift) * (1 - Math.exp(-0.8 * this.aerialDt)) : want
+      this.aerialDt = 0
+      eye.y = this.aerialLiftY
       return {
         eye: this.tmpCanonicalEye,
         target: this.tmpCanonicalTarget,
@@ -642,6 +717,13 @@ export class CameraRig {
       return
     }
     const targetFov = this.getTargetFov(this.mode)
+    this.aerialDt = Math.min(Math.max(dt, 0), 0.1)
+    this.fogEyeBlend += ((this.isFarView() ? 1 : 0) - this.fogEyeBlend) * (1 - Math.exp(-3 * this.aerialDt))
+    if (this.isFarView()) {
+      if (this.orbitKeys & 1) this.targetOrbitYaw += FAR_ORBIT_KEY_RAD_PER_S * this.aerialDt
+      if (this.orbitKeys & 2) this.targetOrbitYaw -= FAR_ORBIT_KEY_RAD_PER_S * this.aerialDt
+      this.orbitYaw += (this.targetOrbitYaw - this.orbitYaw) * (1 - Math.exp(-FAR_ORBIT_EASE_PER_S * this.aerialDt))
+    }
     const canonical = this.computeCanonicalPose(
       this.mode,
       this.activeCarriage,
@@ -726,13 +808,12 @@ export class CameraRig {
 
     if (this.mode === 'exterior' && !this.testPose) {
       const c = canonical
-      this.applyObstacleAvoidance(c.eye, c.target, spline, surface, dt)
       this.controls.setLookAt(c.eye.x, c.eye.y, c.eye.z, c.target.x, c.target.y, c.target.z, false)
       this.camera.position.copy(c.eye)
-      this.keepLensClearOfObstacles(c.target, dt)
       this.camera.lookAt(c.target)
       this.prevAnchorPos.copy(c.anchor)
       this.hasAnchorPos = true
+      this.updateClearanceTelemetry(c.eye, spline, surface)
       return
     }
 
@@ -822,6 +903,16 @@ export class CameraRig {
     const f = this.lensClearanceProbe.clearBoomFraction(this.camera.position, target, maxFrac, LENS_OBSTACLE_CLEARANCE_M, LENS_MIN_BOOM_M)
     this.lensBoomFrac = f
     if (f < 1) this.camera.position.lerpVectors(target, this.camera.position, f)
+  }
+
+  /** Far view orbit angle (radians, 0 = behind the train); for tests and the debug camera. */
+  public getFarOrbitYaw(): number {
+    return this.orbitYaw
+  }
+
+  public setFarOrbitYaw(yawRad: number, immediate = false): void {
+    this.targetOrbitYaw = yawRad
+    if (immediate) this.orbitYaw = yawRad
   }
 
   public dispose(): void {

@@ -58,11 +58,6 @@ export const RETIRED = [
     guard: { file: 'src/store/trainStore.ts', absent: /export type CameraMode =[^\n]*'platform'/ }
   },
   {
-    name: 'Fixed far oblique exterior view (key `2`)',
-    note: 'removed in v2.4.97; the window seats are the only player view, and `?debugCamera=1` gives a debug free camera (`docs/DEBUG.md`)',
-    guard: { file: 'src/camera/CameraRig.ts', absent: /FAR_VIEW_HEIGHT_M/ }
-  },
-  {
     name: 'Focus Journey timer',
     note: 'removed in v2.1.2; focus comes from the ride itself',
     guard: { missingFile: 'src/systems/focusJourney.ts' }
