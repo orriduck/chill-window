@@ -1,0 +1,880 @@
+{
+ "id": "salzburg-hbf",
+ "name": "Salzburg Hbf",
+ "generated": "2026-12-19",
+ "point": {
+  "lat": 47.8130832,
+  "lon": 13.0457692
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 36,
+   "candidates": 322,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 2
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q694694",
+  "label": "Salzburg Hauptbahnhof",
+  "commonsCategory": "Salzburg Hauptbahnhof",
+  "image": "Salzburg HBF platforms and older canopy.jpg",
+  "url": "https://www.wikidata.org/wiki/Q694694",
+  "enwiki": "https://en.wikipedia.org/wiki/Salzburg_Hauptbahnhof"
+ },
+ "photos": [
+  {
+   "title": "Salzburg HBF platforms and older canopy.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_HBF_platforms_and_older_canopy.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Salzburg_HBF_platforms_and_older_canopy.jpg/960px-Salzburg_HBF_platforms_and_older_canopy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mattsjc",
+   "captured": "2022-07-17",
+   "shows": "platform",
+   "description": "Salzburg HBF platforms and older canopy",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Polizeiinspektion Hauptbahnhof, Salzburg.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Polizeiinspektion_Hauptbahnhof,_Salzburg.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Polizeiinspektion_Hauptbahnhof%2C_Salzburg.JPG/960px-Polizeiinspektion_Hauptbahnhof%2C_Salzburg.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Plani",
+   "captured": "2011-03-20",
+   "shows": "exterior",
+   "description": "Polizeiinspektion Hauptbahnhof in der Stadt Salzburg. Polizeiinspektion Bahnhof Südtirolerplatz 3 5020 Salzburg",
+   "via": "category",
+   "distM": 184
+  },
+  {
+   "title": "Flüchtlinge in Salzburg - 2015 09 23-9 - Notversorgung Sbg Hauptbahnhof.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fl%C3%BCchtlinge_in_Salzburg_-_2015_09_23-9_-_Notversorgung_Sbg_Hauptbahnhof.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Fl%C3%BCchtlinge_in_Salzburg_-_2015_09_23-9_-_Notversorgung_Sbg_Hauptbahnhof.jpg/960px-Fl%C3%BCchtlinge_in_Salzburg_-_2015_09_23-9_-_Notversorgung_Sbg_Hauptbahnhof.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2663,
+   "height": 3447,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2015-09-23",
+   "shows": "exterior",
+   "description": "Flüchtlingskrise 2015 in Salzburg: Notversorgungseinrichtungen vor dem Hauptbahnhof in Salzburg; Handlungsanweisung in einer Toilette",
+   "via": "category"
+  },
+  {
+   "title": "ÖBB Lounge Salzburg Hbf 2026.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_Lounge_Salzburg_Hbf_2026.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/%C3%96BB_Lounge_Salzburg_Hbf_2026.jpg/960px-%C3%96BB_Lounge_Salzburg_Hbf_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ousw",
+   "captured": "2026-03-22",
+   "shows": "exterior",
+   "description": "ÖBB Lounge Salzburg Hbf 2026",
+   "via": "category"
+  },
+  {
+   "title": "Güterzug mit Sattelaufliegern im Hauptbahnhof Salzubrg am 1.6.2026 (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:G%C3%BCterzug_mit_Sattelaufliegern_im_Hauptbahnhof_Salzubrg_am_1.6.2026_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/G%C3%BCterzug_mit_Sattelaufliegern_im_Hauptbahnhof_Salzubrg_am_1.6.2026_%282%29.jpg/960px-G%C3%BCterzug_mit_Sattelaufliegern_im_Hauptbahnhof_Salzubrg_am_1.6.2026_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3945,
+   "height": 2976,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Burgholzer",
+   "captured": "2026-06-01",
+   "shows": "exterior",
+   "description": "Güterzug mit Sattelaufliegern im Hauptbahnhof Salzburg am 1.6.2026",
+   "via": "category"
+  },
+  {
+   "title": "ÖBB - Euro-Domino - Cover.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_-_Euro-Domino_-_Cover.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/%C3%96BB_-_Euro-Domino_-_Cover.jpg/960px-%C3%96BB_-_Euro-Domino_-_Cover.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1406,
+   "height": 2625,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2005",
+   "shows": "exterior",
+   "description": "Euro Domino folder for railway tickets; received most likely at Salzburg main station in 2005 approx.",
+   "via": "category"
+  },
+  {
+   "title": "Salzburg, Austria HBF 2026-12.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg,_Austria_HBF_2026-12.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Salzburg%2C_Austria_HBF_2026-12.jpg/960px-Salzburg%2C_Austria_HBF_2026-12.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1023,
+   "height": 787,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Sharon Hahn Darlin",
+   "captured": "2026-12-06",
+   "shows": "exterior",
+   "description": "Salzburg Hbf (Central Station)",
+   "via": "category"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Lastenstraße Hauptbahnhof Ausgang Schallmoos - 2023-02-08-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Lastenstra%C3%9Fe_Hauptbahnhof_Ausgang_Schallmoos_-_2023-02-08-2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Salzburg_-_Schallmoos_-_Lastenstra%C3%9Fe_Hauptbahnhof_Ausgang_Schallmoos_-_2023-02-08-2.jpg/960px-Salzburg_-_Schallmoos_-_Lastenstra%C3%9Fe_Hauptbahnhof_Ausgang_Schallmoos_-_2023-02-08-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3632,
+   "height": 2700,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2023-02-08",
+   "shows": "street",
+   "description": "Salzburg, stadtteil Schallmoos: Rückwärtiger Eingang zum Hauptbahnhof",
+   "via": "subcategory:Salzburg Hauptbahnhof at night"
+  },
+  {
+   "title": "ÖBB Railjet (4319679778).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_Railjet_(4319679778).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/%C3%96BB_Railjet_%284319679778%29.jpg/960px-%C3%96BB_Railjet_%284319679778%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Cha già José from Vienna, Austria",
+   "captured": "2009-12-31",
+   "shows": "rolling-stock",
+   "description": "ÖBB Railjet",
+   "via": "geosearch",
+   "distM": 66
+  },
+  {
+   "title": "ÖBB Railjet (4319681946).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_Railjet_(4319681946).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/%C3%96BB_Railjet_%284319681946%29.jpg/960px-%C3%96BB_Railjet_%284319681946%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Cha già José from Vienna, Austria",
+   "captured": "2009-12-31",
+   "shows": "rolling-stock",
+   "description": "ÖBB Railjet",
+   "via": "geosearch",
+   "distM": 66
+  },
+  {
+   "title": "N3S 6230.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:N3S_6230.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/N3S_6230.JPG/960px-N3S_6230.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "FAL",
+   "licenceUrl": "http://artlibre.org/licence/lal/en",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Fahrradtechnik auf fahrradmonteur.de",
+   "captured": "2011-12-23",
+   "shows": "street",
+   "description": "Salzburg Hauptbahnhof",
+   "via": "geosearch",
+   "distM": 99
+  },
+  {
+   "title": "Salzburg 2013-08-10 Mattes (29).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(29).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Salzburg_2013-08-10_Mattes_%2829%29.JPG/960px-Salzburg_2013-08-10_Mattes_%2829%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1080,
+   "licence": "CC BY 2.0 de",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0/de/deed.en",
+   "open": true,
+   "author": "User:Mattes",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Hinweistafel aus dem Jahr 1970",
+   "via": "geosearch",
+   "distM": 150
+  },
+  {
+   "title": "Salzburg 2013-08-10 Mattes (30).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(30).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Salzburg_2013-08-10_Mattes_%2830%29.JPG/960px-Salzburg_2013-08-10_Mattes_%2830%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1920,
+   "height": 1080,
+   "licence": "CC BY 2.0 de",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0/de/deed.en",
+   "open": true,
+   "author": "User:Mattes",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Ramada Hotel",
+   "via": "geosearch",
+   "distM": 177
+  },
+  {
+   "title": "Pride Parade Salzburg 2022 -3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pride_Parade_Salzburg_2022_-3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Pride_Parade_Salzburg_2022_-3.jpg/960px-Pride_Parade_Salzburg_2022_-3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Elmschrat",
+   "captured": "2022-09-03",
+   "shows": "area",
+   "description": "Pride Parade Salzburg 2022",
+   "via": "geosearch",
+   "distM": 317
+  },
+  {
+   "title": "Pride Parade Salzburg 2022 -4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pride_Parade_Salzburg_2022_-4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Pride_Parade_Salzburg_2022_-4.jpg/960px-Pride_Parade_Salzburg_2022_-4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Elmschrat",
+   "captured": "2022-09-03",
+   "shows": "area",
+   "description": "Pride Parade Salzburg 2022",
+   "via": "geosearch",
+   "distM": 317
+  },
+  {
+   "title": "Nelböck Viadukt mit Arte Hotel und Hotel Europa am 19.5.2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nelb%C3%B6ck_Viadukt_mit_Arte_Hotel_und_Hotel_Europa_am_19.5.2025.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Nelb%C3%B6ck_Viadukt_mit_Arte_Hotel_und_Hotel_Europa_am_19.5.2025.jpg/960px-Nelb%C3%B6ck_Viadukt_mit_Arte_Hotel_und_Hotel_Europa_am_19.5.2025.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3562,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Burgholzer",
+   "captured": "2025-05-19",
+   "shows": "area",
+   "description": "Nelböck Viadukt mit Arte Hotel und Hotel Europa am 19.5.2025",
+   "via": "geosearch",
+   "distM": 326
+  },
+  {
+   "title": "AUT — Bundesland Salzburg — Salzburg (Stadt) — Fanny-von-Lehnert-Straße 7 (Wyndham Grand Hotel) Mattes 2022-10-29.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AUT_%E2%80%94_Bundesland_Salzburg_%E2%80%94_Salzburg_(Stadt)_%E2%80%94_Fanny-von-Lehnert-Stra%C3%9Fe_7_(Wyndham_Grand_Hotel)_Mattes_2022-10-29.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/AUT_%E2%80%94_Bundesland_Salzburg_%E2%80%94_Salzburg_%28Stadt%29_%E2%80%94_Fanny-von-Lehnert-Stra%C3%9Fe_7_%28Wyndham_Grand_Hotel%29_Mattes_2022-10-29.jpg/960px-AUT_%E2%80%94_Bundesland_Salzburg_%E2%80%94_Salzburg_%28Stadt%29_%E2%80%94_Fanny-von-Lehnert-Stra%C3%9Fe_7_%28Wyndham_Grand_Hotel%29_Mattes_2022-10-29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4907,
+   "height": 2269,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "User:Mateus2019",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Wyndham Grand Hotel",
+   "via": "geosearch",
+   "distM": 340
+  },
+  {
+   "title": "Saint-Julien-Straße Salzburg am 19.5.2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Saint-Julien-Stra%C3%9Fe_Salzburg_am_19.5.2025.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Saint-Julien-Stra%C3%9Fe_Salzburg_am_19.5.2025.jpg/960px-Saint-Julien-Stra%C3%9Fe_Salzburg_am_19.5.2025.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Burgholzer",
+   "captured": "2025-05-19",
+   "shows": "street",
+   "description": "Saint-Julien-Straße Salzburg am 19.5.2025",
+   "via": "geosearch",
+   "distM": 358
+  },
+  {
+   "title": "Salburg austria - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salburg_austria_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Salburg_austria_-_panoramio.jpg/960px-Salburg_austria_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "belemita@gmail.com",
+   "captured": "2014-10-01",
+   "shows": "platform",
+   "description": "salburg austria",
+   "via": "geosearch"
+  },
+  {
+   "title": "EN 462 Kálmán Imre, at Salzburg Hbf.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EN_462_K%C3%A1lm%C3%A1n_Imre,_at_Salzburg_Hbf.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/EN_462_K%C3%A1lm%C3%A1n_Imre%2C_at_Salzburg_Hbf.jpg/960px-EN_462_K%C3%A1lm%C3%A1n_Imre%2C_at_Salzburg_Hbf.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2022-10-05",
+   "shows": "rolling-stock",
+   "description": "Salzburg Hauptbahnhof, Salzburg, Austria, October 2022",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg HBF - Train at platform.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_HBF_-_Train_at_platform.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Salzburg_HBF_-_Train_at_platform.jpg/960px-Salzburg_HBF_-_Train_at_platform.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mattsjc",
+   "captured": "2022-07-17",
+   "shows": "platform",
+   "description": "Salzburg HBF - Train at platform",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg Hauptbahnhof Mittelbahnsteig-1927-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_Hauptbahnhof_Mittelbahnsteig-1927-2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Salzburg_Hauptbahnhof_Mittelbahnsteig-1927-2.jpg/960px-Salzburg_Hauptbahnhof_Mittelbahnsteig-1927-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4924,
+   "height": 3693,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Isiwal",
+   "captured": "2022-10-05",
+   "shows": "platform",
+   "description": "The middle platform of the Salzburg main station has a listed roof from the years 1906 - 1909.",
+   "via": "geosearch"
+  },
+  {
+   "title": "1116 274-0 in Salzburg, 2006 (02).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1116_274-0_in_Salzburg,_2006_(02).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/1116_274-0_in_Salzburg%2C_2006_%2802%29.jpg/960px-1116_274-0_in_Salzburg%2C_2006_%2802%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2006-09-10",
+   "shows": "platform",
+   "description": "ÖBB locomotive no. 1116 274-0 and a sister class 1116 locomotive await departure from platform 1 of the Salzburg Hauptbahnhof with a CityShuttle train.",
+   "via": "geosearch"
+  },
+  {
+   "title": "1116 274-0 in Salzburg, 2006 (01).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1116_274-0_in_Salzburg,_2006_(01).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/1116_274-0_in_Salzburg%2C_2006_%2801%29.jpg/960px-1116_274-0_in_Salzburg%2C_2006_%2801%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2006-09-10",
+   "shows": "platform",
+   "description": "ÖBB locomotive no. 1116 274-0 and a sister class 1116 locomotive await departure from platform 1 of the Salzburg Hauptbahnhof with a CityShuttle train.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg 2013-08-10 Mattes (28).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(28).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Salzburg_2013-08-10_Mattes_%2828%29.JPG/960px-Salzburg_2013-08-10_Mattes_%2828%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1944,
+   "height": 2592,
+   "licence": "CC BY 2.0 de",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0/de/deed.en",
+   "open": true,
+   "author": "User:Mattes",
+   "captured": "Taken on 1",
+   "shows": "interior",
+   "description": "InterSpar vor dem Hauptbahnhof, SB-Kühlraum für Getränke (Glasschiebetür)",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Paracelsusstraße Tennishalle Feller - 2020 01 29.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Paracelsusstra%C3%9Fe_Tennishalle_Feller_-_2020_01_29.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Salzburg_-_Schallmoos_-_Paracelsusstra%C3%9Fe_Tennishalle_Feller_-_2020_01_29.jpg/960px-Salzburg_-_Schallmoos_-_Paracelsusstra%C3%9Fe_Tennishalle_Feller_-_2020_01_29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6527,
+   "height": 4351,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ewald Ehtreiber",
+   "captured": "2020-01-29",
+   "shows": "interior",
+   "description": "Salzburg, Stadtteil Schallmoos: die Feller-Tennishalle an der Ecke Paracelsusstraße - Merianstraße.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Feller Tennishalle - 2020 11 10-1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-1.jpg/960px-Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2020-11-10",
+   "shows": "interior",
+   "description": "Salzburg, Stadtteil Schallmoos: Abriss der Feller Tennishalle im November 2020",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Feller Tennishalle - 2020 11 10-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-2.jpg/960px-Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3901,
+   "height": 2926,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2020-11-10",
+   "shows": "interior",
+   "description": "Salzburg, Stadtteil Schallmoos: Abriss der Feller Tennishalle im November 2020",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Feller Tennishalle - 2020 11 10-3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-3.jpg/960px-Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3831,
+   "height": 2844,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2020-11-10",
+   "shows": "interior",
+   "description": "Salzburg, Stadtteil Schallmoos: Abriss der Feller Tennishalle im November 2020",
+   "via": "geosearch"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Feller Tennishalle - 2020 11 10-4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-4.jpg/960px-Salzburg_-_Schallmoos_-_Feller_Tennishalle_-_2020_11_10-4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3789,
+   "height": 2841,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Eweht",
+   "captured": "2020-11-10",
+   "shows": "interior",
+   "description": "Salzburg, Stadtteil Schallmoos: Abriss der Feller Tennishalle im November 2020",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M31S000 (1185507970371809 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M31S000_(1185507970371809_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Mapillary_%28osmplus_org%29_2026-01-03_12H23M31S000_%281185507970371809_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M31S000_%281185507970371809_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M32S000 (873879999149013 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M32S000_(873879999149013_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Mapillary_%28osmplus_org%29_2026-01-03_12H23M32S000_%28873879999149013_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M32S000_%28873879999149013_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M33S000 (1197497368576114 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M33S000_(1197497368576114_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Mapillary_%28osmplus_org%29_2026-01-03_12H23M33S000_%281197497368576114_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M33S000_%281197497368576114_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M34S000 (1602876134057822 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M34S000_(1602876134057822_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Mapillary_%28osmplus_org%29_2026-01-03_12H23M34S000_%281602876134057822_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M34S000_%281602876134057822_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M33S000 (2017260898849262 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M33S000_(2017260898849262_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Mapillary_%28osmplus_org%29_2026-01-03_12H23M33S000_%282017260898849262_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M33S000_%282017260898849262_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M35S000 (1997438904489299 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M35S000_(1997438904489299_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Mapillary_%28osmplus_org%29_2026-01-03_12H23M35S000_%281997438904489299_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg/960px-Mapillary_%28osmplus_org%29_2026-01-03_12H23M35S000_%281997438904489299_at_wq7QcNkdKPbsrLzAB3MfGY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7680,
+   "height": 3840,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "osmplus_org",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "cd5b4f18-f273-40cb-9920-810d36f403c2",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=cd5b4f18-f273-40cb-9920-810d36f403c2",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/cd/5b/4f/18/f273-40cb-9920-810d36f403c2/thumb.jpg",
+    "captured": "2025-08-09",
+    "azimuthDeg": 109,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 82
+   },
+   {
+    "id": "5530b7d6-3e38-4d89-9eda-7b9d40bbfc9f",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=5530b7d6-3e38-4d89-9eda-7b9d40bbfc9f",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/55/30/b7/d6/3e38-4d89-9eda-7b9d40bbfc9f/thumb.jpg",
+    "captured": "2025-08-09",
+    "azimuthDeg": 114,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 85
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Innsbruck - Salzburg (ÖBB, DB, Austria, Germany) train driver's view 4K",
+   "url": "https://www.youtube.com/watch?v=eT4PZ663qbU",
+   "channel": "Rail Relaxation",
+   "length": "1:51:46",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "1:47:13",
+     "shows": "chapter: SALZBURG LIEFERING",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=eT4PZ663qbU&t=6433s"
+    },
+    {
+     "t": "1:47:52",
+     "shows": "chapter: SALZBURG TAXHAM EUROPARK",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=eT4PZ663qbU&t=6472s"
+    },
+    {
+     "t": "1:48:45",
+     "shows": "chapter: SALZBURG AIGLHOF",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=eT4PZ663qbU&t=6525s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Quer durch Oberösterreich | 4K Führerstandsmitfahrt: Linz - Salzburg | ÖBB Railjet & Taurus 1116",
+   "url": "https://www.youtube.com/watch?v=p-iKBMlIKmQ",
+   "channel": "Think Rail",
+   "length": "1:06:20",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "1:02:10",
+     "shows": "chapter: Salzburg Kasern",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=p-iKBMlIKmQ&t=3730s"
+    },
+    {
+     "t": "1:05:15",
+     "shows": "chapter: Salzburg Hbf",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=p-iKBMlIKmQ&t=3915s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "[4K] SALZBURG -  Best Walk Train Station to City Centre",
+   "url": "https://www.youtube.com/watch?v=8t4Jj2ChCCQ",
+   "channel": "Mountaineer Walking Videos",
+   "length": "22:20",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=8t4Jj2ChCCQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "4K - Salzburg Bahnhof central station walk - No kangaroos in Austria - December 2022",
+   "url": "https://www.youtube.com/watch?v=yNpv2CLAVT0",
+   "channel": "n2 wandering videos",
+   "length": "9:04",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=yNpv2CLAVT0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "🇦🇹 Salzburg, Austria in 3 minutes | Drone + Pocket [4K]",
+   "url": "https://www.youtube.com/watch?v=7VMUIzPCvEU",
+   "channel": "Walk With Amin",
+   "length": "2:54",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=7VMUIzPCvEU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Salzburg from above | Drone video in 4k | Austria, federal state of Salzburg from the air",
+   "url": "https://www.youtube.com/watch?v=Rem2fzzXj6w",
+   "channel": "TRAVEL FROM ABOVE",
+   "length": "1:24",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=Rem2fzzXj6w&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Hohensalzburg Fortress-Salzburg castle",
+    "url": "https://sketchfab.com/3d-models/none-f2641f7dff0e4dab805cc976510b06eb",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "asensio",
+    "published": "2022-07-12",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "The Cloak Salzburg // Anna Chromy",
+    "url": "https://sketchfab.com/3d-models/none-22bb420d6d6440e5959284f79714bc68",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Frank_Zwick",
+    "published": "2020-10-05",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Salzburg Point Cloud",
+    "url": "https://sketchfab.com/3d-models/none-da2272cbc9034b6690109bd4f6cbdad1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Frank_Zwick",
+    "published": "2019-01-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Sculpture Dwarf Salzburg 250k 4k",
+    "url": "https://sketchfab.com/3d-models/none-78d739c2f4a841edbf6d32f0ea258b9a",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "Frank_Zwick",
+    "published": "2017-11-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Hohensalzburg Fortress,scan,map,Salzburg,castle",
+    "url": "https://sketchfab.com/3d-models/none-c4acaea46c5a4c4e8fc167fd82c57c8e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "asensio",
+    "published": "2021-06-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "smiling Unicorn from Salzburg Mirabell Garten",
+    "url": "https://sketchfab.com/3d-models/none-c48016bea49241d8a49d00f65108492b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Kerstinrules",
+    "published": "2024-10-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stadtmodell Salzburg",
+    "url": "https://sketchfab.com/3d-models/none-0894226113754339873d284d11e2bd93",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "christian.rochner",
+    "published": "2024-12-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Salzburg - Jester Bas-Relief",
+    "url": "https://sketchfab.com/3d-models/none-80bd8ef3fd17457aa831f2ffe921d525",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "siili_filipsajdak",
+    "published": "2024-06-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Salzburg-Mozart-Statue(41張照片)",
+    "url": "https://sketchfab.com/3d-models/none-1439a26a804d4e4a9514da53237a1d61",
+    "licence": "CC Attribution",
+    "downloadable": false,
+    "author": "jyrau",
+    "published": "2014-03-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Relief stone from Salzburg",
+    "url": "https://sketchfab.com/3d-models/none-dbe6be3c4a7c4bcd861cc4811a8d964c",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Ridder",
+    "published": "2023-09-10",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.8130832/13.0457692",
+  "overture": "https://explore.overturemaps.org/#16.5/47.8130832/13.0457692",
+  "googleEarth3d": "https://earth.google.com/web/@47.8130832,13.0457692,424a,1500d,35y,21h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.8130832/13.0457692",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.8130832&lng=13.0457692&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.8130832/13.0457692",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Salzburg%20Hbf%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Salzburg%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Salzburg%20Hbf%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Salzburg%20Hbf&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

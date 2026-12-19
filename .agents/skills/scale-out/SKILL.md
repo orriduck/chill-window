@@ -205,6 +205,27 @@ Gotchas (each proven on the Zürich run, v2.4.107):
 - Forest beyond the corridor follows the land-cover grid (`lc`, v2.4.109): rebuild the kit after `osm --rederive` so ring D carries `cover`. Zürich lost the region trees on the fields at 8 km on the departure side and on the arrival side.
 - After a tracer change, a rerun of `track` can move the line by tens of metres (Zürich v2.4.109: outbound 60 m off the old line past 9 km, still 2.9 m from the real track) and break the curvature-rate tests (`realTrack`, `worldSpline`) and the far-hills ring test. Run the full test suite after `track`; keep the last passing `line.json` and report the tracer result to the rail owner instead of shipping it.
 
+#### Salzburg Hbf (station 4, v2.4.108 and v2.4.113)
+
+Station 4 in route order (`salzburg-hbf`, `getStationStopS(4)` = 431,191 m). A through station on the border: the Innsbruck trains arrive from Freilassing (Bavaria), so the card needs both the `austria` and the `oberbayern` extracts (`regionsFor` picks them; about 20 minutes while three other workers downloaded Austria at the same time).
+
+**Order that worked.** `streets --keep-extracts` → `visual` (needed before `palette`) → `palette` → `viewpoints` → `osm --rederive --keep-extracts` → `track` → `corridor` → `kit` → add the id to `STATION_KIT_IDS` (one id per line). Rerun `osm`, `track`, `corridor` and `kit` together after any compiler change: the line, the corridor and the kit all read the card frame.
+
+**Track first.** Read the `track` errors before anything else. Salzburg started at 86 m off inside the first kilometre; two compiler fixes (v2.4.108) brought it to 11 m (inbound) and 4 m (outbound), p90 about 1 m; the stop-track fit of v2.4.112 then gave 9.3 m and 3.8 m:
+- The card axis now follows the real track under the game's 330 m straight on both sides of the stop (`platformAxis` in `derive.mjs`). The old axis averaged all main lines within 450 m and was 2 to 3° off.
+- `STOP_ALONG_M` in `derive.mjs` slides a stop along the line when the station node sits within 330 m of a curve. Pick the value from the line errors: Salzburg 155 m gave 24 m, 200 m gave 15 m, 220 m gave 11 m. Keep the game platform (277 m behind, 33 m ahead of the stop) on the real platforms.
+
+**Land cover (2–10 km).** `osm --rederive` writes `rings.D.cover` and `kit` copies it as `lc`; the forest keeps region trees only on wooded cells. Salzburg: 28 % forest, 34 % fields, 15 % built up, 2 % water cells. At 5 km before the stop the conifer wall became open fields with scattered trees, as on the real map.
+
+Gotchas (proven on the Salzburg runs unless marked):
+- Wrap every GPU run in the shared lock (`python3 gpu-flock.py /tmp/chill-window-gpu.lock <cmd>`, the same `fcntl.flock` wrapper the other workers use). Without it the engine did not start within the probe's 60 s while four other workers held the GPU.
+- `probe-debug-views.mjs --station` needs the dev server; on a build pass `--s` from `getStationStopS(index)` (index is 1-based, Zürich is 1).
+- Serve a frozen copy of `dist/` (`vite preview --outDir <copy>`) for long shot runs, so a rebuild for the next PR does not change the scene mid-run.
+- The first cell after a jump shows the old scene while the kit builds; take one warm-up hour first (`--hours 12,13,...`) and use the later cells.
+- `palette` fails with "no refs/<id>.json" until `visual` has run for the station.
+- (Inferred) One yard turnout 0.5 km past the stop shows a sharp S-kink in the opposite-track view; it comes from the kit track graph, not from the station data.
+- (Inferred) At 9.8 km before the stop a corridor building stands about 9 m from the game track: in the join zone the game line leaves the real line, and the corridor keeps only the car width clear.
+
 #### Linz Hbf (station 5, v2.4.113)
 
 Station 5 in route order is index 4 of `GLOBAL_STATIONS` (`linz-hbf`, `stationDistanceM = 550,480`). Before: no kit, so the stop showed generic forest and two timber houses. Chain that worked (about 30 min, most of it the 818 MB Austria extract): `streets`, `osm --rederive`, `viewpoints`, `visual`, `palette`, `track`, `corridor`, `kit`, all with `--only linz-hbf --keep-extracts`, then `assets:hashes`.

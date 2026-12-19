@@ -1,0 +1,242 @@
+{
+ "id": "salzburg-hbf",
+ "generated": "2026-12-19",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#bab3ac",
+   "share": 0.204
+  },
+  {
+   "hex": "#a39a95",
+   "share": 0.196
+  },
+  {
+   "hex": "#87807e",
+   "share": 0.182
+  },
+  {
+   "hex": "#c9cacd",
+   "share": 0.165
+  },
+  {
+   "hex": "#ece9e3",
+   "share": 0.106
+  },
+  {
+   "hex": "#ce8a6c",
+   "share": 0.082
+  },
+  {
+   "hex": "#efcba0",
+   "share": 0.065
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#bab3ac",
+   "share": 0.125
+  },
+  {
+   "hex": "#a39a95",
+   "share": 0.121
+  },
+  {
+   "hex": "#696567",
+   "share": 0.114
+  },
+  {
+   "hex": "#87807e",
+   "share": 0.112
+  },
+  {
+   "hex": "#4e4e52",
+   "share": 0.104
+  },
+  {
+   "hex": "#c9cacd",
+   "share": 0.101
+  },
+  {
+   "hex": "#363436",
+   "share": 0.079
+  },
+  {
+   "hex": "#ece9e3",
+   "share": 0.065
+  },
+  {
+   "hex": "#ce8a6c",
+   "share": 0.051
+  },
+  {
+   "hex": "#efcba0",
+   "share": 0.04
+  },
+  {
+   "hex": "#0e3ebd",
+   "share": 0.038
+  },
+  {
+   "hex": "#ab5830",
+   "share": 0.025
+  },
+  {
+   "hex": "#753816",
+   "share": 0.014
+  },
+  {
+   "hex": "#e19414",
+   "share": 0.011
+  }
+ ],
+ "sources": [
+  {
+   "title": "Polizeiinspektion Hauptbahnhof, Salzburg.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Polizeiinspektion_Hauptbahnhof,_Salzburg.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Plani"
+  },
+  {
+   "title": "Flüchtlinge in Salzburg - 2015 09 23-9 - Notversorgung Sbg Hauptbahnhof.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fl%C3%BCchtlinge_in_Salzburg_-_2015_09_23-9_-_Notversorgung_Sbg_Hauptbahnhof.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Eweht"
+  },
+  {
+   "title": "ÖBB Lounge Salzburg Hbf 2026.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_Lounge_Salzburg_Hbf_2026.jpg",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Ousw"
+  },
+  {
+   "title": "Güterzug mit Sattelaufliegern im Hauptbahnhof Salzubrg am 1.6.2026 (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:G%C3%BCterzug_mit_Sattelaufliegern_im_Hauptbahnhof_Salzubrg_am_1.6.2026_(2).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Michael Burgholzer"
+  },
+  {
+   "title": "ÖBB - Euro-Domino - Cover.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_-_Euro-Domino_-_Cover.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Eweht"
+  },
+  {
+   "title": "Salzburg, Austria HBF 2026-12.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg,_Austria_HBF_2026-12.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Sharon Hahn Darlin"
+  },
+  {
+   "title": "Salzburg - Schallmoos - Lastenstraße Hauptbahnhof Ausgang Schallmoos - 2023-02-08-2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_-_Schallmoos_-_Lastenstra%C3%9Fe_Hauptbahnhof_Ausgang_Schallmoos_-_2023-02-08-2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Eweht"
+  },
+  {
+   "title": "N3S 6230.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:N3S_6230.JPG",
+   "licence": "FAL",
+   "shows": "street",
+   "author": "Ralf Roletschek ( talk ) - Fahrradtechnik auf fahrradmonteur.de"
+  },
+  {
+   "title": "Salzburg 2013-08-10 Mattes (29).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(29).JPG",
+   "licence": "CC BY 2.0 de",
+   "shows": "street",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Salzburg 2013-08-10 Mattes (30).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(30).JPG",
+   "licence": "CC BY 2.0 de",
+   "shows": "street",
+   "author": "User:Mattes"
+  },
+  {
+   "title": "Pride Parade Salzburg 2022 -3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pride_Parade_Salzburg_2022_-3.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Elmschrat"
+  },
+  {
+   "title": "Pride Parade Salzburg 2022 -4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pride_Parade_Salzburg_2022_-4.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Elmschrat"
+  },
+  {
+   "title": "Nelböck Viadukt mit Arte Hotel und Hotel Europa am 19.5.2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nelb%C3%B6ck_Viadukt_mit_Arte_Hotel_und_Hotel_Europa_am_19.5.2025.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Michael Burgholzer"
+  },
+  {
+   "title": "AUT — Bundesland Salzburg — Salzburg (Stadt) — Fanny-von-Lehnert-Straße 7 (Wyndham Grand Hotel) Mattes 2022-10-29.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AUT_%E2%80%94_Bundesland_Salzburg_%E2%80%94_Salzburg_(Stadt)_%E2%80%94_Fanny-von-Lehnert-Stra%C3%9Fe_7_(Wyndham_Grand_Hotel)_Mattes_2022-10-29.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "User:Mateus2019"
+  },
+  {
+   "title": "Saint-Julien-Straße Salzburg am 19.5.2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Saint-Julien-Stra%C3%9Fe_Salzburg_am_19.5.2025.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Michael Burgholzer"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M31S000 (1185507970371809 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M31S000_(1185507970371809_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M32S000 (873879999149013 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M32S000_(873879999149013_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M33S000 (1197497368576114 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M33S000_(1197497368576114_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M34S000 (1602876134057822 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M34S000_(1602876134057822_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M33S000 (2017260898849262 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M33S000_(2017260898849262_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  },
+  {
+   "title": "Mapillary (osmplus org) 2026-01-03 12H23M35S000 (1997438904489299 at wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(osmplus_org)_2026-01-03_12H23M35S000_(1997438904489299_at_wq7QcNkdKPbsrLzAB3MfGY).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "osmplus_org"
+  }
+ ]
+}

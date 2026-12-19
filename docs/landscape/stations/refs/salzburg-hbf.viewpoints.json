@@ -1,0 +1,87 @@
+{
+ "id": "salzburg-hbf",
+ "generated": "2026-12-19",
+ "frame": {
+  "origin": [
+   47.8130832,
+   13.0457692
+  ],
+  "travelBearingDeg": 20.6
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "empty",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-cd5b4f18",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=cd5b4f18-f273-40cb-9920-810d36f403c2",
+   "image": "https://panoramax.openstreetmap.fr/derivates/cd/5b/4f/18/f273-40cb-9920-810d36f403c2/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-09",
+   "lat": 47.813139889,
+   "lon": 13.044668169,
+   "headingDeg": 109,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 82,
+   "serves": [
+    "street"
+   ],
+   "along": -23,
+   "left": 79.2,
+   "headingRelDeg": 88
+  },
+  {
+   "id": "panoramax-ad9985ec",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=ad9985ec-9507-4b20-af96-e00096e29a18",
+   "image": "https://panoramax.openstreetmap.fr/derivates/ad/99/85/ec/9507-4b20-af96-e00096e29a18/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-09",
+   "lat": 47.813201048,
+   "lon": 13.044533077,
+   "headingDeg": 137,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 93,
+   "serves": [
+    "street"
+   ],
+   "along": -20.2,
+   "left": 91,
+   "headingRelDeg": 116
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}
