@@ -37,11 +37,12 @@ cam.set({ position: { along: 0, left: 30, up: 5 }, lookAt: { along: 0 }, follow:
 
 cam.preset('chase')    // near exterior chase view behind the train
 cam.preset('ground')   // eye height beside the track
-cam.preset('opposite') // window height, looking down at the opposite track
+cam.preset('opposite') // beside the train at window height, looking along the opposite track
 cam.preset('high')     // high wide view over the far field
 cam.preset('window')   // back to the window seat (same as cam.window())
 
 cam.get() // { mode, fov, position, lookAt, local, trainS }
+cam.groundY({ along: 0, left: 3000 }) // terrain height under a point
 ```
 
 Combine it with the test handle `window.__CHILL_WINDOW_ENGINE__` for time and place, for example

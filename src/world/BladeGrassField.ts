@@ -143,6 +143,38 @@ export function snapToWorldGrid(local: number, origin: number, step = CENTER_SNA
   return Math.round((local + origin) / step) * step - origin
 }
 
+function cellHash(ix: number, iz: number): number {
+  const h = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453
+  return h - Math.floor(h)
+}
+
+/** Smooth value noise in [0, 1] on a `cellM` world grid. */
+function valueNoise(gx: number, gz: number, cellM: number): number {
+  const x = gx / cellM
+  const z = gz / cellM
+  const ix = Math.floor(x)
+  const iz = Math.floor(z)
+  const fx = x - ix
+  const fz = z - iz
+  const ux = fx * fx * (3 - 2 * fx)
+  const uz = fz * fz * (3 - 2 * fz)
+  const a = cellHash(ix, iz) + (cellHash(ix + 1, iz) - cellHash(ix, iz)) * ux
+  const b = cellHash(ix, iz + 1) + (cellHash(ix + 1, iz + 1) - cellHash(ix, iz + 1)) * ux
+  return a + (b - a) * uz
+}
+
+/**
+ * Share of the grass that still shows through snow at a grid point: none buried at zero snow, and under deep
+ * snow only dry tufts in drifted-thin patches (about a fifth of the ground), so the field reads as snow with
+ * grass poking through instead of a grass carpet on white terrain.
+ */
+export function grassThroughSnow(snowCover: number, gx: number, gz: number): number {
+  if (snowCover <= 0.05) return 1
+  const n = valueNoise(gx, gz, 7) * 0.65 + valueNoise(gx + 91.7, gz - 33.1, 2.6) * 0.35
+  const t = Math.min(1, snowCover) * 0.66
+  return smooth01(t - 0.08, t + 0.08, n)
+}
+
 function smooth01(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
   return t * t * (3 - 2 * t)
@@ -167,6 +199,8 @@ export class BladeGrassField {
   private readonly lastPalette = { base: '', tip: '', variation: '', heightScale: -1 }
   private readonly stopWorldPos = (stopS: number) => this.ctx.spline.sampleLocal(stopS).worldPos
   private readonly forward = new THREE.Vector3(0, 0, -1)
+  private snowCover = 0
+  private bakedSnow = 0
   private recenters = 0
   private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0 }
   private lastBake = { coverShare: 0, minY: 0, maxY: 0, refY: 0, centerX: 0, centerZ: 0 }
@@ -318,6 +352,7 @@ export class BladeGrassField {
     this.clock.delta = dt
     if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
     this.applySeason(season)
+    this.snowCover = season.snowCover
 
     const cam = this.ctx.camera.position
     const act = this.buffers[this.active]
@@ -329,7 +364,9 @@ export class BladeGrassField {
       const tx = snapToWorldGrid(cam.x + this.forward.x * LEAD_M, origin.x)
       const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
       const moved = tx !== act.centerX || tz !== act.centerZ
-      if (this.lost || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
+      const snowChanged = Math.abs(this.snowCover - this.bakedSnow) > 0.1
+      if (this.lost || snowChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
+        this.bakedSnow = this.snowCover
         const target = this.lost ? act : this.buffers[1 - this.active]
         this.job = this.startJob(target, tx, tz, null)
       }
@@ -528,7 +565,7 @@ export class BladeGrassField {
       if (!wet && lw.coast > 0.2) return 0
     }
     if (insideStationKitCity(s, gx, gz, this.stopWorldPos)) return 0
-    let cover = 1 - smooth01(0.6, 0.78, slope) * 0.6
+    let cover = (1 - smooth01(0.6, 0.78, slope) * 0.6) * grassThroughSnow(this.snowCover, gx, gz)
     if (absLat < 42 && sampleSettlementDensity(s).zone === 'approach') cover *= 0.55
     return cover
   }

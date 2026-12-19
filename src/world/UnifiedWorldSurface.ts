@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
+import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten } from './stations/stationKits'
 import { canonicalCorridorS } from './terminus'
 import {
@@ -74,6 +75,20 @@ function clamp(v: number, lo: number, hi: number): number {
  * out to ±3,800m+ in true global coordinates `(wx, wz)`.
  * Evaluated identically by Ring 0 outer blend, Ring 1 (Mid), Ring 2 (Far), and tree/prop grounding!
  */
+const SOFT_RIDGE_K = 0.06
+const SOFT_RIDGE_TOP = Math.sqrt(1 + SOFT_RIDGE_K)
+const SOFT_RIDGE_SPAN = SOFT_RIDGE_TOP - Math.sqrt(SOFT_RIDGE_K)
+
+/** `1 - |x|` with a rounded crest instead of a crease (1 at x = 0, 0 at |x| = 1). */
+export function softRidge(x: number): number {
+  return (SOFT_RIDGE_TOP - Math.sqrt(x * x + SOFT_RIDGE_K)) / SOFT_RIDGE_SPAN
+}
+
+/** 1 inside the Kazakh steppe region (rounded far ridges), 0 elsewhere, blended across region borders. */
+export function softSteppeRidgeWeight(s: number, lateralM: number): number {
+  return regionWeightOf(sampleRegionWeights(s, lateralM), 'kazakh-steppe')
+}
+
 export function evaluateMacroWorldHeight(
   wx: number,
   wz: number,
@@ -89,7 +104,8 @@ export function evaluateMacroWorldHeight(
   },
   isMegaBridge: boolean,
   frozenLake: number,
-  viaductFactor: number
+  viaductFactor: number,
+  softSteppeRidges = 0
 ): number {
   const absLat = Math.abs(lateralM)
 
@@ -146,12 +162,20 @@ export function evaluateMacroWorldHeight(
     (24.0 + ridgePeak * 80.0) * farRamp +
     fine * 4.2
 
-  // 5. Open Steppe: expansive golden plains with distant snow-crowned mountain horizon
+  // 5. Open Steppe: expansive golden plains with a distant mountain horizon. Where `softSteppeRidges` is set
+  // (Kazakh steppe), the far term uses round-topped ridges without the ~430 m crease octave: the ring-2 grid
+  // (52 m) drew those creases as a sawtooth of spikes on the horizon.
+  let steppeRidge = ridgePeak
+  if (softSteppeRidges > 0) {
+    const s1 = softRidge(Math.sin(warpX * 0.0028 + warpZ * 0.0022 + 0.5))
+    const s2 = softRidge(Math.cos(warpX * 0.0054 - warpZ * 0.0046 - 1.1))
+    steppeRidge += (s1 * s1 * 0.64 + s2 * s2 * 0.36 - ridgePeak) * softSteppeRidges
+  }
   const steppeY =
     trackElev +
     8.0 * midRamp +
     (16.0 + massif * 36.0) * smoothstep(180, 1200, absLat) +
-    (44.0 + ridgePeak * 185.0) * smoothstep(950, 3100, absLat) +
+    (44.0 + steppeRidge * 185.0) * smoothstep(950, 3100, absLat) +
     fine * 3.0
 
   // 6. Coastal Strait / Fjord:
@@ -575,7 +599,8 @@ export class UnifiedWorldSurface {
         lw,
         proj.isMegaBridge,
         proj.frozenLake,
-        proj.viaductFactor
+        proj.viaductFactor,
+        softSteppeRidgeWeight(proj.s, clampedLat)
       ),
       proj.s,
       proj.lateralM,
@@ -662,7 +687,8 @@ export class UnifiedWorldSurface {
         lw,
         proj.isMegaBridge,
         proj.frozenLake,
-        proj.viaductFactor
+        proj.viaductFactor,
+        softSteppeRidgeWeight(proj.s, clampedLat)
       ),
       proj.s,
       proj.lateralM,

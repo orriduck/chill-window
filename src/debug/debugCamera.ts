@@ -36,7 +36,7 @@ export interface DebugCameraContext {
 export const DEBUG_CAMERA_PRESETS: Record<Exclude<DebugCameraPreset, 'window'>, DebugCameraPose> = {
   chase: { position: { along: -46, left: 16, up: 11 }, lookAt: { along: 30, up: 2.5 }, fov: 44 },
   ground: { position: { along: 40, left: 9, up: 1.7, aboveGround: true }, lookAt: { along: 160, left: -6, up: 1.2 }, fov: 50 },
-  opposite: { position: { along: 0, left: 2.2, up: 4.2 }, lookAt: { along: 80, left: 5, up: 0 }, fov: 54 },
+  opposite: { position: { along: 0, left: -2.6, up: 3.4 }, lookAt: { along: 60, left: -4.6, up: 0 }, fov: 50 },
   high: { position: { along: -300, left: 260, up: 220, aboveGround: true }, lookAt: { along: 900, left: -400, up: 0 }, fov: 50 }
 }
 
@@ -45,6 +45,8 @@ export interface ChillDebugCamera {
   preset: (name: DebugCameraPreset) => ReturnType<ChillDebugCamera['get']>
   window: () => void
   get: () => { mode: string; fov: number; position: WorldPoint; lookAt: WorldPoint; local: WorldPoint; trainS: number }
+  /** Terrain height under a point (metres, the same frame as `get().position[1]`). */
+  groundY: (p: TrainFramePoint | WorldPoint) => number
 }
 
 const isWorld = (p: TrainFramePoint | WorldPoint): p is WorldPoint => Array.isArray(p)
@@ -76,6 +78,10 @@ export function createDebugCamera(ctx: DebugCameraContext): ChillDebugCamera {
       return api.set(DEBUG_CAMERA_PRESETS[name])
     },
     window: () => ctx.toWindow(),
+    groundY: (p) => {
+      resolveDebugPoint(ctx, p, eye)
+      return +ctx.terrainY(eye.x, eye.z).toFixed(2)
+    },
     get: () => {
       const r = ctx.read()
       const o = ctx.originOffset()
