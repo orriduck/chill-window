@@ -114,6 +114,7 @@ export default defineConfig({
   },
   plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), previewGzipPlugin()],
   test: {
+    setupFiles: ['src/__tests__/setup/realTrack.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '.verify/**']
   },
   build: {

@@ -1,10 +1,4 @@
-import {
-  REAL_TRACK_BLEND_END_M,
-  REAL_TRACK_LINES,
-  REAL_TRACK_STEP_M,
-  REAL_TRACK_ZONE_M,
-  type RealTrackLine
-} from '../generated/realTrack'
+import { REAL_TRACK_BLEND_END_M, REAL_TRACK_STEP_M, REAL_TRACK_ZONE_M, type RealTrackLine } from '../generated/realTrack'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from './GlobalRailNetwork'
 import { TERMINUS_STUB_M, terminusFoldForStop } from './terminus'
 
@@ -16,11 +10,39 @@ interface RealTrackStop {
 }
 
 let stops: RealTrackStop[] | null = null
+let lines: Readonly<Record<string, RealTrackLine>> | null = null
+let loading: Promise<void> | null = null
+
+function undelta(text: string): number[] {
+  const out: number[] = []
+  let v = 0
+  for (const d of text.split(',')) out.push((v += Number(d)))
+  return out
+}
+
+/**
+ * Fetch the curvature tables (a lazy chunk, kept out of the initial bundle). Await it before the first `WorldSpline`
+ * is built: the app does so behind the loading screen, tests in their setup file.
+ */
+export function loadRealTrackLines(): Promise<void> {
+  loading ??= import('../generated/realTrackLines').then(({ REAL_TRACK_LINE_DELTAS }) => {
+    lines = Object.fromEntries(
+      Object.entries(REAL_TRACK_LINE_DELTAS).map(([id, l]) => [id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) }])
+    )
+    stops = null
+  })
+  return loading
+}
+
+export function realTrackLine(id: string): RealTrackLine | null {
+  return lines?.[id] ?? null
+}
 
 function realTrackStops(): RealTrackStop[] {
   if (stops) return stops
+  if (!lines) throw new Error('real-track lines not loaded: await loadRealTrackLines() before building the spline')
   stops = []
-  for (const [id, line] of Object.entries(REAL_TRACK_LINES)) {
+  for (const [id, line] of Object.entries(lines)) {
     const idx = getStationIndexById(id)
     if (idx === null || idx === undefined || idx < 1) continue
     const stopS = getStationStopS(idx)

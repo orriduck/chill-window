@@ -45,6 +45,7 @@ import {
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
+import { loadRealTrackLines } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
@@ -657,6 +658,7 @@ export class Engine {
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
     const bootWarmupModulePromise = import('./bootPipelineWarmup')
+    const realTrackPromise = loadRealTrackLines()
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -709,7 +711,8 @@ export class Engine {
       }),
       loadSharedPbrLibrary(this.assets.getTextureCache()),
       loadGroundPbrLibrary(this.renderer, this.assets.getTextureCache().getTargetAnisotropy()),
-      loadStationKitTerrains()
+      loadStationKitTerrains(),
+      realTrackPromise
     ])
     this.pbrLibrary = pbrLib
     if (this.disposed) {
