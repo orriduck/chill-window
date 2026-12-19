@@ -51,7 +51,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.100<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.101<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -164,6 +164,7 @@ npm run score:open-line         # Open-line scorecard: near ground and trees fro
 npm run verify:horizon          # Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)
 npm run probe:zurich            # Zurich HB cold start: ready time, station buildings shown at entry, no main-thread block or long frame after entry (local GPU; needs a build)
 npm run probe:boot              # Loading-screen stage timings, main-thread blocks in the TSL pipelines stage, per-group pipeline warmup log (local GPU; needs a build)
+npm run probe:ride              # Rides into stations from 2.6 km out: frames over budget, long tasks, render pipelines built inside a frame (local GPU; needs a build)
 npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packaging
 ```
 <!-- docs:end scripts -->

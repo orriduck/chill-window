@@ -474,7 +474,7 @@ export class WorldStreamer {
   private stationSurroundingsLoading = false
   private stationKitBooting = false
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
-  private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
+  private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
   private lastKitElapsed = -1
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
@@ -1304,7 +1304,7 @@ export class WorldStreamer {
   }
 
   /** Lets lazily built kits compile their pipelines off the frame before they are first drawn (set by Engine). */
-  public setAsyncCompiler(fn: ((obj: THREE.Object3D) => Promise<void>) | null): void {
+  public setAsyncCompiler(fn: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null): void {
     this.asyncCompile = fn
   }
 
@@ -1763,6 +1763,7 @@ export class WorldStreamer {
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
         this.chunksGroup.add(chunk.group)
+        void this.asyncCompile?.(chunk.group, true)
       }
       if (meta.pendingBuildChunks.length === 0) {
         this.pendingCorridorStage = 0
@@ -1824,6 +1825,7 @@ export class WorldStreamer {
       this.chunksGroup.add(chunk.group)
     }
 
+    void this.asyncCompile?.(this.chunksGroup, true)
     this.rebuildPooledCorridorProps(centerChunk, minChunk, maxChunk, camera)
 
     this.forestLod.rebuildAround(trainS, focusSmp.pos, camera)
@@ -2224,6 +2226,7 @@ export class WorldStreamer {
   }
 
   private disposeChunkUniqueGeometry(group: THREE.Group): void {
+    group.userData.skipPrecompile = true
     disposeChunkOwnedResources(group)
   }
 
