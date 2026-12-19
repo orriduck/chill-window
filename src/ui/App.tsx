@@ -606,6 +606,7 @@ export const App: React.FC = () => {
           title={jumpCurtain.stationName}
           loadingProgress={jumpRevealing ? 100 : jumpCurtain.progress}
           loadingStage={jumpCurtain.stage}
+          detail={jumpCurtain.detail}
           choosing={false}
           revealing={jumpRevealing}
           hasSavedRide={hasSavedRide}
@@ -620,7 +621,7 @@ export const App: React.FC = () => {
         <EditorialLoadingCurtain
           loadingProgress={loadingProgress}
           loadingStage={loadingStage}
-          detail={loadingStage === 'TSL PIPELINES' ? loadingStatus : undefined}
+          detail={loadingStage === 'TSL PIPELINES' || loadingStage === 'STATION SURROUNDINGS' ? loadingStatus : undefined}
           choosing={ready && !entered}
           revealing={entering}
           hasSavedRide={hasSavedRide}

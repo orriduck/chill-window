@@ -628,6 +628,11 @@ export class Engine {
   private jumpSettle: { name: string; startMs: number; steady: number; jumped: boolean } | null = null
   private compilesPending = 0
   private scenePassNode: THREE.PassNode | null = null
+  private warmup: typeof import('./bootPipelineWarmup') | null = null
+  private compileDone = 0
+  private compileTotal = 0
+  private curtainBeat = 0
+  private curtainDetailMs = 0
   private pipelineWarmup: ScenePipelineWarmupReport | null = null
 
   constructor(canvas: HTMLCanvasElement) {
@@ -746,9 +751,9 @@ export class Engine {
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
-    const asyncCompile = (obj: THREE.Object3D): Promise<void> => {
+    const asyncCompile = (obj: THREE.Object3D, distinct?: boolean): Promise<void> => {
       this.compilesPending++
-      return this.compileForScenePass(obj).finally(() => {
+      return this.compileForScenePass(obj, { distinct }).finally(() => {
         this.compilesPending--
       })
     }
@@ -965,6 +970,7 @@ export class Engine {
     this.setupPostProcessing()
     const warmup = await bootWarmupModulePromise
     if (this.disposed) return
+    this.warmup = warmup
 
     // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
     // stations, and opaque + cutaway-transparent material variants) ONCE at boot with frustum culling
@@ -1139,6 +1145,7 @@ export class Engine {
     this.bootSteadyFrames = 0
     this.bootRevealed = false
     this.bootStartMs = performance.now()
+    this.compileDone = this.compileTotal = 0
     this.worldStreamer.setStationKitBooting(true)
     this.lastFrameMs = performance.now()
     this.frameLimiter.reset()
@@ -1207,34 +1214,40 @@ export class Engine {
   /**
    * three's compileAsync is not reentrant (one shared precompilation state; an overlapping call crashes in
    * _finishPreCompile and leaks _callDepth), so every precompile runs in one chain. The subtree is drawable only
-   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. Precompiles run
-   * against the canvas: run in the scene pass context (pass target bound, from outside or inside the pass render),
-   * they froze the view on the frame of the first station precompile (v2.4.39-v2.4.46) and blacked it out at boot.
+   * for the synchronous collection step: compileAsync skips hidden roots and frustum-culled meshes. Precompiles
+   * target the scene pass (its sample count and formats) through compileAgainstTarget, which binds the pass target
+   * only for that step: left bound across frames, it froze the view (v2.4.39-v2.4.46) and blacked it out at boot.
+   * `distinct` compiles one mesh per draw kind of the subtree.
    */
-  private compileForScenePass(obj: THREE.Object3D, { exposeSubtree = true } = {}): Promise<void> {
+  private compileForScenePass(obj: THREE.Object3D, { exposeSubtree = true, distinct }: { exposeSubtree?: boolean; distinct?: boolean } = {}): Promise<void> {
+    let loaded = 0
+    let total = 0
+    const onItem = (l: number, t: number) => {
+      this.compileDone += l - loaded
+      this.compileTotal += t - total
+      loaded = l
+      total = t
+    }
+    const compile = (): Promise<void> => {
+      if (!this.warmup) return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
+      const pass = this.renderPipeline ? this.scenePassNode : null
+      return this.warmup.compileSubtree(this.renderer, obj, this.cameraRig.camera, this.scene, pass, { expose: exposeSubtree, distinct, onItem })
+    }
     const run = (): Promise<void> => {
       if (obj.userData.skipPrecompile) return Promise.resolve()
-      const culled: THREE.Object3D[] = []
-      const wasVisible = obj.visible
-      if (exposeSubtree) {
-        obj.traverse((o) => {
-          if (o.frustumCulled && (o as THREE.Mesh).isMesh) {
-            o.frustumCulled = false
-            culled.push(o)
-          }
-        })
-        obj.visible = true
-      }
-      try {
-        return this.renderer.compileAsync(obj, this.cameraRig.camera, this.scene).then(() => undefined)
-      } finally {
-        obj.visible = wasVisible
-        for (const o of culled) o.frustumCulled = true
-      }
+      return this.warmup ? this.warmup.watchCompile(obj.name || obj.type, compile) : compile()
     }
     const next = this.compileChain.then(run, run)
     this.compileChain = next.catch(() => undefined)
     return next
+  }
+
+  /** Curtain line while station shaders compile: pipelines done / queued since `fromMs`, elapsed time, heartbeat. */
+  private curtainDetail(fromMs: number, label = ''): string | null {
+    const now = performance.now()
+    if (!this.warmup || now - this.curtainDetailMs < 200) return null
+    this.curtainDetailMs = now
+    return this.warmup.curtainLine(this.curtainBeat++, label, this.compileDone, this.compileTotal, now - fromMs)
   }
 
   private setupPostProcessing(): void {
@@ -1342,8 +1355,9 @@ export class Engine {
     const pct = settled ? 99 : kit.pending ? 10 + kit.progress * 80 : Math.min(94, 10 + (84 * elapsedMs) / JUMP_MIN_CURTAIN_MS)
     const stage = kit.pending ? 'Building the station…' : 'Settling the scenery…'
     const next = Math.max(prev, Math.floor(pct))
-    if (next !== prev || store.jumpLoading?.stage !== stage) {
-      store.setJumpLoading({ stationName: jump.name, progress: next, stage })
+    const detail = this.curtainDetail(jump.startMs)
+    if (next !== prev || store.jumpLoading?.stage !== stage || detail) {
+      store.setJumpLoading({ stationName: jump.name, progress: next, stage, detail: detail ?? store.jumpLoading?.detail })
     }
   }
 
@@ -1699,6 +1713,7 @@ export class Engine {
         const store = useTrainStore.getState()
         const name = getStationSpecByIndex(Math.max(0, Math.floor(stationZeroIndex)) + 1).name
         const jump = { name, startMs: performance.now(), steady: 0, jumped: false }
+        this.compileDone = this.compileTotal = 0
         this.jumpSettle = jump
         store.showToast(null)
         store.setActiveDrawer('none')
@@ -2284,7 +2299,8 @@ export class Engine {
       if (!settled) {
         const span = kit.pending ? kit.progress * (BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM) : BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM + 2
         const pct = Math.max(store.loadingProgress, Math.min(98, Math.floor(BOOT_STATION_PROGRESS_FROM + span)))
-        if (pct !== store.loadingProgress) store.setLoadingProgress(pct, kit.pending ? 'Building the start station…' : 'Compiling station shaders…', 'STATION SURROUNDINGS')
+        const detail = this.curtainDetail(this.bootStartMs, kit.pending ? 'Building the start station' : 'Compiling station shaders')
+        if (pct !== store.loadingProgress || detail) store.setLoadingProgress(pct, detail ?? store.loadingStatus, 'STATION SURROUNDINGS')
       }
       if (this.bootSteadyFrames >= 3) {
         this.bootRevealed = true

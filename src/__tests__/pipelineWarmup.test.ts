@@ -61,3 +61,40 @@ describe('runPipelineWarmup', () => {
     expect([last.done, last.total, last.batch, last.index, last.count]).toEqual([5, 5, 'B', 2, 3])
   })
 })
+
+describe('compileAgainstTarget', () => {
+  it('binds the pass target only while compileAsync collects, and queued items restore the previous target', async () => {
+    const { compileAgainstTarget } = await import('../core/bootPipelineWarmup')
+    const passTarget = { name: 'pass' }
+    let bound: unknown = null
+    let duringCollect: unknown = 'unset'
+    const queue: { precompilationState: { outputRenderTarget: unknown } }[] = []
+    class FakeRenderer {
+      _compilationPromises: typeof queue | null = null
+      getRenderTarget = () => bound
+      setRenderTarget = (t: unknown) => {
+        bound = t
+      }
+      getMRT = () => null
+      setMRT = () => {}
+      _createObjectPipeline() {
+        this._compilationPromises?.push({ precompilationState: { outputRenderTarget: bound } })
+      }
+      compileAsync() {
+        this._compilationPromises = queue
+        duringCollect = bound
+        this._createObjectPipeline()
+        this._compilationPromises = null
+        return Promise.resolve()
+      }
+    }
+    const r = new FakeRenderer()
+    const original = r._createObjectPipeline
+    await compileAgainstTarget(r as never, {} as never, {} as never, {} as never, passTarget as never, null)
+    expect(duringCollect).toBe(passTarget)
+    expect(queue[0].precompilationState.outputRenderTarget).toBe(null)
+    expect(bound).toBe(null)
+    expect(r._createObjectPipeline).toBe(original)
+    expect(Object.prototype.hasOwnProperty.call(r, '_createObjectPipeline')).toBe(false)
+  })
+})

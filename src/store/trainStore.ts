@@ -206,6 +206,7 @@ export interface JumpLoading {
   stationName: string
   progress: number
   stage: string
+  detail?: string
 }
 
 export interface TrainState {

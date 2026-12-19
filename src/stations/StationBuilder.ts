@@ -478,7 +478,7 @@ export class StationManager {
   private readonly tmpTravYawQuat = new THREE.Quaternion()
   private readonly yAxis = new THREE.Vector3(0, 1, 0)
   public onStationsChanged?: () => void
-  private asyncCompile: ((obj: THREE.Object3D) => Promise<void>) | null = null
+  private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
 
   private readonly uTime = uniform(0.0)
   private readonly uLampGlow = uniform(1.0)
@@ -1145,38 +1145,21 @@ export class StationManager {
     return this.pendingBuild === null && this.precompilesPending === 0
   }
 
-  public setAsyncCompiler(fn: ((obj: THREE.Object3D) => Promise<void>) | null): void {
+  public setAsyncCompiler(fn: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null): void {
     this.asyncCompile = fn
   }
 
-  /** One mesh per material and draw kind, one frame apart: a whole station at once stalls frames for 130-180 ms. */
+  /** One mesh per draw kind, in one compile that yields between items (one mesh per frame queued them serially). */
   private precompileStation(st: BuiltStation): void {
     const compile = this.asyncCompile
     if (!compile) return
-    const seen = new Set<string>()
-    const picks: THREE.Mesh[] = []
-    st.group.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const mats = Array.isArray(m.material) ? m.material : [m.material]
-      const attrs = Object.keys(m.geometry.attributes).sort().join(',')
-      const key = `${mats.map((x) => x.uuid).join(',')}|${attrs}|${m.geometry.index !== null}|${(m as THREE.InstancedMesh).isInstancedMesh === true}|${m.castShadow}`
-      if (seen.has(key)) return
-      seen.add(key)
-      picks.push(m)
-    })
-    const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
-    let chain = Promise.resolve()
-    this.precompilesPending += picks.length
-    for (const m of picks) {
-      chain = chain
-        .then(nextFrame)
-        .then(() => (st.group.userData.skipPrecompile ? undefined : compile(m)))
-        .catch(() => undefined)
-        .then(() => {
-          this.precompilesPending--
-        })
-    }
+    this.precompilesPending++
+    new Promise<void>((r) => requestAnimationFrame(() => r()))
+      .then(() => (st.group.userData.skipPrecompile ? undefined : compile(st.group, true)))
+      .catch(() => undefined)
+      .then(() => {
+        this.precompilesPending--
+      })
   }
 
   private cancelPendingBuild(): void {
