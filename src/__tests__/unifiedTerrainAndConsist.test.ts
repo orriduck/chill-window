@@ -1,5 +1,5 @@
 import { STATION_KIT_CITY_RADIUS_M, nearestStationKit } from '../world/stations/stationKits'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { WorldSpline } from '../world/WorldSpline'
 import {
@@ -96,34 +96,47 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     dummyMat.dispose()
   })
 
-  it('enforces floatingTreeCount === 0 and outOfTerrainBoundsTrees === 0 across Alps, Bering Strait, Marsh & origin shifts', () => {
-    setTerrainSessionSeed(20261213)
-    const spline = new WorldSpline()
-    const surface = new UnifiedWorldSurface(spline)
-    const dummyMat = new THREE.MeshStandardNodeMaterial()
-    const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
-    const forest = new ForestLodSystem(spline, null, surface)
+  describe('enforces floatingTreeCount === 0 and outOfTerrainBoundsTrees === 0 across Alps, Bering Strait, Marsh & origin shifts', () => {
+    let spline: WorldSpline
+    let rings: ConcentricTerrainSystem
+    let forest: ForestLodSystem
+    let dummyMat: THREE.MeshStandardNodeMaterial
+    beforeAll(() => {
+      setTerrainSessionSeed(20261213)
+      spline = new WorldSpline()
+      const surface = new UnifiedWorldSurface(spline)
+      dummyMat = new THREE.MeshStandardNodeMaterial()
+      rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
+      forest = new ForestLodSystem(spline, null, surface)
+    })
+    afterAll(() => {
+      setTerrainSessionSeed(20261213)
+      forest.dispose()
+      rings.dispose()
+      dummyMat.dispose()
+    })
 
     const suzhouS = getGlobalStationById('suzhou-north').stationDistanceM
     const bostonS = getGlobalStationById('boston-south').stationDistanceM
     const anadyrS = getGlobalStationById('anadyr-boreal').stationDistanceM
     const whitehorseS = getGlobalStationById('whitehorse-depot').stationDistanceM
     const budapestS = getGlobalStationById('budapest-keleti').stationDistanceM
-    expect(suzhouS).toBeGreaterThan(12_000_000)
-    expect(bostonS).toBeGreaterThan(32_000_000)
 
-    const testSpots = [
-      0, // Zürich HB station dwell (s = 0)
-      11450, // Swiss Alps stone viaduct
-      suzhouS, // Mid-route China HSR (> 12,000 km)
-      anadyrS - 14000, // Uninhabited Kolyma/Chukotka tundra wilderness
-      whitehorseS + 14000, // Uninhabited Yukon–BC Coastal Rockies wilderness
-      budapestS + 17800, // Danube Floodplains & Pannonian Marshes
-      bostonS, // Far-route North America (> 32,000 km -> float32 precision audit!)
-      bostonS - 1200 // Far-route straight station approach (> 32,000 km!)
-    ]
+    it('places the far-route spots past 12,000 km and 32,000 km', () => {
+      expect(suzhouS).toBeGreaterThan(12_000_000)
+      expect(bostonS).toBeGreaterThan(32_000_000)
+    })
 
-    for (const s of testSpots) {
+    it.each([
+      { name: 'Zürich HB station dwell', s: 0 },
+      { name: 'Swiss Alps stone viaduct', s: 11450 },
+      { name: 'mid-route China HSR (> 12,000 km)', s: suzhouS },
+      { name: 'Kolyma/Chukotka tundra wilderness', s: anadyrS - 14000 },
+      { name: 'Yukon–BC Coastal Rockies wilderness', s: whitehorseS + 14000 },
+      { name: 'Danube floodplains & Pannonian marshes', s: budapestS + 17800 },
+      { name: 'far-route North America (> 32,000 km, float32 precision)', s: bostonS },
+      { name: 'far-route straight station approach (> 32,000 km)', s: bostonS - 1200 }
+    ])('keeps every tree on the ground at the $name', ({ s }) => {
       spline.rebaseToS(s)
       spline.recenterOriginImmediate(s)
       const smp = spline.sampleLocal(s)
@@ -138,24 +151,25 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
       expect(audit.outOfTerrainBoundsTrees).toBe(0)
       expect(audit.maxTreeGapM).toBe(0)
       if (forested) expect(audit.byTier.near + audit.byTier.mid + audit.byTier.far).toBeGreaterThan(200)
-    }
+    }, 60_000)
 
-    // Verify floating-origin shift invariance even at far-route s > 32,000 km!
-    const farFocusS = bostonS + 850
-    const delta = spline.recenterOriginIfNeeded(farFocusS, 100)
-    if (delta) {
-      rings.applyOriginShift(delta)
-      forest.applyOriginShift(delta)
-    }
-    const afterSmp = spline.sampleLocal(farFocusS)
-    rings.update(farFocusS, afterSmp.worldPos, farFocusS - 720, farFocusS + 1440)
-    forest.rebuildAround(farFocusS, afterSmp.pos)
-    const shiftAudit = forest.auditGroundContact()
-    expect(shiftAudit.floatingTreeCount).toBe(0)
-    expect(shiftAudit.outOfTerrainBoundsTrees).toBe(0)
+    it('keeps every tree on the ground across a floating-origin shift past 32,000 km', () => {
+      const farFocusS = bostonS + 850
+      const delta = spline.recenterOriginIfNeeded(farFocusS, 100)
+      if (delta) {
+        rings.applyOriginShift(delta)
+        forest.applyOriginShift(delta)
+      }
+      const afterSmp = spline.sampleLocal(farFocusS)
+      rings.update(farFocusS, afterSmp.worldPos, farFocusS - 720, farFocusS + 1440)
+      forest.rebuildAround(farFocusS, afterSmp.pos)
+      const shiftAudit = forest.auditGroundContact()
+      expect(shiftAudit.floatingTreeCount).toBe(0)
+      expect(shiftAudit.outOfTerrainBoundsTrees).toBe(0)
+    }, 60_000)
 
-    // Verify continuous streaming across 3.3 km with floating-origin shifts across multiple seeds (exact 65s soak reproduction!)
-    for (const seed of [20261213, 1734213949, 987654321, 42, 13371337]) {
+    // Continuous streaming across 3.3 km with floating-origin shifts across multiple seeds (exact 65s soak reproduction!)
+    it.each([20261213, 1734213949, 987654321, 42, 13371337])('keeps every tree on the ground streaming 3.3 km with origin shifts, seed %i', (seed) => {
       setTerrainSessionSeed(seed)
       const sStart = 4200
       spline.rebaseToS(sStart)
@@ -179,13 +193,8 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
       const streamAudit = forest.auditGroundContact()
       expect(streamAudit.floatingTreeCount, `seed=${seed} maxGap=${streamAudit.maxTreeGapM}`).toBe(0)
       expect(streamAudit.outOfTerrainBoundsTrees, `seed=${seed}`).toBe(0)
-    }
-    setTerrainSessionSeed(20261213)
-
-    forest.dispose()
-    rings.dispose()
-    dummyMat.dispose()
-  }, 20000)
+    }, 60_000)
+  })
 })
 
 describe('Wave A Pillar 2: 16-Car Articulated GPU-Instanced Modern Nordic Global Express', () => {
