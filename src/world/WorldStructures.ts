@@ -30,6 +30,7 @@ import {
 import type { SplineSample } from './WorldSpline'
 import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
 import { worldXZ } from '../core/worldAnchor'
+import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 
 export interface AnimatedCrossing {
   s: number
@@ -63,6 +64,7 @@ export interface StructureSharedMaterials {
   pierFoamMat: THREE.MeshBasicNodeMaterial
   beaconConeMat: THREE.MeshBasicNodeMaterial
   chaletWallMats: THREE.MeshStandardNodeMaterial[]
+  cnTileMat: THREE.MeshStandardNodeMaterial
   uWetness: THREE.UniformNode<'float', number>
   uSnowCover: THREE.UniformNode<'float', number>
 }
@@ -326,6 +328,12 @@ export function createStructureMaterials(
       metalness: 0.02
     })
 
+  const cnTileMat = new THREE.MeshStandardNodeMaterial({
+    color: '#4a4846',
+    roughness: 0.86,
+    metalness: 0.02
+  })
+
   const chaletWallMats = [
     makeClap('#8c382c'),
     makeClap('#be8846'),
@@ -369,6 +377,7 @@ export function createStructureMaterials(
     pierFoamMat,
     beaconConeMat,
     chaletWallMats,
+    cnTileMat,
     uWetness,
     uSnowCover
   }
@@ -1536,6 +1545,15 @@ export function buildBiomeLandmark(
     return { group: g }
   }
 
+  if (isJiangnanAt(smp, lateralM)) {
+    g.name = 'JiangnanFarmhouse'
+    addJiangnanHouse(g, mats, 0, 0, 0, Math.PI * 0.5, 2)
+    addJiangnanHouse(g, mats, -7.5 * Math.sign(lateralM), 0, 13, Math.PI * 0.5 + 0.12, 1)
+    consolidateUntexturedStaticMeshes(g)
+    mergeStaticMeshesByMaterial(g)
+    return { group: g }
+  }
+
   // Autumn Valley Timber Farmhouse (`chalet-b.glb`, no snow cap!)
   g.name = 'AutumnFarmhouse'
   const fh = mountGlb('chalet-b', {
@@ -1690,6 +1708,76 @@ export function buildCableStayedBridge(
  * scaled organically to `village`, `town`, `city`, or `arctic-hub` — merged strictly by material
  * so urban & town approaches stay lean on draw calls while preparing exact footprints for Wave 2 GLBs!
  */
+/** Whitewashed Jiangnan farmhouse: plaster walls, dark tile gable roof, stepped horse-head firewalls on the gable ends. */
+function addJiangnanHouse(
+  g: THREE.Group,
+  mats: StructureSharedMaterials,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  seed: number
+): void {
+  const h = new THREE.Group()
+  h.position.set(x, y, z)
+  h.rotation.y = rotY
+  const twoFloor = seed % 3 !== 1
+  const w = 7.2 + (seed % 2) * 1.6
+  const d = 9.6 + (seed % 3) * 1.2
+  const eave = twoFloor ? 6.0 : 3.4
+  const rise = 1.5
+  const box = (bw: number, bh: number, bd: number, px: number, py: number, pz: number, m: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m)
+    mesh.position.set(px, py, pz)
+    h.add(mesh)
+    return mesh
+  }
+  box(w + 0.16, 0.95, d + 0.16, 0, 0.4, 0, mats.stoneMat)
+  box(w, eave, d, 0, eave * 0.5, 0, mats.whitePaintMat)
+  const halfW = w * 0.5 + 0.55
+  const slope = Math.hypot(halfW, rise)
+  const tilt = Math.atan2(rise, halfW)
+  for (const side of [-1, 1]) {
+    const r = box(slope, 0.22, d - 0.1, side * halfW * 0.5, eave + rise * 0.5, 0, mats.cnTileMat)
+    r.rotation.z = -side * tilt
+  }
+  box(0.5, 0.36, d - 0.1, 0, eave + rise + 0.08, 0, mats.cnTileMat)
+  const steps = twoFloor ? 3 : 2
+  for (const end of [-1, 1]) {
+    const zEnd = end * (d * 0.5 + 0.12)
+    for (let i = 0; i < steps; i++) {
+      const sw = w * (1 - i / steps) + 0.2
+      const top = eave + rise * (0.35 + 0.65 * (i / Math.max(1, steps - 1))) + 0.35
+      const base = i === 0 ? 0 : eave
+      box(sw, top - base, 0.34, 0, base + (top - base) * 0.5, zEnd, mats.whitePaintMat)
+      box(sw + 0.5, 0.22, 0.66, 0, top + 0.11, zEnd, mats.cnTileMat)
+    }
+  }
+  const floors = twoFloor ? 2 : 1
+  for (let f = 0; f < floors; f++) {
+    const wy = 1.7 + f * 2.7
+    for (const wz of [-d * 0.28, d * 0.28]) {
+      for (const side of [-1, 1]) {
+        box(0.08, 1.05, 1.0, side * (w * 0.5 + 0.03), wy, wz, mats.cnTileMat)
+      }
+    }
+    for (const end of [-1, 1]) {
+      box(0.9, 0.9, 0.08, (f % 2 === 0 ? 1 : -1) * w * 0.18, wy, end * (d * 0.5 + 0.3), mats.cnTileMat)
+    }
+  }
+  if (twoFloor) {
+    for (const side of [-1, 1]) {
+      const r = box(0.9, 0.12, d + 0.2, side * (w * 0.5 + 0.38), 3.25, 0, mats.cnTileMat)
+      r.rotation.z = -side * 0.42
+    }
+  }
+  g.add(h)
+}
+
+function isJiangnanAt(smp: SplineSample, lateralM: number): boolean {
+  return regionWeightOf(sampleRegionWeights(smp.s, lateralM), 'jiangnan') > 0.5
+}
+
 export function buildSettlementApproachCluster(
   scale: SettlementScale,
   style: StationStyle,
@@ -1813,10 +1901,15 @@ export function buildSettlementApproachCluster(
   } else {
     // Regional town clusters (2-3 houses) vs sparse rural halt cabin (1 cabin, ZERO city blocks!)
     const count = stationTier === 'halt' ? 1 : 3
+    const jiangnan = isJiangnanAt(smp, lateralM)
     for (let i = 0; i < count; i++) {
       const dz = (i - (count - 1) * 0.5) * 15.5
       const dx = (i % 2 === 0 ? 0 : -6.8) * Math.sign(lateralM)
       const localY = groundAt(lateralM - dx, dz) - anchorY
+      if (jiangnan) {
+        addJiangnanHouse(g, mats, dx, localY, dz, (i % 2 === 0 ? 0.06 : -0.1) + Math.PI * 0.5, seed + i)
+        continue
+      }
       const key: ModelKey = (seed + i) % 2 === 0 ? 'chalet-a' : 'chalet-b'
 
       if (assets && assets.hasModel(key)) {
