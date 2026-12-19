@@ -22,7 +22,8 @@ import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
-import { AssetRegistry, getAllSharedConsolidatedTrimMaterials } from './Assets'
+import { AssetRegistry } from './Assets'
+import type { ScenePipelineWarmupReport } from './bootPipelineWarmup'
 import { stripAssetQuery } from './assetVersion'
 import type { ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
@@ -310,6 +311,7 @@ export interface SceneTriangleEntry {
 
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
+  getPipelineWarmupDiagnostics: () => ScenePipelineWarmupReport | null
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
   getPassingTrainDiagnostics: () => PassingTrainStateSnapshot
   spawnPassingTrainForTest: (leadAheadM?: number, modelId?: TrainModelId) => PassingTrainStateSnapshot
@@ -625,6 +627,8 @@ export class Engine {
   private bootStartMs = 0
   private jumpSettle: { name: string; startMs: number; steady: number; jumped: boolean } | null = null
   private compilesPending = 0
+  private scenePassNode: THREE.PassNode | null = null
+  private pipelineWarmup: ScenePipelineWarmupReport | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -647,6 +651,7 @@ export class Engine {
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
+    const bootWarmupModulePromise = import('./bootPipelineWarmup')
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -956,12 +961,10 @@ export class Engine {
 
     if (this.backendLabel === 'WebGPU') await this.worldStreamer.forestLod.enableTreeJs()
 
-    store.setLoadingProgress(
-      60,
-      'Warming WebGPU/TSL shaders…',
-      'TSL PIPELINES'
-    )
+    store.setLoadingProgress(60, 'Pipelines …', 'TSL PIPELINES')
     this.setupPostProcessing()
+    const warmup = await bootWarmupModulePromise
+    if (this.disposed) return
 
     // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
     // stations, and opaque + cutaway-transparent material variants) ONCE at boot with frustum culling
@@ -993,72 +996,27 @@ export class Engine {
       this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
       this.atmosphere.setPrecipWarmupVisible(true)
 
-      // Mount tiny 1-quad warmup proxies for deferred corridor, station & consolidated vertex-color PBR materials
-      const deferredMats = [
-        ...this.worldStreamer.getDeferredWarmupMaterials(),
-        ...this.stationManager.getDeferredWarmupMaterials(),
-        ...getAllSharedConsolidatedTrimMaterials()
-      ]
-      const warmupProxyGroup = new THREE.Group()
-      warmupProxyGroup.name = 'DeferredMaterialWarmupProxies'
-      const proxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
-      const vcProxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
-      vcProxyGeom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vcProxyGeom.attributes.position.count * 3).fill(1), 3))
-      for (let i = 0; i < deferredMats.length; i++) {
-        const dMat = deferredMats[i]
-        const usesVC = Boolean((dMat as THREE.MeshStandardNodeMaterial).vertexColors)
-        const m = new THREE.Mesh(usesVC ? vcProxyGeom : proxyGeom, dMat)
-        m.position.copy(focusSmp.pos).add(new THREE.Vector3(0, 1.5, 0))
-        m.frustumCulled = false
-        m.castShadow = true
-        m.receiveShadow = true
-        warmupProxyGroup.add(m)
-      }
-      // Also upload shared regional station & landmark GLB geometries ONCE at boot (zero mid-cruise GPU buffer climbs!)
-      const deferredGlbKeys = [
-        'station-european-stone',
-        'canopy-european-arch',
-        'station-metro-terminal',
-        'canopy-metro-modern',
-        'station-eastasian-modern',
-        'canopy-eastasian',
-        'station-arctic-modern',
-        'canopy-arctic-modern',
-        'city-block-a',
-        'city-block-b',
-        'city-block-c',
-        'boathouse',
-        'lighthouse',
-        'observatory',
-        'tunnel-portal',
-        'level-crossing',
-        'nordic-car',
-        'marsh-reeds',
-        'cable-stayed-pylon'
-      ] as const
-      for (const glbKey of deferredGlbKeys) {
-        if (!this.assets.hasModel(glbKey)) continue
-        const tpl = this.assets.cloneModel(glbKey, { cloneMaterials: false })
-        tpl.position.copy(focusSmp.pos).add(new THREE.Vector3(0, 1.5, 0))
-        tpl.scale.setScalar(0.001)
-        tpl.traverse((o) => {
-          if (o instanceof THREE.Mesh) {
-            o.frustumCulled = false
-            o.castShadow = false
-            o.receiveShadow = false
-          }
+      const unmountProxies = warmup.mountWarmupProxies(
+        this.scene,
+        focusSmp.pos,
+        [...this.worldStreamer.getDeferredWarmupMaterials(), ...this.stationManager.getDeferredWarmupMaterials()],
+        this.assets
+      )
+      const run = () =>
+        warmup.warmScenePipelines({
+          renderer: this.renderer,
+          scene: this.scene,
+          camera: this.cameraRig.camera,
+          passNode: this.renderPipeline ? this.scenePassNode : null,
+          onStatus: (text, fraction) => store.setLoadingProgress(Math.max(useTrainStore.getState().loadingProgress, 60 + fraction * 9), text)
         })
-        warmupProxyGroup.add(tpl)
-      }
-      this.scene.add(warmupProxyGroup)
-
-      await this.compileForScenePass(this.scene, { exposeSubtree: false })
+      const job = this.compileChain.then(run, run)
+      this.compileChain = job.then(() => undefined, () => undefined)
+      this.pipelineWarmup = await job
       if (this.disposed) return
       this.renderFrame()
 
-      this.scene.remove(warmupProxyGroup)
-      proxyGeom.dispose()
-      vcProxyGeom.dispose()
+      unmountProxies()
       this.atmosphere.setPrecipWarmupVisible(false)
       this.passingTrain.reset()
 
@@ -1197,6 +1155,7 @@ export class Engine {
       bloomPass.setResolutionScale(0.5)
 
       const pipeline = new THREE.RenderPipeline(this.renderer)
+      this.scenePassNode = scenePass
       const combined = scenePassColor.add(bloomPass)
       const toneMapped = renderOutput(combined)
 
@@ -1295,6 +1254,7 @@ export class Engine {
     if (this.debugSkipRender) return
     this.renderer.info.reset()
     if (this.renderPipeline && !this.debugDisablePostProcess) {
+      if (this.renderer.getRenderTarget()) this.renderer.setRenderTarget(null)
       try {
         this.renderPipeline.render()
         return
@@ -2527,6 +2487,7 @@ export class Engine {
 
   private exposeDiagnosticsHandle(): void {
     const handle: ChillWindowEngineHandle = {
+      getPipelineWarmupDiagnostics: () => this.pipelineWarmup,
       getNearGrassStatsForTest: () => this.bladeGrass?.getStats() ?? (this.bladeGrassError ? { error: this.bladeGrassError } : null),
       getVisualDiagnostics: () => {
         const s = useTrainStore.getState()

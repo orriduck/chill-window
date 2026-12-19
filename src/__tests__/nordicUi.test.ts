@@ -163,6 +163,10 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(loadingHtml).not.toContain('GIRUNO')
     expect(loadingHtml).not.toContain('data-entry-action')
 
+    useTrainStore.getState().setLoadingProgress(64, '◑ Pipelines 378 / 883 · group 6/8 · 2.2 s', 'TSL PIPELINES')
+    const warmupHtml = renderToStaticMarkup(React.createElement(App))
+    expect(warmupHtml).toContain('<div class="loading-detail">◑ Pipelines 378 / 883 · group 6/8 · 2.2 s</div>')
+
     useTrainStore.getState().setReady(true, 'WebGPU')
     expect(useTrainStore.getState().ready).toBe(true)
     expect(useTrainStore.getState().loadingProgress).toBe(100)
