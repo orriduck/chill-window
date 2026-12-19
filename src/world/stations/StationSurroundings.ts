@@ -38,7 +38,7 @@ import { roadMarkingColours } from './roadMarkingRules'
 import { createStreetPropGeometries } from './streetPropGeometry'
 
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
-import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
+import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
@@ -721,18 +721,19 @@ export class StationSurroundingsSystem {
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
-    const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, PANORAMA_HEIGHT) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: PANORAMA_HEIGHT }) : null)
+    const smp = this.spline.sampleLocal(kit.stopS)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
+    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg })
+    const h = shapes.height
+    const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, h) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: h }) : null)
     const albedo = make()
     const emissive = make()
     const ca = albedo?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined
     const ce = emissive?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined
     if (!albedo || !emissive || !ca || !ce) return
-    const smp = this.spline.sampleLocal(kit.stopS)
-    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
-    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg })
     yield
     yield* paintStationPanorama(shapes, ca, ce)
-    setStationKitPanorama({ stopS: kit.stopS, albedo, emissive, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: shapes.profile })
+    setStationKitPanorama({ stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile })
   }
 
   private free(): void {

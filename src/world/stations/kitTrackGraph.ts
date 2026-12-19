@@ -200,7 +200,13 @@ export function shiftLateral(placer: KitTrackPlacer, x: number, z: number, ga: n
     const [az, lz] = placer.track(x, z + h)
     const j00 = (ax - a0) / h, j01 = (az - a0) / h, j10 = (lx - l0) / h, j11 = (lz - l0) / h
     const det = j00 * j11 - j01 * j10
-    if (Math.abs(det) < 1e-6) break
+    if (Math.abs(det) < 1e-6) {
+      const ln = placer.line(ga)
+      const nx = placer.line(ga + 1)
+      x += ln.lx * el + (nx.x - ln.x) * ea
+      z += ln.lz * el + (nx.z - ln.z) * ea
+      continue
+    }
     x += (j11 * ea - j01 * el) / det
     z += (-j10 * ea + j00 * el) / det
   }

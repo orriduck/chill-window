@@ -205,6 +205,21 @@ Gotchas (each proven on the Zürich run, v2.4.107):
 - Forest beyond the corridor follows the land-cover grid (`lc`, v2.4.109): rebuild the kit after `osm --rederive` so ring D carries `cover`. Zürich lost the region trees on the fields at 8 km on the departure side and on the arrival side.
 - After a tracer change, a rerun of `track` can move the line by tens of metres (Zürich v2.4.109: outbound 60 m off the old line past 9 km, still 2.9 m from the real track) and break the curvature-rate tests (`realTrack`, `worldSpline`) and the far-hills ring test. Run the full test suite after `track`; keep the last passing `line.json` and report the tracer result to the rail owner instead of shipping it.
 
+#### Innsbruck Hbf (station 3, v2.4.115)
+
+Station 3 in route order is index 2 of `GLOBAL_STATIONS` (`innsbruck-hbf`, `stationDistanceM = 268,186`, through station, platform tracks on a curve). It had no kit: the route ran through generic forest and fields.
+
+**Steps run.** `streets` (downloads `austria`, 818 MB, about 11 min), `osm --rederive`, `track`, `visual`, `viewpoints`, `palette`, `corridor`, `kit`, then `innsbruck-hbf` in `STATION_KIT_IDS`. Kit: 487 ring A, 7,938 ring B and 8,560 corridor buildings, 6,267 road pieces, 1.77 MB.
+
+Gotchas (each proven on the Innsbruck run):
+- The tracer follows the travel axis backwards, so the inbound line went south onto the Brenner line (47.18° N at 10 km). Trains from Sargans come in on the Arlbergbahn from the west. Pin the real line with a `LINE_VIA` end point on the right line about 11 km out (`'innsbruck-hbf': { inbound: [47.2637, 11.2629] }` in `track.mjs`). Check every new line by printing its points as lat/lon, not only its error numbers.
+- A curved platform track has no stop slide that fits both rules. Slide 230 m gave 4 m inbound, but the stop sat 89 m past the platform end on a siding. Slide 120 m keeps the whole train on the real platforms; it leaves 20.6 m inbound at about 380 m, where the game's 330 m straight platform ends and the real track bends. Print the platform spans (`station.platforms[].local`) for each slide before you pick one.
+- Changing the slide moves the snap to another track (`resolved.snap.track`); read `snap.leftM` and `snap.service` after each rederive.
+- The route projection is a 24 m polyline. On the outer side of a tight bend a wedge of points projects onto one vertex, so `placer.track()` returns one `along` for all of them and the turnout Newton solve in `shiftLateral` stopped. A turnout landed 19.2 m off its game track (`trackConnections.test.ts` at -586 m). Where the Jacobian is singular, the solve now steps along the line frame (`kitTrackGraph.ts`).
+- `probe-track-joins.mjs` imports `/src/...`, so it needs a dev server (`--url`); with `vite preview` it fails on the station lookup.
+- The city ring image held ridges up to 9.8° only. Innsbruck's Nordkette rises to 17.4° from the stop, so the ring painted a flat-topped pale slab over the real mountains. The ring now grows taller per kit to fit its highest ridge (square pixels, 224 rows at Innsbruck, 128 everywhere else); check the high and chase shots against the sky for flat bands.
+- Six workers share the GPU lock; a shot run waited up to 40 minutes. A boot that waits more than 60 s on the page is lock contention, not a broken build; check boot once with a small console logger before you suspect the kit.
+
 #### Salzburg Hbf (station 4, v2.4.108 and v2.4.113)
 
 Station 4 in route order (`salzburg-hbf`, `getStationStopS(4)` = 431,191 m). A through station on the border: the Innsbruck trains arrive from Freilassing (Bavaria), so the card needs both the `austria` and the `oberbayern` extracts (`regionsFor` picks them; about 20 minutes while three other workers downloaded Austria at the same time).

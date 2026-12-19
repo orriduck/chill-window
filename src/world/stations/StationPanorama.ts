@@ -6,6 +6,8 @@ export const PANORAMA_HEIGHT = 128
 /** Elevation of the top image row, and the image row that sits on the horizon (0 top, 1 bottom). */
 export const PANORAMA_MAX_ELEV_DEG = (PANORAMA_HEIGHT * 0.875 * 360) / PANORAMA_WIDTH
 export const PANORAMA_GROUND_V = 0.875
+const PX_PER_DEG = PANORAMA_WIDTH / 360
+const BELOW_ROWS = PANORAMA_HEIGHT * (1 - PANORAMA_GROUND_V)
 /** Buildings nearer than this stay 3D only; the ring shows what lies beyond. */
 const PANORAMA_MIN_DIST_M = 1100
 const EYE_M = 4
@@ -44,6 +46,10 @@ export interface StationPanoramaData {
   terrain: Float32Array
   /** Highest elevation (deg) drawn in each column: terrain or building; > 0 everywhere means the ring is closed. */
   profile: Float32Array
+  /** Image rows: taller than PANORAMA_HEIGHT where the real ridges rise above PANORAMA_MAX_ELEV_DEG (square pixels). */
+  height: number
+  groundV: number
+  maxElevDeg: number
 }
 
 function hash(n: number): number {
@@ -128,12 +134,13 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame): St
       if (s.topDeg > profile[w]) profile[w] = s.topDeg
     }
   }
-  return { shapes, terrain, profile }
+  const top = profile.reduce((m, v) => Math.max(m, v), 0)
+  const height = Math.max(PANORAMA_HEIGHT, Math.ceil((Math.ceil((top + 0.5) * PX_PER_DEG) + BELOW_ROWS) / 32) * 32)
+  return { shapes, terrain, profile, height, groundV: 1 - BELOW_ROWS / height, maxElevDeg: (height - BELOW_ROWS) / PX_PER_DEG }
 }
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-const rowOf = (deg: number) => PANORAMA_GROUND_V * PANORAMA_HEIGHT * (1 - deg / PANORAMA_MAX_ELEV_DEG)
 
 function mixHex(a: number, b: number, t: number): string {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t)
@@ -151,8 +158,9 @@ function wrapRect(ctx: Ctx2D, c0: number, y0: number, c1: number, y1: number) {
 
 /** Paints the ring: matte albedo with a transparent sky, and window lights on black for night. */
 export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, emissive: Ctx2D): Generator<void, void, void> {
-  const W = PANORAMA_WIDTH, H = PANORAMA_HEIGHT
-  const groundRow = rowOf(0)
+  const W = PANORAMA_WIDTH, H = data.height
+  const groundRow = H - BELOW_ROWS
+  const rowOf = (deg: number) => groundRow - deg * PX_PER_DEG
   albedo.clearRect(0, 0, W, H)
   emissive.fillStyle = '#000'
   emissive.fillRect(0, 0, W, H)

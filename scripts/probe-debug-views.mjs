@@ -64,6 +64,18 @@ async function grid(rows, w, path) {
   await sharp({ create: { width: cols * w, height: rows.length * h, channels: 3, background: '#111' } }).composite(comps).jpeg({ quality: 80 }).toFile(path)
 }
 
+async function waitKitReady(page, timeoutMs = 60_000) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < timeoutMs) {
+    const d = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getStationSurroundingsDiagnostics?.() ?? null)
+    const kits = d?.stations ?? []
+    if (kits.length ? kits.every((k) => k.state === 'ready' && k.reveal >= 0.99) : Date.now() - t0 > 3000) return
+    if (kits.some((k) => k.state === 'error')) throw new Error(`station kit failed: ${JSON.stringify(kits)}`)
+    await waitFrames(page, 15)
+  }
+  throw new Error('station kit never became ready')
+}
+
 async function main() {
   const o = parseArgs(process.argv.slice(2))
   const outDir = resolve(o.out)
@@ -99,6 +111,7 @@ async function main() {
         e.setClimateForTest({ localSolarTime: hour, weather, freezeClock: true })
       }, { s, hour, weather: o.weather })
       await waitFrames(page, 30)
+      await waitKitReady(page)
       await page.evaluate(({ pose, yaw }) => {
         const e = window.__CHILL_WINDOW_ENGINE__
         if (pose) window.__chillDebug.camera.set(pose)

@@ -206,7 +206,8 @@ const SNAP_SKIP_SERVICE = ['yard', 'spur', 'crossover']
  * where that span lies on the real platforms and on straight real track.
  */
 const STOP_ALONG_M = {
-  'salzburg-hbf': 220
+  'salzburg-hbf': 220,
+  'innsbruck-hbf': 60
 }
 
 export function snapToTrack(st, resolved0, raw) {

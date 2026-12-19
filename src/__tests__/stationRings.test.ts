@@ -75,6 +75,34 @@ function checkWinding(acc: ReturnType<typeof newAcc>): number {
   return bad
 }
 
+/** Exact footprint test for the corridor gate: the track band by extent, each reserve box by polygon-rectangle overlap. */
+function footprintBlocked(local: [number, number][], ex: ReturnType<typeof stationExclusion>): boolean {
+  const a0 = Math.min(...local.map((p) => p[0]))
+  const l0 = Math.min(...local.map((p) => p[1]))
+  const l1 = Math.max(...local.map((p) => p[1]))
+  if (a0 < ex.trackEndAlong && l0 < ex.trackMaxLeft && l1 > ex.trackMinLeft) return true
+  const inPoly = (a: number, l: number) => {
+    let inside = false
+    for (let i = 0, j = local.length - 1; i < local.length; j = i++) {
+      const [ai, li] = local[i], [aj, lj] = local[j]
+      if (li > l !== lj > l && a < ai + ((l - li) * (aj - ai)) / (lj - li)) inside = !inside
+    }
+    return inside
+  }
+  const cross = (p: number[], q: number[], r: number[], t: number[]) => {
+    const d = (u: number[], v: number[], w: number[]) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+    return d(p, q, r) * d(p, q, t) < 0 && d(r, t, p) * d(r, t, q) < 0
+  }
+  return ex.boxes.some((b0) => {
+    const e = 0.01
+    const b = { along0: b0.along0 + e, along1: b0.along1 - e, left0: b0.left0 + e, left1: b0.left1 - e }
+    const corners = [[b.along0, b.left0], [b.along1, b.left0], [b.along1, b.left1], [b.along0, b.left1]]
+    if (local.some(([a, l]) => a > b.along0 && a < b.along1 && l > b.left0 && l < b.left1)) return true
+    if (corners.some(([a, l]) => inPoly(a, l))) return true
+    return local.some((p, i) => corners.some((c, k) => cross(p, local[(i + 1) % local.length], c, corners[(k + 1) % 4])))
+  })
+}
+
 describe('station kits', () => {
   it('ships a kit for every listed station that matches its OSM data', () => {
     for (const id of STATION_KIT_IDS) {
@@ -147,7 +175,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(checkWinding(c)).toBe(0)
     expect(checkWinding(d)).toBe(0)
     for (const acc of bChunks.values()) expect(checkWinding(acc)).toBe(0)
-    for (const p of out) expect(blocked(p.local, ex) && !(p.clearM && p.clearM > 15)).toBe(false)
+    for (const p of out) expect(footprintBlocked(p.local, ex) && !(p.clearM && p.clearM > 15)).toBe(false)
     const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
     expect(ringA.length).toBeGreaterThan(kit.a.length * 0.85)
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
