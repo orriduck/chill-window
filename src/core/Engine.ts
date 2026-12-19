@@ -98,6 +98,7 @@ import {
   type WeatherPreset
 } from '../store/trainStore'
 import { setWorldAnchor } from './worldAnchor'
+import { createDebugCamera, debugCameraRequested } from '../debug/debugCamera'
 
 export interface VisualDiagnostics {
   backend: 'WebGPU' | 'WebGL 2'
@@ -1165,6 +1166,7 @@ export class Engine {
     this.registerStoreActionsAndSubscriptions()
     this.setupResizeAndShortcuts()
     this.exposeDiagnosticsHandle()
+    if (debugCameraRequested(window.location.search)) this.exposeDebugCamera()
 
     this.syncTelemetryToStore()
     store.setLoadingProgress(
@@ -1942,9 +1944,7 @@ export class Engine {
         const action = resolveShortcutAction(e)
         if (action === 'close-overlay') {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
-        } else if (action === 'view-window') s.setCameraMode('window')
-        else if (action === 'view-exterior') s.setCameraMode('exterior')
-        else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
+        } else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()
         else if (action === 'toggle-sound') s.actions.toggleAudio?.()
@@ -2164,8 +2164,6 @@ export class Engine {
       snap.s,
       this.worldStreamer.unifiedSurface
     )
-    this.atmosphere.uFogEye.value.copy(this.cameraRig.fogEye)
-    this.atmosphere.uFogEyeBlend.value = this.cameraRig.fogEyeBlend
     this.passingTrain.cullToCamera(this.cameraRig.camera)
     const rfState = this.syncRenderFoundation(store.cameraMode)
     const tCam1 = performance.now()
@@ -2487,6 +2485,37 @@ export class Engine {
       cameraMode,
       csmShadowNode: this.atmosphere.csmShadowNode
     })
+  }
+
+  private exposeDebugCamera(): void {
+    const look = new THREE.Vector3()
+    const toMode = (mode: CameraMode) => {
+      this.suppressNextCameraModeSub = true
+      useTrainStore.getState().setCameraMode(mode)
+      this.suppressNextCameraModeSub = false
+    }
+    window.__chillDebug = {
+      camera: createDebugCamera({
+        trainS: () => this.stationMotion.getSnapshot().s,
+        originOffset: () => this.spline.originOffset,
+        sampleLocal: (s) => this.spline.sampleLocal(s),
+        terrainY: (x, z) =>
+          this.worldStreamer.unifiedSurface.sampleTerrainHeight(x + this.spline.originOffset.x, z + this.spline.originOffset.z),
+        apply: (eye, target, fov, follow) => {
+          toMode('exterior')
+          const trainPos = this.spline.sampleLocal(this.stationMotion.getSnapshot().s).pos
+          this.cameraRig.setDebugPose(eye, target, fov, follow, trainPos)
+          this.syncRenderFoundation('exterior')
+        },
+        toWindow: () => useTrainStore.getState().setCameraMode('window'),
+        read: () => ({
+          eye: this.cameraRig.camera.position,
+          target: this.cameraRig.getDebugLook(look),
+          fov: this.cameraRig.camera.fov,
+          mode: useTrainStore.getState().cameraMode
+        })
+      })
+    }
   }
 
   private exposeDiagnosticsHandle(): void {
@@ -3456,7 +3485,7 @@ export class Engine {
         let eye: THREE.Vector3
         if (ground) {
           eye = refSmp.pos.clone().addScaledVector(refSmp.flatLeft, ground.leftM)
-          eye.y = this.worldStreamer.unifiedSurface.sampleTerrainHeight(eye.x, eye.z) + ground.eyeM
+          eye.y = this.worldStreamer.unifiedSurface.sampleTerrainHeight(eye.x + this.spline.originOffset.x, eye.z + this.spline.originOffset.z) + ground.eyeM
           const yaw = THREE.MathUtils.degToRad(ground.headingRelDeg)
           const pitch = THREE.MathUtils.degToRad(ground.pitchDeg ?? 0)
           target = eye
