@@ -5,7 +5,9 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`).
  * Adding a station: add its id here, run the kit command, then follow docs/landscape/stations/VERIFY.md.
  */
-export const STATION_KIT_IDS: readonly string[] = ['zurich-hb']
+export const STATION_KIT_IDS: readonly string[] = [
+  'zurich-hb'
+]
 
 /**
  * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
@@ -228,6 +230,49 @@ export interface StationKitBuiltUp {
   green: { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number }[]
   /** Footprint cover (0..1) of the corridor tiles, where the kit draws the real buildings along the line. */
   corridor?: Map<number, number>
+  /** OSM land cover 0-10 km in the same frame: `n` x `n` cells of `cellM`, row = along, column = left. */
+  landCover?: { cellM: number; n: number; codes: Uint8Array }
+}
+
+/** Land-cover classes of a kit (outer.mjs landCoverGrid), in code order. */
+export const LAND_COVER_CLASSES = '.fspobw'
+export const LAND_COVER_NONE = 0
+/** Share of the region forest kept on each land-cover class: woods keep it, fields, towns and water lose almost all. */
+export const LAND_COVER_TREE_KEEP = [1, 1, 0.35, 0.3, 0.03, 0.06, 0]
+/** The grid's last kilometre blends back to the region forest, so there is no square edge at 10 km. */
+export const LAND_COVER_EDGE_FADE_M = 1_000
+
+export function decodeLandCover(lc: { cellM: number; n: number; rle: string }): { cellM: number; n: number; codes: Uint8Array } {
+  const codes = new Uint8Array(lc.n * lc.n)
+  let at = 0
+  for (const m of lc.rle.matchAll(/([.a-z])(\d+)/g)) {
+    const code = Math.max(0, LAND_COVER_CLASSES.indexOf(m[1]))
+    const end = Math.min(codes.length, at + Number(m[2]))
+    codes.fill(code, at, end)
+    at = end
+  }
+  return { cellM: lc.cellM, n: lc.n, codes }
+}
+
+/**
+ * Share of the region forest to keep at world (wx, wz) from the loaded kit's OSM land cover: 1 outside every kit grid
+ * and on unmapped cells, fading back to 1 over the grid's last kilometre.
+ */
+export function stationKitTreeKeep(wx: number, wz: number): number {
+  const g = builtUp?.landCover
+  if (!builtUp || !g) return 1
+  const dx = wx - builtUp.originX
+  const dz = wz - builtUp.originZ
+  const half = (g.n * g.cellM) / 2
+  const a = dx * builtUp.fx + dz * builtUp.fz + half
+  const l = dx * builtUp.lx + dz * builtUp.lz + half
+  const i = Math.floor(a / g.cellM)
+  const j = Math.floor(l / g.cellM)
+  if (i < 0 || j < 0 || i >= g.n || j >= g.n) return 1
+  const keep = LAND_COVER_TREE_KEEP[g.codes[i * g.n + j]] ?? 1
+  const edge = Math.min(a, l, 2 * half - a, 2 * half - l)
+  const t = Math.min(1, edge / LAND_COVER_EDGE_FADE_M)
+  return 1 + (keep - 1) * t
 }
 
 let builtUp: StationKitBuiltUp | null = null

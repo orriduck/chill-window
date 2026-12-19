@@ -47,6 +47,54 @@ function chain(runs) {
   return out
 }
 
+export const LAND_COVER_CELL_M = 100
+/** Land-cover classes: `f` forest, `s` scrub, `p` park or cemetery, `o` open (fields, bare), `b` built up, `w` water, `.` unmapped. */
+const LAND_COVER_GROUP = {
+  forest: 'f', scrub: 's', park: 'p', cemetery: 'p', farmland: 'o', bare: 'o', water: 'w',
+  residential: 'b', commercial: 'b', industrial: 'b', railway: 'b', construction: 'b', civic: 'b', parking: 'b'
+}
+
+/**
+ * OSM land use as 100 m cells over 0-10 km in the track-local frame, most common class per cell (5 x 5 samples),
+ * run-length coded: `rle` is class letter + run length, cells in row-major order (row = along, column = left).
+ */
+function landCoverGrid(r, keys, frame) {
+  const n = Math.round((2 * OUTER_RADIUS_M) / LAND_COVER_CELL_M)
+  const fe = Math.sin((frame.travelBearingDeg * Math.PI) / 180)
+  const fn = Math.cos((frame.travelBearingDeg * Math.PI) / 180)
+  const SUB = 5
+  let rle = ''
+  let run = ''
+  let count = 0
+  const counts = new Map()
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      counts.clear()
+      for (let u = 0; u < SUB; u++) {
+        for (let v = 0; v < SUB; v++) {
+          const a = -OUTER_RADIUS_M + (i + (u + 0.5) / SUB) * LAND_COVER_CELL_M
+          const l = -OUTER_RADIUS_M + (j + (v + 0.5) / SUB) * LAND_COVER_CELL_M
+          const [x, y] = r.toPx(a * fe - l * fn, a * fn + l * fe)
+          const xi = Math.floor(x)
+          const yi = Math.floor(y)
+          const c = xi >= 0 && yi >= 0 && xi < r.size && yi < r.size ? (LAND_COVER_GROUP[keys[r.px[yi * r.size + xi]]] ?? '.') : '.'
+          counts.set(c, (counts.get(c) ?? 0) + 1)
+        }
+      }
+      let best = '.'
+      for (const [c, k] of counts) if (k > (counts.get(best) ?? 0) || (best === '.' && k === counts.get(best))) best = c
+      if (best === run) count++
+      else {
+        if (count) rle += run + count
+        run = best
+        count = 1
+      }
+    }
+  }
+  rle += run + count
+  return { cellM: LAND_COVER_CELL_M, n, rle }
+}
+
 /** Ring D (5-10 km): compact data for the horizon band and the far skyline. */
 export function deriveOuter({ allFeats, frame, outer, visibleIds }) {
   const tall = [...outer]
@@ -116,6 +164,7 @@ export function deriveOuter({ allFeats, frame, outer, visibleIds }) {
   )
 
   return {
+    cover: landCoverGrid(r, KEYS, frame),
     summary: {
       tallBuildings: outer.length,
       tallSeenFromTrack: outer.filter((b) => visibleIds.has(b.id)).length,

@@ -15,6 +15,7 @@
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
 //   pal: facade palette measured from reference photos (palettes/<id>.json) [0xRRGGBB, share per mille, ...]
+//   lc: OSM land cover 0-10 km {cellM, n, rle} (outer.mjs landCoverGrid); the forest grows only on wooded cells
 //   signals: OSM traffic signal nodes from streets/<id>.json [x0, y0, x1, y1, ...] decimetres
 //   e: corridor massing 2-10 km along the real line (osm/<id>.corridor.json.gz) [heightDm, x0, y0, ...] metres
 //   ef: corridor far blocks, merged like bf [heightDm, x0, y0, ...] metres
@@ -309,6 +310,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     b: bRows,
     bf: buildFarBlocks(bRows),
     bt,
+    ...(osm.rings?.D?.cover ? { lc: osm.rings.D.cover } : {}),
     water,
     green,
     trees,
