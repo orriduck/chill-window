@@ -194,12 +194,9 @@ function stationParts(feats, sb, frame) {
 
 const SNAP_MAX_M = 250
 const SNAP_SKIP_SERVICE = ['yard', 'spur', 'crossover']
+const SNAP_THROUGH_M = 300
+const SNAP_THROUGH_MAX_DEG = 20
 
-/**
- * The game line runs through the card origin. An OSM station node often sits on the station building, so the line
- * would cut the building in two. Move the origin across the travel axis onto the nearest open-air railway track
- * (station tracks are often tagged service=siding), so the stop lies on a real track and the building beside it.
- */
 /**
  * Stops that slide along the line from the station node, in metres towards the next station. The game platform runs
  * 277 m behind the stop and 33 m ahead on straight track (`PLATFORM_LENGTH_M`, `PLATFORM_SPAN_M`), so the stop goes
@@ -210,6 +207,13 @@ const STOP_ALONG_M = {
   'innsbruck-hbf': 60
 }
 
+/**
+ * The game line runs through the card origin. An OSM station node often sits on the station building, so the line
+ * would cut the building in two. Move the origin across the travel axis onto the nearest open-air railway track
+ * (station tracks are often tagged service=siding), so the stop lies on a real track and the building beside it.
+ * Prefer a through track: one with rail within 20° of the axis 300 m ahead and behind. At a wedge station (Sargans)
+ * the nearest track bends off onto a branch right after the platform, and the real line traced from it doubles back.
+ */
 export function snapToTrack(st, resolved0, raw) {
   const frameN = makeFrame(resolved0.lat, resolved0.lon, 0)
   const axis = travelAxis(toFeatures(raw, frameN), st)
@@ -220,26 +224,35 @@ export function snapToTrack(st, resolved0, raw) {
   const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
   const feats = toFeatures(raw, frame0)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
-  let best = null
-  for (const f of feats) {
-    const t = f.tags
-    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
-    for (const line of f.lines) {
-      for (let i = 1; i < line.length; i++) {
-        const [a0, l0] = frame.enToTrack(...line[i - 1])
-        const [a1, l1] = frame.enToTrack(...line[i])
-        if (a0 === a1 || Math.min(a0, a1) > 0 || Math.max(a0, a1) < 0) continue
-        const l = l0 + ((l1 - l0) * -a0) / (a1 - a0)
-        if (Math.abs(l) <= SNAP_MAX_M && (!best || Math.abs(l) < Math.abs(best.l))) best = { l, id: f.id, service: t.service, usage: t.usage }
+  const crossings = (at) => {
+    const out = []
+    for (const f of feats) {
+      const t = f.tags
+      if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+      for (const line of f.lines) {
+        for (let i = 1; i < line.length; i++) {
+          const [a0, l0] = frame.enToTrack(...line[i - 1])
+          const [a1, l1] = frame.enToTrack(...line[i])
+          if (a0 === a1 || Math.min(a0, a1) > at || Math.max(a0, a1) < at) continue
+          out.push({ l: l0 + ((l1 - l0) * (at - a0)) / (a1 - a0), id: f.id, service: t.service, usage: t.usage })
+        }
       }
     }
+    return out
   }
+  const here = crossings(0).filter((c) => Math.abs(c.l) <= SNAP_MAX_M)
+  const reach = SNAP_THROUGH_M * Math.tan((SNAP_THROUGH_MAX_DEG * Math.PI) / 180)
+  const ahead = crossings(SNAP_THROUGH_M)
+  const behind = crossings(-SNAP_THROUGH_M)
+  const through = (c) => ahead.some((x) => Math.abs(x.l - c.l) <= reach) && behind.some((x) => Math.abs(x.l - c.l) <= reach)
+  const nearest = (list) => list.reduce((b, c) => (!b || Math.abs(c.l) < Math.abs(b.l) ? c : b), null)
+  const best = nearest(here.filter(through)) ?? nearest(here)
   if (!best) return resolved
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
   const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id) }
-  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air rail across the travel axis within ${SNAP_MAX_M} m` }
+  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air through rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }
 

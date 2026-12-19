@@ -37,7 +37,7 @@ describe.each(KIT_IDS)('track connections at %s', (id) => {
   ])
 
   it('leaves no open cut: every end is a junction, turnout, crossing, kit edge or dead end', () => {
-    expect(g.runs.length).toBeGreaterThan(50)
+    expect(g.runs.length).toBeGreaterThan(20)
     expect(ends.filter((e) => e.kind === 'cut').map((e) => `ga ${e.p.ga.toFixed(0)} gl ${e.p.gl.toFixed(1)}`)).toEqual([])
   })
 

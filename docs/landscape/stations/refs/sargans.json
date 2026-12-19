@@ -1,0 +1,831 @@
+{
+ "id": "sargans",
+ "name": "Sargans",
+ "generated": "2026-12-19",
+ "point": {
+  "lat": 47.0450709,
+  "lon": 9.4450051
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 33,
+   "candidates": 329,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 2
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q605247",
+  "label": "Sargans railway station",
+  "commonsCategory": "Sargans railway station",
+  "image": "2008-05-19 Sargans Schloss 5529.jpg",
+  "inception": "1858",
+  "url": "https://www.wikidata.org/wiki/Q605247",
+  "enwiki": "https://en.wikipedia.org/wiki/Sargans_railway_station"
+ },
+ "photos": [
+  {
+   "title": "2008-05-19 Sargans Schloss 5529.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2008-05-19_Sargans_Schloss_5529.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/2008-05-19_Sargans_Schloss_5529.jpg/960px-2008-05-19_Sargans_Schloss_5529.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Norbert Aepli, Switzerland ( User:Noebu )",
+   "captured": "2008-05-19",
+   "shows": "skyline",
+   "description": "View from the castle of Sargans",
+   "via": "wikidata-image",
+   "distM": 799
+  },
+  {
+   "title": "Sonntagabend in Sargans - Railroad disruption (8241606099).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sonntagabend_in_Sargans_-_Railroad_disruption_(8241606099).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Sonntagabend_in_Sargans_-_Railroad_disruption_%288241606099%29.jpg/960px-Sonntagabend_in_Sargans_-_Railroad_disruption_%288241606099%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3108,
+   "height": 2072,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko",
+   "captured": "2012-12-02",
+   "shows": "street",
+   "description": "...Grund dafür ist eine Barrierenstörung, lautete die Ansage. In Wirklichkeit war ein Reisecar bei einem Bahnübergang auf die Gleise gerutscht und hatte die Fah",
+   "via": "category",
+   "distM": 48
+  },
+  {
+   "title": "Bahnhofareal - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofareal_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Bahnhofareal_-_panoramio.jpg/960px-Bahnhofareal_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "Bahnhofareal",
+   "via": "category",
+   "distM": 64
+  },
+  {
+   "title": "SBB Swiss Federal Railways Police BMW.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Swiss_Federal_Railways_Police_BMW.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/SBB_Swiss_Federal_Railways_Police_BMW.jpg/960px-SBB_Swiss_Federal_Railways_Police_BMW.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3467,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko",
+   "captured": "2018-03-08",
+   "shows": "exterior",
+   "description": "The Swiss Federal Railways SBB operate their own transport police. Switzerland, March 8, 2018.",
+   "via": "category",
+   "distM": 66
+  },
+  {
+   "title": "Sargans - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Sargans_-_panoramio.jpg/960px-Sargans_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Sargans",
+   "via": "category",
+   "distM": 599
+  },
+  {
+   "title": "SBB Tm II 631 (7661321368).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Tm_II_631_(7661321368).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/SBB_Tm_II_631_%287661321368%29.jpg/960px-SBB_Tm_II_631_%287661321368%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3726,
+   "height": 2484,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Rural area, Eastern Switzerland",
+   "captured": "2012-07-27",
+   "shows": "rolling-stock",
+   "description": "A small tractor of the SBB constructional services with snow plow. A few years ago put out of service, and now as a decoration at the old locomotive shed. The '",
+   "via": "category",
+   "distM": 612
+  },
+  {
+   "title": "SBB Bautraktor Tm II Nr. 631 mit Schneeräumschilden.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Bautraktor_Tm_II_Nr._631_mit_Schneer%C3%A4umschilden.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/SBB_Bautraktor_Tm_II_Nr._631_mit_Schneer%C3%A4umschilden.jpg/960px-SBB_Bautraktor_Tm_II_Nr._631_mit_Schneer%C3%A4umschilden.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3600,
+   "height": 2358,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "JoachimKohler-HB",
+   "captured": "2018-06-17",
+   "shows": "rolling-stock",
+   "description": "Tm II No. 631 construction tractor, on display as a historic locomotive in Sargans, equipped with snowplow blades. The Gonzen (1,830 m) can be seen in the backg",
+   "via": "category",
+   "distM": 636
+  },
+  {
+   "title": "Tabellone Sargans Wiener Walzer 210414.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tabellone_Sargans_Wiener_Walzer_210414.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Tabellone_Sargans_Wiener_Walzer_210414.jpg/960px-Tabellone_Sargans_Wiener_Walzer_210414.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 853,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "NAC",
+   "captured": "2014-04-21",
+   "shows": "rolling-stock",
+   "description": "Split-flap display at Sargans train station indicating EuroNight \"Wiener Walzer\" to Budapest.",
+   "via": "category",
+   "distM": 26
+  },
+  {
+   "title": "Hochnebel 1727h Sargans.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hochnebel_1727h_Sargans.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Hochnebel_1727h_Sargans.jpg/960px-Hochnebel_1727h_Sargans.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2048,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Mukitil",
+   "captured": "2010-10-07",
+   "shows": "exterior",
+   "description": "Edge of the fog in the Rhine valley. Seen from the railway station in Sargans, which was not be reached by the fog.",
+   "via": "category"
+  },
+  {
+   "title": "FS Falns 31 83 663 7 629-7 Sargans 060313.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FS_Falns_31_83_663_7_629-7_Sargans_060313.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/FS_Falns_31_83_663_7_629-7_Sargans_060313.jpg/960px-FS_Falns_31_83_663_7_629-7_Sargans_060313.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1365,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "NAC",
+   "captured": "2013-03-06",
+   "shows": "exterior",
+   "description": "FS Falns 31 83 663 7 629-7 at Sargans train station.",
+   "via": "category"
+  },
+  {
+   "title": "SBB Historic - F 116 00001 415 - Sargans.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_116_00001_415_-_Sargans.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/SBB_Historic_-_F_116_00001_415_-_Sargans.tif/lossless-page1-960px-SBB_Historic_-_F_116_00001_415_-_Sargans.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4825,
+   "height": 3327,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "unbekannt",
+   "captured": "26 April 1",
+   "shows": "exterior",
+   "via": "category"
+  },
+  {
+   "title": "SBB Historic - F 122 00938 006 - Sargans Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00938_006_-_Sargans_Bahnhofgebaeude_Strassenseite.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/SBB_Historic_-_F_122_00938_006_-_Sargans_Bahnhofgebaeude_Strassenseite.jpg/960px-SBB_Historic_-_F_122_00938_006_-_Sargans_Bahnhofgebaeude_Strassenseite.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6543,
+   "height": 4435,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hans-Rudolf Berner",
+   "captured": "2002",
+   "shows": "street",
+   "via": "category"
+  },
+  {
+   "title": "Stazione di Sargans piazzale 6-7 Gonzen 20250813.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg/960px-Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moliva",
+   "captured": "2025-08-13",
+   "shows": "street",
+   "description": "Il piazzale binari del fascio 6-7 della stazione di Sargans in direzione Trübbach. Sullo sfondo il Monte Gonzen.",
+   "via": "category"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 142639.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142639.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/SA092_Sargans_MaxVogt_20240721_142639.jpg/960px-SA092_Sargans_MaxVogt_20240721_142639.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. To the left is platform n° 5",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 142737.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142737.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/SA092_Sargans_MaxVogt_20240721_142737.jpg/960px-SA092_Sargans_MaxVogt_20240721_142737.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. To the right is platform n° 5.",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 142818.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142818.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/SA092_Sargans_MaxVogt_20240721_142818.jpg/960px-SA092_Sargans_MaxVogt_20240721_142818.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. Pictured facing northwest, with IR13 3267 to the right on track 6.",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 142910.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142910.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/SA092_Sargans_MaxVogt_20240721_142910.jpg/960px-SA092_Sargans_MaxVogt_20240721_142910.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. Pictured facing northwest, with IR13 3267 to the right on track 6.",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 142943.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142943.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/SA092_Sargans_MaxVogt_20240721_142943.jpg/960px-SA092_Sargans_MaxVogt_20240721_142943.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. Pictured facing northwest, with platform 6 to the right.",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "SA092 Sargans MaxVogt 20240721 143122.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_143122.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/SA092_Sargans_MaxVogt_20240721_143122.jpg/960px-SA092_Sargans_MaxVogt_20240721_143122.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Moritz Twente",
+   "captured": "2024-07-21",
+   "shows": "platform",
+   "description": "Service building by Max Vogt, constructed in 1963 for Sargans railway station's signal box. Pictured facing southeast overlooking platforms 5 and 6.",
+   "via": "subcategory:Sargans Signal Box Service Building"
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397160421).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397160421).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Sersa_USP-1_Schotterplaniermaschine_%2850397160421%29.jpg/960px-Sersa_USP-1_Schotterplaniermaschine_%2850397160421%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3467,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Eastern Switzerland",
+   "captured": "2020-09-28",
+   "shows": "area",
+   "description": "The brushes at the end of the USP-1. Switzerland, September 28, 2020. (2/7)",
+   "via": "geosearch",
+   "distM": 228
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397160276).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397160276).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Sersa_USP-1_Schotterplaniermaschine_%2850397160276%29.jpg/960px-Sersa_USP-1_Schotterplaniermaschine_%2850397160276%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3467,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Eastern Switzerland",
+   "captured": "2020-09-28",
+   "shows": "area",
+   "description": "The brushes at the beginning of the last part of the USP-1. Switzerland, September 28, 2020. (3/7)",
+   "via": "geosearch",
+   "distM": 244
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397319257).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397319257).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Sersa_USP-1_Schotterplaniermaschine_%2850397319257%29.jpg/960px-Sersa_USP-1_Schotterplaniermaschine_%2850397319257%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3467,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Eastern Switzerland",
+   "captured": "2020-09-28",
+   "shows": "area",
+   "description": "The cab at the end of the first part of the USP-1. Switzerland, September 28, 2020. (4/7)",
+   "via": "geosearch",
+   "distM": 254
+  },
+  {
+   "title": "Gonzen im Herbst - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gonzen_im_Herbst_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Gonzen_im_Herbst_-_panoramio.jpg/960px-Gonzen_im_Herbst_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "Gonzen im Herbst",
+   "via": "geosearch",
+   "distM": 309
+  },
+  {
+   "title": "Gonzen im Winter - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gonzen_im_Winter_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Gonzen_im_Winter_-_panoramio.jpg/960px-Gonzen_im_Winter_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 1",
+   "shows": "landmark",
+   "description": "Gonzen im Winter",
+   "via": "geosearch",
+   "distM": 312
+  },
+  {
+   "title": "Pizolgebiet - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pizolgebiet_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Pizolgebiet_-_panoramio.jpg/960px-Pizolgebiet_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 4",
+   "shows": "landmark",
+   "description": "Pizolgebiet",
+   "via": "geosearch",
+   "distM": 314
+  },
+  {
+   "title": "Schloss Sargans - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Sargans_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Schloss_Sargans_-_panoramio_%281%29.jpg/960px-Schloss_Sargans_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1632,
+   "height": 1224,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "karico",
+   "captured": "Taken on 4",
+   "shows": "landmark",
+   "description": "Schloss Sargans",
+   "via": "geosearch",
+   "distM": 321
+  },
+  {
+   "title": "SMJ 2021-06-06 P5 Finals Horizontal bar (Norman Seibert) - QH3A5273.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P5_Finals_Horizontal_bar_(Norman_Seibert)_-_QH3A5273.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/SMJ_2021-06-06_P5_Finals_Horizontal_bar_%28Norman_Seibert%29_-_QH3A5273.jpg/960px-SMJ_2021-06-06_P5_Finals_Horizontal_bar_%28Norman_Seibert%29_-_QH3A5273.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3960,
+   "height": 5937,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Norman Seibert",
+   "captured": "2021-06-06",
+   "shows": "landmark",
+   "description": "Swiss Junior Championships Artistic Gymnastics 2021 in Sargans. Depicted: Nico Oberholzer.",
+   "via": "geosearch",
+   "distM": 321
+  },
+  {
+   "title": "SMJ 2021-06-06 P5 Finals Vault (Norman Seibert) - QH3A5397.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P5_Finals_Vault_(Norman_Seibert)_-_QH3A5397.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/SMJ_2021-06-06_P5_Finals_Vault_%28Norman_Seibert%29_-_QH3A5397.jpg/960px-SMJ_2021-06-06_P5_Finals_Vault_%28Norman_Seibert%29_-_QH3A5397.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4259,
+   "height": 6385,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Norman Seibert",
+   "captured": "2021-06-06",
+   "shows": "landmark",
+   "description": "Swiss Junior Championships Artistic Gymnastics 2021 in Sargans. Depicted: Quinn Müller.",
+   "via": "geosearch",
+   "distM": 321
+  },
+  {
+   "title": "SMJ 2021-06-06 P6 Finals Pommel horse (Norman Seibert) - QH3A3104.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P6_Finals_Pommel_horse_(Norman_Seibert)_-_QH3A3104.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/SMJ_2021-06-06_P6_Finals_Pommel_horse_%28Norman_Seibert%29_-_QH3A3104.jpg/960px-SMJ_2021-06-06_P6_Finals_Pommel_horse_%28Norman_Seibert%29_-_QH3A3104.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 8192,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Norman Seibert",
+   "captured": "2021-06-06",
+   "shows": "landmark",
+   "description": "Swiss Junior Championships Artistic Gymnastics 2021 in Sargans. Depicted: Luca Giubellini.",
+   "via": "geosearch",
+   "distM": 321
+  },
+  {
+   "title": "SMJ 2021-06-06 P6 Finals Pommel horse (Norman Seibert) - QH3A3115.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P6_Finals_Pommel_horse_(Norman_Seibert)_-_QH3A3115.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/SMJ_2021-06-06_P6_Finals_Pommel_horse_%28Norman_Seibert%29_-_QH3A3115.jpg/960px-SMJ_2021-06-06_P6_Finals_Pommel_horse_%28Norman_Seibert%29_-_QH3A3115.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 8192,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Norman Seibert",
+   "captured": "2021-06-06",
+   "shows": "landmark",
+   "description": "Swiss Junior Championships Artistic Gymnastics 2021 in Sargans. Depicted: Luca Giubellini.",
+   "via": "geosearch",
+   "distM": 321
+  },
+  {
+   "title": "Sargans - Swisstopo colour aerial photograph 104407.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_-_Swisstopo_colour_aerial_photograph_104407.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Sargans_-_Swisstopo_colour_aerial_photograph_104407.tif/lossy-page1-960px-Sargans_-_Swisstopo_colour_aerial_photograph_104407.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4211,
+   "height": 4211,
+   "licence": "Attribution-Swisstopo",
+   "open": true,
+   "author": "Federal Office of Topography",
+   "captured": "1 April 19",
+   "shows": "aerial",
+   "description": "Colour aerial photograph (vertical) by swisstopo, ALPENRHEIN. Area shown: Sargans, canton of St. Gallen.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Sargans - Swisstopo colour aerial photograph 295950.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_-_Swisstopo_colour_aerial_photograph_295950.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Sargans_-_Swisstopo_colour_aerial_photograph_295950.tif/lossy-page1-960px-Sargans_-_Swisstopo_colour_aerial_photograph_295950.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4143,
+   "height": 4250,
+   "licence": "Attribution-Swisstopo",
+   "open": true,
+   "author": "Federal Office of Topography",
+   "captured": "21 June 20",
+   "shows": "aerial",
+   "description": "Colour aerial photograph (vertical) by swisstopo. Area shown: Sargans, canton of St. Gallen.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Sargans SBB - BSO Bunker (48396991186).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_SBB_-_BSO_Bunker_(48396991186).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Sargans_SBB_-_BSO_Bunker_%2848396991186%29.jpg/960px-Sargans_SBB_-_BSO_Bunker_%2848396991186%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5200,
+   "height": 3466,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kecko from Eastern Switzerland",
+   "captured": "2019-07-16",
+   "shows": "skyline",
+   "description": "The view from the back part of the middle lounge and dining room to the entrance. Bunker of SBB's company protection organisation BSO in Sargans. Switzerland, J",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "3106a668-4825-4869-8190-bd0febaf705d",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=3106a668-4825-4869-8190-bd0febaf705d",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/31/06/a6/68/4825-4869-8190-bd0febaf705d/thumb.jpg",
+    "captured": "2019-02-24",
+    "azimuthDeg": 34,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 15
+   },
+   {
+    "id": "1cce554d-16f5-479e-a6f0-ba90bff75bac",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=1cce554d-16f5-479e-a6f0-ba90bff75bac",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/1c/ce/55/4d/16f5-479e-a6f0-ba90bff75bac/thumb.jpg",
+    "captured": "2019-02-24",
+    "azimuthDeg": 291,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 19
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "★ 4K 🇨🇭St. Margrethen - Buchs - Sargans cab ride Switzerland [01.2023] Führerstandsmitfahrt Rheintal",
+   "url": "https://www.youtube.com/watch?v=q6XCQ6fATWM",
+   "channel": "lorirocks777",
+   "length": "41:51",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "1:06",
+     "shows": "chapter: St. Margrethen - Buchs - Sargans",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=q6XCQ6fATWM&t=66s"
+    },
+    {
+     "t": "40:12",
+     "shows": "chapter: Sargans 1482m",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=q6XCQ6fATWM&t=2412s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "[4K] Rear Cab Ride: SBB CFF FFS | IR13: St. Gallen → Sargans | Stadler KISS (RABe 511)",
+   "url": "https://www.youtube.com/watch?v=zl-sLUebje8",
+   "channel": "Spurwechsel ▲",
+   "length": "59:57",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "50:39",
+     "shows": "chapter: Sargans",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=zl-sLUebje8&t=3039s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Sargans in Bloom | A Peaceful 4K Walk Through Swiss Heritage",
+   "url": "https://www.youtube.com/watch?v=Rhj3nPjCLek",
+   "channel": "Shadow Strolls Worldwide",
+   "length": "7:27",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=Rhj3nPjCLek&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Sargans, Switzerland 🇨🇭 Panoramic view from the mountain #travel #trip #tour #schweiz",
+   "url": "https://www.youtube.com/watch?v=7xfYSj8DqVI",
+   "channel": "Oleg Felik Travel Channel",
+   "length": "0:52",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=7xfYSj8DqVI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Sargans Castle in the Middle Ages – Sunny Autumn  (DJI Mini 5 Pro) | Cinematic Drone 4K",
+   "url": "https://www.youtube.com/watch?v=5f4u7_BQKEc",
+   "channel": "Cinematic-Nature",
+   "length": "2:54",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=5f4u7_BQKEc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Flying over Gonzen mountain || Sargans || Mels || Drone Video ||",
+   "url": "https://www.youtube.com/watch?v=fEqwnyEhyaU",
+   "channel": "Swiss Diaries",
+   "length": "1:37",
+   "published": "7y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=fEqwnyEhyaU&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "swisstopo swissBUILDINGS3D 3.0 (Beta)",
+    "url": "https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta",
+    "licence": "swisstopo open government data terms (free use with source attribution)",
+    "use": "geometry may be used with attribution",
+    "lod": "LoD2-like roofs and facades"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Schloss Sargans",
+    "url": "https://sketchfab.com/3d-models/none-eefc6ba545b64d79b0bed67aea241015",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "3D-Modell Schloss Sargans - Castle Sargans",
+    "url": "https://sketchfab.com/3d-models/none-451dad6cb1a34b22b1be0e7e1b0d9808",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "messdrohne",
+    "published": "2017-05-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "3D-Modell Schloss Sargans",
+    "url": "https://sketchfab.com/3d-models/none-5554eba94f33466aa9ecebdb3e3c1346",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "messdrohne",
+    "published": "2018-11-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Milestone Sargans- Walenstadt 14 Km",
+    "url": "https://sketchfab.com/3d-models/none-35730cec6341414b9e0c89c8dad0236c",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "clwacker",
+    "published": "2026-04-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "3D-Modell ARA Sargans",
+    "url": "https://sketchfab.com/3d-models/none-6bf5da28684645f3b4214378b167a4e1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "messdrohne",
+    "published": "2018-11-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Burgruine Wartenstein obere Burg",
+    "url": "https://sketchfab.com/3d-models/none-31903b099659429abc3f336b65a98e83",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-26",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Burgruine Wartenstein untere Burg",
+    "url": "https://sketchfab.com/3d-models/none-f0e7e33a44c543ea946ff52463047ced",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-26",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Römischer Gutshof Sargans - Grabungsfeld 2",
+    "url": "https://sketchfab.com/3d-models/none-26f154d8b797482bb8f42adeee46e419",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-26",
+    "kind": "model"
+   },
+   {
+    "name": "Römischer Gutshof Sargans - Grabungsfeld 4",
+    "url": "https://sketchfab.com/3d-models/none-2722a18ecc6a4f40a454794b9c44d5be",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-26",
+    "kind": "model"
+   },
+   {
+    "name": "Römischer Gutshof Sargans - Grabungsfeld 6",
+    "url": "https://sketchfab.com/3d-models/none-823b8f8a6e3746ccb5b0ada07fa01fae",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kreis-ag-sargans",
+    "published": "2020-12-26",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.0450709/9.4450051",
+  "overture": "https://explore.overturemaps.org/#16.5/47.0450709/9.4450051",
+  "googleEarth3d": "https://earth.google.com/web/@47.0450709,9.4450051,482a,1500d,35y,128h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.0450709/9.4450051",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.0450709&lng=9.4450051&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.0450709/9.4450051",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Sargans%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Sargans%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Sargans%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Sargans&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

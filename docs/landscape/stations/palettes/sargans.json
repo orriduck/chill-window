@@ -1,0 +1,285 @@
+{
+ "id": "sargans",
+ "generated": "2026-12-19",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#dad8d2",
+   "share": 0.195
+  },
+  {
+   "hex": "#bdbbb6",
+   "share": 0.183
+  },
+  {
+   "hex": "#7d8181",
+   "share": 0.179
+  },
+  {
+   "hex": "#a19e99",
+   "share": 0.173
+  },
+  {
+   "hex": "#48678d",
+   "share": 0.096
+  },
+  {
+   "hex": "#f2f4ef",
+   "share": 0.092
+  },
+  {
+   "hex": "#dcb280",
+   "share": 0.082
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#41464c",
+   "share": 0.112
+  },
+  {
+   "hex": "#dad8d2",
+   "share": 0.107
+  },
+  {
+   "hex": "#bdbbb6",
+   "share": 0.1
+  },
+  {
+   "hex": "#7d8181",
+   "share": 0.098
+  },
+  {
+   "hex": "#a19e99",
+   "share": 0.095
+  },
+  {
+   "hex": "#62625f",
+   "share": 0.092
+  },
+  {
+   "hex": "#332d2c",
+   "share": 0.075
+  },
+  {
+   "hex": "#c1895e",
+   "share": 0.063
+  },
+  {
+   "hex": "#9a704c",
+   "share": 0.057
+  },
+  {
+   "hex": "#48678d",
+   "share": 0.053
+  },
+  {
+   "hex": "#f2f4ef",
+   "share": 0.051
+  },
+  {
+   "hex": "#dcb280",
+   "share": 0.045
+  },
+  {
+   "hex": "#734533",
+   "share": 0.043
+  },
+  {
+   "hex": "#98bfe9",
+   "share": 0.009
+  }
+ ],
+ "sources": [
+  {
+   "title": "panoramax-3106a668",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=3106a668-4825-4869-8190-bd0febaf705d",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-1cce554d",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1cce554d-16f5-479e-a6f0-ba90bff75bac",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-ddeab8d8",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=ddeab8d8-2226-41fb-88ac-dc431a1d664a",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "commons-82181123",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_Railway_Station_in_2019.11.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street"
+  },
+  {
+   "title": "commons-82181128",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_Railway_Station_in_2019.22.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-1c8b7ef0",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1c8b7ef0-916c-4231-802e-613643a06a05",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "2008-05-19 Sargans Schloss 5529.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2008-05-19_Sargans_Schloss_5529.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "skyline",
+   "author": "Norbert Aepli, Switzerland ( User:Noebu )"
+  },
+  {
+   "title": "Sonntagabend in Sargans - Railroad disruption (8241606099).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sonntagabend_in_Sargans_-_Railroad_disruption_(8241606099).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Kecko"
+  },
+  {
+   "title": "Bahnhofareal - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofareal_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "karico"
+  },
+  {
+   "title": "SBB Swiss Federal Railways Police BMW.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Swiss_Federal_Railways_Police_BMW.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Kecko"
+  },
+  {
+   "title": "Sargans - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "karico"
+  },
+  {
+   "title": "Hochnebel 1727h Sargans.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hochnebel_1727h_Sargans.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Mukitil"
+  },
+  {
+   "title": "FS Falns 31 83 663 7 629-7 Sargans 060313.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FS_Falns_31_83_663_7_629-7_Sargans_060313.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "NAC"
+  },
+  {
+   "title": "SBB Historic - F 116 00001 415 - Sargans.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_116_00001_415_-_Sargans.tif",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "unbekannt"
+  },
+  {
+   "title": "SBB Historic - F 122 00938 006 - Sargans Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00938_006_-_Sargans_Bahnhofgebaeude_Strassenseite.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hans-Rudolf Berner"
+  },
+  {
+   "title": "Stazione di Sargans piazzale 6-7 Gonzen 20250813.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Moliva"
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397160421).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397160421).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Kecko from Eastern Switzerland"
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397160276).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397160276).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Kecko from Eastern Switzerland"
+  },
+  {
+   "title": "Sersa USP-1 Schotterplaniermaschine (50397319257).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sersa_USP-1_Schotterplaniermaschine_(50397319257).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Kecko from Eastern Switzerland"
+  },
+  {
+   "title": "Gonzen im Herbst - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gonzen_im_Herbst_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "karico"
+  },
+  {
+   "title": "Gonzen im Winter - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gonzen_im_Winter_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "karico"
+  },
+  {
+   "title": "Pizolgebiet - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pizolgebiet_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "karico"
+  },
+  {
+   "title": "Schloss Sargans - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Sargans_-_panoramio_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "karico"
+  },
+  {
+   "title": "SMJ 2021-06-06 P5 Finals Horizontal bar (Norman Seibert) - QH3A5273.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P5_Finals_Horizontal_bar_(Norman_Seibert)_-_QH3A5273.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Norman Seibert"
+  },
+  {
+   "title": "SMJ 2021-06-06 P5 Finals Vault (Norman Seibert) - QH3A5397.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P5_Finals_Vault_(Norman_Seibert)_-_QH3A5397.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Norman Seibert"
+  },
+  {
+   "title": "SMJ 2021-06-06 P6 Finals Pommel horse (Norman Seibert) - QH3A3104.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P6_Finals_Pommel_horse_(Norman_Seibert)_-_QH3A3104.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Norman Seibert"
+  },
+  {
+   "title": "SMJ 2021-06-06 P6 Finals Pommel horse (Norman Seibert) - QH3A3115.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SMJ_2021-06-06_P6_Finals_Pommel_horse_(Norman_Seibert)_-_QH3A3115.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Norman Seibert"
+  },
+  {
+   "title": "Sargans SBB - BSO Bunker (48396991186).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sargans_SBB_-_BSO_Bunker_(48396991186).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Kecko from Eastern Switzerland"
+  }
+ ]
+}
