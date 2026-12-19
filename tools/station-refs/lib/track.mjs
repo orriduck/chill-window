@@ -13,6 +13,7 @@ const FETCH_RADIUS_M = 11_500
 const SKIP_SERVICE = new Set(['yard', 'spur'])
 const START_RAMP_M = 130
 const PLATFORM_STRAIGHT_M = 330
+const BUFFER_REACH_M = 60
 const LOOKAHEAD_M = 80
 const PURSUIT_STEP_M = 4
 const MAX_KAPPA_RATE = 7.5e-5
@@ -106,9 +107,33 @@ const unit = (p, q) => {
   return [(q.a - p.a) / d, (q.l - p.l) / d]
 }
 
+/** Every directed edge whose segment crosses `along = a`, with the lateral offset there and the length left to its end. */
+function crossings(nodes, a) {
+  const out = []
+  for (const n of nodes.values()) {
+    for (const e of n.out) {
+      const d = e.to.a - n.a
+      if (!d || (n.a - a) * (e.to.a - a) > 0) continue
+      const t = (a - n.a) / d
+      out.push({ n, e, l: n.l + (e.to.l - n.l) * t, rest: e.len * (1 - t), v: unit(n, e.to), main: e.f < 2 })
+    }
+  }
+  return out
+}
+
+/** The track the line runs on through the stop: the nearest main track crossing the stop, else the nearest track. */
+function stopTrackL(nodes) {
+  const xs = crossings(nodes, 0).filter((x) => Math.abs(x.l) <= 12)
+  const pick = (ys) => ys.reduce((b, x) => (!b || Math.abs(x.l) < Math.abs(b.l) ? x : b), null)
+  return (pick(xs.filter((x) => x.main)) ?? pick(xs))?.l ?? 0
+}
+
 /**
  * Cheapest rail path that leaves the stop heading `startSign` along the axis, never turns more than 12° at a node, and
- * ends at the via point or at the blend radius. Ways in `avoid` cost more, so a terminus leaves on another track.
+ * ends at the via point or at the blend radius. It starts on a track segment that crosses the start's along position
+ * (a node further along drew a chord across other tracks), on the stop track itself when it leads on. Past the buffers of a terminus it starts at the nearest
+ * track end; on a stub with no way out, at any track node within 200 m. Ways in `avoid` cost more, so a terminus leaves
+ * on another track.
  */
 function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
   let viaNode = null
@@ -119,26 +144,52 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
       if (d < best && n.out.some((e) => e.f < 2)) (best = d), (viaNode = n)
     }
   }
-  const heap = new Heap()
-  const seen = new Set()
+  const startSeeds = [
+    () => crossingSeeds(nodes, start, startSign, avoid, 1),
+    () => crossingSeeds(nodes, start, startSign, avoid, 12),
+    () => nodeSeeds(nodes, start, startSign, (n) => n.out.length === 1 && Math.abs(n.a - start[0]) <= BUFFER_REACH_M),
+    () => nodeSeeds(nodes, start, startSign, (n) => Math.abs(n.a - start[0]) <= 200)
+  ]
+  for (const seeds of startSeeds) {
+    const found = search(seeds(), { goal, viaNode, avoid })
+    if (found) return { ...found, pts: [[start[0], found.l ?? start[1]], ...found.pts] }
+  }
+  return null
+}
+
+function crossingSeeds(nodes, start, startSign, avoid, reach) {
+  return crossings(nodes, start[0])
+    .filter((x) => Math.abs(x.l - start[1]) <= reach && x.v[0] * startSign > 0.95)
+    .map((x) => ({ c: Math.abs(x.l - start[1]) * 4 + x.rest * x.e.f * (avoid.has(x.e.way) ? 1.6 : 1), n: x.e.to, from: x.n, trail: null, v: x.v, way: x.e.way, l: x.l }))
+}
+
+function nodeSeeds(nodes, start, startSign, near) {
+  const out = []
   for (const n of nodes.values()) {
-    if (Math.abs(n.l - start[1]) > 12 || Math.abs(n.a - start[0]) > 200) continue
+    if (Math.abs(n.l - start[1]) > 12 || (n.a - start[0]) * startSign < 0 || !near(n)) continue
     for (const e of n.out) {
       const v = unit(n, e.to)
-      if (v[0] * startSign > 0.95) heap.push({ c: Math.abs(n.l - start[1]) * 4 + e.len * e.f, n: e.to, from: n, trail: { n, prev: null, way: null }, v, way: e.way })
+      if (v[0] * startSign > 0.95) out.push({ c: Math.abs(n.l - start[1]) * 4 + e.len * e.f, n: e.to, from: n, trail: { n, prev: null, way: null }, v, way: e.way })
     }
   }
+  return out
+}
+
+function search(seeds, { goal, viaNode, avoid }) {
+  const heap = new Heap()
+  const seen = new Set()
+  for (const x of seeds) heap.push(x)
   while (heap.size) {
     const s = heap.pop()
     const key = `${s.n.k}|${s.from.k}`
     if (seen.has(key)) continue
     seen.add(key)
-    const trail = { n: s.n, prev: s.trail, way: s.way }
+    const trail = { n: s.n, prev: s.trail, way: s.way, l: s.trail ? s.trail.l : s.l }
     if (viaNode ? s.n === viaNode : Math.hypot(s.n.a, s.n.l) >= REAL_BLEND_END_M + 600) {
       const pts = []
       const ways = new Set()
       for (let x = trail; x; x = x.prev) pts.push([x.n.a, x.n.l]), x.way && ways.add(x.way)
-      return { pts: [start, ...pts.reverse()], ways }
+      return { pts: pts.reverse(), ways, l: trail.l }
     }
     for (const e of s.n.out) {
       if (e.to === s.from) continue
@@ -256,17 +307,18 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
   const nodes = buildGraph(raw, frame)
   const via = LINE_VIA[st.id] ?? {}
   const toLocal = (ll) => (ll ? frame.toTrack(ll[0], ll[1]) : null)
-  const inbound = tracePath(nodes, { start: [0, 0], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound) })
-  if (!inbound) throw new Error(`${st.id}: no real inbound line`)
+  const stopL = stopTrackL(nodes)
+  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound) })
+  if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const fold = terminus ? 32 : 0
   const outbound = tracePath(nodes, {
-    start: [fold, 0],
+    start: [fold, stopL],
     startSign: terminus ? -1 : 1,
     goal: terminus ? null : [1, 0],
     via: toLocal(via.outbound),
     avoid: terminus ? inbound.ways : new Set()
   })
-  if (!outbound) throw new Error(`${st.id}: no real outbound line`)
+  if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const legIn = pursue(inbound.pts, [0, 0], Math.PI)
   const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, terminus ? terminusStub(legIn.raw, fold) : null)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
