@@ -539,6 +539,7 @@ export class PassingTrainSystem {
       this.tmpUp.crossVectors(this.tmpForward, this.tmpLeft).normalize()
       this.tmpBasis.makeBasis(this.tmpLeft, this.tmpUp, this.tmpForward)
       this.tmpCarMat.copy(this.tmpBasis).setPosition(this.tmpCenter)
+      if (i === 0) this.liveryMats.uLeadCarPos.value.copy(this.tmpCenter)
 
       if (this.viewFrustum) {
         this.carSphere.center.copy(this.tmpCenter)
