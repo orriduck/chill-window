@@ -234,3 +234,10 @@ function lerpAt(a, b, axis, v) {
   const t = (v - a[axis]) / (b[axis] - a[axis])
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 }
+
+/**
+ * Where the game line is straight around a stop, in metres along the travel axis: the train stands from 277 m behind
+ * to 33 m ahead (`PLATFORM_LENGTH_M` in src/stations/StationBuilder.ts). The card axis is fitted to the real stop track
+ * over this span, and the real-track tracer keeps the line straight over it, then follows the real track.
+ */
+export const PLATFORM_SPAN_M = [-290, 60]
