@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { withAssetVersion } from '../../core/assetVersion'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
+import { yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
 import { RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
@@ -121,7 +122,7 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
     boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
-      ...yard.extraTrackLocalXs.map((left) => ({ along0: yardAlong[0], along1: Math.min(yardAlong[1], end), left }))
+      ...yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined }).sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
     ],
     ballast: [
       { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
@@ -164,7 +165,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     line(along: number) {
       placerWork.samples++
       const p = spline.sampleLocal(stopS + along)
-      return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z }
+      return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     }
   }
 }

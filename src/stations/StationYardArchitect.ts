@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeperAlongM } from '../world/trackBedPattern'
 import {
   DOUBLE_TRACK_SPACING_M,
   ISLAND_PLATFORM_TRACK2_LAT_M,
   type StationTier
 } from '../world/GlobalRailNetwork'
 import type { StationDescriptor } from '../world/BiomeRegistry'
+import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
 
 export const YARD_PLATFORM_TOP_Y = 0.96
 export const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
@@ -264,21 +264,8 @@ export interface YardArchitectMaterials {
   parisSteelMat: THREE.MeshStandardNodeMaterial
 }
 
-const TRACK_BED_HALF_WIDTH_M = 1.45
 /** The yard pad stays 5 cm under the main-line ballast crown (-0.15 m), so the two never share a plane. */
 export const YARD_PAD_TOP_Y = -0.2
-
-/** Flat bed strip centred on the origin, along +z; uv = [across, along] metres with along starting at `along0`. */
-function trackBedGeometry(length: number, along0: number): THREE.BufferGeometry {
-  const w = TRACK_BED_HALF_WIDTH_M
-  const h = length / 2
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-w, 0, -h, w, 0, -h, -w, 0, h, w, 0, h], 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([-w, along0, w, along0, -w, along0 + length, w, along0 + length], 2))
-  g.setIndex([0, 2, 1, 1, 2, 3])
-  return g
-}
 
 /**
  * Build extra parallel siding tracks (Tracks 3..6), crushed-granite yard ballast bed,
@@ -288,7 +275,8 @@ function trackBedGeometry(length: number, along0: number): THREE.BufferGeometry 
 export function buildStationYardTracksAndGantries(
   staticRoot: THREE.Group,
   layout: StationYardLayout,
-  mats: YardArchitectMaterials
+  mats: YardArchitectMaterials,
+  line?: YardLineMap
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
@@ -309,72 +297,20 @@ export function buildStationYardTracksAndGantries(
   padMesh.receiveShadow = true
   staticRoot.add(padMesh)
 
-  // 2. Twin brushed-steel rails & sleepers along every extra track (Tracks 3..6)
-  //    Inner tracks (3..4) extend further into the yard approach throat (`~530m`), outer tracks (5..6) taper earlier!
-  const railGeomLong = new THREE.BoxGeometry(0.09, 0.16, yardLen - 28)
-  const railGeomShort =
-    layout.extraTrackLocalXs.length > 2 ? new THREE.BoxGeometry(0.09, 0.16, yardLen - 110) : null
-  const sleeperGeom = sharedSleeperGeometry()
-  const sleeperZs: number[][] = []
-  const wireGeom = new THREE.BoxGeometry(0.035, 0.035, yardLen - 40)
+  // 2. Sidings and their turnout ladders: rails, bed and sleepers along the real line (see yardTrackGraph.ts)
+  const map = line ?? rigidYardLine(layout)
+  const graph = yardTrackGraphFor(layout)
+  buildYardTrackGeometry(staticRoot, graph, map, mats)
 
-  for (let ti = 0; ti < layout.extraTrackLocalXs.length; ti++) {
-    const tx = layout.extraTrackLocalXs[ti]
-    const isOuterSiding = ti >= 2 && railGeomShort !== null
-    const rGeom = isOuterSiding ? railGeomShort : railGeomLong
-    const trackLen = isOuterSiding ? yardLen - 110 : yardLen - 28
-    const zStart = yardMidZ - trackLen * 0.5
-    const zEnd = yardMidZ + trackLen * 0.5
-
-    for (const gSign of [-1, 1]) {
-      const rail = new THREE.Mesh(rGeom, mats.brushedSteelMat)
-      rail.position.set(tx + gSign * YARD_RAIL_HALF_GAUGE, -0.08, yardMidZ)
-      staticRoot.add(rail)
-    }
-
-    // Overhead contact wire above each siding track
+  const wireGeom = new THREE.BoxGeometry(0.035, 0.035, 1)
+  for (const sd of graph.sidings) {
+    const len = sd.z1 - sd.z0 - 40
+    if (len <= 0) continue
     const wire = new THREE.Mesh(wireGeom, mats.ironMat)
-    wire.position.set(tx, 5.65, yardMidZ)
+    wire.scale.z = len
+    wire.position.set(sd.x, 5.65, (sd.z0 + sd.z1) * 0.5)
     staticRoot.add(wire)
-
-    const bedLen = trackLen - 8
-    const bed = new THREE.Mesh(trackBedGeometry(bedLen, zStart + 4), mats.yardTrackBedMat)
-    bed.position.set(tx, YARD_PAD_TOP_Y + 0.03, zStart + 4 + bedLen * 0.5)
-    bed.receiveShadow = true
-    staticRoot.add(bed)
-    const zs: number[] = []
-    for (let n = Math.ceil((zStart + 4) / SLEEPER_PITCH_M); n * SLEEPER_PITCH_M <= zEnd - 4; n++) zs.push(sleeperAlongM(n))
-    sleeperZs.push(zs)
-
-    // Diagonal turnout connector rails fanning smoothly back toward Track 2 at both yard throats!
-    const targetX = layout.trackLocalXs[1]
-    const dx = targetX - tx
-    for (const endSign of endZ === undefined ? [-1, 1] : [-1]) {
-      const throatZ = endSign > 0 ? zEnd : zStart
-      const turnoutLen = Math.min(82, Math.abs(dx) * 3.8 + 26)
-      const diagLen = Math.hypot(dx, turnoutLen)
-      const yaw = Math.atan2(dx, endSign * turnoutLen)
-      const turnoutRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, diagLen), mats.brushedSteelMat)
-      turnoutRail.position.set(tx + dx * 0.5, -0.085, throatZ + endSign * turnoutLen * 0.5)
-      turnoutRail.rotation.y = yaw
-      staticRoot.add(turnoutRail)
-    }
   }
-
-  const sleeperTotal = sleeperZs.reduce((n, zs) => n + zs.length, 0)
-  if (sleeperTotal > 0) {
-    const sleepers = new THREE.InstancedMesh(sleeperGeom, mats.yardSleeperMat, sleeperTotal)
-    sleepers.name = 'YardSleepers'
-    sleepers.receiveShadow = true
-    const m = new THREE.Matrix4()
-    let k = 0
-    for (let ti = 0; ti < sleeperZs.length; ti++) {
-      for (const z of sleeperZs[ti]) sleepers.setMatrixAt(k++, m.makeTranslation(layout.extraTrackLocalXs[ti], -0.17, z))
-    }
-    sleepers.computeBoundingSphere()
-    staticRoot.add(sleepers)
-  }
-
   // 3. Wide European Steel Lattice Catenary Portal Gantries spanning ALL tracks (`01b-zurich-hb-tracks.jpg`!)
   const gantryMinX = Math.min(...layout.trackLocalXs) - 2.6
   const gantryMaxX = Math.max(...layout.trackLocalXs) + 2.6

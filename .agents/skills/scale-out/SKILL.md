@@ -10,6 +10,7 @@ This skill says how. It does not restate the other skills and docs; it points to
 
 - Judge scenery with [`landscape-acceptance`](../landscape-acceptance/SKILL.md); judge trains with
   [`train-acceptance`](../train-acceptance/SKILL.md); build rolling stock with [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md).
+- Yard and kit track joins (ladder, stitching, turnouts, checks): [`station-track`](../station-track/SKILL.md).
 - Techniques already measured (kept, dropped, retry conditions): [`docs/landscape/TECH-STACK.md`](../../../docs/landscape/TECH-STACK.md).
 - Frame stalls and pipeline compiles: [`docs/perf/`](../../../docs/perf/) (start with
   [`wien-approach-stall.md`](../../../docs/perf/wien-approach-stall.md)).
