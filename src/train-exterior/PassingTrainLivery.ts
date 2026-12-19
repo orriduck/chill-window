@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, color, float, mix, positionGeometry, smoothstep, texture, uniform } from 'three/tsl'
+import { abs, attribute, color, float, materialEmissive, mix, positionGeometry, positionWorld, smoothstep, texture, uniform } from 'three/tsl'
 import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import type { TrainMaterialPalette } from '../train/TrainMaterials'
 
@@ -11,6 +11,8 @@ export interface PassingLiveryMaterials {
   accent: THREE.MeshStandardNodeMaterial
   dark: THREE.MeshStandardNodeMaterial
   headlamp: THREE.MeshStandardNodeMaterial
+  /** Scene position of the leading power car; lamps farther than one car from it glow red. */
+  uLeadCarPos: THREE.UniformNode<'vec3', THREE.Vector3>
   windows: THREE.MeshStandardNodeMaterial
   bands: PaintBandUniforms
   activeModelId: TrainModelId
@@ -108,6 +110,9 @@ export function createPassingLiveryMaterials(
     roughness: 0.12,
     metalness: 0.06
   })
+  const uLeadCarPos = uniform(new THREE.Vector3(0, -1e5, 0))
+  const isTail = smoothstep(float(14.0), float(16.0), positionWorld.sub(uLeadCarPos).length())
+  headlamp.emissiveNode = mix(materialEmissive, color('#ff3026').mul(float(3.0)), isTail)
 
   const duskRibbon = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
   const windows = new THREE.MeshStandardNodeMaterial({
@@ -124,6 +129,7 @@ export function createPassingLiveryMaterials(
     accent,
     dark,
     headlamp,
+    uLeadCarPos,
     windows,
     bands,
     activeModelId: initialSpec.id

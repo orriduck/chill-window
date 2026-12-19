@@ -138,6 +138,7 @@ export class TrainConsist {
   private readonly heroByCarIndex = new Map<number, BuiltCarriage>()
   private readonly activeInteriorLightRig = new THREE.Group()
   private readonly locoHeadlightRig = new THREE.Group()
+  private readonly leadFlipY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
   private readonly rigLampA = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
@@ -249,6 +250,10 @@ export class TrainConsist {
       loco.headlightSpot.removeFromParent()
       loco.headlightSpot.target.removeFromParent()
       this.locoHeadlightRig.add(loco.headlightSpot, loco.headlightSpot.target)
+    }
+    for (const cone of loco.headlightCones) {
+      cone.removeFromParent()
+      this.locoHeadlightRig.add(cone)
     }
     this.group.add(this.locoHeadlightRig)
 
@@ -654,8 +659,11 @@ export class TrainConsist {
       Math.min(1, dt * 4.0)
     )
     const loco = this.carriages[0]
-    this.locoHeadlightRig.position.copy(loco.root.position)
-    this.locoHeadlightRig.quaternion.copy(loco.root.quaternion)
+    const leadIdx = this.reversed ? CAR_COUNT - 1 : 0
+    this.locoHeadlightRig.position.copy(this.carPositions[leadIdx])
+    this.locoHeadlightRig.quaternion.copy(this.carQuaternions[leadIdx])
+    if (this.reversed) this.locoHeadlightRig.quaternion.multiply(this.leadFlipY)
+    this.palette.shared.uConsistReversed.value = this.reversed ? 1 : 0
     if (loco.headlightSpot) {
       loco.headlightSpot.intensity = duskBoost * 24.0
     }

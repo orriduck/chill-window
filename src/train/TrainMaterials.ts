@@ -45,6 +45,7 @@ export interface TrainSharedUniforms {
   uIsInteriorView: THREE.UniformNode<'float', number>
   uSunbeamStrength: THREE.UniformNode<'float', number>
   uHeadlightBeam: THREE.UniformNode<'float', number>
+  uConsistReversed: THREE.UniformNode<'float', number>
   uSteamBoost: THREE.UniformNode<'float', number>
   uSkyHorizon: THREE.UniformNode<'color', THREE.Color>
   uDaylight: THREE.UniformNode<'float', number>
@@ -387,6 +388,8 @@ export class TrainMaterialPalette {
   public readonly doorReadyLed: THREE.MeshStandardNodeMaterial
   public readonly headlampLens: THREE.MeshStandardNodeMaterial
   public readonly tailLampLens: THREE.MeshStandardNodeMaterial
+  public readonly headlampTopBar: THREE.MeshStandardNodeMaterial
+  public readonly rearTopBar: THREE.MeshStandardNodeMaterial
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
   public readonly steamMat: THREE.MeshBasicNodeMaterial
   public readonly headlightConeMat: THREE.MeshBasicNodeMaterial
@@ -414,6 +417,7 @@ export class TrainMaterialPalette {
       uIsInteriorView: uniform(1.0),
       uSunbeamStrength: uniform(0.65),
       uHeadlightBeam: uniform(0.0),
+      uConsistReversed: uniform(0.0),
       uSteamBoost: uniform(0.0),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
       uDaylight: uniform(0.75)
@@ -922,14 +926,26 @@ export class TrainMaterialPalette {
       roughness: 0.10,
       metalness: 0.10
     })
-    this.headlampLens.emissiveNode = color('#f4f7ff').mul(float(3.8))
+    const rev = this.shared.uConsistReversed
+    const whiteLamp = color('#f4f7ff').mul(float(3.8))
+    const redLamp = color('#ff3026').mul(float(3.0))
+    this.headlampLens.colorNode = mix(color('#f6f9ff'), color('#c22026'), rev)
+    this.headlampLens.emissiveNode = mix(whiteLamp, redLamp, rev)
 
     this.tailLampLens = new THREE.MeshStandardNodeMaterial({
       color: '#c22026',
       roughness: 0.16,
       metalness: 0.10
     })
-    this.tailLampLens.emissiveNode = color('#ff3026').mul(float(3.0))
+    this.tailLampLens.colorNode = mix(color('#c22026'), color('#f6f9ff'), rev)
+    this.tailLampLens.emissiveNode = mix(redLamp, whiteLamp, rev)
+
+    this.headlampTopBar = new THREE.MeshStandardNodeMaterial({ color: '#f6f9ff', roughness: 0.10, metalness: 0.10 })
+    this.headlampTopBar.colorNode = mix(color('#f6f9ff'), color('#2a2f36'), rev)
+    this.headlampTopBar.emissiveNode = whiteLamp.mul(float(1.0).sub(rev))
+    this.rearTopBar = new THREE.MeshStandardNodeMaterial({ color: '#2a2f36', roughness: 0.10, metalness: 0.10 })
+    this.rearTopBar.colorNode = mix(color('#2a2f36'), color('#f6f9ff'), rev)
+    this.rearTopBar.emissiveNode = whiteLamp.mul(rev)
 
     // Warm pulsing architectural vapor/linear ambient light console glow
     this.stoveEmber = new THREE.MeshStandardNodeMaterial({
