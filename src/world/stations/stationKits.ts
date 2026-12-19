@@ -1,9 +1,9 @@
-import { withAssetVersion } from '../../core/assetVersion'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
+import type { StationPackLoader } from './StationPackLoader'
 
 /**
- * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`).
- * Adding a station: add its id here, run the kit command, then follow docs/landscape/stations/VERIFY.md.
+ * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
+ * its station pack). Adding a station: add its id here, run the kit command, then follow docs/landscape/stations/VERIFY.md.
  */
 export const STATION_KIT_IDS: readonly string[] = [
   'zurich-hb',
@@ -105,7 +105,7 @@ function stopPosition(stopS: number, stopPos: StopWorldPos): StopPose {
   return p
 }
 
-/** Real ground heights around a kit stop (`public/stations/<id>.terrain.json`), decimetres relative to the stop. */
+/** Real ground heights around a kit stop (`terrain.bin` of its station pack), decimetres relative to the stop. */
 export interface StationKitTerrain {
   cellM: number
   n: number
@@ -132,13 +132,47 @@ export function decodeStationKitTerrain(json: { cellM: number; n: number; h: str
   return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer) }
 }
 
-/** Fetches every kit's terrain grid. The world reads it synchronously, so call this before the terrain is built. */
+let packLoader: Promise<StationPackLoader> | null = null
+let packLoaderReady: StationPackLoader | null = null
+
+/** The station pack loader (its own lazy chunk). The first call fetches public/packs/index.json. */
+export function stationPacks(): Promise<StationPackLoader> {
+  packLoader ??= import('./StationPackLoader')
+    .then(async (m) => {
+      const loader = new m.StationPackLoader()
+      await loader.init()
+      packLoaderReady = loader
+      return loader
+    })
+    .catch((err: unknown) => {
+      packLoader = null
+      throw err
+    })
+  return packLoader
+}
+
+/** The pack loader once its index is in, else null (per-frame callers skip until then). */
+export function stationPacksIfReady(): StationPackLoader | null {
+  return packLoaderReady
+}
+
+/** Kit JSON text of a station from its pack (prefetched or fetched now). */
+export function stationKitText(id: string): Promise<string> {
+  return stationPacks().then((p) => p.kitText(id))
+}
+
+/** Fetches every kit's terrain grid from its pack. The world reads it synchronously, so call this before the terrain is built. */
 export async function loadStationKitTerrains(): Promise<void> {
+  let packs: StationPackLoader
+  try {
+    packs = await stationPacks()
+  } catch {
+    return
+  }
   await Promise.all(
     activeStationKitIds().map(async (id) => {
       try {
-        const res = await fetch(withAssetVersion(`/stations/${id}.terrain.json`))
-        if (res.ok) setStationKitTerrain(id, decodeStationKitTerrain(await res.json()))
+        setStationKitTerrain(id, await packs.terrain(id))
       } catch {
         setStationKitTerrain(id, null)
       }

@@ -397,7 +397,7 @@ async function run() {
     page.on('pageerror', (e) => errors.push(`page: ${e.message || e}`))
     page.on('request', (req) => {
       const u = new URL(req.url())
-      if (u.pathname.startsWith('/stations/')) requests.push({ url: u.pathname + u.search, atMs: Date.now() })
+      if (u.pathname.startsWith('/packs/')) requests.push({ url: u.pathname + u.search, atMs: Date.now() })
     })
     await page.goto(preview.url, { waitUntil: 'networkidle' })
     await waitForEngine(page)

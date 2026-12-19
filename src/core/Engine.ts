@@ -71,7 +71,8 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { hasStationKit, loadStationKitTerrains, stationKitPanorama } from '../world/stations/stationKits'
+import { hasStationKit, loadStationKitTerrains, stationKitPanorama, stationPacksIfReady } from '../world/stations/stationKits'
+import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_REAL_CIRCUIT_KM,
@@ -436,6 +437,8 @@ export interface ChillWindowEngineHandle {
   getCameraPoseForTest: () => number[]
   getShadowMapRenderCount: () => number
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
+  /** Station pack rings: per pack its state, network fetches, Cache Storage hits and how far ahead it was requested and held. */
+  getStationPackDiagnostics: () => StationPackDiagnostics | null
   /** PNG data URL of the loaded kit's closed city ring (albedo), or null. */
   getCityPanoramaForTest: () => Promise<string | null>
   getStationLayoutForTest: (id: string) => ReturnType<WorldStreamer['getStationLayout']>
@@ -3247,6 +3250,7 @@ export class Engine {
         useTrainStore.getState().setActiveDrawer(drawer)
       },
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
+      getStationPackDiagnostics: () => stationPacksIfReady()?.diagnostics() ?? null,
       getCityPanoramaForTest: () => import('../world/stations/StationPanorama').then((m) => m.panoramaDataUrl(stationKitPanorama())),
       getStationLayoutForTest: (id: string) => this.worldStreamer.getStationLayout(id),
       hasStationKitForTest: (id: string) => hasStationKit(id),

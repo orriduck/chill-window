@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { withAssetVersion } from '../../core/assetVersion'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
@@ -40,7 +39,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees, stationKitText } from './stationKits'
 
 type Node = any
 
@@ -127,6 +126,8 @@ export interface StationKitDiagnostics {
   stopS: number
   bytes: number
   fetchMs: number
+  /** Main-thread JSON.parse of the kit text plus the built-up registration (milliseconds). */
+  parseMs: number
   buildMs: number
   /** Slowest single build slice on the main thread (milliseconds). */
   worstStepMs: number
@@ -297,6 +298,7 @@ interface ActiveKit {
   bytes: number
   fetchStart: number
   fetchMs: number
+  parseMs: number
   buildMs: number
   worstStepMs: number
   worstStepSamples: number
@@ -322,8 +324,8 @@ function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
 }
 
 /**
- * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Fetches `public/stations/<id>.json`
- * when the train is within STATION_KIT_LOAD_M of the stop, builds the geometry a few milliseconds per frame,
+ * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Takes the kit from its station pack
+ * (StationPackLoader, usually prefetched) when the train is within STATION_KIT_LOAD_M of the stop, builds the geometry a few milliseconds per frame,
  * compiles it off the frame, then fades it in; frees it beyond STATION_KIT_RELEASE_M.
  */
 export class StationSurroundingsSystem {
@@ -342,7 +344,7 @@ export class StationSurroundingsSystem {
     private readonly surface: StationSurfaceLike,
     uniforms: { uDaylight: Node; uWetness: Node; uSnowCover: Node },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
-    private readonly fetchKit: (url: string) => Promise<string> = (url) => fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    private readonly fetchKit: (id: string) => Promise<string> = stationKitText
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
@@ -418,7 +420,7 @@ export class StationSurroundingsSystem {
     return {
       rings: { ...this.ringOn },
       stations: k
-        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, worstStepSamples: k.worstStepSamples, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
+        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), parseMs: Math.round(k.parseMs * 10) / 10, buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, worstStepSamples: k.worstStepSamples, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
         : []
     }
   }
@@ -462,6 +464,7 @@ export class StationSurroundingsSystem {
       bytes: 0,
       fetchStart: performance.now(),
       fetchMs: 0,
+      parseMs: 0,
       buildMs: 0,
       worstStepMs: 0,
       worstStepSamples: 0,
@@ -478,13 +481,15 @@ export class StationSurroundingsSystem {
     }
     this.kit = kit
     this.reveal = 0
-    this.fetchKit(withAssetVersion(`/stations/${id}.json`)).then(
+    this.fetchKit(id).then(
       (text) => {
         if (kit.aborted) return
         kit.bytes = text.length
-        kit.fetchMs = performance.now() - kit.fetchStart
+        const t0 = performance.now()
+        kit.fetchMs = t0 - kit.fetchStart
         kit.data = JSON.parse(text) as StationKitData
         this.registerBuiltUp(kit, kit.data)
+        kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)
         kit.state = 'building'
       },

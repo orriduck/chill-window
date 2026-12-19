@@ -53,10 +53,11 @@ tools/station-refs/
 A station gets real surroundings when its id is in `src/world/stations/stationKits.ts` and its kit exists:
 
 1. `npm run refs:stations -- kit` packs `osm/<id>.json` and the ring B massing into `public/stations/<id>.json`
-   (`tools/station-refs/lib/kit.mjs`; about 0.85 MB, 0.3 MB gzip for Zürich). The asset manifest hashes it
-   (`?h=`), so it is fetched, never bundled.
-2. Within 30 km of the stop, `WorldStreamer` imports the `StationSurroundings` chunk, which fetches the kit and
-   builds rings A–D and the roads 3 ms per frame, compiles them off the frame and fades them in (screen dither,
+   (`tools/station-refs/lib/kit.mjs`). `npm run packs:bake` (also run before `vite` and `vite build`) copies it into
+   a content-hashed station pack under `public/packs/` with the terrain grid and the real-track line, so it is
+   fetched, never bundled ([scale-out section 8](../../../.agents/skills/scale-out/SKILL.md#8-station-packs-and-streaming)).
+2. `StationPackLoader` downloads the kit when the stop is 60 km ahead. Within 30 km of the stop, `WorldStreamer`
+   imports the `StationSurroundings` chunk, which takes the held kit and builds rings A–D and the roads 3 ms per frame, compiles them off the frame and fades them in (screen dither,
    the meshes stay opaque). It frees them beyond 32 km.
 3. The kit lays the OSM frame rigidly on the stop (origin and heading of the track there), so every building
    keeps its real position and shape. Buildings and roads that reach the game line (−12 to +8 m) or the

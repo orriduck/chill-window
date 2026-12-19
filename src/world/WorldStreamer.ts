@@ -79,7 +79,8 @@ import {
   insideStationKitCity,
   stationKitCorridorCover,
   nearestStationKit,
-  stationKitPanorama
+  stationKitPanorama,
+  stationPacksIfReady
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
@@ -1355,6 +1356,7 @@ export class WorldStreamer {
     if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
+    stationPacksIfReady()?.update(trainS)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
