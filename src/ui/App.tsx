@@ -56,6 +56,7 @@ interface EditorialLoadingCurtainProps {
   title?: string
   loadingProgress: number
   loadingStage: string
+  detail?: string
   choosing: boolean
   revealing: boolean
   hasSavedRide: boolean
@@ -69,6 +70,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   title = 'Chill Window',
   loadingProgress,
   loadingStage,
+  detail,
   choosing,
   revealing,
   hasSavedRide,
@@ -180,6 +182,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
               <span className="loading-stage-pill">{loadingStage}</span>
               <span className="loading-pct">{clampedPct}%</span>
             </div>
+            {detail && <div className="loading-detail">{detail}</div>}
           </div>
 
           {choosing && (
@@ -217,6 +220,7 @@ export const App: React.FC = () => {
   const bootError = useTrainStore((s) => s.bootError)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
+  const loadingStatus = useTrainStore((s) => s.loadingStatus)
   const jumpLoading = useTrainStore((s) => s.jumpLoading)
   const debugMode = useTrainStore((s) => s.debugMode)
   const cameraMode = useTrainStore((s) => s.cameraMode)
@@ -616,6 +620,7 @@ export const App: React.FC = () => {
         <EditorialLoadingCurtain
           loadingProgress={loadingProgress}
           loadingStage={loadingStage}
+          detail={loadingStage === 'TSL PIPELINES' ? loadingStatus : undefined}
           choosing={ready && !entered}
           revealing={entering}
           hasSavedRide={hasSavedRide}

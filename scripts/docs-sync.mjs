@@ -29,6 +29,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:stations': 'Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)',
   'verify:horizon': 'Far horizon audit: 8 bearings at five stations, parked and moving; fails when a shot has no full 360-degree ring; --strip writes a 360-degree strip (local GPU)',
   'probe:zurich': 'Zurich HB cold start: ready time, station buildings shown at entry, no main-thread block or long frame after entry (local GPU; needs a build)',
+  'probe:boot': 'Loading-screen stage timings, main-thread blocks in the TSL pipelines stage, per-group pipeline warmup log (local GPU; needs a build)',
   'review:regions': 'Blind region review pack: shuffled shots, separate answer key, AI pre-check prompt and scorer (local GPU)',
   'review:ab': 'Blind A/B pack: plan, capture per checkout, one page with a separate answer key, scorer (local GPU)',
   'soak:borders': 'Border soak: real-time border crossings and a 3-minute hub hold, heap / GPU growth and slow frames (local GPU)',
