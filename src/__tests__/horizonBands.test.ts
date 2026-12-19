@@ -180,25 +180,32 @@ describe('horizon ring coverage', () => {
     isRegionReady: (id: RegionId) => ready.has(id)
   }
 
-  it('gives every bearing a full ring at every station and mid-leg, with or without region assets', () => {
-    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
-    const cam = new THREE.Vector3()
-    for (const loaded of [true, false]) {
-      ready = loaded ? new Set<RegionId>(REGION_IDS) : new Set<RegionId>()
-      for (let i = 1; i <= GLOBAL_STATION_COUNT; i++) {
-        const stop = getStationStopS(i)
-        for (const s of [stop, stop + GLOBAL_LEGS[i - 1].lengthM / 2]) {
-          cam.copy(rig.spline.sampleLocal(s).pos)
-          sys.update(s, cam, 0)
-          expect(sys.ringCoverage(), `station ${i} s ${Math.round(s)} assets ${loaded}`).toBeGreaterThan(0.999)
-        }
+  const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+  afterAll(() => sys.dispose())
+  const cam = new THREE.Vector3()
+  const STATIONS_PER_TEST = 24
+  const batches: { loaded: boolean; first: number; last: number }[] = []
+  for (const loaded of [true, false])
+    for (let first = 1; first <= GLOBAL_STATION_COUNT; first += STATIONS_PER_TEST)
+      batches.push({ loaded, first, last: Math.min(GLOBAL_STATION_COUNT, first + STATIONS_PER_TEST - 1) })
+
+  it.each(batches)('gives every bearing a full ring at stations $first-$last and mid-leg, region assets loaded: $loaded', ({ loaded, first, last }) => {
+    ready = loaded ? new Set<RegionId>(REGION_IDS) : new Set<RegionId>()
+    for (let i = first; i <= last; i++) {
+      const stop = getStationStopS(i)
+      for (const s of [stop, stop + GLOBAL_LEGS[i - 1].lengthM / 2]) {
+        cam.copy(rig.spline.sampleLocal(s).pos)
+        sys.update(s, cam, 0)
+        expect(sys.ringCoverage(), `station ${i} s ${Math.round(s)} assets ${loaded}`).toBeGreaterThan(0.999)
       }
     }
+  }, 60_000)
+
+  it('keeps the procedural ring visible, shadowless and under 200 triangles', () => {
     const ring = sys.group.getObjectByName(`HorizonBand_${PROCEDURAL_RING_ID}`) as THREE.Mesh
     expect(ring.visible).toBe(true)
     expect(ring.castShadow).toBe(false)
     expect(ring.geometry.index!.count / 3).toBeLessThanOrEqual(200)
-    sys.dispose()
   }, 60_000)
 })
 
