@@ -33,7 +33,7 @@ import {
 import { terminusFoldForStop } from '../world/terminus'
 import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
 import { hasStationKit, kitDrawsStationHouse } from '../world/stations/stationKits'
-import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
+import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
   buildExtraPlatforms,
@@ -1619,7 +1619,14 @@ export class StationManager {
       }
 
       buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
-      buildStationYardTracksAndGantries(staticRoot, yardLayout, yardMats)
+      const toStation = new THREE.Matrix4().compose(this.spline.sampleLocal(desc.stopS).pos, group.quaternion, new THREE.Vector3(1, 1, 1)).invert()
+      buildStationYardTracksAndGantries(staticRoot, yardLayout, yardMats, {
+        track2X: (z) => -evaluateTrack2LateralOffset(desc.stopS + z),
+        toLocal: (z, x, out) => {
+          const at = this.spline.sampleLocal(desc.stopS + z)
+          return out.copy(at.pos).addScaledVector(at.flatLeft, x).applyMatrix4(toStation)
+        }
+      })
       buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
       if (yardLayout.parkedTrainTrackLocalX !== null) {
         buildParkedNeighborTrain(staticRoot, yardLayout.parkedTrainTrackLocalX, yardMats)

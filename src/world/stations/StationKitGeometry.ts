@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
+import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint } from './kitTrackGraph'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -74,8 +75,8 @@ export interface KitPlacer {
   track(x: number, z: number): [number, number]
   /** Height of the drawn terrain at anchor-relative XZ: `low` never above any terrain ring, `high` never below one, `mid` the analytic surface. */
   ground(x: number, z: number): { low: number; mid: number; high: number }
-  /** Anchor-relative XZ of the game line `along` metres from the stop, and its flat left direction there. */
-  line(along: number): { x: number; z: number; lx: number; lz: number }
+  /** Anchor-relative XZ of the game line `along` metres from the stop, its flat left direction and rail top height there. */
+  line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
 }
 
 /** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
@@ -914,12 +915,12 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
           ]
           const i0 = acc.pos.length / 3
           if (mark === undefined) {
-            for (const [x, z] of corners) pushVert(acc, x, placer.ground(x, z).high + band.lift, z, 0, 1, 0, band.colour, SURF_PLAIN)
+            for (const [x, z] of corners) pushVert(acc, x, kitFlatY(placer.ground(x, z), gl) + band.lift, z, 0, 1, 0, band.colour, SURF_PLAIN)
           } else {
             const across = [band.half, -band.half, -band.half, band.half]
             const at = [prevAlong, prevAlong, along, along]
             const c: [number, number, number] = [band.half / 16, 0, 0]
-            corners.forEach(([x, z], q) => pushVert(acc, x, placer.ground(x, z).high + band.lift, z, 0, 1, 0, c, mark, across[q], at[q]))
+            corners.forEach(([x, z], q) => pushVert(acc, x, kitFlatY(placer.ground(x, z), gl) + band.lift, z, 0, 1, 0, c, mark, across[q], at[q]))
           }
           upTri(acc, i0, i0 + 1, i0 + 2)
           upTri(acc, i0, i0 + 2, i0 + 3)
@@ -1041,7 +1042,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         const z = placer.fz * a + placer.lz * l
         if (!clear(x, z, 1)) return
         const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-        list.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
+        list.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
       }
       if (cls <= PROP_CLASS_LAMP_MAX && cls !== 8) {
         for (let d = carry; d < len && out.lamps.length < MAX_LAMPS * 4; d += LAMP_STEP_M) {
@@ -1070,7 +1071,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
           const a = pts[e][0] + (da / len) * 1.2 - (dl / len) * k * 1.4
           const l = pts[e][1] + (dl / len) * 1.2 + (da / len) * k * 1.4
           const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-          if (clear(x, z, 0.5)) out.bollards.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, 0)
+          if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, 0)
         }
       }
     }
@@ -1129,7 +1130,7 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     if (!clear(x, z, 1)) continue
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-    out.signals.push(x, placer.ground(x, z).high + ROAD_LIFT_M, z, Math.atan2(fx, fz) + Math.PI)
+    out.signals.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, Math.atan2(fx, fz) + Math.PI)
     if ((i & 63) === 0) yield
   }
 }
@@ -1139,7 +1140,6 @@ export const RAIL_BED_CODE = 8
 /** Tint alpha code of 3D rail steel (vertex colour, metallic). */
 export const RAIL_STEEL_CODE = 9
 const BED_TOP_HALF_M = 1.7
-const BED_TOE_HALF_M = 2.6
 const BED_HEIGHT_M = 0.3
 const GAUGE_HALF_M = 0.7175
 const RAIL_HEAD_M = 0.072
@@ -1151,7 +1151,6 @@ const SLEEPER_DEPTH_M = 0.26
 const RAIL_3D_MAX_M = 150
 /** Sleepers stand out in relief only close to the window; past this they are the bed pattern. */
 const SLEEPER_3D_MAX_M = 25
-const BED_STEP_M = 8
 const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
 const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
 const SLEEPER_CONCRETE: [number, number, number] = rgb(0x8b877f)
@@ -1176,74 +1175,72 @@ function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, num
  * Every OSM railway track in the kit (not tram, not disused) as real track: a ballast bed with sloped shoulders whose
  * top carries the sleeper and rail pattern (filtered by the material, so it holds at any distance), 3D rails within the
  * 0.25 px distance of the line and 3D sleepers next to it. All of it goes into the road mesh: no extra draw calls.
- * Tracks on the game's own ballast are left to the game line.
+ * The ways are stitched into one graph against the game line first (`kitTrackGraph.ts`): tracks on the game's own
+ * ballast are left to the game line, tracks that run into it end in a turnout, and real dead ends get a buffer stop.
  */
-export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats): Generator<void, void, void> {
+export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph): Generator<void, void, void> {
+  const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
+  yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph)
   let work = 0
-  const onGameBallast = (ga: number, gl: number, w: number) => ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 0.5 && gl + w > b.left0 - 0.5)
-  for (const row of kit.rails ?? []) {
-    const pts = outlineFromFlat(row, 0, 0.1)
-    const dense: [number, number][] = []
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [a0, l0] = pts[i]
-      const [a1, l1] = pts[i + 1]
-      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / BED_STEP_M))
-      for (let k = 0; k < n; k++) dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
-    }
-    if (pts.length) dense.push(pts[pts.length - 1])
-    type Station = { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number }
-    let prev: Station | null = null
-    let along = 0
-    for (let i = 0; i < dense.length; i++) {
+  for (const run of graph.runs) {
+    let prev: KitTrackPoint | null = null
+    let prevPerp: [number, number] = [0, 0]
+    for (let i = 0; i < run.pts.length; i++) {
       if (++work % 32 === 0) yield
-      const [a, l] = dense[i]
-      if (i > 0) along += Math.hypot(a - dense[i - 1][0], l - dense[i - 1][1])
-      const j = Math.min(dense.length - 1, i + 1)
-      const k = Math.max(0, i - 1)
-      const ta = dense[j][0] - dense[k][0]
-      const tl = dense[j][1] - dense[k][1]
-      const tlen = Math.hypot(ta, tl) || 1
-      const pa = -tl / tlen
-      const pl = ta / tlen
-      const x = placer.fx * a + placer.lx * l
-      const z = placer.fz * a + placer.lz * l
-      const [ga, gl] = placer.track(x, z)
-      if (Math.hypot(a, l) > maxDistM || onGameBallast(ga, gl, BED_TOE_HALF_M) || (prev && Math.sign(gl) !== Math.sign(prev.dLine) && onGameBallast(ga, 0, BED_TOE_HALF_M))) {
-        prev = null
-        continue
-      }
-      const cur: Station = { x, z, px: placer.fx * pa + placer.lx * pl, pz: placer.fz * pa + placer.lz * pl, y: placer.ground(x, z).high, along, dLine: gl }
-      if (prev) emitTrackSegment(acc, prev, cur, stats)
-      prev = cur
+      const p = run.pts[i]
+      const a = run.pts[Math.max(0, i - 1)], b = run.pts[Math.min(run.pts.length - 1, i + 1)]
+      const tx = b.x - a.x, tz = b.z - a.z
+      const tl = Math.hypot(tx, tz) || 1
+      const perp: [number, number] = [tz / tl, -tx / tl]
+      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats)
+      prev = p
+      prevPerp = perp
     }
   }
+  for (const bs of graph.buffers) emitBufferStop(acc, bs)
+}
+
+const BUFFER_RED: [number, number, number] = rgb(0xa8322a)
+const BUFFER_STEEL: [number, number, number] = rgb(0x4a4844)
+
+function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: number; dz: number }): void {
+  const railTop = b.y + RAIL_STACK_M
+  const ux = -b.dz, uz = b.dx
+  for (const side of [-1, 1]) {
+    const cx = b.x + ux * side * GAUGE_HALF_M - b.dx * 0.6, cz = b.z + uz * side * GAUGE_HALF_M - b.dz * 0.6
+    box(acc, cx, cz, b.dx, b.dz, 0.9, 0.09, railTop - 0.1, railTop + 0.25, BUFFER_STEEL, SURF_PLAIN)
+  }
+  box(acc, b.x - b.dx * 0.2, b.z - b.dz * 0.2, ux, uz, 1.35, 0.16, railTop + 0.35, railTop + 0.95, BUFFER_RED, SURF_PLAIN)
 }
 
 function emitTrackSegment(
   acc: Acc,
-  p: { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number },
-  q: { x: number; z: number; px: number; pz: number; y: number; along: number; dLine: number },
+  p: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
+  q: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
   stats?: KitRailStats
 ): void {
   const len = q.along - p.along
+  if (len <= 1e-3) return
   if (stats) stats.bedM += len
   const at = (s: typeof p, across: number, h: number): [number, number, number] => [s.x + s.px * across, s.y + h, s.z + s.pz * across]
   const top = BED_HEIGHT_M
   const lift = GROUND_LIFT_M + 0.01
-  const bedBand = (a0: number, h0: number, a1: number, h1: number) => {
+  const bedBand = (a0: number, h0: (s: typeof p) => number, a1: number, h1: (s: typeof p) => number) => {
     const i0 = acc.pos.length / 3
-    const slope = (h1 - h0) / (a1 - a0 || 1)
-    const nl = Math.hypot(slope, 1)
-    for (const [s, across, h] of [[p, a0, h0], [p, a1, h1], [q, a1, h1], [q, a0, h0]] as const) {
+    for (const [s, across, h] of [[p, a0, h0(p)], [p, a1, h1(p)], [q, a1, h1(q)], [q, a0, h0(q)]] as const) {
+      const slope = (h1(s) - h0(s)) / (a1 - a0 || 1)
+      const nl = Math.hypot(slope, 1)
       const v = at(s, across, h + lift)
       pushVert(acc, v[0], v[1], v[2], (-s.px * slope) / nl, 1 / nl, (-s.pz * slope) / nl, rgb(0x6a6660), RAIL_BED_CODE, across, s.along)
     }
     upTri(acc, i0, i0 + 1, i0 + 2)
     upTri(acc, i0, i0 + 2, i0 + 3)
   }
-  bedBand(-BED_TOE_HALF_M, 0, -BED_TOP_HALF_M, top)
-  bedBand(-BED_TOP_HALF_M, top, BED_TOP_HALF_M, top)
-  bedBand(BED_TOP_HALF_M, top, BED_TOE_HALF_M, 0)
+  const toe = (s: typeof p) => s.toe
+  const crown = () => top
+  bedBand(-BED_TOE_HALF_M, toe, -BED_TOP_HALF_M, crown)
+  bedBand(-BED_TOP_HALF_M, crown, BED_TOP_HALF_M, crown)
+  bedBand(BED_TOP_HALF_M, crown, BED_TOE_HALF_M, toe)
 
   const near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
   const base = top + lift + SLEEPER_TOP_M
@@ -1251,9 +1248,9 @@ function emitTrackSegment(
     const first = Math.ceil(p.along / SLEEPER_PITCH_M)
     const last = Math.floor((q.along - 1e-6) / SLEEPER_PITCH_M)
     for (let n = first; n <= last; n++) {
-      const t = (n * SLEEPER_PITCH_M - p.along) / (len || 1)
-      const c = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, px: p.px, pz: p.pz, y: p.y + (q.y - p.y) * t, along: 0, dLine: 0 }
-      const fx = (q.x - p.x) / (len || 1), fz = (q.z - p.z) / (len || 1)
+      const t = (n * SLEEPER_PITCH_M - p.along) / len
+      const c = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, px: p.px, pz: p.pz, y: p.y + (q.y - p.y) * t }
+      const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
       const h = SLEEPER_DEPTH_M / 2
       const corner = (across: number, f: number, y: number): [number, number, number] => [c.x + c.px * across + fx * f, c.y + y, c.z + c.pz * across + fz * f]
       const lo = top + lift, hi = base
@@ -1432,7 +1429,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           const base = acc.pos.length / 3
           for (const [p, l] of [[p0, la], [p1, la], [p1, lb], [p0, lb]] as const) {
             const x = p.x + p.lx * l, z = p.z + p.lz * l
-            pushVert(acc, x, placer.ground(x, z).high + GROUND_LIFT_M, z, 0, 1, 0, c, SURF_PLAIN)
+            pushVert(acc, x, kitFlatY(placer.ground(x, z), l) + GROUND_LIFT_M, z, 0, 1, 0, c, SURF_PLAIN)
           }
           upTri(acc, base, base + 1, base + 2)
           upTri(acc, base, base + 2, base + 3)

@@ -1,0 +1,142 @@
+import * as THREE from 'three/webgpu'
+import { DOUBLE_TRACK_SPACING_M } from '../world/GlobalRailNetwork'
+import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeperAlongM } from '../world/trackBedPattern'
+import { solveYardTrackGraph, yardTrackPaths, type YardTrackGraph } from './yardTrackGraph'
+
+/** Where yard line coordinates (z along the line from the stop, x left of Track 1) land in the station group. */
+export interface YardLineMap {
+  /** Track 2 centre line, metres left of Track 1, at z. */
+  track2X(z: number): number
+  /** Station-local point of line coordinates (z, x); y is the rail top. */
+  toLocal(z: number, x: number, out: THREE.Vector3): THREE.Vector3
+}
+
+interface YardLayoutLike {
+  tier: string
+  trackLocalXs: number[]
+  extraTrackLocalXs: number[]
+  extraPlatforms: { centerX: number; width: number; centerZ: number; length: number }[]
+  terminusEndZ?: number
+}
+
+/** A straight, level line: the station group frame itself. */
+export function rigidYardLine(layout: YardLayoutLike): YardLineMap {
+  const t2 = layout.trackLocalXs[1] ?? -DOUBLE_TRACK_SPACING_M
+  return { track2X: () => t2, toLocal: (z, x, out) => out.set(x, 0, z) }
+}
+
+/** Sidings and turnout ladders of a station yard (line coordinates). */
+export function yardTrackGraphFor(layout: YardLayoutLike): YardTrackGraph {
+  const hub = layout.tier === 'hub'
+  return solveYardTrackGraph({
+    sidingXs: layout.extraTrackLocalXs,
+    platforms: layout.extraPlatforms.map((p) => ({ x0: p.centerX - p.width / 2, x1: p.centerX + p.width / 2, z0: p.centerZ - p.length / 2, z1: p.centerZ + p.length / 2 })),
+    defaultSpan: hub ? [-341, 161] : [-261, 81],
+    terminusEndZ: layout.terminusEndZ
+  })
+}
+
+const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
+const YARD_BED_HALF_M = 1.45
+const YARD_BED_Y = -0.17
+const YARD_SHOULDER_HALF_M = 2.5
+const YARD_SHOULDER_Y = -0.55
+const YARD_RAIL_W = 0.09
+const YARD_RAIL_H = 0.16
+const YARD_PATH_STEP_M = 2
+
+export interface YardTrackMaterials {
+  yardBallastMat: THREE.Material
+  yardTrackBedMat: THREE.Material
+  brushedSteelMat: THREE.Material
+  yardSleeperMat: THREE.Material
+}
+
+interface Buf {
+  pos: number[]
+  uv: number[]
+  idx: number[]
+}
+
+/** Quads between two rows of points, front face up (row `a` on the right of row `b` when looking along the rows). */
+function strip(g: Buf, a: number[][], b: number[][], uvA: number[][], uvB: number[][]): void {
+  for (let i = 0; i + 1 < a.length; i++) {
+    const base = g.pos.length / 3
+    for (const [p, t] of [[a[i], uvA[i]], [b[i], uvB[i]], [a[i + 1], uvA[i + 1]], [b[i + 1], uvB[i + 1]]] as const) {
+      g.pos.push(p[0], p[1], p[2])
+      g.uv.push(t[0], t[1])
+    }
+    g.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3)
+  }
+}
+
+/** Rails, ballast bed with sloped shoulders and sleepers along every siding and turnout: three meshes and one instanced mesh. */
+export function buildYardTrackGeometry(staticRoot: THREE.Group, graph: YardTrackGraph, map: YardLineMap, mats: YardTrackMaterials): void {
+  const paths = yardTrackPaths(graph, (z) => map.track2X(z), YARD_PATH_STEP_M)
+  if (!paths.length) return
+  const bed: Buf = { pos: [], uv: [], idx: [] }
+  const shoulder: Buf = { pos: [], uv: [], idx: [] }
+  const rail: Buf = { pos: [], uv: [], idx: [] }
+  const sleepers: THREE.Matrix4[] = []
+  const v = new THREE.Vector3()
+  const q = new THREE.Quaternion()
+  const up = new THREE.Vector3(0, 1, 0)
+  const one = new THREE.Vector3(1, 1, 1)
+  for (const path of paths) {
+    const P = path.pts.map(([z, x]) => map.toLocal(z, x, v).toArray())
+    const n = P.length
+    const left: number[][] = []
+    const along: number[] = [0]
+    for (let i = 0; i < n; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]
+      const tx = b[0] - a[0], tz = b[2] - a[2]
+      const l = Math.hypot(tx, tz) || 1
+      left.push([tz / l, -tx / l])
+      if (i > 0) along.push(along[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]))
+    }
+    const col = (across: number, dy: number) => P.map((p, i) => [p[0] + left[i][0] * across, p[1] + dy, p[2] + left[i][1] * across])
+    const uvs = (across: number) => along.map((s) => [across, s])
+    strip(bed, col(-YARD_BED_HALF_M, YARD_BED_Y), col(YARD_BED_HALF_M, YARD_BED_Y), uvs(-YARD_BED_HALF_M), uvs(YARD_BED_HALF_M))
+    strip(shoulder, col(-YARD_SHOULDER_HALF_M, YARD_SHOULDER_Y), col(-YARD_BED_HALF_M, YARD_BED_Y - 0.01), uvs(-YARD_SHOULDER_HALF_M), uvs(-YARD_BED_HALF_M))
+    strip(shoulder, col(YARD_BED_HALF_M, YARD_BED_Y - 0.01), col(YARD_SHOULDER_HALF_M, YARD_SHOULDER_Y), uvs(YARD_BED_HALF_M), uvs(YARD_SHOULDER_HALF_M))
+    for (const side of [-1, 1]) {
+      const c = side * YARD_RAIL_HALF_GAUGE
+      const w = YARD_RAIL_W / 2
+      strip(rail, col(c - w, 0), col(c + w, 0), uvs(0), uvs(0))
+      strip(rail, col(c - w, -YARD_RAIL_H), col(c - w, 0), uvs(0), uvs(0))
+      strip(rail, col(c + w, 0), col(c + w, -YARD_RAIL_H), uvs(0), uvs(0))
+    }
+    const total = along[n - 1]
+    let i = 0
+    for (let k = Math.ceil(2 / SLEEPER_PITCH_M); sleeperAlongM(k) <= total - 2; k++) {
+      const s = sleeperAlongM(k)
+      while (i < n - 2 && along[i + 1] < s) i++
+      const t = (s - along[i]) / Math.max(1e-6, along[i + 1] - along[i])
+      v.set(P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t + YARD_BED_Y, P[i][2] + (P[i + 1][2] - P[i][2]) * t)
+      q.setFromAxisAngle(up, Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]))
+      sleepers.push(new THREE.Matrix4().compose(v, q, one))
+    }
+  }
+  const mesh = (g: Buf, mat: THREE.Material, name: string) => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2))
+    geo.setIndex(g.idx)
+    geo.computeVertexNormals()
+    const me = new THREE.Mesh(geo, mat)
+    me.name = name
+    me.receiveShadow = true
+    staticRoot.add(me)
+  }
+  mesh(shoulder, mats.yardBallastMat, 'YardTrackShoulders')
+  mesh(bed, mats.yardTrackBedMat, 'YardTrackBeds')
+  mesh(rail, mats.brushedSteelMat, 'YardTrackRails')
+  if (sleepers.length) {
+    const inst = new THREE.InstancedMesh(sharedSleeperGeometry(), mats.yardSleeperMat, sleepers.length)
+    inst.name = 'YardSleepers'
+    inst.receiveShadow = true
+    sleepers.forEach((mx, k) => inst.setMatrixAt(k, mx))
+    inst.computeBoundingSphere()
+    staticRoot.add(inst)
+  }
+}

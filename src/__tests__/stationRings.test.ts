@@ -197,6 +197,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     if (id === 'zurich-hb') expect(railStats.bedM).toBeGreaterThan(20_000)
     expect(railStats.rail3dM).toBeLessThanOrEqual(railStats.bedM)
     expect(paved.idx.length / 3 - beforeRails).toBeLessThan(260_000)
+    const afterRails = paved.idx.length / 3
     drain(buildRoads(kit, straight, ex, paved, 2000))
     const beforeTram = paved.idx.length / 3
     drain(buildTram(kit, straight, ex, paved, 2000))
@@ -214,6 +215,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(down).toBe(0)
     let onBed = 0
     for (let t = 0; t < paved.idx.length; t += 3) {
+      if (t / 3 >= beforeRails && t / 3 < afterRails) continue
       let x = 0, z = 0
       for (let k = 0; k < 3; k++) { x += paved.pos[paved.idx[t + k] * 3] / 3; z += paved.pos[paved.idx[t + k] * 3 + 2] / 3 }
       if (ex.rails.some((r) => z > r.along0 && z < r.along1 && Math.abs(x - r.left) < 2)) onBed++
