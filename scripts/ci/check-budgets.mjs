@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { computeAssetHashes, parseGeneratedAssetHashes } from '../generate-asset-hashes.mjs'
 import { evaluateInteriors } from './check-interiors.mjs'
+import { evaluatePacks } from './check-packs.mjs'
 import { evaluateRegions } from './check-regions.mjs'
 
 export const BUDGET_LIMITS = {
@@ -474,6 +475,10 @@ export function evaluateBudgets(rootDir = process.cwd()) {
   // 10. Per-region lazy asset budgets, boot-set exclusion and region GLB socket gate
   for (const rc of evaluateRegions(root).checks) {
     addCheck(`Region assets · ${rc.name}`, rc.ok, rc.detail)
+  }
+
+  for (const pc of evaluatePacks(root).checks) {
+    addCheck(`Station packs · ${pc.name}`, pc.ok, pc.detail)
   }
 
   const ok = checks.every((c) => c.ok)

@@ -15,6 +15,10 @@ export function parseHeadersFile(raw) {
       continue
     }
     if (!current) continue
+    if (line.trim().startsWith('!')) {
+      rules.get(current)[line.trim().toLowerCase().replace(/^!\s*/, '! ')] = ''
+      continue
+    }
     const idx = line.indexOf(':')
     if (idx < 0) continue
     rules.get(current)[line.slice(0, idx).trim().toLowerCase()] = line.slice(idx + 1).trim()
@@ -68,6 +72,14 @@ export function evaluateRelease(rootDir = process.cwd()) {
     'Hashed assets, models and textures cached immutable',
     immutableBad.length === 0,
     immutableBad.length ? `not immutable: ${immutableBad.join(', ')}` : '/assets/*, /models/*, /textures/* immutable'
+  )
+
+  const packsImmutable = cc('/packs/*').includes('immutable')
+  const indexNoCache = cc('/packs/index.json') === 'no-cache' && rules.get('/packs/index.json')?.['! cache-control'] !== undefined
+  add(
+    'Station packs cached immutable, pack index revalidates',
+    packsImmutable && indexNoCache && existsSync(join(dist, 'packs/index.json')),
+    `/packs/* ${cc('/packs/*') || 'unset'}; /packs/index.json ${cc('/packs/index.json') || 'unset'} (detaches the /packs/* value); dist/packs/index.json ${existsSync(join(dist, 'packs/index.json')) ? 'present' : 'missing'}`
   )
 
   const live = computeAssetHashes(root)
