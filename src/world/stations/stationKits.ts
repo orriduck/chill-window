@@ -200,14 +200,19 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
  */
 export function insideStationKitCity(s: number, wx: number, wz: number, stopPos: StopWorldPos, jitter = 0): boolean {
   const outer = STATION_KIT_CITY_RADIUS_M + STATION_KIT_CITY_FADE_M
-  const k = nearestStationKit(s, outer * 2)
+  const k = nearestStationKit(s, STATION_KIT_CORRIDOR_RANGE_M)
   if (!k) return false
   const p = stopPosition(k.stopS, stopPos)
   const r = Math.hypot(wx - p.x, wz - p.z)
   if (r <= STATION_KIT_CITY_RADIUS_M) return true
-  if (r >= outer) return false
-  return jitter > (r - STATION_KIT_CITY_RADIUS_M) / STATION_KIT_CITY_FADE_M
+  if (r < outer && jitter > (r - STATION_KIT_CITY_RADIUS_M) / STATION_KIT_CITY_FADE_M) return true
+  return stationKitCorridorCover(wx, wz) >= STATION_KIT_CITY_TILE_COVER
 }
+
+/** Route range around a kit stop in which its corridor tiles (2-10 km along the real line) can apply. */
+export const STATION_KIT_CORRIDOR_RANGE_M = 12_000
+/** A corridor tile with this much building footprint is city: paved ground, no procedural trees or grass. */
+export const STATION_KIT_CITY_TILE_COVER = 0.2
 
 /** Built-up cover of the loaded kit city beyond the city radius: 250 m tiles in the stop's straight frame. */
 export interface StationKitBuiltUp {
@@ -221,6 +226,8 @@ export interface StationKitBuiltUp {
   cover: Map<number, number>
   /** Parks and woods inside the city, as rings in the same frame (metres). */
   green: { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number }[]
+  /** Footprint cover (0..1) of the corridor tiles, where the kit draws the real buildings along the line. */
+  corridor?: Map<number, number>
 }
 
 let builtUp: StationKitBuiltUp | null = null
@@ -276,12 +283,19 @@ export function stationKitBuiltUpVersion(): number {
 /** Footprint cover (0..1) of the kit city tile under world (wx, wz); 0 outside every loaded kit. */
 export function stationKitBuiltUpCover(wx: number, wz: number): number {
   const b = builtUp
-  if (!b) return 0
+  return b ? b.cover.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0 : 0
+}
+
+function tileAt(b: StationKitBuiltUp, wx: number, wz: number): [number, number] {
   const dx = wx - b.originX
   const dz = wz - b.originZ
-  const i = Math.floor((dx * b.fx + dz * b.fz) / b.tileM)
-  const j = Math.floor((dx * b.lx + dz * b.lz) / b.tileM)
-  return b.cover.get(builtUpTileKey(i, j)) ?? 0
+  return [Math.floor((dx * b.fx + dz * b.fz) / b.tileM), Math.floor((dx * b.lx + dz * b.lz) / b.tileM)]
+}
+
+/** Footprint cover (0..1) of the corridor tile under world (wx, wz); 0 outside the loaded kit's corridor (no procedural settlement where it is above 0). */
+export function stationKitCorridorCover(wx: number, wz: number): number {
+  const b = builtUp
+  return b?.corridor?.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0
 }
 
 /** True where the loaded kit city has a park, wood or cemetery: trees may stand there inside the city. */

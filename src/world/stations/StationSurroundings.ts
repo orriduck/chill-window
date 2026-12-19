@@ -3,7 +3,7 @@ import { withAssetVersion } from '../../core/assetVersion'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
-import { RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
+import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
   type Acc,
   type KitExclusion,
@@ -39,8 +39,8 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
-import { terminusEndAlong } from '../terminus'
-import { STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
+import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees } from './stationKits'
 
 type Node = any
 
@@ -49,11 +49,17 @@ const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
 const RING_B_CHUNK_M = 2_000
 const RING_B_FAR_CHUNK_M = 2_000
+/** Corridor far blocks (2-10 km along the line) in bigger chunks: seen mostly from afar, one draw call each. */
+const CORRIDOR_FAR_CHUNK_M = 4_000
 const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
 const TRACK_MAX_LEFT = 8
 const YARD_ALONG: [number, number] = [-600, 320]
 const TERMINUS_HALL_AHEAD_M = 4
+/** Past a terminus's buffers the straight frame holds within this radius (the hall and the city ahead of it). */
+const TERMINUS_STRAIGHT_M = 2_000
+/** `along` given to points near a terminus's departure line beyond the junction: before the yard, so only the line corridor applies. */
+const DEPARTURE_ALONG_M = 100_000
 const YARD_MARGIN_M = 6
 const MAIN_TRACK_LEFTS = [0, -DOUBLE_TRACK_SPACING_M]
 const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
@@ -68,6 +74,43 @@ export interface StationSurfaceLike {
   sampleTerrainHeight(wx: number, wz: number): number
   sampleGridTriangleHeight(wx: number, wz: number, gridStep: number): { y: number }
   evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number }
+  swapCache?(next: unknown): unknown
+  ensureCacheAround?(focusS: number): void
+}
+
+/** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
+const FOCUS_EDGE_M = 1_500
+const FOCUS_CACHE_MAX = 8
+const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: number; centerS: number }>>()
+
+/**
+ * Runs `fn` with the surface's projection cache centred on `focusS`, then puts the live cache back. A kit is built
+ * once, wherever the train is, but must sample the ground the terrain will draw when the train gets there: a point
+ * outside the live window projects onto its edge and gets the wrong corridor blend (houses floated 9 km out).
+ */
+function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, focusS: number, fn: () => T): T {
+  if (!surface.swapCache || !surface.ensureCacheAround) return fn()
+  const live = surface.swapCache(null) as { anchorS: number; centerS: number } | null
+  if (live && live.anchorS === anchorS && Math.abs(focusS - live.centerS) <= CACHE_HALF_SPAN_S - FOCUS_EDGE_M) {
+    surface.swapCache(live)
+    return fn()
+  }
+  let byKey = focusCaches.get(surface)
+  if (!byKey) focusCaches.set(surface, (byKey = new Map()))
+  const key = Math.floor(focusS / CACHE_GRID_SNAP_S)
+  let c = byKey.get(key)
+  if (!c || c.anchorS !== anchorS) {
+    surface.ensureCacheAround(focusS)
+    c = surface.swapCache(null) as { anchorS: number; centerS: number }
+    byKey.set(key, c)
+    if (byKey.size > FOCUS_CACHE_MAX) byKey.delete(byKey.keys().next().value!)
+  }
+  surface.swapCache(c)
+  try {
+    return fn()
+  } finally {
+    surface.swapCache(live)
+  }
 }
 
 export type KitState = 'loading' | 'building' | 'compiling' | 'ready' | 'error'
@@ -134,12 +177,82 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
 /** Terrain and track samples taken by kit placers: a machine-independent measure of build work. */
 const placerWork = { samples: 0 }
 
+const PATH_REACH_M = 10_600
+const PATH_STEP_M = 8
+const PATH_CELL_M = 250
+const PATH_PAD_M = 750
+const PATH_COARSE_STRIDE = 8
+
+/**
+ * The game path through a kit stop, relative to the kit anchor, with a nearest-point lookup. It spans the whole
+ * kit reach (inbound, and for a terminus the departure line past the throat) whatever the train's position,
+ * unlike the terrain cache, which only covers a window around the train.
+ */
+export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3): (x: number, z: number) => { s: number; left: number } {
+  const end = terminusEndAlong(stopS)
+  const ranges: [number, number][] = Number.isFinite(end)
+    ? [[stopS - PATH_REACH_M, stopS + end], [stopS + end + TERMINUS_STUB_M, stopS + end + TERMINUS_STUB_M + PATH_REACH_M]]
+    : [[stopS - PATH_REACH_M, stopS + PATH_REACH_M]]
+  const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
+  for (const [s0, s1] of ranges) {
+    for (let s = s0; s <= s1 + 1e-6; s += PATH_STEP_M) {
+      const p = spline.sampleLocal(s).worldPos
+      xs.push(p.x - anchor.x)
+      zs.push(p.z - anchor.z)
+      ss.push(s)
+      brk.push(s === s0)
+    }
+  }
+  const cells = new Map<number, number[]>()
+  const key = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096)
+  for (let k = 1; k < xs.length; k++) {
+    if (brk[k]) continue
+    const i0 = Math.floor((Math.min(xs[k - 1], xs[k]) - PATH_PAD_M) / PATH_CELL_M), i1 = Math.floor((Math.max(xs[k - 1], xs[k]) + PATH_PAD_M) / PATH_CELL_M)
+    const j0 = Math.floor((Math.min(zs[k - 1], zs[k]) - PATH_PAD_M) / PATH_CELL_M), j1 = Math.floor((Math.max(zs[k - 1], zs[k]) + PATH_PAD_M) / PATH_CELL_M)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const list = cells.get(key(i, j))
+      if (list) list.push(k)
+      else cells.set(key(i, j), [k])
+    }
+  }
+  const valid = Array.from({ length: xs.length - 1 }, (_, k) => k + 1).filter((k) => !brk[k])
+  const coarse = valid.filter((_, i) => i % PATH_COARSE_STRIDE === 0)
+  const far = (x: number, z: number): number[] => {
+    let best = Infinity, at = 0
+    for (let i = 0; i < coarse.length; i++) {
+      const d = (xs[coarse[i]] - x) ** 2 + (zs[coarse[i]] - z) ** 2
+      if (d < best) { best = d; at = i }
+    }
+    const k0 = valid.indexOf(coarse[at])
+    return valid.slice(Math.max(0, k0 - PATH_COARSE_STRIDE * 2), k0 + PATH_COARSE_STRIDE * 2 + 1)
+  }
+  return (x, z) => {
+    const list = cells.get(key(Math.floor(x / PATH_CELL_M), Math.floor(z / PATH_CELL_M))) ?? far(x, z)
+    let best = Infinity, bs = stopS, bl = 0
+    for (const k of list) {
+      const ax = xs[k - 1], az = zs[k - 1], dx = xs[k] - ax, dz = zs[k] - az
+      const q = dx * dx + dz * dz
+      const t = q > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / q)) : 0
+      const px = x - ax - t * dx, pz = z - az - t * dz
+      const d = px * px + pz * pz
+      if (d < best) {
+        best = d
+        bs = ss[k - 1] + (ss[k] - ss[k - 1]) * t
+        const len = Math.sqrt(q) || 1
+        bl = (px * dz - pz * dx) / len
+      }
+    }
+    return { s: bs, left: bl }
+  }
+}
+
 /** Placer for a kit anchored at the stop's world position (geometry is built relative to it). */
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
   const end = terminusEndAlong(stopS)
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
+  const path = kitGamePath(spline, stopS, anchor)
   return {
     fx: smp.tangent.x / fl,
     fz: smp.tangent.z / fl,
@@ -148,19 +261,25 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     track(x: number, z: number): [number, number] {
       placerWork.samples++
       const a = fx * x + fz * z
-      if (a > end) return [a, smp.flatLeft.x * x + smp.flatLeft.z * z]
-      const w = surface.evaluateWorldSurface(x + anchor.x, z + anchor.z)
-      const along = alongFromStop(w.nearestS, stopS)
-      return [along >= end ? a : along, -w.lateralM]
+      const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
+      if (a > end && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
+      const w = path(x, z)
+      const along = alongFromStop(w.s, stopS)
+      if (along < end) return a > end ? [a, straight] : [along, w.left]
+      if (a <= end) return [a, w.left]
+      return along > end + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
       placerWork.samples += 3
-      const mid = surface.sampleTerrainHeight(wx, wz)
-      const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
-      const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
-      return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
+      const sample = () => {
+        const mid = surface.sampleTerrainHeight(wx, wz)
+        const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
+        const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
+        return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
+      }
+      return withCacheFocus(surface, spline.getAnchorS(), path(x, z).s, sample)
     },
     line(along: number) {
       placerWork.samples++
@@ -394,11 +513,14 @@ export class StationSurroundingsSystem {
     kit.progress = 0.2
     const paved = newAcc()
     const water = kitWater(data)
-    yield* buildWater(data, placer, paved)
+    const reachM = Math.max(ROAD_MAX_DIST_M, data.rM ?? 0)
+    const cityTiles = new Set((data.ct ?? []).filter(([, , pct]) => pct / 100 >= STATION_KIT_CITY_TILE_COVER).map(([i, j]) => builtUpTileKey(i, j)))
+    const tileM = data.tileM
+    yield* buildWater(data, placer, paved, reachM)
     yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water)
-    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, groundClasses(data))
+    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, groundClasses(data), { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
     yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
-    yield* buildRoads(data, placer, ex, paved, ROAD_MAX_DIST_M)
+    yield* buildRoads(data, placer, ex, paved, reachM)
     yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
     kit.progress = 0.5
@@ -413,10 +535,13 @@ export class StationSurroundingsSystem {
     const bChunks = new Map<string, Acc>()
     yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
     kit.progress = 0.8
+    if (data.e?.length) yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.e, data.b.length)
     const farChunks = new Map<string, Acc>()
     yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks)
+    const corridorFar = new Map<string, Acc>()
+    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0)
     accs.B.push(...bChunks.values())
-    accs.Bfar.push(...farChunks.values())
+    accs.Bfar.push(...farChunks.values(), ...corridorFar.values())
     kit.progress = 0.88
     const c = newAcc()
     yield* buildRingC(data, placer, ex, c, kit.placements)
@@ -581,12 +706,18 @@ export class StationSurroundingsSystem {
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const cover = new Map<number, number>()
     for (const [i, j, pct] of data.bt ?? []) cover.set(builtUpTileKey(i, j), pct / 100)
+    const corridor = new Map<number, number>()
+    for (const [i, j, pct] of data.ct ?? []) {
+      const key = builtUpTileKey(i, j)
+      corridor.set(key, pct / 100)
+      cover.set(key, Math.max(cover.get(key) ?? 0, pct / 100))
+    }
     const green = (data.green ?? []).map((flat) => {
       const ring: [number, number][] = []
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green })
+    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}) })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
