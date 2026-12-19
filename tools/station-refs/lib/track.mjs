@@ -13,7 +13,6 @@ const FETCH_RADIUS_M = 11_500
 const SKIP_SERVICE = new Set(['yard', 'spur'])
 const START_RAMP_M = 130
 const PLATFORM_STRAIGHT_M = 330
-const BUFFER_REACH_M = 60
 const LOOKAHEAD_M = 80
 const PURSUIT_STEP_M = 4
 const MAX_KAPPA_RATE = 7.5e-5
@@ -131,9 +130,10 @@ function stopTrackL(nodes) {
 /**
  * Cheapest rail path that leaves the stop heading `startSign` along the axis, never turns more than 12° at a node, and
  * ends at the via point or at the blend radius. It starts on a track segment that crosses the start's along position
- * (a node further along drew a chord across other tracks), on the stop track itself when it leads on. Past the buffers of a terminus it starts at the nearest
- * track end; on a stub with no way out, at any track node within 200 m. Ways in `avoid` cost more, so a terminus leaves
- * on another track.
+ * (a node further along drew a chord across other tracks), on the stop track itself when it leads on. Past the buffers of
+ * a terminus, or on a stub with no way out, it starts at the track node ahead within 200 m whose whole path costs least:
+ * picking the nearest buffer end first sent Zürich through crossovers onto another line 10 km out. Ways in `avoid` cost
+ * more, so a terminus leaves on another track.
  */
 function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
   let viaNode = null
@@ -147,7 +147,6 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
   const startSeeds = [
     () => crossingSeeds(nodes, start, startSign, avoid, 1),
     () => crossingSeeds(nodes, start, startSign, avoid, 12),
-    () => nodeSeeds(nodes, start, startSign, (n) => n.out.length === 1 && Math.abs(n.a - start[0]) <= BUFFER_REACH_M),
     () => nodeSeeds(nodes, start, startSign, (n) => Math.abs(n.a - start[0]) <= 200)
   ]
   for (const seeds of startSeeds) {
@@ -282,6 +281,9 @@ const TERMINUS_CROSSOVER_START_M = 350
 const TERMINUS_CROSSOVER_M = 140
 const TERMINUS_TRACK_SPACING_M = 4.2
 
+/** A terminus outbound retraces the inbound curvature under its crossover; keep the inbound straight there so the two never add up. */
+const straightLead = (endM) => ({ endM, kappa: () => 0 })
+
 /** The game's terminus stub (src/world/terminus.ts): retrace the platform track from the buffers, then cross to the left. */
 function terminusStub(inboundRaw, fold) {
   const kx = (TERMINUS_TRACK_SPACING_M * 2 * Math.PI) / (TERMINUS_CROSSOVER_M * TERMINUS_CROSSOVER_M)
@@ -319,7 +321,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
     avoid: terminus ? inbound.ways : new Set()
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
-  const legIn = pursue(inbound.pts, [0, 0], Math.PI)
+  const legIn = pursue(inbound.pts, [0, 0], Math.PI, terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
   const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, terminus ? terminusStub(legIn.raw, fold) : null)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
