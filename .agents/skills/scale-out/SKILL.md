@@ -255,13 +255,13 @@ Gotchas (each from the Linz run, v2.4.102–v2.4.113):
 - `npm ci` failed on a self-signed certificate here; `cp -Rc` the `node_modules` of a sibling worktree with the same lockfile (APFS clone, seconds).
 - The station shed-wing vaults show concentric arcs from 100–200 m in the exterior shot. Fading the roof-tile courses by pixel footprint did not change them, so the cause is not the tile pattern (inferred: shadow acne or AO banding on a large gently curved surface; open).
 
-#### Sargans (station 2, v2.4.115)
+#### Sargans (station 2, v2.4.116)
 
 Station 2 in route order is index 1 of `GLOBAL_STATIONS` (`sargans`), a wedge station (Keilbahnhof): the station building stands between the Walensee and Chur line (890 to 900) on one side and the Rheintal line to Buchs (880) on the other. The card box crosses into Austria, so `streets` needs the `switzerland` and `austria` extracts (about 1.4 GB together; copy them from another worktree's `.cache/station-refs/extracts` when present).
 
 Real line: inbound max 2.9 m, p90 0.3 m; outbound max 3.5 m, p90 0.7 m within 9.6 km. Kit 1.08 MB with the corridor (5,325 corridor buildings).
 
-Gotchas (each proven on the Sargans data, v2.4.115):
+Gotchas (each proven on the Sargans data, v2.4.116):
 - The nearest-track snap put the origin on the Buchs branch, which bends away 44° right behind the platform; the inbound trace doubled back (379 m off). `snapToTrack` now prefers a through track: rail within 20° of the axis 300 m ahead and behind; the nearest track is only the fallback (`resolved.snap.through`).
 - Real Zürich to Buchs trains reverse at Sargans: there is no west-to-north chord (881 runs south to north for Chur to Buchs). The game runs through on the Zürich to Chur path (890 in, 900 out); following the Railjet would need a through-station reversal mode (not built).
 - A curved real stop track did not need a curved game platform: the real track is straight behind the stop and bends 9° from 150 m ahead, so the `[-290, 60]` axis fit and the 60 m outbound lead bring both legs within 4 m.
