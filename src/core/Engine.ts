@@ -98,7 +98,7 @@ import {
   type WeatherPreset
 } from '../store/trainStore'
 import { setWorldAnchor } from './worldAnchor'
-import { createDebugCamera, debugCameraRequested } from '../debug/debugCamera'
+import type { createDebugCamera } from '../debug/debugCamera'
 
 export interface VisualDiagnostics {
   backend: 'WebGPU' | 'WebGL 2'
@@ -367,6 +367,8 @@ export interface ChillWindowEngineHandle {
     compartmentDoorOpen?: boolean
   }) => void
   setWindowLookForTest: (yawDeg: number, pitchDeg?: number) => void
+  /** Far exterior view orbit around the train (degrees, 0 = behind, positive = counter-clockwise from above). */
+  setFarOrbitForTest: (yawDeg: number, immediate?: boolean) => void
   getWindowFreelookForTest: () => {
     yawDeg: number
     pitchDeg: number
@@ -1166,7 +1168,8 @@ export class Engine {
     this.registerStoreActionsAndSubscriptions()
     this.setupResizeAndShortcuts()
     this.exposeDiagnosticsHandle()
-    if (debugCameraRequested(window.location.search)) this.exposeDebugCamera()
+    if (new URLSearchParams(window.location.search).get('debugCamera') === '1')
+      void import('../debug/debugCamera').then((m) => this.exposeDebugCamera(m.createDebugCamera))
 
     this.syncTelemetryToStore()
     store.setLoadingProgress(
@@ -1944,7 +1947,9 @@ export class Engine {
         const action = resolveShortcutAction(e)
         if (action === 'close-overlay') {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
-        } else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
+        } else if (action === 'view-window') s.setCameraMode('window')
+        else if (action === 'view-exterior') s.setCameraMode('exterior')
+        else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()
         else if (action === 'toggle-sound') s.actions.toggleAudio?.()
@@ -2164,6 +2169,8 @@ export class Engine {
       snap.s,
       this.worldStreamer.unifiedSurface
     )
+    this.atmosphere.uFogEye.value.copy(this.cameraRig.fogEye)
+    this.atmosphere.uFogEyeBlend.value = this.cameraRig.fogEyeBlend
     this.passingTrain.cullToCamera(this.cameraRig.camera)
     const rfState = this.syncRenderFoundation(store.cameraMode)
     const tCam1 = performance.now()
@@ -2487,7 +2494,7 @@ export class Engine {
     })
   }
 
-  private exposeDebugCamera(): void {
+  private exposeDebugCamera(create: typeof createDebugCamera): void {
     const look = new THREE.Vector3()
     const toMode = (mode: CameraMode) => {
       this.suppressNextCameraModeSub = true
@@ -2495,7 +2502,7 @@ export class Engine {
       this.suppressNextCameraModeSub = false
     }
     window.__chillDebug = {
-      camera: createDebugCamera({
+      camera: create({
         trainS: () => this.stationMotion.getSnapshot().s,
         originOffset: () => this.spline.originOffset,
         sampleLocal: (s) => this.spline.sampleLocal(s),
@@ -3025,6 +3032,9 @@ export class Engine {
           doorsCommandOpen: snap.doorsOpen
         })
         this.renderFrame()
+      },
+      setFarOrbitForTest: (yawDeg: number, immediate = true) => {
+        this.cameraRig.setFarOrbitYaw(THREE.MathUtils.degToRad(yawDeg), immediate)
       },
       setWindowLookForTest: (yawDeg: number, pitchDeg = 0) => {
         this.cameraRig.setWindowFreelookAngles(

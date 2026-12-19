@@ -21,7 +21,7 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 
 ## Views and Tool Stack
 
-- **Views**: **Window** only (the passenger seats, drag to look around). For debugging, `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`, see [`docs/DEBUG.md`](docs/DEBUG.md)); it has no player UI.
+- **Views**: `1` **Window** (the passenger seats, drag to look around) and `2` **Exterior** (a fixed oblique view about 0.42 km behind and 0.24 km above the middle of the train; drag or the arrow keys orbit it around the train). For debugging, `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`, see [`docs/DEBUG.md`](docs/DEBUG.md)); it has no player UI.
 - **Forest**: on WebGPU, spruce, pine, birch, maple and street trees are [@casmo/tree.js](https://github.com/Casmo/tree.js) Forests (MIT) with real-date seasons and snow. The classic 3-tier `ForestLodSystem` draws willows and every tree on the WebGL2 fallback.
 - **Near grass**: Three.js Grassworks (commercial licence) loads only from a private `vendor/grassworks/` checkout, which is never committed. Without it (CI and forks), the classic `GroundCoverRing` grass cards draw the grass.
 - **Materials**: CC0 only: Poly Haven photo-scan ground, cess and ballast (KTX2), and ambientCG / Poly Haven leaf, needle and bark atlases. Sources are listed in [`REFERENCES.md`](REFERENCES.md).
@@ -32,9 +32,10 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 <!-- docs:begin shortcuts -->
 | Key / Action | Effect |
 | --- | --- |
+| `1` / `2` | Switch view: **Window** · **Exterior** (far oblique view; drag or `←` / `→` orbits it) |
 | `[` / `]` | Cycle in-seat / berth / armchair / corridor viewpoints inside active carriage |
 | Click interior object (`Window`) | Toggle Cabin Lamps, Ambient Cove, Motorized Window Shades, Berth Privacy Curtains, Compartment Sliding Doors, pour fresh Coffee/Tea steam, write in Travel Journal, or switch seats |
-| Drag | Freelook (`Window`) |
+| Drag | Freelook (`Window`) · orbit around the train (`Exterior`) |
 | `R` / Double-click | Recenter camera |
 | `M` | Toggle Sound |
 | `Esc` | Close active popover or modal |
@@ -50,7 +51,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.98<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.99<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -187,7 +188,6 @@ A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`
 <!-- docs:begin retired -->
 - CABIN dollhouse cutaway camera mode — migrated to `window`
 - Platform camera view — removed in v2.4.89
-- Fixed far oblique exterior view (key `2`) — removed in v2.4.97; the window seats are the only player view, and `?debugCamera=1` gives a debug free camera (`docs/DEBUG.md`)
 - Focus Journey timer — removed in v2.1.2; focus comes from the ride itself
 - Manual biome / time-of-day / weather controls — zero-switch immersion; the Global Rail Atlas only boards a clicked station
 - Synthetic accelerated day/night cycle — real UTC wall clock and astronomical sun position

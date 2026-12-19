@@ -142,12 +142,12 @@ async function run() {
       )
     }
 
-    // 1. The window seats are the only player view: no camera view switcher in the HUD
+    // 1. Two player views in the HUD: Window and the far oblique Exterior
     const viewModeAria = await page
-      .locator('[aria-label="Camera Views"] button')
+      .locator('.view-switcher-row button[role="tab"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
-    if (viewModeAria.length !== 0) {
-      throw new Error(`Expected no camera view switcher, got: ${JSON.stringify(viewModeAria)}`)
+    if (viewModeAria.length !== 2 || viewModeAria[0] !== 'Window' || viewModeAria[1] !== 'Exterior') {
+      throw new Error(`Expected camera view tabs [Window, Exterior], got: ${JSON.stringify(viewModeAria)}`)
     }
 
     // Set clear Alpine daylight for crisp interior & exterior visibility

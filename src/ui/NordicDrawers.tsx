@@ -2,19 +2,8 @@ import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
-import {
-  IconCarBistro,
-  IconCarDeluxe,
-  IconCarLounge,
-  IconCarSleeper,
-  IconClose,
-  IconJournal,
-  IconPropLamp,
-  IconPropLaptop,
-  IconPropPlant,
-  IconPropSpeaker,
-  IconPropThrow
-} from './HudIcons'
+import { IconJournal } from './HudIcons'
+import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose, IconPropLamp, IconPropLaptop, IconPropPlant, IconPropSpeaker, IconPropThrow } from './PanelIcons'
 
 const CARRIAGE_CHIPS: readonly {
   id: CarriageId

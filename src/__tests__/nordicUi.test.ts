@@ -114,8 +114,8 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
 
     // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer, Atmosphere themes or verbose footer!
     expect(normalAppHtml).toContain(APP_VERSION_TAG)
-    expect(normalAppHtml).not.toContain('aria-label="Camera Views"')
-    expect(normalAppHtml).not.toContain('aria-label="Exterior"')
+    expect(normalAppHtml).toContain('aria-label="Window"')
+    expect(normalAppHtml).toContain('aria-label="Exterior"')
     expect(normalAppHtml).not.toContain('aria-label="Platform"')
     expect(normalAppHtml).toContain('aria-label="Route Atlas"')
     expect(normalAppHtml).toContain('aria-label="Travel Journal"')
