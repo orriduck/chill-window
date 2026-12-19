@@ -269,9 +269,6 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   })
 })
 
-/** Lets the vitest worker answer its RPC between slices of a long test; a long synchronous test times out "onTaskUpdate" on slow CI runners. */
-const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
-
 async function kitPathHits(rig: ReturnType<typeof createAuditRig>, id: string, stop: number): Promise<string[]> {
   settleAuditRig(rig, stop - 200)
   const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) =>
@@ -280,10 +277,7 @@ async function kitPathHits(rig: ReturnType<typeof createAuditRig>, id: string, s
   sys.update(stop - 200, 0.02)
   await Promise.resolve()
   await new Promise((r) => setTimeout(r, 0))
-  for (let f = 0; f < 8000 && sys.getDiagnostics().stations[0]?.state !== 'ready'; f++) {
-    sys.update(stop - 200, 1 / 45)
-    if (f % 100 === 99) await breathe()
-  }
+  for (let f = 0; f < 8000 && sys.getDiagnostics().stations[0]?.state !== 'ready'; f++) sys.update(stop - 200, 1 / 45)
   const layout = sys.getLayout(id)!
   const o = rig.spline.sampleLocal(stop)
   const fl = Math.hypot(o.tangent.x, o.tangent.z)
@@ -305,8 +299,7 @@ async function kitPathHits(rig: ReturnType<typeof createAuditRig>, id: string, s
   }
   const fold = terminusFoldForStop(getStationIndexById(id), stop)
   const hits = new Set<string>()
-  for (let s = stop - 10_500, n = 0; s <= (fold ? fold.foldS : stop) + 10_500; s += 2, n++) {
-    if (n % 500 === 499) await breathe()
+  for (let s = stop - 10_500; s <= (fold ? fold.foldS : stop) + 10_500; s += 2) {
     const smp = rig.spline.sampleLocal(s)
     for (const off of [-TRAIN_HALF_WIDTH_M, 0, TRAIN_HALF_WIDTH_M]) {
       const [a, l] = toLocal(smp.worldPos.x + smp.flatLeft.x * off, smp.worldPos.z + smp.flatLeft.z * off)
@@ -385,7 +378,7 @@ describe('station surroundings system', () => {
     let frames = 0
     while (sys.getDiagnostics().stations[0]?.state !== 'ready' && frames < 5000) {
       sys.update(stop - 1500, 1 / 45)
-      if (++frames % 100 === 0) await breathe()
+      frames++
     }
     const d = sys.getDiagnostics().stations[0]
     expect(d.state).toBe('ready')
