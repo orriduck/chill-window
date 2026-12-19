@@ -68,16 +68,15 @@
    "endpoint": "geofabrik:austria+oberbayern",
    "method": "name-match",
    "offsetFromTableM": 460,
-   "buildings": 9543,
+   "buildings": 9277,
    "rings": {
-    "A": 493,
-    "B": 9050,
-    "C": 26735,
-    "D": 3
+    "A": 478,
+    "B": 8799,
+    "C": 26327
    },
-   "committedBytes": 1104949,
-   "bytes": 854821,
-   "png": 53488
+   "committedBytes": 1095568,
+   "bytes": 851615,
+   "png": 52957
   },
   "linz-hbf": {
    "ok": true,
