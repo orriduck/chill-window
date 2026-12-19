@@ -1554,6 +1554,16 @@ export function buildBiomeLandmark(
     return { group: g }
   }
 
+  if (isHokkaidoAt(smp, lateralM)) {
+    g.name = 'HokkaidoFarmhouse'
+    const snowy = smp.snowCover >= 0.35
+    addHokkaidoHouse(g, mats, 0, 0, 0, Math.PI * 0.5, 1, snowy)
+    addHokkaidoHouse(g, mats, -9 * Math.sign(lateralM), 0, 14, Math.PI * 0.5 + 0.1, 4, snowy)
+    consolidateUntexturedStaticMeshes(g)
+    mergeStaticMeshesByMaterial(g)
+    return { group: g }
+  }
+
   // Autumn Valley Timber Farmhouse (`chalet-b.glb`, no snow cap!)
   g.name = 'AutumnFarmhouse'
   const fh = mountGlb('chalet-b', {
@@ -1778,6 +1788,79 @@ function isJiangnanAt(smp: SplineSample, lateralM: number): boolean {
   return regionWeightOf(sampleRegionWeights(smp.s, lateralM), 'jiangnan') > 0.5
 }
 
+/**
+ * Hokkaido detached house: pale siding, a porch vestibule at the door, and either a flat snow-holding box roof
+ * with a thin parapet or a low steel gable roof in red or grey, with a heater flue on the wall.
+ */
+function addHokkaidoHouse(
+  g: THREE.Group,
+  mats: StructureSharedMaterials,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  seed: number,
+  snowy: boolean
+): void {
+  const h = new THREE.Group()
+  h.position.set(x, y, z)
+  h.rotation.y = rotY
+  const flat = seed % 2 === 0
+  const w = 7.6 + (seed % 3) * 0.8
+  const d = 9.0 + (seed % 2) * 1.4
+  const eave = 5.8
+  const wall = seed % 3 === 2 ? mats.chaletWallMats[2] : seed % 3 === 1 ? mats.chaletWallMats[3] : mats.whitePaintMat
+  const box = (bw: number, bh: number, bd: number, px: number, py: number, pz: number, m: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m)
+    mesh.position.set(px, py, pz)
+    h.add(mesh)
+    return mesh
+  }
+  box(w + 0.1, 0.9, d + 0.1, 0, 0.3, 0, mats.concreteMat)
+  box(w, eave - 0.6, d, 0, 0.75 + (eave - 0.6) * 0.5 - 0.3, 0, wall)
+  if (flat) {
+    box(w + 0.3, 0.45, d + 0.3, 0, eave + 0.05, 0, mats.steelBridgeMat)
+    if (snowy) box(w - 0.2, 0.35, d - 0.2, 0, eave + 0.4, 0, mats.snowCapMat)
+  } else {
+    const roofMat = seed % 4 === 1 ? mats.redPaintMat : mats.steelBridgeMat
+    const halfW = w * 0.5 + 0.7
+    const rise = 1.1
+    const slope = Math.hypot(halfW, rise)
+    const tilt = Math.atan2(rise, halfW)
+    for (const side of [-1, 1]) {
+      const r = box(slope, 0.16, d + 0.9, side * halfW * 0.5, eave + rise * 0.5 - 0.3, 0, snowy ? mats.snowCapMat : roofMat)
+      r.rotation.z = -side * tilt
+      const fascia = box(0.12, 0.3, d + 0.9, side * halfW, eave - 0.42, 0, roofMat)
+      fascia.rotation.z = -side * tilt
+    }
+    for (const end of [-1, 1]) {
+      const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, w * 0.5, rise, 4, 1), wall)
+      gable.scale.set(1, 1, 0.02)
+      gable.position.set(0, eave + rise * 0.5 - 0.3, end * (d * 0.5 - 0.02))
+      h.add(gable)
+    }
+  }
+  const sideX = w * 0.5 + 0.04
+  for (const side of [-1, 1]) {
+    for (const wz of [-d * 0.27, d * 0.27]) {
+      box(0.08, 1.2, 1.5, side * sideX, 2.1, wz, mats.cnTileMat)
+      box(0.08, 1.0, 1.1, side * sideX, 4.4, wz, mats.cnTileMat)
+    }
+  }
+  for (const end of [-1, 1]) {
+    box(1.4, 1.0, 0.08, end * w * 0.2, 4.4, end * (d * 0.5 + 0.04), mats.cnTileMat)
+  }
+  box(2.2, 2.5, 1.8, w * 0.22, 1.4, d * 0.5 + 0.9, mats.whitePaintMat)
+  box(2.5, 0.16, 2.1, w * 0.22, 2.72, d * 0.5 + 0.9, mats.steelBridgeMat)
+  box(0.9, 1.9, 0.06, w * 0.22, 1.25, d * 0.5 + 1.82, mats.cnTileMat)
+  box(0.14, 0.14, 0.5, -w * 0.3, 3.2, d * 0.5 + 0.25, mats.steelBridgeMat)
+  g.add(h)
+}
+
+function isHokkaidoAt(smp: SplineSample, lateralM: number): boolean {
+  return regionWeightOf(sampleRegionWeights(smp.s, lateralM), 'hokkaido') > 0.5
+}
+
 export function buildSettlementApproachCluster(
   scale: SettlementScale,
   style: StationStyle,
@@ -1902,12 +1985,17 @@ export function buildSettlementApproachCluster(
     // Regional town clusters (2-3 houses) vs sparse rural halt cabin (1 cabin, ZERO city blocks!)
     const count = stationTier === 'halt' ? 1 : 3
     const jiangnan = isJiangnanAt(smp, lateralM)
+    const hokkaido = !jiangnan && isHokkaidoAt(smp, lateralM)
     for (let i = 0; i < count; i++) {
       const dz = (i - (count - 1) * 0.5) * 15.5
       const dx = (i % 2 === 0 ? 0 : -6.8) * Math.sign(lateralM)
       const localY = groundAt(lateralM - dx, dz) - anchorY
       if (jiangnan) {
         addJiangnanHouse(g, mats, dx, localY, dz, (i % 2 === 0 ? 0.06 : -0.1) + Math.PI * 0.5, seed + i)
+        continue
+      }
+      if (hokkaido) {
+        addHokkaidoHouse(g, mats, dx, localY, dz, (i % 2 === 0 ? 0.08 : -0.12) + Math.PI * 0.5, seed + i, !hideSnow)
         continue
       }
       const key: ModelKey = (seed + i) % 2 === 0 ? 'chalet-a' : 'chalet-b'
