@@ -16,6 +16,10 @@
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
 //   pal: facade palette measured from reference photos (palettes/<id>.json) [0xRRGGBB, share per mille, ...]
 //   signals: OSM traffic signal nodes from streets/<id>.json [x0, y0, x1, y1, ...] decimetres
+//   e: corridor massing 2-10 km along the real line (osm/<id>.corridor.json.gz) [heightDm, x0, y0, ...] metres
+//   ef: corridor far blocks, merged like bf [heightDm, x0, y0, ...] metres
+//   ct: corridor 250 m tiles [i, j, footprintPct]; corridor roads, water and green join roads, water and green
+//   rM: radius (m) to which roads, water and city ground are drawn (2 km without a corridor)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -106,6 +110,7 @@ export function simplifyRing(pts, tol) {
 }
 
 const BUILT_TILE_MIN_PCT = 4
+const CORRIDOR_TILE_M = 250
 const STREET_TREE_RADIUS_M = 1200
 const FAR_JOIN_M = 2
 const FAR_MAX_SPAN_M = 220
@@ -206,7 +211,7 @@ export function buildFarBlocks(bRows) {
   return out
 }
 
-export function buildKit(osm, massing, streets = null, palette = null) {
+export function buildKit(osm, massing, streets = null, palette = null, corridor = null) {
   const a = []
   for (const b of osm.buildings ?? []) {
     const outer = b.local?.[0]
@@ -257,13 +262,18 @@ export function buildKit(osm, massing, streets = null, palette = null) {
     if (!outer || outer.length < 4) continue
     canopies.push([dm(Number(cn.h) || 7), ...ringPts(outer, dm)])
   }
+  const corridorWater = new Set((corridor?.water ?? []).map((w) => w.id))
+  const osmRoads = [...(osm.roads ?? []), ...(corridor?.roads ?? [])]
+  const osmWater = [...(osm.water ?? []).filter((w) => !corridorWater.has(w.id)), ...(corridor?.water ?? [])]
+  const cardGreen = new Set((osm.green ?? []).map((g) => g.id))
+  const osmGreen = [...(osm.green ?? []), ...(corridor?.green ?? []).filter((g) => !cardGreen.has(g.id))]
   const roads = []
-  for (const r of osm.roads ?? []) {
+  for (const r of osmRoads) {
     if (!r.local || r.local.length < 2) continue
     roads.push([roadCode(r.cls), r.bridge ? 1 : 0, ...r.local.flatMap(([x, y]) => [dm(x), dm(y)])])
   }
   const water = []
-  for (const w of osm.water ?? []) {
+  for (const w of osmWater) {
     if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
     const [outer, ...rest] = w.local
     if (outer.length < 3) continue
@@ -272,13 +282,16 @@ export function buildKit(osm, massing, streets = null, palette = null) {
     water.push([ringPts(outer, dm), ...holes.map((h) => ringPts(h, dm))])
     for (const r of extra) water.push([ringPts(r, dm)])
   }
-  const green = (osm.green ?? []).filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
+  const green = osmGreen.filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
   const trees = (osm.trees ?? []).filter(([x, y]) => Math.hypot(x, y) <= STREET_TREE_RADIUS_M).flatMap(([x, y]) => [dm(x), dm(y)])
   const rails = []
   for (const r of osm.rails ?? []) {
     if (!r.local || r.local.length < 2 || (r.kind !== 'rail' && r.kind !== 'narrow_gauge')) continue
     rails.push(r.local.flatMap(([x, y]) => [dm(x), dm(y)]))
   }
+  const e = (corridor?.buildings ?? []).map(([h, ...pts]) => [dm(h), ...simplifyRing(pts, RING_B_SIMPLIFY_M)]).filter((row) => row.length >= 7)
+  const ctile = corridor?.params?.tileM ?? CORRIDOR_TILE_M
+  const ct = (corridor?.tiles ?? []).map(([i, j, , foot]) => [i, j, Math.round((foot / (ctile * ctile)) * 100)]).filter(([, , pct]) => pct >= BUILT_TILE_MIN_PCT)
   return {
     v: KIT_VERSION,
     id: osm.id,
@@ -305,6 +318,7 @@ export function buildKit(osm, massing, streets = null, palette = null) {
     c,
     d,
     roads,
+    ...(corridor ? { e, ef: buildFarBlocks(e), ct, rM: corridor.params.lineM } : {}),
     skyline: { far: osm.rings?.skyline?.far ?? [], outer: osm.rings?.skyline?.outer ?? [], terrain: osm.rings?.skyline?.terrain ?? [] }
   }
 }
@@ -317,9 +331,11 @@ export function writeKit(id, osmDir, outDir) {
   const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
   const pPath = join(osmDir, '..', 'palettes', `${id}.json`)
   const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
-  const kit = buildKit(osm, massing, streets, palette)
+  const cPath = join(osmDir, `${id}.corridor.json.gz`)
+  const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
+  const kit = buildKit(osm, massing, streets, palette, corridor)
   mkdirSync(outDir, { recursive: true })
   const body = JSON.stringify(kit)
   writeFileSync(join(outDir, `${id}.json`), body + '\n')
-  return { id, bytes: body.length + 1, a: kit.a.length, b: kit.b.length, c: kit.c.length, d: kit.d.length, roads: kit.roads.length, canopies: kit.canopies.length }
+  return { id, bytes: body.length + 1, a: kit.a.length, b: kit.b.length, c: kit.c.length, d: kit.d.length, e: kit.e?.length ?? 0, roads: kit.roads.length, canopies: kit.canopies.length }
 }

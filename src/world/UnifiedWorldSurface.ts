@@ -247,8 +247,8 @@ const CACHE_STEP_S = 24
 // Exact multiples of (CACHE_STEP_S * 16 = 384m) anchored to global s=0 modulo grid ->
 // 100% phase-invariant coarse stride scan & zero knot drift across every cache rebuild!
 const CACHE_COARSE_STRIDE = 8
-const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
-const CACHE_HALF_SPAN_S = 6528 // 17 * 384 m
+export const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
+export const CACHE_HALF_SPAN_S = 6528 // 17 * 384 m
 const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 
 /**
@@ -321,6 +321,13 @@ export class UnifiedWorldSurface {
     if (typeof params.ring1CenterWZ === 'number') this.ring1CenterWZ = params.ring1CenterWZ
     if (typeof params.ring2CenterWX === 'number') this.ring2CenterWX = params.ring2CenterWX
     if (typeof params.ring2CenterWZ === 'number') this.ring2CenterWZ = params.ring2CenterWZ
+  }
+
+  /** Takes the projection cache out and puts `next` in its place (station kits sample with their own focus, StationSurroundings.ts). */
+  public swapCache(next: unknown): unknown {
+    const old = this.cache
+    this.cache = next as SplineCacheState | null
+    return old
   }
 
   public ensureCacheAround(focusS: number): void {

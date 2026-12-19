@@ -77,6 +77,7 @@ import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
   insideStationKitCity,
+  stationKitCorridorCover,
   nearestStationKit,
   stationKitPanorama
 } from './stations/stationKits'
@@ -2303,7 +2304,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.stopWorldPos)) {
+    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.stopWorldPos) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6

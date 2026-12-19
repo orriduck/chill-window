@@ -37,6 +37,14 @@ export interface StationKitData {
   tram?: number[][]
   /** OSM traffic signal nodes: [x0, y0, x1, y1, ...] decimetres. */
   signals?: number[]
+  /** Corridor massing 2-10 km along the real line: [heightDm, x0, y0, ...] metres (same as `b`). */
+  e?: number[][]
+  /** Corridor far blocks: merged hulls [heightDm, x0, y0, ...] metres (same as `bf`). */
+  ef?: number[][]
+  /** Corridor 250 m tiles that hold drawn buildings: [i along, j left, footprint %]. */
+  ct?: number[][]
+  /** Radius (m) to which roads, water and city ground are drawn; 2 km when absent. */
+  rM?: number
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
 }
 
@@ -459,18 +467,30 @@ function trackOutline(placer: KitPlacer, xs: number[], zs: number[], cx: number,
   return out
 }
 
-/** True when a placed outline reaches into the exclusion (or straddles the line: its points sit on both sides). */
+const STRADDLE_MAX_LEFT_M = 60
+const STRADDLE_MAX_STEP_M = 40
+
+/**
+ * True when a placed outline reaches into the exclusion, or straddles a line (two neighbouring edge samples on
+ * opposite sides of the same stretch of track). Each sample is tested on its own: where two lines run near each
+ * other (a junction, a terminus's inbound and departure lines) the samples of one footprint can project onto
+ * different lines, so a box around all of them would span the track and drop every building between the lines.
+ */
 function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, ex: KitExclusion): boolean {
   const pts = trackOutline(placer, xs, zs, cx, cz)
-  let neg = false
-  let pos = false
+  const inBox = (a: number, l: number) => ex.boxes.some((b) => a < b.along1 && a > b.along0 && l < b.left1 && l > b.left0)
   for (const [a, l] of pts) {
-    if (a >= ex.trackEndAlong) continue
-    if (l < 0) neg = true
-    else pos = true
+    if (a < ex.trackEndAlong && l < ex.trackMaxLeft && l > ex.trackMinLeft) return true
+    if (inBox(a, l)) return true
   }
-  if (neg && pos && pts.some(([a, l]) => a < ex.trackEndAlong && Math.abs(l) < 60)) return true
-  return blocked(pts, ex)
+  const ring = pts.slice(1)
+  for (let i = 0; i < ring.length; i++) {
+    const [a0, l0] = ring[i]
+    const [a1, l1] = ring[(i + 1) % ring.length]
+    if (a0 >= ex.trackEndAlong || a1 >= ex.trackEndAlong) continue
+    if (Math.sign(l0) !== Math.sign(l1) && Math.abs(l0) < STRADDLE_MAX_LEFT_M && Math.abs(l1) < STRADDLE_MAX_LEFT_M && Math.abs(a1 - a0) < STRADDLE_MAX_STEP_M) return true
+  }
+  return false
 }
 
 function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, corners: boolean): { base: number; top: number } {
@@ -768,9 +788,10 @@ const SLATE_SHARE = 0.45
 const RING_B_PITCHED_SHARE = 0.6
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
-export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[]): Generator<void, void, void> {
-  for (let i = 0; i < kit.b.length; i++) {
-    const row = kit.b[i]
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0): Generator<void, void, void> {
+  for (let n = 0; n < rows.length; n++) {
+    const row = rows[n]
+    const i = n + indexBase
     const local = outlineFromFlat(row, 1, 1)
     if (local.length < 3) continue
     const h = Math.max(2.5, row[0] / 10)
@@ -795,10 +816,10 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 }
 
 /** Ring B far blocks: merged hulls in the same chunks as the near massing, drawn beyond STATION_KIT_B_LOD_M. */
-export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>): Generator<void, void, void> {
-  const rows = kit.bf ?? []
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]
+export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, rows = kit.bf ?? [], indexBase = 0): Generator<void, void, void> {
+  for (let n = 0; n < rows.length; n++) {
+    const row = rows[n]
+    const i = n + indexBase
     const local = outlineFromFlat(row, 1, 1)
     if (local.length < 3) continue
     const h = Math.max(2.5, row[0] / 10)
@@ -1345,11 +1366,11 @@ export function kitWater(kit: StationKitData): { areas: WaterArea[]; contains(a:
 }
 
 /** Rivers, canals and lakes near the stop as flat sheets just above the ground; paving and trackside strips skip them. */
-export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc): Generator<void, void, void> {
+export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, maxDistM = WATER_MAX_DIST_M): Generator<void, void, void> {
   const c = rgb(WATER)
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
-    if (Math.hypot(ca, cl) > WATER_MAX_DIST_M) continue
+    if (Math.hypot(ca, cl) > maxDistM) continue
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
     const tris = THREE.ShapeUtils.triangulateShape(contour, holes)
@@ -1469,8 +1490,8 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> | null): (a: nu
  * Paved city ground to `radiusM`: a 40 m grid laid just above the terrain, so the city does not stand on open
  * fields or snow. Cells that reach the game line or the station yard are left out; the rim thins out at random.
  */
-export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null)): Generator<void, void, void> {
-  const n = 2 * Math.ceil(radiusM / (2 * GROUND_CELL_M))
+export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null), beyond?: { radiusM: number; keep: (a: number, l: number) => boolean }): Generator<void, void, void> {
+  const n = 2 * Math.ceil(Math.max(radiusM, beyond?.radiusM ?? 0) / (2 * GROUND_CELL_M))
   const ys = new Map<string, number>()
   const yAt = (i: number, j: number) => {
     const key = `${i},${j}`
@@ -1504,7 +1525,8 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     for (let j = -n; j < n; j += 2) {
       if ((j & 7) === 6) yield
       const r = Math.hypot((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M)
-      if (r > radiusM || (r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)) continue
+      const city = r <= radiusM && !(r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)
+      if (!city && !(beyond && r > radiusM - rim && r <= beyond.radiusM && beyond.keep((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M))) continue
       if (quad(i, j, 2)) continue
       for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1)
     }

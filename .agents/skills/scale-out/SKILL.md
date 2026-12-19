@@ -185,3 +185,21 @@ The generic order for filling one station. Each station worker adds one subsecti
 7. **Ship.** One evidence image (before and after, joins visible), the next free patch version, and the lessons as one line each in section 6.
 
 ### Per-station notes
+
+#### Zürich HB (station 1, v2.4.107)
+
+Station 1 in route order is index 0 of `GLOBAL_STATIONS` (`zurich-hb`, `stationDistanceM = 0`, terminus). Ring B ends at 2 km; past it the line ran through empty fields while the real line crosses Wiedikon, Enge, Kilchberg and Rüschlikon (departure) and Altstetten and Schlieren (arrival).
+
+**Corridor step (2 to 10 km).** After step 2, run `npm run refs:stations -- corridor --only <id>`, then step 3. It reads the station cut (`.cache/station-refs/extracts/stations/<id>.osm.pbf`, made by `osm`) and the real line, and writes `osm/<id>.corridor.json.gz`: OSM buildings within 700 m of the real line whose centre is outside ring B, roads (main 700 m, minor 400 m), water within 1.8 km clipped to 7.4 km (where the kit's real terrain ends), parks and woods within 900 m, and 250 m building-cover tiles. `kit` adds them as `e`, `ef`, `ct` and `rM`. Tiles with 20 % cover or more count as city (paved ground, no procedural trees, grass or settlements); any corridor tile stops procedural settlements. Zürich: 11,955 buildings, 1,948 roads, 20 water areas; kit 1.28 → 2.46 MB (908 KB transfer, behind the loading screen; build 3.0 s, `probe:zurich` passes).
+
+**Checks.** `stationRings.test.ts` (whole-path test out to 10.5 km on both legs); muted shots that wait for the kit to be ready after each jump; draw calls in the window view (Zürich: max 162 → 168).
+
+Gotchas (each proven on the Zürich run, v2.4.107):
+- Use the ring B rule for the corridor's inner edge (building centre within 2 km), not the 2.04 km clip square: the square's corners belonged to neither ring, and part of Wiedikon next to the line stayed empty.
+- At a terminus `placer.track()` used the straight frame for every point ahead of the buffers, so the departure line beyond 2 km had no corridor: 43 corridor buildings stood on the game path between 5.5 and 10.3 km. Now the straight frame holds only within 2 km; beyond the junction a point near the departure line gets `along = -100 km` (line corridor only).
+- The terrain cache covers ±6.5 km of route around the train. The placer used it for the nearest track point and for ground height, so a kit built at the stop got wrong `along` values beyond 6.5 km and houses floated 9 km out. The placer now has its own game-path lookup (`kitGamePath`) and samples the ground with the cache centred on the point (`withCacheFocus`). Kits built from 30 km away (every kit but the boot station) depend on this.
+- `placedBlocked()` boxed the `left` values of all samples of a footprint. Between two lines (a junction, or a terminus's inbound and departure lines) the samples project onto different lines with opposite signs, so the box spanned the track and every building in the wedge was dropped (present before v2.4.107; empty wedge at Wiedikon). It now tests each sample on its own.
+- Corridor far blocks in 4 km chunks: 2 km chunks pushed the station cruise to 220 draw calls.
+- A shot taken right after a jump of more than 40 km shows the scene before the kit is rebuilt; wait for `getStationSurroundingsDiagnostics().stations[0].state === 'ready'` and `reveal >= 1`.
+- `score:landscape`, `probe:zurich` and `verify:visual` click the entry button, which starts the train sound; use muted shots (`probe-track-joins.mjs` or a debug-camera script) when the brief says previews stay muted.
+- Forest still covers parts of 6 to 10 km where the real map has fields; the land-cover grid (salzburg worker) handles that, not the corridor.
