@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, cameraPosition, color, float, fract, fwidth, mix, positionWorld, screenCoordinate, sin, smoothstep, step, uv } from 'three/tsl'
+import { abs, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, fract, fwidth, mix, positionWorld, screenCoordinate, sin, smoothstep, step, uv } from 'three/tsl'
 import { getLoadedGroundPbr, groundSurfaceNodes } from '../core/groundPbr'
 import { worldXZ } from '../core/worldAnchor'
 
@@ -11,6 +11,29 @@ export const SLEEPER_WIDTH_M = 0.26
 export const SLEEPER_HALF_LENGTH_M = 1.3
 export const SLEEPER_FILL = SLEEPER_WIDTH_M / SLEEPER_PITCH_M
 
+/** Height a sleeper top stands above the ballast between sleepers; at grazing views it hides the ballast behind it. */
+export const SLEEPER_RELIEF_M = 0.05
+
+/**
+ * Share of the bed a viewer sees as sleeper along a track: the top width plus the ballast each sleeper hides
+ * behind it. Looking down the track from low (the opposite track from a window) that reaches 1; looking across
+ * the track it stays the plain top fill. `alongToCamM` is how many metres along the track the camera is.
+ */
+export function sleeperVisibleFillCpu(alongToCamM: number, camHeightM: number): number {
+  const hidden = (Math.abs(alongToCamM) * SLEEPER_RELIEF_M) / Math.max(0.05, camHeightM)
+  return Math.min(1, SLEEPER_FILL + hidden / SLEEPER_PITCH_M)
+}
+
+function sleeperVisibleFill(along: FloatNode): FloatNode {
+  const toCam = cameraPosition.sub(positionWorld)
+  const dx = dFdx(positionWorld)
+  const dy = dFdy(positionWorld)
+  const n = cross(dx, dy)
+  const alongGrad = cross(dy, n).mul(dFdx(along)).add(cross(n, dx).mul(dFdy(along))).div(dot(n, n).max(1e-12))
+  const hidden = abs(dot(toCam, alongGrad)).mul(SLEEPER_RELIEF_M).div(toCam.y.max(0.05))
+  return clamp(hidden.div(SLEEPER_PITCH_M).add(SLEEPER_FILL), SLEEPER_FILL, 1)
+}
+
 /** 3D sleepers stand in relief out to this camera distance, then dither out over the band onto the bed pattern. */
 export const SLEEPER_3D_FADE_START_M = 60
 export const SLEEPER_3D_FADE_END_M = 90
@@ -21,15 +44,18 @@ export function sleeperAlongM(index: number): number {
 }
 
 /**
- * Sleeper cover of a bed point, box-filtered by its pixel footprint: crisp stripes near, the mean fill once a
- * stripe is under a pixel. `across` is metres from the track centre line, `along` metres along it.
+ * Sleeper cover of a bed point, box-filtered by its pixel footprint: crisp stripes near, the mean visible fill
+ * once a stripe is under a pixel. The visible fill grows at grazing views (`sleeperVisibleFill`), so a far track
+ * seen from low reads as a sleeper band, as the 3D sleepers do before they dither out. `across` is metres from the track centre line, `along` metres along it.
  */
 export function sleeperCoverage(across: FloatNode, along: FloatNode): FloatNode {
   const px = fwidth(along).max(0.0005).div(SLEEPER_PITCH_M)
+  const fill = sleeperVisibleFill(along)
   const d = abs(fract(along.div(SLEEPER_PITCH_M).add(0.5)).sub(0.5))
-  const half = float(SLEEPER_FILL * 0.5)
+  const half = fill.mul(0.5)
   const sharp = float(1).sub(smoothstep(half.sub(px), half.add(px), d))
-  const alongCov = mix(sharp, float(SLEEPER_FILL), smoothstep(0.2, 0.7, px))
+  const narrow = fill.min(float(1).sub(fill)).max(0.02)
+  const alongCov = mix(sharp, fill, smoothstep(0.3, 1.1, px.div(narrow)))
   const acrossPx = fwidth(across).max(0.0005)
   const acrossCov = float(1).sub(smoothstep(float(SLEEPER_HALF_LENGTH_M).sub(acrossPx), float(SLEEPER_HALF_LENGTH_M).add(acrossPx), abs(across)))
   return alongCov.mul(acrossCov)

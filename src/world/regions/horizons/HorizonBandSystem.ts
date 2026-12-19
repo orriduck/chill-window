@@ -53,6 +53,7 @@ const PROCEDURAL_BELOW_GROUND_M = 40
 const PROCEDURAL_RELIEF_EASE_PER_S = 0.25
 const PROCEDURAL_NEAR_HAZE = 0.62
 const PROCEDURAL_FAR_HAZE = 0.8
+const PROCEDURAL_SNOW_ALBEDO = 0.74
 const RIDGE_SCAN_NEAR_M = 1600
 const RIDGE_SCAN_STEP_M = 200
 const RIDGE_EDGE_MARGIN_M = RING2_GRID_STEP_M + 60
@@ -270,6 +271,7 @@ class ProceduralRing {
   readonly uWeight = uniform(0)
   readonly uRelief = uniform(PROCEDURAL_RELIEF_MIN_M)
   readonly uGroundY = uniform(0)
+  readonly uSnow = uniform(0)
   private readonly mat: THREE.MeshBasicNodeMaterial
   private readonly edgeAttr: THREE.BufferAttribute
   readonly raw = new Float32Array(RING_SEGMENTS)
@@ -313,7 +315,10 @@ class ProceduralRing {
     const silhouetteHaze = clearHaze.min(mix(layerCap, float(WEATHER_HAZE_CAP), weather))
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
     const shade = mix(float(0.86), float(1.08), tslNoise2D(vec2(t.mul(180.0), row.mul(6.0))))
-    const albedo = vec3(0.26, 0.31, 0.25).mul(REGION_PALETTE_UNIFORMS.uFoliageTint).mul(shade)
+    const bare = vec3(0.26, 0.31, 0.25).mul(REGION_PALETTE_UNIFORMS.uFoliageTint).mul(shade)
+    const drift = tslNoise2D(vec2(t.mul(140.0), row.mul(3.0)).add(vec2(11.3, 4.1))).mul(0.5).add(0.5)
+    const snowShare = this.uSnow.mul(mix(float(0.72), float(0.97), drift))
+    const albedo = mix(bare, vec3(PROCEDURAL_SNOW_ALBEDO, PROCEDURAL_SNOW_ALBEDO, PROCEDURAL_SNOW_ALBEDO + 0.03).mul(shade), snowShare)
     mat.colorNode = mix(albedo.mul(atm.light), atm.fogColor, haze)
     mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
     this.mat = mat
@@ -494,8 +499,9 @@ export class HorizonBandSystem {
     this.group.add(this.cityRing.mesh)
   }
 
-  update(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
+  update(trainS: number, cameraPos: THREE.Vector3, dt: number, snowCover = 0): void {
     const weights = sampleRegionWeights(trainS)
+    this.procedural.uSnow.value = THREE.MathUtils.clamp(snowCover, 0, 1)
     this.updateGround(cameraPos, dt)
     this.baseY = Math.min(this.groundY, cameraPos.y - BASE_BELOW_CAMERA_M)
     for (const band of this.bands) {

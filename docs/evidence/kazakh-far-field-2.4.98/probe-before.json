@@ -1,0 +1,163 @@
+{
+  "label": "before",
+  "s": 6472794,
+  "url": "http://localhost:5298/?debugCamera=1",
+  "cells": [
+    {
+      "view": "window",
+      "hour": 13,
+      "fps": 45.51,
+      "drawCalls": 184,
+      "shares": null
+    },
+    {
+      "view": "chase",
+      "hour": 13,
+      "fps": 45.27,
+      "drawCalls": 112,
+      "shares": null
+    },
+    {
+      "view": "ground",
+      "hour": 13,
+      "fps": 45.08,
+      "drawCalls": 70,
+      "shares": null
+    },
+    {
+      "view": "opposite",
+      "hour": 13,
+      "fps": 45.08,
+      "drawCalls": 73,
+      "shares": null
+    },
+    {
+      "view": "high",
+      "hour": 13,
+      "fps": 45.12,
+      "drawCalls": 82,
+      "shares": null
+    },
+    {
+      "view": "window",
+      "hour": 16.3,
+      "fps": 45.25,
+      "drawCalls": 185,
+      "shares": null
+    },
+    {
+      "view": "chase",
+      "hour": 16.3,
+      "fps": 45.16,
+      "drawCalls": 115,
+      "shares": null
+    },
+    {
+      "view": "ground",
+      "hour": 16.3,
+      "fps": 45.11,
+      "drawCalls": 70,
+      "shares": null
+    },
+    {
+      "view": "opposite",
+      "hour": 16.3,
+      "fps": 45.12,
+      "drawCalls": 77,
+      "shares": null
+    },
+    {
+      "view": "high",
+      "hour": 16.3,
+      "fps": 45.15,
+      "drawCalls": 81,
+      "shares": null
+    },
+    {
+      "view": "window",
+      "hour": 21,
+      "fps": 45.14,
+      "drawCalls": 190,
+      "shares": null
+    },
+    {
+      "view": "chase",
+      "hour": 21,
+      "fps": 45.16,
+      "drawCalls": 116,
+      "shares": null
+    },
+    {
+      "view": "ground",
+      "hour": 21,
+      "fps": 45.15,
+      "drawCalls": 70,
+      "shares": null
+    },
+    {
+      "view": "opposite",
+      "hour": 21,
+      "fps": 45.16,
+      "drawCalls": 77,
+      "shares": null
+    },
+    {
+      "view": "high",
+      "hour": 21,
+      "fps": 45.14,
+      "drawCalls": 86,
+      "shares": null
+    }
+  ],
+  "moving": [
+    {
+      "pose": "opposite",
+      "i": 0,
+      "s": 6472866.922211158,
+      "speedMs": 47.43206740945018
+    },
+    {
+      "pose": "opposite",
+      "i": 1,
+      "s": 6472918.987297958,
+      "speedMs": 47.23631485074779
+    },
+    {
+      "pose": "opposite",
+      "i": 2,
+      "s": 6472972.403697037,
+      "speedMs": 47.035225007608
+    },
+    {
+      "pose": "opposite",
+      "i": 3,
+      "s": 6473025.592536364,
+      "speedMs": 46.83471090435417
+    },
+    {
+      "pose": "chase",
+      "i": 0,
+      "s": 6473078.549795182,
+      "speedMs": 46.63477127445485
+    },
+    {
+      "pose": "chase",
+      "i": 1,
+      "s": 6473128.96821856,
+      "speedMs": 46.44412416133609
+    },
+    {
+      "pose": "chase",
+      "i": 2,
+      "s": 6473179.17111279,
+      "speedMs": 46.2539949493228
+    },
+    {
+      "pose": "chase",
+      "i": 3,
+      "s": 6473230.706577268,
+      "speedMs": 46.05849851915181
+    }
+  ],
+  "errors": []
+}
