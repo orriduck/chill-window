@@ -62,7 +62,7 @@ Everything else comes from the compiler.
 - Bake far impostors for the rings beyond Ring A.
 - Write the list of render pipelines (material × geometry layout) the station will draw, so the client can precompile them
   (see Gotchas on how).
-- Write one streamed file per station.
+- Write one streamed pack per station (section 8).
 
 **Batch scoring.** Score all stations in one batch with `landscape-acceptance`. Rank the top causes across all stations by
 `frame share × gap` (gap = 3 minus the dimension score). That ranking drives section 4.
@@ -270,3 +270,111 @@ Gotchas (each proven on the Sargans data, v2.4.116):
 - `trackConnections.test.ts` asked for more than 50 runs; a small station drew 41 once the game line sat on its real track (the shared tracks are left to the game line). The floor is now 20.
 - `probe-debug-views.mjs` jumps and shoots without waiting for the kit, so its first cells show the base scene; use `probe-track-joins.mjs --shots` for kit shots, and run it against `npx vite` (it imports `/src` modules), not `vite preview`.
 - CI failed three times in a row on vitest's "Timeout calling onTaskUpdate" with every test passing. The worker reads RPC replies only in a macrotask (timeout 60 s), and vitest awaits only microtasks between synchronous tests, so a file of them that runs over 60 s fails: `horizonBands` took 66 s and `stationRings` 81–92 s with four live kits. A global `afterEach` now yields one macrotask after each test (`src/__tests__/setup/yieldBetweenTests.ts`). The same failure hit #327, #328, #330 and #333 at random, because those files sat near 60 s.
+
+## 8. Station packs and streaming
+
+Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no
+more initial JS and no more boot time than five. v1 (v2.4.118) does this for the kit, terrain and real-track data
+that exist today. Code: [`tools/station-packs/bake.mjs`](../../../tools/station-packs/bake.mjs) (bake),
+[`src/world/stations/StationPackLoader.ts`](../../../src/world/stations/StationPackLoader.ts) (client),
+[`scripts/ci/check-packs.mjs`](../../../scripts/ci/check-packs.mjs) (gate),
+[`scripts/probe-station-packs.mjs`](../../../scripts/probe-station-packs.mjs) (muted real-browser probe).
+
+**Layout.** `npm run packs:bake` (also `predev` and `prebuild`) reads `public/stations/` and the real-track table and
+writes `public/packs/` (gitignored, deterministic, about 150 ms):
+
+```
+public/packs/index.json                      v, shared[], packs[]: id, name, lon, lat, routeKm, path, hash, bytes, files
+public/packs/stations/<id>/<hash>/
+    manifest.json                            the pack's own entry (files, sizes, hashes, shared deps)
+    kit.json                                 the compiled kit, byte-identical to public/stations/<id>.json
+    terrain.bin                              real terrain grid: Int16 LE decimetres, n x n (n and cellM in the index)
+    track.bin                                real-track curvature, Int16 LE 1e-6/m per 8 m: inbound then outbound
+```
+
+`<hash>` is the first 12 hex of SHA-256 over the file entries, and each file entry carries its own hash, so a changed
+kit gets a new folder and old clients never read a mix. `shared/` is empty in v1: no data is shared by several
+stations yet (textures and GLBs stay in `/textures` and `/models`).
+
+**Cache headers** (`public/_headers`). `/packs/*` is `public, max-age=31536000, immutable`; `/packs/index.json`
+detaches that value (`! Cache-Control`) and sets `no-cache`. Cloudflare joins the values of every matching rule
+unless a rule detaches them. A missing pack file still falls through to `worker/index.js` (404 `no-store`). Checked
+with `wrangler dev` and by `check:release`.
+
+**Rings** (route distance from the train to the stop, `StationPackLoader.update`, re-checked every 250 m):
+
+| Ring | Distance | What happens |
+|---|---|---|
+| prefetch | stop 60 km ahead or nearer (`PACK_PREFETCH_AHEAD_M`) | kit bytes download in the background and are held as text |
+| ready | 30 km (`STATION_KIT_LOAD_M`) | `StationSurroundings` parses and builds the kit in per-frame slices, compiles it off-scene, fades it in |
+| evict | stop more than 32 km behind (`PACK_KEEP_BEHIND_M` = `STATION_KIT_RELEASE_M`) | GPU kit freed, held bytes dropped |
+
+A jump or a cold start inside the ready ring fetches on demand (`kitText`), and a second caller shares the first
+request. Every pack file goes through Cache Storage (`chill-window-packs-v1`): a hit never touches the network, so a
+second visit downloads only `index.json`. `init()` deletes cached files that are no longer in the index. The loader is
+its own 1.5 KB gzip chunk, loaded with the boot terrain; initial JS did not grow.
+
+**Formats, measured (v2.4.118).** Kit JSON stays JSON: its numbers are already integer metres, and a delta + zigzag
+varint binary of every integer array gave only 4 % less gzip and 3 % more brotli on Zürich and Linz, so it is not
+worth a second decoder. Terrain moved from base64 JSON (39.2 KB) to raw Int16 (29.3 KB), with no base64 decode.
+The track is 5.0 KB per station (3.0–3.9 KB gzip).
+
+| Station | kit raw | kit gzip | kit brotli | terrain before → after | track | pack raw |
+|---|---|---|---|---|---|---|
+| zurich-hb | 2,480,770 | 915,382 | 718,434 | 39,240 → 29,282 | 5,000 | 2,515,052 |
+| sargans | 1,081,914 | 398,093 | 297,757 | 39,238 → 29,282 | 5,000 | 1,116,196 |
+| innsbruck-hbf | 1,764,275 | 662,684 | 548,333 | 39,244 → 29,282 | 5,000 | 1,798,557 |
+| salzburg-hbf | 1,661,731 | 638,676 | 524,072 | 39,243 → 29,282 | 5,000 | 1,696,013 |
+| linz-hbf | 1,791,536 | 675,380 | 565,874 | 39,239 → 29,282 | 5,000 | 1,825,818 |
+
+Bytes; brotli at quality 9. Main-thread `JSON.parse` of a kit took 3.6–5.5 ms in Chrome (`parseMs` in the kit
+diagnostics), so v1 decodes on the main thread: a Web Worker would hand the object back by structured clone, which
+costs about the same on the main thread.
+
+**Measured (v2.4.118, muted headless Chrome, WebGPU, `scripts/probe-station-packs.mjs`,
+[timeline](../../../docs/perf/evidence/2.4.118/station-packs/timeline.webp)).** Each kit was downloaded once and
+built from the held copy; no ride made a second request.
+
+| Run | Pack request | Download | Frames |
+|---|---|---|---|
+| Cold start, Zürich HB | at boot: index 888 B + 5 terrain.bin + kit 916 KB gzip | kit 76 ms | loading curtain 10.5 s; 45 fps |
+| Reload, Zürich HB | index.json only; kit and terrain from Cache Storage | 0 B | curtain 9.9 s |
+| Cold start, Linz Hbf | at boot: kit 676 KB gzip | 51 ms | curtain 8.5 s |
+| Jump Zürich → Linz platform | kit 676 KB gzip on demand; Zürich bytes dropped | 53 ms | ready 12 s after the jump; 45 fps |
+| Ride Zürich → Sargans (39 min, continuous) | Sargans 59,993 m ahead; Zürich evicted 32.2 km past it | 50 ms | 45.00 fps; 1 frame of 66.7 ms at 16.9 km, away from any pack event |
+| Ride into Innsbruck, Salzburg, Linz (16 min each, from 34 km) | 34,000 m ahead | 86–91 ms | 45.00 / 45.00 / 44.99 fps; worst frame 33.5 ms; none on arrival |
+
+**Budgets** (`check:packs`, part of `check:budgets`): each pack at most 4 MB raw and 1.5 MB gzip; `index.json` at most
+32 KB gzip (888 B for seven packs, about 25 KB at 190); every kit in `public/stations` has exactly one current pack;
+every file matches its size and hash; each manifest matches its index entry. Initial JS stays under 550 KB gzip.
+
+**Add a station.** Build the kit as before (section 2, `npm run refs:stations -- kit --only <id>`), add the id to
+`STATION_KIT_IDS` (or `STATION_KIT_PREVIEW_IDS`), and run `npm run packs:bake`. The pack, the index entry and the
+hash come from the bake; there is nothing to edit by hand. Then `npm run check:packs` and
+`node scripts/probe-station-packs.mjs ride-<id>` (muted; needs `npm run build`).
+
+**Gotchas.**
+
+- The spline reads the real-track curvature of every station before it is built (`realTrackCurvatureAt`, behind the
+  loading screen), so `track.bin` is baked and checked but the client still takes the tracks from the lazy JS chunk
+  `realTrackLines.ts` (44.5 KB for six stations, about 1.4 MB of text at 190).
+- The boot fetches every active kit's `terrain.bin` (29 KB each) because the terrain reads it synchronously; at 190
+  stations that is 5.5 MB at boot.
+- `StationSurroundings` holds one kit at a time. Two kit stops less than 62 km apart (30 km ready + 32 km keep)
+  would fight over it.
+- The probe's frame deltas read 16.7 / 33.4 ms in turn: that is the 45 fps cap on a 60 Hz rAF, not a hitch. Count only
+  gaps above 33.4 ms.
+
+**Next steps (v1 left these out).**
+
+1. Stream the real-track lines: make the spline curvature local to a window around the train (or ship one shared
+   `shared/<hash>/tracks.bin` with all lines) and drop the `realTrackLines.ts` chunk.
+2. Stream terrain with the pack: build the 9 km terrain blend only after `terrain.bin` is in, instead of loading
+   every grid at boot.
+3. Hold more than one kit in `StationSurroundings` for close stops, and add an ETA term to the prefetch ring for
+   faster trains.
+4. Bake the build output, not only the input: merged ring meshes as glTF with `EXT_meshopt_compression` (and
+   `EXT_mesh_gpu_instancing` for street props), so the client uploads buffers instead of running the 1.6–2.8 s build
+   job. That needs the build to stop depending on the live spline frame (it samples the spline and terrain today).
+5. Put shared parts in `shared/` once they exist (region facade atlases, shared prop meshes), as KTX2 for textures.
+6. Write each pack's render-pipeline list (section 2, offline bake) so the scene-pass warmup can start at prefetch time.

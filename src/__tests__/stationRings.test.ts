@@ -271,8 +271,8 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
 
 async function kitPathHits(rig: ReturnType<typeof createAuditRig>, id: string, stop: number): Promise<string[]> {
   settleAuditRig(rig, stop - 200)
-  const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) =>
-    readFileSync(resolve('public', url.split('?')[0].slice(1)), 'utf8')
+  const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (kitId) =>
+    readFileSync(resolve('public/stations', `${kitId}.json`), 'utf8')
   )
   sys.update(stop - 200, 0.02)
   await Promise.resolve()
@@ -364,9 +364,9 @@ describe('station surroundings system', () => {
   it('loads near the stop, builds within the frame budget, reveals, and frees far away', async () => {
     settleAuditRig(rig, stop - 1500)
     const urls: string[] = []
-    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) => {
-      urls.push(url)
-      return readFileSync(resolve('public', url.split('?')[0].slice(1)), 'utf8')
+    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (kitId) => {
+      urls.push(kitId)
+      return readFileSync(resolve('public/stations', `${kitId}.json`), 'utf8')
     })
     sys.update(stop - 60_000, 0.02)
     expect(urls).toHaveLength(0)
@@ -414,8 +414,8 @@ describe('station surroundings system', () => {
   it('drops the kit at once on a jump away from it or when the spline frame moves, instead of fading it out', () => {
     settleAuditRig(rig, stop - 1500)
     const urls: string[] = []
-    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (url) => {
-      urls.push(url)
+    const sys = new StationSurroundingsSystem(rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }, null, async (kitId) => {
+      urls.push(kitId)
       return new Promise<string>(() => {})
     })
     sys.update(stop - 1500, 1 / 45)
