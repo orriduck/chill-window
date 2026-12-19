@@ -1,0 +1,287 @@
+{
+ "id": "innsbruck-hbf",
+ "generated": "2026-12-19",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#716766",
+   "share": 0.151
+  },
+  {
+   "hex": "#ded9d5",
+   "share": 0.143
+  },
+  {
+   "hex": "#c5bcba",
+   "share": 0.133
+  },
+  {
+   "hex": "#a3a0a2",
+   "share": 0.128
+  },
+  {
+   "hex": "#7a7d86",
+   "share": 0.121
+  },
+  {
+   "hex": "#a1897e",
+   "share": 0.098
+  },
+  {
+   "hex": "#465973",
+   "share": 0.094
+  },
+  {
+   "hex": "#f5f5f2",
+   "share": 0.075
+  },
+  {
+   "hex": "#e2b68c",
+   "share": 0.056
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#373941",
+   "share": 0.113
+  },
+  {
+   "hex": "#544f50",
+   "share": 0.108
+  },
+  {
+   "hex": "#716766",
+   "share": 0.102
+  },
+  {
+   "hex": "#ded9d5",
+   "share": 0.097
+  },
+  {
+   "hex": "#c5bcba",
+   "share": 0.09
+  },
+  {
+   "hex": "#a3a0a2",
+   "share": 0.087
+  },
+  {
+   "hex": "#7a7d86",
+   "share": 0.082
+  },
+  {
+   "hex": "#a1897e",
+   "share": 0.067
+  },
+  {
+   "hex": "#465973",
+   "share": 0.064
+  },
+  {
+   "hex": "#f5f5f2",
+   "share": 0.051
+  },
+  {
+   "hex": "#40261e",
+   "share": 0.041
+  },
+  {
+   "hex": "#e2b68c",
+   "share": 0.038
+  },
+  {
+   "hex": "#724f2b",
+   "share": 0.033
+  },
+  {
+   "hex": "#b47e35",
+   "share": 0.027
+  }
+ ],
+ "sources": [
+  {
+   "title": "commons-16921983",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof,_n%C3%B6rdliches_Max_Weiler_Bild.JPG",
+   "licence": "Public domain",
+   "shows": "street"
+  },
+  {
+   "title": "commons-16922007",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof,_s%C3%BCdliches_Max_Weiler_Bild.JPG",
+   "licence": "Public domain",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-398f1087",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=398f1087-dbae-4624-8603-632149e9e46d",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-819f1aae",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=819f1aae-8c28-43f9-b54d-550607d0f65b",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-c9d9e928",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=c9d9e928-777e-40d6-8ddf-79abf9c75cd5",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "Innsbruck Hbf.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "N p holmes"
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof Fahrräder (3307799172).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_Fahrr%C3%A4der_(3307799172).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "skorzak.E.T. from Obsteig, Österreich"
+  },
+  {
+   "title": "Innsbruck - Hauptbahnhof (6267977360).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_-_Hauptbahnhof_(6267977360).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "IngolfBLN"
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_3.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "User:My Friend"
+  },
+  {
+   "title": "Innsbruck from PEMA 26431458796).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_from_PEMA_26431458796).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Pekka Tamminen"
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof (32747943196).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_(32747943196).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Andrew Bone from Weymouth, England"
+  },
+  {
+   "title": "Innsbruck Hbf Vorplatz 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Vorplatz_2.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Ray ray ray"
+  },
+  {
+   "title": "Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg",
+   "licence": "Attribution",
+   "shows": "street",
+   "author": "Kurt Rasmussen"
+  },
+  {
+   "title": "Innsbruck Hbf Vorplatz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Vorplatz.jpg",
+   "licence": "Copyrighted free use",
+   "shows": "street",
+   "author": "Manni Schneiderbauer"
+  },
+  {
+   "title": "Innsbruck Hbf Straßenbahn.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Stra%C3%9Fenbahn.jpg",
+   "licence": "Copyrighted free use",
+   "shows": "street",
+   "author": "Manni Schneiderbauer"
+  },
+  {
+   "title": "Innsbruck Hbf 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_2.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Ray ray ray"
+  },
+  {
+   "title": "Uhrturmgebäude Innsbruck Südtirolerplatz.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Uhrturmgeb%C3%A4ude_Innsbruck_S%C3%BCdtirolerplatz.JPG",
+   "licence": "CC BY-SA 3.0 at",
+   "shows": "street",
+   "author": "Kluibi ( talk )"
+  },
+  {
+   "title": "Schloss Aschach, östliches Haus.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_%C3%B6stliches_Haus.jpg",
+   "licence": "CC0",
+   "shows": "area",
+   "author": "Haneburger"
+  },
+  {
+   "title": "Schloss Aschach, Haus im Nordosten.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_Haus_im_Nordosten.jpg",
+   "licence": "CC0",
+   "shows": "area",
+   "author": "Haneburger"
+  },
+  {
+   "title": "Schloss Aschach, Gartenlaube.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_Gartenlaube.jpg",
+   "licence": "CC0",
+   "shows": "area",
+   "author": "Haneburger"
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-005.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-005.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn"
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-001.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn"
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-004.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn"
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-002.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-002.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn"
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-003.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-003.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn"
+  },
+  {
+   "title": "1er vista de los Alpes - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1er_vista_de_los_Alpes_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Wiper México"
+  },
+  {
+   "title": "Ibis hotel in central Innsbruck October 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ibis_hotel_in_central_Innsbruck_October_2024.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Nick-D"
+  }
+ ]
+}

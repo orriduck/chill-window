@@ -1,0 +1,150 @@
+{
+ "id": "innsbruck-hbf",
+ "generated": "2026-12-19",
+ "frame": {
+  "origin": [
+   47.2632945,
+   11.4010538
+  ],
+  "travelBearingDeg": 6.4
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-16921983",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof,_n%C3%B6rdliches_Max_Weiler_Bild.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Innsbruck_Hauptbahnhof%2C_n%C3%B6rdliches_Max_Weiler_Bild.JPG/1280px-Innsbruck_Hauptbahnhof%2C_n%C3%B6rdliches_Max_Weiler_Bild.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "2011-10-08",
+   "lat": 47.263497,
+   "lon": 11.40045,
+   "headingDeg": 112.5,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 51,
+   "serves": [
+    "street"
+   ],
+   "along": 17.3,
+   "left": 47.8,
+   "headingRelDeg": 106
+  },
+  {
+   "id": "commons-16922007",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof,_s%C3%BCdliches_Max_Weiler_Bild.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Innsbruck_Hauptbahnhof%2C_s%C3%BCdliches_Max_Weiler_Bild.JPG/1280px-Innsbruck_Hauptbahnhof%2C_s%C3%BCdliches_Max_Weiler_Bild.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "2011-09-20",
+   "lat": 47.263217,
+   "lon": 11.400354,
+   "headingDeg": 135,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 54,
+   "serves": [
+    "street"
+   ],
+   "along": -14.5,
+   "left": 51.5,
+   "headingRelDeg": 129
+  },
+  {
+   "id": "panoramax-398f1087",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=398f1087-dbae-4624-8603-632149e9e46d",
+   "image": "https://panoramax.mapcomplete.org/derivatives/39/8f/10/87/dbae-4624-8603-632149e9e46d/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-07-10",
+   "lat": 47.2638348,
+   "lon": 11.4007226,
+   "headingDeg": 157,
+   "pano": false,
+   "fovDeg": 76,
+   "eyeM": 2.2,
+   "distM": 65,
+   "serves": [
+    "street"
+   ],
+   "along": 56.9,
+   "left": 31.5,
+   "headingRelDeg": 151
+  },
+  {
+   "id": "panoramax-819f1aae",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=819f1aae-8c28-43f9-b54d-550607d0f65b",
+   "image": "https://panoramax.openstreetmap.fr/derivates/81/9f/1a/ae/8c28-43f9-b54d-550607d0f65b/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-07-21",
+   "lat": 47.263138426,
+   "lon": 11.399576731,
+   "headingDeg": 57,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 113,
+   "serves": [
+    "street"
+   ],
+   "along": -29.7,
+   "left": 108.8,
+   "headingRelDeg": 51
+  },
+  {
+   "id": "panoramax-c9d9e928",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=c9d9e928-777e-40d6-8ddf-79abf9c75cd5",
+   "image": "https://panoramax.openstreetmap.fr/derivates/c9/d9/e9/28/777e-40d6-8ddf-79abf9c75cd5/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-07-21",
+   "lat": 47.263106825,
+   "lon": 11.399537379,
+   "headingDeg": 89,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 116,
+   "serves": [
+    "street"
+   ],
+   "along": -33.5,
+   "left": 111.4,
+   "headingRelDeg": 83
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

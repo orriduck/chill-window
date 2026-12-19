@@ -1,0 +1,865 @@
+{
+ "id": "innsbruck-hbf",
+ "name": "Innsbruck Hbf",
+ "generated": "2026-12-19",
+ "point": {
+  "lat": 47.2632945,
+  "lon": 11.4010538
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 35,
+   "candidates": 357,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 3
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q668727",
+  "label": "Innsbruck Hauptbahnhof",
+  "commonsCategory": "Innsbruck Hauptbahnhof",
+  "image": "Innsbruck Hbf.JPG",
+  "url": "https://www.wikidata.org/wiki/Q668727",
+  "enwiki": "https://en.wikipedia.org/wiki/Innsbruck_Hauptbahnhof"
+ },
+ "photos": [
+  {
+   "title": "Innsbruck Hbf.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Innsbruck_Hbf.JPG/960px-Innsbruck_Hbf.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2120,
+   "height": 2312,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "N p holmes",
+   "captured": "2009-04-07",
+   "shows": "exterior",
+   "description": "Innsbruck railway station seen from Berg Isel",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof Fahrräder (3307799172).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_Fahrr%C3%A4der_(3307799172).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Innsbruck_Hauptbahnhof_Fahrr%C3%A4der_%283307799172%29.jpg/960px-Innsbruck_Hauptbahnhof_Fahrr%C3%A4der_%283307799172%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "skorzak.E.T. from Obsteig, Österreich",
+   "captured": "2009-02-24",
+   "shows": "exterior",
+   "description": "Da steht ja mein Fahrrad",
+   "via": "category",
+   "distM": 67
+  },
+  {
+   "title": "Innsbruck - Hauptbahnhof (6267977360).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_-_Hauptbahnhof_(6267977360).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Innsbruck_-_Hauptbahnhof_%286267977360%29.jpg/960px-Innsbruck_-_Hauptbahnhof_%286267977360%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3000,
+   "height": 4000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "IngolfBLN",
+   "captured": "2011-03-31",
+   "shows": "exterior",
+   "description": "Innsbruck - Hauptbahnhof",
+   "via": "category",
+   "distM": 74
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Innsbruck_Hauptbahnhof_3.jpg/960px-Innsbruck_Hauptbahnhof_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "User:My Friend",
+   "captured": "2013-04-01",
+   "shows": "exterior",
+   "description": "Der Innsbrucker Hauptbahnhof",
+   "via": "category",
+   "distM": 167
+  },
+  {
+   "title": "Mountain, ski jump, train tracks.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mountain,_ski_jump,_train_tracks.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Mountain%2C_ski_jump%2C_train_tracks.jpg/960px-Mountain%2C_ski_jump%2C_train_tracks.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1920,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Brett L. from San Francisco, California, USA",
+   "captured": "2006-07-16",
+   "shows": "rolling-stock",
+   "description": "I think Innsbruck hosted the 1972 Winter Olympics, hence the downtown ski jump.",
+   "via": "category",
+   "distM": 224
+  },
+  {
+   "title": "Innsbruck from PEMA 26431458796).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_from_PEMA_26431458796).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Innsbruck_from_PEMA_26431458796%29.jpg/960px-Innsbruck_from_PEMA_26431458796%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6082,
+   "height": 2470,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Pekka Tamminen",
+   "captured": "2016-04-14",
+   "shows": "exterior",
+   "description": "Innsbruck, Austria",
+   "via": "category",
+   "distM": 295
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof (32747943196).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_(32747943196).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Innsbruck_Hauptbahnhof_%2832747943196%29.jpg/960px-Innsbruck_Hauptbahnhof_%2832747943196%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 2340,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Andrew Bone from Weymouth, England",
+   "captured": "2017-02-08",
+   "shows": "exterior",
+   "description": "From the Adlers Hotel bar",
+   "via": "category",
+   "distM": 295
+  },
+  {
+   "title": "Innsbruck Hbf Vorplatz 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Vorplatz_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Innsbruck_Hbf_Vorplatz_2.jpg/960px-Innsbruck_Hbf_Vorplatz_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2736,
+   "height": 3648,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ray ray ray",
+   "captured": "2011-01-30",
+   "shows": "street",
+   "description": "Innsbruck Hbf, Vorplatz mit Haltestelle von Bus, Straßenbahn und Stubaitalbahn",
+   "via": "category"
+  },
+  {
+   "title": "Gleisplan Innsbruck Hbf.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Gleisplan_Innsbruck_Hbf.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Gleisplan_Innsbruck_Hbf.png/960px-Gleisplan_Innsbruck_Hbf.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3347,
+   "height": 795,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Domser",
+   "captured": "2018-10-24",
+   "shows": "platform",
+   "description": "Plan der Bahnsteiggleise des Innsbrucker Hauptbahnhofs",
+   "via": "category"
+  },
+  {
+   "title": "Luftbild Tivoli alt.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Luftbild_Tivoli_alt.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Luftbild_Tivoli_alt.jpg/960px-Luftbild_Tivoli_alt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1487,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Redxdevil",
+   "captured": "1955-01-27",
+   "shows": "aerial",
+   "description": "Luftbild Tivoli Innsbruck alt",
+   "via": "category"
+  },
+  {
+   "title": "20241102-Innsbruck-Hbf-bus-1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20241102-Innsbruck-Hbf-bus-1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/20241102-Innsbruck-Hbf-bus-1.jpg/960px-20241102-Innsbruck-Hbf-bus-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MHM55",
+   "captured": "2024-11-02",
+   "shows": "platform",
+   "description": "Arrêt des bus de remplacement (\"Schienenersatz\") derrière la gare de Innsbruck, et accès aux quais et à la gare (monte-charges).",
+   "via": "category"
+  },
+  {
+   "title": "Innsbruck ÖBB 1145.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_%C3%96BB_1145.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Innsbruck_%C3%96BB_1145.jpg/960px-Innsbruck_%C3%96BB_1145.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6291,
+   "height": 4216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Frank Nowotny",
+   "captured": "1983",
+   "shows": "rolling-stock",
+   "description": "Innsbruck (ÖBB): Vorn eine Elektrolokomotive der ÖBB-Baureihe 1145 (und neben ihr ÖBB Nahverkehrsschnelltriebzug 4030.311)",
+   "via": "category"
+  },
+  {
+   "title": "Innsbruck ÖBB 4030.311.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_%C3%96BB_4030.311.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Innsbruck_%C3%96BB_4030.311.jpg/960px-Innsbruck_%C3%96BB_4030.311.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6291,
+   "height": 4216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Frank Nowotny",
+   "captured": "1983",
+   "shows": "rolling-stock",
+   "description": "Areal der ÖBB in Innsbruck, rechts ein Zug der ÖBB-Baureihe 4030 (4030.311)",
+   "via": "category"
+  },
+  {
+   "title": "Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg/960px-Innsbruck-ivb-sl-3-lohner-gt6-573968.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 683,
+   "licence": "Attribution",
+   "open": true,
+   "author": "Kurt Rasmussen",
+   "captured": "1978-07-14",
+   "shows": "street",
+   "description": "Innsbruck tramcar 74 (a Lohner model GT6) on tram line 3 at Südtiroler Platz, across from Hauptbahnhof (the main railway station).",
+   "via": "category"
+  },
+  {
+   "title": "Innsbruck Hauptbahnhof innen.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_innen.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Innsbruck_Hauptbahnhof_innen.jpg/960px-Innsbruck_Hauptbahnhof_innen.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3632,
+   "height": 2431,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Hermann Hammer ( User:Haneburger )",
+   "captured": "2013-01-28",
+   "shows": "interior",
+   "description": "Innsbruck Hauptbahnhof, Innenansicht",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof",
+   "distM": 49
+  },
+  {
+   "title": "Bahnhofshalle Innsbruck 2012-09-28.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofshalle_Innsbruck_2012-09-28.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Bahnhofshalle_Innsbruck_2012-09-28.jpg/960px-Bahnhofshalle_Innsbruck_2012-09-28.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2012-09-28",
+   "shows": "interior",
+   "description": "Bahnhofshalle Innsbruck",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof",
+   "distM": 95
+  },
+  {
+   "title": "Innsbruck Hbf Vorplatz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Vorplatz.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Innsbruck_Hbf_Vorplatz.jpg/960px-Innsbruck_Hbf_Vorplatz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "Copyrighted free use",
+   "open": true,
+   "author": "Manni Schneiderbauer",
+   "captured": "2009-07-24",
+   "shows": "street",
+   "description": "Vorplatz des Innsbrucker Hauptbahnhofes",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof"
+  },
+  {
+   "title": "Innsbruck Hbf Straßenbahn.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Stra%C3%9Fenbahn.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Innsbruck_Hbf_Stra%C3%9Fenbahn.jpg/960px-Innsbruck_Hbf_Stra%C3%9Fenbahn.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "Copyrighted free use",
+   "open": true,
+   "author": "Manni Schneiderbauer",
+   "captured": "2009-07-24",
+   "shows": "street",
+   "description": "Bus und- Straßenbahnhaltestelle Innsbrucker Hbf",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof"
+  },
+  {
+   "title": "Innsbruck Hbf 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Innsbruck_Hbf_2.jpg/960px-Innsbruck_Hbf_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ray ray ray",
+   "captured": "2011-01-30",
+   "shows": "street",
+   "description": "Gebäude des Innsbrucker Hauptbahnhofs mit Vorplatz und ÖBB-Logo, Blick nach Norden",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof"
+  },
+  {
+   "title": "Uhrturmgebäude Innsbruck Südtirolerplatz.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Uhrturmgeb%C3%A4ude_Innsbruck_S%C3%BCdtirolerplatz.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Uhrturmgeb%C3%A4ude_Innsbruck_S%C3%BCdtirolerplatz.JPG/960px-Uhrturmgeb%C3%A4ude_Innsbruck_S%C3%BCdtirolerplatz.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2288,
+   "height": 1712,
+   "licence": "CC BY-SA 3.0 at",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/at/deed.en",
+   "open": true,
+   "author": "Kluibi ( talk )",
+   "captured": "2008-05-07",
+   "shows": "street",
+   "description": "Uhrturmgebäude des alten Hauptbahnhofes Innsbruck",
+   "via": "subcategory:Innsbruck Hauptbahnhof, Uhrturmgebäude"
+  },
+  {
+   "title": "Bahnhofshalle Innsbruck Hbf (2026-07-08).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofshalle_Innsbruck_Hbf_(2026-07-08).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Bahnhofshalle_Innsbruck_Hbf_%282026-07-08%29.jpg/960px-Bahnhofshalle_Innsbruck_Hbf_%282026-07-08%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4211,
+   "height": 2756,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sneeuwvlakte",
+   "captured": "2026-07-08",
+   "shows": "interior",
+   "description": "Stationshal van Innsbruck Hbf.",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof"
+  },
+  {
+   "title": "Innsbruck Main railway station (inside) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Main_railway_station_(inside)_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Innsbruck_Main_railway_station_%28inside%29_-_panoramio.jpg/960px-Innsbruck_Main_railway_station_%28inside%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 768,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "dgruber",
+   "captured": "20 Februar",
+   "shows": "interior",
+   "description": "Innsbruck Main railway station (inside)",
+   "via": "subcategory:Station building of Innsbruck Hauptbahnhof"
+  },
+  {
+   "title": "Schloss Aschach, östliches Haus.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_%C3%B6stliches_Haus.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Schloss_Aschach%2C_%C3%B6stliches_Haus.jpg/960px-Schloss_Aschach%2C_%C3%B6stliches_Haus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3739,
+   "height": 2503,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Haneburger",
+   "captured": "2012-09-30",
+   "shows": "area",
+   "description": "Volders: Schloss Aschach zeigt und erzählt seine Geschichte",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Schloss Aschach, Haus im Nordosten.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_Haus_im_Nordosten.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Schloss_Aschach%2C_Haus_im_Nordosten.jpg/960px-Schloss_Aschach%2C_Haus_im_Nordosten.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Haneburger",
+   "captured": "2012-09-30",
+   "shows": "area",
+   "description": "Volders: Schloss Aschach zeigt und erzählt seine Geschichte",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Schloss Aschach, Gartenlaube.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_Gartenlaube.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Schloss_Aschach%2C_Gartenlaube.jpg/960px-Schloss_Aschach%2C_Gartenlaube.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3786,
+   "height": 2376,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Haneburger",
+   "captured": "2012-09-30",
+   "shows": "area",
+   "description": "Volders: Schloss Aschach zeigt und erzählt seine Geschichte",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Schloss Aschach im ersten Stock.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach_im_ersten_Stock.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Schloss_Aschach_im_ersten_Stock.jpg/960px-Schloss_Aschach_im_ersten_Stock.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Haneburger",
+   "captured": "2012-09-30",
+   "shows": "interior",
+   "description": "Volders: Schloss Aschach zeigt und erzählt seine Geschichte",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "Schloss Aschach, Decke im Saal im ersten Stock.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schloss_Aschach,_Decke_im_Saal_im_ersten_Stock.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Schloss_Aschach%2C_Decke_im_Saal_im_ersten_Stock.jpg/960px-Schloss_Aschach%2C_Decke_im_Saal_im_ersten_Stock.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3514,
+   "height": 2353,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Haneburger",
+   "captured": "2012-09-30",
+   "shows": "interior",
+   "description": "Volders: Schloss Aschach zeigt und erzählt seine Geschichte",
+   "via": "geosearch",
+   "distM": 37
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-005.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-005.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/12-06-05-innsbruck-by-ralfr-005.jpg/960px-12-06-05-innsbruck-by-ralfr-005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn",
+   "captured": "2012-06-05",
+   "shows": "skyline",
+   "description": "Innsbruck",
+   "via": "geosearch",
+   "distM": 82
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-001.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/12-06-05-innsbruck-by-ralfr-001.jpg/960px-12-06-05-innsbruck-by-ralfr-001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn",
+   "captured": "2012-06-05",
+   "shows": "skyline",
+   "description": "Innsbruck",
+   "via": "geosearch",
+   "distM": 96
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-004.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/12-06-05-innsbruck-by-ralfr-004.jpg/960px-12-06-05-innsbruck-by-ralfr-004.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn",
+   "captured": "2012-06-05",
+   "shows": "skyline",
+   "description": "Innsbruck",
+   "via": "geosearch",
+   "distM": 96
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-002.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-002.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/12-06-05-innsbruck-by-ralfr-002.jpg/960px-12-06-05-innsbruck-by-ralfr-002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn",
+   "captured": "2012-06-05",
+   "shows": "skyline",
+   "description": "Innsbruck",
+   "via": "geosearch",
+   "distM": 98
+  },
+  {
+   "title": "12-06-05-innsbruck-by-ralfr-003.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-06-05-innsbruck-by-ralfr-003.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/12-06-05-innsbruck-by-ralfr-003.jpg/960px-12-06-05-innsbruck-by-ralfr-003.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3216,
+   "height": 2136,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ralf Roletschek ( talk ) - Infos über Fahrräder auf fahrradmonteur.de Wiki-Techn",
+   "captured": "2012-06-05",
+   "shows": "skyline",
+   "description": "Innsbruck",
+   "via": "geosearch",
+   "distM": 113
+  },
+  {
+   "title": "1er vista de los Alpes - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1er_vista_de_los_Alpes_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/1er_vista_de_los_Alpes_-_panoramio.jpg/960px-1er_vista_de_los_Alpes_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Wiper México",
+   "captured": "Taken on 2",
+   "shows": "skyline",
+   "description": "1er vista de los Alpes",
+   "via": "geosearch",
+   "distM": 151
+  },
+  {
+   "title": "Ibis hotel in central Innsbruck October 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ibis_hotel_in_central_Innsbruck_October_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Ibis_hotel_in_central_Innsbruck_October_2024.jpg/960px-Ibis_hotel_in_central_Innsbruck_October_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4647,
+   "height": 3485,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Nick-D",
+   "captured": "2024-10-24",
+   "shows": "landmark",
+   "description": "The Ibis hotel in central Innsbruck",
+   "via": "geosearch"
+  },
+  {
+   "title": "Innsbruck Hbf. (8. Juli 2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf._(8._Juli_2026).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Innsbruck_Hbf._%288._Juli_2026%29.jpg/960px-Innsbruck_Hbf._%288._Juli_2026%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Draak der Verhalen",
+   "captured": "2026-07-08",
+   "shows": "platform",
+   "description": "View from the end of platform 1 of Innsbruck Hbf. railway station, with the Dreiheiligenkirche in the background.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "398f1087-dbae-4624-8603-632149e9e46d",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=398f1087-dbae-4624-8603-632149e9e46d",
+    "thumb": "https://panoramax.mapcomplete.org/derivatives/39/8f/10/87/dbae-4624-8603-632149e9e46d/thumb.jpg",
+    "captured": "2026-07-10",
+    "azimuthDeg": 157,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 65
+   },
+   {
+    "id": "819f1aae-8c28-43f9-b54d-550607d0f65b",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=819f1aae-8c28-43f9-b54d-550607d0f65b",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/81/9f/1a/ae/8c28-43f9-b54d-550607d0f65b/thumb.jpg",
+    "captured": "2025-07-21",
+    "azimuthDeg": 57,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 113
+   },
+   {
+    "id": "9219770e-2524-4942-a431-784ce2972f42",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=9219770e-2524-4942-a431-784ce2972f42",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/92/19/77/0e/2524-4942-a431-784ce2972f42/thumb.jpg",
+    "captured": "2025-07-21",
+    "azimuthDeg": 70,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 114
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Innsbruck - Salzburg (ÖBB, DB, Austria, Germany) train driver's view 4K",
+   "url": "https://www.youtube.com/watch?v=eT4PZ663qbU",
+   "channel": "Rail Relaxation",
+   "length": "1:51:46",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "1:52",
+     "shows": "chapter: INNSBRUCK HBF",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=eT4PZ663qbU&t=112s"
+    },
+    {
+     "t": "3:28",
+     "shows": "chapter: INNSBRUCK MESSE",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=eT4PZ663qbU&t=208s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Innsbruck Hbf - Schwarzach-St. Veit (Austria) Train driver’s view in 4K",
+   "url": "https://www.youtube.com/watch?v=5RBCCqstLsY",
+   "channel": "Rail Relaxation",
+   "length": "2:08:52",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=5RBCCqstLsY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "INNSBRUCK Austria 🇦🇹 Walking from Train Station to the Golden Roof (Altstadt)",
+   "url": "https://www.youtube.com/watch?v=xLqdVl4nfmk",
+   "channel": "Silent Solo Travel",
+   "length": "15:12",
+   "published": "7mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=xLqdVl4nfmk&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Innsbruck Old Town (Altstadt) Austria 🇦🇹 | Alps Walking Tour [4K]",
+   "url": "https://www.youtube.com/watch?v=5s1HPkvrH7U",
+   "channel": "Wind Walk Travel Videos ʬ",
+   "length": "29:33",
+   "published": "7mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=5s1HPkvrH7U&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Austria 🇦🇹 4K Winter Drone Footage | Innsbruck, Salzburg & Fairytale Zell am See | Deep House",
+   "url": "https://www.youtube.com/watch?v=vnzY-OqO0yQ",
+   "channel": "Deep Blue Beats",
+   "length": "3:00:51",
+   "published": "6d ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=vnzY-OqO0yQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Aerial View of Innsbruck, Austria by Drone in 4K UltraHD 🇦🇹",
+   "url": "https://www.youtube.com/watch?v=4KhjP9Ie_Jo",
+   "channel": "ExtraLensMedia",
+   "length": "6:26",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=4KhjP9Ie_Jo&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Facade Mariahilf, Innsbruck (terrestrial)",
+    "url": "https://sketchfab.com/3d-models/none-3c8acfd01f514840a5eaa7da513d0f9c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "redcatch",
+    "published": "2016-02-05",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "LASER SCAN Triumphpforte Innsbruck",
+    "url": "https://sketchfab.com/3d-models/none-6d7bdcf3a0b34589a72f8c61db80d286",
+    "licence": "CC Attribution-NonCommercial-NoDerivs",
+    "downloadable": true,
+    "author": "leopretzel",
+    "published": "2021-07-31",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Photogrammetry of a pillar in Innsbruck",
+    "url": "https://sketchfab.com/3d-models/none-2f3e9437acf94c3eb357707527fec1e7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "paethon",
+    "published": "2016-12-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Innsbruck",
+    "url": "https://sketchfab.com/3d-models/none-934f2f2614b44e16bef445e42408bffa",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "ishan.bs2015",
+    "published": "2026-01-31",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Eibentalbach, Austria",
+    "url": "https://sketchfab.com/3d-models/none-ee440fcbc493488e879539d37a8d820e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "jtuhtan",
+    "published": "2015-01-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Prehistoric Copper Mine - Kleinkogel/Tyrol/AUT",
+    "url": "https://sketchfab.com/3d-models/none-d44dda372e954f1a885cd6de95929116",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "d_brandner",
+    "published": "2016-11-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Greif mit Wappenschild",
+    "url": "https://sketchfab.com/3d-models/none-50ff3de0076242b0b9c98d03f6d4d2e1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "eq-vis",
+    "published": "2016-08-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Full Body Decimated OBJ",
+    "url": "https://sketchfab.com/3d-models/none-22d42930b8d742b2a90ed4517602d6cd",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "paularoush",
+    "published": "2020-05-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Andreas Hofer",
+    "url": "https://sketchfab.com/3d-models/none-0d432922734c41ebb2cd04d2395915ac",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "georg.erharter",
+    "published": "2017-03-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Statuette eines Laren",
+    "url": "https://sketchfab.com/3d-models/none-0280684a81014b7d9ad02ae89a3a8eb3",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "eq-vis",
+    "published": "2016-12-13",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.2632945/11.4010538",
+  "overture": "https://explore.overturemaps.org/#16.5/47.2632945/11.4010538",
+  "googleEarth3d": "https://earth.google.com/web/@47.2632945,11.4010538,582a,1500d,35y,6h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.2632945/11.4010538",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.2632945&lng=11.4010538&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.2632945/11.4010538",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Innsbruck%20Hbf%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Innsbruck%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Innsbruck%20Hbf%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Innsbruck%20Hbf&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

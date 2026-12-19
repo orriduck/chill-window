@@ -18,7 +18,8 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
-  'zurich-hb': { outbound: [47.2766, 8.5786] }
+  'zurich-hb': { outbound: [47.2766, 8.5786] },
+  'innsbruck-hbf': { inbound: [47.2637, 11.2629] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

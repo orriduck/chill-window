@@ -7,6 +7,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
  */
 export const STATION_KIT_IDS: readonly string[] = [
   'zurich-hb',
+  'innsbruck-hbf',
   'salzburg-hbf',
   'linz-hbf'
 ]
