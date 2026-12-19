@@ -5,12 +5,16 @@ import { pathToFileURL } from 'node:url'
 export const DOC_FILES = ['README.md', 'AGENTS.md']
 
 export const SCRIPT_DESCRIPTIONS = {
+  predev: 'Bake station packs before the dev server',
   dev: 'Vite dev server',
+  prebuild: 'Bake station packs into public/packs/ before the bundle',
   build: 'Production Vite bundle (regenerates the asset hash manifest)',
   preview: 'Serve the production bundle locally',
   typecheck: 'TypeScript strict check',
   test: 'Vitest unit suite, including the rendering-stability benchmark (no GPU)',
-  'check:budgets': 'Bundle, GLB, texture, asset-hash and interior GLB budgets',
+  'check:budgets': 'Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets',
+  'check:packs': 'Station pack gate: index present, files match hashes and sources, per-pack size cap',
+  'packs:bake': 'Bake content-hashed station packs (public/packs/) and print the size report',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',

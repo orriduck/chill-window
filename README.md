@@ -51,7 +51,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.116<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.117<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -124,12 +124,16 @@ Selectable carriage interiors:
 
 <!-- docs:begin scripts -->
 ```bash
+npm run predev                  # Bake station packs before the dev server
 npm run dev                     # Vite dev server
+npm run prebuild                # Bake station packs into public/packs/ before the bundle
 npm run build                   # Production Vite bundle (regenerates the asset hash manifest)
 npm run preview                 # Serve the production bundle locally
 npm run typecheck               # TypeScript strict check
 npm run test                    # Vitest unit suite, including the rendering-stability benchmark (no GPU)
-npm run check:budgets           # Bundle, GLB, texture, asset-hash and interior GLB budgets
+npm run check:budgets           # Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets
+npm run check:packs             # Station pack gate: index present, files match hashes and sources, per-pack size cap
+npm run packs:bake              # Bake content-hashed station packs (public/packs/) and print the size report
 npm run check:interiors         # Static GLB socket, ground-contact and duplicate-mesh gate
 npm run check:regions           # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
 npm run check:release           # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
