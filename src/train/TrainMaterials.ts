@@ -8,8 +8,10 @@ import {
   float,
   fract,
   mix,
+  normalView,
   normalWorld,
   positionLocal,
+  positionViewDirection,
   positionWorld,
   pow,
   reflect,
@@ -27,6 +29,8 @@ import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
 import { CANONICAL_CABIN_STYLE } from './cabinThemes'
+
+export const HEADLIGHT_BEAM_LENGTH_M = 30.0
 
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
@@ -990,8 +994,9 @@ export class TrainMaterialPalette {
       fog: false
     })
     const beamUv = uv()
-    const lensEntry = float(1.0).sub(smoothstep(float(0.92), float(1.0), beamUv.y))
-    const lengthFalloff = pow(beamUv.y.clamp(0.0, 1.0), float(2.0))
+    const beamAlong = positionLocal.z.div(HEADLIGHT_BEAM_LENGTH_M).clamp(0.0, 1.0)
+    const lensEntry = smoothstep(float(0.0), float(0.05), beamAlong)
+    const lengthFalloff = pow(float(1.0).sub(beamAlong), float(2.4))
     const beamSparkleA = smoothstep(
       float(0.84),
       float(0.96),
@@ -1003,10 +1008,12 @@ export class TrainMaterialPalette {
       tslNoise2D(vec2(beamUv.x.mul(44.0).sub(this.shared.uTime.mul(0.6)), beamUv.y.mul(28.0).sub(this.shared.uTime.mul(4.6))))
     )
     const beamSnow = beamSparkleA.mul(0.75).add(beamSparkleB.mul(0.95)).mul(this.shared.uSnowFlecks)
-    const baseBeamColor = mix(color('#ffd694'), color('#fff2d2'), beamUv.y)
+    const baseBeamColor = mix(color('#fff2d2'), color('#ffd694'), beamAlong)
     this.headlightConeMat.colorNode = baseBeamColor.add(color('#fff7e2').mul(beamSnow.mul(1.35)))
+    const beamFacing = abs(normalView.dot(positionViewDirection)).clamp(0.0, 1.0)
     this.headlightConeMat.opacityNode = lensEntry
       .mul(lengthFalloff)
+      .mul(pow(beamFacing, float(1.6)))
       .mul(this.shared.uHeadlightBeam.add(beamSnow.mul(this.shared.uHeadlightBeam).mul(1.45)))
       .clamp(0.0, 0.48)
 

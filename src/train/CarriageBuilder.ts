@@ -8,6 +8,7 @@ import {
   type ModelKey
 } from '../core/Assets'
 import {
+  HEADLIGHT_BEAM_LENGTH_M,
   TrainMaterialPalette,
   createCutawayStandardMaterial,
   createLiveryLetteringMaterial,
@@ -785,17 +786,17 @@ export function buildLocomotive(
   }
 
   // Soft additive volumetric dusk/night headlight cones aligned to flush LED projector strips (+/-0.72, 1.44, 9.34)
-  const beamLen = 30.0
-  const coneGeom = new THREE.CylinderGeometry(0.16, 3.4, beamLen, 16, 1, true)
+  const beamLen = HEADLIGHT_BEAM_LENGTH_M
+  const coneGeom = new THREE.CylinderGeometry(0.16, 1.2, beamLen, 24, 1, true)
   coneGeom.translate(0, -beamLen * 0.5, 0)
   coneGeom.rotateX(-Math.PI / 2)
   const coneL = new THREE.Mesh(coneGeom, palette.headlightConeMat)
   coneL.position.set(0.72, 1.44, 9.35)
-  coneL.rotation.x = 0.045
+  coneL.rotation.x = 0.0
   coneL.visible = false
   const coneR = new THREE.Mesh(coneGeom, palette.headlightConeMat)
   coneR.position.set(-0.72, 1.44, 9.35)
-  coneR.rotation.x = 0.045
+  coneR.rotation.x = 0.0
   coneR.visible = false
   root.add(coneL, coneR)
 
