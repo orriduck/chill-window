@@ -84,6 +84,7 @@ import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } f
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { isTerminusReturnS } from './terminus'
+import { TracksideSignals } from './trackside/TracksideSignals'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -404,6 +405,7 @@ export class WorldStreamer {
   private readonly mastGeom: THREE.BufferGeometry
   private readonly mastMesh: THREE.InstancedMesh
   private readonly mastInstances: CatenaryMastInstance[] = []
+  private readonly tracksideSignals = new TracksideSignals()
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
   private readonly cragGeomA: THREE.BufferGeometry
@@ -792,7 +794,8 @@ export class WorldStreamer {
       this.mastMesh,
       this.fenceMesh,
       this.cragMeshA,
-      this.cragMeshB
+      this.cragMeshB,
+      this.tracksideSignals.group
     )
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
     this.pooledRailRibbonGroup.add(
@@ -2131,6 +2134,12 @@ export class WorldStreamer {
     this.fenceMesh.visible = fenceCount > 0
     if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
+    this.tracksideSignals.rebuild(minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, {
+      sampleLocal: (s) => this.spline.sampleLocal(s),
+      track2LateralM: evaluateTrack2LateralOffset,
+      skip: (s, smp) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2
+    })
+
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
   }
@@ -3057,6 +3066,7 @@ export class WorldStreamer {
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()
+    this.tracksideSignals.dispose()
     this.fenceGeom.dispose()
     this.cragGeomA.dispose()
     this.cragGeomB.dispose()
