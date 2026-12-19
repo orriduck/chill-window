@@ -41,6 +41,7 @@ async function run() {
   let minTrackClearance = Infinity
   let minDeckClearance = Infinity
   let minTunnelCover = Infinity
+  await audit.loadRealTrackLines()
   const rig = audit.createAuditRig()
   try {
     const legs = opts.region ? transects.regionLegs(opts.region) : net.GLOBAL_LEGS

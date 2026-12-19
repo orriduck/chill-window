@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { REAL_TRACK_BLEND_END_M, REAL_TRACK_LINES, REAL_TRACK_MAX_CURVATURE, REAL_TRACK_ZONE_M } from '../generated/realTrack'
+import { REAL_TRACK_BLEND_END_M, REAL_TRACK_IDS, REAL_TRACK_MAX_CURVATURE, REAL_TRACK_ZONE_M } from '../generated/realTrack'
+import { realTrackLine } from '../world/realTrack'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { terminusFoldForStop } from '../world/terminus'
 import { WorldSpline, evaluateCurvature } from '../world/WorldSpline'
@@ -20,11 +21,11 @@ function distToLine(line: number[][], a: number, l: number): number {
 }
 
 describe('real track near kit stations', () => {
-  for (const id of Object.keys(REAL_TRACK_LINES)) {
+  for (const id of REAL_TRACK_IDS) {
     const file = JSON.parse(readFileSync(`docs/landscape/stations/osm/${id}.line.json`, 'utf8'))
     const idx = getStationIndexById(id)
     const stopS = getStationStopS(idx)
-    const outStart = REAL_TRACK_LINES[id].terminus ? terminusFoldForStop(idx, stopS)!.foldS : stopS
+    const outStart = realTrackLine(id)!.terminus ? terminusFoldForStop(idx, stopS)!.foldS : stopS
 
     it(`${id}: the drawn path runs on the real OSM line out to ${REAL_TRACK_ZONE_M / 1000} km from the stop`, () => {
       const spline = new WorldSpline(stopS)
