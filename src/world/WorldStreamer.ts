@@ -85,7 +85,7 @@ import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } f
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
-import { TracksideSignals } from './trackside/TracksideSignals'
+import type { Trackside } from './trackside'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
@@ -406,7 +406,14 @@ export class WorldStreamer {
   private readonly mastGeom: THREE.BufferGeometry
   private readonly mastMesh: THREE.InstancedMesh
   private readonly mastInstances: CatenaryMastInstance[] = []
-  private readonly tracksideSignals = new TracksideSignals()
+  private trackside: Trackside | null = null
+  private readonly tracksideCtx = {
+    sampleLocal: (s: number) => this.spline.sampleLocal(s),
+    track2LateralM: evaluateTrack2LateralOffset,
+    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2
+  }
+  private tracksideRange: [number, number] | null = null
+  private tracksideDisposed = false
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
   private readonly cragGeomA: THREE.BufferGeometry
@@ -802,9 +809,14 @@ export class WorldStreamer {
       this.mastMesh,
       this.fenceMesh,
       this.cragMeshA,
-      this.cragMeshB,
-      this.tracksideSignals.group
+      this.cragMeshB
     )
+    void import('./trackside').then(({ Trackside }) => {
+      if (this.tracksideDisposed) return
+      this.trackside = new Trackside()
+      this.pooledPropsGroup.add(...this.trackside.groups)
+      if (this.tracksideRange) this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
+    })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
     this.pooledRailRibbonGroup.add(
       this.pooledBallastMesh,
@@ -2143,11 +2155,8 @@ export class WorldStreamer {
     this.fenceMesh.visible = fenceCount > 0
     if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
-    this.tracksideSignals.rebuild(minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, {
-      sampleLocal: (s) => this.spline.sampleLocal(s),
-      track2LateralM: evaluateTrack2LateralOffset,
-      skip: (s, smp) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2
-    })
+    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M]
+    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
 
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
@@ -3075,7 +3084,8 @@ export class WorldStreamer {
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()
-    this.tracksideSignals.dispose()
+    this.tracksideDisposed = true
+    this.trackside?.dispose()
     this.fenceGeom.dispose()
     this.cragGeomA.dispose()
     this.cragGeomB.dispose()
