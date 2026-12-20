@@ -1015,6 +1015,8 @@ export class Engine {
       this.stationManager.forceAllVisibleForWarmup()
       this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
       this.atmosphere.setPrecipWarmupVisible(true)
+      await this.worldStreamer.forestLod.prepareTreeJsForWarmup(this.renderer, this.scene, this.cameraRig.camera)
+      if (this.disposed) return
 
       const unmountProxies = warmup.mountWarmupProxies(
         this.scene,
@@ -1028,6 +1030,15 @@ export class Engine {
           scene: this.scene,
           camera: this.cameraRig.camera,
           passNode: this.renderPipeline ? this.scenePassNode : null,
+          csmShadowNode: this.atmosphere.csmShadowNode as unknown as {
+            _shadowNodes?: readonly {
+              shadowMap?: THREE.RenderTarget | null
+              shadow?: { camera?: THREE.Camera } | null
+              getShadowMaterial?: () => THREE.NodeMaterial
+            }[]
+          },
+          renderPipeline: this.renderPipeline,
+          bloomNode: this.bloomNode,
           onStatus: (text, fraction) => store.setLoadingProgress(Math.max(useTrainStore.getState().loadingProgress, 60 + fraction * 9), text)
         })
       const job = this.compileChain.then(run, run)
