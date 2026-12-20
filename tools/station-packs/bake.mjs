@@ -39,6 +39,39 @@ export function heroFootprintBox(heroBuf) {
   return found >= 2 ? { along0, along1, left0, left1 } : null
 }
 
+/**
+ * Extracts multi-box OSM exclusion zones from grouped `socket_exclude_<group>_*` nodes when present
+ * (preserving neighboring landmarks like Terminal Tower / LDZ beside multi-wing regional stations),
+ * falling back to the single `heroFootprintBox()` box when absent (e.g. `zurich-hb`).
+ */
+export function heroFootprintBoxes(heroBuf) {
+  if (!heroBuf || heroBuf.length < 20 || heroBuf.readUInt32LE(0) !== 0x46546c67) return null
+  const jsonLen = heroBuf.readUInt32LE(12)
+  const gltf = JSON.parse(heroBuf.subarray(20, 20 + jsonLen).toString('utf8'))
+  const groups = new Map()
+  for (const n of gltf.nodes ?? []) {
+    const m = /^socket_exclude_(.+)_\d+$/i.exec(n.name ?? '')
+    if (!m) continue
+    const key = m[1]
+    const [x, , z] = n.translation ?? [0, 0, 0]
+    let b = groups.get(key)
+    if (!b) {
+      b = { along0: Infinity, along1: -Infinity, left0: Infinity, left1: -Infinity, count: 0 }
+      groups.set(key, b)
+    }
+    if (z < b.along0) b.along0 = z
+    if (z > b.along1) b.along1 = z
+    if (x < b.left0) b.left0 = x
+    if (x > b.left1) b.left1 = x
+    b.count++
+  }
+  const boxes = [...groups.values()]
+    .filter((b) => b.count >= 2)
+    .map(({ along0, along1, left0, left1 }) => ({ along0, along1, left0, left1 }))
+  if (boxes.length > 0) return boxes
+  return heroFootprintBox(heroBuf)
+}
+
 function undelta(text) {
   const out = []
   let v = 0
@@ -93,7 +126,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     const trackEncoded = tracks[id] ? encodeTrack(tracks[id]) : null
     const heroPath = join(stationsDir, `${id}.hero.glb`)
     const heroBuf = existsSync(heroPath) ? readFileSync(heroPath) : null
-    const heroBounds = heroBuf ? heroFootprintBox(heroBuf) : null
+    const heroBounds = heroBuf ? heroFootprintBoxes(heroBuf) : null
 
     const parts = []
     let kitBuf = rawKitBuf

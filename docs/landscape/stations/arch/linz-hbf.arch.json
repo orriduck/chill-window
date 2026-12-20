@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "id": "linz-hbf",
+  "name": "Linz Hbf",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 5,
+  "travelBearingDeg": 29.9,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 12,
+  "realPlatformCount": 6,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "oebb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -286,
+    "alongMaxM": 216,
+    "leftMinM": -45,
+    "leftMaxM": 98
+  },
+  "excludeBoxes": [
+    { "name": "platforms_main", "alongMin": -358, "alongMax": 205, "leftMin": -45, "leftMax": 26 },
+    { "name": "platform_1_2", "alongMin": -80, "alongMax": 275, "leftMin": 30, "leftMax": 41 },
+    { "name": "headhouse", "alongMin": -63.5, "alongMax": 97.2, "leftMin": 46.5, "leftMax": 93.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/19800696",
+    "architect": "Wilhelm Holzbauer",
+    "inceptionYear": 2004,
+    "style": "Contemporary Austrian glass-and-steel regional concourse hall with cantilevered Bahnhofplatz canopy",
+    "footprintLocalM": {
+      "alongMin": -62.9,
+      "alongMax": 97.5,
+      "leftMin": 46.9,
+      "leftMax": 79.0
+    },
+    "notchedSouthWingLocalM": {
+      "alongMin": -62.9,
+      "alongMax": -50.0,
+      "leftMin": 46.9,
+      "leftMax": 60.5
+    },
+    "mainHallLocalM": {
+      "alongMin": -53.0,
+      "alongMax": 97.2,
+      "leftMin": 46.9,
+      "leftMax": 79.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 13.4,
+    "skylightMonitorTopM": 14.6,
+    "facadeRhythm": {
+      "bayWidthM": 8.0,
+      "storeys": 2,
+      "glazingRatio": 0.64,
+      "style": "curtain-wall-silver-steel-concrete-piers"
+    },
+    "forecourtCanopy": {
+      "osmId": "way/141476244",
+      "alongMin": -36.7,
+      "alongMax": 67.5,
+      "leftMin": 78.7,
+      "leftMax": 92.8,
+      "roofY": 9.2,
+      "columnPitchM": 16.0
+    },
+    "forecourtApron": {
+      "name": "Bahnhofplatz",
+      "alongMin": -66.0,
+      "alongMax": 100.0,
+      "leftMin": 78.5,
+      "leftMax": 97.5,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "concretePrimaryHex": "#d0d4d8",
+      "concretePlinthHex": "#8a8f96",
+      "steelSilverHex": "#b8c2cc",
+      "roofMetalHex": "#4d5661",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Bahnsteig 5/6",
+      "osmId": "relation/5308425",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 8.80,
+      "alongMin": -280.0,
+      "alongMax": 118.0,
+      "canopyAlongMin": -274.0,
+      "canopyAlongMax": 112.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 7/8",
+      "osmId": "relation/5308426",
+      "role": "island",
+      "leftMin": -11.28,
+      "leftMax": -5.88,
+      "alongMin": -260.0,
+      "alongMax": 88.0,
+      "canopyAlongMin": -254.0,
+      "canopyAlongMax": 82.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 3/4",
+      "osmId": "relation/5308423",
+      "role": "visual",
+      "leftMin": 17.60,
+      "leftMax": 24.50,
+      "alongMin": -208.0,
+      "alongMax": 118.0,
+      "canopyAlongMin": -204.0,
+      "canopyAlongMax": 112.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 1/2",
+      "osmId": "relation/5308427",
+      "role": "visual",
+      "leftMin": 31.90,
+      "leftMax": 38.80,
+      "alongMin": -76.0,
+      "alongMax": 210.0,
+      "canopyAlongMin": -36.0,
+      "canopyAlongMax": 196.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 9/10",
+      "osmId": "relation/5308422",
+      "role": "visual",
+      "leftMin": -28.80,
+      "leftMax": -20.40,
+      "alongMin": -250.0,
+      "alongMax": 76.0,
+      "canopyAlongMin": -244.0,
+      "canopyAlongMax": 64.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 11/12",
+      "osmId": "relation/5308424",
+      "role": "visual",
+      "leftMin": -43.40,
+      "leftMax": -35.50,
+      "alongMin": -230.0,
+      "alongMax": 72.0,
+      "canopyAlongMin": -224.0,
+      "canopyAlongMax": 68.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "oebb-wave-arch",
+    "eaveHeightAbovePlatformM": 4.55,
+    "crownHeightAbovePlatformM": 5.55,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.34,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "ÖBB",
+    "signStyle": "oebb-austria-blue-white-frame",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg",
+    "signPalette": {
+      "bgHex": "#0d3b75",
+      "textHex": "#f7f9fc",
+      "border": "thin-inset-white-frame",
+      "alignment": "center",
+      "typography": "Frutiger / ÖBB Sans bold"
+    },
+    "trackLabels": ["Bahnsteig 5 / 6", "Bahnsteig 7 / 8", "Bahnsteig 3 / 4", "Bahnsteig 1 / 2"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D", "Sektor E"],
+    "clockStyle": "oebb-station-clock",
+    "furniture": [
+      "oebb-slatted-benches",
+      "oebb-glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "backlit-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": 62.0,
+    "underpassSecondaryAlongM": -38.0,
+    "elevatorKiosks": [
+      { "name": "Lift Bahnsteig 5/6", "leftM": 5.24, "alongM": 62.0, "widthX": 2.4, "lengthZ": 10.4 },
+      { "name": "Lift Bahnsteig 7/8", "leftM": -8.58, "alongM": 62.0, "widthX": 2.1, "lengthZ": 9.2 },
+      { "name": "Lift Bahnsteig 3/4", "leftM": 21.05, "alongM": 62.0, "widthX": 2.4, "lengthZ": 9.8 },
+      { "name": "Lift Bahnsteig 1/2", "leftM": 35.35, "alongM": 62.0, "widthX": 2.4, "lengthZ": 9.8 },
+      { "name": "Lift Bahnsteig 9/10", "leftM": -24.60, "alongM": 62.0, "widthX": 2.4, "lengthZ": 9.4 },
+      { "name": "Lift Bahnsteig 11/12", "leftM": -39.45, "alongM": 62.0, "widthX": 2.4, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Abgang Süd Bahnsteig 5/6", "leftM": 5.24, "alongM": -38.0, "widthX": 2.4, "lengthZ": 9.6 },
+      { "name": "Abgang Süd Bahnsteig 7/8", "leftM": -8.58, "alongM": -40.0, "widthX": 2.1, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "5/6", "leftM": 5.24, "alongM": -84.0, "widthX": 2.15, "lengthZ": 7.6 },
+      { "platform": "5/6", "leftM": 5.24, "alongM": -158.0, "widthX": 2.15, "lengthZ": 7.6 },
+      { "platform": "7/8", "leftM": -8.58, "alongM": -92.0, "widthX": 1.85, "lengthZ": 7.0 },
+      { "platform": "7/8", "leftM": -8.58, "alongM": -162.0, "widthX": 1.85, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/linz-hbf.json",
+    "refs": "docs/landscape/stations/refs/linz-hbf.json",
+    "commons": [
+      {
+        "title": "Hauptbahnhof Linz 2023 mit Brunnen.jpg",
+        "shows": "exterior-bahnhofplatz-facade-and-forecourt-canopy",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Linz_2023_mit_Brunnen.jpg"
+      },
+      {
+        "title": "Linz Hauptbahnhof Bahnhofsplatz-4435.jpg",
+        "shows": "exterior-bahnhofplatz-3q",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Bahnhofsplatz-4435.jpg"
+      },
+      {
+        "title": "Linz Hauptbahnhof 2018-10-13.jpg",
+        "shows": "exterior-concourse-glazing-and-steel",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_2018-10-13.jpg"
+      },
+      {
+        "title": "LinzHbf Bahnsteige.jpg",
+        "shows": "platforms-oebb-wave-arch-canopies",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:LinzHbf_Bahnsteige.jpg"
+      },
+      {
+        "title": "Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg",
+        "shows": "platform-oebb-blue-white-signage-and-asphalt",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg"
+      },
+      {
+        "title": "Linz Hauptbahnhof Lift K012 C.jpg",
+        "shows": "platform-glazed-elevator-kiosk",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Lift_K012_C.jpg"
+      },
+      {
+        "title": "Linz Hauptbahnhof Ankunftshalle-7718.jpg",
+        "shows": "concourse-hall-interior-skylight-and-lighting",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Linz_Hauptbahnhof_Ankunftshalle-7718.jpg"
+      }
+    ]
+  }
+}

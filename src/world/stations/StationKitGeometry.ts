@@ -513,33 +513,63 @@ function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, c
   return { base: low - 1.2, top: g.mid }
 }
 
+export interface FootprintBox {
+  along0: number
+  along1: number
+  left0: number
+  left1: number
+}
+
 export interface RingAOptions {
   /** Draw the OSM station building (false when a sculpted hero GLB draws the station instead). */
   stationBuilding: boolean
-  /** Skip OSM canopies and station-hall footprints overlapping this track-local box (used when a hero GLB owns the footprint). */
-  skipCanopiesInBox?: { along0: number; along1: number; left0: number; left1: number }
+  /** Skip OSM canopies and station-hall footprints overlapping these track-local box(es) (used when a hero GLB owns the footprint). */
+  skipCanopiesInBox?: FootprintBox | FootprintBox[]
 }
 
-function outlineOverlapsBox(local: [number, number][], box: { along0: number; along1: number; left0: number; left1: number }): boolean {
-  let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+function outlineBox(local: [number, number][]): FootprintBox {
+  let along0 = Infinity, along1 = -Infinity, left0 = Infinity, left1 = -Infinity
   for (const [a, l] of local) {
-    if (a < a0) a0 = a
-    if (a > a1) a1 = a
-    if (l < l0) l0 = l
-    if (l > l1) l1 = l
+    if (a < along0) along0 = a
+    if (a > along1) along1 = a
+    if (l < left0) left0 = l
+    if (l > left1) left1 = l
   }
-  return a1 >= box.along0 && a0 <= box.along1 && l1 >= box.left0 && l0 <= box.left1
+  return { along0, along1, left0, left1 }
+}
+
+function outlineOverlapsBox(local: [number, number][], box: FootprintBox): boolean {
+  const b = outlineBox(local)
+  return b.along1 >= box.along0 && b.along0 <= box.along1 && b.left1 >= box.left0 && b.left0 <= box.left1
+}
+
+function outlineOverlapsBoxes(local: [number, number][], boxOrBoxes: FootprintBox | FootprintBox[]): boolean {
+  return Array.isArray(boxOrBoxes)
+    ? boxOrBoxes.some((box) => outlineOverlapsBox(local, box))
+    : outlineOverlapsBox(local, boxOrBoxes)
+}
+
+function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean {
+  return (
+    Math.abs(a.along0 - b.along0) <= tol &&
+    Math.abs(a.along1 - b.along1) <= tol &&
+    Math.abs(a.left0 - b.left0) <= tol &&
+    Math.abs(a.left1 - b.left1) <= tol
+  )
 }
 
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
+  const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
   for (let i = 0; i < kit.a.length; i++) {
     const row = kit.a[i]
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
     if (local.length < 3) continue
-    if (!opts.stationBuilding && (kind === KIND_TRAIN_STATION || (opts.skipCanopiesInBox && outlineOverlapsBox(local, opts.skipCanopiesInBox)))) continue
+    if (!opts.stationBuilding && (kind === KIND_TRAIN_STATION || (opts.skipCanopiesInBox && outlineOverlapsBoxes(local, opts.skipCanopiesInBox)))) continue
+    // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
+    if (opts.stationBuilding && kind === KIND_TRAIN_STATION && stationBox && boxesNearlyEqual(outlineBox(local), stationBox)) continue
     const h = Math.max(2.5, hDm / 10)
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
@@ -621,7 +651,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const row = kit.canopies[i]
     const local = outlineFromFlat(row, 1, 0.1)
     if (local.length < 3) continue
-    if (opts.skipCanopiesInBox && outlineOverlapsBox(local, opts.skipCanopiesInBox)) continue
+    if (opts.skipCanopiesInBox && outlineOverlapsBoxes(local, opts.skipCanopiesInBox)) continue
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = placer.ground(p.cx, p.cz)
