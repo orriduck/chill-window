@@ -1,0 +1,129 @@
+{
+ "id": "tbilisi-central",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   41.7213061,
+   44.7995701
+  ],
+  "travelBearingDeg": 150.8
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-43405685",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Railways_VMK-002_1.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Georgian_Railways_VMK-002_1.JPG/1280px-Georgian_Railways_VMK-002_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2012-11-24",
+   "lat": 41.72190346,
+   "lon": 44.7987929,
+   "headingDeg": 5,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 93,
+   "serves": [
+    "street"
+   ],
+   "along": -89.5,
+   "left": -23.9,
+   "headingRelDeg": -146
+  },
+  {
+   "id": "commons-67111648",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A8%D1%82%D0%B0%D0%B4%D0%BB%D0%B5%D1%80_%D0%A2%D0%B1%D0%B8%D0%BB%D0%B8%D1%81%D0%B8.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/%D0%A8%D1%82%D0%B0%D0%B4%D0%BB%D0%B5%D1%80_%D0%A2%D0%B1%D0%B8%D0%BB%D0%B8%D1%81%D0%B8.jpg/1280px-%D0%A8%D1%82%D0%B0%D0%B4%D0%BB%D0%B5%D1%80_%D0%A2%D0%B1%D0%B8%D0%BB%D0%B8%D1%81%D0%B8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2018-02-04",
+   "lat": 41.720293,
+   "lon": 44.800031,
+   "headingDeg": 345,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 119,
+   "serves": [
+    "street"
+   ],
+   "along": 117,
+   "left": -21.6,
+   "headingRelDeg": -166
+  },
+  {
+   "id": "commons-43405687",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Railways_VMK-002_3.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Georgian_Railways_VMK-002_3.JPG/1280px-Georgian_Railways_VMK-002_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2012-11-24",
+   "lat": 41.72217193,
+   "lon": 44.79867764,
+   "headingDeg": 135,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 121,
+   "serves": [
+    "street"
+   ],
+   "along": -120.2,
+   "left": -17.7,
+   "headingRelDeg": -16
+  },
+  {
+   "id": "commons-7388115",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Tbilissi-ES-006.jpg",
+   "image": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Tbilissi-ES-006.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "licence": "CC BY 3.0",
+   "captured": "2009",
+   "lat": 41.72265667,
+   "lon": 44.79830333,
+   "headingDeg": 0,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 183,
+   "serves": [
+    "street"
+   ],
+   "along": -182.4,
+   "left": -18.5,
+   "headingRelDeg": -151
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

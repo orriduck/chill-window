@@ -776,16 +776,16 @@
    "endpoint": "geofabrik:georgia",
    "method": "name-match",
    "offsetFromTableM": 148,
-   "buildings": 9061,
+   "buildings": 9043,
    "rings": {
-    "A": 614,
-    "B": 8447,
-    "C": 32636,
-    "D": 453
+    "A": 610,
+    "B": 8433,
+    "C": 32651,
+    "D": 455
    },
-   "committedBytes": 923869,
-   "bytes": 688869,
-   "png": 53919
+   "committedBytes": 946259,
+   "bytes": 711383,
+   "png": 53965
   },
   "london-st-pancras": {
    "ok": true,
@@ -3113,6 +3113,16 @@
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "empty",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "tbilisi-central": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "error",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
   }
