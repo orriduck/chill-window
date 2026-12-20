@@ -1084,6 +1084,8 @@ export function roadLiftM(cls: number): number {
   return ROAD_LIFT_M + Math.max(0, Math.min(10, 10 - cls)) * ROAD_CLASS_LIFT_STEP_M
 }
 export const ROAD_NEAR_MAX_M = 2_000
+/** Radius (m) strictly past StationKitMaterials' 1985–2005 m Road Stage B2 SDF feather band. */
+export const ROAD_SPLAT_HANDOFF_CUTOFF_M = 2_005
 /** High-detail near street radius (m), matching NEAR_STREET_RADIUS_M in bakeGlb.mjs. */
 const ROAD_DETAIL_MAX_M = 600
 const ZEBRA_MAX_DIST_M = 600
@@ -2467,6 +2469,263 @@ function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, num
   tri(a, c, d, i0, i0 + 2, i0 + 3)
 }
 
+export interface KitRailDetailAccs {
+  /** Optional separate accumulator for 3D rail steel within 150 m (for camera-distance LOD culling). */
+  rail3dAcc?: Acc
+  /** Optional separate accumulator for 3D concrete sleepers within 25 m (for camera-distance LOD culling). */
+  sleeper3dAcc?: Acc
+}
+
+export interface BakedRoadChunkOptions {
+  /** Spatial grid cell size (m) in kit-local XZ. Ignored when `quadrantsOnly`, `halvesOnly`, or `angularSectors` is set. */
+  chunkM: number
+  /** Split into 2 origin-centered half-spaces (`x >= 0` / `x < 0`) for low-draw-call near-road frustum culling. */
+  halvesOnly?: boolean
+  /** Split into 4 origin-centered quadrants (`+-x, +-z`) for compact near-road frustum culling. */
+  quadrantsOnly?: boolean
+  /**
+   * Split into `angularSectors` radial wedges inside `innerRadiusM` plus 1 outer corridor bucket beyond
+   * `innerRadiusM` (bounded draw-call budget across 10 km kits with tight frustum culling).
+   */
+  angularSectors?: number
+  /** Radial split (m) separating inner angular sectors from outer corridor buckets (default 2,000 m). */
+  innerRadiusM?: number
+  /**
+   * When Road Stage B2 `roads.png` SDF is active, drop redundant 3D street-ribbon triangles
+   * (`code >= ROAD_MARK_CODE`) whose vertices all lie at radius `>= dropOuterStreetsMinR`
+   * (strictly outside the 1985–2005 m SDF feather band so the handoff stays seamless).
+   */
+  dropOuterStreetsMinR?: number
+  /**
+   * Drop sub-pixel outer grooved tram rail/bed triangles (`TRAM_BED`/`TRAM_RAIL`, 7 cm rails are < 0.1 px
+   * beyond 600 m) whose vertices all lie at radius `>= dropOuterTramMinR`.
+   */
+  dropOuterTramMinR?: number
+}
+
+export interface BakedRoadChunkResult {
+  geometries: THREE.BufferGeometry[]
+  droppedOuterStreetTris: number
+  droppedOuterTramTris: number
+  keptTris: number
+}
+
+/** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ) for tight frustum & LOD culling. */
+export function splitAccByGrid(acc: Acc, chunkM: number): Acc[] {
+  if (acc.idx.length === 0) return []
+  const chunks = new Map<string, { acc: Acc; vmap: Map<number, number> }>()
+  const copyVert = (dst: Acc, vmap: Map<number, number>, vi: number): number => {
+    let ni = vmap.get(vi)
+    if (ni !== undefined) return ni
+    ni = dst.pos.length / 3
+    vmap.set(vi, ni)
+    dst.pos.push(acc.pos[vi * 3], acc.pos[vi * 3 + 1], acc.pos[vi * 3 + 2])
+    dst.nrm.push(acc.nrm[vi * 3], acc.nrm[vi * 3 + 1], acc.nrm[vi * 3 + 2])
+    dst.tint.push(acc.tint[vi * 4], acc.tint[vi * 4 + 1], acc.tint[vi * 4 + 2], acc.tint[vi * 4 + 3])
+    dst.span.push(acc.span[vi * 2], acc.span[vi * 2 + 1])
+    return ni
+  }
+  const inv = 1 / Math.max(1, chunkM)
+  for (let i = 0; i < acc.idx.length; i += 3) {
+    const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
+    const cx = (acc.pos[i0 * 3] + acc.pos[i1 * 3] + acc.pos[i2 * 3]) / 3
+    const cz = (acc.pos[i0 * 3 + 2] + acc.pos[i1 * 3 + 2] + acc.pos[i2 * 3 + 2]) / 3
+    const key = `${Math.floor(cx * inv)},${Math.floor(cz * inv)}`
+    let entry = chunks.get(key)
+    if (!entry) chunks.set(key, (entry = { acc: newAcc(), vmap: new Map() }))
+    entry.acc.idx.push(
+      copyVert(entry.acc, entry.vmap, i0),
+      copyVert(entry.acc, entry.vmap, i1),
+      copyVert(entry.acc, entry.vmap, i2)
+    )
+  }
+  return [...chunks.values()].map((e) => e.acc)
+}
+
+type AnyVertexAttr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+
+function readRawAttrElem(attr: AnyVertexAttr, i: number, k: number): number {
+  if ((attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) {
+    const ib = attr as THREE.InterleavedBufferAttribute
+    return ib.data.array[i * ib.data.stride + ib.offset + k]
+  }
+  return attr.array[i * attr.itemSize + k]
+}
+
+/**
+ * Splits a baked quantized road/ground `THREE.Mesh` into spatially chunked `BufferGeometry` instances that
+ * preserve the mesh's exact `position`/`scale`/`spanScale` quantization (including `InterleavedBufferAttribute`
+ * 4-byte WebGPU alignment for Int16x3/Int8x3, bit-for-bit identical shading in `StationKitMaterials`) while
+ * enabling tight frustum culling and dropping redundant `>= 2005 m` street ribbons already covered by the
+ * Road Stage B2 `roads.png` SDF.
+ */
+export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOptions): BakedRoadChunkResult {
+  const geom = mesh.geometry
+  const posAttr = geom.getAttribute('position') as AnyVertexAttr | undefined
+  if (!posAttr || posAttr.count === 0) return { geometries: [], droppedOuterStreetTris: 0, droppedOuterTramTris: 0, keptTris: 0 }
+  const nrmAttr = geom.getAttribute('normal') as AnyVertexAttr | undefined
+  const tintAttr = (geom.getAttribute('tint') ?? geom.getAttribute('_tint')) as AnyVertexAttr | undefined
+  const spanAttr = (geom.getAttribute('span') ?? geom.getAttribute('_span')) as AnyVertexAttr | undefined
+  const indexAttr = geom.getIndex()
+  const triCount = indexAttr ? Math.floor(indexAttr.count / 3) : Math.floor(posAttr.count / 3)
+  if (triCount === 0) return { geometries: [], droppedOuterStreetTris: 0, droppedOuterTramTris: 0, keptTris: 0 }
+
+  const tintBacking = tintAttr
+    ? (tintAttr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute
+      ? (tintAttr as THREE.InterleavedBufferAttribute).data.array
+      : tintAttr.array
+    : null
+  const tintIsUint8 = tintBacking instanceof Uint8Array || tintBacking instanceof Uint8ClampedArray
+  const sx = mesh.scale.x, sz = mesh.scale.z
+  const tx = mesh.position.x, tz = mesh.position.z
+  const dropR2 = typeof opts.dropOuterStreetsMinR === 'number' ? opts.dropOuterStreetsMinR * opts.dropOuterStreetsMinR : Infinity
+  const dropTramR2 = typeof opts.dropOuterTramMinR === 'number' ? opts.dropOuterTramMinR * opts.dropOuterTramMinR : Infinity
+  const invChunk = 1 / Math.max(1, opts.chunkM)
+
+  const buckets = new Map<string, number[]>()
+  let droppedOuterStreetTris = 0
+  let droppedOuterTramTris = 0
+  let keptTris = 0
+
+  for (let t = 0; t < triCount; t++) {
+    const i0 = indexAttr ? indexAttr.getX(t * 3) : t * 3
+    const i1 = indexAttr ? indexAttr.getX(t * 3 + 1) : t * 3 + 1
+    const i2 = indexAttr ? indexAttr.getX(t * 3 + 2) : t * 3 + 2
+
+    const x0 = readRawAttrElem(posAttr, i0, 0) * sx + tx, z0 = readRawAttrElem(posAttr, i0, 2) * sz + tz
+    const x1 = readRawAttrElem(posAttr, i1, 0) * sx + tx, z1 = readRawAttrElem(posAttr, i1, 2) * sz + tz
+    const x2 = readRawAttrElem(posAttr, i2, 0) * sx + tx, z2 = readRawAttrElem(posAttr, i2, 2) * sz + tz
+
+    if (tintAttr && (Number.isFinite(dropR2) || Number.isFinite(dropTramR2))) {
+      const rawW = readRawAttrElem(tintAttr, i0, 3)
+      const code = tintIsUint8 ? rawW : Math.round(rawW * 255)
+      if (Number.isFinite(dropR2) && code >= ROAD_MARK_CODE) {
+        const r0 = x0 * x0 + z0 * z0
+        const r1 = x1 * x1 + z1 * z1
+        const r2 = x2 * x2 + z2 * z2
+        if (r0 >= dropR2 && r1 >= dropR2 && r2 >= dropR2) {
+          droppedOuterStreetTris++
+          continue
+        }
+      } else if (Number.isFinite(dropTramR2) && code === SURF_PLAIN) {
+        const r0 = x0 * x0 + z0 * z0
+        const r1 = x1 * x1 + z1 * z1
+        const r2 = x2 * x2 + z2 * z2
+        if (r0 >= dropTramR2 && r1 >= dropTramR2 && r2 >= dropTramR2) {
+          const rRaw = readRawAttrElem(tintAttr, i0, 0)
+          const gRaw = readRawAttrElem(tintAttr, i0, 1)
+          const bRaw = readRawAttrElem(tintAttr, i0, 2)
+          const cr = tintIsUint8 ? rRaw : Math.round(rRaw * 255)
+          const cg = tintIsUint8 ? gRaw : Math.round(gRaw * 255)
+          const cb = tintIsUint8 ? bRaw : Math.round(bRaw * 255)
+          const isTramBed = cr === 0x2c && cg === 0x2d && cb === 0x2f
+          const isTramRail = cr === 0x8c && cg === 0x8a && cb === 0x86
+          if (isTramBed || isTramRail) {
+            const area2 = Math.abs((x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0))
+            if (area2 < 120) {
+              droppedOuterTramTris++
+              continue
+            }
+          }
+        }
+      }
+    }
+
+    const cx = (x0 + x1 + x2) / 3
+    const cz = (z0 + z1 + z2) / 3
+    let key: string
+    if (opts.halvesOnly) {
+      key = cx >= 0 ? 'half_pos' : 'half_neg'
+    } else if (opts.quadrantsOnly) {
+      key = `${cx >= 0 ? 1 : 0},${cz >= 0 ? 1 : 0}`
+    } else if (opts.angularSectors && opts.angularSectors > 1) {
+      const innerR = opts.innerRadiusM ?? ROAD_NEAR_MAX_M
+      const cr = Math.hypot(cx, cz)
+      if (cr > innerR) {
+        key = 'outer_corridor'
+      } else {
+        const ang = Math.atan2(cz, cx) + Math.PI // [0, 2*PI]
+        const sector = Math.min(opts.angularSectors - 1, Math.floor((ang / (Math.PI * 2)) * opts.angularSectors))
+        key = `sec_${sector}`
+      }
+    } else {
+      key = `${Math.floor(cx * invChunk)},${Math.floor(cz * invChunk)}`
+    }
+    let list = buckets.get(key)
+    if (!list) buckets.set(key, (list = []))
+    list.push(i0, i1, i2)
+    keptTris++
+  }
+
+  type TypedCtor =
+    | Float32ArrayConstructor
+    | Int16ArrayConstructor
+    | Uint16ArrayConstructor
+    | Int8ArrayConstructor
+    | Uint8ArrayConstructor
+    | Uint8ClampedArrayConstructor
+
+  const copyAttrSlice = (attr: AnyVertexAttr, oldIndices: number[]): AnyVertexAttr => {
+    const itemSize = attr.itemSize
+    if ((attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) {
+      const ib = attr as THREE.InterleavedBufferAttribute
+      const stride = ib.data.stride
+      const offset = ib.offset
+      const src = ib.data.array
+      const Ctor = src.constructor as TypedCtor
+      const out = new Ctor(oldIndices.length * stride)
+      for (let ni = 0; ni < oldIndices.length; ni++) {
+        const oi = oldIndices[ni] * stride + offset
+        const di = ni * stride
+        for (let k = 0; k < itemSize; k++) out[di + k] = src[oi + k]
+      }
+      const newIb = new THREE.InterleavedBuffer(out, stride)
+      return new THREE.InterleavedBufferAttribute(newIb, itemSize, 0, attr.normalized)
+    }
+    const src = attr.array
+    const Ctor = src.constructor as TypedCtor
+    const out = new Ctor(oldIndices.length * itemSize)
+    for (let ni = 0; ni < oldIndices.length; ni++) {
+      const oi = oldIndices[ni] * itemSize
+      const di = ni * itemSize
+      for (let k = 0; k < itemSize; k++) out[di + k] = src[oi + k]
+    }
+    return new THREE.BufferAttribute(out, itemSize, attr.normalized)
+  }
+
+  const geometries: THREE.BufferGeometry[] = []
+  for (const triIndices of buckets.values()) {
+    const remap = new Map<number, number>()
+    const oldVerts: number[] = []
+    const newIdx = new Array<number>(triIndices.length)
+    for (let k = 0; k < triIndices.length; k++) {
+      const oi = triIndices[k]
+      let ni = remap.get(oi)
+      if (ni === undefined) {
+        ni = oldVerts.length
+        remap.set(oi, ni)
+        oldVerts.push(oi)
+      }
+      newIdx[k] = ni
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', copyAttrSlice(posAttr, oldVerts))
+    if (nrmAttr) g.setAttribute('normal', copyAttrSlice(nrmAttr, oldVerts))
+    if (tintAttr) g.setAttribute('tint', copyAttrSlice(tintAttr, oldVerts))
+    if (spanAttr) g.setAttribute('span', copyAttrSlice(spanAttr, oldVerts))
+    g.setIndex(
+      oldVerts.length > 65535
+        ? new THREE.Uint32BufferAttribute(newIdx, 1)
+        : new THREE.Uint16BufferAttribute(newIdx, 1)
+    )
+    g.computeBoundingSphere()
+    g.computeBoundingBox()
+    geometries.push(g)
+  }
+
+  return { geometries, droppedOuterStreetTris, droppedOuterTramTris, keptTris }
+}
+
 /**
  * Every OSM railway track in the kit (not tram, not disused) as real track: a ballast bed with sloped shoulders whose
  * top carries the sleeper and rail pattern (filtered by the material, so it holds at any distance), 3D rails within the
@@ -2474,7 +2733,7 @@ function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, num
  * The ways are stitched into one graph against the game line first (`kitTrackGraph.ts`): tracks on the game's own
  * ballast are left to the game line, tracks that run into it end in a turnout, and real dead ends get a buffer stop.
  */
-export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph): Generator<void, void, void> {
+export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph, detail?: KitRailDetailAccs): Generator<void, void, void> {
   const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
   yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph)
   let work = 0
@@ -2488,7 +2747,7 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const tx = b.x - a.x, tz = b.z - a.z
       const tl = Math.hypot(tx, tz) || 1
       const perp: [number, number] = [tz / tl, -tx / tl]
-      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats)
+      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats, detail)
       prev = p
       prevPerp = perp
     }
@@ -2560,7 +2819,8 @@ function emitTrackSegment(
   acc: Acc,
   p: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
   q: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
-  stats?: KitRailStats
+  stats?: KitRailStats,
+  detail?: KitRailDetailAccs
 ): void {
   const len = q.along - p.along
   if (len <= 1e-3) return
@@ -2587,6 +2847,7 @@ function emitTrackSegment(
 
   const near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
   const base = top + lift + SLEEPER_TOP_M
+  const sleeperDst = detail?.sleeper3dAcc ?? acc
   if (near < SLEEPER_3D_MAX_M) {
     const first = Math.ceil(p.along / SLEEPER_PITCH_M)
     const last = Math.floor((q.along - 1e-6) / SLEEPER_PITCH_M)
@@ -2597,12 +2858,13 @@ function emitTrackSegment(
       const h = SLEEPER_DEPTH_M / 2
       const corner = (across: number, f: number, y: number): [number, number, number] => [c.x + c.px * across + fx * f, c.y + y, c.z + c.pz * across + fz * f]
       const lo = top + lift, hi = base
-      sideQuad(acc, corner(-SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [0, 1, 0], SLEEPER_CONCRETE, SURF_PLAIN)
-      sideQuad(acc, corner(-SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, hi), corner(-SLEEPER_HALF_M, -h, hi), [-fx, 0, -fz], SLEEPER_CONCRETE, SURF_PLAIN)
-      sideQuad(acc, corner(-SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [fx, 0, fz], SLEEPER_CONCRETE, SURF_PLAIN)
+      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [0, 1, 0], SLEEPER_CONCRETE, SURF_PLAIN)
+      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, hi), corner(-SLEEPER_HALF_M, -h, hi), [-fx, 0, -fz], SLEEPER_CONCRETE, SURF_PLAIN)
+      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [fx, 0, fz], SLEEPER_CONCRETE, SURF_PLAIN)
       if (stats) stats.sleepers3d++
     }
   }
+  const railDst = detail?.rail3dAcc ?? acc
   if (near < RAIL_3D_MAX_M) {
     if (stats) stats.rail3dM += len
     const railBase = near < SLEEPER_3D_MAX_M ? base : top + lift
@@ -2610,9 +2872,9 @@ function emitTrackSegment(
       const c = side * GAUGE_HALF_M
       const w = RAIL_HEAD_M / 2
       const y0 = railBase, y1 = railBase + RAIL_HEIGHT_M
-      sideQuad(acc, at(p, c - w, y1), at(p, c + w, y1), at(q, c + w, y1), at(q, c - w, y1), [0, 1, 0], RAIL_HEAD, RAIL_STEEL_CODE)
-      sideQuad(acc, at(p, c - w, y0), at(q, c - w, y0), at(q, c - w, y1), at(p, c - w, y1), [-p.px, 0, -p.pz], RAIL_RUST, RAIL_STEEL_CODE)
-      sideQuad(acc, at(p, c + w, y0), at(q, c + w, y0), at(q, c + w, y1), at(p, c + w, y1), [p.px, 0, p.pz], RAIL_RUST, RAIL_STEEL_CODE)
+      sideQuad(railDst, at(p, c - w, y1), at(p, c + w, y1), at(q, c + w, y1), at(q, c - w, y1), [0, 1, 0], RAIL_HEAD, RAIL_STEEL_CODE)
+      sideQuad(railDst, at(p, c - w, y0), at(q, c - w, y0), at(q, c - w, y1), at(p, c - w, y1), [-p.px, 0, -p.pz], RAIL_RUST, RAIL_STEEL_CODE)
+      sideQuad(railDst, at(p, c + w, y0), at(q, c + w, y0), at(q, c + w, y1), at(p, c + w, y1), [p.px, 0, p.pz], RAIL_RUST, RAIL_STEEL_CODE)
     }
   }
 }
@@ -2621,6 +2883,8 @@ const TRAM_GAUGE_M = 1
 const TRAM_BED = 0x2c2d2f
 const TRAM_RAIL = 0x8c8a86
 const TRAM_STEP_M = 20
+/** Beyond 600 m, 7 cm grooved tram rails project < 0.1 px; keep full 3D tramways inside the 600 m near city band. */
+export const TRAM_DETAIL_MAX_DIST_M = 600
 
 function offsetPath(pts: [number, number][], d: number): [number, number][] {
   return pts.map(([a, l], i) => {
@@ -2641,7 +2905,7 @@ export function* buildTram(kit: StationKitData, placer: KitPlacer, ex: KitExclus
     if (pts.length < 2) continue
     paths.push({ pts, bands: bed }, { pts: offsetPath(pts, TRAM_GAUGE_M / 2), bands: rail }, { pts: offsetPath(pts, -TRAM_GAUGE_M / 2), bands: rail })
   }
-  yield* ribbons(placer, ex, acc, paths, maxDistM, TRAM_STEP_M)
+  yield* ribbons(placer, ex, acc, paths, Math.min(maxDistM, TRAM_DETAIL_MAX_DIST_M), TRAM_STEP_M)
 }
 
 const WATER = 0x2f5a5e

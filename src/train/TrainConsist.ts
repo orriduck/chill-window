@@ -139,8 +139,8 @@ export interface ConsistVisualOptions {
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
-/** In window mode, keep immediate adjacent neighbor coach (< 30 m) full LOD0; farther curved-view coaches use sculpted LOD. */
-export const WINDOW_ADJACENT_LOD0_MAX_M = 30.0
+/** In window mode, keep immediate adjacent neighbor coach (< 26 m, |delta| === 1) full LOD0; farther curved coaches use sculpted LOD. */
+export const WINDOW_ADJACENT_LOD0_MAX_M = 26.0
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
@@ -610,7 +610,8 @@ export class TrainConsist {
       let useLodFar = false
       if (hasLodPool) {
         if (isInteriorView) {
-          useLodFar = distSq >= windowLod0MaxSq
+          const isImmediateNeighbor = Math.abs(i - activeCarIndex) === 1
+          useLodFar = !isImmediateNeighbor || distSq >= windowLod0MaxSq
         } else {
           useLodFar = resolveCarExteriorLodTier(Math.sqrt(distSq), opts.lodState) !== 'LOD0'
         }
