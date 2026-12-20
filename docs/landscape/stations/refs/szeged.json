@@ -1,0 +1,787 @@
+{
+ "id": "szeged",
+ "name": "Szeged",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 46.239594,
+  "lon": 20.143319
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 31,
+   "candidates": 362,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q1295359",
+  "label": "Szeged railway station",
+  "commonsCategory": "Szeged railway station",
+  "image": "NagyállomásSzeged.jpg",
+  "url": "https://www.wikidata.org/wiki/Q1295359"
+ },
+ "photos": [
+  {
+   "title": "NagyállomásSzeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nagy%C3%A1llom%C3%A1sSzeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Nagy%C3%A1llom%C3%A1sSzeged.jpg/960px-Nagy%C3%A1llom%C3%A1sSzeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Somorjai Ferenc",
+   "captured": "2007",
+   "shows": "exterior",
+   "description": "A szegedi vasútállomás épülete",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "24.09.13 Szeged Bzmot 238 (10100951935).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:24.09.13_Szeged_Bzmot_238_(10100951935).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/24.09.13_Szeged_Bzmot_238_%2810100951935%29.jpg/960px-24.09.13_Szeged_Bzmot_238_%2810100951935%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5804,
+   "height": 3859,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2013-09-24",
+   "shows": "exterior",
+   "description": "The humble Bzmot unit I've travelled around so much in Hungary over the last 20 years or so. And with just three other passengers for company, there was plenty ",
+   "via": "category",
+   "distM": 11
+  },
+  {
+   "title": "Szeged-Nagyállomás H-MÁVTR M44 517 (448 517) 2013-04-25.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-Nagy%C3%A1llom%C3%A1s_H-M%C3%81VTR_M44_517_(448_517)_2013-04-25.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Szeged-Nagy%C3%A1llom%C3%A1s_H-M%C3%81VTR_M44_517_%28448_517%29_2013-04-25.JPG/960px-Szeged-Nagy%C3%A1llom%C3%A1s_H-M%C3%81VTR_M44_517_%28448_517%29_2013-04-25.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 2432,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "User:Beroesz",
+   "captured": "2013-04-05",
+   "shows": "rolling-stock",
+   "description": "Type M44 diesel locomotive of the MÁV-Trakció in Szeged Central railway station",
+   "via": "category",
+   "distM": 11
+  },
+  {
+   "title": "Szeged nagyállomás 2-3 peron (Kiskun IC) információs tábla 2012-12-23.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_nagy%C3%A1llom%C3%A1s_2-3_peron_(Kiskun_IC)_inform%C3%A1ci%C3%B3s_t%C3%A1bla_2012-12-23.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Szeged_nagy%C3%A1llom%C3%A1s_2-3_peron_%28Kiskun_IC%29_inform%C3%A1ci%C3%B3s_t%C3%A1bla_2012-12-23.JPG/960px-Szeged_nagy%C3%A1llom%C3%A1s_2-3_peron_%28Kiskun_IC%29_inform%C3%A1ci%C3%B3s_t%C3%A1bla_2012-12-23.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3240,
+   "height": 4320,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "User:Beroesz",
+   "captured": "2012-12-23",
+   "shows": "platform",
+   "description": "Platform 2-3 of Szegd railway station.",
+   "via": "category",
+   "distM": 15
+  },
+  {
+   "title": "24.09.13 Szeged 431.225 & 431.212 (10100943345).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:24.09.13_Szeged_431.225_%26_431.212_(10100943345).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/24.09.13_Szeged_431.225_%26_431.212_%2810100943345%29.jpg/960px-24.09.13_Szeged_431.225_%26_431.212_%2810100943345%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5862,
+   "height": 3898,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2013-09-24",
+   "shows": "rolling-stock",
+   "description": "A pair of MÁV-TRAKCIÓ Zrt. class 431 (formerly V43) locos at Szeged. Both are assigned to InterCity services to Budapest. On the left, 431.225 is seen on IC755,",
+   "via": "category",
+   "distM": 44
+  },
+  {
+   "title": "Bzmot 410.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bzmot_410.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Bzmot_410.jpg/960px-Bzmot_410.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "K. Regő",
+   "captured": "2006",
+   "shows": "exterior",
+   "description": "Bzmot 410 a szegedi vasútállomáson",
+   "via": "category",
+   "distM": 52
+  },
+  {
+   "title": "Bahnhof, Gebäude 'Kőlyuk', 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Geb%C3%A4ude_%27K%C5%91lyuk%27,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Bahnhof%2C_Geb%C3%A4ude_%27K%C5%91lyuk%27%2C_2023_Szeged.jpg/960px-Bahnhof%2C_Geb%C3%A4ude_%27K%C5%91lyuk%27%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2023-04",
+   "shows": "exterior",
+   "description": "Railway station. Other names: Grand station, Main train staion. Looking toward one storey 'Kőlyuk' building over Fővám köz gateway/tunnel - Szeged , Csongrád-Cs",
+   "via": "category",
+   "distM": 54
+  },
+  {
+   "title": "Szeged Nagyállomás Bo kocsi 2010-06-12.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_Nagy%C3%A1llom%C3%A1s_Bo_kocsi_2010-06-12.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Szeged_Nagy%C3%A1llom%C3%A1s_Bo_kocsi_2010-06-12.JPG/960px-Szeged_Nagy%C3%A1llom%C3%A1s_Bo_kocsi_2010-06-12.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "2010-06-12",
+   "shows": "exterior",
+   "description": "Type Bo Hungarian railway coach in Szeged, just arrived from Budapest as part of the Aranyhomok InterCity (Golden Sand IC) .",
+   "via": "category",
+   "distM": 76
+  },
+  {
+   "title": "Szeged-Nagyállomás MÁV-Start 7715 sz vonat 2013-01-04.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-Nagy%C3%A1llom%C3%A1s_M%C3%81V-Start_7715_sz_vonat_2013-01-04.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Szeged-Nagy%C3%A1llom%C3%A1s_M%C3%81V-Start_7715_sz_vonat_2013-01-04.JPG/960px-Szeged-Nagy%C3%A1llom%C3%A1s_M%C3%81V-Start_7715_sz_vonat_2013-01-04.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 3240,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "User:Beroesz",
+   "captured": "2012-12-01",
+   "shows": "exterior",
+   "description": "Máv-Start train no. 7715 Szeged main railway station.",
+   "via": "category",
+   "distM": 82
+  },
+  {
+   "title": "V43 1223.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:V43_1223.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/V43_1223.jpg/960px-V43_1223.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1281,
+   "height": 1023,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Balogh Zsolt",
+   "captured": "2008-07-05",
+   "shows": "rolling-stock",
+   "description": "the V43 1223 locomotive in Szeged station",
+   "via": "category",
+   "distM": 16
+  },
+  {
+   "title": "Bahnhof, Gebäude, Indóházplatz, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Geb%C3%A4ude,_Ind%C3%B3h%C3%A1zplatz,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Bahnhof%2C_Geb%C3%A4ude%2C_Ind%C3%B3h%C3%A1zplatz%2C_2023_Szeged.jpg/960px-Bahnhof%2C_Geb%C3%A4ude%2C_Ind%C3%B3h%C3%A1zplatz%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2244,
+   "height": 1644,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "Railway station. Other names: Grand station, Main train staion. Social, relaxing, workers hostel? - Alsóváros (Lower Town) neighborough, Szeged , Csongrád-Csaná",
+   "via": "category"
+  },
+  {
+   "title": "Brücke, Máglyastrasse, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BCcke,_M%C3%A1glyastrasse,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Br%C3%BCcke%2C_M%C3%A1glyastrasse%2C_2023_Szeged.jpg/960px-Br%C3%BCcke%2C_M%C3%A1glyastrasse%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "Bridge at startpoint of the railway station - Máglya Row/Street, Alsóváros (Lower Town) neighborough, Szeged , Csongrád-Csanád County , Hungary .",
+   "via": "category"
+  },
+  {
+   "title": "Brücke, O, Máglyastrasse, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BCcke,_O,_M%C3%A1glyastrasse,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Br%C3%BCcke%2C_O%2C_M%C3%A1glyastrasse%2C_2023_Szeged.jpg/960px-Br%C3%BCcke%2C_O%2C_M%C3%A1glyastrasse%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "Bridge at startpoint of the railway station - Máglya Row/Street, Alsóváros (Lower Town) neighborough, Szeged , Csongrád-Csanád County , Hungary .",
+   "via": "category"
+  },
+  {
+   "title": "Bahnhof, Hauptgebäude, 'Szeged vasútállomás' Straßenbahnhaltestelle, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Hauptgeb%C3%A4ude,_%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Bahnhof%2C_Hauptgeb%C3%A4ude%2C_%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle%2C_2023_Szeged.jpg/960px-Bahnhof%2C_Hauptgeb%C3%A4ude%2C_%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "'Szeged vasútállomás' tram stop and main building of the railway station. Other names: Grand station, Main train staion. - Alsóváros (Lower Town) neighborough, ",
+   "via": "subcategory:Station building of Szeged railway station"
+  },
+  {
+   "title": "'Szeged vasútállomás' Straßenbahnhaltestelle, außer Betrieb, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle,_au%C3%9Fer_Betrieb,_2023_Szeged.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle%2C_au%C3%9Fer_Betrieb%2C_2023_Szeged.jpg/960px-%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle%2C_au%C3%9Fer_Betrieb%2C_2023_Szeged.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "'Szeged vasútállomás' tram stop at railway station, out of service . Other names: Grand station, Main train staion. - Alsóváros (Lower Town) neighborough, Szege",
+   "via": "subcategory:Station building of Szeged railway station"
+  },
+  {
+   "title": "Szeged H-START Ao 50 55 19-37 070-2 (706 Paprika IC) 2016-04-17.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_H-START_Ao_50_55_19-37_070-2_(706_Paprika_IC)_2016-04-17.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Szeged_H-START_Ao_50_55_19-37_070-2_%28706_Paprika_IC%29_2016-04-17.JPG/960px-Szeged_H-START_Ao_50_55_19-37_070-2_%28706_Paprika_IC%29_2016-04-17.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 2432,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "User:Beroesz",
+   "captured": "2016-04-17",
+   "shows": "area",
+   "description": "Máv-Start's 50 55 19-37 070-2 Ao class domestic coach in Szeged. The once first class coach was graded down to second class.",
+   "via": "geosearch",
+   "distM": 34
+  },
+  {
+   "title": "Kiskunfélegyháza H-RCH Fals 6656 154-8 teherkocsi 2013-08-01.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kiskunf%C3%A9legyh%C3%A1za_H-RCH_Fals_6656_154-8_teherkocsi_2013-08-01.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Kiskunf%C3%A9legyh%C3%A1za_H-RCH_Fals_6656_154-8_teherkocsi_2013-08-01.JPG/960px-Kiskunf%C3%A9legyh%C3%A1za_H-RCH_Fals_6656_154-8_teherkocsi_2013-08-01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2056,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "2013-08-01",
+   "shows": "area",
+   "description": "Fals class rail cargo wagon of the Rail Cargo Hungaria in Kiskunfélegyháza, Hungary. Key for Fals letter group: F = Open top railcar with high sidewalls (Specia",
+   "via": "geosearch",
+   "distM": 54
+  },
+  {
+   "title": "Szeged, Galamb utca 6. - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_Galamb_utca_6._-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Szeged%2C_Galamb_utca_6._-_panoramio.jpg/960px-Szeged%2C_Galamb_utca_6._-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Szeged, Galamb utca 6.",
+   "via": "geosearch",
+   "distM": 187
+  },
+  {
+   "title": "A Bánomkert sor és az Oldal utca sarka a vasúti töltésről fényképezve. Fortepan 15881.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_B%C3%A1nomkert_sor_%C3%A9s_az_Oldal_utca_sarka_a_vas%C3%BAti_t%C3%B6lt%C3%A9sr%C5%91l_f%C3%A9nyk%C3%A9pezve._Fortepan_15881.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/A_B%C3%A1nomkert_sor_%C3%A9s_az_Oldal_utca_sarka_a_vas%C3%BAti_t%C3%B6lt%C3%A9sr%C5%91l_f%C3%A9nyk%C3%A9pezve._Fortepan_15881.jpg/960px-A_B%C3%A1nomkert_sor_%C3%A9s_az_Oldal_utca_sarka_a_vas%C3%BAti_t%C3%B6lt%C3%A9sr%C5%91l_f%C3%A9nyk%C3%A9pezve._Fortepan_15881.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2544,
+   "height": 1674,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "FOTO:Fortepan — ID 15881 : Adományozó/Donor: Szánthó Zoltán.",
+   "captured": "1958",
+   "shows": "area",
+   "description": "a Bánomkert sor és az Oldal utca sarka a vasúti töltésről fényképezve.",
+   "via": "geosearch",
+   "distM": 350
+  },
+  {
+   "title": "Szeged Wolf-ház (Bokor utca 2.) 2011-04-15.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_Wolf-h%C3%A1z_(Bokor_utca_2.)_2011-04-15.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Szeged_Wolf-h%C3%A1z_%28Bokor_utca_2.%29_2011-04-15.JPG/960px-Szeged_Wolf-h%C3%A1z_%28Bokor_utca_2.%29_2011-04-15.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "2011-04-15",
+   "shows": "landmark",
+   "description": "The Wolf-ház ( ~Wolf house ) in Szeged",
+   "via": "geosearch",
+   "distM": 416
+  },
+  {
+   "title": "Szeged Huszár Mátyás rakpart 2013-04-03 15-00CEST.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_Husz%C3%A1r_M%C3%A1ty%C3%A1s_rakpart_2013-04-03_15-00CEST.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Szeged_Husz%C3%A1r_M%C3%A1ty%C3%A1s_rakpart_2013-04-03_15-00CEST.JPG/960px-Szeged_Husz%C3%A1r_M%C3%A1ty%C3%A1s_rakpart_2013-04-03_15-00CEST.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 3240,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "user:Beroesz",
+   "captured": "2013-04-03",
+   "shows": "platform",
+   "description": "Tisza left it's riverbed and flooded the Mátyás Huszár quai in Szeged . Officially this is not food, only high waterstand.",
+   "via": "geosearch",
+   "distM": 763
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 31.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_31.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_31.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_31.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 910
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 33.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_33.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_33.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_33.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 910
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 34.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_34.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_34.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_34.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 910
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 42.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_42.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_42.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_42.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 911
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 44.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_44.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_44.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_44.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 4096,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 911
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 43.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_43.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_43.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_43.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 911
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 45.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_45.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_45.jpg/960px-Szeged%2C_H%C5%91s%C3%B6k_kapuja%2C_45.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 4096,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-08-07",
+   "shows": "landmark",
+   "description": "Szeged, Hősök kapuja",
+   "via": "geosearch",
+   "distM": 911
+  },
+  {
+   "title": "Szeged-Tisza D-TSSC 37 80 5931 188-6 Eaos teherkocsi 2023-04-18.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-Tisza_D-TSSC_37_80_5931_188-6_Eaos_teherkocsi_2023-04-18.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Szeged-Tisza_D-TSSC_37_80_5931_188-6_Eaos_teherkocsi_2023-04-18.JPG/960px-Szeged-Tisza_D-TSSC_37_80_5931_188-6_Eaos_teherkocsi_2023-04-18.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 2336,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "2023-04-16",
+   "shows": "platform",
+   "description": "Szeged-Tisza rail freight yard, track 13; German gondola car.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Szeged-Tisza H-RCH 31 55 5957 339-1 Eas teherkocsi 2023-04-18.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-Tisza_H-RCH_31_55_5957_339-1_Eas_teherkocsi_2023-04-18.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Szeged-Tisza_H-RCH_31_55_5957_339-1_Eas_teherkocsi_2023-04-18.JPG/960px-Szeged-Tisza_H-RCH_31_55_5957_339-1_Eas_teherkocsi_2023-04-18.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 2336,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "Beroesz",
+   "captured": "2023-04-16",
+   "shows": "platform",
+   "description": "Szeged-Tisza railyard, track 13; Hungarian freight train loaded by wood.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Szeged-tisza3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-tisza3.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Szeged-tisza3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 594,
+   "height": 349,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Váradi Zsolt 10:36, 2 Jun 2005 (UTC)",
+   "captured": "26 June 20",
+   "shows": "aerial",
+   "description": "Tisza river in Szeged, Hungary",
+   "via": "geosearch",
+   "distM": 799
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab View Tram-Train Szeged",
+   "url": "https://www.youtube.com/watch?v=pEHaTgtX3Hc",
+   "channel": "Tramvaistul",
+   "length": "36:40",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=pEHaTgtX3Hc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "4K CABVIEW Subotica (SRB) - Szeged (HU) - Subotica -- Serbia to Hungary and back",
+   "url": "https://www.youtube.com/watch?v=T0jE1b9A3HM",
+   "channel": "dulevoz",
+   "length": "2:24:05",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "53:05",
+     "shows": "chapter: to The border line - Szeged",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=T0jE1b9A3HM&t=3185s"
+    },
+    {
+     "t": "1:17:00",
+     "shows": "chapter: to Szeged short city tour and rail traffic",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=T0jE1b9A3HM&t=4620s"
+    },
+    {
+     "t": "1:22:40",
+     "shows": "chapter: to Szeged - the border line",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=T0jE1b9A3HM&t=4960s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Walking in SZEGED / Hungary 🇭🇺 - 4K 60fps (UHD)",
+   "url": "https://www.youtube.com/watch?v=8u5RnhMX0Bc",
+   "channel": "POPtravel",
+   "length": "30:00",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=8u5RnhMX0Bc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Szeged Hungary Walking Tour And City Walk | Best Things To Do & Walking Guide",
+   "url": "https://www.youtube.com/watch?v=UNNvApNYF0U",
+   "channel": "Seewalk - Top Places To Visit",
+   "length": "22:14",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=UNNvApNYF0U&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Szeged from Above | 4K Drone Views",
+   "url": "https://www.youtube.com/watch?v=rKQztDS6VSA",
+   "channel": "Horizon Hover",
+   "length": "12:22",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=rKQztDS6VSA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Szeged Madártávlatból | Drone Aerial 4K",
+   "url": "https://www.youtube.com/watch?v=ys3tbzZkBIo",
+   "channel": "Donat Horvath",
+   "length": "3:43",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ys3tbzZkBIo&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Szeged Cathedral",
+    "url": "https://sketchfab.com/3d-models/none-52baad9a5f384772a178ca9fded57784",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "ishan.bs2015",
+    "published": "2026-02-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Szeged_Szechenyi Square map",
+    "url": "https://sketchfab.com/3d-models/none-d330ef1018c340c79053ed912f7cd9da",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gabor.balazs",
+    "published": "2018-08-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Clay Sculpture Bust of György Lukács",
+    "url": "https://sketchfab.com/3d-models/none-c7b0b51d58a241ee91cc3faa8f0a217c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "scottjanousek",
+    "published": "2022-01-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Girls on the bank of the Tisza",
+    "url": "https://sketchfab.com/3d-models/none-51ecfd2191334bbf887193352f177b57",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gabor.balazs",
+    "published": "2025-09-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lowpoly Panel house (Szeged Hungary) Csongrádi68",
+    "url": "https://sketchfab.com/3d-models/none-d894b56fb3e94b828de4dd721bb2eee8",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "suhovkgst",
+    "published": "2023-10-17",
+    "kind": "model"
+   },
+   {
+    "name": "Classic Street Lamp (old bridge Szeged 1883)",
+    "url": "https://sketchfab.com/3d-models/none-3ccc5e1ff501430f9b6d73fde62987c9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "suhovkgst",
+    "published": "2023-06-12",
+    "kind": "model"
+   },
+   {
+    "name": "Szeged Airport map",
+    "url": "https://sketchfab.com/3d-models/none-279ace86058749099c6cc0d8a859c5af",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "bence.koos",
+    "published": "2016-08-03",
+    "kind": "model"
+   },
+   {
+    "name": "Öthalom - Szeged",
+    "url": "https://sketchfab.com/3d-models/none-75318ff5edbb4b55a5d40e023715ee71",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "magyarosaurus",
+    "published": "2020-12-05",
+    "kind": "model"
+   },
+   {
+    "name": "Szeged, Feketesas utca",
+    "url": "https://sketchfab.com/3d-models/none-faf48914bec64a329c4e5bfdbf10c0f9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "IKNK",
+    "published": "2023-01-16",
+    "kind": "model"
+   },
+   {
+    "name": "Szeged, Kereszttöltés utca",
+    "url": "https://sketchfab.com/3d-models/none-6c7773f0d3d0489a9eb7da02de93c119",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "IKNK",
+    "published": "2023-01-11",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/46.239594/20.143319",
+  "overture": "https://explore.overturemaps.org/#16.5/46.239594/20.143319",
+  "googleEarth3d": "https://earth.google.com/web/@46.239594,20.143319,79a,1500d,35y,202h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/46.239594/20.143319",
+  "mapillary": "https://www.mapillary.com/app/?lat=46.239594&lng=20.143319&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/46.239594/20.143319",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Szeged%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Szeged%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Szeged%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Szeged&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

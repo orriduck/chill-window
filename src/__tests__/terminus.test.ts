@@ -29,10 +29,12 @@ import {
 const zurich = getGlobalStationById('zurich-hb')
 const sargans = getGlobalStationById('sargans')
 const budapest = getGlobalStationById('budapest-keleti')
+const szeged = getGlobalStationById('szeged')
 const innsbruck = getGlobalStationById('innsbruck-hbf')
 const zurichIdx = zurich.index + 1
 const sargansIdx = sargans.index + 1
 const budapestIdx = budapest.index + 1
+const szegedIdx = szeged.index + 1
 const innsbruckIdx = innsbruck.index + 1
 
 describe('reversal modes (terminus & through-reverse)', () => {
@@ -141,11 +143,13 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('bends the outbound line away from the inbound line beyond the junction', () => {
-    // Real-track termini can share a throat corridor before their junction (Budapest-Keleti -> Kőbánya felső splits at ~3 km).
+    // Real-track termini can share a throat corridor before their junction
+    // (Budapest-Keleti -> Kőbánya felső splits at ~3 km; Szeged-Rendező splits MÁV 140/136 at ~3.7 km).
     for (const [idx, sepStartM] of [
       [zurichIdx, 2000],
       [sargansIdx, 2000],
-      [budapestIdx, 4000]
+      [budapestIdx, 4000],
+      [szegedIdx, 4500]
     ] as const) {
       const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
       const f = terminusFoldForStop(idx, stopS)!
@@ -175,18 +179,17 @@ describe('reversal modes (terminus & through-reverse)', () => {
     curtainsClosed: false
   })
 
-  it('reverses at zurich-hb, sargans, and budapest-keleti with every car and the passenger seat in place (under 1 cm)', () => {
+  it('reverses at zurich-hb, sargans, budapest-keleti, and szeged with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
-    // Lap 0: Zürich #1 (F->T), Sargans #2 (T->F), Budapest-Keleti #3 (F->T).
-    // With 3 reversals per lap, lap 1 starts flipped (T->F, F->T, T->F).
+    // Lap 0: Zürich #1 (F->T), Sargans #2 (T->F), Budapest-Keleti #3 (F->T), Szeged #4 (T->F).
+    // With 4 reversals per lap (even), lap 1 starts with the same orientation as lap 0.
     for (const lap of [0, 1]) {
-      const lapOffset = lap % 2 === 1
-      for (const [idx, baseBefore] of [
+      for (const [idx, expectedBefore] of [
         [zurichIdx, false],
         [sargansIdx, true],
-        [budapestIdx, false]
+        [budapestIdx, false],
+        [szegedIdx, true]
       ] as const) {
-        const expectedBefore = lapOffset ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
         motion.startAtStationDwell(lap * 190 + idx, 1)
         const stopS = motion.s
@@ -216,7 +219,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('boards at Zürich HB, Sargans, and nearby stations from the atlas and entry screen, including right at the fold', () => {
-    for (const st of [zurich, sargans, budapest]) {
+    for (const st of [zurich, sargans, budapest, szeged]) {
       const idx = st.index + 1
       for (const lap of [0, 1]) {
         const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)

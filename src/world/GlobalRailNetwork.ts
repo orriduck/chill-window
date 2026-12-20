@@ -1100,7 +1100,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'wien-hbf', name: 'Wien Hauptbahnhof', localName: 'Wien Hbf', country: 'Austria', lat: 48.19, lon: 16.38, tz: 1, iana: 'Europe/Vienna', elevM: 206, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Arlberg–Westbahn' },
   { id: 'gyor', name: 'Győr', country: 'Hungary', lat: 47.68, lon: 17.63, tz: 1, iana: 'Europe/Budapest', elevM: 121, profile: 'austria-danube', tier: 'regional' },
   { id: 'budapest-keleti', name: 'Budapest-Keleti', country: 'Hungary', lat: 47.50, lon: 19.08, tz: 1, iana: 'Europe/Budapest', elevM: 112, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Danube Mainline', terminus: true, reversal: 'terminus' },
-  { id: 'szeged', name: 'Szeged', country: 'Hungary', lat: 46.24, lon: 20.14, tz: 1, iana: 'Europe/Budapest', elevM: 79, profile: 'balkan-orient', tier: 'regional' },
+  { id: 'szeged', name: 'Szeged', country: 'Hungary', lat: 46.24, lon: 20.14, tz: 1, iana: 'Europe/Budapest', elevM: 79, profile: 'balkan-orient', tier: 'regional', terminus: true, reversal: 'terminus' },
   { id: 'belgrade-centar', name: 'Belgrade Centar', country: 'Serbia', lat: 44.79, lon: 20.45, tz: 1, iana: 'Europe/Belgrade', elevM: 117, profile: 'balkan-orient', tier: 'regional' },
   { id: 'nis', name: 'Niš', country: 'Serbia', lat: 43.31, lon: 21.88, tz: 1, iana: 'Europe/Belgrade', elevM: 195, profile: 'balkan-orient', tier: 'regional' },
   { id: 'sofia-central', name: 'Sofia Central', country: 'Bulgaria', lat: 42.71, lon: 23.32, tz: 2, iana: 'Europe/Sofia', elevM: 550, profile: 'balkan-orient', tier: 'regional' },

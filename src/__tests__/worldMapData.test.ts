@@ -172,19 +172,20 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
 describe('terminus spur on the atlas', () => {
   it('runs both legs of every dead-end terminus through one junction beside the station, so the station hangs off the line as a spur', () => {
     const termini = GLOBAL_STATIONS.filter((s) => s.isTerminus)
-    expect(termini.map((s) => s.id)).toEqual(['zurich-hb', 'budapest-keleti'])
+    expect(termini.map((s) => s.id)).toEqual(['zurich-hb', 'budapest-keleti', 'szeged'])
     for (const st of termini) {
       const idx = st.index
       const inLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.toStationIndex === idx)]
       const outLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.fromStationIndex === idx)]
-      expect(inLeg).toHaveLength(3)
-      expect(outLeg).toHaveLength(3)
-      expect(inLeg[1]).toEqual(outLeg[1])
-      expect(inLeg[2]).toEqual([st.lonDeg, st.latDeg])
+      expect(inLeg.length).toBeGreaterThanOrEqual(3)
+      expect(outLeg.length).toBeGreaterThanOrEqual(3)
+      expect(inLeg[inLeg.length - 2]).toEqual(outLeg[1])
+      expect(inLeg[inLeg.length - 1]).toEqual([st.lonDeg, st.latDeg])
       const j = terminusJunction(idx)
       const k = Math.cos((st.latDeg * Math.PI) / 180)
       expect(Math.hypot((j[0] - st.lonDeg) * k, j[1] - st.latDeg)).toBeCloseTo(TERMINUS_SPUR_DEG, 6)
     }
-    expect(WORLD_LEG_WAYPOINTS.filter((w) => w.length > 2)).toHaveLength(termini.length * 2)
+    const totalSpurPoints = WORLD_LEG_WAYPOINTS.reduce((sum, w) => sum + Math.max(0, w.length - 2), 0)
+    expect(totalSpurPoints).toBe(termini.length * 2)
   })
 })
