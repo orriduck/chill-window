@@ -26,7 +26,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'ankara-yht',
   'yozgat',
   'sivas',
-  'erzincan'
+  'erzincan',
+  'kars'
 ]
 
 /**
