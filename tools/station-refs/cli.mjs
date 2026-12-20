@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | streets | visual | viewpoints | cards | kit | track | corridor | train | all | status
+// Commands: manifest | osm | streets | road-graph | visual | viewpoints | cards | kit | track | corridor | train | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
-import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR, ROOT } from './lib/paths.mjs'
+import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR, ROOT, STREETS_DIR } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
 import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
@@ -17,7 +17,6 @@ import { writeTerrainGrid } from './lib/terrainGrid.mjs'
 import { collectViewpoints } from './lib/viewpoints.mjs'
 import { TRAIN_REFS_DIR, collectTrainRefs } from './lib/trainRefs.mjs'
 import { writeStreets } from './lib/streets.mjs'
-import { measurePalette } from './lib/palette.mjs'
 
 const args = process.argv.slice(2)
 const cmd = args.find((a) => !a.startsWith('--')) ?? 'status'
@@ -238,10 +237,42 @@ if (cmd === 'train') {
   for (const d of dirs) console.log('train refs', d.replace(ROOT + '/', ''), JSON.stringify(await collectTrainRefs(d)))
 }
 if (cmd === 'palette') {
+  const { measurePalette } = await import('./lib/palette.mjs')
   for (const st of selectStations(manifest, { defaultPilot: true })) console.log('palette', JSON.stringify(await measurePalette(st.id)))
 }
 if (cmd === 'cards' || cmd === 'all') console.log(`cards: ${writeCards(manifest)} written`)
 if (cmd === 'status') status(manifest)
+if (cmd === 'road-graph') {
+  const { benchmarkStationRoadGraph } = await import('./lib/roadGraph.mjs')
+  const ids = opt('only')?.split(',').map((s) => s.trim()) ?? ['zurich-hb', 'basel-sbb', 'plovdiv']
+  const results = []
+  for (const id of ids) {
+    const sPath = join(STREETS_DIR, `${id}.json`)
+    if (!existsSync(sPath)) {
+      console.error(`road-graph: missing ${sPath}`)
+      process.exitCode = 1
+      continue
+    }
+    const oPath = join(OSM_DIR, `${id}.json`)
+    const kPath = join(ROOT, 'public/stations', `${id}.json`)
+    const streets = JSON.parse(readFileSync(sPath, 'utf8'))
+    const osm = existsSync(oPath) ? JSON.parse(readFileSync(oPath, 'utf8')) : null
+    const kit = existsSync(kPath) ? JSON.parse(readFileSync(kPath, 'utf8')) : null
+    results.push(benchmarkStationRoadGraph({ id, streets, osm, kit }))
+  }
+  if (flag('json')) {
+    console.log(JSON.stringify(results, null, 2))
+  } else {
+    for (const r of results) {
+      const b = r.before
+      const a = r.after
+      const sz = r.size
+      console.log(
+        `${r.id} (${r.runtimeMs} ms): seams ${b.seams}->${a.seams}, junctions ${b.junctions}->${a.junctions} (bad ${b.badJunctionsPct}%->${a.badJunctionsPct}%, pinnedDrift ${a.pinnedJunctionMaxDriftM} m), p90 ${a.centrelineDriftP90M} m, stubs ${b.microStubs}->${a.microStubs}, duals ${a.pairedDualCarriageways} (${a.pairedBoulevards} blvds), bridges ${a.bridgesTotal} (rail ${a.railBridgesPreserved}, water ${a.waterBridges}, maxGrade ${a.maxRampGrade}), portals ${a.tunnelPortals}, jsonGz ${(sz.compiledJson.gzipBytes / 1024).toFixed(1)} KB (binGz ${(sz.compiledBinary.gzipBytes / 1024).toFixed(1)} KB, estGlbGzDelta ${sz.estimatedPackImpact.estimatedGlbGzipDeltaBytes} B)`
+      )
+    }
+  }
+}
 if (cmd === 'kit') {
   const line = readFileSync(join(ROOT, 'src/world/stations/stationKits.ts'), 'utf8').match(/STATION_KIT_IDS[^=]*=\s*\[([^\]]*)\]/)
   const listed = [...(line?.[1] ?? '').matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
