@@ -330,8 +330,8 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         --hairline: rgba(255, 255, 255, 0.13);
         --hairline-subtle: rgba(255, 255, 255, 0.08);
         --specular: rgba(255, 255, 255, 0.20);
-        --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-        --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', sans-serif;
+        --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+        --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
 
@@ -439,11 +439,11 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h1 {
         font-family: var(--font-display);
-        font-weight: 400;
-        font-size: clamp(36px, 5vw, 48px);
-        line-height: 1.08;
-        letter-spacing: -0.015em;
-        margin: 0 0 18px;
+        font-weight: 600;
+        font-size: clamp(34px, 4.6vw, 44px);
+        line-height: 1.06;
+        letter-spacing: -0.03em;
+        margin: 0 0 16px;
         color: var(--ink);
       }
 
@@ -483,7 +483,9 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       }
 
       section {
-        margin-top: 46px;
+        margin-top: 44px;
+        padding-top: 24px;
+        border-top: 1px solid var(--hairline-subtle);
       }
 
       .section-head {
@@ -501,9 +503,9 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h2 {
         font-family: var(--font-display);
-        font-weight: 400;
-        font-size: 22px;
-        letter-spacing: -0.01em;
+        font-weight: 600;
+        font-size: 18px;
+        letter-spacing: -0.02em;
         margin: 0;
         color: var(--ink);
       }
@@ -877,7 +879,7 @@ ${open3dRows}
             </div>
             <div class="plain-card">
               <h3>System Typography</h3>
-              <p>The interface uses local system serif and sans-serif fonts only. No Google Fonts CDN calls or embedded web-font binaries are shipped or requested.</p>
+              <p>The interface uses local neo-grotesque system sans-serif fonts only. No Google Fonts CDN calls or embedded web-font binaries are shipped or requested.</p>
             </div>
           </div>
         </section>

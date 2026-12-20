@@ -114,17 +114,20 @@ describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
       'options'
     ])
 
+    expect(html).toContain('data-testid="wayfind-pill-telemetry"')
+    expect(html).toContain('data-testid="wayfind-pill-controls"')
     expect(html).toContain('14:05')
     expect(html).toContain('CET')
-    expect(html).toContain('4°C')
+    expect(html).toContain('4°')
+    expect(html).toContain('CH')
     expect(html).toContain('Alps')
+    expect(html).toContain('18m')
     expect(html).toContain('Sargans')
-    expect(html).toContain('ETA 18m')
     expect(html).toContain('142')
     expect(html).toContain('km/h')
-    expect(html).toContain('View')
-    expect(html).toContain('Audio')
-    expect(html).toContain('Options')
+    expect(html).toContain('View · Window')
+    expect(html).toContain('Audio · Muted')
+    expect(html).toContain('Options · Car 02')
   })
 
   it('buckets speed flip keys cleanly and formats ETA / dwell states accurately', () => {
@@ -198,8 +201,8 @@ describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
       })
     )
 
-    expect(html).toMatch(/class="solari-block solari-block-view is-interactive is-active"[^>]*aria-expanded="true"/)
-    expect(html).toContain('Piano')
+    expect(html).toMatch(/class="solari-block solari-block-view is-interactive is-icon-only is-active"[^>]*aria-expanded="true"/)
+    expect(html).toContain('Audio · Piano')
   })
 })
 
@@ -233,10 +236,11 @@ describe('StandbyOverlay, background motion advancement, and top-left streaming 
     expect(html).toContain('data-testid="standby-overlay"')
     expect(html).toContain('data-active="false"')
     expect(html).toContain('Sargans')
-    expect(html).toContain('ETA 14m')
+    expect(html).toContain('14m')
+    expect(html).toContain('CH')
     expect(html).toContain('Alps')
     expect(html).toContain('16:30')
-    expect(html).toContain('Background audio: On')
+    expect(html).toContain('aria-label="Background audio: On"')
     expect(html).toContain('aria-pressed="true"')
   })
 
@@ -287,6 +291,6 @@ describe('StandbyOverlay, background motion advancement, and top-left streaming 
     })
     const loadingHtml = renderToStaticMarkup(React.createElement(App))
     expect(loadingHtml).toContain('data-testid="streaming-loader"')
-    expect(loadingHtml).toContain('Loading · Sargans')
+    expect(loadingHtml).toContain('Sargans')
   })
 })

@@ -10,10 +10,10 @@
 
 .hud-edge-scrim-bottom {
   bottom: 0;
-  height: 96px;
+  height: 92px;
   background: linear-gradient(
     0deg,
-    rgba(10, 12, 16, 0.32) 0%,
+    rgba(10, 12, 16, 0.30) 0%,
     rgba(10, 12, 16, 0.10) 56%,
     rgba(10, 12, 16, 0) 100%
   );
@@ -51,7 +51,7 @@
   }
 }
 
-/* Top-Left Minimal Diffused Frosted Glass Streaming Loader */
+/* Top-Left Minimal Mijksenaar Diffused Glass Streaming Loader */
 .streaming-loader {
   position: fixed;
   top: 20px;
@@ -61,11 +61,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px 7px 10px;
+  padding: 7px 13px 7px 10px;
   border-radius: 999px;
   background:
     radial-gradient(120% 160% at 30% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 60%, transparent 100%),
-    rgba(28, 32, 38, 0.32);
+    rgba(26, 30, 36, 0.32);
   backdrop-filter: var(--blur-bar);
   -webkit-backdrop-filter: var(--blur-bar);
   border: 1px solid var(--hairline);
@@ -92,16 +92,16 @@
 
 .streaming-loader-label {
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-/* Bottom-Centered Single Diffused Frosted Glass Capsule + Crisp Micro Version Tag */
+/* Bottom-Centered Jewel-Like Mijksenaar Diffused Frosted Glass Capsule */
 .hud-bottom {
   position: relative;
   z-index: 12;
@@ -118,19 +118,28 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 16px);
 }
 
-/* Airy, Luminous Diffused Frosted Glass Capsule Bar */
+/* Grouped Diffused Frosted Glass Long Badges (Side-by-Side on Desktop, Stacked 2 Pills on Mobile) */
 .solari-bar {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 4px 6px;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.wayfind-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 5px;
   border-radius: var(--radius-bar);
   background:
-    radial-gradient(90% 180% at 50% -10%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 100%),
-    linear-gradient(180deg, rgba(36, 40, 48, 0.28) 0%, rgba(24, 28, 34, 0.36) 100%);
+    radial-gradient(90% 180% at 50% -10%, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 100%),
+    linear-gradient(180deg, rgba(36, 40, 48, 0.28) 0%, rgba(22, 26, 32, 0.36) 100%);
   backdrop-filter: var(--blur-bar);
   -webkit-backdrop-filter: var(--blur-bar);
   border: 1px solid var(--hairline);
@@ -143,26 +152,37 @@
   max-width: 100%;
 }
 
-/* Calm, Flat Diffused Glass Slot — Zero Center Hinge, Zero Boxy Borders */
+/* Individual Wayfinding Slot: Icon + Number/Code at Rest, Inline Text Expansion on Hover/Focus */
 .solari-block {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
-  padding: 4px 14px;
+  height: 38px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  text-align: center;
   flex: 0 0 auto;
+  outline: none;
   transition:
     background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
     color 180ms ease;
+}
+
+.solari-block.is-icon-only {
+  padding: 0 10px;
+}
+
+.solari-block.is-icon-only:hover,
+.solari-block.is-icon-only:focus-visible,
+.solari-block.is-icon-only.is-hovered {
+  padding: 0 13px;
 }
 
 /* Ultra-Faint Feathered Partial Vertical Hairline Between Slots */
@@ -173,75 +193,51 @@
   top: 50%;
   transform: translateY(-50%);
   width: 1px;
-  height: 22px;
+  height: 16px;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.13) 50%,
+    rgba(255, 255, 255, 0.14) 50%,
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 160ms ease;
 }
 
-/* Hide hairline immediately adjacent to a glowing active glass pill */
+/* Hide Hairline Adjacent to Hovered or Active Frosted Glass Pill */
+.solari-block:hover::before,
+.solari-block:hover + .solari-block::before,
+.solari-block:focus-visible::before,
+.solari-block:focus-visible + .solari-block::before,
+.solari-block.is-hovered::before,
+.solari-block.is-hovered + .solari-block::before,
 .solari-block.is-active::before,
 .solari-block.is-active + .solari-block::before {
   opacity: 0;
 }
 
-/* Balanced Fixed/Bounded Slot Proportions — Zero Horizontal Jitter */
-.solari-block-time {
-  min-width: 78px;
-  padding-left: 16px;
-}
-
-.solari-block-weather {
-  min-width: 82px;
-}
-
-.solari-block-region {
-  min-width: 108px;
-  max-width: 146px;
-}
-
-.solari-block-next-station {
-  min-width: 132px;
-  max-width: 184px;
-}
-
-.solari-block-speed {
-  min-width: 72px;
-}
-
-.solari-block-view,
-.solari-block-audio,
-.solari-block-options {
-  min-width: 82px;
-}
-
-.solari-block-options {
-  padding-right: 16px;
-}
-
-/* Soft, Airy Glass Sheen Lift on Interactive Hover & Press (No Mechanical Tilt) */
+/* Soft Glass Pill Lift on Hover & Keyboard Focus */
 .solari-block.is-interactive {
   cursor: pointer;
 }
 
-.solari-block.is-interactive:hover {
+.solari-block.is-telemetry {
+  cursor: default;
+}
+
+.solari-block:hover,
+.solari-block:focus-visible,
+.solari-block.is-hovered {
   background: var(--glass-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.solari-block:focus-visible {
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .solari-block.is-interactive:active {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.solari-block.is-interactive:focus-visible {
-  outline: none;
-  border-color: rgba(255, 255, 255, 0.42);
-  background: var(--glass-hover);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* Soft Frosted Luminous Glass Pill Highlight for Active Open Menu */
@@ -260,30 +256,95 @@
     radial-gradient(120% 150% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.17) 100%);
 }
 
-.solari-block.is-active .solari-secondary {
-  color: rgba(255, 255, 255, 0.86);
+/* Core Optical Alignment: Geometric ISO Pictogram + Tabular Value + Hover-Expandable Label */
+.wayfind-slot-core {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
-/* Text-Only Vertical Flip Transition Inside Calm Flat Glass Slots */
+.wayfind-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: inherit;
+  opacity: 0.92;
+  filter: drop-shadow(0 1px 2px rgba(8, 10, 14, 0.36));
+}
+
+.wayfind-value-wrap {
+  margin-left: 6px;
+}
+
+.wayfind-value {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: inherit;
+  text-shadow: var(--glass-text-shadow);
+  white-space: nowrap;
+}
+
+.solari-mono-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth 0fr -> 1fr Inline Hover/Focus Expansion (Zero Layout Clutter at Rest) */
+.wayfind-expand {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.wayfind-expand-inner {
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.wayfind-expand-text {
+  padding-left: 7px;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  color: var(--ink-secondary);
+  text-shadow: var(--glass-text-shadow);
+  white-space: nowrap;
+}
+
+.solari-block.is-icon-only .wayfind-expand-text {
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.solari-block:hover .wayfind-expand,
+.solari-block:focus-visible .wayfind-expand,
+.solari-block.is-hovered .wayfind-expand {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+/* Text-Only Vertical Flip Transition Bound Strictly to Value Changes */
 .solari-text-stage {
   position: relative;
-  display: grid;
+  display: inline-grid;
   align-items: center;
-  justify-items: center;
-  width: 100%;
-  min-width: 0;
+  justify-items: start;
   overflow: hidden;
 }
 
 .solari-text-face {
   grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 2.5px;
-  width: 100%;
-  min-width: 0;
   will-change: transform, opacity;
 }
 
@@ -318,84 +379,25 @@
   }
 }
 
-.solari-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  line-height: 1.18;
-  color: inherit;
-  text-shadow: var(--glass-text-shadow);
-  white-space: nowrap;
-}
-
-.solari-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  font-size: 10.5px;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  line-height: 1.15;
-  color: var(--ink-secondary);
-  text-shadow: var(--glass-text-shadow);
-  white-space: nowrap;
-}
-
-.solari-mono-num {
-  font-variant-numeric: tabular-nums;
-}
-
-.solari-speed-num {
-  font-size: 14.5px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.solari-inline-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.solari-glyph {
-  flex: none;
-  color: inherit;
-  opacity: 0.92;
-  filter: drop-shadow(0 1px 2px rgba(8, 10, 14, 0.36));
-}
-
-.solari-ellipsis {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Crisp Frosted Micro Version Tag Inside .hud-bottom (Legible Over Snow & Night) */
+/* Whisper-Quiet Frosted Micro Version Tag Inside .hud-bottom */
 .hud-version-tag {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(24, 28, 34, 0.28);
+  background: rgba(24, 28, 34, 0.24);
   backdrop-filter: blur(16px) saturate(130%);
   -webkit-backdrop-filter: blur(16px) saturate(130%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   font-family: var(--font-sans);
   font-size: 9.5px;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  color: rgba(245, 246, 244, 0.86);
+  letter-spacing: 0.04em;
+  color: rgba(245, 246, 244, 0.80);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
-  text-shadow: 0 1px 3px rgba(8, 10, 14, 0.56);
+  text-shadow: 0 1px 3px rgba(8, 10, 14, 0.50);
   line-height: 1.25;
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
@@ -408,12 +410,12 @@
   outline: none;
 }
 
-/* Floating Diffused Frosted Glass Popovers Above the Capsule Bar */
+/* Floating Mijksenaar Diffused Frosted Glass Popovers Above the Capsule Bar */
 .compact-drawer {
   position: absolute;
   bottom: calc(100% + 12px);
   width: 274px;
-  padding: 14px 15px;
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -422,11 +424,11 @@
 }
 
 .solari-popover-view {
-  right: 120px;
+  right: 76px;
 }
 
 .solari-popover-audio {
-  right: 48px;
+  right: 36px;
 }
 
 .solari-popover-options {
@@ -446,10 +448,10 @@
 }
 
 .popover-title {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
 }
@@ -458,7 +460,7 @@
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.01em;
   color: var(--ink-secondary);
   text-shadow: var(--glass-text-shadow);
 }
@@ -492,13 +494,13 @@
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.14) 20%,
-    rgba(255, 255, 255, 0.14) 80%,
+    rgba(255, 255, 255, 0.14) 18%,
+    rgba(255, 255, 255, 0.14) 82%,
     rgba(255, 255, 255, 0) 100%
   );
 }
 
-/* Diffused Glass Popover Choice Buttons (Window/Exterior, Hold/Depart) */
+/* Diffused Glass Popover Choice Buttons */
 .view-mode-grid,
 .popover-dwell-row {
   display: grid;
@@ -518,7 +520,7 @@
   background: rgba(255, 255, 255, 0.06);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   text-shadow: var(--glass-text-shadow);
   cursor: pointer;
@@ -582,8 +584,8 @@
   background: rgba(255, 255, 255, 0.05);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 12.5px;
+  font-weight: 500;
   text-align: left;
   text-shadow: var(--glass-text-shadow);
   cursor: pointer;
@@ -654,9 +656,9 @@
 
 .compact-car-code {
   font-family: var(--font-sans);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -713,9 +715,8 @@
 .compact-about-link {
   display: inline-block;
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--ink-secondary);
   text-shadow: var(--glass-text-shadow);
   text-decoration: none;
@@ -730,7 +731,7 @@
 
 .compact-version-meta {
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--ink-whisper);
   text-shadow: var(--glass-text-shadow);
   font-variant-numeric: tabular-nums;
@@ -761,9 +762,8 @@
   background: rgba(255, 255, 255, 0.07);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.02em;
   text-shadow: var(--glass-text-shadow);
   cursor: pointer;
   transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
@@ -798,7 +798,7 @@
   width: 26px;
   text-align: right;
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-secondary);
   text-shadow: var(--glass-text-shadow);
   font-variant-numeric: tabular-nums;
@@ -818,7 +818,7 @@
   background: rgba(255, 255, 255, 0.05);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   text-shadow: var(--glass-text-shadow);
   cursor: pointer;
@@ -864,9 +864,9 @@
 
 .drawer-title {
   font-family: var(--font-display);
-  font-size: 16.5px;
-  font-weight: 400;
-  letter-spacing: var(--tracking-serif);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
   margin: 2px 0 0;
 }
@@ -891,7 +891,7 @@
 
 .drawer-readout {
   font-size: 11.5px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -917,9 +917,9 @@
 
 .developer-badge {
   font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-primary);
   padding: 2px 7px;
@@ -936,8 +936,8 @@
 
 .developer-label {
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 400;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--ink-secondary);
 }
 
@@ -963,13 +963,13 @@
   border-radius: 999px;
   background:
     radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.14) 0%, transparent 100%),
-    rgba(28, 32, 38, 0.34);
+    rgba(26, 30, 36, 0.36);
   backdrop-filter: var(--blur-bar);
   -webkit-backdrop-filter: var(--blur-bar);
   border: 1px solid var(--hairline);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.03em;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
   z-index: 25;
@@ -989,14 +989,13 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: rgba(28, 32, 38, 0.36);
+  background: rgba(26, 30, 36, 0.36);
   border: 1px solid var(--hairline);
   backdrop-filter: blur(20px) saturate(135%);
   -webkit-backdrop-filter: blur(20px) saturate(135%);
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.03em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
   white-space: nowrap;
@@ -1013,20 +1012,20 @@
   color: var(--ink-secondary);
 }
 
-/* Country plate helper (used on Start Screen PlaceLine) */
+/* Country code badge (used on Start Screen PlaceLine) */
 .place-plate {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 17px;
+  height: 18px;
   padding: 0 6px;
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 999px;
   font-family: var(--font-sans);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: rgba(248, 249, 247, 0.86);
+  letter-spacing: 0.04em;
+  color: rgba(248, 249, 247, 0.90);
 }
 
 /* Monochrome Global Rail Atlas Modal (Natural Earth 110m Vector World Map) */
@@ -1053,8 +1052,8 @@
   flex-direction: column;
   gap: 12px;
   overflow: hidden;
-  background: rgba(20, 24, 30, 0.62);
-  animation: sheetReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: rgba(20, 24, 30, 0.64);
+  animation: sheetReveal 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .atlas-header {
@@ -1085,7 +1084,7 @@
   background: rgba(255, 255, 255, 0.08);
   font-family: var(--font-sans);
   font-size: 10.5px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1135,7 +1134,7 @@
 .atlas-stat-val {
   font-family: var(--font-sans);
   font-size: 11.5px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1181,7 +1180,7 @@
 .atlas-grat-label {
   font-family: var(--font-sans);
   font-size: 8.5px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.10em;
   fill: rgba(236, 236, 232, 0.28);
   pointer-events: none;
 }
@@ -1303,7 +1302,7 @@
   font-family: var(--font-sans);
   font-size: 10.8px;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   fill: rgba(242, 244, 246, 0.88);
   paint-order: stroke;
   stroke: rgba(14, 16, 20, 0.90);
@@ -1356,7 +1355,7 @@
   padding: 6px 2px 0;
   font-family: var(--font-sans);
   font-size: 10px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--ink-secondary);
 }
 
@@ -1469,7 +1468,6 @@
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
-/* Sleek 4px translucent custom scrollbar */
 .atlas-list::-webkit-scrollbar,
 .atlas-station-scroll::-webkit-scrollbar,
 .menu-drawer::-webkit-scrollbar {
@@ -1531,7 +1529,7 @@
   flex-shrink: 0;
   font-family: var(--font-sans);
   font-size: 9.5px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1552,7 +1550,7 @@
 .atlas-row-num {
   font-family: var(--font-sans);
   font-size: 9.5px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--ink-secondary);
   margin-right: 6px;
   font-variant-numeric: tabular-nums;
@@ -1561,6 +1559,7 @@
 .atlas-row-name {
   font-family: var(--font-display);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.25;
   color: var(--ink-primary);
   white-space: nowrap;
@@ -1582,7 +1581,7 @@
 
 .atlas-row-sub {
   font-size: 9.5px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--ink-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -1602,7 +1601,7 @@
   font-family: var(--font-sans);
   font-size: 8px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 1.5px 5px;
   border-radius: 4px;
@@ -1620,7 +1619,7 @@
 .atlas-live-tag {
   font-size: 8.5px;
   font-weight: 600;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #ffffff;
   margin-left: auto;
@@ -1629,7 +1628,7 @@
 .atlas-stamp-badge {
   font-size: 8px;
   font-weight: 500;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-primary);
   padding: 1.5px 5px;
@@ -1639,35 +1638,6 @@
 
 /* Responsive Breakpoints */
 @media (max-width: 1120px) {
-  .solari-block {
-    padding: 4px 10px;
-  }
-  .solari-block-time {
-    min-width: 70px;
-    padding-left: 13px;
-  }
-  .solari-block-weather {
-    min-width: 74px;
-  }
-  .solari-block-region {
-    min-width: 92px;
-    max-width: 122px;
-  }
-  .solari-block-next-station {
-    min-width: 114px;
-    max-width: 152px;
-  }
-  .solari-block-speed {
-    min-width: 64px;
-  }
-  .solari-block-view,
-  .solari-block-audio,
-  .solari-block-options {
-    min-width: 74px;
-  }
-  .solari-block-options {
-    padding-right: 13px;
-  }
   .atlas-modal {
     padding: 15px 18px 16px;
     gap: 10px;
@@ -1686,7 +1656,7 @@
   }
 }
 
-/* Mobile & Narrow Viewports: One Soft Diffused 4×2 Frosted Glass Sheet (No Thick Grid Borders) */
+/* Mobile & Narrow Viewports: 2 Stacked Diffused Frosted Glass Long Badges (Top: 5 Telemetry, Bottom: 3 Controls) */
 @media (max-width: 860px) {
   .hud-shell {
     padding: 12px 10px 10px;
@@ -1698,77 +1668,50 @@
     padding: 6px 11px 6px 9px;
   }
 
-  .solari-bar-anchor {
-    width: min(370px, calc(100vw - 20px));
-    max-width: calc(100vw - 20px);
-  }
-
   .solari-bar {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    row-gap: 4px;
-    column-gap: 2px;
-    padding: 6px 6px;
-    width: 100%;
-    border-radius: 22px;
+    flex-direction: column;
+    gap: 7px;
   }
 
-  /* Subtle feathered horizontal hairline across the middle of the 4×2 glass sheet */
-  .solari-bar::after {
-    content: '';
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    top: 50%;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.10) 18%,
-      rgba(255, 255, 255, 0.10) 82%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    pointer-events: none;
+  .wayfind-pill {
+    padding: 3px 5px;
+    border-radius: 999px;
   }
 
-  .solari-block {
-    min-width: 0;
-    max-width: none;
-    min-height: 44px;
-    padding: 4px 5px;
-    border-radius: 14px;
+  .wayfind-pill-telemetry .solari-block {
+    height: 38px;
+    padding: 0 9px;
   }
 
-  .solari-block-time,
-  .solari-block-options {
-    padding-left: 5px;
-    padding-right: 5px;
+  .wayfind-pill-controls .solari-block {
+    height: 40px;
+    padding: 0 18px;
   }
 
-  .solari-block + .solari-block::before {
-    height: 18px;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.09) 50%,
-      rgba(255, 255, 255, 0) 100%
-    );
+  .wayfind-pill-telemetry .wayfind-icon svg {
+    width: 13.5px;
+    height: 13.5px;
   }
 
-  .solari-block:nth-child(5)::before {
-    display: none;
+  .wayfind-pill-controls .wayfind-icon svg {
+    width: 16px;
+    height: 16px;
   }
 
-  .solari-primary {
-    font-size: 11.5px;
+  .wayfind-value-wrap {
+    margin-left: 4.5px;
   }
 
-  .solari-secondary {
-    font-size: 9.5px;
+  .wayfind-value {
+    font-size: 12px;
+    letter-spacing: -0.015em;
   }
 
-  .solari-speed-num {
-    font-size: 13px;
+  /* Keep resting 2-pill mobile silhouette crisp without overflowing horizontally */
+  .solari-block:hover .wayfind-expand,
+  .solari-block:focus-visible .wayfind-expand {
+    grid-template-columns: 0fr;
+    opacity: 0;
   }
 
   .solari-popover-view,
@@ -1816,5 +1759,9 @@
   .streaming-loader-ring,
   .atlas-beacon-pulse {
     animation: none !important;
+  }
+
+  .wayfind-expand {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,5 +1,5 @@
 :root {
-  /* Airy Monochrome Diffused Frosted Glass Palette (Low-Color Neutrality) */
+  /* Mijksenaar Wayfinding Monochrome Diffused Frosted Glass Palette */
   --ink-primary: rgba(248, 249, 247, 0.96);
   --ink-secondary: rgba(232, 236, 240, 0.74);
   --ink-whisper: rgba(232, 236, 240, 0.56);
@@ -12,23 +12,23 @@
   --hairline-strong: rgba(255, 255, 255, 0.30);
   --specular-top: rgba(255, 255, 255, 0.24);
 
-  /* Soft Luminous Glass Active Highlights (Zero Harsh Solid Slabs, Zero Neon) */
-  --glass-hover: rgba(255, 255, 255, 0.11);
-  --glass-active: rgba(255, 255, 255, 0.21);
+  /* Soft Luminous Glass Active Highlights (Zero Stark Slabs, Zero Neon) */
+  --glass-hover: rgba(255, 255, 255, 0.12);
+  --glass-active: rgba(255, 255, 255, 0.22);
   --glass-active-border: rgba(255, 255, 255, 0.34);
 
   /* Diffused Frosted Glass Surfaces */
-  --surface-bar: rgba(28, 32, 38, 0.32);
-  --surface-popover: rgba(24, 28, 34, 0.36);
-  --surface-glass: rgba(28, 32, 38, 0.30);
-  --surface-glass-deep: rgba(20, 24, 30, 0.44);
+  --surface-bar: rgba(26, 30, 36, 0.32);
+  --surface-popover: rgba(22, 26, 32, 0.38);
+  --surface-glass: rgba(26, 30, 36, 0.30);
+  --surface-glass-deep: rgba(18, 22, 28, 0.46);
   --blur-bar: blur(28px) saturate(140%);
   --blur-popover: blur(32px) saturate(145%);
 
   /* Gentle Diffused Readability Shadows (Crisp Over Bright Snow & Night Sky) */
   --ink-float-sub: rgba(245, 246, 244, 0.90);
   --glass-text-shadow:
-    0 1px 2px rgba(8, 10, 14, 0.44),
+    0 1px 2px rgba(8, 10, 14, 0.42),
     0 0 12px rgba(8, 10, 14, 0.22);
   --float-shadow:
     0 1px 2px rgba(8, 10, 14, 0.52),
@@ -37,13 +37,13 @@
     0 1px 3px rgba(8, 10, 14, 0.64),
     0 2px 14px rgba(8, 10, 14, 0.40);
 
-  /* System Editorial & Technical Typography (Zero Google Fonts CDN) */
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  /* Unified Humanist Neo-Grotesque Transit Typography (Frutiger / SF Pro / Helvetica Neue Lineage — Zero Serif, Zero CDN) */
+  --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+  --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
 
-  --tracking-eyebrow: 0.14em;
-  --tracking-label: 0.08em;
-  --tracking-serif: 0.014em;
+  --tracking-eyebrow: 0.12em;
+  --tracking-label: 0.06em;
+  --tracking-serif: -0.015em;
 
   --radius-sheet: 22px;
   --radius-bar: 999px;
