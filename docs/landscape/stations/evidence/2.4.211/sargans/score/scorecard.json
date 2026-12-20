@@ -1,0 +1,2006 @@
+{
+ "station": "sargans",
+ "version": "2.4.211",
+ "commit": "218b2965",
+ "generated": "2026-12-20T23:32:28.553Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 2,
+     "cause": "far skyline and terrain silhouette (band) off the OSM profile by 2.654° RMS (V3 ring D: ≤ 0.3°)",
+     "size": 0.27
+    },
+    {
+     "level": 3,
+     "cause": "no matched-viewpoint photo: fidelity to the place is unmeasured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 2,
+     "cause": "far skyline and terrain silhouette (band) off the OSM profile by 2.654° RMS (V3 ring D: ≤ 0.3°)",
+     "size": 0.27
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 3,
+   "measured": null,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "2 tree model(s) in view",
+     "size": 0.33
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "2 tree model(s) in view",
+     "size": 0.33
+    }
+   ]
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "roads",
+   "name": "Roads against the OSM network",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 1,
+   "measured": 1,
+   "judged": null,
+   "gap": 2,
+   "toPhoto": 3,
+   "caps": [
+    {
+     "level": 1,
+     "cause": "horizon band over the 360° sweep: open sky where OSM has hills or a skyline in 13.333 % of bearings (322–360°, 0–4°, 230–234°)",
+     "size": 0.13
+    }
+   ],
+   "binding": [
+    {
+     "level": 1,
+     "cause": "horizon band over the 360° sweep: open sky where OSM has hills or a skyline in 13.333 % of bearings (322–360°, 0–4°, 230–234°)",
+     "size": 0.13
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 3,
+   "measured": 4,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ]
+  }
+ ],
+ "totalGap": 11,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "performance"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 2,
+   "level": 1,
+   "cause": "horizon band over the 360° sweep: open sky where OSM has hills or a skyline in 13.333 % of bearings (322–360°, 0–4°, 230–234°)",
+   "size": 0.13,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.006
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 2,
+   "level": 1,
+   "cause": "horizon band over the 360° sweep: open sky where OSM has hills or a skyline in 13.333 % of bearings (322–360°, 0–4°, 230–234°)",
+   "size": 0.13,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.006
+  },
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "far skyline and terrain silhouette (band) off the OSM profile by 2.654° RMS (V3 ring D: ≤ 0.3°)",
+   "size": 0.27,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "roads not measured",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "horizon": {
+   "bins": 180,
+   "bandCoveragePct": 100,
+   "visibleGapPct": 13.333,
+   "floatingPct": 0,
+   "overshootPct": 0,
+   "holePct": 0,
+   "bandRmsDeg": 2.654,
+   "worst": [
+    {
+     "kind": "gap",
+     "from": 322,
+     "to": 360,
+     "worstDeg": 25.56,
+     "widthDeg": 38
+    },
+    {
+     "kind": "gap",
+     "from": 0,
+     "to": 4,
+     "worstDeg": 17.99,
+     "widthDeg": 4
+    },
+    {
+     "kind": "gap",
+     "from": 230,
+     "to": 234,
+     "worstDeg": 13.88,
+     "widthDeg": 4
+    },
+    {
+     "kind": "gap",
+     "from": 200,
+     "to": 202,
+     "worstDeg": 11.52,
+     "widthDeg": 2
+    }
+   ],
+   "profile": [
+    [
+     0,
+     17.99,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     2,
+     17.01,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     4,
+     15.8,
+     14.857,
+     -0.461,
+     null
+    ],
+    [
+     6,
+     13.52,
+     13.122,
+     -0.461,
+     null
+    ],
+    [
+     8,
+     12.8,
+     12.343,
+     -0.461,
+     null
+    ],
+    [
+     10,
+     12.15,
+     11.56,
+     -0.461,
+     null
+    ],
+    [
+     12,
+     10.74,
+     10.277,
+     -0.461,
+     null
+    ],
+    [
+     14,
+     9.13,
+     8.684,
+     -0.461,
+     null
+    ],
+    [
+     16,
+     8.06,
+     7.58,
+     -0.461,
+     null
+    ],
+    [
+     18,
+     7.03,
+     6.774,
+     -0.461,
+     null
+    ],
+    [
+     20,
+     6.11,
+     5.763,
+     -0.461,
+     null
+    ],
+    [
+     22,
+     5.93,
+     5.561,
+     -0.461,
+     null
+    ],
+    [
+     24,
+     6.71,
+     6.269,
+     -0.461,
+     null
+    ],
+    [
+     26,
+     6.87,
+     6.37,
+     -0.461,
+     null
+    ],
+    [
+     28,
+     6.72,
+     6.269,
+     -0.461,
+     null
+    ],
+    [
+     30,
+     6.07,
+     5.662,
+     -0.461,
+     null
+    ],
+    [
+     32,
+     4.55,
+     4.748,
+     -0.461,
+     null
+    ],
+    [
+     34,
+     2.77,
+     2.914,
+     -0.461,
+     null
+    ],
+    [
+     36,
+     2.06,
+     2.097,
+     -0.461,
+     null
+    ],
+    [
+     38,
+     0.85,
+     0.87,
+     -0.461,
+     null
+    ],
+    [
+     40,
+     0.12,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     42,
+     0.11,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     44,
+     0.13,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     46,
+     0.05,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     48,
+     0.11,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     50,
+     0.13,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     52,
+     0.13,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     54,
+     0.13,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     56,
+     0.13,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     58,
+     0.15,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     60,
+     0.15,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     62,
+     0.23,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     64,
+     1,
+     0.87,
+     -0.461,
+     null
+    ],
+    [
+     66,
+     2.36,
+     2.302,
+     -0.461,
+     null
+    ],
+    [
+     68,
+     3.48,
+     3.425,
+     -0.461,
+     null
+    ],
+    [
+     70,
+     4.71,
+     4.647,
+     -0.461,
+     null
+    ],
+    [
+     72,
+     4.98,
+     4.85,
+     -0.461,
+     null
+    ],
+    [
+     74,
+     4.95,
+     4.748,
+     -0.461,
+     null
+    ],
+    [
+     76,
+     4.78,
+     4.647,
+     -0.563,
+     null
+    ],
+    [
+     78,
+     4.55,
+     4.342,
+     -0.461,
+     null
+    ],
+    [
+     80,
+     4.58,
+     4.24,
+     -0.461,
+     null
+    ],
+    [
+     82,
+     5.26,
+     4.952,
+     -0.461,
+     null
+    ],
+    [
+     84,
+     6.26,
+     5.865,
+     -0.461,
+     null
+    ],
+    [
+     86,
+     6.53,
+     6.067,
+     -0.461,
+     null
+    ],
+    [
+     88,
+     6.74,
+     6.37,
+     -0.461,
+     null
+    ],
+    [
+     90,
+     7.61,
+     7.279,
+     -0.461,
+     null
+    ],
+    [
+     92,
+     8.05,
+     7.782,
+     -0.461,
+     null
+    ],
+    [
+     94,
+     8.07,
+     7.982,
+     -0.461,
+     null
+    ],
+    [
+     96,
+     7.08,
+     6.976,
+     -0.461,
+     null
+    ],
+    [
+     98,
+     7.07,
+     6.875,
+     -0.461,
+     null
+    ],
+    [
+     100,
+     7.21,
+     6.875,
+     -0.461,
+     null
+    ],
+    [
+     102,
+     6.66,
+     6.168,
+     -0.461,
+     null
+    ],
+    [
+     104,
+     4.84,
+     4.545,
+     -0.461,
+     null
+    ],
+    [
+     106,
+     2.7,
+     2.404,
+     -0.563,
+     null
+    ],
+    [
+     108,
+     0.87,
+     1.075,
+     -0.461,
+     null
+    ],
+    [
+     110,
+     0.29,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     112,
+     0.26,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     114,
+     0.29,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     116,
+     0.25,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     118,
+     0.25,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     120,
+     0.24,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     122,
+     0.26,
+     0.256,
+     -0.461,
+     null
+    ],
+    [
+     124,
+     0.26,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     126,
+     0.22,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     128,
+     0.22,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     130,
+     0.22,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     132,
+     0.24,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     134,
+     0.25,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     136,
+     0.25,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     138,
+     0.25,
+     0.154,
+     -0.461,
+     null
+    ],
+    [
+     140,
+     0.64,
+     0.563,
+     -0.461,
+     null
+    ],
+    [
+     142,
+     1.56,
+     1.484,
+     -0.461,
+     null
+    ],
+    [
+     144,
+     2.95,
+     2.812,
+     -0.461,
+     null
+    ],
+    [
+     146,
+     4.23,
+     3.934,
+     -0.461,
+     null
+    ],
+    [
+     148,
+     4.92,
+     4.545,
+     -0.461,
+     null
+    ],
+    [
+     150,
+     5.3,
+     5.155,
+     -0.461,
+     null
+    ],
+    [
+     152,
+     6.35,
+     5.865,
+     -0.461,
+     null
+    ],
+    [
+     154,
+     6.94,
+     6.674,
+     -0.461,
+     null
+    ],
+    [
+     156,
+     7.75,
+     7.379,
+     -0.461,
+     null
+    ],
+    [
+     158,
+     8.2,
+     7.882,
+     -0.461,
+     null
+    ],
+    [
+     160,
+     8.34,
+     8.083,
+     -0.461,
+     null
+    ],
+    [
+     162,
+     8.46,
+     8.283,
+     -0.461,
+     null
+    ],
+    [
+     164,
+     8.69,
+     8.684,
+     -0.461,
+     null
+    ],
+    [
+     166,
+     9.09,
+     9.183,
+     -0.461,
+     null
+    ],
+    [
+     168,
+     9.44,
+     8.784,
+     -0.461,
+     null
+    ],
+    [
+     170,
+     9.72,
+     9.083,
+     -0.461,
+     null
+    ],
+    [
+     172,
+     10.23,
+     9.482,
+     -0.461,
+     null
+    ],
+    [
+     174,
+     10.78,
+     10.078,
+     -0.461,
+     null
+    ],
+    [
+     176,
+     10.95,
+     10.178,
+     -0.461,
+     null
+    ],
+    [
+     178,
+     11.44,
+     10.673,
+     -0.461,
+     null
+    ],
+    [
+     180,
+     11.86,
+     11.067,
+     -0.461,
+     null
+    ],
+    [
+     182,
+     11.98,
+     11.952,
+     -0.461,
+     null
+    ],
+    [
+     184,
+     11.86,
+     11.658,
+     -0.461,
+     null
+    ],
+    [
+     186,
+     11.33,
+     11.067,
+     -0.461,
+     null
+    ],
+    [
+     188,
+     9.97,
+     9.582,
+     -0.461,
+     null
+    ],
+    [
+     190,
+     9.31,
+     8.884,
+     -0.461,
+     null
+    ],
+    [
+     192,
+     7.62,
+     7.882,
+     -0.461,
+     null
+    ],
+    [
+     194,
+     8.28,
+     8.383,
+     -0.461,
+     null
+    ],
+    [
+     196,
+     9.9,
+     10.078,
+     -0.563,
+     null
+    ],
+    [
+     198,
+     10.95,
+     10.178,
+     -0.461,
+     null
+    ],
+    [
+     200,
+     11.52,
+     10.475,
+     -0.461,
+     "gap"
+    ],
+    [
+     202,
+     11.17,
+     10.376,
+     -0.461,
+     null
+    ],
+    [
+     204,
+     10.54,
+     9.781,
+     -0.461,
+     null
+    ],
+    [
+     206,
+     9.59,
+     8.984,
+     -0.461,
+     null
+    ],
+    [
+     208,
+     10,
+     9.383,
+     -0.461,
+     null
+    ],
+    [
+     210,
+     10.9,
+     10.475,
+     -0.461,
+     null
+    ],
+    [
+     212,
+     12.11,
+     11.461,
+     -0.461,
+     null
+    ],
+    [
+     214,
+     12.75,
+     12.245,
+     -0.461,
+     null
+    ],
+    [
+     216,
+     13.57,
+     12.928,
+     -0.461,
+     null
+    ],
+    [
+     218,
+     14.02,
+     13.316,
+     -0.461,
+     null
+    ],
+    [
+     220,
+     14.25,
+     13.607,
+     -0.461,
+     null
+    ],
+    [
+     222,
+     14.61,
+     13.993,
+     -0.461,
+     null
+    ],
+    [
+     224,
+     14.48,
+     14.089,
+     -0.461,
+     null
+    ],
+    [
+     226,
+     14.3,
+     14.089,
+     -0.461,
+     null
+    ],
+    [
+     228,
+     14.1,
+     13.122,
+     -0.461,
+     null
+    ],
+    [
+     230,
+     13.88,
+     12.831,
+     -0.461,
+     "gap"
+    ],
+    [
+     232,
+     13.72,
+     12.636,
+     -0.461,
+     "gap"
+    ],
+    [
+     234,
+     13.42,
+     12.441,
+     -0.461,
+     null
+    ],
+    [
+     236,
+     13.07,
+     12.05,
+     -0.461,
+     null
+    ],
+    [
+     238,
+     12.74,
+     11.756,
+     -0.461,
+     null
+    ],
+    [
+     240,
+     12.31,
+     11.461,
+     -0.461,
+     null
+    ],
+    [
+     242,
+     11.69,
+     11.756,
+     -0.461,
+     null
+    ],
+    [
+     244,
+     10.75,
+     10.673,
+     -0.461,
+     null
+    ],
+    [
+     246,
+     9.67,
+     9.482,
+     -0.461,
+     null
+    ],
+    [
+     248,
+     8.61,
+     8.283,
+     -0.461,
+     null
+    ],
+    [
+     250,
+     7.66,
+     7.379,
+     -0.461,
+     null
+    ],
+    [
+     252,
+     7.06,
+     6.976,
+     -0.461,
+     null
+    ],
+    [
+     254,
+     7.1,
+     7.077,
+     -0.461,
+     null
+    ],
+    [
+     256,
+     7.57,
+     7.58,
+     -0.461,
+     null
+    ],
+    [
+     258,
+     7.84,
+     7.178,
+     -0.461,
+     null
+    ],
+    [
+     260,
+     7.78,
+     7.279,
+     -0.461,
+     null
+    ],
+    [
+     262,
+     8.12,
+     7.58,
+     -0.461,
+     null
+    ],
+    [
+     264,
+     8.27,
+     7.681,
+     -0.461,
+     null
+    ],
+    [
+     266,
+     8.14,
+     7.58,
+     -0.461,
+     null
+    ],
+    [
+     268,
+     7.67,
+     7.178,
+     -0.461,
+     null
+    ],
+    [
+     270,
+     7.21,
+     6.774,
+     -0.461,
+     null
+    ],
+    [
+     272,
+     7.17,
+     7.279,
+     -0.461,
+     null
+    ],
+    [
+     274,
+     6.65,
+     6.674,
+     -0.461,
+     null
+    ],
+    [
+     276,
+     6.05,
+     5.966,
+     -0.461,
+     null
+    ],
+    [
+     278,
+     5.04,
+     4.85,
+     -0.461,
+     null
+    ],
+    [
+     280,
+     4.75,
+     4.545,
+     -0.461,
+     null
+    ],
+    [
+     282,
+     4.12,
+     3.934,
+     -0.461,
+     null
+    ],
+    [
+     284,
+     3.72,
+     3.425,
+     -0.461,
+     null
+    ],
+    [
+     286,
+     3.22,
+     3.017,
+     -0.461,
+     null
+    ],
+    [
+     288,
+     2.5,
+     2.404,
+     -0.461,
+     null
+    ],
+    [
+     290,
+     1.6,
+     1.484,
+     -0.461,
+     null
+    ],
+    [
+     292,
+     0.61,
+     0.563,
+     -0.461,
+     null
+    ],
+    [
+     294,
+     0.71,
+     0.665,
+     -0.461,
+     null
+    ],
+    [
+     296,
+     1.16,
+     1.075,
+     -0.461,
+     null
+    ],
+    [
+     298,
+     1.58,
+     1.484,
+     -0.461,
+     null
+    ],
+    [
+     300,
+     1.54,
+     1.586,
+     -0.461,
+     null
+    ],
+    [
+     302,
+     2.09,
+     1.995,
+     -0.461,
+     null
+    ],
+    [
+     304,
+     2.63,
+     2.506,
+     -0.461,
+     null
+    ],
+    [
+     306,
+     3.16,
+     3.017,
+     -0.461,
+     null
+    ],
+    [
+     308,
+     4.69,
+     4.545,
+     -0.461,
+     null
+    ],
+    [
+     310,
+     6.54,
+     6.269,
+     -0.461,
+     null
+    ],
+    [
+     312,
+     7.88,
+     7.782,
+     -0.461,
+     null
+    ],
+    [
+     314,
+     9.85,
+     9.979,
+     -0.461,
+     null
+    ],
+    [
+     316,
+     12.45,
+     12.538,
+     -0.461,
+     null
+    ],
+    [
+     318,
+     13.64,
+     12.538,
+     -0.461,
+     null
+    ],
+    [
+     320,
+     14.75,
+     13.607,
+     -0.461,
+     null
+    ],
+    [
+     322,
+     15.99,
+     14.665,
+     -0.461,
+     "gap"
+    ],
+    [
+     324,
+     17.5,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     326,
+     18.93,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     328,
+     20.58,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     330,
+     20.85,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     332,
+     21.48,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     334,
+     22.41,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     336,
+     23.63,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     338,
+     25.31,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     340,
+     25.37,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     342,
+     25.56,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     344,
+     24.99,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     346,
+     23.9,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     348,
+     23.15,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     350,
+     22.27,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     352,
+     21.29,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     354,
+     20.72,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     356,
+     19.87,
+     14.857,
+     -0.461,
+     "gap"
+    ],
+    [
+     358,
+     19.16,
+     14.857,
+     -0.461,
+     "gap"
+    ]
+   ]
+  },
+  "refs": [],
+  "near": [
+   {
+    "id": "arrive",
+    "maskSource": "stationKits",
+    "maskPct": 8.021,
+    "edgeDensity": 0.197,
+    "periodicity": 0.145,
+    "paletteBins": 7,
+    "paletteEntropyBits": 2.213
+   },
+   {
+    "id": "depart",
+    "maskSource": "stationKits",
+    "maskPct": 5.883,
+    "edgeDensity": 0.196,
+    "periodicity": 0.022,
+    "paletteBins": 6,
+    "paletteEntropyBits": 1.776
+   },
+   {
+    "id": "exterior",
+    "maskSource": "stationKits",
+    "maskPct": 63.142,
+    "edgeDensity": 0.29,
+    "periodicity": 0.021,
+    "paletteBins": 6,
+    "paletteEntropyBits": 2.029
+   },
+   {
+    "id": "aerial",
+    "maskSource": "stationKits",
+    "maskPct": 73.207,
+    "edgeDensity": 0.331,
+    "periodicity": 0.009,
+    "paletteBins": 6,
+    "paletteEntropyBits": 2.261
+   }
+  ],
+  "layout": null,
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 0,
+   "shots": [],
+   "approach": null,
+   "route": null,
+   "budgets": {
+    "ok": true,
+    "detail": null,
+    "initialJsGzipKb": 467.3
+   },
+   "errors": []
+  },
+  "stability": {
+   "ok": true,
+   "tests": [
+    "renderStability.test.ts",
+    "stationRings.test.ts"
+   ],
+   "failed": null
+  },
+  "judges": null,
+  "materials": [
+   {
+    "layer": "ConcentricTerrainSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 100000,
+    "instances": 2,
+    "trisPerInstance": 80000,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 20000
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 15,
+    "triangles": 65010,
+    "instances": 15,
+    "trisPerInstance": 15954,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeFar",
+    "meshes": 22,
+    "triangles": 64157,
+    "instances": 22,
+    "trisPerInstance": 9168,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 15,
+    "triangles": 62386,
+    "instances": 15,
+    "trisPerInstance": 17521,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 62386
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 15,
+    "triangles": 43037,
+    "instances": 15,
+    "trisPerInstance": 7611,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 43037
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TrackSleeperConcrete",
+    "meshes": 1,
+    "triangles": 38400,
+    "instances": 3200,
+    "trisPerInstance": 12,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 38400
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 15,
+    "triangles": 33678,
+    "instances": 15,
+    "trisPerInstance": 9149,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "tree.js leaves",
+    "meshes": 6,
+    "triangles": 25920,
+    "instances": 6,
+    "trisPerInstance": 6912,
+    "maps": [
+     "map",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.65,
+    "metalness": 0,
+    "receiveShadowTriangles": 25920
+   },
+   {
+    "layer": "PooledRailRibbon",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 24206,
+    "instances": 2,
+    "trisPerInstance": 15288,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.94,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 24206
+   },
+   {
+    "layer": "PooledCorridorTerrainGroup",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 18720,
+    "instances": 1,
+    "trisPerInstance": 18720,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 18720
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "tree.js bark",
+    "meshes": 6,
+    "triangles": 18234,
+    "instances": 6,
+    "trisPerInstance": 4468,
+    "maps": [
+     "map",
+     "normalMap",
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.95,
+    "metalness": 0,
+    "receiveShadowTriangles": 18234
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacade",
+    "meshes": 3,
+    "triangles": 11747,
+    "instances": 3,
+    "trisPerInstance": 6807,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 6807
+   },
+   {
+    "layer": "stationKits",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 14,
+    "triangles": 10974,
+    "instances": 14,
+    "trisPerInstance": 5596,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.34,
+    "metalness": 0.62,
+    "receiveShadowTriangles": 9548
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 5832,
+    "instances": 18,
+    "trisPerInstance": 324,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 1,
+    "triangles": 4032,
+    "instances": 72,
+    "trisPerInstance": 56,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 3276,
+    "instances": 91,
+    "trisPerInstance": 36,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalBody",
+    "meshes": 1,
+    "triangles": 3200,
+    "instances": 5,
+    "trisPerInstance": 640,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.62,
+    "metalness": 0.18,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 2,
+    "triangles": 2664,
+    "instances": 74,
+    "trisPerInstance": 36,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "PooledCatenaryWireMat",
+    "meshes": 1,
+    "triangles": 1512,
+    "instances": 1,
+    "trisPerInstance": 1512,
+    "maps": [],
+    "transparent": true,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalLamp",
+    "meshes": 1,
+    "triangles": 600,
+    "instances": 6,
+    "trisPerInstance": 100,
+    "maps": [],
+    "transparent": false,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   }
+  ],
+  "missingRefs": null,
+  "roads": null
+ }
+}
