@@ -63,7 +63,8 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       aria-label={choosing ? 'Start your ride' : undefined}
       aria-hidden={revealing}
     >
-      <DitherBackground active={!revealing} pixelSize={4} />
+      <DitherBackground active={!revealing} pixelSize={4} variant="start" />
+      <div className="dither-arch-grid" aria-hidden="true" />
       <div className="dither-vignette" aria-hidden="true" />
 
       <div className="loading-centerpiece">
@@ -103,7 +104,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
                 autoFocus
               >
                 <span className="entry-btn-label">
-                  <IconDepart size={14} />
+                  <IconDepart size={16} />
                   {hasSavedRide ? 'Continue ride' : 'Start ride'}
                 </span>
                 <PlaceLine country={country} regionId={regionId} />
@@ -113,7 +114,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
                 data-entry-action="choose-station"
                 onClick={onChooseStation}
               >
-                <IconRouteAtlas size={14} />
+                <IconRouteAtlas size={16} />
                 Choose a station
               </button>
             </div>
@@ -332,8 +333,8 @@ export const App: React.FC = () => {
             >
               <svg
                 className="streaming-loader-ring"
-                width="13"
-                height="13"
+                width="16"
+                height="16"
                 viewBox="0 0 16 16"
                 aria-hidden="true"
               >
@@ -342,14 +343,14 @@ export const App: React.FC = () => {
                   cy="8"
                   r="5.5"
                   fill="none"
-                  stroke="rgba(244, 244, 240, 0.16)"
-                  strokeWidth="1.6"
+                  stroke="rgba(244, 244, 240, 0.20)"
+                  strokeWidth="2.1"
                 />
                 <path
                   d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
                   fill="none"
                   stroke="#F0C445"
-                  strokeWidth="1.75"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                 />
               </svg>
@@ -405,15 +406,6 @@ export const App: React.FC = () => {
               onToggleDrawer={toggleDrawer}
               popoverSlot={activePopover}
             />
-            <a
-              href="/about"
-              className="hud-version-tag"
-              data-testid="app-version"
-              title="About & Licenses"
-              aria-label={`About & Licenses (${APP_VERSION_TAG})`}
-            >
-              {APP_VERSION_TAG}
-            </a>
           </div>
         </div>
       )}

@@ -402,18 +402,18 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 7px 15px;
+        padding: 8px 17px;
         border-radius: 999px;
         border: 1px solid rgba(255, 240, 185, 0.45);
         background: var(--signal-amber-bg);
         box-shadow:
           0 0 18px rgba(240, 196, 69, 0.20),
           inset 0 1px 0 rgba(255, 255, 255, 0.48);
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 14px;
+        font-weight: 700;
         color: var(--signal-ink);
         text-decoration: none;
-        letter-spacing: -0.005em;
+        letter-spacing: -0.01em;
       }
 
       .back-link:hover {
@@ -425,16 +425,16 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .version-badge {
         display: inline-flex;
         align-items: center;
-        padding: 5px 12px;
+        padding: 6px 13px;
         border-radius: 999px;
         border: 1px solid var(--hairline);
         background: var(--panel-bg);
         box-shadow: inset 0 1px 0 var(--specular);
         font-family: var(--font-sans);
-        font-size: 12px;
-        font-weight: 500;
+        font-size: 12.5px;
+        font-weight: 600;
         color: var(--ink-secondary);
-        letter-spacing: 0.03em;
+        letter-spacing: 0.02em;
         font-variant-numeric: tabular-nums;
       }
 
@@ -444,9 +444,9 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h1 {
         font-family: var(--font-display);
-        font-weight: 600;
-        font-size: clamp(34px, 4.6vw, 44px);
-        line-height: 1.06;
+        font-weight: 700;
+        font-size: clamp(38px, 5vw, 56px);
+        line-height: 1.04;
         letter-spacing: -0.03em;
         margin: 0 0 16px;
         color: var(--ink);
@@ -455,10 +455,10 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .lead {
         margin: 0 0 26px;
         max-width: 58ch;
-        font-size: 15.5px;
-        font-weight: 400;
+        font-size: 16.5px;
+        font-weight: 500;
         color: var(--ink-secondary);
-        line-height: 1.65;
+        line-height: 1.6;
       }
 
       .meta-links {
@@ -509,8 +509,8 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h2 {
         font-family: var(--font-display);
-        font-weight: 600;
-        font-size: 18px;
+        font-weight: 700;
+        font-size: 20px;
         letter-spacing: -0.02em;
         margin: 0;
         color: var(--ink);
@@ -518,17 +518,17 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       .sub-heading {
         font-family: var(--font-sans);
-        font-weight: 500;
-        font-size: 14px;
-        letter-spacing: -0.005em;
+        font-weight: 600;
+        font-size: 15px;
+        letter-spacing: -0.01em;
         margin: 0;
         color: var(--ink-secondary);
       }
 
       .section-count {
         font-family: var(--font-sans);
-        font-size: 12px;
-        font-weight: 400;
+        font-size: 12.5px;
+        font-weight: 600;
         color: var(--ink-muted);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
@@ -582,8 +582,8 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       }
 
       .row-title {
-        font-size: 14px;
-        font-weight: 500;
+        font-size: 15px;
+        font-weight: 600;
         color: var(--ink);
         text-decoration: none;
         word-break: break-word;
@@ -591,15 +591,15 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       .row-version {
         font-family: var(--font-sans);
-        font-size: 12px;
-        font-weight: 400;
+        font-size: 13px;
+        font-weight: 500;
         color: var(--ink-muted);
         font-variant-numeric: tabular-nums;
         margin-left: 8px;
       }
 
       .item-meta {
-        font-size: 12px;
+        font-size: 12.5px;
         color: var(--ink-muted);
         margin-top: 3px;
       }
@@ -607,7 +607,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .row-desc {
         margin: 0;
         max-width: 66ch;
-        font-size: 13.5px;
+        font-size: 14px;
         color: var(--ink-secondary);
         line-height: 1.58;
       }
@@ -615,14 +615,14 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .license-pill {
         flex: none;
         font-family: var(--font-sans);
-        font-size: 11px;
-        font-weight: 500;
-        letter-spacing: 0.01em;
-        color: var(--ink-secondary);
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid var(--hairline-subtle);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.015em;
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--hairline);
         border-radius: 999px;
-        padding: 3px 10px;
+        padding: 4px 11px;
         white-space: nowrap;
       }
 

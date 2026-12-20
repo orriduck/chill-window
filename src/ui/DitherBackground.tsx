@@ -8,12 +8,20 @@ const BAYER_4X4 = new Uint8Array([
   15, 7, 13, 5
 ])
 
-/** Strictly 4 restrained monochrome shades: deep charcoal -> slate -> muted fog -> soft silver. */
+/** 4 anodized slate-obsidian & cool-ivory terminal lightwell shades. */
 export const DITHER_PALETTE: readonly (readonly [number, number, number])[] = [
-  [14, 15, 17],   // #0E0F11
-  [35, 38, 42],   // #23262A
-  [86, 91, 98],   // #565B62
-  [168, 174, 180] // #A8AEB4
+  [14, 17, 22],   // #0E1116 deep anodized obsidian
+  [23, 28, 36],   // #171C24 terminal slate panel
+  [41, 49, 61],   // #29313D brushed slate bevel
+  [76, 86, 100]   // #4C5664 cool overhead lightwell
+] as const
+
+/** Restrained Schiphol warm signal-amber light-falloff shades (low 10–18% luminance). */
+const DITHER_AMBER_PALETTE: readonly (readonly [number, number, number])[] = [
+  [15, 17, 21],   // #0F1115 obsidian base
+  [33, 30, 24],   // #211E18 subtle warm slate shadow
+  [68, 57, 30],   // #44391E restrained backlit amber wash
+  [124, 101, 40]  // #7C6528 warm horizon falloff crest
 ] as const
 
 /** Returns whether the dither background should run its rAF loop. */
@@ -39,66 +47,63 @@ export function computeDitherLevel(
   return idx <= 0 ? 0 : idx > maxIdx ? maxIdx : idx
 }
 
-/** Fast deterministic 2D value-noise hash in [0, 1]. */
-function hash2(ix: number, iy: number): number {
-  const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123
-  return n - Math.floor(n)
-}
-
-function smoothNoise(x: number, y: number): number {
-  const ix = Math.floor(x)
-  const iy = Math.floor(y)
-  const fx = x - ix
-  const fy = y - iy
-  const ux = fx * fx * (3 - 2 * fx)
-  const uy = fy * fy * (3 - 2 * fy)
-
-  const a = hash2(ix, iy)
-  const b = hash2(ix + 1, iy)
-  const c = hash2(ix, iy + 1)
-  const d = hash2(ix + 1, iy + 1)
-
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
-}
-
-/** 3-octave domain-warped fBM wave field inspired by reactbits.dev/backgrounds/dither. */
-function sampleDitherField(
+/**
+ * Architectural departures-hall directional light-field.
+ * Produces a calm, geometric overhead lightwell + sweeping twilight amber horizon band
+ * (zero noisy blotches), quantized cleanly through Bayer 4×4 ordered dithering.
+ */
+function sampleArchitecturalLightField(
   nx: number,
   ny: number,
   t: number,
   px: number,
   py: number,
-  pointerStrength: number
-): number {
-  const sx = nx * 3.1
-  const sy = ny * 2.2
+  pointerStrength: number,
+  isStandby: boolean
+): { cool: number; warm: number } {
+  // Subtle slow horizontal architectural light drift
+  const drift = Math.sin(t * 0.24) * 0.08
+  const sweepX = nx - (0.5 + drift)
 
-  // Gentle flowing domain warp
-  const warpX = Math.sin(sy * 1.4 + t * 0.42) * 0.48 + Math.cos(sx * 0.9 - t * 0.28) * 0.32
-  const warpY = Math.cos(sx * 1.3 - t * 0.36) * 0.44 + Math.sin(sy * 1.1 + t * 0.24) * 0.28
+  // 1. Overhead terminal lightwell — broad calm directional wash from upper arch
+  const ceilingDistY = ny / 0.58
+  const ceilingSpreadX = (nx - 0.5) * 1.15
+  const overheadWash =
+    Math.exp(-(ceilingDistY * ceilingDistY * 1.45 + ceilingSpreadX * ceilingSpreadX * 0.65)) *
+    (isStandby ? 0.52 : 0.78)
 
-  const n1 = smoothNoise(sx + warpX + t * 0.16, sy + warpY - t * 0.11)
-  const n2 = smoothNoise((sx - warpY) * 2.05 - t * 0.22, (sy + warpX) * 2.05 + t * 0.15)
-  const n3 = smoothNoise(sx * 4.1 + t * 0.12, sy * 4.1 - t * 0.14)
+  // Subtle vertical architectural bay ribs modulating overhead lightwell falloff
+  const bayRib = 0.5 + 0.5 * Math.cos(nx * Math.PI * 10)
+  const bayMod = 0.92 + bayRib * 0.08
 
-  // Soft banded diagonal wave contour combined with fBM
-  const wave = 0.5 + 0.5 * Math.sin((sx * 1.25 - sy * 0.85) + n1 * 3.4 + t * 0.38)
-  let field = wave * 0.46 + n1 * 0.32 + n2 * 0.16 + n3 * 0.06
+  // 2. Horizon track-datum warm amber light band (anchored at y = 0.66)
+  const horizonY = isStandby ? 0.64 : 0.66
+  const dyH = (ny - horizonY) / (isStandby ? 0.16 : 0.20)
+  const horizonCore = Math.exp(-(dyH * dyH))
+  const horizonSweep = Math.exp(-(sweepX * sweepX * 1.35))
+  const gentleBreath = 0.92 + 0.08 * Math.sin(t * 0.42 + nx * 2.4)
+  let warm = horizonCore * (0.34 + 0.66 * horizonSweep) * gentleBreath * (isStandby ? 0.56 : 0.92)
 
-  // Subtle concentric ripple around the pointer
-  if (pointerStrength > 0.005) {
+  // Cool atmospheric glow lifting subtly above the horizon
+  const upperBandY = (ny - (horizonY - 0.14)) / 0.28
+  let cool = overheadWash * bayMod + Math.exp(-(upperBandY * upperBandY)) * (isStandby ? 0.20 : 0.34)
+
+  // Subtle calm interactive lightwell follow on pointer move (start screen only)
+  if (!isStandby && pointerStrength > 0.005) {
     const dx = nx - px
     const dy = ny - py
-    const dist = Math.hypot(dx, dy)
-    if (dist < 0.34) {
-      const falloff = 1 - dist / 0.34
-      field += Math.sin(dist * 34 - t * 4.2) * falloff * falloff * 0.16 * pointerStrength
+    const r2 = dx * dx + dy * dy
+    if (r2 < 0.18) {
+      const halo = Math.exp(-r2 * 18) * pointerStrength
+      warm += halo * 0.22
+      cool += halo * 0.16
     }
   }
 
-  // Calm contrast shaping so all 4 Bayer bands breathe clearly without washing out
-  const shaped = (field - 0.16) * 1.28
-  return shaped < 0 ? 0 : shaped > 1 ? 1 : shaped
+  return {
+    cool: cool < 0 ? 0 : cool > 1 ? 1 : cool,
+    warm: warm < 0 ? 0 : warm > 1 ? 1 : warm
+  }
 }
 
 export interface DitherBackgroundProps {
@@ -106,13 +111,17 @@ export interface DitherBackgroundProps {
   active: boolean
   /** Coarse logical pixel size for the ordered-dither grid. Defaults to 4. */
   pixelSize?: number
+  /** Visual intensity variant: 'start' (departures hall) or 'standby' (dimmer night terminal). */
+  variant?: 'start' | 'standby'
 }
 
 export const DitherBackground: React.FC<DitherBackgroundProps> = ({
   active,
-  pixelSize = 4
+  pixelSize = 4,
+  variant = 'start'
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const isStandby = variant === 'standby'
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -131,7 +140,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
     let imageData: ImageData | null = null
     let rafId = 0
     let lastDrawMs = 0
-    let simTime = 1.6 // rich opening phase for first static frame
+    let simTime = 1.2
 
     const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, strength: 0, targetStrength: 0 }
 
@@ -152,17 +161,27 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       const data = imageData.data
       const invW = 1 / Math.max(1, gridW - 1)
       const invH = 1 / Math.max(1, gridH - 1)
-      const aspect = gridW / Math.max(1, gridH)
-      const px = pointer.x * aspect
+      const px = pointer.x
       const py = pointer.y
 
       let offset = 0
       for (let y = 0; y < gridH; y++) {
         const ny = y * invH
         for (let x = 0; x < gridW; x++) {
-          const nx = x * invW * aspect
-          const val = sampleDitherField(nx, ny, t, px, py, pointer.strength)
-          const shade = DITHER_PALETTE[computeDitherLevel(val, x, y)]
+          const nx = x * invW
+          const { cool, warm } = sampleArchitecturalLightField(
+            nx,
+            ny,
+            t,
+            px,
+            py,
+            pointer.strength,
+            isStandby
+          )
+          // Pick warm amber light-falloff where the horizon band dominates; cool slate lightwell elsewhere
+          const useWarm = warm > cool * 0.85
+          const level = computeDitherLevel(useWarm ? warm : cool, x, y)
+          const shade = useWarm ? DITHER_AMBER_PALETTE[level] : DITHER_PALETTE[level]
           data[offset] = shade[0]
           data[offset + 1] = shade[1]
           data[offset + 2] = shade[2]
@@ -185,14 +204,13 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
         stopLoop()
         return
       }
-      // Cap at ~28 FPS for serene wave drift and negligible CPU cost
-      if (nowMs - lastDrawMs >= 36) {
-        const dt = lastDrawMs === 0 ? 0.036 : Math.min(0.1, (nowMs - lastDrawMs) / 1000)
+      if (nowMs - lastDrawMs >= 42) {
+        const dt = lastDrawMs === 0 ? 0.042 : Math.min(0.1, (nowMs - lastDrawMs) / 1000)
         lastDrawMs = nowMs
-        simTime += dt * 0.62
-        pointer.x += (pointer.tx - pointer.x) * 0.08
-        pointer.y += (pointer.ty - pointer.y) * 0.08
-        pointer.strength += (pointer.targetStrength - pointer.strength) * 0.06
+        simTime += dt * 0.55
+        pointer.x += (pointer.tx - pointer.x) * 0.07
+        pointer.y += (pointer.ty - pointer.y) * 0.07
+        pointer.strength += (pointer.targetStrength - pointer.strength) * 0.05
         pointer.targetStrength *= 0.96
         renderFrame(simTime)
       }
@@ -245,7 +263,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       window.removeEventListener('pointermove', onPointerMove)
       mql?.removeEventListener?.('change', onMotionChange)
     }
-  }, [active, pixelSize])
+  }, [active, pixelSize, isStandby])
 
   return (
     <canvas
@@ -253,6 +271,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       className="dither-bg-canvas"
       data-testid="dither-background"
       data-active={active ? 'true' : 'false'}
+      data-variant={variant}
       aria-hidden="true"
     />
   )

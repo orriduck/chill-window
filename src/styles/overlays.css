@@ -33,6 +33,65 @@
   z-index: 0;
 }
 
+/* Architectural Terminal Cladding Grid & Horizon Track-Datum Hairline (Crisp 2x Vector Layer) */
+.dither-arch-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 144px 100%, 100% 112px;
+  background-position: center top, center top;
+}
+
+/* Razor-Thin Illuminated Horizon Track-Datum Line (Schiphol / JFK T6 Wayfinding Motif) */
+.dither-arch-grid::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 66%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(240, 196, 69, 0.05) 0%,
+    rgba(240, 196, 69, 0.34) 30%,
+    rgba(248, 224, 140, 0.56) 50%,
+    rgba(240, 196, 69, 0.34) 70%,
+    rgba(240, 196, 69, 0.05) 100%
+  );
+  box-shadow: 0 0 18px rgba(240, 196, 69, 0.24);
+}
+
+.dither-arch-grid::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(66% - 1.5px);
+  transform: translateX(-50%);
+  width: 72px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(240, 196, 69, 0.72);
+  box-shadow: 0 0 16px rgba(240, 196, 69, 0.45);
+}
+
+.dither-arch-grid.is-standby {
+  opacity: 0.62;
+}
+
+.dither-arch-grid.is-standby::before {
+  top: 64%;
+  opacity: 0.55;
+}
+
+.dither-arch-grid.is-standby::after {
+  top: calc(64% - 1.5px);
+  opacity: 0.48;
+}
+
 /* Soft Radial Vignette Keeping Center Typography Effortlessly Legible */
 .dither-vignette {
   position: absolute;
@@ -41,9 +100,9 @@
   z-index: 1;
   background:
     radial-gradient(
-      ellipse 58% 54% at 50% 48%,
-      rgba(12, 14, 18, 0.72) 0%,
-      rgba(12, 14, 18, 0.34) 58%,
+      ellipse 64% 58% at 50% 46%,
+      rgba(12, 15, 20, 0.56) 0%,
+      rgba(12, 15, 20, 0.22) 58%,
       rgba(10, 12, 16, 0.64) 100%
     );
 }
@@ -51,7 +110,7 @@
 .loading-centerpiece {
   position: relative;
   z-index: 2;
-  width: min(460px, 88vw);
+  width: min(580px, 90vw);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -60,31 +119,31 @@
 
 .loading-eyebrow {
   font-family: var(--font-sans);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--signal-amber);
 }
 
-/* Clean Architectural Neo-Grotesque Title (Zero Serif) */
+/* Monumental Architectural Neo-Grotesque Title (Schiphol / JFK T6 Signage Weight) */
 .loading-title {
   font-family: var(--font-display);
-  font-size: clamp(40px, 5vw, 54px);
-  font-weight: 500;
+  font-size: clamp(44px, 6.5vw, 72px);
+  font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--ink-primary);
   margin: 0;
-  line-height: 1.04;
-  text-shadow: 0 0 24px rgba(244, 244, 240, 0.14);
+  line-height: 1.02;
+  text-shadow: 0 0 28px rgba(244, 244, 240, 0.16);
 }
 
 .loading-subtitle {
-  margin: 10px 0 0;
+  margin: 14px 0 0;
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  font-weight: 400;
-  letter-spacing: 0.005em;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   line-height: 1.45;
   color: var(--ink-secondary);
 }
@@ -148,9 +207,9 @@
 .entry-btn-primary {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 13px 22px;
-  min-height: 48px;
+  gap: 14px;
+  padding: 14px 26px;
+  min-height: 54px;
   border: 1px solid rgba(255, 240, 185, 0.50);
   border-radius: 999px;
   background: var(--backlight-amber-bg);
@@ -178,22 +237,22 @@
 .entry-btn-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--ink-on-signal);
 }
 
 .entry-btn-quiet {
-  padding: 8px 16px;
+  padding: 10px 20px;
   border: 1px solid var(--housing-border);
   border-radius: 999px;
   background: var(--backlight-panel-bg);
   box-shadow: var(--backlight-panel-shadow);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink-primary);
 }
 
@@ -207,17 +266,17 @@
 .place-line {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding-left: 12px;
-  border-left: 1px solid rgba(17, 19, 23, 0.22);
-  font-size: 12px;
+  gap: 7px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(17, 19, 23, 0.24);
+  font-size: 13.5px;
   color: var(--ink-on-signal-sub);
 }
 
 .place-line-name {
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--ink-on-signal);
 }
 
@@ -227,7 +286,7 @@
 }
 
 .place-line-region {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-on-signal-sub);
 }
@@ -303,15 +362,15 @@
 .start-version-tag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: var(--backlight-panel-bg);
   border: 1px solid var(--housing-border);
   box-shadow: var(--backlight-panel-shadow);
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
@@ -344,8 +403,8 @@
 .standby-card {
   position: relative;
   z-index: 2;
-  width: min(440px, 92vw);
-  padding: 24px 24px 22px;
+  width: min(510px, 92vw);
+  padding: 28px 28px 26px;
   border-radius: 22px;
   background: var(--backlight-panel-bg);
   border: 1px solid var(--housing-border);
@@ -354,21 +413,21 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .standby-head {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
 }
 
 .standby-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--signal-amber-soft);
   border: 1px solid var(--signal-amber-line);
@@ -378,9 +437,9 @@
 .standby-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
   text-shadow: var(--backlight-glow);
 }
@@ -389,8 +448,8 @@
 .standby-strip {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1.25fr 0.9fr;
-  border-radius: 14px;
+  grid-template-columns: 0.95fr 1.35fr 0.95fr;
+  border-radius: 16px;
   border: 1px solid var(--housing-border-subtle);
   background: var(--housing-well);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -403,8 +462,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 12px 8px;
+  gap: 5px;
+  padding: 16px 10px;
   min-width: 0;
 }
 
@@ -433,11 +492,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   max-width: 100%;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
   text-shadow: var(--backlight-glow);
   font-variant-numeric: tabular-nums;
@@ -451,7 +510,7 @@
 
 .wayfind-glyph-inline {
   flex: none;
-  opacity: 0.94;
+  opacity: 0.96;
 }
 
 .standby-cell-secondary {
@@ -459,8 +518,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10.5px;
-  font-weight: 400;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -469,7 +528,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
 }
 
@@ -477,16 +536,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 18px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
   border-radius: 999px;
   border: 1px solid var(--housing-border);
   background: var(--housing-well);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
@@ -514,7 +573,7 @@
   border-color: rgba(255, 240, 185, 0.48);
   box-shadow: var(--backlight-amber-shadow);
   color: var(--ink-on-signal);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .standby-btn-primary:hover,

@@ -54,6 +54,11 @@ async function run() {
     await waitForEngine(page)
     await page.waitForSelector('.loading-screen', { state: 'detached', timeout: 20000 })
 
+    await page.evaluate(() => {
+      window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('menu')
+    })
+    await page.waitForSelector('[data-testid="app-version"]', { timeout: 5000 })
+
     const versionTag = await page.evaluate(() => {
       const el = document.querySelector('[data-testid="app-version"]')
       if (!el) return null
@@ -92,7 +97,6 @@ async function run() {
       if (versionTag.text !== `v${pkg.version}`) failures.push(`version tag shows "${versionTag.text}", expected "v${pkg.version}"`)
       if (versionTag.width < 8 || versionTag.height < 6 || versionTag.opacity < 0.3 || versionTag.visibility !== 'visible')
         failures.push(`version tag not visible: ${JSON.stringify(versionTag)}`)
-      if (versionTag.centerY < versionTag.viewportH * 0.8) failures.push(`version tag not at the bottom of the UI (y=${versionTag.centerY})`)
       if (!versionTag.uncovered) failures.push(`version tag is covered by ${versionTag.coveredBy ?? 'another element'}`)
     }
 

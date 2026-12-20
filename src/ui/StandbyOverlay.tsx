@@ -92,13 +92,14 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
       aria-label="Standby — paused in background"
       data-testid="standby-overlay"
     >
-      <DitherBackground active={false} pixelSize={4} />
+      <DitherBackground active={false} pixelSize={4} variant="standby" />
+      <div className="dither-arch-grid is-standby" aria-hidden="true" />
       <div className="dither-vignette" aria-hidden="true" />
 
       <div className="standby-card">
         <div className="standby-head">
           <span className="standby-icon" aria-hidden="true">
-            <IconHold size={13} />
+            <IconHold size={16} />
           </span>
           <h2 className="standby-title">Standby</h2>
         </div>
@@ -106,21 +107,21 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
         <div className="standby-strip" role="group" aria-label="Journey status">
           <div className="standby-cell" title={`${nextStop.name} · ${nextStop.eta}`}>
             <span className="standby-cell-primary">
-              <IconNextStop size={14} className="wayfind-glyph-inline" />
+              <IconNextStop size={17} className="wayfind-glyph-inline" />
               <span>{compactEta}</span>
             </span>
             <span className="standby-cell-secondary">{nextStop.name}</span>
           </div>
           <div className="standby-cell" title={`${plate.name} · ${regionName}`}>
             <span className="standby-cell-primary">
-              <IconRegionPin size={14} className="wayfind-glyph-inline" />
+              <IconRegionPin size={17} className="wayfind-glyph-inline" />
               <span>{plate.name}</span>
             </span>
             <span className="standby-cell-secondary">{regionName}</span>
           </div>
           <div className="standby-cell" title={`${clockText} ${zoneText}`}>
             <span className="standby-cell-primary">
-              <IconClock size={14} className="wayfind-glyph-inline" />
+              <IconClock size={17} className="wayfind-glyph-inline" />
               <span>{clockText}</span>
             </span>
             <span className="standby-cell-secondary">{zoneText}</span>
@@ -136,7 +137,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             aria-label={audioAria}
             onClick={onToggleBackgroundAudio}
           >
-            {backgroundAudioEnabled ? <IconAudio size={15} /> : <IconAudioMuted size={15} />}
+            {backgroundAudioEnabled ? <IconAudio size={17} /> : <IconAudioMuted size={17} />}
             <span>{audioShort}</span>
           </button>
 
@@ -147,7 +148,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             aria-label="Resume view"
             onClick={onResume}
           >
-            <IconDepart size={14} />
+            <IconDepart size={16} />
             <span>Resume</span>
           </button>
         </div>
