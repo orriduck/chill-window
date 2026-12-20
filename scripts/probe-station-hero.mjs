@@ -1736,6 +1736,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'tbilisi-central') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform 1 & GR Sign (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level & Bridge (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -64.0, left: 3.15, up: 2.50 },
+        straightLookAt: { along: 14.0, left: 4.85, up: 4.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Sadguris Moedani Terminal 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -120.0, left: -148.0, up: 24.0 },
+        straightLookAt: { along: 22.0, left: -66.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Tbilisi Central & Kura Canyon Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -195.0, left: 118.0, up: 76.0 },
+        straightLookAt: { along: 14.0, left: -18.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. NW Approach Throat & Bridge (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -230.0, left: -2.0, up: 6.0 },
+        straightLookAt: { along: -25.0, left: -2.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform 1 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Sadguris Moedani Terminal 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -120.0, left: -148.0, up: 24.0 },
+        straightLookAt: { along: 22.0, left: -66.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'bridge-dadiani-dusk',
+        label: '8. Concourse Bridge & 24m Crown (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 52.0, left: -6.5, up: 4.0 },
+        straightLookAt: { along: -22.0, left: 26.0, up: 12.5 },
+        fov: 50
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
