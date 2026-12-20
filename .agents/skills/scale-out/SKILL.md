@@ -316,6 +316,19 @@ Gotchas (proven on the Belgrade run):
 - Prokop's 10 platform tracks run beneath the concrete station deck (`way/309442446`) and are tagged `tunnel=building_passage` in OSM; `track.mjs` previously skipped `building_passage`, leaving zero tracks at the stop. Keeping `building_passage` in `buildGraph` lets Prokop trace cleanly without affecting other stations.
 - Jumping from Zürich to Belgrade exposed a streamed-`track.bin` race: `Engine` checked only `lastChangedRealTrackId()` (overwritten when Zürich evicted on the same tick) and `StationSurroundings` checked only `frameAnchorS` (unchanged when `rebaseToS` ran in the same 24 m bucket), leaving `scene.glb` aligned to the pre-rebase procedural curve and burying the Dedinje +1 km track under paving. Fixed via `WorldSpline.getRebaseVersion()` and nearby loaded real-track tracking in `Engine.ts`.
 
+#### Plovdiv (station 13)
+
+Station 13 in route order (`plovdiv`, `GLOBAL_STATIONS` index 12, through station, regional, region `balkans`, Bulgaria, outbound border leg toward Edirne / Türkiye). Needs the `bulgaria` Geofabrik extract only.
+
+**Main-track snap.** `snapToTrack` originally picked `way/637855147` (`service=siding`, `leftM: -18.3`), leaving `stopTrackL()` in `track.mjs` to start 6.6 m away on `way/637855146` (`usage=main`, `maxspeed=80`). Preferring a `usage=main` through track within `PLATFORM_TRACK_LEFT_M` (12 m) of the nearest through track in `tools/station-refs/lib/derive.mjs` aligns Plovdiv's origin with `way/637855146` (`leftM: -24.9`, `axis: 76.2°`, `stopL: 0.00` on both legs) without affecting Basel SBB (where main was 112.5 m further away). Real line: inbound max 2.4 m / p90 0.3 m (west toward Sofia); outbound max 2.1 m / p90 0.9 m (east/SE toward Edirne / Türkiye).
+
+**Pack and checks.** Kit: 437 ring A, 9,972 ring B, 64 ring C tiles, 6 ring D landmarks, 2,354 corridor buildings (2–10 km), 3,249 roads, 1 canopy, `rings.D.cover` 200×200 land-cover grid; v2 pack 1,595,638 B raw (1.52 MB) / 727,764 B gzip (0.69 MB) (`scene.glb` 589 KB raw / 344 KB gzip). Muted `jump-plovdiv`: 45.0 fps, p95/max 33.4 ms, max 188 draw calls, 0 hitches after ready, `parseMs` 10.2 ms, `buildMs` 902 ms (`worstStepMs` 24.3 ms), 0 errors. Evidence: [`review.webp`](../../../docs/landscape/stations/evidence/plovdiv/review.webp).
+
+Gotchas (proven on the Plovdiv run):
+- Always re-run `kit` after re-running `streets` for a shifted snap frame; `stationRings.test.ts` asserts `public/stations/<id>.json` matches `buildKit(osm, streets, corridor, palette)`.
+- All three Commons viewpoints in `plovdiv.viewpoints.json` sit at `42.13411111, 24.741` (`left: -1.4 m` in the main-track frame, inside `TRACK_CLEAR_M = 6 m`).
+- Open visual caveats: flat 40 m brownish-beige yard-ground patches between sparse throat tracks, and an underpass/overpass road (`bul. Hristo Botev`, +300 m east) rendering at flat kit ground level.
+
 ## 8. Station packs and streaming
 
 Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no

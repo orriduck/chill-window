@@ -410,15 +410,15 @@
    "endpoint": "geofabrik:bulgaria",
    "method": "name-match",
    "offsetFromTableM": 505,
-   "buildings": 10498,
+   "buildings": 10409,
    "rings": {
-    "A": 448,
-    "B": 10050,
-    "C": 11120
+    "A": 437,
+    "B": 9972,
+    "C": 11208
    },
-   "committedBytes": 718679,
-   "bytes": 472960,
-   "png": 47338
+   "committedBytes": 726683,
+   "bytes": 481938,
+   "png": 47418
   },
   "peterborough": {
    "ok": true,

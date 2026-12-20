@@ -1,0 +1,108 @@
+{
+  "id": "plovdiv",
+  "generated": "2026-12-20",
+  "frame": {
+    "origin": [
+      42.1342045,
+      24.7414423
+    ],
+    "travelBearingDeg": 76.2
+  },
+  "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+  "sources": {
+    "panoramax": "empty",
+    "commons": "ok",
+    "manual": 0
+  },
+  "viewpoints": [
+    {
+      "id": "commons-46839313",
+      "source": "commons",
+      "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Central_railway_station_platform_side,_2007.JPG",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Plovdiv_Central_railway_station_platform_side%2C_2007.JPG/1280px-Plovdiv_Central_railway_station_platform_side%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "licence": "CC BY-SA 4.0",
+      "captured": "2007-10-16",
+      "lat": 42.13411111,
+      "lon": 24.741,
+      "headingDeg": 45,
+      "pano": false,
+      "fovDeg": 60,
+      "eyeM": 2.2,
+      "distM": 39,
+      "serves": [
+        "street"
+      ],
+      "along": -38,
+      "left": -1.4,
+      "headingRelDeg": -31
+    },
+    {
+      "id": "commons-46839645",
+      "source": "commons",
+      "page": "https://commons.wikimedia.org/wiki/File:44_131.1_%2B_train_Plovdiv,_2007.JPG",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/44_131.1_%2B_train_Plovdiv%2C_2007.JPG/1280px-44_131.1_%2B_train_Plovdiv%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "licence": "CC BY-SA 4.0",
+      "captured": "2007-10-16",
+      "lat": 42.13411111,
+      "lon": 24.741,
+      "headingDeg": 270,
+      "pano": false,
+      "fovDeg": 60,
+      "eyeM": 2.2,
+      "distM": 39,
+      "serves": [
+        "street"
+      ],
+      "along": -38,
+      "left": -1.4,
+      "headingRelDeg": -166
+    },
+    {
+      "id": "commons-46839923",
+      "source": "commons",
+      "page": "https://commons.wikimedia.org/wiki/File:Siemens_Desiro_class_10,_Plovdiv,_2007.JPG",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Siemens_Desiro_class_10%2C_Plovdiv%2C_2007.JPG/1280px-Siemens_Desiro_class_10%2C_Plovdiv%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "licence": "CC BY-SA 4.0",
+      "captured": "2007-10-16",
+      "lat": 42.13411111,
+      "lon": 24.741,
+      "headingDeg": 112.5,
+      "pano": false,
+      "fovDeg": 60,
+      "eyeM": 2.2,
+      "distM": 39,
+      "serves": [
+        "street"
+      ],
+      "along": -38,
+      "left": -1.4,
+      "headingRelDeg": 36
+    }
+  ],
+  "missing": [
+    {
+      "shot": "arrive",
+      "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+    },
+    {
+      "shot": "depart",
+      "how": "As arrive, for the departure side"
+    },
+    {
+      "shot": "exterior",
+      "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+    },
+    {
+      "shot": "skyline",
+      "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+    },
+    {
+      "shot": "aerial",
+      "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+    },
+    {
+      "shot": "horizon",
+      "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+    }
+  ]
+}
