@@ -155,6 +155,10 @@ export function hasStationKitTerrain(id: string): boolean {
   return kitTerrains.has(id)
 }
 
+export function stationKitTerrain(id: string): StationKitTerrain | null {
+  return kitTerrains.get(id) ?? null
+}
+
 export function stationKitTerrainVersion(): number {
   return terrainVersion
 }
@@ -450,6 +454,10 @@ export interface StationKitPanorama {
   groundV: number
   /** Highest drawn elevation per column (deg). */
   profile: Float32Array
+  /** Real ground elevation (m ASL) of the stop, used to align the ring snow line with 3D terrain. */
+  stopElevM?: number
+  /** Effective distance (m) of the terrain ridge crest per column (length PANORAMA_WIDTH). */
+  ridgeDistM?: Float32Array
 }
 
 const kitPanoramas = new Map<string, StationKitPanorama>()

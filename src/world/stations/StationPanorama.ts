@@ -1,4 +1,5 @@
 import type { StationKitData } from './StationKitGeometry'
+import type { StationKitTerrain } from './stationKits'
 
 /** Columns and rows of the city ring image: square pixels of 360/4096 degrees. */
 export const PANORAMA_WIDTH = 4096
@@ -6,19 +7,30 @@ export const PANORAMA_HEIGHT = 128
 /** Elevation of the top image row, and the image row that sits on the horizon (0 top, 1 bottom). */
 export const PANORAMA_MAX_ELEV_DEG = (PANORAMA_HEIGHT * 0.875 * 360) / PANORAMA_WIDTH
 export const PANORAMA_GROUND_V = 0.875
+/** Default effective ridge distance (m) matching CITY_RING_RADIUS_M when DEM terrain is unavailable. */
+export const DEFAULT_RIDGE_DIST_M = 4600
+export const TERRAIN_RIDGE_DIST_MIN_M = 1500
+export const TERRAIN_RIDGE_DIST_MAX_M = 11_000
 const PX_PER_DEG = PANORAMA_WIDTH / 360
 const BELOW_ROWS = PANORAMA_HEIGHT * (1 - PANORAMA_GROUND_V)
 /** Buildings nearer than this stay 3D only; the ring shows what lies beyond. */
 const PANORAMA_MIN_DIST_M = 1100
 const EYE_M = 4
 const TERRAIN_BIN_DEG = 2
+const TERRAIN_BIN_COUNT = Math.round(360 / TERRAIN_BIN_DEG)
 const TILE_BUILDINGS_MAX = 10
 
 const FACADES = [0xe6dfcf, 0xddd0b4, 0xd9c49c, 0xcdbb9c, 0xc2b08e, 0xd2b6a1, 0xc3c6ba, 0xb3b7b4, 0xa6a39c, 0xdccab0]
 const OFFICES = [0xbfc4c6, 0xafb5b9, 0xcbcbc5, 0xa3abb1]
 const ROOFS = [0x8e4b3b, 0x7c4334, 0x6f6c68, 0x86847f]
-const HILL = [0x5b6a52, 0x66735a, 0x56634e]
 const HAZE = [0xc9d2d8]
+
+/** Un-hazed natural alpine terrain palette (sRGB): montane forest -> sub-alpine slope -> granite crags. */
+const TERRAIN_FOREST_LOW: readonly [number, number, number] = [42, 58, 36]
+const TERRAIN_FOREST_HIGH: readonly [number, number, number] = [62, 78, 50]
+const TERRAIN_SUBALPINE: readonly [number, number, number] = [78, 86, 68]
+const TERRAIN_ROCK_MID: readonly [number, number, number] = [80, 88, 96]
+const TERRAIN_ROCK_HIGH: readonly [number, number, number] = [108, 115, 124]
 
 /** Kit frame: forward and left unit vectors of the stop in world XZ. */
 export interface PanoramaFrame {
@@ -44,6 +56,10 @@ export interface StationPanoramaData {
   shapes: PanoramaShape[]
   /** Terrain silhouette elevation (deg) per column. */
   terrain: Float32Array
+  /** Effective distance (m) of the ridge crest per column, mapping angle to real elevation above the stop. */
+  ridgeDistM: Float32Array
+  /** Estimated real height (m above stop) of the terrain crest per column. */
+  ridgeTopElevM: Float32Array
   /** Highest elevation (deg) drawn in each column: terrain or building; > 0 everywhere means the ring is closed. */
   profile: Float32Array
   /** Image rows: taller than PANORAMA_HEIGHT where the real ridges rise above PANORAMA_MAX_ELEV_DEG (square pixels). */
@@ -75,12 +91,131 @@ function pushShape(shapes: PanoramaShape[], f: PanoramaFrame, a: number, l: numb
   shapes.push({ c0: mid - half, c1: mid + half, topDeg: (Math.atan2(h - EYE_M, d) * 180) / Math.PI, distM: d, wall, roof, windows: h > 9 })
 }
 
+function clamp01(v: number): number {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp01((x - e0) / (e1 - e0))
+  return t * t * (3 - 2 * t)
+}
+
+function mixRgb(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  t: number
+): [number, number, number] {
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t
+  ]
+}
+
+function hashPeriodic(ix: number, iy: number, periodX: number, seed: number): number {
+  const wx = ((ix % periodX) + periodX) % periodX
+  const s = Math.sin(wx * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123
+  return s - Math.floor(s)
+}
+
+function periodicNoise2D(u: number, v: number, periodX: number, periodY: number, seed: number): number {
+  const x = u * periodX
+  const y = v * periodY
+  const ix = Math.floor(x)
+  const iy = Math.floor(y)
+  const fx = x - ix
+  const fy = y - iy
+  const ux = fx * fx * (3 - 2 * fx)
+  const uy = fy * fy * (3 - 2 * fy)
+  const a = hashPeriodic(ix, iy, periodX, seed)
+  const b = hashPeriodic(ix + 1, iy, periodX, seed)
+  const c = hashPeriodic(ix, iy + 1, periodX, seed)
+  const d = hashPeriodic(ix + 1, iy + 1, periodX, seed)
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+}
+
+/**
+ * Un-hazed natural terrain base colour (sRGB 0..255) for a ridge column pixel at `elevM` metres above the
+ * stop. Atmospheric haze is applied once live by HorizonBandSystem, never baked here.
+ */
+export function terrainBaseRgb(elevM: number, elevFrac: number, x: number, y: number): [number, number, number] {
+  const u = x / PANORAMA_WIDTH
+  const v = elevFrac
+  // Seamless periodic 2D value noise (zero horizontal, vertical, or diagonal striping)
+  const macro = periodicNoise2D(u, v, 32, 3, 11.3)
+  const mid = periodicNoise2D(u, v, 96, 6, 37.9)
+  const fine = periodicNoise2D(u, y / 224, 256, 20, 71.5)
+  const fold = macro * 0.55 + mid * 0.30 + fine * 0.15
+
+  // Monotonic elevation zones: montane spruce forest (0..380m) -> sub-alpine (380..760m) -> granite crags (760m+)
+  const toSub = smoothstep(260, 560, elevM + (fold - 0.5) * 140)
+  const toRock = smoothstep(620, 1080, elevM + (fold - 0.5) * 180)
+  const highRock = smoothstep(1050, 1650, elevM + (mid - 0.5) * 160)
+
+  let c = mixRgb(TERRAIN_FOREST_LOW, TERRAIN_FOREST_HIGH, fold * 0.65 + elevFrac * 0.35)
+  c = mixRgb(c, TERRAIN_SUBALPINE, toSub)
+  c = mixRgb(c, mixRgb(TERRAIN_ROCK_MID, TERRAIN_ROCK_HIGH, highRock * 0.7 + fine * 0.3), toRock)
+
+  // Subtle dimensional spur/gully shading from organic fBM folds
+  const shade = 0.86 + fold * 0.24 + (elevFrac - 0.4) * 0.08
+  return [
+    Math.max(0, Math.min(255, Math.round(c[0] * shade))),
+    Math.max(0, Math.min(255, Math.round(c[1] * shade))),
+    Math.max(0, Math.min(255, Math.round(c[2] * shade)))
+  ]
+}
+
+/**
+ * Computes effective ridge crest distance (m) per panorama column from the station's DEM terrain grid
+ * so CityRing can map elevation angle back to real elevation (m ASL) for accurate snow line alignment.
+ */
+function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: PanoramaFrame): Float32Array {
+  const out = new Float32Array(PANORAMA_WIDTH).fill(DEFAULT_RIDGE_DIST_M)
+  if (!dem || dem.n < 3 || dem.cellM <= 0 || dem.h.length < dem.n * dem.n) return out
+  const c = (dem.n - 1) / 2
+  const bestAng = new Float32Array(TERRAIN_BIN_COUNT).fill(-90)
+  const bestDist = new Float32Array(TERRAIN_BIN_COUNT).fill(DEFAULT_RIDGE_DIST_M)
+  const hasBin = new Uint8Array(TERRAIN_BIN_COUNT)
+  for (let i = 0; i < dem.n; i++) {
+    const along = (i - c) * dem.cellM
+    for (let j = 0; j < dem.n; j++) {
+      const left = (j - c) * dem.cellM
+      const d = Math.hypot(along, left)
+      if (d < 500 || d > 10_000) continue
+      const elev = dem.h[i * dem.n + j] / 10
+      const ang = (Math.atan2(elev - EYE_M, d) * 180) / Math.PI
+      const b = Math.floor((bearingOf(f, along, left) / TAU) * TERRAIN_BIN_COUNT) % TERRAIN_BIN_COUNT
+      if (ang > bestAng[b]) {
+        bestAng[b] = ang
+        bestDist[b] = Math.max(TERRAIN_RIDGE_DIST_MIN_M, Math.min(TERRAIN_RIDGE_DIST_MAX_M, d))
+        hasBin[b] = 1
+      }
+    }
+  }
+  const dBins: { c: number; d: number }[] = []
+  for (let b = 0; b < TERRAIN_BIN_COUNT; b++) {
+    if (hasBin[b]) dBins.push({ c: ((b + 0.5) / TERRAIN_BIN_COUNT) * PANORAMA_WIDTH, d: bestDist[b] })
+  }
+  if (!dBins.length) return out
+  for (let x = 0; x < PANORAMA_WIDTH; x++) {
+    let k = dBins.findIndex((b) => b.c > x)
+    if (k < 0) k = 0
+    const p = dBins[(k - 1 + dBins.length) % dBins.length]
+    const q = dBins[k]
+    const span = (q.c - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH || PANORAMA_WIDTH
+    const t = ((x - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH) / span
+    out[x] = p.d + (q.d - p.d) * (t * t * (3 - 2 * t))
+  }
+  return out
+}
+
 /**
  * Shapes of the closed city ring seen from the stop: ring B block hulls beyond 1.1 km, ring C tiles split
  * into buildings, ring D towers and landmarks, and the real terrain silhouette (`skyline.terrain`, 2-degree
- * compass bins) behind them.
+ * compass bins) behind them. When `demTerrain` is supplied, each column also stores its effective ridge
+ * crest distance so CityRing aligns the live snow line with the 3D DEM mountains.
  */
-export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame): StationPanoramaData {
+export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, demTerrain?: StationKitTerrain | null): StationPanoramaData {
   const shapes: PanoramaShape[] = []
   for (let i = 0; i < (kit.bf ?? []).length; i++) {
     const row = kit.bf![i]
@@ -127,6 +262,11 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame): St
       terrain[x] = Math.max(0.15, p.v + (q.v - p.v) * (t * t * (3 - 2 * t)))
     }
   }
+  const ridgeDistM = buildRidgeDistances(demTerrain, f)
+  const ridgeTopElevM = new Float32Array(PANORAMA_WIDTH)
+  for (let x = 0; x < PANORAMA_WIDTH; x++) {
+    ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + EYE_M) : 0
+  }
   const profile = Float32Array.from(terrain)
   for (const s of shapes) {
     for (let x = Math.floor(s.c0); x <= Math.ceil(s.c1); x++) {
@@ -136,7 +276,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame): St
   }
   const top = profile.reduce((m, v) => Math.max(m, v), 0)
   const height = Math.max(PANORAMA_HEIGHT, Math.ceil((Math.ceil((top + 0.5) * PX_PER_DEG) + BELOW_ROWS) / 32) * 32)
-  return { shapes, terrain, profile, height, groundV: 1 - BELOW_ROWS / height, maxElevDeg: (height - BELOW_ROWS) / PX_PER_DEG }
+  return { shapes, terrain, ridgeDistM, ridgeTopElevM, profile, height, groundV: 1 - BELOW_ROWS / height, maxElevDeg: (height - BELOW_ROWS) / PX_PER_DEG }
 }
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -156,7 +296,11 @@ function wrapRect(ctx: Ctx2D, c0: number, y0: number, c1: number, y1: number) {
   }
 }
 
-/** Paints the ring: matte albedo with a transparent sky, and window lights on black for night. */
+/**
+ * Paints the ring: un-hazed matte albedo with a transparent sky, and window lights on black for night.
+ * Terrain pixels clear emissive alpha to 0 so CityRing applies live alpine rock shading and seasonal snow
+ * exclusively to terrain, while buildings keep emissive alpha at 1 (never snowed as mountain peaks).
+ */
 export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, emissive: Ctx2D): Generator<void, void, void> {
   const W = PANORAMA_WIDTH, H = data.height
   const groundRow = H - BELOW_ROWS
@@ -164,10 +308,46 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
   albedo.clearRect(0, 0, W, H)
   emissive.fillStyle = '#000'
   emissive.fillRect(0, 0, W, H)
-  for (let x = 0; x < W; x++) {
-    albedo.fillStyle = mixHex(HILL[(x >> 7) % HILL.length], HAZE[0], 0.35)
-    const y = rowOf(data.terrain[x])
-    albedo.fillRect(x, y, 1, H - y)
+
+  if (typeof albedo.createImageData === 'function' && typeof albedo.putImageData === 'function' && typeof emissive.createImageData === 'function' && typeof emissive.putImageData === 'function') {
+    const aImg = albedo.createImageData(W, H)
+    const eImg = emissive.createImageData(W, H)
+    const aData = aImg.data
+    const eData = eImg.data
+    // Initialize emissive as opaque black (alpha = 255 -> non-terrain sky/buildings)
+    for (let i = 3; i < eData.length; i += 4) eData[i] = 255
+
+    for (let x = 0; x < W; x++) {
+      const topDeg = data.terrain[x]
+      const topY = Math.max(0, Math.min(H - 1, Math.round(rowOf(topDeg))))
+      const topElevM = data.ridgeTopElevM[x]
+      // Clear 1 row above the crest in emissive alpha so bilinear filtering at the skyline stays terrain
+      if (topY > 0) eData[((topY - 1) * W + x) * 4 + 3] = 0
+      for (let y = topY; y < H; y++) {
+        const deg = (groundRow - y) / PX_PER_DEG
+        const elevFrac = topDeg > 0 ? clamp01(deg / topDeg) : 0
+        const [r, g, b] = terrainBaseRgb(topElevM * elevFrac, elevFrac, x, y)
+        const off = (y * W + x) * 4
+        aData[off] = r
+        aData[off + 1] = g
+        aData[off + 2] = b
+        aData[off + 3] = 255
+        eData[off + 3] = 0
+      }
+    }
+    albedo.putImageData(aImg, 0, 0)
+    emissive.putImageData(eImg, 0, 0)
+  } else {
+    for (let x = 0; x < W; x++) {
+      const topDeg = data.terrain[x]
+      const yTop = Math.max(0, rowOf(topDeg))
+      const topElevM = data.ridgeTopElevM[x]
+      const [r, g, b] = terrainBaseRgb(topElevM, 1, x, yTop)
+      albedo.fillStyle = `rgb(${r},${g},${b})`
+      albedo.fillRect(x, yTop, 1, H - yTop)
+      const ey = Math.max(0, Math.floor(yTop) - 1)
+      emissive.clearRect(x, ey, 1, H - ey)
+    }
   }
   yield
   for (let i = 0; i < data.shapes.length; i++) {
@@ -179,6 +359,9 @@ export function* paintStationPanorama(data: StationPanoramaData, albedo: Ctx2D, 
     wrapRect(albedo, s.c0, top, s.c1, H)
     albedo.fillStyle = mixHex(s.roof, HAZE[0], haze)
     wrapRect(albedo, s.c0, top, s.c1, top + 1)
+    // Restore opaque alpha on building silhouettes so CityRing never applies mountain snow to facades
+    emissive.fillStyle = '#000'
+    wrapRect(emissive, s.c0, top, s.c1, H)
     if (!s.windows || s.c1 - s.c0 < 2) continue
     for (let y = top + 2; y < groundRow - 1; y += 2) {
       for (let x = Math.ceil(s.c0) + 0.5; x < s.c1 - 0.5; x += 2) {
