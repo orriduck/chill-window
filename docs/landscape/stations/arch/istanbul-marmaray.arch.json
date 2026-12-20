@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "id": "istanbul-marmaray",
+  "name": "İstanbul Marmaray",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 15,
+  "travelBearingDeg": 80.1,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 6,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 3,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-marmaray-white-tactile",
+  "platformHeightRealM": 1.05,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -282,
+    "alongMaxM": 48,
+    "leftMinM": -26,
+    "leftMaxM": 36
+  },
+  "excludeBoxes": [
+    {
+      "name": "sirkeci_headhouse_forecourt",
+      "alongMin": -58.0,
+      "alongMax": 50.0,
+      "leftMin": 6.0,
+      "leftMax": 44.0
+    },
+    {
+      "name": "marmaray_platform_hall",
+      "alongMin": -282.0,
+      "alongMax": 46.0,
+      "leftMin": -26.0,
+      "leftMax": 10.0
+    }
+  ],
+  "headhouse": {
+    "osmId": "relation/21063255",
+    "osmName": "İstanbul-Sirkeci",
+    "wikidata": "Q800974",
+    "architect": "August Jasmund",
+    "inceptionYear": 1890,
+    "style": "Ottoman Orientalist brick-and-cream-stone striped Sirkeci pavilion with horseshoe-arch portal, carved rose-window relief, overhanging eaves, and twin zinc-slate domed turrets paired with a contemporary steel-and-glass Marmaray through-station platform hall",
+    "footprintLocalM": {
+      "alongMin": -54.0,
+      "alongMax": 46.0,
+      "leftMin": 7.6,
+      "leftMax": 26.4
+    },
+    "centralPavilion": {
+      "alongMin": -16.0,
+      "alongMax": 16.0,
+      "leftMin": 7.2,
+      "leftMax": 27.4,
+      "eaveM": 17.2,
+      "ridgeM": 21.0,
+      "horseshoePortal": {
+        "widthM": 9.2,
+        "springY": 6.6,
+        "crownY": 10.8,
+        "glazingOffsetFrontM": 0.14
+      },
+      "roseWindow": {
+        "centerY": 13.4,
+        "radiusM": 1.95
+      }
+    },
+    "clockTurrets": [
+      {
+        "name": "West Central Clock Turret",
+        "alongCenterM": -18.8,
+        "leftCenterM": 24.4,
+        "halfWidthZ": 2.9,
+        "halfDepthX": 3.2,
+        "shaftTopM": 20.2,
+        "domeTopM": 26.2,
+        "finialTopM": 28.0
+      },
+      {
+        "name": "East Central Clock Turret",
+        "alongCenterM": 18.8,
+        "leftCenterM": 24.4,
+        "halfWidthZ": 2.9,
+        "halfDepthX": 3.2,
+        "shaftTopM": 20.2,
+        "domeTopM": 26.2,
+        "finialTopM": 28.0
+      }
+    ],
+    "endPavilions": [
+      {
+        "name": "West Corner Pavilion",
+        "alongMin": -54.0,
+        "alongMax": -42.5,
+        "leftMin": 7.4,
+        "leftMax": 27.0,
+        "eaveM": 15.2,
+        "domeTopM": 20.8
+      },
+      {
+        "name": "East Corner Pavilion",
+        "alongMin": 34.5,
+        "alongMax": 46.0,
+        "leftMin": 7.4,
+        "leftMax": 27.0,
+        "eaveM": 15.2,
+        "domeTopM": 20.8
+      }
+    ],
+    "wings": {
+      "westWingAlongM": [-42.5, -16.0],
+      "eastWingAlongM": [16.0, 34.5],
+      "eaveM": 13.2,
+      "ridgeM": 16.4,
+      "eaveOverhangM": 1.1
+    },
+    "forecourtApron": {
+      "name": "Sirkeci Gar Meydanı",
+      "alongMin": -56.0,
+      "alongMax": 48.0,
+      "leftMin": 26.4,
+      "leftMax": 35.0,
+      "pavingMaterial": "paving_granite"
+    },
+    "plinthDepthM": -1.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "bandHeightM": 1.35,
+      "storeys": 2,
+      "archStyle": "ottoman-horseshoe-ablaq"
+    },
+    "palette": {
+      "crimsonBrickHex": "#b43028",
+      "creamStoneHex": "#faf2e1",
+      "carvedOchreHex": "#d8be90",
+      "granitePlinthHex": "#807c76",
+      "zincSlateHex": "#37404b",
+      "steelSilverHex": "#b0bac4",
+      "ironDarkHex": "#283038",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "marmarayHall": {
+    "type": "arched-steel-glass-through-hall",
+    "name": "Marmaray Transcontinental Arched Platform Hall",
+    "alongMinM": -132.0,
+    "alongMaxM": 42.0,
+    "leftMinM": -11.2,
+    "leftMaxM": 7.6,
+    "springHeightM": 7.4,
+    "crownHeightM": 11.4,
+    "bayPitchM": 12.0,
+    "clearTrackHeightMinM": 6.4,
+    "throughPortals": true
+  },
+  "platforms": [
+    {
+      "name": "Peron 1 (Player Boarding & Sirkeci Concourse Side)",
+      "osmId": "way/338654847",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 7.60,
+      "alongMin": -278.0,
+      "alongMax": 42.0,
+      "canopyAlongMin": -264.0,
+      "canopyAlongMax": -132.0,
+      "copingEdges": ["neg"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 2 / 3 (Central Marmaray Island)",
+      "osmId": "relation/11290750",
+      "role": "island",
+      "leftMin": -11.28,
+      "leftMax": -5.88,
+      "alongMin": -266.0,
+      "alongMax": 42.0,
+      "canopyAlongMin": -252.0,
+      "canopyAlongMax": -132.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 4 / 5 (Outer Yard Island)",
+      "osmId": "relation/11290750",
+      "role": "visual",
+      "leftMin": -24.04,
+      "leftMax": -18.84,
+      "alongMin": -244.0,
+      "alongMax": 36.0,
+      "canopyAlongMin": -228.0,
+      "canopyAlongMax": 28.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "marmaray-arched-steel-glass-bays",
+    "deckHeightAbovePlatformM": 4.55,
+    "postPitchM": 12.0
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD Marmaray",
+    "signStyle": "tcdd-marmaray-white-crimson-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Sirkeci_Marmaray.jpg",
+    "signPalette": {
+      "bgHex": "#e6ebf0",
+      "textHex": "#141d29",
+      "tcddRedHex": "#b91c24",
+      "marmarayBlueHex": "#0d5c9e",
+      "border": "tcdd-crimson-header-and-marmaray-azure-footer-band",
+      "alignment": "center",
+      "typography": "Turkish sans-serif bold uppercase (İSTANBUL · SİRKECİ / TCDD · MARMARAY)"
+    },
+    "trackLabels": ["Peron 1", "Peron 2 / 3", "Peron 4 / 5"],
+    "clockStyle": "tcdd-marmaray-station-clock",
+    "furniture": [
+      "dark-iron-slatted-benches",
+      "glazed-marmaray-windbreaks",
+      "marmaray-underpass-escalator-glass-kiosks",
+      "tcdd-marmaray-hanging-signs-and-clocks"
+    ]
+  },
+  "circulation": {
+    "underpassKiosks": [
+      { "name": "Marmaray Sirkeci North Escalator Kiosk", "leftM": 5.10, "alongM": -76.0, "widthX": 2.4, "lengthZ": 10.4 },
+      { "name": "Marmaray West Passage Kiosk Peron 1", "leftM": 4.90, "alongM": -168.0, "widthX": 2.4, "lengthZ": 9.8 },
+      { "name": "Marmaray Central Escalator Kiosk Peron 2/3", "leftM": -8.58, "alongM": -64.0, "widthX": 2.3, "lengthZ": 10.4 },
+      { "name": "Marmaray West Passage Kiosk Peron 2/3", "leftM": -8.58, "alongM": -176.0, "widthX": 2.3, "lengthZ": 9.6 }
+    ],
+    "windbreaks": [
+      { "platform": "Peron 1", "leftM": 4.85, "alongM": -114.0, "widthX": 1.45, "lengthZ": 5.4 },
+      { "platform": "Peron 1", "leftM": 4.85, "alongM": -206.0, "widthX": 1.45, "lengthZ": 5.4 },
+      { "platform": "Peron 2/3", "leftM": -8.58, "alongM": -116.0, "widthX": 1.45, "lengthZ": 5.4 },
+      { "platform": "Peron 2/3", "leftM": -8.58, "alongM": -210.0, "widthX": 1.45, "lengthZ": 5.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/istanbul-marmaray.json",
+    "refs": "docs/landscape/stations/refs/istanbul-marmaray.json",
+    "commons": [
+      {
+        "title": "Bahnhofsfront-Istanbul-Sirkeci retouched.jpg",
+        "shows": "exterior-1890-jasmund-orientalist-facade-striped-brick-horseshoe-portal-and-turrets",
+        "licence": "CC BY-SA 2.5",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnhofsfront-Istanbul-Sirkeci_retouched.jpg"
+      },
+      {
+        "title": "Sirkeci Marmaray.jpg",
+        "shows": "marmaray-platform-signage-and-modern-concourse-identity",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sirkeci_Marmaray.jpg"
+      },
+      {
+        "title": "Sirkeci Nov 2018 a.jpg",
+        "shows": "sirkeci-platform-canopies-and-historic-facade-edge",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sirkeci_Nov_2018_a.jpg"
+      },
+      {
+        "title": "Sirkeci Nov 2018 b.jpg",
+        "shows": "sirkeci-platform-view-and-bosphorus-approach",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sirkeci_Nov_2018_b.jpg"
+      },
+      {
+        "title": "Istanbul - Estació de Sirkeci.JPG",
+        "shows": "sirkeci-platform-side-horseshoe-arches-and-brick-stone-banding",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Istanbul_-_Estaci%C3%B3_de_Sirkeci.JPG"
+      },
+      {
+        "title": "İstanbul, Fatih, Oct 2014.jpg",
+        "shows": "aerial-sirkeci-golden-horn-and-bosphorus-context",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%C4%B0stanbul,_Fatih,_Oct_2014.jpg"
+      }
+    ]
+  }
+}
