@@ -1631,7 +1631,13 @@ export class WorldStreamer {
         ? Math.min(0.1, Math.max(0.001, elapsed - this.lastUpdateElapsed))
         : 1 / 60
     this.lastUpdateElapsed = elapsed
-    if (this.horizonBands && atmosphereInfo.cameraPos) this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow)
+    if (this.horizonBands && atmosphereInfo.cameraPos) {
+      this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow, {
+        snowLineM: this.uSnowLineM.value,
+        trackElevationM: atmosphereInfo.trackElevationM ?? 0,
+        freshSnow: this.uFreshSnow.value
+      })
+    }
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
     const wireFade = atmosphereInfo.lodState?.wireFade ?? this.uWireFade.value

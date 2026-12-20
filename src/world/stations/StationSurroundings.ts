@@ -37,7 +37,7 @@ import { roadMarkingColours } from './roadMarkingRules'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitScene, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
@@ -929,7 +929,8 @@ export class StationSurroundingsSystem {
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
     const smp = this.spline.sampleLocal(kit.stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
-    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg })
+    const dem = stationKitTerrain(kit.id)
+    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg }, dem)
     const h = shapes.height
     const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, h) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: h }) : null)
     const albedo = make()
@@ -939,7 +940,8 @@ export class StationSurroundingsSystem {
     if (!albedo || !emissive || !ca || !ce) return
     yield
     yield* paintStationPanorama(shapes, ca, ce)
-    setStationKitPanoramaFor(kit.key, { stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile })
+    const stopElevM = GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.elevationM ?? 0
+    setStationKitPanoramaFor(kit.key, { stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile, stopElevM, ridgeDistM: shapes.ridgeDistM })
   }
 
   private freeKit(key: string): void {
