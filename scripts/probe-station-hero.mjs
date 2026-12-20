@@ -2136,6 +2136,246 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'ganja') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 2-ci Peron ADY (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1-ci Peron Eye-Level & Arch Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 24.0, left: -4.4, up: 3.9 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Ganja Aghlay Limestone Headhouse 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -12.0, left: -112.0, up: 16.0 },
+        straightLookAt: { along: 8.0, left: -50.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Ganja Platforms & Headhouse Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: 78.0, up: 64.0 },
+        straightLookAt: { along: 2.0, left: -24.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Approach Throat & Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -315.0, left: -2.0, up: 6.0 },
+        straightLookAt: { along: -110.0, left: -6.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 2-ci Peron ADY (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Ganja Aghlay Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -12.0, left: -112.0, up: 16.0 },
+        straightLookAt: { along: 8.0, left: -50.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Ganja Trackside Arches & Portico (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -54.0, left: -16.0, up: 3.8 },
+        straightLookAt: { along: 8.0, left: -40.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'kurdamir') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1-ci Peron ADY (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1-ci Peron Eye-Level & Steel Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: 4.1, up: 2.55 },
+        straightLookAt: { along: 26.0, left: 5.2, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Kurdamir Steppe Headhouse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 52.0, left: 84.0, up: 13.5 },
+        straightLookAt: { along: -1.0, left: 32.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Kurdamir Steppe Station Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -135.0, left: -76.0, up: 56.0 },
+        straightLookAt: { along: -4.0, left: 16.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Steppe Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -315.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -115.0, left: 4.0, up: 5.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1-ci Peron ADY (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Kurdamir Steppe Headhouse 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 52.0, left: 84.0, up: 13.5 },
+        straightLookAt: { along: -1.0, left: 32.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Kurdamir Trackside & Canopies (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: 11.0, up: 3.6 },
+        straightLookAt: { along: 2.0, left: 26.0, up: 6.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'aktau-port') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Mangistau KTZ (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level & Wave Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -30.0, left: 4.1, up: 2.55 },
+        straightLookAt: { along: 34.0, left: 5.3, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Mangistau Steppe Terminal 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 66.0, left: 78.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 26.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Mangistau & Caspian Steppe Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: -82.0, up: 60.0 },
+        straightLookAt: { along: 6.0, left: 14.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Aktau Port Approach & Wave Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -25.0, left: 4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Mangistau KTZ (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Mangistau Steppe Terminal 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 66.0, left: 78.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 26.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Mangistau Trackside & Terrace (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: 11.5, up: 3.8 },
+        straightLookAt: { along: 8.0, left: 24.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
