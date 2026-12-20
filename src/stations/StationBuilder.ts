@@ -180,6 +180,7 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
   } else if (style === 'swiss-gleishalle') {
     const isSwissSbb = desc.stationId === 'zurich-hb' || desc.country === 'Switzerland'
     const isAustrianOebb = desc.country === 'Austria'
+    const isHungarianMav = desc.country === 'Hungary'
     if (isSwissSbb) {
       // Authentic SBB CFF FFS station name board (photo ref: Commons "Zürich HB, sign in 2018.jpg"):
       // pure borderless SBB cobalt blue (#193670), zero red bar, zero outline box, bold left-aligned Helvetica white.
@@ -224,6 +225,32 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
         ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
       }
       ctx.fillText(primaryLabel, 512, 132)
+    } else if (isHungarianMav) {
+      // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
+      // MÁV Signal Blue (RAL 5005 #0a3678) with crisp white inner perimeter border, MÁV traffic-yellow (#f2c41a) lower accent stripe & bold centered white sans-serif.
+      const grad = ctx.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, '#0d3f88')
+      grad.addColorStop(1, '#072a60')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1024, 256)
+
+      ctx.fillStyle = '#f2c41a'
+      ctx.fillRect(18, 214, 988, 24)
+      ctx.strokeStyle = '#f5f8fc'
+      ctx.lineWidth = 8
+      ctx.strokeRect(18, 18, 988, 220)
+
+      const primaryLabel = desc.name
+      ctx.fillStyle = '#ffffff'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      let titleFontPx = 104
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      while (titleFontPx > 48 && ctx.measureText(primaryLabel).width > 880) {
+        titleFontPx -= 4
+        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      }
+      ctx.fillText(primaryLabel, 512, 118)
     } else {
       // Non-Swiss European stations sharing swiss-gleishalle until per-country sign refs land
       const grad = ctx.createLinearGradient(0, 0, 0, 256)

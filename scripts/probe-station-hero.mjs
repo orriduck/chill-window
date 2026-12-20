@@ -536,6 +536,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'budapest-keleti') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Vagany 7/8 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Vagany 7/8 Eye-Level & Barrel Vault (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -30.0, left: 6.4, up: 2.6 },
+        straightLookAt: { along: 42.0, left: 3.5, up: 7.5 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Baross ter Triumphal-Arch Facade 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 142.0, left: 48.0, up: 18.0 },
+        straightLookAt: { along: 66.0, left: 4.0, up: 17.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. 31m Barrel Vault & Wings Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -120.0, up: 82.0 },
+        straightLookAt: { along: -10.0, left: 3.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. East Throat & Glazed Portal (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -2.0, up: 6.5 },
+        straightLookAt: { along: -95.0, left: 3.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Vagany 7/8 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Baross ter Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 142.0, left: 48.0, up: 18.0 },
+        straightLookAt: { along: 66.0, left: 4.0, up: 17.5 },
+        fov: 46
+      },
+      {
+        name: 'buffers-concourse-dusk',
+        label: '8. Terminus Buffers & Keresztperon (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 15.0, left: 6.4, up: 2.9 },
+        straightLookAt: { along: 46.0, left: 0.5, up: 6.5 },
+        fov: 54
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
