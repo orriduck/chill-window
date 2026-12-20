@@ -1,0 +1,777 @@
+{
+ "id": "gyor",
+ "name": "Győr",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 47.6821224,
+  "lon": 17.6347981
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 27,
+   "candidates": 345,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 6
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 5
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3096600",
+  "label": "Győr railway station",
+  "commonsCategory": "Győr train station",
+  "image": "Győr, vasútállomás, 32.jpg",
+  "url": "https://www.wikidata.org/wiki/Q3096600",
+  "enwiki": "https://en.wikipedia.org/wiki/Gy%C5%91r_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Győr, vasútállomás, 32.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_32.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_32.jpg/960px-Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_32.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Random photos 1989",
+   "captured": "2023-07-12",
+   "shows": "exterior",
+   "description": "Győr, vasútállomás",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Főpályaudvar, szivárvány, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar,_sziv%C3%A1rv%C3%A1ny,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/F%C5%91p%C3%A1lyaudvar%2C_sziv%C3%A1rv%C3%A1ny%2C_2020_Gy%C5%91r.jpg/960px-F%C5%91p%C3%A1lyaudvar%2C_sziv%C3%A1rv%C3%A1ny%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1704,
+   "height": 2272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "exterior",
+   "description": ": Rainbow over railway station after thunderstorm. - Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "category",
+   "distM": 57
+  },
+  {
+   "title": "Single platform indicator at Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Single_platform_indicator_at_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Single_platform_indicator_at_Gy%C5%91r.jpg/960px-Single_platform_indicator_at_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4592,
+   "height": 3448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Metrophil",
+   "captured": "2019-06-11",
+   "shows": "platform",
+   "description": "Platform display at Győr station.",
+   "via": "category",
+   "distM": 70
+  },
+  {
+   "title": "Győr, vasútállomás, 89.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_89.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_89.jpg/960px-Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_89.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Random photos 1989",
+   "captured": "2024-07-30",
+   "shows": "exterior",
+   "description": "Győr, vasútállomás",
+   "via": "category",
+   "distM": 72
+  },
+  {
+   "title": "Főpályaudvar, Vontatási Telep, 2019 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar,_Vontat%C3%A1si_Telep,_2019_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/F%C5%91p%C3%A1lyaudvar%2C_Vontat%C3%A1si_Telep%2C_2019_Gy%C5%91r.jpg/960px-F%C5%91p%C3%A1lyaudvar%2C_Vontat%C3%A1si_Telep%2C_2019_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2019-07",
+   "shows": "exterior",
+   "description": ": Győr train station , Towing Station - Győr , Győr-Moson-Sopron County , Hungary",
+   "via": "category",
+   "distM": 137
+  },
+  {
+   "title": "Főpályaudvar és Baross híd, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar_%C3%A9s_Baross_h%C3%ADd,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/F%C5%91p%C3%A1lyaudvar_%C3%A9s_Baross_h%C3%ADd%2C_2020_Gy%C5%91r.jpg/960px-F%C5%91p%C3%A1lyaudvar_%C3%A9s_Baross_h%C3%ADd%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2175,
+   "height": 1631,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "exterior",
+   "description": ": Győr train station and Baross Bridge. - Downtown, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "category",
+   "distM": 176
+  },
+  {
+   "title": "Hauptbahnhof und Baross-Brücke, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_und_Baross-Br%C3%BCcke,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Hauptbahnhof_und_Baross-Br%C3%BCcke%2C_2020_Gy%C5%91r.jpg/960px-Hauptbahnhof_und_Baross-Br%C3%BCcke%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "exterior",
+   "description": ": Győr train station and Baross Bridge. - Downtown, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "category",
+   "distM": 213
+  },
+  {
+   "title": "Plaques of the 1956 Hungarian Revolution by Szigethy Foundation, 2017 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plaques_of_the_1956_Hungarian_Revolution_by_Szigethy_Foundation,_2017_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Plaques_of_the_1956_Hungarian_Revolution_by_Szigethy_Foundation%2C_2017_Gy%C5%91r.jpg/960px-Plaques_of_the_1956_Hungarian_Revolution_by_Szigethy_Foundation%2C_2017_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2017",
+   "shows": "street",
+   "description": ": Plaques of the 1956 Hungarian Revolution by Szigethy Foundation. - Révai Street, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "category"
+  },
+  {
+   "title": "Plaque-relief of the Győr victims of Holocaust by Sándor Sebestyén, 2017 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plaque-relief_of_the_Gy%C5%91r_victims_of_Holocaust_by_S%C3%A1ndor_Sebesty%C3%A9n,_2017_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Plaque-relief_of_the_Gy%C5%91r_victims_of_Holocaust_by_S%C3%A1ndor_Sebesty%C3%A9n%2C_2017_Gy%C5%91r.jpg/960px-Plaque-relief_of_the_Gy%C5%91r_victims_of_Holocaust_by_S%C3%A1ndor_Sebesty%C3%A9n%2C_2017_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1704,
+   "height": 2272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2017",
+   "shows": "street",
+   "description": ": Győr train station , plaque-relief of the Győr victims of Holocaust by Sándor Sebestyén (a square shape and dark colored granite table with Bronze railstock r",
+   "via": "subcategory:Station building of Győr train station",
+   "distM": 80
+  },
+  {
+   "title": "ÖBB 1116 221, Győr, vasútállomás, RailJet.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%96BB_1116_221,_Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_RailJet.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/%C3%96BB_1116_221%2C_Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_RailJet.jpg/960px-%C3%96BB_1116_221%2C_Gy%C5%91r%2C_vas%C3%BAt%C3%A1llom%C3%A1s%2C_RailJet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Random photos 1989",
+   "captured": "2023-12-31",
+   "shows": "rolling-stock",
+   "description": "Győr, vasútállomás, RailJet",
+   "via": "subcategory:Győr train station at night"
+  },
+  {
+   "title": "MAV M41 locomotive at Gyor, Hungary. (6689757383).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MAV_M41_locomotive_at_Gyor,_Hungary._(6689757383).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/MAV_M41_locomotive_at_Gyor%2C_Hungary._%286689757383%29.jpg/960px-MAV_M41_locomotive_at_Gyor%2C_Hungary._%286689757383%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 1728,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "photobeppus",
+   "captured": "2006-09-01",
+   "shows": "rolling-stock",
+   "description": "A MAV M41 diesel locomotive in the station of Gyor, Hungary. 1.9.2006",
+   "via": "geosearch",
+   "distM": 77
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (45912392202).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(45912392202).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845912392202%29.jpg/960px-D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_%2845912392202%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4534,
+   "height": 3401,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dining Car from Wien",
+   "captured": "2018-11-16",
+   "shows": "area",
+   "description": "D 40147 \"Hortobágy\" // Wien - Lviv",
+   "via": "geosearch",
+   "distM": 90
+  },
+  {
+   "title": "Flower bed, Ferdinándváros, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flower_bed,_Ferdin%C3%A1ndv%C3%A1ros,_2018_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Flower_bed%2C_Ferdin%C3%A1ndv%C3%A1ros%2C_2018_Gy%C5%91r.jpg/960px-Flower_bed%2C_Ferdin%C3%A1ndv%C3%A1ros%2C_2018_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-07",
+   "shows": "area",
+   "description": ": Flower bed. - Honvéd liget (Honvéd groove) in Ferdinándváros neighbourhood, Downtown of Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "geosearch",
+   "distM": 91
+  },
+  {
+   "title": "Railjet ÖBB 9181 1116 220-5, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railjet_%C3%96BB_9181_1116_220-5,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Railjet_%C3%96BB_9181_1116_220-5%2C_2020_Gy%C5%91r.jpg/960px-Railjet_%C3%96BB_9181_1116_220-5%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "rolling-stock",
+   "description": ": Győr railway station platform 2. Railjet ÖBB 9181 1116 220-5. Final destination: Zurich. - Révai Street, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "geosearch",
+   "distM": 108
+  },
+  {
+   "title": "Memorial of the 1848-49 Revolution by Béla Markup, 2011-01-05 Győr, Hungary - panoramio (23).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Memorial_of_the_1848-49_Revolution_by_B%C3%A9la_Markup,_2011-01-05_Gy%C5%91r,_Hungary_-_panoramio_(23).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Memorial_of_the_1848-49_Revolution_by_B%C3%A9la_Markup%2C_2011-01-05_Gy%C5%91r%2C_Hungary_-_panoramio_%2823%29.jpg/960px-Memorial_of_the_1848-49_Revolution_by_B%C3%A9la_Markup%2C_2011-01-05_Gy%C5%91r%2C_Hungary_-_panoramio_%2823%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3440,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 5",
+   "shows": "area",
+   "description": "Győr, Hungary",
+   "via": "geosearch",
+   "distM": 109
+  },
+  {
+   "title": "Révai Miklós high school entry, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:R%C3%A9vai_Mikl%C3%B3s_high_school_entry,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/R%C3%A9vai_Mikl%C3%B3s_high_school_entry%2C_2020_Gy%C5%91r.jpg/960px-R%C3%A9vai_Mikl%C3%B3s_high_school_entry%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1704,
+   "height": 2272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "street",
+   "description": ": Révai Miklós high school, old building. Listed. Entry - Jókai Street, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "geosearch",
+   "distM": 126
+  },
+  {
+   "title": "Révai Miklós high school, CoA relief, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:R%C3%A9vai_Mikl%C3%B3s_high_school,_CoA_relief,_2020_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/R%C3%A9vai_Mikl%C3%B3s_high_school%2C_CoA_relief%2C_2020_Gy%C5%91r.jpg/960px-R%C3%A9vai_Mikl%C3%B3s_high_school%2C_CoA_relief%2C_2020_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2020-07",
+   "shows": "street",
+   "description": ": Révai Miklós high school (Est. 1787), ceramic CoA relief above east entry - Jókai Street, Győr , Győr-Moson-Sopron County , Hungary .",
+   "via": "geosearch",
+   "distM": 133
+  },
+  {
+   "title": "Tanácsház (4402. számú műemlék) 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tan%C3%A1csh%C3%A1z_(4402._sz%C3%A1m%C3%BA_m%C5%B1eml%C3%A9k)_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Tan%C3%A1csh%C3%A1z_%284402._sz%C3%A1m%C3%BA_m%C5%B1eml%C3%A9k%29_3.jpg/960px-Tan%C3%A1csh%C3%A1z_%284402._sz%C3%A1m%C3%BA_m%C5%B1eml%C3%A9k%29_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1067,
+   "licence": "CC BY-SA 2.5 hu",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5/hu/deed.en",
+   "open": true,
+   "author": "enpe",
+   "captured": "2011-04-16",
+   "shows": "interior",
+   "description": "Tanácsház (Győr, Városház tér 1 .)",
+   "via": "geosearch",
+   "distM": 134
+  },
+  {
+   "title": "Town Hall ( Varoshaz) - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Town_Hall_(_Varoshaz)_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Town_Hall_%28_Varoshaz%29_-_panoramio_%281%29.jpg/960px-Town_Hall_%28_Varoshaz%29_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3440,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 5",
+   "shows": "interior",
+   "description": "Town Hall ( Varoshaz)",
+   "via": "geosearch",
+   "distM": 188
+  },
+  {
+   "title": "Megyeháza téri szökőkút és Aradi vértanúk útja 22, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_Aradi_v%C3%A9rtan%C3%BAk_%C3%BAtja_22,_2018_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_Aradi_v%C3%A9rtan%C3%BAk_%C3%BAtja_22%2C_2018_Gy%C5%91r.jpg/960px-Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_Aradi_v%C3%A9rtan%C3%BAk_%C3%BAtja_22%2C_2018_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-07",
+   "shows": "street",
+   "description": ": Megyeháza square fountain. (Illuminated, musical water show at 14:15, 16:15, 18:15 and 20:15 )- Ferdinándváros neighbourhood, Downtown, Győr , Győr-Moson-Sopr",
+   "via": "geosearch",
+   "distM": 196
+  },
+  {
+   "title": "Győr City Hall tower.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r_City_Hall_tower.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Gy%C5%91r_City_Hall_tower.jpg/960px-Gy%C5%91r_City_Hall_tower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 2765,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MrPanyGoff",
+   "captured": "2013-08-25",
+   "shows": "interior",
+   "description": "The tower of Győr City Hall, Hungary.",
+   "via": "geosearch",
+   "distM": 205
+  },
+  {
+   "title": "Town Hall ( Varoshaz) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Town_Hall_(_Varoshaz)_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Town_Hall_%28_Varoshaz%29_-_panoramio.jpg/960px-Town_Hall_%28_Varoshaz%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3440,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 5",
+   "shows": "interior",
+   "description": "Town Hall ( Varoshaz)",
+   "via": "geosearch",
+   "distM": 206
+  },
+  {
+   "title": "Megyeháza téri szökőkút és a Szent István út 10 műemlék épülete, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_a_Szent_Istv%C3%A1n_%C3%BAt_10_m%C5%B1eml%C3%A9k_%C3%A9p%C3%BClete,_2018_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_a_Szent_Istv%C3%A1n_%C3%BAt_10_m%C5%B1eml%C3%A9k_%C3%A9p%C3%BClete%2C_2018_Gy%C5%91r.jpg/960px-Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_a_Szent_Istv%C3%A1n_%C3%BAt_10_m%C5%B1eml%C3%A9k_%C3%A9p%C3%BClete%2C_2018_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1704,
+   "height": 2272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-07",
+   "shows": "street",
+   "description": ": Megyeháza square fountain. (Illuminated, musical water show at 14:15, 16:15, 18:15 and 20:15 ) and listed corner building by Ignác Alpár (built in 1890)- Ferd",
+   "via": "geosearch",
+   "distM": 209
+  },
+  {
+   "title": "Az egykori Frigyes Laktanya romjaiból új életre kelt negyed, a Leier City Center, Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Az_egykori_Frigyes_Laktanya_romjaib%C3%B3l_%C3%BAj_%C3%A9letre_kelt_negyed,_a_Leier_City_Center,_Gy%C5%91r.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Az_egykori_Frigyes_Laktanya_romjaib%C3%B3l_%C3%BAj_%C3%A9letre_kelt_negyed%2C_a_Leier_City_Center%2C_Gy%C5%91r.jpg/960px-Az_egykori_Frigyes_Laktanya_romjaib%C3%B3l_%C3%BAj_%C3%A9letre_kelt_negyed%2C_a_Leier_City_Center%2C_Gy%C5%91r.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2670,
+   "height": 1727,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Molnár Attila www.dronephoto.hu",
+   "captured": "2017-07-19",
+   "shows": "aerial",
+   "description": "DCIM\\100MEDIA\\DJI_0660.JPG",
+   "via": "geosearch",
+   "distM": 480
+  },
+  {
+   "title": "Дождливой ночью - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%94%D0%BE%D0%B6%D0%B4%D0%BB%D0%B8%D0%B2%D0%BE%D0%B9_%D0%BD%D0%BE%D1%87%D1%8C%D1%8E_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/%D0%94%D0%BE%D0%B6%D0%B4%D0%BB%D0%B8%D0%B2%D0%BE%D0%B9_%D0%BD%D0%BE%D1%87%D1%8C%D1%8E_-_panoramio.jpg/960px-%D0%94%D0%BE%D0%B6%D0%B4%D0%BB%D0%B8%D0%B2%D0%BE%D0%B9_%D0%BD%D0%BE%D1%87%D1%8C%D1%8E_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 900,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "vivali",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "Дождливой ночью",
+   "via": "geosearch",
+   "distM": 115
+  },
+  {
+   "title": "Győr, Városháza, 19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_V%C3%A1rosh%C3%A1za,_19.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Gy%C5%91r%2C_V%C3%A1rosh%C3%A1za%2C_19.jpg/960px-Gy%C5%91r%2C_V%C3%A1rosh%C3%A1za%2C_19.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Christo",
+   "captured": "2024-11-30",
+   "shows": "interior",
+   "description": "Győr, Városháza",
+   "via": "geosearch"
+  },
+  {
+   "title": "City view from Győr (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:City_view_from_Gy%C5%91r_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/City_view_from_Gy%C5%91r_%282%29.jpg/960px-City_view_from_Gy%C5%91r_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3757,
+   "height": 2708,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "MOs810",
+   "captured": "2023-07-21",
+   "shows": "skyline",
+   "description": "Widok miejski z węgierskiego miasta Győr.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "320da4cf-7d01-442f-a40a-81f6b8674780",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=320da4cf-7d01-442f-a40a-81f6b8674780",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/32/0d/a4/cf/7d01-442f-a40a-81f6b8674780/thumb.jpg",
+    "captured": "2026-07-15",
+    "azimuthDeg": 103,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 160
+   },
+   {
+    "id": "c1433e9a-46d2-426f-9832-8f783d3d2018",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=c1433e9a-46d2-426f-9832-8f783d3d2018",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/c1/43/3e/9a/46d2-426f-9832-8f783d3d2018/thumb.jpg",
+    "captured": "2026-07-15",
+    "azimuthDeg": 171,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 171
+   },
+   {
+    "id": "27eff173-eabf-473c-89bf-9169616c98de",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=27eff173-eabf-473c-89bf-9169616c98de",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/27/ef/f1/73/eabf-473c-89bf-9169616c98de/thumb.jpg",
+    "captured": "2026-07-14",
+    "azimuthDeg": 143,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 172
+   },
+   {
+    "id": "06ac0b36-07fd-4b50-a1ac-f3d028d2109f",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=06ac0b36-07fd-4b50-a1ac-f3d028d2109f",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/06/ac/0b/36/07fd-4b50-a1ac-f3d028d2109f/thumb.jpg",
+    "captured": "2026-07-15",
+    "azimuthDeg": 158,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 177
+   },
+   {
+    "id": "e39ba0a0-74ed-4794-bd71-05d20f92f9e5",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=e39ba0a0-74ed-4794-bd71-05d20f92f9e5",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/e3/9b/a0/a0/74ed-4794-bd71-05d20f92f9e5/thumb.jpg",
+    "captured": "2026-07-14",
+    "azimuthDeg": 128,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 181
+   },
+   {
+    "id": "1c2a92fa-aea2-4a6b-a387-a0ea03928c8e",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=1c2a92fa-aea2-4a6b-a387-a0ea03928c8e",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/1c/2a/92/fa/aea2-4a6b-a387-a0ea03928c8e/thumb.jpg",
+    "captured": "2026-07-15",
+    "azimuthDeg": 171,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 184
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Győr  - Celldömölk (MÁV Line 10 , Hungary) train driver's view in 4K",
+   "url": "https://www.youtube.com/watch?v=6nBkb9WudUs",
+   "channel": "Rail Relaxation",
+   "length": "1:12:07",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:53",
+     "shows": "chapter: Győr",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=6nBkb9WudUs&t=53s"
+    },
+    {
+     "t": "3:35",
+     "shows": "chapter: Győr-Gyárváros",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=6nBkb9WudUs&t=215s"
+    },
+    {
+     "t": "5:57",
+     "shows": "chapter: LINE #10 (GYŐR–CELLDÖMÖLK)",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=6nBkb9WudUs&t=357s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "【4K】Győr Railway Station Tour: Exterior to Interior Walk (Virtual Walk) - With Captions【CC】",
+   "url": "https://www.youtube.com/watch?v=kqonoId8qXo",
+   "channel": "Railway Networks",
+   "length": "7:31",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=kqonoId8qXo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Győr 🇭🇺 Hungary 🇭🇺 Autumn Walking Tour 2025【4K 60FPS】",
+   "url": "https://www.youtube.com/watch?v=dLo02cA1enc",
+   "channel": "JJWalks",
+   "length": "33:10",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "3:21",
+     "shows": "chapter: Káptalandomb / Basilica of Győr",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=dLo02cA1enc&t=201s"
+    },
+    {
+     "t": "23:42",
+     "shows": "chapter: Bajcsy-Zsilinszky street / National Theater of Győr",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=dLo02cA1enc&t=1422s"
+    },
+    {
+     "t": "30:36",
+     "shows": "chapter: Győr Town Hall",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=dLo02cA1enc&t=1836s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Győr, Hungary, Old Town (aerial drone)",
+   "url": "https://www.youtube.com/watch?v=EaRmh-d_0zQ",
+   "channel": "Alexey Kuznetsov",
+   "length": "1:21",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=EaRmh-d_0zQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Nighttime Magic in Győr, Hungary - Stunning Drone Footage",
+   "url": "https://www.youtube.com/watch?v=3vfh_BTzPXk",
+   "channel": "gsmood",
+   "length": "1:42",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=3vfh_BTzPXk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "the sculpture of the Milk Dripping Kofa - Győr",
+    "url": "https://sketchfab.com/3d-models/none-069d5f70b8754576b03f724f225a7b95",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "metfogamma",
+    "published": "2024-06-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Győr Várkazamata",
+    "url": "https://sketchfab.com/3d-models/none-3b5a64ef7241456e89fb93644fa6f808",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "AuditAir",
+    "published": "2026-10-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Győr - Szechenyi Square  - modell",
+    "url": "https://sketchfab.com/3d-models/none-e271ee3057a34c4893516ed5655065e2",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "metfogamma",
+    "published": "2023-08-23",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Csarnok_Győr",
+    "url": "https://sketchfab.com/3d-models/none-77ce04a3b13f4b94857d7a8ff8f93503",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "xyzarchitect",
+    "published": "2020-11-16",
+    "kind": "model"
+   },
+   {
+    "name": "Kriegerdenkmal",
+    "url": "https://sketchfab.com/3d-models/none-fc782802decf45a6b34470e796cd66b2",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "www.noe-3d.at",
+    "published": "2025-11-01",
+    "kind": "model"
+   },
+   {
+    "name": "Miklós Radnóti",
+    "url": "https://sketchfab.com/3d-models/none-1031ad584c62465487fffc05723561bf",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "www.noe-3d.at",
+    "published": "2025-11-05",
+    "kind": "model"
+   },
+   {
+    "name": "Kirchenruine",
+    "url": "https://sketchfab.com/3d-models/none-0052781922004fa5a31476e40292a52b",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "www.noe-3d.at",
+    "published": "2025-11-01",
+    "kind": "model"
+   },
+   {
+    "name": "Railroad crossing",
+    "url": "https://sketchfab.com/3d-models/none-240a1dabbed444bc90d0120d3421d261",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "mzsofi",
+    "published": "2017-11-22",
+    "kind": "model"
+   },
+   {
+    "name": "Bootsfahrerdenkmal",
+    "url": "https://sketchfab.com/3d-models/none-c183fe92aeb9476fab258f44b11d7baf",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "www.noe-3d.at",
+    "published": "2025-11-01",
+    "kind": "model"
+   },
+   {
+    "name": "House GE",
+    "url": "https://sketchfab.com/3d-models/none-f39403a82917489a9fb73842b3639d5d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Stussy",
+    "published": "2021-11-11",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.6821224/17.6347981",
+  "overture": "https://explore.overturemaps.org/#16.5/47.6821224/17.6347981",
+  "googleEarth3d": "https://earth.google.com/web/@47.6821224,17.6347981,121a,1500d,35y,62h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.6821224/17.6347981",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.6821224&lng=17.6347981&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.6821224/17.6347981",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Gy%C5%91r%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Gy%C5%91r%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Gy%C5%91r%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Gy%C5%91r&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

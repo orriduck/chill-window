@@ -1,0 +1,207 @@
+{
+ "id": "gyor",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#dbd4cd",
+   "share": 0.209
+  },
+  {
+   "hex": "#817e7c",
+   "share": 0.18
+  },
+  {
+   "hex": "#9e9893",
+   "share": 0.17
+  },
+  {
+   "hex": "#beb7b1",
+   "share": 0.166
+  },
+  {
+   "hex": "#f2efea",
+   "share": 0.113
+  },
+  {
+   "hex": "#917559",
+   "share": 0.091
+  },
+  {
+   "hex": "#c9a180",
+   "share": 0.072
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#666463",
+   "share": 0.129
+  },
+  {
+   "hex": "#dbd4cd",
+   "share": 0.124
+  },
+  {
+   "hex": "#544e49",
+   "share": 0.119
+  },
+  {
+   "hex": "#817e7c",
+   "share": 0.107
+  },
+  {
+   "hex": "#9e9893",
+   "share": 0.101
+  },
+  {
+   "hex": "#393430",
+   "share": 0.1
+  },
+  {
+   "hex": "#beb7b1",
+   "share": 0.099
+  },
+  {
+   "hex": "#f2efea",
+   "share": 0.067
+  },
+  {
+   "hex": "#917559",
+   "share": 0.054
+  },
+  {
+   "hex": "#c9a180",
+   "share": 0.043
+  },
+  {
+   "hex": "#14436a",
+   "share": 0.021
+  },
+  {
+   "hex": "#c14035",
+   "share": 0.018
+  },
+  {
+   "hex": "#68b3db",
+   "share": 0.011
+  },
+  {
+   "hex": "#e6a727",
+   "share": 0.007
+  }
+ ],
+ "sources": [
+  {
+   "title": "Győr, vasútállomás, 32.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_32.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Random photos 1989"
+  },
+  {
+   "title": "Főpályaudvar, szivárvány, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar,_sziv%C3%A1rv%C3%A1ny,_2020_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Győr, vasútállomás, 89.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_89.jpg",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Random photos 1989"
+  },
+  {
+   "title": "Főpályaudvar, Vontatási Telep, 2019 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar,_Vontat%C3%A1si_Telep,_2019_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Főpályaudvar és Baross híd, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar_%C3%A9s_Baross_h%C3%ADd,_2020_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Hauptbahnhof und Baross-Brücke, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_und_Baross-Br%C3%BCcke,_2020_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Plaques of the 1956 Hungarian Revolution by Szigethy Foundation, 2017 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plaques_of_the_1956_Hungarian_Revolution_by_Szigethy_Foundation,_2017_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Plaque-relief of the Győr victims of Holocaust by Sándor Sebestyén, 2017 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plaque-relief_of_the_Gy%C5%91r_victims_of_Holocaust_by_S%C3%A1ndor_Sebesty%C3%A9n,_2017_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (45912392202).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(45912392202).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "Flower bed, Ferdinándváros, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flower_bed,_Ferdin%C3%A1ndv%C3%A1ros,_2018_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Memorial of the 1848-49 Revolution by Béla Markup, 2011-01-05 Győr, Hungary - panoramio (23).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Memorial_of_the_1848-49_Revolution_by_B%C3%A9la_Markup,_2011-01-05_Gy%C5%91r,_Hungary_-_panoramio_(23).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Mister No"
+  },
+  {
+   "title": "Révai Miklós high school entry, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:R%C3%A9vai_Mikl%C3%B3s_high_school_entry,_2020_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Révai Miklós high school, CoA relief, 2020 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:R%C3%A9vai_Mikl%C3%B3s_high_school,_CoA_relief,_2020_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Megyeháza téri szökőkút és Aradi vértanúk útja 22, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_Aradi_v%C3%A9rtan%C3%BAk_%C3%BAtja_22,_2018_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Megyeháza téri szökőkút és a Szent István út 10 műemlék épülete, 2018 Győr.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Megyeh%C3%A1za_t%C3%A9ri_sz%C3%B6k%C5%91k%C3%BAt_%C3%A9s_a_Szent_Istv%C3%A1n_%C3%BAt_10_m%C5%B1eml%C3%A9k_%C3%A9p%C3%BClete,_2018_Gy%C5%91r.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "City view from Győr (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:City_view_from_Gy%C5%91r_(2).jpg",
+   "licence": "CC BY 4.0",
+   "shows": "skyline",
+   "author": "MOs810"
+  }
+ ]
+}

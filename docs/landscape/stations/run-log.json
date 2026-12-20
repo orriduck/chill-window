@@ -99,15 +99,15 @@
    "endpoint": "geofabrik:hungary+slovakia",
    "method": "name-match",
    "offsetFromTableM": 429,
-   "buildings": 6732,
+   "buildings": 6733,
    "rings": {
-    "A": 509,
-    "B": 6223,
-    "C": 10401
+    "A": 507,
+    "B": 6226,
+    "C": 10407
    },
-   "committedBytes": 612768,
-   "bytes": 440766,
-   "png": 44780
+   "committedBytes": 624770,
+   "bytes": 452198,
+   "png": 44960
   },
   "budapest-keleti": {
    "ok": true,
@@ -2970,6 +2970,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "gyor": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",
