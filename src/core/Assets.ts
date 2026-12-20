@@ -669,6 +669,8 @@ export type ModelKey =
   | 'passenger-c'
   | 'chalet-a'
   | 'chalet-b'
+  | 'hokkaido-house-flat'
+  | 'hokkaido-house-gable'
   | 'city-block-a'
   | 'city-block-b'
   | 'city-block-c'
@@ -746,6 +748,8 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 2: Urban Approaches, Villages, Landmarks, Marsh Botanicals & Cable-Stayed Bridge Pylon
   'chalet-a': { url: withAssetVersion('/models/world/chalet-a.glb'), wave: 2, category: 'world' },
   'chalet-b': { url: withAssetVersion('/models/world/chalet-b.glb'), wave: 2, category: 'world' },
+  'hokkaido-house-flat': { url: withAssetVersion('/models/world/hokkaido-house-flat.glb'), wave: 2, category: 'world' },
+  'hokkaido-house-gable': { url: withAssetVersion('/models/world/hokkaido-house-gable.glb'), wave: 2, category: 'world' },
   'city-block-a': { url: withAssetVersion('/models/world/city-block-a.glb'), wave: 2, category: 'world' },
   'city-block-b': { url: withAssetVersion('/models/world/city-block-b.glb'), wave: 2, category: 'world' },
   'city-block-c': { url: withAssetVersion('/models/world/city-block-c.glb'), wave: 2, category: 'world' },

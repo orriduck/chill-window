@@ -14,6 +14,8 @@ Generates 16 sculpted, beveled, high-craft binary glTF 2.0 (.glb) assets:
   Regional Villages, Landmarks, Railway Structures & Granite Crags (`public/models/world/`):
     - chalet-a.glb
     - chalet-b.glb
+    - hokkaido-house-flat.glb
+    - hokkaido-house-gable.glb
     - boathouse.glb
     - lighthouse.glb
     - observatory.glb
@@ -66,6 +68,7 @@ def get_world_materials():
         'stone_dark': make_pbr_material('stone_dark', '#525a64', roughness=0.90, metallic=0.0),
         'brick_chimney': make_pbr_material('brick_chimney', '#7b4338', roughness=0.86, metallic=0.0),
         'roof_slate': make_pbr_material('roof_slate', '#28333e', roughness=0.64, metallic=0.14),
+        'roof_steel': make_pbr_material('roof_steel', '#525c66', roughness=0.46, metallic=0.52),
         'roof_snow': make_pbr_material('roof_snow', '#edf3f9', roughness=0.74, metallic=0.0),
         'copper_patina': make_pbr_material('copper_patina', '#4e7c71', roughness=0.46, metallic=0.78),
         'iron_dark': make_pbr_material('iron_dark', '#20262d', roughness=0.52, metallic=0.82),
@@ -932,6 +935,184 @@ def build_chalet(out_dir, filename, variant='a'):
     export_glb(os.path.join(out_dir, 'world', filename))
 
 
+def _add_jp_sliding_window(name_prefix, x, y, z, rot_y, width, height, mats, parent):
+    """Modern Hokkaido aluminum-sash insulated sliding window (flush casing, deep sill, central mullion)."""
+    trim = mats['trim_white']
+    glow = mats['window_glow']
+    ca, sa = math.cos(rot_y), math.sin(rot_y)
+
+    def xf(lx, ly, lz):
+        return (x + lx * ca + lz * sa, y + ly, z - lx * sa + lz * ca)
+
+    # Recessed warm glazed pane
+    add_box(f'{name_prefix}_gl', (width - 0.08, height - 0.08, 0.04), xf(0, 0, 0.015), (0, rot_y, 0), material=glow, parent=parent, bevel=0.0, smooth=False)
+    # Crisp insulated white sash frame + projecting drip sill + head hood
+    add_rounded_frame(f'{name_prefix}_fr', inner_w=width - 0.14, inner_h=height - 0.14, frame_w=0.08, depth=0.11, corner_r=0.012, corner_seg=1, pos=xf(0, 0, 0.045), rot=(0, rot_y, 0), material=trim, parent=parent, bevel=0.0)
+    add_box(f'{name_prefix}_sill', (width + 0.12, 0.075, 0.17), xf(0, -height * 0.5 - 0.025, 0.065), (0, rot_y, 0), material=trim, parent=parent, bevel=0.008, bevel_segments=1, smooth=False)
+    add_box(f'{name_prefix}_drip', (width + 0.14, 0.055, 0.13), xf(0, height * 0.5 + 0.03, 0.055), (0, rot_y, 0), material=mats['steel_painted'], parent=parent, bevel=0.0, smooth=False)
+    # Vertical sliding-sash center bar (no alpine cross-muntins or shutters!)
+    add_box(f'{name_prefix}_mv', (0.048, height - 0.14, 0.055), xf(0, 0, 0.048), (0, rot_y, 0), material=trim, parent=parent, bevel=0.0, smooth=False)
+
+
+def build_hokkaido_house(out_dir, filename, variant='flat'):
+    """
+    Hokkaido detached vernacular house (Sapporo / Asahikawa / Abashiri suburbs & farmland):
+      - Deep concrete plinth plunging -2.8m into terrain slopes (zero floating!)
+      - Two-storey pale/blue siding box with horizontal drip band & corner flashing
+      - Protruding enclosed winter porch vestibule (fujoshitsu / genkan) with steps, awning & porch lamp
+      - Wall-mounted kerosene heater flue (FF stove exhaust) + steel exterior kerosene tank on legs
+      - variant == 'flat': snow-holding flat box roof with raised steel parapet & recessed membrane deck
+      - variant == 'gable': low-pitch standing-seam steel gable roof with seam ribs, snow-stop rails & true gable triangles
+    """
+    reset_scene()
+    mats = get_world_materials()
+    root = make_group(f'HokkaidoHouse_{variant}', (0, 0, 0))
+
+    conc = mats['concrete_arch']
+    wall = mats['wall_primary']
+    trim = mats['trim_white']
+    steel = mats['steel_painted']
+    slate = mats['roof_slate']
+    roof_steel = mats['roof_steel']
+    snow = mats['roof_snow']
+
+    w, h, d = (7.6, 5.15, 9.2) if variant == 'flat' else (8.0, 5.05, 10.0)
+    wall_base = 0.72
+    eave_y = wall_base + h
+
+    # 1. Deep reinforced-concrete plinth plunging -2.8m below y = 0 + water-table ledge
+    add_box('hk_plinth', (w + 0.18, 3.52, d + 0.18), (0, -1.04, 0), material=conc, parent=root, bevel=0.03, bevel_segments=1, smooth=False)
+    add_box('hk_plinth_cap', (w + 0.24, 0.08, d + 0.24), (0, wall_base - 0.02, 0), material=steel, parent=root, bevel=0.0, smooth=False)
+    # Basement foundation vent grilles
+    for sx in (-1, 1):
+        for vz in (-d * 0.28, d * 0.28):
+            add_box(f'hk_vent_{sx:+.0f}_{vz:+.1f}', (0.06, 0.16, 0.44), (sx * (w * 0.5 + 0.10), 0.36, vz), material=slate, parent=root, bevel=0.0, smooth=False)
+
+    # 2. Main 2-storey insulated siding volume + horizontal floor drip band + crisp corner flashing
+    add_box('hk_walls', (w, h, d), (0, wall_base + h * 0.5, 0), material=wall, parent=root, bevel=0.025, bevel_segments=1, smooth=False)
+    add_box('hk_belt', (w + 0.10, 0.11, d + 0.10), (0, wall_base + 2.58, 0), material=trim, parent=root, bevel=0.0, smooth=False)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            add_box(f'hk_corner_{sx:+.0f}_{sz:+.0f}', (0.14, h + 0.04, 0.14), (sx * (w * 0.5 - 0.01), wall_base + h * 0.5, sz * (d * 0.5 - 0.01)), material=steel, parent=root, bevel=0.0, smooth=False)
+
+    # 3. Roof assembly
+    if variant == 'flat':
+        # Recessed flat snow-holding membrane roof + thick raised steel parapet coping on all 4 edges
+        parapet_h = 0.56
+        parapet_t = 0.26
+        add_box('hk_roof_deck', (w - 0.16, 0.18, d - 0.16), (0, eave_y + 0.06, 0), material=slate, parent=root, bevel=0.0, smooth=False)
+        for sx in (-1, 1):
+            add_box(f'hk_para_x_{sx:+.0f}', (parapet_t, parapet_h, d + 0.20), (sx * (w * 0.5 + 0.01), eave_y + parapet_h * 0.5 - 0.04, 0), material=steel, parent=root, bevel=0.015, bevel_segments=1, smooth=False)
+            add_box(f'hk_cope_x_{sx:+.0f}', (parapet_t + 0.10, 0.09, d + 0.30), (sx * (w * 0.5 + 0.01), eave_y + parapet_h - 0.02, 0), material=steel, parent=root, bevel=0.01, bevel_segments=1, smooth=False)
+        for sz in (-1, 1):
+            add_box(f'hk_para_z_{sz:+.0f}', (w + 0.20, parapet_h, parapet_t), (0, eave_y + parapet_h * 0.5 - 0.04, sz * (d * 0.5 + 0.01)), material=steel, parent=root, bevel=0.015, bevel_segments=1, smooth=False)
+            add_box(f'hk_cope_z_{sz:+.0f}', (w + 0.30, 0.09, parapet_t + 0.10), (0, eave_y + parapet_h - 0.02, sz * (d * 0.5 + 0.01)), material=steel, parent=root, bevel=0.01, bevel_segments=1, smooth=False)
+        # Beveled snow pack held neatly inside the parapet basin
+        add_box('hk_roof_snow', (w - 0.32, 0.38, d - 0.32), (0, eave_y + 0.34, 0), material=snow, parent=root, bevel=0.08, bevel_segments=1)
+        # Rainwater scupper / roof vent cowl
+        add_cylinder('hk_roof_vent', 0.14, 0.42, (-w * 0.22, eave_y + 0.36, -d * 0.24), segments=8, material=steel, parent=root, bevel=0.0)
+    else:
+        # Low-pitch standing-seam steel gable roof (authentic Hokkaido sheet-metal silhouette!)
+        overhang_x = 0.62
+        overhang_z = 0.52
+        rise = 1.38
+        half_span = w * 0.5 + overhang_x
+        slope_ang = math.atan2(rise, w * 0.5)
+        slope_len = math.hypot(half_span, half_span * math.tan(slope_ang))
+        drop_y = overhang_x * math.tan(slope_ang)
+        full_z = d + overhang_z * 2.0
+        mid_x = half_span * 0.5
+        mid_y = eave_y - drop_y + (rise + drop_y) * 0.5 + 0.08
+
+        for s, tag in ((1, 'l'), (-1, 'r')):
+            # Main metal roof panel
+            add_box(f'hk_roof_{tag}', (slope_len, 0.14, full_z), (s * mid_x, mid_y, 0), (0, 0, -s * slope_ang), material=roof_steel, parent=root, bevel=0.012, bevel_segments=1, smooth=False)
+            # Crisp raised standing-seam ribs running ridge-to-eave
+            for ri in range(-3, 4):
+                rz = ri * (full_z / 7.2)
+                add_box(f'hk_seam_{tag}_{ri:+d}', (slope_len - 0.08, 0.06, 0.05), (s * mid_x, mid_y + 0.085, rz), (0, 0, -s * slope_ang), material=roof_steel, parent=root, bevel=0.0, smooth=False)
+            # Metal eave fascia + Hokkaido snow-stop guard rail (yukidome)
+            eave_x = s * (half_span - 0.04)
+            eave_edge_y = eave_y - drop_y + 0.02
+            add_box(f'hk_fascia_{tag}', (0.08, 0.22, full_z + 0.04), (eave_x, eave_edge_y, 0), material=steel, parent=root, bevel=0.0, smooth=False)
+            stop_x = s * (w * 0.5 + 0.12)
+            stop_y = eave_y + 0.20
+            add_box(f'hk_snowstop_{tag}', (0.06, 0.10, full_z - 0.36), (stop_x, stop_y, 0), (0, 0, -s * slope_ang), material=steel, parent=root, bevel=0.0, smooth=False)
+            # Sculpted snow blanket resting neatly behind snow-stop rail
+            add_box(f'hk_roof_snow_{tag}', (slope_len - 0.18, 0.20, full_z - 0.08), (s * mid_x * 0.96, mid_y + 0.16, 0), (0, 0, -s * slope_ang), material=snow, parent=root, bevel=0.06, bevel_segments=1)
+
+        # Ridge cap
+        add_box('hk_ridge', (0.28, 0.18, full_z + 0.08), (0, eave_y + rise + 0.14, 0), material=roof_steel, parent=root, bevel=0.012, bevel_segments=1, smooth=False)
+
+        # Solid triangular gable end walls (true extruded prism, zero cylinder hack!) + gable vent louvres
+        for gz_s in (-1, 1):
+            bm = bmesh.new()
+            hw = w * 0.5
+            z0 = gz_s * (d * 0.5 - 0.02)
+            z1 = gz_s * (d * 0.5 - 0.26)
+            v0, v1, v2 = bm.verts.new((-hw, eave_y - 0.02, z0)), bm.verts.new((hw, eave_y - 0.02, z0)), bm.verts.new((0, eave_y + rise + 0.02, z0))
+            v3, v4, v5 = bm.verts.new((-hw, eave_y - 0.02, z1)), bm.verts.new((hw, eave_y - 0.02, z1)), bm.verts.new((0, eave_y + rise + 0.02, z1))
+            bm.faces.new((v0, v1, v2))
+            bm.faces.new((v3, v5, v4))
+            bm.faces.new((v0, v3, v4, v1))
+            bm.faces.new((v1, v4, v5, v2))
+            bm.faces.new((v2, v5, v3, v0))
+            finalize_bmesh(f'hk_gable_{gz_s:+.0f}', bm, wall, parent=root, smooth=False)
+            # Small horizontal gable attic vent
+            add_box(f'hk_gvent_{gz_s:+.0f}', (0.72, 0.30, 0.06), (0, eave_y + rise * 0.50, gz_s * (d * 0.5 + 0.02)), material=steel, parent=root, bevel=0.0, smooth=False)
+
+    # 4. Modern insulated aluminum-sash windows on all 4 elevations
+    for sx in (-1, 1):
+        ry = math.pi * 0.5 if sx > 0 else -math.pi * 0.5
+        for wz in (-d * 0.26, d * 0.24):
+            _add_jp_sliding_window(f'hk_w1_{sx:+.0f}_{wz:+.1f}', sx * (w * 0.5), wall_base + 1.48, wz, ry, 1.56, 1.18, mats, root)
+            _add_jp_sliding_window(f'hk_w2_{sx:+.0f}_{wz:+.1f}', sx * (w * 0.5), wall_base + 3.82, wz, ry, 1.24, 1.02, mats, root)
+    # Front (+Z) upper window (above/beside vestibule) & rear (-Z) windows
+    _add_jp_sliding_window('hk_wf_hi', -w * 0.22, wall_base + 3.82, d * 0.5, 0.0, 1.52, 1.02, mats, root)
+    _add_jp_sliding_window('hk_wf_lo', -w * 0.22, wall_base + 1.48, d * 0.5, 0.0, 1.62, 1.18, mats, root)
+    for wx in (-w * 0.24, w * 0.24):
+        _add_jp_sliding_window(f'hk_wb_hi_{wx:+.1f}', wx, wall_base + 3.82, -d * 0.5, math.pi, 1.28, 1.02, mats, root)
+        _add_jp_sliding_window(f'hk_wb_lo_{wx:+.1f}', wx, wall_base + 1.48, -d * 0.5, math.pi, 1.38, 1.14, mats, root)
+
+    # 5. Winter porch vestibule (fujoshitsu / genkan entry box) on +Z facade
+    vx = w * 0.22
+    vd = 1.62
+    vw = 2.35
+    vh = 2.52
+    vz_c = d * 0.5 + vd * 0.5
+    add_box('hk_vest_base', (vw + 0.14, 1.55, vd + 0.14), (vx, -0.05, vz_c), material=conc, parent=root, bevel=0.02, bevel_segments=1, smooth=False)
+    add_box('hk_vest_step', (vw * 0.68, 0.34, 0.52), (vx, 0.17, d * 0.5 + vd + 0.30), material=conc, parent=root, bevel=0.015, bevel_segments=1, smooth=False)
+    add_box('hk_vest_body', (vw, vh, vd), (vx, wall_base + vh * 0.5, vz_c), material=wall, parent=root, bevel=0.02, bevel_segments=1, smooth=False)
+    # Recessed dark aluminum entry door + glazed sidelight
+    add_box('hk_vest_door', (0.94, 2.02, 0.07), (vx - 0.22, wall_base + 1.04, d * 0.5 + vd + 0.02), material=slate, parent=root, bevel=0.0, smooth=False)
+    add_box('hk_vest_handle', (0.04, 0.26, 0.07), (vx + 0.12, wall_base + 1.02, d * 0.5 + vd + 0.06), material=steel, parent=root, bevel=0.0, smooth=False)
+    add_box('hk_vest_sidegl', (0.48, 1.72, 0.05), (vx + 0.64, wall_base + 1.14, d * 0.5 + vd + 0.015), material=mats['window_glow'], parent=root, bevel=0.0, smooth=False)
+    # Overhanging flat steel vestibule canopy + snow pad + warm entry sconce
+    add_box('hk_vest_canopy', (vw + 0.42, 0.14, vd + 0.48), (vx, wall_base + vh + 0.08, vz_c + 0.14), (0.04, 0, 0), material=steel, parent=root, bevel=0.012, bevel_segments=1, smooth=False)
+    add_box('hk_vest_snow', (vw + 0.36, 0.14, vd + 0.40), (vx, wall_base + vh + 0.20, vz_c + 0.14), (0.04, 0, 0), material=snow, parent=root, bevel=0.04, bevel_segments=1)
+    add_box('hk_vest_lamp', (0.20, 0.14, 0.14), (vx + 0.88, wall_base + 2.04, d * 0.5 + vd + 0.07), material=mats['lamp_glow'], parent=root, bevel=0.0, smooth=False)
+
+    # 6. Signature Hokkaido winter equipment: FF kerosene heater flue + exterior steel oil tank on legs + downspout
+    add_box('hk_flue_plate', (0.26, 0.26, 0.05), (-w * 0.34, wall_base + 2.15, d * 0.5 + 0.025), material=steel, parent=root, bevel=0.0, smooth=False)
+    add_cylinder('hk_flue_pipe', 0.065, 0.46, (-w * 0.34, wall_base + 2.15, d * 0.5 + 0.24), rot=(math.pi * 0.5, 0, 0), segments=8, material=steel, parent=root, bevel=0.0)
+    add_cylinder('hk_flue_hood', 0.105, 0.08, (-w * 0.34, wall_base + 2.15, d * 0.5 + 0.47), rot=(math.pi * 0.5, 0, 0), segments=8, material=steel, parent=root, bevel=0.0)
+
+    # Exterior steel kerosene tank (`toyu tank`) on 4 legs along -X wall
+    tx = -w * 0.5 - 0.56
+    tz = -d * 0.12
+    add_box('hk_tank_pad', (0.76, 0.90, 1.38), (tx, -0.35, tz), material=conc, parent=root, bevel=0.015, bevel_segments=1, smooth=False)
+    add_box('hk_tank_body', (0.56, 1.08, 1.12), (tx, 1.38, tz), material=trim, parent=root, bevel=0.04, bevel_segments=1)
+    add_box('hk_tank_roof', (0.62, 0.08, 1.18), (tx, 1.94, tz), material=steel, parent=root, bevel=0.0, smooth=False)
+    for lx in (-0.22, 0.22):
+        for lz in (-0.46, 0.46):
+            add_box(f'hk_tank_leg_{lx:+.2f}_{lz:+.2f}', (0.055, 0.80, 0.055), (tx + lx, 0.46, tz + lz), material=steel, parent=root, bevel=0.0, smooth=False)
+
+    # Vertical corner rainwater downspout
+    add_cylinder('hk_downspout', 0.042, h + 0.12, (w * 0.5 + 0.08, wall_base + h * 0.5, -d * 0.5 + 0.08), segments=8, material=steel, parent=root)
+
+    export_glb(os.path.join(out_dir, 'world', filename))
+
+
 def build_nordic_car(out_dir):
     """
     Sculpted Vintage Nordic Country Station Wagon (`nordic-car.glb`, Volvo 240 / Saab estate silhouette):
@@ -1572,6 +1753,8 @@ def main():
     build_sculpted_traveler(out_dir, 'passenger-c.glb', 'c')
     build_chalet(out_dir, 'chalet-a.glb', 'a')
     build_chalet(out_dir, 'chalet-b.glb', 'b')
+    build_hokkaido_house(out_dir, 'hokkaido-house-flat.glb', 'flat')
+    build_hokkaido_house(out_dir, 'hokkaido-house-gable.glb', 'gable')
     build_city_block(out_dir, 'city-block-a.glb', 'a')
     build_city_block(out_dir, 'city-block-b.glb', 'b')
     build_city_block(out_dir, 'city-block-c.glb', 'c')

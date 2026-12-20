@@ -73,6 +73,8 @@ const WAVE2_WORLD_FILES = [
   'stations/passenger-c.glb',
   'world/chalet-a.glb',
   'world/chalet-b.glb',
+  'world/hokkaido-house-flat.glb',
+  'world/hokkaido-house-gable.glb',
   'world/city-block-a.glb',
   'world/city-block-b.glb',
   'world/city-block-c.glb',
