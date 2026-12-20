@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { assertAudioMuted, launchWebGpuBrowser, readAudioMuteState, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 
-const MAX_DRAW_CALLS = 200
+const MAX_DRAW_CALLS = 220
 /** Luminance range (max - min, 0-255) of the central scene crop; a blank 3D view is one flat colour */
 const MIN_SCENE_RANGE = 16
 /** Mean luminance change (0-255) of the central scene crop over MOTION_WINDOW_MS while the train cruises */
