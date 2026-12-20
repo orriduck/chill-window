@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { getNearestStationAtDistance } from '../GlobalRailNetwork'
+import { abs, float, mix, normalView, positionViewDirection, pow, uniform, vec3 } from 'three/tsl'
+import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
+import { getNearestStationAtDistance, stationZoneCapAtS } from '../GlobalRailNetwork'
+import { isTerminusStationIndex } from '../terminus'
 import type { SplineSample } from '../WorldSpline'
 import {
   LAMP_COLORS,
@@ -7,7 +10,7 @@ import {
   familyHasDistantSignal,
   getSignalStyle,
   signalFamilyForCountry,
-  type SignalAspect,
+  type LiveSignalAspect,
   type SignalFamily,
   type SignalRole
 } from './signalStyles'
@@ -24,20 +27,157 @@ const STATION_BLOCK_CLEAR_M = 2400
 /** Lateral clearance from the outer rail of each track to the mast. */
 const MAST_LAT_M = 3.1
 const MAX_PER_FAMILY = 48
+const MAX_PLACED_SIGNALS = 128
+/** Supports up to 2 lit lamps per signal (e.g. UK/FR double-amber or CH/DE/CN/OSJD/JP green+amber). */
+const MAX_LAMPS = MAX_PER_FAMILY * 4
+/** Trailing occupied block held at red behind the locomotive (covers 301 m consist + trailing block). */
+export const BLOCK_PROTECT_BEHIND_M = 1800
+/** Second trailing block showing caution as the train clears ahead. */
+export const BLOCK_CAUTION_BEHIND_M = 3300
 
 export interface SignalSite {
   s: number
   track: 1 | 2
   role: SignalRole
   family: SignalFamily
+  /** Associated station stop arc-length `s` for distant/home/starter signals. */
+  stopS?: number
+  /** True when the associated station is a dead-end terminus with physical buffer stops. */
+  isTerminus?: boolean
+  /** Precomputed local track speed cap (km/h) at `s`. */
+  speedLimitKmh?: number
+}
+
+export interface SignalTrainState {
+  trainS: number
+  speedKmh: number
+  phase: StationPhase
+  nextStationDistanceM: number
+  daylightFactor: number
+  speedLimitKmh?: number
+}
+
+export interface SignalLampLighting {
+  /** Base HDR emissive gain (calibrated to AgX + bloom threshold 1.12). */
+  gain: number
+  /** Optical Fresnel center-core glow factor (subtle by day, warm optical bloom core at dusk/night). */
+  duskGlow: number
+}
+
+interface PlacedSignalRecord {
+  s: number
+  track: 1 | 2
+  role: SignalRole
+  family: SignalFamily
+  stopS: number | undefined
+  isTerminus: boolean
+  speedLimitKmh: number
+  aspect: LiveSignalAspect
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v
 }
 
 function snap(s: number): number {
   return Math.round((s - SIGNAL_PHASE_M) / SIGNAL_SNAP_M) * SIGNAL_SNAP_M + SIGNAL_PHASE_M
 }
 
-function aspectFor(role: SignalRole): SignalAspect {
-  return role === 'distant' || role === 'home' ? 'caution' : 'clear'
+/**
+ * Compute day vs dusk/night signal lamp emissive gain and optical core intensity.
+ * - Bright day (`daylightFactor ≈ 1.0`): crisp high-contrast LED (`gain ~1.32`, minimal halo).
+ * - Dusk / twilight (`daylightFactor ≈ 0.15–0.55`): warm glowing bloom edge (`gain ~1.93`) without white washout.
+ * - Deep night (`daylightFactor ≈ 0.0`): photocell-moderated vibrant glow (`gain ~1.80`, rich saturated lens edge).
+ */
+export function computeSignalLampLighting(
+  daylightFactor: number,
+  out: SignalLampLighting = { gain: 1.32, duskGlow: 0.16 }
+): SignalLampLighting {
+  const d = Number.isFinite(daylightFactor) ? clamp01(daylightFactor) : 0.85
+  const duskT = clamp01((0.78 - d) / 0.63)
+  const nightDim = clamp01((0.18 - d) / 0.18)
+  out.gain = 1.32 + duskT * 0.64 - nightDim * 0.16
+  out.duskGlow = 0.16 + duskT * 0.74
+  return out
+}
+
+/**
+ * Pure, zero-allocation live railway signal aspect solver driven by real train position,
+ * distance to next stop, active speed limit, station motion phase, and terminus buffers.
+ */
+export function evaluateLiveSignalAspect(
+  site: Pick<SignalSite, 's' | 'track' | 'role' | 'stopS' | 'isTerminus' | 'speedLimitKmh'>,
+  state: SignalTrainState
+): LiveSignalAspect {
+  // Dead-end terminus buffer protection: signals beyond/facing dead-end buffers hold red.
+  if (site.isTerminus && ((site.track === 1 && site.role === 'starter') || (site.track === 2 && site.role === 'home'))) {
+    return 'stop'
+  }
+
+  const ds = site.s - state.trainS
+  const speedCap = state.speedLimitKmh ?? site.speedLimitKmh ?? 160
+
+  // Opposing running track (Track 2 runs -s): red on occupied opposing block & station interlockings.
+  if (site.track === 2) {
+    if (ds <= 250 && ds >= -BLOCK_PROTECT_BEHIND_M) return 'stop'
+    if (
+      site.role !== 'block' &&
+      Math.abs(ds) <= 1200 &&
+      (state.phase === 'dwelling' || state.phase === 'braking' || state.phase === 'approaching')
+    ) {
+      return 'stop'
+    }
+    if (site.role === 'home') return 'caution'
+    if (site.role === 'distant') return 'approach'
+    return 'clear'
+  }
+
+  // Track 1 (player's running direction, +s): trailing automatic block protection behind locomotive.
+  if (ds <= 0) {
+    if (ds >= -BLOCK_PROTECT_BEHIND_M) return 'stop'
+    if (ds >= -BLOCK_CAUTION_BEHIND_M) return 'caution'
+    return 'clear'
+  }
+
+  // Ahead on Track 1: starter signal holds red until departure clearance.
+  if (site.role === 'starter') {
+    if (site.stopS !== undefined && state.trainS <= site.stopS + 60) {
+      if (state.phase === 'dwelling' || state.phase === 'braking') return 'stop'
+      if (state.phase === 'approaching' && state.nextStationDistanceM <= 1800) return 'stop'
+      if (state.phase === 'departing') return 'clear'
+    }
+    return 'clear'
+  }
+
+  // Ahead on Track 1: station home signal transitions clear -> approach -> caution as braking begins.
+  if (site.role === 'home') {
+    if (site.stopS !== undefined && state.trainS < site.stopS) {
+      const distToStop = site.stopS - state.trainS
+      if (state.phase === 'braking' || distToStop <= 1650 || speedCap <= 85) return 'caution'
+      if (state.phase === 'approaching' || distToStop <= 3400 || speedCap <= 125) return 'approach'
+    }
+    return 'clear'
+  }
+
+  // Ahead on Track 1: distant (pre-) signal previews the home signal aspect.
+  if (site.role === 'distant') {
+    if (site.stopS !== undefined && state.trainS < site.stopS) {
+      const distToStop = site.stopS - state.trainS
+      if (state.phase === 'braking' || distToStop <= 1650) return 'caution'
+      if (state.phase === 'approaching' || distToStop <= 4200 || speedCap <= 135) return 'approach'
+    }
+    return 'clear'
+  }
+
+  // Ahead on Track 1: automatic open-line block signal.
+  if (state.phase === 'braking' && ds <= state.nextStationDistanceM) return 'caution'
+  if (
+    (state.phase === 'approaching' || speedCap < 120) &&
+    ds <= Math.max(state.nextStationDistanceM, 2400)
+  ) {
+    return 'approach'
+  }
+  return 'clear'
 }
 
 /**
@@ -54,9 +194,20 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
     seenStops.add(near.stopS)
     const family = signalFamilyForCountry(near.station.country)
     const stop = near.stopS
+    const isTerminus = isTerminusStationIndex(near.stationIndex1Based)
     const add = (s: number, track: 1 | 2, role: SignalRole) => {
       const ss = snap(s)
-      if (ss >= minS && ss <= maxS) sites.push({ s: ss, track, role, family })
+      if (ss >= minS && ss <= maxS) {
+        sites.push({
+          s: ss,
+          track,
+          role,
+          family,
+          stopS: stop,
+          isTerminus,
+          speedLimitKmh: stationZoneCapAtS(ss)
+        })
+      }
     }
     add(stop - HOME_BEFORE_STOP_M, 1, 'home')
     add(stop + STARTER_AFTER_STOP_M, 1, 'starter')
@@ -73,8 +224,10 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
     const near = getNearestStationAtDistance(s)
     if (near.distanceM < STATION_BLOCK_CLEAR_M) continue
     const family = signalFamilyForCountry(near.station.country)
-    sites.push({ s, track: 1, role: 'block', family })
-    sites.push({ s: s + SIGNAL_SNAP_M * 2, track: 2, role: 'block', family })
+    const cap1 = stationZoneCapAtS(s)
+    const s2 = s + SIGNAL_SNAP_M * 2
+    sites.push({ s, track: 1, role: 'block', family, speedLimitKmh: cap1 })
+    sites.push({ s: s2, track: 2, role: 'block', family, speedLimitKmh: stationZoneCapAtS(s2) })
   }
   return sites
 }
@@ -85,7 +238,13 @@ export interface SignalPlacementContext {
   skip(s: number, smp: SplineSample): boolean
 }
 
-/** Pooled per-country signal bodies plus one shared emissive lamp mesh; rebuilt when the chunk window steps. */
+const FAMILY_INDEX = new Map<SignalFamily, number>(SIGNAL_FAMILIES.map((f, i) => [f, i]))
+
+/**
+ * Pooled per-country signal bodies plus one shared optical-lens emissive lamp mesh.
+ * Signal bodies rebuild when the chunk window steps; live aspects and dusk/night optical
+ * luminance update with zero heap allocations and zero extra draw calls.
+ */
 export class TracksideSignals {
   readonly group = new THREE.Group()
   private readonly bodies = new Map<SignalFamily, THREE.InstancedMesh>()
@@ -93,6 +252,42 @@ export class TracksideSignals {
   private readonly bodyMat: THREE.MeshStandardNodeMaterial
   private readonly lampMat: THREE.MeshBasicNodeMaterial
   private readonly lampGeom: THREE.SphereGeometry
+  private readonly uSignalGain = uniform(1.32)
+  private readonly uDuskGlow = uniform(0.16)
+
+  // Pre-allocated placement pool & scratch math (zero runtime allocations on aspect updates)
+  private readonly placedPool: PlacedSignalRecord[] = Array.from({ length: MAX_PLACED_SIGNALS }, () => ({
+    s: 0,
+    track: 1,
+    role: 'block',
+    family: 'de',
+    stopS: undefined,
+    isTerminus: false,
+    speedLimitKmh: 160,
+    aspect: 'clear'
+  }))
+  private readonly placedMatrices = new Float32Array(MAX_PLACED_SIGNALS * 16)
+  private readonly placedBases = new Float32Array(MAX_PLACED_SIGNALS * 16)
+  private placedCount = 0
+  private readonly bodyCounts = new Uint16Array(SIGNAL_FAMILIES.length)
+  private readonly scratchBasis = new THREE.Matrix4()
+  private readonly scratchM = new THREE.Matrix4()
+  private readonly scratchLampM = new THREE.Matrix4()
+  private readonly scratchUp = new THREE.Vector3(0, 1, 0)
+  private readonly scratchFwd = new THREE.Vector3()
+  private readonly scratchSide = new THREE.Vector3()
+  private readonly scratchPos = new THREE.Vector3()
+  private readonly scratchLampPos = new THREE.Vector3()
+  private readonly scratchScale = new THREE.Vector3()
+  private readonly scratchLighting: SignalLampLighting = { gain: 1.32, duskGlow: 0.16 }
+  private readonly liveState: SignalTrainState = {
+    trainS: 0,
+    speedKmh: 0,
+    phase: 'dwelling',
+    nextStationDistanceM: 0,
+    daylightFactor: 0.85
+  }
+  private unsubStore: (() => void) | null = null
 
   constructor() {
     this.group.name = 'TracksideSignals'
@@ -109,38 +304,152 @@ export class TracksideSignals {
       this.bodies.set(family, mesh)
       this.group.add(mesh)
     }
+
     this.lampGeom = new THREE.SphereGeometry(1, 10, 6)
     this.lampGeom.scale(1, 1, 0.45)
     this.lampMat = new THREE.MeshBasicNodeMaterial({ toneMapped: false })
     this.lampMat.name = 'TracksideSignalLamp'
-    this.lamps = new THREE.InstancedMesh(this.lampGeom, this.lampMat, MAX_PER_FAMILY * 2)
+    // Optical Fresnel lens shading: saturated outer glass rim + warm optical center core at dusk/night.
+    // Three.js WebGPU NodeMaterial automatically multiplies `colorNode` by `instanceColor`.
+    const ndotv = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
+    const rim = mix(float(0.62), float(1.0), ndotv)
+    const core = pow(ndotv, float(2.4)).mul(this.uDuskGlow).mul(0.52)
+    this.lampMat.colorNode = vec3(rim.add(core).mul(this.uSignalGain))
+
+    this.lamps = new THREE.InstancedMesh(this.lampGeom, this.lampMat, MAX_LAMPS)
     this.lamps.name = 'TracksideSignalLamps'
     this.lamps.count = 0
     this.lamps.visible = false
     this.lamps.frustumCulled = false
-    this.lamps.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PER_FAMILY * 2 * 3), 3)
+    this.lamps.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_LAMPS * 3), 3)
     this.group.add(this.lamps)
+
+    this.syncFromStoreState(useTrainStore.getState())
+    this.unsubStore = useTrainStore.subscribe((state) => this.syncFromStoreState(state))
+  }
+
+  private syncFromStoreState(state: TrainState): void {
+    const ls = this.liveState
+    if (
+      ls.trainS === state.distanceM &&
+      ls.speedKmh === state.speedKmh &&
+      ls.phase === state.stationPhase &&
+      ls.nextStationDistanceM === state.nextStationDistanceM &&
+      ls.daylightFactor === state.daylightFactor
+    ) {
+      return
+    }
+    ls.trainS = state.distanceM
+    ls.speedKmh = state.speedKmh
+    ls.phase = state.stationPhase
+    ls.nextStationDistanceM = state.nextStationDistanceM
+    ls.daylightFactor = state.daylightFactor
+    ls.speedLimitKmh = undefined
+    this.updateAspects(ls, false)
+  }
+
+  /** Directly drive live signal state (zero-allocation; used by tests and external callers). */
+  updateLiveState(state: SignalTrainState): void {
+    const ls = this.liveState
+    ls.trainS = state.trainS
+    ls.speedKmh = state.speedKmh
+    ls.phase = state.phase
+    ls.nextStationDistanceM = state.nextStationDistanceM
+    ls.daylightFactor = state.daylightFactor
+    ls.speedLimitKmh = state.speedLimitKmh
+    this.updateAspects(ls, false)
+  }
+
+  /** Read-only snapshot of active lamp lighting uniforms and placed signal count for tests. */
+  getDiagnosticsForTest(): {
+    placedCount: number
+    lampCount: number
+    gain: number
+    duskGlow: number
+    aspects: ReadonlyArray<{ s: number; track: 1 | 2; role: SignalRole; aspect: LiveSignalAspect }>
+  } {
+    const aspects: Array<{ s: number; track: 1 | 2; role: SignalRole; aspect: LiveSignalAspect }> = []
+    for (let i = 0; i < this.placedCount; i++) {
+      const r = this.placedPool[i]
+      aspects.push({ s: r.s, track: r.track, role: r.role, aspect: r.aspect })
+    }
+    return {
+      placedCount: this.placedCount,
+      lampCount: this.lamps.count,
+      gain: this.uSignalGain.value,
+      duskGlow: this.uDuskGlow.value,
+      aspects
+    }
+  }
+
+  private updateAspects(state: SignalTrainState, forceRepack: boolean): void {
+    const lighting = computeSignalLampLighting(state.daylightFactor, this.scratchLighting)
+    this.uSignalGain.value = lighting.gain
+    this.uDuskGlow.value = lighting.duskGlow
+
+    let dirty = forceRepack
+    for (let i = 0; i < this.placedCount; i++) {
+      const rec = this.placedPool[i]
+      const nextAspect = evaluateLiveSignalAspect(rec, state)
+      if (rec.aspect !== nextAspect) {
+        rec.aspect = nextAspect
+        dirty = true
+      }
+    }
+    if (!dirty) return
+
+    let lampCount = 0
+    const m = this.scratchM
+    const basis = this.scratchBasis
+    const lampM = this.scratchLampM
+    const lampPos = this.scratchLampPos
+    const scl = this.scratchScale
+
+    for (let i = 0; i < this.placedCount; i++) {
+      const rec = this.placedPool[i]
+      const style = getSignalStyle(rec.family)
+      const litLamps = style.aspectLamps[rec.aspect]
+      if (lampCount + litLamps.length > MAX_LAMPS) break
+      m.fromArray(this.placedMatrices, i * 16)
+      basis.fromArray(this.placedBases, i * 16)
+      scl.set(style.lampRadius, style.lampRadius, style.lampRadius)
+      for (let j = 0; j < litLamps.length; j++) {
+        const spec = litLamps[j]
+        const slot = style.slots[spec.slot]
+        lampPos.set(slot.x, slot.y, slot.z - 0.012).applyMatrix4(m)
+        lampM.copy(basis).scale(scl).setPosition(lampPos)
+        this.lamps.setMatrixAt(lampCount, lampM)
+        this.lamps.setColorAt(lampCount, LAMP_COLORS[spec.color])
+        lampCount++
+      }
+    }
+
+    this.lamps.count = lampCount
+    this.lamps.visible = lampCount > 0
+    if (lampCount > 0) {
+      this.lamps.instanceMatrix.needsUpdate = true
+      this.lamps.instanceColor!.needsUpdate = true
+    }
   }
 
   rebuild(minS: number, maxS: number, ctx: SignalPlacementContext): void {
-    const counts = new Map<SignalFamily, number>()
-    let lampCount = 0
-    const basis = new THREE.Matrix4()
-    const m = new THREE.Matrix4()
-    const lampM = new THREE.Matrix4()
-    const up = new THREE.Vector3(0, 1, 0)
-    const fwd = new THREE.Vector3()
-    const side = new THREE.Vector3()
-    const pos = new THREE.Vector3()
-    const lampPos = new THREE.Vector3()
+    this.bodyCounts.fill(0)
+    let placed = 0
+    const basis = this.scratchBasis
+    const m = this.scratchM
+    const up = this.scratchUp
+    const fwd = this.scratchFwd
+    const side = this.scratchSide
+    const pos = this.scratchPos
 
     for (const site of signalSitesInRange(minS, maxS)) {
+      if (placed >= MAX_PLACED_SIGNALS) break
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp)) continue
       const family = site.family
-      const n = counts.get(family) ?? 0
-      if (n >= MAX_PER_FAMILY || lampCount >= MAX_PER_FAMILY * 2) continue
-      const style = getSignalStyle(family)
+      const famIdx = FAMILY_INDEX.get(family) ?? 0
+      const n = this.bodyCounts[famIdx]
+      if (n >= MAX_PER_FAMILY) continue
       const dir = site.track === 1 ? 1 : -1
       const lat = site.track === 1 ? -MAST_LAT_M : ctx.track2LateralM(site.s) + MAST_LAT_M
       fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
@@ -150,32 +459,37 @@ export class TracksideSignals {
       m.copy(basis).setPosition(pos)
       const body = this.bodies.get(family)!
       body.setMatrixAt(n, m)
-      counts.set(family, n + 1)
+      this.bodyCounts[famIdx] = n + 1
 
-      const aspect = aspectFor(site.role)
-      const slot = style.slots[style.aspectSlot[aspect]]
-      lampPos.set(slot.x, slot.y, slot.z - 0.01).applyMatrix4(m)
-      lampM.copy(basis).scale(new THREE.Vector3(style.lampRadius, style.lampRadius, style.lampRadius)).setPosition(lampPos)
-      this.lamps.setMatrixAt(lampCount, lampM)
-      this.lamps.setColorAt(lampCount, LAMP_COLORS[aspect])
-      lampCount++
+      const rec = this.placedPool[placed]
+      rec.s = site.s
+      rec.track = site.track
+      rec.role = site.role
+      rec.family = family
+      rec.stopS = site.stopS
+      rec.isTerminus = Boolean(site.isTerminus)
+      rec.speedLimitKmh = site.speedLimitKmh ?? 160
+      m.toArray(this.placedMatrices, placed * 16)
+      basis.toArray(this.placedBases, placed * 16)
+      placed++
     }
 
-    for (const [family, mesh] of this.bodies) {
-      const n = counts.get(family) ?? 0
+    this.placedCount = placed
+    for (let i = 0; i < SIGNAL_FAMILIES.length; i++) {
+      const family = SIGNAL_FAMILIES[i]
+      const mesh = this.bodies.get(family)!
+      const n = this.bodyCounts[i]
       mesh.count = n
       mesh.visible = n > 0
       if (n > 0) mesh.instanceMatrix.needsUpdate = true
     }
-    this.lamps.count = lampCount
-    this.lamps.visible = lampCount > 0
-    if (lampCount > 0) {
-      this.lamps.instanceMatrix.needsUpdate = true
-      this.lamps.instanceColor!.needsUpdate = true
-    }
+
+    this.updateAspects(this.liveState, true)
   }
 
   dispose(): void {
+    this.unsubStore?.()
+    this.unsubStore = null
     this.bodyMat.dispose()
     this.lampMat.dispose()
     this.lampGeom.dispose()
