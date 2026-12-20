@@ -17,6 +17,8 @@ export interface StationKitData {
   /** Facade palette measured from the station's reference photos: [0xRRGGBB, share per mille, ...]. */
   pal?: number[]
   canopies: number[][]
+  /** OSM platforms within 350 m: [surfaceCode, covered (0|1), ref, x0, y0, ...] decimetres. */
+  platforms?: (number | string)[][]
   a: number[][]
   b: number[][]
   /** Ring B far blocks: merged hulls [heightDm, x0, y0, ...] metres. */
@@ -73,6 +75,8 @@ const ROOF_PITCHED = new Set([1, 2, 3, 4, 5, 7, 11])
 const ROOF_HIPPED = new Set([2, 3, 7, 11])
 const MATERIAL_GLASS = new Set([6, 7])
 const KIND_CHURCH = 7
+const KIND_TRAIN_STATION = 10
+const KIND_ROOF = 11
 const KIND_MUSEUM = 18
 
 /**
@@ -510,8 +514,21 @@ function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, c
 }
 
 export interface RingAOptions {
-  /** Draw the OSM station building (false when station art draws its own). */
+  /** Draw the OSM station building (false when a sculpted hero GLB draws the station instead). */
   stationBuilding: boolean
+  /** Skip OSM canopies and station-hall footprints overlapping this track-local box (used when a hero GLB owns the footprint). */
+  skipCanopiesInBox?: { along0: number; along1: number; left0: number; left1: number }
+}
+
+function outlineOverlapsBox(local: [number, number][], box: { along0: number; along1: number; left0: number; left1: number }): boolean {
+  let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+  for (const [a, l] of local) {
+    if (a < a0) a0 = a
+    if (a > a1) a1 = a
+    if (l < l0) l0 = l
+    if (l > l1) l1 = l
+  }
+  return a1 >= box.along0 && a0 <= box.along1 && l1 >= box.left0 && l0 <= box.left1
 }
 
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
@@ -519,8 +536,10 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   for (let i = 0; i < kit.a.length; i++) {
     const row = kit.a[i]
     const [hDm, roof, colour, material, kind] = row
+    if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
     if (local.length < 3) continue
+    if (!opts.stationBuilding && (kind === KIND_TRAIN_STATION || (opts.skipCanopiesInBox && outlineOverlapsBox(local, opts.skipCanopiesInBox)))) continue
     const h = Math.max(2.5, hDm / 10)
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
@@ -602,6 +621,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const row = kit.canopies[i]
     const local = outlineFromFlat(row, 1, 0.1)
     if (local.length < 3) continue
+    if (opts.skipCanopiesInBox && outlineOverlapsBox(local, opts.skipCanopiesInBox)) continue
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = placer.ground(p.cx, p.cz)

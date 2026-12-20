@@ -779,6 +779,7 @@ export class Engine {
     this.stationManager = new StationManagerCtor(this.spline, this.assets)
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.stationManager.setAsyncCompiler(asyncCompile)
+    this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
     this.scene.add(this.stationManager.group)
 
     store.setLoadingProgress(

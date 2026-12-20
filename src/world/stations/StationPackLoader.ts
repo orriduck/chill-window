@@ -24,7 +24,7 @@ export interface StationPackEntry {
   path: string
   hash: string
   bytes: number
-  files: { scene?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
+  files: { scene?: StationPackFile; hero?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
 }
 
 export interface StationPackIndex {
@@ -64,6 +64,8 @@ interface PackSlot {
   text: Promise<string> | null
   scenePromise: Promise<ArrayBuffer | null> | null
   sceneLoaded: boolean
+  heroPromise: Promise<ArrayBuffer | null> | null
+  heroLoaded: boolean
   terrainPromise: Promise<StationKitTerrain | null> | null
   terrainLoaded: boolean
   trackPromise: Promise<RealTrackLine | null> | null
@@ -85,6 +87,7 @@ export interface StationPackDiagnostics {
     id: string
     state: PackState
     sceneLoaded: boolean
+    heroLoaded: boolean
     trackLoaded: boolean
     terrainLoaded: boolean
     fetches: number
@@ -131,6 +134,8 @@ export class StationPackLoader {
         text: null,
         scenePromise: null,
         sceneLoaded: false,
+        heroPromise: null,
+        heroLoaded: false,
         terrainPromise: null,
         terrainLoaded: false,
         trackPromise: null,
@@ -169,9 +174,10 @@ export class StationPackLoader {
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
         if (!slot.scenePromise && slot.entry.files.scene) void this.loadScene(slot).catch(() => {})
+        if (!slot.heroPromise && slot.entry.files.hero) void this.loadHero(slot).catch(() => {})
         if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
         if (!slot.terrainPromise && slot.entry.files.terrain) void this.loadTerrain(slot).catch(() => {})
-      } else if (slot.state === 'held' || slot.sceneLoaded || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -197,7 +203,7 @@ export class StationPackLoader {
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         pending.push(this.ensurePrereqs(id))
-      } else if (slot.state === 'held' || slot.sceneLoaded || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -228,6 +234,13 @@ export class StationPackLoader {
     return this.loadScene(slot)
   }
 
+  /** The sculpted Tier 1 hero station glTF binary (`hero-station.glb`), or null when the pack has none. */
+  kitHero(id: string): Promise<ArrayBuffer | null> {
+    const slot = this.slots.get(id)
+    if (!slot || !slot.entry.files.hero) return Promise.resolve(null)
+    return this.loadHero(slot)
+  }
+
   /** The real terrain grid of a pack, or null when the pack has none. */
   async terrain(id: string): Promise<StationKitTerrain | null> {
     const slot = this.slots.get(id)
@@ -256,6 +269,7 @@ export class StationPackLoader {
             id: s.entry.id,
             state: s.state,
             sceneLoaded: s.sceneLoaded,
+            heroLoaded: s.heroLoaded,
             trackLoaded: s.trackLoaded,
             terrainLoaded: s.terrainLoaded,
             fetches: s.fetches,
@@ -292,6 +306,24 @@ export class StationPackLoader {
         throw err
       })
     slot.scenePromise = p
+    return p
+  }
+
+  private loadHero(slot: PackSlot): Promise<ArrayBuffer | null> {
+    if (slot.heroPromise) return slot.heroPromise
+    const f = slot.entry.files.hero
+    if (!f) return Promise.resolve(null)
+    const p = this.get(this.url(slot.entry, f), slot)
+      .then((res) => res.arrayBuffer())
+      .then((buf) => {
+        if (slot.heroPromise === p) slot.heroLoaded = true
+        return buf
+      })
+      .catch((err: unknown) => {
+        if (slot.heroPromise === p) slot.heroPromise = null
+        throw err
+      })
+    slot.heroPromise = p
     return p
   }
 
@@ -375,6 +407,8 @@ export class StationPackLoader {
     slot.text = null
     slot.scenePromise = null
     slot.sceneLoaded = false
+    slot.heroPromise = null
+    slot.heroLoaded = false
     slot.terrainPromise = null
     if (slot.terrainLoaded) {
       slot.terrainLoaded = false

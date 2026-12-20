@@ -14,7 +14,7 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
-export const BAKE_GLB_SCHEMA_VERSION = 2
+export const BAKE_GLB_SCHEMA_VERSION = 3
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 const SPAN_INV = 1 / BAKED_SPAN_SCALE
@@ -183,7 +183,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, mods }) {
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
@@ -202,7 +202,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, mods }) {
 
   const placements = []
   const ringA = geomMod.newAcc()
-  drain(geomMod.buildRingA(kit, placer, ex, ringA, placements, { stationBuilding: true }))
+  drain(
+    geomMod.buildRingA(kit, placer, ex, ringA, placements, {
+      stationBuilding: !hasHero,
+      ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {})
+    })
+  )
 
   const streets = geomMod.newAcc()
   const water = geomMod.kitWater(kit)
