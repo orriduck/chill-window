@@ -22,6 +22,7 @@ function parseArgs(argv) {
   const o = {
     station: 'zurich-hb',
     out: null,
+    contactFile: null,
     verifyDir: '.verify/station-hero',
     url: null,
     port: 4247,
@@ -35,6 +36,7 @@ function parseArgs(argv) {
     const a = argv[i]
     if (a === '--station') o.station = argv[++i]
     else if (a === '--out') o.out = argv[++i]
+    else if (a === '--contact-file') o.contactFile = argv[++i]
     else if (a === '--verify-dir') o.verifyDir = argv[++i]
     else if (a === '--url') o.url = argv[++i]
     else if (a === '--port') o.port = Number(argv[++i])
@@ -130,6 +132,86 @@ function shotsForStation(id) {
         at: 0,
         straightPosition: { along: -14.0, left: -7.5, up: 3.2 },
         straightLookAt: { along: 34.0, left: 1.5, up: 6.0 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'linz-hbf') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform 5/6 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 5/6 Eye-Level (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -28.0, left: 4.1, up: 2.55 },
+        straightLookAt: { along: 36.0, left: 5.2, up: 3.65 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Bahnhofplatz Holzbauer Facade 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -42.0, left: 148.0, up: 16.0 },
+        straightLookAt: { along: 22.0, left: 74.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Platforms & Headhouse Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -110.0, up: 72.0 },
+        straightLookAt: { along: 12.0, left: 26.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Approach Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -315.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -110.0, left: 4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform 5/6 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Bahnhofplatz Facade 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -42.0, left: 148.0, up: 16.0 },
+        straightLookAt: { along: 22.0, left: 74.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'underpass-kiosks-dusk',
+        label: '8. Underpass Lifts & Wave Canopies (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 22.0, left: -9.5, up: 3.4 },
+        straightLookAt: { along: 64.0, left: 12.0, up: 5.5 },
         fov: 50
       }
     ]
@@ -263,7 +345,8 @@ async function main() {
       top: Math.floor(i / cols) * o.cellH,
       left: (i % cols) * o.cellW
     }))
-    const contactPath = resolve(outDir, 'contact.webp')
+    const contactPath = o.contactFile ? resolve(o.contactFile) : resolve(outDir, 'contact.webp')
+    mkdirSync(resolve(contactPath, '..'), { recursive: true })
     await sharp({
       create: { width: cols * o.cellW, height: rows * o.cellH, channels: 3, background: '#10141a' }
     })

@@ -179,6 +179,7 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.fillText('JR HOKKAIDO · PLATFORM 1 / 2 · 札幌駅', 512, 192)
   } else if (style === 'swiss-gleishalle') {
     const isSwissSbb = desc.stationId === 'zurich-hb' || desc.country === 'Switzerland'
+    const isAustrianOebb = desc.country === 'Austria'
     if (isSwissSbb) {
       // Authentic SBB CFF FFS station name board (photo ref: Commons "Zürich HB, sign in 2018.jpg"):
       // pure borderless SBB cobalt blue (#193670), zero red bar, zero outline box, bold left-aligned Helvetica white.
@@ -199,6 +200,30 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
         ctx.font = `700 ${titleFontPx}px "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif`
       }
       ctx.fillText(primaryLabel, 68, 152)
+    } else if (isAustrianOebb) {
+      // Authentic ÖBB Austrian platform station name board (photo ref: Commons "Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg"):
+      // deep ultramarine ÖBB blue (#0d3b75) with crisp inset thin white perimeter frame & bold centered white sans-serif.
+      const grad = ctx.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, '#0f4180')
+      grad.addColorStop(1, '#092d5c')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1024, 256)
+
+      ctx.strokeStyle = '#f4f7fb'
+      ctx.lineWidth = 10
+      ctx.strokeRect(20, 20, 984, 216)
+
+      const primaryLabel = desc.name
+      ctx.fillStyle = '#f7f9fc'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      let titleFontPx = 112
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      while (titleFontPx > 52 && ctx.measureText(primaryLabel).width > 860) {
+        titleFontPx -= 4
+        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      }
+      ctx.fillText(primaryLabel, 512, 132)
     } else {
       // Non-Swiss European stations sharing swiss-gleishalle until per-country sign refs land
       const grad = ctx.createLinearGradient(0, 0, 0, 256)
@@ -558,11 +583,13 @@ export class StationManager {
   private readonly cnCanopyWhiteMat: THREE.MeshStandardNodeMaterial
   private readonly parisSteelMat: THREE.MeshStandardNodeMaterial
   private readonly heroSandstoneMat: THREE.MeshStandardNodeMaterial
+  private readonly heroConcreteMat: THREE.MeshStandardNodeMaterial
   private readonly heroAsphaltMat: THREE.MeshStandardNodeMaterial
   private readonly heroSlateMat: THREE.MeshStandardNodeMaterial
   private readonly heroTactileMat: THREE.MeshStandardNodeMaterial
   private readonly heroWindowMat: THREE.MeshStandardNodeMaterial
   private readonly heroIronMat: THREE.MeshStandardNodeMaterial
+  private readonly heroSteelMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly swissRedMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
@@ -910,6 +937,18 @@ export class StationManager {
     this.heroSandstoneMat.colorNode = mix(hsBase, hsBase.mul(0.68), this.uWetness.mul(0.55))
     this.heroSandstoneMat.roughnessNode = mix(float(0.84), float(0.32), this.uWetness.mul(0.75))
 
+    // 1b. Neutral vertex-colored architectural concrete & pale granite (Tier 2 regional headhouses & platform coping)
+    this.heroConcreteMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.80,
+      metalness: 0.03
+    })
+    const hcGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.42)) : color('#e6e8eb').rgb
+    const hcBase = hcGrain.mul(vertexColor().rgb).mul(color('#eceff2').rgb)
+    this.heroConcreteMat.colorNode = mix(hcBase, hcBase.mul(0.66), this.uWetness.mul(0.58))
+    this.heroConcreteMat.roughnessNode = mix(float(0.80), float(0.28), this.uWetness.mul(0.78))
+
     // 2. Swiss weathered grey-charcoal poured-asphalt platform wearing course with damp dusk sheen & warm window spill
     this.heroAsphaltMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a6068',
@@ -962,6 +1001,13 @@ export class StationManager {
       color: '#2d343d',
       roughness: 0.46,
       metalness: 0.72
+    })
+
+    // 7. Brushed silver-grey structural steel for modern Tier 2 wave-arch canopies, mullions & kiosks (UV-free PBR)
+    this.heroSteelMat = new THREE.MeshStandardNodeMaterial({
+      color: '#b6c0ca',
+      roughness: 0.34,
+      metalness: 0.62
     })
 
     // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
@@ -1109,11 +1155,13 @@ export class StationManager {
       this.cnCanopyWhiteMat,
       this.parisSteelMat,
       this.heroSandstoneMat,
+      this.heroConcreteMat,
       this.heroAsphaltMat,
       this.heroSlateMat,
       this.heroTactileMat,
       this.heroWindowMat,
       this.heroIronMat,
+      this.heroSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats,
@@ -1481,11 +1529,11 @@ export class StationManager {
       if (key === 'sandstone_warm') bound = this.heroSandstoneMat
       else if (key === 'stone_ashlar' || key === 'paving_granite') bound = this.stoneMat
       else if (key === 'limestone_warm') bound = this.limestoneMat
-      else if (key === 'concrete_arch') bound = this.concreteArchMat
+      else if (key === 'concrete_arch') bound = this.heroConcreteMat
       else if (key === 'asphalt_platform') bound = this.heroAsphaltMat
       else if (key === 'roof_slate' || key === 'roof_zinc') bound = this.heroSlateMat
       else if (key === 'iron_dark') bound = this.heroIronMat
-      else if (key === 'steel_brushed') bound = this.heroIronMat
+      else if (key === 'steel_brushed') bound = this.heroSteelMat
       else if (key === 'glass_canopy') bound = this.glassCanopyMat
       else if (key === 'window_glow') bound = this.heroWindowMat
       else if (key === 'lamp_glow') bound = this.lampBulbMat
@@ -1500,7 +1548,11 @@ export class StationManager {
         else origMat?.dispose()
       }
       obj.castShadow = false
-      obj.receiveShadow = bound !== this.glassCanopyMat && bound !== this.villageWindowMat && bound !== this.lampBulbMat
+      obj.receiveShadow =
+        bound !== this.glassCanopyMat &&
+        bound !== this.villageWindowMat &&
+        bound !== this.heroWindowMat &&
+        bound !== this.lampBulbMat
     })
 
     if (canopyLights.length > 0 || travelers.length > 0 || signMat) {
@@ -2467,11 +2519,13 @@ export class StationManager {
       this.cnCanopyWhiteMat,
       this.parisSteelMat,
       this.heroSandstoneMat,
+      this.heroConcreteMat,
       this.heroAsphaltMat,
       this.heroSlateMat,
       this.heroTactileMat,
       this.heroWindowMat,
       this.heroIronMat,
+      this.heroSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats,

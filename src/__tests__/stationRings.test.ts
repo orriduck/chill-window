@@ -189,6 +189,38 @@ describe('station kits', () => {
     }
     expect(manifest.files.hero).toEqual(zh!.files.hero)
   })
+
+  it('ships linz-hbf as a Tier 2 Pack v2 hero without a[10] overlap and preserves neighboring towers', async () => {
+    const linzKit = readKit('linz-hbf')
+    const stop = getStationStopS(getStationIndexById('linz-hbf'))
+    const ex: KitExclusion = stationExclusion('linz-hbf', stop)
+
+    // 1. Even with stationBuilding: true, duplicate kind=10 a[10] matching kit.station.pts must never double-draw
+    const outWithStation: KitPlacement[] = []
+    drain(buildRingA(linzKit, straight, ex, newAcc(), outWithStation, { stationBuilding: true }))
+    expect(outWithStation.some((p) => p.ring === 'A' && p.index === 10)).toBe(false)
+
+    // 2. With hero multi-box exclusion (socket_exclude_*), a[10] & platform elevators are skipped while
+    //    adjacent Terminal Tower (a[28]) and LDZ (a[59]) remain intact!
+    // @ts-expect-error ESM pack bake helper without TS declaration
+    const { heroFootprintBoxes } = await import('../../tools/station-packs/bake.mjs')
+    const heroBoxes = heroFootprintBoxes(readFileSync(resolve('public/stations/linz-hbf.hero.glb')))
+    expect(Array.isArray(heroBoxes)).toBe(true)
+    const outHero: KitPlacement[] = []
+    drain(buildRingA(linzKit, straight, ex, newAcc(), outHero, { stationBuilding: false, skipCanopiesInBox: heroBoxes }))
+    expect(outHero.some((p) => p.ring === 'A' && p.index === 10)).toBe(false)
+    expect(outHero.some((p) => p.ring === 'A' && p.index === 28)).toBe(true)
+    expect(outHero.some((p) => p.ring === 'A' && p.index === 59)).toBe(true)
+
+    const indexPath = resolve('public/packs/index.json')
+    if (!existsSync(indexPath)) return
+    const index = JSON.parse(readFileSync(indexPath, 'utf8')) as {
+      packs: { id: string; path: string; files: { hero?: { file: string; bytes: number; hash: string } } }[]
+    }
+    const linz = index.packs.find((p) => p.id === 'linz-hbf')
+    expect(linz?.files.hero?.file).toBe('hero-station.glb')
+    expect(linz?.files.hero?.bytes).toBeGreaterThan(10_000)
+  })
 })
 
 describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
