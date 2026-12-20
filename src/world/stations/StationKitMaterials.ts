@@ -5,6 +5,7 @@ import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
 type Node = any
@@ -29,6 +30,8 @@ export interface StationKitMaterials {
   uLaneColour: THREE.UniformNode<'color', THREE.Color>
   /** Test only: 0 draws everything, 1 only street surfaces and zebras, 2 only zebras (roads scorer masks). */
   uRoadMask: THREE.UniformNode<'float', number>
+  /** Road Stage B2: binds or clears the active corridor Road-Splat SDF on corridor `buildGround` paving slabs. */
+  setRoadSplat(active: ActiveRoadSplat | null): void
   dispose(): void
 }
 
@@ -353,8 +356,49 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const shoulder = smoothstep(1.6, 1.9, abs(bAcross))
   const ballastCol = (getLoadedGroundPbr() ? ballastAlbedoNode() : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))).mul(float(1).sub(shoulder.mul(0.18)))
   const bedCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))
-  road.colorNode = mix(mix(rTint.xyz.pow(2.2), mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
-  const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)
+
+  // Road Stage B2: sample the active corridor Road-Splat SDF on corridor `buildGround` paving pads (`roadCode < 1.5`,
+  // r > 1985 m) so corridor roads remain continuous across built-up `cityTiles` as well as open terrain.
+  const roadSplatPlaceholder = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat)
+  roadSplatPlaceholder.name = 'StationKitRoadSplatPlaceholder'
+  roadSplatPlaceholder.colorSpace = THREE.NoColorSpace
+  roadSplatPlaceholder.flipY = false
+  roadSplatPlaceholder.wrapS = THREE.ClampToEdgeWrapping
+  roadSplatPlaceholder.wrapT = THREE.ClampToEdgeWrapping
+  roadSplatPlaceholder.minFilter = THREE.LinearFilter
+  roadSplatPlaceholder.magFilter = THREE.LinearFilter
+  roadSplatPlaceholder.generateMipmaps = false
+  roadSplatPlaceholder.needsUpdate = true
+  const uSplatOrigin = uniform(new THREE.Vector2(0, 0))
+  const uSplatAxisU = uniform(new THREE.Vector2(0, 0))
+  const uSplatAxisV = uniform(new THREE.Vector2(0, 0))
+  const uSplatBias = uniform(new THREE.Vector2(-1, -1))
+  const uSplatActive = uniform(0)
+  const splatRel = positionWorld.xz.sub(uSplatOrigin)
+  const splatU = splatRel.dot(uSplatAxisU).add(uSplatBias.x)
+  const splatV = splatRel.dot(uSplatAxisV).add(uSplatBias.y)
+  const roadSplatNode = texture(roadSplatPlaceholder, vec2(splatU, splatV))
+  const isGroundPad = step(roadCode, 1.5)
+  const splatInBounds = step(float(0.001), splatU)
+    .mul(step(splatU, float(0.999)))
+    .mul(step(float(0.001), splatV))
+    .mul(step(splatV, float(0.999)))
+  const splatInnerFade = smoothstep(float(1985.0), float(2005.0), splatRel.length())
+  const splatW = uSplatActive.mul(isGroundPad).mul(splatInBounds).mul(splatInnerFade)
+  const splatSdf = roadSplatNode.r
+  const splatFw = fwidth(splatSdf).max(float(0.035)).min(float(0.35))
+  const splatAsphaltMask = smoothstep(float(0.5).sub(splatFw), float(0.5).add(splatFw), splatSdf).mul(splatW)
+  const splatShoulderMask = smoothstep(float(0.10), float(0.48), splatSdf).mul(float(1).sub(splatAsphaltMask)).mul(splatW)
+  const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
+    .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
+    .mul(splatAsphaltMask)
+  const groundPadCol = rTint.xyz.pow(2.2)
+  const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
+  const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
+  const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, color('#eef2f6'), uSnowCover.mul(0.55)), splatAsphaltMask)
+
+  road.colorNode = mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
+  const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask))
   const wetRough = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), uWetness.mul(0.85)), float(0.06), isWater)
   road.roughnessNode = mix(wetRough, float(0.45).sub(uWetness.mul(0.15)), isSteel)
   road.metalnessNode = isSteel.mul(0.3)
@@ -372,6 +416,27 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const roadKeep = uRoadMask.lessThan(0.5).or(uRoadMask.lessThan(1.5).and(streetish.greaterThan(0.5))).or(isZebra.greaterThan(0.5))
   road.maskNode = ditherMask(uReveal).and(roadKeep)
 
+  let boundRoadSplatTex: THREE.Texture | null = null
+  const setRoadSplat = (active: ActiveRoadSplat | null) => {
+    if (!active) {
+      if (boundRoadSplatTex !== null) {
+        boundRoadSplatTex = null
+        roadSplatNode.value = roadSplatPlaceholder
+      }
+      uSplatActive.value = 0
+      return
+    }
+    if (boundRoadSplatTex !== active.texture) {
+      boundRoadSplatTex = active.texture
+      roadSplatNode.value = active.texture
+    }
+    uSplatOrigin.value.set(active.originX, active.originZ)
+    uSplatAxisU.value.set(active.axisUx, active.axisUz)
+    uSplatAxisV.value.set(active.axisVx, active.axisVz)
+    uSplatBias.value.set(active.biasU, active.biasV)
+    uSplatActive.value = active.reveal
+  }
+
   return {
     facade,
     facadeNear,
@@ -383,13 +448,16 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     uCentreColour,
     uLaneColour,
     uRoadMask,
+    setRoadSplat,
     dispose() {
+      setRoadSplat(null)
       facade.dispose()
       facadeNear.dispose()
       facadeFar.dispose()
       road.dispose()
       props.dispose()
       atlas.dispose()
+      roadSplatPlaceholder.dispose()
     }
   }
 }

@@ -34,6 +34,15 @@ import {
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
 import { roadMarkingColours } from './roadMarkingRules'
+import {
+  type ActiveRoadSplat,
+  type RoadSplatAsset,
+  type RoadSplatMeta,
+  computeRoadSplatUvTransform,
+  decodeRoadSplatTexture,
+  disposeRoadSplatTexture,
+  stationKitRoadSplat
+} from './roadSplat'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
@@ -347,6 +356,7 @@ interface ActiveKit {
   worstStepMs: number
   worstStepSamples: number
   anchor: THREE.Vector3
+  basis: { fx: number; fz: number; lx: number; lz: number }
   frameAnchorS: number
   frameRebaseVersion: number
   job: Generator<void, void, void> | null
@@ -356,6 +366,8 @@ interface ActiveKit {
   heroDetailGroup: THREE.Object3D | null
   heroMeshes: THREE.Mesh[]
   heroCleanup: (() => void) | null
+  roadSplatTexture: THREE.Texture | null
+  roadSplatMeta: RoadSplatMeta | null
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
@@ -408,7 +420,10 @@ export class StationSurroundingsSystem {
     private readonly kitsInRange: KitRangeLookup = stationKitsInRange,
     private readonly fetchScene: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitScene : async () => null,
     private readonly fetchHero: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitHero : async () => null,
-    bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
+    bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null,
+    private readonly fetchRoadSplat: (id: string) => Promise<RoadSplatAsset | null> = fetchKit === stationKitText ? stationKitRoadSplat : async () => null,
+    private readonly decodeRoadSplat: (bytes: ArrayBuffer) => Promise<THREE.Texture | null> = decodeRoadSplatTexture,
+    private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
@@ -439,6 +454,7 @@ export class StationSurroundingsSystem {
 
     if (this.kits.size === 0) {
       this.mats.uReveal.value = 0
+      this.mats.setRoadSplat(null)
       return
     }
 
@@ -474,6 +490,7 @@ export class StationSurroundingsSystem {
       this.applyRingVisibility(k)
     }
     this.mats.uReveal.value = primaryReveal
+    this.mats.setRoadSplat(this.getActiveRoadSplat())
   }
 
   /**
@@ -564,6 +581,22 @@ export class StationSurroundingsSystem {
     }
   }
 
+  /** Active corridor Road-Splat SDF texture + scene-space UV transform for the nearest revealed kit, or null. */
+  getActiveRoadSplat(): ActiveRoadSplat | null {
+    const o = this.spline.originOffset
+    for (const k of this.orderedKits(this.lastTrainS)) {
+      if (!k.roadSplatTexture || !k.roadSplatMeta || k.reveal <= 0) continue
+      return {
+        id: k.id,
+        texture: k.roadSplatTexture,
+        meta: k.roadSplatMeta,
+        reveal: k.reveal,
+        ...computeRoadSplatUvTransform(k.roadSplatMeta, k.anchor, o, k.basis)
+      }
+    }
+    return null
+  }
+
   dispose(): void {
     for (const key of [...this.kits.keys()]) this.freeKit(key)
     this.mats.dispose()
@@ -608,6 +641,7 @@ export class StationSurroundingsSystem {
       worstStepMs: 0,
       worstStepSamples: 0,
       anchor: smp.worldPos.clone(),
+      basis: { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z },
       frameAnchorS: this.spline.getAnchorS(),
       frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,
       job: null,
@@ -617,6 +651,8 @@ export class StationSurroundingsSystem {
       heroDetailGroup: null,
       heroMeshes: [],
       heroCleanup: null,
+      roadSplatTexture: null,
+      roadSplatMeta: null,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       ringStats: emptyStats(),
       placements: [],
@@ -627,10 +663,16 @@ export class StationSurroundingsSystem {
       progress: 0
     }
     this.kits.set(key, kit)
-    Promise.all([this.fetchKit(id), this.preparePrereqs(id), this.fetchScene(id), this.fetchHero(id)]).then(
-      async ([text, , sceneBuf, heroBuf]) => {
+    Promise.all([
+      this.fetchKit(id),
+      this.preparePrereqs(id),
+      this.fetchScene(id),
+      this.fetchHero(id),
+      this.fetchRoadSplat(id).catch(() => null)
+    ]).then(
+      async ([text, , sceneBuf, heroBuf, roadSplat]) => {
         if (kit.aborted) return
-        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0)
+        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = JSON.parse(text) as StationKitData
@@ -662,6 +704,17 @@ export class StationSurroundingsSystem {
             return
           }
           this.mountHeroScene(kit, gltf.scene)
+        }
+        if (roadSplat && roadSplat.bytes.byteLength > 0) {
+          const tex = await this.decodeRoadSplat(roadSplat.bytes).catch(() => null)
+          if (tex) {
+            if (kit.aborted) {
+              disposeRoadSplatTexture(tex)
+              return
+            }
+            kit.roadSplatTexture = tex
+            kit.roadSplatMeta = roadSplat.meta
+          }
         }
         kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)
@@ -1052,6 +1105,16 @@ export class StationSurroundingsSystem {
     k.heroCleanup = null
     k.heroRoot = null
     k.heroDetailGroup = null
+    if (k.roadSplatTexture) {
+      const tex = k.roadSplatTexture
+      k.roadSplatTexture = null
+      k.roadSplatMeta = null
+      this.mats.setRoadSplat(null)
+      this.onRoadSplatRelease?.(tex)
+      disposeRoadSplatTexture(tex)
+    } else {
+      k.roadSplatMeta = null
+    }
     k.group.removeFromParent()
     if (this.kits.size === 0) this.mats.uReveal.value = 0
   }

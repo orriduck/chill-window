@@ -113,6 +113,20 @@ export function evaluatePacks(rootDir = process.cwd()) {
         const g = inspectPackGlb(buf)
         if (!g.ok) glbBad.push(`${p.id}/${f.file}: ${g.reason}`)
         else instTotal += g.instNodes
+      } else if (role === 'roads') {
+        const isPng = buf.length >= 33 && buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71
+        const validMeta =
+          Number.isInteger(f.w) &&
+          f.w > 0 &&
+          Number.isInteger(f.h) &&
+          f.h > 0 &&
+          typeof f.minA === 'number' &&
+          typeof f.maxA === 'number' &&
+          f.maxA > f.minA &&
+          typeof f.minL === 'number' &&
+          typeof f.maxL === 'number' &&
+          f.maxL > f.minL
+        if (!isPng || !validMeta) fileBad.push(`${p.id}/${f.file} invalid road-splat PNG or bbox metadata`)
       } else if (role === 'hero') {
         const heroSrcPath = join(stationsDir, `${p.id}.hero.glb`)
         if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)

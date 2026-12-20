@@ -20,9 +20,16 @@ const { files } = (await buildPacks({
   stationsDir: 'public/stations',
   stations,
   tracks: REAL_TRACK_LINE_DELTAS,
-  bakeScene: async ({ id, kit }: { id: string; kit: unknown }) => ({
+  bakeScene: async ({ id, kit }: { id: string; kit: { rM?: number } }) => ({
     glb: Buffer.from(`mock-glb-${id}`),
-    trimmedKit: Buffer.from(JSON.stringify(kit))
+    trimmedKit: Buffer.from(JSON.stringify(kit)),
+    roadSplat:
+      (kit.rM ?? 0) > 2000
+        ? {
+            png: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]),
+            meta: { w: 512, h: 256, minA: -10000, maxA: 10000, minL: -5000, maxL: 5000 }
+          }
+        : null
   })
 })) as { files: Map<string, Buffer> }
 
@@ -83,6 +90,7 @@ describe('StationPackLoader', () => {
     await settle()
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'roads.png')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
     expect(hasRealTrackLine('linz-hbf')).toBe(true)
@@ -91,6 +99,7 @@ describe('StationPackLoader', () => {
     const d = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     expect(d.state).toBe('held')
     expect(d.sceneLoaded).toBe(true)
+    expect(d.roadsLoaded).toBe(true)
     expect(d.trackLoaded).toBe(true)
     expect(d.terrainLoaded).toBe(true)
     expect(d.reason).toBe('prefetch')
@@ -99,8 +108,12 @@ describe('StationPackLoader', () => {
     expect(text).toBe(JSON.stringify(JSON.parse(readFileSync('public/stations/linz-hbf.json', 'utf8'))))
     const scene = await loader.kitScene('linz-hbf')
     expect(scene && Buffer.from(scene).toString('utf8')).toBe('mock-glb-linz-hbf')
+    const roads = await loader.kitRoadSplat('linz-hbf')
+    expect(roads?.meta).toEqual({ w: 512, h: 256, minA: -10000, maxA: 10000, minL: -5000, maxL: 5000 })
+    expect(roads?.bytes.byteLength).toBe(16)
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'roads.png')).toHaveLength(1)
 
     loader.update(at(-PACK_KEEP_BEHIND_M + 1_000))
     expect(loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!.state).toBe('held')
@@ -111,6 +124,7 @@ describe('StationPackLoader', () => {
     const evicted = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     expect(evicted.state).toBe('idle')
     expect(evicted.sceneLoaded).toBe(false)
+    expect(evicted.roadsLoaded).toBe(false)
     expect(evicted.trackLoaded).toBe(false)
     expect(evicted.terrainLoaded).toBe(false)
     expect(hasRealTrackLine('linz-hbf')).toBe(false)
@@ -120,9 +134,10 @@ describe('StationPackLoader', () => {
     await settle()
     const again = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     const expectedFiles = Object.keys(loader.entry('linz-hbf')!.files).length
-    expect(again).toMatchObject({ state: 'held', sceneLoaded: true, heroLoaded: true, trackLoaded: true, terrainLoaded: true, fetches: expectedFiles, cacheHits: expectedFiles })
+    expect(again).toMatchObject({ state: 'held', sceneLoaded: true, roadsLoaded: true, heroLoaded: true, trackLoaded: true, terrainLoaded: true, fetches: expectedFiles, cacheHits: expectedFiles })
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'roads.png')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'hero-station.glb')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)

@@ -8,12 +8,14 @@ import {
   color,
   cos,
   float,
+  fwidth,
   mix,
   normalWorld,
   positionWorld,
   pow,
   sin,
   smoothstep,
+  step,
   texture,
   transformNormalByViewMatrix,
   uniform,
@@ -477,6 +479,27 @@ export class WorldStreamer {
   private readonly uBridgeShadowActive = uniform(0.0)
   private readonly uWireFade: THREE.UniformNode<'float', number>
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
+  // Road Stage B2: dedicated 1x1 zero placeholder + scene-space corridor road-splat SDF uniforms (0 extra draw calls)
+  private readonly roadSplatPlaceholder = (() => {
+    const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat)
+    tex.name = 'TerrainRoadSplatPlaceholder'
+    tex.colorSpace = THREE.NoColorSpace
+    tex.flipY = false
+    tex.wrapS = THREE.ClampToEdgeWrapping
+    tex.wrapT = THREE.ClampToEdgeWrapping
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    tex.needsUpdate = true
+    return tex
+  })()
+  private roadSplatTexNode: ReturnType<typeof texture> | null = null
+  private activeRoadSplatTex: THREE.Texture | null = null
+  private readonly uRoadSplatOrigin = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatAxisU = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatAxisV = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatBias = uniform(new THREE.Vector2(-1, -1))
+  private readonly uRoadSplatActive = uniform(0.0)
   private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
@@ -891,10 +914,8 @@ export class WorldStreamer {
 
     const graniteAlbedoTex = webp?.alpineGranite.albedo ?? null
     const graniteNormalTex = webp?.alpineGranite.normal ?? null
-    const graniteRoughTex = webp?.alpineGranite.roughness ?? null
     const snowAlbedoTex = webp?.snowSastrugi.albedo ?? pbr?.snowMicro.albedo ?? null
     const snowNormalTex = webp?.snowSastrugi.normal ?? null
-    const snowRoughTex = webp?.snowSastrugi.roughness ?? pbr?.snowMicro.roughness ?? null
     const groundScans = getLoadedGroundPbr()
     const duffAlbedoTex = groundScans?.ground.albedo ?? null
     const duffNormalTex = groundScans?.ground.normal ?? null
@@ -914,11 +935,10 @@ export class WorldStreamer {
           .add(texture(graniteNormalTex, triUvZ).rgb.mul(triW.z))
       : null
 
-    const triGraniteRough = graniteRoughTex
-      ? texture(graniteRoughTex, triUvX)
-          .r.mul(triW.x)
-          .add(texture(graniteRoughTex, triUvY).r.mul(triW.y))
-          .add(texture(graniteRoughTex, triUvZ).r.mul(triW.z))
+    // Derive cliff micro-roughness from triplanar granite albedo + rock ridges (keeps terrainMat <= 15 sampled
+    // textures in Fragment stage so Road Stage B2's road-splat SDF stays within WebGPU's 16-texture baseline limit).
+    const triGraniteRough = triGraniteRgb
+      ? mix(float(0.68), float(0.90), rockRidges.mul(0.5).add(triGraniteRgb.r.mul(0.5)))
       : float(0.78)
 
     // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
@@ -1108,6 +1128,39 @@ export class WorldStreamer {
     const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
     col = mix(col, col.mul(0.66), rainSurfaceWet.mul(0.58))
 
+    // Road Stage B2: conformal 2–10.5 km corridor Road-Splat SDF sampled directly in the shared terrain shader
+    // (0 extra draw calls; +1 texture sample, dedicated 1x1 zero placeholder when no station pack splat is active).
+    const splatRel = positionWorld.xz.sub(this.uRoadSplatOrigin)
+    const splatU = splatRel.dot(this.uRoadSplatAxisU).add(this.uRoadSplatBias.x)
+    const splatV = splatRel.dot(this.uRoadSplatAxisV).add(this.uRoadSplatBias.y)
+    const splatUv = vec2(splatU, splatV)
+    const roadSplatTexNode = texture(this.roadSplatPlaceholder, splatUv)
+    this.roadSplatTexNode = roadSplatTexNode
+    const splatInBounds = step(float(0.001), splatU)
+      .mul(step(splatU, float(0.999)))
+      .mul(step(float(0.001), splatV))
+      .mul(step(splatV, float(0.999)))
+    // Smoothly feather in across 1985–2005 m so 0–2 km opaque 3D vector roads hand off with zero seam or double-darkening.
+    const splatInnerFade = smoothstep(float(1985.0), float(2005.0), splatRel.length())
+    const splatSlopeOk = float(1.0).sub(smoothstep(float(0.32), float(0.58), slope))
+    const splatWeight = this.uRoadSplatActive.mul(splatInBounds).mul(splatInnerFade).mul(splatSlopeOk)
+    const roadSdf = roadSplatTexNode.r
+    const sdfFw = fwidth(roadSdf).max(float(0.035)).min(float(0.35))
+    const roadAsphaltMask = smoothstep(float(0.5).sub(sdfFw), float(0.5).add(sdfFw), roadSdf).mul(splatWeight)
+    const roadShoulderMask = smoothstep(float(0.10), float(0.48), roadSdf)
+      .mul(float(1.0).sub(roadAsphaltMask))
+      .mul(splatWeight)
+    const roadMajorCenter = smoothstep(float(0.76), float(0.92), roadSdf)
+      .mul(float(1.0).sub(smoothstep(float(350.0), float(1400.0), camDist)))
+      .mul(roadAsphaltMask)
+    // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
+    col = mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52))
+    const roadAsphaltBase = vec3(0.088, 0.091, 0.098).mul(float(0.86).add(detailNoise.mul(0.24)))
+    const roadAsphaltLit = mix(roadAsphaltBase, vec3(0.165, 0.165, 0.16), roadMajorCenter.mul(0.26))
+    const roadAsphaltWet = mix(roadAsphaltLit, roadAsphaltLit.mul(0.62), rainSurfaceWet.mul(0.65))
+    const roadAsphaltSnow = mix(roadAsphaltWet, snowField, snowMask.mul(0.55))
+    col = mix(col, roadAsphaltSnow, roadAsphaltMask)
+
     mat.colorNode = col
 
     // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
@@ -1168,10 +1221,12 @@ export class WorldStreamer {
     const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
     const normalBlend = mix(float(0.76), float(0.38), farContinuity)
-    mat.normalNode = mix(farView, perturbedView, normalBlend).normalize()
+    const terrainNormalView = mix(farView, perturbedView, normalBlend).normalize()
+    const smoothRoadView = transformNormalByViewMatrix(normalWorld, cameraViewMatrix).normalize()
+    mat.normalNode = mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
 
-    // Snow sastrugi sparkle micro-roughness vs forest-duff vs triplanar alpine granite vs wet shoreline & rain sheen!
-    const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
+    // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise to stay within WebGPU's 16-texture limit)
+    const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
     const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
     const duffRough = duffRoughTex
       ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
@@ -1182,7 +1237,9 @@ export class WorldStreamer {
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
     const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(rainSurfaceWet))
-    mat.roughnessNode = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
+    const terrainRough = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
+    const roadSplatRough = mix(float(0.88), float(0.24), rainSurfaceWet.mul(0.85))
+    mat.roughnessNode = mix(terrainRough, roadSplatRough, roadAsphaltMask)
 
     return mat
   }
@@ -1249,6 +1306,8 @@ export class WorldStreamer {
     this.concentricTerrain.applyOriginShift(delta)
     this.forestLod.applyOriginShift(delta)
     this.groundCover.applyOriginShift(delta)
+    this.uRoadSplatOrigin.value.x -= dx
+    this.uRoadSplatOrigin.value.y -= dz
   }
 
   /** Largest boom fraction `<= maxFrac` whose lens point keeps `clearM` from every tree and catenary mast. */
@@ -1402,7 +1461,10 @@ export class WorldStreamer {
             undefined,
             undefined,
             undefined,
-            this.heroStationBinder
+            this.heroStationBinder,
+            undefined,
+            undefined,
+            (tex) => this.releaseTerrainRoadSplat(tex)
           )
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
           this.stationSurroundings.setBooting(this.stationKitBooting)
@@ -1414,6 +1476,31 @@ export class WorldStreamer {
       )
     }
     this.stationSurroundings?.update(trainS, dt, cameraPos)
+    this.syncTerrainRoadSplat()
+  }
+
+  private syncTerrainRoadSplat(): void {
+    const active = this.stationSurroundings?.getActiveRoadSplat() ?? null
+    if (!active) {
+      this.releaseTerrainRoadSplat()
+      return
+    }
+    if (this.activeRoadSplatTex !== active.texture) {
+      this.activeRoadSplatTex = active.texture
+      if (this.roadSplatTexNode) this.roadSplatTexNode.value = active.texture
+    }
+    this.uRoadSplatOrigin.value.set(active.originX, active.originZ)
+    this.uRoadSplatAxisU.value.set(active.axisUx, active.axisUz)
+    this.uRoadSplatAxisV.value.set(active.axisVx, active.axisVz)
+    this.uRoadSplatBias.value.set(active.biasU, active.biasV)
+    this.uRoadSplatActive.value = active.reveal
+  }
+
+  private releaseTerrainRoadSplat(releasedTex?: THREE.Texture): void {
+    if (releasedTex && this.activeRoadSplatTex !== releasedTex) return
+    this.activeRoadSplatTex = null
+    if (this.roadSplatTexNode) this.roadSplatTexNode.value = this.roadSplatPlaceholder
+    this.uRoadSplatActive.value = 0
   }
 
   /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
@@ -3154,8 +3241,10 @@ export class WorldStreamer {
     this.waterTowns = null
     this.hubSkyline?.dispose()
     this.hubSkyline = null
+    this.releaseTerrainRoadSplat()
     this.stationSurroundings?.dispose()
     this.stationSurroundings = null
+    this.roadSplatPlaceholder.dispose()
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()

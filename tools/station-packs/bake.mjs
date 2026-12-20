@@ -15,6 +15,7 @@ const HASH_LEN = 12
 const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
+  .update(readFileSync(join(__dirname, 'bakeRoadSplat.mjs')))
   .digest('hex')
   .slice(0, HASH_LEN)
 
@@ -143,10 +144,16 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       const cacheEntryDir = cacheDir ? join(cacheDir, `${id}-${inputHash}`) : null
       const cachedGlb = cacheEntryDir ? join(cacheEntryDir, 'scene.glb') : null
       const cachedKit = cacheEntryDir ? join(cacheEntryDir, 'kit.json') : null
+      const cachedRoads = cacheEntryDir ? join(cacheEntryDir, 'roads.png') : null
+      const cachedRoadsMeta = cacheEntryDir ? join(cacheEntryDir, 'roads.meta.json') : null
       let glbBuf
+      let roadSplat = null
       if (!force && cachedGlb && cachedKit && existsSync(cachedGlb) && existsSync(cachedKit)) {
         glbBuf = readFileSync(cachedGlb)
         kitBuf = readFileSync(cachedKit)
+        if (cachedRoads && cachedRoadsMeta && existsSync(cachedRoads) && existsSync(cachedRoadsMeta)) {
+          roadSplat = { png: readFileSync(cachedRoads), meta: JSON.parse(readFileSync(cachedRoadsMeta, 'utf8')) }
+        }
       } else {
         const baked = await bakeScene({
           id,
@@ -178,13 +185,21 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         })
         glbBuf = baked.glb
         kitBuf = baked.trimmedKit
+        roadSplat = baked.roadSplat ?? null
         if (cacheEntryDir) {
           mkdirSync(cacheEntryDir, { recursive: true })
           writeFileSync(cachedGlb, glbBuf)
           writeFileSync(cachedKit, kitBuf)
+          if (roadSplat) {
+            writeFileSync(cachedRoads, roadSplat.png)
+            writeFileSync(cachedRoadsMeta, JSON.stringify(roadSplat.meta))
+          }
         }
       }
       parts.push({ role: 'scene', name: 'scene.glb', buf: glbBuf, meta: {} })
+      if (roadSplat) {
+        parts.push({ role: 'roads', name: 'roads.png', buf: roadSplat.png, meta: roadSplat.meta })
+      }
     }
     if (heroBuf) {
       parts.push({ role: 'hero', name: 'hero-station.glb', buf: heroBuf, meta: {} })
@@ -265,16 +280,19 @@ export function sizeReport(index, files) {
   for (const p of index.packs) {
     const kit = files.get(p.path + 'kit.json')
     const scene = files.get(p.path + 'scene.glb')
+    const roads = files.get(p.path + 'roads.png')
     const hero = files.get(p.path + 'hero-station.glb')
     const gz = (b) => gzipSync(b, { level: 6 }).length
     const br = (b) => brotliCompressSync(b, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }).length
     const terrain = files.get(p.path + 'terrain.bin')
     const track = files.get(p.path + 'track.bin')
-    const totalGz = (scene ? gz(scene) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
+    const totalGz = (scene ? gz(scene) : 0) + (roads ? gz(roads) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
     rows.push({
       id: p.id,
       sceneRaw: scene?.length ?? 0,
       sceneGzip: scene ? gz(scene) : 0,
+      roadsRaw: roads?.length ?? 0,
+      roadsGzip: roads ? gz(roads) : 0,
       heroRaw: hero?.length ?? 0,
       heroGzip: hero ? gz(hero) : 0,
       sceneBrotli: scene ? br(scene) : 0,
