@@ -2006,15 +2006,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 1525,
-   "buildings": 652,
+   "buildings": 656,
    "rings": {
-    "A": 205,
+    "A": 209,
     "B": 447,
-    "C": 788
+    "C": 783
    },
-   "committedBytes": 180305,
-   "bytes": 146658,
-   "png": 23773
+   "committedBytes": 184498,
+   "bytes": 150699,
+   "png": 23881
   },
   "newcastle": {
    "ok": true,
@@ -3077,6 +3077,16 @@
    "manual": "none"
   },
   "erzincan": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "kars": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

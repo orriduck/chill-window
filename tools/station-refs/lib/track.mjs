@@ -26,7 +26,8 @@ const LINE_VIA = {
   szeged: { inbound: [46.3102, 20.0663], outbound: [46.1922, 20.0295] },
   'istanbul-marmaray': { maxTurnDeg: 16 },
   sivas: { inbound: [39.7241, 36.8714], maxTurnDeg: 15 },
-  erzincan: { maxTurnDeg: 17 }
+  erzincan: { maxTurnDeg: 17 },
+  kars: { maxTurnDeg: 15 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

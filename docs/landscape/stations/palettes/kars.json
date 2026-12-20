@@ -1,0 +1,275 @@
+{
+ "id": "kars",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#828281",
+   "share": 0.151
+  },
+  {
+   "hex": "#6b6f75",
+   "share": 0.145
+  },
+  {
+   "hex": "#949597",
+   "share": 0.123
+  },
+  {
+   "hex": "#acacab",
+   "share": 0.119
+  },
+  {
+   "hex": "#dedbd8",
+   "share": 0.119
+  },
+  {
+   "hex": "#c7c5c2",
+   "share": 0.118
+  },
+  {
+   "hex": "#f6f7f6",
+   "share": 0.076
+  },
+  {
+   "hex": "#846a59",
+   "share": 0.056
+  },
+  {
+   "hex": "#b29775",
+   "share": 0.05
+  },
+  {
+   "hex": "#dabc95",
+   "share": 0.042
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#5c5c5f",
+   "share": 0.119
+  },
+  {
+   "hex": "#4b4849",
+   "share": 0.107
+  },
+  {
+   "hex": "#828281",
+   "share": 0.104
+  },
+  {
+   "hex": "#6b6f75",
+   "share": 0.1
+  },
+  {
+   "hex": "#949597",
+   "share": 0.085
+  },
+  {
+   "hex": "#acacab",
+   "share": 0.083
+  },
+  {
+   "hex": "#dedbd8",
+   "share": 0.083
+  },
+  {
+   "hex": "#c7c5c2",
+   "share": 0.082
+  },
+  {
+   "hex": "#383132",
+   "share": 0.075
+  },
+  {
+   "hex": "#f6f7f6",
+   "share": 0.052
+  },
+  {
+   "hex": "#846a59",
+   "share": 0.039
+  },
+  {
+   "hex": "#b29775",
+   "share": 0.034
+  },
+  {
+   "hex": "#dabc95",
+   "share": 0.029
+  },
+  {
+   "hex": "#81b6e9",
+   "share": 0.007
+  }
+ ],
+ "sources": [
+  {
+   "title": "TCDD 55011 Kars railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_55011_Kars_railway_station.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Maarten"
+  },
+  {
+   "title": "Kars Train Station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars_Train_Station.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Ex13"
+  },
+  {
+   "title": "10.11.25 Kars DE22010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:10.11.25_Kars_DE22010.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Phil Richards"
+  },
+  {
+   "title": "TCDD MT5721 in Kars.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_MT5721_in_Kars.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Ex13"
+  },
+  {
+   "title": "Kars Mirror Villa 5785.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars_Mirror_Villa_5785.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Dosseman"
+  },
+  {
+   "title": "Kars Mirror Villa 5787.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars_Mirror_Villa_5787.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Dosseman"
+  },
+  {
+   "title": "Kars, 36000 Kars Merkez-Kars, Turkey - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars,_36000_Kars_Merkez-Kars,_Turkey_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Ben Bender"
+  },
+  {
+   "title": "Fethiye Mosque in Kars 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fethiye_Mosque_in_Kars_2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Balkanique"
+  },
+  {
+   "title": "Fethiye Mosque in Kars 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fethiye_Mosque_in_Kars_1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Balkanique"
+  },
+  {
+   "title": "Kars,Panorama mit Zitadelle, Heilige-Apostel-Kirche und Evliya Cami (25509468947).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars,Panorama_mit_Zitadelle,_Heilige-Apostel-Kirche_und_Evliya_Cami_(25509468947).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Herbert Frank from Wien (Vienna), AT"
+  },
+  {
+   "title": "Kars Mar 2020 15 04 41 520000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars_Mar_2020_15_04_41_520000.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Robot8A"
+  },
+  {
+   "title": "Atatürk caddesi kars 1 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_caddesi_kars_1_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Atatürk caddesi kars 2 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_caddesi_kars_2_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Atatürk caddesi kars 3 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_caddesi_kars_3_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Atatürk caddesi kars 4 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_caddesi_kars_4_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Atatürk caddesi kars 5 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_caddesi_kars_5_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Kümbet Camii - Havariler Kilisesi 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:K%C3%BCmbet_Camii_-_Havariler_Kilisesi_2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ozlmktv"
+  },
+  {
+   "title": "Kümbet Camii - Doğu'nun Ayasofyası.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:K%C3%BCmbet_Camii_-_Do%C4%9Fu%27nun_Ayasofyas%C4%B1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ozlmktv"
+  },
+  {
+   "title": "Kümbet Camii - Doğu'nun Ayasofyası -2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:K%C3%BCmbet_Camii_-_Do%C4%9Fu%27nun_Ayasofyas%C4%B1_-2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ozlmktv"
+  },
+  {
+   "title": "Kümbet Camii - Havariler Kilisesi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:K%C3%BCmbet_Camii_-_Havariler_Kilisesi.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ozlmktv"
+  },
+  {
+   "title": "Kars, Zitadelle (Kars Kalesi) (26510354908).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars,_Zitadelle_(Kars_Kalesi)_(26510354908).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Herbert Frank from Wien (Vienna), AT"
+  },
+  {
+   "title": "Kars, Zitadelle (Kars Kalesi) (39670758184).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars,_Zitadelle_(Kars_Kalesi)_(39670758184).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Herbert Frank from Wien (Vienna), AT"
+  },
+  {
+   "title": "Kars, Zitadelle (Kars Kalesi) (40336412842).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars,_Zitadelle_(Kars_Kalesi)_(40336412842).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Herbert Frank from Wien (Vienna), AT"
+  },
+  {
+   "title": "Kars Mazlum Ağa Hamamı 5407 20092012.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kars_Mazlum_A%C4%9Fa_Hamam%C4%B1_5407_20092012.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dosseman"
+  }
+ ]
+}
