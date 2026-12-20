@@ -415,12 +415,20 @@
 }
 
 .hud-version-tag {
+  pointer-events: auto;
   font-family: var(--font-sans);
   font-size: 9.5px;
   font-weight: 400;
   letter-spacing: 0.08em;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.hud-version-tag:hover,
+.hud-version-tag:focus-visible {
+  color: var(--ink-secondary);
 }
 
 /* Bottom-Center & Bottom-Right: Ultra-Minimal Icon-First Frosted Pill Groups */
@@ -688,6 +696,24 @@
   color: var(--accent-amber-bright);
   border-color: var(--accent-amber-line);
   background: var(--accent-amber-soft);
+}
+
+.compact-about-link {
+  display: block;
+  padding: 2px 4px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--ink-whisper);
+  text-align: center;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.compact-about-link:hover,
+.compact-about-link:focus-visible {
+  color: var(--ink-primary);
 }
 
 .compact-row-icon {
