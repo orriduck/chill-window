@@ -1,0 +1,263 @@
+{
+ "id": "nis",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#d7d7ce",
+   "share": 0.189
+  },
+  {
+   "hex": "#a59d91",
+   "share": 0.186
+  },
+  {
+   "hex": "#838582",
+   "share": 0.177
+  },
+  {
+   "hex": "#b9bbb8",
+   "share": 0.13
+  },
+  {
+   "hex": "#8f7860",
+   "share": 0.11
+  },
+  {
+   "hex": "#d8b999",
+   "share": 0.109
+  },
+  {
+   "hex": "#f5f4ed",
+   "share": 0.1
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#39342f",
+   "share": 0.119
+  },
+  {
+   "hex": "#d7d7ce",
+   "share": 0.105
+  },
+  {
+   "hex": "#a59d91",
+   "share": 0.104
+  },
+  {
+   "hex": "#676867",
+   "share": 0.101
+  },
+  {
+   "hex": "#838582",
+   "share": 0.099
+  },
+  {
+   "hex": "#474b4c",
+   "share": 0.094
+  },
+  {
+   "hex": "#b9bbb8",
+   "share": 0.073
+  },
+  {
+   "hex": "#67543e",
+   "share": 0.065
+  },
+  {
+   "hex": "#8f7860",
+   "share": 0.061
+  },
+  {
+   "hex": "#d8b999",
+   "share": 0.061
+  },
+  {
+   "hex": "#f5f4ed",
+   "share": 0.056
+  },
+  {
+   "hex": "#da7951",
+   "share": 0.029
+  },
+  {
+   "hex": "#4b8cb1",
+   "share": 0.02
+  },
+  {
+   "hex": "#973c2a",
+   "share": 0.014
+  }
+ ],
+ "sources": [
+  {
+   "title": "Niš railway station 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1_railway_station_2.JPG",
+   "licence": "CC BY 2.5",
+   "shows": "exterior",
+   "author": "Ximonic , Simo Räsänen"
+  },
+  {
+   "title": "27.09.13 Niš 710.010 (10101065055).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:27.09.13_Ni%C5%A1_710.010_(10101065055).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Phil Richards from London, UK"
+  },
+  {
+   "title": "28.09.13 Niš 621.106 (10101060594).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:28.09.13_Ni%C5%A1_621.106_(10101060594).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Phil Richards from London, UK"
+  },
+  {
+   "title": "27.09.13 Niš 441.708 (10101117726).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:27.09.13_Ni%C5%A1_441.708_(10101117726).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Phil Richards from London, UK"
+  },
+  {
+   "title": "27.09.13 Niš 441.038 (10101141773).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:27.09.13_Ni%C5%A1_441.038_(10101141773).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Phil Richards from London, UK"
+  },
+  {
+   "title": "Niš railway station.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1_railway_station.JPG",
+   "licence": "CC BY 2.5",
+   "shows": "exterior",
+   "author": "Ximonic , Simo Räsänen"
+  },
+  {
+   "title": "Balkanzug der Mittelmächte am Bahnhof in Nisch 1918 (1 von 1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Balkanzug_der_Mittelm%C3%A4chte_am_Bahnhof_in_Nisch_1918_(1_von_1).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "ÖNB- Österreichische Nationalbibliothek, Public Domain. Austrian National Librar"
+  },
+  {
+   "title": "Niš, odpolední klid na ulici.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1,_odpoledn%C3%AD_klid_na_ulici.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of "
+  },
+  {
+   "title": "Niš, Bubanj, silnice do města.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1,_Bubanj,_silnice_do_m%C4%9Bsta.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of "
+  },
+  {
+   "title": "Ledena Stena, Niš, Serbia - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ledena_Stena,_Ni%C5%A1,_Serbia_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Mister No"
+  },
+  {
+   "title": "Sacred Heart Church - Niš - 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sacred_Heart_Church_-_Ni%C5%A1_-_2.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "MrPanyGoff"
+  },
+  {
+   "title": "Parna Lokomotiva Uzanog Koloseka (Baba Milka) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Parna_Lokomotiva_Uzanog_Koloseka_(Baba_Milka)_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "lazaristic"
+  },
+  {
+   "title": "Nis, view from Hotel Aleksandar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nis,_view_from_Hotel_Aleksandar.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Edoderoo"
+  },
+  {
+   "title": "Niš, Serbia - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1,_Serbia_-_panoramio_(2).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "NESA GOLUB"
+  },
+  {
+   "title": "Niš, Bubanj, památník.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1,_Bubanj,_pam%C3%A1tn%C3%ADk.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of "
+  },
+  {
+   "title": "Niš, polední provoz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1,_poledn%C3%AD_provoz.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of "
+  },
+  {
+   "title": "Kafana Stara Srbija u Nišu.IMG 1701 (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kafana_Stara_Srbija_u_Ni%C5%A1u.IMG_1701_(1).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Intermedichbo"
+  },
+  {
+   "title": "Kafana Stara Srbija u Nišu.IMG 1696.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kafana_Stara_Srbija_u_Ni%C5%A1u.IMG_1696.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Intermedichbo"
+  },
+  {
+   "title": "Kafana Stara Srbija u Nišu. IMG 1699 (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kafana_Stara_Srbija_u_Ni%C5%A1u._IMG_1699_(1).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Intermedichbo"
+  },
+  {
+   "title": "Саборна црква Св. Тројице у Нишу2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%B0%D0%B1%D0%BE%D1%80%D0%BD%D0%B0_%D1%86%D1%80%D0%BA%D0%B2%D0%B0_%D0%A1%D0%B2._%D0%A2%D1%80%D0%BE%D1%98%D0%B8%D1%86%D0%B5_%D1%83_%D0%9D%D0%B8%D1%88%D1%832.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dekanski"
+  },
+  {
+   "title": "Саборна црква Св. Тројице у Нишу3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%B0%D0%B1%D0%BE%D1%80%D0%BD%D0%B0_%D1%86%D1%80%D0%BA%D0%B2%D0%B0_%D0%A1%D0%B2._%D0%A2%D1%80%D0%BE%D1%98%D0%B8%D1%86%D0%B5_%D1%83_%D0%9D%D0%B8%D1%88%D1%833.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dekanski"
+  },
+  {
+   "title": "Моравац - Споменик ослободиоцима Ниша.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%BE%D1%80%D0%B0%D0%B2%D0%B0%D1%86_-_%D0%A1%D0%BF%D0%BE%D0%BC%D0%B5%D0%BD%D0%B8%D0%BA_%D0%BE%D1%81%D0%BB%D0%BE%D0%B1%D0%BE%D0%B4%D0%B8%D0%BE%D1%86%D0%B8%D0%BC%D0%B0_%D0%9D%D0%B8%D1%88%D0%B0.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Тајга"
+  },
+  {
+   "title": "Стеван Синђелић-Споменик ослободиоцима Ниша.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D0%B5%D0%B2%D0%B0%D0%BD_%D0%A1%D0%B8%D0%BD%D1%92%D0%B5%D0%BB%D0%B8%D1%9B-%D0%A1%D0%BF%D0%BE%D0%BC%D0%B5%D0%BD%D0%B8%D0%BA_%D0%BE%D1%81%D0%BB%D0%BE%D0%B1%D0%BE%D0%B4%D0%B8%D0%BE%D1%86%D0%B8%D0%BC%D0%B0_%D0%9D%D0%B8%D1%88%D0%B0.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Тајга"
+  },
+  {
+   "title": "Битка на Чегру 1809 - Споменик ослободиоцима Ниша.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B8%D1%82%D0%BA%D0%B0_%D0%BD%D0%B0_%D0%A7%D0%B5%D0%B3%D1%80%D1%83_1809_-_%D0%A1%D0%BF%D0%BE%D0%BC%D0%B5%D0%BD%D0%B8%D0%BA_%D0%BE%D1%81%D0%BB%D0%BE%D0%B1%D0%BE%D0%B4%D0%B8%D0%BE%D1%86%D0%B8%D0%BC%D0%B0_%D0%9D%D0%B8%D1%88%D0%B0.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Тајга"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "id": "nis",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   43.3165969,
+   21.8773032
+  ],
+  "travelBearingDeg": 88.2
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-46838685",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:441-751_%2B_Balkan_Express_Ni%C5%A1,_2007_(02).JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/441-751_%2B_Balkan_Express_Ni%C5%A1%2C_2007_%2802%29.JPG/1280px-441-751_%2B_Balkan_Express_Ni%C5%A1%2C_2007_%2802%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2007-10-16",
+   "lat": 43.31677778,
+   "lon": 21.87875,
+   "headingDeg": 67.5,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 119,
+   "serves": [
+    "street"
+   ],
+   "along": 117.6,
+   "left": 16.4,
+   "headingRelDeg": -21
+  },
+  {
+   "id": "commons-46838684",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:441-751_%2B_Balkan_Express_Ni%C5%A1,_2007_(01).JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/441-751_%2B_Balkan_Express_Ni%C5%A1%2C_2007_%2801%29.JPG/1280px-441-751_%2B_Balkan_Express_Ni%C5%A1%2C_2007_%2801%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2007-10-16",
+   "lat": 43.31677778,
+   "lon": 21.87916667,
+   "headingDeg": 270,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 152,
+   "serves": [
+    "street"
+   ],
+   "along": 151.3,
+   "left": 15.4,
+   "headingRelDeg": -178
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

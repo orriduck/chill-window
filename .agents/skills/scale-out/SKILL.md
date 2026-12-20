@@ -298,6 +298,14 @@ Station 6 in route order (`wien-hbf`, `GLOBAL_STATIONS` index 5, through station
 
 **Pack and checks.** Kit: 280 ring A, 8,493 ring B, 13,516 corridor buildings (2–10 km), 5,204 road pieces, 50 canopies, `rings.D.cover` 200×200 land-cover grid; v2 pack 2,997,420 B raw (2.86 MB) / 1,307,740 B gzip (1.25 MB). Muted `ride-wien-hbf`: 44.8 fps, p95 33.4 ms, max 195 draw calls, prefetch 248 ms at 33.7 km ahead, `parseMs` 18.1 ms, `buildMs` 2,935 ms (`worstStepMs` 23.1 ms), 0 errors. Evidence: [`review.webp`](../../../docs/landscape/stations/evidence/wien-hbf/review.webp).
 
+#### Niš (station 11)
+
+Station 11 in route order (`nis`, Serbia, regional, region `balkans`, through station between Belgrade Centar and Sofia Central). Extract: `serbia` (shared cache hardlink). Pre-built refs from `4b32bbb`: snapped cleanly onto `way/1098300084` (`Београд—Ниш`, `usage=main`, `leftM: -1.2`, `through: true`, axis 88.2° along platform 2), `rings.D.cover` 200x200 populated, 34 Commons photos, 24-photo wall palette, 2 viewpoints, 1,391 street ways. Real line: inbound max 3.9 m / p90 1.4 m (via `Београд—Ниш` + `Трупале—Међурово` + `ref=127` chord `way/170772570`); outbound max 2.1 m / p90 1.0 m (via `Ниш - Димитровград` toward Sofia). Corridor: 13,693 buildings, 671 roads, 17 water, 71 green. Kit: 921 ring A, 14,669 ring B, 275 ring C, 5 ring D, 13,693 corridor buildings, 2,003 roads, 2 canopies. v2 pack: 2,662,689 B raw (2.54 MB) / 1,063,687 B gzip (1.01 MB) (`scene.glb` 726 KB raw / 381 KB gzip, `kit.json` 1.90 MB raw / 657 KB gzip, `terrain.bin` 29 KB, `track.bin` 5 KB). Muted WebGPU jump probe: ready in 2,606 ms (`parseMs` 13.8, `buildMs` 1,105, worst step 19.2 ms), 44.81 fps, draw calls avg 174 / max 184, 0 errors. Evidence: [`docs/landscape/stations/evidence/nis/review.webp`](../../../docs/landscape/stations/evidence/nis/review.webp).
+
+Gotchas (proven on the Niš run):
+- Without `LINE_VIA`, `track --only nis` followed `Ниш—Прешево` south toward North Macedonia (43.22° N) instead of `Београд—Ниш` NW toward Belgrade (43.39° N). Pinning `nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 }` in `tools/station-refs/lib/track.mjs` keeps inbound on the real Belgrade line; the real ~220 m west-throat chord `way/170772570` (`ref=127`) has a single 13.4° OSM digitization kink above the default 12° `tracePath` cap.
+- Always convert real-track `line` endpoints back to lat/lon before trusting low `max`/`p90` numbers: Niš's wrong southern leg reported max 2.1 m / p90 1.1 m.
+
 ## 8. Station packs and streaming
 
 Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no
