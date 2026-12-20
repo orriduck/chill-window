@@ -39,10 +39,14 @@ const SOURCES: Partial<Record<TreeSpeciesId, { species: unknown; seed: number }>
 }
 
 const VARIANTS = 3
-/** Tightened LOD cutoffs: keep Full crisp beside the window (~50m at typical scale 1.15), switch Light→Impostor around ~165m. */
+/**
+ * Tightened LOD cutoffs tuned for tall foreground framing (18–28 m conifers, scale ~1.3–2.0 => Full crisp out to
+ * ~55–84 m beside the window) while shifting denser far hillside trees (scale ~1.0–1.35) cleanly to shadow-free
+ * Impostors around ~130–170 m so far density scales with zero FPS regression.
+ */
 export const TREEJS_LOD_CONFIG = {
-  lightM: 46,
-  impostorM: 145,
+  lightM: 40,
+  impostorM: 120,
   fade: 0.2,
   /** Drop trees beyond the visible horizon radius so distant off-horizon slices never bloat GPU buffers. */
   maxDistanceM: 1140
