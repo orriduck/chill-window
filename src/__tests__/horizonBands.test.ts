@@ -207,6 +207,13 @@ describe('horizon ring coverage', () => {
     expect(ring.castShadow).toBe(false)
     expect(ring.geometry.index!.count / 3).toBeLessThanOrEqual(200)
   }, 60_000)
+
+  it('never calls WGSL smoothstep with inverted (high, low) edges in ProceduralRing', () => {
+    const src = readFileSync(resolve('src/world/regions/horizons/HorizonBandSystem.ts'), 'utf8')
+    expect(src).not.toMatch(/smoothstep\(\s*(?:near|far)Line\.add\(aa\)\s*,\s*(?:near|far)Line\.sub\(aa\)/)
+    expect(src).toMatch(/float\(1\)\.sub\(smoothstep\(nearLine\.sub\(aa\),\s*nearLine\.add\(aa\),\s*y\)\)/)
+    expect(src).toMatch(/float\(1\)\.sub\(smoothstep\(farLine\.sub\(aa\),\s*farLine\.add\(aa\),\s*y\)\)/)
+  })
 })
 
 describe('closed city skyline rings', () => {
@@ -288,6 +295,7 @@ describe('far hills ring against the real terrain edge', () => {
   it('stands above every real ridge the terrain square cuts, on all 360 degrees', () => {
     const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
     const s = getStationStopS(1) + 20_000
+    settleAuditRig(rig, s)
     const cam = rig.spline.sampleLocal(s).pos.clone()
     sys.update(s, cam, 0)
     const { edge, columns, baseWY } = sys.ridgeForTest()
