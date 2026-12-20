@@ -40,7 +40,7 @@ interface EditorialLoadingCurtainProps {
 
 const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   title = 'Chill Window',
-  subtitle = '190 stations · 44,771 km · real local time',
+  subtitle = 'The infinite global train travel experience',
   loadingProgress,
   loadingStage,
   detail,
@@ -354,7 +354,7 @@ export const App: React.FC = () => {
                 />
               </svg>
               <span className="streaming-loader-label">
-                Loading · {streamingStatus.label}
+                {streamingStatus.label}
               </span>
             </div>
           )}

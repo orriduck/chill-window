@@ -1,4 +1,4 @@
-/* Animated Monochrome Bayer Dither Start Screen & Diffused Frosted Glass Controls */
+/* Animated Monochrome Bayer Dither Start Screen & Mijksenaar Neo-Grotesque Diffused Glass Controls */
 .loading-screen {
   position: fixed;
   overflow: hidden;
@@ -42,8 +42,8 @@
   background:
     radial-gradient(
       ellipse 58% 54% at 50% 48%,
-      rgba(12, 13, 16, 0.72) 0%,
-      rgba(12, 13, 16, 0.34) 58%,
+      rgba(12, 13, 16, 0.70) 0%,
+      rgba(12, 13, 16, 0.32) 58%,
       rgba(10, 11, 14, 0.62) 100%
     );
 }
@@ -60,31 +60,32 @@
 
 .loading-eyebrow {
   font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-secondary);
 }
 
+/* Clean Architectural Neo-Grotesque Title (Zero Serif) */
 .loading-title {
   font-family: var(--font-display);
-  font-size: clamp(42px, 5.2vw, 58px);
-  font-weight: 400;
-  letter-spacing: -0.015em;
+  font-size: clamp(40px, 5vw, 54px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
   color: var(--ink-primary);
   margin: 0;
-  line-height: 1.06;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.44);
+  line-height: 1.04;
+  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.42);
 }
 
 .loading-subtitle {
   margin: 10px 0 0;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0.005em;
-  line-height: 1.45;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -93,8 +94,8 @@
 .loading-stage-swap {
   display: grid;
   justify-items: center;
-  margin-top: 38px;
-  width: min(340px, 84vw);
+  margin-top: 34px;
+  width: min(360px, 88vw);
 }
 
 .loading-meter-wrap,
@@ -114,7 +115,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  animation: entryChoiceIn 540ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  animation: entryChoiceIn 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
 @keyframes entryChoiceIn {
@@ -135,7 +136,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
@@ -144,22 +145,23 @@
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Luminous Diffused Frosted Glass Primary Start CTA */
+/* Ultra-Minimal Luminous Diffused Frosted Glass Primary Pill CTA */
 .entry-btn-primary {
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 30px 15px;
-  min-width: 280px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 22px;
+  min-height: 48px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 22px;
+  border-radius: 999px;
   background:
-    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(28, 32, 38, 0.32) 100%);
+    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(26, 30, 36, 0.32) 100%);
   backdrop-filter: var(--blur-bar);
   -webkit-backdrop-filter: var(--blur-bar);
   color: #ffffff;
   box-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.34),
-    0 0 36px rgba(255, 255, 255, 0.08),
+    0 14px 38px rgba(0, 0, 0, 0.30),
+    0 0 32px rgba(255, 255, 255, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.36),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -167,11 +169,11 @@
 .entry-btn-primary:hover,
 .entry-btn-primary:focus-visible {
   background:
-    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.13) 55%, rgba(28, 32, 38, 0.36) 100%);
+    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.13) 55%, rgba(26, 30, 36, 0.36) 100%);
   border-color: rgba(255, 255, 255, 0.42);
   box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.38),
-    0 0 42px rgba(255, 255, 255, 0.12),
+    0 16px 44px rgba(0, 0, 0, 0.34),
+    0 0 40px rgba(255, 255, 255, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.46);
   transform: translateY(-1px);
   outline: none;
@@ -180,31 +182,32 @@
 .entry-btn-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 13.5px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: #ffffff;
   text-shadow: var(--glass-text-shadow);
 }
 
 .entry-btn-quiet {
-  padding: 8px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 7px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 999px;
-  background: rgba(28, 32, 38, 0.30);
+  background: rgba(26, 30, 36, 0.28);
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  color: var(--ink-primary);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ink-secondary);
   text-shadow: var(--glass-text-shadow);
 }
 
 .entry-btn-quiet:hover,
 .entry-btn-quiet:focus-visible {
+  color: #ffffff;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.28);
   outline: none;
@@ -213,7 +216,9 @@
 .place-line {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 12px;
   color: var(--ink-secondary);
 }
@@ -222,17 +227,16 @@
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
-  color: rgba(248, 249, 247, 0.92);
+  color: rgba(248, 249, 247, 0.88);
 }
 
 .place-line-glyph {
   display: inline-flex;
-  margin-left: 2px;
   color: var(--ink-secondary);
 }
 
 .place-line-region {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 400;
   color: var(--ink-secondary);
 }
@@ -268,7 +272,7 @@
   font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ink-secondary);
   flex-shrink: 0;
@@ -278,7 +282,7 @@
   margin-top: 4px;
   font-family: var(--font-sans);
   font-size: 10.5px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -290,7 +294,6 @@
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.04em;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -308,17 +311,17 @@
 .start-version-tag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 13px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(28, 32, 38, 0.30);
+  background: rgba(26, 30, 36, 0.28);
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
@@ -333,7 +336,7 @@
   outline: none;
 }
 
-/* Low-CPU Background Standby Overlay — Diffused Frosted Glass Card */
+/* Low-CPU Background Standby Overlay — Mijksenaar Iconic Diffused Frosted Glass */
 .standby-overlay {
   position: fixed;
   inset: 0;
@@ -351,8 +354,8 @@
 .standby-card {
   position: relative;
   z-index: 2;
-  width: min(468px, 92vw);
-  padding: 28px 26px 24px;
+  width: min(410px, 92vw);
+  padding: 24px 24px 22px;
   border-radius: 26px;
   background:
     radial-gradient(120% 140% at 50% -10%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 100%),
@@ -361,7 +364,7 @@
   -webkit-backdrop-filter: var(--blur-popover);
   border: 1px solid var(--hairline);
   box-shadow:
-    0 20px 56px rgba(0, 0, 0, 0.32),
+    0 20px 56px rgba(0, 0, 0, 0.30),
     0 0 36px rgba(255, 255, 255, 0.05),
     inset 0 1px 0 var(--specular-top),
     inset 0 -1px 0 rgba(255, 255, 255, 0.06);
@@ -369,7 +372,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 15px;
+  gap: 16px;
 }
 
 .standby-head {
@@ -393,25 +396,18 @@
 .standby-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
 }
 
-.standby-subtitle {
-  margin: -6px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-secondary);
-  text-shadow: var(--glass-text-shadow);
-}
-
-/* Soft Borderless-Feeling Diffused Glass Status Strip (No Hinge Seam) */
+/* Iconic Mijksenaar 3-Slot Wayfinding Readout Strip */
 .standby-strip {
   width: 100%;
   display: grid;
-  grid-template-columns: 1.25fr 1fr 0.85fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.06);
@@ -448,16 +444,22 @@
 }
 
 .standby-cell-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink-primary);
   text-shadow: var(--glass-text-shadow);
   font-variant-numeric: tabular-nums;
+}
+
+.wayfind-glyph-inline {
+  flex: none;
+  opacity: 0.90;
 }
 
 .standby-cell-secondary {
@@ -466,7 +468,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10.5px;
-  letter-spacing: 0.01em;
+  font-weight: 400;
   color: var(--ink-secondary);
   text-shadow: var(--glass-text-shadow);
   font-variant-numeric: tabular-nums;
@@ -474,12 +476,10 @@
 
 .standby-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  margin-top: 2px;
 }
 
 .standby-btn {
@@ -487,14 +487,14 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 36px;
-  padding: 0 15px;
+  min-height: 38px;
+  padding: 0 18px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   text-shadow: var(--glass-text-shadow);
   cursor: pointer;
@@ -560,7 +560,7 @@
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease;
@@ -637,6 +637,7 @@
 .journal-stamp-val {
   font-family: var(--font-sans);
   font-size: 12px;
+  font-weight: 500;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -686,7 +687,7 @@
   background: rgba(255, 255, 255, 0.20);
   color: #ffffff;
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
 }

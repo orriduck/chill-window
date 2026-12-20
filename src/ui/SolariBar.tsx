@@ -4,12 +4,16 @@ import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
-import { formatClock24, formatSolariEta } from './nordicFormat'
+import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
   IconAudioMuted,
   IconCabinMenu,
+  IconClock,
   IconExteriorTrain,
+  IconNextStop,
+  IconRegionPin,
+  IconSpeedGauge,
   IconWeatherClear,
   IconWeatherMist,
   IconWeatherNight,
@@ -55,7 +59,7 @@ const CARRIAGE_SHORT_CODES: Record<CarriageId, string> = {
 }
 
 /**
- * Computes the flip key for speed so the drum ticks briskly on meaningful changes
+ * Computes the flip key for speed so digits roll briskly on meaningful changes
  * without strobing on sub-km/h jitter.
  */
 export function resolveSpeedFlipKey(speedKmh: number): string {
@@ -64,57 +68,29 @@ export function resolveSpeedFlipKey(speedKmh: number): string {
   return String(Math.floor(rounded / 5) * 5)
 }
 
-export interface SolariBlockProps {
-  id: SolariBlockId
-  /** Change in flipKey triggers a 3D vertical rotateX split-flap / drum roll. */
+interface FlipValueProps {
   flipKey: string
-  primary: React.ReactNode
-  secondary: React.ReactNode
-  interactive?: boolean
-  active?: boolean
-  ariaLabel?: string
-  ariaExpanded?: boolean
-  title?: string
-  onClick?: () => void
+  children: React.ReactNode
   className?: string
 }
 
-export const SolariBlock: React.FC<SolariBlockProps> = ({
-  id,
-  flipKey,
-  primary,
-  secondary,
-  interactive = false,
-  active = false,
-  ariaLabel,
-  ariaExpanded,
-  title,
-  onClick,
-  className = ''
-}) => {
+/** Text-only vertical flip/roll transition bound strictly to real value changes (settle once, zero bounce). */
+const FlipValue: React.FC<FlipValueProps> = ({ flipKey, children, className = '' }) => {
   const prevKeyRef = useRef(flipKey)
-  const prevSnapshotRef = useRef<{ primary: React.ReactNode; secondary: React.ReactNode }>({
-    primary,
-    secondary
-  })
-  const [flipState, setFlipState] = useState<{
-    token: number
-    leavingPrimary: React.ReactNode
-    leavingSecondary: React.ReactNode
-  } | null>(null)
+  const prevNodeRef = useRef<React.ReactNode>(children)
+  const [flipState, setFlipState] = useState<{ token: number; leaving: React.ReactNode } | null>(null)
 
   useEffect(() => {
     if (prevKeyRef.current !== flipKey) {
-      const leaving = prevSnapshotRef.current
+      const leaving = prevNodeRef.current
       prevKeyRef.current = flipKey
       setFlipState((prev) => ({
         token: (prev?.token ?? 0) + 1,
-        leavingPrimary: leaving.primary,
-        leavingSecondary: leaving.secondary
+        leaving
       }))
     }
-    prevSnapshotRef.current = { primary, secondary }
-  }, [flipKey, primary, secondary])
+    prevNodeRef.current = children
+  }, [flipKey, children])
 
   useEffect(() => {
     if (!flipState) return
@@ -124,24 +100,64 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
   const isFlipping = flipState !== null
 
-  const face = (
-    <span className="solari-text-stage" aria-hidden="false">
+  return (
+    <span className={`solari-text-stage ${className}`} data-flipping={isFlipping ? 'true' : 'false'}>
       {flipState && (
-        <span
-          key={`out-${flipState.token}`}
-          className="solari-text-face is-leaving"
-          aria-hidden="true"
-        >
-          <span className="solari-primary">{flipState.leavingPrimary}</span>
-          <span className="solari-secondary">{flipState.leavingSecondary}</span>
+        <span key={`out-${flipState.token}`} className="solari-text-face is-leaving" aria-hidden="true">
+          {flipState.leaving}
         </span>
       )}
-      <span
-        key={`in-${flipState?.token ?? 0}`}
-        className={`solari-text-face ${isFlipping ? 'is-entering' : ''}`}
-      >
-        <span className="solari-primary">{primary}</span>
-        <span className="solari-secondary">{secondary}</span>
+      <span key={`in-${flipState?.token ?? 0}`} className={`solari-text-face ${isFlipping ? 'is-entering' : ''}`}>
+        {children}
+      </span>
+    </span>
+  )
+}
+
+export interface SolariBlockProps {
+  id: SolariBlockId
+  /** Change in flipKey triggers a smooth text-only vertical flip on the value token. */
+  flipKey: string
+  icon: React.ReactNode
+  /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
+  compactValue?: React.ReactNode
+  /** Label revealed inline on hover or keyboard focus. */
+  expandLabel: React.ReactNode
+  interactive?: boolean
+  active?: boolean
+  ariaLabel?: string
+  ariaExpanded?: boolean
+  onClick?: () => void
+  className?: string
+}
+
+export const SolariBlock: React.FC<SolariBlockProps> = ({
+  id,
+  flipKey,
+  icon,
+  compactValue,
+  expandLabel,
+  interactive = false,
+  active = false,
+  ariaLabel,
+  ariaExpanded,
+  onClick,
+  className = ''
+}) => {
+  const inner = (
+    <span className="wayfind-slot-core">
+      <span className="wayfind-icon" aria-hidden="true">
+        {icon}
+      </span>
+      {compactValue !== undefined && (
+        <FlipValue flipKey={flipKey} className="wayfind-value-wrap">
+          <span className="wayfind-value solari-mono-num">{compactValue}</span>
+        </FlipValue>
+      )}
+      <span className="wayfind-expand">
+        <span className="wayfind-expand-inner">
+          <span className="wayfind-expand-text">{expandLabel}</span>
+        </span>
       </span>
     </span>
   )
@@ -149,9 +165,9 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   const sharedClasses = [
     'solari-block',
     `solari-block-${id}`,
-    interactive ? 'is-interactive' : '',
+    interactive ? 'is-interactive' : 'is-telemetry',
+    compactValue === undefined ? 'is-icon-only' : '',
     active ? 'is-active' : '',
-    isFlipping ? 'is-flipping' : '',
     className
   ]
     .filter(Boolean)
@@ -163,13 +179,11 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
         type="button"
         className={sharedClasses}
         data-solari-block={id}
-        data-flipping={isFlipping ? 'true' : 'false'}
         aria-label={ariaLabel}
         aria-expanded={ariaExpanded}
-        title={title}
         onClick={onClick}
       >
-        {face}
+        {inner}
       </button>
     )
   }
@@ -178,11 +192,10 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
     <div
       className={sharedClasses}
       data-solari-block={id}
-      data-flipping={isFlipping ? 'true' : 'false'}
+      tabIndex={0}
       aria-label={ariaLabel}
-      title={title}
     >
-      {face}
+      {inner}
     </div>
   )
 }
@@ -241,7 +254,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const clockText = formatClock24(timeOfDay)
   const zoneText = localZoneLabel || 'UTC'
   const roundedTemp = Math.round(temperatureC)
-  const tempText = `${roundedTemp}°C`
+  const tempShort = `${roundedTemp}°`
   const weatherWord = WEATHER_LABELS[weather] ?? 'Clear'
 
   const WeatherIcon =
@@ -258,7 +271,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const plate = countryPlate(currentCountry)
   const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
 
-  const nextStop = formatSolariEta({
+  const nextStopFull = formatSolariEta({
     phase: stationPhase,
     hold: stationHold,
     dwellRemainingSec,
@@ -267,144 +280,134 @@ export const SolariBar: React.FC<SolariBarProps> = ({
     nextStationEtaSec,
     currentStationName
   })
+  const compactEta = formatCompactEta({
+    phase: stationPhase,
+    hold: stationHold,
+    dwellRemainingSec,
+    nextStationDistanceM,
+    nextStationEtaSec
+  })
 
   const displaySpeed = Math.max(0, Math.round(speedKmh))
   const viewModeLabel = cameraMode === 'exterior' ? 'Exterior' : 'Window'
   const ViewIcon = cameraMode === 'exterior' ? IconExteriorTrain : IconWindowView
 
-  const audioSecondary = audioMuted
+  const audioStateText = audioMuted
     ? 'Muted'
     : radioChannel
       ? TRACK_SHORT_LABELS[radioChannel]
-      : 'Rails'
+      : 'On'
   const AudioIcon = audioMuted ? IconAudioMuted : IconAudio
 
-  const optionsSecondary = debugMode ? 'Debug' : CARRIAGE_SHORT_CODES[activeCarriage]
+  const optionsDetail = debugMode ? 'Debug' : CARRIAGE_SHORT_CODES[activeCarriage]
 
   return (
     <div className="solari-bar-anchor">
       {popoverSlot}
 
       <div className="solari-bar" role="region" aria-label="Journey Instrument Bar" data-testid="solari-bar">
-        {/* 1. Time / Timezone */}
-        <SolariBlock
-          id="time"
-          flipKey={`${clockText}|${zoneText}`}
-          primary={<span className="solari-mono-num">{clockText}</span>}
-          secondary={zoneText}
-          ariaLabel={`Local time ${clockText} ${zoneText}`}
-          title={`Local time ${clockText} (${zoneText})`}
-        />
+        {/* Badge 1: Live Journey Telemetry (5 Icon + Number Slots) */}
+        <div className="wayfind-pill wayfind-pill-telemetry" data-testid="wayfind-pill-telemetry">
+          {/* 1. Time / Timezone */}
+          <SolariBlock
+            id="time"
+            flipKey={`${clockText}|${zoneText}`}
+            icon={<IconClock size={15} />}
+            compactValue={clockText}
+            expandLabel={zoneText}
+            ariaLabel={`Local time ${clockText} ${zoneText}`}
+          />
 
-        {/* 2. Weather / Temperature */}
-        <SolariBlock
-          id="weather"
-          flipKey={`${weather}|${roundedTemp}|${daylightFactor < 0.25 ? 'n' : 'd'}`}
-          primary={
-            <span className="solari-inline-pair">
-              <WeatherIcon size={13} className="solari-glyph" />
-              <span className="solari-mono-num">{tempText}</span>
-            </span>
-          }
-          secondary={weatherWord}
-          ariaLabel={`${weatherWord}, ${tempText}`}
-          title={`${weatherWord} · ${tempText}`}
-        />
+          {/* 2. Weather / Temperature */}
+          <SolariBlock
+            id="weather"
+            flipKey={`${weather}|${roundedTemp}|${daylightFactor < 0.25 ? 'n' : 'd'}`}
+            icon={<WeatherIcon size={15} />}
+            compactValue={tempShort}
+            expandLabel={weatherWord}
+            ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
+          />
 
-        {/* 3. Region */}
-        <SolariBlock
-          id="region"
-          flipKey={`${currentRegionId}|${plate.code}`}
-          primary={<span className="solari-ellipsis">{regionName}</span>}
-          secondary={<span className="solari-ellipsis">{plate.name}</span>}
-          ariaLabel={`Region ${regionName}, ${plate.name}`}
-          title={`${regionName} · ${plate.name}`}
-        />
+          {/* 3. Region */}
+          <SolariBlock
+            id="region"
+            flipKey={`${currentRegionId}|${plate.code}`}
+            icon={<IconRegionPin size={15} />}
+            compactValue={plate.code}
+            expandLabel={`${regionName} · ${plate.name}`}
+            ariaLabel={`Region ${regionName}, ${plate.name}`}
+          />
 
-        {/* 4. Next Station (ETA) */}
-        <SolariBlock
-          id="next-station"
-          flipKey={`${nextStop.name}|${nextStop.eta}`}
-          interactive
-          active={activeDrawer === 'route'}
-          primary={<span className="solari-ellipsis">{nextStop.name}</span>}
-          secondary={<span className="solari-mono-num">{nextStop.eta}</span>}
-          ariaLabel={
-            nextStop.atStation
-              ? `At ${nextStop.name}, ${nextStop.eta}. Open Route Atlas`
-              : `Next station ${nextStop.name}, ${nextStop.eta}. Open Route Atlas`
-          }
-          ariaExpanded={activeDrawer === 'route'}
-          title={`${nextStop.name} · ${nextStop.eta} (Open Route Atlas)`}
-          onClick={() => onToggleDrawer('route')}
-        />
+          {/* 4. Next Station (ETA) */}
+          <SolariBlock
+            id="next-station"
+            flipKey={`${nextStopFull.name}|${compactEta}`}
+            icon={<IconNextStop size={15} />}
+            compactValue={compactEta}
+            expandLabel={nextStopFull.name}
+            interactive
+            active={activeDrawer === 'route'}
+            ariaLabel={
+              nextStopFull.atStation
+                ? `At ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+                : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+            }
+            ariaExpanded={activeDrawer === 'route'}
+            onClick={() => onToggleDrawer('route')}
+          />
 
-        {/* 5. Speed */}
-        <SolariBlock
-          id="speed"
-          flipKey={resolveSpeedFlipKey(displaySpeed)}
-          primary={<span className="solari-speed-num solari-mono-num">{displaySpeed}</span>}
-          secondary="km/h"
-          ariaLabel={`Speed ${displaySpeed} km/h`}
-          title={`${displaySpeed} km/h`}
-        />
+          {/* 5. Speed */}
+          <SolariBlock
+            id="speed"
+            flipKey={resolveSpeedFlipKey(displaySpeed)}
+            icon={<IconSpeedGauge size={15} />}
+            compactValue={displaySpeed}
+            expandLabel="km/h"
+            ariaLabel={`Speed ${displaySpeed} km/h`}
+          />
+        </div>
 
-        {/* 6. View (Menu) */}
-        <SolariBlock
-          id="view"
-          flipKey={`view|${cameraMode}`}
-          interactive
-          active={activeDrawer === 'view'}
-          primary={
-            <span className="solari-inline-pair">
-              <ViewIcon size={13} className="solari-glyph" />
-              <span>View</span>
-            </span>
-          }
-          secondary={viewModeLabel}
-          ariaLabel="View"
-          ariaExpanded={activeDrawer === 'view'}
-          title="Viewpoint menu (1 / 2)"
-          onClick={() => onToggleDrawer('view')}
-        />
+        {/* Badge 2: Interactive Controls (3 Icon Menu Slots) */}
+        <div className="wayfind-pill wayfind-pill-controls" data-testid="wayfind-pill-controls">
+          {/* 6. View (Menu) */}
+          <SolariBlock
+            id="view"
+            flipKey={`view|${cameraMode}`}
+            icon={<ViewIcon size={16} />}
+            expandLabel={`View · ${viewModeLabel}`}
+            interactive
+            active={activeDrawer === 'view'}
+            ariaLabel="View"
+            ariaExpanded={activeDrawer === 'view'}
+            onClick={() => onToggleDrawer('view')}
+          />
 
-        {/* 7. Audio / Music (Menu) */}
-        <SolariBlock
-          id="audio"
-          flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
-          interactive
-          active={activeDrawer === 'sound'}
-          primary={
-            <span className="solari-inline-pair">
-              <AudioIcon size={13} className="solari-glyph" />
-              <span>Audio</span>
-            </span>
-          }
-          secondary={audioSecondary}
-          ariaLabel={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
-          ariaExpanded={activeDrawer === 'sound'}
-          title={audioMuted ? 'Audio · Muted (M)' : `Audio · ${audioSecondary} (M)`}
-          onClick={() => onToggleDrawer('sound')}
-        />
+          {/* 7. Audio / Music (Menu) */}
+          <SolariBlock
+            id="audio"
+            flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
+            icon={<AudioIcon size={16} />}
+            expandLabel={`Audio · ${audioStateText}`}
+            interactive
+            active={activeDrawer === 'sound'}
+            ariaLabel={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
+            ariaExpanded={activeDrawer === 'sound'}
+            onClick={() => onToggleDrawer('sound')}
+          />
 
-        {/* 8. Options (Menu) */}
-        <SolariBlock
-          id="options"
-          flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}
-          interactive
-          active={activeDrawer === 'menu'}
-          primary={
-            <span className="solari-inline-pair">
-              <IconCabinMenu size={13} className="solari-glyph" />
-              <span>Options</span>
-            </span>
-          }
-          secondary={optionsSecondary}
-          ariaLabel="Options"
-          ariaExpanded={activeDrawer === 'menu'}
-          title="Options menu"
-          onClick={() => onToggleDrawer('menu')}
-        />
+          {/* 8. Options (Menu) */}
+          <SolariBlock
+            id="options"
+            flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}
+            icon={<IconCabinMenu size={16} />}
+            expandLabel={`Options · ${optionsDetail}`}
+            interactive
+            active={activeDrawer === 'menu'}
+            ariaLabel="Options"
+            ariaExpanded={activeDrawer === 'menu'}
+            onClick={() => onToggleDrawer('menu')}
+          />
+        </div>
       </div>
     </div>
   )
