@@ -262,7 +262,7 @@ Gotchas (each from the Linz run, v2.4.102–v2.4.113):
 - The whole-path test (no kit building on the game path) ran for the first kit in `STATION_KIT_IDS` only; it now runs for every listed kit.
 - `probe-track-joins.mjs` and `probe-debug-views.mjs` import `/src/...` for the stop position, so point them at a dev server (`--url`); against `vite preview` they time out. Never rebuild `dist/` or switch branches while a shot run serves the tree; do other branches in a second `git worktree`.
 - `npm ci` failed on a self-signed certificate here; `cp -Rc` the `node_modules` of a sibling worktree with the same lockfile (APFS clone, seconds).
-- The station shed-wing vaults show concentric arcs from 100–200 m in the exterior shot. Fading the roof-tile courses by pixel footprint did not change them, so the cause is not the tile pattern (inferred: shadow acne or AO banding on a large gently curved surface; open).
+- The Linz station slate roof (and pitched station roofs at 100–200 m) showed concentric Moiré arcs; A/B isolation proved CSM `receiveShadow = false` changed nothing (Ring A has `castShadow = false`), while disabling `roofN` course perturbation removed ~95% and the remaining ~5% came from unfaded `tileAlb`/`gap` roughness. Fix: filter `tileJit`, `gap` (mean-preserving at `0.13`), and `roofN` by `fwidth(along)/course` pixel footprint and replace `step(n.y, 0.97)` with `float(1).sub(smoothstep(0.93, 0.985, n.y))` in `StationKitMaterials.ts` (zero pack-byte overhead; evidence `docs/landscape/stations/evidence/linz-hbf/vault-banding-before-after.webp`).
 
 #### Sargans (station 2, v2.4.116)
 

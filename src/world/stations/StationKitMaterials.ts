@@ -216,18 +216,24 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
 
   // Roofs: clay tile or slate courses on pitched roofs, gravel and patches on flat ones.
   const slopeH = vec2(n.x, n.z).length().max(0.05)
-  const pitched = isRoof.mul(step(n.y, 0.97))
+  // Smooth slope falloff (low < high for WGSL/Metal) avoids a hard ring cutoff near curved vault crowns.
+  const pitched = isRoof.mul(float(1).sub(smoothstep(0.93, 0.985, n.y)))
   const isTile = step(0.08, base.x.sub(base.z))
   const course = mix(float(0.22), float(0.32), isTile)
   const along = p.y.div(slopeH)
   const across = p.x.mul(n.z.negate()).add(p.z.mul(n.x)).div(slopeH)
+  const colW = mix(float(0.3), float(0.24), isTile)
+  // Filter roof courses by pixel footprint so sub-pixel tiles never form concentric Moiré arcs on vaults or shallow roofs.
+  const coursePx = fwidth(along).div(course).max(fwidth(across).div(colW))
+  const tileDetail = float(1).sub(smoothstep(0.15, 0.4, coursePx)).mul(float(1).sub(farFade))
   const rowF = fract(along.div(course))
   const rowI = floor(along.div(course))
-  const colW = mix(float(0.3), float(0.24), isTile)
   const colF = fract(across.div(colW).add(rowI.mul(0.5)))
   const colI = floor(across.div(colW).add(rowI.mul(0.5)))
-  const tileJit = hash3(colI, rowI, style).sub(0.5).mul(mix(float(0.1), float(0.22), isTile))
-  const gap = float(1).sub(smoothstep(0.0, 0.12, rowF).mul(smoothstep(0.0, 0.07, colF)).mul(smoothstep(1.0, 0.93, colF)))
+  const tileJit = hash3(colI, rowI, style).sub(0.5).mul(mix(float(0.1), float(0.22), isTile)).mul(tileDetail)
+  const rawGap = float(1).sub(smoothstep(0.0, 0.12, rowF).mul(smoothstep(0.0, 0.07, colF)).mul(smoothstep(1.0, 0.93, colF)))
+  const gapMean = float(0.13)
+  const gap = mix(gapMean, rawGap, tileDetail)
   const roofGrain = texture(noiseTex, vec2(p.x, p.z).mul(0.05)).g
   const tileAlb = base.mul(float(1).add(tileJit)).mul(float(1).sub(gap.mul(0.45))).mul(float(0.9).add(roofGrain.mul(0.2)))
   const flatAlb = base.mul(float(0.82).add(grain.b.mul(0.3))).mul(float(1).sub(smoothstep(0.55, 0.8, blotch).mul(0.18)))
@@ -255,7 +261,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   wallN = mix(wallN, N, pane.add(frame).min(1))
   const upRaw = vec3(n.x.mul(n.y).negate(), n.y.mul(n.y).oneMinus(), n.z.mul(n.y).negate())
   const upS = upRaw.div(upRaw.length().max(0.001))
-  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(gap.mul(-0.2)))).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
+  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(rawGap.sub(gapMean).mul(-0.2))).mul(tileDetail)).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
   let nOut: Node = mix(n.add(vec3(bumpU, 0, bumpV).mul(0.4)).normalize(), wallN, facadeOn.max(isPlain.mul(vertical)))
   nOut = mix(nOut, mix(n, roofN, pitched), isRoof)
   nOut = mix(n, nOut, relief)
