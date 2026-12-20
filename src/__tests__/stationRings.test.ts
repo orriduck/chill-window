@@ -244,7 +244,10 @@ describe('station kits', () => {
     { id: 'erzincan', preserveIdx: [2, 4, 5, 8, 10], skipIdx: [0] },
     { id: 'erzurum', preserveIdx: [1, 2, 3, 4, 5], skipIdx: [0] },
     { id: 'kars', preserveIdx: [1, 2, 3, 4, 5, 6], skipIdx: [0] },
-    { id: 'akhalkalaki', preserveIdx: [1, 2, 3, 4, 5], skipIdx: [0] }
+    { id: 'akhalkalaki', preserveIdx: [1, 2, 3, 4, 5], skipIdx: [0] },
+    { id: 'ganja', preserveIdx: [1, 2, 3, 4, 6], skipIdx: [0] },
+    { id: 'kurdamir', preserveIdx: [1, 2, 8], skipIdx: [0] },
+    { id: 'aktau-port', preserveIdx: [1, 2, 3, 4, 6], skipIdx: [0] }
   ])('ships %s as a Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
     const kit = readKit(id)
     const stop = getStationStopS(getStationIndexById(id))

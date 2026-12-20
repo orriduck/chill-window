@@ -563,6 +563,46 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
       ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
     }
     ctx.fillText(azSub, 512, 184)
+  } else if (desc.country === 'Kazakhstan') {
+    // Authentic Kazakhstan Temir Zholy (KTZ / ҚТЖ) platform station board:
+    // Caspian royal navy-blue with Kazakh gold top/bottom accent bands, crisp white inset border & bilingual Kazakh Cyrillic + Latin typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0a3670')
+    grad.addColorStop(1, '#06244d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#f0c030'
+    ctx.fillRect(14, 14, 996, 18)
+    ctx.fillRect(14, 224, 996, 18)
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 6
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const kzTitle = desc.stationId === 'aktau-port' ? 'МАҢҒЫСТАУ' : desc.name.toUpperCase()
+    const kzSub =
+      desc.stationId === 'aktau-port'
+        ? 'MANGISTAU · AKTAU PORT · ҚТЖ / KTZ'
+        : `${desc.name.toUpperCase()} · ҚТЖ / KTZ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 82
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 40 && ctx.measureText(kzTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(kzTitle, 512, 106)
+
+    ctx.fillStyle = '#f5dc86'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 18 && ctx.measureText(kzSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(kzSub, 512, 182)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'
