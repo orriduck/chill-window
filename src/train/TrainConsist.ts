@@ -21,6 +21,7 @@ import {
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
+import { computeWindowWeatherState } from './windowWeatherFx'
 import type { CabinPropId } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
@@ -707,22 +708,51 @@ export class TrainConsist {
             ? 0.36
             : 0.14
     const stoveDefrost = opts.stoveLit ? 0.18 : 0.0
+    const weatherAlpha = dt > 0 ? Math.min(1, dt * 3.0) : 1
     this.palette.shared.uFrostAmount.value = THREE.MathUtils.lerp(
       this.palette.shared.uFrostAmount.value,
       Math.max(0.10, weatherFrost - stoveDefrost),
-      Math.min(1, dt * 2.5)
+      dt > 0 ? Math.min(1, dt * 2.5) : 1
     )
     const targetSnowFlecks = opts.weather === 'snow' ? 1.0 : 0.0
-    const targetRainGlass = opts.weather === 'rain' ? 1.0 : 0.0
+    const windowFx = computeWindowWeatherState({
+      weather: opts.weather,
+      wetness: opts.wetness,
+      speedMs,
+      reversed: this.reversed,
+      daylightFactor: opts.daylightFactor,
+      cabinLampsOn: opts.cabinLampsOn,
+      stoveLit: opts.stoveLit
+    })
     this.palette.shared.uSnowFlecks.value = THREE.MathUtils.lerp(
       this.palette.shared.uSnowFlecks.value,
       targetSnowFlecks,
-      dt > 0 ? Math.min(1, dt * 3.0) : 1
+      weatherAlpha
     )
     this.palette.shared.uRainGlass.value = THREE.MathUtils.lerp(
       this.palette.shared.uRainGlass.value,
-      targetRainGlass,
-      dt > 0 ? Math.min(1, dt * 3.0) : 1
+      windowFx.rainGlass,
+      weatherAlpha
+    )
+    this.palette.shared.uWindowCondensation.value = THREE.MathUtils.lerp(
+      this.palette.shared.uWindowCondensation.value,
+      windowFx.condensation,
+      weatherAlpha
+    )
+    this.palette.shared.uRainSlipstream.value = THREE.MathUtils.lerp(
+      this.palette.shared.uRainSlipstream.value,
+      windowFx.slipstreamShear,
+      dt > 0 ? Math.min(1, dt * 4.5) : 1
+    )
+    this.palette.shared.uRainFlowSpeed.value = THREE.MathUtils.lerp(
+      this.palette.shared.uRainFlowSpeed.value,
+      windowFx.rainFlowSpeed,
+      dt > 0 ? Math.min(1, dt * 4.5) : 1
+    )
+    this.palette.shared.uCozySteam.value = THREE.MathUtils.lerp(
+      this.palette.shared.uCozySteam.value,
+      windowFx.cozySteam,
+      weatherAlpha
     )
     const sunbeamTarget =
       THREE.MathUtils.clamp((opts.daylightFactor - 0.18) / 0.62, 0, 1) *

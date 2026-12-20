@@ -28,6 +28,7 @@ import {
 import { SbbPidDisplay } from './SbbPidDisplay'
 import { buildCabinSigns, buildRackLuggage, buildTableKettle, removeTeaServiceCarafe } from './cabinDetails'
 import { buildWindowSurrounds } from './WindowSurround'
+import { createCrossedSteamGeometry } from './windowWeatherFx'
 
 export type TrainCarRole = 'loco' | 'rear-loco' | 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
 
@@ -1026,7 +1027,7 @@ export function buildPanoramaLoungeCar(
       mergeStaticMeshesByMaterial(teaGroup)
       tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
 
-      const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.34), palette.steamMat)
+      const steam = new THREE.Mesh(createCrossedSteamGeometry(0.18, 0.34), palette.steamMat)
       steam.position.set(-0.06, 0.26, -0.06)
       steam.rotation.y = Math.PI * 0.44
       teaGroup.add(steam)
@@ -1633,7 +1634,7 @@ export function buildSleeperBerthCar(
   consolidateUntexturedStaticMeshes(sleeperTea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(sleeperTea)
   tagInteractiveSubtree(sleeperTea, 'tea', 'Coffee & Tea Service')
-  const sleeperSteam = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.26), palette.steamMat)
+  const sleeperSteam = new THREE.Mesh(createCrossedSteamGeometry(0.14, 0.26), palette.steamMat)
   sleeperSteam.position.set(-0.04, 0.22, -0.04)
   sleeperSteam.rotation.y = Math.PI * 0.44
   sleeperTea.add(sleeperSteam)
@@ -2093,7 +2094,7 @@ export function buildDeluxeSuiteCar(
   consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(tea)
   tagInteractiveSubtree(tea, 'tea', 'Suite Tea Service')
-  const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.30), palette.steamMat)
+  const steam = new THREE.Mesh(createCrossedSteamGeometry(0.16, 0.30), palette.steamMat)
   steam.position.set(-0.06, 0.24, -0.06)
   steam.rotation.y = Math.PI * 0.44
   tea.add(steam)
@@ -2466,6 +2467,10 @@ export function buildDiningBistroCar(
       consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(tea)
       tagInteractiveSubtree(tea, 'tea', 'Tea Service')
+      const bistroSteam = new THREE.Mesh(createCrossedSteamGeometry(0.16, 0.30), palette.steamMat)
+      bistroSteam.position.set(-0.06, 0.24, -0.06)
+      bistroSteam.rotation.y = Math.PI * 0.44
+      tea.add(bistroSteam)
       interior.add(tea)
     }
   }
