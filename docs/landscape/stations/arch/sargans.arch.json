@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "id": "sargans",
+  "name": "Sargans",
+  "tier": "tier2-regional",
+  "layout": "through-reverse",
+  "routeStationNumber": 2,
+  "travelBearingDeg": 114.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 6,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "sbb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -206,
+    "alongMaxM": 122,
+    "leftMinM": -32,
+    "leftMaxM": 64
+  },
+  "excludeBoxes": [
+    { "name": "platforms_main", "alongMin": -76, "alongMax": 90, "leftMin": -32, "leftMax": 10 },
+    { "name": "headhouse_wedge", "alongMin": -15, "alongMax": 72, "leftMin": 14, "leftMax": 75 }
+  ],
+  "headhouse": {
+    "osmId": "way/118324249",
+    "architect": "Max Vogt (SBB Bauabteilung)",
+    "inceptionYear": 1983,
+    "style": "Compact Swiss alpine Keilbahnhof wedge concrete-and-glass junction headhouse oriented along the Buchs branch",
+    "yawDeg": -16.5,
+    "footprintLocalM": {
+      "alongMin": -1.5,
+      "alongMax": 54.5,
+      "leftMin": 24.0,
+      "leftMax": 44.0
+    },
+    "mainHallLocalM": {
+      "alongMin": -1.5,
+      "alongMax": 54.5,
+      "leftMin": 24.0,
+      "leftMax": 44.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 9.4,
+    "roofTopM": 10.4,
+    "skylightMonitorTopM": 11.4,
+    "facadeRhythm": {
+      "bayWidthM": 7.0,
+      "storeys": 2,
+      "glazingRatio": 0.58,
+      "style": "swiss-max-vogt-concrete-steel-wedge"
+    },
+    "forecourtCanopy": {
+      "osmId": "way/1304239561",
+      "alongMin": 4.0,
+      "alongMax": 48.0,
+      "leftMin": 43.8,
+      "leftMax": 52.0,
+      "roofY": 6.2,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Bahnhofplatz Sargans",
+      "alongMin": -6.0,
+      "alongMax": 58.0,
+      "leftMin": 43.5,
+      "leftMax": 57.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#c7cbc9",
+      "concretePlinthHex": "#7e8386",
+      "steelSilverHex": "#a8b2bc",
+      "roofMetalHex": "#47505a",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Perron 4/5",
+      "osmId": "relation/17133498",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -200.0,
+      "alongMax": 50.0,
+      "canopyAlongMin": -72.0,
+      "canopyAlongMax": 46.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 12.0,
+      "hasDetailedFurniture": true,
+      "windowSignAlongZs": [-58.0, -26.0, -8.0, 28.0],
+      "crossSignAlongZs": [-54.0, -14.0, 32.0]
+    },
+    {
+      "name": "Perron 5 Ost",
+      "osmId": "relation/17177989",
+      "role": "island",
+      "leftMin": 1.68,
+      "leftMax": 8.40,
+      "alongMin": -190.0,
+      "alongMax": 115.0,
+      "canopyAlongMin": -72.0,
+      "canopyAlongMax": 86.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 12.0,
+      "hasDetailedFurniture": true,
+      "windowSignAlongZs": [-56.0, -22.0, -4.0, 34.0, 62.0],
+      "crossSignAlongZs": [-54.0, -14.0, 34.0, 66.0]
+    },
+    {
+      "name": "Perron 2/3",
+      "osmId": "relation/17133499",
+      "role": "visual",
+      "leftMin": -30.40,
+      "leftMax": -22.20,
+      "alongMin": -200.0,
+      "alongMax": 115.0,
+      "canopyAlongMin": -72.0,
+      "canopyAlongMax": 86.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 12.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "butterfly",
+    "eaveHeightAbovePlatformM": 4.35,
+    "crownHeightAbovePlatformM": 5.25,
+    "columnPitchM": 12.0,
+    "skylightWidthFraction": 0.30,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "SBB CFF FFS",
+    "signStyle": "sbb-switzerland-borderless-cobalt",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg",
+    "signPalette": {
+      "bgHex": "#193670",
+      "textHex": "#f5f7fa",
+      "border": "none",
+      "alignment": "left",
+      "typography": "Helvetica Neue bold"
+    },
+    "trackLabels": ["Gleis 4 / 5", "Gleis 5", "Gleis 2 / 3"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D"],
+    "clockStyle": "sbb-mondaine-double-sided",
+    "furniture": [
+      "sbb-slatted-benches",
+      "sbb-glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "sbb-cobalt-hanging-signs",
+      "sbb-mondaine-clocks"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": 16.0,
+    "elevatorKiosks": [
+      { "name": "Unterführung Perron 4/5", "leftM": -4.38, "alongM": 16.0, "widthX": 1.95, "lengthZ": 8.8 },
+      { "name": "Unterführung Perron 5 Ost", "leftM": 5.04, "alongM": 16.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Unterführung Perron 2/3", "leftM": -26.30, "alongM": 16.0, "widthX": 2.2, "lengthZ": 9.2 }
+    ],
+    "secondaryStairKiosks": [],
+    "waitingBooths": [
+      { "platform": "4/5", "leftM": -4.38, "alongM": -42.0, "widthX": 1.80, "lengthZ": 6.6 },
+      { "platform": "5 Ost", "leftM": 5.04, "alongM": -42.0, "widthX": 2.00, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/sargans.json",
+    "refs": "docs/landscape/stations/refs/sargans.json",
+    "commons": [
+      {
+        "title": "SA092 Sargans MaxVogt 20240721 142639.jpg",
+        "shows": "max-vogt-1983-swiss-concrete-steel-headhouse",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142639.jpg"
+      },
+      {
+        "title": "SA092 Sargans MaxVogt 20240721 142737.jpg",
+        "shows": "wedge-junction-canopy-and-concourse-facade",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:SA092_Sargans_MaxVogt_20240721_142737.jpg"
+      },
+      {
+        "title": "Stazione di Sargans piazzale 6-7 Gonzen 20250813.jpg",
+        "shows": "sbb-cobalt-signage-platforms-and-gonzen-alpine-backdrop",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Stazione_di_Sargans_piazzale_6-7_Gonzen_20250813.jpg"
+      },
+      {
+        "title": "Bahnhofareal - panoramio.jpg",
+        "shows": "sargans-wedge-station-aerial-overview",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnhofareal_-_panoramio.jpg"
+      },
+      {
+        "title": "Sonntagabend in Sargans - Railroad disruption (8241606099).jpg",
+        "shows": "platform-butterfly-canopies-and-dusk-lighting",
+        "licence": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sonntagabend_in_Sargans_-_Railroad_disruption_(8241606099).jpg"
+      }
+    ]
+  }
+}
