@@ -1,0 +1,171 @@
+{
+  "id": "budapest-keleti",
+  "generated": "2026-12-20",
+  "frame": {
+    "origin": [
+      47.5004619,
+      19.0836207
+    ],
+    "travelBearingDeg": 270.1
+  },
+  "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+  "sources": {
+    "panoramax": "ok",
+    "commons": "ok",
+    "manual": 0
+  },
+  "viewpoints": [
+    {
+      "id": "commons-5219654",
+      "source": "commons",
+      "page": "https://commons.wikimedia.org/wiki/File:Keleti_p%C3%A1lyaudvar_03.jpg",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Keleti_p%C3%A1lyaudvar_03.jpg/1280px-Keleti_p%C3%A1lyaudvar_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "licence": "Public domain",
+      "captured": "14-15 nove",
+      "lat": 47.50027874,
+      "lon": 19.08400297,
+      "headingDeg": 45,
+      "pano": false,
+      "fovDeg": 60,
+      "eyeM": 2.2,
+      "distM": 20,
+      "serves": [
+        "street"
+      ],
+      "along": -28.8,
+      "left": 20.3,
+      "headingRelDeg": 135
+    },
+    {
+      "id": "panoramax-d445eec7",
+      "source": "panoramax",
+      "page": "https://api.panoramax.xyz/#focus=pic&pic=d445eec7-9be3-426f-9d7b-921a76beccbc",
+      "image": "https://panoramax.openstreetmap.fr/derivates/d4/45/ee/c7/9be3-426f-9d7b-921a76beccbc/sd.jpg",
+      "licence": "CC-BY-SA-4.0",
+      "captured": "2025-03-10",
+      "lat": 47.499647573,
+      "lon": 19.08379877,
+      "headingDeg": 275,
+      "pano": false,
+      "fovDeg": 65,
+      "eyeM": 2.2,
+      "distM": 92,
+      "serves": [
+        "street"
+      ],
+      "along": -13.5,
+      "left": 90.5,
+      "headingRelDeg": 5
+    },
+    {
+      "id": "panoramax-db9c73ad",
+      "source": "panoramax",
+      "page": "https://api.panoramax.xyz/#focus=pic&pic=db9c73ad-bccc-4da1-a471-d1fb3ba9de23",
+      "image": "https://panoramax.openstreetmap.fr/derivates/db/9c/73/ad/bccc-4da1-a471-d1fb3ba9de23/sd.jpg",
+      "licence": "CC-BY-SA-4.0",
+      "captured": "2025-03-10",
+      "lat": 47.49964528,
+      "lon": 19.084280867,
+      "headingDeg": 276,
+      "pano": false,
+      "fovDeg": 65,
+      "eyeM": 2.2,
+      "distM": 94,
+      "serves": [
+        "street"
+      ],
+      "along": -49.8,
+      "left": 90.7,
+      "headingRelDeg": 6
+    },
+    {
+      "id": "panoramax-c6e12a35",
+      "source": "panoramax",
+      "page": "https://api.panoramax.xyz/#focus=pic&pic=c6e12a35-67cb-4bef-a336-68d48ce732e2",
+      "image": "https://panoramax.openstreetmap.fr/derivates/c6/e1/2a/35/67cb-4bef-a336-68d48ce732e2/sd.jpg",
+      "licence": "CC-BY-SA-4.0",
+      "captured": "2025-08-01",
+      "lat": 47.501262056,
+      "lon": 19.083377282,
+      "headingDeg": 78,
+      "pano": false,
+      "fovDeg": 65,
+      "eyeM": 2.2,
+      "distM": 100,
+      "serves": [
+        "street"
+      ],
+      "along": 18.4,
+      "left": -88.9,
+      "headingRelDeg": 168
+    },
+    {
+      "id": "panoramax-0f5e8a45",
+      "source": "panoramax",
+      "page": "https://api.panoramax.xyz/#focus=pic&pic=0f5e8a45-a423-469e-a06d-614bc2c2cfe6",
+      "image": "https://panoramax.openstreetmap.fr/derivates/0f/5e/8a/45/a423-469e-a06d-614bc2c2cfe6/sd.jpg",
+      "licence": "CC-BY-SA-4.0",
+      "captured": "2025-08-01",
+      "lat": 47.501077254,
+      "lon": 19.082984157,
+      "headingDeg": 77,
+      "pano": false,
+      "fovDeg": 65,
+      "eyeM": 2.2,
+      "distM": 101,
+      "serves": [
+        "street"
+      ],
+      "along": 47.9,
+      "left": -68.3,
+      "headingRelDeg": 167
+    },
+    {
+      "id": "panoramax-f05a8ff3",
+      "source": "panoramax",
+      "page": "https://api.panoramax.xyz/#focus=pic&pic=f05a8ff3-726b-45bf-a7b7-ccb6cb34bdbe",
+      "image": "https://panoramax.openstreetmap.fr/derivates/f0/5a/8f/f3/726b-45bf-a7b7-ccb6cb34bdbe/sd.jpg",
+      "licence": "CC-BY-SA-4.0",
+      "captured": "2025-03-10",
+      "lat": 47.499646738,
+      "lon": 19.083333536,
+      "headingDeg": 275,
+      "pano": false,
+      "fovDeg": 65,
+      "eyeM": 2.2,
+      "distM": 103,
+      "serves": [
+        "street"
+      ],
+      "along": 21.4,
+      "left": 90.7,
+      "headingRelDeg": 5
+    }
+  ],
+  "missing": [
+    {
+      "shot": "arrive",
+      "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+    },
+    {
+      "shot": "depart",
+      "how": "As arrive, for the departure side"
+    },
+    {
+      "shot": "exterior",
+      "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+    },
+    {
+      "shot": "skyline",
+      "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+    },
+    {
+      "shot": "aerial",
+      "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+    },
+    {
+      "shot": "horizon",
+      "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+    }
+  ]
+}

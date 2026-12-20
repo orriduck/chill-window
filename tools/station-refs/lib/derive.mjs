@@ -206,7 +206,38 @@ const SNAP_THROUGH_MAX_DEG = 20
 const STOP_ALONG_M = {
   'salzburg-hbf': 220,
   'innsbruck-hbf': 60,
-  'wien-hbf': 210
+  'wien-hbf': 210,
+  'budapest-keleti': 27
+}
+
+/**
+ * Dead-end termini whose inbound direction of travel must face toward the buffers/headhouse even when the coarse
+ * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
+ */
+const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti'])
+
+function orientTerminusAxis(feats, lat, lon, axis) {
+  const frame = makeFrame(lat, lon, axis.bearingDeg)
+  let ahead = 0
+  let behind = 0
+  for (const f of feats) {
+    const t = f.tags
+    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    for (const line of f.lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [a0, l0] = frame.enToTrack(...line[i - 1])
+        const [a1, l1] = frame.enToTrack(...line[i])
+        const am = (a0 + a1) * 0.5
+        const lm = (l0 + l1) * 0.5
+        if (Math.abs(lm) > 60 || Math.abs(am) > 350) continue
+        const len = Math.hypot(a1 - a0, l1 - l0)
+        if (am >= 0) ahead += len
+        else behind += len
+      }
+    }
+  }
+  if (ahead <= behind) return axis
+  return { ...axis, bearingDeg: round((axis.bearingDeg + 180) % 360, 1), source: `${axis.source} (flipped toward dead-end terminus)` }
 }
 
 /**
@@ -218,7 +249,9 @@ const STOP_ALONG_M = {
  */
 export function snapToTrack(st, resolved0, raw) {
   const frameN = makeFrame(resolved0.lat, resolved0.lon, 0)
-  const axis = travelAxis(toFeatures(raw, frameN), st)
+  const featsN = toFeatures(raw, frameN)
+  const rawAxis = travelAxis(featsN, st)
+  const axis = TERMINUS_IDS.has(st.id) ? orientTerminusAxis(featsN, resolved0.lat, resolved0.lon, rawAxis) : rawAxis
   const alongM = STOP_ALONG_M[st.id] ?? 0
   const b0 = (axis.bearingDeg * Math.PI) / 180
   const [slat, slon] = alongM ? frameN.fromEN(alongM * Math.sin(b0), alongM * Math.cos(b0)).map((v) => round(v, 7)) : [resolved0.lat, resolved0.lon]

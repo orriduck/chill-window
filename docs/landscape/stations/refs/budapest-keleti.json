@@ -1,0 +1,860 @@
+{
+ "id": "budapest-keleti",
+ "name": "Budapest-Keleti",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 47.5004615,
+  "lon": 19.0839801
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 33,
+   "candidates": 424,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 5
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q841167",
+  "label": "Budapest Keleti railway station",
+  "commonsCategory": "Budapest-Keleti pályaudvar",
+  "image": "14-05-06-budapest-RalfR-11.jpg",
+  "inception": "1884",
+  "url": "https://www.wikidata.org/wiki/Q841167",
+  "enwiki": "https://en.wikipedia.org/wiki/Budapest_Keleti_station"
+ },
+ "photos": [
+  {
+   "title": "14-05-06-budapest-RalfR-11.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-budapest-RalfR-11.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/14-05-06-budapest-RalfR-11.jpg/960px-14-05-06-budapest-RalfR-11.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7360,
+   "height": 4180,
+   "licence": "GFDL 1.2",
+   "licenceUrl": "http://www.gnu.org/licenses/old-licenses/fdl-1.2.html",
+   "open": true,
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Budapest Keleti railway station",
+   "via": "wikidata-image",
+   "distM": 174
+  },
+  {
+   "title": "Budapest, Keleti pályaudvar, 2014 (07).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest,_Keleti_p%C3%A1lyaudvar,_2014_(07).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Budapest%2C_Keleti_p%C3%A1lyaudvar%2C_2014_%2807%29.jpg/960px-Budapest%2C_Keleti_p%C3%A1lyaudvar%2C_2014_%2807%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Draceane",
+   "captured": "2014-09-03",
+   "shows": "exterior",
+   "description": "Budapest, Keleti pályaudvar",
+   "via": "category",
+   "distM": 76
+  },
+  {
+   "title": "Arena Mall, Keleti pályaudvar felől nézve, 2019 Budapest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arena_Mall,_Keleti_p%C3%A1lyaudvar_fel%C5%91l_n%C3%A9zve,_2019_Budapest.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Arena_Mall%2C_Keleti_p%C3%A1lyaudvar_fel%C5%91l_n%C3%A9zve%2C_2019_Budapest.jpg/960px-Arena_Mall%2C_Keleti_p%C3%A1lyaudvar_fel%C5%91l_n%C3%A9zve%2C_2019_Budapest.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2019-06",
+   "shows": "exterior",
+   "description": ": Arena Mall from Eastern Railway Station . - Kerepesi út, Kerepesdűlő neighborhood, Józsefváros , Budapest .",
+   "via": "category",
+   "distM": 515
+  },
+  {
+   "title": "Arena Mall from Keleti railway station, 2019 Budapest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arena_Mall_from_Keleti_railway_station,_2019_Budapest.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Arena_Mall_from_Keleti_railway_station%2C_2019_Budapest.jpg/960px-Arena_Mall_from_Keleti_railway_station%2C_2019_Budapest.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2019-06",
+   "shows": "exterior",
+   "description": ": Arena Mall from Eastern Railway Station . - Kerepesi út, Kerepesdűlő neighborhood, Józsefváros , Budapest .",
+   "via": "category",
+   "distM": 622
+  },
+  {
+   "title": "Aréna, Werbelok H-Start 480 004 und H-Start 431 125, 2023 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ar%C3%A9na,_Werbelok_H-Start_480_004_und_H-Start_431_125,_2023_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Ar%C3%A9na%2C_Werbelok_H-Start_480_004_und_H-Start_431_125%2C_2023_J%C3%B3zsefv%C3%A1ros.jpg/960px-Ar%C3%A9na%2C_Werbelok_H-Start_480_004_und_H-Start_431_125%2C_2023_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2023-06",
+   "shows": "rolling-stock",
+   "description": "Budapest Keleti railway station , '170 years old Hungarian Railway' werbelok Bombardier TRAXX locomotive and H-Start 431125 loco AND Puskás Aréna - Kerepesdűlő ",
+   "via": "category",
+   "distM": 927
+  },
+  {
+   "title": "A Keleti pályaudvar és toronydaru építés a Kerepesi úti felüljáró felől nézve, 2018 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Keleti_p%C3%A1lyaudvar_%C3%A9s_toronydaru_%C3%A9p%C3%ADt%C3%A9s_a_Kerepesi_%C3%BAti_fel%C3%BClj%C3%A1r%C3%B3_fel%C5%91l_n%C3%A9zve,_2018_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/A_Keleti_p%C3%A1lyaudvar_%C3%A9s_toronydaru_%C3%A9p%C3%ADt%C3%A9s_a_Kerepesi_%C3%BAti_fel%C3%BClj%C3%A1r%C3%B3_fel%C5%91l_n%C3%A9zve%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg/960px-A_Keleti_p%C3%A1lyaudvar_%C3%A9s_toronydaru_%C3%A9p%C3%ADt%C3%A9s_a_Kerepesi_%C3%BAti_fel%C3%BClj%C3%A1r%C3%B3_fel%C5%91l_n%C3%A9zve%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-04",
+   "shows": "exterior",
+   "description": ": Tower crane under construction at Puskás Ferenc Stadium Budapest Keleti railway station and from Kerepesi út overpass bridge over Budapest–Kelebia railway rai",
+   "via": "category",
+   "distM": 981
+  },
+  {
+   "title": "Budapest Keleti railway station from Kerepesi út overpass bridge, 2018 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_railway_station_from_Kerepesi_%C3%BAt_overpass_bridge,_2018_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Budapest_Keleti_railway_station_from_Kerepesi_%C3%BAt_overpass_bridge%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg/960px-Budapest_Keleti_railway_station_from_Kerepesi_%C3%BAt_overpass_bridge%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-04",
+   "shows": "exterior",
+   "description": ": Budapest Keleti railway station , the Budapest–Kelebia railway line in front from Kerepesi út overpass bridge. - Kerepesi út, Kerepesdűlő neighborhood, József",
+   "via": "category",
+   "distM": 1024
+  },
+  {
+   "title": "Budapest Magyar Vasúttörténeti park 2013 44.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Magyar_Vas%C3%BAtt%C3%B6rt%C3%A9neti_park_2013_44.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Budapest_Magyar_Vas%C3%BAtt%C3%B6rt%C3%A9neti_park_2013_44.jpg/960px-Budapest_Magyar_Vas%C3%BAtt%C3%B6rt%C3%A9neti_park_2013_44.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "B.Zsolt",
+   "captured": "2013-06-22",
+   "shows": "interior",
+   "description": "Budapest Magyar Vasúttörténeti park",
+   "via": "category"
+  },
+  {
+   "title": "1 Budapest-Keleti LCD display G341 Beograd 080916.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1_Budapest-Keleti_LCD_display_G341_Beograd_080916.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/1_Budapest-Keleti_LCD_display_G341_Beograd_080916.jpg/960px-1_Budapest-Keleti_LCD_display_G341_Beograd_080916.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1369,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "NAC",
+   "captured": "2016-09-08",
+   "shows": "exterior",
+   "description": "LCD monitor at Budapest Keleti train station announcing G341 \"Beograd\" to Belgrade (with through coaches from Moscow to Varna, Burgas and Bar).",
+   "via": "category"
+  },
+  {
+   "title": "Durchfahrtshöhenbeschränkung, zwei Eisenbahnbrücken, Hungária Straße, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Durchfahrtsh%C3%B6henbeschr%C3%A4nkung,_zwei_Eisenbahnbr%C3%BCcken,_Hung%C3%A1ria_Stra%C3%9Fe,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Durchfahrtsh%C3%B6henbeschr%C3%A4nkung%2C_zwei_Eisenbahnbr%C3%BCcken%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg/960px-Durchfahrtsh%C3%B6henbeschr%C3%A4nkung%2C_zwei_Eisenbahnbr%C3%BCcken%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Two railway bridges over Tram line 1, Hungária Street/Boulvard and Könyves Kálmán Street/Boulvard, Századosnegyed neighborhood , 8th district of Budapest",
+   "via": "category"
+  },
+  {
+   "title": "Durchfahrtshöhenbeschränkung, zwei Eisenbahnbrücken, Zug, Hungária Straße, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Durchfahrtsh%C3%B6henbeschr%C3%A4nkung,_zwei_Eisenbahnbr%C3%BCcken,_Zug,_Hung%C3%A1ria_Stra%C3%9Fe,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Durchfahrtsh%C3%B6henbeschr%C3%A4nkung%2C_zwei_Eisenbahnbr%C3%BCcken%2C_Zug%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg/960px-Durchfahrtsh%C3%B6henbeschr%C3%A4nkung%2C_zwei_Eisenbahnbr%C3%BCcken%2C_Zug%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken on 1",
+   "shows": "rolling-stock",
+   "description": "Two railway bridges over Tram line 1, Hungária Street/Boulvard, Századosnegyed neighborhood, 8th district of Budapest",
+   "via": "category"
+  },
+  {
+   "title": "Eisenbahnbrücke, Hungária Straße, N, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eisenbahnbr%C3%BCcke,_Hung%C3%A1ria_Stra%C3%9Fe,_N,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Eisenbahnbr%C3%BCcke%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_N%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg/960px-Eisenbahnbr%C3%BCcke%2C_Hung%C3%A1ria_Stra%C3%9Fe%2C_N%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Railway bridges over Tram line 1, Hungária Street/Boulvard at th boundary of Századosnegyed neighborhood and Ganz neighborhood, 8th district - Hungária Street/B",
+   "via": "category"
+  },
+  {
+   "title": "Budapest gare de l'est keleti quai centrale.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_gare_de_l%27est_keleti_quai_centrale.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/1/10/Budapest_gare_de_l%27est_keleti_quai_centrale.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 496,
+   "height": 419,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "S2rapoport",
+   "captured": "2020-08-01",
+   "shows": "platform",
+   "description": "Budapest Gare de l'Est keleti quai centrale",
+   "via": "category"
+  },
+  {
+   "title": "Eisenbahnbrücken, Könyves Kálmán Straße, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eisenbahnbr%C3%BCcken,_K%C3%B6nyves_K%C3%A1lm%C3%A1n_Stra%C3%9Fe,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Eisenbahnbr%C3%BCcken%2C_K%C3%B6nyves_K%C3%A1lm%C3%A1n_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg/960px-Eisenbahnbr%C3%BCcken%2C_K%C3%B6nyves_K%C3%A1lm%C3%A1n_Stra%C3%9Fe%2C_2021_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Two railway bridges over Tram line 1, Hungária Street/Boulvard and Könyves Kálmán Street/Boulvard, Századosnegyed neighborhood, 8th district of Budapest",
+   "via": "category",
+   "distM": 2309
+  },
+  {
+   "title": "14-05-06-budapest-RalfR-39.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-budapest-RalfR-39.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/14-05-06-budapest-RalfR-39.jpg/960px-14-05-06-budapest-RalfR-39.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7360,
+   "height": 4912,
+   "licence": "GFDL 1.2",
+   "licenceUrl": "http://www.gnu.org/licenses/old-licenses/fdl-1.2.html",
+   "open": true,
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie",
+   "captured": "2014-05-06",
+   "shows": "street",
+   "description": "Budapest",
+   "via": "subcategory:Station building of Budapest-Keleti pályaudvar",
+   "distM": 99
+  },
+  {
+   "title": "Budapest Keleti 2017 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_2017_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Budapest_Keleti_2017_2.jpg/960px-Budapest_Keleti_2017_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Smiley.toerist",
+   "captured": "2017-05-14",
+   "shows": "platform",
+   "description": "Budapest Keleti zijperron",
+   "via": "subcategory:Budapest-Keleti pályaudvar (outside view)",
+   "distM": 117
+  },
+  {
+   "title": "Budapest 2006-11-04 004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_2006-11-04_004.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Budapest_2006-11-04_004.jpg/960px-Budapest_2006-11-04_004.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Wizzard",
+   "captured": "2006-11-04",
+   "shows": "street",
+   "description": "Budapest 4 november 2006",
+   "via": "subcategory:Budapest-Keleti pályaudvar (outside view)",
+   "distM": 194
+  },
+  {
+   "title": "Locomotives, Keleti railway station, 2018 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locomotives,_Keleti_railway_station,_2018_J%C3%B3zsefv%C3%A1ros.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Locomotives%2C_Keleti_railway_station%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg/960px-Locomotives%2C_Keleti_railway_station%2C_2018_J%C3%B3zsefv%C3%A1ros.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2018-04",
+   "shows": "rolling-stock",
+   "description": ": From Kerepesi út overpass bridge to Budapest Keleti railway station depot - Kerepesi út, Kerepesdűlő neighborhood, Józsefváros , Budapest .",
+   "via": "subcategory:Vehicle repair halls of Budapest-Keleti pályaudvar"
+  },
+  {
+   "title": "Bahnhistorischer Park, Orient-Halle, Ostbahnhof, 2026 Alsórákos.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhistorischer_Park,_Orient-Halle,_Ostbahnhof,_2026_Als%C3%B3r%C3%A1kos.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Bahnhistorischer_Park%2C_Orient-Halle%2C_Ostbahnhof%2C_2026_Als%C3%B3r%C3%A1kos.jpg/960px-Bahnhistorischer_Park%2C_Orient-Halle%2C_Ostbahnhof%2C_2026_Als%C3%B3r%C3%A1kos.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Globetrotter19",
+   "captured": "2026-10",
+   "shows": "interior",
+   "description": "Hungarian Railway History Park roundhouse interior, Orient Hall. Rentable 'event room'. Here: a model of the head part of the main building at Budapest-Keleti R",
+   "via": "category",
+   "distM": 4819
+  },
+  {
+   "title": "Keletipu légifotó.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Keletipu_l%C3%A9gifot%C3%B3.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/70/Keletipu_l%C3%A9gifot%C3%B3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 480,
+   "height": 321,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Civertan",
+   "shows": "aerial",
+   "description": "Keleti train station, hungary, aerialphotography, Budapest",
+   "via": "subcategory:Aerial photography of Budapest-Keleti pályaudvar"
+  },
+  {
+   "title": "Keletigegen1civertan.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Keletigegen1civertan.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/5/55/Keletigegen1civertan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 413,
+   "height": 600,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Civertan",
+   "shows": "aerial",
+   "description": "Keleti Station, Budapest, Hungary, aerial photography",
+   "via": "subcategory:Aerial photography of Budapest-Keleti pályaudvar"
+  },
+  {
+   "title": "A Nemzeti lovarda a levegőből.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Nemzeti_lovarda_a_leveg%C5%91b%C5%91l.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/35/A_Nemzeti_lovarda_a_leveg%C5%91b%C5%91l.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 600,
+   "height": 400,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Civertan",
+   "captured": "Taken on 2",
+   "shows": "aerial",
+   "description": "A Nemzeti lovarda (Cím: Budapest, Kerepesi út 7, 1087) a levegőből",
+   "via": "subcategory:Aerial photography of Budapest-Keleti pályaudvar"
+  },
+  {
+   "title": "Avala Express Keleti.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Avala_Express_Keleti.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Avala_Express_Keleti.jpg/960px-Avala_Express_Keleti.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6480,
+   "height": 4320,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2018-06-30",
+   "shows": "interior",
+   "description": "Avala Express Keleti",
+   "via": "geosearch",
+   "distM": 13
+  },
+  {
+   "title": "Budapest Keleti (6576900859).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_(6576900859).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Budapest_Keleti_%286576900859%29.jpg/960px-Budapest_Keleti_%286576900859%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1728,
+   "height": 2304,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "photobeppus",
+   "captured": "Taken on 8",
+   "shows": "interior",
+   "description": "The beautiful hall of the Budapest Keleti Station. 8.9.2006. Praktica Luxmedia 6203",
+   "via": "geosearch",
+   "distM": 14
+  },
+  {
+   "title": "Budapest Keleti timetable (6576930955).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_timetable_(6576930955).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Budapest_Keleti_timetable_%286576930955%29.jpg/960px-Budapest_Keleti_timetable_%286576930955%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 1728,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "photobeppus",
+   "captured": "Taken on 8",
+   "shows": "interior",
+   "description": "The timetable of the Keleti Station in Budapest on a friday afternoon. 8.9.2006. Praktica Luxmedia 6203",
+   "via": "geosearch",
+   "distM": 14
+  },
+  {
+   "title": "Gyula Rochlitz plaque Bp08 Barosstér11b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gyula_Rochlitz_plaque_Bp08_Barosst%C3%A9r11b.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Gyula_Rochlitz_plaque_Bp08_Barosst%C3%A9r11b.jpg/960px-Gyula_Rochlitz_plaque_Bp08_Barosst%C3%A9r11b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2079,
+   "height": 1503,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Fekist",
+   "captured": "2011-03-13",
+   "shows": "interior",
+   "description": "Commemorative plaque to Mr. Gyula Rochlitz (1848–1892) Hungarian architect who designed the building of the Eastern Railway Station in Budapest . It is affixed ",
+   "via": "geosearch",
+   "distM": 32
+  },
+  {
+   "title": "1047 007-8 + Dacia in Budapest Keleti, 2006 (01).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1047_007-8_%2B_Dacia_in_Budapest_Keleti,_2006_(01).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/1047_007-8_%2B_Dacia_in_Budapest_Keleti%2C_2006_%2801%29.jpg/960px-1047_007-8_%2B_Dacia_in_Budapest_Keleti%2C_2006_%2801%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2006-09-11",
+   "shows": "platform",
+   "description": "MÁV locomotive no. 1047 007-8, following its arrival with the EN Dacia at Budapest Keleti , Hungary. After reversing here, the train will continue on its overni",
+   "via": "geosearch",
+   "distM": 56
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-16.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-16.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/14-05-06-obus-budapest-RalfR-16.jpg/960px-14-05-06-obus-budapest-RalfR-16.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7360,
+   "height": 4912,
+   "licence": "GFDL 1.2",
+   "licenceUrl": "http://www.gnu.org/licenses/old-licenses/fdl-1.2.html",
+   "open": true,
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie",
+   "captured": "2014-05-06",
+   "shows": "area",
+   "description": "Obus Budapest",
+   "via": "geosearch",
+   "distM": 93
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-17.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-17.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/14-05-06-obus-budapest-RalfR-17.jpg/960px-14-05-06-obus-budapest-RalfR-17.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7360,
+   "height": 4912,
+   "licence": "GFDL 1.2",
+   "licenceUrl": "http://www.gnu.org/licenses/old-licenses/fdl-1.2.html",
+   "open": true,
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie",
+   "captured": "2014-05-06",
+   "shows": "area",
+   "description": "Obus Budapest",
+   "via": "geosearch",
+   "distM": 93
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-18.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-18.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/14-05-06-obus-budapest-RalfR-18.jpg/960px-14-05-06-obus-budapest-RalfR-18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7360,
+   "height": 4912,
+   "licence": "GFDL 1.2",
+   "licenceUrl": "http://www.gnu.org/licenses/old-licenses/fdl-1.2.html",
+   "open": true,
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie",
+   "captured": "2014-05-06",
+   "shows": "area",
+   "description": "Obus Budapest",
+   "via": "geosearch",
+   "distM": 93
+  },
+  {
+   "title": "ANDENES ESTACION BUDAPEST - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ANDENES_ESTACION_BUDAPEST_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/ANDENES_ESTACION_BUDAPEST_-_panoramio.jpg/960px-ANDENES_ESTACION_BUDAPEST_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Manuel Velazquez",
+   "captured": "Taken on 5",
+   "shows": "platform",
+   "description": "ANDENES ESTACION BUDAPEST",
+   "via": "geosearch",
+   "distM": 167
+  },
+  {
+   "title": "Budapest-Keleti platform in 2014.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest-Keleti_platform_in_2014.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Budapest-Keleti_platform_in_2014.JPG/960px-Budapest-Keleti_platform_in_2014.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Smiley.toerist",
+   "captured": "Taken on 1",
+   "shows": "platform",
+   "description": "Aankomst Railjet in Keleti",
+   "via": "geosearch"
+  },
+  {
+   "title": "International trains in Budapest Keleti, 2006 (01).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:International_trains_in_Budapest_Keleti,_2006_(01).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/International_trains_in_Budapest_Keleti%2C_2006_%2801%29.jpg/960px-International_trains_in_Budapest_Keleti%2C_2006_%2801%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2956,
+   "height": 1918,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2006-09-11",
+   "shows": "platform",
+   "description": "Trains at Budapest Keleti railway station , Hungary (L–R): the EN Dacia during its overnight journey from Vienna, Austria, to Bucharest, Romania; and another in",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "adb2480a-6ac1-45f1-9ccf-93df08ca4d4b",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=adb2480a-6ac1-45f1-9ccf-93df08ca4d4b",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/ad/b2/48/0a/6ac1-45f1-9ccf-93df08ca4d4b/thumb.jpg",
+    "captured": "2025-09-23",
+    "azimuthDeg": 0,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 78
+   },
+   {
+    "id": "d445eec7-9be3-426f-9d7b-921a76beccbc",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=d445eec7-9be3-426f-9d7b-921a76beccbc",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/d4/45/ee/c7/9be3-426f-9d7b-921a76beccbc/thumb.jpg",
+    "captured": "2025-03-10",
+    "azimuthDeg": 275,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 92
+   },
+   {
+    "id": "db9c73ad-bccc-4da1-a471-d1fb3ba9de23",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=db9c73ad-bccc-4da1-a471-d1fb3ba9de23",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/db/9c/73/ad/bccc-4da1-a471-d1fb3ba9de23/thumb.jpg",
+    "captured": "2025-03-10",
+    "azimuthDeg": 276,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 94
+   },
+   {
+    "id": "c6e12a35-67cb-4bef-a336-68d48ce732e2",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=c6e12a35-67cb-4bef-a336-68d48ce732e2",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/c6/e1/2a/35/67cb-4bef-a336-68d48ce732e2/thumb.jpg",
+    "captured": "2025-08-01",
+    "azimuthDeg": 78,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 100
+   },
+   {
+    "id": "0f5e8a45-a423-469e-a06d-614bc2c2cfe6",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0f5e8a45-a423-469e-a06d-614bc2c2cfe6",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/0f/5e/8a/45/a423-469e-a06d-614bc2c2cfe6/thumb.jpg",
+    "captured": "2025-08-01",
+    "azimuthDeg": 77,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 101
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride Budapest Keleti - Hegyeshalom (MÁV Line 1, Hungary) train driver's view in 4K",
+   "url": "https://www.youtube.com/watch?v=SVnhdEfPYsk",
+   "channel": "Rail Relaxation",
+   "length": "1:48:35",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "1:06",
+     "shows": "chapter: Budapest-Keleti",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SVnhdEfPYsk&t=66s"
+    },
+    {
+     "t": "14:45",
+     "shows": "chapter: FROM BUDAPEST DELI STATION",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SVnhdEfPYsk&t=885s"
+    },
+    {
+     "t": "17:55",
+     "shows": "chapter: Budapest-Kelenföld",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=SVnhdEfPYsk&t=1075s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "[4K] Cabview Budapest Metro line 4 - Kelenföld - Keleti and Keleti - Kelenföld",
+   "url": "https://www.youtube.com/watch?v=DvJZ9a9_2Pg",
+   "channel": "dulevoz",
+   "length": "28:00",
+   "published": "10y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=DvJZ9a9_2Pg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "【4K】BUDAPEST Keleti Railway Station - Full Tour - With Captions [CC]",
+   "url": "https://www.youtube.com/watch?v=YgUEswd08Js",
+   "channel": "Railway Networks",
+   "length": "23:41",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=YgUEswd08Js&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "【4K】 Hungary, BUDAPEST Keleti Railway Station - Walking Tour",
+   "url": "https://www.youtube.com/watch?v=980yYykSEvc",
+   "channel": "In and Around",
+   "length": "6:29",
+   "published": "9mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=980yYykSEvc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Views from above. Trains in and out of Budapest Keleti station. ",
+   "url": "https://www.youtube.com/watch?v=ePH6mDErJCg",
+   "channel": "Darran Brown",
+   "length": "8:20",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ePH6mDErJCg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Budapest , Hungary 🇭🇺 | 4K Drone Footage (With Subtitles)",
+   "url": "https://www.youtube.com/watch?v=ukNpq1cLsCk",
+   "channel": "MTI Aerials",
+   "length": "8:54",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ukNpq1cLsCk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Vác, Calvary",
+    "url": "https://sketchfab.com/3d-models/none-5c4bf52c7dd649fc82705b0b5c986cf4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "dronezone.hu",
+    "published": "2026-07-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "food garbage",
+    "url": "https://sketchfab.com/3d-models/none-cd091f287a1240f5a44efbe1f3661245",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "georgiyhazankin",
+    "published": "2023-06-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Mihály Zichy Bust",
+    "url": "https://sketchfab.com/3d-models/none-7af9abe0646f4c1ba0bbb3d6d2fe34eb",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "darklight",
+    "published": "2014-04-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "András Hadik's statue - 3d scan",
+    "url": "https://sketchfab.com/3d-models/none-0c0285915fc14176adb0b89cf32c89e1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "darklight",
+    "published": "2014-04-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Hedvig and Jagello",
+    "url": "https://sketchfab.com/3d-models/none-6db81d7faf6a4d10b066b2dc20eb872e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "darklight",
+    "published": "2014-04-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Pub Entrance Budapest (partial scan)",
+    "url": "https://sketchfab.com/3d-models/none-4f49ee11cefa42b38acd71f37e13d4ae",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "krisventure",
+    "published": "2018-02-26",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "3D scan Budapest | bas-relief",
+    "url": "https://sketchfab.com/3d-models/none-bed7e619673a468d9d8fa7de9d04d784",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "21Design",
+    "published": "2018-10-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Budapest rodin style",
+    "url": "https://sketchfab.com/3d-models/none-80cdce04d44f4361a22ea312f26068bf",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "studiomde",
+    "published": "2015-12-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Fountain Sculpture, Budapest, Leica RTC360",
+    "url": "https://sketchfab.com/3d-models/none-b9784dd0c9bc41239317dde88b22d7e5",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "realitycaptureguy",
+    "published": "2018-10-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Liberty Statue (Budapest)",
+    "url": "https://sketchfab.com/3d-models/none-5464b40c53ed4ce69192178a73167ce3",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "Ago.Hol",
+    "published": "2022-10-27",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.5004615/19.0839801",
+  "overture": "https://explore.overturemaps.org/#16.5/47.5004615/19.0839801",
+  "googleEarth3d": "https://earth.google.com/web/@47.5004615,19.0839801,112a,1500d,35y,90h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.5004615/19.0839801",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.5004615&lng=19.0839801&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.5004615/19.0839801",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Budapest%20Keleti%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Budapest%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Budapest%20Keleti%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Budapest%20Keleti%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

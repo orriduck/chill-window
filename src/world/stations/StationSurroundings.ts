@@ -287,7 +287,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
       const w = path(x, z)
       const along = alongFromStop(w.s, stopS)
-      if (along < foldAlong) return a > foldAlong ? [a, straight] : [along, w.left]
+      if (along < foldAlong) return [along, w.left]
       if (a <= foldAlong) return [a, w.left]
       return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
     },
