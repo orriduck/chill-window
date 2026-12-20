@@ -32,9 +32,22 @@ function previewKitIds(): string[] {
 }
 
 let activeIds: string[] | null = null
+let bakePreviewKitId: string | null = null
+
+export function setBakePreviewKitId(id: string | null): void {
+  bakePreviewKitId = id
+  activeIds = null
+  stops = null
+}
 
 export function activeStationKitIds(): readonly string[] {
-  activeIds ??= [...STATION_KIT_IDS, ...previewKitIds().filter((id) => !STATION_KIT_IDS.includes(id))]
+  if (!activeIds) {
+    const extra = previewKitIds()
+    if (bakePreviewKitId && STATION_KIT_PREVIEW_IDS.includes(bakePreviewKitId) && !extra.includes(bakePreviewKitId)) {
+      extra.push(bakePreviewKitId)
+    }
+    activeIds = [...STATION_KIT_IDS, ...extra.filter((id) => !STATION_KIT_IDS.includes(id))]
+  }
   return activeIds
 }
 

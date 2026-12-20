@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
-import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
+import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING0_MAX_LATERAL_M, RING1_GRID_STEP_M, RING1_HALF_EXTENT_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
   type Acc,
   type KitExclusion,
@@ -88,7 +88,8 @@ export interface StationSplineLike {
 export interface StationSurfaceLike {
   sampleTerrainHeight(wx: number, wz: number): number
   sampleGridTriangleHeight(wx: number, wz: number, gridStep: number): { y: number }
-  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number }
+  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>): { y: number; slope: number }
+  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number }
   swapCache?(next: unknown): unknown
   ensureCacheAround?(focusS: number): void
 }
@@ -293,14 +294,33 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     ground(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
+      const w = path(x, z)
       placerWork.samples += 3
       const sample = () => {
-        const mid = surface.sampleTerrainHeight(wx, wz)
+        const ev = surface.evaluateWorldSurface(wx, wz)
+        const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
         const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
         const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
-        return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
+        const absLat = Math.abs(ev.lateralM)
+        const inRing0 = absLat <= RING0_MAX_LATERAL_M && Boolean(surface.sampleRing0TriangleHeight)
+        const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM).y : mid
+        if (inRing0) placerWork.samples++
+        // Match the actual rendered concentric ring rather than lifting Ring 1 valleys up to coarse Ring 2 triangles.
+        let rendered = t1
+        if (absLat <= RING0_MAX_LATERAL_M - 24) {
+          rendered = t0
+        } else if (absLat <= RING0_MAX_LATERAL_M) {
+          rendered = Math.max(t0, t1)
+        } else if (absLat > RING1_HALF_EXTENT_M - 160) {
+          rendered = Math.max(t1, t2)
+        }
+        return {
+          low: Math.min(mid, t0, t1, t2) - anchor.y,
+          mid: mid - anchor.y,
+          high: rendered - anchor.y
+        }
       }
-      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, path(x, z).s, sample)
+      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, sample)
     },
     line(along: number) {
       placerWork.samples++

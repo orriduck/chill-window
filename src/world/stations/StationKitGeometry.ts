@@ -947,6 +947,22 @@ export function decodeKitRoad(row: number[]): DecodedKitRoad {
 }
 
 export const ROAD_LIFT_M = 0.18
+/** Per-class vertical micro-offset so major roads cleanly win depth over minor roads at crossings (no coplanar z-fighting). */
+export const ROAD_CLASS_LIFT_STEP_M = 0.003
+export const ROAD_LIFT_MAX_M = ROAD_LIFT_M + 10 * ROAD_CLASS_LIFT_STEP_M
+export function roadLiftM(cls: number): number {
+  return ROAD_LIFT_M + Math.max(0, Math.min(10, 10 - cls)) * ROAD_CLASS_LIFT_STEP_M
+}
+export const ROAD_NEAR_MAX_M = 2_000
+export const ROAD_STEP_NEAR_M = 10
+export const ROAD_STEP_CORRIDOR_M = 16
+export const ROAD_SKIRT_BURY_M = 0.15
+const ROAD_SKIRT_MIN_DROP_M = 0.15
+/** Minimum gap (m) between road edge bottom and lowest terrain ring before emitting a skirt quad on that side. */
+const ROAD_SKIRT_GAP_NEAR_M = 0.12
+const ROAD_SKIRT_GAP_OUTER_M = 1.25
+const ROAD_SKIRT_COLOUR = 0x35373a
+export const ROAD_PROP_JUNCTION_MARGIN_M = 4
 const GROUND_LIFT_M = 0.04
 const WATER_LIFT_M = 0.02
 
@@ -958,22 +974,57 @@ interface RibbonBand {
   oneway?: boolean
 }
 
+interface RibbonOptions {
+  corridorStep?: number
+  skirts?: boolean
+}
+
+/** Height-aware collinear decimation tolerance (m): keeps full 10 m / 16 m sampling wherever terrain curves > 2 cm near / 6 cm corridor. */
+const ROAD_CHORD_TOL_NEAR_M = 0.02
+const ROAD_CHORD_TOL_CORRIDOR_M = 0.16
+
+/** Pushes a road-skirt vertex with zeroed _SPAN (unused by SURF_PLAIN) so meshopt + gzip compress cleanly. */
+function pushSkirtVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number]): number {
+  return pushVert(acc, x, y, z, nx, ny, nz, c, SURF_PLAIN, 0, 0)
+}
+
 /** Strips of constant width along OSM polylines, lifted above the ground; cut on the game's ballast and beyond `maxDistM`. */
-function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [number, number][]; bands: RibbonBand[]; mark?: number }[], maxDistM: number, step: number): Generator<void, void, void> {
+function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [number, number][]; bands: RibbonBand[]; mark?: number }[], maxDistM: number, step: number, opts?: RibbonOptions): Generator<void, void, void> {
+  const corridorStep = opts?.corridorStep ?? step
+  const emitSkirts = Boolean(opts?.skirts)
+  const skirtCol = rgb(ROAD_SKIRT_COLOUR)
   let work = 0
   for (const { pts, bands, mark } of paths) {
-    let along = 0
-    let prevAlong = 0
+    if (pts.length < 2) continue
     const w = Math.max(...bands.map((b) => b.half))
     const dense: [number, number][] = []
+    const isOrig: boolean[] = []
     for (let i = 0; i < pts.length - 1; i++) {
       const [a0, l0] = pts[i]
       const [a1, l1] = pts[i + 1]
-      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / step))
-      for (let k = 0; k < n; k++) dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
+      const segDist = Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1))
+      const segStep = segDist <= ROAD_NEAR_MAX_M ? step : corridorStep
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / segStep))
+      for (let k = 0; k < n; k++) {
+        dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
+        isOrig.push(k === 0)
+      }
     }
     dense.push(pts[pts.length - 1])
-    let prev: { cx: number; cz: number; px: number; pz: number; gl: number } | null = null
+    isOrig.push(true)
+
+    interface RibbonBandSample {
+      lx: number; lz: number; yL: number; lowL: number; toeYL: number; toeLX: number; toeLZ: number; dropL: number; outL: number
+      rx: number; rz: number; yR: number; lowR: number; toeYR: number; toeRX: number; toeRZ: number; dropR: number; outR: number
+    }
+    interface RibbonStation {
+      cx: number; cz: number; px: number; pz: number; gl: number; tx: number; tz: number; along: number; orig: boolean
+      cut: boolean; bands: RibbonBandSample[]
+    }
+
+    const stations: RibbonStation[] = []
+    let along = 0
+    let prevGl: number | null = null
     for (let i = 0; i < dense.length; i++) {
       if (++work % 48 === 0) yield
       const [a, l] = dense[i]
@@ -983,47 +1034,194 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
       const ta = dense[j][0] - dense[k][0]
       const tl = dense[j][1] - dense[k][1]
       const tlen = Math.hypot(ta, tl) || 1
-      const pa = -tl / tlen
-      const pl = ta / tlen
+      const ua = ta / tlen
+      const ul = tl / tlen
+      const pa = -ul
+      const pl = ua
       const cx = placer.fx * a + placer.lx * l
       const cz = placer.fz * a + placer.lz * l
       const [ga, gl] = placer.track(cx, cz)
-      const crosses = prev !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prev!.gl, gl) < b.left1 + 1 + w && Math.max(prev!.gl, gl) > b.left0 - 1 - w)
+      const crosses = prevGl !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prevGl!, gl) < b.left1 + 1 + w && Math.max(prevGl!, gl) > b.left0 - 1 - w)
       const cut = crosses || Math.hypot(a, l) > maxDistM || ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)
       if (cut) {
-        prev = null
+        prevGl = null
+        stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, orig: isOrig[i], cut: true, bands: [] })
         continue
       }
-      const cur = { cx, cz, px: placer.fx * pa + placer.lx * pl, pz: placer.fz * pa + placer.lz * pl, gl }
-      if (prev) {
-        for (const band of bands) {
-          const corners: [number, number][] = [
-            [prev.cx + prev.px * band.half, prev.cz + prev.pz * band.half],
-            [prev.cx - prev.px * band.half, prev.cz - prev.pz * band.half],
-            [cur.cx - cur.px * band.half, cur.cz - cur.pz * band.half],
-            [cur.cx + cur.px * band.half, cur.cz + cur.pz * band.half]
-          ]
-          const i0 = acc.pos.length / 3
-          if (mark === undefined) {
-            for (const [x, z] of corners) pushVert(acc, x, kitFlatY(placer.ground(x, z), gl) + band.lift, z, 0, 1, 0, band.colour, SURF_PLAIN)
-          } else {
-            const across = [band.half, -band.half, -band.half, band.half]
-            const at = [prevAlong, prevAlong, along, along]
-            const c: [number, number, number] = [Math.min(1, band.half / 16), band.oneway ? 1 : 0, 0]
-            corners.forEach(([x, z], q) => pushVert(acc, x, kitFlatY(placer.ground(x, z), gl) + band.lift, z, 0, 1, 0, c, mark, across[q], at[q]))
+      prevGl = gl
+      const px = placer.fx * pa + placer.lx * pl
+      const pz = placer.fz * pa + placer.lz * pl
+      const tx = placer.fx * ua + placer.lx * ul
+      const tz = placer.fz * ua + placer.lz * ul
+      const curBands: RibbonBandSample[] = bands.map((band) => {
+        const lx = cx + px * band.half, lz = cz + pz * band.half
+        const rx = cx - px * band.half, rz = cz - pz * band.half
+        const gL = placer.ground(lx, lz)
+        const gR = placer.ground(rx, rz)
+        const yL = kitFlatY(gL, gl) + band.lift
+        const yR = kitFlatY(gR, gl) + band.lift
+        const toeYL = Math.min(gL.low - ROAD_SKIRT_BURY_M, yL - ROAD_SKIRT_MIN_DROP_M)
+        const toeYR = Math.min(gR.low - ROAD_SKIRT_BURY_M, yR - ROAD_SKIRT_MIN_DROP_M)
+        const dropL = Math.max(ROAD_SKIRT_MIN_DROP_M, yL - toeYL)
+        const dropR = Math.max(ROAD_SKIRT_MIN_DROP_M, yR - toeYR)
+        const outL = Math.min(0.5, dropL * 0.55)
+        const outR = Math.min(0.5, dropR * 0.55)
+        return {
+          lx, lz, yL, lowL: gL.low, toeYL, toeLX: lx + px * outL, toeLZ: lz + pz * outL, dropL, outL,
+          rx, rz, yR, lowR: gR.low, toeYR, toeRX: rx - px * outR, toeRZ: rz - pz * outR, dropR, outR
+        }
+      })
+      stations.push({ cx, cz, px, pz, gl, tx, tz, along, orig: isOrig[i], cut: false, bands: curBands })
+    }
+
+    // Height-aware RDP along straight OSM segments: drops redundant collinear flat vertices while preserving
+    // every 10 m / 16 m sample wherever elevation or skirt depth deviates > 2 cm from a straight chord.
+    const keep = new Uint8Array(stations.length)
+    keep.fill(1)
+    if (emitSkirts) {
+      const rdp = (lo: number, hi: number) => {
+        if (hi - lo <= 1) return
+        const aSt = stations[lo], bSt = stations[hi]
+        const span = bSt.along - aSt.along || 1
+        let maxDev = 0
+        let split = -1
+        for (let m = lo + 1; m < hi; m++) {
+          const mSt = stations[m]
+          const t = (mSt.along - aSt.along) / span
+          let dev = 0
+          for (let bi = 0; bi < bands.length; bi++) {
+            const ab = aSt.bands[bi], bb = bSt.bands[bi], mb = mSt.bands[bi]
+            dev = Math.max(
+              dev,
+              Math.abs(mb.yL - (ab.yL + (bb.yL - ab.yL) * t)),
+              Math.abs(mb.yR - (ab.yR + (bb.yR - ab.yR) * t)),
+              Math.abs(mb.toeYL - (ab.toeYL + (bb.toeYL - ab.toeYL) * t)),
+              Math.abs(mb.toeYR - (ab.toeYR + (bb.toeYR - ab.toeYR) * t))
+            )
           }
-          upTri(acc, i0, i0 + 1, i0 + 2)
-          upTri(acc, i0, i0 + 2, i0 + 3)
+          const tol = Math.hypot(mSt.cx, mSt.cz) <= ROAD_NEAR_MAX_M ? ROAD_CHORD_TOL_NEAR_M : ROAD_CHORD_TOL_CORRIDOR_M
+          if (dev > maxDev && dev > tol) { maxDev = dev; split = m }
+        }
+        if (split >= 0) {
+          rdp(lo, split)
+          rdp(split, hi)
+        } else {
+          for (let m = lo + 1; m < hi; m++) keep[m] = 0
         }
       }
+      let segStart = -1
+      for (let i = 0; i < stations.length; i++) {
+        if (stations[i].cut) { segStart = -1; continue }
+        const endOfSeg = i === stations.length - 1 || stations[i + 1].cut || stations[i].orig
+        if (segStart < 0) {
+          segStart = i
+        } else if (endOfSeg) {
+          rdp(segStart, i)
+          segStart = stations[i].orig && i + 1 < stations.length && !stations[i + 1].cut ? i : -1
+        }
+      }
+    }
+
+    let prev: RibbonStation | null = null
+    let prevSkirt: ({ topL: number; toeL: number; topR: number; toeR: number; ln: [number, number, number]; rn: [number, number, number] } | null)[] | null = null
+    let prevTop: ({ l: number; r: number; nx: number; ny: number; nz: number } | null)[] | null = null
+    for (let i = 0; i < stations.length; i++) {
+      const cur = stations[i]
+      if (cur.cut) { prev = null; prevSkirt = null; prevTop = null; continue }
+      if (!keep[i]) continue
+      if (prev) {
+        const segLen = Math.hypot(cur.cx - prev.cx, cur.cz - prev.cz) || 1
+        const nextSkirt: ({ topL: number; toeL: number; topR: number; toeR: number; ln: [number, number, number]; rn: [number, number, number] } | null)[] = new Array(bands.length).fill(null)
+        const nextTop: ({ l: number; r: number; nx: number; ny: number; nz: number } | null)[] = new Array(bands.length).fill(null)
+        for (let bi = 0; bi < bands.length; bi++) {
+          const band = bands[bi]
+          const pb = prev.bands[bi]
+          const cb = cur.bands[bi]
+          // Real sloped ribbon normal from along-road and across-road finite differences (exact (0,1,0) on flat ground).
+          const dAlong = ((cb.yL + cb.yR) - (pb.yL + pb.yR)) * 0.5 / segLen
+          const dAcross = ((pb.yL - pb.yR) + (cb.yL - cb.yR)) * 0.5 / (2 * band.half || 1)
+          const rnx = dAcross * cur.tz - cur.pz * dAlong
+          const rny = cur.pz * cur.tx - cur.px * cur.tz
+          const rnz = cur.px * dAlong - dAcross * cur.tx
+          let nx = 0, ny = 1, nz = 0
+          if (Math.abs(rnx) > 1e-4 || Math.abs(rnz) > 1e-4) {
+            const nl = Math.hypot(rnx, rny, rnz) || 1
+            const s = rny >= 0 ? 1 / nl : -1 / nl
+            nx = rnx * s; ny = rny * s; nz = rnz * s
+          }
+          const pt = prevTop?.[bi]
+          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, band.half / 16), band.oneway ? 1 : 0, 0]
+          const surf = mark === undefined ? SURF_PLAIN : mark
+          const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol, surf, band.half, prev.along)
+          const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol, surf, -band.half, prev.along)
+          const cL = mark === undefined ? pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol) : pushVert(acc, cb.lx, cb.yL, cb.lz, nx, ny, nz, cCol, surf, band.half, cur.along)
+          const cR = mark === undefined ? pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol) : pushVert(acc, cb.rx, cb.yR, cb.rz, nx, ny, nz, cCol, surf, -band.half, cur.along)
+          upTri(acc, pL, pR, cR)
+          upTri(acc, pL, cR, cL)
+          nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
+
+          if (emitSkirts) {
+            const dist = Math.hypot(cur.cx, cur.cz)
+            const minGap = dist <= 600 ? ROAD_SKIRT_GAP_NEAR_M : ROAD_SKIRT_GAP_OUTER_M
+            const needL = Math.max(pb.yL - pb.lowL, cb.yL - cb.lowL) > band.lift + minGap
+            const needR = Math.max(pb.yR - pb.lowR, cb.yR - cb.lowR) > band.lift + minGap
+            const ps = prevSkirt?.[bi]
+            if (needL) {
+              const lDrop = (pb.dropL + cb.dropL) * 0.5
+              const lOut = (pb.outL + cb.outL) * 0.5
+              const lnl = Math.hypot(cur.px * lDrop, lOut, cur.pz * lDrop) || 1
+              const ln: [number, number, number] = [(cur.px * lDrop) / lnl, lOut / lnl, (cur.pz * lDrop) / lnl]
+              const shareL = Boolean(ps && ps.topL >= 0 && ps.ln[0] * ln[0] + ps.ln[1] * ln[1] + ps.ln[2] * ln[2] > 0.995)
+              const lp0 = shareL ? ps!.topL : pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, ln[0], ln[1], ln[2], skirtCol)
+              const lb0 = shareL ? ps!.toeL : pushSkirtVert(acc, pb.toeLX, pb.toeYL, pb.toeLZ, ln[0], ln[1], ln[2], skirtCol)
+              const lp1 = pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, ln[0], ln[1], ln[2], skirtCol)
+              const lb1 = pushSkirtVert(acc, cb.toeLX, cb.toeYL, cb.toeLZ, ln[0], ln[1], ln[2], skirtCol)
+              orientTri(acc, lp0, lp1, lb1, ln)
+              orientTri(acc, lp0, lb1, lb0, ln)
+              nextSkirt[bi] = { topL: lp1, toeL: lb1, topR: -1, toeR: -1, ln, rn: [0, 1, 0] }
+            }
+            if (needR) {
+              const rDrop = (pb.dropR + cb.dropR) * 0.5
+              const rOut = (pb.outR + cb.outR) * 0.5
+              const rnl = Math.hypot(cur.px * rDrop, rOut, cur.pz * rDrop) || 1
+              const rn: [number, number, number] = [(-cur.px * rDrop) / rnl, rOut / rnl, (-cur.pz * rDrop) / rnl]
+              const shareR = Boolean(ps && ps.topR >= 0 && ps.rn[0] * rn[0] + ps.rn[1] * rn[1] + ps.rn[2] * rn[2] > 0.995)
+              const rp0 = shareR ? ps!.topR : pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, rn[0], rn[1], rn[2], skirtCol)
+              const rb0 = shareR ? ps!.toeR : pushSkirtVert(acc, pb.toeRX, pb.toeYR, pb.toeRZ, rn[0], rn[1], rn[2], skirtCol)
+              const rp1 = pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, rn[0], rn[1], rn[2], skirtCol)
+              const rb1 = pushSkirtVert(acc, cb.toeRX, cb.toeYR, cb.toeRZ, rn[0], rn[1], rn[2], skirtCol)
+              orientTri(acc, rp0, rb0, rb1, rn)
+              orientTri(acc, rp0, rb1, rp1, rn)
+              const curEntry = nextSkirt[bi]
+              if (curEntry) {
+                curEntry.topR = rp1
+                curEntry.toeR = rb1
+                curEntry.rn = rn
+              } else {
+                nextSkirt[bi] = { topL: -1, toeL: -1, topR: rp1, toeR: rb1, ln: [0, 1, 0], rn }
+              }
+            }
+          }
+        }
+        prevTop = nextTop
+        prevSkirt = nextSkirt
+      }
       prev = cur
-      prevAlong = along
     }
   }
 }
 
+/** Emits triangle `(i0, i1, i2)` oriented to face outward along `n`. */
+function orientTri(acc: Acc, i0: number, i1: number, i2: number, n: [number, number, number]): void {
+  const p = acc.pos
+  const e1x = p[i1 * 3] - p[i0 * 3], e1y = p[i1 * 3 + 1] - p[i0 * 3 + 1], e1z = p[i1 * 3 + 2] - p[i0 * 3 + 2]
+  const e2x = p[i2 * 3] - p[i0 * 3], e2y = p[i2 * 3 + 1] - p[i0 * 3 + 1], e2z = p[i2 * 3 + 2] - p[i0 * 3 + 2]
+  const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x
+  if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) acc.idx.push(i0, i1, i2)
+  else acc.idx.push(i0, i2, i1)
+}
+
 const ASPHALT = 0x3b3d40
-const ROAD_STEP_M = 40
 
 /** Tint alpha code of a marked street vertex: ROAD_MARK_CODE + OSM road class; the road material draws its markings. */
 export const ROAD_MARK_CODE = 16
@@ -1073,7 +1271,7 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
           const s0 = otherHalf + 1.5
           if (len < s0 + ZEBRA_LEN_M + 2) continue
           const ux = dx / len, uy = dy / len
-          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_M + 0.015 }], mark: ROAD_ZEBRA_CODE })
+          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008 }], mark: ROAD_ZEBRA_CODE })
         }
       }
     }
@@ -1087,12 +1285,12 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const dec = decodeKitRoad(row)
     return {
       pts: outlineFromFlat(row, dec.coordOffset, 0.1),
-      bands: [{ half: dec.halfWidthM, colour: asphalt, lift: ROAD_LIFT_M, oneway: dec.oneway }],
+      bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls
     }
   })
-  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_M)
-  yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), maxDistM, ROAD_STEP_M)
+  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+  yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), maxDistM, ROAD_STEP_NEAR_M)
 }
 
 export interface StreetProps {
@@ -1115,18 +1313,93 @@ const MAX_SIGNALS = 700
 const SIGNAL_MAX_DIST_M = 2_000
 const SIGNAL_CELL_M = 25
 
+const PROP_CELL_M = 20
+
 /** Street lamps along drivable streets, parked cars along residential kerbs, bollards at pedestrian-street ends (by rule; OSM tags none of these in the kit). */
 export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, out: StreetProps): Generator<void, void, void> {
   const clear = (x: number, z: number, w: number) => {
     const [ga, gl] = placer.track(x, z)
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
   }
+  const decoded = kit.roads.map(decodeKitRoad)
   const junctions = roadJunctions(kit)
-  const meetsTraffic = (row: number[], coordOffset: number, last: boolean) => (junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[coordOffset]},${row[coordOffset + 1]}`) ?? []).some((o) => kit.roads[o][0] < 8)
+  const jKey = (a: number, l: number) => `${Math.floor(a / PROP_CELL_M)},${Math.floor(l / PROP_CELL_M)}`
+  const jGrid = new Map<string, { a: number; l: number; rows: number[]; maxHalf: number }[]>()
+  const GRID_CUTOFF_M = PROPS_MAX_DIST_M + 60
+  for (const [key, rows] of junctions) {
+    const [ja, jl] = key.split(',').map((v) => Number(v) / 10)
+    if (Math.hypot(ja, jl) > GRID_CUTOFF_M) continue
+    let maxHalf = 0
+    for (const r of rows) maxHalf = Math.max(maxHalf, decoded[r].halfWidthM)
+    const ck = jKey(ja, jl)
+    let list = jGrid.get(ck)
+    if (!list) jGrid.set(ck, (list = []))
+    list.push({ a: ja, l: jl, rows, maxHalf })
+  }
+  const segGrid = new Map<string, [number, number, number, number, number, number][]>()
   kit.roads.forEach((row, r) => {
-    const dec = decodeKitRoad(row)
+    const dec = decoded[r]
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i]
+      const [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > GRID_CUTOFF_M) continue
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / PROP_CELL_M))
+      const seen = new Set<string>()
+      for (let k = 0; k <= n; k++) {
+        const ck = jKey(a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n)
+        if (seen.has(ck)) continue
+        seen.add(ck)
+        let list = segGrid.get(ck)
+        if (!list) segGrid.set(ck, (list = []))
+        list.push([a0, l0, a1, l1, dec.halfWidthM, r])
+      }
+    }
+  })
+  const nearJunction = (a: number, l: number, selfRoad: number) => {
+    const ca = Math.floor(a / PROP_CELL_M), cl = Math.floor(l / PROP_CELL_M)
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        for (const j of jGrid.get(`${ca + da},${cl + dl}`) ?? []) {
+          let otherHalf = j.maxHalf
+          if (j.rows.includes(selfRoad)) {
+            otherHalf = 0
+            for (const o of j.rows) if (o !== selfRoad) otherHalf = Math.max(otherHalf, decoded[o].halfWidthM)
+          }
+          if (Math.hypot(a - j.a, l - j.l) < otherHalf + ROAD_PROP_JUNCTION_MARGIN_M) return true
+        }
+      }
+    }
+    return false
+  }
+  const inOtherRoad = (a: number, l: number, selfRoad: number, margin: number) => {
+    const ca = Math.floor(a / PROP_CELL_M), cl = Math.floor(l / PROP_CELL_M)
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        for (const seg of segGrid.get(`${ca + da},${cl + dl}`) ?? []) {
+          if (seg[5] === selfRoad) continue
+          const [a0, l0, a1, l1, half] = seg
+          const ux = a1 - a0, uy = l1 - l0
+          const t = Math.max(0, Math.min(1, ((a - a0) * ux + (l - l0) * uy) / (ux * ux + uy * uy || 1)))
+          if (Math.hypot(a - a0 - ux * t, l - l0 - uy * t) < half + margin) return true
+        }
+      }
+    }
+    return false
+  }
+  const meetsTraffic = (row: number[], coordOffset: number, last: boolean) => (junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[coordOffset]},${row[coordOffset + 1]}`) ?? []).some((o) => decoded[o].cls < 8)
+  const junctionOtherHalf = (row: number[], coordOffset: number, last: boolean, selfRoad: number) => {
+    let maxH = 0
+    for (const o of junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[coordOffset]},${row[coordOffset + 1]}`) ?? []) {
+      if (o !== selfRoad) maxH = Math.max(maxH, decoded[o].halfWidthM)
+    }
+    return maxH
+  }
+  kit.roads.forEach((row, r) => {
+    const dec = decoded[r]
     const cls = dec.cls
     const half = dec.halfWidthM
+    const lift = roadLiftM(cls)
     const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
     let carry = hash(r * 1.7) * LAMP_STEP_M
     let carCarry = hash(r * 2.3) * CAR_STEP_M
@@ -1137,19 +1410,20 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
       const len = Math.hypot(a1 - a0, l1 - l0)
       if (len < 0.5 || Math.hypot(a0, l0) > PROPS_MAX_DIST_M) { carry = 0; continue }
       const ta = (a1 - a0) / len, tl = (l1 - l0) / len
-      const place = (d: number, off: number, list: number[], flip: boolean) => {
+      const place = (d: number, off: number, list: number[], flip: boolean, margin: number) => {
         const a = a0 + ta * d - tl * off, l = l0 + tl * d + ta * off
+        if (Math.hypot(a, l) > PROPS_MAX_DIST_M || nearJunction(a, l, r) || inOtherRoad(a, l, r, margin)) return
         const x = placer.fx * a + placer.lx * l
         const z = placer.fz * a + placer.lz * l
         if (!clear(x, z, 1)) return
         const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-        list.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
+        list.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, Math.atan2(fx, fz) + (flip ? Math.PI : 0))
       }
       if (cls <= PROP_CLASS_LAMP_MAX && cls !== 8) {
         for (let d = carry; d < len && out.lamps.length < MAX_LAMPS * 4; d += LAMP_STEP_M) {
           const both = half >= 5
-          if (both || side > 0) place(d, half + 0.9, out.lamps, false)
-          if (both || side < 0) place(d, -(half + 0.9), out.lamps, true)
+          if (both || side > 0) place(d, half + 0.9, out.lamps, false, 0.4)
+          if (both || side < 0) place(d, -(half + 0.9), out.lamps, true, 0.4)
           side = -side
         }
         carry = (((carry - len) % LAMP_STEP_M) + LAMP_STEP_M) % LAMP_STEP_M
@@ -1158,7 +1432,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         for (let d = carCarry + 4; d < len - 4 && out.cars.length < MAX_CARS * 4; d += CAR_STEP_M) {
           const h = hash(r * 31.1 + i * 7.3 + d * 0.37)
           if (h < 0.45) continue
-          place(d, (h > 0.72 ? -1 : 1) * (half - 1.05), out.cars, h > 0.86)
+          place(d, (h > 0.72 ? -1 : 1) * (half - 1.05), out.cars, h > 0.86, 0.1)
         }
         carCarry = 0
       }
@@ -1168,11 +1442,14 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         if (Math.hypot(pts[e][0], pts[e][1]) > PROPS_MAX_DIST_M || out.bollards.length >= MAX_BOLLARDS * 4 || !meetsTraffic(row, dec.coordOffset, e > 0)) continue
         const da = pts[n][0] - pts[e][0], dl = pts[n][1] - pts[e][1]
         const len = Math.hypot(da, dl) || 1
+        const setback = junctionOtherHalf(row, dec.coordOffset, e > 0, r) + ROAD_PROP_JUNCTION_MARGIN_M + 0.5
+        if (len < setback + 0.5) continue
         for (let k = -1.5; k <= 1.5; k += 1) {
-          const a = pts[e][0] + (da / len) * 1.2 - (dl / len) * k * 1.4
-          const l = pts[e][1] + (dl / len) * 1.2 + (da / len) * k * 1.4
+          const a = pts[e][0] + (da / len) * setback - (dl / len) * k * 1.4
+          const l = pts[e][1] + (dl / len) * setback + (da / len) * k * 1.4
+          if (nearJunction(a, l, r) || inOtherRoad(a, l, r, 0.25)) continue
           const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-          if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, 0)
+          if (clear(x, z, 0.5)) out.bollards.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + lift, z, 0)
         }
       }
     }
@@ -1396,8 +1673,8 @@ function offsetPath(pts: [number, number][], d: number): [number, number][] {
 
 /** OSM tram lines laid into the street: a worn bed strip with the two grooved rails on it (metre gauge). */
 export function* buildTram(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
-  const bed = [{ half: 1.1, colour: rgb(TRAM_BED), lift: ROAD_LIFT_M + 0.012 }]
-  const rail = [{ half: 0.07, colour: rgb(TRAM_RAIL), lift: ROAD_LIFT_M + 0.024 }]
+  const bed = [{ half: 1.1, colour: rgb(TRAM_BED), lift: ROAD_LIFT_MAX_M + 0.012 }]
+  const rail = [{ half: 0.07, colour: rgb(TRAM_RAIL), lift: ROAD_LIFT_MAX_M + 0.024 }]
   const paths: { pts: [number, number][]; bands: RibbonBand[] }[] = []
   for (const row of kit.tram ?? []) {
     const pts = outlineFromFlat(row, 0, 0.1)
