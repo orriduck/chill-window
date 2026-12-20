@@ -25,7 +25,11 @@ import {
   vec3
 } from 'three/tsl'
 import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
-import { createCinematicWaterMaterial } from './waterOptics'
+import {
+  computeWaterOpticsState,
+  createCinematicWaterMaterial,
+  syncSharedWaterOpticsUniforms
+} from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
@@ -493,6 +497,10 @@ export class WorldStreamer {
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
+  private readonly uWaterWind = uniform(0.45)
+  private readonly uWaterOvercast = uniform(0.08)
+  private readonly uWaterCalm = uniform(0.28)
+  private readonly uWaterFoam = uniform(0.20)
   private readonly uTrainCenter = uTrainCenter
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
   private readonly uSnowLineM = uniform(4000)
@@ -1310,6 +1318,10 @@ export class WorldStreamer {
       uFrozenLake: this.uFrozenLake,
       uAuroraVisibility: this.uAuroraVisibility,
       uMarshWater: this.uMarshWater,
+      uWindStrength: this.uWaterWind,
+      uOvercast: this.uWaterOvercast,
+      uCalm: this.uWaterCalm,
+      uFoamEnergy: this.uWaterFoam,
       uBridgeCenter: this.uTrainCenter,
       uBridgeForward: this.uTrainForward,
       uBridgeShadowActive: this.uBridgeShadowActive
@@ -1821,6 +1833,29 @@ export class WorldStreamer {
     const marshShare =
       wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
     this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
+    const waterEnv = computeWaterOpticsState({
+      wetness: liveWetness,
+      cloudCover: atmosphereInfo.cloudCover,
+      mistFactor: this.horizonAtmosphere?.mist.value ?? 0,
+      coastWeight: Math.max(wLeft.coast, wAhead.coast, wBehind.coast),
+      riverWeight: Math.max(wLeft.riverForest, wAhead.riverForest, wBehind.riverForest),
+      marshWeight: this.uMarshWater.value,
+      fjordWeight: biomeNow.fjordWeight,
+      frozenLake: biomeNow.frozenLake
+    })
+    this.uWaterWind.value = waterEnv.windStrength
+    this.uWaterOvercast.value = waterEnv.overcast
+    this.uWaterCalm.value = waterEnv.calmFactor
+    this.uWaterFoam.value = waterEnv.foamEnergy
+    syncSharedWaterOpticsUniforms({
+      time: elapsed,
+      sunDir: atmosphereInfo.sunDir,
+      skyHorizon: atmosphereInfo.skyHorizon,
+      skyZenith: atmosphereInfo.skyZenith,
+      sunColor: atmosphereInfo.sunColor,
+      daylight: atmosphereInfo.daylightFactor,
+      env: waterEnv
+    })
 
     // Animate crossings (framerate-independent 1 - exp(-4.5 * dt)), lighthouse beacons, and enforce < 150m shadow-caster culling
     const dt =

@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
 import { getLoadedGroundPbr } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
+import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import type { ActiveRoadSplat } from './roadSplat'
@@ -555,7 +556,26 @@ export function createStationKitMaterials(
   const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
   const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
 
-  road.colorNode = mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
+  const sharedWater = getSharedWaterOpticsUniforms()
+  const kitWaterOptics = evaluateOffshoreWaterOptics({
+    uTime: sharedWater.uTime,
+    uSunDir: sharedWater.uSunDir,
+    uSkyHorizon: sharedWater.uSkyHorizon,
+    uSkyZenith: sharedWater.uSkyZenith,
+    uSunColor: sharedWater.uSunColor,
+    uDaylight: sharedWater.uDaylight,
+    uWindStrength: sharedWater.uWindStrength,
+    uOvercast: sharedWater.uOvercast,
+    uCalm: sharedWater.uCalm,
+    uFoamEnergy: sharedWater.uFoamEnergy,
+    coastalBayProfile: true
+  })
+
+  const nonWaterRoadCol = mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
+  // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
+  // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
+  road.colorNode = mix(nonWaterRoadCol, vec3(0.015, 0.032, 0.048), isWater)
+  road.emissiveNode = kitWaterOptics.finalWater.mul(isWater)
   const groundDryRough = mix(
     float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
     mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
@@ -564,7 +584,7 @@ export function createStationKitMaterials(
   const padRough = mix(float(0.9), groundDryRough, isGroundPlane)
   const dryRough = mix(padRough, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask))
   const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85)))
-  const wetRough = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)), float(0.06), isWater)
+  const wetRough = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)), float(0.46), isWater)
   road.roughnessNode = mix(wetRough, float(0.45).sub(uWetness.mul(0.15)), isSteel)
   road.metalnessNode = isSteel.mul(0.3)
   const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
@@ -575,7 +595,9 @@ export function createStationKitMaterials(
   const gBumpZ = kitAggr.a.sub(0.5).add(kitSpeckle.g.sub(0.5).mul(microFade)).mul(bareBump)
     .add(snowDriftBand.sub(0.5).mul(snowBump))
     .mul(isGroundPlane)
-  road.normalNode = transformNormalToView(n.add(vec3(gBumpX, float(0), gBumpZ)).normalize())
+  const nonWaterViewN = transformNormalToView(n.add(vec3(gBumpX, float(0), gBumpZ)).normalize())
+  const waterViewN = transformNormalByViewMatrix(kitWaterOptics.waterNormal, cameraViewMatrix).normalize()
+  road.normalNode = mix(nonWaterViewN, waterViewN, isWater).normalize()
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
