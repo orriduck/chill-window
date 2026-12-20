@@ -149,6 +149,10 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
         </div>
       )}
+      <div className="compact-divider" />
+      <a href="/about" className="compact-about-link">
+        About &amp; Licenses
+      </a>
     </div>
   )
 }

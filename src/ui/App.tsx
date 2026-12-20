@@ -482,9 +482,15 @@ export const App: React.FC = () => {
               <div className="speed-readout-row">
                 <span className="speed-num">{speedKmh}</span>
                 <span className="speed-unit">km/h</span>
-                <span className="hud-version-tag" data-testid="app-version">
+                <a
+                  href="/about"
+                  className="hud-version-tag"
+                  data-testid="app-version"
+                  title="About & Licenses"
+                  aria-label={`About & Licenses (${APP_VERSION_TAG})`}
+                >
                   {APP_VERSION_TAG}
-                </span>
+                </a>
               </div>
             </div>
 

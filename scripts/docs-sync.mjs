@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { syncAboutPage } from './generate-about-page.mjs'
 
 export const DOC_FILES = ['README.md', 'AGENTS.md']
 
@@ -259,6 +260,8 @@ export async function syncDocs(root = process.cwd(), { check = false } = {}) {
       if (!check) writeFileSync(path, text)
     }
   }
+  const about = syncAboutPage(root, { check })
+  if (about.changed) changed.push('public/about/index.html')
   return { changed, problems, facts }
 }
 
@@ -274,7 +277,7 @@ if (isDirectRun) {
   } else if (!check) {
     console.log(changed.length ? `[docs] updated ${changed.join(', ')}` : '[docs] already up to date')
   } else {
-    console.log('[docs] README.md and AGENTS.md match the code')
+    console.log('[docs] README.md, AGENTS.md and public/about/index.html match the code')
   }
   if (problems.length > 0 || (check && changed.length > 0)) process.exit(1)
 }
