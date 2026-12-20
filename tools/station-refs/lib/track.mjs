@@ -27,6 +27,7 @@ const LINE_VIA = {
   'istanbul-marmaray': { maxTurnDeg: 16 },
   sivas: { inbound: [39.7241, 36.8714], maxTurnDeg: 15 },
   erzincan: { maxTurnDeg: 17 },
+  erzurum: { maxTurnDeg: 17 },
   kars: { maxTurnDeg: 15 }
 }
 
