@@ -1,5 +1,14 @@
 import * as THREE from 'three/webgpu'
-import { createForestAsync, sceneWind, setSceneShaderHooks, withMaterialFeatures, type Forest, type ForestPlacement, type PlantShaderHook } from '@casmo/tree.js'
+import {
+  createForestAsync,
+  DetailLevel,
+  sceneWind,
+  setSceneShaderHooks,
+  withMaterialFeatures,
+  type Forest,
+  type ForestPlacement,
+  type PlantShaderHook
+} from '@casmo/tree.js'
 import { float } from 'three/tsl'
 import realistic from '@casmo/tree.js/styles/realistic'
 import { birch, elm, maple, pine, spruce } from '@casmo/tree.js/species'
@@ -30,11 +39,18 @@ const SOURCES: Partial<Record<TreeSpeciesId, { species: unknown; seed: number }>
 }
 
 const VARIANTS = 3
-const LIGHT_M = 70
-const IMPOSTOR_M = 260
+/** Tightened LOD cutoffs: keep Full crisp beside the window (~50m at typical scale 1.15), switch Light→Impostor around ~165m. */
+export const TREEJS_LOD_CONFIG = {
+  lightM: 46,
+  impostorM: 145,
+  fade: 0.2,
+  /** Drop trees beyond the visible horizon radius so distant off-horizon slices never bloat GPU buffers. */
+  maxDistanceM: 1140
+} as const
 const REBASE_M = 4_000
 const FLUSH_S = 0.75
 const SEASON_STEP = 0.01
+const FRUSTUM_PAD_M = 18
 /** Snow holds on flat tops only and never whitens a whole crown. */
 const SNOW_LOOK = { slope: 48, softness: 30, strength: { bark: 0.6, leaves: 0.55, fruit: 0.3, flowers: 0.5 } }
 const SNOW_AMOUNT_SCALE = 0.75
@@ -182,9 +198,57 @@ async function leafTextureUrls(): Promise<Record<string, string>> {
   }
 }
 
+interface SpeciesSliceBounds {
+  cx: number
+  cy: number
+  cz: number
+  radius: number
+  minScale: number
+  maxScale: number
+}
+
 interface SpeciesForest {
   forest: Forest
+  heightM: number
   keys: Set<string>
+  sliceBounds: Map<number, SpeciesSliceBounds>
+  lodConfigured: boolean
+  impostorBaked: boolean
+}
+
+/**
+ * Strips fruit and flower definitions before building a tree.js Forest.
+ * Pine/spruce cones and maple umbels add up to ~7.5k–8k tris per tree and 24 extra indirect meshes
+ * yet are sub-pixel from a moving train window.
+ */
+export function stripFruitAndFlowers<T extends { fruit?: unknown; flowers?: unknown }>(def: T): T {
+  const { fruit: _fruit, flowers: _flowers, ...rest } = def
+  return rest as T
+}
+
+/**
+ * Configures shadow casting and receiving on tree.js Detail Level indirect meshes:
+ * - Full: casts & receives shadows (keeps near-window tree shadows grounding the corridor)
+ * - Light: no shadow casting (cuts 36 meshes × 3 CSM cascades), receives shadows
+ * - Impostor: neither casts nor receives shadows (distant billboards >150m away)
+ * Returns true once every variant's Detail Level meshes are attached and configured.
+ */
+export function configureDetailLevelShadows(forest: Forest): boolean {
+  if (!forest.lodActive || forest.variants.length === 0) return false
+  for (const variant of forest.variants) {
+    if (!variant.levels) return false
+  }
+  for (const variant of forest.variants) {
+    for (const { level, meshes } of variant.levels!.levels) {
+      const cast = level === DetailLevel.Full
+      const receive = level !== DetailLevel.Impostor
+      for (const mesh of meshes) {
+        mesh.castShadow = cast
+        mesh.receiveShadow = receive
+      }
+    }
+  }
+  return true
 }
 
 /**
@@ -201,6 +265,10 @@ export class TreeJsForestLayer {
   private flushNow = false
   private readonly baseOrigin = new THREE.Vector3()
   private readonly snowHooks = snowCoverHooks()
+  private readonly frustum = new THREE.Frustum()
+  private readonly projScreen = new THREE.Matrix4()
+  private readonly tmpCamPos = new THREE.Vector3()
+  private readonly tmpSphere = new THREE.Sphere()
   public ready = false
 
   constructor(
@@ -225,22 +293,37 @@ export class TreeJsForestLayer {
       const spec = this.speciesList[i]
       const src = SOURCES[spec.id]
       if (!src) continue
-      const def = withMaterialFeatures(
-        realistic.apply(src.species as Parameters<typeof realistic.apply>[0], undefined, {
-          targetHeight: [spec.heightM * 0.92, spec.heightM * 1.08]
-        }),
-        MATERIAL_FEATURES
-      )
+      const rawDef = realistic.apply(src.species as Parameters<typeof realistic.apply>[0], undefined, {
+        targetHeight: [spec.heightM * 0.92, spec.heightM * 1.08]
+      })
+      const def = withMaterialFeatures(stripFruitAndFlowers(rawDef), MATERIAL_FEATURES)
       jobs.push(
         createForestAsync(def, [], {
           variants: VARIANTS,
           seed: src.seed,
           textures: { urls },
           shaderHooks: { leaves: matteLeaves },
-          lod: { light: LIGHT_M, impostor: IMPOSTOR_M, fade: 0.2, impostorAtlas: { size: 512, frames: 8 } }
+          lod: {
+            light: TREEJS_LOD_CONFIG.lightM,
+            impostor: TREEJS_LOD_CONFIG.impostorM,
+            fade: TREEJS_LOD_CONFIG.fade,
+            impostorAtlas: { size: 512, frames: 8 }
+          }
         }).then((forest) => {
           forest.name = `treejs:${spec.id}`
-          this.forests.set(i, { forest, keys: new Set() })
+          const sf: SpeciesForest = {
+            forest,
+            heightM: spec.heightM,
+            keys: new Set(),
+            sliceBounds: new Map(),
+            lodConfigured: false,
+            impostorBaked: false
+          }
+          forest.lodReady.then(() => {
+            sf.impostorBaked = true
+            if (!sf.lodConfigured) sf.lodConfigured = configureDetailLevelShadows(forest)
+          })
+          this.forests.set(i, sf)
           this.group.add(forest)
         })
       )
@@ -276,6 +359,10 @@ export class TreeJsForestLayer {
     const ox = this.baseOrigin.x
     const oz = this.baseOrigin.z
     const keys: { spIdx: number; key: string }[] = []
+    const boundsAcc = new Map<
+      number,
+      { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number; minScale: number; maxScale: number }
+    >()
     for (let b = 0; b < batches.length; b++) {
       const batch = batches[b]
       for (let i = 0; i < batch.count; i++) {
@@ -283,27 +370,66 @@ export class TreeJsForestLayer {
         const sf = this.forests.get(spIdx)
         if (!sf) continue
         const wx = batch.worldXYZ[i * 3]
+        const wy = batch.worldXYZ[i * 3 + 1]
         const wz = batch.worldXYZ[i * 3 + 2]
         const key = `${Math.round(wx * 10)}:${Math.round(wz * 10)}`
         if (sf.keys.has(key)) continue
         const basis = batch.basis9
         const o = i * 9
+        const lx = wx - ox
+        const lz = wz - oz
+        const scale = basis[o + 4]
         const placement: ForestPlacement = {
           id: key,
-          position: [wx - ox, batch.worldXYZ[i * 3 + 1], wz - oz],
+          position: [lx, wy, lz],
           rotation: Math.atan2(basis[o + 6], basis[o]),
-          scale: basis[o + 4]
+          scale
         }
         sf.forest.addPlant(placement)
         sf.keys.add(key)
         keys.push({ spIdx, key })
+        let acc = boundsAcc.get(spIdx)
+        if (!acc) {
+          acc = { minX: lx, maxX: lx, minY: wy, maxY: wy, minZ: lz, maxZ: lz, minScale: scale, maxScale: scale }
+          boundsAcc.set(spIdx, acc)
+        } else {
+          if (lx < acc.minX) acc.minX = lx
+          if (lx > acc.maxX) acc.maxX = lx
+          if (wy < acc.minY) acc.minY = wy
+          if (wy > acc.maxY) acc.maxY = wy
+          if (lz < acc.minZ) acc.minZ = lz
+          if (lz > acc.maxZ) acc.maxZ = lz
+          if (scale < acc.minScale) acc.minScale = scale
+          if (scale > acc.maxScale) acc.maxScale = scale
+        }
       }
+    }
+    for (const [spIdx, acc] of boundsAcc) {
+      const sf = this.forests.get(spIdx)!
+      const crownH = sf.heightM * acc.maxScale
+      const cx = (acc.minX + acc.maxX) * 0.5
+      const cy = (acc.minY + acc.maxY + crownH) * 0.5
+      const cz = (acc.minZ + acc.maxZ) * 0.5
+      const halfDiag = Math.hypot(
+        (acc.maxX - acc.minX) * 0.5,
+        (acc.maxY - acc.minY + crownH) * 0.5,
+        (acc.maxZ - acc.minZ) * 0.5
+      )
+      sf.sliceBounds.set(sl, {
+        cx,
+        cy,
+        cz,
+        radius: halfDiag + crownH * 0.65,
+        minScale: acc.minScale,
+        maxScale: acc.maxScale
+      })
     }
     this.sliceKeys.set(sl, keys)
   }
 
   private applyDrop(sl: number): void {
     this.pending.delete(sl)
+    for (const sf of this.forests.values()) sf.sliceBounds.delete(sl)
     const keys = this.sliceKeys.get(sl)
     if (!keys) return
     for (const { spIdx, key } of keys) {
@@ -315,6 +441,7 @@ export class TreeJsForestLayer {
 
   public clear(): void {
     for (const sl of [...this.sliceKeys.keys()]) this.applyDrop(sl)
+    for (const sf of this.forests.values()) sf.sliceBounds.clear()
     this.pending.clear()
     this.queued.clear()
     this.flushNow = true
@@ -341,6 +468,66 @@ export class TreeJsForestLayer {
 
 
 
+  private updateLevelVisibility(sf: SpeciesForest, camera: THREE.Camera): void {
+    const gx = this.group.position.x
+    const gz = this.group.position.z
+    const camX = this.tmpCamPos.x
+    const camY = this.tmpCamPos.y
+    const camZ = this.tmpCamPos.z
+    const halfFade = TREEJS_LOD_CONFIG.fade * 0.5
+    const lightLo = TREEJS_LOD_CONFIG.lightM * (1 - halfFade)
+    const lightHi = TREEJS_LOD_CONFIG.lightM * (1 + halfFade)
+    const impLo = TREEJS_LOD_CONFIG.impostorM * (1 - halfFade)
+    const impHi = TREEJS_LOD_CONFIG.impostorM * (1 + halfFade)
+    const maxDist = TREEJS_LOD_CONFIG.maxDistanceM
+
+    let hasFull = false
+    let hasLight = false
+    let hasImpostor = false
+
+    for (const b of sf.sliceBounds.values()) {
+      const sx = b.cx + gx
+      const sy = b.cy
+      const sz = b.cz + gz
+      const d = Math.hypot(sx - camX, sy - camY, sz - camZ)
+      const dMin = Math.max(0, d - b.radius)
+      const dMax = d + b.radius
+      if (dMin > maxDist) continue
+
+      // Keep Full visible regardless of frustum so near off-screen trees still cast grounding shadows.
+      if (!hasFull && dMin <= lightHi * b.maxScale) {
+        hasFull = true
+      }
+
+      const wantLight = !hasLight && dMin <= impHi * b.maxScale && dMax >= lightLo * b.minScale
+      const wantImpostor = !hasImpostor && dMax >= impLo * b.minScale
+      if (wantLight || wantImpostor) {
+        this.tmpSphere.center.set(sx, sy, sz)
+        this.tmpSphere.radius = b.radius + FRUSTUM_PAD_M
+        if (this.frustum.intersectsSphere(this.tmpSphere)) {
+          if (wantLight) hasLight = true
+          if (wantImpostor) hasImpostor = true
+        }
+      }
+
+      if (hasFull && hasLight && hasImpostor) break
+    }
+
+    // Until impostors finish baking, tree.js draws distant trees at Light.
+    const drawLight = sf.impostorBaked ? hasLight : hasLight || hasImpostor
+    const drawImpostor = sf.impostorBaked ? hasImpostor : false
+
+    for (const variant of sf.forest.variants) {
+      if (!variant.levels) continue
+      for (const { level, meshes } of variant.levels.levels) {
+        const vis = level === DetailLevel.Full ? hasFull : level === DetailLevel.Light ? drawLight : drawImpostor
+        for (const mesh of meshes) mesh.visible = vis
+      }
+    }
+    // Keep camera param referenced for future per-camera hooks
+    void camera
+  }
+
   public update(dayOfYear: number, latDeg: number, snow: number, elapsed: number, camera?: THREE.Camera): void {
     const season = Math.round(treeJsSeason(dayOfYear, latDeg) / SEASON_STEP) * SEASON_STEP
     if (this.queued.size > 0 && (this.flushNow || elapsed - this.lastFlush >= FLUSH_S || elapsed < this.lastFlush)) {
@@ -350,9 +537,30 @@ export class TreeJsForestLayer {
     }
     sceneWind.time = elapsed
     sceneSnow.amount = THREE.MathUtils.clamp(snow * SNOW_AMOUNT_SCALE, 0, 1)
-    for (const { forest } of this.forests.values()) {
+
+    if (camera) {
+      camera.updateMatrixWorld()
+      camera.getWorldPosition(this.tmpCamPos)
+      this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      this.frustum.setFromProjectionMatrix(this.projScreen)
+    }
+
+    for (const sf of this.forests.values()) {
+      const { forest } = sf
+      if (!sf.lodConfigured && forest.lodActive) {
+        sf.lodConfigured = configureDetailLevelShadows(forest)
+      }
       if (Math.abs(forest.season - season) > SEASON_STEP * 0.5) forest.season = season
       if (camera && forest.lod && forest.lod.camera !== camera) forest.lod = { camera }
+
+      // Wait until boot warmup finishes baking impostors before hiding empty forests.
+      if (sf.impostorBaked) {
+        const active = forest.size > 0
+        forest.visible = active
+        if (active && sf.lodConfigured && camera) {
+          this.updateLevelVisibility(sf, camera)
+        }
+      }
     }
   }
 

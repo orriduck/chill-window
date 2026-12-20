@@ -558,9 +558,13 @@ interface SpeciesPool {
 
 const MAX_SHADOW_PROXY = 400
 const MAX_NEAR_UNSHADOW = 1150
-const MAX_MID = 3000
-const MAX_FAR = 5600
+const MAX_MID = 4500
+const MAX_FAR = 9600
 const TREE_SLICE_STEP_M = 60
+/** Extra mid/far background tree candidates strictly outside 120m lateral to fill sparse distant hillsides via cheap shadow-free impostors. */
+const FAR_FILL_CANDIDATE_RATIO = 0.55
+const FAR_FILL_MIN_LATERAL_M = 120.0
+const FAR_FILL_SPAN_M = 400.0
 const CANOPY_PROFILE_BINS = 12
 
 interface CanopyProfile {
@@ -1447,7 +1451,11 @@ export class ForestLodSystem {
     const bWorldXYZ: number[][] = [[], [], [], []]
     const bBasis9: number[][] = [[], [], [], []]
 
-    for (let i = 0; i < candidates; i++) {
+    const extraFarCandidates = Math.round(candidates * FAR_FILL_CANDIDATE_RATIO)
+    const totalCandidates = candidates + extraFarCandidates
+
+    for (let i = 0; i < totalCandidates; i++) {
+      const isFarFill = i >= candidates
       const r1 = hash2D(sl * 3.17 + i * 0.73, 1.91)
       const r2 = hash2D(sl * 5.71 + i * 1.13, 4.33)
       const r3 = hash2D(sl * 2.31 + i * 1.97, 8.71)
@@ -1458,7 +1466,9 @@ export class ForestLodSystem {
       if (isTerminusReturnS(s)) continue
       const side = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 16.5 : 13.0
-      const lateral = side * (minLat + Math.pow(r3, 1.55) * 504.0)
+      const lateral = isFarFill
+        ? side * (FAR_FILL_MIN_LATERAL_M + Math.pow(r3, 1.15) * FAR_FILL_SPAN_M)
+        : side * (minLat + Math.pow(r3, 1.55) * 504.0)
 
       const grove =
         0.56 +
@@ -1509,7 +1519,7 @@ export class ForestLodSystem {
 
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops & alternating platform sides!)
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
-      if (absProjLat < 12.5) continue
+      if (absProjLat < (isFarFill ? 115.0 : 12.5)) continue
       if (insideActiveTown(surface.nearestS, projLat)) continue
       const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue

@@ -2,7 +2,7 @@
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'alps: zurich leg' is unchanged 1`] = `
 {
-  "hash": "f8b28eacfcb18f41",
+  "hash": "2ff1d0affd8baddf",
   "terrain": [
     189.19,
     57.484,
@@ -17,13 +17,13 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'alps: zurich leg' is unchanged 1`]
     37.25,
     144.637,
   ],
-  "trees": 8285,
+  "trees": 12660,
 }
 `;
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: 10 km before the Jiang…' is unchanged 1`] = `
 {
-  "hash": "b992bb1a5ee32a9b",
+  "hash": "e94d99478d09875f",
   "terrain": [
     162.394,
     120.073,
@@ -38,13 +38,13 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: 10 km before the Ji
     127.307,
     113.543,
   ],
-  "trees": 7347,
+  "trees": 11331,
 }
 `;
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: wuhan -> jinzhai' is unchanged 1`] = `
 {
-  "hash": "4f68448b886add64",
+  "hash": "3635db326c656487",
   "terrain": [
     124.385,
     119.986,
@@ -59,13 +59,13 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: wuhan -> jinzhai' i
     116.932,
     146.032,
   ],
-  "trees": 7225,
+  "trees": 11159,
 }
 `;
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'hokkaido: sapporo leg' is unchanged 1`] = `
 {
-  "hash": "43f96bc855193e12",
+  "hash": "6d2ecaf3409379f8",
   "terrain": [
     123.431,
     19.769,
@@ -80,13 +80,13 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'hokkaido: sapporo leg' is unchange
     188.732,
     174.207,
   ],
-  "trees": 7863,
+  "trees": 12044,
 }
 `;
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: 10 km after the Ji…' is unchanged 1`] = `
 {
-  "hash": "bfb6150e8ba186de",
+  "hash": "76095b072716975a",
   "terrain": [
     21.35,
     23.238,
@@ -101,13 +101,13 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: 10 km after the
     100.629,
     95.282,
   ],
-  "trees": 6481,
+  "trees": 10003,
 }
 `;
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: jinan west -> dezh…' is unchanged 1`] = `
 {
-  "hash": "bf4d4506d81a26ef",
+  "hash": "635912c00d946cc8",
   "terrain": [
     13.736,
     22.208,
@@ -122,6 +122,6 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'north-china-plain: jinan west -> d
     105.827,
     107.397,
   ],
-  "trees": 6419,
+  "trees": 9924,
 }
 `;
