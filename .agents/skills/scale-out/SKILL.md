@@ -15,6 +15,16 @@ This skill is the **master index and router**. Load the specialized modular doma
 | **Railway craft** | [`railway-craft`](../railway-craft/SKILL.md) | `realTrack` tracing, `overrides.json`, `LINE_VIA`/`maxTurnDeg`, `ALLOW_TUNNEL_SNAP`, terminus/through-reverse/Schleife routing, ballast clearance, trackside furniture/signals/sleepers/bridges, Border Neutral Section hook |
 | **En-route scenery** | [`en-route-scenery`](../en-route-scenery/SKILL.md) | `ForestFraming`, `TreeJsForestLayer` LOD/shadow budgets & live stats, 2.5D inward `HorizonBandSystem`, 3-ring terrain (`CACHE_HALF_SPAN_S` refresh), regional art/biomes, water continuity, 238 ms viewpoint fade & placement invariance |
 
+### 5-Step Self-Improving Skill Loop
+
+Every visual, geometry, or perf PR closes the loop in five steps (enforced statically by `npm run check:skills` inside `npm run docs:check`, and on diffs via `node scripts/ci/check-skill-loop.mjs --diff origin/main...HEAD`; auditable escape hatch: `Skill-Loop: skip (<reason>)`):
+
+1. **Measure** — Capture the live baseline metrics & muted WebGPU shots before editing.
+2. **Critique & Rank** — Target the largest `frame share × gap` cause inside the matching domain skill.
+3. **Craft Slice** — Apply the smallest reusable change strictly within that domain's contracts and invariants.
+4. **A/B Verify** — Re-run unit tests, budgets, and same-camera muted before/after proof (`0` console/WGSL errors).
+5. **Distill into `SKILL.md`** — Append one dated line (`YYYY-MM-DD`) with measured evidence to the domain skill's `Iteration Log`, `Gotchas`, or `Exact Commands` (warn `> 220` lines, fail `> 320` lines).
+
 Supporting acceptance & subsystem skills and docs:
 
 - Judge scenery with [`landscape-acceptance`](../landscape-acceptance/SKILL.md); judge trains with
