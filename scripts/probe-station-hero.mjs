@@ -1816,6 +1816,246 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'erzurum') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 2. Peron TCDD (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Winter Arch (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -28.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 26.0, left: -4.4, up: 3.9 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1939 Erzurum Gari Basalt Headhouse 3/4',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -72.0, left: -86.0, up: 14.5 },
+        straightLookAt: { along: -2.0, left: -30.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Erzurum Gari & Snow Plateau Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -155.0, left: 88.0, up: 62.0 },
+        straightLookAt: { along: -4.0, left: -12.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Highland Throat & Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -230.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -55.0, left: -4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 2. Peron TCDD (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'snow',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1939 Erzurum Gari Basalt 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -72.0, left: -86.0, up: 14.5 },
+        straightLookAt: { along: -2.0, left: -30.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Erzurum Gari Trackside Arches (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -58.0, left: -10.5, up: 3.6 },
+        straightLookAt: { along: -2.0, left: -24.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'kars') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 2. Peron TCDD (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 2. Peron Eye-Level & Winter Arch (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -32.0, left: 2.8, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 3.3, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1899 Kars Gari Basalt Pavilion 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 74.0, left: 86.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 31.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Kars Gari & BTK Eastern Yard Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: -85.0, up: 60.0 },
+        straightLookAt: { along: 4.0, left: 14.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. SW Dogu Ekspresi Throat & Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -195.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -40.0, left: 2.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 2. Peron TCDD (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'snow',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1899 Kars Gari Basalt 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 74.0, left: 86.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 31.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Kars Gari Trackside Arches (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: 9.5, up: 3.6 },
+        straightLookAt: { along: 4.0, left: 26.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'akhalkalaki') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform 2 & BTK Hall',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level & Cantilever Canopy',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -30.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 24.0, left: -4.4, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Akhalkalaki Folded Cantilever Hall 3/4',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 94.0, left: 98.0, up: 16.0 },
+        straightLookAt: { along: 12.0, left: 36.0, up: 9.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Akhalkalaki Gauge-Change & Plateau Aerial',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: -88.0, up: 60.0 },
+        straightLookAt: { along: 10.0, left: 18.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. 1435mm BTK Approach & Cantilever Profile',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -190.0, left: -2.0, up: 6.0 },
+        straightLookAt: { along: 0.0, left: 16.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform 2 & BTK (Dusk)',
+        hour: 20.25,
+        weather: 'snow',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Akhalkalaki Folded Cantilever 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 94.0, left: 98.0, up: 16.0 },
+        straightLookAt: { along: 12.0, left: 36.0, up: 9.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-cantilever-dusk',
+        label: '8. Trackside Folded Concrete Wing (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: 4.5, up: 4.2 },
+        straightLookAt: { along: 12.0, left: 22.0, up: 10.5 },
+        fov: 50
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
