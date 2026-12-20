@@ -61,9 +61,10 @@ function makeWrapWaveBand(
 
 /**
  * Six directional deep-water dispersion wave bands (2 crossing swells, 2 wind-chop bands, 2 capillary bands).
- * Techniques adapted from `WateryJS` (`v0.8.4` `wateryjs/offshore`, MIT): directional dispersion, grazing-angle
- * normal clamping, calm-bay attenuation, backlit translucent wave-crest scatter, and lacy whitecap foam —
- * authored natively in Three.js WebGPU TSL with 0 external dependencies and 0 extra texture bindings.
+ * Offshore optics techniques (grazing-angle normal clamp, calm-water attenuation, backlit wave-crest scatter,
+ * and lacy crest foam) are adapted from `maxliebscher/WateryJS` (`v0.8.4` `wateryjs/offshore`, MIT — see
+ * `THIRD_PARTY_NOTICES.md`) and authored natively in Three.js WebGPU TSL with 0 external dependencies and
+ * 0 extra texture bindings.
  */
 export const WATER_WAVE_BANDS: readonly WaterWaveBand[] = Object.freeze([
   makeWrapWaveBand('primary-swell', 'swell', 142, 68, 0.030, 0.28, 0.85),
