@@ -27,10 +27,10 @@ import {
 } from '../core/pbrLibrary'
 
 describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
-  it('declares all 65 sculpted Blender GLBs (23 Wave 1 + 42 Wave 2) on disk within 10 MB', () => {
-    expect(WAVE1_MODEL_KEYS).toHaveLength(23)
+  it('declares all 64 sculpted Blender GLBs (22 Wave 1 + 42 Wave 2) on disk within 10 MB', () => {
+    expect(WAVE1_MODEL_KEYS).toHaveLength(22)
     expect(WAVE2_MODEL_KEYS).toHaveLength(42)
-    expect(ALL_MODEL_KEYS).toHaveLength(65)
+    expect(ALL_MODEL_KEYS).toHaveLength(64)
     expect(ASSET_MANIFEST['coach-sleeper']).toEqual({
       url: withAssetVersion('/models/train/coach-sleeper.glb'),
       wave: 1,
@@ -113,7 +113,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     }
   })
 
-  it('loads all 65 models through AssetRegistry and merges static meshes by material cleanly', async () => {
+  it('loads all 64 models through AssetRegistry and merges static meshes by material cleanly', async () => {
     expect(normalizeSharedTextureUrl('/models/../textures/wood.webp')).toBe('/textures/wood.webp')
 
     const registry = new AssetRegistry(new SharedTextureCache(), {
@@ -130,7 +130,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     })
 
     const loaded = await registry.loadAll()
-    expect(loaded).toHaveLength(65)
+    expect(loaded).toHaveLength(64)
     expect(registry.hasModel('locomotive')).toBe(true)
     expect(registry.hasModel('coach-sleeper')).toBe(true)
     expect(registry.hasModel('coach-deluxe')).toBe(true)
@@ -150,7 +150,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     expect(registry.hasModel('nordic-car')).toBe(true)
     expect(registry.hasModel('tree-nordic-spruce')).toBe(true)
     expect(registry.hasModel('tree-riparian-willow')).toBe(true)
-    expect(registry.getStats().loadedCount).toBe(65)
+    expect(registry.getStats().loadedCount).toBe(64)
 
     // Verify mergeStaticMeshesByMaterial collapses duplicate-material meshes into 1 draw call
     const staticRoot = new THREE.Group()
@@ -210,14 +210,13 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     ao.dispose()
   })
 
-  it('ships all 14 shared WebP PBR material families (42 maps, incl. 7 non-wood SBB/Nordic train PBR sets) within budget and guards null-image clones', () => {
-    expect(PBR_FAMILY_IDS).toHaveLength(14)
+  it('ships all 13 shared WebP PBR material families (39 maps, incl. 6 non-wood SBB/Nordic train PBR sets) within budget and guards null-image clones', () => {
+    expect(PBR_FAMILY_IDS).toHaveLength(13)
     for (const nonWoodId of [
       'brushed-aluminum',
       'mineral-composite',
       'kvadrat-wool',
       'sbb-dotted-fabric',
-      'acoustic-terrazzo',
       'perforated-ceiling',
       'exterior-composite'
     ] as const) {

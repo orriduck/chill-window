@@ -7,7 +7,6 @@ in `public/models/interior/` (SBB Giruno / Glacier Express Excellence Class / re
   Furniture & Fittings:
     - armchair.glb        (First-class sculpted mineral-composite & aluminum shell armchair, headrest wings, slim brushed-aluminum armrests, Kvadrat wool upholstery)
     - lounge-table.glb    (Cantilevered matte-mineral & brushed-aluminum lounge table, dark anodized bevel trim, flush inductive charger puck)
-    - parlor-stove.glb    (Sleek architectural vapor/linear ambient light console — zero antique cast-iron look, preserves toggleable warm `stove_ember` glow!)
     - sleeper-berth.glb   (Modern Swiss/Nordic sleeping pods — curved matte mineral-composite privacy alcove, Kvadrat wool acoustic walls, crisp slate & white hotel linen, brushed-aluminum reading spotlight & fold-down tray)
     - table-lamp.glb      (Minimalist brushed-aluminum & matte-graphite architectural cordless lamp with frosted opal-glass dome)
     - tea-service.glb     (Matte ceramic mug on anodized coaster, charcoal stoneware carafe with brushed-aluminum lid, open minimalist notebook & anodized pen)
@@ -259,54 +258,6 @@ def build_bistro_bench(out_dir):
     )
 
     export_glb(os.path.join(out_dir, 'interior', 'bistro-bench.glb'))
-
-
-def build_parlor_stove(out_dir):
-    """
-    Contemporary Swiss Architectural Ambient Vapor / Linear Glow Console (`parlor-stove.glb`,
-    facing +X into Lounge):
-    - Replaces antique cast-iron stove & logs with a minimalist brushed-aluminum, dark-basalt,
-      and smoked-glass architectural hearth monolith!
-    - Preserves interactive warm toggleable `stove_ember` linear glow & ceiling column integration.
-    """
-    reset_scene()
-    mats = get_foundry_materials()
-    root = make_group('ParlorStoveRoot', (0, 0, 0))
-
-    slate = mats['matte_slate']
-    basalt = mats['hearth_tile']
-    alu = mats['theme_brass']
-    ember = mats['stove_ember']
-    glass = mats['glass_clear']
-
-    # 1. Flush honed dark-basalt architectural plinth
-    add_box('console_plinth', (0.72, 0.036, 0.92), (0, 0.018, 0), material=basalt, parent=root, bevel=0.008)
-
-    # 2. Monolithic matte-graphite architectural ambient console body with vertical brushed-aluminum framing fins
-    add_box('console_lower_body', (0.44, 0.44, 0.78), (-0.04, 0.256, 0), material=slate, parent=root, bevel=0.016)
-    add_box('console_upper_body', (0.44, 0.44, 0.78), (-0.04, 1.12, 0), material=slate, parent=root, bevel=0.016)
-    add_box('console_back_column', (0.16, 0.48, 0.78), (-0.18, 0.69, 0), material=slate, parent=root, bevel=0.010)
-    # Brushed-aluminum vertical framing blades flanking the recessed light hearth
-    for sz in (-0.37, 0.37):
-        add_box(f'console_alu_fin_{sz:+.2f}', (0.46, 1.30, 0.032), (-0.03, 0.69, sz), material=alu, parent=root, bevel=0.005)
-    # Horizontal brushed-aluminum ledge trims above & below the light bay
-    for sy in (0.475, 0.905):
-        add_box(f'console_alu_ledge_{sy:.3f}', (0.47, 0.022, 0.78), (-0.03, sy, 0), material=alu, parent=root, bevel=0.004)
-
-    # 3. Recessed Contemporary Linear Vapor-Glow Hearth Bay (+X face — warm amber architectural glow!)
-    add_box('vapor_glow_bar', (0.10, 0.065, 0.62), (0.04, 0.52, 0), material=ember, parent=root, bevel=0.012)
-    add_box('vapor_glow_plume', (0.055, 0.24, 0.56), (0.04, 0.67, 0), material=ember, parent=root, bevel=0.018)
-    # Architectural brushed-aluminum light-diffuser louvers inside bay
-    for lz in (-0.22, -0.11, 0.0, 0.11, 0.22):
-        add_box(f'console_diffuser_rib_{lz:+.2f}', (0.06, 0.38, 0.012), (-0.08, 0.69, lz), material=alu, parent=root, bevel=0.002)
-    # Flush smoked glass screen shielding the vapor-glow bay
-    add_box('console_glass_pane', (0.010, 0.41, 0.68), (0.185, 0.69, 0), material=glass, parent=root, bevel=0.0, smooth=False)
-
-    # 4. Sleek slim vertical matte-graphite & brushed-aluminum architectural ceiling conduit column
-    add_box('console_ceiling_conduit', (0.18, 1.36, 0.24), (-0.08, 2.02, 0), material=slate, parent=root, bevel=0.012)
-    add_box('console_conduit_strip', (0.016, 1.34, 0.055), (0.015, 2.02, 0), material=alu, parent=root, bevel=0.003)
-
-    export_glb(os.path.join(out_dir, 'interior', 'parlor-stove.glb'))
 
 
 def build_sleeper_berth(out_dir):
@@ -1699,7 +1650,6 @@ def main():
     build_armchair(out_dir)
     build_lounge_table(out_dir)
     build_bistro_bench(out_dir)
-    build_parlor_stove(out_dir)
     build_sleeper_berth(out_dir)
     build_sleeper_minicabin(out_dir)
     build_sleeper_deluxe(out_dir)

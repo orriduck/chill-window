@@ -9,6 +9,7 @@ export {
 
 export {
   applyPassingTrainLivery,
+  createParkedLiveryMaterials,
   createPassingLiveryMaterials,
   disposePassingLiveryMaterials,
   type PassingLiveryMaterials

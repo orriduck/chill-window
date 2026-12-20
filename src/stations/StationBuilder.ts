@@ -39,7 +39,6 @@ import {
   buildBergenGraniteTerminal,
   buildExtraPlatforms,
   buildGrandTrainShed,
-  buildParkedNeighborTrain,
   buildStationYardTracksAndGantries,
   computeStationYardLayout,
   createSapporoDepartureBoardTexture,
@@ -47,6 +46,20 @@ import {
   type YardArchitectMaterials,
   clipPlatformSpan
 } from './StationYardArchitect'
+import { buildParkedNeighborTrain } from './ParkedTrainBuilder'
+import {
+  PASSING_SHAPE_MODELS,
+  TRAIN_MODEL_REGISTRY,
+  resolveRegionalParkedTrainSpec,
+  type ParkedTrainModelSpec
+} from '../rolling-stock/TrainModelRegistry'
+import type { PassingShapeId } from '../rolling-stock/TrainModelSpec'
+import {
+  createParkedLiveryMaterials,
+  disposePassingLiveryMaterials,
+  type PassingLiveryMaterials
+} from '../train-exterior/PassingTrainLivery'
+import type { TrainMaterialPalette } from '../train/TrainMaterials'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
@@ -486,6 +499,9 @@ export class StationManager {
   public readonly group = new THREE.Group()
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
+  private readonly trainPalette: TrainMaterialPalette | null
+  private readonly parkedLiveryMats = new Map<PassingShapeId, PassingLiveryMaterials>()
+  private disposed = false
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
   private precompilesPending = 0
@@ -557,10 +573,17 @@ export class StationManager {
   private readonly clockSize: number
   private lastClockMinuteKey = -1
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null, trainPalette?: TrainMaterialPalette | null) {
     this.spline = spline
     this.assets = assets ?? null
+    this.trainPalette = trainPalette ?? null
     this.group.name = 'StationManager'
+    if (this.trainPalette) {
+      for (const id of ['sncf-tgv-m', 'cr220j-fuxing', 'amtrak-avelia-liberty'] as const) {
+        const spec = TRAIN_MODEL_REGISTRY[id] as ParkedTrainModelSpec
+        this.parkedLiveryMats.set(spec.passingShape, createParkedLiveryMaterials(spec, this.trainPalette))
+      }
+    }
     const pbr = getProceduralTextureLibrary()
     const webp = getLoadedPbrLibrary()
     const ashlarPbr = clonePbrSetWithRepeat(webp?.ashlarStone, 0.36, 0.36)
@@ -1093,8 +1116,48 @@ export class StationManager {
       this.heroIronMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats
+      ...this.travelerCoatMats,
+      ...this.getAllParkedLiveryMaterials()
     ]
+  }
+
+  private getParkedLiveryMaterials(spec: ParkedTrainModelSpec): PassingLiveryMaterials {
+    let mats = this.parkedLiveryMats.get(spec.passingShape)
+    if (!mats) {
+      mats = createParkedLiveryMaterials(spec, this.trainPalette)
+      this.parkedLiveryMats.set(spec.passingShape, mats)
+    }
+    return mats
+  }
+
+  private getAllParkedLiveryMaterials(): THREE.Material[] {
+    const out: THREE.Material[] = []
+    for (const m of this.parkedLiveryMats.values()) {
+      out.push(m.body, m.accent, m.dark, m.headlamp, m.windows)
+    }
+    return out
+  }
+
+  private attachParkedTrainAsync(
+    stationGroup: THREE.Group,
+    trackLocalX: number,
+    spec: ParkedTrainModelSpec,
+    liveryMats: PassingLiveryMaterials
+  ): void {
+    const assets = this.assets
+    if (!assets) return
+    const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+    void Promise.all([assets.loadModel(keys.loco), assets.loadModel(keys.coach)])
+      .then(() => {
+        if (this.disposed || stationGroup.userData.disposed) return
+        const parked = buildParkedNeighborTrain(trackLocalX, spec, assets, liveryMats)
+        if (!parked) return
+        stationGroup.add(parked.group)
+        if (this.asyncCompile && !stationGroup.userData.skipPrecompile) {
+          void this.asyncCompile(parked.group, true).catch(() => undefined)
+        }
+      })
+      .catch(() => undefined)
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -1854,8 +1917,20 @@ export class StationManager {
       if (!isHero) {
         buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
       }
-      if (yardLayout.parkedTrainTrackLocalX !== null) {
-        buildParkedNeighborTrain(staticRoot, yardLayout.parkedTrainTrackLocalX, yardMats)
+      if (yardLayout.parkedTrainTrackLocalX !== null && this.assets) {
+        const parkedSpec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
+        const liveryMats = this.getParkedLiveryMaterials(parkedSpec)
+        const parked = buildParkedNeighborTrain(
+          yardLayout.parkedTrainTrackLocalX,
+          parkedSpec,
+          this.assets,
+          liveryMats
+        )
+        if (parked) {
+          group.add(parked.group)
+        } else if (typeof this.assets.loadModel === 'function') {
+          this.attachParkedTrainAsync(group, yardLayout.parkedTrainTrackLocalX, parkedSpec, liveryMats)
+        }
       }
 
       // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo JR Hokkaido hub!
@@ -2349,6 +2424,7 @@ export class StationManager {
   }
 
   private disposeStation(st: BuiltStation): void {
+    st.group.userData.disposed = true
     st.group.userData.skipPrecompile = true
     st.signTexture?.dispose()
     const sharedMats = new Set<THREE.Material>([
@@ -2383,7 +2459,8 @@ export class StationManager {
       this.heroIronMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats
+      ...this.travelerCoatMats,
+      ...this.getAllParkedLiveryMaterials()
     ])
     const disposedGeoms = new Set<THREE.BufferGeometry>()
     const disposedMats = new Set<THREE.Material>()
@@ -2412,11 +2489,16 @@ export class StationManager {
   }
 
   public dispose(): void {
+    this.disposed = true
     this.cancelPendingBuild()
     for (const st of this.stations.values()) {
       this.disposeStation(st)
     }
     this.stations.clear()
+    for (const mats of this.parkedLiveryMats.values()) {
+      disposePassingLiveryMaterials(mats)
+    }
+    this.parkedLiveryMats.clear()
     this.clockTex?.dispose()
     this.sapporoBoardTex?.dispose()
     disposeObject3D(this.group)

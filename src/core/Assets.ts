@@ -637,7 +637,6 @@ export type ModelKey =
   | 'armchair'
   | 'lounge-table'
   | 'bistro-bench'
-  | 'parlor-stove'
   | 'sleeper-berth'
   | 'sleeper-minicabin'
   | 'sleeper-deluxe'
@@ -701,7 +700,6 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   armchair: { url: withAssetVersion('/models/interior/armchair.glb'), wave: 1, category: 'interior' },
   'lounge-table': { url: withAssetVersion('/models/interior/lounge-table.glb'), wave: 1, category: 'interior' },
   'bistro-bench': { url: withAssetVersion('/models/interior/bistro-bench.glb'), wave: 1, category: 'interior' },
-  'parlor-stove': { url: withAssetVersion('/models/interior/parlor-stove.glb'), wave: 1, category: 'interior' },
   'sleeper-berth': { url: withAssetVersion('/models/interior/sleeper-berth.glb'), wave: 1, category: 'interior' },
   'sleeper-minicabin': { url: withAssetVersion('/models/interior/sleeper-minicabin.glb'), wave: 1, category: 'interior' },
   'sleeper-deluxe': { url: withAssetVersion('/models/interior/sleeper-deluxe.glb'), wave: 1, category: 'interior' },

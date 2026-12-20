@@ -1,18 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { AssetRegistry } from '../core/Assets'
 import * as THREE from 'three/webgpu'
 import {
   DEFAULT_PLAYER_TRAIN_ID,
+  PASSING_SHAPE_MODELS,
   TRAIN_MODEL_LIST,
   TRAIN_MODEL_REGISTRY,
   getPlayerFlagshipSpec,
   getTrainModelSpec,
+  resolveRegionalParkedTrainSpec,
   resolveRegionalPassingTrainSpec,
+  type PassingShapeId,
   type TrainModelId
 } from '../rolling-stock'
+import {
+  ASSET_MANIFEST
+} from '../core/Assets'
+import { stripAssetQuery } from '../core/assetVersion'
+import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import {
+  PARKED_TRAIN_CAR_COUNT,
+  PARKED_TRAIN_PITCH_M,
+  PARKED_TRAIN_START_Z,
+  buildParkedNeighborTrain
+} from '../stations/ParkedTrainBuilder'
+import { createParkedLiveryMaterials, disposePassingLiveryMaterials } from '../train-exterior/PassingTrainLivery'
 import {
   PassingTrainSystem,
   TrainConsist,
@@ -166,6 +182,107 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
     passing.setModelForTest('cr400bf-fuxing')
     expect(visibleNames().every((n) => !/_(cr220j|avelia-liberty|tgv-m)$/.test(n))).toBe(true)
     passing.dispose()
+  })
+
+  it('resolves every global station region to a valid dedicated parked GLB shape whose files exist on disk', () => {
+    const validShapes = new Set<PassingShapeId>(['tgv-m', 'cr220j', 'avelia-liberty'])
+
+    // Explicit regional mapping checks
+    expect(resolveRegionalParkedTrainSpec('France', 'Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('Switzerland', 'Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('Austria', 'Central Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('Hungary', 'Central Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('Serbia', 'Southeast Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('UK', 'Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('Türkiye', 'Southeast Europe').passingShape).toBe('tgv-m')
+    expect(resolveRegionalParkedTrainSpec('China', 'East Asia').passingShape).toBe('cr220j')
+    expect(resolveRegionalParkedTrainSpec('Japan', 'East Asia').passingShape).toBe('cr220j')
+    expect(resolveRegionalParkedTrainSpec('Kazakhstan', 'Central Asia').passingShape).toBe('cr220j')
+    expect(resolveRegionalParkedTrainSpec('Russia', 'Russian Far East').passingShape).toBe('cr220j')
+    expect(resolveRegionalParkedTrainSpec('USA', 'North America').passingShape).toBe('avelia-liberty')
+    expect(resolveRegionalParkedTrainSpec('Canada', 'North America').passingShape).toBe('avelia-liberty')
+
+    // Every station across the 190-station network resolves to a non-player dedicated parked GLB shape
+    const seenShapes = new Set<PassingShapeId>()
+    for (const st of GLOBAL_STATIONS) {
+      const spec = resolveRegionalParkedTrainSpec(st.country, st.continentBand)
+      expect(validShapes.has(spec.passingShape), `${st.id} (${st.country} / ${st.continentBand})`).toBe(true)
+      expect(spec.isPlayerFlagship).not.toBe(true)
+      seenShapes.add(spec.passingShape)
+
+      const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+      for (const modelKey of [keys.loco, keys.coach]) {
+        const relPath = stripAssetQuery(ASSET_MANIFEST[modelKey].url).replace(/^\/+/, '')
+        expect(existsSync(resolve(process.cwd(), 'public', relPath)), `Missing GLB ${relPath}`).toBe(true)
+      }
+    }
+    expect(seenShapes).toEqual(validShapes)
+  })
+
+  it('builds static GPU-instanced parked consists from shipped passing-*.glb files within <= 8 draw calls', async () => {
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    const shapes: PassingShapeId[] = ['tgv-m', 'cr220j', 'avelia-liberty']
+    const scenes = new Map<string, THREE.Group>()
+    for (const shape of shapes) {
+      for (const part of ['power', 'coach']) {
+        const buf = readFileSync(`public/models/train/passing-${shape}-${part}.glb`)
+        const gltf = await loader.parseAsync(
+          buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
+          ''
+        )
+        scenes.set(`passing-${shape}-${part}`, gltf.scene as unknown as THREE.Group)
+      }
+    }
+    const assets = {
+      hasModel: (key: string) => scenes.has(key),
+      cloneModel: (key: string) => scenes.get(key)!.clone(true)
+    } as unknown as AssetRegistry
+
+    const palette = new TrainMaterialPalette()
+    const trackLocalX = -12.96
+    const cases: Array<[string, string, PassingShapeId]> = [
+      ['Switzerland', 'Europe', 'tgv-m'],
+      ['China', 'East Asia', 'cr220j'],
+      ['USA', 'North America', 'avelia-liberty']
+    ]
+    const m = new THREE.Matrix4()
+    const pos = new THREE.Vector3()
+    for (const [country, band, expectedShape] of cases) {
+      const spec = resolveRegionalParkedTrainSpec(country, band)
+      expect(spec.passingShape).toBe(expectedShape)
+      const mats = createParkedLiveryMaterials(spec, palette)
+      const res = buildParkedNeighborTrain(trackLocalX, spec, assets, mats)
+      expect(res).not.toBeNull()
+      expect(res!.shape).toBe(expectedShape)
+      expect(res!.drawCallCount).toBeGreaterThan(0)
+      expect(res!.drawCallCount).toBeLessThanOrEqual(8)
+
+      const instanced = res!.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh)
+      expect(instanced).toHaveLength(res!.drawCallCount)
+      const locoIm = instanced.find((c) => c.name.startsWith(`ParkedLoco_${expectedShape}_`))!
+      const coachIm = instanced.find((c) => c.name.startsWith(`ParkedCoach_${expectedShape}_`))!
+      expect(locoIm.count).toBe(2)
+      expect(coachIm.count).toBe(PARKED_TRAIN_CAR_COUNT - 2)
+
+      // Lead power car sits at (trackLocalX, 0, startZ) and tail power car at startZ - 5 * pitch
+      locoIm.getMatrixAt(0, m)
+      pos.setFromMatrixPosition(m)
+      expect(pos.x).toBeCloseTo(trackLocalX, 4)
+      expect(pos.y).toBeCloseTo(0, 4)
+      expect(pos.z).toBeCloseTo(PARKED_TRAIN_START_Z, 4)
+
+      locoIm.getMatrixAt(1, m)
+      pos.setFromMatrixPosition(m)
+      expect(pos.x).toBeCloseTo(trackLocalX, 4)
+      expect(pos.z).toBeCloseTo(PARKED_TRAIN_START_Z - (PARKED_TRAIN_CAR_COUNT - 1) * PARKED_TRAIN_PITCH_M, 4)
+
+      for (const im of instanced) {
+        expect(im.userData.sharedAssetGeom).toBe(false)
+        im.geometry.dispose()
+      }
+      disposePassingLiveryMaterials(mats)
+    }
   })
 })
 

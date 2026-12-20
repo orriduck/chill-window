@@ -19,6 +19,7 @@ import {
 import type { TrainMaterialPalette } from './TrainMaterials'
 import type { PassingShapeId, TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
+  PASSING_SHAPE_MODELS,
   TRAIN_MODEL_REGISTRY,
   getPlayerFlagshipSpec,
   resolveRegionalPassingTrainSpec
@@ -54,11 +55,7 @@ interface ShapeSet {
   coachMeshes: THREE.InstancedMesh[]
 }
 
-const SHAPE_MODELS: Record<PassingShapeId, { loco: ModelKey; coach: ModelKey }> = {
-  cr220j: { loco: 'passing-cr220j-power', coach: 'passing-cr220j-coach' },
-  'avelia-liberty': { loco: 'passing-avelia-liberty-power', coach: 'passing-avelia-liberty-coach' },
-  'tgv-m': { loco: 'passing-tgv-m-power', coach: 'passing-tgv-m-coach' }
-}
+const SHAPE_MODELS = PASSING_SHAPE_MODELS
 
 export interface PassingTrainRegionContext {
   stationCountry?: string | null

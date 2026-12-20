@@ -171,3 +171,61 @@ export function disposePassingLiveryMaterials(mats: PassingLiveryMaterials): voi
   mats.headlamp.dispose()
   mats.windows.dispose()
 }
+
+/**
+ * Create pooled livery materials for parked hub-station rolling stock.
+ * Shares textures, daylight/glow uniforms and TSL shader pipelines with `PassingTrainSystem`
+ * when `palette` is supplied, falling back to lightweight flat PBR materials in palette-less tests.
+ */
+export function createParkedLiveryMaterials(
+  spec: TrainModelSpec,
+  palette?: TrainMaterialPalette | null
+): PassingLiveryMaterials {
+  if (palette) {
+    return createPassingLiveryMaterials(palette, spec)
+  }
+  const bands: PaintBandUniforms = {
+    upper: uniform(new THREE.Color()),
+    lower: uniform(new THREE.Color()),
+    split: uniform(0),
+    stripe: uniform(new THREE.Color()),
+    stripeCenter: uniform(0),
+    stripeHalfWidth: uniform(0),
+    accent: uniform(new THREE.Color()),
+    accentFollowsBody: uniform(0)
+  }
+  setBands(bands, spec)
+  const liv = spec.exteriorLivery
+  return {
+    body: new THREE.MeshStandardNodeMaterial({
+      color: liv.bodyHex,
+      roughness: liv.bodyRoughness,
+      metalness: liv.bodyMetalness
+    }),
+    accent: new THREE.MeshStandardNodeMaterial({
+      color: liv.accentStripeHex,
+      roughness: 0.22,
+      metalness: liv.accentMetalness
+    }),
+    dark: new THREE.MeshStandardNodeMaterial({
+      color: liv.windowBandHex,
+      roughness: 0.28,
+      metalness: 0.2
+    }),
+    headlamp: new THREE.MeshStandardNodeMaterial({
+      color: liv.headlampHex,
+      emissive: '#ff3026',
+      emissiveIntensity: 2.4,
+      roughness: 0.12,
+      metalness: 0.06
+    }),
+    uLeadCarPos: uniform(new THREE.Vector3(0, -1e5, 0)),
+    windows: new THREE.MeshStandardNodeMaterial({
+      color: '#10151c',
+      roughness: 0.16,
+      metalness: 0.28
+    }),
+    bands,
+    activeModelId: spec.id
+  }
+}
