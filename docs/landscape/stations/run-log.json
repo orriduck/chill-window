@@ -331,16 +331,16 @@
    "endpoint": "geofabrik:azerbaijan",
    "method": "name-match",
    "offsetFromTableM": 59,
-   "buildings": 2362,
+   "buildings": 2335,
    "rings": {
-    "A": 186,
-    "B": 2176,
-    "C": 7160,
-    "D": 341
+    "A": 183,
+    "B": 2152,
+    "C": 7181,
+    "D": 343
    },
-   "committedBytes": 576796,
-   "bytes": 475131,
-   "png": 41898
+   "committedBytes": 614525,
+   "bytes": 512721,
+   "png": 42267
   },
   "beijing-south": {
    "ok": true,
@@ -3144,6 +3144,16 @@
    "kartaview": "blocked",
    "sketchfab": "empty",
    "youtube": "empty",
+   "manual": "none"
+  },
+  "baku-central": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
    "manual": "none"
   }
  },

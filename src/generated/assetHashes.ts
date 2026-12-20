@@ -70,6 +70,8 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/stations/akhalkalaki.terrain.json": "6474dcf7",
   "/stations/ankara-yht.json": "2ae029d9",
   "/stations/ankara-yht.terrain.json": "c960bae2",
+  "/stations/baku-central.json": "a5cf608b",
+  "/stations/baku-central.terrain.json": "05259d0f",
   "/stations/basel-sbb.json": "53ce606d",
   "/stations/basel-sbb.terrain.json": "6acf4e3e",
   "/stations/belgrade-centar.json": "e7e176a1",

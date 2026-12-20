@@ -1121,7 +1121,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'tbilisi-central', name: 'Tbilisi Central', country: 'Georgia', lat: 41.72, lon: 44.80, tz: 4, iana: 'Asia/Tbilisi', elevM: 454, profile: 'caucasus', tier: 'hub', anchor: true },
   { id: 'ganja', name: 'Ganja', country: 'Azerbaijan', lat: 40.71, lon: 46.36, tz: 4, iana: 'Asia/Baku', elevM: 408, profile: 'caucasus', tier: 'regional' },
   { id: 'kurdamir', name: 'Kurdamir', country: 'Azerbaijan', lat: 40.34, lon: 48.16, tz: 4, iana: 'Asia/Baku', elevM: 8, profile: 'caucasus', tier: 'regional' },
-  { id: 'baku-central', name: 'Baku Central', country: 'Azerbaijan', lat: 40.38, lon: 49.85, tz: 4, iana: 'Asia/Baku', elevM: -24, profile: 'caucasus', tier: 'hub', hasPier: true },
+  { id: 'baku-central', name: 'Baku Central', country: 'Azerbaijan', lat: 40.38, lon: 49.85, tz: 4, iana: 'Asia/Baku', elevM: -24, profile: 'caucasus', tier: 'hub', hasPier: true, terminus: true, reversal: 'terminus' },
 
   // ── 3. Caspian Subsea & Kazakhstan Silk Road (Baku -> Aktau -> Almaty -> Khorgos) ──────────
   { id: 'aktau-port', name: 'Aktau Port', country: 'Kazakhstan', lat: 43.65, lon: 51.16, tz: 5, iana: 'Asia/Aqtau', elevM: -22, profile: 'caspian-steppe', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Caspian Sea Subsea Tunnel', hasPier: true },

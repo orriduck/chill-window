@@ -172,7 +172,7 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
 describe('terminus spur on the atlas', () => {
   it('runs both legs of every dead-end terminus through one junction beside the station, so the station hangs off the line as a spur', () => {
     const termini = GLOBAL_STATIONS.filter((s) => s.isTerminus)
-    expect(termini.map((s) => s.id)).toEqual(['zurich-hb', 'budapest-keleti', 'szeged'])
+    expect(termini.map((s) => s.id)).toEqual(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
     for (const st of termini) {
       const idx = st.index
       const inLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.toStationIndex === idx)]
