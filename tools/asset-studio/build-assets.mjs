@@ -39,7 +39,6 @@ const WAVE1_INTERIOR_FILES = [
   'interior/armchair.glb',
   'interior/lounge-table.glb',
   'interior/bistro-bench.glb',
-  'interior/parlor-stove.glb',
   'interior/sleeper-berth.glb',
   'interior/sleeper-minicabin.glb',
   'interior/sleeper-deluxe.glb',

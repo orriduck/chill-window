@@ -774,14 +774,6 @@ export class Engine {
     this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
 
-    const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
-    if (this.disposed) return
-    this.stationManager = new StationManagerCtor(this.spline, this.assets)
-    this.stationManager.onStationsChanged = () => this.refreshContactAo()
-    this.stationManager.setAsyncCompiler(asyncCompile)
-    this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
-    this.scene.add(this.stationManager.group)
-
     store.setLoadingProgress(
       56,
       'Assembling 16-car SBB Giruno consist…',
@@ -791,6 +783,14 @@ export class Engine {
     if (this.disposed) return
     this.consist = new TrainConsistCtor(this.assets)
     this.scene.add(this.consist.group)
+
+    const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
+    if (this.disposed) return
+    this.stationManager = new StationManagerCtor(this.spline, this.assets, this.consist.palette)
+    this.stationManager.onStationsChanged = () => this.refreshContactAo()
+    this.stationManager.setAsyncCompiler(asyncCompile)
+    this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
+    this.scene.add(this.stationManager.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
     if (this.disposed) return

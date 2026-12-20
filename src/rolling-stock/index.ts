@@ -1,6 +1,7 @@
 export {
   type ExteriorLiveryPalette,
   type InteriorPaletteSpec,
+  type PassingShapeId,
   type RollingStockAssetPack,
   type TractionProfile,
   type TrainModelId,
@@ -9,9 +10,12 @@ export {
 
 export {
   DEFAULT_PLAYER_TRAIN_ID,
+  PASSING_SHAPE_MODELS,
   TRAIN_MODEL_LIST,
   TRAIN_MODEL_REGISTRY,
   getPlayerFlagshipSpec,
   getTrainModelSpec,
-  resolveRegionalPassingTrainSpec
+  resolveRegionalParkedTrainSpec,
+  resolveRegionalPassingTrainSpec,
+  type ParkedTrainModelSpec
 } from './TrainModelRegistry'

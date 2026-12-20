@@ -12,7 +12,6 @@ export const PBR_FAMILY_IDS = [
   'mineral-composite',
   'kvadrat-wool',
   'sbb-dotted-fabric',
-  'acoustic-terrazzo',
   'perforated-ceiling',
   'exterior-composite',
   'scandi-oak',
@@ -38,7 +37,6 @@ export interface PbrMaterialLibrary {
   mineralComposite: PbrTextureSet
   kvadratWool: PbrTextureSet
   sbbDottedFabric: PbrTextureSet
-  acousticTerrazzo: PbrTextureSet
   perforatedCeiling: PbrTextureSet
   exteriorComposite: PbrTextureSet
   scandiOak: PbrTextureSet
@@ -181,7 +179,6 @@ export async function loadSharedPbrLibrary(
     mineralComposite: byId['mineral-composite'],
     kvadratWool: byId['kvadrat-wool'],
     sbbDottedFabric: byId['sbb-dotted-fabric'],
-    acousticTerrazzo: byId['acoustic-terrazzo'],
     perforatedCeiling: byId['perforated-ceiling'],
     exteriorComposite: byId['exterior-composite'],
     scandiOak: byId['scandi-oak'],

@@ -62,14 +62,11 @@ export function hasStationKit(id: string): boolean {
   return activeStationKitIds().includes(id)
 }
 
-/** Kits kept with the procedural station house and yard reserve; retired once zurich-hb moved to a streamed hero GLB. */
-const HAND_TUNED_KIT_IDS: readonly string[] = []
-
 /** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
 export const HERO_STATION_IDS: readonly string[] = ['zurich-hb']
 
 export function kitDrawsStationHouse(id: string): boolean {
-  return hasStationKit(id) && !HAND_TUNED_KIT_IDS.includes(id)
+  return hasStationKit(id)
 }
 
 /** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */
