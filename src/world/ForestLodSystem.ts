@@ -694,6 +694,7 @@ export class ForestLodSystem {
   private readonly tmpSphere = new THREE.Sphere()
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
+  private readonly tmpCamWorldPos = new THREE.Vector3()
   private readonly tmpCamDir = new THREE.Vector3()
   private readonly tmpTrackA = new THREE.Vector3()
   private readonly tmpTrackB = new THREE.Vector3()
@@ -733,6 +734,15 @@ export class ForestLodSystem {
     const { TreeJsForestLayer } = await import('./treejs/TreeJsForestLayer')
     const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset)
     await layer.build()
+    this.attachTreeJsLayer(layer)
+  }
+
+  /** Test seam for wiring a stubbed TreeJsForestLayer without WebGPU compute pipelines. */
+  public attachTreeJsForTest(layer: TreeJsForestLayer): void {
+    this.attachTreeJsLayer(layer)
+  }
+
+  private attachTreeJsLayer(layer: TreeJsForestLayer): void {
     this.treeJs = layer
     this.treeJsHandled = SPECIES_LIST.map((_, i) => layer.handles(i))
     this.canopyProfiles = this.poolList.map((p, i) => this.speciesProfile(p, i))
@@ -1840,6 +1850,7 @@ export class ForestLodSystem {
       this.projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.projScreenMat)
       this.lastPackCamPos.copy(camera.position)
+      camera.getWorldPosition(this.tmpCamWorldPos)
       camera.getWorldDirection(this.lastPackCamDir)
     }
 
@@ -1856,6 +1867,17 @@ export class ForestLodSystem {
     const originZ = this.spline.originOffset.z
     const focusX = focusPos.x
     const focusZ = focusPos.z
+    const treeRefX = camera ? this.tmpCamWorldPos.x : focusPos.x
+    const treeRefY = camera ? this.tmpCamWorldPos.y : focusPos.y
+    const treeRefZ = camera ? this.tmpCamWorldPos.z : focusPos.z
+    const treeJsLod = this.treeJs?.lodConfig
+    const treeJsLightM = treeJsLod?.lightM ?? 40
+    const treeJsImpostorM = treeJsLod?.impostorM ?? 120
+    const treeJsMaxSq = (treeJsLod?.maxDistanceM ?? FOREST_SPAWN_MAX_RADIUS_M) ** 2
+    let treeJsNear = 0
+    let treeJsMid = 0
+    let treeJsFar = 0
+    let treeJsShadow = 0
 
     const boxX = this.uShadowTrack.value.x
     const boxZ = this.uShadowTrack.value.y
@@ -1935,10 +1957,34 @@ export class ForestLodSystem {
           if (distSq > farSpawnMaxSq) continue
 
           const spIdx = spArr[i]
-          if (this.treeJsHandled[spIdx]) continue
+          const bOff = i * 9
+          if (this.treeJsHandled[spIdx]) {
+            const scale = basis[bOff + 4]
+            const tdx = lx - treeRefX
+            const tdy = ly - treeRefY
+            const tdz = lz - treeRefZ
+            const treeDistSq = tdx * tdx + tdy * tdy + tdz * tdz
+            const lightDist = treeJsLightM * scale
+            const lightDistSq = lightDist * lightDist
+            if (shadowOnly) {
+              if (treeDistSq <= lightDistSq) treeJsShadow++
+              continue
+            }
+            if (treeDistSq <= lightDistSq) {
+              treeJsNear++
+              treeJsShadow++
+            } else {
+              const impDist = treeJsImpostorM * scale
+              if (treeDistSq <= impDist * impDist) {
+                treeJsMid++
+              } else if (treeDistSq <= treeJsMaxSq) {
+                treeJsFar++
+              }
+            }
+            continue
+          }
           const pool = this.poolList[spIdx]
           const c = this.packCounters[spIdx]
-          const bOff = i * 9
 
           if (
             reachesShadowBox &&
@@ -1970,10 +2016,10 @@ export class ForestLodSystem {
       }
     }
 
-    let totalNear = 0
-    let totalMid = 0
-    let totalFar = 0
-    let totalShadow = 0
+    let totalNear = treeJsNear
+    let totalMid = treeJsMid
+    let totalFar = treeJsFar
+    let totalShadow = treeJsShadow
 
     for (let i = 0; i < this.poolList.length; i++) {
       const pool = this.poolList[i]
@@ -2009,7 +2055,10 @@ export class ForestLodSystem {
       totalFar += c.far
     }
 
-    this.stats = { near: totalNear, mid: totalMid, far: totalFar, shadowCasting: totalShadow }
+    this.stats.near = totalNear
+    this.stats.mid = totalMid
+    this.stats.far = totalFar
+    this.stats.shadowCasting = totalShadow
   }
 
   public dispose(): void {

@@ -28,7 +28,7 @@ import {
   applyPassingTrainLivery,
   createPassingLiveryMaterials,
   disposePassingLiveryMaterials,
-  PAINT_LIFT_ATTRIBUTE,
+  ensurePaintLiftAttribute,
   type PassingLiveryMaterials
 } from '../train-exterior/PassingTrainLivery'
 
@@ -311,8 +311,7 @@ export class PassingTrainSystem {
 
   private addShapeSet(key: ShapeKey, locoParts: InstancedPartSpec[], coachParts: InstancedPartSpec[]): void {
     const make = (part: InstancedPartSpec, count: number) => {
-      const g = part.geometry
-      if (!g.getAttribute(PAINT_LIFT_ATTRIBUTE)) g.setAttribute(PAINT_LIFT_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1))
+      const g = ensurePaintLiftAttribute(part.geometry)
       const im = new THREE.InstancedMesh(g, part.material, count)
       im.name = key === 'shared' ? part.name : `${part.name}_${key}`
       im.count = key === 'shared' ? count : 0

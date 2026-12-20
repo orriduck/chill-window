@@ -6,6 +6,19 @@ import type { TrainMaterialPalette } from '../train/TrainMaterials'
 /** Per-vertex rise of the lower paint split (glTF `_PAINTLIFT`, e.g. the TGV M swoosh); 0 on every other part. */
 export const PAINT_LIFT_ATTRIBUTE = '_paintlift'
 
+/**
+ * Ensures `geom` has a 1-component float `_paintlift` vertex attribute so TSL `AttributeNode`
+ * bindings on `PassingLiveryMaterials` (`body`, `accent`) never warn or fall back to a constant.
+ * Preserves any authored per-vertex swoosh lift already present on the geometry.
+ */
+export function ensurePaintLiftAttribute(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!geom.getAttribute(PAINT_LIFT_ATTRIBUTE)) {
+    const count = geom.getAttribute('position')?.count ?? 0
+    geom.setAttribute(PAINT_LIFT_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(count), 1))
+  }
+  return geom
+}
+
 export interface PassingLiveryMaterials {
   body: THREE.MeshStandardNodeMaterial
   accent: THREE.MeshStandardNodeMaterial
@@ -80,6 +93,7 @@ export function createPassingLiveryMaterials(
     metalness: initialSpec.exteriorLivery.bodyMetalness
   })
   body.colorNode = paintMap ? bodyPaint.mul(texture(paintMap).rgb) : bodyPaint
+  body.userData.requiredAttributes = { [PAINT_LIFT_ATTRIBUTE]: 1 }
 
   const accent = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.accentStripeHex,
@@ -92,6 +106,7 @@ export function createPassingLiveryMaterials(
   })
   const accentPaint = mix(bands.accent, bodyPaint, bands.accentFollowsBody)
   accent.colorNode = paintMap ? accentPaint.mul(texture(paintMap).rgb) : accentPaint
+  accent.userData.requiredAttributes = { [PAINT_LIFT_ATTRIBUTE]: 1 }
 
   const dark = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.windowBandHex,
