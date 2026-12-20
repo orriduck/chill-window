@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "id": "york",
+  "name": "York",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 182,
+  "travelBearingDeg": 190.4,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 11,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "nr-yellow-white-tactile",
+  "platformHeightRealM": 0.915,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -288,
+    "alongMaxM": 86,
+    "leftMinM": -34,
+    "leftMaxM": 77
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -86.0, "alongMax": 40.5, "leftMin": 34.0, "leftMax": 78.0 },
+    { "name": "train_shed", "alongMin": -182.0, "alongMax": 86.0, "leftMin": -34.0, "leftMax": 39.8 },
+    { "name": "platforms_north", "alongMin": -288.0, "alongMax": -180.0, "leftMin": -15.0, "leftMax": 12.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/88112328",
+    "archetype": "historic-pavilion",
+    "entranceSide": "pos",
+    "architect": "Thomas Prosser, William Peachey & Benjamin Burley (North Eastern Railway, 1877)",
+    "inceptionYear": 1877,
+    "style": "Grade II* listed 1877 Victorian Scarborough yellow-brick and Yorkshire sandstone East Coast Main Line headhouse with tripartite classical pavilions, steep slate mansard roofs, proud arched portals, glazed Station Road porte-cochère canopy, and York's iconic 3-bay curved-rib wrought-iron arched train shed spanning the ECML platforms",
+    "footprintLocalM": {
+      "alongMin": -84.0,
+      "alongMax": 38.0,
+      "leftMin": 40.0,
+      "leftMax": 60.0
+    },
+    "mainHallLocalM": {
+      "alongMin": -84.0,
+      "alongMax": 38.0,
+      "leftMin": 40.0,
+      "leftMax": 60.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.6,
+    "roofTopM": 17.0,
+    "facadeRhythm": {
+      "bayWidthM": 6.2,
+      "storeys": 3,
+      "glazingRatio": 0.36,
+      "style": "york-1877-victorian-yellow-brick-italianate"
+    },
+    "forecourtCanopy": {
+      "name": "York Station Road Victorian Porte-Cochere",
+      "alongMin": -48.0,
+      "alongMax": 14.0,
+      "leftMin": 60.0,
+      "leftMax": 69.0,
+      "roofY": 6.8,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "York Station Road Forecourt Terrace",
+      "alongMin": -85.0,
+      "alongMax": 39.0,
+      "leftMin": 60.0,
+      "leftMax": 76.0,
+      "pavingMaterial": "stone_ashlar"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#f3e6c4",
+      "concretePlinthHex": "#9a8f7a",
+      "steelSilverHex": "#2d353c",
+      "roofMetalHex": "#343d46",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "trainShed": {
+    "alongMin": -178.0,
+    "alongMax": 80.0,
+    "bayPitchM": 16.0,
+    "bays": [
+      { "name": "East Grand Vault", "leftMin": 8.80, "leftMax": 39.80, "springY": 8.40, "crownY": 16.20, "skylightFrac": 0.48 },
+      { "name": "Central ECML Vault", "leftMin": -15.40, "leftMax": 8.80, "springY": 8.40, "crownY": 15.20, "skylightFrac": 0.48 },
+      { "name": "West Annex Vault", "leftMin": -32.40, "leftMax": -15.40, "springY": 8.00, "crownY": 13.40, "skylightFrac": 0.44 }
+    ]
+  },
+  "platforms": [
+    {
+      "name": "Platforms 3 & 4 (ECML Island)",
+      "osmId": "way/502433531",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -286.0,
+      "canopyAlongMax": -178.0,
+      "windowSignAlongZs": [-270.0, -254.0, -222.0, -146.0, -82.0, -34.0, -18.0, 14.0, 30.0],
+      "crossSignAlongZs": [-238.0, -114.0, -50.0, -2.0, 30.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 5 (Headhouse Side Island)",
+      "osmId": "way/504862809",
+      "role": "island",
+      "leftMin": 1.72,
+      "leftMax": 9.80,
+      "alongMin": -286.0,
+      "alongMax": 82.0,
+      "canopyAlongMin": -286.0,
+      "canopyAlongMax": -178.0,
+      "windowSignAlongZs": [-270.0, -254.0, -222.0, -146.0, -82.0, -34.0, -18.0, 14.0, 46.0],
+      "crossSignAlongZs": [-238.0, -114.0, -50.0, -2.0, 30.0, 62.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platforms 7 & 8 (West Shed Island)",
+      "osmId": "way/504862820",
+      "role": "visual",
+      "leftMin": -22.20,
+      "leftMax": -14.80,
+      "alongMin": -210.0,
+      "alongMax": 82.0,
+      "canopyAlongMin": -210.0,
+      "canopyAlongMax": -178.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Platform 3 Concourse Apron (East Bay)",
+      "osmId": "way/502433536",
+      "role": "visual",
+      "leftMin": 27.60,
+      "leftMax": 39.80,
+      "alongMin": -160.0,
+      "alongMax": 78.0,
+      "copingEdges": ["neg"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.60,
+    "crownHeightAbovePlatformM": 5.80,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.40,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "LNER",
+    "signStyle": "uk-lner-national-rail-charcoal-crimson",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:York_railway_station_MMB_02_91128.jpg",
+    "signPalette": {
+      "bgHex": "#1c2128",
+      "accentHex": "#b5121b",
+      "textHex": "#ffffff",
+      "border": "crisp-off-white-inset-border-with-lner-heritage-crimson-top-band",
+      "alignment": "center",
+      "typography": "British Rail / LNER bold sans-serif uppercase (YORK / LNER · EAST COAST MAIN LINE)"
+    },
+    "trackLabels": ["Platforms 3 & 4", "Platform 5", "Platforms 7 & 8"],
+    "sectorLabels": ["Zone A", "Zone B", "Zone C"],
+    "clockStyle": "victorian-station-clock",
+    "furniture": [
+      "victorian-slatted-benches",
+      "glazed-platform-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "lner-national-rail-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -48.0,
+    "underpassSecondaryAlongM": 24.0,
+    "elevatorKiosks": [
+      { "name": "York Subway Kiosk P3/4", "leftM": -4.38, "alongM": -48.0, "widthX": 2.0, "lengthZ": 8.8 },
+      { "name": "York Subway Kiosk P5", "leftM": 5.76, "alongM": -48.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "York Subway Kiosk P7/8", "leftM": -18.50, "alongM": -48.0, "widthX": 2.2, "lengthZ": 9.0 }
+    ],
+    "waitingBooths": [
+      { "platform": "3/4", "leftM": -4.38, "alongM": -120.0, "widthX": 1.85, "lengthZ": 6.8 },
+      { "platform": "5", "leftM": 5.76, "alongM": 24.0, "widthX": 2.1, "lengthZ": 7.2 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/york.json",
+    "refs": "docs/landscape/stations/refs/york.json",
+    "commons": [
+      {
+        "title": "York railway station and Royal York Hotel - April 10 2005.jpg",
+        "shows": "york-1877-victorian-yellow-brick-headhouse-and-curved-train-shed",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:York_railway_station_and_Royal_York_Hotel_-_April_10_2005.jpg"
+      },
+      {
+        "title": "York railway station MMB 02 91128.jpg",
+        "shows": "york-curved-rib-wrought-iron-train-shed-and-platform-signage",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:York_railway_station_MMB_02_91128.jpg"
+      },
+      {
+        "title": "Curves - geograph.org.uk - 7358413.jpg",
+        "shows": "york-curved-wrought-iron-arches-and-ecml-platforms",
+        "licence": "CC BY-SA 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Curves_-_geograph.org.uk_-_7358413.jpg"
+      },
+      {
+        "title": "Aerialyorkrailway.JPG",
+        "shows": "york-multi-bay-train-shed-aerial-massing",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Aerialyorkrailway.JPG"
+      }
+    ]
+  }
+}

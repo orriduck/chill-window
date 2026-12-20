@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "id": "beyneu",
+  "name": "Beyneu",
+  "tier": "tier2-regional",
+  "layout": "through-reverse",
+  "routeStationNumber": 30,
+  "travelBearingDeg": 329.3,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 11,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ktz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -152,
+    "alongMaxM": 96,
+    "leftMinM": -8,
+    "leftMaxM": 67
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -59.0, "alongMax": 11.0, "leftMin": 10.5, "leftMax": 67.0 },
+    { "name": "platforms", "alongMin": -152.0, "alongMax": 96.0, "leftMin": -8.0, "leftMax": 10.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/366296118",
+    "archetype": "concrete-glass",
+    "entranceSide": "pos",
+    "architect": "Kazakhstan Temir Zholy (KTZ) Ustyurt Plateau Trans-Caspian Steppe Junction Terminal",
+    "inceptionYear": 1966,
+    "style": "Kazakh steppe through-reverse railway junction headhouse at Beyneu (way/366296118, Бейнеу), clad in pale Ustyurt sandstone-concrete with recessed curtain-wall glazing, brushed-steel mullions, cantilevered roof overhang, glazed clerestory monitor, +X town-square entrance canopy & granite forecourt, and wave-arch platform canopies with completely open SE through-reverse throat (zero buffer stop wall)",
+    "footprintLocalM": {
+      "alongMin": -56.0,
+      "alongMax": 7.5,
+      "leftMin": 30.2,
+      "leftMax": 53.5
+    },
+    "mainHallLocalM": {
+      "alongMin": -56.0,
+      "alongMax": 7.5,
+      "leftMin": 30.2,
+      "leftMax": 53.5
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 9.8,
+    "roofTopM": 11.0,
+    "skylightMonitorTopM": 12.2,
+    "facadeRhythm": {
+      "bayWidthM": 7.0,
+      "storeys": 2,
+      "glazingRatio": 0.46,
+      "style": "beyneu-ustyurt-steppe-concrete-glass"
+    },
+    "forecourtCanopy": {
+      "name": "Beyneu Station Square Entrance Canopy",
+      "alongMin": -44.0,
+      "alongMax": -4.0,
+      "leftMin": 53.5,
+      "leftMax": 61.5,
+      "roofY": 6.4,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Beyneu Station Forecourt Plaza",
+      "alongMin": -58.0,
+      "alongMax": 10.0,
+      "leftMin": 53.5,
+      "leftMax": 66.5,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e4dccb",
+      "concretePlinthHex": "#8f8779",
+      "steelSilverHex": "#7d8895",
+      "roofMetalHex": "#3e4854",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1-ші перрон (Арал)",
+      "osmId": "way/271391824",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -148.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -112.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-98.0, -66.0, -34.0, -18.0, 14.0],
+      "crossSignAlongZs": [-82.0, -2.0, 30.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2-ші перрон (Бейнеу)",
+      "osmId": "way/271391825",
+      "role": "island",
+      "leftMin": 1.72,
+      "leftMax": 6.20,
+      "alongMin": -148.0,
+      "alongMax": 92.0,
+      "canopyAlongMin": -112.0,
+      "canopyAlongMax": 78.0,
+      "windowSignAlongZs": [-98.0, -66.0, -34.0, -18.0, 14.0, 46.0],
+      "crossSignAlongZs": [-82.0, -2.0, 30.0, 62.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Вокзал перроны (Бейнеу)",
+      "osmId": "way/271391825",
+      "role": "visual",
+      "leftMin": 11.20,
+      "leftMax": 18.20,
+      "alongMin": -58.0,
+      "alongMax": 10.0,
+      "canopyAlongMin": -52.0,
+      "canopyAlongMax": 6.0,
+      "copingEdges": ["neg"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "oebb-wave-arch",
+    "eaveHeightAbovePlatformM": 4.45,
+    "crownHeightAbovePlatformM": 5.45,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "KTZ",
+    "signStyle": "ktz-kazakhstan-navy-gold-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg",
+    "signPalette": {
+      "bgHex": "#0a3670",
+      "accentHex": "#f0c030",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-ktz-kazakh-gold-top-and-bottom-bands",
+      "alignment": "center",
+      "typography": "Kazakh Cyrillic + Latin bold sans-serif uppercase (БЕЙНЕУ / BEYNEU · ҚТЖ / KTZ)"
+    },
+    "trackLabels": ["1-ші перрон", "2-ші перрон", "Вокзал перроны"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "ktz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "ktz-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -50.0,
+    "underpassSecondaryAlongM": 28.0,
+    "elevatorKiosks": [
+      { "name": "Жерас­ты өткелі 1-ші перрон", "leftM": -4.38, "alongM": -50.0, "widthX": 2.0, "lengthZ": 8.8 },
+      { "name": "Жерас­ты өткелі 2-ші перрон", "leftM": 3.96, "alongM": -50.0, "widthX": 1.85, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": -4.38, "alongM": 28.0, "widthX": 1.9, "lengthZ": 6.8 },
+      { "platform": "2", "leftM": 3.96, "alongM": 46.0, "widthX": 1.75, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/beyneu.json",
+    "refs": "docs/landscape/stations/refs/beyneu.json",
+    "commons": [
+      {
+        "title": "Бейнеу. 20210406 074008.jpg",
+        "shows": "beyneu-ustyurt-steppe-town-palette-and-architecture",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._20210406_074008.jpg"
+      },
+      {
+        "title": "Бейнеу 20210406 074210.jpg",
+        "shows": "beyneu-kazakh-steppe-street-scale-and-materials",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_20210406_074210.jpg"
+      },
+      {
+        "title": "Мангистау. ж.д.вокзал.jpg",
+        "shows": "ktz-mangistau-regional-station-signage-reference",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg"
+      }
+    ]
+  }
+}

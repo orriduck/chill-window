@@ -2376,6 +2376,326 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'beyneu') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Beyneu KTZ (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level & Wave Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 30.0, left: -4.4, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'through-track-clear-day',
+        label: '3. Through-Reverse SE Throat (No Buffer Wall!)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 12.0, left: 0.0, up: 4.2 },
+        straightLookAt: { along: 110.0, left: 0.0, up: 2.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Beyneu Junction & Steppe Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: -78.0, up: 58.0 },
+        straightLookAt: { along: -18.0, left: 22.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'facade-3q-day',
+        label: '5. Beyneu Headhouse 3/4 Facade (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 48.0, left: 102.0, up: 14.0 },
+        straightLookAt: { along: -24.0, left: 42.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Beyneu KTZ (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Beyneu Headhouse 3/4 Facade (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 48.0, left: 102.0, up: 14.0 },
+        straightLookAt: { along: -24.0, left: 42.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Platform 2 & Trackside Headhouse (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -62.0, left: 11.5, up: 3.6 },
+        straightLookAt: { along: -10.0, left: 32.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'shalkar') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Shalkar KTZ (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 2 Eye-Level & Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: -9.8, up: 2.55 },
+        straightLookAt: { along: 24.0, left: -11.0, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Shalkar Pavilion Headhouse 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 66.0, left: -82.0, up: 14.0 },
+        straightLookAt: { along: 4.0, left: -30.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Shalkar & Trans-Aral Steppe Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -150.0, left: 76.0, up: 60.0 },
+        straightLookAt: { along: -10.0, left: -12.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Approach Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -195.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -40.0, left: -6.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Shalkar KTZ (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Shalkar Pavilion Headhouse 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 66.0, left: -82.0, up: 14.0 },
+        straightLookAt: { along: 4.0, left: -30.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Trackside Headhouse & Platforms (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: -13.5, up: 3.8 },
+        straightLookAt: { along: 10.0, left: -28.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'york') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> York LNER (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. ECML Platform & Curved-Rib Shed (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -32.0, left: -3.2, up: 2.6 },
+        straightLookAt: { along: 34.0, left: -4.2, up: 6.5 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Victorian Yellow-Brick Headhouse 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 78.0, left: 108.0, up: 16.0 },
+        straightLookAt: { along: -20.0, left: 50.0, up: 9.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. 3-Bay Curved-Rib Train Shed Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -235.0, left: -95.0, up: 68.0 },
+        straightLookAt: { along: -40.0, left: 8.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. North Shed Portal & Fanlight (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -3.0, up: 6.5 },
+        straightLookAt: { along: -120.0, left: 0.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> York LNER (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Victorian Yellow-Brick Headhouse 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 78.0, left: 108.0, up: 16.0 },
+        straightLookAt: { along: -20.0, left: 50.0, up: 9.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-interior-dusk',
+        label: '8. Under Curved-Rib Arches & LNER Signs (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -74.0, left: 4.5, up: 3.2 },
+        straightLookAt: { along: 24.0, left: 2.0, up: 8.5 },
+        fov: 52
+      }
+    ]
+  }
+  if (id === 'basel-sbb') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Basel SBB (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Perron Gleis 3/4 & SBB Perronhalle (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -24.0, left: -3.2, up: 2.6 },
+        straightLookAt: { along: 42.0, left: -4.2, up: 6.5 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1907 Neo-Baroque Headhouse & Twin Domes (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -24.0, left: 80.0, up: 15.0 },
+        straightLookAt: { along: 46.0, left: 32.0, up: 12.0 },
+        fov: 54
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Twin Domes & Swiss Perronhalle Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -165.0, left: -102.0, up: 76.0 },
+        straightLookAt: { along: 45.0, left: -4.0, up: 11.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Perronhalle Portal & Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -120.0, left: -3.0, up: 6.5 },
+        straightLookAt: { along: 20.0, left: -2.0, up: 9.5 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Basel SBB (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1907 Neo-Baroque Headhouse & Domes (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -24.0, left: 80.0, up: 15.0 },
+        straightLookAt: { along: 46.0, left: 32.0, up: 12.0 },
+        fov: 54
+      },
+      {
+        name: 'perronhalle-dusk',
+        label: '8. Gleis 1/2 SBB Signs & Mondaine Clocks (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -16.0, left: 4.8, up: 3.0 },
+        straightLookAt: { along: 76.0, left: 5.5, up: 6.8 },
+        fov: 52
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
