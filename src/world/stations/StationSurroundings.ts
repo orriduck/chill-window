@@ -37,7 +37,7 @@ import { roadMarkingColours } from './roadMarkingRules'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
@@ -59,6 +59,8 @@ function getKitGltfParser() {
 const BUILD_BUDGET_MS = 3
 const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
+/** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
+const HERO_DETAIL_CULL_M = 450
 const RING_B_CHUNK_M = 2_000
 const RING_B_FAR_CHUNK_M = 2_000
 /** Corridor far blocks (2-10 km along the line) in bigger chunks: seen mostly from afar, one draw call each. */
@@ -324,6 +326,10 @@ interface ActiveKit {
   job: Generator<void, void, void> | null
   group: THREE.Group
   bakedRoot: THREE.Group
+  heroRoot: THREE.Object3D | null
+  heroDetailGroup: THREE.Object3D | null
+  heroMeshes: THREE.Mesh[]
+  heroCleanup: (() => void) | null
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
@@ -364,6 +370,7 @@ export class StationSurroundingsSystem {
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
   private booting = false
+  private bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -373,10 +380,17 @@ export class StationSurroundingsSystem {
     private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
     private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {},
     private readonly kitsInRange: KitRangeLookup = stationKitsInRange,
-    private readonly fetchScene: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitScene : async () => null
+    private readonly fetchScene: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitScene : async () => null,
+    private readonly fetchHero: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitHero : async () => null,
+    bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
+    this.bindHero = bindHero
+  }
+
+  public setHeroBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
+    this.bindHero = binder
   }
 
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
@@ -573,6 +587,10 @@ export class StationSurroundingsSystem {
       job: null,
       group,
       bakedRoot,
+      heroRoot: null,
+      heroDetailGroup: null,
+      heroMeshes: [],
+      heroCleanup: null,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       ringStats: emptyStats(),
       placements: [],
@@ -583,30 +601,41 @@ export class StationSurroundingsSystem {
       progress: 0
     }
     this.kits.set(key, kit)
-    Promise.all([this.fetchKit(id), this.preparePrereqs(id), this.fetchScene(id)]).then(
-      async ([text, , sceneBuf]) => {
+    Promise.all([this.fetchKit(id), this.preparePrereqs(id), this.fetchScene(id), this.fetchHero(id)]).then(
+      async ([text, , sceneBuf, heroBuf]) => {
         if (kit.aborted) return
-        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0)
+        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = JSON.parse(text) as StationKitData
         kit.data = data
         this.registerBuiltUp(kit, data)
+        const disposeGltfScene = (sc: THREE.Object3D) => {
+          sc.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.geometry.dispose()
+              if (obj instanceof THREE.InstancedMesh) obj.dispose()
+              const m = obj.material
+              if (Array.isArray(m)) m.forEach((x) => x.dispose())
+              else m?.dispose()
+            }
+          })
+        }
         if (sceneBuf && sceneBuf.byteLength > 0) {
           const gltf = await (await getKitGltfParser()).parseAsync(sceneBuf, '')
           if (kit.aborted) {
-            gltf.scene.traverse((obj) => {
-              if (obj instanceof THREE.Mesh) {
-                obj.geometry.dispose()
-                if (obj instanceof THREE.InstancedMesh) obj.dispose()
-                const m = obj.material
-                if (Array.isArray(m)) m.forEach((x) => x.dispose())
-                else m?.dispose()
-              }
-            })
+            disposeGltfScene(gltf.scene)
             return
           }
           this.mountBakedScene(kit, gltf.scene, data)
+        }
+        if (heroBuf && heroBuf.byteLength > 0) {
+          const gltf = await (await getKitGltfParser()).parseAsync(heroBuf, '')
+          if (kit.aborted) {
+            disposeGltfScene(gltf.scene)
+            return
+          }
+          this.mountHeroScene(kit, gltf.scene)
         }
         kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)
@@ -675,6 +704,26 @@ export class StationSurroundingsSystem {
     }
   }
 
+  private mountHeroScene(kit: ActiveKit, scene: THREE.Group): void {
+    scene.name = `StationHero_${kit.id}`
+    if (this.bindHero) {
+      kit.heroCleanup = this.bindHero(kit.id, scene)
+    }
+    kit.heroRoot = scene
+    kit.heroDetailGroup = scene.getObjectByName('hero_detail') ?? null
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere()
+      obj.matrixAutoUpdate = false
+      obj.updateMatrix()
+      kit.heroMeshes.push(obj)
+      const tris = obj.geometry.index ? obj.geometry.index.count / 3 : (obj.geometry.getAttribute('position')?.count ?? 0) / 3
+      kit.ringStats.A.triangles += tris
+      kit.ringStats.A.meshes++
+    })
+    kit.bakedRoot.add(scene)
+  }
+
   private *buildJob(kit: ActiveKit): Generator<void, void, void> {
     const data = kit.data!
     const baked = new Set(data.bakedRings ?? [])
@@ -683,7 +732,7 @@ export class StationSurroundingsSystem {
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     if (!baked.has('A')) {
       const a = newAcc()
-      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: true })
+      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot })
       accs.A.push(a)
     }
     kit.progress = 0.1
@@ -856,11 +905,19 @@ export class StationSurroundingsSystem {
     k.bakedRoot.visible = true
     if (k.state === 'compiling') {
       for (const list of Object.values(k.ringMeshes)) for (const m of list) m.visible = true
+      if (k.heroRoot) k.heroRoot.visible = true
+      if (k.heroDetailGroup) k.heroDetailGroup.visible = true
       return
     }
     for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
     for (const m of k.ringMeshes.roads) m.visible = this.ringOn.A
     const cam = this.cameraPos
+    if (k.heroRoot) {
+      k.heroRoot.visible = this.ringOn.A && !this.roadIsolation
+      if (k.heroDetailGroup && k.heroRoot.visible) {
+        k.heroDetailGroup.visible = !cam || k.group.position.distanceTo(cam) <= HERO_DETAIL_CULL_M
+      }
+    }
     const near = (m: THREE.Mesh, sign: 1 | -1) => {
       const sph = m.geometry.boundingSphere!
       return this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam!) + sign * sph.radius
@@ -960,6 +1017,15 @@ export class StationSurroundingsSystem {
         if (m instanceof THREE.InstancedMesh) m.dispose()
       }
     }
+    for (const m of k.heroMeshes) {
+      m.geometry.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
+    }
+    k.heroMeshes.length = 0
+    k.heroCleanup?.()
+    k.heroCleanup = null
+    k.heroRoot = null
+    k.heroDetailGroup = null
     k.group.removeFromParent()
     if (this.kits.size === 0) this.mats.uReveal.value = 0
   }

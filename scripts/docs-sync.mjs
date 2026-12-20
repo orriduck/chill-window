@@ -14,6 +14,7 @@ export const SCRIPT_DESCRIPTIONS = {
   test: 'Vitest unit suite, including the rendering-stability benchmark (no GPU)',
   'check:budgets': 'Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets',
   'check:packs': 'Station pack gate: index present, files match hashes and sources, per-pack size cap',
+  'check:station-heroes': 'Static GLB gate for Pack v2 sculpted hero stations: meshopt, 0 embedded images, sockets, Track 1/2 clearance and platform contact',
   'packs:bake': 'Bake content-hashed station packs (public/packs/) and print the size report',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',

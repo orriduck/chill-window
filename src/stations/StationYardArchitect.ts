@@ -276,10 +276,11 @@ export function buildStationYardTracksAndGantries(
   staticRoot: THREE.Group,
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
-  line?: YardLineMap
+  line?: YardLineMap,
+  options?: { skipBufferStops?: boolean }
 ): void {
   const endZ = layout.terminusEndZ
-  if (endZ !== undefined) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
+  if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
   if (layout.extraTrackLocalXs.length === 0) return
 
   const isHub = layout.tier === 'hub'

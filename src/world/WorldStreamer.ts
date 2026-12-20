@@ -481,6 +481,7 @@ export class WorldStreamer {
   private hubSkyline: HubSkylineSystem | null = null
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false
+  private heroStationBinder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
   private stationKitBooting = false
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
@@ -1318,6 +1319,12 @@ export class WorldStreamer {
     this.asyncCompile = fn
   }
 
+  /** Connects StationManager's shared PBR material & socket binder to streamed Pack v2 `hero-station.glb` assets. */
+  public setHeroStationBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
+    this.heroStationBinder = binder
+    this.stationSurroundings?.setHeroBinder(binder)
+  }
+
   public getStationSurroundingsDiagnostics(): StationSurroundingsDiagnostics | null {
     return this.stationSurroundings?.getDiagnostics() ?? null
   }
@@ -1376,7 +1383,13 @@ export class WorldStreamer {
             this.spline,
             this.unifiedSurface,
             { uDaylight: this.uDaylight, uWetness: this.uWetness, uSnowCover: this.uGlobalSnowBoost },
-            (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve())
+            (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            this.heroStationBinder
           )
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
           this.stationSurroundings.setBooting(this.stationKitBooting)

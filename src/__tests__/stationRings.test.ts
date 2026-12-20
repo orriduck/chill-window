@@ -30,7 +30,7 @@ import {
   splitByCorridor
 } from '../world/stations/StationKitGeometry'
 import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
-import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, insideStationKitCity, nearestStationKit, stationKitTrees } from '../world/stations/stationKits'
+import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, hasHeroStation, insideStationKitCity, kitDrawsStationHouse, nearestStationKit, stationKitTrees } from '../world/stations/stationKits'
 
 /** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
 
@@ -132,6 +132,62 @@ describe('station kits', () => {
     const parts = splitByCorridor([[0, -50], [20, -50], [20, 50], [0, 50]], -10, 10)
     expect(parts).toHaveLength(2)
     for (const p of parts) for (const [, l] of p) expect(Math.abs(l)).toBeGreaterThanOrEqual(10 - 1e-9)
+  })
+
+  it('excludes building=roof duplicates from zurich-hb kit.a and exports compact platforms', () => {
+    const kit = readKit('zurich-hb')
+    const KIND_ROOF = 11
+    expect(kit.a.filter((row) => row[4] === KIND_ROOF)).toHaveLength(0)
+    expect(Array.isArray(kit.platforms)).toBe(true)
+    expect(kit.platforms!.length).toBeGreaterThan(0)
+  })
+
+  it('filters building=roof and building=no from kit.a and packs near platforms in buildKit', async () => {
+    // @ts-expect-error ESM build tool helper without TS declaration
+    const { buildKit } = await import('../../tools/station-refs/lib/kit.mjs')
+    const sq = (x: number, y: number) => [[x, y], [x + 10, y], [x + 10, y + 6], [x, y + 6], [x, y]]
+    const kit = buildKit({
+      id: 'test-station',
+      name: 'Test Station',
+      attribution: 'test',
+      license: 'ODbL',
+      osmDataTimestamp: '2026-01-01',
+      frame: { travelBearingDeg: 0, platformSideInGame: 'right' },
+      station: {
+        building: null,
+        canopies: [{ h: 7, local: [sq(0, 10)] }],
+        platforms: [
+          { form: 'area', surface: 'asphalt', covered: 'yes', ref: '3;4', local: [sq(0, 8)] },
+          { form: 'area', surface: 'asphalt', covered: 'no', ref: 'far', local: [sq(500, 0)] }
+        ]
+      },
+      buildings: [
+        { b: 'roof', hEst: 7, local: [sq(0, 10)] },
+        { b: 'no', hEst: 10, local: [sq(20, 10)] },
+        { b: 'commercial', hEst: 18, local: [sq(40, 20)] }
+      ]
+    })
+    expect(kit.a).toHaveLength(1)
+    expect(kit.a[0][4]).not.toBe(11)
+    expect(kit.platforms).toHaveLength(1)
+    expect(kit.platforms[0].slice(0, 3)).toEqual([1, 1, '3;4'])
+  })
+
+  it('ships zurich-hb as a Pack v2 sculpted hero station without HAND_TUNED double-rendering', () => {
+    expect(hasHeroStation('zurich-hb')).toBe(true)
+    expect(kitDrawsStationHouse('zurich-hb')).toBe(true)
+    const indexPath = resolve('public/packs/index.json')
+    if (!existsSync(indexPath)) return
+    const index = JSON.parse(readFileSync(indexPath, 'utf8')) as {
+      packs: { id: string; path: string; files: { hero?: { file: string; bytes: number; hash: string } } }[]
+    }
+    const zh = index.packs.find((p) => p.id === 'zurich-hb')
+    expect(zh?.files.hero?.file).toBe('hero-station.glb')
+    expect(zh?.files.hero?.bytes).toBeGreaterThan(10_000)
+    const manifest = JSON.parse(readFileSync(resolve('public/packs', zh!.path, 'manifest.json'), 'utf8')) as {
+      files: { hero?: { file: string; bytes: number; hash: string } }
+    }
+    expect(manifest.files.hero).toEqual(zh!.files.hero)
   })
 })
 

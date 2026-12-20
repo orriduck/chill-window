@@ -20,6 +20,25 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, HASH_LEN)
 
+/** Extracts track-local [along0, along1] x [left0, left1] bounds from `socket_ground_footprint_*` nodes in a hero GLB. */
+export function heroFootprintBox(heroBuf) {
+  if (!heroBuf || heroBuf.length < 20 || heroBuf.readUInt32LE(0) !== 0x46546c67) return null
+  const jsonLen = heroBuf.readUInt32LE(12)
+  const gltf = JSON.parse(heroBuf.subarray(20, 20 + jsonLen).toString('utf8'))
+  let along0 = Infinity, along1 = -Infinity, left0 = Infinity, left1 = -Infinity
+  let found = 0
+  for (const n of gltf.nodes ?? []) {
+    if (!/^socket_ground_footprint_/i.test(n.name ?? '')) continue
+    const [x, , z] = n.translation ?? [0, 0, 0]
+    if (z < along0) along0 = z
+    if (z > along1) along1 = z
+    if (x < left0) left0 = x
+    if (x > left1) left1 = x
+    found++
+  }
+  return found >= 2 ? { along0, along1, left0, left1 } : null
+}
+
 function undelta(text) {
   const out = []
   let v = 0
@@ -72,6 +91,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       terrainEncoded = encodeTerrain(JSON.parse(raw.toString('utf8')))
     }
     const trackEncoded = tracks[id] ? encodeTrack(tracks[id]) : null
+    const heroPath = join(stationsDir, `${id}.hero.glb`)
+    const heroBuf = existsSync(heroPath) ? readFileSync(heroPath) : null
+    const heroBounds = heroBuf ? heroFootprintBox(heroBuf) : null
 
     const parts = []
     let kitBuf = rawKitBuf
@@ -81,7 +103,8 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:`),
           rawKitBuf,
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
-          trackEncoded ? trackEncoded.buf : Buffer.alloc(0)
+          trackEncoded ? trackEncoded.buf : Buffer.alloc(0),
+          heroBuf ?? Buffer.alloc(0)
         ])
       )
       const cacheEntryDir = cacheDir ? join(cacheDir, `${id}-${inputHash}`) : null
@@ -95,6 +118,8 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         const baked = await bakeScene({
           id,
           kit: JSON.parse(rawKitBuf.toString('utf8')),
+          hasHero: Boolean(heroBuf),
+          heroBounds,
           terrain: terrainEncoded
             ? {
                 cellM: terrainEncoded.meta.cellM,
@@ -127,6 +152,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         }
       }
       parts.push({ role: 'scene', name: 'scene.glb', buf: glbBuf, meta: {} })
+    }
+    if (heroBuf) {
+      parts.push({ role: 'hero', name: 'hero-station.glb', buf: heroBuf, meta: {} })
     }
     parts.push({ role: 'kit', name: 'kit.json', buf: kitBuf, meta: {} })
     if (terrainEncoded) {
@@ -204,15 +232,18 @@ export function sizeReport(index, files) {
   for (const p of index.packs) {
     const kit = files.get(p.path + 'kit.json')
     const scene = files.get(p.path + 'scene.glb')
+    const hero = files.get(p.path + 'hero-station.glb')
     const gz = (b) => gzipSync(b, { level: 6 }).length
     const br = (b) => brotliCompressSync(b, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }).length
     const terrain = files.get(p.path + 'terrain.bin')
     const track = files.get(p.path + 'track.bin')
-    const totalGz = (scene ? gz(scene) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
+    const totalGz = (scene ? gz(scene) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
     rows.push({
       id: p.id,
       sceneRaw: scene?.length ?? 0,
       sceneGzip: scene ? gz(scene) : 0,
+      heroRaw: hero?.length ?? 0,
+      heroGzip: hero ? gz(hero) : 0,
       sceneBrotli: scene ? br(scene) : 0,
       kitRaw: kit.length,
       kitGzip: gz(kit),

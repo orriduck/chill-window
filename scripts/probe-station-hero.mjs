@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+/**
+ * Muted 8-shot station-hero visual acceptance probe (`probe-station-hero.mjs`).
+ *
+ * Captures 8 fixed-seed WebGPU viewpoints (day, dusk, night; window seat, platform eye-level,
+ * Bahnhofplatz 3/4 facade, high aerial, approach throat, west concourse) via `?debugCamera=1`
+ * without ever clicking the entry screen (audio stays 100% locked & muted).
+ *
+ * Usage:
+ *   node scripts/probe-station-hero.mjs --station zurich-hb [--out docs/landscape/stations/evidence/<ver>/zurich-hb-hero]
+ */
+
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import sharp from 'sharp'
+import { launchWebGpuBrowser, readAudioMuteState, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
+import { loadSourceModules } from './lib/ssr.mjs'
+
+function parseArgs(argv) {
+  const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
+  const o = {
+    station: 'zurich-hb',
+    out: null,
+    verifyDir: '.verify/station-hero',
+    url: null,
+    port: 4247,
+    width: 1280,
+    height: 720,
+    cellW: 640,
+    cellH: 360,
+    version: pkg.version
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--station') o.station = argv[++i]
+    else if (a === '--out') o.out = argv[++i]
+    else if (a === '--verify-dir') o.verifyDir = argv[++i]
+    else if (a === '--url') o.url = argv[++i]
+    else if (a === '--port') o.port = Number(argv[++i])
+  }
+  o.out ??= `docs/landscape/stations/evidence/${o.version}/${o.station}-hero`
+  return o
+}
+
+function escapeXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+const makeLabelSvg = (text, w) =>
+  Buffer.from(
+    `<svg width="${w}" height="32"><rect width="100%" height="100%" fill="black" fill-opacity="0.62"/><text x="12" y="21" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="white">${escapeXml(text)}</text></svg>`
+  )
+
+/** 8 deterministic viewpoints matching §3.3 Stage 5 of the station-hero acceptance spec. */
+function shotsForStation(id) {
+  if (id === 'zurich-hb') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -26.0, left: 4.1, up: 2.61 },
+        straightLookAt: { along: 24.0, left: 3.8, up: 4.2 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Bahnhofplatz Facade 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 224.0, left: 54.0, up: 18.0 },
+        straightLookAt: { along: 148.0, left: 4.0, up: 12.0 },
+        fov: 44
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Gleishalle & Headhouse Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -175.0, left: -125.0, up: 76.0 },
+        straightLookAt: { along: 25.0, left: 2.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Approach Throat Portal (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -3.0, up: 5.0 },
+        straightLookAt: { along: -120.0, left: 0.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Bahnhofplatz Facade 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 224.0, left: 54.0, up: 18.0 },
+        straightLookAt: { along: 148.0, left: 4.0, up: 12.0 },
+        fov: 44
+      },
+      {
+        name: 'west-concourse-dusk',
+        label: '8. Querbahnsteig & Buffers (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -14.0, left: -7.5, up: 3.2 },
+        straightLookAt: { along: 34.0, left: 1.5, up: 6.0 },
+        fov: 50
+      }
+    ]
+  }
+  return [
+    { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
+    { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
+  ]
+}
+
+async function main() {
+  const o = parseArgs(process.argv.slice(2))
+  const outDir = resolve(o.out)
+  const verifyDir = resolve(o.verifyDir, o.station)
+  mkdirSync(outDir, { recursive: true })
+  mkdirSync(verifyDir, { recursive: true })
+
+  const ssr = await loadSourceModules(['/src/world/GlobalRailNetwork.ts'])
+  const [net] = ssr.modules
+  await ssr.server.close()
+  const stop = net.getStationStopS(net.getStationIndexById(o.station))
+  const loop = net.GLOBAL_LOOP_LENGTH_M
+  const routeS = (along) => (((stop + along) % loop) + loop) % loop
+
+  const preview = o.url ? null : await startPreview(o.port)
+  const base = withMutedQuery(o.url ?? preview.url)
+  const url = base + (base.includes('?') ? '&' : '?') + 'debugCamera=1'
+  const { browser, context } = await launchWebGpuBrowser({
+    width: o.width,
+    height: o.height,
+    dpr: 1,
+    extraArgs: ['--mute-audio']
+  })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(
+      () => Boolean(window.__CHILL_WINDOW_ENGINE__ && window.__chillDebug && document.querySelector('.hud-shell')),
+      null,
+      { timeout: 120_000 }
+    )
+    await page.addStyleTag({ content: '.loading-screen,.hud-shell{display:none!important}' })
+
+    const shots = shotsForStation(o.station)
+    const cells = []
+    const shotStats = []
+    const hashes = new Set()
+
+    for (const shot of shots) {
+      await page.evaluate(
+        async ({ s, hour, weather }) => {
+          const e = window.__CHILL_WINDOW_ENGINE__
+          e.setActiveDrawer('none')
+          e.setRouteDistanceForTest(s)
+          e.setClimateForTest({ localSolarTime: hour, weather, freezeClock: true })
+          const t0 = performance.now()
+          while (performance.now() - t0 < 30_000) {
+            await new Promise((r) => setTimeout(r, 200))
+            const st = e.getStationSurroundingsDiagnostics?.().stations ?? []
+            if (st.length > 0 && st.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
+          }
+        },
+        { s: routeS(shot.at ?? 0), hour: shot.hour, weather: shot.weather }
+      )
+      await waitFrames(page, 25)
+      if (shot.windowSeat) {
+        await page.evaluate(() => {
+          window.__chillDebug.camera.window()
+          window.__CHILL_WINDOW_ENGINE__.setCameraMode?.('window')
+        })
+      } else if (shot.straightPosition && shot.straightLookAt) {
+        await page.evaluate((p) => {
+          const cam = window.__chillDebug.camera
+          // Measure canonical straight track basis at the stop (unaffected by terminus fold past +32 m!)
+          const o = cam.set({ position: { along: 0, left: 0, up: 0 }, lookAt: { along: 10, left: 0, up: 0 } }).position
+          const pf = cam.set({ position: { along: 10, left: 0, up: 0 }, lookAt: { along: 20, left: 0, up: 0 } }).position
+          const pl = cam.set({ position: { along: 0, left: 10, up: 0 }, lookAt: { along: 10, left: 10, up: 0 } }).position
+          const fx = (pf[0] - o[0]) / 10, fz = (pf[2] - o[2]) / 10
+          const lx = (pl[0] - o[0]) / 10, lz = (pl[2] - o[2]) / 10
+          const toW = (q) => [
+            o[0] + fx * q.along + lx * q.left,
+            o[1] + q.up,
+            o[2] + fz * q.along + lz * q.left
+          ]
+          cam.set({ position: toW(p.straightPosition), lookAt: toW(p.straightLookAt), fov: p.fov ?? 48, follow: false })
+        }, shot)
+      } else {
+        await page.evaluate(
+          (p) => window.__chillDebug.camera.set({ position: p.position, lookAt: p.lookAt, fov: p.fov ?? 48 }),
+          shot
+        )
+      }
+      await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.resetPerfProfile())
+      await waitFrames(page, 35)
+      const { dataUrl, perf, diag } = await page.evaluate(() => {
+        const e = window.__CHILL_WINDOW_ENGINE__
+        return {
+          dataUrl: e.captureFrame(),
+          perf: e.getPerfProfile(),
+          diag: e.getStationSurroundingsDiagnostics?.()?.stations?.[0] ?? null
+        }
+      })
+      const rawPng = Buffer.from(dataUrl.split(',')[1], 'base64')
+      const hash = createHash('sha1').update(rawPng).digest('hex').slice(0, 12)
+      hashes.add(hash)
+
+      const indivPath = resolve(verifyDir, `${shot.name}.webp`)
+      await sharp(rawPng).webp({ quality: 86 }).toFile(indivPath)
+
+      const resized = await sharp(rawPng).resize({ width: o.cellW, height: o.cellH, fit: 'cover' }).toBuffer()
+      const labeled = await sharp(resized)
+        .composite([{ input: makeLabelSvg(shot.label, o.cellW), top: 0, left: 0 }])
+        .webp({ quality: 84 })
+        .toBuffer()
+      cells.push(labeled)
+
+      const drawCalls = perf?.phases?.drawCalls?.max ?? 0
+      const p95Ms = perf?.phases?.frameDeltaMs?.p95 ?? 0
+      shotStats.push({ name: shot.name, hash, drawCalls, p95Ms, tris: diag ? Object.values(diag.rings).reduce((s, r) => s + r.triangles, 0) : 0 })
+      console.log(`[hero-probe] ${o.station} ${shot.name}: hash=${hash} draws=${drawCalls} p95=${p95Ms.toFixed(1)}ms`)
+    }
+
+    const cols = 4
+    const rows = Math.ceil(cells.length / cols)
+    const comps = cells.map((input, i) => ({
+      input,
+      top: Math.floor(i / cols) * o.cellH,
+      left: (i % cols) * o.cellW
+    }))
+    const contactPath = resolve(outDir, 'contact.webp')
+    await sharp({
+      create: { width: cols * o.cellW, height: rows * o.cellH, channels: 3, background: '#10141a' }
+    })
+      .composite(comps)
+      .webp({ quality: 86 })
+      .toFile(contactPath)
+
+    const audio = await readAudioMuteState(page).catch(() => null)
+    const maxDrawCalls = Math.max(0, ...shotStats.map((s) => s.drawCalls))
+    const report = {
+      station: o.station,
+      version: o.version,
+      contactPath,
+      uniqueHashes: hashes.size,
+      totalShots: shots.length,
+      maxDrawCalls,
+      audio,
+      errors,
+      shots: shotStats
+    }
+    writeFileSync(resolve(verifyDir, 'report.json'), JSON.stringify(report, null, 2) + '\n')
+    console.log(`[hero-probe] wrote ${contactPath} | unique=${hashes.size}/${shots.length} | maxDrawCalls=${maxDrawCalls} | errors=${errors.length}`)
+    if (errors.length > 0) throw new Error(`hero probe saw ${errors.length} errors: ${errors[0]}`)
+    if (hashes.size < shots.length) throw new Error(`frozen/duplicate frames detected (${hashes.size}/${shots.length} unique)`)
+    if (maxDrawCalls > 220) throw new Error(`draw calls ${maxDrawCalls} exceeded 220 budget`)
+  } finally {
+    await browser.close()
+    preview?.stop()
+  }
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

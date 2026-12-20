@@ -62,11 +62,21 @@ export function hasStationKit(id: string): boolean {
   return activeStationKitIds().includes(id)
 }
 
-/** Kits kept with the procedural station house and yard reserve; every compiled kit draws its real station building instead. */
-const HAND_TUNED_KIT_IDS: readonly string[] = ['zurich-hb']
+/** Kits kept with the procedural station house and yard reserve; retired once zurich-hb moved to a streamed hero GLB. */
+const HAND_TUNED_KIT_IDS: readonly string[] = []
+
+/** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
+export const HERO_STATION_IDS: readonly string[] = ['zurich-hb']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !HAND_TUNED_KIT_IDS.includes(id)
+}
+
+/** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */
+export function hasHeroStation(id: string): boolean {
+  const packs = stationPacksIfReady()
+  if (packs) return Boolean(packs.entry(id)?.files.hero)
+  return HERO_STATION_IDS.includes(id)
 }
 
 /** Signed route distance from the kit stop nearest to `s` (handles the loop wrap). */
@@ -207,6 +217,11 @@ export function stationKitText(id: string): Promise<string> {
 /** Baked meshopt + GPU-instanced glTF binary (`scene.glb`) of a station from its pack, or null when absent. */
 export function stationKitScene(id: string): Promise<ArrayBuffer | null> {
   return stationPacks().then((p) => p.kitScene(id))
+}
+
+/** Sculpted Tier 1 hero station glTF binary (`hero-station.glb`) of a station from its pack, or null when absent. */
+export function stationKitHero(id: string): Promise<ArrayBuffer | null> {
+  return stationPacks().then((p) => p.kitHero(id))
 }
 
 /** Ensures a station's streamed `track.bin` and `terrain.bin` are loaded and registered before its kit builds. */

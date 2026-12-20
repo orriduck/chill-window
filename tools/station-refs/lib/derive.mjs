@@ -449,8 +449,10 @@ export function derive(st, resolved, src, ground = null) {
   for (const f of feats) {
     if (f.kind !== 'area' || !f.tags.building || !inCircle(f)) continue
     const t = f.tags
+    if (t.building === 'no') continue
     const c = featureCentre(f)
     const d = Math.hypot(c[0], c[1])
+    if (d <= 600 && (t.building === 'roof' || t.man_made === 'canopy')) continue
     if (d <= 500) near500++
     const hInfo = heightOf(t)
     if (t.height) withHeight++

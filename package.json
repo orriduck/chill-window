@@ -14,6 +14,7 @@
     "test": "vitest run",
     "check:budgets": "node scripts/ci/check-budgets.mjs",
     "check:packs": "node scripts/ci/check-packs.mjs",
+    "check:station-heroes": "node scripts/ci/check-station-heroes.mjs",
     "packs:bake": "node tools/station-packs/bake.mjs --report",
     "check:interiors": "node scripts/ci/check-interiors.mjs",
     "check:regions": "node scripts/ci/check-regions.mjs",

@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "id": "zurich-hb",
+  "name": "Zürich HB",
+  "tier": "hero",
+  "layout": "terminus",
+  "routeStationNumber": 1,
+  "travelBearingDeg": 111.8,
+  "platformSideInGame": 1,
+  "terminusEndZM": 30.5,
+  "realTrackCount": 16,
+  "realPlatformCount": 8,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 3,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "sbb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -284,
+    "alongMaxM": 168,
+    "leftMinM": -68,
+    "leftMaxM": 68
+  },
+  "headhouse": {
+    "osmId": "relation/5708936",
+    "architect": "Jakob Friedrich Wanner",
+    "inceptionYear": 1871,
+    "style": "Neo-Renaissance sandstone terminus headhouse (Hauptbau, Wannerhalle, Nordtrakt, Südtrakt)",
+    "footprintLocalM": {
+      "alongMin": 16,
+      "alongMax": 154.4,
+      "leftMin": -62,
+      "leftMax": 63
+    },
+    "centralHall": {
+      "alongMin": 34,
+      "alongMax": 148,
+      "leftMin": -20,
+      "leftMax": 24,
+      "eaveM": 20.0,
+      "atticTopM": 21.5,
+      "ridgeM": 24.8,
+      "roofProfile": "mansard-with-skylight-lantern"
+    },
+    "wings": {
+      "northLeftRange": [24, 63],
+      "southLeftRange": [-62, -20],
+      "alongMin": 16,
+      "alongMax": 148,
+      "eaveM": 16.5,
+      "ridgeM": 19.5,
+      "cornerPavilionTopM": 22.5,
+      "roofProfile": "mansard"
+    },
+    "triumphalArch": {
+      "facing": "Bahnhofplatz (East, +Z)",
+      "alongCenterM": 151.6,
+      "leftCenterM": 2.0,
+      "openingWidthM": 10.0,
+      "springM": 11.0,
+      "crownM": 16.0,
+      "pierTopM": 19.5,
+      "atticTopM": 25.5,
+      "glazingOffsetFrontM": 0.35
+    },
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "pierWidthM": 2.1,
+      "storeys": 3,
+      "beltCourseHeightsM": [6.8, 13.5, 19.5],
+      "glazingRatio": 0.34,
+      "archStyle": "semicircular-neo-renaissance"
+    },
+    "palette": {
+      "sandstonePrimaryHex": "#cdbf9f",
+      "sandstoneRusticatedHex": "#b5a686",
+      "granitePlinthHex": "#7e7c76",
+      "roofSlateHex": "#3b424c",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "trainShed": {
+    "type": "multi-nave-barrel",
+    "name": "5-Nave Cast-Iron & Glass Gleishalle",
+    "alongMinM": -158,
+    "alongMaxM": 34.5,
+    "colonnadeLeftXs": [-58.0, -34.2, -8.58, 14.0, 36.5, 58.5],
+    "naveCount": 5,
+    "springHeightM": 9.6,
+    "crownHeightM": 16.2,
+    "centralNaveCrownM": 17.2,
+    "trussPitchM": 12.0,
+    "skylightGlazingFraction": 0.46,
+    "ironHex": "#323942",
+    "zincHaunchHex": "#525b66",
+    "westPortalFanlightScreen": true
+  },
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "alongMinM": -262,
+    "alongMaxM": -158,
+    "deckHeightAbovePlatformM": 4.5,
+    "postPitchM": 12.0,
+    "platformsCovered": [1, 2, 3]
+  },
+  "signageAndFurniture": {
+    "operator": "SBB",
+    "signStyle": "sbb-swiss-borderless-cobalt",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Z%C3%BCrich_HB,_sign_in_2018.jpg",
+    "signPalette": {
+      "bgHex": "#193670",
+      "textHex": "#f5f7fa",
+      "border": "none",
+      "alignment": "left",
+      "typography": "Helvetica / SBB Sans bold"
+    },
+    "trackLabels": ["Gleis 3 / 4", "Gleis 5 / 6", "Gleis 7 / 8"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D"],
+    "clockStyle": "swiss-mondaine",
+    "furniture": [
+      "sbb-slatted-benches",
+      "frameless-glass-windbreaks",
+      "shopville-underpass-stair-kiosks",
+      "friction-buffer-stops"
+    ]
+  },
+  "circulation": {
+    "querbahnsteigAlongRangeM": [31.5, 37.5],
+    "underpassKiosks": [
+      { "name": "Passage Bahnhofquai North", "platform": 1, "leftM": 8.4, "alongM": -26 },
+      { "name": "Passage Gessnerallee North", "platform": 1, "leftM": 8.4, "alongM": -102 },
+      { "name": "Passage Bahnhofquai Island", "platform": 2, "leftM": -8.58, "alongM": -34 }
+    ],
+    "forecourt": {
+      "name": "Bahnhofplatz",
+      "alongRangeM": [154.4, 166.0],
+      "leftRangeM": [-64, 65],
+      "pavingMaterial": "paving_granite"
+    }
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/zurich-hb.json",
+    "refs": "docs/landscape/stations/refs/zurich-hb.json",
+    "open3d": [
+      "Stadt Zürich 3D-Stadtmodell LoD2 (CC0)",
+      "swisstopo swissBUILDINGS3D 3.0 (OGD)"
+    ],
+    "commons": [
+      {
+        "title": "Zuerich Hauptbahnhof-2.jpg",
+        "shows": "exterior-bahnhofplatz-facade",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Zuerich_Hauptbahnhof-2.jpg"
+      },
+      {
+        "title": "Hauptbahnhof Zürich - panoramio.jpg",
+        "shows": "exterior-triumphal-arch",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_-_panoramio.jpg"
+      },
+      {
+        "title": "Bahnhof- railway station Zurich by Night - panoramio.jpg",
+        "shows": "exterior-night-illumination",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnhof-_railway_station_Zurich_by_Night_-_panoramio.jpg"
+      },
+      {
+        "title": "Gleishalle und einen Teil des Vorbahnhofs.jpg",
+        "shows": "gleishalle-5-naves-and-throat",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Gleishalle_und_einen_Teil_des_Vorbahnhofs.jpg"
+      },
+      {
+        "title": "Zürich HB, sign in 2018.jpg",
+        "shows": "platform-sbb-station-name-sign",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Z%C3%BCrich_HB,_sign_in_2018.jpg"
+      },
+      {
+        "title": "SBB Gleise Zürich.jpg",
+        "shows": "platform-asphalt-sbb-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:SBB_Gleise_Z%C3%BCrich.jpg"
+      },
+      {
+        "title": "Aerial photograph of Zürich 05.jpg",
+        "shows": "aerial-headhouse-and-gleishalle",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Aerial_photograph_of_Z%C3%BCrich_05.jpg"
+      },
+      {
+        "title": "Hauptbahnhof Zürich - Haupthalle 2018-09-05 14-22-48.jpg",
+        "shows": "wannerhalle-interior-arches",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Hauptbahnhof_Z%C3%BCrich_-_Haupthalle_2018-09-05_14-22-48.jpg"
+      }
+    ]
+  }
+}

@@ -113,6 +113,9 @@ export function evaluatePacks(rootDir = process.cwd()) {
         const g = inspectPackGlb(buf)
         if (!g.ok) glbBad.push(`${p.id}/${f.file}: ${g.reason}`)
         else instTotal += g.instNodes
+      } else if (role === 'hero') {
+        const heroSrcPath = join(stationsDir, `${p.id}.hero.glb`)
+        if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
       } else if (role === 'kit') {
         if (!kitMatchesSource(buf, readFileSync(join(stationsDir, `${p.id}.json`)))) sourceBad.push(`${p.id}/${f.file}`)
       } else if (role === 'terrain') {
@@ -124,6 +127,7 @@ export function evaluatePacks(rootDir = process.cwd()) {
       }
     }
     if (!p.files.track && tracks[p.id]) sourceBad.push(`${p.id} track missing`)
+    if (!p.files.hero && existsSync(join(stationsDir, `${p.id}.hero.glb`))) sourceBad.push(`${p.id} hero-station.glb missing`)
     if (p.hash !== sha(JSON.stringify(p.files)) || p.path !== `stations/${p.id}/${p.hash}/`) fileBad.push(`${p.id} pack hash`)
     const manifestPath = join(dir, 'manifest.json')
     const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null

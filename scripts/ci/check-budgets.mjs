@@ -6,6 +6,7 @@ import { computeAssetHashes, parseGeneratedAssetHashes } from '../generate-asset
 import { evaluateInteriors } from './check-interiors.mjs'
 import { evaluatePacks } from './check-packs.mjs'
 import { evaluateRegions } from './check-regions.mjs'
+import { evaluateStationHeroes } from './check-station-heroes.mjs'
 
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
@@ -211,7 +212,7 @@ export function parseJsonc(raw) {
   return JSON.parse(out)
 }
 
-export function evaluateBudgets(rootDir = process.cwd()) {
+export async function evaluateBudgets(rootDir = process.cwd()) {
   const root = resolve(rootDir)
   const checks = []
   const addCheck = (name, ok, detail) => {
@@ -481,6 +482,10 @@ export function evaluateBudgets(rootDir = process.cwd()) {
     addCheck(`Station packs · ${pc.name}`, pc.ok, pc.detail)
   }
 
+  for (const hc of (await evaluateStationHeroes(root)).checks) {
+    addCheck(`Station heroes · ${hc.name}`, hc.ok, hc.detail)
+  }
+
   const ok = checks.every((c) => c.ok)
   return {
     ok,
@@ -503,7 +508,7 @@ const isDirectRun =
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 
 if (isDirectRun) {
-  const report = evaluateBudgets(process.cwd())
+  const report = await evaluateBudgets(process.cwd())
   console.log('\nChill Window 2.0 CI Asset & Bundle Budget Gate')
   console.log('==============================================')
   for (const check of report.checks) {

@@ -6,6 +6,7 @@
 //   c: ring C tiles seen from the track [along, left, footprintM2, meanHdm, p90Hdm, maxHdm, count] (tile centre, metres)
 //   d: ring D and far landmarks [along, left, heightM, footprintM2]
 //   station: station building {h, pts (decimetres), parts?: [[heightDm, minHeightDm, roof, x0, y0, ...]]}; canopies: [heightDm, x0, y0, ...] decimetres
+//   platforms: OSM platforms within 350 m [surfaceCode, covered (0|1), ref, x0, y0, ...] decimetres
 //   roads: [class, bridge (0|1), x0, y0, ...] decimetres
 //   bf: ring B far blocks [heightDm, x0, y0, ...] metres: touching buildings merged into one hull, towers kept apart
 //   bt: built-up 250 m tiles 2-5 km out [i, j, footprintPct] (tile i along, j left; trees thin with cover)
@@ -30,6 +31,8 @@ export const ROOF_CODES = ['flat', 'gabled', 'hipped', 'quadruple_saltbox', 'man
 export const MATERIAL_CODES = ['', 'plaster', 'brick', 'concrete', 'stone', 'sandstone', 'glass', 'mirror', 'metal', 'wood', 'timber_framing']
 export const KIND_CODES = ['', 'commercial', 'office', 'retail', 'apartments', 'residential', 'house', 'church', 'school', 'hotel', 'train_station', 'roof', 'kiosk', 'industrial', 'public', 'civic', 'university', 'hospital', 'museum']
 export const ROAD_CODES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'service', 'busway']
+export const PLATFORM_SURFACE_CODES = ['', 'asphalt', 'paved', 'paving_stones', 'concrete', 'wood', 'gravel', 'cobblestone', 'stone', 'sett']
+const PLATFORM_RADIUS_M = 350
 
 const NAMED_COLOURS = {
   white: 0xf2f0ea, grey: 0x9a9a96, gray: 0x9a9a96, lightgrey: 0xc4c3bf, darkgrey: 0x5f605e, beige: 0xd9cdb0, cream: 0xeee3c8,
@@ -215,6 +218,7 @@ export function buildFarBlocks(bRows) {
 export function buildKit(osm, massing, streets = null, palette = null, corridor = null) {
   const a = []
   for (const b of osm.buildings ?? []) {
+    if (b.b === 'roof' || b.b === 'no') continue
     const outer = b.local?.[0]
     if (!outer || outer.length < 4) continue
     const h = b.h ?? b.hEst ?? 8
@@ -263,6 +267,15 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     if (!outer || outer.length < 4) continue
     canopies.push([dm(Number(cn.h) || 7), ...ringPts(outer, dm)])
   }
+  const platforms = []
+  for (const pl of osm.station?.platforms ?? []) {
+    const pts = pl.form === 'area' ? pl.local?.[0] : pl.local
+    if (!pts || pts.length < (pl.form === 'area' ? 4 : 2)) continue
+    let sa = 0, sl = 0
+    for (const [pa, plf] of pts) { sa += pa; sl += plf }
+    if (Math.hypot(sa / pts.length, sl / pts.length) > PLATFORM_RADIUS_M) continue
+    platforms.push([code(PLATFORM_SURFACE_CODES, pl.surface), pl.covered === 'yes' ? 1 : 0, pl.ref ?? '', ...ringPts(pts, dm)])
+  }
   const corridorWater = new Set((corridor?.water ?? []).map((w) => w.id))
   const osmRoads = [...(osm.roads ?? []), ...(corridor?.roads ?? [])]
   const osmWater = [...(osm.water ?? []).filter((w) => !corridorWater.has(w.id)), ...(corridor?.water ?? [])]
@@ -306,6 +319,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     station,
     ...(palette?.wall?.length ? { pal: palette.wall.flatMap((w) => [colourCode(w.hex), Math.round(w.share * 1000)]) } : {}),
     canopies,
+    ...(platforms.length ? { platforms } : {}),
     a,
     b: bRows,
     bf: buildFarBlocks(bRows),
