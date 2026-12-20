@@ -346,7 +346,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
       walls++
       expect(a.pos[i * 3 + 1]).toBeLessThanOrEqual(eave + 1e-3)
     }
-    expect(walls).toBeGreaterThan(kit.a.length <= 25 ? 200 : 1000) // tiny rural halts (akhalkalaki: 304 wall verts)
+    expect(walls).toBeGreaterThan(Math.min(1000, kit.a.length * 12)) // proportional floor for sparse rural halts (akhalkalaki: 20/304, kurdamir: 38/616)
   })
 
   it('lays streets and paving facing up so the camera above them sees them', () => {

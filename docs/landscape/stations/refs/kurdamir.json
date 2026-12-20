@@ -1,0 +1,101 @@
+{
+ "id": "kurdamir",
+ "name": "Kurdamir",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 40.3451494,
+  "lon": 48.1456329
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 1,
+   "candidates": 1,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "empty",
+   "count": 0
+  },
+  "youtube": {
+   "status": "empty",
+   "count": 0
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Alma (Yer almasi).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Alma_(Yer_almasi).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Alma_%28Yer_almasi%29.jpg/960px-Alma_%28Yer_almasi%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Tural.Nuhsoy",
+   "captured": "2014-03-28",
+   "shows": "area",
+   "description": "Alma ciceyi Kurdemir rayonunda cekilib",
+   "via": "geosearch",
+   "distM": 1004
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.3451494/48.1456329",
+  "overture": "https://explore.overturemaps.org/#16.5/40.3451494/48.1456329",
+  "googleEarth3d": "https://earth.google.com/web/@40.3451494,48.1456329,8a,1500d,35y,120h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.3451494/48.1456329",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.3451494&lng=48.1456329&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.3451494/48.1456329",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Kurdamir%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Kurdamir%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Kurdamir%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Kurdamir&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
