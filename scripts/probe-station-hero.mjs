@@ -2056,6 +2056,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'baku-central') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform 1 & ADY Sign (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Platform 1 Eye-Level & Arched Shed (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: -3.2, up: 2.65 },
+        straightLookAt: { along: 44.0, left: -5.5, up: 6.2 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Moorish-Azeri Sabunchu & 40m Tower 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 248.0, left: -72.0, up: 28.0 },
+        straightLookAt: { along: 152.0, left: 4.0, up: 14.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Terminus, Headhouse & Baku Bay Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -195.0, left: -125.0, up: 78.0 },
+        straightLookAt: { along: 68.0, left: 10.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. NE Throat & Arched Shed Portal (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -2.0, up: 6.5 },
+        straightLookAt: { along: -95.0, left: -4.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform 1 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Moorish-Azeri Sabunchu & Tower 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 248.0, left: -72.0, up: 28.0 },
+        straightLookAt: { along: 152.0, left: 4.0, up: 14.0 },
+        fov: 48
+      },
+      {
+        name: 'buffers-concourse-dusk',
+        label: '8. Terminus Buffers & Concourse Portal (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 10.0, left: -3.2, up: 2.7 },
+        straightLookAt: { along: 46.0, left: -2.0, up: 5.5 },
+        fov: 54
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
