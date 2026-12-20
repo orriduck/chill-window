@@ -480,13 +480,49 @@ function trackOutline(placer: KitPlacer, xs: number[], zs: number[], cx: number,
 const STRADDLE_MAX_LEFT_M = 60
 const STRADDLE_MAX_STEP_M = 40
 
+/** True when the segment (a0,l0)-(a1,l1) intersects the strict interior of AABB `b` (Liang-Barsky). */
+function segmentHitsBox(
+  a0: number,
+  l0: number,
+  a1: number,
+  l1: number,
+  b: { along0: number; along1: number; left0: number; left1: number }
+): boolean {
+  let t0 = 0
+  let t1 = 1
+  const da = a1 - a0
+  const dl = l1 - l0
+  const checks: [number, number][] = [
+    [-da, a0 - b.along0],
+    [da, b.along1 - a0],
+    [-dl, l0 - b.left0],
+    [dl, b.left1 - l0]
+  ]
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-12) {
+      if (q <= 0) return false
+    } else {
+      const t = q / p
+      if (p < 0) {
+        if (t > t1) return false
+        if (t > t0) t0 = t
+      } else {
+        if (t < t0) return false
+        if (t < t1) t1 = t
+      }
+    }
+  }
+  return t0 < t1
+}
+
 /**
- * True when a placed outline reaches into the exclusion, or straddles a line (two neighbouring edge samples on
- * opposite sides of the same stretch of track). Each sample is tested on its own: where two lines run near each
- * other (a junction, a terminus's inbound and departure lines) the samples of one footprint can project onto
- * different lines, so a box around all of them would span the track and drop every building between the lines.
+ * True when a placed outline reaches into the exclusion, straddles a line (two neighbouring edge samples on
+ * opposite sides of the same stretch of track), or has an edge diagonally clipping a reserve box. Each sample
+ * is tested on its own: where two lines run near each other (a junction, a terminus's inbound and departure
+ * lines) the samples of one footprint can project onto different lines, so a box around all of them would
+ * span the track and drop every building between the lines.
  */
-function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, ex: KitExclusion): boolean {
+export function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, ex: KitExclusion): boolean {
   const pts = trackOutline(placer, xs, zs, cx, cz)
   const inBox = (a: number, l: number) => ex.boxes.some((b) => a < b.along1 && a > b.along0 && l < b.left1 && l > b.left0)
   for (const [a, l] of pts) {
@@ -494,11 +530,34 @@ function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx: number
     if (inBox(a, l)) return true
   }
   const ring = pts.slice(1)
+  let contiguous = ring.length >= 3
   for (let i = 0; i < ring.length; i++) {
     const [a0, l0] = ring[i]
     const [a1, l1] = ring[(i + 1) % ring.length]
-    if (a0 >= ex.trackEndAlong || a1 >= ex.trackEndAlong) continue
-    if (Math.sign(l0) !== Math.sign(l1) && Math.abs(l0) < STRADDLE_MAX_LEFT_M && Math.abs(l1) < STRADDLE_MAX_LEFT_M && Math.abs(a1 - a0) < STRADDLE_MAX_STEP_M) return true
+    const sameBranch = Math.abs(a1 - a0) < STRADDLE_MAX_STEP_M && Math.abs(l1 - l0) < STRADDLE_MAX_LEFT_M * 2
+    if (!sameBranch) {
+      contiguous = false
+      continue
+    }
+    if (a0 < ex.trackEndAlong && a1 < ex.trackEndAlong) {
+      if (Math.sign(l0) !== Math.sign(l1) && Math.abs(l0) < STRADDLE_MAX_LEFT_M && Math.abs(l1) < STRADDLE_MAX_LEFT_M) return true
+    } else if (a0 < ex.trackEndAlong || a1 < ex.trackEndAlong) {
+      if (
+        Math.abs(l0) < STRADDLE_MAX_LEFT_M &&
+        Math.abs(l1) < STRADDLE_MAX_LEFT_M &&
+        segmentHitsBox(a0, l0, a1, l1, { along0: -1e9, along1: ex.trackEndAlong, left0: ex.trackMinLeft, left1: ex.trackMaxLeft })
+      ) {
+        return true
+      }
+    }
+    for (const b of ex.boxes) {
+      if (segmentHitsBox(a0, l0, a1, l1, b)) return true
+    }
+  }
+  if (contiguous && ex.boxes.length > 0) {
+    for (const b of ex.boxes) {
+      if (ringContains(ring, (b.along0 + b.along1) * 0.5, (b.left0 + b.left1) * 0.5)) return true
+    }
   }
   return false
 }
@@ -507,7 +566,7 @@ function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, c
   const g = placer.ground(cx, cz)
   let low = g.low
   if (corners) {
-    const step = Math.max(1, Math.floor(xs.length / 6))
+    const step = xs.length <= 16 ? 1 : Math.max(1, Math.floor(xs.length / 16))
     for (let i = 0; i < xs.length; i += step) low = Math.min(low, placer.ground(xs[i], zs[i]).low)
   }
   return { base: low - 1.2, top: g.mid }
@@ -857,7 +916,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const key = `${Math.floor(ca / chunkM)},${Math.floor(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
-    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
+    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
     const ob = h <= RING_B_PITCH_MAX_H ? orientedBox(p.xs, p.zs) : null
     const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
@@ -867,7 +926,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
     else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
-    if ((i & 31) === 31) yield
+    if ((i & 15) === 15) yield
   }
 }
 
@@ -885,11 +944,11 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const key = `${Math.floor(ca / chunkM)},${Math.floor(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
-    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, false)
+    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(h < 16 ? pick(ROOF_TILE, i) : pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
-    if ((i & 31) === 31) yield
+    if ((i & 15) === 15) yield
   }
 }
 
@@ -910,8 +969,8 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const p = placeOutline(local, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
-      const g = placer.ground(p.cx, p.cz)
-      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 3, g.mid + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
+      const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+      box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 1.8, g.top + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
       out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     }
     if ((i & 15) === 15) yield
@@ -926,8 +985,8 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const local: [number, number][] = [[along - side / 2, left - side / 2], [along + side / 2, left - side / 2], [along + side / 2, left + side / 2], [along - side / 2, left + side / 2]]
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
-    const g = placer.ground(p.cx, p.cz)
-    box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.low - 4, g.mid + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
+    const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+    box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 2.8, g.top + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
     out.push({ ring: 'D', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
@@ -2576,9 +2635,12 @@ export function kitWater(kit: StationKitData): { areas: WaterArea[]; contains(a:
   }
 }
 
-/** Rivers, canals and lakes near the stop as flat sheets just above the ground; paving and trackside strips skip them. */
+const WATER_MAX_EDGE_M = 250
+
+/** Rivers, canals, lakes and coastal seas near the stop as sheets hugging the ground; large polygons refine long edges so water conforms to terrain ramps without floating or sinking. */
 export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, maxDistM = WATER_MAX_DIST_M): Generator<void, void, void> {
   const c = rgb(WATER)
+  const maxE2 = WATER_MAX_EDGE_M * WATER_MAX_EDGE_M
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
@@ -2586,12 +2648,73 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
     const tris = THREE.ShapeUtils.triangulateShape(contour, holes)
     const pts = [...w.rings[0], ...w.rings.slice(1).flat()]
-    const base = acc.pos.length / 3
-    for (const [a, l] of pts) {
-      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-      pushVert(acc, x, placer.ground(x, z).high + WATER_LIFT_M, z, 0, 1, 0, c, SURF_GLASS)
+    if (w.a1 - w.a0 <= WATER_MAX_EDGE_M && w.l1 - w.l0 <= WATER_MAX_EDGE_M) {
+      const base = acc.pos.length / 3
+      for (const [a, l] of pts) {
+        const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+        pushVert(acc, x, placer.ground(x, z).high + WATER_LIFT_M, z, 0, 1, 0, c, SURF_GLASS)
+      }
+      for (const [i, j, k] of tris) upTri(acc, base + i, base + j, base + k)
+      yield
+      continue
     }
-    for (const [i, j, k] of tris) upTri(acc, base + i, base + j, base + k)
+    // Conforming midpoint refinement: every edge > WATER_MAX_EDGE_M is bisected identically by both incident triangles (0 T-junctions).
+    const vertCache = new Map<string, number>()
+    const vertOf = (a: number, l: number): number => {
+      const key = `${Math.round(a * 10)},${Math.round(l * 10)}`
+      let idx = vertCache.get(key)
+      if (idx === undefined) {
+        const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+        idx = pushVert(acc, x, placer.ground(x, z).high + WATER_LIFT_M, z, 0, 1, 0, c, SURF_GLASS)
+        vertCache.set(key, idx)
+      }
+      return idx
+    }
+    const refine = (p0: [number, number], p1: [number, number], p2: [number, number], depth: number): void => {
+      const d01 = (p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2
+      const d12 = (p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2
+      const d20 = (p0[0] - p2[0]) ** 2 + (p0[1] - p2[1]) ** 2
+      const l01 = d01 > maxE2, l12 = d12 > maxE2, l20 = d20 > maxE2
+      const count = (l01 ? 1 : 0) + (l12 ? 1 : 0) + (l20 ? 1 : 0)
+      if (count === 0 || depth >= 8) {
+        upTri(acc, vertOf(p0[0], p0[1]), vertOf(p1[0], p1[1]), vertOf(p2[0], p2[1]))
+        return
+      }
+      const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]
+      if (count === 3) {
+        const m01 = mid(p0, p1), m12 = mid(p1, p2), m20 = mid(p2, p0)
+        refine(p0, m01, m20, depth + 1)
+        refine(m01, p1, m12, depth + 1)
+        refine(m20, m12, p2, depth + 1)
+        refine(m01, m12, m20, depth + 1)
+        return
+      }
+      if (count === 1) {
+        const [a, b, d] = l01 ? [p0, p1, p2] : l12 ? [p1, p2, p0] : [p2, p0, p1]
+        const m = mid(a, b)
+        refine(a, m, d, depth + 1)
+        refine(m, b, d, depth + 1)
+        return
+      }
+      // Exactly 2 long edges: rotate so (a,b) and (b,d) are long and (d,a) is short.
+      const [a, b, d] = !l20 ? [p0, p1, p2] : !l01 ? [p1, p2, p0] : [p2, p0, p1]
+      const mab = mid(a, b), mbd = mid(b, d)
+      refine(mab, b, mbd, depth + 1)
+      const diag1 = (a[0] - mbd[0]) ** 2 + (a[1] - mbd[1]) ** 2
+      const diag2 = (d[0] - mab[0]) ** 2 + (d[1] - mab[1]) ** 2
+      if (diag1 <= diag2) {
+        refine(a, mab, mbd, depth + 1)
+        refine(a, mbd, d, depth + 1)
+      } else {
+        refine(a, mab, d, depth + 1)
+        refine(mab, mbd, d, depth + 1)
+      }
+    }
+    for (let t = 0; t < tris.length; t++) {
+      const [i, j, k] = tris[t]
+      refine(pts[i], pts[j], pts[k], 0)
+      if ((t & 63) === 63) yield
+    }
     yield
   }
 }

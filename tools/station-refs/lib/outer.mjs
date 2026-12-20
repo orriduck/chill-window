@@ -3,6 +3,7 @@ import { FAR_RADIUS_M, LANDUSE_CLASS, OUTER_RADIUS_M, lineLengthInsideCircle, ri
 import { landmarksFromFeatures } from './rings.mjs'
 import { PALETTE, paintLanduse } from './derive.mjs'
 import { Raster } from './raster.mjs'
+import { coastlineWaterPolygons } from './coastline.mjs'
 
 const TOL_M = 50
 const UNIT_M = 10
@@ -116,12 +117,20 @@ export function deriveOuter({ allFeats, frame, outer, visibleIds }) {
       }
     })
 
+  const coastOuter = coastlineWaterPolygons(allFeats, OUTER_RADIUS_M * 1.02).map((p, i) => ({
+    id: `coastline/${i}`,
+    tags: { natural: 'water', water: 'sea' },
+    kind: 'area',
+    rings: p.rings
+  }))
+  const outerFeats = coastOuter.length ? [...allFeats, ...coastOuter] : allFeats
+
   const water = []
   const roadRuns = new Map()
   const railRuns = []
   let roadKm = 0
   let railKm = 0
-  for (const f of allFeats) {
+  for (const f of outerFeats) {
     const t = f.tags
     if (f.kind === 'area' && LANDUSE_CLASS(t) === 'water' && ringsArea(f.rings) >= 100000) {
       const rings = f.rings.map((r) => clipRingToSquare(r, OUTER_RADIUS_M * 1.02)).filter((r) => r.length >= 3).map((r) => ints(r, frame)).filter((r) => r.length >= 3)
@@ -146,7 +155,7 @@ export function deriveOuter({ allFeats, frame, outer, visibleIds }) {
   const rails = [{ kind: 'rail', local: chain(railRuns).map((r) => ints(r, frame)).filter((r) => r.length >= 2) }]
   const KEYS = Object.keys(PALETTE)
   const r = new Raster(1000, OUTER_RADIUS_M, KEYS.map((k) => PALETTE[k]))
-  paintLanduse(r, allFeats)
+  paintLanduse(r, outerFeats)
   const counts = new Map()
   let total = 0
   const mid = r.size / 2

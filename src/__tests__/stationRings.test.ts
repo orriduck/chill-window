@@ -14,8 +14,10 @@ import {
   type KitPlacer,
   type StationKitData,
   blocked,
+  placedBlocked,
   buildRingA,
   buildRingB,
+  buildRingBFar,
   buildRingC,
   buildGround,
   buildRingD,
@@ -680,6 +682,125 @@ describe('station surroundings system', () => {
     expect(sys.group.children).toHaveLength(0)
     sys.dispose()
   }, { timeout: 120_000 })
+})
+
+describe('steep-hillside Ring B grounding and diagonal reserve-box clipping', () => {
+  it('grounds every Ring B and Ring B Far building corner on steep hillsides with 0 floating > 0.5 m', () => {
+    // Steep hillside + sharp cut-slope (60..240 m lateral rising from 0 m to 75 m, mimicking Üsküdar tunnel cut)
+    const steepPlacer: KitPlacer = {
+      fx: 0,
+      fz: 1,
+      lx: 1,
+      lz: 0,
+      track: (x, z) => [z, x],
+      ground: (x) => {
+        const absX = Math.abs(x)
+        const h = absX <= 60 ? 0 : absX >= 240 ? 75 : ((absX - 60) / 180) * 75
+        // Add a local 8 m cliff step at x = 120 to stress-test multi-corner drop across a single footprint
+        const step = absX > 120 ? 8 : 0
+        const y = h + step
+        return { low: y, mid: y, high: y }
+      },
+      line: (along) => ({ x: 0, z: along, lx: 1, lz: 0 })
+    }
+    const ex: KitExclusion = { trackMinLeft: -12, trackMaxLeft: 8, trackEndAlong: Infinity, boxes: [], rails: [], ballast: [] }
+    const bRows: number[][] = [
+      // Straddles the steep 60..240 m slope and the x=120 cliff step at various angles/sizes
+      [120, 100, 95, 130, 95, 130, 135, 100, 135],
+      [90, 200, 62, 224, 70, 214, 118, 190, 110],
+      [150, 300, 115, 340, 125, 330, 175, 290, 165],
+      [80, 400, -145, 425, -135, 420, -90, 395, -100]
+    ]
+    const synthKit: StationKitData = {
+      v: 1,
+      id: 'synth-steep',
+      name: 'Synth Steep',
+      attribution: 'test',
+      license: 'ODbL',
+      travelBearingDeg: 0,
+      platformSideInGame: 'right',
+      tileM: 250,
+      station: null,
+      canopies: [],
+      a: [],
+      b: bRows,
+      bf: bRows,
+      c: [],
+      d: [],
+      roads: [],
+      skyline: { far: [], outer: [], terrain: [] }
+    }
+
+    const bChunks = new Map<string, ReturnType<typeof newAcc>>()
+    const out: KitPlacement[] = []
+    drain(buildRingB(synthKit, steepPlacer, ex, 1000, bChunks, out))
+    expect(out).toHaveLength(bRows.length)
+
+    const farChunks = new Map<string, ReturnType<typeof newAcc>>()
+    drain(buildRingBFar(synthKit, steepPlacer, ex, 1000, farChunks))
+
+    const countFloating = (chunks: Map<string, ReturnType<typeof newAcc>>) => {
+      let floating = 0
+      let maxGap = -Infinity
+      for (const acc of chunks.values()) {
+        for (let i = 0; i < acc.pos.length / 3; i++) {
+          if (acc.nrm[i * 3 + 1] !== 0) continue
+          const y = acc.pos[i * 3 + 1]
+          const top = acc.span[i * 2 + 1]
+          if (y >= top - 0.1) continue
+          const g = steepPlacer.ground(acc.pos[i * 3], acc.pos[i * 3 + 2])
+          const gap = y - g.low
+          if (gap > maxGap) maxGap = gap
+          if (gap > 0.5) floating++
+        }
+      }
+      return { floating, maxGap }
+    }
+
+    const nearRes = countFloating(bChunks)
+    const farRes = countFloating(farChunks)
+    expect(nearRes.floating).toBe(0)
+    expect(nearRes.maxGap).toBeLessThan(0)
+    expect(farRes.floating).toBe(0)
+    expect(farRes.maxGap).toBeLessThan(0)
+  })
+
+  it('catches angled buildings whose diagonal edges clip a reserve box corner while keeping clear/tangent outlines', () => {
+    const box = { along0: -100, along1: 100, left0: -20, left1: 20 }
+    const ex: KitExclusion = { trackMinLeft: -12, trackMaxLeft: 8, trackEndAlong: Infinity, boxes: [box], rails: [], ballast: [] }
+    const testPlaced = (local: [number, number][]) => {
+      const xs = local.map(([, l]) => l)
+      const zs = local.map(([a]) => a)
+      const cx = xs.reduce((s, v) => s + v, 0) / xs.length
+      const cz = zs.reduce((s, v) => s + v, 0) / zs.length
+      return placedBlocked(straight, xs, zs, cx, cz, ex)
+    }
+
+    // Diamond/angled footprint outside all 4 corners of the box, but its edge (94, 24) -> (106, 14) cuts right through corner (100, 20)
+    // Edge length is ~15.6 m so even 10 m sampling puts midpoint at (100, 19) -> wait: test a SHORT 8 m edge so trackOutline takes ONLY the endpoints!
+    const shortDiagonalClip: [number, number][] = [
+      [96, 22],   // outside: left = 22 > 20
+      [102, 16],  // outside: along = 102 > 100
+      [108, 22],  // outside
+      [102, 28]   // outside
+    ]
+    // Verify none of the 4 vertices are inside the box, yet the segment (96,22)->(102,16) passes through (99,19) strictly inside the box!
+    expect(shortDiagonalClip.every(([a, l]) => !(a > box.along0 && a < box.along1 && l > box.left0 && l < box.left1))).toBe(true)
+    expect(testPlaced(shortDiagonalClip)).toBe(true)
+
+    // Same building placed safely outside the box corner (shifted +4 m along, +4 m left) must NOT be blocked
+    const clearDiagonal: [number, number][] = shortDiagonalClip.map(([a, l]) => [a + 4, l + 4])
+    expect(testPlaced(clearDiagonal)).toBe(false)
+
+    // A station wing clipped cleanly along the exact boundary l = 20 must NOT be blocked
+    const tangentWing: [number, number][] = [
+      [-50, 20],
+      [50, 20],
+      [50, 40],
+      [-50, 40]
+    ]
+    expect(testPlaced(tangentWing)).toBe(false)
+  })
 })
 
 describe('station kit roof material filtering', () => {

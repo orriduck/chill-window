@@ -13,6 +13,7 @@ import { makeFrame, simplifyIndices } from './geo.mjs'
 import { LANDUSE_CLASS, MAJOR_ROADS, RADIUS_M, featureCentre, ringsArea, toFeatures } from './osm.mjs'
 import { buildingHeight } from './rings.mjs'
 import { OSM_DIR } from './paths.mjs'
+import { coastlineWaterPolygons } from './coastline.mjs'
 
 export const CORRIDOR_LINE_M = 10_500
 export const CORRIDOR_BUILDING_HALF_M = 700
@@ -112,6 +113,13 @@ export async function deriveCorridor(st, { elements = null } = {}) {
   const dist = lineIndex(lines, CORRIDOR_WATER_HALF_M)
   const els = elements ?? (await readElements(cutStation(st, regionsFor(st))))
   const feats = toFeatures({ elements: els }, frame)
+  const coastCorridor = coastlineWaterPolygons(feats, CORRIDOR_WATER_RADIUS_M + 100).map((p, i) => ({
+    id: `coastline/${i}`,
+    tags: { natural: 'water', water: 'sea' },
+    kind: 'area',
+    rings: p.rings
+  }))
+  if (coastCorridor.length) feats.push(...coastCorridor)
   const toTrack = (pts) => pts.map(([e, n]) => frame.enToTrack(e, n))
   // Ring B (massing) holds every building whose centre is within RADIUS_M (derive.mjs inCircle).
   const inRingB = (f) => Math.hypot(...featureCentre(f)) <= RADIUS_M

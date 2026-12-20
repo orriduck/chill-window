@@ -22,6 +22,7 @@ import { Raster } from './raster.mjs'
 import { PLATFORM_SPAN_M, clipLineToCircle, clipRingToSquare, principalAxisDeg } from './geo.mjs'
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
+import { coastlineWaterPolygons } from './coastline.mjs'
 
 const LATLON_M = 300
 const TALL_M = 25
@@ -468,6 +469,13 @@ export function derive(st, resolved, src, ground = null) {
   const axis = resolved.axis ?? travelAxis(allFeats, st)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
   const feats = allFeats.filter((f) => nearBox(f, RADIUS_M * 1.05))
+  const coastWater = coastlineWaterPolygons(allFeats, RADIUS_M * 1.02).map((p, i) => ({
+    id: `coastline/${i}`,
+    tags: { natural: 'water', water: 'sea' },
+    kind: 'area',
+    rings: p.rings
+  }))
+  if (coastWater.length) feats.push(...coastWater)
 
   const inCircle = (f) => {
     const c = featureCentre(f)
