@@ -302,7 +302,8 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
-  // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, and oneway (0|1) in tint.g (see buildRoads).
+  // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, oneway (0|1) in tint.g,
+  // and junction-fill (0|1) in tint.b (suppresses lane/edge markings & kerb gutter on unified junction polygons).
   const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
   const isZebra = step(ROAD_ZEBRA_CODE - 0.5, roadCode).mul(step(roadCode, ROAD_ZEBRA_CODE + 0.5))
   const cls = roadCode.sub(ROAD_MARK_CODE)
@@ -310,8 +311,9 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const rAlong = span.y
   const halfW = rTint.x.mul(16)
   const isOneway = step(0.5, rTint.y)
+  const isJunction = step(0.5, rTint.z).mul(isStreet)
   const aAbs = rAcross.abs()
-  const major = step(cls, 4.5).mul(isStreet)
+  const major = step(cls, 4.5).mul(isStreet).mul(float(1).sub(isJunction))
   const minLanes = mix(float(2), float(1), isOneway)
   const lanes = floor(halfW.mul(2).div(3.2)).max(minLanes)
   const laneW = halfW.mul(2).div(lanes)
@@ -323,7 +325,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const edgeLine = step(aAbs.sub(halfW.sub(0.45)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
   const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
-  const gutter = isStreet.mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
+  const gutter = isStreet.mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
   const roadNoise = texture(noiseTex, p.xz.mul(0.06)).rgba
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
