@@ -4,17 +4,12 @@
 //   node scripts/probe-kit-jump.mjs ["Board at" station name, default Shanghai Hongqiao]
 // Serves dist/ (run `npm run build` first). Exits 1 when the old kit is still held after the jump.
 
-import { chromium } from 'playwright-core'
-import { findChromeExecutable, startPreview } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview } from './lib/browser.mjs'
 
 const target = process.argv[2] || 'Shanghai Hongqiao'
 const preview = await startPreview(4231)
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: findChromeExecutable(),
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer', '--use-gl=angle', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--mute-audio', '--window-size=1280,800']
-})
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })).newPage()
+const { browser, context } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1 })
+const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 let failed = false

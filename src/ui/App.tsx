@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
-import { useTrainStore, type CameraMode, type JumpLoading } from '../store/trainStore'
+import { resolveMutedPreviewMode, useTrainStore, type CameraMode, type JumpLoading } from '../store/trainStore'
 import { PlaceLine, PlacePanel } from './PlacePanel'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
@@ -629,11 +629,11 @@ export const App: React.FC = () => {
           regionId={currentRegionId}
           onContinue={() => {
             setEntered(true)
-            actions.enterRide?.()
+            actions.enterRide?.({ muted: resolveMutedPreviewMode() })
           }}
           onChooseStation={() => {
             setEntered(true)
-            actions.enterRide?.()
+            actions.enterRide?.({ muted: resolveMutedPreviewMode() })
             setActiveDrawer('route')
           }}
         />

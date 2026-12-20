@@ -6,8 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { chromium } from 'playwright-core'
-import { findChromeExecutable, startPreview } from './lib/browser.mjs'
+import { launchWebGpuBrowser, readAudioMuteState, startPreview, withMutedQuery } from './lib/browser.mjs'
 
 export const LIMITS = { readyMs: 30_000, longestBlockMs: 250, longestFrameMs: 500, hangMs: 3_000, viewFrozenShots: 2 }
 const VIEW_SHOT_FROM_MS = 22_000
@@ -23,13 +22,13 @@ const label = opt('--label', headed ? 'headed' : 'headless')
 const pick = flag('--pick')
 
 const preview = urlArg ? null : await startPreview(4199)
-const url = urlArg ?? preview.url
-const browser = await chromium.launch({
-  headless: !headed,
-  executablePath: findChromeExecutable(),
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer', '--use-gl=angle', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--mute-audio', '--window-size=1440,900']
+const url = withMutedQuery(urlArg ?? preview.url)
+const { browser, context } = await launchWebGpuBrowser({
+  width: 1440,
+  height: 900,
+  dpr: Number(opt('--dpr', 1.5)),
+  headless: !headed
 })
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(opt('--dpr', 1.5)) })
 const page = await context.newPage()
 const net = []
 page.on('response', async (r) => {
@@ -68,6 +67,7 @@ try {
     await row.waitFor({ state: 'visible', timeout: 10_000 })
     await row.click()
   } else await btn.click()
+  out.audio = await readAudioMuteState(page).catch(() => null)
   const tClick = Date.now()
   let worstPollMs = 0, hung = false, firstBuildingMs = null, readyMs = null, kit = null
   const states = []
@@ -146,6 +146,16 @@ if (out.kitAtEntry?.state !== 'ready' || out.kitAtEntry?.reveal !== 1) fails.pus
 if (out.longestBlockMs > LIMITS.longestBlockMs) fails.push(`longest main-thread block ${out.longestBlockMs} ms > ${LIMITS.longestBlockMs}`)
 if (out.secs * 1000 > VIEW_SHOT_FROM_MS + VIEW_SHOT_EVERY_MS && !(out.viewFrozenShots < LIMITS.viewFrozenShots)) fails.push(`3D view stopped changing: ${out.viewFrozenShots} identical shots in a row (${(out.viewShots ?? []).join(' ')})`)
 if (out.longestFrameMs > LIMITS.longestFrameMs) fails.push(`longest frame ${out.longestFrameMs} ms > ${LIMITS.longestFrameMs}`)
+if (
+  !urlArg &&
+  out.audio &&
+  (out.audio.audioMuted === false ||
+    out.audio.running === true ||
+    out.audio.muted === false ||
+    (out.audio.contextState !== null && out.audio.contextState !== 'uninitialized'))
+) {
+  fails.push(`audio unlocked during muted probe: ${JSON.stringify(out.audio)}`)
+}
 out.fails = fails
 console.log(JSON.stringify(out, null, 1))
 mkdirSync('.verify/zurich-cold', { recursive: true })

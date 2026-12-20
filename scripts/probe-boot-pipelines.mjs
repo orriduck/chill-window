@@ -10,7 +10,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
-import { findChromeExecutable } from './lib/browser.mjs'
+import { buildWebGpuLaunchArgs, findChromeExecutable, withMutedQuery } from './lib/browser.mjs'
 
 const args = process.argv.slice(2)
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d }
@@ -24,13 +24,14 @@ const shot = opt('--shot', null)
 const shotStage = opt('--shot-stage', 'TSL PIPELINES')
 
 const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { stdio: 'ignore' })
-const url = `http://127.0.0.1:${port}/`
-for (let i = 0; i < 80; i++) { try { if ((await fetch(url)).ok) break } catch {} await new Promise((r) => setTimeout(r, 250)) }
+const baseUrl = `http://127.0.0.1:${port}/`
+for (let i = 0; i < 80; i++) { try { if ((await fetch(baseUrl)).ok) break } catch {} await new Promise((r) => setTimeout(r, 250)) }
+const url = withMutedQuery(baseUrl)
 
 const launch = () => chromium.launch({
   headless: true,
   executablePath: findChromeExecutable(),
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan,UseSkiaRenderer', '--use-gl=angle', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--mute-audio', '--window-size=1440,900']
+  args: buildWebGpuLaunchArgs({ width: 1440, height: 900 })
 })
 let browser = await launch()
 const errors = []

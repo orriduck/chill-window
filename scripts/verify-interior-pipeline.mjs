@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { withMutedQuery } from './lib/browser.mjs'
 import { computeAssetHashes } from './generate-asset-hashes.mjs'
 
 function parseArgs(argv) {
@@ -78,6 +79,7 @@ async function run() {
         '--disable-background-timer-throttling',
         '--disable-renderer-backgrounding',
         '--disable-backgrounding-occluded-windows',
+        '--mute-audio',
         '--window-size=1280,800'
       ]
     })
@@ -120,7 +122,7 @@ async function run() {
       }
     })
 
-    await page.goto(url, { waitUntil: 'networkidle' })
+    await page.goto(withMutedQuery(url), { waitUntil: 'networkidle' })
     await page.waitForFunction(
       () => Boolean(window.__CHILL_WINDOW_ENGINE__ && document.querySelector('.hud-shell')),
       null,

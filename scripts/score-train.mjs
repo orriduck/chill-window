@@ -336,7 +336,7 @@ On the outside views, compare the body with the photos line by line: panel seams
 
 /** Mean absolute difference of each shot's render against the baseline scorecard's render of that shot. */
 async function diffAgainstBaseline(imgDir, baseDir) {
-  const browser = await chromium.launch({ headless: true, executablePath: findChromeExecutable() })
+  const browser = await chromium.launch({ headless: true, executablePath: findChromeExecutable(), args: ['--mute-audio'] })
   try {
     const page = await browser.newPage()
     const url = (p) => `data:image/webp;base64,${readFileSync(p).toString('base64')}`
