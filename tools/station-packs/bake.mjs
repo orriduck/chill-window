@@ -4,7 +4,8 @@
 // Runs before `vite` and `vite build` (package.json predev / prebuild). Output is deterministic and gitignored.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib'
@@ -187,12 +188,22 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         kitBuf = baked.trimmedKit
         roadSplat = baked.roadSplat ?? null
         if (cacheEntryDir) {
-          mkdirSync(cacheEntryDir, { recursive: true })
-          writeFileSync(cachedGlb, glbBuf)
-          writeFileSync(cachedKit, kitBuf)
+          const tmpDir = `${cacheEntryDir}.tmp-${process.pid}`
+          mkdirSync(cacheDir, { recursive: true })
+          rmSync(tmpDir, { recursive: true, force: true })
+          mkdirSync(tmpDir, { recursive: true })
+          writeFileSync(join(tmpDir, 'scene.glb'), glbBuf)
+          writeFileSync(join(tmpDir, 'kit.json'), kitBuf)
           if (roadSplat) {
-            writeFileSync(cachedRoads, roadSplat.png)
-            writeFileSync(cachedRoadsMeta, JSON.stringify(roadSplat.meta))
+            writeFileSync(join(tmpDir, 'roads.png'), roadSplat.png)
+            writeFileSync(join(tmpDir, 'roads.meta.json'), JSON.stringify(roadSplat.meta))
+          }
+          try {
+            renameSync(tmpDir, cacheEntryDir)
+          } catch (err) {
+            rmSync(tmpDir, { recursive: true, force: true })
+            const code = err?.code
+            if (code !== 'EEXIST' && code !== 'ENOTEMPTY' && code !== 'ENOENT') throw err
           }
         }
       }
@@ -313,7 +324,9 @@ async function main() {
   const outAt = args.indexOf('--out')
   const outDir = resolve(root, outAt >= 0 ? args[outAt + 1] : 'public/packs')
   const force = args.includes('--force')
-  const cacheDir = resolve(root, '.cache/station-packs')
+  const cacheDir =
+    process.env.CHILL_PACK_CACHE_DIR ??
+    (process.env.CI ? resolve(root, '.cache/station-packs') : join(homedir(), '.cache/chill-window/station-packs'))
   const t0 = performance.now()
   const facts = await loadNetworkFacts(root, { withBakeModules: true })
   try {
