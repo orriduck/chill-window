@@ -1,16 +1,22 @@
 // Offline bake of station packs: one content-hashed folder per kit station under public/packs/, plus a small
 // public/packs/index.json the client reads first. See .agents/skills/scale-out/SKILL.md "Station packs and streaming".
-//   node tools/station-packs/bake.mjs [--out <dir>] [--report]
+//   node tools/station-packs/bake.mjs [--out <dir>] [--report] [--force]
 // Runs before `vite` and `vite build` (package.json predev / prebuild). Output is deterministic and gitignored.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib'
+import { BAKE_GLB_SCHEMA_VERSION, bakeStationGlb, loadBakeModules } from './bakeGlb.mjs'
 
-export const PACK_FORMAT_VERSION = 1
+export const PACK_FORMAT_VERSION = 2
 const HASH_LEN = 12
+const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
+const BAKE_GLB_SOURCE_HASH = createHash('sha256')
+  .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
+  .digest('hex')
+  .slice(0, HASH_LEN)
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, HASH_LEN)
 
@@ -42,9 +48,11 @@ export function encodeTerrain(json) {
 
 /**
  * Builds every pack in memory. `stations` maps id -> { name, lonDeg, latDeg, routeKm }; `tracks` maps id -> the
- * delta-coded real-track line. Returns { index, files } where files maps a path under the pack root to its bytes.
+ * delta-coded real-track line. When `bakeScene` is provided, bakes each station's built rings + GPU-instanced street
+ * props into `scene.glb` (EXT_meshopt_compression + EXT_mesh_gpu_instancing) and trims `kit.json` accordingly.
+ * Returns { index, files } where files maps a path under the pack root to its bytes.
  */
-export function buildPacks({ stationsDir, stations, tracks }) {
+export async function buildPacks({ stationsDir, stations, tracks, bakeScene = null, cacheDir = null, force = false }) {
   const ids = readdirSync(stationsDir)
     .filter((f) => f.endsWith('.json') && !f.endsWith('.terrain.json'))
     .map((f) => f.slice(0, -5))
@@ -54,20 +62,80 @@ export function buildPacks({ stationsDir, stations, tracks }) {
   for (const id of ids) {
     const facts = stations[id]
     if (!facts) throw new Error(`kit ${id} is not a station of the network`)
-    const kit = readFileSync(join(stationsDir, `${id}.json`))
-    const parts = [{ role: 'kit', name: 'kit.json', buf: kit, meta: {} }]
+    const rawKitBuf = readFileSync(join(stationsDir, `${id}.json`))
     const terrainPath = join(stationsDir, `${id}.terrain.json`)
     let terrainSrc = 0
+    let terrainEncoded = null
     if (existsSync(terrainPath)) {
       const raw = readFileSync(terrainPath)
       terrainSrc = raw.length
-      const t = encodeTerrain(JSON.parse(raw.toString('utf8')))
-      parts.push({ role: 'terrain', name: 'terrain.bin', buf: t.buf, meta: t.meta })
+      terrainEncoded = encodeTerrain(JSON.parse(raw.toString('utf8')))
     }
-    if (tracks[id]) {
-      const t = encodeTrack(tracks[id])
-      parts.push({ role: 'track', name: 'track.bin', buf: t.buf, meta: t.meta })
+    const trackEncoded = tracks[id] ? encodeTrack(tracks[id]) : null
+
+    const parts = []
+    let kitBuf = rawKitBuf
+    if (bakeScene) {
+      const inputHash = sha(
+        Buffer.concat([
+          Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:`),
+          rawKitBuf,
+          terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
+          trackEncoded ? trackEncoded.buf : Buffer.alloc(0)
+        ])
+      )
+      const cacheEntryDir = cacheDir ? join(cacheDir, `${id}-${inputHash}`) : null
+      const cachedGlb = cacheEntryDir ? join(cacheEntryDir, 'scene.glb') : null
+      const cachedKit = cacheEntryDir ? join(cacheEntryDir, 'kit.json') : null
+      let glbBuf
+      if (!force && cachedGlb && cachedKit && existsSync(cachedGlb) && existsSync(cachedKit)) {
+        glbBuf = readFileSync(cachedGlb)
+        kitBuf = readFileSync(cachedKit)
+      } else {
+        const baked = await bakeScene({
+          id,
+          kit: JSON.parse(rawKitBuf.toString('utf8')),
+          terrain: terrainEncoded
+            ? {
+                cellM: terrainEncoded.meta.cellM,
+                n: terrainEncoded.meta.n,
+                h: new Int16Array(
+                  terrainEncoded.buf.buffer,
+                  terrainEncoded.buf.byteOffset,
+                  terrainEncoded.buf.byteLength / 2
+                )
+              }
+            : null,
+          track: trackEncoded
+            ? {
+                terminus: trackEncoded.meta.terminus,
+                inbound: new Int16Array(trackEncoded.buf.buffer, trackEncoded.buf.byteOffset, trackEncoded.meta.inbound),
+                outbound: new Int16Array(
+                  trackEncoded.buf.buffer,
+                  trackEncoded.buf.byteOffset + trackEncoded.meta.inbound * 2,
+                  trackEncoded.meta.outbound
+                )
+              }
+            : null
+        })
+        glbBuf = baked.glb
+        kitBuf = baked.trimmedKit
+        if (cacheEntryDir) {
+          mkdirSync(cacheEntryDir, { recursive: true })
+          writeFileSync(cachedGlb, glbBuf)
+          writeFileSync(cachedKit, kitBuf)
+        }
+      }
+      parts.push({ role: 'scene', name: 'scene.glb', buf: glbBuf, meta: {} })
     }
+    parts.push({ role: 'kit', name: 'kit.json', buf: kitBuf, meta: {} })
+    if (terrainEncoded) {
+      parts.push({ role: 'terrain', name: 'terrain.bin', buf: terrainEncoded.buf, meta: terrainEncoded.meta })
+    }
+    if (trackEncoded) {
+      parts.push({ role: 'track', name: 'track.bin', buf: trackEncoded.buf, meta: trackEncoded.meta })
+    }
+
     const fileEntries = {}
     for (const p of parts) fileEntries[p.role] = { file: p.name, bytes: p.buf.length, hash: sha(p.buf), ...p.meta }
     const hash = sha(JSON.stringify(fileEntries))
@@ -85,7 +153,7 @@ export function buildPacks({ stationsDir, stations, tracks }) {
       hash,
       bytes: parts.reduce((n, p) => n + p.buf.length, 0),
       files: fileEntries,
-      source: { kitBytes: kit.length, terrainBytes: terrainSrc }
+      source: { kitBytes: rawKitBuf.length, terrainBytes: terrainSrc }
     })
   }
   const index = { v: PACK_FORMAT_VERSION, shared: [], packs }
@@ -103,7 +171,7 @@ export function writePacks(outDir, files) {
   }
 }
 
-export async function loadNetworkFacts(root) {
+export async function loadNetworkFacts(root, { withBakeModules = false } = {}) {
   const { createServer } = await import('vite')
   const server = await createServer({
     configFile: false,
@@ -115,12 +183,19 @@ export async function loadNetworkFacts(root) {
     define: { __APP_VERSION__: JSON.stringify('bake') }
   })
   try {
-    const [net, lines] = await Promise.all([server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'), server.ssrLoadModule('/src/generated/realTrackLines.ts')])
+    const [net, lines] = await Promise.all([
+      server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
+      server.ssrLoadModule('/src/generated/realTrackLines.ts')
+    ])
     const stations = {}
-    for (const st of net.GLOBAL_STATIONS) stations[st.id] = { name: st.name, lonDeg: st.lonDeg, latDeg: st.latDeg, routeKm: net.getStationStopS(st.stationNumber) / 1000 }
-    return { stations, tracks: lines.REAL_TRACK_LINE_DELTAS }
-  } finally {
+    for (const st of net.GLOBAL_STATIONS) {
+      stations[st.id] = { name: st.name, lonDeg: st.lonDeg, latDeg: st.latDeg, routeKm: net.getStationStopS(st.stationNumber) / 1000 }
+    }
+    const mods = withBakeModules ? await loadBakeModules(server) : null
+    return { stations, tracks: lines.REAL_TRACK_LINE_DELTAS, mods, close: () => server.close() }
+  } catch (err) {
     await server.close()
+    throw err
   }
 }
 
@@ -128,21 +203,23 @@ export function sizeReport(index, files) {
   const rows = []
   for (const p of index.packs) {
     const kit = files.get(p.path + 'kit.json')
-    const gz = (b) => gzipSync(b, { level: 9 }).length
+    const scene = files.get(p.path + 'scene.glb')
+    const gz = (b) => gzipSync(b, { level: 6 }).length
     const br = (b) => brotliCompressSync(b, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }).length
     const terrain = files.get(p.path + 'terrain.bin')
     const track = files.get(p.path + 'track.bin')
+    const totalGz = (scene ? gz(scene) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
     rows.push({
       id: p.id,
+      sceneRaw: scene?.length ?? 0,
+      sceneGzip: scene ? gz(scene) : 0,
+      sceneBrotli: scene ? br(scene) : 0,
       kitRaw: kit.length,
       kitGzip: gz(kit),
-      kitBrotli: br(kit),
-      terrainBefore: p.source.terrainBytes,
       terrainAfter: terrain?.length ?? 0,
-      terrainAfterGzip: terrain ? gz(terrain) : 0,
       trackAfter: track?.length ?? 0,
-      trackAfterGzip: track ? gz(track) : 0,
-      packRaw: p.bytes
+      packRaw: p.bytes,
+      packGzip: totalGz
     })
   }
   return rows
@@ -153,13 +230,26 @@ async function main() {
   const args = process.argv.slice(2)
   const outAt = args.indexOf('--out')
   const outDir = resolve(root, outAt >= 0 ? args[outAt + 1] : 'public/packs')
+  const force = args.includes('--force')
+  const cacheDir = resolve(root, '.cache/station-packs')
   const t0 = performance.now()
-  const facts = await loadNetworkFacts(root)
-  const { index, files } = buildPacks({ stationsDir: join(root, 'public/stations'), ...facts })
-  writePacks(outDir, files)
-  const total = index.packs.reduce((n, p) => n + p.bytes, 0)
-  console.log(`station packs: ${index.packs.length} packs, ${(total / 1024 / 1024).toFixed(2)} MB -> ${outDir} (${Math.round(performance.now() - t0)} ms)`)
-  if (args.includes('--report')) console.table(sizeReport(index, files))
+  const facts = await loadNetworkFacts(root, { withBakeModules: true })
+  try {
+    const { index, files } = await buildPacks({
+      stationsDir: join(root, 'public/stations'),
+      stations: facts.stations,
+      tracks: facts.tracks,
+      bakeScene: (opts) => bakeStationGlb({ ...opts, mods: facts.mods }),
+      cacheDir,
+      force
+    })
+    writePacks(outDir, files)
+    const total = index.packs.reduce((n, p) => n + p.bytes, 0)
+    console.log(`station packs: ${index.packs.length} packs, ${(total / 1024 / 1024).toFixed(2)} MB -> ${outDir} (${Math.round(performance.now() - t0)} ms)`)
+    if (args.includes('--report')) console.table(sizeReport(index, files))
+  } finally {
+    await facts.close()
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main()

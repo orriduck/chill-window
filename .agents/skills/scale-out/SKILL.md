@@ -355,26 +355,20 @@ hash come from the bake; there is nothing to edit by hand. Then `npm run check:p
 
 **Gotchas.**
 
-- The spline reads the real-track curvature of every station before it is built (`realTrackCurvatureAt`, behind the
-  loading screen), so `track.bin` is baked and checked but the client still takes the tracks from the lazy JS chunk
-  `realTrackLines.ts` (44.5 KB for six stations, about 1.4 MB of text at 190).
-- The boot fetches every active kit's `terrain.bin` (29 KB each) because the terrain reads it synchronously; at 190
-  stations that is 5.5 MB at boot.
-- `StationSurroundings` holds one kit at a time. Two kit stops less than 62 km apart (30 km ready + 32 km keep)
-  would fight over it.
 - The probe's frame deltas read 16.7 / 33.4 ms in turn: that is the 45 fps cap on a 60 Hz rAF, not a hitch. Count only
   gaps above 33.4 ms.
+- `KHR_mesh_quantization` scales `positionLocal` and shifts it by the node translation, which breaks TSL facade/road shaders (`u`, `yb`, `camLocal`, `roadNoise`) unless the shader reconstructs kit-local metres via `uMeshScale` / `uMeshOffset` (`UniformNode.onObjectUpdate`, v2 packs). Keep uniform XYZ scale on 3D facade meshes so normals stay exact; flat upward-facing streets (`normal = (0, 1, 0)`) use an independent Y scale (~1 mm precision) so the 0.02 m ground-to-road lift never Z-fights.
+- Pre-extruding all 24k Ring B + corridor buildings (`b`, `e`, `bf`, `ef`) of Zürich HB into meshopt glTF produces ~11.2 MB raw / 5.1 MB gzip (exceeding the 4 MB / 1.5 MB pack cap), whereas baking Ring A + C + D + near/outer streets (`water`, `trackside`, `ground`, `roads`, `tram`) + `EXT_mesh_gpu_instancing` street props (`lamps`, `cars`, `bollards`, `signals`) into `scene.glb` (1.22 MB raw / 718 KB gzip) and keeping only compact 2D footprints for live-frame Ring B/Bfar and 3D rails trims main-thread build work by ~50–60% while keeping every pack under 4 MB raw / 1.5 MB gzip and preserving exact live-spline alignment on 3D rails and 2–10 km corridor terrain.
+- `bake.mjs` caches baked GLBs under `.cache/station-packs/` keyed by input SHA-256 + `bakeGlb.mjs` hash: cold bake of 7 stations takes ~24 s; incremental `predev`/`prebuild` takes ~370 ms.
 
-**Next steps (v1 left these out).**
+**Pack v2 (v2.4.119–v2.4.124, Step 1 of #338).**
 
-1. Stream the real-track lines: make the spline curvature local to a window around the train (or ship one shared
-   `shared/<hash>/tracks.bin` with all lines) and drop the `realTrackLines.ts` chunk.
-2. Stream terrain with the pack: build the 9 km terrain blend only after `terrain.bin` is in, instead of loading
-   every grid at boot.
-3. Hold more than one kit in `StationSurroundings` for close stops, and add an ETA term to the prefetch ring for
-   faster trains.
-4. Bake the build output, not only the input: merged ring meshes as glTF with `EXT_meshopt_compression` (and
-   `EXT_mesh_gpu_instancing` for street props), so the client uploads buffers instead of running the 1.6–2.8 s build
-   job. That needs the build to stop depending on the live spline frame (it samples the spline and terrain today).
-5. Put shared parts in `shared/` once they exist (region facade atlases, shared prop meshes), as KTX2 for textures.
-6. Write each pack's render-pipeline list (section 2, offline bake) so the scene-pass warmup can start at prefetch time.
+- **Streamed `track.bin` & `terrain.bin`** (PR #339, v2.4.119): dropped `dist/assets/realTrackLines-*.js` (44.3 KB / 13.6 KB gzip) completely (`check:packs` guards 0 `realTrackLines` chunks); boot calls `ensureWindow(bootS)` so only nearby stations fetch `track.bin` (5 KB) and `terrain.bin` (29 KB) instead of every station in the network; both stream at prefetch and evict past 32 km behind.
+- **Multi-kit `StationSurroundings` + ETA prefetch** (PR #340, v2.4.120): `StationSurroundingsSystem` holds multiple simultaneous kits in a `Map` with one shared nearest-first build budget and per-object TSL `uReveal` + country road-marking colours (`UniformNode.onObjectUpdate`, zero extra materials or shader compiles); `StationPackLoader.update(trainS, speedMs)` extends prefetch ahead to `max(60 km, speedMs * 1200 s)` capped at 250 km.
+- **Baked `scene.glb` (`EXT_meshopt_compression` + `EXT_mesh_gpu_instancing`)** (`tools/station-packs/bakeGlb.mjs`, [evidence](../../../docs/perf/evidence/step1-meshopt-packs/zurich-linz-grid.webp)): each pack ships `scene.glb` + trimmed `kit.json` + `terrain.bin` + `track.bin` + `manifest.json` (`PACK_FORMAT_VERSION = 2`). Measured on muted WebGPU headless Chrome: Zürich HB cold curtain 12.4–13.9 s, reload 4/4 Cache Storage hits in 4 ms (`index.json` 1,037 B only), Linz jump ready in 7 s (vs 16 s before) with 0 hitches, 45.0 fps, `parseMs` 9.2 ms, `buildMs` 1,076 ms, max 182 draw calls (Zürich 206); `zurich-hb` 3.12 MB raw / 1.42 MB gzip, `sargans` 1.46 MB / 665 KB, `innsbruck-hbf` 2.31 MB / 1.08 MB, `salzburg-hbf` 2.09 MB / 997 KB, `linz-hbf` 2.22 MB / 1.02 MB.
+
+**Next steps (remaining for Step 2+).**
+
+1. Put shared parts in `shared/` once they exist (region facade atlases, shared prop meshes), as KTX2 for textures.
+2. Write each pack's render-pipeline list (section 2, offline bake) so the scene-pass warmup can start at prefetch time.
+3. Optional: bake Ring B/Bfar into separate per-chunk streamed meshopt sub-packs (or binary extruded descriptors) once R2 pack hosting is live, if further reducing the remaining ~1.0–1.7 s Ring B build time is needed.

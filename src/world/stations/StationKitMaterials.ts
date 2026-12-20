@@ -49,10 +49,25 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     const v = object?.userData?.kitReveal
     return typeof v === 'number' ? v : self.value
   })
+  const uSpanScale = uniform(1)
+  ;(uSpanScale as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }) => number) => unknown }).onObjectUpdate(({ object }) => {
+    const v = object?.userData?.kitSpanScale
+    return typeof v === 'number' ? v : 1
+  })
+  const uMeshScale = uniform(new THREE.Vector3(1, 1, 1))
+  ;(uMeshScale as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'vec3', THREE.Vector3>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+    if (object) self.value.copy(object.scale)
+    else self.value.set(1, 1, 1)
+  })
+  const uMeshOffset = uniform(new THREE.Vector3(0, 0, 0))
+  ;(uMeshOffset as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'vec3', THREE.Vector3>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+    if (object) self.value.copy(object.position)
+    else self.value.set(0, 0, 0)
+  })
   const noiseTex = getSharedTslNoiseTexture()
   const atlas = createFacadeInteriorAtlas()
   const tint = attribute('tint', 'vec4')
-  const span = attribute('span', 'vec2')
+  const span = attribute('span', 'vec2').mul(uSpanScale)
   const code = floor(tint.w.mul(255).add(0.5))
   const style = floor(code.div(4))
   const surf = code.sub(style.mul(4))
@@ -67,13 +82,13 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const vertical = step(0.35, n.y.abs().oneMinus())
   const N = vec3(n.x, 0, n.z).div(vec2(n.x, n.z).length().max(0.001))
   const T = vec3(N.z.negate(), 0, N.x)
-  const p = positionLocal
+  const p = positionLocal.mul(uMeshScale).add(uMeshOffset)
   const u = p.x.mul(n.z.negate()).add(p.z.mul(n.x))
   const yb = p.y.sub(span.x)
   const yt = span.y.sub(p.y)
   const wallH = span.y.sub(span.x)
   const dist = positionWorld.sub(cameraPosition).length()
-  const camLocal = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz
+  const camLocal = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.mul(uMeshScale).add(uMeshOffset)
   const V = p.sub(camLocal).normalize()
   const vt = dot(V, T)
   const vb = V.y
@@ -302,10 +317,10 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
   const gutter = isStreet.mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
-  const roadNoise = texture(noiseTex, positionLocal.xz.mul(0.06)).rgba
-  const grit = texture(noiseTex, positionLocal.xz.mul(0.9)).g
+  const roadNoise = texture(noiseTex, p.xz.mul(0.06)).rgba
+  const grit = texture(noiseTex, p.xz.mul(0.9)).g
   const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16)))
-  const paverGrid = step(0.06, fract(positionLocal.x.mul(2))).mul(step(0.06, fract(positionLocal.z.mul(4))))
+  const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   let streetCol: Node = mix(asphalt, paverCol, pavers)
   streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
@@ -324,7 +339,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const railD = abs(abs(bAcross).sub(0.7175))
   const railSharp = smoothstep(float(0.036).add(acrossPx), float(0.036).sub(acrossPx), railD)
   const railCov = mix(railSharp, float(0.072).div(acrossPx.mul(2).max(0.072)), smoothstep(0.05, 0.2, acrossPx).mul(step(railD, acrossPx.add(0.036))))
-  const stoneGrain = texture(noiseTex, positionLocal.xz.mul(2.3)).r
+  const stoneGrain = texture(noiseTex, p.xz.mul(2.3)).r
   const shoulder = smoothstep(1.6, 1.9, abs(bAcross))
   const ballastCol = (getLoadedGroundPbr() ? ballastAlbedoNode() : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))).mul(float(1).sub(shoulder.mul(0.18)))
   const bedCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))

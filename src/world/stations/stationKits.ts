@@ -194,6 +194,11 @@ export function stationKitText(id: string): Promise<string> {
   return stationPacks().then((p) => p.kitText(id))
 }
 
+/** Baked meshopt + GPU-instanced glTF binary (`scene.glb`) of a station from its pack, or null when absent. */
+export function stationKitScene(id: string): Promise<ArrayBuffer | null> {
+  return stationPacks().then((p) => p.kitScene(id))
+}
+
 /** Ensures a station's streamed `track.bin` and `terrain.bin` are loaded and registered before its kit builds. */
 export async function prepareStationKitPrereqs(id: string): Promise<void> {
   let packs: StationPackLoader

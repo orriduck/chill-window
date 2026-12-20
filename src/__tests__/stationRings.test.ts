@@ -501,6 +501,46 @@ describe('station surroundings system', () => {
     expect(stationKitTrees()).toBeNull()
     sys.dispose()
   }, { timeout: 120_000 })
+
+  it('mounts baked meshopt scene.glb with EXT_mesh_gpu_instancing props and skips baked rings in buildJob', async () => {
+    const indexPath = resolve('public/packs/index.json')
+    const index = JSON.parse(readFileSync(indexPath, 'utf8')) as { packs: { id: string; path: string; files: { scene?: { file: string }; kit: { file: string } } }[] }
+    const pack = index.packs.find((p) => p.id === 'sargans')!
+    expect(pack?.files.scene?.file).toBe('scene.glb')
+    const sargansStop = getStationStopS(getStationIndexById('sargans'))
+    settleAuditRig(rig, sargansStop - 1000)
+    const sys = new StationSurroundingsSystem(
+      rig.spline,
+      rig.surface,
+      { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) },
+      null,
+      async () => readFileSync(resolve('public/packs', pack.path, pack.files.kit.file), 'utf8'),
+      async () => {},
+      undefined,
+      async () => {
+        const b = readFileSync(resolve('public/packs', pack.path, pack.files.scene!.file))
+        return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+      }
+    )
+    sys.update(sargansStop - 1000, 1 / 45)
+    for (let f = 0; f < 5000; f++) {
+      await new Promise((r) => setTimeout(r, 0))
+      sys.update(sargansStop - 1000, 1 / 45)
+      if (sys.getDiagnostics().stations[0]?.state === 'ready') break
+    }
+    const diag = sys.getDiagnostics().stations[0]
+    expect(diag.id).toBe('sargans')
+    expect(diag.state).toBe('ready')
+    expect(diag.rings.A.triangles).toBeGreaterThan(500)
+    expect(diag.rings.roads.triangles).toBeGreaterThan(1000)
+    expect(diag.rings.B.triangles).toBeGreaterThan(1000)
+    const props = sys.streetPropsForTest('sargans')
+    expect((props.lamps ?? 0) + (props.cars ?? 0) + (props.signals ?? 0)).toBeGreaterThan(200)
+    sys.dropUnlessNear(sargansStop + 500_000)
+    expect(sys.getDiagnostics().stations).toHaveLength(0)
+    expect(sys.group.children).toHaveLength(0)
+    sys.dispose()
+  }, { timeout: 120_000 })
 })
 
 describe.each(STATION_KIT_IDS.slice(1))('station kit %s path', (id) => {
