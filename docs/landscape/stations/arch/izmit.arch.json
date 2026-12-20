@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "id": "izmit",
+  "name": "İzmit",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 16,
+  "travelBearingDeg": 96.9,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 7,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -230,
+    "alongMaxM": 186,
+    "leftMinM": -14,
+    "leftMaxM": 73
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -37.0, "alongMax": 24.0, "leftMin": 34.5, "leftMax": 62.5 },
+    { "name": "overbridge", "alongMin": 11.5, "alongMax": 42.0, "leftMin": -20.0, "leftMax": 52.0 },
+    { "name": "platforms", "alongMin": -230.0, "alongMax": 186.0, "leftMin": -13.5, "leftMax": 35.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/200976540",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "pos",
+    "architect": "TCDD Modern Coastal YHT Station (1977, YHT modernization 2014)",
+    "inceptionYear": 1977,
+    "style": "Modern Gulf of İzmit coastal YHT station headhouse (İzmit Garı) facing D-100 / İzmit city front with bright coastal concrete piers, full-height proud double-storey glazing, cantilevered roof overhang, raised clerestory skylight monitor, and glazed D-100 forecourt canopy",
+    "footprintLocalM": {
+      "alongMin": -35.8,
+      "alongMax": 22.6,
+      "leftMin": 35.3,
+      "leftMax": 60.5
+    },
+    "mainHallLocalM": {
+      "alongMin": -35.8,
+      "alongMax": 22.6,
+      "leftMin": 35.3,
+      "leftMax": 60.5
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 13.4,
+    "skylightMonitorTopM": 14.8,
+    "facadeRhythm": {
+      "bayWidthM": 7.4,
+      "storeys": 2,
+      "glazingRatio": 0.62,
+      "style": "izmit-coastal-yht-concrete-glass-concourse"
+    },
+    "forecourtCanopy": {
+      "name": "İzmit Gar D-100 Forecourt Canopy",
+      "side": "pos",
+      "alongMin": -16.0,
+      "alongMax": 21.0,
+      "leftMin": 60.3,
+      "leftMax": 68.5,
+      "roofY": 7.8,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "İzmit Gar Forecourt Plaza",
+      "side": "pos",
+      "alongMin": -16.0,
+      "alongMax": 22.6,
+      "leftMin": 60.3,
+      "leftMax": 72.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e4e8ec",
+      "concretePlinthHex": "#8e959d",
+      "steelSilverHex": "#b6c1cc",
+      "roofMetalHex": "#3d4d5e",
+      "windowGlowHex": "#ffd890"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (YHT)",
+      "osmId": "way/263320548",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 8.70,
+      "alongMin": -224.0,
+      "alongMax": 178.0,
+      "canopyAlongMin": -168.0,
+      "canopyAlongMax": 118.0,
+      "windowSignAlongZs": [-122.0, -74.0, -10.0, 22.0, 54.0],
+      "crossSignAlongZs": [-58.0, -42.0, 38.0, 70.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (Körfez)",
+      "osmId": "way/503106896",
+      "role": "island",
+      "leftMin": -12.50,
+      "leftMax": -5.90,
+      "alongMin": -224.0,
+      "alongMax": 178.0,
+      "canopyAlongMin": -168.0,
+      "canopyAlongMax": 118.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Gar Peronu",
+      "osmId": "way/263320547",
+      "role": "visual",
+      "leftMin": 23.40,
+      "leftMax": 35.30,
+      "alongMin": -224.0,
+      "alongMax": 178.0,
+      "canopyAlongMin": -88.0,
+      "canopyAlongMax": 72.0,
+      "copingEdges": ["neg"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.55,
+    "crownHeightAbovePlatformM": 5.40,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.40,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD YHT",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_railway_station.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "Gar Peronu"],
+    "sectorLabels": ["A", "B", "C", "D"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -30.0,
+    "underpassSecondaryAlongM": 56.0,
+    "elevatorKiosks": [
+      { "name": "Üst Geçit Asansör 1. Peron", "leftM": 5.19, "alongM": -30.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Üst Geçit Asansör 2. Peron", "leftM": -9.20, "alongM": -30.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Gar Peronu Asansör", "leftM": 29.35, "alongM": -30.0, "widthX": 2.4, "lengthZ": 9.6 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Doğu Merdiven 1. Peron", "leftM": 5.19, "alongM": 56.0, "widthX": 2.1, "lengthZ": 8.6 },
+      { "name": "Doğu Merdiven 2. Peron", "leftM": -9.20, "alongM": 56.0, "widthX": 2.1, "lengthZ": 8.6 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 5.19, "alongM": -94.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": -9.20, "alongM": -94.0, "widthX": 2.0, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/izmit.json",
+    "refs": "docs/landscape/stations/refs/izmit.json",
+    "commons": [
+      {
+        "title": "İzmit railway station.jpg",
+        "shows": "izmit-gari-platforms-canopies-and-tcdd-yht-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_railway_station.jpg"
+      },
+      {
+        "title": "Izmit railway station.jpg",
+        "shows": "izmit-gari-modern-headhouse-and-coastal-corridor",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Izmit_railway_station.jpg"
+      },
+      {
+        "title": "Railway station of night ©Abdullah Kiyga - panoramio.jpg",
+        "shows": "izmit-station-evening-lighting-and-glazing",
+        "licence": "CC BY 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Railway_station_of_night_%C2%A9Abdullah_Kiyga_-_panoramio.jpg"
+      }
+    ]
+  }
+}
