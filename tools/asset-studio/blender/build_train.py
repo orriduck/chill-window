@@ -1502,10 +1502,274 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     export_glb(os.path.join(out_dir, 'train', filename))
 
 
+def _build_lod_bogies(mats, parent, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z)):
+    """Sculpted exterior-LOD air-suspension bogies matching exact wheel/sideframe silhouette & railhead contact (y=0)."""
+    bogies_group = make_group('bogies', (0, 0, 0), parent=parent)
+    steel = mats['ext_dark_steel']
+    w_steel = mats['ext_wheel_steel']
+    alu = mats['ext_ivory']
+    rubber = mats['ext_rubber']
+
+    sf_poly = [
+        (-1.40, 0.42), (-1.34, 0.64), (-0.78, 0.68), (-0.42, 0.74),
+        (0.42, 0.74), (0.78, 0.68), (1.34, 0.64), (1.40, 0.42),
+        (1.18, 0.37), (1.18, 0.52), (0.84, 0.52), (0.68, 0.36),
+        (-0.68, 0.36), (-0.84, 0.52), (-1.18, 0.52), (-1.18, 0.37),
+    ]
+    wheel_prof = [
+        (0.072, -0.068), (0.35, -0.064), (WHEEL_R - 0.008, -0.064), (WHEEL_R, 0.044),
+        (WHEEL_R + 0.032, 0.056), (WHEEL_R + 0.032, 0.072), (0.35, 0.072), (0.072, 0.068),
+    ]
+
+    axle_idx = 0
+    for b_idx, bz in enumerate(bogie_zs):
+        b_node = make_group(f'bogie_{b_idx}', (0, 0, bz), parent=bogies_group)
+        add_box(f'bolster_{b_idx}', (2.06, 0.22, 0.58), (0, 0.68, 0), material=steel, parent=b_node, bevel=0.0)
+        for side_s in (-1, 1):
+            fx = side_s * (HALF_GAUGE + 0.26)
+            add_extruded_polygon_x(
+                f'sideframe_{b_idx}_{side_s:+.0f}', sf_poly, 0.125,
+                pos=(fx, 0, 0), material=steel, parent=b_node, bevel=0.0
+            )
+            add_cylinder(f'air_bellows_{b_idx}_{side_s:+.0f}', 0.165, 0.26, (fx, 0.65, 0.0), segments=8, material=rubber, parent=b_node)
+            add_cylinder(f'air_cap_t_{b_idx}_{side_s:+.0f}', 0.168, 0.030, (fx, 0.79, 0.0), segments=8, material=alu, parent=b_node)
+            for az in (-AXLE_SPREAD, AXLE_SPREAD):
+                add_box(f'axlebox_{b_idx}_{side_s:+.0f}_{az:+.1f}', (0.19, 0.23, 0.26), (fx + side_s * 0.025, WHEEL_R, az), material=steel, parent=b_node, bevel=0.0)
+                add_cylinder(
+                    f'axlecap_{b_idx}_{side_s:+.0f}_{az:+.1f}', 0.074, 0.044,
+                    (fx + side_s * 0.112, WHEEL_R, az), rot=(0, 0, math.pi * 0.5),
+                    segments=8, material=alu, parent=b_node
+                )
+
+        for az in (-AXLE_SPREAD, AXLE_SPREAD):
+            w_pivot = make_group(f'wheel_axle_{axle_idx}', (0, WHEEL_R, bz + az), parent=bogies_group)
+            axle_idx += 1
+            add_cylinder(
+                f'axle_shaft_{axle_idx}', 0.072, HALF_GAUGE * 2.0 + 0.44,
+                (0, 0, 0), rot=(0, 0, math.pi * 0.5), segments=6, material=steel, parent=w_pivot
+            )
+            for side_s in (-1, 1):
+                rot_z = math.pi * 0.5 if side_s > 0 else -math.pi * 0.5
+                add_lathe(
+                    f'wheel_{axle_idx}_{side_s:+.0f}', wheel_prof, segments=12,
+                    pos=(side_s * HALF_GAUGE, 0, 0), rot=(0, 0, rot_z),
+                    material=w_steel, parent=w_pivot, smooth=True, smooth_angle_deg=48.0
+                )
+    return bogies_group
+
+
+def _build_lod_gangway(mats, parent, z_pos, tag, span_m=0.48):
+    """Exterior-LOD corrugated Jacobs neoprene gangway bellows matching exact silhouette & inter-car span."""
+    rubber = mats['ext_rubber']
+    graphite = mats['ext_slate_dark']
+    n_ribs = 3
+    z_dir = 1.0 if z_pos > 0 else -1.0
+    step_z = span_m / n_ribs
+    for i in range(n_ribs):
+        rz = z_pos + z_dir * (step_z * 0.5 + i * step_z)
+        is_crest = (i % 2 == 0)
+        w = 2.74 if is_crest else 2.56
+        h = 2.44 if is_crest else 2.30
+        add_rounded_frame(
+            f'bellows_rib_{tag}_{i}', inner_w=w - 0.28, inner_h=h - 0.28,
+            frame_w=0.15, depth=step_z * 0.86, corner_r=0.28, corner_seg=2,
+            pos=(0, 2.26, rz), material=rubber, parent=parent, bevel=0.0
+        )
+    add_box(
+        f'bellows_core_{tag}', (2.46, 2.26, span_m + 0.04),
+        (0, 2.24, z_pos + z_dir * (span_m * 0.5)), material=rubber, parent=parent, bevel=0.0
+    )
+    add_box(
+        f'bellows_roof_apron_{tag}', (2.06, 0.14, span_m + 0.04),
+        (0, 3.51, z_pos + z_dir * (span_m * 0.5)), material=graphite, parent=parent, bevel=0.0
+    )
+    add_box(
+        f'bellows_skirt_apron_{tag}', (2.50, 0.34, span_m),
+        (0, 0.94, z_pos + z_dir * (span_m * 0.5)), material=graphite, parent=parent, bevel=0.0
+    )
+    add_rounded_frame(
+        f'bellows_face_{tag}', inner_w=2.38, inner_h=2.14,
+        frame_w=0.14, depth=0.045, corner_r=0.26, corner_seg=2,
+        pos=(0, 2.26, z_pos + z_dir * span_m), material=graphite, parent=parent, bevel=0.0
+    )
+
+
+def build_coach_exterior_lod(out_dir, filename='coach-lounge-lod.glb'):
+    """
+    Build sculpted ~6k-9k-tri exterior LOD (`coach-lounge-lod.glb`) for distant instanced passenger coaches.
+    Preserves 100% identical dimensions (18.0 m x 3.04 m, y=0..3.89 m), 7-window 2.20 m pitch, SBB Signal Red
+    cant stripe & plug doors, rounded roof vault, HVAC pods, folded pantograph, corrugated Jacobs gangway bellows,
+    aero skirts, and railhead-seated air-suspension bogies — stripping all invisible interior trim and sub-cm bevels.
+    """
+    reset_scene()
+    mats = get_foundry_materials()
+
+    root = make_group('CoachRoot', (0, 0, 0))
+    floor_chassis = make_group('floor_chassis', (0, 0, 0), parent=root)
+    roof = make_group('roof', (0, 0, 0), parent=root)
+    wall_left = make_group('wall_left', (0, 0, 0), parent=root)
+    wall_right = make_group('wall_right', (0, 0, 0), parent=root)
+    window_left = make_group('window_left', (0, 0, 0), parent=root)
+    window_right = make_group('window_right', (0, 0, 0), parent=root)
+    end_bulkheads = make_group('end_bulkheads', (0, 0, 0), parent=root)
+    gangway_bellows = make_group('gangway_bellows', (0, 0, 0), parent=root)
+
+    hull_white = mats['ext_slate']
+    graphite = mats['ext_slate_dark']
+    swiss_red = mats['ext_swiss_red']
+    alu_ext = mats['ext_ivory']
+    steel = mats['ext_dark_steel']
+    door_led = mats['door_ready_led']
+    amber_led = mats['cove_led_warm']
+    glass = mats['glass_window']
+
+    # 1. Railhead-seated air-suspension bogies & aerodynamic underbody fairing skirts
+    _build_lod_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
+
+    center_span = max(4.0, CAR_LENGTH - 9.2)
+    add_box('solebar_frame', (CAR_WIDTH - 0.10, 0.22, CAR_LENGTH - 0.14), (0, 0.94, 0), material=steel, parent=floor_chassis, bevel=0.0)
+    for s in (-1, 1):
+        add_box(f'aero_skirt_center_{s:+.0f}', (0.095, 0.58, center_span), (s * (CAR_HALF_W - 0.072), 0.73, 0), rot=(0, 0, s * -0.10), material=graphite, parent=floor_chassis, bevel=0.0)
+        add_box(f'aero_skirt_sill_{s:+.0f}', (0.085, 0.30, CAR_LENGTH - 0.10), (s * (CAR_HALF_W - 0.042), 0.98, 0), material=graphite, parent=floor_chassis, bevel=0.0)
+    add_box('underbody_belly_pan', (2.38, 0.36, center_span - 0.25), (0, 0.66, 0), material=steel, parent=floor_chassis, bevel=0.0)
+
+    # 2. Corrugated Jacobs gangway bellows at both ends
+    _build_lod_gangway(mats, gangway_bellows, CAR_HALF_L - 0.02, 'front', span_m=0.48)
+    _build_lod_gangway(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear', span_m=0.48)
+
+    # 3. Exterior side walls, SBB Giruno window band, cant stripe, window frames/glazing & red plug doors
+    all_bay_centers = [-6.60, -4.40, -2.20, 0.00, 2.20, 4.40, 6.60]
+    inner_pier_zs = [-5.50, -3.30, -1.10, 1.10, 3.30, 5.50]
+    win_w, win_h = 1.62, 0.92
+    win_sill_y = FLOOR_Y + 0.80
+    win_top_y = FLOOR_Y + 1.72
+    win_cy = (win_sill_y + win_top_y) * 0.5
+    wall_h = 2.14
+    wall_cy = 2.19
+    door_zs = [-8.30, 8.30]
+
+    for side_s, w_node, win_node in ((1, wall_left, window_left), (-1, wall_right, window_right)):
+        outer_x = side_s * (CAR_HALF_W - 0.042)
+        rot_y = -math.pi * 0.5 if side_s > 0 else math.pi * 0.5
+        holes = [(cz * side_s, win_cy - wall_cy, win_w + 0.04, win_h + 0.04) for cz in all_bay_centers]
+        for dz in door_zs:
+            holes.append((dz * side_s, 2.09 - wall_cy, 0.86, 1.92))
+
+        add_wall_with_openings(
+            f'ext_wall_slate_{side_s:+.0f}', CAR_LENGTH - 0.06, wall_h, 0.075, holes,
+            pos=(outer_x, wall_cy, 0), rot=(0, rot_y, 0),
+            material=hull_white, parent=w_node, uv_scale=0.5, bevel=0.0
+        )
+        add_box(
+            f'ext_cant_red_stripe_{side_s:+.0f}', (0.046, 0.165, CAR_LENGTH - 0.04),
+            (outer_x + side_s * 0.022, 3.18, 0), rot=(0, 0, side_s * 0.14),
+            material=swiss_red, parent=w_node, bevel=0.0
+        )
+        add_box(f'ext_ribbon_sill_{side_s:+.0f}', (0.026, 0.075, CAR_LENGTH - 2.25), (outer_x + side_s * 0.035, win_sill_y - 0.045, 0), material=graphite, parent=w_node, bevel=0.0)
+        add_box(f'ext_ribbon_head_{side_s:+.0f}', (0.026, 0.085, CAR_LENGTH - 2.25), (outer_x + side_s * 0.035, win_top_y + 0.048, 0), material=graphite, parent=w_node, bevel=0.0)
+        for p_z in inner_pier_zs:
+            add_box(f'ext_ribbon_mullion_{side_s:+.0f}_{p_z:+.2f}', (0.028, win_h + 0.14, 0.62), (outer_x + side_s * 0.035, win_cy, p_z), material=graphite, parent=w_node, bevel=0.0)
+        for end_pz in (-7.62, 7.62):
+            add_box(f'ext_ribbon_end_{side_s:+.0f}_{end_pz:+.2f}', (0.028, win_h + 0.14, 0.44), (outer_x + side_s * 0.035, win_cy, end_pz), material=graphite, parent=w_node, bevel=0.0)
+
+        for b_i, cz in enumerate(all_bay_centers):
+            add_rounded_frame(
+                f'win_ext_frit_{side_s:+.0f}_{b_i}', inner_w=win_w - 0.01, inner_h=win_h - 0.01,
+                frame_w=0.044, depth=0.090, corner_r=0.036, corner_seg=1,
+                pos=(outer_x + side_s * 0.008, win_cy, cz), rot=(0, math.pi * 0.5, 0),
+                material=graphite, parent=w_node, bevel=0.0
+            )
+            add_rounded_pane(
+                f'pane_win_{side_s:+.0f}_{b_i}', win_w, win_h, corner_r=0.032, corner_seg=1,
+                pos=(outer_x - side_s * 0.016, win_cy, cz),
+                rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
+                material=glass, parent=win_node
+            )
+
+        for d_i, dz in enumerate(door_zs):
+            inward_z = -1.0 if dz > 0 else 1.0
+            add_box(
+                f'vest_door_leaf_{side_s:+.0f}_{d_i}', (0.058, 1.90, 0.84),
+                (outer_x + side_s * 0.008, 2.09, dz), material=swiss_red, parent=w_node, bevel=0.0
+            )
+            add_rounded_frame(
+                f'vest_door_frame_{side_s:+.0f}_{d_i}', inner_w=0.85, inner_h=1.91,
+                frame_w=0.028, depth=0.068, corner_r=0.032, corner_seg=1,
+                pos=(outer_x + side_s * 0.014, 2.09, dz), rot=(0, math.pi * 0.5, 0),
+                material=alu_ext, parent=w_node, bevel=0.0
+            )
+            add_rounded_pane(
+                f'pane_vest_door_{side_s:+.0f}_{d_i}', 0.36, 1.14, corner_r=0.04, corner_seg=1,
+                pos=(outer_x + side_s * 0.044, 2.38, dz),
+                rot=(0, math.pi * 0.5 if side_s > 0 else -math.pi * 0.5, 0),
+                material=graphite, parent=win_node
+            )
+            add_box(f'vest_status_led_{side_s:+.0f}_{d_i}', (0.016, 0.020, 0.56), (outer_x + side_s * 0.038, 3.08, dz), material=door_led, parent=w_node, bevel=0.0)
+            sign_z = dz + inward_z * 0.66
+            add_box(f'ext_dest_led_bezel_{side_s:+.0f}_{d_i}', (0.020, 0.135, 0.44), (outer_x + side_s * 0.052, 2.52, sign_z), material=graphite, parent=w_node, bevel=0.0)
+            add_box(f'ext_dest_led_strip_{side_s:+.0f}_{d_i}', (0.012, 0.048, 0.36), (outer_x + side_s * 0.060, 2.52, sign_z), material=amber_led, parent=w_node, bevel=0.0)
+
+    # 4. Rounded Giruno roof vault (12-seg outer arch), recessed dark trough, HVAC pods, HV busbar & folded pantograph
+    def outer_roof_ring(z, rx, ry, y_base, n=12):
+        ring = []
+        for i in range(n + 1):
+            a = (i / n) * math.pi
+            ring.append((math.cos(a) * rx, y_base + math.sin(a) * ry, z))
+        return ring
+
+    main_roof_secs = [
+        outer_roof_ring(-(CAR_HALF_L - 0.04), CAR_HALF_W - 0.02, 0.36, 3.20, 12),
+        outer_roof_ring(-(CAR_HALF_L - 0.35), CAR_HALF_W, 0.38, 3.20, 12),
+        outer_roof_ring(CAR_HALF_L - 0.35, CAR_HALF_W, 0.38, 3.20, 12),
+        outer_roof_ring(CAR_HALF_L - 0.04, CAR_HALF_W - 0.02, 0.36, 3.20, 12),
+    ]
+    add_loft('coach_vault_roof', main_roof_secs, closed_ring=True, cap_start=True, cap_end=True, material=hull_white, parent=roof, smooth=True, smooth_angle_deg=48.0)
+    add_box('coach_hvac_shroud', (2.02, 0.12, 17.5), (0, 3.55, 0), material=graphite, parent=roof, bevel=0.0)
+    for s in (-1, 1):
+        add_box(f'coach_roof_fairing_{s:+.0f}', (0.11, 0.095, 17.3), (s * 1.01, 3.595, 0), rot=(0, 0, s * -0.24), material=hull_white, parent=roof, bevel=0.0)
+    for hz in (-3.8, 3.8):
+        add_box(f'coach_hvac_pod_{hz:+.1f}', (1.52, 0.085, 2.55), (0, 3.62, hz), material=graphite, parent=roof, bevel=0.0)
+        for fan_z in (-0.62, 0.62):
+            add_cylinder(f'coach_hvac_fan_{hz:+.1f}_{fan_z:+.2f}', 0.32, 0.020, (0, 3.672, hz + fan_z), segments=8, material=alu_ext, parent=roof)
+
+    add_tube(
+        'coach_hv_busbar',
+        [(0.58, 3.70, -(CAR_HALF_L + 0.12)), (0.58, 3.70, CAR_HALF_L + 0.12)],
+        radius=0.015, radial_segments=5, material=alu_ext, parent=roof
+    )
+    for iz in (-7.6, -5.4, -1.6, 1.6, 5.4, 7.6):
+        add_cylinder(f'coach_hv_ins_{iz:+.1f}', 0.044, 0.148, (0.58, 3.624, iz), segments=6, material=hull_white, parent=roof)
+
+    # Folded secondary single-arm pantograph tucked cleanly inside the center roof well
+    add_box('coach_panto_frame', (1.12, 0.048, 1.44), (-0.08, 3.64, 0.0), material=graphite, parent=roof, bevel=0.0)
+    add_tube('coach_panto_arm_lo', [(-0.08, 3.68, 0.44), (-0.08, 3.80, -0.64)], radius=0.024, radial_segments=5, material=alu_ext, parent=roof)
+    add_tube('coach_panto_arm_hi', [(-0.08, 3.80, -0.64), (-0.08, 3.86, 0.26)], radius=0.016, radial_segments=5, material=alu_ext, parent=roof)
+    for c_dz in (-0.09, 0.09):
+        add_box(f'coach_panto_carbon_{c_dz:+.2f}', (1.10, 0.024, 0.038), (-0.08, 3.88, 0.26 + c_dz), material=graphite, parent=roof, bevel=0.0)
+        add_box(f'coach_panto_horn_{c_dz:+.2f}', (1.42, 0.016, 0.018), (-0.08, 3.855, 0.26 + c_dz), material=alu_ext, parent=roof, bevel=0.0)
+
+    # 5. Exterior end bulkheads
+    for z_pos, tag in ((CAR_HALF_L - 0.12, 'front'), (-(CAR_HALF_L - 0.12), 'rear')):
+        z_dir = 1.0 if z_pos > 0 else -1.0
+        ext_z = z_pos + z_dir * 0.07
+        add_box(f'bh_ext_l_{tag}', (1.02, 2.22, 0.08), (0.99, 2.18, ext_z), material=hull_white, parent=end_bulkheads, bevel=0.0)
+        add_box(f'bh_ext_r_{tag}', (1.02, 2.22, 0.08), (-0.99, 2.18, ext_z), material=hull_white, parent=end_bulkheads, bevel=0.0)
+        add_box(f'bh_ext_hdr_{tag}', (1.20, 0.38, 0.08), (0, 3.09, ext_z), material=hull_white, parent=end_bulkheads, bevel=0.0)
+
+    export_glb(os.path.join(out_dir, 'train', filename))
+
+
 def main():
-    out_dir = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.abspath(os.path.join(SCRIPT_DIR, '../../../public/models'))
+    extra = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    only_lod = '--only-lod' in extra
+    pos_args = [a for a in extra if not a.startswith('--')]
+    out_dir = pos_args[0] if pos_args else os.path.abspath(os.path.join(SCRIPT_DIR, '../../../public/models'))
+    if only_lod:
+        build_coach_exterior_lod(out_dir, 'coach-lounge-lod.glb')
+        return
     build_locomotive(out_dir)
     build_coach_shell(out_dir, 'coach-lounge.glb', variant='giruno-saloon')
+    build_coach_exterior_lod(out_dir, 'coach-lounge-lod.glb')
     build_coach_shell(out_dir, 'coach-sleeper.glb', variant='sleeper')
     build_coach_shell(out_dir, 'coach-deluxe.glb', variant='deluxe')
     build_coach_shell(out_dir, 'coach-cafe.glb', variant='bistro')

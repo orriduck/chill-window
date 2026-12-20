@@ -1241,16 +1241,129 @@ export interface InstancedCoachExteriorPart {
   ownedMaterial?: boolean
 }
 
-/**
- * Extract a lean GPU-instanced exterior batch (~6–8 draw calls total for all 14 non-active
- * passenger coaches in the 16-car consist!) directly from `coach-lounge.glb`, including a
- * warm backlit interior liner visible through the panoramic window ribbon!
- */
-export function extractInstancedCoachExteriorParts(
+export interface InstancedCoachExteriorPools {
+  /** Shared overlays (backlit window liner + SBB livery lettering) drawn once per visible instanced coach. */
+  common: InstancedCoachExteriorPart[]
+  /** Full-detail exterior shell (`coach-lounge.glb`, or fallback when no GLB assets are loaded) for close-up coaches. */
+  lod0: InstancedCoachExteriorPart[]
+  /** Sculpted ~6.5k-tri exterior LOD (`coach-lounge-lod.glb`) for distant coaches; empty when LOD GLB is unavailable. */
+  lodFar: InstancedCoachExteriorPart[]
+}
+
+function extractCoachShellPartsFromModel(
+  modelKey: 'coach-lounge' | 'coach-lounge-lod',
+  namePrefix: string,
   palette: TrainMaterialPalette,
-  assets?: AssetRegistry | null
+  assets: AssetRegistry,
+  instGlassMat: THREE.Material,
+  instSkylightMat: THREE.Material,
+  ownGlassMaterials: boolean
 ): InstancedCoachExteriorPart[] {
   const parts: InstancedCoachExteriorPart[] = []
+  const shell = assets.cloneModel(modelKey, { cloneMaterials: false })
+
+  // Strip internal wainscot/floor/ceiling/cove LED/partition glass meshes BEFORE bindGlbMaterials overwrites material names!
+  const removeInteriorNodes: THREE.Object3D[] = []
+  shell.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    const isExtDestLed = /^ext_dest_led/i.test(obj.name || '')
+    if (
+      k === 'theme_wainscot' ||
+      k === 'theme_ceiling' ||
+      k === 'theme_floor' ||
+      k === 'theme_acoustic_panel' ||
+      k === 'frosted_glass' ||
+      k === 'glass_clear' ||
+      (k === 'cove_led_warm' && !isExtDestLed) ||
+      k === 'floor_led_dot'
+    ) {
+      removeInteriorNodes.push(obj)
+    }
+  })
+  for (const r of removeInteriorNodes) {
+    r.parent?.remove(r)
+  }
+
+  palette.bindGlbMaterials(shell)
+
+  shell.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    let cur: THREE.Object3D | null = obj
+    let isWindow = false
+    let isRoof = false
+    while (cur && cur !== shell) {
+      if (cur.name === 'window_left' || cur.name === 'window_right') isWindow = true
+      if (cur.name === 'roof') isRoof = true
+      cur = cur.parent
+    }
+    if (isWindow || (k.includes('glass') && k !== 'frosted_glass') || k.includes('window')) {
+      obj.material = isRoof ? instSkylightMat : instGlassMat
+      obj.castShadow = false
+    }
+  })
+
+  const preserveMats = new Set<THREE.Material>([
+    instGlassMat,
+    instSkylightMat,
+    palette.bodySlate,
+    palette.bodySlateDark,
+    palette.bodyIvory,
+    palette.swissRed,
+    palette.doorReadyLed,
+    palette.brass,
+    palette.darkSteel,
+    palette.wheelSteel,
+    palette.rubberGangway
+  ])
+  consolidateUntexturedStaticMeshes(shell, { preserveMaterials: preserveMats })
+  mergeStaticMeshesByMaterial(shell)
+  shell.updateMatrixWorld(true)
+
+  const meshes: { geom: THREE.BufferGeometry; mat: THREE.Material }[] = []
+  let hasBodySlate = false
+  shell.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    if (!mat) return
+    const geom = obj.geometry.clone()
+    geom.applyMatrix4(obj.matrixWorld)
+    if (mat === palette.bodySlate) hasBodySlate = true
+    meshes.push({ geom, mat })
+  })
+
+  for (let idx = 0; idx < meshes.length; idx++) {
+    const { geom, mat } = meshes[idx]
+    const isGlass = mat === instGlassMat || mat === instSkylightMat
+    const isPrimaryHull = hasBodySlate ? mat === palette.bodySlate : idx === 0
+    parts.push({
+      name: `${namePrefix}_${idx}`,
+      geometry: geom,
+      material: mat,
+      castShadow: !isGlass && isPrimaryHull,
+      receiveShadow: !isGlass,
+      ownedMaterial: ownGlassMaterials && isGlass
+    })
+  }
+
+  return parts
+}
+
+/**
+ * Extract shared GPU-instanced exterior pools for all 14 non-active passenger coaches:
+ *  - `common`: warm backlit window liner + SBB livery lettering (shared across LOD tiers)
+ *  - `lod0`: full-detail `coach-lounge.glb` exterior shell for close-up coaches
+ *  - `lodFar`: sculpted ~6.5k-tri `coach-lounge-lod.glb` exterior shell for distant coaches
+ * Both tiers share the exact same `TrainMaterialPalette` and glazing materials (0 extra WebGPU shaders).
+ */
+export function extractInstancedCoachExteriorPools(
+  palette: TrainMaterialPalette,
+  assets?: AssetRegistry | null
+): InstancedCoachExteriorPools {
+  const common: InstancedCoachExteriorPart[] = []
 
   // Sleek jet-black daytime window backing that warms softly into amber interior glow at dusk/night (`01-ext-giruno-rabe501.jpg`!)
   const duskLiner = float(1.0).sub(palette.shared.uDaylight).clamp(0.0, 1.0)
@@ -1264,7 +1377,7 @@ export function extractInstancedCoachExteriorParts(
   )
   const linerGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 1.48, CARRIAGE_LENGTH_M - 1.45)
   linerGeom.translate(0, CARRIAGE_FLOOR_Y + 0.98, 0)
-  parts.push({
+  common.push({
     name: 'InstancedCoach_WarmInteriorLiner',
     geometry: linerGeom,
     material: linerMat,
@@ -1274,78 +1387,9 @@ export function extractInstancedCoachExteriorParts(
   })
 
   if (assets && assets.hasModel('coach-lounge')) {
-    const shell = assets.cloneModel('coach-lounge', { cloneMaterials: false })
-
-    // Strip internal wainscot/floor/ceiling/cove LED/partition glass meshes BEFORE bindGlbMaterials overwrites material names!
-    const removeInteriorNodes: THREE.Object3D[] = []
-    shell.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return
-      const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
-      const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
-      const isExtDestLed = /^ext_dest_led/i.test(obj.name || '')
-      if (
-        k === 'theme_wainscot' ||
-        k === 'theme_ceiling' ||
-        k === 'theme_floor' ||
-        k === 'theme_acoustic_panel' ||
-        k === 'frosted_glass' ||
-        k === 'glass_clear' ||
-        (k === 'cove_led_warm' && !isExtDestLed) ||
-        k === 'floor_led_dot'
-      ) {
-        removeInteriorNodes.push(obj)
-      }
-    })
-    for (const r of removeInteriorNodes) {
-      r.parent?.remove(r)
-    }
-
-    palette.bindGlbMaterials(shell)
-
-    // Replace window glazing meshes with non-cutaway shared panoramic glazing
-    const opaqueUnit = uniform(1.0)
-    const instGlassMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, false)
-    const instSkylightMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, true)
-
-    shell.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return
-      const m = Array.isArray(obj.material) ? obj.material[0] : obj.material
-      const k = (m?.name || '').toLowerCase().replace(/\.\d+$/, '')
-      // Bind window panes & roof skylights cleanly
-      let cur: THREE.Object3D | null = obj
-      let isWindow = false
-      let isRoof = false
-      while (cur && cur !== shell) {
-        if (cur.name === 'window_left' || cur.name === 'window_right') isWindow = true
-        if (cur.name === 'roof') isRoof = true
-        cur = cur.parent
-      }
-      if (isWindow || (k.includes('glass') && k !== 'frosted_glass') || k.includes('window')) {
-        obj.material = isRoof ? instSkylightMat : instGlassMat
-        obj.castShadow = false
-      }
-    })
-
-    const preserveMats = new Set<THREE.Material>([
-      instGlassMat,
-      instSkylightMat,
-      palette.bodySlate,
-      palette.bodySlateDark,
-      palette.bodyIvory,
-      palette.swissRed,
-      palette.doorReadyLed,
-      palette.brass,
-      palette.darkSteel,
-      palette.wheelSteel,
-      palette.rubberGangway
-    ])
-    consolidateUntexturedStaticMeshes(shell, { preserveMaterials: preserveMats })
-    mergeStaticMeshesByMaterial(shell)
-    shell.updateMatrixWorld(true)
-
     const letteringMat = createLiveryLetteringMaterial()
     if (letteringMat) {
-      parts.push({
+      common.push({
         name: 'InstancedCoach_LiveryLettering',
         geometry: mergeGeometries([createLiveryLetteringGeometry(1), createLiveryLetteringGeometry(-1)]),
         material: letteringMat,
@@ -1355,25 +1399,32 @@ export function extractInstancedCoachExteriorParts(
       })
     }
 
-    let idx = 0
-    shell.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
-      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
-      if (!mat) return
-      const geom = obj.geometry.clone()
-      geom.applyMatrix4(obj.matrixWorld)
-      const isGlass = mat === instGlassMat || mat === instSkylightMat
-      const isPrimaryHull = mat === palette.bodySlate || mat === palette.bodyIvory || idx === 0
-      parts.push({
-        name: `InstancedCoach_Part_${idx++}`,
-        geometry: geom,
-        material: mat,
-        castShadow: !isGlass && isPrimaryHull,
-        receiveShadow: !isGlass,
-        ownedMaterial: isGlass
-      })
-    })
-    return parts
+    const opaqueUnit = uniform(1.0)
+    const instGlassMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, false)
+    const instSkylightMat = createWindowGlazingMaterial(palette.shared, opaqueUnit, true)
+
+    const lod0 = extractCoachShellPartsFromModel(
+      'coach-lounge',
+      'InstancedCoach_Part',
+      palette,
+      assets,
+      instGlassMat,
+      instSkylightMat,
+      true
+    )
+    const lodFar = assets.hasModel('coach-lounge-lod')
+      ? extractCoachShellPartsFromModel(
+          'coach-lounge-lod',
+          'InstancedCoachLod_Part',
+          palette,
+          assets,
+          instGlassMat,
+          instSkylightMat,
+          false
+        )
+      : []
+
+    return { common, lod0, lodFar }
   }
 
   // Synchronous unit-test fallback exterior shell (hull + roof + bogies + glass ribbon)
@@ -1381,23 +1432,41 @@ export function extractInstancedCoachExteriorParts(
   hullGeom.translate(0, CARRIAGE_FLOOR_Y + 1.15, 0)
   const bogieGeom = new THREE.BoxGeometry(2.2, 0.72, CARRIAGE_LENGTH_M - 2.4)
   bogieGeom.translate(0, 0.56, 0)
-  parts.push(
-    {
-      name: 'InstancedCoach_FallbackHull',
-      geometry: hullGeom,
-      material: palette.bodySlate,
-      castShadow: true,
-      receiveShadow: true
-    },
-    {
-      name: 'InstancedCoach_FallbackBogies',
-      geometry: bogieGeom,
-      material: palette.darkSteel,
-      castShadow: false,
-      receiveShadow: true
-    }
-  )
-  return parts
+  return {
+    common,
+    lod0: [
+      {
+        name: 'InstancedCoach_FallbackHull',
+        geometry: hullGeom,
+        material: palette.bodySlate,
+        castShadow: true,
+        receiveShadow: true
+      },
+      {
+        name: 'InstancedCoach_FallbackBogies',
+        geometry: bogieGeom,
+        material: palette.darkSteel,
+        castShadow: false,
+        receiveShadow: true
+      }
+    ],
+    lodFar: []
+  }
+}
+
+/**
+ * Backwards-compatible flattened exterior part list (shared overlays + LOD0 shell).
+ */
+export function extractInstancedCoachExteriorParts(
+  palette: TrainMaterialPalette,
+  assets?: AssetRegistry | null
+): InstancedCoachExteriorPart[] {
+  const pools = extractInstancedCoachExteriorPools(palette, assets)
+  for (const part of pools.lodFar) {
+    part.geometry.dispose()
+    if (part.ownedMaterial) part.material.dispose()
+  }
+  return [...pools.common, ...pools.lod0]
 }
 
 /**
