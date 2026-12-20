@@ -1635,15 +1635,15 @@
    "endpoint": "geofabrik:north-yorkshire+east-yorkshire-with-hull",
    "method": "name-match",
    "offsetFromTableM": 353,
-   "buildings": 10403,
+   "buildings": 10395,
    "rings": {
-    "A": 348,
-    "B": 10055,
+    "A": 341,
+    "B": 10054,
     "C": 35012
    },
-   "committedBytes": 941093,
-   "bytes": 654441,
-   "png": 52934
+   "committedBytes": 965802,
+   "bytes": 679829,
+   "png": 53116
   },
   "halifax": {
    "ok": true,
