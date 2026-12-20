@@ -1125,7 +1125,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
 
   // ── 3. Caspian Subsea & Kazakhstan Silk Road (Baku -> Aktau -> Almaty -> Khorgos) ──────────
   { id: 'aktau-port', name: 'Aktau Port', country: 'Kazakhstan', lat: 43.65, lon: 51.16, tz: 5, iana: 'Asia/Aqtau', elevM: -22, profile: 'caspian-steppe', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Caspian Sea Subsea Tunnel', hasPier: true },
-  { id: 'beyneu', name: 'Beyneu', country: 'Kazakhstan', lat: 45.32, lon: 55.20, tz: 5, iana: 'Asia/Aqtau', elevM: 16, profile: 'caspian-steppe', tier: 'regional' },
+  { id: 'beyneu', name: 'Beyneu', country: 'Kazakhstan', lat: 45.32, lon: 55.20, tz: 5, iana: 'Asia/Aqtau', elevM: 16, profile: 'caspian-steppe', tier: 'regional', reversal: 'through-reverse' },
   { id: 'shalkar', name: 'Shalkar', country: 'Kazakhstan', lat: 47.83, lon: 59.60, tz: 5, iana: 'Asia/Aqtobe', elevM: 170, profile: 'caspian-steppe', tier: 'regional' },
   { id: 'aral', name: 'Aral', country: 'Kazakhstan', lat: 46.80, lon: 61.67, tz: 5, iana: 'Asia/Qyzylorda', elevM: 58, profile: 'caspian-steppe', tier: 'regional' },
   { id: 'kazaly', name: 'Kazaly', country: 'Kazakhstan', lat: 45.85, lon: 62.15, tz: 5, iana: 'Asia/Qyzylorda', elevM: 64, profile: 'caspian-steppe', tier: 'regional' },

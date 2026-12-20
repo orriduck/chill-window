@@ -35,6 +35,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'kurdamir',
   'baku-central',
   'aktau-port',
+  'beyneu',
   'shalkar',
   'york',
   'basel-sbb'
