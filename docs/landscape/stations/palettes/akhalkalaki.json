@@ -1,0 +1,112 @@
+{
+ "id": "akhalkalaki",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#e0e0dc",
+   "share": 0.447
+  },
+  {
+   "hex": "#cdcbc5",
+   "share": 0.252
+  },
+  {
+   "hex": "#b5b2a6",
+   "share": 0.092
+  },
+  {
+   "hex": "#999786",
+   "share": 0.075
+  },
+  {
+   "hex": "#7f7e6d",
+   "share": 0.069
+  },
+  {
+   "hex": "#b2a363",
+   "share": 0.065
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#e0e0dc",
+   "share": 0.253
+  },
+  {
+   "hex": "#cdcbc5",
+   "share": 0.142
+  },
+  {
+   "hex": "#b4a528",
+   "share": 0.092
+  },
+  {
+   "hex": "#5b543c",
+   "share": 0.07
+  },
+  {
+   "hex": "#968b28",
+   "share": 0.068
+  },
+  {
+   "hex": "#4d4830",
+   "share": 0.056
+  },
+  {
+   "hex": "#d0c23b",
+   "share": 0.056
+  },
+  {
+   "hex": "#b5b2a6",
+   "share": 0.052
+  },
+  {
+   "hex": "#696450",
+   "share": 0.052
+  },
+  {
+   "hex": "#999786",
+   "share": 0.043
+  },
+  {
+   "hex": "#7f7e6d",
+   "share": 0.039
+  },
+  {
+   "hex": "#b2a363",
+   "share": 0.037
+  },
+  {
+   "hex": "#f7f7f3",
+   "share": 0.023
+  },
+  {
+   "hex": "#d0bb76",
+   "share": 0.019
+  }
+ ],
+ "sources": [
+  {
+   "title": "Mt Didi Abuli (view from south).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mt_Didi_Abuli_(view_from_south).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Yasuhiro Kojima"
+  },
+  {
+   "title": "Untitled1 - panoramio (1499).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Untitled1_-_panoramio_(1499).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "G.N."
+  },
+  {
+   "title": "Akhalkalaki View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Akhalkalaki_View.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Dor Shabashewitz"
+  }
+ ]
+}

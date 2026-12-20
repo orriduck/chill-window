@@ -28,7 +28,8 @@ const LINE_VIA = {
   sivas: { inbound: [39.7241, 36.8714], maxTurnDeg: 15 },
   erzincan: { maxTurnDeg: 17 },
   erzurum: { maxTurnDeg: 17 },
-  kars: { maxTurnDeg: 15 }
+  kars: { maxTurnDeg: 15 },
+  akhalkalaki: { maxTurnDeg: 15 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

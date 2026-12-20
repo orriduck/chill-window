@@ -759,17 +759,17 @@
   "akhalkalaki": {
    "ok": true,
    "endpoint": "geofabrik:georgia",
-   "method": "name-match",
-   "offsetFromTableM": 630,
-   "buildings": 3588,
+   "method": "override",
+   "offsetFromTableM": 9885,
+   "buildings": 59,
    "rings": {
-    "A": 665,
-    "B": 2923,
-    "C": 886
+    "A": 20,
+    "B": 39,
+    "C": 31
    },
-   "committedBytes": 330033,
-   "bytes": 246110,
-   "png": 25538
+   "committedBytes": 89019,
+   "bytes": 76575,
+   "png": 11263
   },
   "tbilisi-central": {
    "ok": true,
@@ -3103,6 +3103,16 @@
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "akhalkalaki": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
    "youtube": "ok",
    "manual": "none"
   }
