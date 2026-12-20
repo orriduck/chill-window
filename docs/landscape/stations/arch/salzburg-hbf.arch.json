@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "id": "salzburg-hbf",
+  "name": "Salzburg Hbf",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 4,
+  "travelBearingDeg": 21.2,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 9,
+  "realPlatformCount": 5,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "oebb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -290,
+    "alongMaxM": 56,
+    "leftMinM": -50,
+    "leftMaxM": 66
+  },
+  "excludeBoxes": [
+    { "name": "shed_canopy", "alongMin": -405, "alongMax": -70, "leftMin": -52, "leftMax": 31 },
+    { "name": "headhouse", "alongMin": -260, "alongMax": -142, "leftMin": 34, "leftMax": 64 }
+  ],
+  "headhouse": {
+    "osmId": "way/37517523",
+    "archetype": "historic-pavilion",
+    "architect": "Carl von Schwarz / Kada Wittfeld (2009–2014 modernization)",
+    "inceptionYear": 1860,
+    "style": "Historic imperial-Austrian sculpted tripartite pavilion headhouse with mansard slate roofs and arched facades",
+    "footprintLocalM": {
+      "alongMin": -224.3,
+      "alongMax": -143.2,
+      "leftMin": 34.9,
+      "leftMax": 54.8
+    },
+    "mainHallLocalM": {
+      "alongMin": -224.3,
+      "alongMax": -143.2,
+      "leftMin": 34.9,
+      "leftMax": 54.8
+    },
+    "notchedSouthWingLocalM": {
+      "alongMin": -256.0,
+      "alongMax": -223.5,
+      "leftMin": 39.5,
+      "leftMax": 58.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 16.4,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.36,
+      "style": "historic-arched-tripartite-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Südtiroler Platz Entrance Canopy",
+      "alongMin": -202.0,
+      "alongMax": -165.0,
+      "leftMin": 54.6,
+      "leftMax": 62.5,
+      "roofY": 6.4,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Südtiroler Platz",
+      "alongMin": -258.0,
+      "alongMax": -140.0,
+      "leftMin": 54.5,
+      "leftMax": 65.0,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#e4d8be",
+      "concretePlinthHex": "#9a9387",
+      "steelSilverHex": "#333a44",
+      "roofMetalHex": "#3d4652",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Bahnsteig 4/5",
+      "osmId": "relation/5311081",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 50.0,
+      "canopyAlongMin": -278.0,
+      "canopyAlongMax": 44.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 2/3",
+      "osmId": "relation/5311084",
+      "role": "island",
+      "leftMin": 6.10,
+      "leftMax": 14.00,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -278.0,
+      "canopyAlongMax": 40.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 1",
+      "osmId": "relation/7306944",
+      "role": "visual",
+      "leftMin": 27.60,
+      "leftMax": 34.80,
+      "alongMin": -280.0,
+      "alongMax": -26.0,
+      "canopyAlongMin": -268.0,
+      "canopyAlongMax": -44.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 6/7",
+      "osmId": "relation/5311082",
+      "role": "visual",
+      "leftMin": -26.70,
+      "leftMax": -20.40,
+      "alongMin": -280.0,
+      "alongMax": -44.0,
+      "canopyAlongMin": -270.0,
+      "canopyAlongMax": -60.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 8/9",
+      "osmId": "relation/5311083",
+      "role": "visual",
+      "leftMin": -47.40,
+      "leftMax": -40.20,
+      "alongMin": -275.0,
+      "alongMax": -112.0,
+      "canopyAlongMin": -265.0,
+      "canopyAlongMax": -124.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.85,
+    "crownHeightAbovePlatformM": 6.35,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.52,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "ÖBB",
+    "signStyle": "oebb-austria-blue-white-frame",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Salzburg_Hauptbahnhof_Mittelbahnsteig-1927-2.jpg",
+    "signPalette": {
+      "bgHex": "#0d3b75",
+      "textHex": "#f7f9fc",
+      "border": "thin-inset-white-frame",
+      "alignment": "center",
+      "typography": "Frutiger / ÖBB Sans bold"
+    },
+    "trackLabels": ["Bahnsteig 4 / 5", "Bahnsteig 2 / 3", "Bahnsteig 1", "Bahnsteig 6 / 7", "Bahnsteig 8 / 9"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D", "Sektor E"],
+    "clockStyle": "oebb-station-clock",
+    "furniture": [
+      "oebb-slatted-benches",
+      "oebb-glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "backlit-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -184.0,
+    "underpassSecondaryAlongM": -68.0,
+    "elevatorKiosks": [
+      { "name": "Lift Bahnsteig 4/5", "leftM": -4.38, "alongM": -184.0, "widthX": 2.0, "lengthZ": 9.6 },
+      { "name": "Lift Bahnsteig 2/3", "leftM": 10.05, "alongM": -184.0, "widthX": 2.4, "lengthZ": 10.0 },
+      { "name": "Lift Bahnsteig 1", "leftM": 31.20, "alongM": -184.0, "widthX": 2.2, "lengthZ": 9.4 },
+      { "name": "Lift Bahnsteig 6/7", "leftM": -23.55, "alongM": -184.0, "widthX": 2.1, "lengthZ": 9.4 },
+      { "name": "Lift Bahnsteig 8/9", "leftM": -43.80, "alongM": -184.0, "widthX": 2.2, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Abgang Nord Bahnsteig 4/5", "leftM": -4.38, "alongM": -68.0, "widthX": 1.95, "lengthZ": 8.8 },
+      { "name": "Abgang Nord Bahnsteig 2/3", "leftM": 10.05, "alongM": -68.0, "widthX": 2.3, "lengthZ": 9.2 }
+    ],
+    "waitingBooths": [
+      { "platform": "4/5", "leftM": -4.38, "alongM": -128.0, "widthX": 1.85, "lengthZ": 7.0 },
+      { "platform": "4/5", "leftM": -4.38, "alongM": -238.0, "widthX": 1.85, "lengthZ": 7.0 },
+      { "platform": "2/3", "leftM": 10.05, "alongM": -128.0, "widthX": 2.15, "lengthZ": 7.4 },
+      { "platform": "2/3", "leftM": 10.05, "alongM": -238.0, "widthX": 2.15, "lengthZ": 7.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/salzburg-hbf.json",
+    "refs": "docs/landscape/stations/refs/salzburg-hbf.json",
+    "commons": [
+      {
+        "title": "Salzburg HBF platforms and older canopy.jpg",
+        "shows": "historic-arched-steel-glass-platform-canopies",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Salzburg_HBF_platforms_and_older_canopy.jpg"
+      },
+      {
+        "title": "Salzburg Hauptbahnhof Mittelbahnsteig-1927-2.jpg",
+        "shows": "island-platform-canopy-and-oebb-blue-white-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Salzburg_Hauptbahnhof_Mittelbahnsteig-1927-2.jpg"
+      },
+      {
+        "title": "Salzburg HBF - Train at platform.jpg",
+        "shows": "arched-steel-canopy-over-through-tracks",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Salzburg_HBF_-_Train_at_platform.jpg"
+      },
+      {
+        "title": "Salzburg 2013-08-10 Mattes (29).JPG",
+        "shows": "historic-headhouse-pavilion-and-forecourt",
+        "licence": "CC BY 2.0 de",
+        "url": "https://commons.wikimedia.org/wiki/File:Salzburg_2013-08-10_Mattes_(29).JPG"
+      },
+      {
+        "title": "Salzburg, Austria HBF 2026-12.jpg",
+        "shows": "modernized-platform-vault-and-oebb-signage",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Salzburg,_Austria_HBF_2026-12.jpg"
+      }
+    ]
+  }
+}

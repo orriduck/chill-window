@@ -221,6 +221,35 @@ describe('station kits', () => {
     expect(linz?.files.hero?.file).toBe('hero-station.glb')
     expect(linz?.files.hero?.bytes).toBeGreaterThan(10_000)
   })
+
+  it.each([
+    { id: 'innsbruck-hbf', preserveIdx: [1, 41], skipIdx: [0] },
+    { id: 'salzburg-hbf', preserveIdx: [0, 15], skipIdx: [38, 73] },
+    { id: 'sargans', preserveIdx: [2, 14], skipIdx: [0] }
+  ])('ships %s as a Tier 2 Alpine Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
+    const kit = readKit(id)
+    const stop = getStationStopS(getStationIndexById(id))
+    const ex: KitExclusion = stationExclusion(id, stop)
+    // @ts-expect-error ESM pack bake helper without TS declaration
+    const { heroFootprintBoxes } = await import('../../tools/station-packs/bake.mjs')
+    const heroBoxes = heroFootprintBoxes(readFileSync(resolve(`public/stations/${id}.hero.glb`)))
+    expect(Array.isArray(heroBoxes)).toBe(true)
+    expect(heroBoxes.length).toBeGreaterThanOrEqual(2)
+
+    const outHero: KitPlacement[] = []
+    drain(buildRingA(kit, straight, ex, newAcc(), outHero, { stationBuilding: false, skipCanopiesInBox: heroBoxes }))
+    for (const idx of skipIdx) expect(outHero.some((p) => p.ring === 'A' && p.index === idx)).toBe(false)
+    for (const idx of preserveIdx) expect(outHero.some((p) => p.ring === 'A' && p.index === idx)).toBe(true)
+
+    const indexPath = resolve('public/packs/index.json')
+    if (!existsSync(indexPath)) return
+    const index = JSON.parse(readFileSync(indexPath, 'utf8')) as {
+      packs: { id: string; path: string; files: { hero?: { file: string; bytes: number; hash: string } } }[]
+    }
+    const entry = index.packs.find((p) => p.id === id)
+    expect(entry?.files.hero?.file).toBe('hero-station.glb')
+    expect(entry?.files.hero?.bytes).toBeGreaterThan(10_000)
+  })
 })
 
 describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {

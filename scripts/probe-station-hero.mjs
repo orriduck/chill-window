@@ -216,6 +216,246 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'innsbruck-hbf') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Bahnsteig 2/3 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Bahnsteig 2/3 Eye-Level (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: 4.5, up: 2.55 },
+        straightLookAt: { along: 24.0, left: 5.5, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Südtiroler Platz 2004 Hall 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -78.0, left: 96.0, up: 14.0 },
+        straightLookAt: { along: -24.0, left: 40.0, up: 8.0 },
+        fov: 48
+      },
+      {
+        name: 'nordkette-aerial-day',
+        label: '4. Station & Nordkette Snow Backdrop (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -235.0, left: -88.0, up: 48.0 },
+        straightLookAt: { along: 85.0, left: 12.0, up: 22.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Approach Throat & Nordkette (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -295.0, left: -3.0, up: 5.5 },
+        straightLookAt: { along: -60.0, left: 4.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Bahnsteig 2/3 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Südtiroler Platz Hall 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -78.0, left: 96.0, up: 14.0 },
+        straightLookAt: { along: -24.0, left: 40.0, up: 8.0 },
+        fov: 48
+      },
+      {
+        name: 'underpass-kiosks-dusk',
+        label: '8. Underpass Lifts & Canopies (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -62.0, left: -9.5, up: 3.4 },
+        straightLookAt: { along: -18.0, left: 12.0, up: 5.2 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'salzburg-hbf') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Platform (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Bahnsteig 4/5 Historic Arch Eye-Level (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -48.0, left: -2.75, up: 2.55 },
+        straightLookAt: { along: 16.0, left: -4.3, up: 4.1 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Historic Pavilion Headhouse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -258.0, left: 84.0, up: 14.0 },
+        straightLookAt: { along: -184.0, left: 46.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Arched Canopies & Pavilion Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 45.0, left: -98.0, up: 64.0 },
+        straightLookAt: { along: -165.0, left: 12.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Approach Throat & Arched Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -315.0, left: -4.0, up: 5.5 },
+        straightLookAt: { along: -140.0, left: 0.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Platform (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Historic Pavilion Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -258.0, left: 84.0, up: 14.0 },
+        straightLookAt: { along: -184.0, left: 46.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'canopy-island-dusk',
+        label: '8. Arched Canopies & Pavilion (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -136.0, left: 16.5, up: 5.2 },
+        straightLookAt: { along: -190.0, left: 42.0, up: 8.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'sargans') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> SBB Platform (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Perron 4/5 Eye-Level & SBB Signs (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: -2.75, up: 2.55 },
+        straightLookAt: { along: 24.0, left: -4.4, up: 3.6 },
+        fov: 50
+      },
+      {
+        name: 'through-track-clear-day',
+        label: '3. Through-Reverse Track (No Buffer Wall!)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 12.0, left: 0.0, up: 4.2 },
+        straightLookAt: { along: 110.0, left: 0.0, up: 2.0 },
+        fov: 48
+      },
+      {
+        name: 'wedge-aerial-day',
+        label: '4. Keilbahnhof Wedge & Alps Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: -82.0, up: 56.0 },
+        straightLookAt: { along: 24.0, left: 16.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'facade-3q-day',
+        label: '5. Max Vogt Wedge Headhouse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -26.0, left: 96.0, up: 13.0 },
+        straightLookAt: { along: 26.0, left: 34.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> SBB Platform (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Max Vogt Wedge Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -26.0, left: 96.0, up: 13.0 },
+        straightLookAt: { along: 26.0, left: 34.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'perron5-dusk',
+        label: '8. Perron 5 Ost Butterfly Canopy (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -24.0, left: 3.3, up: 2.7 },
+        straightLookAt: { along: 36.0, left: 5.5, up: 3.8 },
+        fov: 50
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
@@ -266,7 +506,7 @@ async function main() {
 
     for (const shot of shots) {
       await page.evaluate(
-        async ({ s, hour, weather }) => {
+        async ({ s, hour, weather, stationId }) => {
           const e = window.__CHILL_WINDOW_ENGINE__
           e.setActiveDrawer('none')
           e.setRouteDistanceForTest(s)
@@ -275,10 +515,10 @@ async function main() {
           while (performance.now() - t0 < 30_000) {
             await new Promise((r) => setTimeout(r, 200))
             const st = e.getStationSurroundingsDiagnostics?.().stations ?? []
-            if (st.length > 0 && st.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
+            if (st.some((k) => k.id === stationId && k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
           }
         },
-        { s: routeS(shot.at ?? 0), hour: shot.hour, weather: shot.weather }
+        { s: routeS(shot.at ?? 0), hour: shot.hour, weather: shot.weather, stationId: o.station }
       )
       await waitFrames(page, 25)
       if (shot.windowSeat) {
@@ -334,8 +574,10 @@ async function main() {
 
       const drawCalls = perf?.phases?.drawCalls?.max ?? 0
       const p95Ms = perf?.phases?.frameDeltaMs?.p95 ?? 0
-      shotStats.push({ name: shot.name, hash, drawCalls, p95Ms, tris: diag ? Object.values(diag.rings).reduce((s, r) => s + r.triangles, 0) : 0 })
-      console.log(`[hero-probe] ${o.station} ${shot.name}: hash=${hash} draws=${drawCalls} p95=${p95Ms.toFixed(1)}ms`)
+      const avgDeltaMs = perf?.phases?.frameDeltaMs?.avg ?? 0
+      const fps = avgDeltaMs > 0 ? Number((1000 / avgDeltaMs).toFixed(1)) : 0
+      shotStats.push({ name: shot.name, hash, fps, drawCalls, p95Ms, tris: diag ? Object.values(diag.rings).reduce((s, r) => s + r.triangles, 0) : 0 })
+      console.log(`[hero-probe] ${o.station} ${shot.name}: hash=${hash} fps=${fps} draws=${drawCalls} p95=${p95Ms.toFixed(1)}ms`)
     }
 
     const cols = 4
