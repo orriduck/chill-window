@@ -53,6 +53,42 @@ const ROWS_PER_SLICE = 8
 const MASK_ROWS_PER_SLICE = 128
 const SHIFT_WAIT_MAX_FRAMES = 90
 const CENTER_SNAP_M = 48
+/** Nominal visible blade count at 100% mask cover across MAX_DISTANCE_M (96 m) weighted by LOD ring densities. */
+const NOMINAL_VISIBLE_BLADES = 39_700
+
+/**
+ * Zero-allocation live instance counter for a visible BladeGrassField buffer scene.
+ * Sums visible InstancedMesh / InstancedBufferGeometry blade instances scaled by the baked grass-map cover share,
+ * falling back to the weighted LOD blade estimate only when visible non-instanced tile meshes exist.
+ */
+export function countVisibleGrassInstances(root: THREE.Object3D, coverShare: number): number {
+  if (!root.visible || !(coverShare > 0)) return 0
+  const clampedCover = coverShare > 1 ? 1 : coverShare
+  let instanced = 0
+  let visibleMeshes = 0
+  const visit = (node: THREE.Object3D): void => {
+    if (!node.visible) return
+    if ((node as THREE.InstancedMesh).isInstancedMesh) {
+      const c = (node as THREE.InstancedMesh).count
+      if (c > 0) {
+        instanced += c
+        visibleMeshes++
+      }
+    } else if ((node as THREE.Mesh).isMesh) {
+      visibleMeshes++
+      const geom = (node as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined
+      if (geom?.isInstancedBufferGeometry && Number.isFinite(geom.instanceCount) && geom.instanceCount > 0) {
+        instanced += geom.instanceCount
+      }
+    }
+    const children = node.children
+    for (let i = 0; i < children.length; i++) visit(children[i])
+  }
+  visit(root)
+  if (instanced > 0) return Math.max(1, Math.round(instanced * clampedCover))
+  if (visibleMeshes > 0) return Math.max(1, Math.round(NOMINAL_VISIBLE_BLADES * clampedCover))
+  return 0
+}
 
 export interface NearGrassSeason {
   snowCover: number
@@ -110,6 +146,7 @@ interface FieldBuffer {
   chain: Promise<void>
   centerX: number
   centerZ: number
+  coverShare: number
 }
 
 interface FieldJob {
@@ -239,7 +276,7 @@ export class BladeGrassField {
       group.name = `BladeGrassBuffer${i}`
       group.visible = false
       field.root.add(group)
-      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz } as unknown as FieldBuffer
+      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0 } as unknown as FieldBuffer
       const job = field.startJob(buf, cx, cz, null)
       field.runJobSync(job)
       buf.grass = await mod.default.create({
@@ -301,6 +338,14 @@ export class BladeGrassField {
 
   public isViewVisible(): boolean {
     return this.root.visible
+  }
+
+  /** Zero-allocation live blade instance count for the active buffer (0 when hidden, lost, or zero mask cover). */
+  public getActiveInstanceCount(): number {
+    if (!this.root.visible || this.lost) return 0
+    const act = this.buffers[this.active]
+    if (!act || !act.group.visible) return 0
+    return countVisibleGrassInstances(act.group, act.coverShare)
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -660,7 +705,9 @@ export class BladeGrassField {
       minY = Math.min(minY, job.heights[i])
       maxY = Math.max(maxY, job.heights[i])
     }
-    this.lastBake = { coverShare: covered / (MASK_RES * MASK_RES), minY, maxY, refY: job.refY, centerX: job.centerX, centerZ: job.centerZ }
+    const coverShare = covered / (MASK_RES * MASK_RES)
+    job.target.coverShare = coverShare
+    this.lastBake = { coverShare, minY, maxY, refY: job.refY, centerX: job.centerX, centerZ: job.centerZ }
     job.target.ctx.putImageData(job.img, 0, 0)
     job.target.mask.needsUpdate = true
     return true

@@ -46,7 +46,7 @@ import {
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
@@ -65,8 +65,9 @@ function getKitGltfParser() {
   return gltfParserPromise
 }
 
-const BUILD_BUDGET_MS = 3
-const BOOT_BUILD_BUDGET_MS = 14
+export const BUILD_BUDGET_MS = 3
+export const JUMP_CURTAIN_BUILD_BUDGET_MS = 12
+export const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
 /** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
 const HERO_DETAIL_CULL_M = 450
@@ -408,6 +409,7 @@ export class StationSurroundingsSystem {
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
   private booting = false
+  private jumpCurtainActive = false
   private bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null
 
   constructor(
@@ -471,7 +473,7 @@ export class StationSurroundingsSystem {
 
     const ordered = this.orderedKits(trainS)
     // Share ONE per-frame build budget across all building kits, nearest kit first.
-    let remainingMs = this.booting ? BOOT_BUILD_BUDGET_MS : BUILD_BUDGET_MS
+    let remainingMs = this.getBuildBudgetMs()
     for (const k of ordered) {
       if (k.state === 'building' && k.job && remainingMs > 0) {
         remainingMs -= this.stepBuild(k, remainingMs)
@@ -515,9 +517,25 @@ export class StationSurroundingsSystem {
     }
   }
 
-  /** While the loading screen is up: a bigger build slice per frame, and kits show at once when ready. */
+  /** While the initial boot loading screen is up: a bigger build slice per frame, and kits show at once when ready. */
   setBooting(on: boolean): void {
     this.booting = on
+  }
+
+  /** Strictly while the entry or station-jump curtain is active: raise build slice from 3 ms to 12 ms. */
+  setJumpCurtainActive(on: boolean): void {
+    this.jumpCurtainActive = on
+  }
+
+  isCurtainActive(): boolean {
+    return this.jumpCurtainActive || isStationKitCurtainActive()
+  }
+
+  /** Active per-frame build budget (ms): 14 ms initial boot, 12 ms entry/jump curtain, 3 ms live driving. */
+  getBuildBudgetMs(): number {
+    if (this.booting) return BOOT_BUILD_BUDGET_MS
+    if (this.isCurtainActive()) return JUMP_CURTAIN_BUILD_BUDGET_MS
+    return BUILD_BUDGET_MS
   }
 
   /** Whether any kit near `trainS` still has work to do before it is drawn, and combined progress (0..1). */
@@ -938,7 +956,7 @@ export class StationSurroundingsSystem {
     if (kit.aborted) return
     kit.state = 'ready'
     kit.progress = 1
-    if (this.booting) kit.reveal = 1
+    if (this.booting || this.isCurtainActive()) kit.reveal = 1
     this.syncKitReveal(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset

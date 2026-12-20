@@ -73,7 +73,7 @@ import type {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { ensureStationPacksAt, hasStationKit, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
+import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
@@ -661,6 +661,7 @@ export class Engine {
   private perfMemStart = { geometries: 0, textures: 0 }
   private bootSteadyFrames = 0
   private bootRevealed = false
+  private enteredRide = false
   private bootStartMs = 0
   private jumpSettle: { name: string; startMs: number; steady: number; jumped: boolean } | null = null
   private compilesPending = 0
@@ -1215,9 +1216,11 @@ export class Engine {
 
     this.bootSteadyFrames = 0
     this.bootRevealed = false
+    this.enteredRide = false
     this.bootStartMs = performance.now()
     this.compileDone = this.compileTotal = 0
     this.worldStreamer.setStationKitBooting(true)
+    this.syncStationKitCurtainBudget()
     this.lastFrameMs = performance.now()
     this.frameLimiter.reset()
     this.rafId = requestAnimationFrame(this.tick)
@@ -1400,6 +1403,10 @@ export class Engine {
     return this.atmosphere.daylightFactor * weatherAtten * (1.0 - Math.min(1, tunnelFactor) * 0.90)
   }
 
+  private syncStationKitCurtainBudget(): void {
+    setStationKitCurtainActive(!this.enteredRide || this.jumpSettle !== null)
+  }
+
   private stepJumpSettle(trainS: number): void {
     const jump = this.jumpSettle
     if (!jump?.jumped) return
@@ -1416,7 +1423,7 @@ export class Engine {
     jump.steady = settled ? jump.steady + 1 : 0
     if (jump.steady >= 3) {
       this.jumpSettle = null
-      this.worldStreamer.setStationKitBooting(false)
+      this.syncStationKitCurtainBudget()
       store.setJumpLoading(null)
       store.showToast(`Boarding at ${jump.name}`)
       store.illuminatePlace(6000)
@@ -2016,6 +2023,7 @@ export class Engine {
         const jump = { name, startMs: performance.now(), steady: 0, jumped: false }
         this.compileDone = this.compileTotal = 0
         this.jumpSettle = jump
+        this.syncStationKitCurtainBudget()
         store.showToast(null)
         store.setActiveDrawer('none')
         store.setJumpLoading({ stationName: name, progress: 4, stage: 'Moving the train…' })
@@ -2026,7 +2034,6 @@ export class Engine {
               const prevS = this.stationMotion.s
               const st = this.stationMotion.startFromStation(stationZeroIndex)
               this.initialStartS += this.stationMotion.s - prevS
-              this.worldStreamer.setStationKitBooting(true)
               this.syncAfterJump(true, true)
               jump.name = st.name
               jump.jumped = true
@@ -2048,6 +2055,8 @@ export class Engine {
         this.audioControl.toggleAudio()
       },
       enterRide: (opts?: { muted?: boolean }) => {
+        this.enteredRide = true
+        this.syncStationKitCurtainBudget()
         this.audioControl.enterRide(opts)
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
@@ -2840,7 +2849,8 @@ export class Engine {
           groundContactAudit: this.worldStreamer.auditGroundContact(),
           concentricTerrain: this.worldStreamer.getConcentricTerrainStats(),
           consistMetrics: this.consist.getConsistMetrics(),
-          groundCoverInstances: this.worldStreamer.getGroundCoverCount(),
+          groundCoverInstances:
+            this.worldStreamer.getGroundCoverCount() + (this.bladeGrass?.getActiveInstanceCount() ?? 0),
           contactAoInstances: this.contactAo.getInstanceCount(),
           totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
           webglFallback: this.backendLabel !== 'WebGPU',
@@ -3846,6 +3856,9 @@ export class Engine {
   }
 
   public dispose(): void {
+    this.enteredRide = false
+    this.jumpSettle = null
+    setStationKitCurtainActive(false)
     this.bladeGrass?.dispose()
     this.bladeGrass = null
     if (this.disposed) return
