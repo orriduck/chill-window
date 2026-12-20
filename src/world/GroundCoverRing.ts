@@ -241,6 +241,7 @@ export class GroundCoverRing {
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
   private readonly tmpCamDir = new THREE.Vector3()
+  private readonly resolvedCenter = new THREE.Vector3()
   private grassSuppressed = false
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
@@ -421,17 +422,38 @@ export class GroundCoverRing {
     return this.activeCount
   }
 
+  /**
+   * Resolves the ground-cover ring center from the active camera when it sits along the consist
+   * (e.g. a reversed Car 02/04 window seat up to ~300 m behind trainS) so near grass, shrubs, and reeds
+   * always populate the visible window corridor instead of spawning 265 m ahead at the locomotive.
+   */
+  private resolveCenter(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): number {
+    if (camera) {
+      const origin = this.spline.originOffset
+      const gx = camera.position.x + origin.x
+      const gz = camera.position.z + origin.z
+      const proj = this.surface.projectWorldXZToSpline(gx, gz)
+      if (Number.isFinite(proj.s) && Math.abs(proj.s - trainS) <= 350 && Math.abs(proj.lateralM) <= 120) {
+        this.resolvedCenter.set(camera.position.x, focusPos.y, camera.position.z)
+        return proj.s
+      }
+    }
+    this.resolvedCenter.copy(focusPos)
+    return trainS
+  }
+
   public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
-    this.uFocusPos.value.copy(focusPos)
+    const centerS = this.resolveCenter(trainS, focusPos, camera)
+    this.uFocusPos.value.copy(this.resolvedCenter)
     this.stepCache.clear()
-    const centerStep = Math.floor(trainS / RING_STEP_M)
+    const centerStep = Math.floor(centerS / RING_STEP_M)
     this.lastRingStep = centerStep
     for (let st = centerStep - 5; st <= centerStep + 6; st++) {
       this.stepCache.set(st, this.buildStep(st))
     }
     this.needsRepack = true
-    this.packVisibleInstances(focusPos, camera)
+    this.packVisibleInstances(this.resolvedCenter, camera)
   }
 
   public update(
@@ -445,12 +467,13 @@ export class GroundCoverRing {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
     this.uAutumnWeight.value = autumnWeight
-    this.uFocusPos.value.copy(focusPos)
-    const lwNow = sampleLandformWeights(trainS, -24)
+    const centerS = this.resolveCenter(trainS, focusPos, camera)
+    this.uFocusPos.value.copy(this.resolvedCenter)
+    const lwNow = sampleLandformWeights(centerS, -24)
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    const centerStep = Math.floor(trainS / RING_STEP_M)
+    const centerStep = Math.floor(centerS / RING_STEP_M)
     if (centerStep !== this.lastRingStep) {
       this.lastRingStep = centerStep
       const minSt = centerStep - 5
@@ -480,7 +503,7 @@ export class GroundCoverRing {
     }
 
     if (this.needsRepack) {
-      this.packVisibleInstances(focusPos, camera)
+      this.packVisibleInstances(this.resolvedCenter, camera)
     }
   }
 

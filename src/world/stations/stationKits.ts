@@ -509,18 +509,57 @@ export interface StationKitPanorama {
 }
 
 const kitPanoramas = new Map<string, StationKitPanorama>()
+type PanoramaEvictListener = (evicted: StationKitPanorama) => void
+const panoramaEvictListeners = new Set<PanoramaEvictListener>()
+
+/** Subscribes to station panorama evictions so GPU textures can be disposed immediately on kit release. */
+export function onStationKitPanoramaEvicted(listener: PanoramaEvictListener): () => void {
+  panoramaEvictListeners.add(listener)
+  return () => {
+    panoramaEvictListeners.delete(listener)
+  }
+}
+
+function releaseEvictedPanorama(evicted: StationKitPanorama): void {
+  for (const listener of panoramaEvictListeners) listener(evicted)
+  if (evicted.albedo && evicted.albedo.width > 0) {
+    evicted.albedo.width = 0
+    evicted.albedo.height = 0
+  }
+  if (evicted.emissive && evicted.emissive.width > 0) {
+    evicted.emissive.width = 0
+    evicted.emissive.height = 0
+  }
+}
 
 export function setStationKitPanoramaFor(key: string, next: StationKitPanorama | null): void {
+  const prev = kitPanoramas.get(key) ?? null
+  if (prev === next) return
   if (next) kitPanoramas.set(key, next)
   else kitPanoramas.delete(key)
+  if (prev) releaseEvictedPanorama(prev)
 }
 
 export function setStationKitPanorama(next: StationKitPanorama | null): void {
   if (next === null) {
+    if (kitPanoramas.size === 0) return
+    const evicted = [...kitPanoramas.values()]
     kitPanoramas.clear()
+    for (const p of evicted) releaseEvictedPanorama(p)
     return
   }
-  kitPanoramas.set(DEFAULT_KIT_KEY, next)
+  setStationKitPanoramaFor(DEFAULT_KIT_KEY, next)
+}
+
+let stationKitCurtainActive = false
+
+/** Signals whether the opaque entry or station-jump curtain is currently covering the viewport. */
+export function setStationKitCurtainActive(active: boolean): void {
+  stationKitCurtainActive = active
+}
+
+export function isStationKitCurtainActive(): boolean {
+  return stationKitCurtainActive
 }
 
 /** Returns the loaded city panorama nearest to `trainS` (or the sole loaded one when `trainS` is omitted). */

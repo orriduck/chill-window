@@ -4,7 +4,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../../atmosphere/season
 import { tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
 import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
-import type { StationKitPanorama } from '../../stations/stationKits'
+import { onStationKitPanoramaEvicted, type StationKitPanorama } from '../../stations/stationKits'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import {
   HORIZON_BANDS,
@@ -634,6 +634,18 @@ class CityRing {
     this.warmFrames = WARM_FRAMES
   }
 
+  releaseIfMatching(evicted: StationKitPanorama): void {
+    if (this.panorama !== evicted) return
+    this.bind(null)
+    this.weight = 0
+    this.uWeight.value = 0
+    this.mesh.visible = false
+  }
+
+  activeTexturesForTest(): { albedo: THREE.CanvasTexture | null; emissive: THREE.CanvasTexture | null; ridgeDist: THREE.DataTexture | null } {
+    return { albedo: this.albedoTex, emissive: this.emissiveTex, ridgeDist: this.ridgeDistTex }
+  }
+
   dispose(): void {
     this.bind(null)
     this.mesh.geometry.dispose()
@@ -686,6 +698,7 @@ export class HorizonBandSystem {
   private readonly ridgeScanAt = new THREE.Vector3(Number.NaN, 0, 0)
   private readonly ridgeScanBase = new THREE.Vector3()
   private ridgeCursor = RING_SEGMENTS
+  private readonly unsubPanoramaEvict: () => void
 
   constructor(spline: HorizonBandSpline, surface: HorizonBandSurface, sources: HorizonBandSources, atm: HorizonBandAtmosphereNodes, specs: readonly HorizonBandSpec[] = HORIZON_BANDS) {
     this.spline = spline
@@ -698,6 +711,7 @@ export class HorizonBandSystem {
     this.group.add(this.procedural.mesh)
     this.cityRing = new CityRing(atm)
     this.group.add(this.cityRing.mesh)
+    this.unsubPanoramaEvict = onStationKitPanoramaEvicted((evicted) => this.cityRing.releaseIfMatching(evicted))
   }
 
   update(trainS: number, cameraPos: THREE.Vector3, dt: number, snowCover = 0, snowState?: HorizonSnowState): void {
@@ -780,6 +794,7 @@ export class HorizonBandSystem {
   }
 
   dispose(): void {
+    this.unsubPanoramaEvict()
     for (const b of this.bands) b.dispose()
     this.procedural.dispose()
     this.cityRing.dispose()
@@ -870,6 +885,11 @@ export class HorizonBandSystem {
       albedo: b.albedoNode.value,
       emissive: b.emissiveNode ? b.emissiveNode.value : null
     }))
+  }
+
+  /** Active CityRing GPU textures for eviction/disposal tests. */
+  cityPanoramaTexturesForTest(): { albedo: THREE.CanvasTexture | null; emissive: THREE.CanvasTexture | null; ridgeDist: THREE.DataTexture | null } {
+    return this.cityRing.activeTexturesForTest()
   }
 
   private updateGround(cameraPos: THREE.Vector3, dt: number): void {
