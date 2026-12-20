@@ -9,6 +9,7 @@ import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
 import type { ViewpointProfileId } from '../core/viewpointProfiles'
+import type { BootErrorDiagnostics } from '../core/bootDiagnostics'
 
 export interface HoveredInteractableState {
   label: string
@@ -232,6 +233,7 @@ export interface JumpLoading {
 export interface TrainState {
   ready: boolean
   bootError: string | null
+  bootDiagnostics: BootErrorDiagnostics | null
   loadingStatus: string
   loadingStage: string
   loadingProgress: number
@@ -319,7 +321,7 @@ export interface TrainState {
 
   // Mutators
   setReady: (ready: boolean, backendLabel?: string) => void
-  setBootError: (message: string | null) => void
+  setBootError: (message: string | null, diagnostics?: BootErrorDiagnostics | null) => void
   setLoadingStatus: (status: string) => void
   setLoadingProgress: (progress: number, status?: string, stage?: string) => void
   setJumpLoading: (jumpLoading: JumpLoading | null) => void
@@ -406,6 +408,7 @@ loadPersistedCameraMode()
 export const INITIAL_TRAIN_STATE = {
   ready: false,
   bootError: null as string | null,
+  bootDiagnostics: null as BootErrorDiagnostics | null,
   loadingStatus: 'Initializing WebGPU renderer…',
   loadingStage: 'GRAPHICS ENGINE',
   loadingProgress: 4,
@@ -486,9 +489,10 @@ export const useTrainStore = create<TrainState>((set) => ({
       ready,
       loadingProgress: ready ? 100 : s.loadingProgress,
       bootError: ready ? null : s.bootError,
+      bootDiagnostics: ready ? null : s.bootDiagnostics,
       backendLabel: backendLabel ?? s.backendLabel
     })),
-  setBootError: (bootError) => set({ bootError }),
+  setBootError: (bootError, bootDiagnostics = null) => set({ bootError, bootDiagnostics }),
   setLoadingStatus: (loadingStatus) => set({ loadingStatus }),
   setLoadingProgress: (progress, status, stage) =>
     set((s) => ({

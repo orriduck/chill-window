@@ -143,6 +143,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const bootError = useTrainStore((s) => s.bootError)
+  const bootDiagnostics = useTrainStore((s) => s.bootDiagnostics)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
@@ -252,6 +253,36 @@ export const App: React.FC = () => {
           <div className="loading-eyebrow">Renderer Unavailable</div>
           <h1 className="loading-title">Chill Window</h1>
           <p className="boot-error-detail">{bootError}</p>
+          {bootDiagnostics && (
+            <dl className="boot-diag-grid" data-testid="boot-error-diagnostics">
+              <div className="boot-diag-row">
+                <dt className="boot-diag-label">Build</dt>
+                <dd className="boot-diag-value" data-testid="boot-diag-version">
+                  {bootDiagnostics.version}
+                </dd>
+              </div>
+              <div className="boot-diag-row">
+                <dt className="boot-diag-label">Backend</dt>
+                <dd className="boot-diag-value" data-testid="boot-diag-backend">
+                  {bootDiagnostics.backend}
+                </dd>
+              </div>
+              <div className="boot-diag-row">
+                <dt className="boot-diag-label">Stage</dt>
+                <dd className="boot-diag-value" data-testid="boot-diag-stage">
+                  {bootDiagnostics.stage}
+                </dd>
+              </div>
+              {bootDiagnostics.frame && (
+                <div className="boot-diag-row">
+                  <dt className="boot-diag-label">Frame</dt>
+                  <dd className="boot-diag-value" data-testid="boot-diag-frame">
+                    {bootDiagnostics.frame}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
           <button
             className="boot-retry-btn"
             onClick={() => window.location.reload()}

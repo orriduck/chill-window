@@ -30,6 +30,7 @@ import {
   shouldUseCanvasAntialias,
   shouldUseMsaaPostProcess
 } from './mobileCompat'
+import type { BootBackend } from './bootDiagnostics'
 import { AssetRegistry } from './Assets'
 import type { ScenePipelineWarmupReport } from './bootPipelineWarmup'
 import { stripAssetQuery } from './assetVersion'
@@ -631,6 +632,11 @@ export class Engine {
   private debugSkipRender = false
   private shadowMapRenderCount = -1
   private backendLabel: 'WebGPU' | 'WebGL 2' = 'WebGPU'
+  private bootBackend: BootBackend = 'unknown'
+
+  public getBootBackend(): BootBackend {
+    return this.bootBackend
+  }
 
   private readonly abortController = new AbortController()
   private unsubStore: (() => void) | null = null
@@ -762,6 +768,7 @@ export class Engine {
     }
 
     this.backendLabel = hasWebGPUAdapter ? 'WebGPU' : 'WebGL 2'
+    this.bootBackend = hasWebGPUAdapter ? 'webgpu' : 'webgl2'
     this.renderer = createRenderer(!hasWebGPUAdapter)
     this.applyDisplayResolution()
 
@@ -777,6 +784,7 @@ export class Engine {
       }
       if (this.disposed) return
       this.backendLabel = 'WebGL 2'
+      this.bootBackend = 'webgl2'
       this.renderer = createRenderer(true)
       this.applyDisplayResolution()
       await this.renderer.init()
@@ -788,6 +796,7 @@ export class Engine {
 
     const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
+    this.bootBackend = isWebGPU ? 'webgpu' : 'webgl2'
     this.applyDisplayResolution()
 
     store.setLoadingProgress(
