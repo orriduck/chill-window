@@ -1,0 +1,166 @@
+{
+ "id": "erzincan",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#aea79c",
+   "share": 0.157
+  },
+  {
+   "hex": "#787571",
+   "share": 0.144
+  },
+  {
+   "hex": "#bfc1c3",
+   "share": 0.131
+  },
+  {
+   "hex": "#e3dbcd",
+   "share": 0.128
+  },
+  {
+   "hex": "#9e8b78",
+   "share": 0.107
+  },
+  {
+   "hex": "#8b9296",
+   "share": 0.094
+  },
+  {
+   "hex": "#d8ba9d",
+   "share": 0.091
+  },
+  {
+   "hex": "#725a44",
+   "share": 0.085
+  },
+  {
+   "hex": "#f9faf4",
+   "share": 0.062
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#aea79c",
+   "share": 0.113
+  },
+  {
+   "hex": "#787571",
+   "share": 0.103
+  },
+  {
+   "hex": "#595c60",
+   "share": 0.095
+  },
+  {
+   "hex": "#bfc1c3",
+   "share": 0.094
+  },
+  {
+   "hex": "#474748",
+   "share": 0.093
+  },
+  {
+   "hex": "#e3dbcd",
+   "share": 0.092
+  },
+  {
+   "hex": "#9e8b78",
+   "share": 0.077
+  },
+  {
+   "hex": "#8b9296",
+   "share": 0.067
+  },
+  {
+   "hex": "#d8ba9d",
+   "share": 0.065
+  },
+  {
+   "hex": "#725a44",
+   "share": 0.061
+  },
+  {
+   "hex": "#3d342d",
+   "share": 0.047
+  },
+  {
+   "hex": "#f9faf4",
+   "share": 0.045
+  },
+  {
+   "hex": "#b48b4d",
+   "share": 0.038
+  },
+  {
+   "hex": "#9d3333",
+   "share": 0.01
+  }
+ ],
+ "sources": [
+  {
+   "title": "Ters lale - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ters_lale_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "mehmetakyüz24"
+  },
+  {
+   "title": "Erzincan tren istasyonu 1 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_1_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Erzincan tren istasyonu 2 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_2_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Erzincan tren istasyonu 3 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_3_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "08.11.25 Erzincan DE22022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:08.11.25_Erzincan_DE22022.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Phil Richards"
+  },
+  {
+   "title": "Muhammed KÖSEN'den yılın fotoğrafı... - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Muhammed_K%C3%96SEN%27den_y%C4%B1l%C4%B1n_foto%C4%9Fraf%C4%B1..._-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Muhammed KÖSEN"
+  },
+  {
+   "title": "Carabus (Procrustes) chevrolati korbi Breuning, 1928 male (3392083322).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Carabus_(Procrustes)_chevrolati_korbi_Breuning,_1928_male_(3392083322).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Udo Schmidt from Deutschland"
+  },
+  {
+   "title": "Erzincan tren istasyonu 4 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_4_2011.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Özgür Esen ( Surdurulebiliryasam )"
+  },
+  {
+   "title": "Erzincan - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Öner Akgün"
+  }
+ ]
+}

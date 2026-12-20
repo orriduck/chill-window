@@ -1976,15 +1976,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 752,
-   "buildings": 2287,
+   "buildings": 2292,
    "rings": {
-    "A": 108,
-    "B": 2179,
-    "C": 1827
+    "A": 110,
+    "B": 2182,
+    "C": 1822
    },
-   "committedBytes": 199375,
-   "bytes": 134083,
-   "png": 24414
+   "committedBytes": 204238,
+   "bytes": 138793,
+   "png": 24428
   },
   "erzurum": {
    "ok": true,
@@ -3067,6 +3067,16 @@
    "manual": "none"
   },
   "sivas": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "erzincan": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
