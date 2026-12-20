@@ -579,7 +579,14 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.lineWidth = 6
     ctx.strokeRect(14, 14, 996, 228)
 
-    const kzTitle = desc.stationId === 'aktau-port' ? 'МАҢҒЫСТАУ' : desc.name.toUpperCase()
+    const kzTitle =
+      desc.stationId === 'aktau-port'
+        ? 'МАҢҒЫСТАУ'
+        : desc.stationId === 'beyneu'
+          ? 'БЕЙНЕУ'
+          : desc.stationId === 'shalkar'
+            ? 'ШАЛҚАР'
+            : desc.name.toUpperCase()
     const kzSub =
       desc.stationId === 'aktau-port'
         ? 'MANGISTAU · AKTAU PORT · ҚТЖ / KTZ'
@@ -603,6 +610,45 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
       ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
     }
     ctx.fillText(kzSub, 512, 182)
+  } else if (desc.country === 'UK') {
+    // Authentic UK National Rail / LNER platform station board (photo ref: Commons "York railway station MMB 02 91128.jpg"):
+    // deep LNER charcoal-slate field, heritage crimson top band, crisp off-white inset frame & bold British sans-serif.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#222830')
+    grad.addColorStop(1, '#14181e')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#b5121b'
+    ctx.fillRect(14, 14, 996, 24)
+    ctx.strokeStyle = '#f4f2ec'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const ukTitle = desc.name.toUpperCase()
+    const ukSub =
+      desc.stationId === 'york'
+        ? 'LNER · EAST COAST MAIN LINE · NATIONAL RAIL'
+        : `${desc.operator.toUpperCase()} · NATIONAL RAIL`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 92
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(ukTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(ukTitle, 512, 114)
+
+    ctx.fillStyle = '#e6e2d8'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 18 && ctx.measureText(ukSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(ukSub, 512, 188)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'

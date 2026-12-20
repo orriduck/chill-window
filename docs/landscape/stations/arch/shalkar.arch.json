@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "id": "shalkar",
+  "name": "Shalkar",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 31,
+  "travelBearingDeg": 128.0,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 8,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ktz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -288,
+    "alongMaxM": 56,
+    "leftMinM": -52,
+    "leftMaxM": 13
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -34.5, "alongMax": 40.5, "leftMin": -52.0, "leftMax": -21.5 },
+    { "name": "platforms", "alongMin": -288.0, "alongMax": 56.0, "leftMin": -13.8, "leftMax": 12.8 }
+  ],
+  "headhouse": {
+    "osmId": "way/180910630",
+    "archetype": "historic-pavilion",
+    "entranceSide": "neg",
+    "architect": "Kazakhstan Temir Zholy (KTZ) Trans-Aral Aktobe Steppe Regional Station (1905 Orenburg–Tashkent Railway)",
+    "inceptionYear": 1905,
+    "style": "Compact historic Trans-Aral Kazakh steppe regional headhouse (way/180910630, Шалқар ЖД Вокзал) in warm ochre-sandstone plaster over dressed granite plinths with projecting central entrance pavilion, arched proud windows, steep dark-slate hipped-mansard roof, -X station square portico & plaza apron, and cantilevered steel-and-glass canopies extending to -284 m for reversed-consist window framing",
+    "footprintLocalM": {
+      "alongMin": -32.5,
+      "alongMax": 39.0,
+      "leftMin": -36.5,
+      "leftMax": -22.8
+    },
+    "mainHallLocalM": {
+      "alongMin": -32.5,
+      "alongMax": 39.0,
+      "leftMin": -36.5,
+      "leftMax": -22.8
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 10.6,
+    "roofTopM": 14.4,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.36,
+      "style": "shalkar-trans-aral-steppe-pavilion"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#dfd2bc",
+      "concretePlinthHex": "#8b8173",
+      "steelSilverHex": "#7a8592",
+      "roofMetalHex": "#3c4652",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1-ші перрон (Шалқар)",
+      "osmId": "way/265685665",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 4.74,
+      "alongMin": -286.0,
+      "alongMax": 34.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 30.0,
+      "windowSignAlongZs": [-270.0, -254.0, -142.0, -46.0, -14.0, 18.0],
+      "crossSignAlongZs": [-238.0, -110.0, -30.0, 2.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2-ші перрон (Вокзал)",
+      "osmId": "way/265685665",
+      "role": "island",
+      "leftMin": -13.20,
+      "leftMax": -8.70,
+      "alongMin": -286.0,
+      "alongMax": 52.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-270.0, -254.0, -142.0, -46.0, -14.0, 18.0],
+      "crossSignAlongZs": [-238.0, -110.0, -30.0, 2.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "3-ші перрон (Арал)",
+      "osmId": "way/265685666",
+      "role": "visual",
+      "leftMin": 7.10,
+      "leftMax": 12.10,
+      "alongMin": -286.0,
+      "alongMax": 24.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 20.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.35,
+    "crownHeightAbovePlatformM": 5.15,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.34,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "KTZ",
+    "signStyle": "ktz-kazakhstan-navy-gold-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg",
+    "signPalette": {
+      "bgHex": "#0a3670",
+      "accentHex": "#f0c030",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-ktz-kazakh-gold-top-and-bottom-bands",
+      "alignment": "center",
+      "typography": "Kazakh Cyrillic + Latin bold sans-serif uppercase (ШАЛҚАР / SHALKAR · ҚТЖ / KTZ)"
+    },
+    "trackLabels": ["1-ші перрон", "2-ші перрон", "3-ші перрон"],
+    "sectorLabels": ["A", "B"],
+    "clockStyle": "ktz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "ktz-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -46.0,
+    "underpassSecondaryAlongM": 20.0,
+    "elevatorKiosks": [
+      { "name": "Жерас­ты өткелі 2-ші перрон", "leftM": -10.95, "alongM": -46.0, "widthX": 2.0, "lengthZ": 8.8 },
+      { "name": "Жерас­ты өткелі 3-ші перрон", "leftM": 9.60, "alongM": -46.0, "widthX": 2.0, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "2", "leftM": -10.95, "alongM": -174.0, "widthX": 1.85, "lengthZ": 6.8 },
+      { "platform": "3", "leftM": 9.60, "alongM": -94.0, "widthX": 1.85, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/shalkar.json",
+    "refs": "docs/landscape/stations/refs/shalkar.json",
+    "commons": [
+      {
+        "title": "Мангистау. ж.д.вокзал.jpg",
+        "shows": "ktz-kazakhstan-regional-station-signage-reference",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg"
+      }
+    ]
+  }
+}
