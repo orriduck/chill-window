@@ -388,6 +388,7 @@ function bindWorldGlbMaterials(
   mats: StructureSharedMaterials,
   options?: {
     wallMat?: THREE.MeshStandardNodeMaterial
+    roofMat?: THREE.MeshStandardNodeMaterial
     hideSnow?: boolean
     castShadow?: boolean
     lampA?: THREE.MeshStandardNodeMaterial
@@ -414,6 +415,8 @@ function bindWorldGlbMaterials(
       obj.material = mats.urbanFacadeMat
     } else if (key === 'steel_brushed' || key === 'steel_painted' || key === 'iron_dark') {
       obj.material = mats.steelBridgeMat
+    } else if (key === 'roof_steel') {
+      obj.material = options?.roofMat ?? mats.steelBridgeMat
     } else if (key === 'cedar_warm' || key === 'timber_warm' || key === 'timber_dark') {
       obj.material = mats.timberMat
     } else if (key === 'roof_snow') {
@@ -1554,6 +1557,20 @@ export function buildBiomeLandmark(
     return { group: g }
   }
 
+  if (isHokkaidoAt(smp, lateralM)) {
+    const hideSnow = smp.snowCover < 0.35
+    const h1 = mountHokkaidoHouse(assets, mats, 1, hideSnow, 0, 0, 0, Math.PI * 0.5)
+    const h2 = mountHokkaidoHouse(assets, mats, 4, hideSnow, -9 * Math.sign(lateralM), 0, 14, Math.PI * 0.5 + 0.1)
+    if (h1 || h2) {
+      g.name = 'HokkaidoFarmhouse'
+      if (h1) g.add(h1)
+      if (h2) g.add(h2)
+      consolidateUntexturedStaticMeshes(g)
+      mergeStaticMeshesByMaterial(g)
+      return { group: g }
+    }
+  }
+
   // Autumn Valley Timber Farmhouse (`chalet-b.glb`, no snow cap!)
   g.name = 'AutumnFarmhouse'
   const fh = mountGlb('chalet-b', {
@@ -1778,6 +1795,36 @@ function isJiangnanAt(smp: SplineSample, lateralM: number): boolean {
   return regionWeightOf(sampleRegionWeights(smp.s, lateralM), 'jiangnan') > 0.5
 }
 
+function isHokkaidoAt(smp: SplineSample, lateralM: number): boolean {
+  return regionWeightOf(sampleRegionWeights(smp.s, lateralM), 'hokkaido') > 0.5
+}
+
+/**
+ * Mount a sculpted Blender Hokkaido detached house (`hokkaido-house-flat.glb` or `hokkaido-house-gable.glb`):
+ * pale cream, white or slate-blue siding on a deep concrete plinth; grey steel gable roof (or red on 1 in 4).
+ */
+function mountHokkaidoHouse(
+  assets: AssetRegistry | null | undefined,
+  mats: StructureSharedMaterials,
+  seed: number,
+  hideSnow: boolean,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number
+): THREE.Group | null {
+  const key: ModelKey = seed % 2 === 0 ? 'hokkaido-house-flat' : 'hokkaido-house-gable'
+  if (!assets || !assets.hasModel(key)) return null
+  const house = assets.cloneModel(key, { cloneMaterials: false })
+  const wallMat = seed % 3 === 2 ? mats.chaletWallMats[2] : seed % 3 === 1 ? mats.chaletWallMats[3] : mats.whitePaintMat
+  const roofMat = seed % 4 === 1 ? mats.redPaintMat : mats.steelBridgeMat
+  bindWorldGlbMaterials(house, mats, { wallMat, roofMat, hideSnow, castShadow: false })
+  house.position.set(x, y, z)
+  house.rotation.y = rotY
+  house.userData.contactAoFootprint = { width: 8.6, depth: 11.4, yOffset: 0.08 }
+  return house
+}
+
 export function buildSettlementApproachCluster(
   scale: SettlementScale,
   style: StationStyle,
@@ -1902,6 +1949,7 @@ export function buildSettlementApproachCluster(
     // Regional town clusters (2-3 houses) vs sparse rural halt cabin (1 cabin, ZERO city blocks!)
     const count = stationTier === 'halt' ? 1 : 3
     const jiangnan = isJiangnanAt(smp, lateralM)
+    const hokkaido = !jiangnan && isHokkaidoAt(smp, lateralM)
     for (let i = 0; i < count; i++) {
       const dz = (i - (count - 1) * 0.5) * 15.5
       const dx = (i % 2 === 0 ? 0 : -6.8) * Math.sign(lateralM)
@@ -1909,6 +1957,23 @@ export function buildSettlementApproachCluster(
       if (jiangnan) {
         addJiangnanHouse(g, mats, dx, localY, dz, (i % 2 === 0 ? 0.06 : -0.1) + Math.PI * 0.5, seed + i)
         continue
+      }
+      if (hokkaido) {
+        const hk = mountHokkaidoHouse(
+          assets,
+          mats,
+          seed + i,
+          hideSnow,
+          dx,
+          localY,
+          dz,
+          (i % 2 === 0 ? 0.08 : -0.12) + Math.PI * 0.5
+        )
+        if (hk) {
+          g.add(hk)
+          addLampPost(dx + Math.sign(lateralM) * 6.8, localY, dz + 2.4)
+          continue
+        }
       }
       const key: ModelKey = (seed + i) % 2 === 0 ? 'chalet-a' : 'chalet-b'
 

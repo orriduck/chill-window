@@ -1896,6 +1896,7 @@ export class StationManager {
     glb: THREE.Object3D,
     options: {
       wallMat?: THREE.MeshStandardNodeMaterial
+      roofMat?: THREE.MeshStandardNodeMaterial
       hideSnow?: boolean
       castShadow?: boolean
     }
@@ -1925,6 +1926,10 @@ export class StationManager {
         obj.material = this.timberDarkMat
       } else if (key === 'steel_brushed' || key === 'steel_painted') {
         obj.material = this.brushedSteelMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+      } else if (key === 'roof_steel') {
+        obj.material = options.roofMat ?? this.heroSlateMat
         obj.castShadow = false
         obj.userData.baseCastShadow = false
       } else if (key === 'iron_dark') {
@@ -2689,20 +2694,30 @@ export class StationManager {
           mod.add(plinth, hall, cedarBand, winBand, roofCap)
           staticRoot.add(mod)
         } else {
+          const isHokkaido = !job.isCityStation && desc.stationStyle === 'jp-concourse'
           const key: ModelKey = job.isCityStation
             ? cityBlockKeys[(desc.index + i) % cityBlockKeys.length]
-            : i % 2 === 0
-              ? 'chalet-a'
-              : 'chalet-b'
+            : isHokkaido
+              ? i % 2 === 0
+                ? 'hokkaido-house-flat'
+                : 'hokkaido-house-gable'
+              : i % 2 === 0
+                ? 'chalet-a'
+                : 'chalet-b'
           if (this.assets && this.assets.hasModel(key)) {
             const ch = this.assets.cloneModel(key, { cloneMaterials: false })
             const chaletMat = job.isCityStation
               ? regionalUrbanMat
-              : pIdx % 2 === 0
-                ? job.stationHousePalette
-                : this.chaletPalettes[1]
+              : isHokkaido
+                ? i % 3 === 2
+                  ? this.chaletPalettes[2]
+                  : this.chaletPalettes[3]
+                : pIdx % 2 === 0
+                  ? job.stationHousePalette
+                  : this.chaletPalettes[1]
             this.bindStationGlb(ch, {
               wallMat: chaletMat,
+              roofMat: isHokkaido ? this.heroSlateMat : undefined,
               hideSnow: !isSnowy,
               castShadow: false
             })
@@ -2718,7 +2733,7 @@ export class StationManager {
             ch.rotation.y = yaw
             ch.scale.set(sc, scY, sc)
           }
-          if (hasSmoke && !job.isCityStation) {
+          if (hasSmoke && !job.isCityStation && !isHokkaido) {
             const sm = new THREE.Mesh(job.chaletSmokeGeom, this.smokeMat)
             sm.position.set(vx + blockSideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
             sm.rotation.y = Math.PI * 0.25
