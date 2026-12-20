@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
-import { yardTrackGraphFor } from '../../stations/yardTrackGeometry'
+import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
 import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
@@ -36,7 +36,7 @@ import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterial
 import { roadMarkingColours } from './roadMarkingRules'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
-import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
+import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
@@ -174,7 +174,10 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const left0 = Math.min(yard.yardMinX, house[0]) - YARD_MARGIN_M
   const left1 = Math.max(yard.yardMaxX, house[1]) + YARD_MARGIN_M
   const end = terminusEndAlong(stopS)
-  const all: [number, number] = [-Infinity, end]
+  const foldAlong = reversalFoldAlong(stopS)
+  const yardGraph = yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined })
+  const mainEnd = Number.isFinite(end) ? end : Number.isFinite(foldAlong) ? throughContinuationEndZ(yard, yardGraph) : Infinity
+  const all: [number, number] = [-Infinity, mainEnd]
   const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]
   return {
     trackMinLeft: TRACK_MIN_LEFT,
@@ -183,11 +186,11 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
     boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
-      ...yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined }).sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
+      ...yardGraph.sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
     ],
     ballast: [
       { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
-      { along0: yardAlong[0], along1: Math.min(yardAlong[1], end), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
+      { along0: yardAlong[0], along1: Math.min(yardAlong[1], mainEnd), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
     ]
   }
 }
@@ -207,9 +210,9 @@ const PATH_COARSE_STRIDE = 8
  * unlike the terrain cache, which only covers a window around the train.
  */
 export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3): (x: number, z: number) => { s: number; left: number } {
-  const end = terminusEndAlong(stopS)
-  const ranges: [number, number][] = Number.isFinite(end)
-    ? [[stopS - PATH_REACH_M, stopS + end], [stopS + end + TERMINUS_STUB_M, stopS + end + TERMINUS_STUB_M + PATH_REACH_M]]
+  const foldAlong = reversalFoldAlong(stopS)
+  const ranges: [number, number][] = Number.isFinite(foldAlong)
+    ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + PATH_REACH_M]]
     : [[stopS - PATH_REACH_M, stopS + PATH_REACH_M]]
   const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
   for (const [s0, s1] of ranges) {
@@ -268,7 +271,7 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
-  const end = terminusEndAlong(stopS)
+  const foldAlong = reversalFoldAlong(stopS)
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
   return {
@@ -280,12 +283,12 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       placerWork.samples++
       const a = fx * x + fz * z
       const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
-      if (a > end && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
+      if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
       const w = path(x, z)
       const along = alongFromStop(w.s, stopS)
-      if (along < end) return a > end ? [a, straight] : [along, w.left]
-      if (a <= end) return [a, w.left]
-      return along > end + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
+      if (along < foldAlong) return a > foldAlong ? [a, straight] : [along, w.left]
+      if (a <= foldAlong) return [a, w.left]
+      return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
@@ -301,6 +304,9 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     },
     line(along: number) {
       placerWork.samples++
+      if (Number.isFinite(foldAlong) && along > foldAlong) {
+        return { x: fx * along, z: fz * along, lx: smp.flatLeft.x, lz: smp.flatLeft.z, y: 0 }
+      }
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     }

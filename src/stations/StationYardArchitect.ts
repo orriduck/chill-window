@@ -5,7 +5,7 @@ import {
   type StationTier
 } from '../world/GlobalRailNetwork'
 import type { StationDescriptor } from '../world/BiomeRegistry'
-import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
+import { buildYardTrackGeometry, rigidYardLine, throughContinuationEndZ, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
 
 export const YARD_PLATFORM_TOP_Y = 0.96
 export const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
@@ -277,11 +277,12 @@ export function buildStationYardTracksAndGantries(
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
   line?: YardLineMap,
-  options?: { skipBufferStops?: boolean }
+  options?: { skipBufferStops?: boolean; throughContinuationStartZ?: number }
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
-  if (layout.extraTrackLocalXs.length === 0) return
+  const throughStartZ = endZ === undefined ? options?.throughContinuationStartZ : undefined
+  if (layout.extraTrackLocalXs.length === 0 && throughStartZ === undefined) return
 
   const isHub = layout.tier === 'hub'
   const yardZMin = isHub ? -355 : -275
@@ -290,18 +291,26 @@ export function buildStationYardTracksAndGantries(
   const yardMidZ = (yardZMin + yardZMax) * 0.5
 
   // 1. Continuous crushed-granite yard ballast pad spanning ALL parallel station tracks
-  const padMinX = Math.min(...layout.trackLocalXs) - 2.6
-  const padMaxX = Math.max(...layout.trackLocalXs) + 2.6
-  const padW = padMaxX - padMinX
-  const padMesh = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.24, yardLen), mats.yardBallastMat)
-  padMesh.position.set((padMinX + padMaxX) * 0.5, YARD_PAD_TOP_Y - 0.12, yardMidZ)
-  padMesh.receiveShadow = true
-  staticRoot.add(padMesh)
+  if (layout.extraTrackLocalXs.length > 0) {
+    const padMinX = Math.min(...layout.trackLocalXs) - 2.6
+    const padMaxX = Math.max(...layout.trackLocalXs) + 2.6
+    const padW = padMaxX - padMinX
+    const padMesh = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.24, yardLen), mats.yardBallastMat)
+    padMesh.position.set((padMinX + padMaxX) * 0.5, YARD_PAD_TOP_Y - 0.12, yardMidZ)
+    padMesh.receiveShadow = true
+    staticRoot.add(padMesh)
+  }
 
-  // 2. Sidings and their turnout ladders: rails, bed and sleepers along the real line (see yardTrackGraph.ts)
+  // 2. Sidings and their turnout ladders: rails, bed and sleepers along the real line (see yardTrackGraph.ts).
+  // For `'through-reverse'` stations (e.g. Sargans), also continue Track 1 & Track 2 past the spline fold so
+  // through tracks visibly carry on past the stop with zero buffer wall.
   const map = line ?? rigidYardLine(layout)
   const graph = yardTrackGraphFor(layout)
-  buildYardTrackGeometry(staticRoot, graph, map, mats)
+  const throughContinuation =
+    throughStartZ !== undefined ? { z0: throughStartZ - 2, z1: throughContinuationEndZ(layout, graph) } : undefined
+  buildYardTrackGeometry(staticRoot, graph, map, mats, throughContinuation)
+
+  if (layout.extraTrackLocalXs.length === 0) return
 
   const wireGeom = new THREE.BoxGeometry(0.035, 0.035, 1)
   for (const sd of graph.sidings) {

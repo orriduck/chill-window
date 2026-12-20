@@ -333,9 +333,10 @@ function softBoundCurvature(raw: number): number {
 }
 
 /**
- * Curvature of the drawn path. At a terminus the return range retraces the inbound line backwards (mirrored
- * curvature) with a sinusoidal S-crossover to the other track before the throat; the junction range then blends from
- * the mirrored inbound curvature to the line's own, with a bias that bends it away from the inbound line.
+ * Curvature of the drawn path. At a reversing station (`'terminus'` or `'through-reverse'`, east-end or west-end)
+ * the return range retraces the inbound line backwards (mirrored curvature) with a sinusoidal S-crossover to the
+ * other track before the throat; the junction range then blends from the mirrored inbound curvature to the line's
+ * own, with a bias that bends it away from the inbound line.
  */
 function evaluateLineCurvature(s: number): number {
   const g = evaluateBaseCurvature(s)

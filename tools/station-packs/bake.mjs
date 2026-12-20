@@ -100,7 +100,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     if (bakeScene) {
       const inputHash = sha(
         Buffer.concat([
-          Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:`),
+          Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:`),
           rawKitBuf,
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
           trackEncoded ? trackEncoded.buf : Buffer.alloc(0),
@@ -217,7 +217,7 @@ export async function loadNetworkFacts(root, { withBakeModules = false } = {}) {
     ])
     const stations = {}
     for (const st of net.GLOBAL_STATIONS) {
-      stations[st.id] = { name: st.name, lonDeg: st.lonDeg, latDeg: st.latDeg, routeKm: net.getStationStopS(st.stationNumber) / 1000 }
+      stations[st.id] = { name: st.name, lonDeg: st.lonDeg, latDeg: st.latDeg, routeKm: net.getStationStopS(st.stationNumber) / 1000, reversal: st.reversal }
     }
     const mods = withBakeModules ? await loadBakeModules(server) : null
     return { stations, tracks: lines.REAL_TRACK_LINE_DELTAS, mods, close: () => server.close() }
