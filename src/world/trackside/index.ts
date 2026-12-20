@@ -1,26 +1,35 @@
+import type * as THREE from 'three/webgpu'
 import type { SplineSample } from '../WorldSpline'
+import { RailwayContinuitySystem, type RailwayContinuityContext } from './RailwayContinuity'
 import { TracksideSignals } from './TracksideSignals'
 import { TracksideSigns } from './TracksideSigns'
 
-export interface TracksideContext {
+export interface TracksideContext extends RailwayContinuityContext {
   sampleLocal(s: number): SplineSample
   track2LateralM(s: number): number
   skip(s: number, smp: SplineSample): boolean
 }
 
-/** Lineside signals and boards, loaded as a lazy chunk. */
+/** Lineside signals, boards, and near-ground railway continuity ribbons, loaded as a lazy chunk. */
 export class Trackside {
   readonly signals = new TracksideSignals()
   readonly signs = new TracksideSigns()
-  readonly groups = [this.signals.group, this.signs.group]
+  readonly continuity = new RailwayContinuitySystem()
+  readonly groups = [this.signals.group, this.signs.group, this.continuity.group]
 
-  rebuild(minS: number, maxS: number, ctx: TracksideContext): void {
+  updateCamera(camera?: THREE.Camera): void {
+    this.continuity.updateCamera(camera)
+  }
+
+  rebuild(minS: number, maxS: number, ctx: TracksideContext, centerS = (minS + maxS) * 0.5): void {
     this.signals.rebuild(minS, maxS, ctx)
     this.signs.rebuild(minS, maxS, ctx)
+    this.continuity.rebuild(centerS, ctx, minS)
   }
 
   dispose(): void {
     this.signals.dispose()
     this.signs.dispose()
+    this.continuity.dispose()
   }
 }

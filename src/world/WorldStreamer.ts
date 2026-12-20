@@ -190,7 +190,8 @@ const BALLAST_UV_SCALE = 0.42
 const BALLAST_UV_ORIGIN_STEP_M = 600
 
 const MAX_SLEEPERS = 3400
-const MAX_MASTS = 140
+const MAX_MASTS = 40
+const CATENARY_NEAR_BAND_M = 270
 const MAX_SNOW_FENCES = 260
 const MAX_CRAGS_PER_VARIANT = 300
 const TOTAL_RING0_CHUNKS = RING0_BACK_CHUNKS + RING0_AHEAD_CHUNKS + 1
@@ -438,7 +439,6 @@ export class WorldStreamer {
   private readonly concreteSleeperMat: THREE.MeshStandardNodeMaterial
   private readonly viaductStoneMat: THREE.MeshStandardNodeMaterial
   private readonly catenarySteelMat: THREE.MeshStandardNodeMaterial
-  private readonly wireMat: THREE.MeshBasicNodeMaterial
   private readonly boulderMat: THREE.MeshStandardNodeMaterial
   private readonly fenceWoodMat: THREE.MeshStandardNodeMaterial
   private readonly warmLampMat: THREE.MeshStandardNodeMaterial
@@ -455,9 +455,18 @@ export class WorldStreamer {
   private readonly tracksideCtx = {
     sampleLocal: (s: number) => this.spline.sampleLocal(s),
     track2LateralM: evaluateTrack2LateralOffset,
-    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2
+    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2,
+    sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
+    nearLevelCrossing: (s: number) => {
+      const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
+      return crS !== null && Math.abs(s - crS) < 26
+    },
+    insideCity: (s: number, wx: number, wz: number) =>
+      Boolean(insideStationKitCity(s, wx, wz, this.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
+    isTerminusReturn: isTerminusReturnS,
+    catenarySteelMat: undefined as THREE.Material | undefined
   }
-  private tracksideRange: [number, number] | null = null
+  private tracksideRange: [number, number, number] | null = null
   private tracksideDisposed = false
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
@@ -481,7 +490,6 @@ export class WorldStreamer {
   private readonly pooledTerrainMesh: THREE.Mesh
   private readonly pooledBallastMesh: THREE.Mesh
   private readonly pooledRailsMesh: THREE.Mesh
-  private readonly pooledWireMesh: THREE.LineSegments
 
   // Beer-Lambert Fjord, River & Frozen Mirror Lake Water + Night Carriage Spill
   private readonly waterMesh: THREE.Mesh
@@ -510,7 +518,6 @@ export class WorldStreamer {
   private readonly uTrainSpill = uTrainSpill
   private readonly uTrainSpillShiftM = uTrainSpillShiftM
   private readonly uBridgeShadowActive = uniform(0.0)
-  private readonly uWireFade: THREE.UniformNode<'float', number>
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
   // Road Stage B2: dedicated 1x1 zero placeholder + scene-space corridor road-splat SDF uniforms (0 extra draw calls)
   private readonly roadSplatPlaceholder = (() => {
@@ -536,7 +543,6 @@ export class WorldStreamer {
   // Zero-texture world-anchored procedural moving cloud shadows across mid/far terrain
   private readonly uCloudShadowOffset = uniform(new THREE.Vector2(0, 0))
   private readonly uCloudShadowStrength = uniform(0.0)
-  private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
@@ -590,7 +596,6 @@ export class WorldStreamer {
   ) {
     this.spline = spline
     this.assets = assets ?? null
-    this.uWireFade = renderUniforms?.uWireFade ?? uniform(1.0)
     this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
@@ -753,12 +758,7 @@ export class WorldStreamer {
       color('#687482'),
       this.uAerialHazeBoost.mul(0.45)
     )
-    this.wireMat = new THREE.MeshBasicNodeMaterial({
-      color: '#252c34',
-      transparent: true,
-      depthWrite: false
-    })
-    this.wireMat.opacityNode = this.uWireFade
+    this.tracksideCtx.catenarySteelMat = this.catenarySteelMat
     this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
       color: '#735a46',
       map: sleeperWoodSet.albedo,
@@ -869,7 +869,6 @@ export class WorldStreamer {
     this.pooledTerrainMesh = this.allocatePooledTerrainMesh()
     this.pooledBallastMesh = this.allocatePooledBallastMesh()
     this.pooledRailsMesh = this.allocatePooledRailsMesh()
-    this.pooledWireMesh = this.allocatePooledWireMesh()
 
     this.pooledPropsGroup.add(
       this.sleeperMesh,
@@ -883,13 +882,14 @@ export class WorldStreamer {
       if (this.tracksideDisposed) return
       this.trackside = new Trackside()
       this.pooledPropsGroup.add(...this.trackside.groups)
-      if (this.tracksideRange) this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
+      if (this.tracksideRange) {
+        this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, this.tracksideRange[2])
+      }
     })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
     this.pooledRailRibbonGroup.add(
       this.pooledBallastMesh,
-      this.pooledRailsMesh,
-      this.pooledWireMesh
+      this.pooledRailsMesh
     )
 
     // 5. Beer-Lambert Fjord / River / Frozen Mirror Lake Surface
@@ -1873,8 +1873,7 @@ export class WorldStreamer {
     }
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
-    const wireFade = atmosphereInfo.lodState?.wireFade ?? this.uWireFade.value
-    this.pooledWireMesh.visible = this.lastWireVertCount > 0 && wireFade > 0.03
+    this.trackside?.updateCamera(atmosphereInfo.camera)
 
     const shadowBackM = atmosphereInfo.shadowPolicy?.structureShadowBackM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 325)
     const shadowAheadM = atmosphereInfo.shadowPolicy?.structureShadowAheadM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 185)
@@ -1990,7 +1989,6 @@ export class WorldStreamer {
       this.pooledRailRibbonGroup.position.set(0, 0, 0)
       this.updatePooledBallastGeometry(arr)
       this.updatePooledRailsGeometry(arr)
-      this.updatePooledWireGeometry(arr)
       meta.adaptiveSamples = null
       this.pendingCorridorStage = 3
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
@@ -2182,7 +2180,6 @@ export class WorldStreamer {
     }
     this.updatePooledBallastGeometry(adaptiveSamples)
     this.updatePooledRailsGeometry(adaptiveSamples)
-    this.updatePooledWireGeometry(adaptiveSamples)
   }
 
   private rebuildPooledInstancesOnly(
@@ -2197,6 +2194,7 @@ export class WorldStreamer {
     let sleeperCount = 0
     let mastCount = 0
     let fenceCount = 0
+    const centerS = centerChunk * CHUNK_LENGTH_M
 
     const mat = new THREE.Matrix4()
     const basis = new THREE.Matrix4()
@@ -2277,35 +2275,11 @@ export class WorldStreamer {
         }
       }
 
-      // 2. Double-Track Catenary Portal Gantries across full visible mainline (omitted inside stations, tunnels & closed bridges)
-      const isClosedSpanBridge =
-        midSmp.viaductFactor > 0.35 &&
-        (midSmp.bridgeVariant === 'steel-truss' || midSmp.bridgeVariant === 'cable-stayed')
+      // 2. Catenary portals are populated in one unified near/far pass below to guarantee zero chunk-edge gaps.
       const hasTunnel =
         this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
         midSmp.tunnelFactor > 0.32 ||
         this.spline.sampleLocal(sEnd - 10).tunnelFactor > 0.32
-
-      if (!hasTunnel && !isClosedSpanBridge) {
-        for (const ms of [sStart + 15, sStart + 45]) {
-          if (mastCount >= MAX_MASTS) break
-          if (isTerminusReturnS(ms)) continue
-          const smp = this.spline.sampleLocal(ms)
-          // Omit mainline portal gantries inside station platforms/yards (where train sheds & wide yard portals take over!)
-          if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
-          pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
-          fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
-          leftFlat.crossVectors(up, fwdFlat).normalize()
-          basis.makeBasis(leftFlat, up, fwdFlat)
-          const mastMat = basis.clone().setPosition(pos)
-          this.mastMesh.setMatrixAt(mastCount++, mastMat)
-          this.mastInstances.push({
-            position: pos.clone().addScaledVector(smp.flatRight, DOUBLE_TRACK_CENTER_LAT_M),
-            baseMatrix: mastMat,
-            hidden: false
-          })
-        }
-      }
 
       // 3. Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
       const isBridge = midSmp.viaductFactor > 0.35
@@ -2394,10 +2368,12 @@ export class WorldStreamer {
       }
     }
 
-    // Extend distant double-track catenary portal gantries out to +2,400m ahead of the chunk window!
-    for (let ms = (maxChunk + 1) * CHUNK_LENGTH_M + 15; ms <= centerChunk * CHUNK_LENGTH_M + ADAPTIVE_RAIL_AHEAD_M - 15; ms += 30) {
+    // Near sculpted catenary portals within ±270 m (far low-poly mast queue & overhead wires live in lazy Trackside)
+    const nearStartS = Math.floor((centerS - CATENARY_NEAR_BAND_M) / 60) * 60 + 15
+    const nearEndS = centerS + CATENARY_NEAR_BAND_M
+    for (let ms = nearStartS; ms <= nearEndS; ms += 30) {
       if (mastCount >= MAX_MASTS) break
-      if (isTerminusReturnS(ms)) continue
+      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
@@ -2429,8 +2405,8 @@ export class WorldStreamer {
     this.fenceMesh.visible = fenceCount > 0
     if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
-    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M]
-    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
+    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, centerS]
+    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, centerS)
 
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
@@ -3127,66 +3103,6 @@ export class WorldStreamer {
     uvAttr.needsUpdate = true
   }
 
-  private allocatePooledWireMesh(): THREE.LineSegments {
-    // 4 continuous overhead wires: Track 1 & Track 2 contact wires (5.65m) + messenger catenary wires (6.40m) -> 1 draw call!
-    const maxSegs = (ADAPTIVE_RAIL_ROWS - 1) * 4
-    const positions = new Float32Array(maxSegs * 2 * 3)
-    const geom = new THREE.BufferGeometry()
-    const posA = new THREE.BufferAttribute(positions, 3)
-    geom.setAttribute('position', posA)
-    geom.setDrawRange(0, 0)
-    const mesh = new THREE.LineSegments(geom, this.wireMat)
-    mesh.name = 'PooledCatenaryWire'
-    mesh.frustumCulled = false
-    return mesh
-  }
-
-  private updatePooledWireGeometry(samples: SplineSample[]): void {
-    const geom = this.pooledWireMesh.geometry
-    const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
-    const arr = posAttr.array as Float32Array
-    let ptr = 0
-    for (let i = 0; i < samples.length - 1; i++) {
-      const a = samples[i]
-      const b = samples[i + 1]
-      const isSteelTruss = a.viaductFactor > 0.35 && a.bridgeVariant === 'steel-truss'
-      if (a.tunnelFactor > 0.28 || b.tunnelFactor > 0.28 || isSteelTruss) continue
-      const t2A = evaluateTrack2LateralOffset(a.s)
-      const t2B = evaluateTrack2LateralOffset(b.s)
-      const tracks: [number, number][] = [
-        [0, 0],
-        [t2A, t2B]
-      ]
-      for (let ti = 0; ti < 2; ti++) {
-        const latA = tracks[ti][0]
-        const latB = tracks[ti][1]
-        const ax = a.pos.x + a.flatRight.x * latA
-        const az = a.pos.z + a.flatRight.z * latA
-        const bx = b.pos.x + b.flatRight.x * latB
-        const bz = b.pos.z + b.flatRight.z * latB
-        // Contact wire at +5.65 m
-        arr[ptr++] = ax
-        arr[ptr++] = a.pos.y + 5.65
-        arr[ptr++] = az
-        arr[ptr++] = bx
-        arr[ptr++] = b.pos.y + 5.65
-        arr[ptr++] = bz
-        // Upper messenger wire at +6.38 m
-        arr[ptr++] = ax
-        arr[ptr++] = a.pos.y + 6.38
-        arr[ptr++] = az
-        arr[ptr++] = bx
-        arr[ptr++] = b.pos.y + 6.38
-        arr[ptr++] = bz
-      }
-    }
-    posAttr.needsUpdate = true
-    const vertCount = ptr / 3
-    this.lastWireVertCount = vertCount
-    geom.setDrawRange(0, vertCount)
-    this.pooledWireMesh.visible = vertCount > 0 && this.uWireFade.value > 0.03
-  }
-
   private buildViaductAssembly(samples: SplineSample[]): THREE.Group {
     const g = new THREE.Group()
     g.name = 'StoneArchViaduct'
@@ -3346,7 +3262,6 @@ export class WorldStreamer {
     this.cragChunkCache.clear()
     this.sleeperChunkCache.clear()
     this.pooledRailsMesh.geometry.dispose()
-    this.pooledWireMesh.geometry.dispose()
     this.pooledTerrainMesh.geometry.dispose()
     this.pooledBallastMesh.geometry.dispose()
     this.concentricTerrain.dispose()
