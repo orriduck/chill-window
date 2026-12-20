@@ -10,4 +10,4 @@ export interface RealTrackLine {
   outbound: readonly number[] | Int16Array
 }
 
-export const REAL_TRACK_IDS: readonly string[] = ['akhalkalaki', 'aktau-port', 'ankara-yht', 'baku-central', 'basel-sbb', 'belgrade-centar', 'budapest-keleti', 'edirne', 'erzincan', 'erzurum', 'eskisehir', 'ganja', 'gyor', 'innsbruck-hbf', 'istanbul-marmaray', 'izmit', 'kars', 'kurdamir', 'linz-hbf', 'nis', 'plovdiv', 'salzburg-hbf', 'sargans', 'sivas', 'sofia-central', 'szeged', 'tbilisi-central', 'wien-hbf', 'york', 'yozgat', 'zurich-hb']
+export const REAL_TRACK_IDS: readonly string[] = ['akhalkalaki', 'aktau-port', 'ankara-yht', 'baku-central', 'basel-sbb', 'belgrade-centar', 'budapest-keleti', 'edirne', 'erzincan', 'erzurum', 'eskisehir', 'ganja', 'gyor', 'innsbruck-hbf', 'istanbul-marmaray', 'izmit', 'kars', 'kurdamir', 'linz-hbf', 'nis', 'plovdiv', 'salzburg-hbf', 'sargans', 'shalkar', 'sivas', 'sofia-central', 'szeged', 'tbilisi-central', 'wien-hbf', 'york', 'yozgat', 'zurich-hb']

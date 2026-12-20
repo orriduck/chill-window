@@ -1209,15 +1209,15 @@
    "endpoint": "geofabrik:kazakhstan",
    "method": "nearest-train-station",
    "offsetFromTableM": 1706,
-   "buildings": 4381,
+   "buildings": 4365,
    "rings": {
-    "A": 406,
-    "B": 3975,
-    "C": 1235
+    "A": 403,
+    "B": 3962,
+    "C": 1251
    },
-   "committedBytes": 259647,
-   "bytes": 158129,
-   "png": 26584
+   "committedBytes": 261578,
+   "bytes": 159778,
+   "png": 26730
   },
   "aral": {
    "ok": true,
@@ -3164,6 +3164,16 @@
    "kartaview": "blocked",
    "sketchfab": "empty",
    "youtube": "ok",
+   "manual": "none"
+  },
+  "shalkar": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "empty",
    "manual": "none"
   }
  },
