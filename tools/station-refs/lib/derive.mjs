@@ -205,7 +205,8 @@ const SNAP_THROUGH_MAX_DEG = 20
  */
 const STOP_ALONG_M = {
   'salzburg-hbf': 220,
-  'innsbruck-hbf': 60
+  'innsbruck-hbf': 60,
+  'wien-hbf': 210
 }
 
 /**
