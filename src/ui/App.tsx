@@ -29,9 +29,10 @@ import {
   IconWindowView
 } from './HudIcons'
 
-const LazyRouteAtlasModal = lazy(() =>
+const loadRouteAtlasModal = () =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
-)
+
+const LazyRouteAtlasModal = lazy(loadRouteAtlasModal)
 
 const LazyMenuSheet = lazy(() => import('./NordicDrawers').then((m) => ({ default: m.MenuSheet })))
 const LazySoundPopover = lazy(() => import('./SoundPopover').then((m) => ({ default: m.SoundPopover })))
@@ -281,6 +282,25 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [toggleDebugMode, showToast])
+
+  useEffect(() => {
+    if (!ready) return
+    // Warm the lazy Route Atlas chunk during idle time so first open never stalls on chunk parse/eval (0 KB in initial bundle).
+    const idleApi = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof idleApi.requestIdleCallback === 'function') {
+      const id = idleApi.requestIdleCallback(() => {
+        void loadRouteAtlasModal().catch(() => undefined)
+      }, { timeout: 2500 })
+      return () => idleApi.cancelIdleCallback?.(id)
+    }
+    const timer = window.setTimeout(() => {
+      void loadRouteAtlasModal().catch(() => undefined)
+    }, 800)
+    return () => window.clearTimeout(timer)
+  }, [ready])
 
   const entering = ready && entered
   useEffect(() => {

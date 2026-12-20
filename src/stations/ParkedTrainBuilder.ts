@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { mergeStaticMeshesByMaterial, type AssetRegistry, type ModelKey } from '../core/Assets'
 import { PASSING_SHAPE_MODELS, type ParkedTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import type { PassingShapeId } from '../rolling-stock/TrainModelSpec'
-import { PAINT_LIFT_ATTRIBUTE, type PassingLiveryMaterials } from '../train-exterior/PassingTrainLivery'
+import { ensurePaintLiftAttribute, type PassingLiveryMaterials } from '../train-exterior/PassingTrainLivery'
 
 export const PARKED_TRAIN_CAR_COUNT = 6 // Lead power car + 4 coaches + mirrored rear power car
 export const PARKED_TRAIN_PITCH_M = 18.85
@@ -64,10 +64,7 @@ function extractParkedCarParts(
     const geom = obj.geometry.clone()
     geom.applyMatrix4(obj.matrixWorld)
     if (!obj.userData?.sharedAssetGeom) obj.geometry.dispose()
-    if (!geom.getAttribute(PAINT_LIFT_ATTRIBUTE)) {
-      const count = geom.getAttribute('position')?.count ?? 0
-      geom.setAttribute(PAINT_LIFT_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(count), 1))
-    }
+    ensurePaintLiftAttribute(geom)
     parts.push({ geometry: geom, material: mat })
   })
   return parts

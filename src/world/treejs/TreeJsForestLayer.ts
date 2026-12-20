@@ -261,6 +261,7 @@ export function configureDetailLevelShadows(forest: Forest): boolean {
  */
 export class TreeJsForestLayer {
   public readonly group = new THREE.Group()
+  public readonly lodConfig = TREEJS_LOD_CONFIG
   private readonly forests = new Map<number, SpeciesForest>()
   private readonly sliceKeys = new Map<number, { spIdx: number; key: string }[]>()
   private readonly pending = new Map<number, TreeJsTreeBatch[]>()

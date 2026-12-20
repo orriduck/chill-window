@@ -46,9 +46,30 @@ export function mountWarmupProxies(scene: THREE.Scene, at: THREE.Vector3, deferr
   const proxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
   const vcProxyGeom = new THREE.PlaneGeometry(0.02, 0.02)
   vcProxyGeom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vcProxyGeom.attributes.position.count * 3).fill(1), 3))
+  const extraProxyGeoms = new Map<string, THREE.BufferGeometry>()
+  const getProxyGeometry = (mat: THREE.Material): THREE.BufferGeometry => {
+    const needsVc = Boolean((mat as THREE.MeshStandardNodeMaterial).vertexColors)
+    const req = (mat.userData as { requiredAttributes?: Record<string, number> } | undefined)?.requiredAttributes
+    if (!req) return needsVc ? vcProxyGeom : proxyGeom
+    const entries = Object.entries(req).sort(([a], [b]) => a.localeCompare(b))
+    if (entries.length === 0) return needsVc ? vcProxyGeom : proxyGeom
+    const key = `${needsVc ? 'vc' : 'base'}|${entries.map(([name, size]) => `${name}:${size}`).join(',')}`
+    let geom = extraProxyGeoms.get(key)
+    if (!geom) {
+      geom = (needsVc ? vcProxyGeom : proxyGeom).clone()
+      const vertCount = geom.getAttribute('position')?.count ?? 0
+      for (const [name, itemSize] of entries) {
+        if (!geom.getAttribute(name)) {
+          geom.setAttribute(name, new THREE.BufferAttribute(new Float32Array(vertCount * itemSize), itemSize))
+        }
+      }
+      extraProxyGeoms.set(key, geom)
+    }
+    return geom
+  }
   const pos = at.clone().add(new THREE.Vector3(0, 1.5, 0))
   for (const mat of [...deferredMats, ...getAllSharedConsolidatedTrimMaterials()]) {
-    const m = new THREE.Mesh((mat as THREE.MeshStandardNodeMaterial).vertexColors ? vcProxyGeom : proxyGeom, mat)
+    const m = new THREE.Mesh(getProxyGeometry(mat), mat)
     m.position.copy(pos)
     m.frustumCulled = false
     m.castShadow = true
@@ -74,6 +95,8 @@ export function mountWarmupProxies(scene: THREE.Scene, at: THREE.Vector3, deferr
     scene.remove(group)
     proxyGeom.dispose()
     vcProxyGeom.dispose()
+    for (const geom of extraProxyGeoms.values()) geom.dispose()
+    extraProxyGeoms.clear()
   }
 }
 
