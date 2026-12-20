@@ -6,7 +6,21 @@ import { HORIZON_BANDS, HORIZON_IMAGE_HEIGHT, HORIZON_IMAGE_WIDTH, SKYLINE_FADE_
 import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
 import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { CITY_RING_ID, HorizonBandSystem, PROCEDURAL_RING_ID, SKYLINE_RADIUS_M, cityRingClosed, curvatureDropM, scanRidgeColumn } from '../world/regions/horizons/HorizonBandSystem'
+import {
+  BAND_SKIRT_DEPTH_M,
+  CITY_RING_ID,
+  CITY_RING_RADIUS_M,
+  CITY_RING_SKIRT_DEPTH_M,
+  HorizonBandSystem,
+  PROCEDURAL_RADIUS_M,
+  PROCEDURAL_RING_ID,
+  PROCEDURAL_SKIRT_DEPTH_M,
+  REGIONAL_RADIUS_M,
+  SKYLINE_RADIUS_M,
+  cityRingClosed,
+  curvatureDropM,
+  scanRidgeColumn
+} from '../world/regions/horizons/HorizonBandSystem'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { STATION_KIT_IDS, type StationKitPanorama } from '../world/stations/stationKits'
@@ -324,5 +338,111 @@ describe('far hills ring against the real terrain edge', () => {
     expect(Math.max(...east)).toBeLessThan(15)
     expect(relief).toBeGreaterThan(0.5 * Math.min(...west))
     sys.dispose()
+  })
+})
+
+describe('2.5D horizon single-sided inward winding, placeholders & deep skirts', () => {
+  const rig = createAuditRig()
+  afterAll(() => rig.dispose())
+  const sources = { texture: () => null, isRegionReady: () => false }
+
+  function verifyInwardFrontNormals(mesh: THREE.Mesh, vertexWorldPos: (t: number, row: number) => THREE.Vector3): void {
+    const mat = mesh.material as THREE.Material
+    expect(mat.side, `${mesh.name} must be single-sided FrontSide`).toBe(THREE.FrontSide)
+    expect(mat.side, `${mesh.name} must never use DoubleSide`).not.toBe(THREE.DoubleSide)
+    const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    const idx = mesh.geometry.getIndex()!
+    expect(idx.count).toBeGreaterThan(0)
+    const e1 = new THREE.Vector3()
+    const e2 = new THREE.Vector3()
+    const normal = new THREE.Vector3()
+    const toCam = new THREE.Vector3()
+    for (let i = 0; i < idx.count; i += 3) {
+      const a = idx.getX(i)
+      const b = idx.getX(i + 1)
+      const c = idx.getX(i + 2)
+      const p0 = vertexWorldPos(posAttr.getX(a), posAttr.getY(a))
+      const p1 = vertexWorldPos(posAttr.getX(b), posAttr.getY(b))
+      const p2 = vertexWorldPos(posAttr.getX(c), posAttr.getY(c))
+      e1.subVectors(p1, p0)
+      e2.subVectors(p2, p0)
+      normal.crossVectors(e1, e2)
+      // Camera is at cylinder axis (0, y, 0); inward horizontal vector from triangle centroid is (-cx, 0, -cz).
+      const cx = (p0.x + p1.x + p2.x) / 3
+      const cz = (p0.z + p1.z + p2.z) / 3
+      toCam.set(-cx, 0, -cz)
+      expect(normal.dot(toCam), `${mesh.name} tri ${i / 3} normal must face inward toward camera`).toBeGreaterThan(0)
+    }
+  }
+
+  it('uses single-sided FrontSide with inward-facing triangle normals on ProceduralRing, Band and CityRing', () => {
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    try {
+      const proc = sys.group.getObjectByName(`HorizonBand_${PROCEDURAL_RING_ID}`) as THREE.Mesh
+      verifyInwardFrontNormals(proc, (t, row) => {
+        const ang = t * Math.PI * 2
+        const y = (1 - row) * (300 + PROCEDURAL_SKIRT_DEPTH_M) - PROCEDURAL_SKIRT_DEPTH_M
+        return new THREE.Vector3(Math.sin(ang) * PROCEDURAL_RADIUS_M, y, Math.cos(ang) * PROCEDURAL_RADIUS_M)
+      })
+
+      const city = sys.group.getObjectByName(`HorizonBand_${CITY_RING_ID}`) as THREE.Mesh
+      verifyInwardFrontNormals(city, (t, row) => {
+        const ang = t * Math.PI * 2
+        const y = (0.875 - row) * 1800
+        return new THREE.Vector3(Math.sin(ang) * CITY_RING_RADIUS_M, y, Math.cos(ang) * CITY_RING_RADIUS_M)
+      })
+
+      for (const spec of HORIZON_BANDS) {
+        const bandMesh = sys.group.getObjectByName(`HorizonBand_${spec.id}`) as THREE.Mesh
+        const radius = spec.kind === 'regional' ? REGIONAL_RADIUS_M : SKYLINE_RADIUS_M
+        const arc = spec.kind === 'regional' ? Math.PI * 2 : THREE.MathUtils.degToRad(50)
+        const bearing = 0.7
+        verifyInwardFrontNormals(bandMesh, (t, row) => {
+          const ang = bearing - (t - 0.5) * arc
+          const yTop = spec.groundV * 1000
+          const yBot = Math.min((spec.groundV - 1) * 1000, -BAND_SKIRT_DEPTH_M)
+          const y = yTop + (yBot - yTop) * row
+          return new THREE.Vector3(Math.sin(ang) * radius, y, Math.cos(ang) * radius)
+        })
+      }
+    } finally {
+      sys.dispose()
+    }
+  })
+
+  it('gives every emissive Band distinct albedo and emissive placeholder Textures for WebGPU binding safety', () => {
+    const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    try {
+      const placeholders = sys.placeholderTexturesForTest()
+      const emissiveBands = placeholders.filter((p) => p.emissive !== null)
+      expect(emissiveBands.length).toBeGreaterThan(0)
+      for (const p of emissiveBands) {
+        expect(p.albedo, `${p.id} must have a placeholder albedo texture`).toBeInstanceOf(THREE.Texture)
+        expect(p.emissive, `${p.id} must have a placeholder emissive texture`).toBeInstanceOf(THREE.Texture)
+        expect(p.albedo, `${p.id} must not share one placeholder Texture between albedo and emissive`).not.toBe(p.emissive)
+      }
+    } finally {
+      sys.dispose()
+    }
+  })
+
+  it('anchors deep base skirts (>= 100 m below baseY) and enforces strictly ascending WGSL smoothstep edges', () => {
+    expect(BAND_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
+    expect(PROCEDURAL_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
+    expect(CITY_RING_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
+
+    const src = readFileSync(resolve('src/world/regions/horizons/HorizonBandSystem.ts'), 'utf8')
+    // No DoubleSide anywhere in HorizonBandSystem
+    expect(src).not.toMatch(/THREE\.DoubleSide/)
+    // Single-pass haze (never enables scene fog alongside custom haze)
+    expect(src).not.toMatch(/fog:\s*true/)
+    // Verify all numeric-literal smoothstep(a, b, ...) calls have strictly ascending a < b
+    const numericSmoothsteps = [...src.matchAll(/smoothstep\(\s*(?:float\()?\s*(-?\d+(?:\.\d+)?)\s*\)?\s*,\s*(?:float\()?\s*(-?\d+(?:\.\d+)?)\s*\)?\s*,/g)]
+    expect(numericSmoothsteps.length).toBeGreaterThan(8)
+    for (const m of numericSmoothsteps) {
+      const low = Number(m[1])
+      const high = Number(m[2])
+      expect(low, `smoothstep(${low}, ${high}, ...) must have low < high`).toBeLessThan(high)
+    }
   })
 })

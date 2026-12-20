@@ -1464,7 +1464,7 @@ export class WorldStreamer {
             this.spline,
             this.unifiedSurface,
             { texture: (path) => assets.getRegionTexture(path), isRegionReady: (id) => regionAssets.isRegionReady(id), cityPanorama: stationKitPanorama },
-            atm
+            { ...atm, sunDir: this.uSunDir }
           )
           this.group.add(this.horizonBands.group)
         },
@@ -1661,6 +1661,7 @@ export class WorldStreamer {
       this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow, {
         snowLineM: this.uSnowLineM.value,
         trackElevationM: atmosphereInfo.trackElevationM ?? 0,
+        elevDatumM: this.uElevDatumM.value,
         freshSnow: this.uFreshSnow.value
       })
     }
