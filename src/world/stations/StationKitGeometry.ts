@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
 import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint } from './kitTrackGraph'
+import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -95,6 +96,8 @@ export interface KitPlacer {
   ground(x: number, z: number): { low: number; mid: number; high: number }
   /** Anchor-relative XZ of the game line `along` metres from the stop, its flat left direction and rail top height there. */
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
+  /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
+  railY?(x: number, z: number, ga: number): number | undefined
 }
 
 /** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
@@ -2446,6 +2449,8 @@ export interface KitRailStats {
   bedM: number
   rail3dM: number
   sleepers3d: number
+  turnoutSites?: number
+  turnoutTris?: number
 }
 
 function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], n: [number, number, number], col: [number, number, number], code: number): void {
@@ -2489,10 +2494,57 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
   for (const bs of graph.buffers) emitBufferStop(acc, bs)
+  // Merge throat turnout hardware (switch blades, check rails, V-frogs, wing rails, point machines) into the
+  // existing paved/rail accumulator (0 extra draw calls, 0 new textures).
+  const lift = GROUND_LIFT_M + 0.01
+  const kitRailHeights = (p: KitTrackPoint) => {
+    const bedTop = BED_HEIGHT_M + lift + (Math.abs(p.gl) < SLEEPER_3D_MAX_M ? SLEEPER_TOP_M : 0)
+    return { bedY: p.y + bedTop, railTopY: p.y + bedTop + RAIL_HEIGHT_M }
+  }
+  const sites = detectKitTurnoutSites(graph, placer, kitRailHeights)
+  const turnoutSink: TurnoutGeometrySink = {
+    quad(a, b, c, d, n, part) {
+      const isTop = n[1] > 0.5
+      let col: [number, number, number]
+      let code: number
+      if (part === 'box') {
+        col = POINT_BOX_BODY
+        code = SURF_PLAIN
+      } else if (part === 'box-lid') {
+        col = POINT_BOX_LID
+        code = RAIL_STEEL_CODE
+      } else if (part === 'rod') {
+        col = POINT_ROD_STEEL
+        code = RAIL_STEEL_CODE
+      } else {
+        col = isTop ? RAIL_HEAD : RAIL_RUST
+        code = RAIL_STEEL_CODE
+      }
+      if (isTop) {
+        const i0 = acc.pos.length / 3
+        for (const v of [a, b, c, d]) pushVert(acc, v[0], v[1], v[2], 0, 1, 0, col, code)
+        upTri(acc, i0, i0 + 1, i0 + 2)
+        upTri(acc, i0, i0 + 2, i0 + 3)
+      } else {
+        sideQuad(acc, a, b, c, d, n, col, code)
+      }
+    }
+  }
+  let turnoutTris = 0
+  for (const site of sites) {
+    turnoutTris += emitTurnoutHardware(site, turnoutSink)
+  }
+  if (stats) {
+    stats.turnoutSites = sites.length
+    stats.turnoutTris = turnoutTris
+  }
 }
 
 const BUFFER_RED: [number, number, number] = rgb(0xa8322a)
 const BUFFER_STEEL: [number, number, number] = rgb(0x4a4844)
+const POINT_BOX_BODY: [number, number, number] = rgb(0x464c52)
+const POINT_BOX_LID: [number, number, number] = rgb(0x767d84)
+const POINT_ROD_STEEL: [number, number, number] = rgb(0x6b6f74)
 
 function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: number; dz: number }): void {
   const railTop = b.y + RAIL_STACK_M

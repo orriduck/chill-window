@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { DOUBLE_TRACK_SPACING_M } from '../world/GlobalRailNetwork'
 import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeperAlongM } from '../world/trackBedPattern'
 import { solveYardTrackGraph, yardTrackPaths, type YardTrackGraph } from './yardTrackGraph'
+import { detectYardTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from './turnoutHardware'
 
 /** Where yard line coordinates (z along the line from the stop, x left of Track 1) land in the station group. */
 export interface YardLineMap {
@@ -146,6 +147,29 @@ export function buildYardTrackGeometry(
       q.setFromAxisAngle(up, Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]))
       sleepers.push(new THREE.Matrix4().compose(v, q, one))
     }
+  }
+  // Merge throat turnout hardware (switch blades, stretcher/drive rods, V-frogs, wing rails, check rails, and
+  // trackside point-machine boxes) directly into the yard rail steel buffer (0 extra draw calls).
+  const turnoutSink: TurnoutGeometrySink = {
+    quad(a, b, c, d, n) {
+      const base = rail.pos.length / 3
+      for (const p of [a, b, c, d]) {
+        rail.pos.push(p[0], p[1], p[2])
+        rail.uv.push(0, 0)
+      }
+      const pushOriented = (u: [number, number, number], vv: [number, number, number], w: [number, number, number], iu: number, iv: number, iw: number) => {
+        const e1x = vv[0] - u[0], e1y = vv[1] - u[1], e1z = vv[2] - u[2]
+        const e2x = w[0] - u[0], e2y = w[1] - u[1], e2z = w[2] - u[2]
+        const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x
+        if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) rail.idx.push(iu, iv, iw)
+        else rail.idx.push(iu, iw, iv)
+      }
+      pushOriented(a, b, c, base, base + 1, base + 2)
+      pushOriented(a, c, d, base, base + 2, base + 3)
+    }
+  }
+  for (const site of detectYardTurnoutSites(graph, map, YARD_BED_Y)) {
+    emitTurnoutHardware(site, turnoutSink)
   }
   const mesh = (g: Buf, mat: THREE.Material, name: string) => {
     const geo = new THREE.BufferGeometry()
