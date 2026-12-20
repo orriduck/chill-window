@@ -1099,7 +1099,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'linz-hbf', name: 'Linz Hbf', country: 'Austria', lat: 48.29, lon: 14.29, tz: 1, iana: 'Europe/Vienna', elevM: 266, profile: 'austria-danube', tier: 'regional' },
   { id: 'wien-hbf', name: 'Wien Hauptbahnhof', localName: 'Wien Hbf', country: 'Austria', lat: 48.19, lon: 16.38, tz: 1, iana: 'Europe/Vienna', elevM: 206, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Arlberg–Westbahn' },
   { id: 'gyor', name: 'Győr', country: 'Hungary', lat: 47.68, lon: 17.63, tz: 1, iana: 'Europe/Budapest', elevM: 121, profile: 'austria-danube', tier: 'regional' },
-  { id: 'budapest-keleti', name: 'Budapest-Keleti', country: 'Hungary', lat: 47.50, lon: 19.08, tz: 1, iana: 'Europe/Budapest', elevM: 112, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Danube Mainline' },
+  { id: 'budapest-keleti', name: 'Budapest-Keleti', country: 'Hungary', lat: 47.50, lon: 19.08, tz: 1, iana: 'Europe/Budapest', elevM: 112, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Danube Mainline', terminus: true, reversal: 'terminus' },
   { id: 'szeged', name: 'Szeged', country: 'Hungary', lat: 46.24, lon: 20.14, tz: 1, iana: 'Europe/Budapest', elevM: 79, profile: 'balkan-orient', tier: 'regional' },
   { id: 'belgrade-centar', name: 'Belgrade Centar', country: 'Serbia', lat: 44.79, lon: 20.45, tz: 1, iana: 'Europe/Belgrade', elevM: 117, profile: 'balkan-orient', tier: 'regional' },
   { id: 'nis', name: 'Niš', country: 'Serbia', lat: 43.31, lon: 21.88, tz: 1, iana: 'Europe/Belgrade', elevM: 195, profile: 'balkan-orient', tier: 'regional' },
@@ -1327,7 +1327,8 @@ function formatSignTitle(name: string, localName: string): string {
 function buildLegStructures(
   lengthM: number,
   legKind: LegKind,
-  profile: CorridorProfile
+  profile: CorridorProfile,
+  toIsReversal: boolean
 ): {
   viaductRangeInLeg: [number, number]
   tunnelRangeInLeg: [number, number] | null
@@ -1367,7 +1368,7 @@ function buildLegStructures(
   }
 
   const levelCrossingLocalS =
-    legKind === 'real-osm' && !profile.mountainTunnel && lengthM >= 16000
+    legKind === 'real-osm' && !profile.mountainTunnel && !toIsReversal && lengthM >= 16000
       ? Math.round(lengthM - 2220)
       : null
 
@@ -1414,7 +1415,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const endS = startS + lengthM
     cumulativeDistancesM[i + 1] = endS
 
-    const structs = buildLegStructures(lengthM, legKind, toProfile)
+    const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
+    const structs = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
     const realDistanceKm = Math.round(lengthM / 1000)
     const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 

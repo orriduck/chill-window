@@ -21,7 +21,8 @@ const LINE_VIA = {
   'zurich-hb': { outbound: [47.2766, 8.5786] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
   gyor: { inbound: [47.7158, 17.496] },
-  nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 }
+  nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 },
+  'budapest-keleti': { inbound: [47.4472, 18.975], outbound: [47.4797, 19.2111] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

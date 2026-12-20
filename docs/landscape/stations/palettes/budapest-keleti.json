@@ -1,0 +1,204 @@
+{
+ "id": "budapest-keleti",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#8b8074",
+   "share": 0.142
+  },
+  {
+   "hex": "#ae9f8d",
+   "share": 0.141
+  },
+  {
+   "hex": "#e9e9e8",
+   "share": 0.138
+  },
+  {
+   "hex": "#d0c6b8",
+   "share": 0.127
+  },
+  {
+   "hex": "#786957",
+   "share": 0.124
+  },
+  {
+   "hex": "#7b8ba0",
+   "share": 0.116
+  },
+  {
+   "hex": "#556072",
+   "share": 0.11
+  },
+  {
+   "hex": "#9fbad5",
+   "share": 0.103
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#504b49",
+   "share": 0.098
+  },
+  {
+   "hex": "#8b8074",
+   "share": 0.094
+  },
+  {
+   "hex": "#ae9f8d",
+   "share": 0.093
+  },
+  {
+   "hex": "#e9e9e8",
+   "share": 0.092
+  },
+  {
+   "hex": "#d0c6b8",
+   "share": 0.084
+  },
+  {
+   "hex": "#786957",
+   "share": 0.082
+  },
+  {
+   "hex": "#7b8ba0",
+   "share": 0.077
+  },
+  {
+   "hex": "#556072",
+   "share": 0.073
+  },
+  {
+   "hex": "#9fbad5",
+   "share": 0.068
+  },
+  {
+   "hex": "#2b3140",
+   "share": 0.054
+  },
+  {
+   "hex": "#e4b66b",
+   "share": 0.049
+  },
+  {
+   "hex": "#845819",
+   "share": 0.049
+  },
+  {
+   "hex": "#4a2e13",
+   "share": 0.049
+  },
+  {
+   "hex": "#c79527",
+   "share": 0.036
+  }
+ ],
+ "sources": [
+  {
+   "title": "14-05-06-budapest-RalfR-11.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-budapest-RalfR-11.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "street",
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie"
+  },
+  {
+   "title": "Budapest, Keleti pályaudvar, 2014 (07).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest,_Keleti_p%C3%A1lyaudvar,_2014_(07).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Draceane"
+  },
+  {
+   "title": "Arena Mall, Keleti pályaudvar felől nézve, 2019 Budapest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arena_Mall,_Keleti_p%C3%A1lyaudvar_fel%C5%91l_n%C3%A9zve,_2019_Budapest.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Arena Mall from Keleti railway station, 2019 Budapest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arena_Mall_from_Keleti_railway_station,_2019_Budapest.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "A Keleti pályaudvar és toronydaru építés a Kerepesi úti felüljáró felől nézve, 2018 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Keleti_p%C3%A1lyaudvar_%C3%A9s_toronydaru_%C3%A9p%C3%ADt%C3%A9s_a_Kerepesi_%C3%BAti_fel%C3%BClj%C3%A1r%C3%B3_fel%C5%91l_n%C3%A9zve,_2018_J%C3%B3zsefv%C3%A1ros.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Budapest Keleti railway station from Kerepesi út overpass bridge, 2018 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_railway_station_from_Kerepesi_%C3%BAt_overpass_bridge,_2018_J%C3%B3zsefv%C3%A1ros.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "1 Budapest-Keleti LCD display G341 Beograd 080916.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1_Budapest-Keleti_LCD_display_G341_Beograd_080916.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "NAC"
+  },
+  {
+   "title": "Durchfahrtshöhenbeschränkung, zwei Eisenbahnbrücken, Hungária Straße, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Durchfahrtsh%C3%B6henbeschr%C3%A4nkung,_zwei_Eisenbahnbr%C3%BCcken,_Hung%C3%A1ria_Stra%C3%9Fe,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Eisenbahnbrücke, Hungária Straße, N, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eisenbahnbr%C3%BCcke,_Hung%C3%A1ria_Stra%C3%9Fe,_N,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Eisenbahnbrücken, Könyves Kálmán Straße, 2021 Józsefváros.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eisenbahnbr%C3%BCcken,_K%C3%B6nyves_K%C3%A1lm%C3%A1n_Stra%C3%9Fe,_2021_J%C3%B3zsefv%C3%A1ros.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "14-05-06-budapest-RalfR-39.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-budapest-RalfR-39.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "street",
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie"
+  },
+  {
+   "title": "Budapest 2006-11-04 004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Budapest_2006-11-04_004.jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Wizzard"
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-16.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-16.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "area",
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie"
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-17.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-17.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "area",
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie"
+  },
+  {
+   "title": "14-05-06-obus-budapest-RalfR-18.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:14-05-06-obus-budapest-RalfR-18.jpg",
+   "licence": "GFDL 1.2",
+   "shows": "area",
+   "author": "© Ralf Roletschek - Fahrradtechnik und Fotografie"
+  }
+ ]
+}

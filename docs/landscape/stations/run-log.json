@@ -114,16 +114,16 @@
    "endpoint": "geofabrik:hungary",
    "method": "name-match",
    "offsetFromTableM": 302,
-   "buildings": 6823,
+   "buildings": 6857,
    "rings": {
-    "A": 415,
-    "B": 6408,
-    "C": 32046,
+    "A": 413,
+    "B": 6444,
+    "C": 31988,
     "D": 50
    },
-   "committedBytes": 757441,
-   "bytes": 541499,
-   "png": 46754
+   "committedBytes": 802720,
+   "bytes": 585687,
+   "png": 46818
   },
   "szeged": {
    "ok": true,

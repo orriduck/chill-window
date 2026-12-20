@@ -28,18 +28,26 @@ import {
 
 const zurich = getGlobalStationById('zurich-hb')
 const sargans = getGlobalStationById('sargans')
+const budapest = getGlobalStationById('budapest-keleti')
 const innsbruck = getGlobalStationById('innsbruck-hbf')
 const zurichIdx = zurich.index + 1
 const sargansIdx = sargans.index + 1
+const budapestIdx = budapest.index + 1
 const innsbruckIdx = innsbruck.index + 1
 
 describe('reversal modes (terminus & through-reverse)', () => {
-  it('classifies zurich-hb as dead-end terminus, sargans as through-reverse, and standard stops as null', () => {
+  it('classifies zurich-hb and budapest-keleti as dead-end termini, sargans as through-reverse, and standard stops as null', () => {
     expect(zurich.reversal).toBe('terminus')
     expect(zurich.isTerminus).toBe(true)
     expect(stationReversalMode(zurichIdx)).toBe('terminus')
     expect(isTerminusStationIndex(zurichIdx)).toBe(true)
     expect(isReversalStationIndex(zurichIdx)).toBe(true)
+
+    expect(budapest.reversal).toBe('terminus')
+    expect(budapest.isTerminus).toBe(true)
+    expect(stationReversalMode(budapestIdx)).toBe('terminus')
+    expect(isTerminusStationIndex(budapestIdx)).toBe(true)
+    expect(isReversalStationIndex(budapestIdx)).toBe(true)
 
     expect(sargans.reversal).toBe('through-reverse')
     expect(sargans.isTerminus).toBe(false)
@@ -55,26 +63,38 @@ describe('reversal modes (terminus & through-reverse)', () => {
 
     const zStop = getStationStopS(zurichIdx)
     const sStop = getStationStopS(sargansIdx)
+    const bStop = getStationStopS(budapestIdx)
     const zFold = terminusFoldForStop(zurichIdx, zStop)!
     const sFold = terminusFoldForStop(sargansIdx, sStop)!
+    const bFold = terminusFoldForStop(budapestIdx, bStop)!
     expect(zFold.mode).toBe('terminus')
     expect(sFold.mode).toBe('through-reverse')
+    expect(bFold.mode).toBe('terminus')
     expect(terminusHasBuffers(zFold)).toBe(true)
     expect(terminusHasBuffers(sFold)).toBe(false)
+    expect(terminusHasBuffers(bFold)).toBe(true)
 
-    // Dead-end terminus truncates corridor at buffers; through-reverse keeps corridor untruncated (Infinity)
+    // Dead-end termini truncate corridor at buffers; through-reverse keeps corridor untruncated (Infinity)
     expect(terminusEndAlong(zStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
     expect(terminusEndAlong(zStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
     expect(reversalFoldAlong(zStop)).toBe(terminusEndAlong(zStop))
+
+    expect(terminusEndAlong(bStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
+    expect(terminusEndAlong(bStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
+    expect(reversalFoldAlong(bStop)).toBe(terminusEndAlong(bStop))
 
     expect(terminusEndAlong(sStop)).toBe(Infinity)
     expect(reversalFoldAlong(sStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
     expect(reversalFoldAlong(sStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
 
-    // Exclusion contracts: zurich-hb truncates at buffers, sargans keeps through track/yard untruncated
+    // Exclusion contracts: termini truncate at buffers, sargans keeps through track/yard untruncated
     const zEx = stationExclusion('zurich-hb', zStop)
     expect(Number.isFinite(zEx.trackEndAlong)).toBe(true)
     expect(zEx.boxes[0].along1).toBeLessThan(40)
+
+    const bEx = stationExclusion('budapest-keleti', bStop)
+    expect(Number.isFinite(bEx.trackEndAlong)).toBe(true)
+    expect(bEx.boxes[0].along1).toBeLessThan(40)
 
     const sEx = stationExclusion('sargans', sStop)
     expect(sEx.trackEndAlong).toBe(Infinity)
@@ -83,7 +103,8 @@ describe('reversal modes (terminus & through-reverse)', () => {
 
   for (const [label, idx] of [
     ['zurich-hb (terminus)', zurichIdx],
-    ['sargans (through-reverse)', sargansIdx]
+    ['sargans (through-reverse)', sargansIdx],
+    ['budapest-keleti (west-end terminus)', budapestIdx]
   ] as const) {
     for (const lap of [0, 1]) {
       it(`${label}: retraces the platform track past the fold and crosses to the other track (lap ${lap})`, () => {
@@ -109,7 +130,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   }
 
   it('maps the return range onto the inbound corridor and flips the consist once per reversal stop', () => {
-    for (const idx of [zurichIdx, sargansIdx]) {
+    for (const idx of [zurichIdx, sargansIdx, budapestIdx]) {
       const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
       const f = terminusFoldForStop(idx, stopS)!
       expect(canonicalCorridorS(f.foldS + 100)).toBeCloseTo(f.foldS - 100, 6)
@@ -120,12 +141,17 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('bends the outbound line away from the inbound line beyond the junction', () => {
-    for (const idx of [zurichIdx, sargansIdx]) {
+    // Real-track termini can share a throat corridor before their junction (Budapest-Keleti -> Kőbánya felső splits at ~3 km).
+    for (const [idx, sepStartM] of [
+      [zurichIdx, 2000],
+      [sargansIdx, 2000],
+      [budapestIdx, 4000]
+    ] as const) {
       const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
       const f = terminusFoldForStop(idx, stopS)!
       const spline = new WorldSpline(f.foldS)
       let minSep = Infinity
-      for (let d = 2000; d <= 12000; d += 100) {
+      for (let d = sepStartM; d <= 12000; d += 100) {
         const p = spline.sampleWorldPosition(f.throatS + d)
         for (let e = 0; e <= 14000; e += 50) minSep = Math.min(minSep, p.distanceTo(spline.sampleWorldPosition(f.foldS - TERMINUS_STUB_M - e)))
       }
@@ -149,14 +175,18 @@ describe('reversal modes (terminus & through-reverse)', () => {
     curtainsClosed: false
   })
 
-  it('reverses at zurich-hb and sargans with every car and the passenger seat in place (under 1 cm)', () => {
+  it('reverses at zurich-hb, sargans, and budapest-keleti with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
-    // Zürich HB is reversal #1 (false -> true); Sargans is reversal #2 (true -> false). Two reversals per lap keep parity periodic.
-    for (const [idx, expectedBefore] of [
-      [zurichIdx, false],
-      [sargansIdx, true]
-    ] as const) {
-      for (const lap of [0, 1]) {
+    // Lap 0: Zürich #1 (F->T), Sargans #2 (T->F), Budapest-Keleti #3 (F->T).
+    // With 3 reversals per lap, lap 1 starts flipped (T->F, F->T, T->F).
+    for (const lap of [0, 1]) {
+      const lapOffset = lap % 2 === 1
+      for (const [idx, baseBefore] of [
+        [zurichIdx, false],
+        [sargansIdx, true],
+        [budapestIdx, false]
+      ] as const) {
+        const expectedBefore = lapOffset ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
         motion.startAtStationDwell(lap * 190 + idx, 1)
         const stopS = motion.s
@@ -186,7 +216,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('boards at Zürich HB, Sargans, and nearby stations from the atlas and entry screen, including right at the fold', () => {
-    for (const st of [zurich, sargans]) {
+    for (const st of [zurich, sargans, budapest]) {
       const idx = st.index + 1
       for (const lap of [0, 1]) {
         const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
@@ -223,6 +253,13 @@ describe('reversal modes (terminus & through-reverse)', () => {
     expect(isConsistReversedAtS(atlasS.s)).toBe(true)
     atlasS.departNow()
     expect(isConsistReversedAtS(atlasS.s)).toBe(false)
+
+    const atlasB = new StationMotion(0)
+    atlasB.startFromStation(budapest.index)
+    expect(atlasB.s).toBe(getStationStopS(budapestIdx))
+    expect(isConsistReversedAtS(atlasB.s)).toBe(false)
+    atlasB.departNow()
+    expect(isConsistReversedAtS(atlasB.s)).toBe(true)
 
     // After Sargans (reversal #2), Innsbruck Hbf runs forward (unreversed)
     const atlasI = new StationMotion(0)
@@ -277,8 +314,8 @@ describe('reversal modes (terminus & through-reverse)', () => {
     sm.dispose()
   })
 
-  it('keeps viaducts, tunnels and level crossings out of both fold zones', () => {
-    for (const idx of [zurichIdx, sargansIdx]) {
+  it('keeps viaducts, tunnels and level crossings out of all fold zones', () => {
+    for (const idx of [zurichIdx, sargansIdx, budapestIdx]) {
       const stopS = getStationStopS(idx)
       const fold = terminusFoldForStop(idx, stopS)!
       const lo = stopS - 3000, hi = fold.junctionEndS
@@ -306,7 +343,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('stops the lead car nose short of the fold, with the reversed tail short of the crossover', () => {
-    for (const idx of [zurichIdx, sargansIdx]) {
+    for (const idx of [zurichIdx, sargansIdx, budapestIdx]) {
       for (const lap of [0, 1]) {
         const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
         const fold = terminusFoldForStop(idx, stopS)!

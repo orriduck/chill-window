@@ -229,7 +229,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(checkWinding(c)).toBe(0)
     expect(checkWinding(d)).toBe(0)
     for (const acc of bChunks.values()) expect(checkWinding(acc)).toBe(0)
-    for (const p of out) expect(footprintBlocked(p.local, ex) && !(p.clearM && p.clearM > 15)).toBe(false)
+    for (const p of out) expect(footprintBlocked(p.local, ex) && !(p.clearM && p.clearM > TRAIN_CLEAR_HEIGHT_M)).toBe(false)
     const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
     expect(ringA.length).toBeGreaterThan(kit.a.length * 0.85)
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * 0.95)
