@@ -665,7 +665,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const slate = rgb(ROOF_SLATE[0])
     const terminus = Number.isFinite(ex.trackEndAlong)
     const lefts = local.map((q) => q[1])
-    const shed = !terminus && Math.min(...lefts) < cut0 && Math.max(...lefts) > cut1 && kit.station.h - HALL_SPAN_DEPTH_M >= SHED_MIN_CLEAR_M
+    const shed = !terminus && Math.min(...lefts) < ex.trackMinLeft && Math.max(...lefts) > ex.trackMaxLeft && kit.station.h - HALL_SPAN_DEPTH_M >= SHED_MIN_CLEAR_M
     for (const sp of stationParts(kit.station, local)) {
       for (const part of splitByCorridor(sp.local, cut0, cut1, endAlong)) {
         if (part.length < 3) continue

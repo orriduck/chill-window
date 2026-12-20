@@ -33,6 +33,7 @@ export const STATION_KIT_IDS: readonly string[] = [
   'tbilisi-central',
   'ganja',
   'kurdamir',
+  'york',
   'basel-sbb'
 ]
 
@@ -40,7 +41,7 @@ export const STATION_KIT_IDS: readonly string[] = [
  * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
  */
-export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['york']
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = []
 
 function previewKitIds(): string[] {
   if (typeof window === 'undefined' || !window.location) return []
