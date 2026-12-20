@@ -5,19 +5,21 @@ on:
   push:
     branches: [main]
 
-concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
+  checks: read
 
 jobs:
   release-guard:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ci-guard-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
       - id: grassworks
         env:
           GRASSWORKS_DEPLOY_KEY: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
@@ -33,14 +35,49 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Cache station packs
+        uses: actions/cache@v4
+        with:
+          path: .cache/station-packs
+          key: station-packs-v2-${{ hashFiles('tools/station-packs/**', 'public/stations/**', 'docs/landscape/stations/streets/**', 'src/world/stations/**', 'src/generated/realTrackLines.ts') }}
+          restore-keys: |
+            station-packs-v2-
       - run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
+      - id: verified-bump
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/check-verified-bump.mjs
       - run: npm run typecheck
       - run: npm run build
-      - run: npm test
+      - name: Run targeted tests (verified auto-bump fast-path)
+        if: steps.verified-bump.outputs.fast_path == 'true'
+        run: npx vitest run src/__tests__/versionBump.test.ts src/__tests__/aboutPage.test.ts
+      - name: Run full test suite
+        if: steps.verified-bump.outputs.fast_path != 'true'
+        run: npm test
       - run: npm run check:budgets
       - run: npm run check:release
       - run: npm run docs:check
       - run: npx --yes wrangler@4 deploy --dry-run
+      - name: Upload deploy artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-dist
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+          path: |
+            dist/
+            wrangler.jsonc
+            worker/
+            scripts/ci/smoke-deploy.mjs
+            scripts/ci/check-release.mjs
+            scripts/generate-asset-hashes.mjs
+            package.json
+            public/_headers
+            src/generated/assetHashes.ts
 
   deploy:
     needs: release-guard
@@ -63,29 +100,14 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/checkout@v5
-      - id: grassworks
-        if: steps.secrets.outputs.ready == 'true'
-        env:
-          GRASSWORKS_DEPLOY_KEY: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
-        run: if [ -n "$GRASSWORKS_DEPLOY_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.grassworks.outputs.ready == 'true'
-        uses: actions/checkout@v5
-        with:
-          repository: orriduck/grassworks
-          ssh-key: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
-          path: vendor/grassworks
-          persist-credentials: false
-      - if: steps.secrets.outputs.ready == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
       - if: steps.secrets.outputs.ready == 'true'
-        run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
-      - if: steps.secrets.outputs.ready == 'true'
-        run: npm run build
+        uses: actions/download-artifact@v4
+        with:
+          name: deploy-dist
       - if: steps.secrets.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy
       - if: steps.secrets.outputs.ready == 'true'
-        run: npm run smoke:deploy
+        run: node scripts/ci/smoke-deploy.mjs
