@@ -7,6 +7,7 @@ import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
+import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
 import { IconDepart, IconRouteAtlas } from './HudIcons'
 
@@ -207,20 +208,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!ready) return
     // Warm the lazy Route Atlas chunk during idle time so first open never stalls on chunk parse/eval (0 KB in initial bundle).
-    const idleApi = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    if (typeof idleApi.requestIdleCallback === 'function') {
-      const id = idleApi.requestIdleCallback(() => {
+    return scheduleIdleWork(
+      () => {
         void loadRouteAtlasModal().catch(() => undefined)
-      }, { timeout: 2500 })
-      return () => idleApi.cancelIdleCallback?.(id)
-    }
-    const timer = window.setTimeout(() => {
-      void loadRouteAtlasModal().catch(() => undefined)
-    }, 800)
-    return () => window.clearTimeout(timer)
+      },
+      { timeoutMs: 2500, fallbackDelayMs: 800 }
+    )
   }, [ready])
 
   const entering = ready && entered

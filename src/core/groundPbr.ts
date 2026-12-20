@@ -48,11 +48,13 @@ export function groundPbrUrls(id: GroundPbrSetId): { albedo: string; normal: str
 /** Loads the KTX2 ground scans; the loader and Basis transcoder load lazily, outside the initial bundle. */
 export async function loadGroundPbrLibrary(
   renderer: THREE.WebGPURenderer,
-  anisotropy: number
+  anisotropy: number,
+  options?: { workerLimit?: number }
 ): Promise<GroundPbrLibrary | null> {
   if (typeof window === 'undefined') return null
   try {
     const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js')
+    const workerLimit = Math.max(1, Math.floor(options?.workerLimit ?? 2))
     const configure = (tex: THREE.Texture, isColor: boolean): THREE.Texture => {
       tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
       tex.wrapS = THREE.RepeatWrapping
@@ -99,13 +101,17 @@ export async function loadGroundPbrLibrary(
 
     // Load GPU-compressed ballast + cess first, dispose loader, then decode `ground` to RGBA8 sequentially
     // so only one KTX2Loader instance is active at a time (zero multiple-loader warnings, zero GPU readbacks).
-    const loader = new KTX2Loader().setTranscoderPath(BASIS_TRANSCODER_PATH).detectSupport(renderer)
+    const loader = new KTX2Loader()
+      .setWorkerLimit(workerLimit)
+      .setTranscoderPath(BASIS_TRANSCODER_PATH)
+      .detectSupport(renderer)
     const compressedSets = await Promise.all(
       (['ballast', 'cess'] as const).map((id) => loadSet(loader, id, false))
     )
     loader.dispose()
 
     const rgbaLoader = new KTX2Loader()
+      .setWorkerLimit(1)
       .setTranscoderPath(BASIS_TRANSCODER_PATH)
       .detectSupport({ isWebGPURenderer: true, hasFeature: () => false } as unknown as THREE.WebGPURenderer)
     const groundSet = await loadSet(rgbaLoader, 'ground', true)

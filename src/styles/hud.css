@@ -54,8 +54,8 @@
 /* Top-Left Opaque Backlit Wayfinding Loader Badge */
 .streaming-loader {
   position: fixed;
-  top: 20px;
-  left: 22px;
+  top: max(20px, calc(12px + env(safe-area-inset-top, 0px)));
+  left: max(22px, calc(12px + env(safe-area-inset-left, 0px)));
   z-index: 16;
   pointer-events: none;
   display: inline-flex;
@@ -112,7 +112,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
 }
 
 /* Grouped Opaque Backlit Long Badges (Side-by-Side Desktop, Stacked 2 Pills Mobile) */
@@ -1074,6 +1074,7 @@
 .atlas-modal {
   width: min(1140px, 95vw);
   max-height: min(90vh, 740px);
+  max-height: min(90dvh, 740px);
   padding: 18px 22px 20px;
   display: flex;
   flex-direction: column;
@@ -1685,12 +1686,16 @@
 /* Mobile & Narrow Viewports: 2 Stacked Backlit Long Badges (Top: 5 Telemetry w/ Country · Region, Bottom: 3 Controls) */
 @media (max-width: 860px) {
   .hud-shell {
-    padding: 12px 8px 10px;
+    padding:
+      max(12px, calc(8px + env(safe-area-inset-top, 0px)))
+      max(8px, env(safe-area-inset-right, 0px))
+      calc(10px + env(safe-area-inset-bottom, 0px))
+      max(8px, env(safe-area-inset-left, 0px));
   }
 
   .streaming-loader {
-    top: 12px;
-    left: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
     padding: 6px 11px 6px 9px;
   }
 
@@ -1798,6 +1803,31 @@
   .atlas-list,
   .atlas-station-scroll {
     max-height: 220px;
+  }
+}
+
+/* Compact Phones (e.g. 360px Android, 375px iPhone SE, 390px iPhone 15) */
+@media (max-width: 400px) {
+  .wayfind-pill-telemetry .solari-block {
+    padding: 0 4.5px;
+  }
+
+  .wayfind-pill-telemetry .solari-block-next-station {
+    padding: 0 6px;
+  }
+
+  .wayfind-region-pair {
+    max-width: 112px;
+  }
+
+  .wayfind-value {
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 365px) {
+  .wayfind-region-pair {
+    max-width: 92px;
   }
 }
 
