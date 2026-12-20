@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "id": "yozgat",
+  "name": "Yozgat YHT",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 19,
+  "travelBearingDeg": 72.2,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 5,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -206,
+    "alongMaxM": 200,
+    "leftMinM": -28,
+    "leftMaxM": 66
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -26.0, "alongMax": 35.0, "leftMin": 20.0, "leftMax": 56.0 },
+    { "name": "platforms", "alongMin": -204.0, "alongMax": 200.0, "leftMin": -27.5, "leftMax": 21.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/934295389",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "pos",
+    "architect": "TCDD Ankara–Sivas YHT High-Speed Station Design (2023)",
+    "inceptionYear": 2023,
+    "style": "Modern Ankara–Sivas YHT high-speed railway concourse (Yozgat YHT Garı) on the Central Anatolian plateau with crisp architectural concrete piers, full-height proud double-storey glazing, cantilevered roof overhang, raised clerestory skylight monitor, and glazed forecourt drop-off canopy",
+    "footprintLocalM": {
+      "alongMin": -23.6,
+      "alongMax": 32.5,
+      "leftMin": 21.5,
+      "leftMax": 48.5
+    },
+    "mainHallLocalM": {
+      "alongMin": -23.6,
+      "alongMax": 32.5,
+      "leftMin": 21.5,
+      "leftMax": 48.5
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 13.6,
+    "skylightMonitorTopM": 15.0,
+    "facadeRhythm": {
+      "bayWidthM": 7.6,
+      "storeys": 2,
+      "glazingRatio": 0.64,
+      "style": "yozgat-yht-modern-highspeed-concourse"
+    },
+    "forecourtCanopy": {
+      "name": "Yozgat YHT Gar Entrance Canopy",
+      "side": "pos",
+      "alongMin": -14.0,
+      "alongMax": 16.0,
+      "leftMin": 48.3,
+      "leftMax": 56.5,
+      "roofY": 7.8,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Yozgat YHT Forecourt Plaza",
+      "side": "pos",
+      "alongMin": -28.0,
+      "alongMax": 36.0,
+      "leftMin": 48.3,
+      "leftMax": 64.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e8eaee",
+      "concretePlinthHex": "#8a9098",
+      "steelSilverHex": "#b8c2ce",
+      "roofMetalHex": "#3b4552",
+      "windowGlowHex": "#ffd890"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (YHT)",
+      "osmId": "way/903778902",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 6.20,
+      "alongMin": -200.0,
+      "alongMax": 194.0,
+      "canopyAlongMin": -136.0,
+      "canopyAlongMax": 120.0,
+      "windowSignAlongZs": [-122.0, -74.0, -10.0, 22.0, 70.0],
+      "crossSignAlongZs": [-58.0, -42.0, 38.0, 86.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (YHT)",
+      "osmId": "way/903778903",
+      "role": "island",
+      "leftMin": -11.90,
+      "leftMax": -6.00,
+      "alongMin": -200.0,
+      "alongMax": 194.0,
+      "canopyAlongMin": -136.0,
+      "canopyAlongMax": 120.0,
+      "windowSignAlongZs": [-74.0, -26.0, 6.0, 38.0],
+      "crossSignAlongZs": [-58.0, 22.0, 70.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Gar Peronu (Kuzey)",
+      "osmId": "way/903778902",
+      "role": "visual",
+      "leftMin": 10.20,
+      "leftMax": 21.50,
+      "alongMin": -200.0,
+      "alongMax": 194.0,
+      "canopyAlongMin": -88.0,
+      "canopyAlongMax": 88.0,
+      "copingEdges": ["neg"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Güney YHT Peronu",
+      "osmId": "way/903778903",
+      "role": "visual",
+      "leftMin": -26.80,
+      "leftMax": -15.60,
+      "alongMin": -200.0,
+      "alongMax": 194.0,
+      "canopyAlongMin": -88.0,
+      "canopyAlongMax": 88.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.60,
+    "crownHeightAbovePlatformM": 5.55,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.42,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD YHT",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:YHT_at_Eski%C5%9Fehir_20220411.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron"],
+    "sectorLabels": ["A", "B", "C", "D"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -34.0,
+    "underpassSecondaryAlongM": 46.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 1. Peron", "leftM": 3.94, "alongM": -34.0, "widthX": 1.9, "lengthZ": 9.2 },
+      { "name": "Alt Geçit 2. Peron", "leftM": -8.95, "alongM": -34.0, "widthX": 2.1, "lengthZ": 9.4 },
+      { "name": "Alt Geçit Gar Peronu", "leftM": 15.85, "alongM": -34.0, "widthX": 2.4, "lengthZ": 9.6 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Doğu Alt Geçit 1. Peron", "leftM": 3.94, "alongM": 46.0, "widthX": 1.85, "lengthZ": 8.6 },
+      { "name": "Doğu Alt Geçit 2. Peron", "leftM": -8.95, "alongM": 46.0, "widthX": 2.0, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 3.94, "alongM": -98.0, "widthX": 1.75, "lengthZ": 6.8 },
+      { "platform": "2", "leftM": -8.95, "alongM": -98.0, "widthX": 1.95, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/yozgat.json",
+    "refs": "docs/landscape/stations/refs/yozgat.json",
+    "commons": [
+      {
+        "title": "SAAT KULESİ 2000 - panoramio.jpg",
+        "shows": "yozgat-central-anatolian-stone-and-daylight-palette",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:SAAT_KULES%C4%B0_2000_-_panoramio.jpg"
+      },
+      {
+        "title": "Çapanoğlu Büyük Camii - panoramio.jpg",
+        "shows": "yozgat-local-limestone-and-surroundings-palette",
+        "licence": "CC BY 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio.jpg"
+      },
+      {
+        "title": "YHT at Eskişehir 20220411.jpg",
+        "shows": "tcdd-yht-platform-canopy-and-enamel-signage-reference",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:YHT_at_Eski%C5%9Fehir_20220411.jpg"
+      }
+    ]
+  }
+}

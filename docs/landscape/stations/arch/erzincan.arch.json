@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "id": "erzincan",
+  "name": "Erzincan",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 21,
+  "travelBearingDeg": 76.0,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 10,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -212,
+    "alongMaxM": 138,
+    "leftMinM": -56,
+    "leftMaxM": 6
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -38.0, "alongMax": 34.0, "leftMin": -45.5, "leftMax": -23.0 },
+    { "name": "platforms", "alongMin": -212.0, "alongMax": 138.0, "leftMin": -24.2, "leftMax": 5.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/574193289",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "neg",
+    "architect": "TCDD Eastern Anatolian Valley Regional Reconstruction",
+    "inceptionYear": 1938,
+    "style": "Compact eastern Anatolian valley regional station headhouse (Erzincan Garı) on the Euphrates/Karasu valley floor with warm limestone-stucco concrete piers, proud double-storey glazing, crisp overhanging metal roof deck, clerestory monitor, and town-facing forecourt entrance canopy on the -X plaza",
+    "footprintLocalM": {
+      "alongMin": -35.4,
+      "alongMax": 31.9,
+      "leftMin": -43.5,
+      "leftMax": -24.0
+    },
+    "mainHallLocalM": {
+      "alongMin": -35.4,
+      "alongMax": 31.9,
+      "leftMin": -43.5,
+      "leftMax": -24.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 10.6,
+    "roofTopM": 11.8,
+    "skylightMonitorTopM": 13.0,
+    "facadeRhythm": {
+      "bayWidthM": 6.8,
+      "storeys": 2,
+      "glazingRatio": 0.46,
+      "style": "erzincan-eastern-anatolian-regional-terminal"
+    },
+    "forecourtCanopy": {
+      "name": "Erzincan Gar Caddesi Entrance Canopy",
+      "side": "neg",
+      "alongMin": -22.0,
+      "alongMax": 18.0,
+      "leftMin": -51.0,
+      "leftMax": -43.3,
+      "roofY": 6.2,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Erzincan Gar Forecourt Square",
+      "side": "neg",
+      "alongMin": -37.0,
+      "alongMax": 33.0,
+      "leftMin": -55.0,
+      "leftMax": -43.3,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#dfd3c0",
+      "concretePlinthHex": "#8f877d",
+      "steelSilverHex": "#98a3ae",
+      "roofMetalHex": "#424b55",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "2. Peron (Ada)",
+      "osmId": "way/930954586",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 4.70,
+      "alongMin": -145.0,
+      "alongMax": 56.0,
+      "canopyAlongMin": -120.0,
+      "canopyAlongMax": 48.0,
+      "windowSignAlongZs": [-107.0, -65.0, -9.0, 19.0],
+      "crossSignAlongZs": [-79.0, -37.0, 33.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "3. Peron (Orta)",
+      "osmId": "way/930954586",
+      "role": "island",
+      "leftMin": -9.80,
+      "leftMax": -6.00,
+      "alongMin": -145.0,
+      "alongMax": 56.0,
+      "canopyAlongMin": -120.0,
+      "canopyAlongMax": 48.0,
+      "windowSignAlongZs": [-65.0, -23.0, 5.0, 33.0],
+      "crossSignAlongZs": [-51.0, 19.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "1. Peron (Gar Peronu)",
+      "osmId": "way/930954585",
+      "role": "visual",
+      "leftMin": -24.00,
+      "leftMax": -18.20,
+      "alongMin": -210.0,
+      "alongMax": 134.0,
+      "canopyAlongMin": -72.0,
+      "canopyAlongMax": 72.0,
+      "copingEdges": ["pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.40,
+    "crownHeightAbovePlatformM": 5.25,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_1_2011.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "3. Peron"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -30.0,
+    "underpassSecondaryAlongM": 40.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 3. Peron", "leftM": -7.90, "alongM": -30.0, "widthX": 1.85, "lengthZ": 8.8 },
+      { "name": "Alt Geçit Gar Peronu", "leftM": -21.10, "alongM": -30.0, "widthX": 2.2, "lengthZ": 9.2 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Doğu Alt Geçit Gar Peronu", "leftM": -21.10, "alongM": 40.0, "widthX": 2.1, "lengthZ": 8.6 }
+    ],
+    "waitingBooths": [
+      { "platform": "3", "leftM": -7.90, "alongM": -86.0, "widthX": 1.7, "lengthZ": 6.6 },
+      { "platform": "1", "leftM": -21.10, "alongM": -58.0, "widthX": 2.0, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/erzincan.json",
+    "refs": "docs/landscape/stations/refs/erzincan.json",
+    "commons": [
+      {
+        "title": "Erzincan tren istasyonu 1 2011.jpg",
+        "shows": "erzincan-gari-headhouse-and-tcdd-station-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_1_2011.jpg"
+      },
+      {
+        "title": "Erzincan tren istasyonu 2 2011.jpg",
+        "shows": "erzincan-platform-canopy-and-trackside-facade",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_2_2011.jpg"
+      },
+      {
+        "title": "Erzincan tren istasyonu 3 2011.jpg",
+        "shows": "erzincan-yard-and-valley-mountain-backdrop",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_3_2011.jpg"
+      },
+      {
+        "title": "08.11.25 Erzincan DE22022.jpg",
+        "shows": "erzincan-station-tracks-and-anatolian-light",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:08.11.25_Erzincan_DE22022.jpg"
+      }
+    ]
+  }
+}
