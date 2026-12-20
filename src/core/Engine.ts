@@ -22,6 +22,14 @@ import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import type { fxaa as FxaaFn } from 'three/addons/tsl/display/FXAANode.js'
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
+import {
+  resolveKtx2WorkerLimit,
+  resolveTerrainArraySize,
+  resolveViewportSize,
+  shouldRunFullBootPipelineWarmup,
+  shouldUseCanvasAntialias,
+  shouldUseMsaaPostProcess
+} from './mobileCompat'
 import { AssetRegistry } from './Assets'
 import type { ScenePipelineWarmupReport } from './bootPipelineWarmup'
 import { stripAssetQuery } from './assetVersion'
@@ -692,10 +700,12 @@ export class Engine {
 
   private applyDisplayResolution(): void {
     if (!this.renderer) return
-    const w = window.innerWidth
-    const h = window.innerHeight
+    const { width: w, height: h } = resolveViewportSize()
     const quality = useTrainStore.getState().renderQuality
-    this.renderer.setPixelRatio(computeOptimalDpr(w, window.devicePixelRatio || 1, quality))
+    const isWebGLFallback = this.backendLabel === 'WebGL 2'
+    this.renderer.setPixelRatio(
+      computeOptimalDpr(w, window.devicePixelRatio || 1, quality, isWebGLFallback)
+    )
     this.renderer.setSize(w, h, false)
     this.cameraRig?.resize(w, h)
   }
@@ -734,18 +744,43 @@ export class Engine {
     }
     if (this.disposed) return
 
-    this.renderer = new THREE.WebGPURenderer({
-      canvas: this.canvas,
-      antialias: true,
-      forceWebGL: !hasWebGPUAdapter
-    })
-    this.renderer.toneMapping = THREE.AgXToneMapping
-    this.renderer.toneMappingExposure = 1.02
-    this.renderer.shadowMap.enabled = true
-    this.renderer.info.autoReset = false
+    const initViewport = resolveViewportSize()
+    const createRenderer = (forceWebGL: boolean) => {
+      const r = new THREE.WebGPURenderer({
+        canvas: this.canvas,
+        antialias: shouldUseCanvasAntialias({
+          hasWebGPUAdapter: !forceWebGL,
+          viewportWidth: initViewport.width
+        }),
+        forceWebGL
+      })
+      r.toneMapping = THREE.AgXToneMapping
+      r.toneMappingExposure = 1.02
+      r.shadowMap.enabled = true
+      r.info.autoReset = false
+      return r
+    }
+
+    this.backendLabel = hasWebGPUAdapter ? 'WebGPU' : 'WebGL 2'
+    this.renderer = createRenderer(!hasWebGPUAdapter)
     this.applyDisplayResolution()
 
-    await this.renderer.init()
+    try {
+      await this.renderer.init()
+    } catch (webgpuErr) {
+      if (!hasWebGPUAdapter) throw webgpuErr
+      console.warn('[Chill Window] WebGPU init failed; falling back to WebGL 2:', webgpuErr)
+      try {
+        this.renderer.dispose()
+      } catch {
+        // Ignore partial-init dispose errors
+      }
+      if (this.disposed) return
+      this.backendLabel = 'WebGL 2'
+      this.renderer = createRenderer(true)
+      this.applyDisplayResolution()
+      await this.renderer.init()
+    }
     if (this.disposed) {
       this.renderer.dispose()
       return
@@ -753,6 +788,7 @@ export class Engine {
 
     const isWebGPU = Boolean((this.renderer.backend as { isWebGPUBackend?: boolean })?.isWebGPUBackend)
     this.backendLabel = isWebGPU ? 'WebGPU' : 'WebGL 2'
+    this.applyDisplayResolution()
 
     store.setLoadingProgress(
       10,
@@ -760,6 +796,10 @@ export class Engine {
       'ASSET FOUNDRY'
     )
     const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer)
+    const ktx2WorkerLimit = resolveKtx2WorkerLimit({
+      viewportWidth: initViewport.width,
+      isWebGPU
+    })
     this.assets = new AssetRegistry(undefined, { maxAnisotropy })
     const [, pbrLib] = await Promise.all([
       this.assets.loadAll((loaded, total) => {
@@ -771,7 +811,9 @@ export class Engine {
         )
       }),
       loadSharedPbrLibrary(this.assets.getTextureCache()),
-      loadGroundPbrLibrary(this.renderer, this.assets.getTextureCache().getTargetAnisotropy()),
+      loadGroundPbrLibrary(this.renderer, this.assets.getTextureCache().getTargetAnisotropy(), {
+        workerLimit: ktx2WorkerLimit
+      }),
       ensureStationPacksAt(bootS)
     ])
     this.lastRealTrackVersion = realTrackVersion()
@@ -818,7 +860,16 @@ export class Engine {
 
     const { WorldStreamer: WorldStreamerCtor } = await worldStreamerModulePromise
     if (this.disposed) return
-    this.worldStreamer = new WorldStreamerCtor(this.spline, this.assets, this.renderFoundation.uniforms)
+    const terrainArraySize = resolveTerrainArraySize({
+      viewportWidth: initViewport.width,
+      isWebGPU
+    })
+    this.worldStreamer = new WorldStreamerCtor(
+      this.spline,
+      this.assets,
+      this.renderFoundation.uniforms,
+      { terrainArraySize }
+    )
     const asyncCompile = (obj: THREE.Object3D, distinct?: boolean): Promise<void> => {
       this.compilesPending++
       return this.compileForScenePass(obj, { distinct }).finally(() => {
@@ -855,9 +906,10 @@ export class Engine {
 
     const { CameraRig: CameraRigCtor } = await cameraRigModulePromise
     if (this.disposed) return
+    const rigViewport = resolveViewportSize()
     this.cameraRig = new CameraRigCtor(
       this.canvas,
-      window.innerWidth / Math.max(1, window.innerHeight),
+      rigViewport.width / Math.max(1, rigViewport.height),
       { signal: this.abortController.signal }
     )
     this.cameraRig.lensClearanceProbe = this.worldStreamer
@@ -1053,56 +1105,69 @@ export class Engine {
     this.warmup = warmup
 
     // Warm up ALL 4 camera-mode pipelines (hero interiors, locomotive, tail, near & far instanced coaches,
-    // stations, and opaque + cutaway-transparent material variants) ONCE at boot with frustum culling
-    // temporarily disabled so EVERY mesh & texture uploads on boot (ZERO mid-journey mode-switch stalls or geo/tex climbs!).
+    // stations, and opaque + cutaway-transparent material variants) ONCE at boot on WebGPU.
+    // On WebGL 2 fallback (e.g. iOS 17/18 Safari), warm ONLY the currently visible scene + post-processing
+    // asynchronously (no opaque-all other carriages, no 19 deferred global GLBs, no extra shadow warmup) so
+    // the UI stays responsive with live progress while keeping WebKit.GPU memory low for iOS Jetsam headroom.
+    const fullWarmup = shouldRunFullBootPipelineWarmup({
+      isWebGPU: this.backendLabel === 'WebGPU',
+      viewportWidth: resolveViewportSize().width
+    })
     try {
       const savedCull = new Map<THREE.Object3D, boolean>()
-      const disableCullSubtree = (root: THREE.Object3D) => {
-        root.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            savedCull.set(obj, obj.frustumCulled)
-            obj.frustumCulled = false
-          }
-        })
-      }
-      disableCullSubtree(this.consist.group)
-      disableCullSubtree(this.stationManager.group)
-
-      // Pull warmup camera to an elevated 3/4 overview so every car, coach & cutaway wall renders into the MSAA+CSM pass
       const savedCamPos = this.cameraRig.camera.position.clone()
       const savedCamQuat = this.cameraRig.camera.quaternion.clone()
       const savedCamFov = this.cameraRig.camera.fov
-      this.cameraRig.camera.position.copy(focusSmp.pos).add(new THREE.Vector3(28, 16, 22))
-      this.cameraRig.camera.lookAt(focusSmp.pos)
-      this.cameraRig.camera.updateMatrixWorld()
+      let unmountProxies: (() => void) | null = null
 
-      this.consist.setWarmupVisibility('opaque-all')
-      this.passingTrain.spawnNow(this.spline, snap.s, 45)
-      this.stationManager.forceAllVisibleForWarmup()
-      this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
-      this.atmosphere.setPrecipWarmupVisible(true)
-      await this.worldStreamer.forestLod.prepareTreeJsForWarmup(this.renderer, this.scene, this.cameraRig.camera)
-      if (this.disposed) return
+      if (fullWarmup) {
+        const disableCullSubtree = (root: THREE.Object3D) => {
+          root.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              savedCull.set(obj, obj.frustumCulled)
+              obj.frustumCulled = false
+            }
+          })
+        }
+        disableCullSubtree(this.consist.group)
+        disableCullSubtree(this.stationManager.group)
 
-      const unmountProxies = warmup.mountWarmupProxies(
-        this.scene,
-        focusSmp.pos,
-        [...this.worldStreamer.getDeferredWarmupMaterials(), ...this.stationManager.getDeferredWarmupMaterials()],
-        this.assets
-      )
+        // Pull warmup camera to an elevated 3/4 overview so every car, coach & cutaway wall renders into the MSAA+CSM pass
+        this.cameraRig.camera.position.copy(focusSmp.pos).add(new THREE.Vector3(28, 16, 22))
+        this.cameraRig.camera.lookAt(focusSmp.pos)
+        this.cameraRig.camera.updateMatrixWorld()
+
+        this.consist.setWarmupVisibility('opaque-all')
+        this.passingTrain.spawnNow(this.spline, snap.s, 45)
+        this.stationManager.forceAllVisibleForWarmup()
+        this.worldStreamer.forestLod.forceAllSpeciesVisibleForWarmup()
+        this.atmosphere.setPrecipWarmupVisible(true)
+        await this.worldStreamer.forestLod.prepareTreeJsForWarmup(this.renderer, this.scene, this.cameraRig.camera)
+        if (this.disposed) return
+
+        unmountProxies = warmup.mountWarmupProxies(
+          this.scene,
+          focusSmp.pos,
+          [...this.worldStreamer.getDeferredWarmupMaterials(), ...this.stationManager.getDeferredWarmupMaterials()],
+          this.assets
+        )
+      }
+
       const run = () =>
         warmup.warmScenePipelines({
           renderer: this.renderer,
           scene: this.scene,
           camera: this.cameraRig.camera,
           passNode: this.renderPipeline ? this.scenePassNode : null,
-          csmShadowNode: this.atmosphere.csmShadowNode as unknown as {
-            _shadowNodes?: readonly {
-              shadowMap?: THREE.RenderTarget | null
-              shadow?: { camera?: THREE.Camera } | null
-              getShadowMaterial?: () => THREE.NodeMaterial
-            }[]
-          },
+          csmShadowNode: fullWarmup
+            ? (this.atmosphere.csmShadowNode as unknown as {
+                _shadowNodes?: readonly {
+                  shadowMap?: THREE.RenderTarget | null
+                  shadow?: { camera?: THREE.Camera } | null
+                  getShadowMaterial?: () => THREE.NodeMaterial
+                }[]
+              })
+            : null,
           renderPipeline: this.renderPipeline,
           bloomNode: this.bloomNode,
           onStatus: (text, fraction) => store.setLoadingProgress(Math.max(useTrainStore.getState().loadingProgress, 60 + fraction * 9), text)
@@ -1111,20 +1176,21 @@ export class Engine {
       this.compileChain = job.then(() => undefined, () => undefined)
       this.pipelineWarmup = await job
       if (this.disposed) return
-      this.renderFrame()
+      if (fullWarmup) {
+        this.renderFrame()
+        unmountProxies?.()
+        this.atmosphere.setPrecipWarmupVisible(false)
+        this.passingTrain.reset()
 
-      unmountProxies()
-      this.atmosphere.setPrecipWarmupVisible(false)
-      this.passingTrain.reset()
-
-      for (const [obj, origCull] of savedCull.entries()) {
-        obj.frustumCulled = origCull
+        for (const [obj, origCull] of savedCull.entries()) {
+          obj.frustumCulled = origCull
+        }
+        this.cameraRig.camera.position.copy(savedCamPos)
+        this.cameraRig.camera.quaternion.copy(savedCamQuat)
+        this.cameraRig.camera.fov = savedCamFov
+        this.cameraRig.camera.updateProjectionMatrix()
+        this.cameraRig.camera.updateMatrixWorld()
       }
-      this.cameraRig.camera.position.copy(savedCamPos)
-      this.cameraRig.camera.quaternion.copy(savedCamQuat)
-      this.cameraRig.camera.fov = savedCamFov
-      this.cameraRig.camera.updateProjectionMatrix()
-      this.cameraRig.camera.updateMatrixWorld()
     } catch {
       // Non-fatal fallback
     }
@@ -1351,13 +1417,18 @@ export class Engine {
   }
 
   private setupPostProcessing(): void {
-    // Retina-aware 3-tier graceful fallback ladder:
-    // - On Retina displays (dpr >= 1.5, e.g. 2160x1350+): skip redundant 4x MSAA on top of FXAA
-    //   (WebGPU only supports 1x or 4x MSAA; 0x MSAA + post-tonemap FXAA eliminates 11.7M-sample resolve
-    //   stalls while preserving crisp Retina edges!).
-    // - On non-Retina 1.0x displays: keep full 4x MSAA + Bloom + FXAA.
+    // Retina- and mobile-aware 3-tier graceful fallback ladder:
+    // - On non-Retina 1.0x desktop WebGPU displays: keep full 4x MSAA + Bloom + FXAA.
+    // - On Retina desktop (dpr >= 1.5), mobile viewports, or WebGL 2 fallback: skip redundant 4x MSAA
+    //   on top of FXAA so we avoid heavy multisample RGBA16F resolve stalls and mobile VRAM pressure.
     const dpr = this.renderer?.getPixelRatio() ?? 1
-    if (dpr < 1.5 && this.buildRenderPipeline(4, true)) return
+    const { width: viewportWidth } = resolveViewportSize()
+    const useMsaa = shouldUseMsaaPostProcess({
+      dpr,
+      viewportWidth,
+      isWebGPU: this.backendLabel === 'WebGPU'
+    })
+    if (useMsaa && this.buildRenderPipeline(4, true)) return
     if (this.buildRenderPipeline(0, true)) return
     this.buildRenderPipeline(0, false)
   }
@@ -2195,7 +2266,25 @@ export class Engine {
 
   private setupResizeAndShortcuts(): void {
     const { signal } = this.abortController
-    window.addEventListener('resize', () => this.applyDisplayResolution(), { signal })
+    const onViewportResize = () => this.applyDisplayResolution()
+    window.addEventListener('resize', onViewportResize, { signal })
+    window.addEventListener('orientationchange', onViewportResize, { signal })
+    window.visualViewport?.addEventListener('resize', onViewportResize, { signal })
+    this.canvas.addEventListener(
+      'webglcontextlost',
+      (e) => {
+        e.preventDefault()
+        console.warn('[Chill Window] WebGL context lost; awaiting restore')
+      },
+      { signal }
+    )
+    this.canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        this.applyDisplayResolution()
+      },
+      { signal }
+    )
     window.addEventListener('beforeunload', () => this.persistJourneySnapshot(), { signal })
     window.addEventListener('pagehide', () => this.persistJourneySnapshot(), { signal })
     document.addEventListener(
@@ -2429,9 +2518,10 @@ export class Engine {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
 
-    // 1. Advance live station stop-start kinematics
+    // 1. Advance live station stop-start kinematics (hold docked until initial boot settles so the train
+    // never departs mid-loading-screen and triggers extra terrain/forest rebuilds on mobile devices).
     const tMotion0 = performance.now()
-    const events = this.stationMotion.step(this.freezeMotionForTest ? 0 : dt)
+    const events = this.stationMotion.step(this.freezeMotionForTest || !this.bootRevealed ? 0 : dt)
     if (events.approachingStation) {
       store.showToast(`Approaching ${events.approachingStation.name}`)
       store.illuminatePlace(5500)
@@ -2722,20 +2812,29 @@ export class Engine {
     }
     const tStore1 = performance.now()
 
-    // 9. Render frame via WebGPU TSL RenderPipeline
-    this.renderFrame()
+    // 9. Render frame via WebGPU/WebGL2 TSL RenderPipeline.
+    // While the opaque initial loading screen is still building the start station kit, skip redundant
+    // invisible 3D renders so StationSurroundings finishes 3-4x faster on mobile GPUs; once settled,
+    // render all 3 steady frames before revealing the ride.
+    const bootKit = !this.bootRevealed ? this.worldStreamer.getStationKitBootState(snap.s) : null
+    const bootSettled =
+      bootKit === null
+        ? true
+        : (!bootKit.pending && this.stationManager.isSettled() && this.compilesPending === 0) ||
+          performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS
+    if (bootSettled) {
+      this.renderFrame()
+    }
     const tRender1 = performance.now()
 
-    if (!this.bootRevealed) {
-      const kit = this.worldStreamer.getStationKitBootState(snap.s)
-      const settled =
-        (!kit.pending && this.stationManager.isSettled() && this.compilesPending === 0) ||
-        performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS
-      this.bootSteadyFrames = settled ? this.bootSteadyFrames + 1 : 0
-      if (!settled) {
-        const span = kit.pending ? kit.progress * (BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM) : BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM + 2
+    if (!this.bootRevealed && bootKit) {
+      this.bootSteadyFrames = bootSettled ? this.bootSteadyFrames + 1 : 0
+      if (!bootSettled) {
+        const span = bootKit.pending
+          ? bootKit.progress * (BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM)
+          : BOOT_STATION_PROGRESS_TO - BOOT_STATION_PROGRESS_FROM + 2
         const pct = Math.max(store.loadingProgress, Math.min(98, Math.floor(BOOT_STATION_PROGRESS_FROM + span)))
-        const detail = this.curtainDetail(this.bootStartMs, kit.pending ? 'Building the start station' : 'Compiling station shaders')
+        const detail = this.curtainDetail(this.bootStartMs, bootKit.pending ? 'Building the start station' : 'Compiling station shaders')
         if (pct !== store.loadingProgress || detail) store.setLoadingProgress(pct, detail ?? store.loadingStatus, 'STATION SURROUNDINGS')
       }
       if (this.bootSteadyFrames >= 3) {

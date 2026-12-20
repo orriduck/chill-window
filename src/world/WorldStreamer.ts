@@ -589,13 +589,17 @@ export class WorldStreamer {
     miscMs: 0
   }
 
+  private readonly terrainArraySize: number | undefined
+
   constructor(
     spline: WorldSpline,
     assets?: AssetRegistry | null,
-    renderUniforms?: RenderFoundationUniforms
+    renderUniforms?: RenderFoundationUniforms,
+    options?: { terrainArraySize?: number }
   ) {
     this.spline = spline
     this.assets = assets ?? null
+    this.terrainArraySize = options?.terrainArraySize
     this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
@@ -943,7 +947,7 @@ export class WorldStreamer {
     // Pack all 7 terrain PBR maps (granite + snow + forest-ground) into TWO 2D DataArrayTextures
     // (1 sRGB albedo array + 1 linear normal/roughness array) -> frees 5 WebGPU fragment slots (15/16 -> 10/16)!
     const groundScans = getLoadedGroundPbr()
-    const arrays = buildTerrainPbrArrays({ webp, pbr, groundScans })
+    const arrays = buildTerrainPbrArrays({ webp, pbr, groundScans, size: this.terrainArraySize })
     this.terrainPbrArrays = arrays
     const { albedoArray, normalRoughArray } = arrays
     const graniteLayer = int(TERRAIN_LAYER_GRANITE)
