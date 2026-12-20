@@ -516,6 +516,53 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
       ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
     }
     ctx.fillText(geSub, 512, 184)
+  } else if (desc.country === 'Azerbaijan') {
+    // Authentic ADY (Azərbaycan Dəmir Yolları) platform station board
+    // (photo ref: Commons "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg"):
+    // Caspian corporate navy-blue field, crisp ADY azure top band, white inset frame & Azerbaijani + English typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0b3d7a')
+    grad.addColorStop(1, '#06254d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#0099d8'
+    ctx.fillRect(14, 14, 996, 22)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const azTitle =
+      desc.stationId === 'baku-central'
+        ? 'BAKI DƏMİRYOL VAĞZALI'
+        : desc.stationId === 'ganja'
+          ? 'GƏNCƏ'
+          : desc.stationId === 'kurdamir'
+            ? 'KÜRDƏMİR'
+            : desc.name.toUpperCase()
+    const azSub =
+      desc.stationId === 'baku-central'
+        ? 'BAKU CENTRAL · AZƏRBAYCAN DƏMİR YOLLARI · ADY'
+        : `${desc.name.toUpperCase()} · AZƏRBAYCAN DƏMİR YOLLARI · ADY`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 68
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 36 && ctx.measureText(azTitle).width > 910) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(azTitle, 512, 108)
+
+    ctx.fillStyle = '#d4ecfa'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 20 && ctx.measureText(azSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(azSub, 512, 184)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'
