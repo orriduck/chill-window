@@ -1,0 +1,84 @@
+{
+ "id": "shalkar",
+ "name": "Shalkar",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 47.8341944,
+  "lon": 59.6221667
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 0,
+   "candidates": 0,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "empty",
+   "count": 0
+  },
+  "youtube": {
+   "status": "empty",
+   "count": 0
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/47.8341944/59.6221667",
+  "overture": "https://explore.overturemaps.org/#16.5/47.8341944/59.6221667",
+  "googleEarth3d": "https://earth.google.com/web/@47.8341944,59.6221667,170a,1500d,35y,128h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/47.8341944/59.6221667",
+  "mapillary": "https://www.mapillary.com/app/?lat=47.8341944&lng=59.6221667&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/47.8341944/59.6221667",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Shalkar%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Shalkar%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Shalkar%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Shalkar&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
