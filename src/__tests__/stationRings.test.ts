@@ -311,7 +311,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     drain(buildStreetProps(kit, straight, ex, props))
     expect(props.lamps.length / 4).toBeGreaterThan(100)
     expect(props.lamps.length / 4).toBeLessThanOrEqual(602)
-    expect(props.cars.length / 4).toBeGreaterThan(50)
+    expect(props.cars.length / 4).toBeGreaterThan(30) // coastal/park stations with few curb streets < 600 m (izmit: 42 cars)
     expect(props.cars.length / 4).toBeLessThanOrEqual(352)
     if (id === 'zurich-hb') expect(props.signals.length / 4).toBeGreaterThanOrEqual(168)
     expect(props.signals.length / 4).toBeLessThanOrEqual(700)
