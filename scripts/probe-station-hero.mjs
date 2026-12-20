@@ -616,6 +616,246 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'gyor') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Peron MAV (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Butterfly Canopy (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -32.0, left: 4.5, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 5.8, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Habsburg Yellow Headhouse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 74.0, left: 68.0, up: 16.0 },
+        straightLookAt: { along: 2.0, left: 22.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Platforms & Habsburg Headhouse Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -102.0, up: 68.0 },
+        straightLookAt: { along: -6.0, left: 4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -290.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -85.0, left: 4.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Peron MAV (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Habsburg Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 74.0, left: 68.0, up: 16.0 },
+        straightLookAt: { along: 2.0, left: 22.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'underpass-kiosks-dusk',
+        label: '8. Underpass Lifts & Butterfly Canopies (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: -9.0, up: 3.4 },
+        straightLookAt: { along: 4.0, left: 8.0, up: 5.2 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'szeged') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Vagany MAV (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Vagany Eye-Level & Historic Arch (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: 4.6, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 5.6, up: 4.1 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1902 Pfaff Brick-Stucco Nagyallomas 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 68.0, up: 15.0 },
+        straightLookAt: { along: -14.0, left: 24.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Terminus & 1902 Headhouse Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -165.0, left: -92.0, up: 66.0 },
+        straightLookAt: { along: -12.0, left: 8.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. SW Throat & Historic Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -265.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -70.0, left: 5.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Vagany MAV (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1902 Pfaff Nagyallomas 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 68.0, up: 15.0 },
+        straightLookAt: { along: -14.0, left: 24.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'terminus-buffers-dusk',
+        label: '8. Terminus Buffers & Headhouse Clearance (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 19.0, left: 2.9, up: 2.35 },
+        straightLookAt: { along: 33.5, left: -1.8, up: 1.45 },
+        fov: 54
+      }
+    ]
+  }
+  if (id === 'belgrade-centar') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Prokop Peron 2 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Peron 3/4 Under Prokop Deck & Signs (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -18.5, left: -2.8, up: 2.55 },
+        straightLookAt: { along: 26.0, left: -4.4, up: 3.85 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Prokop 2023 Concourse & Deck 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -102.0, left: 68.0, up: 24.0 },
+        straightLookAt: { along: 4.0, left: 6.0, up: 13.5 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Prokop Slab & Canopy Bays Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -175.0, left: -96.0, up: 72.0 },
+        straightLookAt: { along: 0.0, left: 0.0, up: 10.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. Sava Throat & Prokop Portal (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -3.0, up: 6.5 },
+        straightLookAt: { along: -35.0, left: 0.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Prokop Peron 2 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Prokop 2023 Concourse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -102.0, left: 68.0, up: 24.0 },
+        straightLookAt: { along: 4.0, left: 6.0, up: 13.5 },
+        fov: 48
+      },
+      {
+        name: 'prokop-deck-clearance-dusk',
+        label: '8. Prokop Deck Soffit & Track Clearance (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: 0.0, up: 4.4 },
+        straightLookAt: { along: 24.0, left: -2.0, up: 5.5 },
+        fov: 54
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }

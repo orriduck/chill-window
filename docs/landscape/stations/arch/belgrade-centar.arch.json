@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "id": "belgrade-centar",
+  "name": "Belgrade Centar",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 10,
+  "travelBearingDeg": 114.0,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 10,
+  "realPlatformCount": 6,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "srbija-voz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -242,
+    "alongMaxM": 144,
+    "leftMinM": -40,
+    "leftMaxM": 44
+  },
+  "excludeBoxes": [
+    { "name": "prokop_deck", "alongMin": -48.0, "alongMax": 50.0, "leftMin": -40.0, "leftMax": 46.0 },
+    { "name": "platforms", "alongMin": -242.0, "alongMax": 144.0, "leftMin": -37.0, "leftMax": 12.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/309442446",
+    "archetype": "deck-concourse",
+    "architect": "Živorad Lisičić / CIP / Railway City (2023)",
+    "inceptionYear": 2023,
+    "style": "Modern Belgrade Centar (Prokop) elevated reinforced-concrete bridge deck concourse spanning cleanly above through tracks (soffit 7.40 m), crowned by the 2023 steel-and-glass terminal hall pavilion",
+    "footprintLocalM": {
+      "alongMin": -44.0,
+      "alongMax": 44.0,
+      "leftMin": -38.5,
+      "leftMax": 42.5
+    },
+    "deckSlabLocalM": {
+      "alongMin": -44.0,
+      "alongMax": 44.0,
+      "leftMin": -38.5,
+      "leftMax": 42.5
+    },
+    "upperHallLocalM": {
+      "alongMin": -39.0,
+      "alongMax": 42.0,
+      "leftMin": -24.5,
+      "leftMax": 39.5
+    },
+    "deckSoffitY": 7.40,
+    "deckTopY": 8.85,
+    "pierPitchM": 18.0,
+    "pierXs": [-30.60, -16.20, -4.38, 6.20],
+    "flankAbutments": [
+      { "alongMin": -44.0, "alongMax": 44.0, "leftMin": -39.5, "leftMax": -36.0 },
+      { "alongMin": -44.0, "alongMax": 44.0, "leftMin": 14.5, "leftMax": 42.5 }
+    ],
+    "plinthDepthM": -1.6,
+    "eaveM": 19.6,
+    "roofTopM": 21.2,
+    "skylightMonitorTopM": 22.8,
+    "facadeRhythm": {
+      "bayWidthM": 7.5,
+      "storeys": 2,
+      "glazingRatio": 0.56,
+      "style": "modern-prokop-concrete-glass-deck"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#d6dae0",
+      "concretePlinthHex": "#8d939c",
+      "steelSilverHex": "#a2acb6",
+      "roofMetalHex": "#3c4550",
+      "windowGlowHex": "#ffd892"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Peron 3/4",
+      "osmId": "way/394372121",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -238.0,
+      "alongMax": 50.0,
+      "canopyAlongMin": -230.0,
+      "canopyAlongMax": 44.0,
+      "canopyRuns": [[-230.0, -44.5]],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 2",
+      "osmId": "way/590772399",
+      "role": "island",
+      "leftMin": 2.20,
+      "leftMax": 10.20,
+      "alongMin": -238.0,
+      "alongMax": 140.0,
+      "canopyAlongMin": -230.0,
+      "canopyAlongMax": 132.0,
+      "canopyRuns": [[-230.0, -44.5], [44.5, 132.0]],
+      "windowSignAlongZs": [-29.0, -11.0, 7.0, 25.0],
+      "crossSignAlongZs": [-29.0, -11.0, 7.0, 25.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 5",
+      "osmId": "way/394372120",
+      "role": "visual",
+      "leftMin": -20.20,
+      "leftMax": -12.20,
+      "alongMin": -230.0,
+      "alongMax": 130.0,
+      "canopyRuns": [[-222.0, -44.5], [44.5, 122.0]],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Peron 6",
+      "osmId": "way/309442442",
+      "role": "visual",
+      "leftMin": -34.60,
+      "leftMax": -26.60,
+      "alongMin": -215.0,
+      "alongMax": 115.0,
+      "canopyRuns": [[-206.0, -44.5], [44.5, 108.0]],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.50,
+    "crownHeightAbovePlatformM": 5.45,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.42,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "Srbija Voz",
+    "signStyle": "srbija-voz-blue-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_182004).jpg",
+    "signPalette": {
+      "bgHex": "#0f3d7d",
+      "accentHex": "#4ea3e8",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-sky-blue-bottom-stripe",
+      "alignment": "center",
+      "typography": "Bilingual Cyrillic + Latin bold sans-serif"
+    },
+    "trackLabels": ["Peron 3 / 4", "Peron 2", "Peron 5", "Peron 6"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C"],
+    "clockStyle": "srbija-voz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "concourse-stair-elevator-kiosks",
+      "srbija-voz-bilingual-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -92.0,
+    "elevatorKiosks": [
+      { "name": "Lift Peron 3/4", "leftM": -4.38, "alongM": -92.0, "widthX": 2.0, "lengthZ": 9.4 },
+      { "name": "Lift Peron 2", "leftM": 6.20, "alongM": -92.0, "widthX": 2.3, "lengthZ": 9.6 },
+      { "name": "Lift Peron 5", "leftM": -16.20, "alongM": -92.0, "widthX": 2.2, "lengthZ": 9.4 },
+      { "name": "Lift Peron 6", "leftM": -30.60, "alongM": -92.0, "widthX": 2.2, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Step Peron 3/4 Deck", "leftM": -4.38, "alongM": -62.0, "widthX": 1.9, "lengthZ": 8.2 },
+      { "name": "Step Peron 2 Deck", "leftM": 6.20, "alongM": -62.0, "widthX": 2.2, "lengthZ": 8.4 }
+    ],
+    "waitingBooths": [
+      { "platform": "3/4", "leftM": -4.38, "alongM": -152.0, "widthX": 1.85, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": 6.20, "alongM": -152.0, "widthX": 2.1, "lengthZ": 7.4 },
+      { "platform": "2", "leftM": 6.20, "alongM": 88.0, "widthX": 2.1, "lengthZ": 7.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/belgrade-centar.json",
+    "refs": "docs/landscape/stations/refs/belgrade-centar.json",
+    "commons": [
+      {
+        "title": "Belgrade Centre railway station (20191010 182004).jpg",
+        "shows": "prokop-concrete-deck-piers-platforms-and-srbija-voz-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_182004).jpg"
+      },
+      {
+        "title": "Prokop 1 Belgrade centre railway station.jpg",
+        "shows": "concrete-deck-bridge-over-tracks-and-platform-perspective",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Prokop_1_Belgrade_centre_railway_station.jpg"
+      },
+      {
+        "title": "Luftbild prokop.jpg",
+        "shows": "aerial-view-of-prokop-slab-and-through-tracks",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Luftbild_prokop.jpg"
+      },
+      {
+        "title": "Prokop 1 kolosek.jpg",
+        "shows": "platform-edge-canopy-and-modern-lighting",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Prokop_1_kolosek.jpg"
+      }
+    ]
+  }
+}

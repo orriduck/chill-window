@@ -35,6 +35,7 @@ from station_common import (  # noqa: E402
     PLATFORM_TOP_Y,
     add_arch_opening_strip,
     add_beam_between,
+    add_buffer_stop,
     add_mansard_roof,
     add_mondaine_clock,
     add_platform_deck,
@@ -392,17 +393,142 @@ def add_tier2_historic_pavilion_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof,
         add_quad_box(bm_conc, ax0, ax0 + 3.5, -0.26, 0.16, z0 + 2.0, z1 - 2.0)
 
 
+def add_tier2_deck_concourse_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win, bm_lamp, hh_cfg):
+    """
+    Build a modern elevated over-track concrete-and-steel deck concourse station (e.g. Belgrade Centar / Prokop):
+      - Reinforced concrete bridge deck slab spanning cleanly above Track 1/2 (soffitY >= 7.20 m > 5.80 m
+        train clearance envelope!) with longitudinal structural spine girders, soffit ribs & warm LED bays.
+      - Sculpted concrete portal columns seated strictly on configured platform-aligned `pierXs`
+        (plunging <= -1.6 m below railhead y = 0, zero track intrusion) + optional outer abutment walls.
+      - Elevated modern steel-and-glass concourse pavilion on top of the deck slab (`upperHallLocalM`)
+        with full-height proud curtain wall, steel mullions/transoms, cantilevered roof, and clerestory monitor.
+    """
+    deck = hh_cfg.get('deckSlabLocalM') or hh_cfg['footprintLocalM']
+    dx0, dx1 = float(deck['leftMin']), float(deck['leftMax'])
+    dz0, dz1 = float(deck['alongMin']), float(deck['alongMax'])
+    plinth_y0 = float(hh_cfg.get('plinthDepthM', -1.6))
+    soffit_y = float(hh_cfg.get('deckSoffitY', 7.40))
+    deck_top_y = float(hh_cfg.get('deckTopY', 8.85))
+    pier_pitch = float(hh_cfg.get('pierPitchM', 18.0))
+    pier_xs = [float(px) for px in hh_cfg.get('pierXs', (-30.6, -16.2, -4.38, 6.2))]
+
+    # 1. Main elevated concrete deck slab & crisp dark-steel perimeter edge fascia
+    add_quad_box(bm_conc, dx0, dx1, soffit_y + 0.35, deck_top_y, dz0, dz1)
+    add_quad_box(bm_plinth, dx0 - 0.25, dx1 + 0.25, soffit_y, soffit_y + 0.42, dz0 - 0.25, dz1 + 0.25)
+    # Perimeter deck-edge parapet & glass/steel safety balustrade facing open platform approaches (-Z & +Z)
+    for ez in (dz0, dz1):
+        add_quad_box(bm_plinth, dx0, dx1, deck_top_y, deck_top_y + 0.45, ez - 0.22, ez + 0.22)
+        add_quad_box(bm_steel, dx0, dx1, deck_top_y + 1.15, deck_top_y + 1.28, ez - 0.08, ez + 0.08)
+        add_quad_box(bm_glass, dx0 + 0.4, dx1 - 0.4, deck_top_y + 0.44, deck_top_y + 1.16, ez - 0.03, ez + 0.03)
+
+    # 2. Platform-aligned concrete portal piers & transverse concrete box girders (100% clear of tracks!)
+    pier_zs = []
+    pz = dz0 + 6.0
+    while pz <= dz1 - 5.0:
+        pier_zs.append(pz)
+        pz += pier_pitch
+    if not pier_zs:
+        pier_zs = [0.5 * (dz0 + dz1)]
+
+    for pz in pier_zs:
+        # Transverse box girder beneath deck slab (stays strictly at y >= soffit_y - 0.45 >= 6.95 m!)
+        add_quad_box(bm_plinth, dx0, dx1, soffit_y - 0.45, soffit_y + 0.05, pz - 0.52, pz + 0.52)
+        for px in pier_xs:
+            # Grounded flared pedestal plunging below railhead + sculpted concrete column shaft + flared capital
+            add_quad_box(bm_plinth, px - 0.56, px + 0.56, plinth_y0, PLATFORM_TOP_Y + 0.55, pz - 0.72, pz + 0.72)
+            add_quad_box(bm_conc, px - 0.42, px + 0.42, PLATFORM_TOP_Y + 0.50, soffit_y - 0.95, pz - 0.55, pz + 0.55)
+            add_quad_box(bm_plinth, px - 0.62, px + 0.62, soffit_y - 0.98, soffit_y - 0.35, pz - 0.78, pz + 0.78)
+            # Linear recessed LED soffit luminaire flanking each pier line
+            add_quad_box(bm_lamp, px - 0.16, px + 0.16, soffit_y - 0.06, soffit_y + 0.02, max(dz0 + 2.0, pz - 5.5), min(dz1 - 2.0, pz + 5.5))
+
+    # Longitudinal soffit spine ribs along each pier line (adds authentic Prokop waffle-slab depth!)
+    for px in pier_xs:
+        add_quad_box(bm_plinth, px - 0.46, px + 0.46, soffit_y - 0.38, soffit_y + 0.04, dz0, dz1)
+
+    # 3. Optional outer flank concrete retaining / abutment piers outside outer tracks
+    for ab in hh_cfg.get('flankAbutments', []):
+        ax0, ax1 = float(ab['leftMin']), float(ab['leftMax'])
+        az0, az1 = float(ab['alongMin']), float(ab['alongMax'])
+        add_quad_box(bm_plinth, ax0, ax1, plinth_y0, deck_top_y, az0, az1)
+        # Rhythmic architectural reveal pilasters along the retaining wall face
+        az = az0 + 6.0
+        while az <= az1 - 4.0:
+            add_quad_box(bm_conc, ax0 - 0.25, ax1 + 0.25, 0.2, deck_top_y - 0.2, az - 0.55, az + 0.55)
+            az += 12.0
+
+    # 4. Elevated Modern Steel-and-Glass Terminal Pavilion sitting ON TOP of the Prokop Deck Slab!
+    hall = hh_cfg.get('upperHallLocalM')
+    if hall:
+        hx0, hx1 = float(hall['leftMin']), float(hall['leftMax'])
+        hz0, hz1 = float(hall['alongMin']), float(hall['alongMax'])
+        eave_y = float(hh_cfg.get('eaveM', deck_top_y + 10.6))
+        roof_y = float(hh_cfg.get('roofTopM', eave_y + 1.4))
+        mon_y = float(hh_cfg.get('skylightMonitorTopM', roof_y + 1.5))
+        bay_w = float(hh_cfg.get('facadeRhythm', {}).get('bayWidthM', 7.5))
+
+        # Recessed core + corner pylons + mezzanine spandrel band
+        add_quad_box(bm_conc, hx0 + 0.65, hx1 - 0.65, deck_top_y, eave_y - 0.2, hz0 + 0.65, hz1 - 0.65)
+        for px0, px1 in ((hx0, hx0 + 2.8), (hx1 - 2.8, hx1)):
+            for pz0, pz1 in ((hz0, hz0 + 3.2), (hz1 - 3.2, hz1)):
+                add_quad_box(bm_conc, px0, px1, deck_top_y, eave_y + 0.15, pz0, pz1)
+        mid_y = deck_top_y + 4.8
+        add_quad_box(bm_conc, hx0 - 0.18, hx1 + 0.18, mid_y, mid_y + 0.85, hz0 - 0.18, hz1 + 0.18)
+        add_quad_box(bm_roof, hx0 - 0.24, hx1 + 0.24, mid_y - 0.12, mid_y + 0.06, hz0 - 0.24, hz1 + 0.24)
+
+        # Soaring cantilevered terminal roof & glazed clerestory skylight monitor
+        overhang = 2.6
+        add_quad_box(bm_steel, hx0 - overhang, hx1 + overhang, eave_y - 0.25, eave_y + 0.50, hz0 - overhang, hz1 + overhang)
+        add_quad_box(bm_roof, hx0 - overhang + 0.18, hx1 + overhang - 0.18, eave_y + 0.46, roof_y, hz0 - overhang + 0.18, hz1 + overhang - 0.18)
+        mx0, mx1 = hx0 + (hx1 - hx0) * 0.22, hx1 - (hx1 - hx0) * 0.22
+        mz0, mz1 = hz0 + 10.0, hz1 - 10.0
+        if mx1 - mx0 > 4.0 and mz1 - mz0 > 10.0:
+            add_quad_box(bm_steel, mx0 - 0.25, mx1 + 0.25, roof_y - 0.1, roof_y + 0.35, mz0 - 0.25, mz1 + 0.25)
+            add_quad_box(bm_glass, mx0, mx1, roof_y + 0.32, mon_y, mz0, mz1)
+            add_quad_box(bm_steel, mx0 - 0.20, mx1 + 0.20, mon_y - 0.12, mon_y + 0.16, mz0 - 0.20, mz1 + 0.20)
+            rz = mz0 + 7.5
+            while rz <= mz1 - 5.0:
+                add_quad_box(bm_steel, mx0 - 0.22, mx1 + 0.22, roof_y + 0.2, mon_y + 0.18, rz - 0.16, rz + 0.16)
+                rz += 10.0
+
+        # Full-height proud curtain walls on all 4 elevations of the upper terminal pavilion
+        for face_x, sign in ((hx0, -1.0), (hx1, 1.0)):
+            gx = face_x + sign * 0.14
+            xa, xb = sorted((gx, gx - sign * 0.10))
+            add_quad_box(bm_win, xa, xb, deck_top_y + 0.30, mid_y - 0.05, hz0 + 3.4, hz1 - 3.4)
+            add_quad_box(bm_win, xa, xb, mid_y + 0.88, eave_y - 0.30, hz0 + 3.4, hz1 - 3.4)
+            zc = hz0 + 3.4
+            while zc <= hz1 - 3.2:
+                mxa, mxb = sorted((face_x, face_x + sign * 0.34))
+                add_quad_box(bm_steel, mxa, mxb, deck_top_y + 0.1, eave_y - 0.20, zc - 0.14, zc + 0.14)
+                zc += bay_w
+        for face_z, sign in ((hz0, -1.0), (hz1, 1.0)):
+            gz = face_z + sign * 0.14
+            za, zb = sorted((gz, gz - sign * 0.10))
+            add_quad_box(bm_win, hx0 + 3.0, hx1 - 3.0, deck_top_y + 0.30, mid_y - 0.05, za, zb)
+            add_quad_box(bm_win, hx0 + 3.0, hx1 - 3.0, mid_y + 0.88, eave_y - 0.30, za, zb)
+            xc = hx0 + 3.0
+            while xc <= hx1 - 2.8:
+                mza, mzb = sorted((face_z, face_z + sign * 0.34))
+                add_quad_box(bm_steel, xc - 0.14, xc + 0.14, deck_top_y + 0.1, eave_y - 0.20, mza, mzb)
+                xc += bay_w
+
+
 def add_tier2_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win, bm_lamp, hh_cfg):
     """
     Build a parametric Tier 2 regional headhouse concourse wing:
       - archetype == 'historic-pavilion': sculpted tripartite European masonry pavilion with mansard
-        slate roofs and arched proud windows (e.g. Salzburg Hbf).
+        slate roofs and arched proud windows (e.g. Salzburg Hbf, Győr, Szeged).
+      - archetype == 'deck-concourse': elevated modern concrete-and-steel deck concourse bridge
+        spanning cleanly above tracks with an upper steel-and-glass terminal hall (e.g. Belgrade Centar Prokop).
       - default (modern concrete-and-glass, e.g. Linz Hbf, Innsbruck Hbf, Sargans Max Vogt):
         concrete core piers, full-height proud curtain wall, overhanging steel roof & clerestory monitor.
     Supports optional `yawDeg` rotation around the main hall center for wedge junctions (e.g. Sargans).
     """
     if hh_cfg.get('archetype') == 'historic-pavilion':
         add_tier2_historic_pavilion_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win, bm_lamp, hh_cfg)
+        return
+    if hh_cfg.get('archetype') == 'deck-concourse':
+        add_tier2_deck_concourse_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win, bm_lamp, hh_cfg)
         return
 
     yaw_deg = float(hh_cfg.get('yawDeg', 0.0))
@@ -731,6 +857,21 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
     if hh:
         add_tier2_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win, bm_lamp, hh)
 
+    # Optional dead-end terminus hydraulic buffer stops & transverse concourse (Keresztperon)
+    term_cfg = arch.get('terminus')
+    if term_cfg:
+        buf_z = float(term_cfg.get('bufferZ', float(arch.get('terminusEndZM', 30.5)) + 0.7))
+        for tx in term_cfg.get('bufferTrackXs', (0.0, -4.20)):
+            add_buffer_stop(bm_steel, bm_tactile, float(tx), buf_z)
+        cc = term_cfg.get('crossConcourse')
+        if cc:
+            cx0, cx1 = float(cc['leftMin']), float(cc['leftMax'])
+            cz0_cc, cz1_cc = float(cc['alongMin']), float(cc['alongMax'])
+            add_quad_box(bm_coping, cx0, cx1, -0.65, PLATFORM_TOP_Y - 0.04, cz0_cc, cz1_cc)
+            add_quad_box(bm_asphalt, cx0, cx1, PLATFORM_TOP_Y - 0.045, PLATFORM_TOP_Y, cz0_cc + 0.36, cz1_cc)
+            add_quad_box(bm_coping, cx0, cx1, PLATFORM_TOP_Y - 0.05, PLATFORM_TOP_Y + 0.004, cz0_cc, cz0_cc + 0.36)
+            add_quad_box(bm_tactile, cx0 + 0.6, cx1 - 0.6, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 0.012, cz0_cc + 0.54, cz0_cc + 0.80)
+
     # 2. All OSM-aligned island/side platforms & sculpted wave-arch/butterfly canopies
     can_defaults = arch.get('canopies', {})
     eave_h = float(can_defaults.get('eaveHeightAbovePlatformM', 4.55))
@@ -738,7 +879,20 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
     sky_frac = float(can_defaults.get('skylightWidthFraction', 0.34))
     default_arch = can_defaults.get('archetype', 'oebb-wave-arch')
 
-    def canopy_rod_top_y(p_cfg):
+    deck_slab = hh.get('deckSlabLocalM') if (hh and hh.get('archetype') == 'deck-concourse') else None
+    deck_z_range = (float(deck_slab['alongMin']), float(deck_slab['alongMax'])) if deck_slab else None
+    deck_soffit_y = float(hh.get('deckSoffitY', 7.40)) if deck_slab else None
+    deck_pier_zs = []
+    if deck_z_range:
+        dp = float(hh.get('pierPitchM', 18.0))
+        pz_cur = deck_z_range[0] + 6.0
+        while pz_cur <= deck_z_range[1] - 5.0:
+            deck_pier_zs.append(pz_cur)
+            pz_cur += dp
+
+    def canopy_rod_top_y(p_cfg, z_val=None):
+        if deck_z_range and z_val is not None and deck_z_range[0] <= z_val <= deck_z_range[1]:
+            return deck_soffit_y - 0.04
         c_arch = p_cfg.get('canopyType', default_arch) if p_cfg else default_arch
         if c_arch == 'butterfly':
             return PLATFORM_TOP_Y + eave_h + 0.25 * (crown_h - eave_h) - 0.06
@@ -762,23 +916,31 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
         lx0, lx1 = float(p['leftMin']), float(p['leftMax'])
         blocked = [(az - hlen, az + hlen) for (ex, az, hlen) in all_enclosures if lx0 <= ex <= lx1]
         plat_blocked[p['name']] = blocked
-        if 'canopyAlongMin' in p and 'canopyAlongMax' in p:
-            plat_cols[p['name']] = add_tier2_wave_canopy(
+        runs = p.get('canopyRuns')
+        if not runs and 'canopyAlongMin' in p and 'canopyAlongMax' in p:
+            runs = [[float(p['canopyAlongMin']), float(p['canopyAlongMax'])]]
+        cols = []
+        for (rz0, rz1) in (runs or ()):
+            cols.extend(add_tier2_wave_canopy(
                 bm_steel,
                 bm_roof,
                 bm_glass,
                 bm_lamp,
                 lx0,
                 lx1,
-                float(p['canopyAlongMin']),
-                float(p['canopyAlongMax']),
+                float(rz0),
+                float(rz1),
                 eave_h=eave_h,
                 crown_h=crown_h,
                 pitch=float(p.get('canopyPitchM', can_defaults.get('columnPitchM', 16.0))),
                 skylight_frac=sky_frac,
                 archetype=p.get('canopyType', can_defaults.get('archetype', 'oebb-wave-arch')),
                 blocked_z_ranges=blocked,
-            )
+            ))
+        if deck_pier_zs:
+            cols.extend(deck_pier_zs)
+            cols.sort()
+        plat_cols[p['name']] = cols
 
     # 3. Underpass stair + elevator kiosks & glass waiting booths
     for k in circ.get('elevatorKiosks', []):
@@ -822,7 +984,6 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
     if player_plat:
         pxc = 0.5 * (float(player_plat['leftMin']) + float(player_plat['leftMax']))
         pside = 1.0 if pxc >= 0.0 else -1.0
-        p_rod_top = canopy_rod_top_y(player_plat)
         pcols = plat_cols.get(player_plat['name'], [])
         pblk = plat_blocked.get(player_plat['name'], [])
         pz0, pz1 = float(player_plat['alongMin']) + 8.0, float(player_plat['alongMax']) - 8.0
@@ -846,7 +1007,7 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
             if mz in seen_wx or not (cz0 <= mz <= cz1):
                 continue
             seen_wx.add(mz)
-            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc - pside * 0.55, 3.12, mz, width=2.45, height=0.58, rod_top_y=p_rod_top, facing='x')
+            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc - pside * 0.55, 3.12, mz, width=2.45, height=0.58, rod_top_y=canopy_rod_top_y(player_plat, mz), facing='x')
         # Cross-platform hanging signs (directly readable in platform eye-level view looking +Z!)
         seen_wz = set()
         for sz in player_plat.get('crossSignAlongZs', (-52.0, -12.0, 18.0, 46.0)):
@@ -856,17 +1017,16 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
             if mz in seen_wz or not (cz0 <= mz <= cz1):
                 continue
             seen_wz.add(mz)
-            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc, 3.85, mz, width=2.55, height=0.60, rod_top_y=p_rod_top, facing='z')
+            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc, 3.85, mz, width=2.55, height=0.60, rod_top_y=canopy_rod_top_y(player_plat, mz), facing='z')
         # Double-sided station clocks (strictly mid-bay & offset from signs!)
         clk_z0 = _snap_mid_bay(_clamp_z(4.0, player_plat, 5.0), pcols, pblk)
         clk_z1 = _snap_mid_bay(_clamp_z(-28.0, player_plat, 5.0), pcols, pblk)
-        add_mondaine_clock(bm_clock, uv_clock, bm_steel, pxc - pside * 1.05, 3.85, clk_z0, radius=0.44, rod_top_y=p_rod_top, facing='z')
-        add_mondaine_clock(bm_clock, uv_clock, bm_steel, pxc - pside * 1.05, 3.60, clk_z1, radius=0.44, rod_top_y=p_rod_top, facing='x')
+        add_mondaine_clock(bm_clock, uv_clock, bm_steel, pxc - pside * 1.05, 3.85, clk_z0, radius=0.44, rod_top_y=canopy_rod_top_y(player_plat, clk_z0), facing='z')
+        add_mondaine_clock(bm_clock, uv_clock, bm_steel, pxc - pside * 1.05, 3.60, clk_z1, radius=0.44, rod_top_y=canopy_rod_top_y(player_plat, clk_z1), facing='x')
 
     if island_plat:
         ixc = 0.5 * (float(island_plat['leftMin']) + float(island_plat['leftMax']))
         iside = 1.0 if ixc >= 0.0 else -1.0
-        i_rod_top = canopy_rod_top_y(island_plat)
         icols = plat_cols.get(island_plat['name'], [])
         iblk = plat_blocked.get(island_plat['name'], [])
         iz0, iz1 = float(island_plat['alongMin']) + 8.0, float(island_plat['alongMax']) - 8.0
@@ -889,10 +1049,10 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
             if mz in seen_iz or not (icz0 <= mz <= icz1):
                 continue
             seen_iz.add(mz)
-            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, ixc, 3.85, mz, width=2.30, height=0.56, rod_top_y=i_rod_top, facing='z')
+            add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, ixc, 3.85, mz, width=2.30, height=0.56, rod_top_y=canopy_rod_top_y(island_plat, mz), facing='z')
         # On even stations (`platformSide = -1`) where the adjacent island sits on +X (facing Car 01/02 left window),
         # also mount crisp window-facing hanging signs on that island so the window seat always sees operator signage!
-        if ixc > 0.0:
+        if ixc > 0.0 or 'windowSignAlongZs' in island_plat:
             seen_ix = set()
             for sz in island_plat.get('windowSignAlongZs', (-60.0, -24.0, -6.0, 14.0, 34.0)):
                 if not (icz0 <= sz <= icz1):
@@ -901,8 +1061,9 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
                 if mz in seen_ix or not (icz0 <= mz <= icz1):
                     continue
                 seen_ix.add(mz)
-                add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, ixc - iside * 0.55, 3.12, mz, width=2.35, height=0.58, rod_top_y=i_rod_top, facing='x')
-        add_mondaine_clock(bm_clock, uv_clock, bm_steel, ixc, 3.85, _snap_mid_bay(_clamp_z(-4.0, island_plat, 5.0), icols, iblk), radius=0.44, rod_top_y=i_rod_top, facing='z')
+                add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, ixc - iside * 0.55, 3.12, mz, width=2.35, height=0.58, rod_top_y=canopy_rod_top_y(island_plat, mz), facing='x')
+        iclk_z = _snap_mid_bay(_clamp_z(-4.0, island_plat, 5.0), icols, iblk)
+        add_mondaine_clock(bm_clock, uv_clock, bm_steel, ixc, 3.85, iclk_z, radius=0.44, rod_top_y=canopy_rod_top_y(island_plat, iclk_z), facing='z')
 
     if extra_builder:
         extra_builder(arch, {
