@@ -388,6 +388,39 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.fillStyle = '#c8d6eb'
     ctx.font = '600 25px -apple-system, BlinkMacSystemFont, sans-serif'
     ctx.fillText(desc.subtitle.toUpperCase(), 512, 184)
+  } else if (desc.country === 'Türkiye') {
+    // Authentic Turkish TCDD / Marmaray station board (photo ref: Commons "File:Sirkeci_Marmaray.jpg"):
+    // crisp off-white enamel field, TCDD crimson-red top band, Marmaray Bosphorus-azure bottom band, bold dark-slate Turkish typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#edf1f5')
+    grad.addColorStop(1, '#dce3ec')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#b91c24'
+    ctx.fillRect(0, 0, 1024, 30)
+    ctx.fillStyle = '#0d5c9e'
+    ctx.fillRect(0, 224, 1024, 32)
+    ctx.strokeStyle = '#1b2736'
+    ctx.lineWidth = 6
+    ctx.strokeRect(10, 10, 1004, 236)
+
+    const trTitle = desc.stationId === 'istanbul-marmaray' ? 'İSTANBUL · SİRKECİ' : desc.name.toLocaleUpperCase('tr-TR')
+    const trSub = desc.stationId === 'istanbul-marmaray' ? 'TCDD · MARMARAY' : `${desc.operator.toLocaleUpperCase('tr-TR')} · TÜRKİYE`
+    ctx.fillStyle = '#141d29'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 86
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 42 && ctx.measureText(trTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(trTitle, 512, 108)
+
+    ctx.fillStyle = '#0d5c9e'
+    ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(trSub, 512, 184)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'

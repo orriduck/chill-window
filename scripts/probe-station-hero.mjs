@@ -856,6 +856,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'istanbul-marmaray') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Peron 1 & Sirkeci Facade (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Peron 1 Eye-Level & Marmaray Hall (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: 4.6, up: 2.55 },
+        straightLookAt: { along: 26.0, left: 5.2, up: 4.4 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Sirkeci Orientalist Facade & Turrets 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: 58.0, up: 15.5 },
+        straightLookAt: { along: 4.0, left: 22.0, up: 11.5 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Sirkeci Hub, Marmaray Hall & Bosphorus Aerial',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -92.0, up: 72.0 },
+        straightLookAt: { along: 16.0, left: 10.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Through-Hall Portal (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -230.0, left: -2.0, up: 6.2 },
+        straightLookAt: { along: -60.0, left: 2.0, up: 8.5 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Peron 1 & Sirkeci (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Sirkeci Orientalist Facade 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: 58.0, up: 15.5 },
+        straightLookAt: { along: 4.0, left: 22.0, up: 11.5 },
+        fov: 48
+      },
+      {
+        name: 'through-track-bosphorus-dusk',
+        label: '8. East Through-Track & Bosphorus Clearance (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 32.0, left: -1.5, up: 4.0 },
+        straightLookAt: { along: 160.0, left: -1.0, up: 3.2 },
+        fov: 52
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
