@@ -20,7 +20,8 @@ const MAX_KAPPA_RATE = 7.5e-5
 const LINE_VIA = {
   'zurich-hb': { outbound: [47.2766, 8.5786] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
-  gyor: { inbound: [47.7158, 17.496] }
+  gyor: { inbound: [47.7158, 17.496] },
+  nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {
@@ -137,7 +138,7 @@ function stopTrackL(nodes) {
  * picking the nearest buffer end first sent Zürich through crossovers onto another line 10 km out. Ways in `avoid` cost
  * more, so a terminus leaves on another track.
  */
-function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
+function tracePath(nodes, { start, startSign, goal, via, avoid = new Set(), maxTurnDeg = 12 }) {
   let viaNode = null
   if (via) {
     let best = Infinity
@@ -151,8 +152,9 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
     () => crossingSeeds(nodes, start, startSign, avoid, 12),
     () => nodeSeeds(nodes, start, startSign, (n) => Math.abs(n.a - start[0]) <= 200)
   ]
+  const cosLim = Math.cos((maxTurnDeg * Math.PI) / 180)
   for (const seeds of startSeeds) {
-    const found = search(seeds(), { goal, viaNode, avoid })
+    const found = search(seeds(), { goal, viaNode, avoid, cosLim })
     if (found) return { ...found, pts: [[start[0], found.l ?? start[1]], ...found.pts] }
   }
   return null
@@ -176,7 +178,7 @@ function nodeSeeds(nodes, start, startSign, near) {
   return out
 }
 
-function search(seeds, { goal, viaNode, avoid }) {
+function search(seeds, { goal, viaNode, avoid, cosLim }) {
   const heap = new Heap()
   const seen = new Set()
   for (const x of seeds) heap.push(x)
@@ -195,7 +197,7 @@ function search(seeds, { goal, viaNode, avoid }) {
     for (const e of s.n.out) {
       if (e.to === s.from) continue
       const v = unit(s.n, e.to)
-      if (v[0] * s.v[0] + v[1] * s.v[1] < Math.cos((12 * Math.PI) / 180)) continue
+      if (v[0] * s.v[0] + v[1] * s.v[1] < cosLim) continue
       const off = goal ? Math.max(0, 1 - (v[0] * goal[0] + v[1] * goal[1])) * 0.5 : 0
       const avoidF = avoid.has(e.way) ? 1.6 : 1
       heap.push({ c: s.c + e.len * e.f * avoidF * (1 + off), n: e.to, from: s.n, trail, v, way: e.way })
@@ -312,7 +314,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
   const via = LINE_VIA[st.id] ?? {}
   const toLocal = (ll) => (ll ? frame.toTrack(ll[0], ll[1]) : null)
   const stopL = stopTrackL(nodes)
-  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound) })
+  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
   if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const fold = terminus ? 32 : 0
   const outbound = tracePath(nodes, {
