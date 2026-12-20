@@ -413,7 +413,14 @@ export class StationSurroundingsSystem {
   constructor(
     private readonly spline: StationSplineLike,
     private readonly surface: StationSurfaceLike,
-    uniforms: { uDaylight: Node; uWetness: Node; uSnowCover: Node },
+    uniforms: {
+      uDaylight: Node
+      uWetness: Node
+      uSnowCover: Node
+      uSnowLineM?: Node
+      uElevDatumM?: Node
+      uFreshSnow?: Node
+    },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
     private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
     private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {},
@@ -426,7 +433,11 @@ export class StationSurroundingsSystem {
     private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null
   ) {
     this.group.name = 'StationSurroundings'
-    this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
+    this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
+      uSnowLineM: uniforms.uSnowLineM,
+      uElevDatumM: uniforms.uElevDatumM,
+      uFreshSnow: uniforms.uFreshSnow
+    })
     this.bindHero = bindHero
   }
 

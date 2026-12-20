@@ -1464,7 +1464,14 @@ export class WorldStreamer {
           this.stationSurroundings = new m.StationSurroundingsSystem(
             this.spline,
             this.unifiedSurface,
-            { uDaylight: this.uDaylight, uWetness: this.uWetness, uSnowCover: this.uGlobalSnowBoost },
+            {
+              uDaylight: this.uDaylight,
+              uWetness: this.uWetness,
+              uSnowCover: this.uGlobalSnowBoost,
+              uSnowLineM: this.uSnowLineM,
+              uElevDatumM: this.uElevDatumM,
+              uFreshSnow: this.uFreshSnow
+            },
             (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
             undefined,
             undefined,
