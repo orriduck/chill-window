@@ -25,6 +25,18 @@ export function rigidYardLine(layout: YardLayoutLike): YardLineMap {
   return { track2X: () => t2, toLocal: (z, x, out) => out.set(x, 0, z) }
 }
 
+/** End of the straight main-track continuation past a `'through-reverse'` fold: past the yard pad and every `+z` turnout landing. */
+export function throughContinuationEndZ(layout: YardLayoutLike, graph?: YardTrackGraph): number {
+  const g = graph ?? yardTrackGraphFor(layout)
+  let maxZ = layout.tier === 'hub' ? 175 : 95
+  for (const s of g.sidings) if (s.z1 > maxZ) maxZ = s.z1
+  for (const t of g.turnouts) {
+    if (t.zParent > maxZ) maxZ = t.zParent
+    if (t.zChild > maxZ) maxZ = t.zChild
+  }
+  return maxZ + 8
+}
+
 /** Sidings and turnout ladders of a station yard (line coordinates). */
 export function yardTrackGraphFor(layout: YardLayoutLike): YardTrackGraph {
   const hub = layout.tier === 'hub'
@@ -70,9 +82,27 @@ function strip(g: Buf, a: number[][], b: number[][], uvA: number[][], uvB: numbe
   }
 }
 
-/** Rails, ballast bed with sloped shoulders and sleepers along every siding and turnout: three meshes and one instanced mesh. */
-export function buildYardTrackGeometry(staticRoot: THREE.Group, graph: YardTrackGraph, map: YardLineMap, mats: YardTrackMaterials): void {
+/** Rails, ballast bed with sloped shoulders and sleepers along every siding and turnout (plus optional through-reverse main-track continuations): three meshes and one instanced mesh. */
+export function buildYardTrackGeometry(
+  staticRoot: THREE.Group,
+  graph: YardTrackGraph,
+  map: YardLineMap,
+  mats: YardTrackMaterials,
+  throughContinuation?: { z0: number; z1: number }
+): void {
   const paths = yardTrackPaths(graph, (z) => map.track2X(z), YARD_PATH_STEP_M)
+  if (throughContinuation && throughContinuation.z1 > throughContinuation.z0) {
+    const { z0, z1 } = throughContinuation
+    const n = Math.max(1, Math.ceil((z1 - z0) / YARD_PATH_STEP_M))
+    const track1Pts: [number, number][] = []
+    const track2Pts: [number, number][] = []
+    for (let i = 0; i <= n; i++) {
+      const z = z0 + ((z1 - z0) * i) / n
+      track1Pts.push([z, 0])
+      track2Pts.push([z, map.track2X(z)])
+    }
+    paths.push({ kind: 'siding', pts: track1Pts }, { kind: 'siding', pts: track2Pts })
+  }
   if (!paths.length) return
   const bed: Buf = { pos: [], uv: [], idx: [] }
   const shoulder: Buf = { pos: [], uv: [], idx: [] }

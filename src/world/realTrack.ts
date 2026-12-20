@@ -8,6 +8,8 @@ interface RealTrackStop {
   stopS: number
   outStartS: number
   outSkipM: number
+  /** False when a reversing station's `line.json` still holds an unreversed (`terminus: false`) outbound trace. */
+  hasOutbound: boolean
 }
 
 let stops: RealTrackStop[] | null = null
@@ -87,8 +89,16 @@ function realTrackStops(): RealTrackStop[] {
     const idx = getStationIndexById(id)
     if (idx === null || idx === undefined || idx < 1) continue
     const stopS = getStationStopS(idx)
-    const fold = line.terminus ? terminusFoldForStop(idx, stopS) : null
-    stops.push({ id, line, stopS, outStartS: fold ? fold.foldS : stopS, outSkipM: fold ? TERMINUS_STUB_M : 0 })
+    const fold = terminusFoldForStop(idx, stopS)
+    const reversedLine = Boolean(line.terminus && fold)
+    stops.push({
+      id,
+      line,
+      stopS,
+      outStartS: reversedLine ? fold!.foldS : stopS,
+      outSkipM: reversedLine ? TERMINUS_STUB_M : 0,
+      hasOutbound: !fold || reversedLine
+    })
   }
   return stops
 }
@@ -109,14 +119,16 @@ const wrap = (x: number): number => ((x % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LE
 
 /**
  * Curvature that keeps the drawn path on the real railway near a kit station (OSM main line, see
- * `npm run refs:stations -- track`): `w` is 1 out to 9.6 km from the stop and fades to 0 at 10 km. A terminus keeps its
- * stub (the return retraces the platform track and crosses over) and joins the real outbound line at the throat.
+ * `npm run refs:stations -- track`): `w` is 1 out to 9.6 km from the stop and fades to 0 at 10 km. Reversing stations
+ * (`'terminus'` or `'through-reverse'`) keep their stub (the return retraces the platform track and crosses over) and
+ * join the real outbound line at the throat once their reversed outbound line (`line.terminus === true`) is traced.
  */
 export function realTrackCurvatureAt(s: number): { k: number; w: number } | null {
   if (!Number.isFinite(s)) return null
   for (const st of realTrackStops()) {
     const dIn = wrap(st.stopS - s)
     if (dIn < REAL_TRACK_BLEND_END_M) return { k: -sampleKappa(st.line.inbound, dIn), w: blendWeight(dIn) }
+    if (!st.hasOutbound) continue
     const dOut = wrap(s - st.outStartS)
     if (dOut >= st.outSkipM && dOut < REAL_TRACK_BLEND_END_M) return { k: sampleKappa(st.line.outbound, dOut), w: blendWeight(dOut) }
   }

@@ -25,7 +25,12 @@ describe('real track near kit stations', () => {
     const file = JSON.parse(readFileSync(`docs/landscape/stations/osm/${id}.line.json`, 'utf8'))
     const idx = getStationIndexById(id)
     const stopS = getStationStopS(idx)
-    const outStart = realTrackLine(id)!.terminus ? terminusFoldForStop(idx, stopS)!.foldS : stopS
+    const fold = terminusFoldForStop(idx, stopS)
+    const hasReversedOutbound = !fold || Boolean(realTrackLine(id)!.terminus)
+    const outStart = realTrackLine(id)!.terminus && fold ? fold.foldS : stopS
+    const legs = hasReversedOutbound
+      ? ([['inbound', stopS, -1], ['outbound', outStart, 1]] as const)
+      : ([['inbound', stopS, -1]] as const)
 
     it(`${id}: the drawn path runs on the real OSM line out to ${REAL_TRACK_ZONE_M / 1000} km from the stop`, () => {
       const spline = new WorldSpline(stopS)
@@ -37,7 +42,7 @@ describe('real track near kit stations', () => {
         const dz = p.z - o.worldPos.z
         return [(dx * o.tangent.x + dz * o.tangent.z) / fl, dx * o.flatLeft.x + dz * o.flatLeft.z]
       }
-      for (const [leg, s0, sign] of [['inbound', stopS, -1], ['outbound', outStart, 1]] as const) {
+      for (const [leg, s0, sign] of legs) {
         const errs: number[] = []
         for (let d = 1000; d <= REAL_TRACK_ZONE_M; d += 50) errs.push(distToLine(file[leg].line, ...local(s0 + sign * d)))
         errs.sort((a, b) => a - b)
@@ -47,7 +52,7 @@ describe('real track near kit stations', () => {
     })
 
     it(`${id}: curvature stays smooth and under the real-zone limit through the blend`, () => {
-      for (const [s0, sign] of [[stopS, -1], [outStart, 1]] as const) {
+      for (const [s0, sign] of [[stopS, -1], [fold ? fold.foldS : stopS, 1]] as const) {
         let prev = evaluateCurvature(s0)
         for (let d = 10; d <= REAL_TRACK_BLEND_END_M + 1000; d += 10) {
           const k = evaluateCurvature(s0 + sign * d)

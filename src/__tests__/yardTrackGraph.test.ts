@@ -15,7 +15,7 @@ function yards() {
     const stopS = getStationStopS(idx)
     const layout = computeStationYardLayout(st.stationTier, getStationPlatformSide(idx) as 1 | -1)
     const fold = terminusFoldForStop(idx, stopS)
-    if (fold) {
+    if (fold?.mode === 'terminus') {
       layout.terminusEndZ = fold.foldS - stopS - 1.5
       layout.extraPlatforms = layout.extraPlatforms.map((p) => ({ ...p, ...clipPlatformSpan(p.centerZ, p.length, layout.terminusEndZ) }))
     }

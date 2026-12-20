@@ -1657,7 +1657,7 @@ export class StationManager {
 
     const yardLayout = computeStationYardLayout(desc.stationTier, sideSign)
     const terminusFold = terminusFoldForStop(desc.index, desc.stopS)
-    if (terminusFold) {
+    if (terminusFold?.mode === 'terminus') {
       const endZ = terminusFold.foldS - desc.stopS - 1.5
       yardLayout.terminusEndZ = endZ
       yardLayout.extraPlatforms = yardLayout.extraPlatforms.map((p) => ({ ...p, ...clipPlatformSpan(p.centerZ, p.length, endZ) }))
@@ -1901,6 +1901,10 @@ export class StationManager {
         buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
       }
       const toStation = new THREE.Matrix4().compose(this.spline.sampleLocal(desc.stopS).pos, group.quaternion, new THREE.Vector3(1, 1, 1)).invert()
+      const reversalFold = terminusFoldForStop(desc.index, desc.stopS)
+      const isThroughReverse = reversalFold?.mode === 'through-reverse'
+      const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
+      const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
       buildStationYardTracksAndGantries(
         staticRoot,
         yardLayout,
@@ -1908,11 +1912,22 @@ export class StationManager {
         {
           track2X: (z) => -evaluateTrack2LateralOffset(desc.stopS + z),
           toLocal: (z, x, out) => {
+            if (preFoldSample && z > foldMaxZ - 0.5) {
+              const dz = z - (foldMaxZ - 0.5)
+              return out
+                .copy(preFoldSample.pos)
+                .addScaledVector(preFoldSample.tangent, dz)
+                .addScaledVector(preFoldSample.flatLeft, x)
+                .applyMatrix4(toStation)
+            }
             const at = this.spline.sampleLocal(desc.stopS + z)
             return out.copy(at.pos).addScaledVector(at.flatLeft, x).applyMatrix4(toStation)
           }
         },
-        { skipBufferStops: isHero }
+        {
+          skipBufferStops: isHero || isThroughReverse,
+          throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
+        }
       )
       if (!isHero) {
         buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)

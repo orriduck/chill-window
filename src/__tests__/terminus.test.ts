@@ -2,65 +2,135 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { TrainConsist, CAR_COUNT } from '../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
+import { StationManager } from '../stations/StationBuilder'
 import { StationMotion } from '../stations/StationMotion'
 import { WorldSpline, computeTunnelFactor, computeViaductFactor, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
+import { stationExclusion } from '../world/stations/StationSurroundings'
 import {
+  TERMINUS_BUFFER_AHEAD_M,
   TERMINUS_CAR_PITCH_M,
   TERMINUS_CROSSOVER_START_M,
   TERMINUS_STUB_M,
   TERMINUS_TRACK_SPACING_M,
   canonicalCorridorS,
   isConsistReversedAtS,
+  isReversalStationIndex,
+  isTerminusStationIndex,
+  reversalFoldAlong,
   setConsistForwardForTest,
+  stationReversalMode,
   terminusDepartureS,
-  terminusFoldForStop
+  terminusEndAlong,
+  terminusFoldForStop,
+  terminusHasBuffers
 } from '../world/terminus'
 
-const zurichIdx = getGlobalStationById('zurich-hb').index + 1
+const zurich = getGlobalStationById('zurich-hb')
+const sargans = getGlobalStationById('sargans')
+const innsbruck = getGlobalStationById('innsbruck-hbf')
+const zurichIdx = zurich.index + 1
+const sargansIdx = sargans.index + 1
+const innsbruckIdx = innsbruck.index + 1
 
-describe('terminus fold', () => {
-  for (const lap of [0, 1]) {
-    it(`retraces the platform track past the buffers and crosses to the other track (lap ${lap})`, () => {
-      const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-      const f = terminusFoldForStop(zurichIdx, stopS)!
-      for (const anchor of [stopS - 3000, f.foldS + 200, f.throatS + 2500]) {
-        const spline = new WorldSpline(anchor)
-        for (let d = 2; d < TERMINUS_CROSSOVER_START_M; d += 7) {
-          const a = spline.sampleWorldPosition(f.foldS - d)
-          const b = spline.sampleWorldPosition(f.foldS + d)
-          expect(a.distanceTo(b)).toBeLessThan(0.01)
+describe('reversal modes (terminus & through-reverse)', () => {
+  it('classifies zurich-hb as dead-end terminus, sargans as through-reverse, and standard stops as null', () => {
+    expect(zurich.reversal).toBe('terminus')
+    expect(zurich.isTerminus).toBe(true)
+    expect(stationReversalMode(zurichIdx)).toBe('terminus')
+    expect(isTerminusStationIndex(zurichIdx)).toBe(true)
+    expect(isReversalStationIndex(zurichIdx)).toBe(true)
+
+    expect(sargans.reversal).toBe('through-reverse')
+    expect(sargans.isTerminus).toBe(false)
+    expect(stationReversalMode(sargansIdx)).toBe('through-reverse')
+    expect(isTerminusStationIndex(sargansIdx)).toBe(false)
+    expect(isReversalStationIndex(sargansIdx)).toBe(true)
+
+    expect(innsbruck.reversal).toBeNull()
+    expect(innsbruck.isTerminus).toBe(false)
+    expect(stationReversalMode(innsbruckIdx)).toBeNull()
+    expect(isTerminusStationIndex(innsbruckIdx)).toBe(false)
+    expect(isReversalStationIndex(innsbruckIdx)).toBe(false)
+
+    const zStop = getStationStopS(zurichIdx)
+    const sStop = getStationStopS(sargansIdx)
+    const zFold = terminusFoldForStop(zurichIdx, zStop)!
+    const sFold = terminusFoldForStop(sargansIdx, sStop)!
+    expect(zFold.mode).toBe('terminus')
+    expect(sFold.mode).toBe('through-reverse')
+    expect(terminusHasBuffers(zFold)).toBe(true)
+    expect(terminusHasBuffers(sFold)).toBe(false)
+
+    // Dead-end terminus truncates corridor at buffers; through-reverse keeps corridor untruncated (Infinity)
+    expect(terminusEndAlong(zStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
+    expect(terminusEndAlong(zStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
+    expect(reversalFoldAlong(zStop)).toBe(terminusEndAlong(zStop))
+
+    expect(terminusEndAlong(sStop)).toBe(Infinity)
+    expect(reversalFoldAlong(sStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
+    expect(reversalFoldAlong(sStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
+
+    // Exclusion contracts: zurich-hb truncates at buffers, sargans keeps through track/yard untruncated
+    const zEx = stationExclusion('zurich-hb', zStop)
+    expect(Number.isFinite(zEx.trackEndAlong)).toBe(true)
+    expect(zEx.boxes[0].along1).toBeLessThan(40)
+
+    const sEx = stationExclusion('sargans', sStop)
+    expect(sEx.trackEndAlong).toBe(Infinity)
+    expect(sEx.boxes[0].along1).toBe(320)
+  })
+
+  for (const [label, idx] of [
+    ['zurich-hb (terminus)', zurichIdx],
+    ['sargans (through-reverse)', sargansIdx]
+  ] as const) {
+    for (const lap of [0, 1]) {
+      it(`${label}: retraces the platform track past the fold and crosses to the other track (lap ${lap})`, () => {
+        const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+        const f = terminusFoldForStop(idx, stopS)!
+        for (const anchor of [stopS - 3000, f.foldS + 200, f.throatS + 2500]) {
+          const spline = new WorldSpline(anchor)
+          for (let d = 2; d < TERMINUS_CROSSOVER_START_M; d += 7) {
+            const a = spline.sampleWorldPosition(f.foldS - d)
+            const b = spline.sampleWorldPosition(f.foldS + d)
+            expect(a.distanceTo(b)).toBeLessThan(0.01)
+          }
+          const inThroat = spline.sampleLocal(f.foldS - TERMINUS_STUB_M)
+          const outThroat = spline.sampleWorldPosition(f.throatS)
+          const lateral = outThroat.clone().sub(inThroat.worldPos).dot(inThroat.flatRight)
+          expect(Math.abs(lateral - TERMINUS_TRACK_SPACING_M)).toBeLessThan(0.15)
+          const t1 = spline.sampleLocal(f.foldS - 50).tangent
+          const t2 = spline.sampleLocal(f.foldS + 50).tangent
+          expect(t1.dot(t2)).toBeLessThan(-0.999)
         }
-        const inThroat = spline.sampleLocal(f.foldS - TERMINUS_STUB_M)
-        const outThroat = spline.sampleWorldPosition(f.throatS)
-        const lateral = outThroat.clone().sub(inThroat.worldPos).dot(inThroat.flatRight)
-        expect(Math.abs(lateral - TERMINUS_TRACK_SPACING_M)).toBeLessThan(0.15)
-        const t1 = spline.sampleLocal(f.foldS - 50).tangent
-        const t2 = spline.sampleLocal(f.foldS + 50).tangent
-        expect(t1.dot(t2)).toBeLessThan(-0.999)
-      }
-    })
+      })
+    }
   }
 
-  it('maps the return range onto the inbound corridor and flips the consist once per stop', () => {
-    const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-    const f = terminusFoldForStop(zurichIdx, stopS)!
-    expect(canonicalCorridorS(f.foldS + 100)).toBeCloseTo(f.foldS - 100, 6)
-    expect(canonicalCorridorS(f.throatS + 10)).toBe(f.throatS + 10)
-    expect(isConsistReversedAtS(stopS)).not.toBe(isConsistReversedAtS(terminusDepartureS(f)))
-    expect(terminusDepartureS(f)).toBeLessThan(f.foldS + TERMINUS_CROSSOVER_START_M - 7)
+  it('maps the return range onto the inbound corridor and flips the consist once per reversal stop', () => {
+    for (const idx of [zurichIdx, sargansIdx]) {
+      const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+      const f = terminusFoldForStop(idx, stopS)!
+      expect(canonicalCorridorS(f.foldS + 100)).toBeCloseTo(f.foldS - 100, 6)
+      expect(canonicalCorridorS(f.throatS + 10)).toBe(f.throatS + 10)
+      expect(isConsistReversedAtS(stopS)).not.toBe(isConsistReversedAtS(terminusDepartureS(f)))
+      expect(terminusDepartureS(f)).toBeLessThan(f.foldS + TERMINUS_CROSSOVER_START_M - 7)
+    }
   })
 
   it('bends the outbound line away from the inbound line beyond the junction', () => {
-    const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-    const f = terminusFoldForStop(zurichIdx, stopS)!
-    const spline = new WorldSpline(f.foldS)
-    let minSep = Infinity
-    for (let d = 2000; d <= 12000; d += 100) {
-      const p = spline.sampleWorldPosition(f.throatS + d)
-      for (let e = 0; e <= 14000; e += 50) minSep = Math.min(minSep, p.distanceTo(spline.sampleWorldPosition(f.foldS - TERMINUS_STUB_M - e)))
+    for (const idx of [zurichIdx, sargansIdx]) {
+      const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+      const f = terminusFoldForStop(idx, stopS)!
+      const spline = new WorldSpline(f.foldS)
+      let minSep = Infinity
+      for (let d = 2000; d <= 12000; d += 100) {
+        const p = spline.sampleWorldPosition(f.throatS + d)
+        for (let e = 0; e <= 14000; e += 50) minSep = Math.min(minSep, p.distanceTo(spline.sampleWorldPosition(f.foldS - TERMINUS_STUB_M - e)))
+      }
+      expect(minSep).toBeGreaterThan(450)
     }
-    expect(minSep).toBeGreaterThan(450)
   })
 
   const opts = (dt: number) => ({
@@ -79,109 +149,170 @@ describe('terminus fold', () => {
     curtainsClosed: false
   })
 
-  it('reverses at the buffers with every car and the passenger seat in place (under 1 cm)', () => {
+  it('reverses at zurich-hb and sargans with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
-    for (const lap of [0, 1]) {
-      const motion = new StationMotion(0)
-      motion.startAtStationDwell(lap * 190 + zurichIdx, 1)
-      const stopS = motion.s
-      const spline = new WorldSpline(stopS - 400)
-      const consist = new TrainConsist(null)
-      consist.update(spline, motion.s, opts(0))
-      const reversedBefore = consist.reversed
-      expect(reversedBefore).toBe(lap === 1)
-      const before = Array.from({ length: CAR_COUNT }, (_, i) => consist.getCarWorldPose(i))
-      const seatBefore = consist.getActiveCarriageWorldPose('lounge', 0)
-      motion.departNow()
-      expect(motion.phase).toBe('departing')
-      const sAtReverse = terminusDepartureS(terminusFoldForStop(zurichIdx, stopS)!)
-      expect(motion.s).toBe(sAtReverse)
-      consist.update(spline, sAtReverse, opts(0))
-      expect(consist.reversed).toBe(!reversedBefore)
-      for (let i = 0; i < CAR_COUNT; i++) {
-        const after = consist.getCarWorldPose(i)
-        expect(after.position.distanceTo(before[i].position)).toBeLessThan(0.01)
-        expect(Math.abs(after.quaternion.angleTo(before[i].quaternion))).toBeLessThan(1e-3)
-      }
-      const seatAfter = consist.getActiveCarriageWorldPose('lounge', 0)
-      expect(seatAfter.eye.distanceTo(seatBefore.eye)).toBeLessThan(0.01)
-      expect(seatAfter.look.distanceTo(seatBefore.look)).toBeLessThan(0.01)
-    }
-  })
-
-  it('boards at Zürich HB and the next stations from the atlas and the entry screen, including right at the buffers', () => {
-    const zurich = getGlobalStationById('zurich-hb')
-    for (const lap of [0, 1]) {
-      const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-      const fold = terminusFoldForStop(zurichIdx, stopS)!
-      const dep = terminusDepartureS(fold)
-      for (const saved of [stopS, stopS + 10, dep, dep + 20]) {
+    // Zürich HB is reversal #1 (false -> true); Sargans is reversal #2 (true -> false). Two reversals per lap keep parity periodic.
+    for (const [idx, expectedBefore] of [
+      [zurichIdx, false],
+      [sargansIdx, true]
+    ] as const) {
+      for (const lap of [0, 1]) {
         const motion = new StationMotion(0)
-        motion.resumeAtDistance(saved, 1)
-        expect(motion.phase).toBe('dwelling')
-        expect(motion.s).toBe(stopS)
-        expect(motion.getCurrentStation()!.stationId).toBe('zurich-hb')
+        motion.startAtStationDwell(lap * 190 + idx, 1)
+        const stopS = motion.s
+        const spline = new WorldSpline(stopS - 400)
+        const consist = new TrainConsist(null)
+        consist.update(spline, motion.s, opts(0))
+        const reversedBefore = consist.reversed
+        expect(reversedBefore).toBe(expectedBefore)
+        const before = Array.from({ length: CAR_COUNT }, (_, i) => consist.getCarWorldPose(i))
+        const seatBefore = consist.getActiveCarriageWorldPose('lounge', 0)
         motion.departNow()
-        expect(motion.s).toBe(dep)
-        for (let i = 0; i < 450; i++) motion.step(1 / 45)
-        expect(motion.s).toBeGreaterThan(dep)
-        expect(motion.getNextStation().stopS).toBe(stopS + getStationStopS(zurichIdx + 1) - getStationStopS(zurichIdx))
+        expect(motion.phase).toBe('departing')
+        const sAtReverse = terminusDepartureS(terminusFoldForStop(idx, stopS)!)
+        expect(motion.s).toBe(sAtReverse)
+        consist.update(spline, sAtReverse, opts(0))
+        expect(consist.reversed).toBe(!reversedBefore)
+        for (let i = 0; i < CAR_COUNT; i++) {
+          const after = consist.getCarWorldPose(i)
+          expect(after.position.distanceTo(before[i].position)).toBeLessThan(0.01)
+          expect(Math.abs(after.quaternion.angleTo(before[i].quaternion))).toBeLessThan(1e-3)
+        }
+        const seatAfter = consist.getActiveCarriageWorldPose('lounge', 0)
+        expect(seatAfter.eye.distanceTo(seatBefore.eye)).toBeLessThan(0.01)
+        expect(seatAfter.look.distanceTo(seatBefore.look)).toBeLessThan(0.01)
       }
-      const cruising = new StationMotion(0)
-      cruising.resumeAtDistance(dep + 200, 1)
-      expect(cruising.phase).toBe('cruising')
-      expect(cruising.getNextStation().stopS).toBe(stopS + getStationStopS(zurichIdx + 1) - getStationStopS(zurichIdx))
-    }
-    const atlas = new StationMotion(0)
-    atlas.startFromStation(zurich.index)
-    expect(atlas.s).toBe(getStationStopS(zurichIdx))
-    expect(isConsistReversedAtS(atlas.s)).toBe(false)
-    atlas.departNow()
-    expect(isConsistReversedAtS(atlas.s)).toBe(true)
-    for (const next of [zurich.index + 1, zurich.index + 2, zurich.index - 1]) {
-      const m = new StationMotion(0)
-      m.startFromStation(next)
-      expect(m.phase).toBe('dwelling')
-      expect(m.s).toBe(getStationStopS(next + 1))
-      expect(isConsistReversedAtS(m.s)).toBe(next > zurich.index)
-      m.departNow()
-      for (let i = 0; i < 450; i++) m.step(1 / 45)
-      expect(m.s).toBeGreaterThan(getStationStopS(next + 1))
     }
   })
 
-  it('keeps viaducts, tunnels and level crossings out of the fold zone', () => {
-    const stopS = getStationStopS(zurichIdx)
-    const fold = terminusFoldForStop(zurichIdx, stopS)!
-    const lo = stopS - 3000, hi = fold.junctionEndS
-    for (let s = lo; s <= hi; s += 4) {
-      expect(computeViaductFactor(s)).toBe(0)
-      expect(computeTunnelFactor(s)).toBe(0)
+  it('boards at Zürich HB, Sargans, and nearby stations from the atlas and entry screen, including right at the fold', () => {
+    for (const st of [zurich, sargans]) {
+      const idx = st.index + 1
+      for (const lap of [0, 1]) {
+        const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+        const fold = terminusFoldForStop(idx, stopS)!
+        const dep = terminusDepartureS(fold)
+        for (const saved of [stopS, stopS + 10, dep, dep + 20]) {
+          const motion = new StationMotion(0)
+          motion.resumeAtDistance(saved, 1)
+          expect(motion.phase).toBe('dwelling')
+          expect(motion.s).toBe(stopS)
+          expect(motion.getCurrentStation()!.stationId).toBe(st.id)
+          motion.departNow()
+          expect(motion.s).toBe(dep)
+          for (let i = 0; i < 450; i++) motion.step(1 / 45)
+          expect(motion.s).toBeGreaterThan(dep)
+          expect(motion.getNextStation().stopS).toBe(stopS + getStationStopS(idx + 1) - getStationStopS(idx))
+        }
+        const cruising = new StationMotion(0)
+        cruising.resumeAtDistance(dep + 200, 1)
+        expect(cruising.phase).toBe('cruising')
+        expect(cruising.getNextStation().stopS).toBe(stopS + getStationStopS(idx + 1) - getStationStopS(idx))
+      }
     }
-    for (const seg of [zurichIdx - 2, zurichIdx - 1]) {
-      const cr = getSegmentLevelCrossingS(seg)
-      if (cr !== null) expect(cr < lo || cr > hi).toBe(true)
+    const atlasZ = new StationMotion(0)
+    atlasZ.startFromStation(zurich.index)
+    expect(atlasZ.s).toBe(getStationStopS(zurichIdx))
+    expect(isConsistReversedAtS(atlasZ.s)).toBe(false)
+    atlasZ.departNow()
+    expect(isConsistReversedAtS(atlasZ.s)).toBe(true)
+
+    const atlasS = new StationMotion(0)
+    atlasS.startFromStation(sargans.index)
+    expect(atlasS.s).toBe(getStationStopS(sargansIdx))
+    expect(isConsistReversedAtS(atlasS.s)).toBe(true)
+    atlasS.departNow()
+    expect(isConsistReversedAtS(atlasS.s)).toBe(false)
+
+    // After Sargans (reversal #2), Innsbruck Hbf runs forward (unreversed)
+    const atlasI = new StationMotion(0)
+    atlasI.startFromStation(innsbruck.index)
+    expect(atlasI.s).toBe(getStationStopS(innsbruckIdx))
+    expect(isConsistReversedAtS(atlasI.s)).toBe(false)
+    atlasI.departNow()
+    for (let i = 0; i < 450; i++) atlasI.step(1 / 45)
+    expect(atlasI.s).toBeGreaterThan(getStationStopS(innsbruckIdx))
+  })
+
+  it('builds Sargans as a through-reverse station with NO buffer wall, untruncated platforms, signal gantry, and through rails past +32 m', () => {
+    const sStop = getStationStopS(sargansIdx)
+    const spline = new WorldSpline(sStop)
+    const sm = new StationManager(spline, null)
+    sm.rebuildAround(sStop)
+    sm.update(sStop, 2.0, 0.85, 'dwelling', sargansIdx, 0.1, 0.4, 10.5)
+    // Finish incremental build stages
+    for (let i = 0; i < 20; i++) sm.update(sStop, 2.0 + i * 0.05, 0.85, 'dwelling', sargansIdx, 0.1, 0.4, 10.5)
+    sm.group.updateMatrixWorld(true)
+
+    const stationGroup = sm.group.children.find((c) => c.name.startsWith(`Station_${sargansIdx}_`))
+    expect(stationGroup).toBeDefined()
+    const invStation = stationGroup!.matrixWorld.clone().invert()
+
+    // SignalGantry at +44 m is present (skipped only on dead-end termini)
+    let hasSignalGantry = false
+    let maxStaticZ = -Infinity
+    let bufferObstructionCount = 0
+    const v = new THREE.Vector3()
+    const toLocal = new THREE.Matrix4()
+
+    stationGroup!.traverse((obj) => {
+      if (obj.name === 'SignalGantry') hasSignalGantry = true
+      if (!(obj instanceof THREE.Mesh) || !obj.geometry?.attributes?.position) return
+      toLocal.multiplyMatrices(invStation, obj.matrixWorld)
+      const pos = obj.geometry.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(toLocal)
+        if (v.z > maxStaticZ) maxStaticZ = v.z
+        // Track 1 buffer-stop volume (z in [28, 36], y in [0.15, 2.4], |x| < 1.35) must be 100% clear!
+        if (v.z >= 28 && v.z <= 36 && v.y >= 0.15 && v.y <= 2.4 && Math.abs(v.x) < 1.35) {
+          bufferObstructionCount++
+        }
+      }
+    })
+
+    expect(hasSignalGantry).toBe(true)
+    expect(bufferObstructionCount).toBe(0)
+    // Through-track continuation extends well past the +32 m fold and +95 m yard pad without folding back
+    expect(maxStaticZ).toBeGreaterThan(130)
+    sm.dispose()
+  })
+
+  it('keeps viaducts, tunnels and level crossings out of both fold zones', () => {
+    for (const idx of [zurichIdx, sargansIdx]) {
+      const stopS = getStationStopS(idx)
+      const fold = terminusFoldForStop(idx, stopS)!
+      const lo = stopS - 3000, hi = fold.junctionEndS
+      for (let s = lo; s <= hi; s += 4) {
+        expect(computeViaductFactor(s)).toBe(0)
+        expect(computeTunnelFactor(s)).toBe(0)
+      }
+      for (const seg of [idx - 2, idx - 1]) {
+        const cr = getSegmentLevelCrossingS(seg)
+        if (cr !== null) expect(cr < lo || cr > hi).toBe(true)
+      }
     }
   })
 
   it('lets verification captures keep car 1 leading, so region baselines compare places', () => {
-    const lap1Stop = GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-    expect(isConsistReversedAtS(lap1Stop)).toBe(true)
+    const reversedS = getStationStopS(zurichIdx) + 2000 // between Zürich HB (reversal #1) and Sargans (reversal #2)
+    expect(isConsistReversedAtS(reversedS)).toBe(true)
     setConsistForwardForTest(true)
     try {
-      expect(isConsistReversedAtS(lap1Stop)).toBe(false)
-      expect(isConsistReversedAtS(lap1Stop + 2000)).toBe(false)
+      expect(isConsistReversedAtS(reversedS)).toBe(false)
+      expect(isConsistReversedAtS(getStationStopS(sargansIdx))).toBe(false)
     } finally {
       setConsistForwardForTest(false)
     }
   })
 
-  it('stops the lead car nose short of the buffers, with the reversed tail short of the crossover', () => {
-    for (const lap of [0, 1]) {
-      const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(zurichIdx)
-      const fold = terminusFoldForStop(zurichIdx, stopS)!
-      expect(stopS + TERMINUS_CAR_PITCH_M + CARRIAGE_PITCH_M / 2 + 1).toBeLessThan(fold.foldS - 1.5)
-      expect(fold.foldS - stopS + 16 * TERMINUS_CAR_PITCH_M + CARRIAGE_PITCH_M / 2).toBeLessThan(TERMINUS_CROSSOVER_START_M)
+  it('stops the lead car nose short of the fold, with the reversed tail short of the crossover', () => {
+    for (const idx of [zurichIdx, sargansIdx]) {
+      for (const lap of [0, 1]) {
+        const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+        const fold = terminusFoldForStop(idx, stopS)!
+        expect(stopS + TERMINUS_CAR_PITCH_M + CARRIAGE_PITCH_M / 2 + 1).toBeLessThan(fold.foldS - 1.5)
+        expect(fold.foldS - stopS + 16 * TERMINUS_CAR_PITCH_M + CARRIAGE_PITCH_M / 2).toBeLessThan(TERMINUS_CROSSOVER_START_M)
+      }
     }
   })
 })

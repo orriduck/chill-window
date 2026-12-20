@@ -395,6 +395,21 @@ describe('station surroundings system', () => {
     expect(blocked([[-160, 2], [-140, 2], [-140, 12], [-160, 12]], ex)).toBe(true)
   })
 
+  it('keeps through-reverse corridors untruncated at Sargans: tracks and platforms continue past the fold', () => {
+    const sStop = getStationStopS(getStationIndexById('sargans'))
+    settleAuditRig(rig, sStop)
+    expect(terminusEndAlong(sStop)).toBe(Infinity)
+    const anchor = rig.spline.sampleLocal(sStop).worldPos.clone()
+    const placer = makePlacer(rig.spline, rig.surface, sStop, anchor)
+    const [along, left] = placer.track(placer.fx * 150 + placer.lx * 0, placer.fz * 150 + placer.lz * 0)
+    expect(along).toBeCloseTo(150, 0)
+    expect(left).toBeCloseTo(0, 0)
+    const ex = stationExclusion('sargans', sStop)
+    expect(ex.trackEndAlong).toBe(Infinity)
+    expect(blocked([[140, -2], [160, -2], [160, 2], [140, 2]], ex)).toBe(true)
+    expect(blocked([[-160, -2], [-140, -2], [-140, 2], [-160, 2]], ex)).toBe(true)
+  })
+
   it('levels the land of the kit city to the local track height, right up to the rail bed', () => {
     settleAuditRig(rig, stop)
     const p = rig.spline.sampleLocal(stop).worldPos

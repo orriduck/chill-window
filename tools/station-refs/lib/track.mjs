@@ -303,7 +303,9 @@ function terminusStub(inboundRaw, fold) {
 
 /**
  * Real main line within 10 km of a kit stop (OSM `railway=rail`), and the curvature the game track needs to run on it.
- * A terminus leaves backwards from the buffer stop on another track of the same throat.
+ * Any reversing station (`'terminus'` — east-end like Zürich HB or west-end like Budapest-Keleti — or `'through-reverse'`)
+ * passes `terminus: true` so the outbound leg leaves backwards (`startSign: -1`) from `fold = 32` along the same throat
+ * using `LINE_VIA[st.id].outbound`.
  */
 export async function buildRealLine(st, { refresh = false, terminus = false } = {}) {
   const osm = JSON.parse(readFileSync(join(OSM_DIR, `${st.id}.json`), 'utf8'))

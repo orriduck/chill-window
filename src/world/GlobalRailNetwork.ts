@@ -64,14 +64,33 @@ export interface CorridorClimateSpec {
   weatherWeights: Record<WeatherPreset, number>
 }
 
+/**
+ * Reversal mode at a station:
+ * - `'terminus'`: dead-end terminal with buffer stops ahead of `stopS` (e.g. Zürich HB, future Budapest-Keleti);
+ *   the track/platform terminates at `foldS`, yard tracks have one throat, and the atlas draws a terminus spur.
+ * - `'through-reverse'`: Keilbahnhof / wedge or through-platform reversal (e.g. Sargans);
+ *   the train reverses on the platform (`foldS`, `TERMINUS_STUB_M` return retrace, consist flip),
+ *   while tracks and platforms continue past the stop with no buffer wall and no corridor truncation.
+ *
+ * Orientation note (east-end vs west-end reversals):
+ * Route arc-length `s` always increases in the direction of inbound travel and every station's local frame
+ * aligns `+along` (`+Z`) with its inbound travel bearing (`travelBearingDeg`). Both east-end termini
+ * (e.g. Zürich HB, arriving eastbound) and west-end termini (e.g. Budapest-Keleti, arriving westbound)
+ * therefore fold at `+TERMINUS_BUFFER_AHEAD_M` ahead of `stopS` and depart back out along `-along`
+ * without any station-specific sign flips.
+ */
+export type ReversalMode = 'terminus' | 'through-reverse'
+
 export interface GlobalStationSpec {
   id: string
   index: number // 0 .. N-1
   stationNumber: number // 1 .. N
   isAnchorHub: boolean
   isWildernessHalt: boolean
-  /** Dead-end station (`src/world/terminus.ts` folds the line at its buffers). */
+  /** Dead-end terminus (`reversal === 'terminus'`, buffers ahead of `stopS` and spur on the atlas). */
   isTerminus: boolean
+  /** Reversal mode when trains change direction at this stop (`null` for standard through stops). */
+  reversal: ReversalMode | null
   name: string
   localName: string
   signTitle: string
@@ -1056,8 +1075,10 @@ interface CompactStationRow {
   trunk?: string
   /** Real January and July mean temperature (°C) at this station, where the profile's reference station is far off. */
   normals?: readonly [number, number]
-  /** Dead-end station: the train runs into the hall, stops at the buffers and leaves the way it came. */
+  /** Dead-end station shorthand (equivalent to `reversal: 'terminus'`). */
   terminus?: boolean
+  /** Reversal mode at this station: dead-end `'terminus'` or `'through-reverse'` (Keilbahnhof / wedge). */
+  reversal?: ReversalMode
 }
 
 /**
@@ -1071,8 +1092,8 @@ interface CompactStationRow {
  */
 const COMPACT_STATIONS: readonly CompactStationRow[] = [
   // ── 1. Central & Southeast Europe (Zürich -> Wien -> Budapest -> İstanbul) ──────────────────
-  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true },
-  { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional' },
+  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true, reversal: 'terminus' },
+  { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional', reversal: 'through-reverse' },
   { id: 'innsbruck-hbf', name: 'Innsbruck Hbf', country: 'Austria', lat: 47.26, lon: 11.40, tz: 1, iana: 'Europe/Vienna', elevM: 582, profile: 'swiss-alps', tier: 'regional' },
   { id: 'salzburg-hbf', name: 'Salzburg Hbf', country: 'Austria', lat: 47.81, lon: 13.05, tz: 1, iana: 'Europe/Vienna', elevM: 424, profile: 'swiss-alps', tier: 'regional' },
   { id: 'linz-hbf', name: 'Linz Hbf', country: 'Austria', lat: 48.29, lon: 14.29, tz: 1, iana: 'Europe/Vienna', elevM: 266, profile: 'austria-danube', tier: 'regional' },
@@ -1438,12 +1459,14 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
             ? 'town'
             : 'village'
 
+    const reversal: ReversalMode | null = row.reversal ?? (row.terminus ? 'terminus' : null)
     stations[i] = {
       id: row.id,
       index: i,
       stationNumber: i + 1,
       isAnchorHub: Boolean(row.anchor),
-      isTerminus: Boolean(row.terminus),
+      isTerminus: reversal === 'terminus',
+      reversal,
       isWildernessHalt,
       name: row.name,
       localName,
