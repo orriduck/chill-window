@@ -1,5 +1,9 @@
 import * as THREE from 'three/webgpu'
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { describe, expect, it } from 'vitest'
+import type { AssetRegistry } from '../core/Assets'
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
@@ -268,6 +272,54 @@ describe('3-Tier Real-Photo Multi-Track Stations & Station-Scale-Adaptive Scener
       sm.update(stopS, 2.0, 0.85, 'dwelling', st.stationNumber, 0.1, 0.4, 10.5)
       expect(sm.group.children.length).toBeGreaterThan(0)
     }
+    sm.dispose()
+  })
+
+  it('mounts regional GLB parked rolling stock on Track 3 at Tier-3 hubs and disposes cleanly on station unload', async () => {
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    const scenes = new Map<string, THREE.Group>()
+    for (const shape of ['tgv-m', 'cr220j', 'avelia-liberty']) {
+      for (const part of ['power', 'coach']) {
+        const buf = readFileSync(`public/models/train/passing-${shape}-${part}.glb`)
+        const gltf = await loader.parseAsync(
+          buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
+          ''
+        )
+        scenes.set(`passing-${shape}-${part}`, gltf.scene as unknown as THREE.Group)
+      }
+    }
+    const assets = {
+      hasModel: (key: string) => scenes.has(key),
+      cloneModel: (key: string) => scenes.get(key)!.clone(true)
+    } as unknown as AssetRegistry
+
+    const spline = new WorldSpline()
+    const palette = new TrainMaterialPalette()
+    const sm = new StationManager(spline, assets, palette)
+
+    const hubCases: Array<[string, string]> = [
+      ['zurich-hb', 'ParkedNeighborTrain_tgv-m'],
+      ['shanghai-hongqiao', 'ParkedNeighborTrain_cr220j'],
+      ['boston-south', 'ParkedNeighborTrain_avelia-liberty']
+    ]
+    for (const [stationId, expectedGroupName] of hubCases) {
+      const st = getGlobalStationById(stationId)
+      spline.rebaseToS(st.stationDistanceM)
+      sm.rebuildAround(st.stationDistanceM)
+      const parked = sm.group.getObjectByName(expectedGroupName)
+      expect(parked, `Expected ${expectedGroupName} at ${stationId}`).toBeTruthy()
+      const meshes = parked!.children.filter((c) => c instanceof THREE.InstancedMesh)
+      expect(meshes.length).toBeGreaterThan(0)
+      expect(meshes.length).toBeLessThanOrEqual(8)
+    }
+
+    // Halt station has no parked train
+    const halt = getGlobalStationById('truckee-sierra')
+    spline.rebaseToS(halt.stationDistanceM)
+    sm.rebuildAround(halt.stationDistanceM)
+    expect(sm.group.getObjectByName('ParkedNeighborTrain_avelia-liberty')).toBeUndefined()
+
     sm.dispose()
   })
 })

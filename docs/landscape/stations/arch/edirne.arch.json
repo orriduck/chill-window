@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "id": "edirne",
+  "name": "Edirne",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 14,
+  "travelBearingDeg": 134.5,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 7,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -218,
+    "alongMaxM": 182,
+    "leftMinM": -52,
+    "leftMaxM": 54
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -66.0, "alongMax": 13.0, "leftMin": 15.0, "leftMax": 40.0 },
+    { "name": "platforms", "alongMin": -218.0, "alongMax": 182.0, "leftMin": -16.0, "leftMax": 10.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/624205943",
+    "archetype": "historic-pavilion",
+    "architect": "TCDD Regional Station Design (1971)",
+    "inceptionYear": 1971,
+    "style": "Neoclassical/regional Turkish railway pavilion (Edirne Garı) with projecting central entrance risalit, flanking arcaded wings, warm Thracian travertine-limestone masonry, steep slate mansard roof, proud warm-lit arched openings (zero dusk glazing speckle), and glazed forecourt entrance canopy",
+    "footprintLocalM": {
+      "alongMin": -64.2,
+      "alongMax": 11.1,
+      "leftMin": 16.4,
+      "leftMax": 38.3
+    },
+    "mainHallLocalM": {
+      "alongMin": -64.2,
+      "alongMax": 11.1,
+      "leftMin": 16.4,
+      "leftMax": 38.3
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.8,
+    "roofTopM": 15.6,
+    "facadeRhythm": {
+      "bayWidthM": 6.2,
+      "storeys": 2,
+      "glazingRatio": 0.36,
+      "style": "edirne-tcdd-regional-neoclassical-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Edirne Gar Caddesi Entrance Canopy",
+      "alongMin": -46.0,
+      "alongMax": -4.0,
+      "leftMin": 38.1,
+      "leftMax": 46.8,
+      "roofY": 6.4,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Edirne Gar Forecourt Square",
+      "alongMin": -65.0,
+      "alongMax": 12.0,
+      "leftMin": 38.1,
+      "leftMax": 52.0,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#e6dac4",
+      "concretePlinthHex": "#9a9082",
+      "steelSilverHex": "#9aa4ae",
+      "roofMetalHex": "#3c4652",
+      "windowGlowHex": "#ffd68c"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (Gar Peronu)",
+      "osmId": "way/624205935",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 9.40,
+      "alongMin": -195.0,
+      "alongMax": 175.0,
+      "canopyAlongMin": -132.0,
+      "canopyAlongMax": 72.0,
+      "windowSignAlongZs": [-118.0, -70.0, -6.0, 26.0],
+      "crossSignAlongZs": [-54.0, -22.0, 42.0],
+      "copingEdges": ["neg"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (Ada Peronu)",
+      "osmId": "way/624205934",
+      "role": "island",
+      "leftMin": -14.50,
+      "leftMax": -9.50,
+      "alongMin": -215.0,
+      "alongMax": 175.0,
+      "canopyAlongMin": -132.0,
+      "canopyAlongMax": 72.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Gar Teras Peronu",
+      "osmId": "way/624205935",
+      "role": "visual",
+      "leftMin": 9.40,
+      "leftMax": 16.40,
+      "alongMin": -66.0,
+      "alongMax": 14.0,
+      "copingEdges": [],
+      "rampZ1": true,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "3. Peron (Gümrük Peronu)",
+      "osmId": "way/1505897623",
+      "role": "visual",
+      "leftMin": -50.00,
+      "leftMax": -41.00,
+      "alongMin": -66.0,
+      "alongMax": 175.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.45,
+    "crownHeightAbovePlatformM": 5.30,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.38,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Edirne_railway_station.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "3. Peron"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -36.0,
+    "underpassSecondaryAlongM": 38.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 1. Peron", "leftM": 5.54, "alongM": -36.0, "widthX": 2.3, "lengthZ": 9.2 },
+      { "name": "Alt Geçit 2. Peron", "leftM": -12.00, "alongM": -36.0, "widthX": 2.1, "lengthZ": 9.0 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Doğu Alt Geçit 2. Peron", "leftM": -12.00, "alongM": 38.0, "widthX": 2.0, "lengthZ": 8.4 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 5.54, "alongM": -94.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": -12.00, "alongM": -94.0, "widthX": 1.9, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/edirne.json",
+    "refs": "docs/landscape/stations/refs/edirne.json",
+    "commons": [
+      {
+        "title": "Edirne railway station.jpg",
+        "shows": "edirne-gari-headhouse-facade-and-tcdd-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Edirne_railway_station.jpg"
+      },
+      {
+        "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (3).jpg",
+        "shows": "regional-thrace-station-surroundings-and-palette",
+        "licence": "CC BY 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(3).jpg"
+      },
+      {
+        "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (4).jpg",
+        "shows": "thrace-foreground-and-yard-context",
+        "licence": "CC BY 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(4).jpg"
+      }
+    ]
+  }
+}

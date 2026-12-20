@@ -96,7 +96,8 @@ export function classifyTree(name: string) {
 }
 
 export function classifyCover(name: string) {
-  if (name === 'NearFieldGrassTufts') return { kind: 'grass', tier: 'cover' }
+  if (name === 'NearFieldGrassTufts') return { kind: 'grass', tier: 'near' }
+  if (name === 'NearFieldGrassTuftsFar') return { kind: 'grass', tier: 'far' }
   if (name === 'TracksideHeatherShrubs') return { kind: 'shrub', tier: 'cover' }
   if (name === 'WetlandMarshReeds') return { kind: 'reed', tier: 'near' }
   if (name === 'WetlandMarshReedsFar') return { kind: 'reed', tier: 'far' }

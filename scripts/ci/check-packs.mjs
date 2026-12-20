@@ -1,5 +1,6 @@
 // Station pack gate: public/packs/index.json is present, every pack file matches its size and hash, each manifest
-// matches its index entry, every kit in public/stations has a current pack, and each pack stays under the caps.
+// matches its index entry, every kit in public/stations has a current pack with valid EXT_meshopt_compression +
+// EXT_mesh_gpu_instancing GLB, real-track tables stay out of client JS chunks, and each pack stays under the caps.
 // Part of `npm run check:budgets`. Packs are baked by `npm run packs:bake` (also predev / prebuild).
 
 import { createHash } from 'node:crypto'
@@ -26,8 +27,41 @@ export function parseRealTrackLines(source) {
   return out
 }
 
+/** Parses the JSON chunk of a GLB binary and validates header & meshopt / GPU-instancing extensions. */
+export function inspectPackGlb(buf) {
+  if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
+    return { ok: false, reason: 'invalid GLB v2 header' }
+  }
+  const jsonLen = buf.readUInt32LE(12)
+  const jsonType = buf.readUInt32LE(16)
+  if (jsonType !== 0x4e4f534a || 20 + jsonLen > buf.length) {
+    return { ok: false, reason: 'missing JSON chunk' }
+  }
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'))
+  const used = new Set(json.extensionsUsed ?? [])
+  const req = new Set(json.extensionsRequired ?? [])
+  const hasMeshopt = used.has('EXT_meshopt_compression') && req.has('EXT_meshopt_compression')
+  const instNodes = (json.nodes ?? []).filter((n) => n.extensions?.EXT_mesh_gpu_instancing)
+  const hasInstancing = used.has('EXT_mesh_gpu_instancing') && instNodes.length > 0
+  const rings = new Set((json.nodes ?? []).map((n) => n.extras?.ring).filter(Boolean))
+  if (!hasMeshopt) return { ok: false, reason: 'missing EXT_meshopt_compression' }
+  if (!hasInstancing) return { ok: false, reason: 'missing EXT_mesh_gpu_instancing nodes' }
+  if (!rings.has('A') || !rings.has('roads')) return { ok: false, reason: `missing baked rings (got ${[...rings].join(',')})` }
+  return { ok: true, meshes: json.meshes?.length ?? 0, instNodes: instNodes.length, rings: [...rings] }
+}
+
 function listDirs(dir) {
   return existsSync(dir) ? readdirSync(dir).filter((d) => statSync(join(dir, d)).isDirectory()) : []
+}
+
+function kitMatchesSource(packKitBuf, srcKitBuf) {
+  const packed = JSON.parse(packKitBuf.toString('utf8'))
+  const src = JSON.parse(srcKitBuf.toString('utf8'))
+  if (!Array.isArray(packed.bakedRings) || packed.bakedRings.length === 0) return packKitBuf.equals(srcKitBuf)
+  for (const key of ['id', 'travelBearingDeg', 'tileM', 'b', 'bf', 'bt', 'lc', 'green', 'trees', 'c', 'd', 'rails', 'e', 'ef', 'ct', 'rM', 'skyline']) {
+    if (JSON.stringify(packed[key] ?? null) !== JSON.stringify(src[key] ?? null)) return false
+  }
+  return true
 }
 
 export function evaluatePacks(rootDir = process.cwd()) {
@@ -58,11 +92,14 @@ export function evaluatePacks(rootDir = process.cwd()) {
   const tracks = existsSync(tracksPath) ? parseRealTrackLines(readFileSync(tracksPath, 'utf8')) : {}
   const fileBad = []
   const sourceBad = []
+  const glbBad = []
   const capBad = []
   const sizes = []
+  let instTotal = 0
   for (const p of index.packs) {
     const dir = join(packsDir, p.path)
     let gz = 0
+    if (!p.files.scene) glbBad.push(`${p.id} scene.glb missing`)
     for (const [role, f] of Object.entries(p.files)) {
       const full = join(dir, f.file)
       if (!existsSync(full)) {
@@ -72,17 +109,39 @@ export function evaluatePacks(rootDir = process.cwd()) {
       const buf = readFileSync(full)
       if (buf.length !== f.bytes || sha(buf) !== f.hash) fileBad.push(`${p.id}/${f.file} size or hash`)
       gz += gzipSync(buf, { level: 6 }).length
-      const src =
-        role === 'kit'
-          ? readFileSync(join(stationsDir, `${p.id}.json`))
-          : role === 'terrain'
-            ? encodeTerrain(JSON.parse(readFileSync(join(stationsDir, `${p.id}.terrain.json`), 'utf8'))).buf
-            : tracks[p.id]
-              ? encodeTrack(tracks[p.id]).buf
-              : null
-      if (!src || !src.equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+      if (role === 'scene') {
+        const g = inspectPackGlb(buf)
+        if (!g.ok) glbBad.push(`${p.id}/${f.file}: ${g.reason}`)
+        else instTotal += g.instNodes
+      } else if (role === 'roads') {
+        const isPng = buf.length >= 33 && buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71
+        const validMeta =
+          Number.isInteger(f.w) &&
+          f.w > 0 &&
+          Number.isInteger(f.h) &&
+          f.h > 0 &&
+          typeof f.minA === 'number' &&
+          typeof f.maxA === 'number' &&
+          f.maxA > f.minA &&
+          typeof f.minL === 'number' &&
+          typeof f.maxL === 'number' &&
+          f.maxL > f.minL
+        if (!isPng || !validMeta) fileBad.push(`${p.id}/${f.file} invalid road-splat PNG or bbox metadata`)
+      } else if (role === 'hero') {
+        const heroSrcPath = join(stationsDir, `${p.id}.hero.glb`)
+        if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+      } else if (role === 'kit') {
+        if (!kitMatchesSource(buf, readFileSync(join(stationsDir, `${p.id}.json`)))) sourceBad.push(`${p.id}/${f.file}`)
+      } else if (role === 'terrain') {
+        const src = encodeTerrain(JSON.parse(readFileSync(join(stationsDir, `${p.id}.terrain.json`), 'utf8'))).buf
+        if (!src.equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+      } else if (role === 'track') {
+        const src = tracks[p.id] ? encodeTrack(tracks[p.id]).buf : null
+        if (!src || !src.equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+      }
     }
     if (!p.files.track && tracks[p.id]) sourceBad.push(`${p.id} track missing`)
+    if (!p.files.hero && existsSync(join(stationsDir, `${p.id}.hero.glb`))) sourceBad.push(`${p.id} hero-station.glb missing`)
     if (p.hash !== sha(JSON.stringify(p.files)) || p.path !== `stations/${p.id}/${p.hash}/`) fileBad.push(`${p.id} pack hash`)
     const manifestPath = join(dir, 'manifest.json')
     const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
@@ -95,11 +154,25 @@ export function evaluatePacks(rootDir = process.cwd()) {
     if (extra.length) fileBad.push(`${p.id} stale folders ${extra.join(', ')}`)
   }
   add('Pack files match the index (size, hash, manifest)', fileBad.length === 0, fileBad.length ? fileBad.slice(0, 6).join('; ') : `${index.packs.length} packs consistent`)
-  add('Packs are current with public/stations and the real-track table', sourceBad.length === 0, sourceBad.length ? `stale: ${sourceBad.slice(0, 6).join(', ')} (run npm run packs:bake)` : 'kit, terrain and track bytes match their sources')
+  add(
+    'Baked station GLBs use EXT_meshopt_compression and EXT_mesh_gpu_instancing',
+    glbBad.length === 0,
+    glbBad.length ? glbBad.slice(0, 6).join('; ') : `${index.packs.length} GLBs valid (${instTotal} GPU-instanced prop batches)`
+  )
+  add('Packs are current with public/stations and the real-track table', sourceBad.length === 0, sourceBad.length ? `stale: ${sourceBad.slice(0, 6).join(', ')} (run npm run packs:bake)` : 'scene, kit, terrain and track match their sources')
   add(
     `Per-pack size cap (${PACK_LIMITS.maxPackRawBytes / 1024 / 1024} MB raw, ${PACK_LIMITS.maxPackGzipBytes / 1024 / 1024} MB gzip)`,
     capBad.length === 0,
     capBad.length ? `over cap: ${capBad.join(', ')}` : sizes.join(', ')
+  )
+  const distAssetsDir = join(root, 'dist/assets')
+  const realTrackChunks = existsSync(distAssetsDir)
+    ? readdirSync(distAssetsDir).filter((f) => f.endsWith('.js') && /realTrackLines/i.test(f))
+    : []
+  add(
+    'Real-track tables stay out of client JS chunks',
+    realTrackChunks.length === 0,
+    realTrackChunks.length ? `found bundled real-track chunks: ${realTrackChunks.join(', ')}` : '0 realTrackLines JS chunks in dist/assets'
   )
   return { ok: checks.every((c) => c.ok), checks }
 }

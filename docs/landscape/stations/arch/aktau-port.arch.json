@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "id": "aktau-port",
+  "name": "Aktau Port",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 29,
+  "travelBearingDeg": 342.3,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 12,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ktz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -142,
+    "alongMaxM": 102,
+    "leftMinM": -13,
+    "leftMaxM": 48
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -30.5, "alongMax": 37.0, "leftMin": 18.0, "leftMax": 42.0 },
+    { "name": "platforms", "alongMin": -142.0, "alongMax": 102.0, "leftMin": -12.5, "leftMax": 18.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/315799623",
+    "archetype": "concrete-glass",
+    "entranceSide": "pos",
+    "architect": "Kazakhstan Temir Zholy (KTZ) Mangistau / Mangyshlak Caspian Steppe Regional Terminal",
+    "inceptionYear": 1966,
+    "style": "Modernized Caspian steppe regional station headhouse at Mangistau / Mangyshlak (way/315799623, 875 m²), clad in pale Mangistau shell-limestone concrete with panoramic curtain-wall glazing, brushed-steel mullions, cantilevered roof overhangs, glazed clerestory skylight, and wave-arch concrete-and-steel platform canopies at PLATFORM_TOP_Y = 0.96 m",
+    "footprintLocalM": {
+      "alongMin": -28.0,
+      "alongMax": 34.6,
+      "leftMin": 18.9,
+      "leftMax": 33.4
+    },
+    "mainHallLocalM": {
+      "alongMin": -28.0,
+      "alongMax": 34.6,
+      "leftMin": 18.9,
+      "leftMax": 33.4
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.4,
+    "roofTopM": 12.6,
+    "skylightMonitorTopM": 13.9,
+    "facadeRhythm": {
+      "bayWidthM": 7.0,
+      "storeys": 3,
+      "glazingRatio": 0.48,
+      "style": "mangistau-caspian-steppe-concrete-glass"
+    },
+    "forecourtCanopy": {
+      "name": "Mangistau Station Plaza Entrance Canopy",
+      "alongMin": -18.0,
+      "alongMax": 24.0,
+      "leftMin": 33.4,
+      "leftMax": 41.5,
+      "roofY": 6.8,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Mangistau Station Forecourt Apron",
+      "alongMin": -30.5,
+      "alongMax": 37.0,
+      "leftMin": 33.4,
+      "leftMax": 47.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e6dfd3",
+      "concretePlinthHex": "#8e8a82",
+      "steelSilverHex": "#7d8895",
+      "roofMetalHex": "#3e4854",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1-ші перрон (Маңғыстау)",
+      "osmId": "way/1124249047",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 8.80,
+      "alongMin": -135.0,
+      "alongMax": 100.0,
+      "canopyAlongMin": -102.0,
+      "canopyAlongMax": 84.0,
+      "windowSignAlongZs": [-72.0, -40.0, -24.0, -8.0, 24.0, 56.0],
+      "crossSignAlongZs": [-56.0, 8.0, 40.0],
+      "copingEdges": ["neg"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2-ші перрон (Арал)",
+      "osmId": "way/1124249047",
+      "role": "island",
+      "leftMin": -11.20,
+      "leftMax": -5.92,
+      "alongMin": -140.0,
+      "alongMax": 96.0,
+      "canopyAlongMin": -102.0,
+      "canopyAlongMax": 84.0,
+      "crossSignAlongZs": [-72.0, -24.0, 8.0, 40.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    }
+  ],
+  "canopies": {
+    "archetype": "oebb-wave-arch",
+    "eaveHeightAbovePlatformM": 4.45,
+    "crownHeightAbovePlatformM": 5.45,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "KTZ",
+    "signStyle": "ktz-kazakhstan-navy-gold-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg",
+    "signPalette": {
+      "bgHex": "#0a3670",
+      "accentHex": "#f0c030",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-ktz-kazakh-gold-top-and-bottom-bands",
+      "alignment": "center",
+      "typography": "Kazakh Cyrillic + Latin bold sans-serif uppercase"
+    },
+    "trackLabels": ["1-ші перрон", "2-ші перрон"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "ktz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "ktz-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -36.0,
+    "underpassSecondaryAlongM": 28.0,
+    "elevatorKiosks": [
+      { "name": "Жерас­ты өткелі 1-ші перрон", "leftM": 5.24, "alongM": -36.0, "widthX": 2.2, "lengthZ": 9.4 },
+      { "name": "Жерас­ты өткелі 2-ші перрон", "leftM": -8.56, "alongM": -36.0, "widthX": 2.0, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 5.24, "alongM": 54.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": -8.56, "alongM": 54.0, "widthX": 1.9, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/aktau-port.json",
+    "refs": "docs/landscape/stations/refs/aktau-port.json",
+    "commons": [
+      {
+        "title": "Мангистау. ж.д.вокзал.jpg",
+        "shows": "mangistau-mangyshlak-station-building-and-caspian-steppe-setting",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg"
+      }
+    ]
+  }
+}

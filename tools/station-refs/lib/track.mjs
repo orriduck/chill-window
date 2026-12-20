@@ -19,14 +19,28 @@ const MAX_KAPPA_RATE = 7.5e-5
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
   'zurich-hb': { outbound: [47.2766, 8.5786] },
-  'innsbruck-hbf': { inbound: [47.2637, 11.2629] }
+  sargans: { outbound: [47.13847, 9.48932] },
+  'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
+  gyor: { inbound: [47.7158, 17.496] },
+  nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 },
+  'budapest-keleti': { inbound: [47.4472, 18.975], outbound: [47.4797, 19.2111] },
+  szeged: { inbound: [46.3102, 20.0663], outbound: [46.1922, 20.0295] },
+  'istanbul-marmaray': { maxTurnDeg: 16 },
+  sivas: { inbound: [39.7241, 36.8714], maxTurnDeg: 15 },
+  erzincan: { maxTurnDeg: 17 },
+  erzurum: { maxTurnDeg: 17 },
+  kars: { maxTurnDeg: 15 },
+  akhalkalaki: { maxTurnDeg: 15 },
+  ganja: { maxTurnDeg: 14 },
+  'baku-central': { inbound: [40.44036, 49.77355], outbound: [40.42737, 49.94221] },
+  beyneu: { inbound: [45.21376, 55.16815], outbound: [45.2608, 55.3186] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {
   const path = cachePath('osm-track', st.id)
   let raw = refresh ? null : readCache(path)
   if (!raw || raw.center?.lat !== lat || raw.center?.lon !== lon) {
-    const q = `[out:json][timeout:180];way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});out tags geom;`
+    const q = `[out:json][timeout:180];(way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});way["railway"="construction"]["construction"~"^(rail|railway)$"](around:${FETCH_RADIUS_M},${lat},${lon}););out tags geom;`
     const res = await overpass(q, st.country)
     raw = { center: { lat, lon }, endpoint: res.endpoint, osmBase: res.json.osm3s?.timestamp_osm_base, elements: res.json.elements }
     writeCache(path, raw)
@@ -45,8 +59,9 @@ function buildGraph(raw, frame) {
   for (const el of raw.elements) {
     if (el.type !== 'way' || !el.geometry) continue
     const t = el.tags ?? {}
-    if (SKIP_SERVICE.has(t.service) || t.tunnel === 'building_passage') continue
-    const f = t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
+    if (SKIP_SERVICE.has(t.service)) continue
+    if (t.railway === 'construction' && t.construction !== 'rail' && t.construction !== 'railway') continue
+    const f = t.railway === 'construction' ? 3.5 : t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
     let prev = null
     for (const g of el.geometry) {
       const [a, l] = frame.toTrack(g.lat, g.lon)
@@ -135,7 +150,7 @@ function stopTrackL(nodes) {
  * picking the nearest buffer end first sent Zürich through crossovers onto another line 10 km out. Ways in `avoid` cost
  * more, so a terminus leaves on another track.
  */
-function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
+function tracePath(nodes, { start, startSign, goal, via, avoid = new Set(), maxTurnDeg = 12 }) {
   let viaNode = null
   if (via) {
     let best = Infinity
@@ -149,8 +164,9 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set() }) {
     () => crossingSeeds(nodes, start, startSign, avoid, 12),
     () => nodeSeeds(nodes, start, startSign, (n) => Math.abs(n.a - start[0]) <= 200)
   ]
+  const cosLim = Math.cos((maxTurnDeg * Math.PI) / 180)
   for (const seeds of startSeeds) {
-    const found = search(seeds(), { goal, viaNode, avoid })
+    const found = search(seeds(), { goal, viaNode, avoid, cosLim })
     if (found) return { ...found, pts: [[start[0], found.l ?? start[1]], ...found.pts] }
   }
   return null
@@ -174,7 +190,7 @@ function nodeSeeds(nodes, start, startSign, near) {
   return out
 }
 
-function search(seeds, { goal, viaNode, avoid }) {
+function search(seeds, { goal, viaNode, avoid, cosLim }) {
   const heap = new Heap()
   const seen = new Set()
   for (const x of seeds) heap.push(x)
@@ -193,7 +209,7 @@ function search(seeds, { goal, viaNode, avoid }) {
     for (const e of s.n.out) {
       if (e.to === s.from) continue
       const v = unit(s.n, e.to)
-      if (v[0] * s.v[0] + v[1] * s.v[1] < Math.cos((12 * Math.PI) / 180)) continue
+      if (v[0] * s.v[0] + v[1] * s.v[1] < cosLim) continue
       const off = goal ? Math.max(0, 1 - (v[0] * goal[0] + v[1] * goal[1])) * 0.5 : 0
       const avoidF = avoid.has(e.way) ? 1.6 : 1
       heap.push({ c: s.c + e.len * e.f * avoidF * (1 + off), n: e.to, from: s.n, trail, v, way: e.way })
@@ -299,7 +315,9 @@ function terminusStub(inboundRaw, fold) {
 
 /**
  * Real main line within 10 km of a kit stop (OSM `railway=rail`), and the curvature the game track needs to run on it.
- * A terminus leaves backwards from the buffer stop on another track of the same throat.
+ * Any reversing station (`'terminus'` — east-end like Zürich HB or west-end like Budapest-Keleti — or `'through-reverse'`)
+ * passes `terminus: true` so the outbound leg leaves backwards (`startSign: -1`) from `fold = 32` along the same throat
+ * using `LINE_VIA[st.id].outbound`.
  */
 export async function buildRealLine(st, { refresh = false, terminus = false } = {}) {
   const osm = JSON.parse(readFileSync(join(OSM_DIR, `${st.id}.json`), 'utf8'))
@@ -310,7 +328,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
   const via = LINE_VIA[st.id] ?? {}
   const toLocal = (ll) => (ll ? frame.toTrack(ll[0], ll[1]) : null)
   const stopL = stopTrackL(nodes)
-  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound) })
+  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
   if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const fold = terminus ? 32 : 0
   const outbound = tracePath(nodes, {
@@ -318,7 +336,8 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
     startSign: terminus ? -1 : 1,
     goal: terminus ? null : [1, 0],
     via: toLocal(via.outbound),
-    avoid: terminus ? inbound.ways : new Set()
+    avoid: terminus ? inbound.ways : new Set(),
+    maxTurnDeg: via.maxTurnDeg
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const legIn = pursue(inbound.pts, [0, 0], Math.PI, -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
@@ -361,8 +380,8 @@ export const REAL_TRACK_MAX_CURVATURE = ${REAL_MAX_CURVATURE}
 
 export interface RealTrackLine {
   terminus: boolean
-  inbound: readonly number[]
-  outbound: readonly number[]
+  inbound: readonly number[] | Int16Array
+  outbound: readonly number[] | Int16Array
 }
 
 export const REAL_TRACK_IDS: readonly string[] = [${sorted.map((id) => `'${id}'`).join(', ')}]

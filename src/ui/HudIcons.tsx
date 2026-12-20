@@ -6,7 +6,7 @@ export interface HudIconProps {
 }
 
 export const Svg: React.FC<{ size?: number; className?: string; children: React.ReactNode }> = ({
-  size = 16,
+  size = 18,
   className,
   children
 }) => (
@@ -16,7 +16,7 @@ export const Svg: React.FC<{ size?: number; className?: string; children: React.
     viewBox="0 0 20 20"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.5"
+    strokeWidth="2.1"
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
@@ -73,7 +73,7 @@ export const IconHold: React.FC<HudIconProps> = (p) => (
 
 export const IconDepart: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
-    <path d="M6.5 5l8 5-8 5V5z" />
+    <path d="M6 4.5l9 5.5-9 5.5V4.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.2" />
   </Svg>
 )
 
@@ -214,8 +214,32 @@ export const IconWeatherMist: React.FC<HudIconProps> = (p) => (
 
 export const IconNextStop: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
-    <path d="M3 10h11" />
-    <path d="M10.5 6.5L14 10l-3.5 3.5" />
-    <circle cx="16.5" cy="10" r="1" fill="currentColor" stroke="none" />
+    <path d="M3.5 10h11" />
+    <path d="M10.5 6l4 4-4 4" />
+    <line x1="16.5" y1="6" x2="16.5" y2="14" />
+  </Svg>
+)
+
+// --- Mijksenaar ISO Wayfinding Telemetry Pictograms ---
+
+export const IconClock: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <circle cx="10" cy="10" r="6.8" />
+    <path d="M10 6v4.2l2.8 1.8" />
+  </Svg>
+)
+
+export const IconRegionPin: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M10 17s5.2-4.6 5.2-8.4a5.2 5.2 0 1 0-10.4 0C4.8 12.4 10 17 10 17z" />
+    <circle cx="10" cy="8.6" r="1.7" />
+  </Svg>
+)
+
+export const IconSpeedGauge: React.FC<HudIconProps> = (p) => (
+  <Svg {...p}>
+    <path d="M4.2 14.2a6.8 6.8 0 1 1 11.6 0" />
+    <path d="M10 11.8l3.2-3.4" />
+    <circle cx="10" cy="12" r="1.1" fill="currentColor" stroke="none" />
   </Svg>
 )

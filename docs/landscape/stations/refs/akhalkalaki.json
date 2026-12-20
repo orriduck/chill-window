@@ -1,0 +1,183 @@
+{
+ "id": "akhalkalaki",
+ "name": "Akhalkalaki",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 41.322885,
+  "lon": 43.5133851
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 3,
+   "candidates": 3,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "empty",
+   "count": 0
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 3
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Mt Didi Abuli (view from south).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mt_Didi_Abuli_(view_from_south).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Mt_Didi_Abuli_%28view_from_south%29.jpg/960px-Mt_Didi_Abuli_%28view_from_south%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3631,
+   "height": 2420,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Yasuhiro Kojima",
+   "captured": "2016-07-17",
+   "shows": "skyline",
+   "description": "Mount Didi Abuli seen from south-west, Samtskhe-Javakheti, Georgia",
+   "via": "geosearch",
+   "distM": 581
+  },
+  {
+   "title": "Untitled1 - panoramio (1499).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Untitled1_-_panoramio_(1499).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Untitled1_-_panoramio_%281499%29.jpg/960px-Untitled1_-_panoramio_%281499%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2117,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "G.N.",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "via": "geosearch"
+  },
+  {
+   "title": "Akhalkalaki View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Akhalkalaki_View.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Akhalkalaki_View.jpg/960px-Akhalkalaki_View.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dor Shabashewitz",
+   "captured": "2022-07-09",
+   "shows": "skyline",
+   "description": "View from Akhalkalaki, Georgia",
+   "via": "geosearch-10km",
+   "distM": 9973
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Old fortress in Akhalkalaki city, Georgia discovery tour from the air",
+   "url": "https://www.youtube.com/watch?v=M7vf3lVgETM",
+   "channel": "MPV-VIDEO ~ LIFE & TRAVEL",
+   "length": "6:24",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=M7vf3lVgETM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "What’s new in Akhalkalaki? A walk through the center before the holidays #levanyantoday",
+   "url": "https://www.youtube.com/watch?v=FR4FwGhoUDI",
+   "channel": "LevanyanToday",
+   "length": "3:27",
+   "published": "20h ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=FR4FwGhoUDI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Akhalkalaki bert.....(городская крепость Ахалкалаки)...DRONE VIDEO",
+   "url": "https://www.youtube.com/watch?v=AasokVLao18",
+   "channel": "S.J. PRODUCTION STUDIO AKHALKALAKI",
+   "length": "3:46",
+   "published": "9y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=AasokVLao18&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.322885/43.5133851",
+  "overture": "https://explore.overturemaps.org/#16.5/41.322885/43.5133851",
+  "googleEarth3d": "https://earth.google.com/web/@41.322885,43.5133851,1705a,1500d,35y,121h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.322885/43.5133851",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.322885&lng=43.5133851&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.322885/43.5133851",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Akhalkalaki%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Akhalkalaki%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Akhalkalaki%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Akhalkalaki&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

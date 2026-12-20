@@ -1,0 +1,119 @@
+{
+ "id": "yozgat",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#a98572",
+   "share": 0.216
+  },
+  {
+   "hex": "#8c6c5b",
+   "share": 0.201
+  },
+  {
+   "hex": "#aca99b",
+   "share": 0.197
+  },
+  {
+   "hex": "#cacab8",
+   "share": 0.16
+  },
+  {
+   "hex": "#7c8982",
+   "share": 0.134
+  },
+  {
+   "hex": "#f2f7ef",
+   "share": 0.091
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#a98572",
+   "share": 0.115
+  },
+  {
+   "hex": "#8c6c5b",
+   "share": 0.107
+  },
+  {
+   "hex": "#aca99b",
+   "share": 0.104
+  },
+  {
+   "hex": "#cacab8",
+   "share": 0.085
+  },
+  {
+   "hex": "#252664",
+   "share": 0.079
+  },
+  {
+   "hex": "#7f5a37",
+   "share": 0.078
+  },
+  {
+   "hex": "#62362a",
+   "share": 0.078
+  },
+  {
+   "hex": "#7c8982",
+   "share": 0.071
+  },
+  {
+   "hex": "#645447",
+   "share": 0.07
+  },
+  {
+   "hex": "#435069",
+   "share": 0.064
+  },
+  {
+   "hex": "#f2f7ef",
+   "share": 0.048
+  },
+  {
+   "hex": "#353883",
+   "share": 0.042
+  },
+  {
+   "hex": "#9e813e",
+   "share": 0.037
+  },
+  {
+   "hex": "#c4af58",
+   "share": 0.024
+  }
+ ],
+ "sources": [
+  {
+   "title": "SAAT KULESİ 2000 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SAAT_KULES%C4%B0_2000_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "nurettingülay(from T…"
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio - Ömer Faruk.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Ömer Faruk"
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio - Ömer Faruk (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk_(1).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Ömer Faruk"
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Ömer Faruk"
+  }
+ ]
+}

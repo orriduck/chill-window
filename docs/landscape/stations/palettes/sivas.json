@@ -1,0 +1,254 @@
+{
+ "id": "sivas",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#7b7475",
+   "share": 0.166
+  },
+  {
+   "hex": "#8e898d",
+   "share": 0.157
+  },
+  {
+   "hex": "#d8d4d6",
+   "share": 0.146
+  },
+  {
+   "hex": "#a7a1a3",
+   "share": 0.123
+  },
+  {
+   "hex": "#bfbec4",
+   "share": 0.106
+  },
+  {
+   "hex": "#845e4c",
+   "share": 0.081
+  },
+  {
+   "hex": "#e4e2e4",
+   "share": 0.079
+  },
+  {
+   "hex": "#ad8767",
+   "share": 0.061
+  },
+  {
+   "hex": "#fbfbfc",
+   "share": 0.048
+  },
+  {
+   "hex": "#85b0da",
+   "share": 0.035
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#7b7475",
+   "share": 0.119
+  },
+  {
+   "hex": "#8e898d",
+   "share": 0.113
+  },
+  {
+   "hex": "#d8d4d6",
+   "share": 0.105
+  },
+  {
+   "hex": "#534948",
+   "share": 0.105
+  },
+  {
+   "hex": "#a7a1a3",
+   "share": 0.088
+  },
+  {
+   "hex": "#31333b",
+   "share": 0.079
+  },
+  {
+   "hex": "#bfbec4",
+   "share": 0.076
+  },
+  {
+   "hex": "#5a5f6b",
+   "share": 0.075
+  },
+  {
+   "hex": "#845e4c",
+   "share": 0.058
+  },
+  {
+   "hex": "#e4e2e4",
+   "share": 0.057
+  },
+  {
+   "hex": "#ad8767",
+   "share": 0.044
+  },
+  {
+   "hex": "#fbfbfc",
+   "share": 0.034
+  },
+  {
+   "hex": "#85b0da",
+   "share": 0.025
+  },
+  {
+   "hex": "#d6b79c",
+   "share": 0.023
+  }
+ ],
+ "sources": [
+  {
+   "title": "Sivas tren garı (rail station) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_tren_gar%C4%B1_(rail_station)_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "altungd"
+  },
+  {
+   "title": "Gar kavşağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gar_kav%C5%9Fa%C4%9F%C4%B1_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "altungd"
+  },
+  {
+   "title": "Sivas gar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_gar.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Alikam1896"
+  },
+  {
+   "title": "Sivas yht.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_yht.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Alikam1896"
+  },
+  {
+   "title": "Sivas yht gar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_yht_gar.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Alikam1896"
+  },
+  {
+   "title": "Sivas gar 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_gar_2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Alikam1896"
+  },
+  {
+   "title": "Tüdemsaş saat kulesi - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:T%C3%BCdemsa%C5%9F_saat_kulesi_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "altungd"
+  },
+  {
+   "title": "Sivas abdi ağa konağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_abdi_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "cankurtaran"
+  },
+  {
+   "title": "Osman ağa konağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osman_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "altungd"
+  },
+  {
+   "title": "Sivas - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_-_panoramio_(2).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Korkut Tas"
+  },
+  {
+   "title": "Kaleden sivas - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kaleden_sivas_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "nevzat demir"
+  },
+  {
+   "title": "Çifte minare ve kale camii-Sivas - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare_ve_kale_camii-Sivas_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "HALUK COMERTEL"
+  },
+  {
+   "title": "Çifte minare-Sivas - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare-Sivas_-_panoramio_(1).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "HALUK COMERTEL"
+  },
+  {
+   "title": "Çifte minare sivas - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare_sivas_-_panoramio_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "nevzat demir"
+  },
+  {
+   "title": "Çifte Minareli Medrese, Sivas.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese,_Sivas.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Maurice Flesier"
+  },
+  {
+   "title": "Çifte Minareli Medrese gate (Sivas) in 1997 020.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese_gate_(Sivas)_in_1997_020.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dosseman"
+  },
+  {
+   "title": "Çifte Minareli Medrese gate (Sivas) in 1997 016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese_gate_(Sivas)_in_1997_016.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dosseman"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "nevzat demir"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "nevzat demir"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(2).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "nevzat demir"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(3).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "nevzat demir"
+  }
+ ]
+}

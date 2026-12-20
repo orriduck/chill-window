@@ -1,0 +1,229 @@
+{
+ "id": "edirne",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#d8d3ca",
+   "share": 0.145
+  },
+  {
+   "hex": "#ecebe2",
+   "share": 0.13
+  },
+  {
+   "hex": "#9f9e96",
+   "share": 0.116
+  },
+  {
+   "hex": "#83817d",
+   "share": 0.113
+  },
+  {
+   "hex": "#b8b6af",
+   "share": 0.11
+  },
+  {
+   "hex": "#d9c0a7",
+   "share": 0.105
+  },
+  {
+   "hex": "#c3a487",
+   "share": 0.095
+  },
+  {
+   "hex": "#a8896e",
+   "share": 0.095
+  },
+  {
+   "hex": "#8b6f57",
+   "share": 0.091
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#d8d3ca",
+   "share": 0.103
+  },
+  {
+   "hex": "#ecebe2",
+   "share": 0.092
+  },
+  {
+   "hex": "#9f9e96",
+   "share": 0.082
+  },
+  {
+   "hex": "#83817d",
+   "share": 0.08
+  },
+  {
+   "hex": "#656665",
+   "share": 0.079
+  },
+  {
+   "hex": "#b8b6af",
+   "share": 0.078
+  },
+  {
+   "hex": "#4d4c49",
+   "share": 0.076
+  },
+  {
+   "hex": "#d9c0a7",
+   "share": 0.074
+  },
+  {
+   "hex": "#c3a487",
+   "share": 0.068
+  },
+  {
+   "hex": "#a8896e",
+   "share": 0.067
+  },
+  {
+   "hex": "#8b6f57",
+   "share": 0.064
+  },
+  {
+   "hex": "#422a1c",
+   "share": 0.046
+  },
+  {
+   "hex": "#2c323a",
+   "share": 0.045
+  },
+  {
+   "hex": "#725239",
+   "share": 0.045
+  }
+ ],
+ "sources": [
+  {
+   "title": "Edirne railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne_railway_station.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Ihsan Dolguner"
+  },
+  {
+   "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(3).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Selami Akceylan"
+  },
+  {
+   "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (4).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(4).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Selami Akceylan"
+  },
+  {
+   "title": "Andrinople - la gare - btv1b9024088f.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Andrinople_-_la_gare_-_btv1b9024088f.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Agence de presse Meurisse. Agence photographique (commanditaire)"
+  },
+  {
+   "title": "Femmes et enfants grecs s'apprêtant à quitter la ville, aux abords de la gare ; derrière eux, un soldat (grec ou allié) ; près du groupe, un foyer avec une marmite et un récipent en cuivre - A36421S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Femmes_et_enfants_grecs_s%27appr%C3%AAtant_%C3%A0_quitter_la_ville,_aux_abords_de_la_gare_;_derri%C3%A8re_eux,_un_soldat_(grec_ou_alli%C3%A9)_;_pr%C3%A8s_du_groupe,_un_foyer_avec_une_marmite_et_un_r%C3%A9cipent_en_cuivre_-_A36421S.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Gadmer Frédéric"
+  },
+  {
+   "title": "Grecs quittant la ville près d'un amas de mobiliers, aux abords de la gare - A36419S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grecs_quittant_la_ville_pr%C3%A8s_d%27un_amas_de_mobiliers,_aux_abords_de_la_gare_-_A36419S.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Gadmer Frédéric"
+  },
+  {
+   "title": "Gölet... - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:G%C3%B6let..._-_panoramio_(1).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Sinan Şahin"
+  },
+  {
+   "title": "Edirne Gölet... - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne_G%C3%B6let..._-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "area",
+   "author": "Sinan Şahin"
+  },
+  {
+   "title": "Süle Çelebi Camii 26.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_Camii_26.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Fatma Hanım Türbesi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fatma_Han%C4%B1m_T%C3%BCrbesi.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ali Osman Dilekoğlu"
+  },
+  {
+   "title": "Kazzaz Salih Camii in 2024 5822.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kazzaz_Salih_Camii_in_2024_5822.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dosseman"
+  },
+  {
+   "title": "Kadı Bedreddin Camii 24.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kad%C4%B1_Bedreddin_Camii_24.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Kadı Bedreddin Camii 25.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kad%C4%B1_Bedreddin_Camii_25.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 22.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_22.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 23.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_23.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 24.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_24.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Sadrettin"
+  },
+  {
+   "title": "Nazır Mehmet Bey Çeşmesi Sol.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Naz%C4%B1r_Mehmet_Bey_%C3%87e%C5%9Fmesi_Sol.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Ali Osman Dilekoğlu"
+  },
+  {
+   "title": "Турция,Abdurrahman Mh., Одрин - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%83%D1%80%D1%86%D0%B8%D1%8F,Abdurrahman_Mh.,_%D0%9E%D0%B4%D1%80%D0%B8%D0%BD_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Moni Monev"
+  }
+ ]
+}

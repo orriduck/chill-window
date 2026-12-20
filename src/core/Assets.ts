@@ -625,6 +625,7 @@ export function consolidateUntexturedStaticMeshes(
 export type ModelKey =
   | 'locomotive'
   | 'coach-lounge'
+  | 'coach-lounge-lod'
   | 'coach-sleeper'
   | 'coach-deluxe'
   | 'coach-cafe'
@@ -637,7 +638,6 @@ export type ModelKey =
   | 'armchair'
   | 'lounge-table'
   | 'bistro-bench'
-  | 'parlor-stove'
   | 'sleeper-berth'
   | 'sleeper-minicabin'
   | 'sleeper-deluxe'
@@ -669,6 +669,8 @@ export type ModelKey =
   | 'passenger-c'
   | 'chalet-a'
   | 'chalet-b'
+  | 'hokkaido-house-flat'
+  | 'hokkaido-house-gable'
   | 'city-block-a'
   | 'city-block-b'
   | 'city-block-c'
@@ -693,6 +695,7 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   locomotive: { url: withAssetVersion('/models/train/locomotive.glb'), wave: 1, category: 'train' },
   'coach-lounge': { url: withAssetVersion('/models/train/coach-lounge.glb'), wave: 1, category: 'train' },
+  'coach-lounge-lod': { url: withAssetVersion('/models/train/coach-lounge-lod.glb'), wave: 1, category: 'train' },
   'coach-sleeper': { url: withAssetVersion('/models/train/coach-sleeper.glb'), wave: 1, category: 'train' },
   'coach-deluxe': { url: withAssetVersion('/models/train/coach-deluxe.glb'), wave: 1, category: 'train' },
   'coach-cafe': { url: withAssetVersion('/models/train/coach-cafe.glb'), wave: 1, category: 'train' },
@@ -701,7 +704,6 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   armchair: { url: withAssetVersion('/models/interior/armchair.glb'), wave: 1, category: 'interior' },
   'lounge-table': { url: withAssetVersion('/models/interior/lounge-table.glb'), wave: 1, category: 'interior' },
   'bistro-bench': { url: withAssetVersion('/models/interior/bistro-bench.glb'), wave: 1, category: 'interior' },
-  'parlor-stove': { url: withAssetVersion('/models/interior/parlor-stove.glb'), wave: 1, category: 'interior' },
   'sleeper-berth': { url: withAssetVersion('/models/interior/sleeper-berth.glb'), wave: 1, category: 'interior' },
   'sleeper-minicabin': { url: withAssetVersion('/models/interior/sleeper-minicabin.glb'), wave: 1, category: 'interior' },
   'sleeper-deluxe': { url: withAssetVersion('/models/interior/sleeper-deluxe.glb'), wave: 1, category: 'interior' },
@@ -746,6 +748,8 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 2: Urban Approaches, Villages, Landmarks, Marsh Botanicals & Cable-Stayed Bridge Pylon
   'chalet-a': { url: withAssetVersion('/models/world/chalet-a.glb'), wave: 2, category: 'world' },
   'chalet-b': { url: withAssetVersion('/models/world/chalet-b.glb'), wave: 2, category: 'world' },
+  'hokkaido-house-flat': { url: withAssetVersion('/models/world/hokkaido-house-flat.glb'), wave: 2, category: 'world' },
+  'hokkaido-house-gable': { url: withAssetVersion('/models/world/hokkaido-house-gable.glb'), wave: 2, category: 'world' },
   'city-block-a': { url: withAssetVersion('/models/world/city-block-a.glb'), wave: 2, category: 'world' },
   'city-block-b': { url: withAssetVersion('/models/world/city-block-b.glb'), wave: 2, category: 'world' },
   'city-block-c': { url: withAssetVersion('/models/world/city-block-c.glb'), wave: 2, category: 'world' },

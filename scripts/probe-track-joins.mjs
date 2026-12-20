@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
-import { launchWebGpuBrowser, startPreview, waitFrames } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
 
 function parseArgs(argv) {
   const o = { station: 'zurich-hb', from: -2000, to: 2000, step: 500, up: 160, hour: 13, label: 'probe', out: '.verify/track-joins', url: null, port: 4233, cell: 480, ground: true, s: null, left: 0, side: 14, shots: null }
@@ -57,7 +57,7 @@ async function main() {
   const outDir = resolve(o.out, o.station)
   mkdirSync(outDir, { recursive: true })
   const preview = o.url ? null : await startPreview(o.port)
-  const base = o.url ?? preview.url
+  const base = withMutedQuery(o.url ?? preview.url)
   const url = base + (base.includes('?') ? '&' : '?') + 'debugCamera=1'
   const { browser, context } = await launchWebGpuBrowser({ width: 900, height: 900, dpr: 1 })
   const page = await context.newPage()

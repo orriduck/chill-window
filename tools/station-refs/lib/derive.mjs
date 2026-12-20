@@ -22,6 +22,7 @@ import { Raster } from './raster.mjs'
 import { PLATFORM_SPAN_M, clipLineToCircle, clipRingToSquare, principalAxisDeg } from './geo.mjs'
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
+import { coastlineWaterPolygons } from './coastline.mjs'
 
 const LATLON_M = 300
 const TALL_M = 25
@@ -128,6 +129,7 @@ function findStationBuilding(feats, st, resolved) {
     const d = Math.hypot(c[0], c[1])
     if (d > 700) continue
     const t = f.tags
+    if (t.amenity === 'bus_station' && t.building !== 'train_station' && t.railway !== 'station') continue
     let s = 0
     if (t.building === 'train_station') s += 3
     if (t.railway === 'station' || t.public_transport === 'station') s += 2
@@ -204,7 +206,48 @@ const SNAP_THROUGH_MAX_DEG = 20
  */
 const STOP_ALONG_M = {
   'salzburg-hbf': 220,
-  'innsbruck-hbf': 60
+  'innsbruck-hbf': 60,
+  'wien-hbf': 210,
+  'budapest-keleti': 27,
+  szeged: 50,
+  'istanbul-marmaray': 20,
+  'baku-central': -86
+}
+
+/**
+ * Dead-end termini whose inbound direction of travel must face toward the buffers/headhouse even when the coarse
+ * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
+ */
+const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
+
+/**
+ * Stations whose real through main line runs in a deep bored tunnel beneath the historic surface terminal
+ * (e.g. İstanbul Marmaray beneath Sirkeci Garı).
+ */
+const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray'])
+
+function orientTerminusAxis(feats, lat, lon, axis) {
+  const frame = makeFrame(lat, lon, axis.bearingDeg)
+  let ahead = 0
+  let behind = 0
+  for (const f of feats) {
+    const t = f.tags
+    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    for (const line of f.lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [a0, l0] = frame.enToTrack(...line[i - 1])
+        const [a1, l1] = frame.enToTrack(...line[i])
+        const am = (a0 + a1) * 0.5
+        const lm = (l0 + l1) * 0.5
+        if (Math.abs(lm) > 60 || Math.abs(am) > 350) continue
+        const len = Math.hypot(a1 - a0, l1 - l0)
+        if (am >= 0) ahead += len
+        else behind += len
+      }
+    }
+  }
+  if (ahead <= behind) return axis
+  return { ...axis, bearingDeg: round((axis.bearingDeg + 180) % 360, 1), source: `${axis.source} (flipped toward dead-end terminus)` }
 }
 
 /**
@@ -216,7 +259,9 @@ const STOP_ALONG_M = {
  */
 export function snapToTrack(st, resolved0, raw) {
   const frameN = makeFrame(resolved0.lat, resolved0.lon, 0)
-  const axis = travelAxis(toFeatures(raw, frameN), st)
+  const featsN = toFeatures(raw, frameN)
+  const rawAxis = travelAxis(featsN, st)
+  const axis = TERMINUS_IDS.has(st.id) ? orientTerminusAxis(featsN, resolved0.lat, resolved0.lon, rawAxis) : rawAxis
   const alongM = STOP_ALONG_M[st.id] ?? 0
   const b0 = (axis.bearingDeg * Math.PI) / 180
   const [slat, slon] = alongM ? frameN.fromEN(alongM * Math.sin(b0), alongM * Math.cos(b0)).map((v) => round(v, 7)) : [resolved0.lat, resolved0.lon]
@@ -224,11 +269,13 @@ export function snapToTrack(st, resolved0, raw) {
   const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
   const feats = toFeatures(raw, frame0)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
+  const allowTunnel = ALLOW_TUNNEL_SNAP.has(st.id)
+  const skipTunnel = (t) => !allowTunnel && t.tunnel === 'yes'
   const crossings = (at) => {
     const out = []
     for (const f of feats) {
       const t = f.tags
-      if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+      if (f.kind !== 'line' || t.railway !== 'rail' || skipTunnel(t) || SNAP_SKIP_SERVICE.includes(t.service)) continue
       for (const line of f.lines) {
         for (let i = 1; i < line.length; i++) {
           const [a0, l0] = frame.enToTrack(...line[i - 1])
@@ -246,13 +293,18 @@ export function snapToTrack(st, resolved0, raw) {
   const behind = crossings(-SNAP_THROUGH_M)
   const through = (c) => ahead.some((x) => Math.abs(x.l - c.l) <= reach) && behind.some((x) => Math.abs(x.l - c.l) <= reach)
   const nearest = (list) => list.reduce((b, c) => (!b || Math.abs(c.l) < Math.abs(b.l) ? c : b), null)
-  const best = nearest(here.filter(through)) ?? nearest(here)
+  const throughList = here.filter(through)
+  const nearThrough = nearest(throughList)
+  // Prefer a main through track within PLATFORM_TRACK_LEFT_M of the nearest through track so the stop
+  // aligns with track.mjs stopTrackL() when a siding sits slightly closer to the station node (Plovdiv).
+  const mainNear = nearThrough && nearest(throughList.filter((c) => c.usage === 'main' && Math.abs(c.l - nearThrough.l) <= PLATFORM_TRACK_LEFT_M))
+  const best = mainNear ?? nearThrough ?? nearest(here)
   if (!best) return resolved
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
-  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id) }
-  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air through rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
+  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id, allowTunnel) }
+  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }
 
@@ -262,15 +314,15 @@ const PLATFORM_TRACK_LEFT_M = 12
  * The game draws the platform straight along the card axis, so the axis must follow the real track under the platform,
  * not the mean of every main line within 450 m (2 degrees off at Salzburg, 20-37 m off the real track 330 m out).
  */
-function platformAxis(raw, lat, lon, coarse, trackId) {
+function platformAxis(raw, lat, lon, coarse, trackId, allowTunnel = false) {
   const frameN = makeFrame(lat, lon, 0)
   const frame = makeFrame(lat, lon, coarse.bearingDeg)
-  const stop = stopTrackAxis(raw, frameN, frame, coarse, trackId)
+  const stop = stopTrackAxis(raw, frameN, frame, coarse, trackId, allowTunnel)
   if (stop) return stop
   const lines = []
   for (const f of toFeatures(raw, frameN)) {
     const t = f.tags
-    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    if (f.kind !== 'line' || t.railway !== 'rail' || (!allowTunnel && t.tunnel === 'yes') || SNAP_SKIP_SERVICE.includes(t.service)) continue
     for (const line of f.lines) {
       for (let i = 1; i < line.length; i++) {
         const p = line[i - 1]
@@ -306,7 +358,7 @@ const STOP_TRACK_FIT_MIN_M = 200
  * node) out to the ends of the platform straight, fitted where the train stands. Nearby turnouts and sidings within a
  * few metres pulled the all-tracks fit 3 degrees off at Linz Hbf.
  */
-function stopTrackAxis(raw, frameN, frame, coarse, trackId) {
+function stopTrackAxis(raw, frameN, frame, coarse, trackId, allowTunnel = false) {
   const key = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`
   const adj = new Map()
   const link = (p, q) => {
@@ -317,7 +369,7 @@ function stopTrackAxis(raw, frameN, frame, coarse, trackId) {
   let start = null
   for (const f of toFeatures(raw, frameN)) {
     const t = f.tags
-    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    if (f.kind !== 'line' || t.railway !== 'rail' || (!allowTunnel && t.tunnel === 'yes') || SNAP_SKIP_SERVICE.includes(t.service)) continue
     for (const line of f.lines) {
       for (let i = 1; i < line.length; i++) {
         const p = line[i - 1]
@@ -418,6 +470,13 @@ export function derive(st, resolved, src, ground = null) {
   const axis = resolved.axis ?? travelAxis(allFeats, st)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
   const feats = allFeats.filter((f) => nearBox(f, RADIUS_M * 1.05))
+  const coastWater = coastlineWaterPolygons(allFeats, RADIUS_M * 1.02).map((p, i) => ({
+    id: `coastline/${i}`,
+    tags: { natural: 'water', water: 'sea' },
+    kind: 'area',
+    rings: p.rings
+  }))
+  if (coastWater.length) feats.push(...coastWater)
 
   const inCircle = (f) => {
     const c = featureCentre(f)
@@ -442,8 +501,10 @@ export function derive(st, resolved, src, ground = null) {
   for (const f of feats) {
     if (f.kind !== 'area' || !f.tags.building || !inCircle(f)) continue
     const t = f.tags
+    if (t.building === 'no') continue
     const c = featureCentre(f)
     const d = Math.hypot(c[0], c[1])
+    if (d <= 600 && (t.building === 'roof' || t.man_made === 'canopy')) continue
     if (d <= 500) near500++
     const hInfo = heightOf(t)
     if (t.height) withHeight++
@@ -521,11 +582,25 @@ export function derive(st, resolved, src, ground = null) {
       if (len > 0) bump(roadKm, t.highway, len / 1000)
       const dRoad = Math.hypot(...featureCentre(f))
       const major = MAJOR_ROADS.includes(t.highway) && (!t.highway.startsWith('tertiary') || dRoad <= 1200)
-      // Every drivable street to 2 km: the station kit draws the whole street grid of rings A and B.
+      // Every drivable surface street to 2 km: exclude underground tunnels, building passages, covered ways and layer < 0.
       const minorNear = MINOR_ROADS.includes(t.highway)
-      if (major || minorNear) {
+      const isTunnel = Boolean(t.tunnel && t.tunnel !== 'no')
+      const isCovered = t.covered === 'yes'
+      const layerNum = t.layer !== undefined && t.layer !== null && t.layer !== '' ? Number(t.layer) : NaN
+      const isSubsurface = Number.isFinite(layerNum) && layerNum < 0
+      if ((major || minorNear) && !isTunnel && !isCovered && !isSubsurface) {
         for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, major ? 4 : 2))) {
-          roads.push({ cls: t.highway, n: major ? t.name : undefined, bridge: t.bridge, tunnel: t.tunnel, ...enc })
+          roads.push({
+            cls: t.highway,
+            n: major ? t.name : undefined,
+            bridge: t.bridge,
+            ...(t.oneway ? { oneway: t.oneway } : {}),
+            ...(t.lanes ? { lanes: t.lanes } : {}),
+            ...(t.width ? { width: t.width } : {}),
+            ...(t.layer ? { layer: t.layer } : {}),
+            ...(t.junction === 'roundabout' ? { junction: t.junction } : {}),
+            ...enc
+          })
         }
       }
     }

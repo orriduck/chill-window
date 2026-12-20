@@ -15,20 +15,27 @@ import {
   buildPanoramaLoungeCar,
   buildRearLocomotive,
   buildSleeperBerthCar,
-  extractInstancedCoachExteriorParts,
+  extractInstancedCoachExteriorPools,
   type BuiltCarriage,
   type CarriageSeatPose,
   type InstancedCoachExteriorPart
 } from './CarriageBuilder'
 import { TrainMaterialPalette, applyCutawayOpacityState } from './TrainMaterials'
+import { computeWindowWeatherState } from './windowWeatherFx'
 import type { CabinPropId } from './cabinThemes'
 import { updateCabinPropsAnimation } from './cabinProps'
 import type { SbbPidRouteState } from './SbbPidDisplay'
 import type { LodState } from '../engine/RenderFoundation'
 import {
+  resolveCarExteriorLodTier,
   resolveExteriorLodDecision,
   type ExteriorLodTier
 } from '../train-exterior/ExteriorLodPolicy'
+import {
+  getViewpointProfile,
+  resolveViewpointProfileId,
+  type ViewpointProfile
+} from '../core/viewpointProfiles'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 
 export const CAR_COUNT = 16
@@ -94,6 +101,8 @@ export interface ConsistMetrics {
   totalLengthM: number
   instancedCoachCount: number
   instancedPoolDrawCalls: number
+  lod0CoachCount: number
+  lodFarCoachCount: number
   activeCarIndex: number
   modelId: TrainModelId
   exteriorLodTier: ExteriorLodTier
@@ -111,6 +120,7 @@ export interface ConsistVisualOptions {
   weather: WeatherPreset
   skyHorizon: THREE.Color
   cameraMode: CameraMode
+  viewpointProfile?: ViewpointProfile
   cameraWorldPos: THREE.Vector3
   camera?: THREE.Camera
   lodState?: LodState
@@ -129,6 +139,8 @@ export interface ConsistVisualOptions {
 }
 
 const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
+/** In window mode, keep immediate adjacent neighbor coach (< 30 m) full LOD0; farther curved-view coaches use sculpted LOD. */
+export const WINDOW_ADJACENT_LOD0_MAX_M = 30.0
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
@@ -158,11 +170,20 @@ export class TrainConsist {
     return reversed ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
   }
 
-  // GPU-Instanced Exterior Pool for all non-active passenger coaches (Cars 1..14), full GLB at every distance
+  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14):
+  //   - `instancedCommonMeshes`: shared backlit interior liner + SBB livery lettering for every visible coach
+  //   - `instancedMeshes`: full-detail `coach-lounge.glb` (`LOD0`) for close-up coaches
+  //   - `instancedLodMeshes`: sculpted ~6.5k-tri `coach-lounge-lod.glb` (`LOD1/LOD2`) for distant coaches
   private readonly instancedExteriorGroup = new THREE.Group()
+  private readonly instancedCommonParts: InstancedCoachExteriorPart[]
+  private readonly instancedCommonMeshes: THREE.InstancedMesh[] = []
   private readonly instancedParts: InstancedCoachExteriorPart[]
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
+  private readonly instancedLodParts: InstancedCoachExteriorPart[]
+  private readonly instancedLodMeshes: THREE.InstancedMesh[] = []
   private lastInstancedCount = 0
+  private lastLod0Count = 0
+  private lastLodFarCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
   private lastExteriorLodTier: ExteriorLodTier = 'LOD0'
   private readonly modelId: TrainModelId = 'sbb-giruno-rabe501'
@@ -269,17 +290,26 @@ export class TrainConsist {
 
     // Build GPU-Instanced Exterior Pools for all 14 intermediate passenger coaches (Cars 1..14)
     this.instancedExteriorGroup.name = 'InstancedPassengerCoaches'
-    this.instancedParts = extractInstancedCoachExteriorParts(this.palette, assets)
-    for (const part of this.instancedParts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
-      im.name = part.name
-      im.count = 0
-      im.frustumCulled = false
-      im.castShadow = part.castShadow
-      im.receiveShadow = part.receiveShadow
-      this.instancedMeshes.push(im)
-      this.instancedExteriorGroup.add(im)
+    const exteriorPools = extractInstancedCoachExteriorPools(this.palette, assets)
+    this.instancedCommonParts = exteriorPools.common
+    this.instancedParts = exteriorPools.lod0
+    this.instancedLodParts = exteriorPools.lodFar
+    const mountPool = (parts: InstancedCoachExteriorPart[], target: THREE.InstancedMesh[]) => {
+      for (const part of parts) {
+        const im = new THREE.InstancedMesh(part.geometry, part.material, MAX_INSTANCED_COACHES)
+        im.name = part.name
+        im.count = 0
+        im.visible = false
+        im.frustumCulled = false
+        im.castShadow = part.castShadow
+        im.receiveShadow = part.receiveShadow
+        target.push(im)
+        this.instancedExteriorGroup.add(im)
+      }
     }
+    mountPool(this.instancedCommonParts, this.instancedCommonMeshes)
+    mountPool(this.instancedParts, this.instancedMeshes)
+    mountPool(this.instancedLodParts, this.instancedLodMeshes)
     this.group.add(this.instancedExteriorGroup)
   }
 
@@ -292,11 +322,17 @@ export class TrainConsist {
   }
 
   public getConsistMetrics(): ConsistMetrics {
+    const activeCommon = this.lastLod0Count + this.lastLodFarCount > 0 ? this.instancedCommonMeshes.length : 0
+    const activeLod0 = this.lastLod0Count > 0 ? this.instancedMeshes.length : 0
+    const activeLodFar = this.lastLodFarCount > 0 ? this.instancedLodMeshes.length : 0
+    const activeDraws = activeCommon + activeLod0 + activeLodFar
     return {
       carCount: CAR_COUNT,
       totalLengthM: Math.round(CONSIST_TOTAL_LENGTH_M * 100) / 100,
       instancedCoachCount: this.lastInstancedCount,
-      instancedPoolDrawCalls: this.instancedMeshes.length,
+      instancedPoolDrawCalls: activeDraws > 0 ? activeDraws : this.instancedCommonMeshes.length + this.instancedMeshes.length,
+      lod0CoachCount: this.lastLod0Count,
+      lodFarCoachCount: this.lastLodFarCount,
       activeCarIndex: this.lastActiveCarIndex,
       modelId: this.modelId,
       exteriorLodTier: this.lastExteriorLodTier
@@ -481,7 +517,10 @@ export class TrainConsist {
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     this.lastActiveCarIndex = activeCarIndex
-    const isInteriorView = opts.cameraMode === 'window'
+    const profile =
+      opts.viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(opts.cameraMode))
+    const vis = profile.visibility
+    const isInteriorView = vis.showCabinInterior
 
     // Animate platform-side sliding plug doors on the active hero carriage during station dwell!
     const targetDoorsOpen = opts.doorsCommandOpen ? 1.0 : 0.0
@@ -500,10 +539,11 @@ export class TrainConsist {
         this.doorOpenProgress = targetDoorsOpen
       }
     }
-    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is explicitly selected in `exterior` view, mount its dedicated hero shell
-    // so authentic sleeper/deluxe window patterns & warm interior suite glow render cleanly with ZERO impact on Car 02 views!
+    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is selected in exterior/platform view, mount its
+    // exterior coach shell (keeping interior furniture/props hidden via profile visibility!) so its
+    // authentic sleeper/deluxe window pattern renders cleanly with zero unseen interior draw cost.
     const mountHeroForSleeperExterior =
-      opts.cameraMode === 'exterior' &&
+      !isInteriorView &&
       (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
 
     const useFrustum = Boolean(opts.camera)
@@ -518,7 +558,7 @@ export class TrainConsist {
       : null
     this.lastExteriorLodTier = lodDecision?.tier ?? (isInteriorView ? 'LOD0' : 'LOD1')
 
-    // In `exterior` view, render the mirrored rear Giruno power car whenever it is in frustum
+    // In `exterior` / `platform` profiles, render the mirrored rear Giruno power car whenever in frustum
     const tailPos = this.carPositions[CAR_COUNT - 1]
     let rearLocoInFrustum = true
     if (useFrustum) {
@@ -526,10 +566,18 @@ export class TrainConsist {
       this.coachSphere.radius = 12.5
       rearLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
-    const showRearLoco = opts.cameraMode === 'exterior' && rearLocoInFrustum
+    const showRearLoco = vis.showRearLocomotive && rearLocoInFrustum
+    const maxCoachDistSq = Number.isFinite(vis.maxCoachDistanceM)
+      ? vis.maxCoachDistanceM * vis.maxCoachDistanceM
+      : Number.POSITIVE_INFINITY
+
+    const hasLodPool = this.instancedLodMeshes.length > 0
+    const windowLod0MaxSq = WINDOW_ADJACENT_LOD0_MAX_M * WINDOW_ADJACENT_LOD0_MAX_M
 
     let totalInstancedLogical = 0
+    let commonInstCount = 0
     let nearInstCount = 0
+    let lodInstCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       // Skip the active intermediate hero car when its detailed/animated shell is mounted!
       if ((isInteriorView || mountHeroForSleeperExterior) && i === activeCarIndex) continue
@@ -541,27 +589,65 @@ export class TrainConsist {
       const dz = cp.z - camPos.z
       const distSq = dx * dx + dy * dy + dz * dz
 
+      if (!vis.showFullConsist && distSq > maxCoachDistSq) continue
+
       if (useFrustum) {
         this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
         this.coachSphere.radius = isInteriorView ? 8.2 : 12.5
         if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
-          // Keep adjacent coach within 32m only if in exterior shadow range; in window/cabin cull fully!
+          // Keep adjacent coach within 32m only if in exterior shadow range; in window cull fully!
           if (isInteriorView || distSq > 34 * 34) continue
         }
       }
 
+      // Single source of truth: every coach LOD uses identical `carMatrices[i]` transform.
       const m = this.carMatrices[i]
-      for (let p = 0; p < this.instancedMeshes.length; p++) {
-        this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
+      for (let p = 0; p < this.instancedCommonMeshes.length; p++) {
+        this.instancedCommonMeshes[p].setMatrixAt(commonInstCount, m)
       }
-      nearInstCount++
+      commonInstCount++
+
+      let useLodFar = false
+      if (hasLodPool) {
+        if (isInteriorView) {
+          useLodFar = distSq >= windowLod0MaxSq
+        } else {
+          useLodFar = resolveCarExteriorLodTier(Math.sqrt(distSq), opts.lodState) !== 'LOD0'
+        }
+      }
+
+      if (useLodFar) {
+        for (let p = 0; p < this.instancedLodMeshes.length; p++) {
+          this.instancedLodMeshes[p].setMatrixAt(lodInstCount, m)
+        }
+        lodInstCount++
+      } else {
+        for (let p = 0; p < this.instancedMeshes.length; p++) {
+          this.instancedMeshes[p].setMatrixAt(nearInstCount, m)
+        }
+        nearInstCount++
+      }
     }
     this.lastInstancedCount = totalInstancedLogical
+    this.lastLod0Count = nearInstCount
+    this.lastLodFarCount = lodInstCount
+    for (let p = 0; p < this.instancedCommonMeshes.length; p++) {
+      const im = this.instancedCommonMeshes[p]
+      im.count = commonInstCount
+      im.visible = commonInstCount > 0
+      if (commonInstCount > 0) im.instanceMatrix.needsUpdate = true
+    }
     for (let p = 0; p < this.instancedMeshes.length; p++) {
       const im = this.instancedMeshes[p]
       im.count = nearInstCount
       im.visible = nearInstCount > 0
       if (nearInstCount > 0) im.instanceMatrix.needsUpdate = true
+    }
+    for (let p = 0; p < this.instancedLodMeshes.length; p++) {
+      const im = this.instancedLodMeshes[p]
+      im.count = lodInstCount
+      im.visible = lodInstCount > 0
+      if (lodInstCount > 0) im.instanceMatrix.needsUpdate = true
     }
 
     // 3. Update shared TSL uniforms (separate crystal-clear interior glass vs glowing exterior windows!)
@@ -622,22 +708,51 @@ export class TrainConsist {
             ? 0.36
             : 0.14
     const stoveDefrost = opts.stoveLit ? 0.18 : 0.0
+    const weatherAlpha = dt > 0 ? Math.min(1, dt * 3.0) : 1
     this.palette.shared.uFrostAmount.value = THREE.MathUtils.lerp(
       this.palette.shared.uFrostAmount.value,
       Math.max(0.10, weatherFrost - stoveDefrost),
-      Math.min(1, dt * 2.5)
+      dt > 0 ? Math.min(1, dt * 2.5) : 1
     )
     const targetSnowFlecks = opts.weather === 'snow' ? 1.0 : 0.0
-    const targetRainGlass = opts.weather === 'rain' ? 1.0 : 0.0
+    const windowFx = computeWindowWeatherState({
+      weather: opts.weather,
+      wetness: opts.wetness,
+      speedMs,
+      reversed: this.reversed,
+      daylightFactor: opts.daylightFactor,
+      cabinLampsOn: opts.cabinLampsOn,
+      stoveLit: opts.stoveLit
+    })
     this.palette.shared.uSnowFlecks.value = THREE.MathUtils.lerp(
       this.palette.shared.uSnowFlecks.value,
       targetSnowFlecks,
-      dt > 0 ? Math.min(1, dt * 3.0) : 1
+      weatherAlpha
     )
     this.palette.shared.uRainGlass.value = THREE.MathUtils.lerp(
       this.palette.shared.uRainGlass.value,
-      targetRainGlass,
-      dt > 0 ? Math.min(1, dt * 3.0) : 1
+      windowFx.rainGlass,
+      weatherAlpha
+    )
+    this.palette.shared.uWindowCondensation.value = THREE.MathUtils.lerp(
+      this.palette.shared.uWindowCondensation.value,
+      windowFx.condensation,
+      weatherAlpha
+    )
+    this.palette.shared.uRainSlipstream.value = THREE.MathUtils.lerp(
+      this.palette.shared.uRainSlipstream.value,
+      windowFx.slipstreamShear,
+      dt > 0 ? Math.min(1, dt * 4.5) : 1
+    )
+    this.palette.shared.uRainFlowSpeed.value = THREE.MathUtils.lerp(
+      this.palette.shared.uRainFlowSpeed.value,
+      windowFx.rainFlowSpeed,
+      dt > 0 ? Math.min(1, dt * 4.5) : 1
+    )
+    this.palette.shared.uCozySteam.value = THREE.MathUtils.lerp(
+      this.palette.shared.uCozySteam.value,
+      windowFx.cozySteam,
+      weatherAlpha
     )
     const sunbeamTarget =
       THREE.MathUtils.clamp((opts.daylightFactor - 0.18) / 0.62, 0, 1) *
@@ -719,7 +834,6 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels = isInteriorView
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {
@@ -728,31 +842,31 @@ export class TrainConsist {
       frontLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
+      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+        car.wheelPivots[wi].visible = vis.showExteriorWheelsets
+      }
+      for (let bi = 0; bi < car.exteriorBogieNodes.length; bi++) {
+        car.exteriorBogieNodes[bi].visible = vis.showExteriorBogies
+      }
+      for (let ri = 0; ri < car.exteriorRoofNodes.length; ri++) {
+        car.exteriorRoofNodes[ri].visible = vis.showExteriorRoofEquipment
+      }
+
       if (carIdx === 0) {
         car.root.visible = !isInteriorView || frontLocoInFrustum
-        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-          car.wheelPivots[wi].visible = !hideLocoWheels
-        }
         continue
       }
       if (carIdx === CAR_COUNT - 1) {
         car.root.visible = showRearLoco
-        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-          car.wheelPivots[wi].visible = !hideLocoWheels
-        }
         continue
       }
 
       const isSelected = car === activeCar
 
-      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`,
-      // OR when Car 04 (`sleeper`) is selected in `exterior` view to showcase `coach-sleeper.glb`'s double-row windows!
+      // Intermediate hero cars (`lounge`, `sleeper`, `deluxe`, `bistro`) mount their shell when active in `window`,
+      // OR when Car 04/05 (`sleeper`/`deluxe`) is selected in exterior/platform view for their exterior window pattern
+      // (with interior furniture, beds, lamps, curtains & props strictly hidden in exterior/platform profiles!).
       car.root.visible = (isInteriorView || mountHeroForSleeperExterior) && isSelected
-
-      // In interior views (`window`/`cabin`) wheels sit underneath the solid carriage floor. Skipping them saves ~12 draw calls cleanly!
-      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-        car.wheelPivots[wi].visible = !isInteriorView
-      }
 
       // Update sliding plug doors on this hero car (only active car's platform side opens!)
       const activeDoorSide = this.lastDoorPlatformSide
@@ -771,13 +885,14 @@ export class TrainConsist {
         door.vestibuleGlow.visible = dp > 0.04
       }
 
-      const showDetailedInterior = (isInteriorView || mountHeroForSleeperExterior) && isSelected
-      const showCurtains = showDetailedInterior
+      const showDetailedInterior = vis.showCabinInterior && isSelected
+      const showProps = vis.showCabinProps && isSelected
+      const showCurtains = vis.showCabinCurtains && isSelected
       if (car.interiorGroup) {
         car.interiorGroup.visible = showDetailedInterior
       }
       if (car.propsRoot) {
-        car.propsRoot.visible = showCurtains
+        car.propsRoot.visible = showProps
       }
       for (let ci = 0; ci < car.curtainPanels.length; ci++) {
         car.curtainPanels[ci].mesh.visible = showCurtains
@@ -786,7 +901,7 @@ export class TrainConsist {
         car.interiorOnlyMeshes[ii].visible = showDetailedInterior
       }
 
-      // Keep all carriage roofs and walls permanently solid and opaque (immersive 3-mode shell contract; zero cutaway slicing!)
+      // Keep all carriage roofs and walls permanently solid and opaque (immersive shell contract; zero cutaway slicing!)
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, 1.0, 0)
@@ -794,7 +909,10 @@ export class TrainConsist {
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
       if (isSelected) {
         const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
-        const lampIntensity = showDetailedInterior && opts.cabinLampsOn ? 2.25 * nightLampBoost : 0.0
+        const lampIntensity =
+          vis.enableInteriorLightIntensity && showDetailedInterior && opts.cabinLampsOn
+            ? 2.25 * nightLampBoost
+            : 0.0
         this.activeInteriorLightRig.position.copy(car.root.position)
         this.activeInteriorLightRig.quaternion.copy(car.root.quaternion)
 
@@ -825,7 +943,10 @@ export class TrainConsist {
         if (car.stoveLight) {
           const flicker = 0.88 + 0.12 * Math.sin(elapsed * 7.5)
           const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
-          const stoveInt = showDetailedInterior && opts.stoveLit ? 2.2 * flicker * hearthBoost : 0.0
+          const stoveInt =
+            vis.enableInteriorLightIntensity && showDetailedInterior && opts.stoveLit
+              ? 2.2 * flicker * hearthBoost
+              : 0.0
           this.rigStoveLight.position.copy(car.stoveLight.position)
           this.rigStoveLight.color.copy(car.stoveLight.color)
           this.rigStoveLight.distance = car.stoveLight.distance
@@ -836,7 +957,7 @@ export class TrainConsist {
           this.rigStoveLight.intensity = 0
         }
 
-        if (car.pidDisplay && opts.pidRoute && showDetailedInterior) {
+        if (car.pidDisplay && opts.pidRoute && vis.showCabinPidDisplay && showDetailedInterior) {
           car.pidDisplay.update(opts.pidRoute)
         }
       }
@@ -927,6 +1048,15 @@ export class TrainConsist {
       for (let ii = 0; ii < car.interiorOnlyMeshes.length; ii++) {
         car.interiorOnlyMeshes[ii].visible = true
       }
+      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+        car.wheelPivots[wi].visible = true
+      }
+      for (let bi = 0; bi < car.exteriorBogieNodes.length; bi++) {
+        car.exteriorBogieNodes[bi].visible = true
+      }
+      for (let ri = 0; ri < car.exteriorRoofNodes.length; ri++) {
+        car.exteriorRoofNodes[ri].visible = true
+      }
       for (const cone of car.headlightCones) cone.visible = true
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
@@ -935,18 +1065,26 @@ export class TrainConsist {
       if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
     }
     const m = this.carMatrices[2]
-    for (const im of this.instancedMeshes) {
-      im.setMatrixAt(0, m)
-      im.count = Math.max(1, im.count)
-      im.visible = true
-      im.instanceMatrix.needsUpdate = true
+    for (const pool of [this.instancedCommonMeshes, this.instancedMeshes, this.instancedLodMeshes]) {
+      for (const im of pool) {
+        im.setMatrixAt(0, m)
+        im.count = Math.max(1, im.count)
+        im.visible = true
+        im.instanceMatrix.needsUpdate = true
+      }
     }
   }
 
   public dispose(): void {
-    for (const part of this.instancedParts) {
-      part.geometry.dispose()
-      if (part.ownedMaterial) part.material.dispose()
+    const disposedMats = new Set<THREE.Material>()
+    for (const parts of [this.instancedCommonParts, this.instancedParts, this.instancedLodParts]) {
+      for (const part of parts) {
+        part.geometry.dispose()
+        if (part.ownedMaterial && !disposedMats.has(part.material)) {
+          disposedMats.add(part.material)
+          part.material.dispose()
+        }
+      }
     }
     for (const car of this.carriages) {
       car.pidDisplay?.dispose()

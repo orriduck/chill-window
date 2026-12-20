@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "id": "erzurum",
+  "name": "Erzurum",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 22,
+  "travelBearingDeg": 48.5,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 5,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -212,
+    "alongMaxM": 100,
+    "leftMinM": -53,
+    "leftMaxM": 9
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -39.0, "alongMax": 34.0, "leftMin": -47.0, "leftMax": -18.0 },
+    { "name": "platforms", "alongMin": -212.0, "alongMax": 100.0, "leftMin": -19.0, "leftMax": 8.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/172474689",
+    "archetype": "historic-pavilion",
+    "entranceSide": "neg",
+    "architect": "Early Turkish Republican TCDD Eastern Express Architecture (1939)",
+    "inceptionYear": 1939,
+    "style": "Historic 1,859 m eastern Anatolian volcanic basalt and dressed stone headhouse (Erzurum Garı) backed by Palandöken peaks, featuring a tripartite projecting central entrance pavilion, flanking 2-storey arcaded basalt wings, steep winter-ready dark-slate hipped-mansard roof, proud warm-lit arched openings, and a sculpted -X İstasyon Meydanı stone-and-steel winter entrance portico",
+    "footprintLocalM": {
+      "alongMin": -36.2,
+      "alongMax": 31.5,
+      "leftMin": -37.2,
+      "leftMax": -20.4
+    },
+    "mainHallLocalM": {
+      "alongMin": -36.2,
+      "alongMax": 31.5,
+      "leftMin": -37.2,
+      "leftMax": -20.4
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.8,
+    "roofTopM": 16.0,
+    "facadeRhythm": {
+      "bayWidthM": 6.2,
+      "storeys": 2,
+      "glazingRatio": 0.34,
+      "style": "erzurum-1939-basalt-ashlar-pavilion"
+    },
+    "palette": {
+      "masonryMaterial": "stone_ashlar",
+      "concretePrimaryHex": "#9b9388",
+      "concretePlinthHex": "#5d5852",
+      "steelSilverHex": "#38414b",
+      "roofMetalHex": "#333c46",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (Ada)",
+      "osmId": "way/930948658",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -210.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -154.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-127.0, -71.0, -15.0, 13.0],
+      "crossSignAlongZs": [-113.0, -57.0, -43.0, 27.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (Orta)",
+      "osmId": "way/930948660",
+      "role": "island",
+      "leftMin": 1.80,
+      "leftMax": 7.80,
+      "alongMin": -180.0,
+      "alongMax": 96.0,
+      "canopyAlongMin": -140.0,
+      "canopyAlongMax": 70.0,
+      "windowSignAlongZs": [-71.0, -29.0, -15.0, 13.0, 27.0],
+      "crossSignAlongZs": [-113.0, -57.0, 41.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Gar Peronu (Erzurum Garı)",
+      "osmId": "way/930948658",
+      "role": "visual",
+      "leftMin": -18.75,
+      "leftMax": -11.20,
+      "alongMin": -160.0,
+      "alongMax": 90.0,
+      "canopyAlongMin": -66.0,
+      "canopyAlongMax": 60.0,
+      "copingEdges": ["pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.55,
+    "crownHeightAbovePlatformM": 5.75,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_04.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "Gar Peronu"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -36.0,
+    "underpassSecondaryAlongM": 22.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 1. Peron", "leftM": -4.38, "alongM": -36.0, "widthX": 2.1, "lengthZ": 9.0 },
+      { "name": "Alt Geçit 2. Peron", "leftM": 4.80, "alongM": -36.0, "widthX": 2.3, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Gar Peronu Merdiven", "leftM": -15.0, "alongM": 22.0, "widthX": 2.2, "lengthZ": 8.6 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": -4.38, "alongM": -92.0, "widthX": 1.9, "lengthZ": 6.8 },
+      { "platform": "2", "leftM": 4.80, "alongM": -92.0, "widthX": 2.1, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/erzurum.json",
+    "refs": "docs/landscape/stations/refs/erzurum.json",
+    "commons": [
+      {
+        "title": "TCDD ERZURUM GAR BİNASI 04.jpg",
+        "shows": "erzurum-gari-basalt-stone-headhouse-and-tcdd-signage",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_04.jpg"
+      },
+      {
+        "title": "TCDD ERZURUM GAR BİNASI 01.jpg",
+        "shows": "erzurum-gari-entrance-pavilion-and-forecourt",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_01.jpg"
+      },
+      {
+        "title": "TCDD ERZURUM GAR BİNASI KIŞ.jpg",
+        "shows": "erzurum-gari-winter-snow-and-dark-basalt-contrast",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_KI%C5%9E.jpg"
+      },
+      {
+        "title": "TCDD ERZURUM GAR BİNASI 05.jpg",
+        "shows": "erzurum-gari-arcaded-wings-and-roof-profile",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_05.jpg"
+      }
+    ]
+  }
+}

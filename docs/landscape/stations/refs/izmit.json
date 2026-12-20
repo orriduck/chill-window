@@ -1,0 +1,770 @@
+{
+ "id": "izmit",
+ "name": "İzmit",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 40.7613632,
+  "lon": 29.917696
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 32,
+   "candidates": 302,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 4
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 8
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q8080269",
+  "label": "İzmit railway station",
+  "commonsCategory": "İzmit railway station",
+  "image": "İzmit railway station.jpg",
+  "inception": "1977",
+  "url": "https://www.wikidata.org/wiki/Q8080269",
+  "enwiki": "https://en.wikipedia.org/wiki/%C4%B0zmit_railway_station"
+ },
+ "photos": [
+  {
+   "title": "İzmit railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_railway_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/%C4%B0zmit_railway_station.jpg/960px-%C4%B0zmit_railway_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Theetc",
+   "captured": "2020-08-23",
+   "shows": "exterior",
+   "description": "İzmit railway station after renovation.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Izmit railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Izmit_railway_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Izmit_railway_station.jpg/960px-Izmit_railway_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "B'Tian P. Dorsam",
+   "captured": "2011-11-03",
+   "shows": "exterior",
+   "description": "Izmit railway station before renovation.",
+   "via": "category"
+  },
+  {
+   "title": "Railway station of night ©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_station_of_night_%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Railway_station_of_night_%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Railway_station_of_night_%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 9",
+   "shows": "exterior",
+   "description": "Railway station of night ©Abdullah Kiyga",
+   "via": "category"
+  },
+  {
+   "title": "Old railway station & (restored) *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_railway_station_%26_(restored)_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Old_railway_station_%26_%28restored%29_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Old_railway_station_%26_%28restored%29_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2953,
+   "height": 1822,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "exterior",
+   "description": "old railway station (restored) *©Abdullah Kiyga",
+   "via": "category"
+  },
+  {
+   "title": "Old railway station & old steam train *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_railway_station_%26_old_steam_train_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Old_railway_station_%26_old_steam_train_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Old_railway_station_%26_old_steam_train_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "rolling-stock",
+   "description": "Old railway station old steam train *©Abdullah Kiyga",
+   "via": "category"
+  },
+  {
+   "title": "KAEM Herakles heykeli.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_Herakles_heykeli.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/KAEM_Herakles_heykeli.jpg/960px-KAEM_Herakles_heykeli.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "area",
+   "description": "Kocaeli Arkeoloji ve Etnografya Müzesinde sergilenen ve Roma dönemine tarihlenen mermer Herakles heykeli.",
+   "via": "geosearch",
+   "distM": 113
+  },
+  {
+   "title": "KAEM buluntu (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/KAEM_buluntu_%282%29.jpg/960px-KAEM_buluntu_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "area",
+   "description": "Kocaeli Arkeoloji ve Etnografya Müzesinde sergilenen bir buluntu.",
+   "via": "geosearch",
+   "distM": 119
+  },
+  {
+   "title": "KAEM buluntu (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/KAEM_buluntu_%283%29.jpg/960px-KAEM_buluntu_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "area",
+   "description": "Kocaeli Arkeoloji ve Etnografya Müzesinde sergilenen bir buluntu.",
+   "via": "geosearch",
+   "distM": 119
+  },
+  {
+   "title": "Kocaeli Arkeoloji ve Etnografya Müzesi ana bina soldan.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina_soldan.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina_soldan.jpg/960px-Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina_soldan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "skyline",
+   "description": "A view from the main building of Kocaeli Archeology Ethnography Museum.",
+   "via": "geosearch",
+   "distM": 185
+  },
+  {
+   "title": "İzmit merkezde D 100 karayolu (land transport D 100) k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_merkezde_D_100_karayolu_(land_transport_D_100)_k%27yg*_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/%C4%B0zmit_merkezde_D_100_karayolu_%28land_transport_D_100%29_k%27yg%2A_-_panoramio.jpg/960px-%C4%B0zmit_merkezde_D_100_karayolu_%28land_transport_D_100%29_k%27yg%2A_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3386,
+   "height": 1637,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "İzmit merkezde D 100 karayolu (land transport D 100) k'yg*",
+   "via": "geosearch",
+   "distM": 347
+  },
+  {
+   "title": "İzmit belediyesi duvar minyatürleri k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_belediyesi_duvar_minyat%C3%BCrleri_k%27yg*_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/%C4%B0zmit_belediyesi_duvar_minyat%C3%BCrleri_k%27yg%2A_-_panoramio.jpg/960px-%C4%B0zmit_belediyesi_duvar_minyat%C3%BCrleri_k%27yg%2A_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3098,
+   "height": 2324,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "İzmit belediyesi duvar minyatürleri k'yg*",
+   "via": "geosearch",
+   "distM": 351
+  },
+  {
+   "title": "Kasr-ı Hümâyun üst kat salon.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_%C3%BCst_kat_salon.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_%C3%BCst_kat_salon.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_%C3%BCst_kat_salon.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un üst kat salonundan görünüm.",
+   "via": "geosearch",
+   "distM": 357
+  },
+  {
+   "title": "İzmit mariner military museum k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_mariner_military_museum_k%27yg*_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/%C4%B0zmit_mariner_military_museum_k%27yg%2A_-_panoramio.jpg/960px-%C4%B0zmit_mariner_military_museum_k%27yg%2A_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3419,
+   "height": 2407,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "İzmit mariner military museum k'yg*",
+   "via": "geosearch",
+   "distM": 436
+  },
+  {
+   "title": "Old seka harbour road *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_seka_harbour_road_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Old_seka_harbour_road_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Old_seka_harbour_road_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 1890,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "street",
+   "description": "old seka harbour road *©Abdullah Kiyga",
+   "via": "geosearch",
+   "distM": 452
+  },
+  {
+   "title": "Old post office street yavuz pastahanesinin köşes - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_post_office_street_yavuz_pastahanesinin_k%C3%B6%C5%9Fes_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Old_post_office_street_yavuz_pastahanesinin_k%C3%B6%C5%9Fes_-_panoramio.jpg/960px-Old_post_office_street_yavuz_pastahanesinin_k%C3%B6%C5%9Fes_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3298,
+   "height": 2468,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "street",
+   "description": "Old post office street yavuz pastahanesinin köşes",
+   "via": "geosearch",
+   "distM": 462
+  },
+  {
+   "title": "Inönü caddesi dispanser yokuşu - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:In%C3%B6n%C3%BC_caddesi_dispanser_yoku%C5%9Fu_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/In%C3%B6n%C3%BC_caddesi_dispanser_yoku%C5%9Fu_-_panoramio.jpg/960px-In%C3%B6n%C3%BC_caddesi_dispanser_yoku%C5%9Fu_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "inönü caddesi dispanser yokuşu",
+   "via": "geosearch",
+   "distM": 504
+  },
+  {
+   "title": "Architectural preservation tuberculosis dispansary *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Architectural_preservation_tuberculosis_dispansary_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Architectural_preservation_tuberculosis_dispansary_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Architectural_preservation_tuberculosis_dispansary_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "architectural preservation tuberculosis dispansary *©Abdullah Kiyga",
+   "via": "geosearch",
+   "distM": 564
+  },
+  {
+   "title": "İzmit saat kulesi k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_k%27yg*_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/%C4%B0zmit_saat_kulesi_k%27yg%2A_-_panoramio.jpg/960px-%C4%B0zmit_saat_kulesi_k%27yg%2A_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2915,
+   "height": 2191,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 3",
+   "shows": "landmark",
+   "description": "İzmit saat kulesi k'yg*",
+   "via": "geosearch"
+  },
+  {
+   "title": "Garden of archaeology & old railway station İzmit.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Garden_of_archaeology_%26_old_railway_station_%C4%B0zmit.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Garden_of_archaeology_%26_old_railway_station_%C4%B0zmit.jpg/960px-Garden_of_archaeology_%26_old_railway_station_%C4%B0zmit.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3580,
+   "height": 1822,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "exterior",
+   "description": "Garden of archaeolgy old railway station *©Abdullah Kiyga",
+   "via": "geosearch"
+  },
+  {
+   "title": "Old train Bridge area *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_train_Bridge_area_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Old_train_Bridge_area_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-Old_train_Bridge_area_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3036,
+   "height": 2278,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 8",
+   "shows": "rolling-stock",
+   "description": "Old train Bridge area *©Abdullah Kiyga",
+   "via": "geosearch"
+  },
+  {
+   "title": "The restored old train station *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_restored_old_train_station_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/The_restored_old_train_station_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg/960px-The_restored_old_train_station_%2A%C2%A9Abdullah_Kiyga_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3507,
+   "height": 2632,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Abdullah kıyga",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "The restored old train station *©Abdullah Kiyga",
+   "via": "geosearch"
+  },
+  {
+   "title": "Istasyon - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Istasyon_-_panoramio.jpg/960px-Istasyon_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1827,
+   "height": 1461,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "aachim3",
+   "captured": "Taken on 4",
+   "shows": "landmark",
+   "description": "Istasyon",
+   "via": "geosearch"
+  },
+  {
+   "title": "Izmit saat kulesi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Izmit_saat_kulesi.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Izmit_saat_kulesi.jpg/960px-Izmit_saat_kulesi.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2250,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kocaeligönüllüsü",
+   "captured": "2015-12-31",
+   "shows": "landmark",
+   "description": "Izmit Clock Tower",
+   "via": "geosearch"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_03.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/%C4%B0zmit_saat_kulesi_%281%29_03.jpg/960px-%C4%B0zmit_saat_kulesi_%281%29_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kocaeligönüllüsü",
+   "captured": "2016-02-10",
+   "shows": "landmark",
+   "description": "İzmit saat kulesi (1)",
+   "via": "geosearch"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/%C4%B0zmit_saat_kulesi_%281%29_01.jpg/960px-%C4%B0zmit_saat_kulesi_%281%29_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5472,
+   "height": 3648,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kocaeligönüllüsü (Kocaelivolunteer)",
+   "captured": "2016-02-10",
+   "shows": "landmark",
+   "description": "Izmit clock tower (1)",
+   "via": "geosearch"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_02.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/%C4%B0zmit_saat_kulesi_%281%29_02.jpg/960px-%C4%B0zmit_saat_kulesi_%281%29_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5906,
+   "height": 3922,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kocaeligönüllüsü",
+   "captured": "2016-02-10",
+   "shows": "landmark",
+   "description": "İzmit saat kulesi (1)",
+   "via": "geosearch"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_05.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/%C4%B0zmit_saat_kulesi_%281%29_05.jpg/960px-%C4%B0zmit_saat_kulesi_%281%29_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1825,
+   "height": 1280,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kocaeligönüllüsü",
+   "captured": "2016-02-10",
+   "shows": "landmark",
+   "description": "İzmit saat kulesi (1)",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kasr-ı Hümâyun tavan (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_%282%29.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un bir odasının tavanı.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kasr-ı Hümâyun tavan.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un bir odasının tavanı.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kasr-ı Hümâyun tavan (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_%283%29.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_tavan_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3120,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un bir odasının tavanı.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kasr-ı Hümâyun Atatürk odası.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_Atat%C3%BCrk_odas%C4%B1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_Atat%C3%BCrk_odas%C4%B1.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_Atat%C3%BCrk_odas%C4%B1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un Atatürk odasından görünüm.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kasr-ı Hümâyun alt kat salon.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kasr-%C4%B1_H%C3%BCm%C3%A2yun_alt_kat_salon.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Kasr-%C4%B1_H%C3%BCm%C3%A2yun_alt_kat_salon.jpg/960px-Kasr-%C4%B1_H%C3%BCm%C3%A2yun_alt_kat_salon.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cobija",
+   "captured": "2016-04-29",
+   "shows": "interior",
+   "description": "Kasr-ı Hümâyun'un alt kat salonundan görünüm.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "2764f983-25d1-4b39-8e49-502dd5338366",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=2764f983-25d1-4b39-8e49-502dd5338366",
+    "thumb": "https://panoramax.burakonder.net/derivatives/27/64/f9/83/25d1-4b39-8e49-502dd5338366/thumb.jpg",
+    "captured": "2026-05-10",
+    "azimuthDeg": 211,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 109
+   },
+   {
+    "id": "6e6c35f2-85fa-48bf-a467-2fb1a93f7e66",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=6e6c35f2-85fa-48bf-a467-2fb1a93f7e66",
+    "thumb": "https://panoramax.burakonder.net/derivatives/6e/6c/35/f2/85fa-48bf-a467-2fb1a93f7e66/thumb.jpg",
+    "captured": "2026-05-10",
+    "azimuthDeg": 211,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 109
+   },
+   {
+    "id": "d58d3a8e-bb37-4cef-9238-1c90c529861f",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=d58d3a8e-bb37-4cef-9238-1c90c529861f",
+    "thumb": "https://panoramax.burakonder.net/derivatives/d5/8d/3a/8e/bb37-4cef-9238-1c90c529861f/thumb.jpg",
+    "captured": "2026-06-14",
+    "azimuthDeg": 24,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 124
+   },
+   {
+    "id": "9e01a3c9-f545-4482-ac1b-b7af2a4c2ddd",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=9e01a3c9-f545-4482-ac1b-b7af2a4c2ddd",
+    "thumb": "https://panoramax.burakonder.net/derivatives/9e/01/a3/c9/f545-4482-ac1b-b7af2a4c2ddd/thumb.jpg",
+    "captured": "2026-06-14",
+    "azimuthDeg": 24,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 124
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "🚶 Walking Tour of Izmit City Center 4K 🇹🇷 | Downtown İzmit Walking Tour | Turkey Street Walk",
+   "url": "https://www.youtube.com/watch?v=qY1jiJFP0mo",
+   "channel": "2Walk",
+   "length": "48:39",
+   "published": "6mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=qY1jiJFP0mo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "4K Kocaeli İzmit Virtual Walking Tour | June 2024",
+   "url": "https://www.youtube.com/watch?v=m_37WM1byWU",
+   "channel": "Renkli Çekim",
+   "length": "17:17",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=m_37WM1byWU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "İzmit Merkez'i Drone İle Görüntüledik",
+   "url": "https://www.youtube.com/watch?v=5IEABOCQHFM",
+   "channel": "Gezi Notları",
+   "length": "3:08",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=5IEABOCQHFM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "💫İzmit kuş bakışı  dron çekimi 💫#kocaeli #izmit #drone ",
+   "url": "https://www.youtube.com/watch?v=aI5_r4KCndo",
+   "channel": "Mert özer ",
+   "length": "1:01",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=aI5_r4KCndo&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Umut Villaları Güneş Paneli Çatı Analizi",
+    "url": "https://sketchfab.com/3d-models/none-9f3b6b6829964891bce884be1c8cb87a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "havadanharita",
+    "published": "2022-08-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Race Track - Korfez Circuit Racing Track VR AR",
+    "url": "https://sketchfab.com/3d-models/none-bfe14bb4e4b440d4a2123ac0fcfe5970",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "sonercakir3d",
+    "published": "2018-05-25",
+    "kind": "model"
+   },
+   {
+    "name": "Yeni Cuma Camii Vaaz Kürsüsü",
+    "url": "https://sketchfab.com/3d-models/none-679f280dce674cd9b910f51ba2f3fa2d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "a.zehra",
+    "published": "2025-04-08",
+    "kind": "model"
+   },
+   {
+    "name": "Yeni Cuma Cami İç Revak Sütun",
+    "url": "https://sketchfab.com/3d-models/none-1d9c7e0503834ae481115a4b03ab44cb",
+    "licence": "Free Standard",
+    "downloadable": true,
+    "author": "a.zehra",
+    "published": "2025-04-08",
+    "kind": "model"
+   },
+   {
+    "name": "The Castle",
+    "url": "https://sketchfab.com/3d-models/none-32561391736740bea7d09b23829fb58a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "a.zehra",
+    "published": "2026-03-07",
+    "kind": "model"
+   },
+   {
+    "name": "Castillo Bar",
+    "url": "https://sketchfab.com/3d-models/none-943c209fb51f467a941ac26a1753f7f3",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "a.zehra",
+    "published": "2026-03-07",
+    "kind": "model"
+   },
+   {
+    "name": "Ocakbaşı Restorant",
+    "url": "https://sketchfab.com/3d-models/none-e710f6db170a4a7d8527b1d27870f7f4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "a.zehra",
+    "published": "2026-03-07",
+    "kind": "model"
+   },
+   {
+    "name": "Hünkar Çeşmesi",
+    "url": "https://sketchfab.com/3d-models/none-79609675260246349dc2746ae74b3634",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "muhammedfatih.ak",
+    "published": "2019-01-29",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.7613632/29.917696",
+  "overture": "https://explore.overturemaps.org/#16.5/40.7613632/29.917696",
+  "googleEarth3d": "https://earth.google.com/web/@40.7613632,29.917696,8a,1500d,35y,97h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.7613632/29.917696",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.7613632&lng=29.917696&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.7613632/29.917696",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=%C4%B0zmit%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=%C4%B0zmit%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=%C4%B0zmit%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=%C4%B0zmit&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

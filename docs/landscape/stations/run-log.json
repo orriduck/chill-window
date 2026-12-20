@@ -36,16 +36,16 @@
    "endpoint": "geofabrik:austria",
    "method": "name-match",
    "offsetFromTableM": 578,
-   "buildings": 8946,
+   "buildings": 8786,
    "rings": {
-    "A": 410,
-    "B": 8536,
-    "C": 50548,
-    "D": 69
+    "A": 280,
+    "B": 8506,
+    "C": 49626,
+    "D": 70
    },
-   "committedBytes": 1251152,
-   "bytes": 960700,
-   "png": 53040
+   "committedBytes": 1205666,
+   "bytes": 917936,
+   "png": 53183
   },
   "innsbruck-hbf": {
    "ok": true,
@@ -99,62 +99,62 @@
    "endpoint": "geofabrik:hungary+slovakia",
    "method": "name-match",
    "offsetFromTableM": 429,
-   "buildings": 6732,
+   "buildings": 6733,
    "rings": {
-    "A": 509,
-    "B": 6223,
-    "C": 10401
+    "A": 507,
+    "B": 6226,
+    "C": 10407
    },
-   "committedBytes": 612768,
-   "bytes": 440766,
-   "png": 44780
+   "committedBytes": 624770,
+   "bytes": 452198,
+   "png": 44960
   },
   "budapest-keleti": {
    "ok": true,
    "endpoint": "geofabrik:hungary",
    "method": "name-match",
    "offsetFromTableM": 302,
-   "buildings": 6823,
+   "buildings": 6857,
    "rings": {
-    "A": 415,
-    "B": 6408,
-    "C": 32046,
+    "A": 413,
+    "B": 6444,
+    "C": 31988,
     "D": 50
    },
-   "committedBytes": 757441,
-   "bytes": 541499,
-   "png": 46754
+   "committedBytes": 802720,
+   "bytes": 585687,
+   "png": 46818
   },
   "szeged": {
    "ok": true,
    "endpoint": "geofabrik:hungary+serbia+romania",
    "method": "name-match",
    "offsetFromTableM": 259,
-   "buildings": 6700,
+   "buildings": 6860,
    "rings": {
-    "A": 511,
-    "B": 6189,
-    "C": 19835
+    "A": 521,
+    "B": 6339,
+    "C": 19855
    },
-   "committedBytes": 555638,
-   "bytes": 387649,
-   "png": 39481
+   "committedBytes": 574476,
+   "bytes": 404272,
+   "png": 39994
   },
   "belgrade-centar": {
    "ok": true,
    "endpoint": "geofabrik:serbia",
    "method": "name-match",
    "offsetFromTableM": 473,
-   "buildings": 7836,
+   "buildings": 7851,
    "rings": {
-    "A": 297,
-    "B": 7539,
-    "C": 39113,
+    "A": 296,
+    "B": 7555,
+    "C": 39086,
     "D": 215
    },
-   "committedBytes": 696039,
-   "bytes": 486501,
-   "png": 50036
+   "committedBytes": 716657,
+   "bytes": 506602,
+   "png": 50026
   },
   "nis": {
    "ok": true,
@@ -301,46 +301,46 @@
    "endpoint": "geofabrik:azerbaijan",
    "method": "name-match",
    "offsetFromTableM": 768,
-   "buildings": 1959,
+   "buildings": 1955,
    "rings": {
-    "A": 308,
-    "B": 1651,
-    "C": 3216
+    "A": 297,
+    "B": 1658,
+    "C": 3215
    },
-   "committedBytes": 266995,
-   "bytes": 209788,
-   "png": 24439
+   "committedBytes": 272999,
+   "bytes": 215613,
+   "png": 24675
   },
   "kurdamir": {
    "ok": true,
    "endpoint": "geofabrik:azerbaijan",
    "method": "nearest-train-station",
    "offsetFromTableM": 1343,
-   "buildings": 298,
+   "buildings": 299,
    "rings": {
-    "A": 39,
-    "B": 259,
-    "C": 67
+    "A": 38,
+    "B": 261,
+    "C": 66
    },
-   "committedBytes": 139029,
-   "bytes": 108584,
-   "png": 24020
+   "committedBytes": 142994,
+   "bytes": 112320,
+   "png": 24170
   },
   "baku-central": {
    "ok": true,
    "endpoint": "geofabrik:azerbaijan",
    "method": "name-match",
    "offsetFromTableM": 59,
-   "buildings": 2362,
+   "buildings": 2335,
    "rings": {
-    "A": 186,
-    "B": 2176,
-    "C": 7160,
-    "D": 341
+    "A": 183,
+    "B": 2152,
+    "C": 7181,
+    "D": 343
    },
-   "committedBytes": 576796,
-   "bytes": 475131,
-   "png": 41898
+   "committedBytes": 614525,
+   "bytes": 512721,
+   "png": 42267
   },
   "beijing-south": {
    "ok": true,
@@ -394,31 +394,31 @@
    "endpoint": "geofabrik:bulgaria",
    "method": "name-match",
    "offsetFromTableM": 256,
-   "buildings": 9196,
+   "buildings": 9202,
    "rings": {
-    "A": 245,
-    "B": 8951,
-    "C": 33136,
-    "D": 243
+    "A": 231,
+    "B": 8971,
+    "C": 32995,
+    "D": 245
    },
-   "committedBytes": 776058,
-   "bytes": 538416,
-   "png": 50957
+   "committedBytes": 782375,
+   "bytes": 543843,
+   "png": 51150
   },
   "plovdiv": {
    "ok": true,
    "endpoint": "geofabrik:bulgaria",
    "method": "name-match",
    "offsetFromTableM": 505,
-   "buildings": 10498,
+   "buildings": 10409,
    "rings": {
-    "A": 448,
-    "B": 10050,
-    "C": 11120
+    "A": 437,
+    "B": 9972,
+    "C": 11208
    },
-   "committedBytes": 718679,
-   "bytes": 472960,
-   "png": 47338
+   "committedBytes": 726683,
+   "bytes": 481938,
+   "png": 47418
   },
   "peterborough": {
    "ok": true,
@@ -759,33 +759,33 @@
   "akhalkalaki": {
    "ok": true,
    "endpoint": "geofabrik:georgia",
-   "method": "name-match",
-   "offsetFromTableM": 630,
-   "buildings": 3588,
+   "method": "override",
+   "offsetFromTableM": 9885,
+   "buildings": 59,
    "rings": {
-    "A": 665,
-    "B": 2923,
-    "C": 886
+    "A": 20,
+    "B": 39,
+    "C": 31
    },
-   "committedBytes": 330033,
-   "bytes": 246110,
-   "png": 25538
+   "committedBytes": 89019,
+   "bytes": 76575,
+   "png": 11263
   },
   "tbilisi-central": {
    "ok": true,
    "endpoint": "geofabrik:georgia",
    "method": "name-match",
    "offsetFromTableM": 148,
-   "buildings": 9061,
+   "buildings": 9043,
    "rings": {
-    "A": 614,
-    "B": 8447,
-    "C": 32636,
-    "D": 453
+    "A": 610,
+    "B": 8433,
+    "C": 32651,
+    "D": 455
    },
-   "committedBytes": 923869,
-   "bytes": 688869,
-   "png": 53919
+   "committedBytes": 946259,
+   "bytes": 711383,
+   "png": 53965
   },
   "london-st-pancras": {
    "ok": true,
@@ -1177,47 +1177,47 @@
   "aktau-port": {
    "ok": true,
    "endpoint": "geofabrik:kazakhstan",
-   "method": "table-fallback",
-   "offsetFromTableM": 0,
-   "buildings": 1884,
+   "method": "override",
+   "offsetFromTableM": 13069,
+   "buildings": 2803,
    "rings": {
-    "A": 79,
-    "B": 1805,
-    "C": 10551
+    "A": 147,
+    "B": 2656,
+    "C": 7860
    },
-   "committedBytes": 287482,
-   "bytes": 198396,
-   "png": 36593
+   "committedBytes": 180369,
+   "bytes": 104086,
+   "png": 24617
   },
   "beyneu": {
    "ok": true,
    "endpoint": "geofabrik:kazakhstan",
    "method": "name-match",
    "offsetFromTableM": 353,
-   "buildings": 3137,
+   "buildings": 3097,
    "rings": {
-    "A": 168,
-    "B": 2969,
-    "C": 5922
+    "A": 163,
+    "B": 2934,
+    "C": 5942
    },
-   "committedBytes": 164850,
-   "bytes": 85507,
-   "png": 21214
+   "committedBytes": 164082,
+   "bytes": 85303,
+   "png": 21181
   },
   "shalkar": {
    "ok": true,
    "endpoint": "geofabrik:kazakhstan",
    "method": "nearest-train-station",
    "offsetFromTableM": 1706,
-   "buildings": 4381,
+   "buildings": 4365,
    "rings": {
-    "A": 406,
-    "B": 3975,
-    "C": 1235
+    "A": 403,
+    "B": 3962,
+    "C": 1251
    },
-   "committedBytes": 259647,
-   "bytes": 158129,
-   "png": 26584
+   "committedBytes": 261578,
+   "bytes": 159778,
+   "png": 26730
   },
   "aral": {
    "ok": true,
@@ -1635,15 +1635,15 @@
    "endpoint": "geofabrik:north-yorkshire+east-yorkshire-with-hull",
    "method": "name-match",
    "offsetFromTableM": 353,
-   "buildings": 10403,
+   "buildings": 10395,
    "rings": {
-    "A": 348,
-    "B": 10055,
+    "A": 341,
+    "B": 10054,
     "C": 35012
    },
-   "committedBytes": 941093,
-   "bytes": 654441,
-   "png": 52934
+   "committedBytes": 965802,
+   "bytes": 679829,
+   "png": 53116
   },
   "halifax": {
    "ok": true,
@@ -1836,16 +1836,16 @@
    "endpoint": "geofabrik:switzerland+alsace+freiburg-regbez",
    "method": "name-match",
    "offsetFromTableM": 266,
-   "buildings": 14714,
+   "buildings": 14689,
    "rings": {
-    "A": 642,
-    "B": 14072,
+    "A": 618,
+    "B": 14071,
     "C": 40908,
     "D": 10
    },
-   "committedBytes": 1016406,
-   "bytes": 688295,
-   "png": 49489
+   "committedBytes": 1051681,
+   "bytes": 723202,
+   "png": 49633
   },
   "tianjin-south": {
    "ok": true,
@@ -1868,108 +1868,108 @@
    "endpoint": "geofabrik:turkey+greece",
    "method": "name-match",
    "offsetFromTableM": 1862,
-   "buildings": 2174,
+   "buildings": 2147,
    "rings": {
-    "A": 89,
-    "B": 2085,
-    "C": 1574
+    "A": 82,
+    "B": 2065,
+    "C": 1599
    },
-   "committedBytes": 310365,
-   "bytes": 230367,
-   "png": 36061
+   "committedBytes": 324464,
+   "bytes": 244808,
+   "png": 36001
   },
   "istanbul-marmaray": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 642,
-   "buildings": 11720,
+   "buildings": 10817,
    "rings": {
-    "A": 487,
-    "B": 11233,
-    "C": 45945,
-    "D": 529
+    "A": 683,
+    "B": 10134,
+    "C": 46519,
+    "D": 548
    },
-   "committedBytes": 698885,
-   "bytes": 462252,
-   "png": 33333
+   "committedBytes": 740532,
+   "bytes": 525339,
+   "png": 31745
   },
   "izmit": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 248,
-   "buildings": 7501,
+   "buildings": 7495,
    "rings": {
-    "A": 437,
-    "B": 7064,
-    "C": 13969,
+    "A": 429,
+    "B": 7066,
+    "C": 13968,
     "D": 28
    },
-   "committedBytes": 564267,
-   "bytes": 411134,
-   "png": 29953
+   "committedBytes": 588501,
+   "bytes": 434395,
+   "png": 30141
   },
   "eskisehir": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 432,
-   "buildings": 13281,
+   "buildings": 13300,
    "rings": {
     "A": 309,
-    "B": 12972,
-    "C": 45240
+    "B": 12991,
+    "C": 45214
    },
-   "committedBytes": 643194,
-   "bytes": 368730,
-   "png": 45102
+   "committedBytes": 658422,
+   "bytes": 382976,
+   "png": 45234
   },
   "ankara-yht": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 536,
-   "buildings": 6420,
+   "buildings": 6397,
    "rings": {
-    "A": 162,
-    "B": 6258,
-    "C": 29426,
+    "A": 150,
+    "B": 6247,
+    "C": 29416,
     "D": 329
    },
-   "committedBytes": 603632,
-   "bytes": 431925,
-   "png": 46174
+   "committedBytes": 628499,
+   "bytes": 456391,
+   "png": 46275
   },
   "yozgat": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
-   "method": "table-fallback",
-   "offsetFromTableM": 0,
-   "buildings": 0,
+   "method": "override",
+   "offsetFromTableM": 5460,
+   "buildings": 333,
    "rings": {
-    "A": 0,
-    "B": 0,
-    "C": 139
+    "A": 63,
+    "B": 270,
+    "C": 51
    },
-   "committedBytes": 18394,
-   "bytes": 12960,
-   "png": 5069
+   "committedBytes": 68040,
+   "bytes": 52424,
+   "png": 10284
   },
   "sivas": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 605,
-   "buildings": 10498,
+   "buildings": 10481,
    "rings": {
-    "A": 171,
-    "B": 10327,
-    "C": 15362
+    "A": 169,
+    "B": 10312,
+    "C": 15382
    },
-   "committedBytes": 564271,
-   "bytes": 316606,
-   "png": 44762
+   "committedBytes": 582256,
+   "bytes": 334306,
+   "png": 44723
   },
   "erzincan": {
    "ok": true,
@@ -1991,15 +1991,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 637,
-   "buildings": 3652,
+   "buildings": 3656,
    "rings": {
     "A": 112,
-    "B": 3540,
-    "C": 1757
+    "B": 3544,
+    "C": 1754
    },
-   "committedBytes": 331877,
-   "bytes": 231929,
-   "png": 34309
+   "committedBytes": 340410,
+   "bytes": 240169,
+   "png": 34483
   },
   "kars": {
    "ok": true,
@@ -2957,6 +2957,226 @@
    "manual": "none"
   },
   "linz-hbf": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "sofia-central": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "gyor": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "belgrade-centar": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "szeged": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "edirne": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "izmit": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "istanbul-marmaray": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "eskisehir": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "ankara-yht": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "yozgat": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "sivas": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "erzincan": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "kars": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "erzurum": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "akhalkalaki": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "tbilisi-central": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "error",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "ganja": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "kurdamir": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "empty",
+   "manual": "none"
+  },
+  "baku-central": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "aktau-port": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "shalkar": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "empty",
+   "manual": "none"
+  },
+  "beyneu": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

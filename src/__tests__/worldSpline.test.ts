@@ -176,10 +176,12 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(shanghaiLeg.bridgeVariant).toBe('cable-stayed')
     expect(computeBridgeVariant(shanghaiLeg.startS + (shV0 + shV1) * 0.5)).toBe('box-girder')
 
-    // Budapest Danube leg features level crossing in rural outskirts
-    const budapestLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'budapest-keleti')!
-    expect(getSegmentLevelCrossingS(budapestLeg.index)).toBe(
-      budapestLeg.startS + budapestLeg.levelCrossingLocalS!
+    // Non-reversing Danube leg features level crossing in rural outskirts; reversing Budapest-Keleti stays clear of its fold zone
+    const gyorLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'gyor')!
+    expect(getSegmentLevelCrossingS(gyorLeg.index)).toBe(
+      gyorLeg.startS + gyorLeg.levelCrossingLocalS!
     )
+    const budapestLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'budapest-keleti')!
+    expect(getSegmentLevelCrossingS(budapestLeg.index)).toBeNull()
   })
 })

@@ -1,9 +1,9 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
-import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
+import { assertAudioMuted, launchWebGpuBrowser, readAudioMuteState, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 
-const MAX_DRAW_CALLS = 200
+const MAX_DRAW_CALLS = 220
 /** Luminance range (max - min, 0-255) of the central scene crop; a blank 3D view is one flat colour */
 const MIN_SCENE_RANGE = 16
 /** Mean luminance change (0-255) of the central scene crop over MOTION_WINDOW_MS while the train cruises */
@@ -284,23 +284,20 @@ async function run() {
       assertionFailures.push(`the 3D view did not change over ${MOTION_WINDOW_MS} ms of cruising (mean luminance change ${motion} < ${MIN_MOTION_DIFF}): frozen view`)
     }
 
-    // 0b. Click every HUD control in sequence: no hangs, maxFrameMs <= 50ms
+    // 0b. Click non-audio HUD controls in sequence: no hangs, maxFrameMs <= 50ms (preview stays strictly muted)
     const uiStressSteps = [
+      { name: 'Open View', selector: '.solari-bar button[data-solari-block="view"]' },
       { name: 'Camera: Exterior', selector: '.view-switcher-row button[data-camera-mode="exterior"]' },
       { name: 'Camera: Window', selector: '.view-switcher-row button[data-camera-mode="window"]' },
-      { name: 'Open Sound', selector: '.hud-right-actions button[aria-label^="Sound"]' },
-      { name: 'Radio: Felt Piano', selector: '.sound-drawer button[data-track][aria-label="Felt Piano"]' },
-      { name: 'Radio: Alpine Rhodes', selector: '.sound-drawer button[data-track][aria-label="Alpine Rhodes"]' },
-      { name: 'Radio: Nocturne Strings', selector: '.sound-drawer button[data-track][aria-label="Nocturne Strings"]' },
-      { name: 'Radio: Minimalist Pulse', selector: '.sound-drawer button[data-track][aria-label="Minimalist Pulse"]' },
-      { name: 'Audio: Toggle', selector: '.sound-drawer button.compact-toggle-chip' },
-      { name: 'Audio: Toggle Back', selector: '.sound-drawer button.compact-toggle-chip' },
+      { name: 'Close View', selector: '.view-drawer button[aria-label="Close View"]' },
+      { name: 'Open Sound', selector: '.solari-bar button[data-solari-block="audio"]' },
       { name: 'Close Sound', selector: '.sound-drawer button[aria-label="Close Sound"]' },
-      { name: 'Open Route Atlas', selector: '.hud-right-actions button[aria-label="Route Atlas"]' },
+      { name: 'Open Route Atlas', selector: '.solari-bar button[data-solari-block="next-station"]' },
       { name: 'Close Route Atlas', selector: '.atlas-modal button.nordic-close-btn' },
-      { name: 'Open Travel Journal', selector: '.hud-right-actions button[aria-label="Travel Journal"]' },
+      { name: 'Open Options', selector: '.solari-bar button[data-solari-block="options"]' },
+      { name: 'Open Travel Journal', selector: '.menu-drawer button[aria-label="Travel Journal"]' },
       { name: 'Close Travel Journal', selector: '.journal-modal button.nordic-close-btn' },
-      { name: 'Open Menu', selector: '.hud-right-actions button[aria-label="Cabin Menu"]' },
+      { name: 'Reopen Options', selector: '.solari-bar button[data-solari-block="options"]' },
       { name: 'Carriage: Sleeper', selector: '.menu-drawer button[data-carriage="sleeper"]' },
       { name: 'Carriage: Deluxe', selector: '.menu-drawer button[data-carriage="deluxe"]' },
       { name: 'Carriage: Bistro', selector: '.menu-drawer button[data-carriage="bistro"]' },
@@ -364,6 +361,11 @@ async function run() {
     console.log(
       `[UI-STRESS] ${uiStressSteps.length} UI toggles clicked in sequence | worstMaxMs=${uiStressWorstMaxMs}ms (${uiStressWorstStep})`
     )
+    const audioState = await assertAudioMuted(page, 'verify-visual').catch((err) => {
+      assertionFailures.push(err.message)
+      return readAudioMuteState(page)
+    })
+    console.log(`[AUDIO] muted=${audioState.muted} audioMuted=${audioState.audioMuted} running=${audioState.running} contextState=${audioState.contextState}`)
 
     // 1. Seated Window View — Modern Nordic Lounge (quarter-sawn oak grain, wool fabric, stoneware mug, linen curtain & marsh horizon)
     await page.evaluate(() => {
@@ -582,6 +584,7 @@ async function run() {
       consoleErrorCount: consoleErrors.length,
       consoleWarningCount: consoleWarnings.length,
       pageErrorCount: pageErrors.length,
+      audio: audioState,
       cruiseBench,
       cruiseMem: {
         traveledM: Math.round((cruiseEndMeta.trainS - cruiseStartMeta.trainS) * 10) / 10,

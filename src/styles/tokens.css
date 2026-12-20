@@ -1,43 +1,57 @@
 :root {
-  /* Nordic Editorial Palette — Warm Archival Ivory & Smoked Slate (Overland Phase 21) */
-  --ink-primary: #f6f3ec;
-  --ink-secondary: rgba(246, 243, 236, 0.70);
-  --ink-whisper: rgba(246, 243, 236, 0.48);
-  --ink-faint: rgba(246, 243, 236, 0.28);
+  /* Schiphol / JFK T6 Backlit Architectural Lightbox Wayfinding Palette */
+  --ink-primary: #f4f4f0;
+  --ink-secondary: #a2a8b2;
+  --ink-whisper: #7b828d;
+  --ink-faint: #5f6672;
+  --ink-muted: #989fa9;
+  --ink-on-signal: #111317;
+  --ink-on-signal-sub: rgba(17, 19, 23, 0.72);
 
-  --hairline: rgba(246, 243, 236, 0.16);
-  --hairline-subtle: rgba(246, 243, 236, 0.10);
-  --hairline-strong: rgba(246, 243, 236, 0.28);
+  /* Anodized Dark Charcoal / Slate Lightbox Housings (Opaque, Zero Glass Blur) */
+  --housing-bg: #151920;
+  --housing-bg-top: #1d222b;
+  --housing-bg-deep: #11141a;
+  --housing-well: #101318;
+  --housing-hover: #222833;
+  --housing-border: rgba(255, 255, 255, 0.13);
+  --housing-border-subtle: rgba(255, 255, 255, 0.08);
+  --housing-border-strong: rgba(255, 255, 255, 0.24);
 
-  /* Warm Nordic Amber — Sparingly Used Only for Active Highlights */
-  --accent-amber: #d9a55c;
-  --accent-amber-bright: #f0c27a;
-  --accent-amber-soft: rgba(217, 165, 92, 0.16);
-  --accent-amber-line: rgba(217, 165, 92, 0.58);
+  /* Iconic Schiphol / Terminal Signal Yellow-Amber Backlit Accent */
+  --signal-amber: #f0c445;
+  --signal-amber-bright: #f7d66d;
+  --signal-amber-deep: #dda727;
+  --signal-amber-glow: rgba(240, 196, 69, 0.26);
+  --signal-amber-soft: rgba(240, 196, 69, 0.14);
+  --signal-amber-line: rgba(240, 196, 69, 0.48);
 
-  /* Airy Smoked-Slate Frosted Glass — Exclusively for Secondary Drawers */
-  --surface-glass: rgba(16, 20, 24, 0.58);
-  --surface-glass-deep: rgba(14, 18, 22, 0.72);
-  --blur-glass: blur(26px) saturate(135%);
+  /* Internal Backlit Opal-Acrylic Luminescence */
+  --backlight-glow: 0 0 10px rgba(244, 244, 240, 0.20);
+  --backlight-icon-glow: drop-shadow(0 0 4px rgba(244, 244, 240, 0.16));
+  --backlight-panel-bg:
+    radial-gradient(88% 135% at 50% 0%, rgba(244, 245, 240, 0.085) 0%, rgba(244, 245, 240, 0.02) 52%, transparent 100%),
+    linear-gradient(180deg, #1c212a 0%, #151920 54%, #12151b 100%);
+  --backlight-panel-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 20px rgba(240, 244, 250, 0.04);
+  --backlight-amber-bg:
+    radial-gradient(110% 135% at 50% 12%, #f8db7a 0%, #f0c445 58%, #dfa826 100%);
+  --backlight-amber-shadow:
+    0 0 16px rgba(240, 196, 69, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(120, 82, 8, 0.34);
 
-  /* 3-Layer Floating Type Legibility Without Boxes */
-  --ink-float-sub: rgba(246, 243, 236, 0.90);
-  --float-shadow:
-    0 1px 2px rgba(8, 12, 16, 0.72),
-    0 1px 10px rgba(8, 12, 16, 0.56),
-    0 2px 22px rgba(8, 12, 16, 0.42);
-  --float-shadow-strong:
-    0 1px 3px rgba(8, 12, 16, 0.78),
-    0 2px 12px rgba(8, 12, 16, 0.62),
-    0 3px 26px rgba(8, 12, 16, 0.48);
+  /* Unified Humanist Neo-Grotesque Transit Typography (Frutiger / SF Pro / Helvetica Neue — Zero Serif, Zero CDN) */
+  --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+  --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
 
-  /* Editorial Typography — Zero-Latency System Serif + Clean Humanist Sans (Zero Google Fonts CDN) */
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --tracking-eyebrow: 0.12em;
+  --tracking-label: 0.06em;
 
-  --tracking-eyebrow: 0.18em;
-  --tracking-label: 0.14em;
-  --tracking-serif: 0.014em;
-
-  --radius-sheet: 12px;
+  --radius-sheet: 18px;
+  --radius-bar: 999px;
 }

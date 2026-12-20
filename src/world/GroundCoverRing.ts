@@ -6,6 +6,7 @@ import {
   cameraViewMatrix,
   color,
   cos,
+  exp,
   float,
   mix,
   normalViewGeometry,
@@ -20,6 +21,7 @@ import {
   vec3
 } from 'three/tsl'
 import { tslNoise2D } from '../core/tslNoise'
+import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
@@ -145,7 +147,7 @@ export function buildShrubClumpGeometry(): THREE.BufferGeometry {
     const h = isCore ? 0.48 + rand() * 0.24 : 0.30 + rand() * 0.22
     const hw = 0.042 + rand() * 0.024
 
-    // 3-segment gracefully arched slender sprig
+    // 3-segment gracefully arched slender sprig (full near-object fidelity preserved)
     const segs = 3
     for (let s = 0; s < segs; s++) {
       const t = s / segs
@@ -176,14 +178,43 @@ export function buildShrubClumpGeometry(): THREE.BufferGeometry {
   return g
 }
 
-const MAX_GRASS_INSTANCES = 6400
-const MAX_SHRUB_INSTANCES = 640
-const MAX_REED_INSTANCES = 420
+const MAX_GRASS_INSTANCES = 10000
+const MAX_FAR_GRASS_INSTANCES = 6000
+const MAX_SHRUB_INSTANCES = 960
+const MAX_REED_INSTANCES = 1000
 const RING_STEP_M = 12
+const FAR_STEP_M = 24
+const FORWARD_LEAD_M = 72
 const NEAR_SHOULDER_EDGE_M = 4.5
+const NEAR_GRASS_LATERAL_MAX_M = 22
+const MAX_GRASS_DISTANCE_M = 240
+const FAR_TAPER_START_M = 180
+const FAR_TAPER_END_M = MAX_GRASS_DISTANCE_M
+const NEAR_RING_MAX_DIST_M = 92
+const INSTANCE_FRUSTUM_PAD_M = 2.8
+
+export const GROUND_COVER_CONFIG = Object.freeze({
+  nearLateralMaxM: NEAR_GRASS_LATERAL_MAX_M,
+  nearStepM: RING_STEP_M,
+  farStepM: FAR_STEP_M,
+  forwardLeadM: FORWARD_LEAD_M,
+  maxDistanceM: MAX_GRASS_DISTANCE_M,
+  farTaperStartM: FAR_TAPER_START_M,
+  farTaperEndM: FAR_TAPER_END_M,
+  nearBladeCount: 10,
+  nearBladeSegments: 3,
+  farBladeCount: 4,
+  farBladeSegments: 1,
+  shrubSprigCount: 16,
+  shrubSprigSegments: 3,
+  maxGrassInstances: MAX_GRASS_INSTANCES,
+  maxFarGrassInstances: MAX_FAR_GRASS_INSTANCES,
+  maxShrubInstances: MAX_SHRUB_INSTANCES,
+  maxReedInstances: MAX_REED_INSTANCES
+})
 
 interface CachedCoverSubBucket {
-  kind: Uint8Array // 0 = grass, 1 = shrub, 2 = reed near the track, 3 = reed away from it
+  kind: Uint8Array // 0 = near grass, 1 = shrub, 2 = reed near, 3 = reed far, 4 = far grass
   worldXYZ: Float64Array // [wx, y, wz] * count
   basis9: Float32Array // column-major 3x3 * count
   count: number
@@ -213,12 +244,15 @@ export class GroundCoverRing {
   private readonly surface: UnifiedWorldSurface
   private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private readonly grassGeom: THREE.BufferGeometry
+  private readonly grassFarGeom: THREE.BufferGeometry
   private readonly shrubGeom: THREE.BufferGeometry
   private readonly reedGeom: THREE.BufferGeometry | null = null
   private readonly grassMat: THREE.MeshStandardNodeMaterial
+  private readonly grassFarMat: THREE.MeshStandardNodeMaterial
   private readonly shrubMat: THREE.MeshStandardNodeMaterial
   private readonly reedMat: THREE.MeshStandardNodeMaterial | null = null
   private readonly grassMesh: THREE.InstancedMesh
+  private readonly grassFarMesh: THREE.InstancedMesh
   private readonly shrubMesh: THREE.InstancedMesh
   private readonly reedMesh: THREE.InstancedMesh | null = null
   private readonly reedFarGeom: THREE.BufferGeometry | null = null
@@ -232,7 +266,9 @@ export class GroundCoverRing {
   private readonly uSteppeGold = uniform(0.0)
 
   private readonly stepCache = new Map<number, CachedCoverStep>()
+  private readonly farStepCache = new Map<number, CachedCoverStep>()
   private lastRingStep = Number.NaN
+  private lastFarRingStep = Number.NaN
   private activeCount = 0
   private needsRepack = true
   private readonly frustum = new THREE.Frustum()
@@ -241,6 +277,8 @@ export class GroundCoverRing {
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
   private readonly tmpCamDir = new THREE.Vector3()
+  private readonly resolvedCenter = new THREE.Vector3()
+  private readonly headingXZ = new THREE.Vector2(0, -1)
   private grassSuppressed = false
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null, surface?: UnifiedWorldSurface) {
@@ -248,11 +286,16 @@ export class GroundCoverRing {
     this.surface = surface ?? new UnifiedWorldSurface(spline)
     this.group.name = 'GroundCoverRing'
 
-    this.grassGeom = buildGrassTuftGeometry(10, 3)
+    // Near grass (|lat| < 22m): full original 10-blade 3-segment arched tufts (50 tris/tuft — zero near-object cut).
+    // Far grass (|lat| >= 22m and 240m continuity ring): lean 4-blade 1-segment tapered tufts (4 tris/tuft),
+    // chosen once at placement for zero LOD hard-swaps.
+    this.grassGeom = buildGrassTuftGeometry(GROUND_COVER_CONFIG.nearBladeCount, GROUND_COVER_CONFIG.nearBladeSegments)
+    this.grassFarGeom = buildGrassTuftGeometry(GROUND_COVER_CONFIG.farBladeCount, GROUND_COVER_CONFIG.farBladeSegments)
     this.shrubGeom = buildShrubClumpGeometry()
 
-    this.grassMat = this.createGroundCoverMaterial(0.55, false)
-    this.shrubMat = this.createGroundCoverMaterial(0.72, true)
+    this.grassMat = this.createGroundCoverMaterial(0.55, false, false)
+    this.grassFarMat = this.createGroundCoverMaterial(0.55, false, true)
+    this.shrubMat = this.createGroundCoverMaterial(0.72, true, false)
 
     this.grassMesh = new THREE.InstancedMesh(this.grassGeom, this.grassMat, MAX_GRASS_INSTANCES)
     this.grassMesh.name = 'NearFieldGrassTufts'
@@ -261,6 +304,13 @@ export class GroundCoverRing {
     this.grassMesh.castShadow = false
     this.grassMesh.receiveShadow = true
 
+    this.grassFarMesh = new THREE.InstancedMesh(this.grassFarGeom, this.grassFarMat, MAX_FAR_GRASS_INSTANCES)
+    this.grassFarMesh.name = 'NearFieldGrassTuftsFar'
+    this.grassFarMesh.count = 0
+    this.grassFarMesh.frustumCulled = false
+    this.grassFarMesh.castShadow = false
+    this.grassFarMesh.receiveShadow = true
+
     this.shrubMesh = new THREE.InstancedMesh(this.shrubGeom, this.shrubMat, MAX_SHRUB_INSTANCES)
     this.shrubMesh.name = 'TracksideHeatherShrubs'
     this.shrubMesh.count = 0
@@ -268,7 +318,7 @@ export class GroundCoverRing {
     this.shrubMesh.castShadow = false
     this.shrubMesh.receiveShadow = true
 
-    this.group.add(this.grassMesh, this.shrubMesh)
+    this.group.add(this.grassMesh, this.grassFarMesh, this.shrubMesh)
 
     // Optional single-draw-call sculpted Blender marsh reed & cattail cluster (`marsh-reeds.glb`)
     if (assets && assets.hasModel('marsh-reeds')) {
@@ -326,7 +376,8 @@ export class GroundCoverRing {
 
   private createGroundCoverMaterial(
     maxH: number,
-    isShrub: boolean
+    isShrub: boolean,
+    isFarGrass: boolean
   ): THREE.MeshStandardNodeMaterial {
     const mat = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
@@ -337,28 +388,45 @@ export class GroundCoverRing {
     const hFrac = positionGeometry.y.div(maxH).clamp(0.0, 1.0)
     const bend = hFrac.mul(hFrac)
 
-    // Multi-wave wind sway + gentle distance sink-out at corridor ring perimeter (54m..68m)
+    // Multi-wave wind sway + smooth exponential far-edge taper (180–240 m for far grass so it melts into terrain with zero bald ring!)
     const windA = sin(this.uWindTime.mul(1.9).add(worldXZ().x.mul(0.24)).add(worldXZ().y.mul(0.18)))
     const windB = cos(this.uWindTime.mul(1.15).add(worldXZ().x.mul(0.09)).sub(worldXZ().y.mul(0.12)))
-    const amp = isShrub ? 0.055 : 0.088
+    const amp = isShrub ? 0.055 : isFarGrass ? 0.062 : 0.088
     const wx = windA.mul(amp).add(windB.mul(amp * 0.45)).mul(bend)
     const wz = windA.mul(amp * 0.6).sub(windB.mul(amp * 0.35)).mul(bend)
 
     const dist = positionWorld.xz.sub(this.uFocusPos.xz).length()
-    const ringFade = float(1.0).sub(smoothstep(float(54.0), float(70.0), dist))
-    const sinkY = float(1.0).sub(ringFade).mul(maxH * 1.15)
-    mat.positionNode = positionLocal.add(vec3(wx, sinkY.negate(), wz))
+    if (isFarGrass) {
+      // Exponential height taper across [180, 240] m reaching exact 0 at 240 m
+      const farT = smoothstep(float(FAR_TAPER_START_M), float(FAR_TAPER_END_M), dist)
+      const expTaper = exp(farT.mul(farT).mul(-3.8)).mul(float(1.0).sub(farT))
+      const scaledY = positionLocal.y.mul(expTaper).sub(float(1.0).sub(expTaper).mul(0.06))
+      mat.positionNode = vec3(positionLocal.x.add(wx.mul(expTaper)), scaledY, positionLocal.z.add(wz.mul(expTaper)))
+    } else if (isShrub) {
+      const ringFade = float(1.0).sub(smoothstep(float(62.0), float(88.0), dist))
+      const sinkY = float(1.0).sub(ringFade).mul(maxH * 1.15)
+      mat.positionNode = positionLocal.add(vec3(wx, sinkY.negate(), wz))
+    } else {
+      // Near grass hands off smoothly across [64, 90] m into the continuous 240 m far grass field
+      const nearT = smoothstep(float(64.0), float(90.0), dist)
+      const nearTaper = exp(nearT.mul(nearT).mul(-2.8)).mul(float(1.0).sub(nearT))
+      const scaledY = positionLocal.y.mul(nearTaper).sub(float(1.0).sub(nearTaper).mul(0.05))
+      mat.positionNode = vec3(positionLocal.x.add(wx.mul(nearTaper)), scaledY, positionLocal.z.add(wz.mul(nearTaper)))
+    }
 
-    // Biome-driven natural ground cover palette with organic clumping & frost-rime tips:
+    // Biome-driven natural ground cover palette matched to WorldStreamer.ts terrain PBR green patches
+    // (`pineDuff #1d2d1a/#3a4d2a`, `mossyHeather #34502b/#62723f`, multiplied by REGION_PALETTE_UNIFORMS.uGrassTint):
     const patchNoise = tslNoise2D(worldXZ().mul(0.068))
     const microHue = tslNoise2D(worldXZ().mul(0.26))
 
-    const coastalBase = isShrub ? color('#183322') : color('#1e3a24')
-    const coastalTip = isShrub
-      ? mix(color('#365434'), color('#61445c'), smoothstep(float(0.56), float(0.86), patchNoise))
-      : mix(color('#466738'), color('#738948'), patchNoise)
+    const coastalBase = (isShrub ? color('#1b3320').rgb : color('#25391f').rgb).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+    const coastalTip = (
+      isShrub
+        ? mix(color('#365434'), color('#61445c'), smoothstep(float(0.56), float(0.86), patchNoise))
+        : mix(color('#3d572d'), color('#62723f'), patchNoise)
+    ).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
 
-    const autumnBase = isShrub ? color('#3b1f11') : color('#472c16')
+    const autumnBase = isShrub ? color('#3b1f11') : color('#462c16')
     const autumnTip = isShrub
       ? mix(color('#963419'), color('#bf541d'), patchNoise)
       : mix(color('#a86622'), color('#cf8c32'), patchNoise)
@@ -376,11 +444,11 @@ export class GroundCoverRing {
     const vegBase = mix(coastalBase, autumnBase, this.uAutumnWeight)
     const vegTip = mix(coastalTip, autumnTip, this.uAutumnWeight)
 
-    // Marsh reeds & sedge (rich dark olive-russet stems with golden reed plumes) + golden steppe grass!
-    const marshBase = color('#1e2d18')
-    const marshTip = mix(color('#58652d'), color('#9a8948'), patchNoise)
-    const steppeBase = color('#584f2c')
-    const steppeTip = mix(color('#9b8644'), color('#cbb268'), patchNoise)
+    // Marsh reeds & sedge + golden steppe grass aligned with WorldStreamer terrain tones
+    const marshBase = color('#1d281a')
+    const marshTip = mix(color('#4e5d2b'), color('#7f7a3c'), patchNoise)
+    const steppeBase = color('#635a33')
+    const steppeTip = mix(color('#9b8644'), color('#b9a35d'), patchNoise)
 
     const vegWithMarsh = mix(vegBase, marshBase, this.uMarshReed.mul(0.88))
     const tipWithMarsh = mix(vegTip, marshTip, this.uMarshReed.mul(0.88))
@@ -390,11 +458,16 @@ export class GroundCoverRing {
     const finalBase = mix(vegWithSteppe, winterBase, this.uSnowCover.mul(0.88))
     const finalTip = mix(tipWithSteppe, winterTip, this.uSnowCover.mul(0.88))
 
-    // Root AO grounding + warm grazing rim sheen + delicate snow-rime translucency
-    const rootAo = mix(float(0.64), float(1.0), smoothstep(float(0.0), float(0.48), hFrac))
+    // Root AO grounding + warm grazing rim sheen + seamless far color blend into terrain PBR green patches
+    const rootAo = mix(float(0.66), float(1.0), smoothstep(float(0.0), float(0.48), hFrac))
     const viewDir = cameraPosition.sub(positionWorld).normalize()
-    const grazing = pow(float(1.0).sub(viewDir.y.abs().clamp(0.0, 1.0)), float(2.4)).mul(hFrac).mul(0.24)
-    const litCol = mix(finalBase, finalTip, hFrac).mul(rootAo).add(finalTip.mul(grazing))
+    const grazing = pow(float(1.0).sub(viewDir.y.abs().clamp(0.0, 1.0)), float(2.4)).mul(hFrac).mul(isFarGrass ? 0.14 : 0.24)
+    let litCol = mix(finalBase, finalTip, hFrac).mul(rootAo).add(finalTip.mul(grazing))
+    if (isFarGrass) {
+      const terrainBlend = smoothstep(float(95.0), float(225.0), dist)
+      const terrainTarget = mix(finalBase, finalTip, float(0.46))
+      litCol = mix(litCol, terrainTarget, terrainBlend.mul(0.72))
+    }
     mat.colorNode = litCol
 
     // Soft upward-blended normals for lush backlit meadow shading
@@ -421,17 +494,55 @@ export class GroundCoverRing {
     return this.activeCount
   }
 
+  /**
+   * Resolves the ground-cover ring center from the active camera when it sits along the consist
+   * (e.g. a reversed Car 02/04 window seat up to ~300 m behind trainS) so near grass, shrubs, and reeds
+   * always populate the visible window corridor instead of spawning 265 m ahead at the locomotive.
+   */
+  private resolveCenter(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): number {
+    if (camera) {
+      const origin = this.spline.originOffset
+      const gx = camera.position.x + origin.x
+      const gz = camera.position.z + origin.z
+      const proj = this.surface.projectWorldXZToSpline(gx, gz)
+      if (Number.isFinite(proj.s) && Math.abs(proj.s - trainS) <= 350 && Math.abs(proj.lateralM) <= 120) {
+        this.resolvedCenter.set(camera.position.x, focusPos.y, camera.position.z)
+        return proj.s
+      }
+    }
+    this.resolvedCenter.copy(focusPos)
+    return trainS
+  }
+
   public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
-    this.uFocusPos.value.copy(focusPos)
+    const centerS = this.resolveCenter(trainS, focusPos, camera)
+    this.syncHeading(centerS)
+    this.uFocusPos.value.copy(this.resolvedCenter)
     this.stepCache.clear()
-    const centerStep = Math.floor(trainS / RING_STEP_M)
+    this.farStepCache.clear()
+    const centerStep = Math.floor(centerS / RING_STEP_M)
     this.lastRingStep = centerStep
-    for (let st = centerStep - 5; st <= centerStep + 6; st++) {
+    for (let st = centerStep - 5; st <= centerStep + 7; st++) {
       this.stepCache.set(st, this.buildStep(st))
     }
+    const farCenterStep = Math.floor((centerS + FORWARD_LEAD_M) / FAR_STEP_M)
+    this.lastFarRingStep = farCenterStep
+    for (let fst = farCenterStep - 6; fst <= farCenterStep + 7; fst++) {
+      this.farStepCache.set(fst, this.buildFarStep(fst))
+    }
     this.needsRepack = true
-    this.packVisibleInstances(focusPos, camera)
+    this.packVisibleInstances(this.resolvedCenter, camera)
+  }
+
+  private syncHeading(centerS: number): void {
+    const smp = this.spline.sampleLocal(centerS)
+    const tx = smp.tangent.x
+    const tz = smp.tangent.z
+    const len = Math.hypot(tx, tz)
+    if (len > 1e-5) {
+      this.headingXZ.set(tx / len, tz / len)
+    }
   }
 
   public update(
@@ -445,16 +556,18 @@ export class GroundCoverRing {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
     this.uAutumnWeight.value = autumnWeight
-    this.uFocusPos.value.copy(focusPos)
-    const lwNow = sampleLandformWeights(trainS, -24)
+    const centerS = this.resolveCenter(trainS, focusPos, camera)
+    this.syncHeading(centerS)
+    this.uFocusPos.value.copy(this.resolvedCenter)
+    const lwNow = sampleLandformWeights(centerS, -24)
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    const centerStep = Math.floor(trainS / RING_STEP_M)
+    const centerStep = Math.floor(centerS / RING_STEP_M)
     if (centerStep !== this.lastRingStep) {
       this.lastRingStep = centerStep
       const minSt = centerStep - 5
-      const maxSt = centerStep + 6
+      const maxSt = centerStep + 7
       for (const st of this.stepCache.keys()) {
         if (st < minSt || st > maxSt) {
           this.stepCache.delete(st)
@@ -464,6 +577,26 @@ export class GroundCoverRing {
       for (let st = minSt; st <= maxSt; st++) {
         if (!this.stepCache.has(st)) {
           this.stepCache.set(st, this.buildStep(st))
+          this.needsRepack = true
+        }
+      }
+    }
+
+    // Forward-biased (+72 m along heading) 240 m far grass continuity ring (-72 m behind .. +240 m ahead)
+    const farCenterStep = Math.floor((centerS + FORWARD_LEAD_M) / FAR_STEP_M)
+    if (farCenterStep !== this.lastFarRingStep) {
+      this.lastFarRingStep = farCenterStep
+      const minF = farCenterStep - 6
+      const maxF = farCenterStep + 7
+      for (const fst of this.farStepCache.keys()) {
+        if (fst < minF || fst > maxF) {
+          this.farStepCache.delete(fst)
+          this.needsRepack = true
+        }
+      }
+      for (let fst = minF; fst <= maxF; fst++) {
+        if (!this.farStepCache.has(fst)) {
+          this.farStepCache.set(fst, this.buildFarStep(fst))
           this.needsRepack = true
         }
       }
@@ -480,15 +613,15 @@ export class GroundCoverRing {
     }
 
     if (this.needsRepack) {
-      this.packVisibleInstances(focusPos, camera)
+      this.packVisibleInstances(this.resolvedCenter, camera)
     }
   }
 
   private buildStep(st: number): CachedCoverStep {
     const s0 = st * RING_STEP_M
-    const grassPerStep = 210
-    const nearPerStep = 300
-    const shrubPerStep = 48
+    const grassPerStep = 480
+    const nearPerStep = 640
+    const shrubPerStep = 68
     const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
 
@@ -568,7 +701,7 @@ export class GroundCoverRing {
         0.5 +
         0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
         0.22 * Math.cos(s * 0.27 - lateral * 0.23)
-      if (snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
+      if (snowCover > 0.82 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
 
       const lw = sampleLandformWeights(s, lateral)
       const settle = sampleSettlementDensity(s)
@@ -622,7 +755,8 @@ export class GroundCoverRing {
       mat4.compose(zeroPos, tiltQ, scaleV)
       const me = mat4.elements
       const bIdx = side < 0 ? 0 : 1
-      kinds[bIdx].push(isReed ? (Math.abs(lateral) < REED_NEAR_LATERAL_M ? 2 : 3) : isShrub ? 1 : 0)
+      const grassKind = Math.abs(lateral) < NEAR_GRASS_LATERAL_MAX_M ? 0 : 4
+      kinds[bIdx].push(isReed ? (Math.abs(lateral) < REED_NEAR_LATERAL_M ? 2 : 3) : isShrub ? 1 : grassKind)
       wxyzs[bIdx].push(wx, y - 0.04, wz)
       bases[bIdx].push(me[0], me[1], me[2], me[4], me[5], me[6], me[8], me[9], me[10])
     }
@@ -663,31 +797,197 @@ export class GroundCoverRing {
     return { stepIdx: st, left: finalize(0), right: finalize(1) }
   }
 
+  /**
+   * Deterministic 24 m far-continuity grass step (lean 4-tri tufts, kind = 4) extending visual reach
+   * out to 240 m ahead along the train heading (+72 m forward bias) and ±92 m laterally so there is
+   * zero visible 68–96 m bald cutoff ring while keeping total triangle count dramatically lower.
+   */
+  private buildFarStep(fst: number): CachedCoverStep {
+    const s0 = fst * FAR_STEP_M
+    const farCount = 192
+    const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
+    const crS = getSegmentLevelCrossingS(segIdx)
+
+    const KNOTS = 4
+    const knotStep = FAR_STEP_M / KNOTS
+    const kWX = new Float64Array(KNOTS + 1)
+    const kWZ = new Float64Array(KNOTS + 1)
+    const kRX = new Float32Array(KNOTS + 1)
+    const kRZ = new Float32Array(KNOTS + 1)
+    const kViad = new Float32Array(KNOTS + 1)
+    const kTun = new Float32Array(KNOTS + 1)
+    const kShed = new Float32Array(KNOTS + 1)
+    const kStat = new Float32Array(KNOTS + 1)
+    const kSnow = new Float32Array(KNOTS + 1)
+    for (let k = 0; k <= KNOTS; k++) {
+      const smp = this.spline.sampleLocal(s0 + k * knotStep)
+      kWX[k] = smp.worldPos.x
+      kWZ[k] = smp.worldPos.z
+      kRX[k] = smp.flatRight.x
+      kRZ[k] = smp.flatRight.z
+      kViad[k] = smp.viaductFactor
+      kTun[k] = smp.tunnelFactor
+      kShed[k] = smp.snowShedFactor
+      kStat[k] = smp.stationFactor
+      kSnow[k] = smp.snowCover
+    }
+
+    const kinds: [number[], number[]] = [[], []]
+    const wxyzs: [number[], number[]] = [[], []]
+    const bases: [number[], number[]] = [[], []]
+
+    const up = new THREE.Vector3(0, 1, 0)
+    const normal = new THREE.Vector3()
+    const tiltQ = new THREE.Quaternion()
+    const yawQ = new THREE.Quaternion()
+    const scaleV = new THREE.Vector3()
+    const zeroPos = new THREE.Vector3()
+    const mat4 = new THREE.Matrix4()
+
+    for (let i = 0; i < farCount; i++) {
+      const r1 = hash2D(fst * 5.71 + i * 0.89, 137.3)
+      const r2 = hash2D(fst * 8.13 + i * 1.31, 151.7)
+      const r3 = hash2D(fst * 3.47 + i * 1.93, 173.9)
+      const r4 = hash2D(fst * 11.23 + i * 0.61, 199.1)
+
+      const s = s0 + r1 * FAR_STEP_M
+      if (isTerminusReturnS(s)) continue
+      const side = r2 < 0.5 ? -1 : 1
+      const minLat = side > 0 ? evaluateTrack2LateralOffset(s) + NEAR_SHOULDER_EDGE_M : NEAR_SHOULDER_EDGE_M
+      const lateral = side * (minLat + Math.pow(r3, 1.35) * 86.0)
+
+      const fIdx = r1 * KNOTS
+      const k0 = Math.min(KNOTS - 1, Math.floor(fIdx))
+      const kt = fIdx - k0
+      const viaductFactor = kViad[k0] + (kViad[k0 + 1] - kViad[k0]) * kt
+      const tunnelFactor = kTun[k0] + (kTun[k0 + 1] - kTun[k0]) * kt
+      const snowShedFactor = kShed[k0] + (kShed[k0 + 1] - kShed[k0]) * kt
+      const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
+      const snowCover = kSnow[k0] + (kSnow[k0 + 1] - kSnow[k0]) * kt
+
+      const platLat = lateral * -getStationPlatformSideAtS(s)
+      if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
+      if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
+      if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
+      if (stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
+      if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
+      if (snowCover > 0.82 && r4 > 0.42) continue
+
+      const lw = sampleLandformWeights(s, lateral)
+      const settle = sampleSettlementDensity(s)
+      if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
+
+      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
+      const y = groundTri.y
+      const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
+      if (isWetlandEdge) {
+        if (y < 0.04) continue
+      } else if (lw.coast > 0.20 && y < 1.35) {
+        continue
+      }
+      if (groundTri.slope > 0.78) continue
+
+      const rx = kRX[k0] + (kRX[k0 + 1] - kRX[k0]) * kt
+      const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
+      const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
+      const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
+      if (insideStationKitCity(s, wx, wz, this.stopWorldPos)) continue
+
+      normal.set(-rx * groundTri.slope * 0.28, 1.0, -rz * groundTri.slope * 0.28).normalize()
+      tiltQ.setFromUnitVectors(up, normal)
+      yawQ.setFromAxisAngle(up, r4 * Math.PI * 2)
+      tiltQ.multiply(yawQ)
+
+      const scale = 0.78 + Math.pow(r4, 1.15) * 0.95
+      const heightMult = 0.72 + r2 * 0.52
+      scaleV.set(scale * (0.9 + r1 * 0.35), scale * heightMult, scale * (0.9 + r3 * 0.35))
+      mat4.compose(zeroPos, tiltQ, scaleV)
+      const me = mat4.elements
+      const bIdx = side < 0 ? 0 : 1
+      kinds[bIdx].push(4)
+      wxyzs[bIdx].push(wx, y - 0.04, wz)
+      bases[bIdx].push(me[0], me[1], me[2], me[4], me[5], me[6], me[8], me[9], me[10])
+    }
+
+    const finalize = (bIdx: number): CachedCoverSubBucket => {
+      const kArr = kinds[bIdx]
+      const count = kArr.length
+      const kind = new Uint8Array(kArr)
+      const worldXYZ = new Float64Array(wxyzs[bIdx])
+      const basis9 = new Float32Array(bases[bIdx])
+      if (count === 0) {
+        return { kind, worldXYZ, basis9, count: 0, sphereWX: 0, sphereWY: 0, sphereWZ: 0, sphereRadius: 0 }
+      }
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minY = Number.POSITIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let minZ = Number.POSITIVE_INFINITY
+      let maxZ = Number.NEGATIVE_INFINITY
+      for (let i = 0; i < count; i++) {
+        const x = worldXYZ[i * 3]
+        const y = worldXYZ[i * 3 + 1]
+        const z = worldXYZ[i * 3 + 2]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+        if (z < minZ) minZ = z
+        if (z > maxZ) maxZ = z
+      }
+      const cx = (minX + maxX) * 0.5
+      const cy = (minY + maxY) * 0.5 + 0.5
+      const cz = (minZ + maxZ) * 0.5
+      const radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz) + 4.0
+      return { kind, worldXYZ, basis9, count, sphereWX: cx, sphereWY: cy, sphereWZ: cz, sphereRadius: radius }
+    }
+
+    return { stepIdx: fst, left: finalize(0), right: finalize(1) }
+  }
+
   private packVisibleInstances(focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
     this.needsRepack = false
 
     const useFrustum = Boolean(camera)
+    let p0x = 0, p0y = 0, p0z = 0, p0d = 0
+    let p1x = 0, p1y = 0, p1z = 0, p1d = 0
+    let p2x = 0, p2y = 0, p2z = 0, p2d = 0
+    let p3x = 0, p3y = 0, p3z = 0, p3d = 0
+    let p4x = 0, p4y = 0, p4z = 0, p4d = 0
+    let p5x = 0, p5y = 0, p5z = 0, p5d = 0
     if (camera) {
       camera.updateMatrixWorld()
       this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.projScreen)
       this.lastPackCamPos.copy(camera.position)
       camera.getWorldDirection(this.lastPackCamDir)
+      const pl = this.frustum.planes
+      p0x = pl[0].normal.x; p0y = pl[0].normal.y; p0z = pl[0].normal.z; p0d = pl[0].constant + INSTANCE_FRUSTUM_PAD_M
+      p1x = pl[1].normal.x; p1y = pl[1].normal.y; p1z = pl[1].normal.z; p1d = pl[1].constant + INSTANCE_FRUSTUM_PAD_M
+      p2x = pl[2].normal.x; p2y = pl[2].normal.y; p2z = pl[2].normal.z; p2d = pl[2].constant + INSTANCE_FRUSTUM_PAD_M
+      p3x = pl[3].normal.x; p3y = pl[3].normal.y; p3z = pl[3].normal.z; p3d = pl[3].constant + INSTANCE_FRUSTUM_PAD_M
+      p4x = pl[4].normal.x; p4y = pl[4].normal.y; p4z = pl[4].normal.z; p4d = pl[4].constant + INSTANCE_FRUSTUM_PAD_M
+      p5x = pl[5].normal.x; p5y = pl[5].normal.y; p5z = pl[5].normal.z; p5d = pl[5].constant + INSTANCE_FRUSTUM_PAD_M
     }
 
     const originX = this.spline.originOffset.x
     const originZ = this.spline.originOffset.z
     const focusX = focusPos.x
     const focusZ = focusPos.z
-    const maxDistSq = 68 * 68
+    const maxNearDistSq = NEAR_RING_MAX_DIST_M * NEAR_RING_MAX_DIST_M
+    const maxFarDistSq = MAX_GRASS_DISTANCE_M * MAX_GRASS_DISTANCE_M
+    const headX = this.headingXZ.x
+    const headZ = this.headingXZ.y
 
     const gArr = this.grassMesh.instanceMatrix.array as Float32Array
+    const gfArr = this.grassFarMesh.instanceMatrix.array as Float32Array
     const sArr = this.shrubMesh.instanceMatrix.array as Float32Array
     const rArr = this.reedMesh ? (this.reedMesh.instanceMatrix.array as Float32Array) : null
     const rfArr = this.reedFarMesh ? (this.reedFarMesh.instanceMatrix.array as Float32Array) : null
 
     let gCount = 0
+    let gfCount = 0
     let sCount = 0
     let rCount = 0
     let rfCount = 0
@@ -741,18 +1041,81 @@ export class GroundCoverRing {
           const lz = wxyz[pOff + 2] - originZ
           const dx = lx - focusX
           const dz = lz - focusZ
-          if (dx * dx + dz * dz > maxDistSq) continue
+          const distSq = dx * dx + dz * dz
+          if (distSq > maxNearDistSq) continue
+
+          if (useFrustum) {
+            if (
+              p0x * lx + p0y * ly + p0z * lz + p0d < 0 ||
+              p1x * lx + p1y * ly + p1z * lz + p1d < 0 ||
+              p2x * lx + p2y * ly + p2z * lz + p2d < 0 ||
+              p3x * lx + p3y * ly + p3z * lz + p3d < 0 ||
+              p4x * lx + p4y * ly + p4z * lz + p4d < 0 ||
+              p5x * lx + p5y * ly + p5z * lz + p5d < 0
+            ) {
+              continue
+            }
+          }
 
           const k = kind[i]
           const bOff = i * 9
           if (k === 2 && rArr && rCount < MAX_REED_INSTANCES) {
-            writeM(rArr, rCount++, basis, bOff, lx, ly, lz)
+            if (distSq <= 68 * 68) writeM(rArr, rCount++, basis, bOff, lx, ly, lz)
           } else if (k === 3 && rfArr && rfCount < MAX_REED_INSTANCES) {
-            writeM(rfArr, rfCount++, basis, bOff, lx, ly, lz)
+            if (distSq <= 68 * 68) writeM(rfArr, rfCount++, basis, bOff, lx, ly, lz)
           } else if (k === 1 && sCount < MAX_SHRUB_INSTANCES) {
             writeM(sArr, sCount++, basis, bOff, lx, ly, lz)
           } else if (k === 0 && !this.grassSuppressed && gCount < MAX_GRASS_INSTANCES) {
             writeM(gArr, gCount++, basis, bOff, lx, ly, lz)
+          } else if (k === 4 && !this.grassSuppressed && gfCount < MAX_FAR_GRASS_INSTANCES) {
+            writeM(gfArr, gfCount++, basis, bOff, lx, ly, lz)
+          }
+        }
+      }
+    }
+
+    if (!this.grassSuppressed) {
+      for (const step of this.farStepCache.values()) {
+        for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+          const sub = sideIdx === 0 ? step.left : step.right
+          if (sub.count === 0) continue
+
+          if (useFrustum) {
+            this.tmpSphere.center.set(sub.sphereWX - originX, sub.sphereWY, sub.sphereWZ - originZ)
+            this.tmpSphere.radius = sub.sphereRadius + 6.0
+            if (!this.frustum.intersectsSphere(this.tmpSphere)) continue
+          }
+
+          const wxyz = sub.worldXYZ
+          const basis = sub.basis9
+          for (let i = 0; i < sub.count; i++) {
+            if (gfCount >= MAX_FAR_GRASS_INSTANCES) break
+            const pOff = i * 3
+            const lx = wxyz[pOff] - originX
+            const ly = wxyz[pOff + 1]
+            const lz = wxyz[pOff + 2] - originZ
+            const dx = lx - focusX
+            const dz = lz - focusZ
+            const distSq = dx * dx + dz * dz
+            if (distSq > maxFarDistSq) continue
+            // Trim wasted far grass behind the train blind spot (> 84 m behind camera along heading)
+            const alongHeading = dx * headX + dz * headZ
+            if (alongHeading < -84) continue
+
+            if (useFrustum) {
+              if (
+                p0x * lx + p0y * ly + p0z * lz + p0d < 0 ||
+                p1x * lx + p1y * ly + p1z * lz + p1d < 0 ||
+                p2x * lx + p2y * ly + p2z * lz + p2d < 0 ||
+                p3x * lx + p3y * ly + p3z * lz + p3d < 0 ||
+                p4x * lx + p4y * ly + p4z * lz + p4d < 0 ||
+                p5x * lx + p5y * ly + p5z * lz + p5d < 0
+              ) {
+                continue
+              }
+            }
+
+            writeM(gfArr, gfCount++, basis, i * 9, lx, ly, lz)
           }
         }
       }
@@ -761,6 +1124,10 @@ export class GroundCoverRing {
     this.grassMesh.count = gCount
     this.grassMesh.visible = gCount > 0
     if (gCount > 0) this.grassMesh.instanceMatrix.needsUpdate = true
+
+    this.grassFarMesh.count = gfCount
+    this.grassFarMesh.visible = gfCount > 0
+    if (gfCount > 0) this.grassFarMesh.instanceMatrix.needsUpdate = true
 
     this.shrubMesh.count = sCount
     this.shrubMesh.visible = sCount > 0
@@ -777,16 +1144,19 @@ export class GroundCoverRing {
       if (rfCount > 0) this.reedFarMesh.instanceMatrix.needsUpdate = true
     }
 
-    this.activeCount = gCount + sCount + rCount + rfCount
+    this.activeCount = gCount + gfCount + sCount + rCount + rfCount
   }
 
   public dispose(): void {
     this.stepCache.clear()
+    this.farStepCache.clear()
     this.grassGeom.dispose()
+    this.grassFarGeom.dispose()
     this.shrubGeom.dispose()
     this.reedGeom?.dispose()
     this.reedFarGeom?.dispose()
     this.grassMat.dispose()
+    this.grassFarMat.dispose()
     this.shrubMat.dispose()
     this.reedMat?.dispose()
     disposeObject3D(this.group)

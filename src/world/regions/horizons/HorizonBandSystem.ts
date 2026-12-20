@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, cos, exp, float, max, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../../atmosphere/seasonalSnow'
 import { tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
 import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
-import type { StationKitPanorama } from '../../stations/stationKits'
+import { onStationKitPanoramaEvicted, type StationKitPanorama } from '../../stations/stationKits'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import {
   HORIZON_BANDS,
@@ -25,8 +26,12 @@ export const REGIONAL_RADIUS_M = 4700
 export const SKYLINE_RADIUS_M = 4450
 const RING_SEGMENTS = 96
 const ARC_SEGMENTS = 40
-const GROUND_FADE_M = 28
 const GROUND_HAZE_M = 70
+/** Minimum depth (m) each horizon skirt extends below baseY so elevated exterior views never peek underneath. */
+export const BAND_SKIRT_DEPTH_M = 120
+export const PROCEDURAL_SKIRT_DEPTH_M = 160
+export const CITY_RING_SKIRT_DEPTH_M = 160
+const SKIRT_FADE_M = 40
 const SILHOUETTE_HAZE_GAIN = 2.2
 const WEATHER_HAZE_CAP = 0.97
 const EMISSIVE_GAIN = 0.9
@@ -49,10 +54,12 @@ export const PROCEDURAL_RADIUS_M = 7800
 const PROCEDURAL_RELIEF_PER_HILL_M = 3.4
 const PROCEDURAL_RELIEF_MIN_M = 45
 const PROCEDURAL_RELIEF_MAX_M = 330
-const PROCEDURAL_BELOW_GROUND_M = 40
 const PROCEDURAL_RELIEF_EASE_PER_S = 0.25
-const PROCEDURAL_NEAR_HAZE = 0.62
-const PROCEDURAL_FAR_HAZE = 0.8
+const PROCEDURAL_NEAR_HAZE = 0.56
+const PROCEDURAL_FAR_HAZE = 0.72
+const PROCEDURAL_PEAK_HAZE_CLEAR = 0.10
+const PROCEDURAL_MIN_HAZE_CAP = 0.44
+const PROCEDURAL_SLOPE_DANG = 0.0035
 const PROCEDURAL_SNOW_ALBEDO = 0.74
 const RIDGE_SCAN_NEAR_M = 1600
 const RIDGE_SCAN_STEP_M = 200
@@ -101,6 +108,15 @@ export const CITY_RING_FADE_START_M = 7000
 const CITY_RING_FADE_PER_S = 0.5
 const CITY_RING_HAZE_DIST_M = 3500
 const CITY_RING_HAZE_CAP = 0.4
+const CITY_RING_MAX_RIDGE_DIST_M = 12_000
+
+/** Optional live seasonal snow parameters passed from WorldStreamer to align CityRing and ProceduralRing with 3D terrain. */
+export interface HorizonSnowState {
+  snowLineM?: number
+  trackElevationM?: number
+  elevDatumM?: number
+  freshSnow?: number
+}
 
 export interface HorizonBandSpline {
   sampleLocal(s: number): { pos: THREE.Vector3; tangent: THREE.Vector3; flatRight: THREE.Vector3 }
@@ -115,8 +131,8 @@ export interface HorizonBandSources {
   /** The loaded texture for a versioned or plain asset URL, or null while it is not resident. */
   texture(path: string): THREE.Texture | null
   isRegionReady(id: RegionId): boolean
-  /** Closed city ring of the loaded station kit, or null. */
-  cityPanorama?: () => StationKitPanorama | null
+  /** Closed city ring of the loaded station kit nearest to `trainS`, or null. */
+  cityPanorama?: (trainS?: number) => StationKitPanorama | null
 }
 
 export interface HorizonBandAtmosphereNodes {
@@ -126,6 +142,7 @@ export interface HorizonBandAtmosphereNodes {
   mist: Node
   night: Node
   light: Node
+  sunDir?: Node
 }
 
 export interface HorizonBandStat {
@@ -138,8 +155,14 @@ export interface HorizonBandStat {
   distM: number
 }
 
-/** Unit strip: x = position along the arc (0..1), y = image row (0 top .. 1 bottom). */
-function stripGeometry(segments: number): THREE.BufferGeometry {
+/**
+ * Unit strip: x = position along the arc (0..1), y = image row (0 top .. 1 bottom).
+ * When `inwardFlip` is false (angle decreases with x, as in `Band`), triangles wind with
+ * front-face normals pointing inward toward the camera. When `inwardFlip` is true (angle
+ * increases with x, as in `ProceduralRing` and `CityRing`), winding is flipped so every
+ * triangle's front-face normal points inward toward the camera under `THREE.FrontSide`.
+ */
+function stripGeometry(segments: number, inwardFlip = false): THREE.BufferGeometry {
   const pos: number[] = []
   const idx: number[] = []
   for (let i = 0; i <= segments; i++) {
@@ -147,7 +170,8 @@ function stripGeometry(segments: number): THREE.BufferGeometry {
     pos.push(t, 0, 0, t, 1, 0)
     if (i < segments) {
       const a = i * 2
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+      if (inwardFlip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+      else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
     }
   }
   const g = new THREE.BufferGeometry()
@@ -167,10 +191,12 @@ class Band {
   /** Skylines: real camera-to-city distance (m) and the curvature drop net of refraction there (m). */
   readonly uTrueDist = uniform(SKYLINE_HAZE_REF_M)
   readonly uDrop = uniform(0)
-  private readonly albedoNode: Node
-  private readonly emissiveNode: Node | null
+  readonly albedoNode: Node
+  readonly emissiveNode: Node | null
   private readonly mat: THREE.MeshBasicNodeMaterial
-  private readonly placeholder = new THREE.Texture()
+  // Separate placeholder textures so Three.js WebGPU never merges albedoNode and emissiveNode into one binding.
+  readonly placeholderAlbedo = new THREE.Texture()
+  readonly placeholderEmissive = new THREE.Texture()
   albedo: THREE.Texture | null = null
   emissive: THREE.Texture | null = null
   warmFrames = 0
@@ -183,12 +209,17 @@ class Band {
     const t = positionGeometry.x
     const row = positionGeometry.y
     const ang = this.uBearing.sub(t.sub(0.5).mul(this.uArc))
-    const uvN = vec2(t.mul(this.uRepeat), row)
-    this.albedoNode = texture(this.placeholder, uvN)
-    this.emissiveNode = spec.emissive ? texture(this.placeholder, uvN) : null
+    const safeHeight = this.uHeight.max(float(1))
+    const yTop = float(spec.groundV).mul(safeHeight)
+    const yBottom = float(spec.groundV - 1).mul(safeHeight).min(float(-BAND_SKIRT_DEPTH_M))
+    const yLocal = mix(yTop, yBottom, row)
+    const vTex = float(spec.groundV).sub(yLocal.div(safeHeight)).clamp(0, 1)
+    const uvN = vec2(t.mul(this.uRepeat), vTex)
+    this.albedoNode = texture(this.placeholderAlbedo, uvN)
+    this.emissiveNode = spec.emissive ? texture(this.placeholderEmissive, uvN) : null
 
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
-    mat.positionNode = vec3(sin(ang).mul(radius), float(spec.groundV).sub(row).mul(this.uHeight).sub(this.uDrop), cos(ang).mul(radius))
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide })
+    mat.positionNode = vec3(sin(ang).mul(radius), yLocal.sub(this.uDrop), cos(ang).mul(radius))
     const above = positionWorld.y.sub(this.uGroundY)
     const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
     const dist = positionWorld.sub(cameraPosition).length()
@@ -203,17 +234,24 @@ class Band {
       const far = float(1).sub(float(1).sub(atRef).pow(this.uTrueDist.div(SKYLINE_HAZE_REF_M)))
       silhouetteHaze = far.min(mix(float(SKYLINE_FAR_HAZE_MAX), float(WEATHER_HAZE_CAP), weather))
     }
-    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
+    const haze = mix(silhouetteHaze, silhouetteHaze.add(0.28).min(atm.fogFactor), ground)
     let rgb: Node = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze)
     if (this.emissiveNode) {
       const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
       rgb = rgb.add(lights.mul(float(1).sub(haze.mul(0.7))))
     }
     mat.colorNode = rgb
-    mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
+    const skirtFade = smoothstep(float(-BAND_SKIRT_DEPTH_M), float(-BAND_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
+    let opacity: Node = this.albedoNode.a.mul(this.uWeight).mul(skirtFade)
+    if (spec.kind === 'skyline') {
+      const arcEdge = smoothstep(float(0), float(0.04), t).mul(float(1).sub(smoothstep(float(0.96), float(1), t)))
+      const belowHorizon = float(1).sub(smoothstep(float(-8), float(8), above))
+      opacity = opacity.mul(mix(float(1), arcEdge, belowHorizon))
+    }
+    mat.opacityNode = opacity
     this.mat = mat
 
-    this.mesh = new THREE.Mesh(stripGeometry(spec.kind === 'regional' ? RING_SEGMENTS : ARC_SEGMENTS), mat)
+    this.mesh = new THREE.Mesh(stripGeometry(spec.kind === 'regional' ? RING_SEGMENTS : ARC_SEGMENTS, false), mat)
     this.mesh.name = `HorizonBand_${spec.id}`
     this.mesh.frustumCulled = false
     this.mesh.castShadow = false
@@ -247,8 +285,8 @@ class Band {
   unbind(): void {
     this.albedo = null
     this.emissive = null
-    this.albedoNode.value = this.placeholder
-    if (this.emissiveNode) this.emissiveNode.value = this.placeholder
+    this.albedoNode.value = this.placeholderAlbedo
+    if (this.emissiveNode) this.emissiveNode.value = this.placeholderEmissive
     this.mesh.visible = false
     this.uWeight.value = 0
   }
@@ -257,14 +295,16 @@ class Band {
     this.unbind()
     this.mesh.geometry.dispose()
     this.mat.dispose()
-    this.placeholder.dispose()
+    this.placeholderAlbedo.dispose()
+    this.placeholderEmissive.dispose()
   }
 }
 
 /**
  * Far hills on a full ring, drawn in the shader (no texture): two ridge lines from noise on the circle of
- * bearings, so the ring closes without a seam. Relief follows the corridor's hill amplitude; colour
- * follows the region foliage tint, lit and hazed like the textured rings.
+ * bearings, so the ring closes without a seam. Relief follows the corridor's hill amplitude; layered 2.5D
+ * azimuthal slope shading tracks the live sun direction, elevation transitions from forest into alpine
+ * granite and seasonal snow, and a deep skirt prevents floating gaps from elevated exterior cameras.
  */
 class ProceduralRing {
   readonly mesh: THREE.Mesh
@@ -272,6 +312,9 @@ class ProceduralRing {
   readonly uRelief = uniform(PROCEDURAL_RELIEF_MIN_M)
   readonly uGroundY = uniform(0)
   readonly uSnow = uniform(0)
+  readonly uSnowLineM = uniform(4000)
+  readonly uFreshSnow = uniform(0)
+  readonly uElevDatumM = uniform(0)
   private readonly mat: THREE.MeshBasicNodeMaterial
   private readonly edgeAttr: THREE.BufferAttribute
   readonly raw = new Float32Array(RING_SEGMENTS)
@@ -285,45 +328,125 @@ class ProceduralRing {
     const row = positionGeometry.y
     const ang = t.mul(Math.PI * 2)
     const circle = vec2(cos(ang), sin(ang))
-    const ridgeNear = tslNoise2D(circle.mul(2.6).add(vec2(13.1, 7.7))).mul(0.42)
-      .add(tslNoise2D(circle.mul(9.0).add(vec2(3.3, 41.9))).mul(0.18))
-      .add(tslNoise2D(circle.mul(31.0).add(vec2(71.3, 5.1))).mul(0.06))
-      .add(0.04)
-    const ridgeFar = tslNoise2D(circle.mul(1.7).add(vec2(29.5, 61.2))).mul(0.55)
-      .add(tslNoise2D(circle.mul(6.5).add(vec2(17.9, 2.4))).mul(0.2))
-      .add(0.22)
+    const ridged2D = (p: Node): Node => float(1).sub(tslNoise2D(p).mul(2).sub(1).abs())
+    const alpineFactor = smoothstep(float(120), float(340), this.uRelief)
+    const sampleNearProfile = (a: Node): Node => {
+      const c = vec2(cos(a), sin(a))
+      const smoothBase = tslNoise2D(c.mul(2.6).add(vec2(13.1, 7.7))).mul(0.42)
+        .add(tslNoise2D(c.mul(9.0).add(vec2(3.3, 41.9))).mul(0.18))
+        .add(tslNoise2D(c.mul(31.0).add(vec2(71.3, 5.1))).mul(0.06))
+        .add(0.04)
+      const peakDetail = ridged2D(c.mul(5.5).add(vec2(13.1, 7.7))).pow(1.6).mul(0.22)
+        .add(ridged2D(c.mul(16.0).add(vec2(3.3, 41.9))).pow(1.8).mul(0.09))
+      return smoothBase.add(peakDetail.mul(mix(float(0.35), float(1.0), alpineFactor)))
+    }
+    const sampleFarProfile = (a: Node): Node => {
+      const c = vec2(cos(a), sin(a))
+      const smoothBase = tslNoise2D(c.mul(1.7).add(vec2(29.5, 61.2))).mul(0.55)
+        .add(tslNoise2D(c.mul(6.5).add(vec2(17.9, 2.4))).mul(0.2))
+        .add(0.22)
+      const peakDetail = ridged2D(c.mul(4.2).add(vec2(29.5, 61.2))).pow(1.6).mul(0.24)
+        .add(ridged2D(c.mul(12.5).add(vec2(17.9, 2.4))).pow(1.8).mul(0.11))
+      return smoothBase.add(peakDetail.mul(mix(float(0.3), float(1.0), alpineFactor)))
+    }
+    const angP = ang.add(PROCEDURAL_SLOPE_DANG)
+    const angM = ang.sub(PROCEDURAL_SLOPE_DANG)
+    const ridgeNear = sampleNearProfile(ang)
+    const ridgeFar = sampleFarProfile(ang)
+    const nearSlopeCrest = sampleNearProfile(angP).sub(sampleNearProfile(angM)).div(PROCEDURAL_SLOPE_DANG * 2)
+    const farSlopeCrest = sampleFarProfile(angP).sub(sampleFarProfile(angM)).div(PROCEDURAL_SLOPE_DANG * 2)
+
     const edge = attribute('aRidge', 'float')
     const relief = this.uRelief
     const top = max(relief, edge.mul(RIDGE_TOP_GAIN))
     const h = float(1).sub(row)
-    const y = h.mul(top.add(PROCEDURAL_BELOW_GROUND_M)).sub(PROCEDURAL_BELOW_GROUND_M)
-    const cover = edge.mul(float(RIDGE_COVER_GAIN).add(tslNoise2D(circle.mul(23.0).add(vec2(5.5, 9.1))).mul(RIDGE_TOP_GAIN - RIDGE_COVER_GAIN - 0.02)))
+    const y = h.mul(top.add(PROCEDURAL_SKIRT_DEPTH_M)).sub(PROCEDURAL_SKIRT_DEPTH_M)
+    const coverRidges = ridged2D(circle.mul(14.0).add(vec2(5.5, 9.1))).pow(1.4).mul(0.65)
+      .add(ridged2D(circle.mul(32.0).add(vec2(21.7, 3.3))).pow(1.6).mul(0.35))
+    const cover = edge.mul(float(RIDGE_COVER_GAIN).add(coverRidges.mul(RIDGE_TOP_GAIN - RIDGE_COVER_GAIN - 0.01)))
     const nearLine = ridgeNear.mul(relief)
     const farLine = max(ridgeFar.mul(relief), cover)
     const aa = top.mul(0.012)
-    const nearMask = smoothstep(nearLine.add(aa), nearLine.sub(aa), y)
-    const farMask = smoothstep(farLine.add(aa), farLine.sub(aa), y)
+    const nearMask = float(1).sub(smoothstep(nearLine.sub(aa), nearLine.add(aa), y))
+    const farMask = float(1).sub(smoothstep(farLine.sub(aa), farLine.add(aa), y))
 
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide })
     mat.positionNode = vec3(sin(ang).mul(PROCEDURAL_RADIUS_M), y, cos(ang).mul(PROCEDURAL_RADIUS_M))
     const above = positionWorld.y.sub(this.uGroundY)
-    const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
+    const activeLine = mix(farLine, nearLine, nearMask).max(float(1))
+    const elevFrac = y.max(float(0)).div(activeLine).clamp(0, 1)
+
+    // 2.5D faceted alpine arête / gully relief shading relative to live sun direction
+    const spurField = (a: Node): Node => {
+      const c = vec2(cos(a), sin(a))
+      const broad = ridged2D(c.mul(9.5).add(vec2(elevFrac.mul(1.1), float(4.3))))
+      const ribs = ridged2D(c.mul(24.0).add(vec2(elevFrac.mul(2.3), float(19.7))))
+      const fine = ridged2D(c.mul(52.0).add(vec2(elevFrac.mul(4.2), float(31.1))))
+      return broad.mul(0.52).add(ribs.mul(0.32)).add(fine.mul(0.16))
+    }
+    const spurVal = spurField(ang)
+    const spurSlopeAz = spurField(angP).sub(spurField(angM)).div(PROCEDURAL_SLOPE_DANG * 2)
+    const crestSlopeAz = mix(farSlopeCrest, nearSlopeCrest, nearMask)
+    const slopeAz = crestSlopeAz.mul(0.65).add(spurSlopeAz.mul(0.85)).clamp(-2.0, 2.0)
+    const nIn = vec3(sin(ang).negate(), float(0), cos(ang).negate())
+    const tAz = vec3(cos(ang), float(0), sin(ang).negate())
+    const slopeUp = mix(float(0.30), float(0.56), elevFrac)
+    // A flank rising along +tAz tilts its outward normal toward -tAz
+    const nFlank = nIn.mul(0.55).sub(tAz.mul(slopeAz.mul(1.15))).add(vec3(0, slopeUp, 0)).normalize()
+    const sunDir = (atm.sunDir ?? vec3(0.5, 0.4, 0.6)).normalize()
+    const ndotl = nFlank.dot(sunDir)
+    const sunFacing = smoothstep(float(-0.32), float(0.62), ndotl)
+    const slopeLight = mix(vec3(0.38, 0.50, 0.72), vec3(1.42, 1.33, 1.16), sunFacing)
+    const troughAo = mix(float(0.80), float(1.10), smoothstep(float(0), float(0.82), elevFrac))
+    const layerTint = mix(vec3(0.84, 0.90, 1.02), vec3(1.04, 1.03, 1.0), nearMask)
+
+    // Elevation-zone albedo (montane forest -> alpine granite) + live snowLineM / freshSnow sync
+    const relElevM = above.max(float(0))
+    const ridgeNoise = tslNoise2D(circle.mul(18.0).add(vec2(elevFrac.mul(2.5), float(3.7))))
+    const strataNoise = tslNoise2D(circle.mul(42.0).add(vec2(elevFrac.mul(6.0), float(19.1))))
+    const detailNoise = tslNoise2D(circle.mul(84.0).add(vec2(elevFrac.mul(11.0), float(41.7))))
+    const microShade = mix(float(0.86), float(1.12), spurVal.mul(0.62).add(detailNoise.mul(0.38)))
+
+    const forestBase = vec3(0.19, 0.25, 0.19).mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
+    const rockLow = vec3(0.28, 0.30, 0.34)
+    const rockHigh = vec3(0.48, 0.50, 0.55)
+    const rockShare = smoothstep(float(220), float(640), relElevM.add(ridgeNoise.sub(0.5).mul(150)))
+    const highRock = smoothstep(float(540), float(1150), relElevM.add(strataNoise.sub(0.5).mul(140)))
+    const bare = mix(forestBase, mix(rockLow, rockHigh, highRock), rockShare).mul(microShade)
+
+    const realElevM = positionWorld.y.add(this.uElevDatumM).add(relElevM.mul(0.22)).add(ridgeNoise.sub(0.5).mul(140)).add(strataNoise.sub(0.5).mul(65))
+    const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
+    const cragOutcrop = smoothstep(float(0.56), float(0.84), strataNoise.mul(0.65).add(detailNoise.mul(0.35)))
+    const snowElevFactor = smoothstep(float(450), float(1250), relElevM)
+    const effectiveSnow = lyingSnow
+      .max(this.uFreshSnow)
+      .max(this.uSnow.mul(0.85))
+      .sub(cragOutcrop.mul(mix(float(0.14), float(0.34), snowElevFactor)))
+      .add(ridgeNoise.sub(0.5).mul(0.18))
+      .clamp(0, 1)
+    const snowMask = smoothstep(float(0.26), float(0.58), effectiveSnow)
+    const snowAlbedo = mix(
+      vec3(0.68, 0.76, 0.88),
+      vec3(PROCEDURAL_SNOW_ALBEDO + 0.18, PROCEDURAL_SNOW_ALBEDO + 0.21, PROCEDURAL_SNOW_ALBEDO + 0.25),
+      ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2)
+    )
+    const albedo = mix(bare, snowAlbedo, snowMask).mul(slopeLight).mul(troughAo).mul(layerTint)
+
+    // Single-pass atmospheric depth (mat.fog = false avoids double-haze; monotonic depth behind Ring 2)
+    const ground = float(1).sub(smoothstep(float(-20), float(GROUND_HAZE_M), above))
     const dist = positionWorld.sub(cameraPosition).length()
     const weather = smoothstep(0.2, 0.8, atm.mist)
     const clearHaze = float(1).sub(exp(dist.mul(atm.fogDensity).mul(SILHOUETTE_HAZE_GAIN).negate()))
-    const layerCap = mix(float(PROCEDURAL_FAR_HAZE), float(PROCEDURAL_NEAR_HAZE), nearMask)
+    const peakClear = smoothstep(float(140), float(800), above).mul(PROCEDURAL_PEAK_HAZE_CLEAR)
+    const layerCap = mix(float(PROCEDURAL_FAR_HAZE), float(PROCEDURAL_NEAR_HAZE), nearMask).sub(peakClear).max(float(PROCEDURAL_MIN_HAZE_CAP))
     const silhouetteHaze = clearHaze.min(mix(layerCap, float(WEATHER_HAZE_CAP), weather))
-    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
-    const shade = mix(float(0.86), float(1.08), tslNoise2D(vec2(t.mul(180.0), row.mul(6.0))))
-    const bare = vec3(0.26, 0.31, 0.25).mul(REGION_PALETTE_UNIFORMS.uFoliageTint).mul(shade)
-    const drift = tslNoise2D(vec2(t.mul(140.0), row.mul(3.0)).add(vec2(11.3, 4.1))).mul(0.5).add(0.5)
-    const snowShare = this.uSnow.mul(mix(float(0.72), float(0.97), drift))
-    const albedo = mix(bare, vec3(PROCEDURAL_SNOW_ALBEDO, PROCEDURAL_SNOW_ALBEDO, PROCEDURAL_SNOW_ALBEDO + 0.03).mul(shade), snowShare)
+    const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground.mul(0.65))
     mat.colorNode = mix(albedo.mul(atm.light), atm.fogColor, haze)
-    mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
+    const skirtFade = smoothstep(float(-PROCEDURAL_SKIRT_DEPTH_M), float(-PROCEDURAL_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
+    mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(skirtFade)
     this.mat = mat
 
-    const geom = stripGeometry(RING_SEGMENTS)
+    const geom = stripGeometry(RING_SEGMENTS, true)
     this.edgeAttr = new THREE.Float32BufferAttribute(new Float32Array((RING_SEGMENTS + 1) * 2), 1)
     geom.setAttribute('aRidge', this.edgeAttr)
     this.mesh = new THREE.Mesh(geom, mat)
@@ -366,36 +489,86 @@ class CityRing {
   readonly uGroundY = uniform(0)
   readonly uHeight = uniform(1)
   readonly uGroundV = uniform(0.875)
+  readonly uSnowLineM = uniform(4000)
+  readonly uFreshSnow = uniform(0)
+  readonly uStopElevM = uniform(0)
   private readonly albedoNode: Node
   private readonly emissiveNode: Node
+  private readonly ridgeDistNode: Node
   private readonly mat: THREE.MeshBasicNodeMaterial
-  private readonly placeholder = new THREE.Texture()
+  // Separate placeholder textures so Three.js WebGPU never merges albedoNode and emissiveNode into one binding.
+  private readonly placeholderAlbedo = new THREE.Texture()
+  private readonly placeholderEmissive = new THREE.Texture()
+  private readonly ridgePlaceholder: THREE.DataTexture
   private albedoTex: THREE.CanvasTexture | null = null
   private emissiveTex: THREE.CanvasTexture | null = null
+  private ridgeDistTex: THREE.DataTexture | null = null
   panorama: StationKitPanorama | null = null
   weight = 0
   warmFrames = 0
 
   constructor(atm: HorizonBandAtmosphereNodes) {
+    const defaultDistByte = Math.round((CITY_RING_RADIUS_M / CITY_RING_MAX_RIDGE_DIST_M) * 255)
+    this.ridgePlaceholder = new THREE.DataTexture(new Uint8Array([defaultDistByte, 0, 0, 255]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+    this.ridgePlaceholder.colorSpace = THREE.NoColorSpace
+    this.ridgePlaceholder.flipY = false
+    this.ridgePlaceholder.needsUpdate = true
+
     const t = positionGeometry.x
     const row = positionGeometry.y
     const ang = t.mul(Math.PI * 2)
-    const uvN = vec2(t, row)
-    this.albedoNode = texture(this.placeholder, uvN)
-    this.emissiveNode = texture(this.placeholder, uvN)
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
-    mat.positionNode = vec3(sin(ang).mul(CITY_RING_RADIUS_M), this.uGroundV.sub(row).mul(this.uHeight), cos(ang).mul(CITY_RING_RADIUS_M))
+    const safeHeight = this.uHeight.max(float(1))
+    const yTop = this.uGroundV.mul(safeHeight)
+    const yBottom = this.uGroundV.sub(1).mul(safeHeight).min(float(-CITY_RING_SKIRT_DEPTH_M))
+    const yLocal = mix(yTop, yBottom, row)
+    const vTex = this.uGroundV.sub(yLocal.div(safeHeight)).clamp(0, 1)
+    const uvN = vec2(t, vTex)
+    this.albedoNode = texture(this.placeholderAlbedo, uvN)
+    this.emissiveNode = texture(this.placeholderEmissive, uvN)
+    this.ridgeDistNode = texture(this.ridgePlaceholder, vec2(t, float(0.5)))
+
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide })
+    mat.positionNode = vec3(sin(ang).mul(CITY_RING_RADIUS_M), yLocal, cos(ang).mul(CITY_RING_RADIUS_M))
     const above = positionWorld.y.sub(this.uGroundY)
-    const ground = float(1).sub(smoothstep(0, GROUND_HAZE_M, above))
+    const ground = float(1).sub(smoothstep(float(-60), float(GROUND_HAZE_M), above))
     const weather = smoothstep(0.2, 0.8, atm.mist)
     const atRef = mix(float(CITY_RING_HAZE_CAP), float(WEATHER_HAZE_CAP), weather)
     const silhouetteHaze = float(1).sub(float(1).sub(atRef).pow(CITY_RING_HAZE_DIST_M / SKYLINE_HAZE_REF_M))
     const haze = mix(silhouetteHaze, atm.fogFactor.max(silhouetteHaze), ground)
+
+    // Terrain pixels clear emissive alpha to 0 in StationPanorama; buildings and sky stay at 1.
+    // Keep smoothstep edges strictly ascending (low < high) for WGSL conformance.
+    const isTerrain = float(1).sub(smoothstep(float(0.25), float(0.65), this.emissiveNode.a))
+    const ridgeDistM = this.ridgeDistNode.r.mul(CITY_RING_MAX_RIDGE_DIST_M)
+    const distRatio = max(float(0.25), ridgeDistM.div(CITY_RING_RADIUS_M))
+    const relElevM = above.max(0).mul(distRatio)
+
+    const ridgeNoise = tslNoise2D(vec2(t.mul(96.0), vTex.mul(10.0)).add(vec2(3.7, 11.3)))
+    const strataNoise = tslNoise2D(vec2(t.mul(220.0), vTex.mul(24.0)).add(vec2(19.1, 5.4)))
+    const detailNoise = tslNoise2D(vec2(t.mul(420.0), vTex.mul(42.0)).add(vec2(41.7, 23.9)))
+
+    const realElevM = this.uStopElevM.add(relElevM).add(ridgeNoise.sub(0.5).mul(160.0)).add(strataNoise.sub(0.5).mul(70.0))
+    const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
+    const cragOutcrop = smoothstep(float(0.58), float(0.86), strataNoise.mul(0.65).add(detailNoise.mul(0.35)))
+    const snowElevFactor = smoothstep(float(650.0), float(1500.0), relElevM)
+    const effectiveSnow = lyingSnow
+      .max(this.uFreshSnow)
+      .sub(cragOutcrop.mul(mix(float(0.14), float(0.32), snowElevFactor)))
+      .add(ridgeNoise.sub(0.5).mul(0.20))
+      .clamp(0.0, 1.0)
+    const snowMask = smoothstep(float(0.28), float(0.60), effectiveSnow).mul(isTerrain)
+
+    const rockShade = mix(float(0.86), float(1.10), strataNoise.mul(0.6).add(detailNoise.mul(0.4)))
+    const baseAlbedo = mix(this.albedoNode.rgb, this.albedoNode.rgb.mul(rockShade), isTerrain)
+    const snowAlbedo = mix(vec3(0.66, 0.74, 0.84), vec3(0.92, 0.95, 0.99), ridgeNoise.mul(0.45).add(detailNoise.mul(0.35)).add(0.2))
+    const finalAlbedo = mix(baseAlbedo, snowAlbedo, snowMask)
+
     const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
-    mat.colorNode = mix(this.albedoNode.rgb.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
-    mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(smoothstep(0, GROUND_FADE_M, above))
+    mat.colorNode = mix(finalAlbedo.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
+    const skirtFade = smoothstep(float(-CITY_RING_SKIRT_DEPTH_M), float(-CITY_RING_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
+    mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(skirtFade)
     this.mat = mat
-    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS), mat)
+    this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS, true), mat)
     this.mesh.name = `HorizonBand_${CITY_RING_ID}`
     this.mesh.frustumCulled = false
     this.mesh.castShadow = false
@@ -408,11 +581,15 @@ class CityRing {
     if (p === this.panorama) return
     this.albedoTex?.dispose()
     this.emissiveTex?.dispose()
+    this.ridgeDistTex?.dispose()
     this.albedoTex = this.emissiveTex = null
+    this.ridgeDistTex = null
     this.panorama = p
     if (!p) {
-      this.albedoNode.value = this.placeholder
-      this.emissiveNode.value = this.placeholder
+      this.albedoNode.value = this.placeholderAlbedo
+      this.emissiveNode.value = this.placeholderEmissive
+      this.ridgeDistNode.value = this.ridgePlaceholder
+      this.uStopElevM.value = 0
       return
     }
     const make = (src: HTMLCanvasElement | OffscreenCanvas) => {
@@ -428,6 +605,28 @@ class CityRing {
     this.emissiveTex = make(p.emissive)
     this.albedoNode.value = this.albedoTex
     this.emissiveNode.value = this.emissiveTex
+    if (p.ridgeDistM && p.ridgeDistM.length > 0) {
+      const n = p.ridgeDistM.length
+      const bytes = new Uint8Array(n * 4)
+      for (let i = 0; i < n; i++) {
+        bytes[i * 4] = Math.max(0, Math.min(255, Math.round((p.ridgeDistM[i] / CITY_RING_MAX_RIDGE_DIST_M) * 255)))
+        bytes[i * 4 + 3] = 255
+      }
+      const distTex = new THREE.DataTexture(bytes, n, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
+      distTex.colorSpace = THREE.NoColorSpace
+      distTex.flipY = false
+      distTex.wrapS = THREE.RepeatWrapping
+      distTex.wrapT = THREE.ClampToEdgeWrapping
+      distTex.magFilter = THREE.LinearFilter
+      distTex.minFilter = THREE.LinearFilter
+      distTex.generateMipmaps = false
+      distTex.needsUpdate = true
+      this.ridgeDistTex = distTex
+      this.ridgeDistNode.value = distTex
+    } else {
+      this.ridgeDistNode.value = this.ridgePlaceholder
+    }
+    if (typeof p.stopElevM === 'number') this.uStopElevM.value = p.stopElevM
     const w = p.albedo.width
     const h = p.albedo.height
     this.uHeight.value = CITY_RING_RADIUS_M * Math.PI * 2 * (h / w)
@@ -435,11 +634,25 @@ class CityRing {
     this.warmFrames = WARM_FRAMES
   }
 
+  releaseIfMatching(evicted: StationKitPanorama): void {
+    if (this.panorama !== evicted) return
+    this.bind(null)
+    this.weight = 0
+    this.uWeight.value = 0
+    this.mesh.visible = false
+  }
+
+  activeTexturesForTest(): { albedo: THREE.CanvasTexture | null; emissive: THREE.CanvasTexture | null; ridgeDist: THREE.DataTexture | null } {
+    return { albedo: this.albedoTex, emissive: this.emissiveTex, ridgeDist: this.ridgeDistTex }
+  }
+
   dispose(): void {
     this.bind(null)
     this.mesh.geometry.dispose()
     this.mat.dispose()
-    this.placeholder.dispose()
+    this.placeholderAlbedo.dispose()
+    this.placeholderEmissive.dispose()
+    this.ridgePlaceholder.dispose()
   }
 }
 
@@ -485,6 +698,7 @@ export class HorizonBandSystem {
   private readonly ridgeScanAt = new THREE.Vector3(Number.NaN, 0, 0)
   private readonly ridgeScanBase = new THREE.Vector3()
   private ridgeCursor = RING_SEGMENTS
+  private readonly unsubPanoramaEvict: () => void
 
   constructor(spline: HorizonBandSpline, surface: HorizonBandSurface, sources: HorizonBandSources, atm: HorizonBandAtmosphereNodes, specs: readonly HorizonBandSpec[] = HORIZON_BANDS) {
     this.spline = spline
@@ -497,11 +711,20 @@ export class HorizonBandSystem {
     this.group.add(this.procedural.mesh)
     this.cityRing = new CityRing(atm)
     this.group.add(this.cityRing.mesh)
+    this.unsubPanoramaEvict = onStationKitPanoramaEvicted((evicted) => this.cityRing.releaseIfMatching(evicted))
   }
 
-  update(trainS: number, cameraPos: THREE.Vector3, dt: number, snowCover = 0): void {
+  update(trainS: number, cameraPos: THREE.Vector3, dt: number, snowCover = 0, snowState?: HorizonSnowState): void {
     const weights = sampleRegionWeights(trainS)
+    const snowLineM = snowState?.snowLineM ?? 4000
+    const freshSnow = THREE.MathUtils.clamp(snowState?.freshSnow ?? 0, 0, 1)
+    const elevDatumM = snowState?.elevDatumM ?? snowState?.trackElevationM ?? 0
     this.procedural.uSnow.value = THREE.MathUtils.clamp(snowCover, 0, 1)
+    this.procedural.uSnowLineM.value = snowLineM
+    this.procedural.uFreshSnow.value = freshSnow
+    this.procedural.uElevDatumM.value = elevDatumM
+    this.cityRing.uSnowLineM.value = snowLineM
+    this.cityRing.uFreshSnow.value = freshSnow
     this.updateGround(cameraPos, dt)
     this.baseY = Math.min(this.groundY, cameraPos.y - BASE_BELOW_CAMERA_M)
     for (const band of this.bands) {
@@ -515,7 +738,7 @@ export class HorizonBandSystem {
       if (warming) band.warmFrames--
       band.mesh.visible = w > 0.002 || warming
     }
-    this.updateCityRing(trainS, cameraPos, dt)
+    this.updateCityRing(trainS, cameraPos, dt, snowState?.trackElevationM)
     let textured = 0
     for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
     const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (cityRingClosed(this.cityRing.panorama) ? this.cityRing.weight : 0))
@@ -528,10 +751,11 @@ export class HorizonBandSystem {
     ring.mesh.visible = pw > 0.002
   }
 
-  private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
+  private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number, fallbackElevM?: number): void {
     const city = this.cityRing
-    city.bind(this.sources.cityPanorama?.() ?? null)
+    city.bind(this.sources.cityPanorama?.(trainS) ?? null)
     const p = city.panorama
+    if (p && typeof p.stopElevM !== 'number' && typeof fallbackElevM === 'number') city.uStopElevM.value = fallbackElevM
     let target = 0
     if (p) {
       const d = Math.abs(trainS - p.stopS)
@@ -570,6 +794,7 @@ export class HorizonBandSystem {
   }
 
   dispose(): void {
+    this.unsubPanoramaEvict()
     for (const b of this.bands) b.dispose()
     this.procedural.dispose()
     this.cityRing.dispose()
@@ -637,7 +862,12 @@ export class HorizonBandSystem {
     const sample = (x: number, z: number) => this.surface.sampleTerrainHeight(x, z)
     const b = this.ridgeScanBase
     for (; this.ridgeCursor < end; this.ridgeCursor++) {
-      ring.raw[this.ridgeCursor] = scanRidgeColumn(sample, b.x, b.z, b.y, (this.ridgeCursor / RING_SEGMENTS) * Math.PI * 2)
+      const a0 = (this.ridgeCursor / RING_SEGMENTS) * Math.PI * 2
+      const a1 = ((this.ridgeCursor + 0.5) / RING_SEGMENTS) * Math.PI * 2
+      ring.raw[this.ridgeCursor] = Math.max(
+        scanRidgeColumn(sample, b.x, b.z, b.y, a0),
+        scanRidgeColumn(sample, b.x, b.z, b.y, a1)
+      )
     }
     if (this.ridgeCursor >= RING_SEGMENTS) dilateColumns(ring.raw, ring.target)
   }
@@ -646,6 +876,20 @@ export class HorizonBandSystem {
   ridgeForTest(): { edge: Float32Array; relief: number; columns: number; baseWY: number } {
     const r = this.procedural
     return { edge: r.edge.slice(), relief: r.relief, columns: RING_SEGMENTS, baseWY: this.ridgeScanBase.y }
+  }
+
+  /** Placeholder texture binding audit for tests: verifies albedo and emissive never share one Texture instance. */
+  placeholderTexturesForTest(): { id: string; albedo: THREE.Texture; emissive: THREE.Texture | null }[] {
+    return this.bands.map((b) => ({
+      id: b.spec.id,
+      albedo: b.albedoNode.value,
+      emissive: b.emissiveNode ? b.emissiveNode.value : null
+    }))
+  }
+
+  /** Active CityRing GPU textures for eviction/disposal tests. */
+  cityPanoramaTexturesForTest(): { albedo: THREE.CanvasTexture | null; emissive: THREE.CanvasTexture | null; ridgeDist: THREE.DataTexture | null } {
+    return this.cityRing.activeTexturesForTest()
   }
 
   private updateGround(cameraPos: THREE.Vector3, dt: number): void {

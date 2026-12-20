@@ -1,0 +1,171 @@
+{
+ "id": "wien-hbf",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   48.1845072,
+   16.3807408
+  ],
+  "travelBearingDeg": 103.9
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-7ac0c0df",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=7ac0c0df-4ee7-4a64-9bb8-cd759478e766",
+   "image": "https://panoramax.openstreetmap.fr/derivates/7a/c0/c0/df/4ee7-4a64-9bb8-cd759478e766/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-04-29",
+   "lat": 48.1847043,
+   "lon": 16.3808308,
+   "headingDeg": 227,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 23,
+   "serves": [
+    "street"
+   ],
+   "along": 1.2,
+   "left": 22.9,
+   "headingRelDeg": 123
+  },
+  {
+   "id": "panoramax-ce177b1c",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=ce177b1c-9012-46bd-a164-42be0f1c7092",
+   "image": "https://panoramax.openstreetmap.fr/derivates/ce/17/7b/1c/9012-46bd-a164-42be0f1c7092/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-03-18",
+   "lat": 48.1843093,
+   "lon": 16.3805913,
+   "headingDeg": 210,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 25,
+   "serves": [
+    "street"
+   ],
+   "along": -5.5,
+   "left": -24,
+   "headingRelDeg": 106
+  },
+  {
+   "id": "commons-42810286",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Stra%C3%9Fenbahnhaltestelle_Hauptbahnhof_Ost_(Wien).jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Stra%C3%9Fenbahnhaltestelle_Hauptbahnhof_Ost_%28Wien%29.jpg/1280px-Stra%C3%9Fenbahnhaltestelle_Hauptbahnhof_Ost_%28Wien%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2013-03-10",
+   "lat": 48.18438333,
+   "lon": 16.380405,
+   "headingDeg": 12,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 28,
+   "serves": [
+    "street"
+   ],
+   "along": -20.9,
+   "left": -19.4,
+   "headingRelDeg": -92
+  },
+  {
+   "id": "panoramax-1a1016be",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1a1016be-314e-4970-9ef4-5048ba6a4139",
+   "image": "https://panoramax.openstreetmap.fr/derivates/1a/10/16/be/314e-4970-9ef4-5048ba6a4139/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2022-04-21",
+   "lat": 48.185050277,
+   "lon": 16.380625533,
+   "headingDeg": 279,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 61,
+   "serves": [
+    "street"
+   ],
+   "along": -22.8,
+   "left": 56.6,
+   "headingRelDeg": 175
+  },
+  {
+   "id": "panoramax-813cb79d",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=813cb79d-f47f-4d03-bf89-85bb22bab816",
+   "image": "https://panoramax.openstreetmap.fr/derivates/81/3c/b7/9d/f47f-4d03-bf89-85bb22bab816/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2022-04-21",
+   "lat": 48.185128618,
+   "lon": 16.380168548,
+   "headingDeg": 284,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 81,
+   "serves": [
+    "street"
+   ],
+   "along": -57.8,
+   "left": 56.9,
+   "headingRelDeg": -180
+  },
+  {
+   "id": "commons-32885611",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Fendt_Farmer_306_LS_Turbomatik_Wien_HBF.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Fendt_Farmer_306_LS_Turbomatik_Wien_HBF.jpg/1280px-Fendt_Farmer_306_LS_Turbomatik_Wien_HBF.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 3.0",
+   "captured": "2014-05-20",
+   "lat": 48.183629,
+   "lon": 16.380371,
+   "headingDeg": 112.5,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 101,
+   "serves": [
+    "street"
+   ],
+   "along": -3.2,
+   "left": -101.4,
+   "headingRelDeg": 9
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

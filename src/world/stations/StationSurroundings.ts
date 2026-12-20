@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
-import { yardTrackGraphFor } from '../../stations/yardTrackGeometry'
+import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
-import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING1_GRID_STEP_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
+import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING0_MAX_LATERAL_M, RING1_GRID_STEP_M, RING1_HALF_EXTENT_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
   type Acc,
   type KitExclusion,
@@ -30,26 +30,72 @@ import {
   collectStreetTrees,
   kitWater,
   newAcc,
-  ROAD_LIFT_M
+  ROAD_LIFT_M,
+  ROAD_SPLAT_HANDOFF_CUTOFF_M,
+  TRAM_DETAIL_MAX_DIST_M,
+  splitAccByGrid,
+  splitBakedRoadGeometry
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
 import { roadMarkingColours } from './roadMarkingRules'
-import { createStreetPropGeometries } from './streetPropGeometry'
-
-const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
+import {
+  type ActiveRoadSplat,
+  type RoadSplatAsset,
+  type RoadSplatMeta,
+  computeRoadSplatUvTransform,
+  decodeRoadSplatTexture,
+  disposeRoadSplatTexture,
+  stationKitRoadSplat
+} from './roadSplat'
+import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
-import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees, stationKitText } from './stationKits'
+import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
-const BUILD_BUDGET_MS = 3
-const BOOT_BUILD_BUDGET_MS = 14
+let gltfParserPromise: Promise<{ parseAsync(data: ArrayBuffer, path: string): Promise<{ scene: THREE.Group }> }> | null = null
+
+function getKitGltfParser() {
+  gltfParserPromise ??= Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js')
+  ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+    await MeshoptDecoder.ready
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    return loader
+  })
+  return gltfParserPromise
+}
+
+export const BUILD_BUDGET_MS = 3
+export const JUMP_CURTAIN_BUILD_BUDGET_MS = 12
+export const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
-const RING_B_CHUNK_M = 2_000
-const RING_B_FAR_CHUNK_M = 2_000
+/** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
+const HERO_DETAIL_CULL_M = 450
+export const RING_B_CHUNK_M = 1_200
+export const RING_B_FAR_CHUNK_M = 1_400
+/** Corridor near blocks (2-10 km along the line) keep 2 km chunk granularity to bound draw calls. */
+const CORRIDOR_NEAR_CHUNK_M = 2_000
 /** Corridor far blocks (2-10 km along the line) in bigger chunks: seen mostly from afar, one draw call each. */
 const CORRIDOR_FAR_CHUNK_M = 4_000
+/** Spatial chunk size (m) for runtime OSM rail beds & turnouts (enables frustum culling of behind-camera corridors). */
+export const KIT_RAIL_CHUNK_M = 1_400
+const KIT_RAIL_3D_CHUNK_M = 1_000
+const KIT_RAIL_SLEEPER_CHUNK_M = 600
+/** Number of radial wedges inside 2 km for baked `roads_outer` (<= 5 total meshes across 10 km kits). */
+export const KIT_ROAD_OUTER_SECTORS = 4
+/** Spatial chunk size (m) for unbaked fallback street geometry. */
+export const KIT_ROAD_OUTER_CHUNK_M = 1_500
+/** Distance beyond which sub-pixel 3D kit rail sleepers (< 0.35 px) defer to `StationKitMaterials`'s `sleeperCoverage` shader. */
+export const KIT_RAIL_SLEEPER_CULL_M = 160
+/** Distance beyond which sub-pixel 3D kit rail heads (< 0.35 px) defer to `StationKitMaterials`'s `railCov` shader. */
+export const KIT_RAIL_3D_CULL_M = 280
+/** Distance beyond which instanced city street furniture (`lamps`/`cars`/`bollards`/`signals`) culls cleanly. */
+export const KIT_STREET_PROP_CULL_M = 280
+const STREET_PROP_REPACK_STEP_M = 15
 const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
 const TRACK_MAX_LEFT = 8
@@ -67,12 +113,14 @@ export interface StationSplineLike {
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
+  getRebaseVersion?(): number
 }
 
 export interface StationSurfaceLike {
   sampleTerrainHeight(wx: number, wz: number): number
   sampleGridTriangleHeight(wx: number, wz: number, gridStep: number): { y: number }
-  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number }
+  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>): { y: number; slope: number }
+  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number }
   swapCache?(next: unknown): unknown
   ensureCacheAround?(focusS: number): void
 }
@@ -80,16 +128,16 @@ export interface StationSurfaceLike {
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
 const FOCUS_CACHE_MAX = 8
-const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: number; centerS: number }>>()
+const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: number; centerS: number; rebaseVersion?: number }>>()
 
 /**
  * Runs `fn` with the surface's projection cache centred on `focusS`, then puts the live cache back. A kit is built
  * once, wherever the train is, but must sample the ground the terrain will draw when the train gets there: a point
  * outside the live window projects onto its edge and gets the wrong corridor blend (houses floated 9 km out).
  */
-function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, focusS: number, fn: () => T): T {
+function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, rebaseVersion: number, focusS: number, fn: () => T): T {
   if (!surface.swapCache || !surface.ensureCacheAround) return fn()
-  const live = surface.swapCache(null) as { anchorS: number; centerS: number } | null
+  const live = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number } | null
   if (live && live.anchorS === anchorS && Math.abs(focusS - live.centerS) <= CACHE_HALF_SPAN_S - FOCUS_EDGE_M) {
     surface.swapCache(live)
     return fn()
@@ -98,9 +146,10 @@ function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, focusS:
   if (!byKey) focusCaches.set(surface, (byKey = new Map()))
   const key = Math.floor(focusS / CACHE_GRID_SNAP_S)
   let c = byKey.get(key)
-  if (!c || c.anchorS !== anchorS) {
+  if (!c || c.anchorS !== anchorS || c.rebaseVersion !== rebaseVersion) {
     surface.ensureCacheAround(focusS)
-    c = surface.swapCache(null) as { anchorS: number; centerS: number }
+    c = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number }
+    c.rebaseVersion = rebaseVersion
     byKey.set(key, c)
     if (byKey.size > FOCUS_CACHE_MAX) byKey.delete(byKey.keys().next().value!)
   }
@@ -157,7 +206,10 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const left0 = Math.min(yard.yardMinX, house[0]) - YARD_MARGIN_M
   const left1 = Math.max(yard.yardMaxX, house[1]) + YARD_MARGIN_M
   const end = terminusEndAlong(stopS)
-  const all: [number, number] = [-Infinity, end]
+  const foldAlong = reversalFoldAlong(stopS)
+  const yardGraph = yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined })
+  const mainEnd = Number.isFinite(end) ? end : Number.isFinite(foldAlong) ? throughContinuationEndZ(yard, yardGraph) : Infinity
+  const all: [number, number] = [-Infinity, mainEnd]
   const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]
   return {
     trackMinLeft: TRACK_MIN_LEFT,
@@ -166,11 +218,11 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
     boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
-      ...yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined }).sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
+      ...yardGraph.sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
     ],
     ballast: [
       { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
-      { along0: yardAlong[0], along1: Math.min(yardAlong[1], end), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
+      { along0: yardAlong[0], along1: Math.min(yardAlong[1], mainEnd), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
     ]
   }
 }
@@ -190,9 +242,9 @@ const PATH_COARSE_STRIDE = 8
  * unlike the terrain cache, which only covers a window around the train.
  */
 export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3): (x: number, z: number) => { s: number; left: number } {
-  const end = terminusEndAlong(stopS)
-  const ranges: [number, number][] = Number.isFinite(end)
-    ? [[stopS - PATH_REACH_M, stopS + end], [stopS + end + TERMINUS_STUB_M, stopS + end + TERMINUS_STUB_M + PATH_REACH_M]]
+  const foldAlong = reversalFoldAlong(stopS)
+  const ranges: [number, number][] = Number.isFinite(foldAlong)
+    ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + PATH_REACH_M]]
     : [[stopS - PATH_REACH_M, stopS + PATH_REACH_M]]
   const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
   for (const [s0, s1] of ranges) {
@@ -251,7 +303,7 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
-  const end = terminusEndAlong(stopS)
+  const foldAlong = reversalFoldAlong(stopS)
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
   return {
@@ -263,34 +315,94 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       placerWork.samples++
       const a = fx * x + fz * z
       const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
-      if (a > end && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
+      if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
       const w = path(x, z)
       const along = alongFromStop(w.s, stopS)
-      if (along < end) return a > end ? [a, straight] : [along, w.left]
-      if (a <= end) return [a, w.left]
-      return along > end + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
+      if (along < foldAlong) return [along, w.left]
+      if (a <= foldAlong) return [a, w.left]
+      return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
+      const w = path(x, z)
       placerWork.samples += 3
       const sample = () => {
-        const mid = surface.sampleTerrainHeight(wx, wz)
+        const ev = surface.evaluateWorldSurface(wx, wz)
+        const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
         const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
         const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
-        return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
+        const absLat = Math.abs(ev.lateralM)
+        const inRing0 = absLat <= RING0_MAX_LATERAL_M && Boolean(surface.sampleRing0TriangleHeight)
+        const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM).y : mid
+        if (inRing0) placerWork.samples++
+        // Match the actual rendered concentric ring rather than lifting Ring 1 valleys up to coarse Ring 2 triangles.
+        let rendered = t1
+        if (absLat <= RING0_MAX_LATERAL_M - 24) {
+          rendered = t0
+        } else if (absLat <= RING0_MAX_LATERAL_M) {
+          rendered = Math.max(t0, t1)
+        } else if (absLat > RING1_HALF_EXTENT_M - 160) {
+          rendered = Math.max(t1, t2)
+        }
+        return {
+          low: Math.min(mid, t0, t1, t2) - anchor.y,
+          mid: mid - anchor.y,
+          high: rendered - anchor.y
+        }
       }
-      return withCacheFocus(surface, spline.getAnchorS(), path(x, z).s, sample)
+      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, sample)
     },
     line(along: number) {
       placerWork.samples++
+      if (Number.isFinite(foldAlong) && along > foldAlong) {
+        return { x: fx * along, z: fz * along, lx: smp.flatLeft.x, lz: smp.flatLeft.z, y: 0 }
+      }
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
+    },
+    railY(x: number, z: number, ga: number) {
+      placerWork.samples++
+      const a = fx * x + fz * z
+      if (Number.isFinite(foldAlong) && ((a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) || ga > foldAlong)) {
+        return 0
+      }
+      const w = path(x, z)
+      return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
   }
 }
 
+interface StreetPropCullCache {
+  mesh: THREE.InstancedMesh
+  /** True when the prop mesh lives under `bakedRoot` (rotated by `bakedRoot.rotation.y`), false when under `group`. */
+  inBakedRoot: boolean
+  totalCount: number
+  matrices: Float32Array
+  colors: Float32Array | null
+  positions: Float32Array
+  lastCamX: number
+  lastCamY: number
+  lastCamZ: number
+  dirty: boolean
+}
+
+function boxMinDist(box: THREE.Box3, lx: number, ly: number, lz: number): number {
+  const dx = lx < box.min.x ? box.min.x - lx : lx > box.max.x ? lx - box.max.x : 0
+  const dy = ly < box.min.y ? box.min.y - ly : ly > box.max.y ? ly - box.max.y : 0
+  const dz = lz < box.min.z ? box.min.z - lz : lz > box.max.z ? lz - box.max.z : 0
+  return Math.hypot(dx, dy, dz)
+}
+
+function boxMaxDist(box: THREE.Box3, lx: number, ly: number, lz: number): number {
+  const dx = Math.max(Math.abs(lx - box.min.x), Math.abs(lx - box.max.x))
+  const dy = Math.max(Math.abs(ly - box.min.y), Math.abs(ly - box.max.y))
+  const dz = Math.max(Math.abs(lz - box.min.z), Math.abs(lz - box.max.z))
+  return Math.hypot(dx, dy, dz)
+}
+
 interface ActiveKit {
+  key: string
   id: string
   stopS: number
   state: KitState
@@ -303,17 +415,33 @@ interface ActiveKit {
   worstStepMs: number
   worstStepSamples: number
   anchor: THREE.Vector3
+  basis: { fx: number; fz: number; lx: number; lz: number }
   frameAnchorS: number
+  frameRebaseVersion: number
   job: Generator<void, void, void> | null
   group: THREE.Group
+  bakedRoot: THREE.Group
+  heroRoot: THREE.Object3D | null
+  heroDetailGroup: THREE.Object3D | null
+  heroMeshes: THREE.Mesh[]
+  heroCleanup: (() => void) | null
+  roadSplatTexture: THREE.Texture | null
+  roadSplatMeta: RoadSplatMeta | null
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
+  streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
+  roadPaint: { zebra: number; centre: number; lane: number }
+  reveal: number
   releasing: boolean
   error?: string
   aborted: boolean
   progress: number
 }
+
+const kitKey = (id: string, stopS: number): string => `${id}@${Math.round(stopS)}`
+
+type KitRangeLookup = (s: number, rangeM: number) => { id: string; stopS: number; along: number }[]
 
 type KitMeshGroup = RingId | 'Bfar' | 'roads'
 const MESH_GROUPS: readonly KitMeshGroup[] = ['A', 'B', 'Bfar', 'C', 'D', 'roads']
@@ -324,110 +452,205 @@ function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
 }
 
 /**
- * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Takes the kit from its station pack
- * (StationPackLoader, usually prefetched) when the train is within STATION_KIT_LOAD_M of the stop, builds the geometry a few milliseconds per frame,
- * compiles it off the frame, then fades it in; frees it beyond STATION_KIT_RELEASE_M.
+ * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Holds one or more loaded/built station
+ * kits simultaneously (for close stops < 62 km apart), takes each kit from its station pack (StationPackLoader, usually
+ * prefetched) when the train is within STATION_KIT_LOAD_M of the stop, builds geometry within a shared per-frame time
+ * budget prioritized nearest-first, compiles it off the frame, fades each kit independently, and frees it beyond
+ * STATION_KIT_RELEASE_M.
  */
 export class StationSurroundingsSystem {
   public readonly group = new THREE.Group()
   private readonly mats: StationKitMaterials
-  private kit: ActiveKit | null = null
-  private reveal = 0
+  private readonly kits = new Map<string, ActiveKit>()
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
+  private lastTrainS = 0
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
   private booting = false
+  private jumpCurtainActive = false
+  private bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null
 
   constructor(
     private readonly spline: StationSplineLike,
     private readonly surface: StationSurfaceLike,
-    uniforms: { uDaylight: Node; uWetness: Node; uSnowCover: Node },
+    uniforms: {
+      uDaylight: Node
+      uWetness: Node
+      uSnowCover: Node
+      uSnowLineM?: Node
+      uElevDatumM?: Node
+      uFreshSnow?: Node
+    },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
-    private readonly fetchKit: (id: string) => Promise<string> = stationKitText
+    private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
+    private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {},
+    private readonly kitsInRange: KitRangeLookup = stationKitsInRange,
+    private readonly fetchScene: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitScene : async () => null,
+    private readonly fetchHero: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitHero : async () => null,
+    bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null,
+    private readonly fetchRoadSplat: (id: string) => Promise<RoadSplatAsset | null> = fetchKit === stationKitText ? stationKitRoadSplat : async () => null,
+    private readonly decodeRoadSplat: (bytes: ArrayBuffer) => Promise<THREE.Texture | null> = decodeRoadSplatTexture,
+    private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null
   ) {
     this.group.name = 'StationSurroundings'
-    this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
+    this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
+      uSnowLineM: uniforms.uSnowLineM,
+      uElevDatumM: uniforms.uElevDatumM,
+      uFreshSnow: uniforms.uFreshSnow
+    })
+    this.bindHero = bindHero
+  }
+
+  public setHeroBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
+    this.bindHero = binder
   }
 
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
-    if (this.kit && this.kit.frameAnchorS !== this.spline.getAnchorS()) this.free()
-    const k = this.kit
-    if (k) {
-      const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
-      k.releasing = !keep || keep.id !== k.id || Math.abs(keep.stopS - k.stopS) > 1
-    } else {
-      const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
-      if (near) this.start(near.id, near.stopS)
+    this.lastTrainS = trainS
+    const anchorS = this.spline.getAnchorS()
+    const rebaseVersion = this.spline.getRebaseVersion?.() ?? 0
+    for (const k of [...this.kits.values()]) {
+      if (k.frameAnchorS !== anchorS || k.frameRebaseVersion !== rebaseVersion) this.freeKit(k.key)
     }
 
-    const cur = this.kit
-    if (!cur) return
-    if (cur.state === 'building' && cur.job) this.stepBuild(cur)
-    if (cur.state === 'ready' || cur.releasing) {
-      const target = cur.releasing ? 0 : 1
-      const step = dt / REVEAL_SECONDS
-      this.reveal = target > this.reveal ? Math.min(target, this.reveal + step) : Math.max(target, this.reveal - step)
-      if (cur.releasing && (this.reveal <= 0 || cur.state !== 'ready')) this.free()
+    const keepList = this.kitsInRange(trainS, STATION_KIT_RELEASE_M)
+    const keepKeys = new Set(keepList.map((k) => kitKey(k.id, k.stopS)))
+    for (const k of this.kits.values()) {
+      k.releasing = !keepKeys.has(k.key)
     }
-    this.mats.uReveal.value = this.reveal
-    if (this.kit) {
-      const o = this.spline.originOffset
-      this.kit.group.position.set(this.kit.anchor.x - o.x, this.kit.anchor.y - o.y, this.kit.anchor.z - o.z)
-      this.cameraPos = cameraPos
-      this.applyRingVisibility()
+    for (const near of this.kitsInRange(trainS, STATION_KIT_LOAD_M)) {
+      const key = kitKey(near.id, near.stopS)
+      if (!this.kits.has(key)) this.start(near.id, near.stopS)
     }
+
+    if (this.kits.size === 0) {
+      this.mats.uReveal.value = 0
+      this.mats.setRoadSplat(null)
+      return
+    }
+
+    const ordered = this.orderedKits(trainS)
+    // Share ONE per-frame build budget across all building kits, nearest kit first.
+    let remainingMs = this.getBuildBudgetMs()
+    for (const k of ordered) {
+      if (k.state === 'building' && k.job && remainingMs > 0) {
+        remainingMs -= this.stepBuild(k, remainingMs)
+      }
+    }
+
+    this.cameraPos = cameraPos
+    const o = this.spline.originOffset
+    let primaryReveal = 0
+    let primarySet = false
+    for (const k of ordered) {
+      if (k.state === 'ready' || k.releasing) {
+        const target = k.releasing ? 0 : 1
+        const step = dt / REVEAL_SECONDS
+        k.reveal = target > k.reveal ? Math.min(target, k.reveal + step) : Math.max(target, k.reveal - step)
+        if (k.releasing && (k.reveal <= 0 || k.state !== 'ready')) {
+          this.freeKit(k.key)
+          continue
+        }
+      }
+      if (!primarySet) {
+        primaryReveal = k.reveal
+        primarySet = true
+      }
+      this.syncKitReveal(k)
+      k.group.position.set(k.anchor.x - o.x, k.anchor.y - o.y, k.anchor.z - o.z)
+      this.applyRingVisibility(k)
+    }
+    this.mats.uReveal.value = primaryReveal
+    this.mats.setRoadSplat(this.getActiveRoadSplat())
   }
 
   /**
-   * A jump or a clock reset: a kit the train is no longer near goes at once instead of fading out over
+   * A jump or a clock reset: any kit the train is no longer near goes at once instead of fading out over
    * REVEAL_SECONDS, which would draw it for seconds around the new stop.
    */
   dropUnlessNear(trainS: number): void {
-    const k = this.kit
-    if (!k) return
-    const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
-    if (k.releasing || !keep || keep.id !== k.id || Math.abs(keep.stopS - k.stopS) > 1) this.free()
+    const keepKeys = new Set(this.kitsInRange(trainS, STATION_KIT_RELEASE_M).map((k) => kitKey(k.id, k.stopS)))
+    for (const k of [...this.kits.values()]) {
+      if (k.releasing || !keepKeys.has(k.key)) this.freeKit(k.key)
+    }
   }
 
-  /** While the loading screen is up: a bigger build slice per frame, and the kit shows at once when ready. */
+  /** While the initial boot loading screen is up: a bigger build slice per frame, and kits show at once when ready. */
   setBooting(on: boolean): void {
     this.booting = on
   }
 
-  /** Whether the kit near `trainS` still has work to do before it is drawn, and how far it got (0..1). */
+  /** Strictly while the entry or station-jump curtain is active: raise build slice from 3 ms to 12 ms. */
+  setJumpCurtainActive(on: boolean): void {
+    this.jumpCurtainActive = on
+  }
+
+  isCurtainActive(): boolean {
+    return this.jumpCurtainActive || isStationKitCurtainActive()
+  }
+
+  /** Active per-frame build budget (ms): 14 ms initial boot, 12 ms entry/jump curtain, 3 ms live driving. */
+  getBuildBudgetMs(): number {
+    if (this.booting) return BOOT_BUILD_BUDGET_MS
+    if (this.isCurtainActive()) return JUMP_CURTAIN_BUILD_BUDGET_MS
+    return BUILD_BUDGET_MS
+  }
+
+  /** Whether any kit near `trainS` still has work to do before it is drawn, and combined progress (0..1). */
   bootState(trainS: number): { pending: boolean; progress: number } {
-    const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
-    if (!near) return { pending: false, progress: 1 }
-    const k = this.kit
-    if (!k || k.id !== near.id) return { pending: true, progress: 0 }
-    if (k.state === 'ready' || k.state === 'error') return { pending: false, progress: 1 }
-    return { pending: true, progress: k.state === 'compiling' ? 0.97 : k.progress }
+    const wanted = this.kitsInRange(trainS, STATION_KIT_LOAD_M)
+    if (wanted.length === 0) return { pending: false, progress: 1 }
+    let pending = false
+    let sum = 0
+    for (const near of wanted) {
+      const k = this.kits.get(kitKey(near.id, near.stopS))
+      if (!k) {
+        pending = true
+      } else if (k.state === 'ready' || k.state === 'error') {
+        sum += 1
+      } else {
+        pending = true
+        sum += k.state === 'compiling' ? 0.97 : k.progress
+      }
+    }
+    return { pending, progress: sum / wanted.length }
   }
 
   setRingVisible(flags: Partial<Record<RingId, boolean>>): void {
     for (const r of RING_IDS) if (typeof flags[r] === 'boolean') this.ringOn[r] = flags[r]!
-    this.applyRingVisibility()
+    for (const k of this.kits.values()) this.applyRingVisibility(k)
   }
 
-  /** The kit group while it fades out after the train left its range (test hook: a jump leaves it behind). */
+  /** The first kit group fading out after the train left its range (test hook: a jump leaves it behind). */
   releasingGroupForTest(): THREE.Object3D | null {
-    return this.kit?.releasing ? this.kit.group : null
+    for (const k of this.kits.values()) if (k.releasing) return k.group
+    return null
   }
 
   getDiagnostics(): StationSurroundingsDiagnostics {
-    const k = this.kit
     return {
       rings: { ...this.ringOn },
-      stations: k
-        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), parseMs: Math.round(k.parseMs * 10) / 10, buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, worstStepSamples: k.worstStepSamples, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
-        : []
+      stations: this.orderedKits(this.lastTrainS).map((k) => ({
+        id: k.id,
+        state: k.state,
+        stopS: k.stopS,
+        bytes: k.bytes,
+        fetchMs: Math.round(k.fetchMs),
+        parseMs: Math.round(k.parseMs * 10) / 10,
+        buildMs: Math.round(k.buildMs),
+        worstStepMs: Math.round(k.worstStepMs * 10) / 10,
+        worstStepSamples: k.worstStepSamples,
+        reveal: Math.round(k.reveal * 100) / 100,
+        rings: JSON.parse(JSON.stringify(k.ringStats)),
+        ...(k.error ? { error: k.error } : {})
+      }))
     }
   }
 
   getLayout(id: string): StationLayoutExport | null {
-    const k = this.kit
-    if (!k || k.id !== id || k.state !== 'ready') return null
+    const k = this.findKitById(id, true)
+    if (!k) return null
     const smp = this.spline.sampleLocal(k.stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
@@ -446,17 +669,54 @@ export class StationSurroundingsSystem {
     }
   }
 
+  /** Active corridor Road-Splat SDF texture + scene-space UV transform for the nearest revealed kit, or null. */
+  getActiveRoadSplat(): ActiveRoadSplat | null {
+    const o = this.spline.originOffset
+    for (const k of this.orderedKits(this.lastTrainS)) {
+      if (!k.roadSplatTexture || !k.roadSplatMeta || k.reveal <= 0) continue
+      return {
+        id: k.id,
+        texture: k.roadSplatTexture,
+        meta: k.roadSplatMeta,
+        reveal: k.reveal,
+        ...computeRoadSplatUvTransform(k.roadSplatMeta, k.anchor, o, k.basis)
+      }
+    }
+    return null
+  }
+
   dispose(): void {
-    this.free()
+    for (const key of [...this.kits.keys()]) this.freeKit(key)
     this.mats.dispose()
     this.group.removeFromParent()
   }
 
+  private orderedKits(trainS: number): ActiveKit[] {
+    return [...this.kits.values()].sort((a, b) => Math.abs(alongFromStop(trainS, a.stopS)) - Math.abs(alongFromStop(trainS, b.stopS)))
+  }
+
+  private findKitById(id: string, readyOnly = false): ActiveKit | null {
+    for (const k of this.orderedKits(this.lastTrainS)) {
+      if (k.id === id && (!readyOnly || k.state === 'ready')) return k
+    }
+    return null
+  }
+
   private start(id: string, stopS: number): void {
     const smp = this.spline.sampleLocal(stopS)
+    const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const group = new THREE.Group()
     group.name = `StationKit_${id}`
+    const bakedRoot = new THREE.Group()
+    bakedRoot.name = `StationKit_${id}_Baked`
+    bakedRoot.rotation.y = Math.atan2(smp.tangent.x / fl, smp.tangent.z / fl)
+    bakedRoot.matrixAutoUpdate = false
+    bakedRoot.updateMatrix()
+    group.add(bakedRoot)
+    const key = kitKey(id, stopS)
+    const roadPaint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country)
     const kit: ActiveKit = {
+      key,
       id,
       stopS,
       state: 'loading',
@@ -469,26 +729,82 @@ export class StationSurroundingsSystem {
       worstStepMs: 0,
       worstStepSamples: 0,
       anchor: smp.worldPos.clone(),
+      basis: { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z },
       frameAnchorS: this.spline.getAnchorS(),
+      frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,
       job: null,
       group,
+      bakedRoot,
+      heroRoot: null,
+      heroDetailGroup: null,
+      heroMeshes: [],
+      heroCleanup: null,
+      roadSplatTexture: null,
+      roadSplatMeta: null,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
+      streetPropCaches: [],
       ringStats: emptyStats(),
       placements: [],
+      roadPaint,
+      reveal: 0,
       releasing: false,
       aborted: false,
       progress: 0
     }
-    this.kit = kit
-    this.reveal = 0
-    this.fetchKit(id).then(
-      (text) => {
+    this.kits.set(key, kit)
+    Promise.all([
+      this.fetchKit(id),
+      this.preparePrereqs(id),
+      this.fetchScene(id),
+      this.fetchHero(id),
+      this.fetchRoadSplat(id).catch(() => null)
+    ]).then(
+      async ([text, , sceneBuf, heroBuf, roadSplat]) => {
         if (kit.aborted) return
-        kit.bytes = text.length
+        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
-        kit.data = JSON.parse(text) as StationKitData
-        this.registerBuiltUp(kit, kit.data)
+        const data = JSON.parse(text) as StationKitData
+        kit.data = data
+        this.registerBuiltUp(kit, data)
+        const disposeGltfScene = (sc: THREE.Object3D) => {
+          sc.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.geometry.dispose()
+              if (obj instanceof THREE.InstancedMesh) obj.dispose()
+              const m = obj.material
+              if (Array.isArray(m)) m.forEach((x) => x.dispose())
+              else m?.dispose()
+            }
+          })
+        }
+        if (roadSplat && roadSplat.bytes.byteLength > 0) {
+          const tex = await this.decodeRoadSplat(roadSplat.bytes).catch(() => null)
+          if (tex) {
+            if (kit.aborted) {
+              disposeRoadSplatTexture(tex)
+              return
+            }
+            kit.roadSplatTexture = tex
+            kit.roadSplatMeta = roadSplat.meta
+          }
+        }
+        if (sceneBuf && sceneBuf.byteLength > 0) {
+          const gltf = await (await getKitGltfParser()).parseAsync(sceneBuf, '')
+          if (kit.aborted) {
+            disposeGltfScene(gltf.scene)
+            return
+          }
+          this.mountBakedScene(kit, gltf.scene, data)
+        }
+        if (heroBuf && heroBuf.byteLength > 0) {
+          const gltf = await (await getKitGltfParser()).parseAsync(heroBuf, '')
+          if (kit.aborted) {
+            disposeGltfScene(gltf.scene)
+            return
+          }
+          this.mountHeroScene(kit, gltf.scene)
+        }
         kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)
         kit.state = 'building'
@@ -501,60 +817,237 @@ export class StationSurroundingsSystem {
     )
   }
 
+  private registerStreetPropCache(kit: ActiveKit, mesh: THREE.InstancedMesh, inBakedRoot: boolean): void {
+    const n = mesh.count
+    mesh.userData.totalInstances = n
+    if (n === 0) return
+    const matArr = mesh.instanceMatrix.array as Float32Array
+    const matrices = new Float32Array(n * 16)
+    matrices.set(matArr.subarray(0, n * 16))
+    const positions = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      const o = i * 16
+      positions[i * 3] = matrices[o + 12]
+      positions[i * 3 + 1] = matrices[o + 13]
+      positions[i * 3 + 2] = matrices[o + 14]
+    }
+    let colors: Float32Array | null = null
+    if (mesh.instanceColor) {
+      const colArr = mesh.instanceColor.array as Float32Array
+      colors = new Float32Array(n * 3)
+      colors.set(colArr.subarray(0, n * 3))
+    }
+    kit.streetPropCaches.push({
+      mesh,
+      inBakedRoot,
+      totalCount: n,
+      matrices,
+      colors,
+      positions,
+      lastCamX: Number.POSITIVE_INFINITY,
+      lastCamY: Number.POSITIVE_INFINITY,
+      lastCamZ: Number.POSITIVE_INFINITY,
+      dirty: true
+    })
+  }
+
+  private mountBakedScene(kit: ActiveKit, scene: THREE.Group, data: StationKitData): void {
+    const nodes: THREE.Mesh[] = []
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) nodes.push(obj)
+    })
+    for (const mesh of nodes) {
+      const origMat = mesh.material
+      const geom = mesh.geometry
+      if (geom.hasAttribute('_tint')) {
+        geom.setAttribute('tint', geom.getAttribute('_tint'))
+        geom.deleteAttribute('_tint')
+      }
+      if (geom.hasAttribute('_span')) {
+        geom.setAttribute('span', geom.getAttribute('_span'))
+        geom.deleteAttribute('_span')
+      }
+      const rawRing = mesh.userData?.ring
+      const ring: KitMeshGroup = rawRing === 'A' || rawRing === 'B' || rawRing === 'Bfar' || rawRing === 'C' || rawRing === 'D' || rawRing === 'roads' ? rawRing : 'A'
+      const isInst = mesh instanceof THREE.InstancedMesh
+      const targetMat = isInst
+        ? this.mats.props
+        : ring === 'roads'
+          ? this.mats.road
+          : ring === 'B'
+            ? this.mats.facadeNear
+            : ring === 'Bfar'
+              ? this.mats.facadeFar
+              : this.mats.facade
+      if (Array.isArray(origMat)) origMat.forEach((m) => m.dispose())
+      else origMat?.dispose()
+
+      // Spatially chunk baked roads (`roads_near` into 4 quadrants, `roads_outer` into 1 km grid chunks + drop
+      // redundant >= 2005 m street ribbons already drawn by Road Stage B2 `roads.png` SDF) so frustum culling
+      // discards behind-camera & off-screen road triangles with bit-for-bit identical quantization & shading.
+      const isOuterRoad = !isInst && ring === 'roads' && mesh.name.endsWith('_roads_outer')
+      const isNearRoad = !isInst && ring === 'roads' && mesh.name.endsWith('_roads_near')
+      if (isOuterRoad || isNearRoad) {
+        const split = splitBakedRoadGeometry(mesh, {
+          chunkM: KIT_ROAD_OUTER_CHUNK_M,
+          halvesOnly: isNearRoad,
+          angularSectors: isOuterRoad ? KIT_ROAD_OUTER_SECTORS : undefined,
+          innerRadiusM: ROAD_MAX_DIST_M,
+          dropOuterStreetsMinR: isOuterRoad && kit.roadSplatTexture ? ROAD_SPLAT_HANDOFF_CUTOFF_M : undefined,
+          dropOuterTramMinR: isOuterRoad ? TRAM_DETAIL_MAX_DIST_M : undefined
+        })
+        geom.dispose()
+        for (let ci = 0; ci < split.geometries.length; ci++) {
+          const cg = split.geometries[ci]
+          const cm = new THREE.Mesh(cg, targetMat)
+          cm.name = `${mesh.name}_${ci}`
+          cm.position.copy(mesh.position)
+          cm.rotation.copy(mesh.rotation)
+          cm.scale.copy(mesh.scale)
+          cm.castShadow = false
+          cm.receiveShadow = true
+          cm.matrixAutoUpdate = false
+          cm.updateMatrix()
+          cm.userData.kitReveal = kit.reveal
+          cm.userData.kitRoadPaint = kit.roadPaint
+          if (typeof mesh.userData?.spanScale === 'number') cm.userData.kitSpanScale = mesh.userData.spanScale
+          kit.ringMeshes.roads.push(cm)
+          const tris = cg.index ? cg.index.count / 3 : cg.getAttribute('position').count / 3
+          kit.ringStats.roads.triangles += tris
+          kit.ringStats.roads.meshes++
+          kit.bakedRoot.add(cm)
+        }
+        continue
+      }
+
+      mesh.material = targetMat
+      if (isInst) mesh.computeBoundingSphere()
+      else {
+        if (!geom.boundingSphere) geom.computeBoundingSphere()
+        if (!geom.boundingBox) geom.computeBoundingBox()
+      }
+      mesh.castShadow = false
+      mesh.receiveShadow = !isInst && (ring === 'A' || ring === 'roads')
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      if (typeof mesh.userData?.spanScale === 'number') mesh.userData.kitSpanScale = mesh.userData.spanScale
+      kit.ringMeshes[ring].push(mesh)
+      if (isInst) {
+        this.registerStreetPropCache(kit, mesh, true)
+      } else {
+        const tris = typeof mesh.userData?.triangles === 'number' ? mesh.userData.triangles : (geom.index ? geom.index.count / 3 : geom.getAttribute('position').count / 3)
+        kit.ringStats[ring].triangles += tris
+        kit.ringStats[ring].meshes++
+      }
+      kit.bakedRoot.add(mesh)
+    }
+    if (data.bakedBuildings) {
+      for (const r of RING_IDS) {
+        const count = data.bakedBuildings[r]
+        if (typeof count === 'number') kit.ringStats[r].buildings += count
+      }
+    }
+  }
+
+  private mountHeroScene(kit: ActiveKit, scene: THREE.Group): void {
+    scene.name = `StationHero_${kit.id}`
+    if (this.bindHero) {
+      kit.heroCleanup = this.bindHero(kit.id, scene)
+    }
+    kit.heroRoot = scene
+    kit.heroDetailGroup = scene.getObjectByName('hero_detail') ?? null
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere()
+      obj.matrixAutoUpdate = false
+      obj.updateMatrix()
+      kit.heroMeshes.push(obj)
+      const tris = obj.geometry.index ? obj.geometry.index.count / 3 : (obj.geometry.getAttribute('position')?.count ?? 0) / 3
+      kit.ringStats.A.triangles += tris
+      kit.ringStats.A.meshes++
+    })
+    kit.bakedRoot.add(scene)
+  }
+
   private *buildJob(kit: ActiveKit): Generator<void, void, void> {
     const data = kit.data!
+    const baked = new Set(data.bakedRings ?? [])
     const placer = makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)
     const ex = stationExclusion(kit.id, kit.stopS)
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
-    const a = newAcc()
-    yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: true })
-    accs.A.push(a)
+    if (!baked.has('A')) {
+      const a = newAcc()
+      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot })
+      accs.A.push(a)
+    }
     kit.progress = 0.1
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
-    setStationKitTrees(Float64Array.from(trees))
+    setStationKitTreesFor(kit.key, Float64Array.from(trees))
     yield
     yield* this.registerPanorama(kit, data)
     kit.progress = 0.2
     const paved = newAcc()
-    const water = kitWater(data)
-    const reachM = Math.max(ROAD_MAX_DIST_M, data.rM ?? 0)
-    const cityTiles = new Set((data.ct ?? []).filter(([, , pct]) => pct / 100 >= STATION_KIT_CITY_TILE_COVER).map(([i, j]) => builtUpTileKey(i, j)))
-    const tileM = data.tileM
-    yield* buildWater(data, placer, paved, reachM)
-    const classOf = groundClasses(data)
-    yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf)
-    yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
-    yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M)
-    yield* buildRoads(data, placer, ex, paved, reachM)
-    yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
-    accs.roads.push(paved)
+    const rail3dAcc = newAcc()
+    const sleeper3dAcc = newAcc()
+    const roadDetailSpecs: { acc: Acc; cullM: number; tag: string }[] = []
+    if (!baked.has('streets')) {
+      const water = kitWater(data)
+      const reachM = Math.max(ROAD_MAX_DIST_M, data.rM ?? 0)
+      const cityTiles = new Set((data.ct ?? []).filter(([, , pct]) => pct / 100 >= STATION_KIT_CITY_TILE_COVER).map(([i, j]) => builtUpTileKey(i, j)))
+      const tileM = data.tileM
+      yield* buildWater(data, placer, paved, reachM)
+      const classOf = groundClasses(data)
+      yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf)
+      yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
+      yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M, undefined, undefined, { rail3dAcc, sleeper3dAcc })
+      yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
+      yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
+      accs.roads.push(...splitAccByGrid(paved, KIT_ROAD_OUTER_CHUNK_M))
+    } else {
+      yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M, undefined, undefined, { rail3dAcc, sleeper3dAcc })
+      accs.roads.push(...splitAccByGrid(paved, KIT_RAIL_CHUNK_M))
+    }
+    for (const chunk of splitAccByGrid(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
+      roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_3D_CULL_M, tag: 'rails3d' })
+    }
+    for (const chunk of splitAccByGrid(sleeper3dAcc, KIT_RAIL_SLEEPER_CHUNK_M)) {
+      roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_SLEEPER_CULL_M, tag: 'sleepers3d' })
+    }
     kit.progress = 0.5
-    const paint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country)
-    this.mats.uZebraColour.value.setHex(paint.zebra)
-    this.mats.uCentreColour.value.setHex(paint.centre)
-    this.mats.uLaneColour.value.setHex(paint.lane)
-    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
-    yield* buildStreetProps(data, placer, ex, props)
-    this.addStreetProps(kit, props)
+    this.mats.uZebraColour.value.setHex(kit.roadPaint.zebra)
+    this.mats.uCentreColour.value.setHex(kit.roadPaint.centre)
+    this.mats.uLaneColour.value.setHex(kit.roadPaint.lane)
+    if (!baked.has('props')) {
+      const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
+      yield* buildStreetProps(data, placer, ex, props)
+      this.addStreetProps(kit, props)
+    }
     kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
     yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
     kit.progress = 0.8
-    if (data.e?.length) yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.e, data.b.length)
+    const corridorNear = new Map<string, Acc>()
+    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length)
     const farChunks = new Map<string, Acc>()
     yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks)
     const corridorFar = new Map<string, Acc>()
     if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0)
-    accs.B.push(...bChunks.values())
+    accs.B.push(...bChunks.values(), ...corridorNear.values())
     accs.Bfar.push(...farChunks.values(), ...corridorFar.values())
     kit.progress = 0.88
-    const c = newAcc()
-    yield* buildRingC(data, placer, ex, c, kit.placements)
-    accs.C.push(c)
-    const d = newAcc()
-    yield* buildRingD(data, placer, ex, d, kit.placements)
-    accs.D.push(d)
+    if (!baked.has('C')) {
+      const c = newAcc()
+      yield* buildRingC(data, placer, ex, c, kit.placements)
+      accs.C.push(c)
+    }
+    if (!baked.has('D')) {
+      const d = newAcc()
+      yield* buildRingD(data, placer, ex, d, kit.placements)
+      accs.D.push(d)
+    }
     kit.progress = 0.92
     for (const ring of MESH_GROUPS) {
       for (const acc of accs[ring]) {
@@ -562,12 +1055,15 @@ export class StationSurroundingsSystem {
         const mat = ring === 'roads' ? this.mats.road : ring === 'B' ? this.mats.facadeNear : ring === 'Bfar' ? this.mats.facadeFar : this.mats.facade
         const geom = accToGeometry(acc)
         geom.computeBoundingSphere()
+        geom.computeBoundingBox()
         const mesh = new THREE.Mesh(geom, mat)
         mesh.name = `StationKit_${kit.id}_${ring}`
         mesh.castShadow = false
         mesh.receiveShadow = ring === 'A' || ring === 'roads'
         mesh.matrixAutoUpdate = false
         mesh.updateMatrix()
+        mesh.userData.kitReveal = kit.reveal
+        mesh.userData.kitRoadPaint = kit.roadPaint
         kit.ringMeshes[ring].push(mesh)
         kit.ringStats[ring].triangles += accTriangles(acc)
         kit.ringStats[ring].meshes++
@@ -575,14 +1071,34 @@ export class StationSurroundingsSystem {
         yield
       }
     }
+    for (let di = 0; di < roadDetailSpecs.length; di++) {
+      const spec = roadDetailSpecs[di]
+      if (spec.acc.idx.length === 0) continue
+      const geom = accToGeometry(spec.acc)
+      geom.computeBoundingSphere()
+      geom.computeBoundingBox()
+      const mesh = new THREE.Mesh(geom, this.mats.road)
+      mesh.name = `StationKit_${kit.id}_${spec.tag}_${di}`
+      mesh.castShadow = false
+      mesh.receiveShadow = true
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitDetailCullM = spec.cullM
+      kit.ringMeshes.roads.push(mesh)
+      kit.ringStats.roads.triangles += accTriangles(spec.acc)
+      kit.ringStats.roads.meshes++
+      kit.group.add(mesh)
+      yield
+    }
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
   }
 
-  private stepBuild(kit: ActiveKit): void {
+  private stepBuild(kit: ActiveKit, budgetMs: number): number {
     const t0 = performance.now()
     let done = false
-    const budget = this.booting ? BOOT_BUILD_BUDGET_MS : BUILD_BUDGET_MS
-    while (performance.now() - t0 < budget) {
+    while (performance.now() - t0 < budgetMs) {
       const w0 = placerWork.samples
       done = Boolean(kit.job!.next().done)
       kit.worstStepSamples = Math.max(kit.worstStepSamples, placerWork.samples - w0)
@@ -591,31 +1107,39 @@ export class StationSurroundingsSystem {
     const spent = performance.now() - t0
     kit.buildMs += spent
     kit.worstStepMs = Math.max(kit.worstStepMs, spent)
-    if (!done) return
+    if (!done) return spent
     kit.job = null
     kit.data = null
     if (!this.compile) {
-      this.applyRingVisibility()
+      this.applyRingVisibility(kit)
       this.finish(kit)
-      return
+      return spent
     }
     kit.state = 'compiling'
-    this.applyRingVisibility()
+    this.applyRingVisibility(kit)
     this.compile(kit.group).then(
       () => this.finish(kit),
       () => this.finish(kit)
     )
+    return spent
   }
 
   private finish(kit: ActiveKit): void {
     if (kit.aborted) return
     kit.state = 'ready'
     kit.progress = 1
-    if (this.booting) this.reveal = 1
+    if (this.booting || this.isCurtainActive()) kit.reveal = 1
+    this.syncKitReveal(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
-    this.applyRingVisibility()
+    this.applyRingVisibility(kit)
+  }
+
+  private syncKitReveal(kit: ActiveKit): void {
+    for (const list of Object.values(kit.ringMeshes)) {
+      for (const m of list) m.userData.kitReveal = kit.reveal
+    }
   }
 
   private addStreetProps(kit: ActiveKit, props: StreetProps): void {
@@ -626,13 +1150,13 @@ export class StationSurroundingsSystem {
     const p = new THREE.Vector3()
     const one = new THREE.Vector3(1, 1, 1)
     const c = new THREE.Color()
-    const lists: [string, THREE.BufferGeometry, number[], (i: number) => number][] = [
-      ['lamps', geos.lamp, props.lamps, () => 0x3c4044],
-      ['cars', geos.car, props.cars, (i) => CAR_COLOURS[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % CAR_COLOURS.length)]],
-      ['bollards', geos.bollard, props.bollards, () => 0x50545a],
-      ['signals', geos.signal, props.signals, () => 0x2b2e31]
+    const lists: ['lamps' | 'cars' | 'bollards' | 'signals', THREE.BufferGeometry, number[]][] = [
+      ['lamps', geos.lamp, props.lamps],
+      ['cars', geos.car, props.cars],
+      ['bollards', geos.bollard, props.bollards],
+      ['signals', geos.signal, props.signals]
     ]
-    for (const [name, geo, list, colour] of lists) {
+    for (const [name, geo, list] of lists) {
       const n = list.length / 4
       if (!n) {
         geo.dispose()
@@ -643,48 +1167,166 @@ export class StationSurroundingsSystem {
       for (let i = 0; i < n; i++) {
         q.setFromAxisAngle(up, list[i * 4 + 3])
         mesh.setMatrixAt(i, m.compose(p.set(list[i * 4], list[i * 4 + 1], list[i * 4 + 2]), q, one))
-        mesh.setColorAt(i, c.setHex(colour(i)))
+        mesh.setColorAt(i, c.setHex(streetPropColourHex(name, i)))
       }
       mesh.computeBoundingSphere()
       mesh.castShadow = false
       mesh.receiveShadow = false
       mesh.matrixAutoUpdate = false
       mesh.updateMatrix()
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
       kit.ringMeshes.roads.push(mesh)
+      this.registerStreetPropCache(kit, mesh, false)
       kit.group.add(mesh)
     }
   }
 
-  private applyRingVisibility(): void {
-    const k = this.kit
-    if (!k) return
+  private updateStreetPropCulling(k: ActiveKit, cam: THREE.Vector3 | null, forceAll: boolean): void {
+    if (k.streetPropCaches.length === 0) return
+    const cullSq = KIT_STREET_PROP_CULL_M * KIT_STREET_PROP_CULL_M
+    const stepSq = STREET_PROP_REPACK_STEP_M * STREET_PROP_REPACK_STEP_M
+    const cosY = Math.cos(-k.bakedRoot.rotation.y)
+    const sinY = Math.sin(-k.bakedRoot.rotation.y)
+    for (let ci = 0; ci < k.streetPropCaches.length; ci++) {
+      const cache = k.streetPropCaches[ci]
+      const mesh = cache.mesh
+      if (forceAll || !cam) {
+        if (mesh.count !== cache.totalCount || cache.dirty) {
+          const dstMat = mesh.instanceMatrix.array as Float32Array
+          dstMat.set(cache.matrices)
+          mesh.instanceMatrix.needsUpdate = true
+          if (cache.colors && mesh.instanceColor) {
+            ;(mesh.instanceColor.array as Float32Array).set(cache.colors)
+            mesh.instanceColor.needsUpdate = true
+          }
+          mesh.count = cache.totalCount
+          cache.dirty = false
+          cache.lastCamX = Number.POSITIVE_INFINITY
+        }
+        continue
+      }
+      const gx = cam.x - k.group.position.x
+      const gy = cam.y - k.group.position.y
+      const gz = cam.z - k.group.position.z
+      const lx = cache.inBakedRoot ? gx * cosY + gz * sinY : gx
+      const ly = gy
+      const lz = cache.inBakedRoot ? -gx * sinY + gz * cosY : gz
+      if (!cache.dirty) {
+        const mdx = lx - cache.lastCamX
+        const mdy = ly - cache.lastCamY
+        const mdz = lz - cache.lastCamZ
+        if (mdx * mdx + mdy * mdy + mdz * mdz < stepSq) continue
+      }
+      cache.lastCamX = lx
+      cache.lastCamY = ly
+      cache.lastCamZ = lz
+      cache.dirty = false
+
+      const dstMat = mesh.instanceMatrix.array as Float32Array
+      const dstCol = cache.colors && mesh.instanceColor ? (mesh.instanceColor.array as Float32Array) : null
+      const srcMat = cache.matrices
+      const srcCol = cache.colors
+      const pos = cache.positions
+      let written = 0
+      for (let i = 0; i < cache.totalCount; i++) {
+        const dx = pos[i * 3] - lx
+        const dy = pos[i * 3 + 1] - ly
+        const dz = pos[i * 3 + 2] - lz
+        if (dx * dx + dy * dy + dz * dz > cullSq) continue
+        const sOff = i * 16
+        const dOff = written * 16
+        for (let e = 0; e < 16; e++) dstMat[dOff + e] = srcMat[sOff + e]
+        if (dstCol && srcCol) {
+          const cSrc = i * 3
+          const cDst = written * 3
+          dstCol[cDst] = srcCol[cSrc]
+          dstCol[cDst + 1] = srcCol[cSrc + 1]
+          dstCol[cDst + 2] = srcCol[cSrc + 2]
+        }
+        written++
+      }
+      mesh.count = written
+      mesh.instanceMatrix.needsUpdate = true
+      if (dstCol && mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+
+  private applyRingVisibility(k: ActiveKit): void {
+    k.bakedRoot.visible = true
     if (k.state === 'compiling') {
-      for (const child of k.group.children) child.visible = true
+      this.updateStreetPropCulling(k, null, true)
+      for (const list of Object.values(k.ringMeshes)) for (const m of list) m.visible = true
+      if (k.heroRoot) k.heroRoot.visible = true
+      if (k.heroDetailGroup) k.heroDetailGroup.visible = true
       return
     }
-    for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
-    for (const m of k.ringMeshes.roads) m.visible = this.ringOn.A
     const cam = this.cameraPos
-    const near = (m: THREE.Mesh, sign: 1 | -1) => {
+    this.updateStreetPropCulling(k, cam, false)
+    for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
+    const lx = cam ? cam.x - k.group.position.x : 0
+    const ly = cam ? cam.y - k.group.position.y : 0
+    const lz = cam ? cam.z - k.group.position.z : 0
+    for (const m of k.ringMeshes.roads) {
+      if (!this.ringOn.A) {
+        m.visible = false
+        continue
+      }
+      if (m instanceof THREE.InstancedMesh) {
+        m.visible = m.count > 0
+        continue
+      }
+      const cullM = m.userData?.kitDetailCullM as number | undefined
+      if (cam && typeof cullM === 'number') {
+        const box = m.geometry.boundingBox
+        if (box) {
+          m.visible = boxMinDist(box, lx, ly, lz) <= cullM
+        } else {
+          const sph = m.geometry.boundingSphere!
+          m.visible = this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam) - sph.radius <= cullM
+        }
+      } else {
+        m.visible = true
+      }
+    }
+    if (k.heroRoot) {
+      k.heroRoot.visible = this.ringOn.A && !this.roadIsolation
+      if (k.heroDetailGroup && k.heroRoot.visible) {
+        k.heroDetailGroup.visible = !cam || k.group.position.distanceTo(cam) <= HERO_DETAIL_CULL_M
+      }
+    }
+    const nearSphere = (m: THREE.Mesh, sign: 1 | -1) => {
       const sph = m.geometry.boundingSphere!
       return this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam!) + sign * sph.radius
     }
-    for (const m of k.ringMeshes.B) m.visible = this.ringOn.B && (!cam || near(m, -1) < STATION_KIT_B_LOD_M[1])
-    for (const m of k.ringMeshes.Bfar) m.visible = this.ringOn.B && !!cam && near(m, 1) > STATION_KIT_B_LOD_M[0]
-    if (this.roadIsolation) for (const child of k.group.children) child.visible = k.ringMeshes.roads.includes(child as THREE.Mesh) && !(child instanceof THREE.InstancedMesh)
+    for (const m of k.ringMeshes.B) {
+      if (!this.ringOn.B) { m.visible = false; continue }
+      if (!cam) { m.visible = true; continue }
+      const box = m.geometry.boundingBox
+      m.visible = box ? boxMinDist(box, lx, ly, lz) < STATION_KIT_B_LOD_M[1] : nearSphere(m, -1) < STATION_KIT_B_LOD_M[1]
+    }
+    for (const m of k.ringMeshes.Bfar) {
+      if (!this.ringOn.B || !cam) { m.visible = false; continue }
+      const box = m.geometry.boundingBox
+      m.visible = box ? boxMaxDist(box, lx, ly, lz) > STATION_KIT_B_LOD_M[0] : nearSphere(m, 1) > STATION_KIT_B_LOD_M[0]
+    }
+    if (this.roadIsolation) {
+      for (const list of Object.values(k.ringMeshes)) for (const m of list) m.visible = false
+      for (const m of k.ringMeshes.roads) m.visible = !(m instanceof THREE.InstancedMesh)
+    }
   }
 
   /** Test hook: draw only the street surfaces (1) or only the zebra crossings (2) of the kit, or everything (0). */
   setRoadIsolationForTest(mode: 0 | 1 | 2): void {
     this.roadIsolation = mode
     this.mats.uRoadMask.value = mode
-    this.applyRingVisibility()
+    for (const k of this.kits.values()) this.applyRingVisibility(k)
   }
 
   /** Test hook: screen position (NDC x, y; NaN behind the camera) of kit-local [along, left] points on the drawn street surface. */
   projectForTest(id: string, flat: number[], camera: THREE.Camera): number[] | null {
-    const k = this.kit
-    if (!k || k.id !== id || k.state !== 'ready') return null
+    const k = this.findKitById(id, true)
+    if (!k) return null
     const placer = makePlacer(this.spline, this.surface, k.stopS, k.anchor)
     const v = new THREE.Vector3()
     const out: number[] = []
@@ -700,10 +1342,15 @@ export class StationSurroundingsSystem {
     return out
   }
 
-  /** Test hook: instance count of each street prop kind the loaded kit placed (lamps, cars, bollards, ...). */
-  streetPropsForTest(): Record<string, number> {
+  /** Test hook: instance count of each street prop kind the nearest (or named) loaded kit placed (lamps, cars, bollards, ...). */
+  streetPropsForTest(id?: string): Record<string, number> {
+    const k = id ? this.findKitById(id) : this.orderedKits(this.lastTrainS)[0] ?? null
     const out: Record<string, number> = {}
-    for (const m of this.kit?.ringMeshes.roads ?? []) if (m instanceof THREE.InstancedMesh) out[m.name.split('_').pop()!] = m.count
+    for (const m of k?.ringMeshes.roads ?? []) {
+      if (m instanceof THREE.InstancedMesh) {
+        out[m.name.split('_').pop()!] = typeof m.userData?.totalInstances === 'number' ? m.userData.totalInstances : m.count
+      }
+    }
     return out
   }
 
@@ -723,13 +1370,14 @@ export class StationSurroundingsSystem {
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
+    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
     const smp = this.spline.sampleLocal(kit.stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
-    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg })
+    const dem = stationKitTerrain(kit.id)
+    const shapes = stationPanoramaShapes(data, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: data.travelBearingDeg }, dem)
     const h = shapes.height
     const make = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PANORAMA_WIDTH, h) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PANORAMA_WIDTH, height: h }) : null)
     const albedo = make()
@@ -739,20 +1387,47 @@ export class StationSurroundingsSystem {
     if (!albedo || !emissive || !ca || !ce) return
     yield
     yield* paintStationPanorama(shapes, ca, ce)
-    setStationKitPanorama({ stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile })
+    const stopElevM = GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.elevationM ?? 0
+    setStationKitPanoramaFor(kit.key, { stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile, stopElevM, ridgeDistM: shapes.ridgeDistM })
   }
 
-  private free(): void {
-    const k = this.kit
+  private freeKit(key: string): void {
+    const k = this.kits.get(key)
     if (!k) return
-    setStationKitBuiltUp(null)
-    setStationKitTrees(null)
-    setStationKitPanorama(null)
+    this.kits.delete(key)
+    setStationKitBuiltUpFor(key, null)
+    setStationKitTreesFor(key, null)
+    setStationKitPanoramaFor(key, null)
     k.aborted = true
-    for (const list of Object.values(k.ringMeshes)) for (const m of list) m.geometry.dispose()
+    k.job = null
+    k.data = null
+    k.streetPropCaches.length = 0
+    for (const list of Object.values(k.ringMeshes)) {
+      for (const m of list) {
+        m.geometry.dispose()
+        if (m instanceof THREE.InstancedMesh) m.dispose()
+      }
+    }
+    for (const m of k.heroMeshes) {
+      m.geometry.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
+    }
+    k.heroMeshes.length = 0
+    k.heroCleanup?.()
+    k.heroCleanup = null
+    k.heroRoot = null
+    k.heroDetailGroup = null
+    if (k.roadSplatTexture) {
+      const tex = k.roadSplatTexture
+      k.roadSplatTexture = null
+      k.roadSplatMeta = null
+      this.mats.setRoadSplat(null)
+      this.onRoadSplatRelease?.(tex)
+      disposeRoadSplatTexture(tex)
+    } else {
+      k.roadSplatMeta = null
+    }
     k.group.removeFromParent()
-    this.kit = null
-    this.reveal = 0
-    this.mats.uReveal.value = 0
+    if (this.kits.size === 0) this.mats.uReveal.value = 0
   }
 }

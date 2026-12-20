@@ -10,7 +10,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { launchWebGpuBrowser, startPreview } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview, withMutedQuery } from './lib/browser.mjs'
 import { loadSourceModules } from './lib/ssr.mjs'
 
 const args = process.argv.slice(2)
@@ -26,7 +26,7 @@ await ssr.server.close()
 const station = (id) => ({ index: net.getStationIndexById(id), stopS: net.getStationStopS(net.getStationIndexById(id)) })
 
 const preview = opt('--url', null) ? null : await startPreview(4239)
-const baseUrl = opt('--url', preview?.url)
+const baseUrl = withMutedQuery(opt('--url', preview?.url))
 const { browser, context } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1, extraArgs: ['--mute-audio', '--enable-precise-memory-info'] })
 const page = await context.newPage()
 const t0 = Date.now()

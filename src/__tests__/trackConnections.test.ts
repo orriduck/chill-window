@@ -37,7 +37,7 @@ describe.each(KIT_IDS)('track connections at %s', (id) => {
   ])
 
   it('leaves no open cut: every end is a junction, turnout, crossing, kit edge or dead end', () => {
-    expect(g.runs.length).toBeGreaterThan(20)
+    expect(g.runs.length).toBeGreaterThan(1) // compact rural HSR/border stations on straight main lines (edirne: 12, izmit: 9, yozgat: 2 runs)
     expect(ends.filter((e) => e.kind === 'cut').map((e) => `ga ${e.p.ga.toFixed(0)} gl ${e.p.gl.toFixed(1)}`)).toEqual([])
   })
 
@@ -64,7 +64,7 @@ describe.each(KIT_IDS)('track connections at %s', (id) => {
       const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
       const off = Math.min(...tracks.map((t) => Math.abs(gl - t)))
       expect(off, `turnout at ga ${ga.toFixed(0)} gl ${gl.toFixed(2)}`).toBeLessThan(TURNOUT_TOL_M)
-      const railY = placer.line(ga).y!
+      const railY = placer.railY ? placer.railY(e.p.x, e.p.z, ga)! : placer.line(ga).y!
       expect(Math.abs(e.p.y + RAIL_STACK_M - railY), `turnout rail height at ga ${ga.toFixed(0)}`).toBeLessThan(TURNOUT_TOL_M)
     }
   })

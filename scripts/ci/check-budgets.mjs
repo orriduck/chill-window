@@ -6,6 +6,7 @@ import { computeAssetHashes, parseGeneratedAssetHashes } from '../generate-asset
 import { evaluateInteriors } from './check-interiors.mjs'
 import { evaluatePacks } from './check-packs.mjs'
 import { evaluateRegions } from './check-regions.mjs'
+import { evaluateStationHeroes } from './check-station-heroes.mjs'
 
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
@@ -15,13 +16,13 @@ export const BUDGET_LIMITS = {
   requiredWave1Models: [
     'train/locomotive.glb',
     'train/coach-lounge.glb',
+    'train/coach-lounge-lod.glb',
     'train/coach-sleeper.glb',
     'train/coach-deluxe.glb',
     'train/coach-cafe.glb',
     'interior/armchair.glb',
     'interior/lounge-table.glb',
     'interior/bistro-bench.glb',
-    'interior/parlor-stove.glb',
     'interior/sleeper-berth.glb',
     'interior/sleeper-minicabin.glb',
     'interior/sleeper-deluxe.glb',
@@ -105,9 +106,6 @@ export const BUDGET_LIMITS = {
     'sbb-dotted-fabric_albedo.webp',
     'sbb-dotted-fabric_normal.webp',
     'sbb-dotted-fabric_roughness.webp',
-    'acoustic-terrazzo_albedo.webp',
-    'acoustic-terrazzo_normal.webp',
-    'acoustic-terrazzo_roughness.webp',
     'perforated-ceiling_albedo.webp',
     'perforated-ceiling_normal.webp',
     'perforated-ceiling_roughness.webp',
@@ -211,7 +209,7 @@ export function parseJsonc(raw) {
   return JSON.parse(out)
 }
 
-export function evaluateBudgets(rootDir = process.cwd()) {
+export async function evaluateBudgets(rootDir = process.cwd()) {
   const root = resolve(rootDir)
   const checks = []
   const addCheck = (name, ok, detail) => {
@@ -481,6 +479,10 @@ export function evaluateBudgets(rootDir = process.cwd()) {
     addCheck(`Station packs · ${pc.name}`, pc.ok, pc.detail)
   }
 
+  for (const hc of (await evaluateStationHeroes(root)).checks) {
+    addCheck(`Station heroes · ${hc.name}`, hc.ok, hc.detail)
+  }
+
   const ok = checks.every((c) => c.ok)
   return {
     ok,
@@ -503,7 +505,7 @@ const isDirectRun =
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 
 if (isDirectRun) {
-  const report = evaluateBudgets(process.cwd())
+  const report = await evaluateBudgets(process.cwd())
   console.log('\nChill Window 2.0 CI Asset & Bundle Budget Gate')
   console.log('==============================================')
   for (const check of report.checks) {

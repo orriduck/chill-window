@@ -1,0 +1,255 @@
+{
+ "id": "yozgat",
+ "name": "Yozgat YHT",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 39.7578832,
+  "lon": 34.8402459
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 4,
+   "candidates": 7,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 4
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "SAAT KULESİ 2000 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SAAT_KULES%C4%B0_2000_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/SAAT_KULES%C4%B0_2000_-_panoramio.jpg/960px-SAAT_KULES%C4%B0_2000_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 976,
+   "height": 688,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nurettingülay(from T…",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "SAAT KULESİ 2000",
+   "via": "geosearch-10km",
+   "distM": 7663
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio - Ömer Faruk.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/1/17/%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 864,
+   "height": 1152,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Ömer Faruk",
+   "captured": "10 Septemb",
+   "shows": "landmark",
+   "description": "Çapanoğlu Büyük Camii",
+   "via": "geosearch-10km",
+   "distM": 7703
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio - Ömer Faruk (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk_%281%29.jpg/960px-%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio_-_%C3%96mer_Faruk_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 1600,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Ömer Faruk",
+   "captured": "10 Septemb",
+   "shows": "landmark",
+   "description": "Çapanoğlu Büyük Camii",
+   "via": "geosearch-10km",
+   "distM": 7737
+  },
+  {
+   "title": "Çapanoğlu Büyük Camii - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio.jpg/960px-%C3%87apano%C4%9Flu_B%C3%BCy%C3%BCk_Camii_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1200,
+   "height": 1600,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Ömer Faruk",
+   "captured": "10 Septemb",
+   "shows": "landmark",
+   "description": "Çapanoğlu Büyük Camii",
+   "via": "geosearch-10km",
+   "distM": 7750
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Peaceful Winter Night Stroll in Yozgat 🌨️ | No Talking Walking Tour (Part 3)",
+   "url": "https://www.youtube.com/watch?v=EZkgdcPM3eM",
+   "channel": "TeslaGez EV Road Trips",
+   "length": "15:12",
+   "published": "13h ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=EZkgdcPM3eM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Peaceful Winter Night Stroll in Yozgat 🌨️ | No Talking Walking Tour (Part 1)",
+   "url": "https://www.youtube.com/watch?v=E5i5heLXpd0",
+   "channel": "TeslaGez EV Road Trips",
+   "length": "16:46",
+   "published": "14h ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=E5i5heLXpd0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "YOZGAT YÜKSEK HIZLI TREN İSTASYONU DRONE GÖRÜNTÜLERİ - En son hali",
+   "url": "https://www.youtube.com/watch?v=VKHGPyH-1KQ",
+   "channel": "Erdogan Budak",
+   "length": "1:12",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=VKHGPyH-1KQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Yozgat Drone İle Görüntü 2019",
+   "url": "https://www.youtube.com/watch?v=mKl1-PFT71o",
+   "channel": "Yerköy Kanalı",
+   "length": "1:39",
+   "published": "7y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=mKl1-PFT71o&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Şenerler Madencilik (Yozgat / Saraykent)",
+    "url": "https://sketchfab.com/3d-models/none-d550b6db40fa4e9da928df3d42755f0b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "havadanharita",
+    "published": "2019-05-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Yozgat Kazankaya Kanyonu 3D",
+    "url": "https://sketchfab.com/3d-models/none-ecd06d22a7304798bc78423818f2e35a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Dynamica_Muhendislik",
+    "published": "2025-08-18",
+    "kind": "model"
+   },
+   {
+    "name": "TOKI_YOZGAT",
+    "url": "https://sketchfab.com/3d-models/none-df30231535d6489c98a01a37890fa8d8",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Maptechharita",
+    "published": "2025-02-24",
+    "kind": "model"
+   },
+   {
+    "name": "LBA Sherd from Alisar Hoyuk",
+    "url": "https://sketchfab.com/3d-models/none-efb11079efee4b9b95b176d4f72a0acc",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "jwcannon",
+    "published": "2016-05-12",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/39.7578832/34.8402459",
+  "overture": "https://explore.overturemaps.org/#16.5/39.7578832/34.8402459",
+  "googleEarth3d": "https://earth.google.com/web/@39.7578832,34.8402459,1280a,1500d,35y,72h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/39.7578832/34.8402459",
+  "mapillary": "https://www.mapillary.com/app/?lat=39.7578832&lng=34.8402459&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/39.7578832/34.8402459",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Yozgat%20YHT%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Yozgat%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Yozgat%20YHT%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Yozgat%20YHT&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

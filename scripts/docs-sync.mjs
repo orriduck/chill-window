@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { syncAboutPage } from './generate-about-page.mjs'
+import { checkSkillsStatic } from './ci/check-skill-loop.mjs'
 
 export const DOC_FILES = ['README.md', 'AGENTS.md']
 
@@ -14,14 +16,19 @@ export const SCRIPT_DESCRIPTIONS = {
   test: 'Vitest unit suite, including the rendering-stability benchmark (no GPU)',
   'check:budgets': 'Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets',
   'check:packs': 'Station pack gate: index present, files match hashes and sources, per-pack size cap',
+  'check:station-heroes': 'Static GLB gate for Pack v2 sculpted hero stations: meshopt, 0 embedded images, sockets, Track 1/2 clearance and platform contact',
   'packs:bake': 'Bake content-hashed station packs (public/packs/) and print the size report',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',
+  'check:skills': 'Domain skill loop validator: core sections, repo path hygiene, bloat cap, and optional --diff gate',
+  'test:changed': 'Run only Vitest tests affected by current git changes',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
   'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',
   'smoke:live': 'Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders',
   'docs:sync': 'Regenerate the marked README.md / AGENTS.md sections from code',
   'docs:check': 'Fail when README.md / AGENTS.md drift from code',
+  'version:bump': 'Auto-increment the patch version in package.json, package-lock.json and synced docs (--dry-run to preview)',
+  'merge:pr': 'Rebase onto origin/main, auto-bump patch version, sync docs, verify release gates and fast-forward push to main (--dry-run / --no-push)',
   'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)',
   'verify:player': 'WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)',
   'verify:visual': 'WebGPU visual check: 8 reference shots, ground contact, cruise FPS / draw calls / triangles, GPU leaks, HUD click-through (local GPU)',
@@ -256,6 +263,13 @@ export async function syncDocs(root = process.cwd(), { check = false } = {}) {
       if (!check) writeFileSync(path, text)
     }
   }
+  const about = syncAboutPage(root, { check })
+  if (about.changed) changed.push('public/about/index.html')
+  if (check) {
+    const skills = checkSkillsStatic(root)
+    for (const w of skills.warnings) console.warn(`[docs] skill warn: ${w}`)
+    for (const e of skills.errors) problems.push(`skill loop: ${e}`)
+  }
   return { changed, problems, facts }
 }
 
@@ -271,7 +285,7 @@ if (isDirectRun) {
   } else if (!check) {
     console.log(changed.length ? `[docs] updated ${changed.join(', ')}` : '[docs] already up to date')
   } else {
-    console.log('[docs] README.md and AGENTS.md match the code')
+    console.log('[docs] README.md, AGENTS.md and public/about/index.html match the code')
   }
   if (problems.length > 0 || (check && changed.length > 0)) process.exit(1)
 }

@@ -9,8 +9,9 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
-  background: #14191d;
+  background: #0e1014;
   font-family: var(--font-sans);
   font-weight: 400;
   color: var(--ink-primary);
@@ -21,8 +22,8 @@ body {
 #scene-canvas {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   display: block;
   touch-action: none;
 }
@@ -39,25 +40,27 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 28px 36px;
+  justify-content: flex-end;
+  padding:
+    max(20px, env(safe-area-inset-top, 0px))
+    max(24px, env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px))
+    max(24px, env(safe-area-inset-left, 0px));
 }
 
-/* Unified Nordic Translucent Editorial Sheet (Zero GPU backdrop-filter readback over Retina WebGPU!) */
+/* Unified Opaque Backlit Anodized Architectural Lightbox Panel (Zero Glass Blur) */
 .nordic-sheet {
   pointer-events: auto;
-  background: linear-gradient(162deg, rgba(18, 23, 29, 0.89) 0%, rgba(12, 16, 21, 0.85) 100%);
-  border: 1px solid var(--hairline);
+  background: var(--backlight-panel-bg);
+  border: 1px solid var(--housing-border);
   border-radius: var(--radius-sheet);
-  box-shadow:
-    0 24px 64px rgba(8, 11, 14, 0.46),
-    inset 0 1px 0 rgba(246, 243, 236, 0.09);
+  box-shadow: var(--backlight-panel-shadow);
 }
 
 .nordic-eyebrow {
   font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
   color: var(--ink-secondary);
@@ -69,15 +72,17 @@ body {
   color: var(--ink-secondary);
   font-family: var(--font-sans);
   font-size: 20px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1;
   padding: 2px 4px;
   cursor: pointer;
   transition: color 0.16s ease;
 }
 
-.nordic-close-btn:hover {
+.nordic-close-btn:hover,
+.nordic-close-btn:focus-visible {
   color: var(--ink-primary);
+  outline: none;
 }
 
 .nordic-link {
@@ -86,20 +91,22 @@ body {
   color: var(--ink-secondary);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   padding: 3px 0;
   cursor: pointer;
   position: relative;
-  transition: color 0.18s ease;
+  transition: color 0.16s ease;
 }
 
-.nordic-link:hover {
+.nordic-link:hover,
+.nordic-link:focus-visible {
   color: var(--ink-primary);
+  outline: none;
 }
 
 .nordic-link.active {
-  color: var(--accent-amber);
+  color: var(--signal-amber);
 }
 
 .nordic-link.active::after {
@@ -108,11 +115,11 @@ body {
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 1px;
-  background: var(--accent-amber);
+  height: 1.5px;
+  background: var(--signal-amber);
 }
 
-/* Hairline Range Slider */
+/* Backlit Hairline Range Slider */
 .nordic-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -124,37 +131,40 @@ body {
 }
 
 .nordic-slider::-webkit-slider-runnable-track {
-  height: 1px;
-  background: var(--hairline-strong);
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .nordic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 10px;
-  height: 10px;
-  margin-top: -4.5px;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
   border-radius: 50%;
-  background: var(--ink-primary);
-  border: 1px solid rgba(16, 20, 24, 0.45);
+  background: var(--signal-amber);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 8px var(--signal-amber-glow);
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 .nordic-slider:hover::-webkit-slider-thumb {
-  background: var(--accent-amber);
-  transform: scale(1.15);
+  background: var(--signal-amber-bright);
+  transform: scale(1.14);
 }
 
 .nordic-slider::-moz-range-track {
-  height: 1px;
-  background: var(--hairline-strong);
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
   border: none;
 }
 
 .nordic-slider::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: var(--ink-primary);
-  border: 1px solid rgba(16, 20, 24, 0.45);
+  background: var(--signal-amber);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }

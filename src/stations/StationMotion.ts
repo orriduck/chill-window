@@ -234,8 +234,9 @@ export class StationMotion {
   }
 
   /**
-   * At a dead-end station the train leaves the way it came: the old tail becomes the lead. `s` moves forward to the
-   * mirrored tail position past the buffers (same world spot), so every car stays where it is.
+   * At a reversing station (`'terminus'` or `'through-reverse'`) the train leaves the way it came: the old tail
+   * becomes the lead. `s` moves forward to the mirrored tail position past the fold (same world spot), so every
+   * car stays where it is.
    */
   private reverseAtTerminus(station: StationDescriptor): void {
     const fold = terminusFoldForStop(station.index, station.stopS)

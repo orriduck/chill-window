@@ -1,0 +1,205 @@
+{
+ "id": "ganja",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#6b5347",
+   "share": 0.122
+  },
+  {
+   "hex": "#907062",
+   "share": 0.117
+  },
+  {
+   "hex": "#ada29e",
+   "share": 0.106
+  },
+  {
+   "hex": "#c5bebc",
+   "share": 0.104
+  },
+  {
+   "hex": "#b68d7d",
+   "share": 0.1
+  },
+  {
+   "hex": "#8c8786",
+   "share": 0.097
+  },
+  {
+   "hex": "#e6e4e4",
+   "share": 0.093
+  },
+  {
+   "hex": "#d7aa99",
+   "share": 0.091
+  },
+  {
+   "hex": "#6a696c",
+   "share": 0.087
+  },
+  {
+   "hex": "#e8c9be",
+   "share": 0.084
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#4b3a31",
+   "share": 0.099
+  },
+  {
+   "hex": "#6b5347",
+   "share": 0.095
+  },
+  {
+   "hex": "#907062",
+   "share": 0.092
+  },
+  {
+   "hex": "#ada29e",
+   "share": 0.082
+  },
+  {
+   "hex": "#c5bebc",
+   "share": 0.081
+  },
+  {
+   "hex": "#b68d7d",
+   "share": 0.078
+  },
+  {
+   "hex": "#8c8786",
+   "share": 0.075
+  },
+  {
+   "hex": "#e6e4e4",
+   "share": 0.072
+  },
+  {
+   "hex": "#d7aa99",
+   "share": 0.071
+  },
+  {
+   "hex": "#6a696c",
+   "share": 0.068
+  },
+  {
+   "hex": "#252932",
+   "share": 0.067
+  },
+  {
+   "hex": "#e8c9be",
+   "share": 0.065
+  },
+  {
+   "hex": "#3e4c5d",
+   "share": 0.042
+  },
+  {
+   "hex": "#e28949",
+   "share": 0.011
+  }
+ ],
+ "sources": [
+  {
+   "title": "Bahlul Mustafazadeh in November 2026.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahlul_Mustafazadeh_in_November_2026.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Aykhan Zayedzadeh"
+  },
+  {
+   "title": "Bahlul Mustafazadeh in November 2026 (74723).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahlul_Mustafazadeh_in_November_2026_(74723).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Aykhan Zayedzadeh"
+  },
+  {
+   "title": "Imarat Tayfa in tour on Ganja, Kapaz PFK v Qarabağ FK, 22 November 2026 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Imarat_Tayfa_in_tour_on_Ganja,_Kapaz_PFK_v_Qaraba%C4%9F_FK,_22_November_2026_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "ChanisCaucasi"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_3.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_4.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_5.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 6.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_6.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 7.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_7.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 8.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_8.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Rəcəb Yaxşı"
+  },
+  {
+   "title": "Ganja Azerbaijan Historical Museum (132860341).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_Historical_Museum_(132860341).jpeg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "İlkin Mete"
+  },
+  {
+   "title": "Ganja Azerbaijan (132860345).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_(132860345).jpeg",
+   "licence": "CC BY 3.0",
+   "shows": "skyline",
+   "author": "İlkin Mete"
+  },
+  {
+   "title": "Historical Building In City Ganja Azerbaijan (132096699).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Historical_Building_In_City_Ganja_Azerbaijan_(132096699).jpeg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "İlkin Mete"
+  }
+ ]
+}

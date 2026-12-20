@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "id": "kars",
+  "name": "Kars",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 23,
+  "travelBearingDeg": 28.4,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 8,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -132,
+    "alongMaxM": 82,
+    "leftMinM": -10,
+    "leftMaxM": 56
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -43.0, "alongMax": 52.0, "leftMin": 22.0, "leftMax": 55.0 },
+    { "name": "platforms", "alongMin": -132.0, "alongMax": 84.0, "leftMin": -10.0, "leftMax": 23.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/561260615",
+    "archetype": "historic-pavilion",
+    "entranceSide": "pos",
+    "architect": "1899 Imperial Baltic/Kars Cut-Basalt Station Architecture (TCDD Kars Garı)",
+    "inceptionYear": 1899,
+    "style": "Historic eastern border regional headhouse (Kars Garı) on the Kars–Tbilisi–Baku railway and Doğu Ekspresi terminus, crafted in cut volcanic ashlar stone and dark basalt plinths with a projecting central entrance pavilion, flanking 2-storey arcaded wings, steep winter-ready dark-slate hipped-mansard roof, proud arched openings, and glazed İstasyon Caddesi forecourt canopy",
+    "footprintLocalM": {
+      "alongMin": -40.0,
+      "alongMax": 49.4,
+      "leftMin": 23.2,
+      "leftMax": 38.4
+    },
+    "mainHallLocalM": {
+      "alongMin": -40.0,
+      "alongMax": 49.4,
+      "leftMin": 23.2,
+      "leftMax": 38.4
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.8,
+    "roofTopM": 15.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.35,
+      "style": "kars-1899-baltic-basalt-ashlar-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Kars Garı İstasyon Caddesi Entrance Canopy",
+      "alongMin": -20.0,
+      "alongMax": 24.0,
+      "leftMin": 38.2,
+      "leftMax": 46.5,
+      "roofY": 6.4,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Kars Gar Meydanı Plaza",
+      "alongMin": -42.0,
+      "alongMax": 51.0,
+      "leftMin": 38.2,
+      "leftMax": 54.0,
+      "pavingMaterial": "stone_ashlar"
+    },
+    "palette": {
+      "masonryMaterial": "stone_ashlar",
+      "concretePrimaryHex": "#b9ada0",
+      "concretePlinthHex": "#69625b",
+      "steelSilverHex": "#3a434d",
+      "roofMetalHex": "#35404b",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "2. Peron (Ada)",
+      "osmId": "way/930935645",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 4.80,
+      "alongMin": -116.0,
+      "alongMax": 78.0,
+      "canopyAlongMin": -96.0,
+      "canopyAlongMax": 60.0,
+      "windowSignAlongZs": [-83.0, -41.0, -13.0, 15.0, 43.0],
+      "crossSignAlongZs": [-69.0, -55.0, 29.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "3. Peron (Batı)",
+      "osmId": "way/930935645",
+      "role": "island",
+      "leftMin": -9.20,
+      "leftMax": -6.00,
+      "alongMin": -120.0,
+      "alongMax": 78.0,
+      "canopyAlongMin": -96.0,
+      "canopyAlongMax": 60.0,
+      "crossSignAlongZs": [-55.0, -13.0, 29.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "1. Peron (Gar Peronu)",
+      "osmId": "way/930935644",
+      "role": "visual",
+      "leftMin": 11.40,
+      "leftMax": 22.90,
+      "alongMin": -130.0,
+      "alongMax": 68.0,
+      "canopyAlongMin": -68.0,
+      "canopyAlongMax": 58.0,
+      "copingEdges": ["neg"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.50,
+    "crownHeightAbovePlatformM": 5.65,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Kars_Train_Station.JPG",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "3. Peron"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -34.0,
+    "underpassSecondaryAlongM": 22.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 3. Peron", "leftM": -7.60, "alongM": -34.0, "widthX": 1.85, "lengthZ": 8.8 },
+      { "name": "Alt Geçit Gar Peronu", "leftM": 17.15, "alongM": -34.0, "widthX": 2.3, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Doğu Alt Geçit Gar Peronu", "leftM": 17.15, "alongM": 22.0, "widthX": 2.2, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "3", "leftM": -7.60, "alongM": -76.0, "widthX": 1.7, "lengthZ": 6.6 },
+      { "platform": "1", "leftM": 17.15, "alongM": 44.0, "widthX": 2.1, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/kars.json",
+    "refs": "docs/landscape/stations/refs/kars.json",
+    "commons": [
+      {
+        "title": "Kars Train Station.JPG",
+        "shows": "kars-gari-historic-stone-headhouse-and-tcdd-signage",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Kars_Train_Station.JPG"
+      },
+      {
+        "title": "TCDD 55011 Kars railway station.jpg",
+        "shows": "kars-station-yard-tracks-and-headhouse-elevation",
+        "licence": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:TCDD_55011_Kars_railway_station.jpg"
+      },
+      {
+        "title": "10.11.25 Kars DE22010.jpg",
+        "shows": "kars-dogu-ekspresi-platform-and-winter-atmosphere",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:10.11.25_Kars_DE22010.jpg"
+      },
+      {
+        "title": "09.11.25 Kars MT15005.jpg",
+        "shows": "kars-btk-eastern-border-platforms-and-tracks",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:09.11.25_Kars_MT15005.jpg"
+      }
+    ]
+  }
+}

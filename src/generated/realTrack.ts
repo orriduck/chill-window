@@ -6,8 +6,8 @@ export const REAL_TRACK_MAX_CURVATURE = 0.005263157894736842
 
 export interface RealTrackLine {
   terminus: boolean
-  inbound: readonly number[]
-  outbound: readonly number[]
+  inbound: readonly number[] | Int16Array
+  outbound: readonly number[] | Int16Array
 }
 
-export const REAL_TRACK_IDS: readonly string[] = ['basel-sbb', 'innsbruck-hbf', 'linz-hbf', 'salzburg-hbf', 'sargans', 'zurich-hb']
+export const REAL_TRACK_IDS: readonly string[] = ['akhalkalaki', 'aktau-port', 'ankara-yht', 'baku-central', 'basel-sbb', 'belgrade-centar', 'beyneu', 'budapest-keleti', 'edirne', 'erzincan', 'erzurum', 'eskisehir', 'ganja', 'gyor', 'innsbruck-hbf', 'istanbul-marmaray', 'izmit', 'kars', 'kurdamir', 'linz-hbf', 'nis', 'plovdiv', 'salzburg-hbf', 'sargans', 'shalkar', 'sivas', 'sofia-central', 'szeged', 'tbilisi-central', 'wien-hbf', 'york', 'yozgat', 'zurich-hb']

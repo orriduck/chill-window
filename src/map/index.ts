@@ -54,7 +54,6 @@ export {
   buildBergenGraniteTerminal,
   buildExtraPlatforms,
   buildGrandTrainShed,
-  buildParkedNeighborTrain,
   buildStationYardTracksAndGantries,
   computeStationYardLayout,
   createSapporoDepartureBoardTexture,
@@ -63,6 +62,14 @@ export {
   type StationYardLayout,
   type YardArchitectMaterials
 } from '../stations/StationYardArchitect'
+
+export {
+  PARKED_TRAIN_CAR_COUNT,
+  PARKED_TRAIN_PITCH_M,
+  PARKED_TRAIN_START_Z,
+  buildParkedNeighborTrain,
+  type ParkedNeighborTrainResult
+} from '../stations/ParkedTrainBuilder'
 
 export {
   APPROACH_TRIGGER_M,

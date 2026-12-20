@@ -225,7 +225,7 @@ let kartaviewDown = null
 async function kartaview(point) {
   const link = `https://kartaview.org/map/@${point.lat},${point.lon},17z`
   if (kartaviewDown) return { status: 'blocked', error: kartaviewDown, link, items: [] }
-  const r = await fetchJson(`https://api.openstreetcam.org/2.0/photo/?lat=${point.lat}&lng=${point.lon}&radius=250&itemsPerPage=10`, { retries: 0, timeoutMs: 20000 })
+  const r = await fetchJson(`https://api.kartaview.org/2.0/photo/?lat=${point.lat}&lng=${point.lon}&radius=250&itemsPerPage=10`, { retries: 0, timeoutMs: 20000 })
   if (!r.ok) {
     kartaviewDown = r.error || 'no response'
     return { status: 'blocked', error: kartaviewDown, link, items: [] }
@@ -233,6 +233,7 @@ async function kartaview(point) {
   const items = (r.json.result?.data ?? []).slice(0, 10).map((x) => ({
     id: x.id,
     viewer: `https://kartaview.org/details/${x.sequenceId}/${x.sequenceIndex}`,
+    thumb: x.imageThUrl ?? x.imageLthUrl ?? x.fileurlTh,
     captured: x.shotDate?.slice(0, 10),
     azimuthDeg: x.heading,
     licence: 'CC BY-SA 4.0 (KartaView)'

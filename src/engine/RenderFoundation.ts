@@ -1,6 +1,12 @@
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import type { CameraMode } from '../store/trainStore'
+import {
+  getViewpointProfile,
+  resolveViewpointProfileId,
+  type ViewpointProfile,
+  type ViewpointProfileId
+} from '../core/viewpointProfiles'
 
 export const RENDER_CAMERA_FAR_M = 9000
 export const RENDER_BASELINE_NEAR_M = 0.14
@@ -55,9 +61,12 @@ export interface RenderFoundationUniforms {
   readonly uTrimDetailFade: THREE.UniformNode<'float', number>
   readonly uFoliageSoftness: THREE.UniformNode<'float', number>
   readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
+  /** Read-only viewpoint foliage LOD scale hint (never alters world placement or seeds). */
+  readonly uFoliageLodScale: THREE.UniformNode<'float', number>
 }
 
 export interface RenderFoundationDiagnostics {
+  viewpointProfileId: ViewpointProfileId
   cameraNearM: number
   cameraFarM: number
   depthPrecisionGain: number
@@ -106,13 +115,20 @@ function sanitizeDistance(distanceM: number): number {
  */
 export function computeAdaptiveCameraClip(
   cameraDistanceM: number,
-  cameraMode: CameraMode = 'exterior'
+  cameraMode: CameraMode = 'exterior',
+  viewpointProfile?: ViewpointProfile
 ): CameraClipPlanes {
   const dist = sanitizeDistance(cameraDistanceM)
+  const profileId = viewpointProfile?.id ?? resolveViewpointProfileId(cameraMode)
   let near: number
 
-  if (cameraMode === 'window') {
-    near = RENDER_CAMERA_NEAR_MIN_M
+  if (profileId === 'window') {
+    near = viewpointProfile?.lod.cameraNearMinM ?? RENDER_CAMERA_NEAR_MIN_M
+  } else if (profileId === 'platform') {
+    const minNear = viewpointProfile?.lod.cameraNearMinM ?? 0.1
+    const maxNear = viewpointProfile?.lod.cameraNearMaxM ?? 0.35
+    const t = clamp01((dist - 8.0) / 52.0)
+    near = lerp(minNear, maxNear, t)
   } else {
     // Exterior orbital & zoom-out framing: strictly monotonic piecewise-smooth curve
     if (dist <= 12.0) {
@@ -150,10 +166,25 @@ export function computeAdaptiveCameraClip(
  */
 export function computeZoomShadowPolicy(
   cameraDistanceM: number,
-  cameraMode: CameraMode = 'exterior'
+  cameraMode: CameraMode = 'exterior',
+  viewpointProfile?: ViewpointProfile
 ): ZoomShadowPolicy {
   const dist = sanitizeDistance(cameraDistanceM)
-  const isExterior = cameraMode === 'exterior'
+  const profile = viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(cameraMode))
+  if (profile.id === 'platform') {
+    return {
+      maxFarM: profile.lod.shadowSplitsM[2],
+      splitsM: [profile.lod.shadowSplitsM[0], profile.lod.shadowSplitsM[1], profile.lod.shadowSplitsM[2]],
+      blendBand01M: 8.0,
+      blendBand12M: 22.0,
+      farFadeOutM: 38.0,
+      structureShadowBackM: profile.lod.structureShadowBackM,
+      structureShadowAheadM: profile.lod.structureShadowAheadM,
+      farGroundingStrength: profile.lod.farGroundingStrength,
+      cascadeUpdateEvery: profile.lod.shadowUpdateEvery
+    }
+  }
+  const isExterior = profile.id === 'exterior'
   const zoomT = isExterior ? smoothstep(50.0, 320.0, dist) : 0.0
 
   const s0 = Math.round(lerp(CSM_BASE_SPLITS_M[0], 78.0, zoomT))
@@ -171,7 +202,7 @@ export function computeZoomShadowPolicy(
     structureShadowBackM: isExterior ? Math.round(lerp(325.0, 425.0, zoomT)) : 150,
     structureShadowAheadM: isExterior ? Math.round(lerp(185.0, 275.0, zoomT)) : 150,
     farGroundingStrength: isExterior ? Math.round(lerp(0.14, 0.25, zoomT) * 1000) / 1000 : 0.08,
-    cascadeUpdateEvery: cameraMode === 'window' ? CSM_UPDATE_EVERY_WINDOW : CSM_UPDATE_EVERY_OUTSIDE
+    cascadeUpdateEvery: profile.id === 'window' ? CSM_UPDATE_EVERY_WINDOW : CSM_UPDATE_EVERY_OUTSIDE
   }
 }
 
@@ -231,9 +262,11 @@ export class RenderFoundation {
     uWireFade: uniform(1.0),
     uTrimDetailFade: uniform(1.0),
     uFoliageSoftness: uniform(0.0),
-    uAerialHazeBoost: uniform(0.0)
+    uAerialHazeBoost: uniform(0.0),
+    uFoliageLodScale: uniform(1.0)
   }
 
+  private profileId: ViewpointProfileId = 'window'
   private clip: CameraClipPlanes = computeAdaptiveCameraClip(18.0, 'window')
   private shadowPolicy: ZoomShadowPolicy = computeZoomShadowPolicy(18.0, 'window')
   private lodState: LodState = computeLodState(18.0, 54, 'window')
@@ -242,15 +275,18 @@ export class RenderFoundation {
     camera: THREE.PerspectiveCamera
     cameraDistanceM: number
     cameraMode: CameraMode
+    viewpointProfile?: ViewpointProfile
     csmShadowNode?: ZoomShadowPolicyConsumer | null
   }): {
     clip: CameraClipPlanes
     shadowPolicy: ZoomShadowPolicy
     lodState: LodState
   } {
-    const { camera, cameraDistanceM, cameraMode, csmShadowNode } = params
+    const { camera, cameraDistanceM, cameraMode, viewpointProfile, csmShadowNode } = params
+    const profile = viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(cameraMode))
+    this.profileId = profile.id
 
-    this.clip = computeAdaptiveCameraClip(cameraDistanceM, cameraMode)
+    this.clip = computeAdaptiveCameraClip(cameraDistanceM, cameraMode, profile)
     if (
       Math.abs(camera.near - this.clip.near) > 0.002 ||
       Math.abs(camera.far - this.clip.far) > 1.0
@@ -260,7 +296,7 @@ export class RenderFoundation {
       camera.updateProjectionMatrix()
     }
 
-    this.shadowPolicy = computeZoomShadowPolicy(cameraDistanceM, cameraMode)
+    this.shadowPolicy = computeZoomShadowPolicy(cameraDistanceM, cameraMode, profile)
     csmShadowNode?.applyZoomShadowPolicy(this.shadowPolicy)
 
     this.lodState = computeLodState(cameraDistanceM, camera.fov, cameraMode)
@@ -269,6 +305,7 @@ export class RenderFoundation {
     this.uniforms.uTrimDetailFade.value = this.lodState.trimDetailFade
     this.uniforms.uFoliageSoftness.value = this.lodState.foliageSoftness
     this.uniforms.uAerialHazeBoost.value = this.lodState.aerialHazeBoost
+    this.uniforms.uFoliageLodScale.value = profile.lod.foliageLodScale
 
     return {
       clip: this.clip,
@@ -291,6 +328,7 @@ export class RenderFoundation {
 
   public getDiagnostics(): RenderFoundationDiagnostics {
     return {
+      viewpointProfileId: this.profileId,
       cameraNearM: this.clip.near,
       cameraFarM: this.clip.far,
       depthPrecisionGain: this.clip.precisionGainVsBaseline,

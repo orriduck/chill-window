@@ -96,6 +96,84 @@ describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero
     dummyMat.dispose()
   })
 
+  it('keeps Ring 2 heights accurate across the Ring 1 / Ring 2 seam after an 11.7 km cruise into s = 881,720 (gyor -> budapest-keleti)', () => {
+    setTerrainSessionSeed(20261213)
+    const spline = new WorldSpline()
+    const sStart = 870_000
+    const sEnd = 881_720
+    spline.rebaseToS(sStart)
+    spline.recenterOriginImmediate(sStart)
+
+    const surface = new UnifiedWorldSurface(spline)
+    const dummyMat = new THREE.MeshStandardNodeMaterial()
+    const rings = new ConcentricTerrainSystem(spline, surface, dummyMat)
+
+    const startSmp = spline.sampleLocal(sStart)
+    rings.rebuildAround(sStart, startSmp.worldPos, sStart - 720, sStart + 1440)
+
+    // Incremental cruise (force = false) matching live 45 fps streaming into s = 881,720
+    // Step size 10 m gives multiple idle frames between Ring 1 (32 m) and Ring 2 (52 m) shifts
+    // so the rolling Ring 2 cache refresh runs across the cruise.
+    const stepM = 10
+    for (let s = sStart + stepM; s <= sEnd; s += stepM) {
+      const delta = spline.recenterOriginIfNeeded(s, 240)
+      if (delta) rings.applyOriginShift(delta)
+      const smp = spline.sampleLocal(s)
+      rings.update(s, smp.worldPos, s - 720, s + 1440, false)
+    }
+
+    // Settle with idle frames at sEnd (exact same position, simulating ~2 s at 45 fps)
+    const endSmp = spline.sampleLocal(sEnd)
+    for (let i = 0; i < 90; i++) {
+      rings.update(sEnd, endSmp.worldPos, sEnd - 720, sEnd + 1440, false)
+    }
+
+    const stats = rings.getStats()
+    const r2Mesh = rings.group.getObjectByName('TerrainRing2_FarHorizon') as THREE.Mesh
+    const posAttr = r2Mesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    const cells = Math.round((RING2_HALF_EXTENT_M * 2) / RING2_GRID_STEP_M)
+    const vertsPerSide = cells + 1
+    const halfCells = cells * 0.5
+    const seamLo = RING1_HALF_EXTENT_M - 160.0 // 1440 m (inner cutout edge)
+    const seamHi = RING1_HALF_EXTENT_M // 1600 m (outer edge of Ring 1)
+
+    surface.ensureCacheAround(sEnd)
+
+    let maxSeamDriftM = 0
+    let maxOuterDriftM = 0
+    let seamCount = 0
+    for (let iz = 0; iz < vertsPerSide; iz++) {
+      const wz = stats.ring2CenterWZ + (iz - halfCells) * RING2_GRID_STEP_M
+      for (let ix = 0; ix < vertsPerSide; ix++) {
+        const wx = stats.ring2CenterWX + (ix - halfCells) * RING2_GRID_STEP_M
+        const maxD1 = Math.max(Math.abs(wx - stats.ring1CenterWX), Math.abs(wz - stats.ring1CenterWZ))
+        if (maxD1 < seamLo) continue
+
+        const vIdx = iz * vertsPerSide + ix
+        const storedY = posAttr.getY(vIdx)
+        let expectedY = surface.evaluateWorldSurface(wx, wz).height
+        if (maxD1 < RING1_HALF_EXTENT_M) {
+          const t = Math.max(0, Math.min(1, (maxD1 - (RING1_HALF_EXTENT_M - 220.0)) / (220.0 - 64.0)))
+          const innerMask = 1.0 - t * t * (3 - 2 * t)
+          expectedY -= innerMask * 8.5
+        }
+        const drift = Math.abs(storedY - expectedY)
+        if (maxD1 <= seamHi) {
+          seamCount++
+          if (drift > maxSeamDriftM) maxSeamDriftM = drift
+        }
+        if (drift > maxOuterDriftM) maxOuterDriftM = drift
+      }
+    }
+
+    expect(seamCount).toBeGreaterThan(100)
+    expect(maxSeamDriftM, `maxSeamDriftM=${maxSeamDriftM.toFixed(2)} maxOuterDriftM=${maxOuterDriftM.toFixed(2)}`).toBeLessThan(1.0)
+    expect(maxOuterDriftM, `maxOuterDriftM=${maxOuterDriftM.toFixed(2)}`).toBeLessThan(1.0)
+
+    rings.dispose()
+    dummyMat.dispose()
+  }, 60_000)
+
   describe('enforces floatingTreeCount === 0 and outOfTerrainBoundsTrees === 0 across Alps, Bering Strait, Marsh & origin shifts', () => {
     let spline: WorldSpline
     let rings: ConcentricTerrainSystem

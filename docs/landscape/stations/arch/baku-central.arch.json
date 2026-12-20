@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "id": "baku-central",
+  "name": "Baku Central",
+  "tier": "hero",
+  "layout": "terminus",
+  "routeStationNumber": 28,
+  "travelBearingDeg": 223.0,
+  "platformSideInGame": -1,
+  "terminusEndZM": 30.5,
+  "realTrackCount": 8,
+  "realPlatformCount": 5,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 3,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ady-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -308,
+    "alongMaxM": 236,
+    "leftMinM": -76,
+    "leftMaxM": 82
+  },
+  "excludeBoxes": [
+    {
+      "name": "concourse_connector",
+      "alongMin": 40.0,
+      "alongMax": 117.0,
+      "leftMin": -36.5,
+      "leftMax": 37.0
+    },
+    {
+      "name": "terminus_platforms",
+      "alongMin": -306.0,
+      "alongMax": 38.5,
+      "leftMin": -37.5,
+      "leftMax": 37.5
+    }
+  ],
+  "headhouse": {
+    "osmId": "relation/3983639",
+    "osmName": "Bakı Dəmiryol Vağzalı",
+    "osmNameEn": "Baku Central Railway Station",
+    "wikidata": "Q4076080",
+    "inceptionYear": 1884,
+    "sabunchuYear": 1926,
+    "renovationYear": 2017,
+    "style": "Iconic Caspian dead-end terminus complex pairing warm Baku aghlay pale limestone Moorish-Azeri Shirvanshah-revival architecture (1884 Baku Station & 1926 N. G. Bayev Sabunchu Station pavilion with pointed/horseshoe arcades, crenellated parapets, corner domed turrets, and shabaka-mullioned arched glazing), the 2017 renovated glazed concourse atrium bridging the terminus cross-concourse, and the 40 m Baku Railway Station tower facing Baku Bay",
+    "rotatedFrame": {
+      "centerLeftM": 3.9,
+      "centerAlongM": 129.9,
+      "yawDeg": 24.18
+    },
+    "plinthDepthM": -2.40,
+    "mainTerminal": {
+      "osmId": "relation/3983639",
+      "uMin": -66.8,
+      "uMax": 66.8,
+      "vMin": -24.5,
+      "vMax": 24.5,
+      "courtyard": {
+        "uMin": -52.6,
+        "uMax": -36.0,
+        "vMin": -8.7,
+        "vMax": 11.9
+      },
+      "historicWingEaveM": 15.8,
+      "historicWingParapetM": 17.6,
+      "centralRotundaUMin": -20.0,
+      "centralRotundaUMax": 20.0,
+      "centralRotundaEaveM": 21.8,
+      "centralRotundaCrownM": 27.6,
+      "eastConcourseEaveM": 14.6,
+      "eastConcourseParapetM": 16.2
+    },
+    "railwayTower": {
+      "osmId": "way/249192721",
+      "name": "Baku Railway Station 40 m Tower (1977 / 2017)",
+      "uMin": 33.1,
+      "uMax": 61.9,
+      "vMin": 8.2,
+      "vMax": 24.5,
+      "eaveM": 38.4,
+      "crownTopM": 41.2
+    },
+    "concourseConnector": {
+      "osmId": "way/188605208",
+      "name": "Terminus Glass-and-Limestone Concourse Atrium",
+      "tracksideAlongM": 40.0,
+      "leftMinM": -36.5,
+      "leftMaxM": 36.8,
+      "eaveM": 10.8,
+      "skylightRidgeM": 13.6
+    },
+    "sabunchuPavilion": {
+      "osmId": "way/299627012",
+      "name": "1926 Historic Sabunchu Station Pavilion (N. G. Bayev / Azerbaijan Railway Museum)",
+      "uMin": -19.8,
+      "uMax": 19.8,
+      "vMin": 37.4,
+      "vMax": 98.4,
+      "eaveM": 13.2,
+      "parapetTopM": 15.2,
+      "centralIwanTopM": 19.8,
+      "turretDomeTopM": 21.6
+    },
+    "palette": {
+      "aghlayCreamHex": "#f6efdf",
+      "aghlayWarmHex": "#eadcc0",
+      "aghlayCarvedHex": "#f2e5cb",
+      "aghlayOchreHex": "#e6d0a6",
+      "limestonePlinthHex": "#8a8274",
+      "concreteDeckHex": "#d8d4ca",
+      "copingStoneHex": "#969289",
+      "cupolaSlateHex": "#3b4752",
+      "ironArchHex": "#26303b",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "trainShed": {
+    "type": "three-nave-moorish-arched-steel-and-glass-terminus-shed",
+    "name": "Baku Central Arched Terminus Train Shed",
+    "alongMinM": -124.0,
+    "alongMaxM": 40.0,
+    "naves": [
+      {
+        "name": "West Side Nave (Tracks 4-5)",
+        "leftMin": -30.30,
+        "leftMax": -17.34,
+        "springY": 8.40,
+        "crownY": 13.80,
+        "skylightFrac": 0.48
+      },
+      {
+        "name": "Grand Central Nave (Tracks 1-3 & Player Island)",
+        "leftMin": -17.34,
+        "leftMax": 3.72,
+        "springY": 8.40,
+        "crownY": 16.60,
+        "skylightFrac": 0.54
+      },
+      {
+        "name": "East Caspian Nave (OSM Track +7.4m)",
+        "leftMin": 3.72,
+        "leftMax": 14.65,
+        "springY": 8.40,
+        "crownY": 13.40,
+        "skylightFrac": 0.48
+      }
+    ],
+    "trussPitchM": 20.5,
+    "trussCount": 9,
+    "nePortalFanlightScreen": true
+  },
+  "platforms": [
+    {
+      "name": "Platform 1 / Track 1-2 (Player Boarding & Reversed Window Island)",
+      "osmId": "way/299627011",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -306.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -300.0,
+      "canopyAlongMax": -124.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 2 / Track 3-4 (Central Terminus Island)",
+      "osmId": "way/299627011",
+      "role": "island",
+      "leftMin": -20.04,
+      "leftMax": -14.64,
+      "alongMin": -278.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -276.0,
+      "canopyAlongMax": -124.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 3 / Track 5-6 (West Terminus Island)",
+      "osmId": "way/299627011",
+      "role": "island",
+      "leftMin": -33.00,
+      "leftMax": -27.60,
+      "alongMin": -248.0,
+      "alongMax": 32.5,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Platform 4 / Track 1 East Island (Clears OSM Rail +7.4m)",
+      "osmId": "way/299627011",
+      "role": "island",
+      "leftMin": 1.68,
+      "leftMax": 5.75,
+      "alongMin": -296.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -294.0,
+      "canopyAlongMax": -124.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 5 / Caspian Outer Island (Between OSM Rails +7.4m & +19.7m)",
+      "osmId": "way/299627011",
+      "role": "visual",
+      "leftMin": 11.40,
+      "leftMax": 17.90,
+      "alongMin": -256.0,
+      "alongMax": 32.5,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "arched-steel-glass-caspian-extensions",
+    "deckHeightAbovePlatformM": 4.35,
+    "postPitchM": 12.0
+  },
+  "signageAndFurniture": {
+    "operator": "ADY",
+    "operatorLocal": "Azərbaycan Dəmir Yolları",
+    "signStyle": "ady-azerbaijan-caspian-blue-azure-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Ilham_Aliyev_attended_opening_of_newly_renovated_Baku_Railway_Station.jpg",
+    "signPalette": {
+      "bgHex": "#0a3873",
+      "textHex": "#ffffff",
+      "azureBandHex": "#0099d8",
+      "border": "thin-inset-white-frame-with-ady-caspian-azure-top-band",
+      "alignment": "center",
+      "typography": "Bilingual Azerbaijani Latin + English uppercase (BAKI DƏMİRYOL VAĞZALI / BAKU CENTRAL · ADY)"
+    },
+    "trackLabels": ["1-ci yol / Track 1", "2-ci yol / Track 2", "3-cü yol / Track 3", "4-cü yol / Track 4", "5-ci yol / Track 5"],
+    "clockStyle": "ady-baku-station-clock",
+    "furniture": [
+      "dark-iron-slatted-benches",
+      "glazed-platform-waiting-booths",
+      "metro-28-may-underpass-kiosks",
+      "ady-bilingual-platform-signs-and-clocks",
+      "hydraulic-friction-buffer-stops"
+    ]
+  },
+  "circulation": {
+    "crossConcourseAlongRangeM": [31.6, 40.6],
+    "crossConcourseLeftRangeM": [-37.6, 38.9],
+    "underpassKiosks": [
+      { "name": "28 May Metro Underpass Platform 1", "leftM": -4.38, "alongM": -62.0, "widthX": 2.2, "lengthZ": 9.8 },
+      { "name": "28 May Metro Underpass Platform 1 NE", "leftM": -4.38, "alongM": -184.0, "widthX": 2.2, "lengthZ": 9.8 },
+      { "name": "28 May Metro Underpass Platform 2", "leftM": -17.34, "alongM": -62.0, "widthX": 2.2, "lengthZ": 9.8 },
+      { "name": "28 May Metro Underpass Platform 5", "leftM": 14.65, "alongM": -62.0, "widthX": 2.4, "lengthZ": 9.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "Platform 1", "leftM": -4.38, "alongM": -242.0, "widthX": 1.48, "lengthZ": 5.4 },
+      { "platform": "Platform 1", "leftM": -4.38, "alongM": -142.0, "widthX": 1.48, "lengthZ": 5.4 },
+      { "platform": "Platform 2", "leftM": -17.34, "alongM": -196.0, "widthX": 1.48, "lengthZ": 5.4 },
+      { "platform": "Platform 4", "leftM": 3.72, "alongM": -242.0, "widthX": 1.25, "lengthZ": 5.2 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/baku-central.json",
+    "refs": "docs/landscape/stations/refs/baku-central.json",
+    "commons": [
+      {
+        "title": "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg",
+        "shows": "renovated-2017-baku-central-limestone-and-glass-concourse-facade",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ilham_Aliyev_attended_opening_of_newly_renovated_Baku_Railway_Station.jpg"
+      },
+      {
+        "title": "Baku train station 6.jpg",
+        "shows": "historic-moorish-azeri-aghlay-limestone-arched-facade-and-turrets",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Baku_train_station_6.jpg"
+      },
+      {
+        "title": "Baku train station interior.jpg",
+        "shows": "renovated-interior-concourse-limestone-arches-and-lighting",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Baku_train_station_interior.jpg"
+      },
+      {
+        "title": "Baku train station interior 2.jpg",
+        "shows": "concourse-hall-and-ady-wayfinding-boards",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Baku_train_station_interior_2.jpg"
+      },
+      {
+        "title": "Night train Tbilisi Baku 12 56 58 368000.jpeg",
+        "shows": "terminus-platform-deck-canopy-and-rolling-stock-at-baku",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Night_train_Tbilisi_Baku_12_56_58_368000.jpeg"
+      },
+      {
+        "title": "Baku Train Timetable 2008.jpg",
+        "shows": "azerbaijan-railways-baku-station-wayfinding",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Baku_Train_Timetable_2008.jpg"
+      }
+    ]
+  }
+}

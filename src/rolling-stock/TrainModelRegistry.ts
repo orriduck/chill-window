@@ -1,4 +1,14 @@
-import type { RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
+import type { ModelKey } from '../core/Assets'
+import type { PassingShapeId, RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
+
+export type ParkedTrainModelSpec = TrainModelSpec & { passingShape: PassingShapeId }
+
+/** Shared GLB model keys for every dedicated regional rolling-stock shape (passing & parked). */
+export const PASSING_SHAPE_MODELS: Readonly<Record<PassingShapeId, { loco: ModelKey; coach: ModelKey }>> = {
+  cr220j: { loco: 'passing-cr220j-power', coach: 'passing-cr220j-coach' },
+  'avelia-liberty': { loco: 'passing-avelia-liberty-power', coach: 'passing-avelia-liberty-coach' },
+  'tgv-m': { loco: 'passing-tgv-m-power', coach: 'passing-tgv-m-coach' }
+}
 
 const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
   locomotiveModel: 'locomotive',
@@ -402,4 +412,38 @@ export function resolveRegionalPassingTrainSpec(
   }
 
   return TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501']
+}
+
+/**
+ * Resolve the regional parked neighbor train specification for Tier-3 hub sidings (Track 3).
+ * Always selects one of the dedicated passing-shape GLB sets (never repurposes player Giruno assets):
+ * - France / West, Central & Southeast Europe / UK / Türkiye / Caucasus / North Atlantic -> `sncf-tgv-m` (`tgv-m`)
+ * - China / Japan / Central Asia / Russia / East & Northeast Asia -> `cr220j-fuxing` (`cr220j`)
+ * - USA / Canada / North America -> `amtrak-avelia-liberty` (`avelia-liberty`)
+ */
+export function resolveRegionalParkedTrainSpec(
+  stationCountry?: string | null,
+  continentBand?: string | null
+): ParkedTrainModelSpec {
+  const passing = resolveRegionalPassingTrainSpec(stationCountry, continentBand, 0)
+  if (passing.passingShape) {
+    return passing as ParkedTrainModelSpec
+  }
+
+  const c = (stationCountry ?? '').trim().toLowerCase()
+  const band = (continentBand ?? '').trim().toLowerCase()
+
+  if (
+    c.includes('japan') ||
+    c.includes('kazakhstan') ||
+    c.includes('russia') ||
+    band.includes('asia') && !band.includes('western asia') ||
+    band.includes('siberia') ||
+    band.includes('far east') ||
+    band.includes('arctic')
+  ) {
+    return TRAIN_MODEL_REGISTRY['cr220j-fuxing'] as ParkedTrainModelSpec
+  }
+
+  return TRAIN_MODEL_REGISTRY['sncf-tgv-m'] as ParkedTrainModelSpec
 }

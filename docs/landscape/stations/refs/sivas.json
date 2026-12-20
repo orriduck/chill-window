@@ -1,0 +1,623 @@
+{
+ "id": "sivas",
+ "name": "Sivas",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 39.7391645,
+  "lon": 37.0070347
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 27,
+   "candidates": 303,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 4
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q19612508",
+  "label": "Sivas railway station",
+  "commonsCategory": "Sivas railway station",
+  "image": "Sivas Gar.jpg",
+  "inception": "1930",
+  "url": "https://www.wikidata.org/wiki/Q19612508",
+  "enwiki": "https://en.wikipedia.org/wiki/Sivas_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Sivas Gar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_Gar.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Sivas_Gar.jpg/960px-Sivas_Gar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "User:Quintucket",
+   "captured": "2012-07-29",
+   "shows": "rolling-stock",
+   "description": "Sivas Train Station.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Sivas tren garı (rail station) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_tren_gar%C4%B1_(rail_station)_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Sivas_tren_gar%C4%B1_%28rail_station%29_-_panoramio.jpg/960px-Sivas_tren_gar%C4%B1_%28rail_station%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "exterior",
+   "description": "sivas tren garı (rail station)",
+   "via": "category",
+   "distM": 94
+  },
+  {
+   "title": "Eski lokomotif (old locomotive) - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski_lokomotif_(old_locomotive)_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Eski_lokomotif_%28old_locomotive%29_-_panoramio.jpg/960px-Eski_lokomotif_%28old_locomotive%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "rolling-stock",
+   "description": "eski lokomotif (old locomotive)",
+   "via": "category",
+   "distM": 97
+  },
+  {
+   "title": "Eski lokomotif - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski_lokomotif_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Eski_lokomotif_-_panoramio.jpg/960px-Eski_lokomotif_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "rolling-stock",
+   "description": "eski lokomotif",
+   "via": "category",
+   "distM": 99
+  },
+  {
+   "title": "Gar kavşağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gar_kav%C5%9Fa%C4%9F%C4%B1_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Gar_kav%C5%9Fa%C4%9F%C4%B1_-_panoramio.jpg/960px-Gar_kav%C5%9Fa%C4%9F%C4%B1_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "exterior",
+   "description": "gar kavşağı",
+   "via": "category",
+   "distM": 190
+  },
+  {
+   "title": "Sivas gar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_gar.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Sivas_gar.jpg/960px-Sivas_gar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 2296,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-18",
+   "shows": "exterior",
+   "description": "Sivas gar",
+   "via": "category"
+  },
+  {
+   "title": "Sivas yht.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_yht.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Sivas_yht.jpg/960px-Sivas_yht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 2296,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-18",
+   "shows": "exterior",
+   "description": "Sivas yht",
+   "via": "category"
+  },
+  {
+   "title": "Sivas yht gar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_yht_gar.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Sivas_yht_gar.jpg/960px-Sivas_yht_gar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3234,
+   "height": 1819,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-18",
+   "shows": "exterior",
+   "description": "Sivas yht gar",
+   "via": "category"
+  },
+  {
+   "title": "Sivas gar 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_gar_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Sivas_gar_2.jpg/960px-Sivas_gar_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 2296,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-18",
+   "shows": "exterior",
+   "description": "Sivas gar",
+   "via": "category"
+  },
+  {
+   "title": "07.11.25 Sivas HT80109.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:07.11.25_Sivas_HT80109.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/07.11.25_Sivas_HT80109.jpg/960px-07.11.25_Sivas_HT80109.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Phil Richards",
+   "captured": "Taken on 7",
+   "shows": "platform",
+   "description": "Getting photos of TCDD's fleet of High Speed Yüksek Hızlı Tren (YHT) trains sets in station platforms during my trips in November 2025 proved a little difficult",
+   "via": "category"
+  },
+  {
+   "title": "Tüdemsaş saat kulesi - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:T%C3%BCdemsa%C5%9F_saat_kulesi_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/T%C3%BCdemsa%C5%9F_saat_kulesi_-_panoramio.jpg/960px-T%C3%BCdemsa%C5%9F_saat_kulesi_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2736,
+   "height": 3648,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "area",
+   "description": "tüdemsaş saat kulesi",
+   "via": "geosearch",
+   "distM": 403
+  },
+  {
+   "title": "Sivas abdi ağa konağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_abdi_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Sivas_abdi_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg/960px-Sivas_abdi_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "cankurtaran",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "sivas abdi ağa konağı",
+   "via": "geosearch",
+   "distM": 590
+  },
+  {
+   "title": "Osman ağa konağı - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osman_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Osman_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg/960px-Osman_a%C4%9Fa_kona%C4%9F%C4%B1_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "altungd",
+   "captured": "Taken on 8",
+   "shows": "landmark",
+   "description": "osman ağa konağı",
+   "via": "geosearch",
+   "distM": 695
+  },
+  {
+   "title": "Sivas - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_-_panoramio_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Sivas_-_panoramio_%282%29.jpg/960px-Sivas_-_panoramio_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2832,
+   "height": 3035,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Korkut Tas",
+   "captured": "Taken on 1",
+   "shows": "landmark",
+   "description": "Sivas",
+   "via": "geosearch",
+   "distM": 985
+  },
+  {
+   "title": "Kaleden sivas - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kaleden_sivas_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Kaleden_sivas_-_panoramio.jpg/960px-Kaleden_sivas_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "kaleden sivas",
+   "via": "geosearch",
+   "distM": 1036
+  },
+  {
+   "title": "Çifte minare ve kale camii-Sivas - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare_ve_kale_camii-Sivas_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/%C3%87ifte_minare_ve_kale_camii-Sivas_-_panoramio.jpg/960px-%C3%87ifte_minare_ve_kale_camii-Sivas_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1728,
+   "height": 1977,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "HALUK COMERTEL",
+   "captured": "Taken on 6",
+   "shows": "landmark",
+   "description": "Çifte minare ve kale camii-Sivas",
+   "via": "geosearch",
+   "distM": 1156
+  },
+  {
+   "title": "Çifte minare-Sivas - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare-Sivas_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/%C3%87ifte_minare-Sivas_-_panoramio_%281%29.jpg/960px-%C3%87ifte_minare-Sivas_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1873,
+   "height": 1486,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "HALUK COMERTEL",
+   "captured": "Taken on 6",
+   "shows": "landmark",
+   "description": "Çifte minare-Sivas",
+   "via": "geosearch",
+   "distM": 1185
+  },
+  {
+   "title": "Çifte minare sivas - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_minare_sivas_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/%C3%87ifte_minare_sivas_-_panoramio_%281%29.jpg/960px-%C3%87ifte_minare_sivas_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 1",
+   "shows": "landmark",
+   "description": "çifte minare sivas",
+   "via": "geosearch",
+   "distM": 1187
+  },
+  {
+   "title": "Çifte Minareli Medrese, Sivas.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese,_Sivas.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/%C3%87ifte_Minareli_Medrese%2C_Sivas.jpg/960px-%C3%87ifte_Minareli_Medrese%2C_Sivas.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2668,
+   "height": 3494,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Maurice Flesier",
+   "captured": "2020-07-19",
+   "shows": "landmark",
+   "description": "Çifte Minareli Medrese, Sivas, Türkiye.",
+   "via": "geosearch",
+   "distM": 1195
+  },
+  {
+   "title": "Çifte Minareli Medrese gate (Sivas) in 1997 020.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese_gate_(Sivas)_in_1997_020.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/%C3%87ifte_Minareli_Medrese_gate_%28Sivas%29_in_1997_020.jpg/960px-%C3%87ifte_Minareli_Medrese_gate_%28Sivas%29_in_1997_020.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6303,
+   "height": 3855,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2018-09-11",
+   "shows": "landmark",
+   "description": "One of pictures of (details of) the decoration at the gate of the medrese. It is very ornate, with as usual on either side niches that are decorated also. The p",
+   "via": "geosearch",
+   "distM": 1198
+  },
+  {
+   "title": "Çifte Minareli Medrese gate (Sivas) in 1997 016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C3%87ifte_Minareli_Medrese_gate_(Sivas)_in_1997_016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/%C3%87ifte_Minareli_Medrese_gate_%28Sivas%29_in_1997_016.jpg/960px-%C3%87ifte_Minareli_Medrese_gate_%28Sivas%29_in_1997_016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4111,
+   "height": 6335,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2018-09-11",
+   "shows": "landmark",
+   "description": "One of pictures of (details of) the decoration at the gate of the medrese. It is very ornate, with as usual on either side niches that are decorated also. The p",
+   "via": "geosearch",
+   "distM": 1198
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Istasyon_cad.photo_by_nevzat_demir_-_panoramio.jpg/960px-Istasyon_cad.photo_by_nevzat_demir_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "istasyon cad.photo by nevzat demir",
+   "via": "geosearch"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%281%29.jpg/960px-Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "istasyon cad.photo by nevzat demir",
+   "via": "geosearch"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%282%29.jpg/960px-Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "istasyon cad.photo by nevzat demir",
+   "via": "geosearch"
+  },
+  {
+   "title": "Istasyon cad.photo by nevzat demir - panoramio (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_cad.photo_by_nevzat_demir_-_panoramio_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%283%29.jpg/960px-Istasyon_cad.photo_by_nevzat_demir_-_panoramio_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "nevzat demir",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "istasyon cad.photo by nevzat demir",
+   "via": "geosearch"
+  },
+  {
+   "title": "Şifaiye Medrese interior (Sivas) in 2011 8258.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C5%9Eifaiye_Medrese_interior_(Sivas)_in_2011_8258.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/%C5%9Eifaiye_Medrese_interior_%28Sivas%29_in_2011_8258.jpg/960px-%C5%9Eifaiye_Medrese_interior_%28Sivas%29_in_2011_8258.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2832,
+   "height": 4256,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2011-06-27",
+   "shows": "interior",
+   "description": "The advantage of taking pictures during a restoration is that the structures of the building stand out clearly. Later furniture and trade goods will clutter the",
+   "via": "geosearch"
+  },
+  {
+   "title": "Sivas congress museum interior in 2026 9796.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sivas_congress_museum_interior_in_2026_9796.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Sivas_congress_museum_interior_in_2026_9796.jpg/960px-Sivas_congress_museum_interior_in_2026_9796.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4380,
+   "height": 5311,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2026-10-10",
+   "shows": "interior",
+   "description": "I have no more information",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Sivas-Erzincan | Part 1 (Tour of Türkiye - Video #38)",
+   "url": "https://www.youtube.com/watch?v=MTsigiLPUEE",
+   "channel": "BATIBEY Hotels & Journeys",
+   "length": "1:01:07",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=MTsigiLPUEE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Sivas-Erzincan | Part 3 (Tour of Türkiye - Video #38)",
+   "url": "https://www.youtube.com/watch?v=S1U2vSSur18",
+   "channel": "BATIBEY Hotels & Journeys",
+   "length": "37:28",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=S1U2vSSur18&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Sivas Şehir Merkezi drone çekimi",
+   "url": "https://www.youtube.com/watch?v=DbEeOPDcp0U",
+   "channel": "Murat KÖSE",
+   "length": "1:57",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=DbEeOPDcp0U&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Sivas Drone 4K | Tarihin ve Bozkırın İzinde. ",
+   "url": "https://www.youtube.com/watch?v=lSst5tT7ytU",
+   "channel": "🇹🇷Türkiye Drone 4K ",
+   "length": "3:29",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=lSst5tT7ytU&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Ramazan Başer Krom Sahası (Sivas/Kangal)",
+    "url": "https://sketchfab.com/3d-models/none-1ff758ade1614c28b6e564fa241c3a0f",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "havadanharita",
+    "published": "2019-05-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Paşa Cami Sivas",
+    "url": "https://sketchfab.com/3d-models/none-a68d410c0d0e4cfe8cb9fc66f17a9343",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "smolaaa",
+    "published": "2019-07-12",
+    "kind": "model"
+   },
+   {
+    "name": "Sivas Cumhuriyet Üniversitesi, Turkey 3D Logo",
+    "url": "https://sketchfab.com/3d-models/none-e22a6234e677440591413c35c773a45b",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "alperkapdan",
+    "published": "2025-04-15",
+    "kind": "model"
+   },
+   {
+    "name": "Sivas Yukarı Tekke 3D",
+    "url": "https://sketchfab.com/3d-models/none-0fa2b1196f3a4d238c205fc4d6e8b80d",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Dynamica_Muhendislik",
+    "published": "2025-05-28",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/39.7391645/37.0070347",
+  "overture": "https://explore.overturemaps.org/#16.5/39.7391645/37.0070347",
+  "googleEarth3d": "https://earth.google.com/web/@39.7391645,37.0070347,1285a,1500d,35y,60h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/39.7391645/37.0070347",
+  "mapillary": "https://www.mapillary.com/app/?lat=39.7391645&lng=37.0070347&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/39.7391645/37.0070347",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Sivas%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Sivas%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Sivas%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Sivas&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

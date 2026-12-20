@@ -509,57 +509,7 @@ function genMineralComposite(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 1.65), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 6. Dark Architectural Acoustic Quartz-Terrazzo Composite Train Flooring (fine multi-tone mineral aggregate) */
-function genAcousticTerrazzo(size) {
-  const albedo = new Uint8Array(size * size * 3)
-  const height = new Float32Array(size * size)
-  const rough = new Float32Array(size * size)
-
-  for (let y = 0; y < size; y++) {
-    const v = y / size
-    for (let x = 0; x < size; x++) {
-      const u = x / size
-      // Subtle floor tile seam every 1m
-      const tileU = Math.min(u, 1.0 - u)
-      const tileV = Math.min(v, 1.0 - v)
-      const seam = Math.min(smoothstep(0.002, 0.006, tileU), smoothstep(0.002, 0.006, tileV))
-
-      // Three-tier mineral quartz/feldspar/basalt aggregate speckles
-      const wCoarse = periodicWorley(u, v, 28, 28, 1511)
-      const wMed = periodicWorley(u, v, 56, 56, 1543)
-      const wFine = periodicWorley(u, v, 96, 96, 1579)
-      const binderGrain = periodicFbm(u, v, 64, 64, 3, 1601)
-      const antiSlip = periodicValue2D(u, v, 160, 160, 1621)
-
-      const cellIdA = hashInt2(Math.floor(u * 28), Math.floor(v * 28), 1637)
-      const cellIdB = hashInt2(Math.floor(u * 56), Math.floor(v * 56), 1657)
-
-      const chipLight = smoothstep(0.24, 0.11, wCoarse.d1) * (cellIdA > 0.62 ? 1.0 : 0.0)
-      const chipMid = smoothstep(0.28, 0.12, wMed.d1) * (cellIdB > 0.45 ? 1.0 : 0.0)
-      const chipFine = smoothstep(0.26, 0.10, wFine.d1)
-      const chipDark = smoothstep(0.26, 0.12, wCoarse.d1) * (cellIdA < 0.28 ? 1.0 : 0.0)
-
-      // Neutral-luminous fine dark speckled SBB railway composite/carpet base so theme floor tint multiplies cleanly!
-      let lum = 0.58 + (binderGrain - 0.5) * 0.09 + (antiSlip - 0.5) * 0.06
-      lum = lerp(lum, 0.94, chipLight * 0.82)
-      lum = lerp(lum, 0.82, chipMid * 0.56)
-      lum = lerp(lum, 0.88, chipFine * 0.42)
-      lum = lerp(lum, 0.38, chipDark * 0.68)
-      lum *= 0.82 + 0.18 * seam
-
-      // Subtle cool-quartz vs warm-feldspar micro-hue variation on chips
-      const coolTint = chipLight * 0.025
-      const warmTint = chipMid * 0.020
-      setRgb(albedo, (y * size + x) * 3, clamp(lum * (0.99 + warmTint), 0, 1), clamp(lum * 1.0, 0, 1), clamp(lum * (1.01 + coolTint), 0, 1))
-
-      height[y * size + x] = seam * (0.62 + binderGrain * 0.14 + antiSlip * 0.12 + chipLight * 0.08 + chipMid * 0.06)
-      rough[y * size + x] = clamp(0.54 - chipLight * 0.11 - chipMid * 0.06 + (1.0 - binderGrain) * 0.05 + (1.0 - seam) * 0.16, 0.42, 0.62)
-    }
-  }
-  return { albedo, normal: bakeNormalRgb(height, size, 1.75), roughness: bakeRoughnessRgb(rough, size) }
-}
-
-/** 7. Micro-Perforated Acoustic Aluminum Ceiling Panel (uniform staggered dot-grid AO + fine brushed metal lands) */
+/** 6. Micro-Perforated Acoustic Aluminum Ceiling Panel (uniform staggered dot-grid AO + fine brushed metal lands) */
 function genPerforatedCeiling(size) {
   const albedo = new Uint8Array(size * size * 3)
   const height = new Float32Array(size * size)
@@ -831,7 +781,6 @@ const FAMILIES = [
   { id: 'mineral-composite', size: 1024, gen: genMineralComposite },
   { id: 'kvadrat-wool', size: 512, gen: genKvadratWool },
   { id: 'sbb-dotted-fabric', size: 512, gen: genSbbDottedFabric },
-  { id: 'acoustic-terrazzo', size: 1024, gen: genAcousticTerrazzo },
   { id: 'perforated-ceiling', size: 512, gen: genPerforatedCeiling },
   { id: 'exterior-composite', size: 1024, gen: genExteriorComposite },
   // Regional World, Station & Terrain PBR Families (preserved intact)

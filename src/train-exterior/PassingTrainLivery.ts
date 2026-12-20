@@ -6,6 +6,19 @@ import type { TrainMaterialPalette } from '../train/TrainMaterials'
 /** Per-vertex rise of the lower paint split (glTF `_PAINTLIFT`, e.g. the TGV M swoosh); 0 on every other part. */
 export const PAINT_LIFT_ATTRIBUTE = '_paintlift'
 
+/**
+ * Ensures `geom` has a 1-component float `_paintlift` vertex attribute so TSL `AttributeNode`
+ * bindings on `PassingLiveryMaterials` (`body`, `accent`) never warn or fall back to a constant.
+ * Preserves any authored per-vertex swoosh lift already present on the geometry.
+ */
+export function ensurePaintLiftAttribute(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!geom.getAttribute(PAINT_LIFT_ATTRIBUTE)) {
+    const count = geom.getAttribute('position')?.count ?? 0
+    geom.setAttribute(PAINT_LIFT_ATTRIBUTE, new THREE.BufferAttribute(new Float32Array(count), 1))
+  }
+  return geom
+}
+
 export interface PassingLiveryMaterials {
   body: THREE.MeshStandardNodeMaterial
   accent: THREE.MeshStandardNodeMaterial
@@ -80,6 +93,7 @@ export function createPassingLiveryMaterials(
     metalness: initialSpec.exteriorLivery.bodyMetalness
   })
   body.colorNode = paintMap ? bodyPaint.mul(texture(paintMap).rgb) : bodyPaint
+  body.userData.requiredAttributes = { [PAINT_LIFT_ATTRIBUTE]: 1 }
 
   const accent = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.accentStripeHex,
@@ -92,6 +106,7 @@ export function createPassingLiveryMaterials(
   })
   const accentPaint = mix(bands.accent, bodyPaint, bands.accentFollowsBody)
   accent.colorNode = paintMap ? accentPaint.mul(texture(paintMap).rgb) : accentPaint
+  accent.userData.requiredAttributes = { [PAINT_LIFT_ATTRIBUTE]: 1 }
 
   const dark = new THREE.MeshStandardNodeMaterial({
     color: initialSpec.exteriorLivery.windowBandHex,
@@ -170,4 +185,62 @@ export function disposePassingLiveryMaterials(mats: PassingLiveryMaterials): voi
   mats.dark.dispose()
   mats.headlamp.dispose()
   mats.windows.dispose()
+}
+
+/**
+ * Create pooled livery materials for parked hub-station rolling stock.
+ * Shares textures, daylight/glow uniforms and TSL shader pipelines with `PassingTrainSystem`
+ * when `palette` is supplied, falling back to lightweight flat PBR materials in palette-less tests.
+ */
+export function createParkedLiveryMaterials(
+  spec: TrainModelSpec,
+  palette?: TrainMaterialPalette | null
+): PassingLiveryMaterials {
+  if (palette) {
+    return createPassingLiveryMaterials(palette, spec)
+  }
+  const bands: PaintBandUniforms = {
+    upper: uniform(new THREE.Color()),
+    lower: uniform(new THREE.Color()),
+    split: uniform(0),
+    stripe: uniform(new THREE.Color()),
+    stripeCenter: uniform(0),
+    stripeHalfWidth: uniform(0),
+    accent: uniform(new THREE.Color()),
+    accentFollowsBody: uniform(0)
+  }
+  setBands(bands, spec)
+  const liv = spec.exteriorLivery
+  return {
+    body: new THREE.MeshStandardNodeMaterial({
+      color: liv.bodyHex,
+      roughness: liv.bodyRoughness,
+      metalness: liv.bodyMetalness
+    }),
+    accent: new THREE.MeshStandardNodeMaterial({
+      color: liv.accentStripeHex,
+      roughness: 0.22,
+      metalness: liv.accentMetalness
+    }),
+    dark: new THREE.MeshStandardNodeMaterial({
+      color: liv.windowBandHex,
+      roughness: 0.28,
+      metalness: 0.2
+    }),
+    headlamp: new THREE.MeshStandardNodeMaterial({
+      color: liv.headlampHex,
+      emissive: '#ff3026',
+      emissiveIntensity: 2.4,
+      roughness: 0.12,
+      metalness: 0.06
+    }),
+    uLeadCarPos: uniform(new THREE.Vector3(0, -1e5, 0)),
+    windows: new THREE.MeshStandardNodeMaterial({
+      color: '#10151c',
+      roughness: 0.16,
+      metalness: 0.28
+    }),
+    bands,
+    activeModelId: spec.id
+  }
 }

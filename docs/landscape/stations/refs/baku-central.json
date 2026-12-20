@@ -1,0 +1,424 @@
+{
+ "id": "baku-central",
+ "name": "Baku Central",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 40.380514,
+  "lon": 49.849845
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 11,
+   "candidates": 34,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q4076080",
+  "label": "Baku railway station",
+  "commonsCategory": "Baku railway station",
+  "image": "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg",
+  "url": "https://www.wikidata.org/wiki/Q4076080",
+  "enwiki": "https://en.wikipedia.org/wiki/Baku_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ilham_Aliyev_attended_opening_of_newly_renovated_Baku_Railway_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Ilham_Aliyev_attended_opening_of_newly_renovated_Baku_Railway_Station.jpg/960px-Ilham_Aliyev_attended_opening_of_newly_renovated_Baku_Railway_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3765,
+   "height": 2362,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Press Service of the President of the Republic of Azerbaijan",
+   "captured": "2017-02-10",
+   "shows": "exterior",
+   "description": "Baku Railway Station",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Baku train station 6.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_train_station_6.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Baku_train_station_6.jpg/960px-Baku_train_station_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Interfase",
+   "captured": "2016-05-13",
+   "shows": "exterior",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 122",
+   "via": "category",
+   "distM": 115
+  },
+  {
+   "title": "Alt Geçit - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Alt_Ge%C3%A7it_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Alt_Ge%C3%A7it_-_panoramio.jpg/960px-Alt_Ge%C3%A7it_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "M. PINARCI",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Alt Geçit",
+   "via": "category",
+   "distM": 146
+  },
+  {
+   "title": "Up There Right On The Hill - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Up_There_Right_On_The_Hill_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Up_There_Right_On_The_Hill_-_panoramio.jpg/960px-Up_There_Right_On_The_Hill_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "M. PINARCI",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Up There Right On The Hill",
+   "via": "category",
+   "distM": 149
+  },
+  {
+   "title": "Baku 15 19 30 623000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_15_19_30_623000.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Baku_15_19_30_623000.jpeg/960px-Baku_15_19_30_623000.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2020-01-20",
+   "shows": "exterior",
+   "description": "Baku, Azerbaijan. January 2020",
+   "via": "category",
+   "distM": 317
+  },
+  {
+   "title": "Ata Bank Building Baku - panoramio (4).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ata_Bank_Building_Baku_-_panoramio_(4).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Ata_Bank_Building_Baku_-_panoramio_%284%29.jpg/960px-Ata_Bank_Building_Baku_-_panoramio_%284%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4128,
+   "height": 3096,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Marco Monelli",
+   "captured": "Taken on 4",
+   "shows": "exterior",
+   "description": "Ata Bank Building Baku",
+   "via": "category",
+   "distM": 392
+  },
+  {
+   "title": "Baku Train Timetable 2008.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_Train_Timetable_2008.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Baku_Train_Timetable_2008.jpg/960px-Baku_Train_Timetable_2008.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1348,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Amga",
+   "captured": "2009-03-25",
+   "shows": "rolling-stock",
+   "description": "Azərbaycan Dövlət Dəmir Yolu (Azerbaijan State Railway) timetable, Baku Main Station, Azerbaijan",
+   "via": "category"
+  },
+  {
+   "title": "Baku train station interior 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_train_station_interior_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Baku_train_station_interior_2.jpg/960px-Baku_train_station_interior_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 1832,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Interfase",
+   "captured": "2016-12-08",
+   "shows": "interior",
+   "description": "Baku train station interior",
+   "via": "category"
+  },
+  {
+   "title": "Baku train station interior.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_train_station_interior.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Baku_train_station_interior.jpg/960px-Baku_train_station_interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 1832,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Interfase",
+   "captured": "2016-12-08",
+   "shows": "interior",
+   "description": "Baku train station interior",
+   "via": "category"
+  },
+  {
+   "title": "Night train Tbilisi Baku 12 56 58 368000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Night_train_Tbilisi_Baku_12_56_58_368000.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Night_train_Tbilisi_Baku_12_56_58_368000.jpeg/960px-Night_train_Tbilisi_Baku_12_56_58_368000.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2020-01-20",
+   "shows": "rolling-stock",
+   "description": "Night train Tbilisi-Baku. January 2020",
+   "via": "category"
+  },
+  {
+   "title": "Night train Tbilisi Baku 13 34 31 180000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Night_train_Tbilisi_Baku_13_34_31_180000.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Night_train_Tbilisi_Baku_13_34_31_180000.jpeg/960px-Night_train_Tbilisi_Baku_13_34_31_180000.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Robot8A",
+   "captured": "2020-01-22",
+   "shows": "rolling-stock",
+   "description": "Night train Tbilisi Baku. January 2020",
+   "via": "category"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Baku, Azerbaijan ☀️ Old City Walk | 4K Walking Tour",
+   "url": "https://www.youtube.com/watch?v=k8kysYvivwg",
+   "channel": "Yortravels",
+   "length": "21:37",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=k8kysYvivwg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "🇦🇿 Baku, Azerbaijan: Discover the Underrated City – 4K Walking Tour",
+   "url": "https://www.youtube.com/watch?v=JRpDUQJnkVg",
+   "channel": "Through Streets & Tastes",
+   "length": "2:13:32",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=JRpDUQJnkVg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Baku - Azerbaijan - Beautiful Aerial Drone Footage",
+   "url": "https://www.youtube.com/watch?v=IX4K4qVYgJk",
+   "channel": "2TRL Media",
+   "length": "3:20",
+   "published": "7y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=IX4K4qVYgJk&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Baku, Capital of Azerbaijan 🇦🇿 by drone",
+   "url": "https://www.youtube.com/watch?v=3IA0gYjL3AA",
+   "channel": "ASIA Travel",
+   "length": "2:09",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=3IA0gYjL3AA&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "An alley in Sovetski, Baku",
+    "url": "https://sketchfab.com/3d-models/none-043438f5f90b48c3944e7ebf211ab290",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Painted Entry Staircase in Sovetski, Baku",
+    "url": "https://sketchfab.com/3d-models/none-e38be73acd964f66b6dc7a51983ec5c4",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "The Baku 'Palace of Happiness' (Wedding Palace)",
+    "url": "https://sketchfab.com/3d-models/none-ac84f15f244e4c9bb949e3885e01e410",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Mosaic next to the Baku Wedding Palace",
+    "url": "https://sketchfab.com/3d-models/none-1323fc976d6c4dc4b779eb8f4dc0965a",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "An alley (dalan) in Forshtat, Baku",
+    "url": "https://sketchfab.com/3d-models/none-0ad19c3d2acd419b87e6bef30388bcaf",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Baku(Tapirus)",
+    "url": "https://sketchfab.com/3d-models/none-809300ba32934830a1c7a4c840a63f85",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "ume-no-ki",
+    "published": "2022-03-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Door with Armenian Engraving in Forshtat, Baku",
+    "url": "https://sketchfab.com/3d-models/none-7fd682152dd14dc2b67cfd71b1be16c7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Maiden Tower, Baku, Azerbaijan",
+    "url": "https://sketchfab.com/3d-models/none-1b4531873040499fa50e80510c8b1f3a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "virtualgeo",
+    "published": "2015-07-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Commemorative Plaque in Sovetski, Baku",
+    "url": "https://sketchfab.com/3d-models/none-0284353fe07f4351a32406da875e13ec",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mehelleproject",
+    "published": "2022-08-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Baku-Sabunchi-Surakhani Railway Station",
+    "url": "https://sketchfab.com/3d-models/none-669ed1acd9554f07a4ceb5aa41c46523",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Karpulya",
+    "published": "2019-10-07",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.380514/49.849845",
+  "overture": "https://explore.overturemaps.org/#16.5/40.380514/49.849845",
+  "googleEarth3d": "https://earth.google.com/web/@40.380514,49.849845,-24a,1500d,35y,44h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.380514/49.849845",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.380514&lng=49.849845&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.380514/49.849845",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Baku%20Central%20Railway%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Baku%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Baku%20Central%20Railway%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Baku%20Central%20Railway%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu'
+import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
 import { getLoadedGroundPbr } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
+import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
 type Node = any
@@ -29,7 +32,34 @@ export interface StationKitMaterials {
   uLaneColour: THREE.UniformNode<'color', THREE.Color>
   /** Test only: 0 draws everything, 1 only street surfaces and zebras, 2 only zebras (roads scorer masks). */
   uRoadMask: THREE.UniformNode<'float', number>
+  /** Road Stage B2: binds or clears the active corridor Road-Splat SDF on corridor `buildGround` paving slabs. */
+  setRoadSplat(active: ActiveRoadSplat | null): void
   dispose(): void
+}
+
+/** Optional live seasonal snow uniforms aligned with WorldStreamer & HorizonBandSystem (PR #350/#367). */
+export interface StationKitSnowUniforms {
+  uSnowLineM?: Node
+  uElevDatumM?: Node
+  uFreshSnow?: Node
+}
+
+/** CPU mirror of the kit ground/roof live snow mask (matches WorldStreamer.ts PR #350 & HorizonBandSystem PR #367). */
+export function evaluateKitSnowMask(
+  realElevM: number,
+  snowLineM: number,
+  freshSnow = 0,
+  macroNoise = 0.5,
+  midRidged = 0.5
+): number {
+  const smooth = (edge0: number, edge1: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3 - 2 * t)
+  }
+  const elevPerturbed = realElevM + (macroNoise * 140 - 70) + (midRidged * 40 - 20)
+  const lying = smooth(snowLineM - SNOW_BAND_BELOW_M, snowLineM + SNOW_BAND_ABOVE_M, elevPerturbed)
+  const eff = Math.max(0, Math.min(1, Math.max(lying, freshSnow) + (macroNoise * 0.28 - 0.14)))
+  return smooth(0.32, 0.66, eff)
 }
 
 /** Kit-local height below which walls show shopfronts instead of storey windows (kit ground is near y = 0). */
@@ -43,12 +73,60 @@ function ditherMask(uReveal: Node): Node {
   return n.lessThan(uReveal)
 }
 
-export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnowCover: Node): StationKitMaterials {
+export function createStationKitMaterials(
+  uDaylight: Node,
+  uWetness: Node,
+  uSnowCover: Node,
+  snowUniforms?: StationKitSnowUniforms
+): StationKitMaterials {
+  const hasLiveSnowLine = Boolean(snowUniforms?.uSnowLineM && snowUniforms?.uElevDatumM && snowUniforms?.uFreshSnow)
+  const uSnowLineM = snowUniforms?.uSnowLineM ?? uniform(4000)
+  const uElevDatumM = snowUniforms?.uElevDatumM ?? uniform(0)
+  const uFreshSnow = snowUniforms?.uFreshSnow ?? uSnowCover
   const uReveal = uniform(0)
+  ;(uReveal as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => number) => unknown }).onObjectUpdate(({ object }, self) => {
+    const v = object?.userData?.kitReveal
+    return typeof v === 'number' ? v : self.value
+  })
+  const uSpanScale = uniform(1)
+  ;(uSpanScale as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }) => number) => unknown }).onObjectUpdate(({ object }) => {
+    const v = object?.userData?.kitSpanScale
+    return typeof v === 'number' ? v : 1
+  })
+  const uMeshScale = uniform(new THREE.Vector3(1, 1, 1))
+  ;(uMeshScale as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'vec3', THREE.Vector3>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+    if (object) self.value.copy(object.scale)
+    else self.value.set(1, 1, 1)
+  })
+  const uMeshOffset = uniform(new THREE.Vector3(0, 0, 0))
+  ;(uMeshOffset as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'vec3', THREE.Vector3>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+    if (object) self.value.copy(object.position)
+    else self.value.set(0, 0, 0)
+  })
   const noiseTex = getSharedTslNoiseTexture()
+  const wXZ = worldXZ()
+  // Reuse the single already-bound SharedSeamlessTslNoiseLUT (0 extra texture bindings) at frequencies matching
+  // WorldStreamer.ts (0.011 & 0.042 / 16) so kit snow lines and drifts align seamlessly with the surrounding terrain.
+  const kitMacro = texture(noiseTex, wXZ.mul(0.011 / 16)).rgba
+  const kitMid = texture(noiseTex, wXZ.mul(0.042 / 16)).rgba
+  const kitRealElevM = positionWorld.y
+    .add(uElevDatumM)
+    .add(kitMacro.g.mul(140.0).sub(70.0))
+    .add(kitMid.b.mul(40.0).sub(20.0))
+  const kitLyingSnow = smoothstep(
+    uSnowLineM.sub(SNOW_BAND_BELOW_M),
+    uSnowLineM.add(SNOW_BAND_ABOVE_M),
+    kitRealElevM
+  )
+  const kitEffectiveSnow = kitLyingSnow
+    .max(uFreshSnow)
+    .add(kitMacro.g.mul(0.28).sub(0.14))
+    .clamp(0.0, 1.0)
+  const kitSnowMask = smoothstep(float(0.32), float(0.66), kitEffectiveSnow)
+  const activeSnowMask = hasLiveSnowLine ? kitSnowMask : uSnowCover
   const atlas = createFacadeInteriorAtlas()
   const tint = attribute('tint', 'vec4')
-  const span = attribute('span', 'vec2')
+  const span = attribute('span', 'vec2').mul(uSpanScale)
   const code = floor(tint.w.mul(255).add(0.5))
   const style = floor(code.div(4))
   const surf = code.sub(style.mul(4))
@@ -63,13 +141,13 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const vertical = step(0.35, n.y.abs().oneMinus())
   const N = vec3(n.x, 0, n.z).div(vec2(n.x, n.z).length().max(0.001))
   const T = vec3(N.z.negate(), 0, N.x)
-  const p = positionLocal
+  const p = positionLocal.mul(uMeshScale).add(uMeshOffset)
   const u = p.x.mul(n.z.negate()).add(p.z.mul(n.x))
   const yb = p.y.sub(span.x)
   const yt = span.y.sub(p.y)
   const wallH = span.y.sub(span.x)
   const dist = positionWorld.sub(cameraPosition).length()
-  const camLocal = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz
+  const camLocal = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.mul(uMeshScale).add(uMeshOffset)
   const V = p.sub(camLocal).normalize()
   const vt = dot(V, T)
   const vb = V.y
@@ -197,23 +275,29 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
 
   // Roofs: clay tile or slate courses on pitched roofs, gravel and patches on flat ones.
   const slopeH = vec2(n.x, n.z).length().max(0.05)
-  const pitched = isRoof.mul(step(n.y, 0.97))
+  // Smooth slope falloff (low < high for WGSL/Metal) avoids a hard ring cutoff near curved vault crowns.
+  const pitched = isRoof.mul(float(1).sub(smoothstep(0.93, 0.985, n.y)))
   const isTile = step(0.08, base.x.sub(base.z))
   const course = mix(float(0.22), float(0.32), isTile)
   const along = p.y.div(slopeH)
   const across = p.x.mul(n.z.negate()).add(p.z.mul(n.x)).div(slopeH)
+  const colW = mix(float(0.3), float(0.24), isTile)
+  // Filter roof courses by pixel footprint so sub-pixel tiles never form concentric Moiré arcs on vaults or shallow roofs.
+  const coursePx = fwidth(along).div(course).max(fwidth(across).div(colW))
+  const tileDetail = float(1).sub(smoothstep(0.15, 0.4, coursePx)).mul(float(1).sub(farFade))
   const rowF = fract(along.div(course))
   const rowI = floor(along.div(course))
-  const colW = mix(float(0.3), float(0.24), isTile)
   const colF = fract(across.div(colW).add(rowI.mul(0.5)))
   const colI = floor(across.div(colW).add(rowI.mul(0.5)))
-  const tileJit = hash3(colI, rowI, style).sub(0.5).mul(mix(float(0.1), float(0.22), isTile))
-  const gap = float(1).sub(smoothstep(0.0, 0.12, rowF).mul(smoothstep(0.0, 0.07, colF)).mul(smoothstep(1.0, 0.93, colF)))
+  const tileJit = hash3(colI, rowI, style).sub(0.5).mul(mix(float(0.1), float(0.22), isTile)).mul(tileDetail)
+  const rawGap = float(1).sub(smoothstep(0.0, 0.12, rowF).mul(smoothstep(0.0, 0.07, colF)).mul(smoothstep(1.0, 0.93, colF)))
+  const gapMean = float(0.13)
+  const gap = mix(gapMean, rawGap, tileDetail)
   const roofGrain = texture(noiseTex, vec2(p.x, p.z).mul(0.05)).g
   const tileAlb = base.mul(float(1).add(tileJit)).mul(float(1).sub(gap.mul(0.45))).mul(float(0.9).add(roofGrain.mul(0.2)))
   const flatAlb = base.mul(float(0.82).add(grain.b.mul(0.3))).mul(float(1).sub(smoothstep(0.55, 0.8, blotch).mul(0.18)))
   const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
-  const snowTop = smoothstep(0.55, 0.9, n.y).mul(uSnowCover).mul(isRoof)
+  const snowTop = smoothstep(0.55, 0.9, n.y).mul(activeSnowMask).mul(isRoof)
 
   let albedo: Node = mix(base.mul(float(0.9).add(grain.g.mul(0.2))), alb, facadeOn.max(isPlain))
   albedo = mix(albedo, roofAlb, isRoof)
@@ -236,7 +320,7 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   wallN = mix(wallN, N, pane.add(frame).min(1))
   const upRaw = vec3(n.x.mul(n.y).negate(), n.y.mul(n.y).oneMinus(), n.z.mul(n.y).negate())
   const upS = upRaw.div(upRaw.length().max(0.001))
-  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(gap.mul(-0.2)))).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
+  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(rawGap.sub(gapMean).mul(-0.2))).mul(tileDetail)).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
   let nOut: Node = mix(n.add(vec3(bumpU, 0, bumpV).mul(0.4)).normalize(), wallN, facadeOn.max(isPlain.mul(vertical)))
   nOut = mix(nOut, mix(n, roofN, pitched), isRoof)
   nOut = mix(n, nOut, relief)
@@ -265,40 +349,53 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const uZebraColour = uniform(new THREE.Color(0xe2e2da))
   const uCentreColour = uniform(new THREE.Color(0xe2e2da))
   const uLaneColour = uniform(new THREE.Color(0xe2e2da))
+  const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane') => {
+    ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+      const hex = object?.userData?.kitRoadPaint?.[key]
+      if (typeof hex === 'number') self.value.setHex(hex)
+    })
+  }
+  bindRoadPaint(uZebraColour, 'zebra')
+  bindRoadPaint(uCentreColour, 'centre')
+  bindRoadPaint(uLaneColour, 'lane')
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
-  // Marked streets carry [across, along] metres in `span` and half width / 16 in tint.r (see buildRoads).
+  // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, oneway (0|1) in tint.g,
+  // and junction-fill (0|1) in tint.b (suppresses lane/edge markings & kerb gutter on unified junction polygons).
   const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
   const isZebra = step(ROAD_ZEBRA_CODE - 0.5, roadCode).mul(step(roadCode, ROAD_ZEBRA_CODE + 0.5))
   const cls = roadCode.sub(ROAD_MARK_CODE)
   const rAcross = span.x
   const rAlong = span.y
   const halfW = rTint.x.mul(16)
+  const isOneway = step(0.5, rTint.y)
+  const isJunction = step(0.5, rTint.z).mul(isStreet)
   const aAbs = rAcross.abs()
-  const major = step(cls, 4.5).mul(isStreet)
-  const lanes = floor(halfW.mul(2).div(3.2)).max(2)
+  const major = step(cls, 4.5).mul(isStreet).mul(float(1).sub(isJunction))
+  const minLanes = mix(float(2), float(1), isOneway)
+  const lanes = floor(halfW.mul(2).div(3.2)).max(minLanes)
   const laneW = halfW.mul(2).div(lanes)
   const dLane = fract(rAcross.add(halfW).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
   const inner = step(aAbs, halfW.sub(0.8))
-  const centre = step(aAbs, 0.08).mul(step(3.5, lanes))
+  const centre = step(aAbs, 0.08).mul(step(3.5, lanes)).mul(float(1).sub(isOneway))
   const dash = step(fract(rAlong.div(9)), 0.34)
   const laneLine = step(dLane, 0.07).mul(inner).mul(dash.max(centre))
   const edgeLine = step(aAbs.sub(halfW.sub(0.45)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
   const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
-  const gutter = isStreet.mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
+  const gutter = isStreet.mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
-  const roadNoise = texture(noiseTex, positionLocal.xz.mul(0.06)).rgba
-  const grit = texture(noiseTex, positionLocal.xz.mul(0.9)).g
+  const roadNoise = texture(noiseTex, p.xz.mul(0.06)).rgba
+  const grit = texture(noiseTex, p.xz.mul(0.9)).g
   const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16)))
-  const paverGrid = step(0.06, fract(positionLocal.x.mul(2))).mul(step(0.06, fract(positionLocal.z.mul(4))))
+  const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   let streetCol: Node = mix(asphalt, paverCol, pavers)
   streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
   streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
   const paint = markLine.max(zebra)
-  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.12))
+  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.12).mul(float(1).sub(isOneway)))
   const paintCol = mix(lineCol, uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
@@ -311,15 +408,206 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const railD = abs(abs(bAcross).sub(0.7175))
   const railSharp = smoothstep(float(0.036).add(acrossPx), float(0.036).sub(acrossPx), railD)
   const railCov = mix(railSharp, float(0.072).div(acrossPx.mul(2).max(0.072)), smoothstep(0.05, 0.2, acrossPx).mul(step(railD, acrossPx.add(0.036))))
-  const stoneGrain = texture(noiseTex, positionLocal.xz.mul(2.3)).r
+  const stoneGrain = texture(noiseTex, p.xz.mul(2.3)).r
   const shoulder = smoothstep(1.6, 1.9, abs(bAcross))
   const ballastCol = (getLoadedGroundPbr() ? ballastAlbedoNode() : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))).mul(float(1).sub(shoulder.mul(0.18)))
-  const bedCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))
-  road.colorNode = mix(mix(rTint.xyz.pow(2.2), mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
-  const dryRough = mix(float(0.9), mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish)
-  const wetRough = mix(mix(dryRough, float(0.22).add(roadNoise.b.mul(0.2)), uWetness.mul(0.85)), float(0.06), isWater)
+
+  // Zero-texture multi-scale procedural detail + live seasonal snow cohesion for kit ground, lawns, and trackside
+  // paving aprons (`roadCode === 3`, upward-facing). Reuses `noiseTex` (0 extra textures, 0 extra draw calls) with
+  // pixel-footprint `fwidth` filtering so aggregate grain never aliases at grazing angles or distance.
+  const isPlainGround = step(2.5, roadCode).mul(step(roadCode, 3.5))
+  const isFlatGround = smoothstep(0.55, 0.9, n.y)
+  const isNotRedBuffer = float(1).sub(smoothstep(0.15, 0.3, rTint.x.sub(rTint.y)))
+  const isGroundPlane = isPlainGround.mul(isFlatGround).mul(isNotRedBuffer)
+
+  // Semantic ground classes decoded directly from existing vertex tint (0 B pack delta):
+  // GRASS ([0x5b6a3c..]), PAVING ([0x8e8a81..]), BALLAST ([0x5c5852..]), LOT_ASPHALT ([0x4c4d4f..]).
+  const groundLuma = dot(rTint.xyz, vec3(0.299, 0.587, 0.114))
+  const isGrassPad = smoothstep(0.015, 0.04, rTint.y.sub(rTint.x)).mul(smoothstep(0.08, 0.14, rTint.y.sub(rTint.z)))
+  const isPavingPad = float(1).sub(isGrassPad).mul(smoothstep(0.42, 0.49, groundLuma))
+  const isBallastPad = float(1).sub(isGrassPad).mul(float(1).sub(isPavingPad)).mul(smoothstep(0.005, 0.025, rTint.x.sub(rTint.z)))
+  const isLotPad = float(1).sub(isGrassPad).mul(float(1).sub(isPavingPad)).mul(float(1).sub(isBallastPad))
+
+  const groundPx = fwidth(wXZ.x).max(fwidth(wXZ.y))
+  const microFade = float(1).sub(smoothstep(0.18, 0.85, groundPx))
+  const aggrFade = float(1).sub(smoothstep(1.6, 6.5, groundPx))
+  const kitAggr = texture(noiseTex, wXZ.mul(0.2 / 16)).rgba
+  const kitSpeckle = texture(noiseTex, wXZ.mul(1.25 / 16)).rgba
+  const aggrG = mix(float(0.5), kitAggr.g, aggrFade)
+  const aggrB = mix(float(0.5), kitAggr.b, aggrFade)
+  const speckR = mix(float(0.5), kitSpeckle.r, microFade)
+  const speckG = mix(float(0.5), kitSpeckle.g, microFade)
+
+  const rawGroundLin = rTint.xyz.pow(2.2)
+
+  // 1. Weathered concrete & compacted-gravel trackside paving aprons (eliminates flat beige slabs & 40 m checkerboards).
+  const pavingUnified = mix(rawGroundLin, color('#78746c'), float(0.76))
+  const pavingMineral = mix(color('#5c5851'), color('#8e8980'), kitMacro.g.mul(0.5).add(kitMid.g.mul(0.5)))
+  const pavingBase = mix(pavingUnified, pavingMineral, float(0.65))
+  const pavingGrain = float(0.8).add(aggrG.mul(0.26)).add(speckR.sub(0.5).mul(0.26)).add(speckG.sub(0.5).mul(0.12))
+  const pavingStain = smoothstep(0.48, 0.82, kitMid.b.mul(0.55).add(kitMacro.a.mul(0.45))).mul(0.32)
+  const pavingCracks = smoothstep(0.62, 0.86, aggrB).mul(aggrFade).mul(0.22)
+  const pavingCol = pavingBase.mul(pavingGrain).mul(float(1).sub(pavingStain).sub(pavingCracks))
+
+  // 2. Trackside yard ballast apron: crushed-granite speckle + rail corridor oil/soot staining.
+  const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
+  const ballastSpeck = float(0.74).add(aggrG.mul(0.28)).add(speckR.sub(0.5).mul(0.32)).add(speckG.sub(0.5).mul(0.16))
+  const ballastOil = smoothstep(0.5, 0.8, kitMid.b.mul(0.6).add(kitMacro.a.mul(0.4))).mul(0.26)
+  const ballastPadCol = ballastBase.mul(ballastSpeck).mul(float(1).sub(ballastOil))
+
+  // 3. Asphalt lots: weathered tarmac aggregate + macro mottling + tire/oil wear.
+  const lotBase = mix(rawGroundLin, color('#404245'), float(0.65))
+  const lotGrain = float(0.8).add(kitMacro.g.mul(0.18)).add(aggrG.mul(0.16)).add(speckR.sub(0.5).mul(0.2))
+  const lotWear = smoothstep(0.54, 0.82, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.26)
+  const lotCol = lotBase.mul(lotGrain).mul(float(1).sub(lotWear))
+
+  // 4. Lawns / gardens / parks: organic dappled turf in warm seasons, dormant winter stubble under snow.
+  const grassUnified = mix(rawGroundLin, color('#536138'), float(0.82))
+  const grassMeadow = mix(color('#364724'), color('#746f3f'), kitMacro.g.mul(0.5).add(kitMid.a.mul(0.5)))
+  const grassSoilPatch = smoothstep(0.62, 0.86, kitMid.b.mul(0.65).add(kitMacro.a.mul(0.35))).mul(0.32)
+  const grassSummer = mix(mix(grassUnified, grassMeadow, float(0.74)), color('#63543b'), grassSoilPatch)
+    .mul(float(0.82).add(aggrG.mul(0.26)).add(speckG.sub(0.5).mul(0.22)))
+  const grassDormant = mix(color('#585440'), color('#6e6850'), kitMid.g)
+  const grassCol = mix(grassSummer, grassDormant, activeSnowMask.mul(0.8))
+
+  const dryGroundCol = grassCol
+    .mul(isGrassPad)
+    .add(pavingCol.mul(isPavingPad))
+    .add(ballastPadCol.mul(isBallastPad))
+    .add(lotCol.mul(isLotPad))
+
+  // Live seasonal snow blending matching WorldStreamer.ts `snowField` with organic drift breakup (zero rectangular stripes).
+  const snowDriftBand = sin(wXZ.x.mul(0.18).add(wXZ.y.mul(0.11)).add(kitMid.g.mul(4.5))).mul(0.5).add(0.5)
+  const kitSnowCol = mix(
+    color('#b5c5d8'),
+    color('#ebf2fa'),
+    kitMacro.g.mul(0.45).add(kitMid.g.mul(0.33)).add(snowDriftBand.mul(0.22))
+  )
+  const driftNoise = kitMacro.a.mul(0.26).add(kitMid.g.mul(0.16)).sub(0.2)
+  const driftVar = kitMid.g.mul(0.6).add(kitMacro.a.mul(0.4))
+  const grassSnow = smoothstep(float(0.12), float(0.6), activeSnowMask.add(driftNoise.mul(0.75)))
+    .mul(smoothstep(float(0.02), float(0.32), activeSnowMask))
+    .mul(0.99)
+  const pavingSnow = smoothstep(float(0.18), float(0.8), activeSnowMask.add(driftNoise))
+    .mul(smoothstep(float(0.05), float(0.42), activeSnowMask))
+    .mul(mix(float(0.76), float(0.94), driftVar))
+  const ballastSnow = smoothstep(float(0.22), float(0.82), activeSnowMask.add(driftNoise))
+    .mul(smoothstep(float(0.06), float(0.46), activeSnowMask))
+    .mul(mix(float(0.52), float(0.74), driftVar))
+  const lotSnow = smoothstep(float(0.18), float(0.76), activeSnowMask.add(driftNoise))
+    .mul(smoothstep(float(0.05), float(0.42), activeSnowMask))
+    .mul(mix(float(0.68), float(0.86), driftVar))
+  const groundSnowAmt = grassSnow
+    .mul(isGrassPad)
+    .add(pavingSnow.mul(isPavingPad))
+    .add(ballastSnow.mul(isBallastPad))
+    .add(lotSnow.mul(isLotPad))
+    .clamp(0.0, 0.99)
+
+  const groundRainWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(0.85)))
+  // World-anchored rain puddles on kit paving aprons & asphalt lots (reuses already-fetched kitMacro & kitMid: 0 extra fetches/textures/draws!)
+  const kitPuddleOnset = smoothstep(float(0.18), float(0.72), groundRainWet)
+  const kitPuddleBasin = kitMacro.g.mul(0.62).add(kitMid.a.mul(0.38))
+  const kitPuddleThresh = mix(float(0.88), float(0.55), kitPuddleOnset)
+  const kitPuddleMask = smoothstep(kitPuddleThresh.sub(0.055), kitPuddleThresh.add(0.025), kitPuddleBasin)
+    .mul(kitPuddleOnset)
+    .mul(isPavingPad.add(isLotPad).clamp(0.0, 1.0))
+    .mul(isGroundPlane)
+  const dampGroundCol = mix(dryGroundCol, dryGroundCol.mul(0.70), groundRainWet.mul(0.52))
+    .mul(mix(float(1.0), float(0.48), kitPuddleMask))
+  const snowedGroundCol = mix(dampGroundCol, kitSnowCol, groundSnowAmt)
+  const detailedGroundCol = mix(rawGroundLin, snowedGroundCol, isGroundPlane)
+
+  // Subtle winter snow dusting on plowed street gutters and rail ballast shoulders (zero change in warm/no-snow seasons).
+  const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).mul(activeSnowMask)
+  streetCol = mix(streetCol, kitSnowCol, streetSnowEdge.clamp(0.0, 0.72))
+  const bedBaseCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))
+  const bedSnowAmt = shoulder.mul(0.55).add(float(1).sub(railCov.min(1)).mul(0.22)).mul(activeSnowMask)
+  const bedCol = mix(bedBaseCol, kitSnowCol, bedSnowAmt.clamp(0.0, 0.65))
+
+  // Road Stage B2: sample the active corridor Road-Splat SDF on corridor `buildGround` paving pads (`roadCode < 1.5`,
+  // r > 1985 m) so corridor roads remain continuous across built-up `cityTiles` as well as open terrain.
+  const roadSplatPlaceholder = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat)
+  roadSplatPlaceholder.name = 'StationKitRoadSplatPlaceholder'
+  roadSplatPlaceholder.colorSpace = THREE.NoColorSpace
+  roadSplatPlaceholder.flipY = false
+  roadSplatPlaceholder.wrapS = THREE.ClampToEdgeWrapping
+  roadSplatPlaceholder.wrapT = THREE.ClampToEdgeWrapping
+  roadSplatPlaceholder.minFilter = THREE.LinearFilter
+  roadSplatPlaceholder.magFilter = THREE.LinearFilter
+  roadSplatPlaceholder.generateMipmaps = false
+  roadSplatPlaceholder.needsUpdate = true
+  const uSplatOrigin = uniform(new THREE.Vector2(0, 0))
+  const uSplatAxisU = uniform(new THREE.Vector2(0, 0))
+  const uSplatAxisV = uniform(new THREE.Vector2(0, 0))
+  const uSplatBias = uniform(new THREE.Vector2(-1, -1))
+  const uSplatActive = uniform(0)
+  const splatRel = positionWorld.xz.sub(uSplatOrigin)
+  const splatU = splatRel.dot(uSplatAxisU).add(uSplatBias.x)
+  const splatV = splatRel.dot(uSplatAxisV).add(uSplatBias.y)
+  const roadSplatNode = texture(roadSplatPlaceholder, vec2(splatU, splatV))
+  const isGroundPad = step(roadCode, 1.5)
+  const splatInBounds = step(float(0.001), splatU)
+    .mul(step(splatU, float(0.999)))
+    .mul(step(float(0.001), splatV))
+    .mul(step(splatV, float(0.999)))
+  const splatInnerFade = smoothstep(float(1985.0), float(2005.0), splatRel.length())
+  const splatW = uSplatActive.mul(isGroundPad).mul(splatInBounds).mul(splatInnerFade)
+  const splatSdf = roadSplatNode.r
+  const splatFw = fwidth(splatSdf).max(float(0.035)).min(float(0.35))
+  const splatAsphaltMask = smoothstep(float(0.5).sub(splatFw), float(0.5).add(splatFw), splatSdf).mul(splatW)
+  const splatShoulderMask = smoothstep(float(0.10), float(0.48), splatSdf).mul(float(1).sub(splatAsphaltMask)).mul(splatW)
+  const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
+    .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
+    .mul(splatAsphaltMask)
+  const groundPadCol = detailedGroundCol
+  const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
+  const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
+  const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
+
+  const sharedWater = getSharedWaterOpticsUniforms()
+  const kitWaterOptics = evaluateOffshoreWaterOptics({
+    uTime: sharedWater.uTime,
+    uSunDir: sharedWater.uSunDir,
+    uSkyHorizon: sharedWater.uSkyHorizon,
+    uSkyZenith: sharedWater.uSkyZenith,
+    uSunColor: sharedWater.uSunColor,
+    uDaylight: sharedWater.uDaylight,
+    uWindStrength: sharedWater.uWindStrength,
+    uOvercast: sharedWater.uOvercast,
+    uCalm: sharedWater.uCalm,
+    uFoamEnergy: sharedWater.uFoamEnergy,
+    coastalBayProfile: true
+  })
+
+  const nonWaterRoadCol = mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
+  // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
+  // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
+  road.colorNode = mix(nonWaterRoadCol, vec3(0.015, 0.032, 0.048), isWater)
+  road.emissiveNode = kitWaterOptics.finalWater.mul(isWater)
+  const groundDryRough = mix(
+    float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
+    mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
+    groundSnowAmt
+  )
+  const padRough = mix(float(0.9), groundDryRough, isGroundPlane)
+  const dryRough = mix(padRough, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask))
+  const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85)))
+  const dryRoughPlusPuddle = mix(dryRough, float(0.045), kitPuddleMask)
+  const wetRough = mix(mix(dryRoughPlusPuddle, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)), float(0.46), isWater)
   road.roughnessNode = mix(wetRough, float(0.45).sub(uWetness.mul(0.15)), isSteel)
   road.metalnessNode = isSteel.mul(0.3)
+  const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
+  const snowBump = groundSnowAmt.mul(0.14)
+  const gBumpX = kitAggr.g.sub(0.5).add(kitSpeckle.r.sub(0.5).mul(microFade)).mul(bareBump)
+    .add(kitMid.g.sub(0.5).mul(snowBump))
+    .mul(isGroundPlane)
+  const gBumpZ = kitAggr.a.sub(0.5).add(kitSpeckle.g.sub(0.5).mul(microFade)).mul(bareBump)
+    .add(snowDriftBand.sub(0.5).mul(snowBump))
+    .mul(isGroundPlane)
+  const nonWaterViewN = transformNormalToView(n.add(vec3(gBumpX, float(0), gBumpZ)).normalize())
+  const waterViewN = transformNormalByViewMatrix(kitWaterOptics.waterNormal, cameraViewMatrix).normalize()
+  road.normalNode = mix(nonWaterViewN, waterViewN, isWater).normalize()
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
@@ -334,6 +622,27 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const roadKeep = uRoadMask.lessThan(0.5).or(uRoadMask.lessThan(1.5).and(streetish.greaterThan(0.5))).or(isZebra.greaterThan(0.5))
   road.maskNode = ditherMask(uReveal).and(roadKeep)
 
+  let boundRoadSplatTex: THREE.Texture | null = null
+  const setRoadSplat = (active: ActiveRoadSplat | null) => {
+    if (!active) {
+      if (boundRoadSplatTex !== null) {
+        boundRoadSplatTex = null
+        roadSplatNode.value = roadSplatPlaceholder
+      }
+      uSplatActive.value = 0
+      return
+    }
+    if (boundRoadSplatTex !== active.texture) {
+      boundRoadSplatTex = active.texture
+      roadSplatNode.value = active.texture
+    }
+    uSplatOrigin.value.set(active.originX, active.originZ)
+    uSplatAxisU.value.set(active.axisUx, active.axisUz)
+    uSplatAxisV.value.set(active.axisVx, active.axisVz)
+    uSplatBias.value.set(active.biasU, active.biasV)
+    uSplatActive.value = active.reveal
+  }
+
   return {
     facade,
     facadeNear,
@@ -345,13 +654,16 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
     uCentreColour,
     uLaneColour,
     uRoadMask,
+    setRoadSplat,
     dispose() {
+      setRoadSplat(null)
       facade.dispose()
       facadeNear.dispose()
       facadeFar.dispose()
       road.dispose()
       props.dispose()
       atlas.dispose()
+      roadSplatPlaceholder.dispose()
     }
   }
 }

@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "ganja",
+  "name": "Ganja",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 26,
+  "travelBearingDeg": 102.1,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 10,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ady-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -288,
+    "alongMaxM": 80,
+    "leftMinM": -77,
+    "leftMaxM": 7
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -41.1, "alongMax": 52.0, "leftMin": -66.0, "leftMax": -35.0 },
+    { "name": "platforms", "alongMin": -288.0, "alongMax": 80.0, "leftMin": -35.0, "leftMax": 6.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/501731772",
+    "archetype": "historic-pavilion",
+    "entranceSide": "neg",
+    "architect": "Azerbaijan Railways (ADY) 2013 Aghlay Limestone Renovation of Ganja Regional Station",
+    "inceptionYear": 1883,
+    "style": "Azerbaijani regional tripartite masonry headhouse (Gəncə Dəmiryol Vağzalı, 3 storeys, 1,980 m²) clad in matte cream Aghlay limestone with dressed granite plinths, projecting central entrance pavilion, arched proud windows, matte dark-slate mansard roof, and a -X Vağzal Meydanı portico and granite plaza",
+    "footprintLocalM": {
+      "alongMin": -40.4,
+      "alongMax": 50.2,
+      "leftMin": -61.2,
+      "leftMax": -39.2
+    },
+    "mainHallLocalM": {
+      "alongMin": -40.4,
+      "alongMax": 50.2,
+      "leftMin": -61.2,
+      "leftMax": -39.2
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 16.4,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 3,
+      "glazingRatio": 0.34,
+      "style": "ganja-aghlay-limestone-regional-pavilion"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e6dfd0",
+      "concretePlinthHex": "#968e82",
+      "steelSilverHex": "#3b4550",
+      "roofMetalHex": "#3b444f",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1-ci Peron (Ada)",
+      "osmId": "way/1058239640",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-270.0, -254.0, -142.0, -46.0, -14.0, 18.0],
+      "crossSignAlongZs": [-238.0, -110.0, -30.0, 2.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2-ci Peron (Şimal)",
+      "osmId": "way/1058239638",
+      "role": "island",
+      "leftMin": 1.80,
+      "leftMax": 5.40,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-270.0, -254.0, -158.0, -62.0, -14.0, 18.0],
+      "crossSignAlongZs": [-238.0, -126.0, -30.0, 2.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Vağzal Peronu (Gəncə)",
+      "osmId": "way/1058239640",
+      "role": "visual",
+      "leftMin": -35.20,
+      "leftMax": -19.00,
+      "alongMin": -136.0,
+      "alongMax": 78.0,
+      "canopyAlongMin": -54.0,
+      "canopyAlongMax": 60.0,
+      "copingEdges": ["pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.50,
+    "crownHeightAbovePlatformM": 5.65,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "ADY",
+    "signStyle": "ady-azerbaijan-blue-cyan-enamel",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/Category:Train_station_name_signs_in_Azerbaijan",
+    "signPalette": {
+      "bgHex": "#0c3c78",
+      "accentHex": "#1996d2",
+      "textHex": "#ffffff",
+      "border": "crisp-white-perimeter-frame-with-ady-azure-top-stripe",
+      "alignment": "center",
+      "typography": "Azerbaijani Latin bold sans-serif uppercase"
+    },
+    "trackLabels": ["1-ci Peron", "2-ci Peron", "Vağzal Peronu"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "ady-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "ady-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -40.0,
+    "underpassSecondaryAlongM": 26.0,
+    "elevatorKiosks": [
+      { "name": "Yeraltı Keçid 1-ci Peron", "leftM": -4.38, "alongM": -40.0, "widthX": 2.0, "lengthZ": 8.8 },
+      { "name": "Yeraltı Keçid Vağzal Peronu", "leftM": -27.10, "alongM": -40.0, "widthX": 2.3, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Şərq Keçidi Vağzal Peronu", "leftM": -27.10, "alongM": 26.0, "widthX": 2.2, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": -4.38, "alongM": -96.0, "widthX": 1.85, "lengthZ": 6.8 },
+      { "platform": "2", "leftM": 3.60, "alongM": -186.0, "widthX": 1.65, "lengthZ": 6.6 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/ganja.json",
+    "refs": "docs/landscape/stations/refs/ganja.json",
+    "commons": [
+      {
+        "title": "Ganja Azerbaijan Historical Museum (132860341).jpeg",
+        "shows": "ganja-regional-masonry-and-aghlay-stone-palette",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_Historical_Museum_(132860341).jpeg"
+      },
+      {
+        "title": "Ganja Azerbaijan (132860345).jpeg",
+        "shows": "ganja-cityscape-architectural-proportions-and-roof-tones",
+        "licence": "CC BY 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_(132860345).jpeg"
+      },
+      {
+        "title": "Historical Building In City Ganja Azerbaijan (132096699).jpeg",
+        "shows": "ganja-historic-arcaded-stone-facade-context",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Historical_Building_In_City_Ganja_Azerbaijan_(132096699).jpeg"
+      }
+    ]
+  }
+}

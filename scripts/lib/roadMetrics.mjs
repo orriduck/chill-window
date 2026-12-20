@@ -127,15 +127,27 @@ export function lineIndex(lines, cell = 25) {
   }
 }
 
+/** Decodes a v2 kit road row `[cls, flags, halfWidthDm, x0, y0, ...]` or legacy v1 `[cls, bridge, x0, y0, ...]`. */
+function decodeKitRoadRow(row) {
+  if (row.length % 2 === 1 && row.length >= 7) {
+    const flags = row[1]
+    const rawLayer = (flags >> 2) & 7
+    const layer = rawLayer >= 4 ? rawLayer - 8 : rawLayer
+    return { level: `${flags & 1}:${layer}`, offset: 3 }
+  }
+  return { level: `${row[1] ? 1 : 0}:0`, offset: 2 }
+}
+
 /**
  * Junctions of the runtime kit's street graph: vertices shared by three or more road edges, plus road ends that
  * touch another road on the same level (T junctions whose node the kit's line simplification dropped), clustered
  * like OSM's. A road end under or over a bridge is a crossing on another level, not a junction.
  */
 export function kitJunctions(kitRoads, radiusM) {
-  const lines = kitRoads.map((row) => {
+  const decoded = kitRoads.map(decodeKitRoadRow)
+  const lines = kitRoads.map((row, r) => {
     const pts = []
-    for (let i = 2; i + 1 < row.length; i += 2) pts.push([row[i] / 10, row[i + 1] / 10])
+    for (let i = decoded[r].offset; i + 1 < row.length; i += 2) pts.push([row[i] / 10, row[i + 1] / 10])
     return pts
   })
   const deg = new Map()
@@ -151,8 +163,8 @@ export function kitJunctions(kitRoads, radiusM) {
   for (const [k, d] of deg) if (d >= 3) pts.push(at.get(k))
   const idx = lineIndex(lines)
   lines.forEach((l, li) => {
-    const level = kitRoads[li][1]
-    for (const p of [l[0], l[l.length - 1]]) if (deg.get(`${p[0]},${p[1]}`) === 1 && idx.near(p[0], p[1], li, (o) => kitRoads[o][1] === level) <= 1.5) pts.push(p)
+    const level = decoded[li].level
+    for (const p of [l[0], l[l.length - 1]]) if (deg.get(`${p[0]},${p[1]}`) === 1 && idx.near(p[0], p[1], li, (o) => decoded[o].level === level) <= 1.5) pts.push(p)
   })
   return clusterPoints(pts.filter(([x, y]) => Math.hypot(x, y) <= radiusM), JUNCTION_CLUSTER_M)
 }

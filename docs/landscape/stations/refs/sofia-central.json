@@ -1,0 +1,857 @@
+{
+ "id": "sofia-central",
+ "name": "Sofia Central",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 42.7124764,
+  "lon": 23.3209386
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 37,
+   "candidates": 371,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q2095010",
+  "label": "Sofia",
+  "commonsCategory": "Sofia Central Railway Station",
+  "image": "Sofia Railway Station 2026 3.jpg",
+  "inception": "1888",
+  "url": "https://www.wikidata.org/wiki/Q2095010",
+  "enwiki": "https://en.wikipedia.org/wiki/Sofia_Central_Station"
+ },
+ "photos": [
+  {
+   "title": "Sofia Railway Station 2026 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Sofia_Railway_Station_2026_3.jpg/960px-Sofia_Railway_Station_2026_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026 3",
+   "via": "wikidata-image",
+   "distM": 76
+  },
+  {
+   "title": "Sofia Railway Station 2026.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Sofia_Railway_Station_2026.jpg/960px-Sofia_Railway_Station_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4284,
+   "height": 5712,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026",
+   "via": "category",
+   "distM": 60
+  },
+  {
+   "title": "Sofia Railway Station 2026 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Sofia_Railway_Station_2026_2.jpg/960px-Sofia_Railway_Station_2026_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1998,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026 2",
+   "via": "category",
+   "distM": 69
+  },
+  {
+   "title": "Sofia Railway Station 2026 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Sofia_Railway_Station_2026_5.jpg/960px-Sofia_Railway_Station_2026_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4284,
+   "height": 5712,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026 5",
+   "via": "category",
+   "distM": 71
+  },
+  {
+   "title": "Sofia Railway Station 2026 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Sofia_Railway_Station_2026_4.jpg/960px-Sofia_Railway_Station_2026_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026 4",
+   "via": "category",
+   "distM": 74
+  },
+  {
+   "title": "Sofia Railway Station 2026 6.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_6.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Sofia_Railway_Station_2026_6.jpg/960px-Sofia_Railway_Station_2026_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3472,
+   "height": 2603,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Rfeijor0930932dcn",
+   "captured": "2026-07-03",
+   "shows": "exterior",
+   "description": "Sofia Railway Station 2026 6",
+   "via": "category",
+   "distM": 81
+  },
+  {
+   "title": "Railway officers in Bulgaria.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_officers_in_Bulgaria.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Railway_officers_in_Bulgaria.JPG/960px-Railway_officers_in_Bulgaria.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1868,
+   "height": 2618,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Иван Иванов",
+   "shows": "platform",
+   "description": "A Chief of train (left) and a tran dispatcher (right) on a railway platform at Central train station - Sofia, Bulgaria.",
+   "via": "category"
+  },
+  {
+   "title": "Streets in Sofia b 2009 20090406 213.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Streets_in_Sofia_b_2009_20090406_213.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Streets_in_Sofia_b_2009_20090406_213.JPG/960px-Streets_in_Sofia_b_2009_20090406_213.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Apostoloff",
+   "captured": "2009",
+   "shows": "street",
+   "description": "Streets in Sofia, Sofia, Bulgaria,",
+   "via": "category"
+  },
+  {
+   "title": "Streets in Sofia b 2009 20090406 214.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Streets_in_Sofia_b_2009_20090406_214.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Streets_in_Sofia_b_2009_20090406_214.JPG/960px-Streets_in_Sofia_b_2009_20090406_214.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Apostoloff",
+   "captured": "2009",
+   "shows": "street",
+   "description": "Streets in Sofia, Sofia, Bulgaria,",
+   "via": "category"
+  },
+  {
+   "title": "Streets in Sofia b 2009 20090406 215.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Streets_in_Sofia_b_2009_20090406_215.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Streets_in_Sofia_b_2009_20090406_215.JPG/960px-Streets_in_Sofia_b_2009_20090406_215.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Apostoloff",
+   "captured": "2009",
+   "shows": "street",
+   "description": "Streets in Sofia, Sofia, Bulgaria,",
+   "via": "category"
+  },
+  {
+   "title": "Streets in Sofia b 2009 20090406 216.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Streets_in_Sofia_b_2009_20090406_216.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Streets_in_Sofia_b_2009_20090406_216.JPG/960px-Streets_in_Sofia_b_2009_20090406_216.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Apostoloff",
+   "captured": "2009",
+   "shows": "street",
+   "description": "Streets in Sofia, Sofia, Bulgaria,",
+   "via": "category"
+  },
+  {
+   "title": "Streets in Sofia b 2009 20090406 217.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Streets_in_Sofia_b_2009_20090406_217.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Streets_in_Sofia_b_2009_20090406_217.JPG/960px-Streets_in_Sofia_b_2009_20090406_217.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Apostoloff",
+   "captured": "2009",
+   "shows": "street",
+   "description": "Streets in Sofia, Sofia, Bulgaria,",
+   "via": "category"
+  },
+  {
+   "title": "Platforms of Central Railway Station Sofia 2012 PD 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_10.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Platforms_of_Central_Railway_Station_Sofia_2012_PD_10.jpg/960px-Platforms_of_Central_Railway_Station_Sofia_2012_PD_10.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "platform",
+   "description": "Hauptbahnhof Sofia",
+   "via": "category"
+  },
+  {
+   "title": "Platforms of Central Railway Station Sofia 2012 PD 11.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_11.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Platforms_of_Central_Railway_Station_Sofia_2012_PD_11.jpg/960px-Platforms_of_Central_Railway_Station_Sofia_2012_PD_11.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5345,
+   "height": 3591,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "platform",
+   "description": "Hauptbahnhof Sofia",
+   "via": "category"
+  },
+  {
+   "title": "Platforms of Central Railway Station Sofia 2012 PD 12.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_12.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Platforms_of_Central_Railway_Station_Sofia_2012_PD_12.jpg/960px-Platforms_of_Central_Railway_Station_Sofia_2012_PD_12.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "platform",
+   "description": "Hauptbahnhof Sofia",
+   "via": "category"
+  },
+  {
+   "title": "Platforms of Central Railway Station Sofia 2012 PD 13.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_13.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Platforms_of_Central_Railway_Station_Sofia_2012_PD_13.jpg/960px-Platforms_of_Central_Railway_Station_Sofia_2012_PD_13.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "platform",
+   "description": "Hauptbahnhof Sofia",
+   "via": "category"
+  },
+  {
+   "title": "Platforms of Central Railway Station Sofia 2012 PD 14.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_14.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Platforms_of_Central_Railway_Station_Sofia_2012_PD_14.jpg/960px-Platforms_of_Central_Railway_Station_Sofia_2012_PD_14.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5151,
+   "height": 3284,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "platform",
+   "description": "Hauptbahnhof Sofia",
+   "via": "category"
+  },
+  {
+   "title": "Sofia north Serdika and Banishora IMG 1183.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_north_Serdika_and_Banishora_IMG_1183.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Sofia_north_Serdika_and_Banishora_IMG_1183.jpg/960px-Sofia_north_Serdika_and_Banishora_IMG_1183.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 2992,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bjoertvedt",
+   "captured": "2015-09-13",
+   "shows": "aerial",
+   "description": "Aerial view of the quarters of Serika, and Banishora, in north-Central Sofia. Including the Central Railway Station og sofia.",
+   "via": "category"
+  },
+  {
+   "title": "Sofia Central Stations Aerial.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Central_Stations_Aerial.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Sofia_Central_Stations_Aerial.jpg/960px-Sofia_Central_Stations_Aerial.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 960,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "VoVenturesTm",
+   "captured": "2013-05-29",
+   "shows": "aerial",
+   "description": "Aerial view of the Main Railway Station and the Central Bus Station with Lion's Bridge (Luvov Most) and 'Maria Luiza' boulevard in Sofia, Bulgaria",
+   "via": "category"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_04.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Inside_Sofia_Central_Railway_Station_2012_PD_04.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_05.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Inside_Sofia_Central_Railway_Station_2012_PD_05.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_06.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Inside_Sofia_Central_Railway_Station_2012_PD_06.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_06.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5361,
+   "height": 3408,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_19.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Inside_Sofia_Central_Railway_Station_2012_PD_19.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_19.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 20.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_20.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Inside_Sofia_Central_Railway_Station_2012_PD_20.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "Inside Sofia Central Railway Station 2012 PD 25.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inside_Sofia_Central_Railway_Station_2012_PD_25.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Inside_Sofia_Central_Railway_Station_2012_PD_25.jpg/960px-Inside_Sofia_Central_Railway_Station_2012_PD_25.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5616,
+   "height": 3744,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Bin im Garten",
+   "captured": "2012-10-05",
+   "shows": "interior",
+   "description": "Sofia , Hauptbahnhof",
+   "via": "subcategory:Sofia Central Railway Station great hall"
+  },
+  {
+   "title": "21.04.10 Sofia 31005 (6168607167).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:21.04.10_Sofia_31005_(6168607167).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/21.04.10_Sofia_31005_%286168607167%29.jpg/960px-21.04.10_Sofia_31005_%286168607167%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2010-04-21",
+   "shows": "rolling-stock",
+   "description": "These modern Desiro EMUs built by Siemens are the new look to many European railways. Bulgaria has joined in by ordering many sets to replace older EMUs and hau",
+   "via": "geosearch",
+   "distM": 20
+  },
+  {
+   "title": "Train from Istanbul to Sofia .jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Train_from_Istanbul_to_Sofia_.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Train_from_Istanbul_to_Sofia_.jpg/960px-Train_from_Istanbul_to_Sofia_.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4128,
+   "height": 3096,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Yann Forget",
+   "captured": "6 October ",
+   "shows": "rolling-stock",
+   "description": "Train from Istanbul to Sofia.",
+   "via": "geosearch",
+   "distM": 40
+  },
+  {
+   "title": "52 053.6 Sofia, 2007.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:52_053.6_Sofia,_2007.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/52_053.6_Sofia%2C_2007.JPG/960px-52_053.6_Sofia%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2536,
+   "height": 1416,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2007-10-16",
+   "shows": "rolling-stock",
+   "description": "BDŽ class 52 diesel locomotive no. 52 053.6 at Sofia Central Station , Bulgaria.",
+   "via": "geosearch",
+   "distM": 52
+  },
+  {
+   "title": "София \"В очакване на чудото\" 07 October 2012 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%22%D0%92_%D0%BE%D1%87%D0%B0%D0%BA%D0%B2%D0%B0%D0%BD%D0%B5_%D0%BD%D0%B0_%D1%87%D1%83%D0%B4%D0%BE%D1%82%D0%BE%22_07_October_2012_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%22%D0%92_%D0%BE%D1%87%D0%B0%D0%BA%D0%B2%D0%B0%D0%BD%D0%B5_%D0%BD%D0%B0_%D1%87%D1%83%D0%B4%D0%BE%D1%82%D0%BE%22_07_October_2012_-_panoramio.jpg/960px-%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%22%D0%92_%D0%BE%D1%87%D0%B0%D0%BA%D0%B2%D0%B0%D0%BD%D0%B5_%D0%BD%D0%B0_%D1%87%D1%83%D0%B4%D0%BE%D1%82%D0%BE%22_07_October_2012_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 2592,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Nikolai Karaneschev",
+   "captured": "Taken on 7",
+   "shows": "area",
+   "description": "София \"В очакване на чудото\" 07 October 2012",
+   "via": "geosearch",
+   "distM": 414
+  },
+  {
+   "title": "София септември 2012 - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%D1%81%D0%B5%D0%BF%D1%82%D0%B5%D0%BC%D0%B2%D1%80%D0%B8_2012_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%D1%81%D0%B5%D0%BF%D1%82%D0%B5%D0%BC%D0%B2%D1%80%D0%B8_2012_-_panoramio.jpg/960px-%D0%A1%D0%BE%D1%84%D0%B8%D1%8F_%D1%81%D0%B5%D0%BF%D1%82%D0%B5%D0%BC%D0%B2%D1%80%D0%B8_2012_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 2592,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Nikolai Karaneschev",
+   "captured": "Taken on 4",
+   "shows": "area",
+   "description": "София септември 2012",
+   "via": "geosearch",
+   "distM": 442
+  },
+  {
+   "title": "Dedeman Princes Hotel - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dedeman_Princes_Hotel_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Dedeman_Princes_Hotel_-_panoramio.jpg/960px-Dedeman_Princes_Hotel_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "Dedeman Princes Hotel",
+   "via": "geosearch",
+   "distM": 512
+  },
+  {
+   "title": "Sofia Power Plant (37139674794).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sofia_Power_Plant_(37139674794).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Sofia_Power_Plant_%2837139674794%29.jpg/960px-Sofia_Power_Plant_%2837139674794%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3803,
+   "height": 3000,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Deensel",
+   "captured": "8 October ",
+   "shows": "aerial",
+   "description": "Sofia Power Plant",
+   "via": "geosearch"
+  },
+  {
+   "title": "Be 4-6 S Schindler Sofia.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Be_4-6_S_Schindler_Sofia.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Be_4-6_S_Schindler_Sofia.jpg/960px-Be_4-6_S_Schindler_Sofia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 3.0 de",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+   "open": true,
+   "author": "Titikaka1",
+   "captured": "2018-04-23",
+   "shows": "street",
+   "description": "Straßenbahn Be 4/6 in Sofia",
+   "via": "geosearch"
+  },
+  {
+   "title": "The Lion's Bridge (37800965266).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Lion%27s_Bridge_(37800965266).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/The_Lion%27s_Bridge_%2837800965266%29.jpg/960px-The_Lion%27s_Bridge_%2837800965266%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3329,
+   "height": 2975,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Deensel",
+   "captured": "8 October ",
+   "shows": "aerial",
+   "description": "The Lion's Bridge",
+   "via": "geosearch"
+  },
+  {
+   "title": "Georgi Abadzhiyata memorial plaque Lions bridge.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgi_Abadzhiyata_memorial_plaque_Lions_bridge.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Georgi_Abadzhiyata_memorial_plaque_Lions_bridge.jpg/960px-Georgi_Abadzhiyata_memorial_plaque_Lions_bridge.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4624,
+   "height": 3472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Spiritia",
+   "captured": "30 Decembe",
+   "shows": "landmark",
+   "description": "Паметна плоча на Георги Абаджията, разположена на Лъвов мост",
+   "via": "geosearch"
+  },
+  {
+   "title": "The Church Saints Cyril And Methodius From Our Balcony (154723863).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Church_Saints_Cyril_And_Methodius_From_Our_Balcony_(154723863).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/The_Church_Saints_Cyril_And_Methodius_From_Our_Balcony_%28154723863%29.jpeg/960px-The_Church_Saints_Cyril_And_Methodius_From_Our_Balcony_%28154723863%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Mick D Kirkov",
+   "captured": "19 May 201",
+   "shows": "skyline",
+   "description": "500px provided description: The view from from our balcony includes the three domes of The Church Saints Cyril and Methodius (??.??. ????? ? ???????). It was th",
+   "via": "geosearch"
+  },
+  {
+   "title": "Georgi Abadzhiyata memorial plaque.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgi_Abadzhiyata_memorial_plaque.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Georgi_Abadzhiyata_memorial_plaque.jpg/960px-Georgi_Abadzhiyata_memorial_plaque.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4624,
+   "height": 3472,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Spiritia",
+   "captured": "30 Decembe",
+   "shows": "landmark",
+   "description": "Паметна плоча на Георги Абаджията, разположена на Лъвов мост",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Train Cab Ride🛤 Bulgaria 🇧🇬: Sofia - Burgas [via Plovdiv] with Siemens Smartron🚅",
+   "url": "https://www.youtube.com/watch?v=Lo3GgiK79OQ",
+   "channel": "NKrail",
+   "length": "6:10:35",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Sofia / София",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=Lo3GgiK79OQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "2022 4K CabRide: Burgas - Plovdiv - Sofia",
+   "url": "https://www.youtube.com/watch?v=ClQqtb88xxs",
+   "channel": "NKrail",
+   "length": "6:24:41",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "6:19:41",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=ClQqtb88xxs&t=22781s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Sofia Bulgaria Walking Tour 🇧🇬 | Episode 1| Exploring the City Streets in 4K",
+   "url": "https://www.youtube.com/watch?v=xPBkMxqvndI",
+   "channel": "ZRFSwalk",
+   "length": "1:17:03",
+   "published": "8mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=xPBkMxqvndI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Sofia, Bulgaria [4K] Walking Tour - Serdika Station to NDK",
+   "url": "https://www.youtube.com/watch?v=ZLyrO4buFUM",
+   "channel": "Golyplot",
+   "length": "21:34",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ZLyrO4buFUM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Sofia Central Railway Station - Aerial View - Sofia,  Bulgaria",
+   "url": "https://www.youtube.com/watch?v=jUJJoRuxxPI",
+   "channel": "Rail Trainspotting",
+   "length": "11:10",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=jUJJoRuxxPI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Central Stations - flight around the Sofia's main transportation hub with a drone",
+   "url": "https://www.youtube.com/watch?v=kfHjLg27Rwk",
+   "channel": "Yasen Nikolov",
+   "length": "7:55",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=kfHjLg27Rwk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Thirst",
+    "url": "https://sketchfab.com/3d-models/none-3d80b3edee0245368cf7b1765f61e6eb",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "urbanscansproject",
+    "published": "2023-10-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lion Sculpture from Lions Bridge (Sofia; 1891)",
+    "url": "https://sketchfab.com/3d-models/none-dd3c037ef63344cda2676794cfeeee59",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "urbanscansproject",
+    "published": "2023-10-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Twin towers / Brutalist architecture - Sofia BG",
+    "url": "https://sketchfab.com/3d-models/none-148eb54710c04f3389cc5bfd840efc07",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "orphanrtg",
+    "published": "2025-04-12",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Girl playing Astragaloi",
+    "url": "https://sketchfab.com/3d-models/none-95421203ae5b491480880e3d80b1e874",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "magikos-fakos",
+    "published": "2016-09-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "The Sofia Dream Tree",
+    "url": "https://sketchfab.com/3d-models/none-108efac5b39e40f9afa5513c6de909a6",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "antoniorumen",
+    "published": "2021-08-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Kazichene Royal Station",
+    "url": "https://sketchfab.com/3d-models/none-d983cc17921942499d69355ae4dd69e4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "SilkCities",
+    "published": "2026-02-14",
+    "kind": "model"
+   },
+   {
+    "name": "Sofia Sparknight - The cosmic researcher",
+    "url": "https://sketchfab.com/3d-models/none-3208b3688ba44899b03fbb1f423de219",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "ztitus",
+    "published": "2022-10-16",
+    "kind": "model"
+   },
+   {
+    "name": "Sofia",
+    "url": "https://sketchfab.com/3d-models/none-35fe9f89497b452b9efd46bb93a367c0",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "law44",
+    "published": "2015-01-06",
+    "kind": "model"
+   },
+   {
+    "name": "Sofia (Sofia The First)",
+    "url": "https://sketchfab.com/3d-models/none-2112c438c1474694a762b51ae40d523a",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "guinavarro.al",
+    "published": "2026-01-19",
+    "kind": "model"
+   },
+   {
+    "name": "Alexander Nevsky Cathedral – Sofia",
+    "url": "https://sketchfab.com/3d-models/none-d46c08dacb074203bb629503e7025292",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "iwalk",
+    "published": "2022-03-19",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/42.7124764/23.3209386",
+  "overture": "https://explore.overturemaps.org/#16.5/42.7124764/23.3209386",
+  "googleEarth3d": "https://earth.google.com/web/@42.7124764,23.3209386,550a,1500d,35y,116h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/42.7124764/23.3209386",
+  "mapillary": "https://www.mapillary.com/app/?lat=42.7124764&lng=23.3209386&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/42.7124764/23.3209386",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Sofia%20Central%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Sofia%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Sofia%20Central%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Sofia%20Central%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "id": "kurdamir",
+  "name": "Kurdamir",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 27,
+  "travelBearingDeg": 120.2,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "ady-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -288,
+    "alongMaxM": 70,
+    "leftMinM": -13,
+    "leftMaxM": 53
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -27.5, "alongMax": 26.5, "leftMin": 20.5, "leftMax": 49.0 },
+    { "name": "platforms", "alongMin": -288.0, "alongMax": 70.0, "leftMin": -12.5, "leftMax": 21.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/862757074",
+    "archetype": "concrete-glass",
+    "entranceSide": "pos",
+    "architect": "Azerbaijan Railways (ADY) Kura–Aras Steppe Regional Station Architecture",
+    "inceptionYear": 1883,
+    "style": "Compact 2-storey Kura–Aras steppe regional headhouse (Kürdəmir Stansiyası, 957 m²) in pale matte Aghlay-toned concrete and dark-frame glazing with a projecting +X forecourt canopy matching the OSM T-plan, clerestory monitor, matte slate roof (zero specular glare), and cantilevered steel-and-glass platform canopies",
+    "footprintLocalM": {
+      "alongMin": -25.0,
+      "alongMax": 24.0,
+      "leftMin": 22.0,
+      "leftMax": 39.5
+    },
+    "mainHallLocalM": {
+      "alongMin": -25.0,
+      "alongMax": 24.0,
+      "leftMin": 22.0,
+      "leftMax": 39.5
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 8.6,
+    "roofTopM": 9.8,
+    "skylightMonitorTopM": 11.0,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.42,
+      "style": "kurdamir-steppe-regional-concrete-glass"
+    },
+    "forecourtCanopy": {
+      "name": "Kürdəmir Vağzal Meydanı Entrance Canopy",
+      "alongMin": -10.5,
+      "alongMax": 9.5,
+      "leftMin": 39.5,
+      "leftMax": 47.0,
+      "roofY": 5.8,
+      "columnPitchM": 10.0
+    },
+    "forecourtApron": {
+      "name": "Kürdəmir Station Forecourt Plaza",
+      "alongMin": -27.0,
+      "alongMax": 26.0,
+      "leftMin": 39.5,
+      "leftMax": 52.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e4ded2",
+      "concretePlinthHex": "#908a80",
+      "steelSilverHex": "#7a8592",
+      "roofMetalHex": "#414b56",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1-ci Peron (Əsas)",
+      "osmId": "way/586093226",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 8.60,
+      "alongMin": -286.0,
+      "alongMax": 68.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 60.0,
+      "windowSignAlongZs": [-270.0, -254.0, -142.0, -46.0, -14.0, 18.0],
+      "crossSignAlongZs": [-238.0, -110.0, -30.0, 2.0, 34.0],
+      "copingEdges": ["neg"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2-ci Peron (Ada)",
+      "osmId": "way/586093226",
+      "role": "island",
+      "leftMin": -11.20,
+      "leftMax": -5.92,
+      "alongMin": -286.0,
+      "alongMax": 64.0,
+      "canopyAlongMin": -284.0,
+      "canopyAlongMax": 52.0,
+      "benchAlongZs": [-262.0, -198.0, -134.0, -54.0, -6.0, 26.0],
+      "windowSignAlongZs": [-270.0, -254.0, -142.0, -46.0, -14.0],
+      "crossSignAlongZs": [-238.0, -110.0, -30.0, 18.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.35,
+    "crownHeightAbovePlatformM": 5.15,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.34,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "ADY",
+    "signStyle": "ady-azerbaijan-blue-cyan-enamel",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/Category:Train_station_name_signs_in_Azerbaijan",
+    "signPalette": {
+      "bgHex": "#0c3c78",
+      "accentHex": "#1996d2",
+      "textHex": "#ffffff",
+      "border": "crisp-white-perimeter-frame-with-ady-azure-top-stripe",
+      "alignment": "center",
+      "typography": "Azerbaijani Latin bold sans-serif uppercase"
+    },
+    "trackLabels": ["1-ci Peron", "2-ci Peron"],
+    "sectorLabels": ["A", "B"],
+    "clockStyle": "ady-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "ady-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -38.0,
+    "underpassSecondaryAlongM": 26.0,
+    "elevatorKiosks": [
+      { "name": "Yeraltı Keçid 1-ci Peron", "leftM": 5.14, "alongM": -38.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Yeraltı Keçid 2-ci Peron", "leftM": -8.56, "alongM": -38.0, "widthX": 2.0, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 5.14, "alongM": -174.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": -8.56, "alongM": -90.0, "widthX": 1.9, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/kurdamir.json",
+    "refs": "docs/landscape/stations/refs/kurdamir.json",
+    "commons": [
+      {
+        "title": "Category:Train station name signs in Azerbaijan",
+        "shows": "ady-azerbaijan-railways-platform-signage-reference",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/Category:Train_station_name_signs_in_Azerbaijan"
+      }
+    ]
+  }
+}

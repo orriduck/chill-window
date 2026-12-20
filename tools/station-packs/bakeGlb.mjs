@@ -1,0 +1,466 @@
+// Offline bake of a station kit's built 3D rings (Ring A, C, D, streets/ground/water/trackside/tram) and
+// GPU-instanced street props (lamps, parked cars, bollards, traffic signals) into one deterministic glTF binary
+// (`scene.glb`) compressed with `EXT_meshopt_compression` + `EXT_mesh_gpu_instancing` + `KHR_mesh_quantization`,
+// paired with a trimmed `kit.json` (only the compact 2D footprints for live-frame Ring B/Bfar, rails, trees,
+// built-up tiles and panorama) so every pack stays comfortably under 4 MB raw / 1.5 MB gzip while cutting
+// runtime main-thread build work by ~60% and preserving exact near-object quality.
+//
+// Geometry is baked in the canonical track-local frame of `WorldSpline(stopS)` (origin at the stop, +x = flatLeft,
+// +y = up, +z = forward along the straight platform). At runtime `StationSurroundings` positions `kit.group` at
+// `anchor - originOffset` and sets `rotation.y = atan2(fx, fz)`.
+
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Document, NodeIO } from '@gltf-transform/core'
+import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
+import { reorder, weld } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
+import { bakeRoadSplat } from './bakeRoadSplat.mjs'
+
+export const BAKE_GLB_SCHEMA_VERSION = 8
+/** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
+export const BAKED_SPAN_SCALE = 0.02
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
+const ROAD_MAX_DIST_M = 2_000
+const NEAR_STREET_RADIUS_M = 600
+
+/**
+ * Compiles the offline Road Stage B1 graph in memory from committed `docs/landscape/stations/streets/<id>.json`
+ * and `osm/<id>.json` when present (returning null to fall back cleanly to legacy `kit.roads`).
+ * Raw `roadGraph` JSON is never shipped in the pack's `trimmedKit`.
+ */
+export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
+  const streetsPath = join(rootDir, 'docs/landscape/stations/streets', `${id}.json`)
+  if (!existsSync(streetsPath)) return null
+  const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
+  const osmPath = join(rootDir, 'docs/landscape/stations/osm', `${id}.json`)
+  const osm = existsSync(osmPath) ? JSON.parse(readFileSync(osmPath, 'utf8')) : null
+  return serializeRoadGraph(compileRoadGraph({ streets, osm }))
+}
+
+let ioPromise = null
+
+async function getNodeIO() {
+  ioPromise ??= (async () => {
+    await MeshoptEncoder.ready
+    await MeshoptDecoder.ready
+    return new NodeIO()
+      .registerExtensions([EXTMeshoptCompression, EXTMeshGPUInstancing, KHRMeshQuantization])
+      .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
+  })()
+  return ioPromise
+}
+
+function drain(gen) {
+  for (const _ of gen) {
+    // run generator synchronously to completion
+  }
+}
+
+function srgbHexToLinearRgb(hex) {
+  const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+  return [toLinear(((hex >> 16) & 255) / 255), toLinear(((hex >> 8) & 255) / 255), toLinear((hex & 255) / 255)]
+}
+
+/**
+ * Loads the runtime TS modules once through an existing Vite SSR server so offline baking runs the exact same
+ * spline, terrain, exclusion, and geometry builders as the client.
+ */
+export async function loadBakeModules(server) {
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod] = await Promise.all([
+    server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
+    server.ssrLoadModule('/src/world/WorldSpline.ts'),
+    server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
+    server.ssrLoadModule('/src/world/TerrainPatchField.ts'),
+    server.ssrLoadModule('/src/world/realTrack.ts'),
+    server.ssrLoadModule('/src/world/stations/stationKits.ts'),
+    server.ssrLoadModule('/src/world/stations/StationKitGeometry.ts'),
+    server.ssrLoadModule('/src/world/stations/StationSurroundings.ts'),
+    server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts')
+  ])
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod }
+}
+
+/** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
+function splitAccByRadius(acc, radiusM, newAcc) {
+  const near = newAcc()
+  const outer = newAcc()
+  const nearMap = new Map()
+  const outerMap = new Map()
+  const copyVert = (dst, map, vi) => {
+    let ni = map.get(vi)
+    if (ni !== undefined) return ni
+    ni = dst.pos.length / 3
+    map.set(vi, ni)
+    dst.pos.push(acc.pos[vi * 3], acc.pos[vi * 3 + 1], acc.pos[vi * 3 + 2])
+    dst.nrm.push(acc.nrm[vi * 3], acc.nrm[vi * 3 + 1], acc.nrm[vi * 3 + 2])
+    dst.tint.push(acc.tint[vi * 4], acc.tint[vi * 4 + 1], acc.tint[vi * 4 + 2], acc.tint[vi * 4 + 3])
+    dst.span.push(acc.span[vi * 2], acc.span[vi * 2 + 1])
+    return ni
+  }
+  const r2 = radiusM * radiusM
+  for (let i = 0; i < acc.idx.length; i += 3) {
+    const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
+    const cx = (acc.pos[i0 * 3] + acc.pos[i1 * 3] + acc.pos[i2 * 3]) / 3
+    const cz = (acc.pos[i0 * 3 + 2] + acc.pos[i1 * 3 + 2] + acc.pos[i2 * 3 + 2]) / 3
+    const isNear = cx * cx + cz * cz <= r2
+    const dst = isNear ? near : outer
+    const map = isNear ? nearMap : outerMap
+    dst.idx.push(copyVert(dst, map, i0), copyVert(dst, map, i1), copyVert(dst, map, i2))
+  }
+  return { near, outer }
+}
+
+/**
+ * Adds one built accumulator to `doc` with exact Int16 position quantization (uniform scale on facades so normals stay
+ * unchanged; independent Y scale on flat upward-facing streets so 0.02 m ground-to-road lift keeps ~1 mm Y precision),
+ * Int8 normalized normals, Uint8 normalized `_TINT`, and Int16 `_SPAN`.
+ */
+function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY = false, wrapSpanY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
+  if (!acc.idx.length) return
+  const vc = acc.pos.length / 3
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
+  for (let i = 0; i < vc; i++) {
+    const x = acc.pos[i * 3], y = acc.pos[i * 3 + 1], z = acc.pos[i * 3 + 2]
+    if (x < minX) minX = x; if (x > maxX) maxX = x
+    if (y < minY) minY = y; if (y > maxY) maxY = y
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z
+  }
+  const cx = (minX + maxX) * 0.5
+  const cy = (minY + maxY) * 0.5
+  const cz = (minZ + maxZ) * 0.5
+  const hx = Math.max(0.01, (maxX - minX) * 0.5)
+  const hy = Math.max(0.01, (maxY - minY) * 0.5)
+  const hz = Math.max(0.01, (maxZ - minZ) * 0.5)
+
+  // Uniform scale on 3D facade meshes preserves every normal direction; streets all have normal (0, 1, 0),
+  // so an independent Y scale gives sub-millimetre vertical precision with zero z-fighting.
+  let sx, sy, sz
+  if (nonUniformY) {
+    const hxz = Math.max(hx, hz)
+    sx = hxz / 32767
+    sz = hxz / 32767
+    sy = hy / 32767
+  } else {
+    const h = Math.max(hx, hy, hz)
+    sx = sy = sz = h / 32767
+  }
+
+  const posQ = new Int16Array(vc * 3)
+  for (let i = 0; i < vc; i++) {
+    posQ[i * 3] = Math.max(-32767, Math.min(32767, Math.round((acc.pos[i * 3] - cx) / sx)))
+    posQ[i * 3 + 1] = Math.max(-32767, Math.min(32767, Math.round((acc.pos[i * 3 + 1] - cy) / sy)))
+    posQ[i * 3 + 2] = Math.max(-32767, Math.min(32767, Math.round((acc.pos[i * 3 + 2] - cz) / sz)))
+  }
+
+  const isOuterRoad = name.endsWith('_roads_outer')
+  const nrmQ = new Int8Array(vc * 3)
+  if (normalSnap > 0) {
+    for (let i = 0; i < vc; i++) {
+      const rx = acc.nrm[i * 3], ry = acc.nrm[i * 3 + 1], rz = acc.nrm[i * 3 + 2]
+      // On matte roads beyond 600 m, snap tiny < 8% flat-ground normal jitter to pure (0, 1, 0) for meshopt/gzip.
+      if (isOuterRoad && ry > 0.99 && Math.abs(rx) < 0.08 && Math.abs(rz) < 0.08) {
+        nrmQ[i * 3] = 0
+        nrmQ[i * 3 + 1] = 127
+        nrmQ[i * 3 + 2] = 0
+        continue
+      }
+      const qx = Math.round(rx * normalSnap) / normalSnap
+      const qy = Math.round(ry * normalSnap) / normalSnap
+      const qz = Math.round(rz * normalSnap) / normalSnap
+      const len = Math.hypot(qx, qy, qz) || 1
+      nrmQ[i * 3] = Math.max(-127, Math.min(127, Math.round((qx / len) * 127)))
+      nrmQ[i * 3 + 1] = Math.max(-127, Math.min(127, Math.round((qy / len) * 127)))
+      nrmQ[i * 3 + 2] = Math.max(-127, Math.min(127, Math.round((qz / len) * 127)))
+    }
+  } else {
+    for (let i = 0; i < vc * 3; i++) {
+      nrmQ[i] = Math.max(-127, Math.min(127, Math.round(acc.nrm[i] * 127)))
+    }
+  }
+
+  const tint = new Uint8Array(acc.tint.length)
+  for (let i = 0; i < acc.tint.length; i++) {
+    tint[i] = Math.round(Math.min(1, Math.max(0, acc.tint[i])) * 255)
+  }
+  if (isOuterRoad) {
+    // Beyond 600 m, unmarked streets (cls >= 5 => code >= 21) have markLine=0 and sub-pixel gutter (_SPAN=0),
+    // so tint.rgb is unused by StationKitMaterials; canonicalizing it lets weld() + meshopt + gzip compress cleanly.
+    for (let i = 0; i < vc; i++) {
+      const code = tint[i * 4 + 3]
+      if (code >= 21) {
+        tint[i * 4] = 64
+        tint[i * 4 + 1] = 0
+        tint[i * 4 + 2] = 0
+      }
+    }
+  }
+
+  const localSpanInv = 1 / spanScale
+  const spanQ = new Int16Array(acc.span.length)
+  for (let i = 0; i < vc; i++) {
+    // Only rail beds (code 8), zebras (15), and marked streets (>=16) read `_SPAN` in StationKitMaterials;
+    // junction fill polygons (tint.b >= 128) and unmarked streets (cls >= 5 => code >= 21) never read `_SPAN.y`
+    // (and beyond 600 m unmarked kerb gutter in `_SPAN.x` is sub-pixel). Zeroing unused `_SPAN` compresses cleanly.
+    const code = tint[i * 4 + 3]
+    if (ring === 'roads' && code < 8) continue
+    if (ring === 'roads' && code >= 16 && tint[i * 4 + 2] >= 128) continue
+    if (ring === 'roads' && isOuterRoad && code >= 21) continue
+    const s0 = acc.span[i * 2]
+    const s1 = ring === 'roads' && code >= 21 ? 0 : wrapSpanY ? (((acc.span[i * 2 + 1] % 9) + 9) % 9) : acc.span[i * 2 + 1]
+    spanQ[i * 2] = Math.max(-32767, Math.min(32767, Math.round(s0 * localSpanInv)))
+    spanQ[i * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(s1 * localSpanInv)))
+  }
+
+  const idx = vc > 65535 ? new Uint32Array(acc.idx) : new Uint16Array(acc.idx)
+  const prim = doc
+    .createPrimitive()
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(posQ).setBuffer(buffer))
+    .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(nrmQ).setNormalized(true).setBuffer(buffer))
+    .setAttribute('_TINT', doc.createAccessor().setType('VEC4').setArray(tint).setNormalized(true).setBuffer(buffer))
+    .setAttribute('_SPAN', doc.createAccessor().setType('VEC2').setArray(spanQ).setBuffer(buffer))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buffer))
+
+  const mesh = doc.createMesh(name).addPrimitive(prim)
+  const node = doc
+    .createNode(name)
+    .setMesh(mesh)
+    .setTranslation([cx, cy, cz])
+    .setScale([sx, sy, sz])
+    .setExtras({ ring, triangles: acc.idx.length / 3, spanScale })
+  scene.addChild(node)
+}
+
+/**
+ * Bakes one station kit into `{ glb: Buffer, trimmedKit: Buffer, stats }`.
+ * - `glb`: Ring A, C, D, near/outer streets (water, trackside, ground, roads, tram) compressed with
+ *   `EXT_meshopt_compression` + `KHR_mesh_quantization`, plus street props (lamps, cars, bollards, signals)
+ *   with `EXT_mesh_gpu_instancing`.
+ * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
+ *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
+ */
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, mods }) {
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
+  const stationIdx = net.getStationIndexById(id)
+  if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
+  const stopS = net.getStationStopS(stationIdx)
+
+  patchMod.setTerrainSessionSeed(patchMod.DETERMINISTIC_TERRAIN_SEED)
+  realTrackMod.clearRealTrackLines()
+  if (track) realTrackMod.setRealTrackLine(id, track)
+  kitsMod.setBakePreviewKitId?.(id)
+  kitsMod.setStationKitTerrain(id, terrain ?? null)
+
+  const spline = new splineMod.WorldSpline(stopS)
+  const surface = new surfMod.UnifiedWorldSurface(spline)
+  const anchor = spline.sampleLocal(stopS).worldPos.clone()
+  const placer = surrMod.makePlacer(spline, surface, stopS, anchor)
+  const ex = surrMod.stationExclusion(id, stopS)
+
+  const placements = []
+  const ringA = geomMod.newAcc()
+  drain(
+    geomMod.buildRingA(kit, placer, ex, ringA, placements, {
+      stationBuilding: !hasHero,
+      ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {})
+    })
+  )
+
+  const streets = geomMod.newAcc()
+  const water = geomMod.kitWater(kit)
+  const reachM = Math.max(ROAD_MAX_DIST_M, kit.rM ?? 0)
+  const cityTiles = new Set(
+    (kit.ct ?? [])
+      .filter(([, , pct]) => pct / 100 >= kitsMod.STATION_KIT_CITY_TILE_COVER)
+      .map(([i, j]) => kitsMod.builtUpTileKey(i, j))
+  )
+  const tileM = kit.tileM
+  drain(geomMod.buildWater(kit, placer, streets, reachM))
+  const classOf = geomMod.groundClasses(kit)
+  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf))
+  drain(
+    geomMod.buildGround(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, {
+      radiusM: reachM,
+      keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
+    })
+  )
+  const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
+  const roadSplat = bakeRoadSplat({ kit, placer, ex })
+  drain(
+    geomMod.buildRoads(kit, placer, ex, streets, reachM, {
+      roadGraph: compiledRoadGraph,
+      omitCorridorRoads: Boolean(roadSplat)
+    })
+  )
+  drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
+
+  const props = { lamps: [], cars: [], bollards: [], signals: [] }
+  drain(geomMod.buildStreetProps(kit, placer, ex, props, { roadGraph: compiledRoadGraph }))
+
+  const ringC = geomMod.newAcc()
+  drain(geomMod.buildRingC(kit, placer, ex, ringC, placements))
+  const ringD = geomMod.newAcc()
+  drain(geomMod.buildRingD(kit, placer, ex, ringD, placements))
+
+  kitsMod.setStationKitTerrain(id, null)
+  kitsMod.setBakePreviewKitId?.(null)
+  realTrackMod.setRealTrackLine(id, null)
+
+  const doc = new Document()
+  doc.getRoot().getAsset().generator = 'chill-window-station-pack-bake'
+  doc.createExtension(KHRMeshQuantization).setRequired(true)
+  const buffer = doc.createBuffer()
+  const scene = doc.createScene(`StationKit_${id}`)
+
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_A`, ring: 'A', acc: ringA })
+  const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_C`, ring: 'C', acc: ringC })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
+
+  await MeshoptEncoder.ready
+  await doc.transform(weld({ overwrite: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }))
+
+  // GPU-instanced street props via EXT_mesh_gpu_instancing
+  const instExt = doc.createExtension(EXTMeshGPUInstancing)
+  const geos = propsMod.createStreetPropGeometries()
+  const propCounts = {}
+  for (const [kind, geo, list] of [
+    ['lamps', geos.lamp, props.lamps],
+    ['cars', geos.car, props.cars],
+    ['bollards', geos.bollard, props.bollards],
+    ['signals', geos.signal, props.signals]
+  ]) {
+    const n = list.length / 4
+    propCounts[kind] = n
+    if (!n) {
+      geo.dispose()
+      continue
+    }
+    const posAttr = geo.getAttribute('position')
+    const nrmAttr = geo.getAttribute('normal')
+    const colAttr = geo.getAttribute('color')
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(posAttr.array)).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(nrmAttr.array)).setBuffer(buffer))
+    if (colAttr) {
+      prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(new Float32Array(colAttr.array)).setBuffer(buffer))
+    }
+    if (geo.index) {
+      const arr = geo.index.array
+      prim.setIndices(
+        doc
+          .createAccessor()
+          .setType('SCALAR')
+          .setArray(arr instanceof Uint32Array ? new Uint32Array(arr) : new Uint16Array(arr))
+          .setBuffer(buffer)
+      )
+    }
+    geo.dispose()
+
+    const translations = new Float32Array(n * 3)
+    const rotations = new Float32Array(n * 4)
+    const colors = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      translations[i * 3] = list[i * 4]
+      translations[i * 3 + 1] = list[i * 4 + 1]
+      translations[i * 3 + 2] = list[i * 4 + 2]
+      const half = list[i * 4 + 3] * 0.5
+      rotations[i * 4] = 0
+      rotations[i * 4 + 1] = Math.sin(half)
+      rotations[i * 4 + 2] = 0
+      rotations[i * 4 + 3] = Math.cos(half)
+      const [r, g, b] = srgbHexToLinearRgb(propsMod.streetPropColourHex(kind, i))
+      colors[i * 3] = r
+      colors[i * 3 + 1] = g
+      colors[i * 3 + 2] = b
+    }
+
+    const batch = instExt
+      .createInstancedMesh()
+      .setAttribute('TRANSLATION', doc.createAccessor().setType('VEC3').setArray(translations).setBuffer(buffer))
+      .setAttribute('ROTATION', doc.createAccessor().setType('VEC4').setArray(rotations).setBuffer(buffer))
+      .setAttribute('_COLOR_0', doc.createAccessor().setType('VEC3').setArray(colors).setBuffer(buffer))
+
+    const name = `StationKit_${id}_${kind}`
+    const mesh = doc.createMesh(name).addPrimitive(prim)
+    const node = doc
+      .createNode(name)
+      .setMesh(mesh)
+      .setExtension('EXT_mesh_gpu_instancing', batch)
+      .setExtras({ ring: 'roads', prop: kind, instances: n })
+    scene.addChild(node)
+  }
+
+  doc
+    .createExtension(EXTMeshoptCompression)
+    .setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+
+  const io = await getNodeIO()
+  const glb = Buffer.from(await io.writeBinary(doc))
+
+  const bakedBuildings = { A: 0, C: 0, D: 0 }
+  for (const p of placements) {
+    if (p.ring === 'A' && p.index >= 0) bakedBuildings.A++
+    else if (p.ring === 'C') bakedBuildings.C++
+    else if (p.ring === 'D') bakedBuildings.D++
+  }
+
+  // Trimmed kit JSON: omits station/canopies/a/roads/tram/water/signals (all baked in scene.glb),
+  // keeping compact 2D footprints for live-frame Ring B/Bfar, 3D rails, trees, built-up/land-cover and panorama.
+  const trimmed = {
+    v: kit.v,
+    id: kit.id,
+    name: kit.name,
+    attribution: kit.attribution,
+    license: kit.license,
+    travelBearingDeg: kit.travelBearingDeg,
+    platformSideInGame: kit.platformSideInGame,
+    tileM: kit.tileM,
+    station: null,
+    ...(kit.pal ? { pal: kit.pal } : {}),
+    canopies: [],
+    a: [],
+    b: kit.b ?? [],
+    ...(kit.bf ? { bf: kit.bf } : {}),
+    ...(kit.bt ? { bt: kit.bt } : {}),
+    ...(kit.lc ? { lc: kit.lc } : {}),
+    ...(kit.green ? { green: kit.green } : {}),
+    ...(kit.trees ? { trees: kit.trees } : {}),
+    c: kit.c ?? [],
+    d: kit.d ?? [],
+    roads: [],
+    ...(kit.rails ? { rails: kit.rails } : {}),
+    ...(kit.e ? { e: kit.e } : {}),
+    ...(kit.ef ? { ef: kit.ef } : {}),
+    ...(kit.ct ? { ct: kit.ct } : {}),
+    ...(kit.rM ? { rM: kit.rM } : {}),
+    skyline: kit.skyline,
+    bakedRings: ['A', 'C', 'D', 'streets', 'props'],
+    bakedBuildings
+  }
+
+  return {
+    glb,
+    trimmedKit: Buffer.from(JSON.stringify(trimmed)),
+    roadSplat: roadSplat ? { png: roadSplat.png, meta: roadSplat.meta } : null,
+    stats: {
+      bakedBuildings,
+      propCounts,
+      roadSplat: roadSplat?.stats ?? null,
+      triangles: {
+        A: ringA.idx.length / 3,
+        roadsNear: streetsNear.idx.length / 3,
+        roadsOuter: streetsOuter.idx.length / 3,
+        C: ringC.idx.length / 3,
+        D: ringD.idx.length / 3
+      }
+    }
+  }
+}

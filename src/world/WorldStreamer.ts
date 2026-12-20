@@ -8,12 +8,15 @@ import {
   color,
   cos,
   float,
+  fwidth,
+  int,
   mix,
   normalWorld,
   positionWorld,
   pow,
   sin,
   smoothstep,
+  step,
   texture,
   transformNormalByViewMatrix,
   uniform,
@@ -22,10 +25,27 @@ import {
   vec3
 } from 'three/tsl'
 import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
-import { createCinematicWaterMaterial } from './waterOptics'
+import {
+  computeWaterOpticsState,
+  createCinematicWaterMaterial,
+  syncSharedWaterOpticsUniforms
+} from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
+import {
+  TERRAIN_LAYER_GRANITE,
+  TERRAIN_LAYER_GROUND,
+  TERRAIN_LAYER_SNOW,
+  buildTerrainPbrArrays,
+  groundSurfaceArrayNodes,
+  type TerrainPbrArrayPack
+} from './terrainTextureArray'
+import {
+  computeCloudShadowOffset,
+  computeCloudShadowStrength,
+  terrainCloudShadowNode
+} from './terrainCloudShadows'
 import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
 import {
   mergeStaticMeshesByMaterial,
@@ -43,7 +63,9 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
-  getStationPlatformSideAtS
+  getStationIndexById,
+  getStationPlatformSideAtS,
+  getStationStopS
 } from './GlobalRailNetwork'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
@@ -76,10 +98,15 @@ import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurrou
 import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
+  STATION_KIT_TERRAIN_OUTER_M,
+  alongFromStop,
+  hasStationKitTerrain,
   insideStationKitCity,
+  lastChangedStationKitTerrainId,
   stationKitCorridorCover,
   nearestStationKit,
   stationKitPanorama,
+  stationKitTerrainVersion,
   stationPacksIfReady
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
@@ -99,7 +126,9 @@ export const CHUNK_LENGTH_M = 60
 const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
 const MACRO_RELIEF_FREQ = 0.012
 const FAR_ROCK_SCALE = 1 / 80
-const HILL_SCAN_SCALE = 0.2
+const HILL_SCAN_SCALE = 0.42
+const WIDE_HILL_SCAN_SCALE = 0.10
+const SOIL_SCAN_TILE_M = 2.4
 const MACRO_RELIEF_STEP_M = 6
 const MACRO_RELIEF_GAIN = 9.0
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
@@ -161,7 +190,8 @@ const BALLAST_UV_SCALE = 0.42
 const BALLAST_UV_ORIGIN_STEP_M = 600
 
 const MAX_SLEEPERS = 3400
-const MAX_MASTS = 140
+const MAX_MASTS = 40
+const CATENARY_NEAR_BAND_M = 270
 const MAX_SNOW_FENCES = 260
 const MAX_CRAGS_PER_VARIANT = 300
 const TOTAL_RING0_CHUNKS = RING0_BACK_CHUNKS + RING0_AHEAD_CHUNKS + 1
@@ -380,7 +410,17 @@ export class WorldStreamer {
   private readonly pooledRailRibbonGroup = new THREE.Group()
   private readonly pooledTerrainGroup = new THREE.Group()
   private readonly spline: WorldSpline
-  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private stopWorldPosVersion = -1
+  private stopWorldPosFn = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private getStopWorldPos() {
+    const v = this.spline.getRebaseVersion()
+    if (v !== this.stopWorldPosVersion) {
+      this.stopWorldPosVersion = v
+      const spline = this.spline
+      this.stopWorldPosFn = (stopS: number) => spline.sampleLocal(stopS).worldPos
+    }
+    return this.stopWorldPosFn
+  }
   private readonly assets: AssetRegistry | null
   private readonly chunks = new Map<number, StreamedChunk>()
 
@@ -391,6 +431,7 @@ export class WorldStreamer {
   public onChunksChanged?: () => void
 
   // Shared PBR + TSL materials
+  private terrainPbrArrays: TerrainPbrArrayPack | null = null
   private readonly terrainMat: THREE.MeshStandardNodeMaterial
   private readonly ballastMat: THREE.MeshStandardNodeMaterial
   private readonly railMat: THREE.MeshStandardNodeMaterial
@@ -398,7 +439,6 @@ export class WorldStreamer {
   private readonly concreteSleeperMat: THREE.MeshStandardNodeMaterial
   private readonly viaductStoneMat: THREE.MeshStandardNodeMaterial
   private readonly catenarySteelMat: THREE.MeshStandardNodeMaterial
-  private readonly wireMat: THREE.MeshBasicNodeMaterial
   private readonly boulderMat: THREE.MeshStandardNodeMaterial
   private readonly fenceWoodMat: THREE.MeshStandardNodeMaterial
   private readonly warmLampMat: THREE.MeshStandardNodeMaterial
@@ -415,9 +455,18 @@ export class WorldStreamer {
   private readonly tracksideCtx = {
     sampleLocal: (s: number) => this.spline.sampleLocal(s),
     track2LateralM: evaluateTrack2LateralOffset,
-    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2
+    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2,
+    sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
+    nearLevelCrossing: (s: number) => {
+      const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
+      return crS !== null && Math.abs(s - crS) < 26
+    },
+    insideCity: (s: number, wx: number, wz: number) =>
+      Boolean(insideStationKitCity(s, wx, wz, this.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
+    isTerminusReturn: isTerminusReturnS,
+    catenarySteelMat: undefined as THREE.Material | undefined
   }
-  private tracksideRange: [number, number] | null = null
+  private tracksideRange: [number, number, number] | null = null
   private tracksideDisposed = false
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
@@ -441,7 +490,6 @@ export class WorldStreamer {
   private readonly pooledTerrainMesh: THREE.Mesh
   private readonly pooledBallastMesh: THREE.Mesh
   private readonly pooledRailsMesh: THREE.Mesh
-  private readonly pooledWireMesh: THREE.LineSegments
 
   // Beer-Lambert Fjord, River & Frozen Mirror Lake Water + Night Carriage Spill
   private readonly waterMesh: THREE.Mesh
@@ -457,6 +505,10 @@ export class WorldStreamer {
   private readonly uAuroraVisibility = uniform(0.0)
   private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
+  private readonly uWaterWind = uniform(0.45)
+  private readonly uWaterOvercast = uniform(0.08)
+  private readonly uWaterCalm = uniform(0.28)
+  private readonly uWaterFoam = uniform(0.20)
   private readonly uTrainCenter = uTrainCenter
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
   private readonly uSnowLineM = uniform(4000)
@@ -466,18 +518,42 @@ export class WorldStreamer {
   private readonly uTrainSpill = uTrainSpill
   private readonly uTrainSpillShiftM = uTrainSpillShiftM
   private readonly uBridgeShadowActive = uniform(0.0)
-  private readonly uWireFade: THREE.UniformNode<'float', number>
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
-  private lastWireVertCount = 0
+  // Road Stage B2: dedicated 1x1 zero placeholder + scene-space corridor road-splat SDF uniforms (0 extra draw calls)
+  private readonly roadSplatPlaceholder = (() => {
+    const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat)
+    tex.name = 'TerrainRoadSplatPlaceholder'
+    tex.colorSpace = THREE.NoColorSpace
+    tex.flipY = false
+    tex.wrapS = THREE.ClampToEdgeWrapping
+    tex.wrapT = THREE.ClampToEdgeWrapping
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.generateMipmaps = false
+    tex.needsUpdate = true
+    return tex
+  })()
+  private roadSplatTexNode: ReturnType<typeof texture> | null = null
+  private activeRoadSplatTex: THREE.Texture | null = null
+  private readonly uRoadSplatOrigin = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatAxisU = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatAxisV = uniform(new THREE.Vector2(0, 0))
+  private readonly uRoadSplatBias = uniform(new THREE.Vector2(-1, -1))
+  private readonly uRoadSplatActive = uniform(0.0)
+  // Zero-texture world-anchored procedural moving cloud shadows across mid/far terrain
+  private readonly uCloudShadowOffset = uniform(new THREE.Vector2(0, 0))
+  private readonly uCloudShadowStrength = uniform(0.0)
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false
+  private heroStationBinder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
   private stationKitBooting = false
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
   private lastKitElapsed = -1
+  private lastKitTerrainVersion = stationKitTerrainVersion()
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
   private horizonAtmosphere: HorizonBandAtmosphereNodes | null = null
@@ -513,14 +589,17 @@ export class WorldStreamer {
     miscMs: 0
   }
 
+  private readonly terrainArraySize: number | undefined
+
   constructor(
     spline: WorldSpline,
     assets?: AssetRegistry | null,
-    renderUniforms?: RenderFoundationUniforms
+    renderUniforms?: RenderFoundationUniforms,
+    options?: { terrainArraySize?: number }
   ) {
     this.spline = spline
     this.assets = assets ?? null
-    this.uWireFade = renderUniforms?.uWireFade ?? uniform(1.0)
+    this.terrainArraySize = options?.terrainArraySize
     this.uAerialHazeBoost = renderUniforms?.uAerialHazeBoost ?? uniform(0.0)
     this.group.name = 'WorldStreamer'
     this.chunksGroup.name = 'StreamedChunks'
@@ -683,12 +762,7 @@ export class WorldStreamer {
       color('#687482'),
       this.uAerialHazeBoost.mul(0.45)
     )
-    this.wireMat = new THREE.MeshBasicNodeMaterial({
-      color: '#252c34',
-      transparent: true,
-      depthWrite: false
-    })
-    this.wireMat.opacityNode = this.uWireFade
+    this.tracksideCtx.catenarySteelMat = this.catenarySteelMat
     this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
       color: '#735a46',
       map: sleeperWoodSet.albedo,
@@ -799,7 +873,6 @@ export class WorldStreamer {
     this.pooledTerrainMesh = this.allocatePooledTerrainMesh()
     this.pooledBallastMesh = this.allocatePooledBallastMesh()
     this.pooledRailsMesh = this.allocatePooledRailsMesh()
-    this.pooledWireMesh = this.allocatePooledWireMesh()
 
     this.pooledPropsGroup.add(
       this.sleeperMesh,
@@ -813,13 +886,14 @@ export class WorldStreamer {
       if (this.tracksideDisposed) return
       this.trackside = new Trackside()
       this.pooledPropsGroup.add(...this.trackside.groups)
-      if (this.tracksideRange) this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
+      if (this.tracksideRange) {
+        this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, this.tracksideRange[2])
+      }
     })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
     this.pooledRailRibbonGroup.add(
       this.pooledBallastMesh,
-      this.pooledRailsMesh,
-      this.pooledWireMesh
+      this.pooledRailsMesh
     )
 
     // 5. Beer-Lambert Fjord / River / Frozen Mirror Lake Surface
@@ -835,14 +909,6 @@ export class WorldStreamer {
       roughness: 0.88,
       metalness: 0.02
     })
-
-    if (webp?.snowSastrugi.normal) {
-      mat.normalMap = webp.snowSastrugi.normal
-      mat.normalScale = new THREE.Vector2(0.46, 0.46)
-    } else if (pbr) {
-      mat.normalMap = pbr.snowMicro.normal
-      mat.normalScale = new THREE.Vector2(0.42, 0.42)
-    }
 
     // aBiomeData: x=snowCover, y=coastWeight, z=autumnWeight, w=marshWeight
     // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=mountainWeight
@@ -878,36 +944,35 @@ export class WorldStreamer {
     const triUvY = worldXZ().mul(0.024)
     const triUvZ = positionWorld.xy.mul(0.024)
 
-    const graniteAlbedoTex = webp?.alpineGranite.albedo ?? null
-    const graniteNormalTex = webp?.alpineGranite.normal ?? null
-    const graniteRoughTex = webp?.alpineGranite.roughness ?? null
-    const snowAlbedoTex = webp?.snowSastrugi.albedo ?? pbr?.snowMicro.albedo ?? null
-    const snowNormalTex = webp?.snowSastrugi.normal ?? null
-    const snowRoughTex = webp?.snowSastrugi.roughness ?? pbr?.snowMicro.roughness ?? null
+    // Pack all 7 terrain PBR maps (granite + snow + forest-ground) into TWO 2D DataArrayTextures
+    // (1 sRGB albedo array + 1 linear normal/roughness array) -> frees 5 WebGPU fragment slots (15/16 -> 10/16)!
     const groundScans = getLoadedGroundPbr()
-    const duffAlbedoTex = groundScans?.ground.albedo ?? null
-    const duffNormalTex = groundScans?.ground.normal ?? null
-    const duffRoughTex = groundScans?.ground.roughness ?? null
+    const arrays = buildTerrainPbrArrays({ webp, pbr, groundScans, size: this.terrainArraySize })
+    this.terrainPbrArrays = arrays
+    const { albedoArray, normalRoughArray } = arrays
+    const graniteLayer = int(TERRAIN_LAYER_GRANITE)
+    const snowLayer = int(TERRAIN_LAYER_SNOW)
+    const groundLayer = int(TERRAIN_LAYER_GROUND)
 
-    const triGraniteRgb = graniteAlbedoTex
-      ? texture(graniteAlbedoTex, triUvX)
+    const triGraniteRgb = arrays.hasGraniteAlbedo
+      ? texture(albedoArray, triUvX)
+          .depth(graniteLayer)
           .rgb.mul(triW.x)
-          .add(texture(graniteAlbedoTex, triUvY).rgb.mul(triW.y))
-          .add(texture(graniteAlbedoTex, triUvZ).rgb.mul(triW.z))
+          .add(texture(albedoArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
+          .add(texture(albedoArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
       : null
 
-    const triGraniteNorm = graniteNormalTex
-      ? texture(graniteNormalTex, triUvX)
+    const triGraniteNorm = arrays.hasGraniteNormal
+      ? texture(normalRoughArray, triUvX)
+          .depth(graniteLayer)
           .rgb.mul(triW.x)
-          .add(texture(graniteNormalTex, triUvY).rgb.mul(triW.y))
-          .add(texture(graniteNormalTex, triUvZ).rgb.mul(triW.z))
+          .add(texture(normalRoughArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
+          .add(texture(normalRoughArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
       : null
 
-    const triGraniteRough = graniteRoughTex
-      ? texture(graniteRoughTex, triUvX)
-          .r.mul(triW.x)
-          .add(texture(graniteRoughTex, triUvY).r.mul(triW.y))
-          .add(texture(graniteRoughTex, triUvZ).r.mul(triW.z))
+    // Derive cliff micro-roughness from triplanar granite albedo + rock ridges
+    const triGraniteRough = triGraniteRgb
+      ? mix(float(0.68), float(0.90), rockRidges.mul(0.5).add(triGraniteRgb.r.mul(0.5)))
       : float(0.78)
 
     // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
@@ -943,7 +1008,7 @@ export class WorldStreamer {
 
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
     const snowUv = worldXZ().mul(0.038)
-    const snowSample = snowAlbedoTex ? texture(snowAlbedoTex, snowUv).rgb : color('#edf3f9')
+    const snowSample = arrays.hasSnowAlbedo ? texture(albedoArray, snowUv).depth(snowLayer).rgb : color('#edf3f9')
     const driftBand = sin(worldXZ().x.mul(0.18).add(worldXZ().y.mul(0.11)).add(midNoise.mul(4.5)))
       .mul(0.5)
       .add(0.5)
@@ -957,11 +1022,12 @@ export class WorldStreamer {
     const microFleck = tslFbm3(worldXZ().mul(0.36))
     const litterSpeck = tslFbm3(worldXZ().mul(0.78))
     const duffUv = worldXZ().mul(0.085)
-    const duffDetailMod = groundScans
-      ? texture(groundScans.ground.albedo, duffUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.68, 1.32)
-      : duffAlbedoTex
-        ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
-        : vec3(1.0, 1.0, 1.0)
+    const duffDetailMod = arrays.hasGroundScan
+      ? texture(albedoArray, duffUv)
+          .depth(groundLayer)
+          .rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear))
+          .clamp(0.68, 1.32)
+      : vec3(1.0, 1.0, 1.0)
     const pineDuff = mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const mossyHeather = mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const coastalMeadow = mix(
@@ -1018,32 +1084,62 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
-    const nearFade = float(1.0).sub(smoothstep(float(28.0), float(110.0), camDist))
-    const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ()) : null
-    if (nearScan && groundScans) {
-      const meanLuma = vec3(...GROUND_PBR_SPECS.ground.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
-      const fineLuma = texture(groundScans.ground.albedo, worldXZ().div(0.65)).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(meanLuma)
+    const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
+    const groundSpec = GROUND_PBR_SPECS.ground
+    const nearScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ())
+      : null
+    if (nearScan) {
+      const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
+      const fineLuma = texture(albedoArray, worldXZ().div(0.65))
+        .depth(groundLayer)
+        .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
+        .div(meanLuma)
       const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8)
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }
 
-    // Mid and far hills: the ground scan at hill scale for detail, macro colour patches, bare soil and rock by slope.
-    const midFar = smoothstep(float(45.0), float(160.0), camDist)
-    const wideMix = smoothstep(float(500.0), float(1600.0), camDist)
-    const meadowScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE)) : null
-    const meadowWide = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE * 0.25)) : null
-    const cragAlbedo = graniteAlbedoTex ? texture(graniteAlbedoTex, worldXZ().mul(FAR_ROCK_SCALE)).rgb : null
+    // Mid and far hills: sharper mid-ground grass/soil scans + macro colour patches, bare soil and rock by slope.
+    const midFar = smoothstep(float(40.0), float(145.0), camDist)
+    const wideMix = smoothstep(float(220.0), float(760.0), camDist)
+    const meadowScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
+      : null
+    const meadowWide = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
+      : null
+    const soilUv = vec2(
+      worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
+      worldXZ().x.mul(0.57).add(worldXZ().y.mul(0.82))
+    ).div(SOIL_SCAN_TILE_M)
+    const soilDetail = arrays.hasGroundScan
+      ? texture(albedoArray, soilUv)
+          .depth(groundLayer)
+          .rgb.div(vec3(...groundSpec.meanLinear))
+          .clamp(0.45, 1.75)
+      : vec3(1.0, 1.0, 1.0)
+    const soilNormalTS = arrays.hasGroundScan
+      ? texture(normalRoughArray, soilUv)
+          .depth(groundLayer)
+          .rgb.mul(2.0)
+          .sub(1.0)
+          .mul(vec3(1.0, -1.0, 1.0))
+          .normalize()
+      : null
+    const cragAlbedo = arrays.hasGraniteAlbedo
+      ? texture(albedoArray, worldXZ().mul(FAR_ROCK_SCALE)).depth(graniteLayer).rgb
+      : null
     const macroHue = tslFbm3(worldXZ().mul(0.0021))
     const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
     if (meadowScan && meadowWide) {
-      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.6).add(1.0).clamp(0.45, 1.8)
+      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85)
       groundVegetated = mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar)
     }
     const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
     const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
     groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55))
-    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
+    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(soilDetail)
     const soilPatch = smoothstep(float(0.62), float(0.86), macroTone.add(slope.mul(1.4))).mul(midFar)
     groundVegetated = mix(groundVegetated, hillSoil, soilPatch.mul(0.6))
 
@@ -1087,6 +1183,47 @@ export class WorldStreamer {
     const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
     col = mix(col, col.mul(0.66), rainSurfaceWet.mul(0.58))
 
+    // Road Stage B2: conformal 2–10.5 km corridor Road-Splat SDF sampled directly in the shared terrain shader
+    // (0 extra draw calls; +1 texture sample, dedicated 1x1 zero placeholder when no station pack splat is active).
+    const splatRel = positionWorld.xz.sub(this.uRoadSplatOrigin)
+    const splatU = splatRel.dot(this.uRoadSplatAxisU).add(this.uRoadSplatBias.x)
+    const splatV = splatRel.dot(this.uRoadSplatAxisV).add(this.uRoadSplatBias.y)
+    const splatUv = vec2(splatU, splatV)
+    const roadSplatTexNode = texture(this.roadSplatPlaceholder, splatUv)
+    this.roadSplatTexNode = roadSplatTexNode
+    const splatInBounds = step(float(0.001), splatU)
+      .mul(step(splatU, float(0.999)))
+      .mul(step(float(0.001), splatV))
+      .mul(step(splatV, float(0.999)))
+    // Smoothly feather in across 1985–2005 m so 0–2 km opaque 3D vector roads hand off with zero seam or double-darkening.
+    const splatInnerFade = smoothstep(float(1985.0), float(2005.0), splatRel.length())
+    const splatSlopeOk = float(1.0).sub(smoothstep(float(0.32), float(0.58), slope))
+    const splatWeight = this.uRoadSplatActive.mul(splatInBounds).mul(splatInnerFade).mul(splatSlopeOk)
+    const roadSdf = roadSplatTexNode.r
+    const sdfFw = fwidth(roadSdf).max(float(0.035)).min(float(0.35))
+    const roadAsphaltMask = smoothstep(float(0.5).sub(sdfFw), float(0.5).add(sdfFw), roadSdf).mul(splatWeight)
+    const roadShoulderMask = smoothstep(float(0.10), float(0.48), roadSdf)
+      .mul(float(1.0).sub(roadAsphaltMask))
+      .mul(splatWeight)
+    const roadMajorCenter = smoothstep(float(0.76), float(0.92), roadSdf)
+      .mul(float(1.0).sub(smoothstep(float(350.0), float(1400.0), camDist)))
+      .mul(roadAsphaltMask)
+    // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
+    col = mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52))
+    const roadAsphaltBase = vec3(0.088, 0.091, 0.098).mul(float(0.86).add(detailNoise.mul(0.24)))
+    const roadAsphaltLit = mix(roadAsphaltBase, vec3(0.165, 0.165, 0.16), roadMajorCenter.mul(0.26))
+    const roadAsphaltWet = mix(roadAsphaltLit, roadAsphaltLit.mul(0.62), rainSurfaceWet.mul(0.65))
+    const roadAsphaltSnow = mix(roadAsphaltWet, snowField, snowMask.mul(0.55))
+    col = mix(col, roadAsphaltSnow, roadAsphaltMask)
+
+    // Zero-texture world-anchored moving procedural cloud shadows across mid/far sunlit terrain
+    const cloudShadow = terrainCloudShadowNode({
+      uOffset: this.uCloudShadowOffset,
+      uStrength: this.uCloudShadowStrength,
+      camDist
+    })
+    col = col.mul(mix(vec3(1.0, 1.0, 1.0), vec3(0.68, 0.73, 0.82), cloudShadow))
+
     mat.colorNode = col
 
     // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
@@ -1103,15 +1240,16 @@ export class WorldStreamer {
           return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
         })()
       : vec3(0.0, 0.0, 0.0)
-    const snowRelief = snowNormalTex
+    const snowRelief = arrays.hasSnowNormal
       ? (() => {
-          const sN = texture(snowNormalTex, snowUv).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
+          const sN = texture(normalRoughArray, snowUv).depth(snowLayer).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
           return vec3(sN.x, float(0.0), sN.y)
         })()
       : vec3(0.0, 0.0, 0.0)
-    const duffRelief = duffNormalTex
+    const duffNrSample = arrays.hasGroundScan ? texture(normalRoughArray, duffUv).depth(groundLayer) : null
+    const duffRelief = duffNrSample
       ? (() => {
-          const dN = texture(duffNormalTex, duffUv)
+          const dN = duffNrSample
             .rgb.sub(vec3(0.5, 0.5, 0.5))
             .mul(float(1.0).sub(snowMask).mul(float(1.0).sub(cliffMask)).mul(0.38))
           return vec3(dN.x, float(0.0), dN.y)
@@ -1140,19 +1278,22 @@ export class WorldStreamer {
       .mul(farReliefFade)
     let farWorld = normalWorld.add(macroTilt).normalize()
     if (meadowScan && meadowWide) {
-      const scanN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
-      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.7)).normalize()
+      const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
+      const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
+      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.78)).normalize()
     }
     const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
     const normalBlend = mix(float(0.76), float(0.38), farContinuity)
-    mat.normalNode = mix(farView, perturbedView, normalBlend).normalize()
+    const terrainNormalView = mix(farView, perturbedView, normalBlend).normalize()
+    const smoothRoadView = transformNormalByViewMatrix(normalWorld, cameraViewMatrix).normalize()
+    mat.normalNode = mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
 
-    // Snow sastrugi sparkle micro-roughness vs forest-duff vs triplanar alpine granite vs wet shoreline & rain sheen!
-    const snowSparkleRough = snowRoughTex ? texture(snowRoughTex, snowUv.mul(1.8)).r : float(0.74)
+    // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise)
+    const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
     const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
-    const duffRough = duffRoughTex
-      ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
+    const duffRough = duffNrSample
+      ? mix(duffRoughProc, duffNrSample.a, float(0.65))
       : duffRoughProc
     const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
     const nearRough = nearScan ? mix(marshDampRough, nearScan.roughness, nearFade) : marshDampRough
@@ -1160,7 +1301,9 @@ export class WorldStreamer {
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
     const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(rainSurfaceWet))
-    mat.roughnessNode = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
+    const terrainRough = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
+    const roadSplatRough = mix(float(0.88), float(0.24), rainSurfaceWet.mul(0.85))
+    mat.roughnessNode = mix(terrainRough, roadSplatRough, roadAsphaltMask)
 
     return mat
   }
@@ -1179,6 +1322,10 @@ export class WorldStreamer {
       uFrozenLake: this.uFrozenLake,
       uAuroraVisibility: this.uAuroraVisibility,
       uMarshWater: this.uMarshWater,
+      uWindStrength: this.uWaterWind,
+      uOvercast: this.uWaterOvercast,
+      uCalm: this.uWaterCalm,
+      uFoamEnergy: this.uWaterFoam,
       uBridgeCenter: this.uTrainCenter,
       uBridgeForward: this.uTrainForward,
       uBridgeShadowActive: this.uBridgeShadowActive
@@ -1227,6 +1374,8 @@ export class WorldStreamer {
     this.concentricTerrain.applyOriginShift(delta)
     this.forestLod.applyOriginShift(delta)
     this.groundCover.applyOriginShift(delta)
+    this.uRoadSplatOrigin.value.x -= dx
+    this.uRoadSplatOrigin.value.y -= dz
   }
 
   /** Largest boom fraction `<= maxFrac` whose lens point keeps `clearM` from every tree and catenary mast. */
@@ -1310,6 +1459,12 @@ export class WorldStreamer {
     this.asyncCompile = fn
   }
 
+  /** Connects StationManager's shared PBR material & socket binder to streamed Pack v2 `hero-station.glb` assets. */
+  public setHeroStationBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
+    this.heroStationBinder = binder
+    this.stationSurroundings?.setHeroBinder(binder)
+  }
+
   public getStationSurroundingsDiagnostics(): StationSurroundingsDiagnostics | null {
     return this.stationSurroundings?.getDiagnostics() ?? null
   }
@@ -1352,11 +1507,11 @@ export class WorldStreamer {
   }
 
   /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
-  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null): void {
+  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null, speedMs = 0): void {
     if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
-    stationPacksIfReady()?.update(trainS)
+    stationPacksIfReady()?.update(trainS, speedMs)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
@@ -1367,8 +1522,24 @@ export class WorldStreamer {
           this.stationSurroundings = new m.StationSurroundingsSystem(
             this.spline,
             this.unifiedSurface,
-            { uDaylight: this.uDaylight, uWetness: this.uWetness, uSnowCover: this.uGlobalSnowBoost },
-            (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve())
+            {
+              uDaylight: this.uDaylight,
+              uWetness: this.uWetness,
+              uSnowCover: this.uGlobalSnowBoost,
+              uSnowLineM: this.uSnowLineM,
+              uElevDatumM: this.uElevDatumM,
+              uFreshSnow: this.uFreshSnow
+            },
+            (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            this.heroStationBinder,
+            undefined,
+            undefined,
+            (tex) => this.releaseTerrainRoadSplat(tex)
           )
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
           this.stationSurroundings.setBooting(this.stationKitBooting)
@@ -1380,6 +1551,31 @@ export class WorldStreamer {
       )
     }
     this.stationSurroundings?.update(trainS, dt, cameraPos)
+    this.syncTerrainRoadSplat()
+  }
+
+  private syncTerrainRoadSplat(): void {
+    const active = this.stationSurroundings?.getActiveRoadSplat() ?? null
+    if (!active) {
+      this.releaseTerrainRoadSplat()
+      return
+    }
+    if (this.activeRoadSplatTex !== active.texture) {
+      this.activeRoadSplatTex = active.texture
+      if (this.roadSplatTexNode) this.roadSplatTexNode.value = active.texture
+    }
+    this.uRoadSplatOrigin.value.set(active.originX, active.originZ)
+    this.uRoadSplatAxisU.value.set(active.axisUx, active.axisUz)
+    this.uRoadSplatAxisV.value.set(active.axisVx, active.axisVz)
+    this.uRoadSplatBias.value.set(active.biasU, active.biasV)
+    this.uRoadSplatActive.value = active.reveal
+  }
+
+  private releaseTerrainRoadSplat(releasedTex?: THREE.Texture): void {
+    if (releasedTex && this.activeRoadSplatTex !== releasedTex) return
+    this.activeRoadSplatTex = null
+    if (this.roadSplatTexNode) this.roadSplatTexNode.value = this.roadSplatPlaceholder
+    this.uRoadSplatActive.value = 0
   }
 
   /** Loads region kits (separate JS chunks) when their region is within the preload window and frees them after. */
@@ -1430,7 +1626,7 @@ export class WorldStreamer {
             this.spline,
             this.unifiedSurface,
             { texture: (path) => assets.getRegionTexture(path), isRegionReady: (id) => regionAssets.isRegionReady(id), cityPanorama: stationKitPanorama },
-            atm
+            { ...atm, sunDir: this.uSunDir }
           )
           this.group.add(this.horizonBands.group)
         },
@@ -1455,6 +1651,23 @@ export class WorldStreamer {
 
   public getGroundCoverCount(): number {
     return this.groundCover.getInstanceCount()
+  }
+
+  /** Read-only terrain material & TextureArray diagnostics for unit tests and verification. */
+  public getTerrainMaterialDiagnostics(): {
+    terrainMat: THREE.MeshStandardNodeMaterial
+    arrays: TerrainPbrArrayPack | null
+    roadSplatPlaceholder: THREE.DataTexture
+    cloudShadowStrength: number
+    cloudShadowOffset: THREE.Vector2
+  } {
+    return {
+      terrainMat: this.terrainMat,
+      arrays: this.terrainPbrArrays,
+      roadSplatPlaceholder: this.roadSplatPlaceholder,
+      cloudShadowStrength: this.uCloudShadowStrength.value,
+      cloudShadowOffset: this.uCloudShadowOffset.value
+    }
   }
 
   /**
@@ -1501,9 +1714,11 @@ export class WorldStreamer {
       snowLineM?: number
       trackElevationM?: number
       seasonSnow?: number
+      cloudCover?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
       focusPos: THREE.Vector3
+      speedMs?: number
       cameraMode?: string
       cameraPos?: THREE.Vector3
       camera?: THREE.Camera
@@ -1527,6 +1742,15 @@ export class WorldStreamer {
     this.uSnowLineM.value = atmosphereInfo.snowLineM ?? 4000
     this.uFreshSnow.value = Math.max(0, liveSnow - (atmosphereInfo.seasonSnow ?? liveSnow))
     this.uWetness.value = liveWetness
+    computeCloudShadowOffset(elapsed, this.uCloudShadowOffset.value)
+    this.uCloudShadowStrength.value = computeCloudShadowStrength({
+      daylightFactor: atmosphereInfo.daylightFactor,
+      sunElev: atmosphereInfo.sunDir.y,
+      wetness: liveWetness,
+      mistFactor: this.horizonAtmosphere?.mist.value ?? 0,
+      freshSnow: this.uFreshSnow.value,
+      cloudCover: atmosphereInfo.cloudCover
+    })
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
@@ -1535,7 +1759,7 @@ export class WorldStreamer {
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uElevDatumM.value = (atmosphereInfo.trackElevationM ?? 0) - trainSmp.pos.y
     this.updateRegionKits(trainS)
-    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null)
+    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null, atmosphereInfo.speedMs ?? 0)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -1557,7 +1781,18 @@ export class WorldStreamer {
     const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
     const ring0MinS = (centerChunkNow - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
     const ring0MaxS = (centerChunkNow + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M
-    this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+    if (stationKitTerrainVersion() !== this.lastKitTerrainVersion) {
+      this.lastKitTerrainVersion = stationKitTerrainVersion()
+      const changedId = lastChangedStationKitTerrainId()
+      const changedIdx = changedId && hasStationKitTerrain(changedId) ? getStationIndexById(changedId) : null
+      if (changedIdx && Math.abs(alongFromStop(trainS, getStationStopS(changedIdx))) <= STATION_KIT_TERRAIN_OUTER_M + 6_000) {
+        this.rebuildAround(trainS, atmosphereInfo.camera)
+      } else {
+        this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+      }
+    } else {
+      this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+    }
     const t1 = performance.now()
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
@@ -1602,6 +1837,29 @@ export class WorldStreamer {
     const marshShare =
       wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
     this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
+    const waterEnv = computeWaterOpticsState({
+      wetness: liveWetness,
+      cloudCover: atmosphereInfo.cloudCover,
+      mistFactor: this.horizonAtmosphere?.mist.value ?? 0,
+      coastWeight: Math.max(wLeft.coast, wAhead.coast, wBehind.coast),
+      riverWeight: Math.max(wLeft.riverForest, wAhead.riverForest, wBehind.riverForest),
+      marshWeight: this.uMarshWater.value,
+      fjordWeight: biomeNow.fjordWeight,
+      frozenLake: biomeNow.frozenLake
+    })
+    this.uWaterWind.value = waterEnv.windStrength
+    this.uWaterOvercast.value = waterEnv.overcast
+    this.uWaterCalm.value = waterEnv.calmFactor
+    this.uWaterFoam.value = waterEnv.foamEnergy
+    syncSharedWaterOpticsUniforms({
+      time: elapsed,
+      sunDir: atmosphereInfo.sunDir,
+      skyHorizon: atmosphereInfo.skyHorizon,
+      skyZenith: atmosphereInfo.skyZenith,
+      sunColor: atmosphereInfo.sunColor,
+      daylight: atmosphereInfo.daylightFactor,
+      env: waterEnv
+    })
 
     // Animate crossings (framerate-independent 1 - exp(-4.5 * dt)), lighthouse beacons, and enforce < 150m shadow-caster culling
     const dt =
@@ -1609,11 +1867,17 @@ export class WorldStreamer {
         ? Math.min(0.1, Math.max(0.001, elapsed - this.lastUpdateElapsed))
         : 1 / 60
     this.lastUpdateElapsed = elapsed
-    if (this.horizonBands && atmosphereInfo.cameraPos) this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow)
+    if (this.horizonBands && atmosphereInfo.cameraPos) {
+      this.horizonBands.update(trainS, atmosphereInfo.cameraPos, dt, liveSnow, {
+        snowLineM: this.uSnowLineM.value,
+        trackElevationM: atmosphereInfo.trackElevationM ?? 0,
+        elevDatumM: this.uElevDatumM.value,
+        freshSnow: this.uFreshSnow.value
+      })
+    }
     const gateAlpha = 1 - Math.exp(-4.5 * dt)
     const flashA = Math.sin(elapsed * 7.5) > 0
-    const wireFade = atmosphereInfo.lodState?.wireFade ?? this.uWireFade.value
-    this.pooledWireMesh.visible = this.lastWireVertCount > 0 && wireFade > 0.03
+    this.trackside?.updateCamera(atmosphereInfo.camera)
 
     const shadowBackM = atmosphereInfo.shadowPolicy?.structureShadowBackM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 325)
     const shadowAheadM = atmosphereInfo.shadowPolicy?.structureShadowAheadM ?? Math.max(STRUCTURE_SHADOW_DIST_M, 185)
@@ -1729,7 +1993,6 @@ export class WorldStreamer {
       this.pooledRailRibbonGroup.position.set(0, 0, 0)
       this.updatePooledBallastGeometry(arr)
       this.updatePooledRailsGeometry(arr)
-      this.updatePooledWireGeometry(arr)
       meta.adaptiveSamples = null
       this.pendingCorridorStage = 3
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
@@ -1810,6 +2073,7 @@ export class WorldStreamer {
     const focusSmp = this.spline.sampleLocal(trainS)
 
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
+    this.lastKitTerrainVersion = stationKitTerrainVersion()
     this.concentricTerrain.rebuildAround(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
@@ -1920,7 +2184,6 @@ export class WorldStreamer {
     }
     this.updatePooledBallastGeometry(adaptiveSamples)
     this.updatePooledRailsGeometry(adaptiveSamples)
-    this.updatePooledWireGeometry(adaptiveSamples)
   }
 
   private rebuildPooledInstancesOnly(
@@ -1935,6 +2198,7 @@ export class WorldStreamer {
     let sleeperCount = 0
     let mastCount = 0
     let fenceCount = 0
+    const centerS = centerChunk * CHUNK_LENGTH_M
 
     const mat = new THREE.Matrix4()
     const basis = new THREE.Matrix4()
@@ -2015,35 +2279,11 @@ export class WorldStreamer {
         }
       }
 
-      // 2. Double-Track Catenary Portal Gantries across full visible mainline (omitted inside stations, tunnels & closed bridges)
-      const isClosedSpanBridge =
-        midSmp.viaductFactor > 0.35 &&
-        (midSmp.bridgeVariant === 'steel-truss' || midSmp.bridgeVariant === 'cable-stayed')
+      // 2. Catenary portals are populated in one unified near/far pass below to guarantee zero chunk-edge gaps.
       const hasTunnel =
         this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
         midSmp.tunnelFactor > 0.32 ||
         this.spline.sampleLocal(sEnd - 10).tunnelFactor > 0.32
-
-      if (!hasTunnel && !isClosedSpanBridge) {
-        for (const ms of [sStart + 15, sStart + 45]) {
-          if (mastCount >= MAX_MASTS) break
-          if (isTerminusReturnS(ms)) continue
-          const smp = this.spline.sampleLocal(ms)
-          // Omit mainline portal gantries inside station platforms/yards (where train sheds & wide yard portals take over!)
-          if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
-          pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
-          fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
-          leftFlat.crossVectors(up, fwdFlat).normalize()
-          basis.makeBasis(leftFlat, up, fwdFlat)
-          const mastMat = basis.clone().setPosition(pos)
-          this.mastMesh.setMatrixAt(mastCount++, mastMat)
-          this.mastInstances.push({
-            position: pos.clone().addScaledVector(smp.flatRight, DOUBLE_TRACK_CENTER_LAT_M),
-            baseMatrix: mastMat,
-            hidden: false
-          })
-        }
-      }
 
       // 3. Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
       const isBridge = midSmp.viaductFactor > 0.35
@@ -2054,7 +2294,7 @@ export class WorldStreamer {
         !hasTunnel &&
         midSmp.stationFactor < 0.2 &&
         midSmp.snowCover > 0.55 &&
-        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.stopWorldPos)
+        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.getStopWorldPos())
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
@@ -2112,7 +2352,7 @@ export class WorldStreamer {
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
-          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.stopWorldPos)) continue
+          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.getStopWorldPos())) continue
           const py = y - embedDepth
           quat.setFromAxisAngle(up, r2 * Math.PI * 2)
           scale.set(sc * (0.95 + r1 * 0.32), sc * (1.08 + r4 * 0.52), sc * (0.92 + r2 * 0.28))
@@ -2132,10 +2372,12 @@ export class WorldStreamer {
       }
     }
 
-    // Extend distant double-track catenary portal gantries out to +2,400m ahead of the chunk window!
-    for (let ms = (maxChunk + 1) * CHUNK_LENGTH_M + 15; ms <= centerChunk * CHUNK_LENGTH_M + ADAPTIVE_RAIL_AHEAD_M - 15; ms += 30) {
+    // Near sculpted catenary portals within ±270 m (far low-poly mast queue & overhead wires live in lazy Trackside)
+    const nearStartS = Math.floor((centerS - CATENARY_NEAR_BAND_M) / 60) * 60 + 15
+    const nearEndS = centerS + CATENARY_NEAR_BAND_M
+    for (let ms = nearStartS; ms <= nearEndS; ms += 30) {
       if (mastCount >= MAX_MASTS) break
-      if (isTerminusReturnS(ms)) continue
+      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
@@ -2167,8 +2409,8 @@ export class WorldStreamer {
     this.fenceMesh.visible = fenceCount > 0
     if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
-    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M]
-    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx)
+    this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, centerS]
+    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, centerS)
 
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
@@ -2306,7 +2548,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.stopWorldPos) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
+    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
@@ -2865,66 +3107,6 @@ export class WorldStreamer {
     uvAttr.needsUpdate = true
   }
 
-  private allocatePooledWireMesh(): THREE.LineSegments {
-    // 4 continuous overhead wires: Track 1 & Track 2 contact wires (5.65m) + messenger catenary wires (6.40m) -> 1 draw call!
-    const maxSegs = (ADAPTIVE_RAIL_ROWS - 1) * 4
-    const positions = new Float32Array(maxSegs * 2 * 3)
-    const geom = new THREE.BufferGeometry()
-    const posA = new THREE.BufferAttribute(positions, 3)
-    geom.setAttribute('position', posA)
-    geom.setDrawRange(0, 0)
-    const mesh = new THREE.LineSegments(geom, this.wireMat)
-    mesh.name = 'PooledCatenaryWire'
-    mesh.frustumCulled = false
-    return mesh
-  }
-
-  private updatePooledWireGeometry(samples: SplineSample[]): void {
-    const geom = this.pooledWireMesh.geometry
-    const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
-    const arr = posAttr.array as Float32Array
-    let ptr = 0
-    for (let i = 0; i < samples.length - 1; i++) {
-      const a = samples[i]
-      const b = samples[i + 1]
-      const isSteelTruss = a.viaductFactor > 0.35 && a.bridgeVariant === 'steel-truss'
-      if (a.tunnelFactor > 0.28 || b.tunnelFactor > 0.28 || isSteelTruss) continue
-      const t2A = evaluateTrack2LateralOffset(a.s)
-      const t2B = evaluateTrack2LateralOffset(b.s)
-      const tracks: [number, number][] = [
-        [0, 0],
-        [t2A, t2B]
-      ]
-      for (let ti = 0; ti < 2; ti++) {
-        const latA = tracks[ti][0]
-        const latB = tracks[ti][1]
-        const ax = a.pos.x + a.flatRight.x * latA
-        const az = a.pos.z + a.flatRight.z * latA
-        const bx = b.pos.x + b.flatRight.x * latB
-        const bz = b.pos.z + b.flatRight.z * latB
-        // Contact wire at +5.65 m
-        arr[ptr++] = ax
-        arr[ptr++] = a.pos.y + 5.65
-        arr[ptr++] = az
-        arr[ptr++] = bx
-        arr[ptr++] = b.pos.y + 5.65
-        arr[ptr++] = bz
-        // Upper messenger wire at +6.38 m
-        arr[ptr++] = ax
-        arr[ptr++] = a.pos.y + 6.38
-        arr[ptr++] = az
-        arr[ptr++] = bx
-        arr[ptr++] = b.pos.y + 6.38
-        arr[ptr++] = bz
-      }
-    }
-    posAttr.needsUpdate = true
-    const vertCount = ptr / 3
-    this.lastWireVertCount = vertCount
-    geom.setDrawRange(0, vertCount)
-    this.pooledWireMesh.visible = vertCount > 0 && this.uWireFade.value > 0.03
-  }
-
   private buildViaductAssembly(samples: SplineSample[]): THREE.Group {
     const g = new THREE.Group()
     g.name = 'StoneArchViaduct'
@@ -3084,7 +3266,6 @@ export class WorldStreamer {
     this.cragChunkCache.clear()
     this.sleeperChunkCache.clear()
     this.pooledRailsMesh.geometry.dispose()
-    this.pooledWireMesh.geometry.dispose()
     this.pooledTerrainMesh.geometry.dispose()
     this.pooledBallastMesh.geometry.dispose()
     this.concentricTerrain.dispose()
@@ -3098,8 +3279,12 @@ export class WorldStreamer {
     this.waterTowns = null
     this.hubSkyline?.dispose()
     this.hubSkyline = null
+    this.releaseTerrainRoadSplat()
     this.stationSurroundings?.dispose()
     this.stationSurroundings = null
+    this.roadSplatPlaceholder.dispose()
+    this.terrainPbrArrays?.dispose()
+    this.terrainPbrArrays = null
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()

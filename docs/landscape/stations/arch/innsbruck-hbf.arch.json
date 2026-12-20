@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "id": "innsbruck-hbf",
+  "name": "Innsbruck Hbf",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 3,
+  "travelBearingDeg": 10.9,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 8,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "oebb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -286,
+    "alongMaxM": 98,
+    "leftMinM": -32,
+    "leftMaxM": 64
+  },
+  "excludeBoxes": [
+    { "name": "platforms_main", "alongMin": -315, "alongMax": 95, "leftMin": -32, "leftMax": 26 },
+    { "name": "headhouse", "alongMin": -130, "alongMax": 50, "leftMin": 27, "leftMax": 56 }
+  ],
+  "headhouse": {
+    "osmId": "way/25757253",
+    "architect": "Riegler Riewe Architekten",
+    "inceptionYear": 2004,
+    "style": "Contemporary Austrian glass-and-steel alpine concourse hall facing Südtiroler Platz",
+    "footprintLocalM": {
+      "alongMin": -128.6,
+      "alongMax": 46.7,
+      "leftMin": 28.3,
+      "leftMax": 46.3
+    },
+    "mainHallLocalM": {
+      "alongMin": -128.6,
+      "alongMax": 46.7,
+      "leftMin": 28.3,
+      "leftMax": 46.3
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.6,
+    "roofTopM": 13.8,
+    "skylightMonitorTopM": 15.0,
+    "facadeRhythm": {
+      "bayWidthM": 8.2,
+      "storeys": 2,
+      "glazingRatio": 0.68,
+      "style": "curtain-wall-silver-steel-concrete-piers"
+    },
+    "forecourtCanopy": {
+      "osmId": "relation/3970929",
+      "alongMin": -110.0,
+      "alongMax": 38.0,
+      "leftMin": 46.0,
+      "leftMax": 56.5,
+      "roofY": 9.8,
+      "columnPitchM": 16.0
+    },
+    "forecourtApron": {
+      "name": "Südtiroler Platz",
+      "alongMin": -130.0,
+      "alongMax": 52.0,
+      "leftMin": 46.0,
+      "leftMax": 62.5,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#d2d7dc",
+      "concretePlinthHex": "#878d95",
+      "steelSilverHex": "#bcc6d0",
+      "roofMetalHex": "#4b5561",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Bahnsteig 2/3",
+      "osmId": "relation/5290289",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 9.60,
+      "alongMin": -280.0,
+      "alongMax": 82.0,
+      "canopyAlongMin": -216.0,
+      "canopyAlongMax": 80.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 4/5",
+      "osmId": "relation/5290287",
+      "role": "island",
+      "leftMin": -11.28,
+      "leftMax": -5.88,
+      "alongMin": -280.0,
+      "alongMax": 81.0,
+      "canopyAlongMin": -216.0,
+      "canopyAlongMax": 80.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 1",
+      "osmId": "relation/5290286",
+      "role": "visual",
+      "leftMin": 18.60,
+      "leftMax": 25.40,
+      "alongMin": -260.0,
+      "alongMax": 52.0,
+      "canopyAlongMin": -206.0,
+      "canopyAlongMax": 50.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 6/7",
+      "osmId": "relation/5290288",
+      "role": "visual",
+      "leftMin": -30.20,
+      "leftMax": -22.80,
+      "alongMin": -270.0,
+      "alongMax": 92.0,
+      "canopyAlongMin": -248.0,
+      "canopyAlongMax": 90.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.60,
+    "crownHeightAbovePlatformM": 5.45,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.40,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "ÖBB",
+    "signStyle": "oebb-austria-blue-white-frame",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_3.jpg",
+    "signPalette": {
+      "bgHex": "#0d3b75",
+      "textHex": "#f7f9fc",
+      "border": "thin-inset-white-frame",
+      "alignment": "center",
+      "typography": "Frutiger / ÖBB Sans bold"
+    },
+    "trackLabels": ["Bahnsteig 2 / 3", "Bahnsteig 4 / 5", "Bahnsteig 1", "Bahnsteig 6 / 7"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D", "Sektor E"],
+    "clockStyle": "oebb-station-clock",
+    "furniture": [
+      "oebb-slatted-benches",
+      "oebb-glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "backlit-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -24.0,
+    "underpassSecondaryAlongM": -118.0,
+    "elevatorKiosks": [
+      { "name": "Lift Bahnsteig 2/3", "leftM": 5.64, "alongM": -24.0, "widthX": 2.4, "lengthZ": 10.2 },
+      { "name": "Lift Bahnsteig 4/5", "leftM": -8.58, "alongM": -24.0, "widthX": 2.1, "lengthZ": 9.4 },
+      { "name": "Lift Bahnsteig 1", "leftM": 22.00, "alongM": -24.0, "widthX": 2.3, "lengthZ": 9.6 },
+      { "name": "Lift Bahnsteig 6/7", "leftM": -26.50, "alongM": -24.0, "widthX": 2.3, "lengthZ": 9.6 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Abgang Süd Bahnsteig 2/3", "leftM": 5.64, "alongM": -118.0, "widthX": 2.3, "lengthZ": 9.2 },
+      { "name": "Abgang Süd Bahnsteig 4/5", "leftM": -8.58, "alongM": -118.0, "widthX": 2.1, "lengthZ": 8.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "2/3", "leftM": 5.64, "alongM": -76.0, "widthX": 2.15, "lengthZ": 7.6 },
+      { "platform": "2/3", "leftM": 5.64, "alongM": -166.0, "widthX": 2.15, "lengthZ": 7.6 },
+      { "platform": "4/5", "leftM": -8.58, "alongM": -76.0, "widthX": 1.85, "lengthZ": 7.0 },
+      { "platform": "4/5", "leftM": -8.58, "alongM": -166.0, "widthX": 1.85, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/innsbruck-hbf.json",
+    "refs": "docs/landscape/stations/refs/innsbruck-hbf.json",
+    "commons": [
+      {
+        "title": "Innsbruck Hbf.JPG",
+        "shows": "exterior-suedtiroler-platz-facade-and-alpine-backdrop",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf.JPG"
+      },
+      {
+        "title": "Innsbruck Hbf Vorplatz 2.jpg",
+        "shows": "exterior-glass-steel-hall-and-forecourt",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hbf_Vorplatz_2.jpg"
+      },
+      {
+        "title": "Innsbruck Hauptbahnhof 3.jpg",
+        "shows": "platforms-cantilever-glass-canopies-and-oebb-signage",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_3.jpg"
+      },
+      {
+        "title": "Bahnhofshalle Innsbruck 2012-09-28.jpg",
+        "shows": "concourse-hall-interior-glazing-and-skylight",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnhofshalle_Innsbruck_2012-09-28.jpg"
+      },
+      {
+        "title": "Innsbruck Hauptbahnhof innen.jpg",
+        "shows": "concourse-hall-steel-structure-and-light",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Innsbruck_Hauptbahnhof_innen.jpg"
+      }
+    ]
+  }
+}

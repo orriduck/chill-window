@@ -1,0 +1,814 @@
+{
+ "id": "belgrade-centar",
+ "name": "Belgrade Centar",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 44.7936638,
+  "lon": 20.4531499
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 31,
+   "candidates": 324,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 4
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q115753",
+  "label": "Belgrade Centre railway station",
+  "commonsCategory": "Belgrade Centre railway station",
+  "image": "Свјетлопис жељезничке станице Биоград центар7.jpg",
+  "inception": "1990",
+  "url": "https://www.wikidata.org/wiki/Q115753",
+  "enwiki": "https://en.wikipedia.org/wiki/Belgrade_Centre_Railway_Station"
+ },
+ "photos": [
+  {
+   "title": "Свјетлопис жељезничке станице Биоград центар7.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%B2%D1%98%D0%B5%D1%82%D0%BB%D0%BE%D0%BF%D0%B8%D1%81_%D0%B6%D0%B5%D1%99%D0%B5%D0%B7%D0%BD%D0%B8%D1%87%D0%BA%D0%B5_%D1%81%D1%82%D0%B0%D0%BD%D0%B8%D1%86%D0%B5_%D0%91%D0%B8%D0%BE%D0%B3%D1%80%D0%B0%D0%B4_%D1%86%D0%B5%D0%BD%D1%82%D0%B0%D1%807.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/%D0%A1%D0%B2%D1%98%D0%B5%D1%82%D0%BB%D0%BE%D0%BF%D0%B8%D1%81_%D0%B6%D0%B5%D1%99%D0%B5%D0%B7%D0%BD%D0%B8%D1%87%D0%BA%D0%B5_%D1%81%D1%82%D0%B0%D0%BD%D0%B8%D1%86%D0%B5_%D0%91%D0%B8%D0%BE%D0%B3%D1%80%D0%B0%D0%B4_%D1%86%D0%B5%D0%BD%D1%82%D0%B0%D1%807.jpg/960px-%D0%A1%D0%B2%D1%98%D0%B5%D1%82%D0%BB%D0%BE%D0%BF%D0%B8%D1%81_%D0%B6%D0%B5%D1%99%D0%B5%D0%B7%D0%BD%D0%B8%D1%87%D0%BA%D0%B5_%D1%81%D1%82%D0%B0%D0%BD%D0%B8%D1%86%D0%B5_%D0%91%D0%B8%D0%BE%D0%B3%D1%80%D0%B0%D0%B4_%D1%86%D0%B5%D0%BD%D1%82%D0%B0%D1%807.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andrija12345678",
+   "captured": "2023-10-22",
+   "shows": "exterior",
+   "description": "Свјетлопис жељезничке станице Биоград центар.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Belgrade Centre railway station (20191010 182004).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_182004).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Belgrade_Centre_railway_station_%2820191010_182004%29.jpg/960px-Belgrade_Centre_railway_station_%2820191010_182004%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4017,
+   "height": 3013,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-10",
+   "shows": "exterior",
+   "description": "Footway on roof of Belgrade Centre railway station",
+   "via": "category",
+   "distM": 39
+  },
+  {
+   "title": "Belgrade Centre railway station (20191010 181637).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_181637).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Belgrade_Centre_railway_station_%2820191010_181637%29.jpg/960px-Belgrade_Centre_railway_station_%2820191010_181637%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3939,
+   "height": 2954,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-10",
+   "shows": "exterior",
+   "description": "EN 415 with ŽS 441 704-5 in Belgrade Centre",
+   "via": "category",
+   "distM": 48
+  },
+  {
+   "title": "Belgrade Centre railway station (20191010 181544).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_181544).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Belgrade_Centre_railway_station_%2820191010_181544%29.jpg/960px-Belgrade_Centre_railway_station_%2820191010_181544%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2585,
+   "height": 3448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-10",
+   "shows": "exterior",
+   "description": "Arrival/departure monitor on track 10",
+   "via": "category",
+   "distM": 50
+  },
+  {
+   "title": "Belgrade Centre railway station (20191010 182155).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Belgrade_Centre_railway_station_(20191010_182155).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Belgrade_Centre_railway_station_%2820191010_182155%29.jpg/960px-Belgrade_Centre_railway_station_%2820191010_182155%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3918,
+   "height": 2939,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-10",
+   "shows": "exterior",
+   "description": "Entrance to Belgrade Centre railway station",
+   "via": "category",
+   "distM": 69
+  },
+  {
+   "title": "Prokop 1 Belgrade centre railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_1_Belgrade_centre_railway_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Prokop_1_Belgrade_centre_railway_station.jpg/960px-Prokop_1_Belgrade_centre_railway_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6480,
+   "height": 4320,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "P.Cikovac",
+   "captured": "2018-07-02",
+   "shows": "exterior",
+   "description": "Belgrade centre railway station",
+   "via": "category",
+   "distM": 75
+  },
+  {
+   "title": "Beovoz commuter train in Prokop.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Beovoz_commuter_train_in_Prokop.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Beovoz_commuter_train_in_Prokop.JPG/960px-Beovoz_commuter_train_in_Prokop.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2009-06-16",
+   "shows": "rolling-stock",
+   "description": "Beovoz commuter train leaving Prokop railway station",
+   "via": "category"
+  },
+  {
+   "title": "Blue train rushing through prokop.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Blue_train_rushing_through_prokop.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Blue_train_rushing_through_prokop.JPG/960px-Blue_train_rushing_through_prokop.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Orjen",
+   "shows": "rolling-stock",
+   "description": "Blue train rushing through Prokop",
+   "via": "category"
+  },
+  {
+   "title": "Blue train rushing through Prokop.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Blue_train_rushing_through_Prokop.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Blue_train_rushing_through_Prokop.JPG/960px-Blue_train_rushing_through_Prokop.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Orjen",
+   "shows": "rolling-stock",
+   "description": "Blue train, Prokop",
+   "via": "category"
+  },
+  {
+   "title": "Prokop 1 kolosek.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_1_kolosek.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Prokop_1_kolosek.jpg/960px-Prokop_1_kolosek.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2016-04-28",
+   "shows": "platform",
+   "description": "First platform still unfinished",
+   "via": "category"
+  },
+  {
+   "title": "Luftbild prokop.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Luftbild_prokop.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Luftbild_prokop.jpg/960px-Luftbild_prokop.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1914,
+   "height": 1073,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2020-11-19",
+   "shows": "aerial",
+   "description": "Luftbild prokop",
+   "via": "category"
+  },
+  {
+   "title": "Prokop 2012-3 railtrack 5 incoming.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_2012-3_railtrack_5_incoming.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Prokop_2012-3_railtrack_5_incoming.JPG/960px-Prokop_2012-3_railtrack_5_incoming.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2012-07-24",
+   "shows": "platform",
+   "description": "railtrack 5 incoming",
+   "via": "category"
+  },
+  {
+   "title": "Prokop 2012-4 railplatform 6 railtracks 9 and 10.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_2012-4_railplatform_6_railtracks_9_and_10.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Prokop_2012-4_railplatform_6_railtracks_9_and_10.JPG/960px-Prokop_2012-4_railplatform_6_railtracks_9_and_10.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2010-08-31",
+   "shows": "platform",
+   "description": "railplatform 6 railtracks 9 and 10",
+   "via": "category"
+  },
+  {
+   "title": "Prokop 5 kolosek.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_5_kolosek.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Prokop_5_kolosek.jpg/960px-Prokop_5_kolosek.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2016-04-28",
+   "shows": "platform",
+   "description": "Platform Prokop",
+   "via": "category"
+  },
+  {
+   "title": "Prokop izgradnja.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Prokop_izgradnja.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Prokop_izgradnja.jpg/960px-Prokop_izgradnja.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Orjen",
+   "captured": "2016-04-28",
+   "shows": "platform",
+   "description": "First Platform Prokop",
+   "via": "category"
+  },
+  {
+   "title": "This kite mounts a camera for 'Kite aerial photography' -a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:This_kite_mounts_a_camera_for_%27Kite_aerial_photography%27_-a.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/This_kite_mounts_a_camera_for_%27Kite_aerial_photography%27_-a.jpg/960px-This_kite_mounts_a_camera_for_%27Kite_aerial_photography%27_-a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2311,
+   "height": 3082,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jeff Attaway from Abuja, Nigeria",
+   "captured": "2010-08-25",
+   "shows": "aerial",
+   "description": "Photo of my Sutton Flow Form. This is the FF16. I tried yet again to have a successful KAP session, but the winds foiled my attempts yet again. I was able to ge",
+   "via": "geosearch",
+   "distM": 163
+  },
+  {
+   "title": "Museum of Yugoslav History (13810162375).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Museum_of_Yugoslav_History_(13810162375).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Museum_of_Yugoslav_History_%2813810162375%29.jpg/960px-Museum_of_Yugoslav_History_%2813810162375%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jorge Láscar from Melbourne, Australia",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "The Museum of Yugoslav History is a national history museum in Serbia, located in the Dedinje district of Belgrade. The current museum (Muzej istorije Jugoslavi",
+   "via": "geosearch",
+   "distM": 541
+  },
+  {
+   "title": "Display of many of the gifts given to Tito who kept the 6 Yugoslav countries federated (1943-1991) - Museum of Yugoslav History (13810216923).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Display_of_many_of_the_gifts_given_to_Tito_who_kept_the_6_Yugoslav_countries_federated_(1943-1991)_-_Museum_of_Yugoslav_History_(13810216923).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Display_of_many_of_the_gifts_given_to_Tito_who_kept_the_6_Yugoslav_countries_federated_%281943-1991%29_-_Museum_of_Yugoslav_History_%2813810216923%29.jpg/960px-Display_of_many_of_the_gifts_given_to_Tito_who_kept_the_6_Yugoslav_countries_federated_%281943-1991%29_-_Museum_of_Yugoslav_History_%2813810216923%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jorge Láscar from Melbourne, Australia",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "The Museum of Yugoslav History is a national history museum in Serbia, located in the Dedinje district of Belgrade. The current museum (Muzej istorije Jugoslavi",
+   "via": "geosearch",
+   "distM": 541
+  },
+  {
+   "title": "Extensive collection of the gifts Josip Broz Tito's received during his many visits with foreign dignitaries during his presidency (13810064714).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Extensive_collection_of_the_gifts_Josip_Broz_Tito%27s_received_during_his_many_visits_with_foreign_dignitaries_during_his_presidency_(13810064714).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Extensive_collection_of_the_gifts_Josip_Broz_Tito%27s_received_during_his_many_visits_with_foreign_dignitaries_during_his_presidency_%2813810064714%29.jpg/960px-Extensive_collection_of_the_gifts_Josip_Broz_Tito%27s_received_during_his_many_visits_with_foreign_dignitaries_during_his_presidency_%2813810064714%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jorge Láscar from Melbourne, Australia",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "The Museum of Yugoslav History is a national history museum in Serbia, located in the Dedinje district of Belgrade. The current museum (Muzej istorije Jugoslavi",
+   "via": "geosearch",
+   "distM": 541
+  },
+  {
+   "title": "Josip Broz Tito's tomb inside the mausoleum - Museum of Yugoslav History (13808829365).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Josip_Broz_Tito%27s_tomb_inside_the_mausoleum_-_Museum_of_Yugoslav_History_(13808829365).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Josip_Broz_Tito%27s_tomb_inside_the_mausoleum_-_Museum_of_Yugoslav_History_%2813808829365%29.jpg/960px-Josip_Broz_Tito%27s_tomb_inside_the_mausoleum_-_Museum_of_Yugoslav_History_%2813808829365%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jorge Láscar from Melbourne, Australia",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "The Museum of Yugoslav History is a national history museum in Serbia, located in the Dedinje district of Belgrade. The current museum (Muzej istorije Jugoslavi",
+   "via": "geosearch",
+   "distM": 541
+  },
+  {
+   "title": "Belgrade at night (55664798383).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Belgrade_at_night_(55664798383).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Belgrade_at_night_%2855664798383%29.jpg/960px-Belgrade_at_night_%2855664798383%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5438,
+   "height": 3262,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Jorge Franganillo",
+   "captured": "2026-11-04",
+   "shows": "skyline",
+   "description": "Belgrade (Serbia)",
+   "via": "geosearch"
+  },
+  {
+   "title": "A lovely dignified tomb for a great man (15850497277).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_lovely_dignified_tomb_for_a_great_man_(15850497277).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/A_lovely_dignified_tomb_for_a_great_man_%2815850497277%29.jpg/960px-A_lovely_dignified_tomb_for_a_great_man_%2815850497277%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Clay Gilliland",
+   "captured": "2014-12-03",
+   "shows": "landmark",
+   "description": "House of Flowers (Serbo-Croatian: Kuća cveća or Kuća cvijeća, Кућа цвећа; Macedonian: Куќа на цвеќето; Slovene: Hiša cvetja) is the mausoleum of the leader of t",
+   "via": "geosearch"
+  },
+  {
+   "title": "A lovely dignified tomb for a great man (15416616593).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_lovely_dignified_tomb_for_a_great_man_(15416616593).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/A_lovely_dignified_tomb_for_a_great_man_%2815416616593%29.jpg/960px-A_lovely_dignified_tomb_for_a_great_man_%2815416616593%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Clay Gilliland",
+   "captured": "2014-12-03",
+   "shows": "interior",
+   "description": "House of Flowers (Serbo-Croatian: Kuća cveća or Kuća cvijeća, Кућа цвећа; Macedonian: Куќа на цвеќето; Slovene: Hiša cvetja) is the mausoleum of the leader of t",
+   "via": "geosearch"
+  },
+  {
+   "title": "Stadion Partizana - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stadion_Partizana_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Stadion_Partizana_-_panoramio.jpg/960px-Stadion_Partizana_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 1",
+   "shows": "interior",
+   "description": "Stadion Partizana",
+   "via": "geosearch"
+  },
+  {
+   "title": "Titov Muzej, Beograd 09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Titov_Muzej,_Beograd_09.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Titov_Muzej%2C_Beograd_09.jpg/960px-Titov_Muzej%2C_Beograd_09.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4128,
+   "height": 3096,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Miljan Simonović",
+   "captured": "2017-11-29",
+   "shows": "interior",
+   "description": "Titov Muzej, Beograd",
+   "via": "geosearch"
+  },
+  {
+   "title": "House of Flowers (DSC04409).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:House_of_Flowers_(DSC04409).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/House_of_Flowers_%28DSC04409%29.jpg/960px-House_of_Flowers_%28DSC04409%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4919,
+   "height": 3279,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-14",
+   "shows": "interior",
+   "description": "House of Flowers",
+   "via": "geosearch"
+  },
+  {
+   "title": "House of Flowers (DSC04427).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:House_of_Flowers_(DSC04427).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/House_of_Flowers_%28DSC04427%29.jpg/960px-House_of_Flowers_%28DSC04427%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5920,
+   "height": 3946,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Simon Legner ( User:simon04 )",
+   "captured": "2019-10-14",
+   "shows": "interior",
+   "description": "House of Flowers",
+   "via": "geosearch"
+  },
+  {
+   "title": "Višegradska street in Belgrade.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vi%C5%A1egradska_street_in_Belgrade.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Vi%C5%A1egradska_street_in_Belgrade.jpg/960px-Vi%C5%A1egradska_street_in_Belgrade.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Андрей Романенко",
+   "captured": "2025-08-18",
+   "shows": "street",
+   "description": "Višegradska street in Belgrade",
+   "via": "geosearch"
+  },
+  {
+   "title": "Bělehrad, Nemanjina, administrativní budova.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:B%C4%9Blehrad,_Nemanjina,_administrativn%C3%AD_budova.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/B%C4%9Blehrad%2C_Nemanjina%2C_administrativn%C3%AD_budova.jpg/960px-B%C4%9Blehrad%2C_Nemanjina%2C_administrativn%C3%AD_budova.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4770,
+   "height": 3178,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of ",
+   "captured": "2014-05-17",
+   "shows": "street",
+   "description": "Nemanjina Street in Belgrade",
+   "via": "geosearch"
+  },
+  {
+   "title": "Bělehrad, Autokomanda, tramvajová trať.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:B%C4%9Blehrad,_Autokomanda,_tramvajov%C3%A1_tra%C5%A5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/B%C4%9Blehrad%2C_Autokomanda%2C_tramvajov%C3%A1_tra%C5%A5.jpg/960px-B%C4%9Blehrad%2C_Autokomanda%2C_tramvajov%C3%A1_tra%C5%A5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of ",
+   "captured": "2019-10-13",
+   "shows": "street",
+   "description": "A tram track in Belgrade south from the city center",
+   "via": "geosearch"
+  },
+  {
+   "title": "Bělehrad, Autokomanda, tramvajová trať II.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:B%C4%9Blehrad,_Autokomanda,_tramvajov%C3%A1_tra%C5%A5_II.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/B%C4%9Blehrad%2C_Autokomanda%2C_tramvajov%C3%A1_tra%C5%A5_II.jpg/960px-B%C4%9Blehrad%2C_Autokomanda%2C_tramvajov%C3%A1_tra%C5%A5_II.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "I would appreciate being notified if you use my work outside Wikimedia. More of ",
+   "captured": "2019-10-13",
+   "shows": "street",
+   "description": "A tram track in Belgrade south from the city center",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "f1a2409c-5ecf-4355-a1a2-17f02744b184",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=f1a2409c-5ecf-4355-a1a2-17f02744b184",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/f1/a2/40/9c/5ecf-4355-a1a2-17f02744b184/thumb.jpg",
+    "captured": "2024-08-21",
+    "azimuthDeg": 272,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 105
+   },
+   {
+    "id": "8a3193a3-e5ed-479e-9291-9c49660fa685",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=8a3193a3-e5ed-479e-9291-9c49660fa685",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/8a/31/93/a3/e5ed-479e-9291-9c49660fa685/thumb.jpg",
+    "captured": "2024-08-21",
+    "azimuthDeg": 261,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 106
+   },
+   {
+    "id": "2241451b-77b2-4b73-9627-d9c07aa26174",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=2241451b-77b2-4b73-9627-d9c07aa26174",
+    "thumb": "https://panoramax.osm-hr.org/derivatives/22/41/45/1b/77b2-4b73-9627-d9c07aa26174/thumb.jpg",
+    "captured": "2024-09-17",
+    "azimuthDeg": 313,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 181
+   },
+   {
+    "id": "0b4839e2-b12a-48f5-afd8-9f4c05b521c7",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0b4839e2-b12a-48f5-afd8-9f4c05b521c7",
+    "thumb": "https://panoramax.osm-hr.org/derivatives/0b/48/39/e2/b12a-48f5-afd8-9f4c05b521c7/thumb.jpg",
+    "captured": "2024-09-17",
+    "azimuthDeg": 314,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 181
+   }
+  ],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab ride Belgrade - Mali Zvornik (Serbian Railways, Serbia) train drivers view 4K",
+   "url": "https://www.youtube.com/watch?v=EZwBOy0EFH0",
+   "channel": "Rail Relaxation",
+   "length": "3:12:12",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=EZwBOy0EFH0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cab ride Šid - Belgrade (Serbian Railways, Serbia) train drivers view 4K",
+   "url": "https://www.youtube.com/watch?v=-4kJeQdtlVQ",
+   "channel": "Rail Relaxation",
+   "length": "1:29:29",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "59:33",
+     "shows": "chapter: to Belgrade from Beograde",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-4kJeQdtlVQ&t=3573s"
+    },
+    {
+     "t": "1:12:53",
+     "shows": "chapter: The railway bypass around Belgrade... it is the direction for transit trains that do not enter Belgrade, and which continue to the south of the country, i.e. to Nis/Bulgaria/Turkey/Macedonia/Greece, then to the marshalling Station Belgrade and to the \"Bar Railway\" to Uzice and Podgorica",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-4kJeQdtlVQ&t=4373s"
+    },
+    {
+     "t": "1:24:13",
+     "shows": "chapter: New Belgrade",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-4kJeQdtlVQ&t=5053s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Belgrade Main Station Walking Tour 🚆🚉🏛️ New Central Station Prokop & Trains 🇷🇸",
+   "url": "https://www.youtube.com/watch?v=TvVaZSgLL7k",
+   "channel": "Train by Train",
+   "length": "9:02",
+   "published": "3mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=TvVaZSgLL7k&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Is This Europe’s Most Underrated Capital? | Belgrade Walking Tour 4K",
+   "url": "https://www.youtube.com/watch?v=5gf-c37KSi8",
+   "channel": "ExploreTheWorld",
+   "length": "49:39",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "14:36",
+     "shows": "chapter: National Theatre in Belgrade",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=5gf-c37KSi8&t=876s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "【4K】🇷🇸 Drone RAW Footage 🔥 This is SERBIA 2022 🔥 Belgrade 🔥 Nis & More 🔥 UltraHD Stock",
+   "url": "https://www.youtube.com/watch?v=poEBa_dAbzg",
+   "channel": "One Man Wolf Pack",
+   "length": "1:13:58",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=poEBa_dAbzg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Belgrade, Serbia 🇷🇸 in 4K ULTRA HD 60FPS Video by Drone",
+   "url": "https://www.youtube.com/watch?v=5nUkhP3RbbI",
+   "channel": "Exploropia",
+   "length": "8:44",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=5nUkhP3RbbI&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "TV center bombed by NATO in Serbia",
+    "url": "https://sketchfab.com/3d-models/none-ac4338c95bdf4bf7ba95a46a67a621ea",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mgv",
+    "published": "2023-11-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lamp with doe representation",
+    "url": "https://sketchfab.com/3d-models/none-9da9aeb24d934bde8b404a783bb82ac4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Singidunum3D",
+    "published": "2021-06-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Chukur fountain monument, Belgrade",
+    "url": "https://sketchfab.com/3d-models/none-962dd84d73c74ba8be5c92a5527ef1de",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "ultrahome",
+    "published": "2020-07-06",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Street Sign Belgrade",
+    "url": "https://sketchfab.com/3d-models/none-5f1f55db39474fe892cf8189ee4cac73",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "luciad",
+    "published": "2015-05-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Sava River Promenade Murals",
+    "url": "https://sketchfab.com/3d-models/none-34e259183e134bcd852bc3a2e4aa1928",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gavez",
+    "published": "2018-11-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Closed Concrete Manhole",
+    "url": "https://sketchfab.com/3d-models/none-f95a6dc0f7864f98b1b8a875e2cd5f51",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "4nikuz",
+    "published": "2021-01-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Sarcophagus - end of 3rd century",
+    "url": "https://sketchfab.com/3d-models/none-3bde4e216e9843d08f7a367581c84078",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gavez",
+    "published": "2018-04-26",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Spomenik Pobedniku / The Victor Monument",
+    "url": "https://sketchfab.com/3d-models/none-8c8fcce0924e4b218e3e50140092fa3b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "mare92a",
+    "published": "2020-05-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Arabic pillar",
+    "url": "https://sketchfab.com/3d-models/none-3bfdbaea29534ea6b37a10d2e7dd273c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gavez",
+    "published": "2018-04-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "The Skadarlija fountain (part)",
+    "url": "https://sketchfab.com/3d-models/none-3c2625a7a851430f99ad7b82347f1b08",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "gavez",
+    "published": "2017-12-26",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/44.7936638/20.4531499",
+  "overture": "https://explore.overturemaps.org/#16.5/44.7936638/20.4531499",
+  "googleEarth3d": "https://earth.google.com/web/@44.7936638,20.4531499,117a,1500d,35y,114h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/44.7936638/20.4531499",
+  "mapillary": "https://www.mapillary.com/app/?lat=44.7936638&lng=20.4531499&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/44.7936638/20.4531499",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Belgrade%20Center%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Belgrade%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Belgrade%20Center%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Belgrade%20Center&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

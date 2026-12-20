@@ -1,5 +1,6 @@
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
+import { resolveAudioContextConstructor, shouldResumeAudioContextState } from '../core/mobileCompat'
 import {
   DEFAULT_RADIO_CHANNEL,
   RADIO_CHANNELS,
@@ -707,9 +708,10 @@ export class Soundscape {
    * Prevents the ~220ms synchronous CoreAudio HAL init freeze on the user's first Sound/Radio click.
    */
   public prewarmAudioDevice(): void {
-    if (this.running || typeof window === 'undefined' || typeof AudioContext === 'undefined') return
+    const AudioCtx = resolveAudioContextConstructor()
+    if (this.running || !AudioCtx) return
     try {
-      const probe = new AudioContext({ latencyHint: 'playback' })
+      const probe = new AudioCtx({ latencyHint: 'playback' })
       void probe.close().catch(() => {})
     } catch {
       // Ignore if AudioContext cannot be constructed before gesture
@@ -726,7 +728,7 @@ export class Soundscape {
       this.muted = true
       return false
     }
-    if (this.ctx.state === 'suspended') {
+    if (shouldResumeAudioContextState(this.ctx.state)) {
       try {
         await this.ctx.resume()
       } catch {
@@ -896,7 +898,7 @@ export class Soundscape {
     // Returning to foreground: clamp stale cursors cleanly so ZERO missed-note burst can occur
     const now = this.ctx.currentTime
     this.syncScheduleCursorsToNow(now, 0.05)
-    if (!this.muted && this.ctx.state === 'suspended') {
+    if (!this.muted && shouldResumeAudioContextState(this.ctx.state)) {
       void this.ctx.resume().catch(() => {})
     }
   }
@@ -978,10 +980,11 @@ export class Soundscape {
   }
 
   private startGraph(): void {
-    if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return
+    const AudioCtx = resolveAudioContextConstructor()
+    if (!AudioCtx) return
     if (this.running) return
 
-    const ctx = new AudioContext({ latencyHint: 'playback' })
+    const ctx = new AudioCtx({ latencyHint: 'playback' })
     const master = ctx.createGain()
     master.gain.value = 0
 

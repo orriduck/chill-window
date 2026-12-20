@@ -1,0 +1,259 @@
+{
+ "id": "izmit",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#d5d1c6",
+   "share": 0.18
+  },
+  {
+   "hex": "#eeeeea",
+   "share": 0.178
+  },
+  {
+   "hex": "#98958e",
+   "share": 0.178
+  },
+  {
+   "hex": "#757978",
+   "share": 0.169
+  },
+  {
+   "hex": "#b8b2a7",
+   "share": 0.166
+  },
+  {
+   "hex": "#997f60",
+   "share": 0.128
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#4c4c4a",
+   "share": 0.114
+  },
+  {
+   "hex": "#686257",
+   "share": 0.107
+  },
+  {
+   "hex": "#d5d1c6",
+   "share": 0.097
+  },
+  {
+   "hex": "#eeeeea",
+   "share": 0.095
+  },
+  {
+   "hex": "#98958e",
+   "share": 0.095
+  },
+  {
+   "hex": "#363533",
+   "share": 0.091
+  },
+  {
+   "hex": "#757978",
+   "share": 0.091
+  },
+  {
+   "hex": "#b8b2a7",
+   "share": 0.089
+  },
+  {
+   "hex": "#997f60",
+   "share": 0.069
+  },
+  {
+   "hex": "#61381b",
+   "share": 0.045
+  },
+  {
+   "hex": "#825519",
+   "share": 0.041
+  },
+  {
+   "hex": "#061a83",
+   "share": 0.036
+  },
+  {
+   "hex": "#9d1e21",
+   "share": 0.017
+  },
+  {
+   "hex": "#e1b84f",
+   "share": 0.012
+  }
+ ],
+ "sources": [
+  {
+   "title": "İzmit railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_railway_station.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Theetc"
+  },
+  {
+   "title": "Izmit railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Izmit_railway_station.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "B'Tian P. Dorsam"
+  },
+  {
+   "title": "Railway station of night ©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_station_of_night_%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Old railway station & (restored) *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_railway_station_%26_(restored)_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "KAEM Herakles heykeli.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_Herakles_heykeli.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Cobija"
+  },
+  {
+   "title": "KAEM buluntu (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(2).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Cobija"
+  },
+  {
+   "title": "KAEM buluntu (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(3).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Cobija"
+  },
+  {
+   "title": "Kocaeli Arkeoloji ve Etnografya Müzesi ana bina soldan.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina_soldan.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Cobija"
+  },
+  {
+   "title": "İzmit merkezde D 100 karayolu (land transport D 100) k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_merkezde_D_100_karayolu_(land_transport_D_100)_k%27yg*_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "İzmit belediyesi duvar minyatürleri k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_belediyesi_duvar_minyat%C3%BCrleri_k%27yg*_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "İzmit mariner military museum k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_mariner_military_museum_k%27yg*_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Old seka harbour road *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_seka_harbour_road_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Old post office street yavuz pastahanesinin köşes - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_post_office_street_yavuz_pastahanesinin_k%C3%B6%C5%9Fes_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Inönü caddesi dispanser yokuşu - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:In%C3%B6n%C3%BC_caddesi_dispanser_yoku%C5%9Fu_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Architectural preservation tuberculosis dispansary *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Architectural_preservation_tuberculosis_dispansary_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "İzmit saat kulesi k'yg* - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_k%27yg*_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Garden of archaeology & old railway station İzmit.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Garden_of_archaeology_%26_old_railway_station_%C4%B0zmit.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "The restored old train station *©Abdullah Kiyga - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_restored_old_train_station_*%C2%A9Abdullah_Kiyga_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Abdullah kıyga"
+  },
+  {
+   "title": "Istasyon - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istasyon_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "aachim3"
+  },
+  {
+   "title": "Izmit saat kulesi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Izmit_saat_kulesi.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Kocaeligönüllüsü"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Kocaeligönüllüsü"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Kocaeligönüllüsü (Kocaelivolunteer)"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Kocaeligönüllüsü"
+  },
+  {
+   "title": "İzmit saat kulesi (1) 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%C4%B0zmit_saat_kulesi_(1)_05.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Kocaeligönüllüsü"
+  }
+ ]
+}

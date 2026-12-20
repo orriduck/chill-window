@@ -248,7 +248,7 @@ const CACHE_STEP_S = 24
 // 100% phase-invariant coarse stride scan & zero knot drift across every cache rebuild!
 const CACHE_COARSE_STRIDE = 8
 export const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
-export const CACHE_HALF_SPAN_S = 6528 // 17 * 384 m
+export const CACHE_HALF_SPAN_S = 13824 // 36 * 384 m
 const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 
 /**
@@ -260,10 +260,25 @@ const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
  */
 export class UnifiedWorldSurface {
   private readonly spline: WorldSpline
-  private readonly stopWorldPos = (stopS: number) => {
+  private stopWorldPosVersion = -1
+  private stopWorldPosFn = (stopS: number) => {
     const p = this.spline.sampleLocal(stopS)
     const fl = Math.hypot(p.tangent.x, p.tangent.z) || 1
     return { x: p.worldPos.x, y: p.worldPos.y, z: p.worldPos.z, fx: p.tangent.x / fl, fz: p.tangent.z / fl, lx: p.flatLeft.x, lz: p.flatLeft.z }
+  }
+  /** Refreshes the closure identity on spline rebase so stationKits.ts WeakMap stopPosCaches never holds pre-rebase poses. */
+  private getStopWorldPos() {
+    const v = this.spline.getRebaseVersion()
+    if (v !== this.stopWorldPosVersion) {
+      this.stopWorldPosVersion = v
+      const spline = this.spline
+      this.stopWorldPosFn = (stopS: number) => {
+        const p = spline.sampleLocal(stopS)
+        const fl = Math.hypot(p.tangent.x, p.tangent.z) || 1
+        return { x: p.worldPos.x, y: p.worldPos.y, z: p.worldPos.z, fx: p.tangent.x / fl, fz: p.tangent.z / fl, lx: p.flatLeft.x, lz: p.flatLeft.z }
+      }
+    }
+    return this.stopWorldPosFn
   }
   private cache: SplineCacheState | null = null
 
@@ -321,6 +336,11 @@ export class UnifiedWorldSurface {
     if (typeof params.ring1CenterWZ === 'number') this.ring1CenterWZ = params.ring1CenterWZ
     if (typeof params.ring2CenterWX === 'number') this.ring2CenterWX = params.ring2CenterWX
     if (typeof params.ring2CenterWZ === 'number') this.ring2CenterWZ = params.ring2CenterWZ
+  }
+
+  public getCacheBounds(): { centerS: number; minS: number; maxS: number } | null {
+    if (!this.cache) return null
+    return { centerS: this.cache.centerS, minS: this.cache.minS, maxS: this.cache.maxS }
   }
 
   /** Takes the projection cache out and puts `next` in its place (station kits sample with their own focus, StationSurroundings.ts). */
@@ -616,7 +636,7 @@ export class UnifiedWorldSurface {
     )
 
     if (corridorBlend <= 0.0001) {
-      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
+      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -628,7 +648,7 @@ export class UnifiedWorldSurface {
       proj.tunnelFactor,
       proj.frozenLake
     )
-    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
+    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
   }
 
   /**
@@ -717,7 +737,7 @@ export class UnifiedWorldSurface {
       )
     }
 
-    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.stopWorldPos)
+    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
     const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {

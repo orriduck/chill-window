@@ -19,15 +19,34 @@ function previewGzipPlugin(): Plugin {
   const cache = new Map<string, Buffer>()
   return {
     name: 'chill-window-preview-gzip',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const [rawUrl, search = ''] = (req.url || '/').split('?')
+          if (rawUrl === '/about' || rawUrl === '/about/') {
+            req.url = `/about/index.html${search ? `?${search}` : ''}`
+          }
+        }
+        next()
+      })
+    },
     configurePreviewServer(server) {
       const distDir = resolve(__dirname, 'dist')
       server.middlewares.use((req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+        const [rawUrl, search = ''] = (req.url || '/').split('?')
+        if (rawUrl === '/about' || rawUrl === '/about/') {
+          req.url = `/about/index.html${search ? `?${search}` : ''}`
+        }
         const accept = String(req.headers['accept-encoding'] ?? '')
         if (!accept.includes('gzip')) return next()
 
-        const rawUrl = (req.url || '/').split('?')[0]
-        const relPath = rawUrl === '/' ? '/index.html' : rawUrl
+        const relPath =
+          rawUrl === '/'
+            ? '/index.html'
+            : rawUrl === '/about' || rawUrl === '/about/'
+              ? '/about/index.html'
+              : rawUrl
         const extMatch = relPath.match(/\.[a-z0-9]+$/i)
         const ext = extMatch ? extMatch[0].toLowerCase() : ''
         const contentType = COMPRESSIBLE_MIME[ext]

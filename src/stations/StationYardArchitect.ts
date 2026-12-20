@@ -5,7 +5,7 @@ import {
   type StationTier
 } from '../world/GlobalRailNetwork'
 import type { StationDescriptor } from '../world/BiomeRegistry'
-import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
+import { buildYardTrackGeometry, rigidYardLine, throughContinuationEndZ, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
 
 export const YARD_PLATFORM_TOP_Y = 0.96
 export const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
@@ -276,11 +276,13 @@ export function buildStationYardTracksAndGantries(
   staticRoot: THREE.Group,
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
-  line?: YardLineMap
+  line?: YardLineMap,
+  options?: { skipBufferStops?: boolean; throughContinuationStartZ?: number }
 ): void {
   const endZ = layout.terminusEndZ
-  if (endZ !== undefined) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
-  if (layout.extraTrackLocalXs.length === 0) return
+  if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
+  const throughStartZ = endZ === undefined ? options?.throughContinuationStartZ : undefined
+  if (layout.extraTrackLocalXs.length === 0 && throughStartZ === undefined) return
 
   const isHub = layout.tier === 'hub'
   const yardZMin = isHub ? -355 : -275
@@ -289,18 +291,26 @@ export function buildStationYardTracksAndGantries(
   const yardMidZ = (yardZMin + yardZMax) * 0.5
 
   // 1. Continuous crushed-granite yard ballast pad spanning ALL parallel station tracks
-  const padMinX = Math.min(...layout.trackLocalXs) - 2.6
-  const padMaxX = Math.max(...layout.trackLocalXs) + 2.6
-  const padW = padMaxX - padMinX
-  const padMesh = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.24, yardLen), mats.yardBallastMat)
-  padMesh.position.set((padMinX + padMaxX) * 0.5, YARD_PAD_TOP_Y - 0.12, yardMidZ)
-  padMesh.receiveShadow = true
-  staticRoot.add(padMesh)
+  if (layout.extraTrackLocalXs.length > 0) {
+    const padMinX = Math.min(...layout.trackLocalXs) - 2.6
+    const padMaxX = Math.max(...layout.trackLocalXs) + 2.6
+    const padW = padMaxX - padMinX
+    const padMesh = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.24, yardLen), mats.yardBallastMat)
+    padMesh.position.set((padMinX + padMaxX) * 0.5, YARD_PAD_TOP_Y - 0.12, yardMidZ)
+    padMesh.receiveShadow = true
+    staticRoot.add(padMesh)
+  }
 
-  // 2. Sidings and their turnout ladders: rails, bed and sleepers along the real line (see yardTrackGraph.ts)
+  // 2. Sidings and their turnout ladders: rails, bed and sleepers along the real line (see yardTrackGraph.ts).
+  // For `'through-reverse'` stations (e.g. Sargans), also continue Track 1 & Track 2 past the spline fold so
+  // through tracks visibly carry on past the stop with zero buffer wall.
   const map = line ?? rigidYardLine(layout)
   const graph = yardTrackGraphFor(layout)
-  buildYardTrackGeometry(staticRoot, graph, map, mats)
+  const throughContinuation =
+    throughStartZ !== undefined ? { z0: throughStartZ - 2, z1: throughContinuationEndZ(layout, graph) } : undefined
+  buildYardTrackGeometry(staticRoot, graph, map, mats, throughContinuation)
+
+  if (layout.extraTrackLocalXs.length === 0) return
 
   const wireGeom = new THREE.BoxGeometry(0.035, 0.035, 1)
   for (const sd of graph.sidings) {
@@ -964,79 +974,6 @@ export function buildBergenGraniteTerminal(
   }
 
   staticRoot.add(bldg)
-}
-
-/**
- * Sleek 6-car Parked Neighbor SBB Giruno Express resting quietly on Track 3 siding at Tier 3 Hubs
- * (~1,600 triangles total, zero extra GLBs, zero extra draw calls after `mergeStaticMeshesByMaterial`!).
- */
-export function buildParkedNeighborTrain(
-  staticRoot: THREE.Group,
-  trackLocalX: number,
-  mats: YardArchitectMaterials
-): void {
-  const carCount = 6
-  const carPitch = 18.85
-  const carLen = 18.2
-  const carW = 2.94
-  const startZ = -18.0 // Spans z in [-112 .. -9], prominently visible from Platform 1, Exterior & Window views!
-
-  for (let i = 0; i < carCount; i++) {
-    const cz = startZ - i * carPitch
-    const isLead = i === 0
-    const isTail = i === carCount - 1
-
-    // Underframe & twin bogies
-    const bogies = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.68, carLen - 1.2), mats.ironMat)
-    bogies.position.set(trackLocalX, 0.44, cz)
-    staticRoot.add(bogies)
-
-    // Sleek light-silver/white SBB Giruno body shell
-    const bodyLen = isLead || isTail ? carLen - 2.6 : carLen - 0.12
-    const bodyZ = isLead ? cz - 1.1 : isTail ? cz + 1.1 : cz
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(carW, 2.55, bodyLen), mats.limestoneMat)
-    hull.position.set(trackLocalX, 2.08, bodyZ)
-    hull.receiveShadow = true
-    staticRoot.add(hull)
-
-    // Roof aerodynamic crown + dark HVAC equipment fairing
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(carW - 0.48, 0.34, bodyLen - 0.4), mats.brushedSteelMat)
-    roof.position.set(trackLocalX, 3.48, bodyZ)
-    staticRoot.add(roof)
-
-    // Continuous jet-black panoramic window band with warm backlit interior glow!
-    const winBand = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.04, 0.94, bodyLen - 1.0), mats.ironMat)
-    winBand.position.set(trackLocalX, 2.34, bodyZ)
-    const winGlow = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.06, 0.70, bodyLen - 2.2), mats.villageWindowMat)
-    winGlow.position.set(trackLocalX, 2.34, bodyZ)
-    staticRoot.add(winBand, winGlow)
-
-    // Iconic SBB Signal Red doors & front nose livery stripe!
-    for (const dz of [-bodyLen * 0.34, bodyLen * 0.34]) {
-      const doorStripe = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.07, 1.92, 1.18), mats.swissRedMat)
-      doorStripe.position.set(trackLocalX, 1.84, bodyZ + dz)
-      staticRoot.add(doorStripe)
-    }
-
-    // Streamlined nose cone & glowing LED headlights on lead/tail power cars
-    if (isLead || isTail) {
-      const nSign = isLead ? 1 : -1
-      const noseZ = cz + nSign * (carLen * 0.5 - 1.45)
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(carW - 0.36, 1.95, 2.8), mats.limestoneMat)
-      nose.position.set(trackLocalX, 1.78, noseZ)
-      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(carW - 0.56, 0.85, 1.55), mats.ironMat)
-      cabGlass.position.set(trackLocalX, 2.52, noseZ + nSign * 0.35)
-      const redNoseBand = new THREE.Mesh(new THREE.BoxGeometry(carW - 0.28, 0.34, 2.6), mats.swissRedMat)
-      redNoseBand.position.set(trackLocalX, 1.24, noseZ + nSign * 0.12)
-      staticRoot.add(nose, cabGlass, redNoseBand)
-
-      for (const lx of [-0.72, 0.72]) {
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.12), mats.lampBulbMat)
-        lamp.position.set(trackLocalX + lx, 1.38, noseZ + nSign * 1.44)
-        staticRoot.add(lamp)
-      }
-    }
-  }
 }
 
 /**

@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0e0f11" />
+    <title>About &amp; Licenses — Chill Window</title>
+    <meta name="description" content="About Chill Window, open-source software licenses, and open geodata and asset attributions." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <style>
+      :root {
+        --bg: #0e1014;
+        --panel-bg: linear-gradient(180deg, #1b2029 0%, #151920 56%, #12151b 100%);
+        --panel-well: #101318;
+        --ink: #f4f4f0;
+        --ink-secondary: #a2a8b2;
+        --ink-muted: #7b828d;
+        --hairline: rgba(255, 255, 255, 0.13);
+        --hairline-subtle: rgba(255, 255, 255, 0.08);
+        --specular: rgba(255, 255, 255, 0.14);
+        --signal-amber: #f0c445;
+        --signal-amber-bg: radial-gradient(110% 135% at 50% 12%, #f8db7a 0%, #f0c445 58%, #dfa826 100%);
+        --signal-ink: #111317;
+        --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+        --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(900px 440px at 50% -140px, rgba(255, 255, 255, 0.06), transparent 72%),
+          radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+          linear-gradient(180deg, #121417 0%, #0d0e10 56%, #0b0c0e 100%);
+        background-size: auto, 8px 8px, auto;
+        color: var(--ink);
+        line-height: 1.6;
+      }
+
+      a {
+        color: inherit;
+        text-decoration-color: rgba(255, 255, 255, 0.26);
+        text-underline-offset: 3px;
+        transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, text-decoration-color 160ms ease;
+      }
+
+      a:hover {
+        color: var(--signal-amber);
+        text-decoration-color: var(--signal-amber);
+      }
+
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--signal-amber);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+
+      .page {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 36px 24px 72px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 24px;
+      }
+
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 17px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 240, 185, 0.45);
+        background: var(--signal-amber-bg);
+        box-shadow:
+          0 0 18px rgba(240, 196, 69, 0.20),
+          inset 0 1px 0 rgba(255, 255, 255, 0.48);
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--signal-ink);
+        text-decoration: none;
+        letter-spacing: -0.01em;
+      }
+
+      .back-link:hover {
+        color: var(--signal-ink);
+        background: radial-gradient(110% 135% at 50% 12%, #fce48f 0%, #f5cb4f 58%, #e5b12e 100%);
+        border-color: rgba(255, 246, 205, 0.72);
+      }
+
+      .version-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 1px solid var(--hairline);
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        letter-spacing: 0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+
+      header.hero {
+        padding: 40px 0 34px;
+      }
+
+      h1 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(38px, 5vw, 56px);
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+        margin: 0 0 16px;
+        color: var(--ink);
+      }
+
+      .lead {
+        margin: 0 0 26px;
+        max-width: 58ch;
+        font-size: 16.5px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        line-height: 1.6;
+      }
+
+      .meta-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+      }
+
+      .meta-links a {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 1px solid var(--hairline);
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
+        color: var(--ink-secondary);
+        text-decoration: none;
+        font-weight: 500;
+      }
+
+      .meta-links a:hover {
+        color: var(--signal-amber);
+        background: #202630;
+        border-color: rgba(240, 196, 69, 0.44);
+      }
+
+      section {
+        margin-top: 44px;
+        padding-top: 24px;
+        border-top: 1px solid var(--hairline-subtle);
+      }
+
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding: 0 2px;
+      }
+
+      .sub-head {
+        margin-top: 28px;
+      }
+
+      h2 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+        margin: 0;
+        color: var(--ink);
+      }
+
+      .sub-heading {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+        margin: 0;
+        color: var(--ink-secondary);
+      }
+
+      .section-count {
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--hairline);
+        border-radius: 18px;
+        background:
+          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 56%),
+          var(--panel-bg);
+        box-shadow:
+          0 12px 34px rgba(0, 0, 0, 0.36),
+          inset 0 1px 0 var(--specular),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.40);
+        overflow: hidden;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 15px 20px;
+        border-bottom: 1px solid var(--hairline-subtle);
+      }
+
+      .row:last-child {
+        border-bottom: none;
+      }
+
+      .row-stack {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .row-top {
+        width: 100%;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .row-main {
+        min-width: 0;
+      }
+
+      .row-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink);
+        text-decoration: none;
+        word-break: break-word;
+      }
+
+      .row-version {
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        margin-left: 8px;
+      }
+
+      .item-meta {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin-top: 3px;
+      }
+
+      .row-desc {
+        margin: 0;
+        max-width: 66ch;
+        font-size: 14px;
+        color: var(--ink-secondary);
+        line-height: 1.58;
+      }
+
+      .license-pill {
+        flex: none;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.015em;
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--hairline);
+        border-radius: 999px;
+        padding: 4px 11px;
+        white-space: nowrap;
+      }
+
+      .section-note {
+        margin: 14px 4px 0;
+        font-size: 13px;
+        color: var(--ink-muted);
+        line-height: 1.6;
+      }
+
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.88em;
+        color: var(--ink-secondary);
+      }
+
+      details {
+        margin-top: 14px;
+        border: 1px solid var(--hairline);
+        border-radius: 16px;
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
+        overflow: hidden;
+      }
+
+      summary {
+        cursor: pointer;
+        padding: 13px 20px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      summary::after {
+        content: '+';
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--ink-muted);
+      }
+
+      details[open] summary::after {
+        content: '−';
+      }
+
+      details[open] summary {
+        border-bottom: 1px solid var(--hairline-subtle);
+        color: var(--ink);
+      }
+
+      details .list {
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .notice-license {
+        width: 100%;
+        margin-top: 6px;
+        border-radius: 12px;
+      }
+
+      .notice-license summary {
+        padding: 9px 14px;
+        font-size: 12.5px;
+      }
+
+      .license-pre {
+        margin: 0;
+        padding: 14px 16px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        line-height: 1.58;
+        color: var(--ink-secondary);
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-x: auto;
+      }
+
+      .compact-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .compact-item {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--hairline-subtle);
+      }
+
+      .compact-item:last-child {
+        border-bottom: none;
+      }
+
+      .compact-item .row-title {
+        font-size: 13.5px;
+      }
+
+      .compact-meta {
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .plain-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .plain-card {
+        padding: 18px 20px;
+        border: 1px solid var(--hairline);
+        border-radius: 18px;
+        background:
+          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 60%),
+          var(--panel-bg);
+        box-shadow:
+          0 12px 32px rgba(0, 0, 0, 0.34),
+          inset 0 1px 0 var(--specular);
+      }
+
+      .plain-card h3 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--ink);
+      }
+
+      .plain-card p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink-secondary);
+        line-height: 1.6;
+      }
+
+      footer {
+        margin-top: 56px;
+        padding-top: 24px;
+        border-top: 1px solid var(--hairline-subtle);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      @media (max-width: 640px) {
+        .page {
+          padding: 24px 16px 52px;
+        }
+
+        header.hero {
+          padding: 28px 0 24px;
+        }
+
+        .row {
+          padding: 13px 16px;
+          align-items: flex-start;
+        }
+
+        .row,
+        .row-top {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .plain-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <nav class="topbar" aria-label="Page navigation">
+        <a class="back-link" href="/">← Back to train</a>
+        <span class="version-badge">v2.4.211</span>
+      </nav>
+
+      <header class="hero">
+        <h1>Chill Window</h1>
+        <p class="lead">
+          A quiet 3D scenic railway built with Three.js WebGPU, React, and pure native Web Audio.
+          It glides along a continuous 1:1 real-distance global route lit by live astronomical solar time, with zero trackers or external font requests.
+        </p>
+        <div class="meta-links">
+          <a href="https://github.com/orriduck/chill-window" rel="noopener noreferrer" target="_blank">GitHub</a>
+          <a href="#software">Software</a>
+          <a href="#data">Data &amp; Assets</a>
+          <a href="#audio-type">Audio &amp; Type</a>
+          <a href="#build-tools">Build Tools</a>
+        </div>
+      </header>
+
+      <main>
+        <section id="software" aria-labelledby="software-heading">
+          <div class="section-head">
+            <h2 id="software-heading">Runtime Software</h2>
+            <span class="section-count">7 packages</span>
+          </div>
+          <ul class="list">
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/Casmo/tree.js" rel="noopener noreferrer" target="_blank">@casmo/tree.js</a>
+              <span class="row-version">v1.1.0</span>
+              <div class="item-meta">Copyright (c) 2026 Mathieu</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/yomotsu/camera-controls" rel="noopener noreferrer" target="_blank">camera-controls</a>
+              <span class="row-version">v3.1.2</span>
+              <div class="item-meta">Copyright (c) 2017 @yomotsu</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://react.dev/" rel="noopener noreferrer" target="_blank">react</a>
+              <span class="row-version">v19.3.1</span>
+              <div class="item-meta">Copyright (c) Meta Platforms, Inc. and affiliates.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://react.dev/" rel="noopener noreferrer" target="_blank">react-dom</a>
+              <span class="row-version">v19.3.1</span>
+              <div class="item-meta">Copyright (c) Meta Platforms, Inc. and affiliates.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/jwagner/simplex-noise.js" rel="noopener noreferrer" target="_blank">simplex-noise</a>
+              <span class="row-version">v4.0.3</span>
+              <div class="item-meta">Copyright (c) 2018 Jonas Wagner</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://threejs.org/" rel="noopener noreferrer" target="_blank">three</a>
+              <span class="row-version">v0.187.0</span>
+              <div class="item-meta">Copyright © 2010-2026 three.js authors</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/pmndrs/zustand" rel="noopener noreferrer" target="_blank">zustand</a>
+              <span class="row-version">v5.1.0</span>
+              <div class="item-meta">Copyright (c) 2019 Paul Henschel</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          </ul>
+
+          <div class="section-head sub-head">
+            <h3 class="sub-heading">Bundled &amp; Optional Components</h3>
+            <span class="section-count">2 items</span>
+          </div>
+          <ul class="list">
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://github.com/BinomialLLC/basis_universal" rel="noopener noreferrer" target="_blank">Basis Universal Transcoder</a>
+              <span class="license-pill">Apache-2.0</span>
+            </div>
+            <p class="row-desc">WebAssembly KTX2 texture transcoder (basis_transcoder.js &amp; basis_transcoder.wasm) served from three/examples/jsm/libs/basis at /basis/.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <span class="row-title">Three.js Grassworks (v1.3.0)</span>
+              <span class="license-pill">Commercial</span>
+            </div>
+            <p class="row-desc">Commercial license, included in the deployed build, source not in this repo. Checked out at build time by CI via private deploy key; local checkouts and forks without vendor/grassworks fall back to the built-in GroundCoverRing grass.</p>
+          </li>
+          </ul>
+          <div class="section-head sub-head">
+            <h3 class="sub-heading">Third-Party Notices</h3>
+            <span class="section-count">1 notice</span>
+          </div>
+          <ul class="list">
+          <li class="row row-stack">
+            <div class="row-top">
+              <div class="row-main">
+                <a class="row-title" href="https://github.com/maxliebscher/WateryJS" rel="noopener noreferrer" target="_blank">WateryJS (maxliebscher/WateryJS, v0.8.4)</a>
+                <div class="item-meta">Copyright (c) 2026 Max Liebscher and WateryJS contributors</div>
+              </div>
+              <span class="license-pill">MIT</span>
+            </div>
+            <p class="row-desc">src/world/waterOptics.ts (offshore water optics techniques: grazing-angle normal clamp, calm-water attenuation, backlit wave-crest subsurface scatter, and lacy whitecap foam formulation re-authored in Three.js WebGPU TSL).</p>
+            <details class="notice-license">
+              <summary>View MIT license text</summary>
+              <pre class="license-pre">MIT License
+
+Copyright (c) 2026 Max Liebscher and WateryJS contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+            </details>
+          </li>
+          </ul>
+        </section>
+
+        <section id="data" aria-labelledby="data-heading">
+          <div class="section-head">
+            <h2 id="data-heading">Open Geodata &amp; Asset Attributions</h2>
+            <span class="section-count">7 sources</span>
+          </div>
+          <ul class="list">
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap &amp; Geofabrik</a>
+              <span class="license-pill">ODbL 1.0</span>
+            </div>
+            <p class="row-desc">© OpenStreetMap contributors. Used for the global rail corridor, Lujiazui skyline positions, and 33 station surroundings kits built from Geofabrik regional extracts and public Overpass mirrors.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://registry.opendata.aws/terrain-tiles/" rel="noopener noreferrer" target="_blank">AWS Open Data Terrain Tiles (Mapzen Terrarium)</a>
+              <span class="license-pill">Open Data</span>
+            </div>
+            <p class="row-desc">Zoom-12 elevation tiles used offline in the station reference pipeline to estimate terrain silhouettes and visibility from the track.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://www.naturalearthdata.com/about/terms-of-use/" rel="noopener noreferrer" target="_blank">Natural Earth (110m)</a>
+              <span class="license-pill">Public Domain</span>
+            </div>
+            <p class="row-desc">Simplified equirectangular world land silhouettes rendered inside the Global Rail Atlas.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://polyhaven.com/license" rel="noopener noreferrer" target="_blank">Poly Haven</a>
+              <span class="license-pill">CC0 1.0</span>
+            </div>
+            <p class="row-desc">Photo-scanned KTX2 ground textures (Gray Rocks by Dimitrios Savva; Gravel Ground 01 and Forrest Ground 01 by Rob Tuytel), plus Fir Tree 01 twig atlas, Pine Bark, and Trident Maple Bark.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://docs.ambientcg.com/license/" rel="noopener noreferrer" target="_blank">ambientCG</a>
+              <span class="license-pill">CC0 1.0</span>
+            </div>
+            <p class="row-desc">Leaf photo atlases LeafSet024 (birch) and LeafSet027 (maple), composited onto botanical foliage cards.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia" rel="noopener noreferrer" target="_blank">Wikimedia Commons</a>
+              <span class="license-pill">Per file (CC0 / CC BY / CC BY-SA)</span>
+            </div>
+            <p class="row-desc">Used strictly as visual reference for rolling-stock proportions, station architecture, and regional scenery; photos are linked in repository docs and not redistributed in the app.</p>
+          </li>
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://panoramax.fr/" rel="noopener noreferrer" target="_blank">Panoramax</a>
+              <span class="license-pill">Open licence (per picture)</span>
+            </div>
+            <p class="row-desc">Street-level open photography linked as visual reference in station reference notes; not redistributed in the app.</p>
+          </li>
+          </ul>
+        <p class="section-note">Far horizon and skyline pilot bands (5 textures in <code>docs/landscape/horizons/pilot-pack/manifest.json</code>) were generated offline with an image model and cut out with Pillow and cwebp.</p>
+
+          <details>
+            <summary>Open 3D &amp; Elevation Reference Catalogue (13 datasets)</summary>
+            <ul class="compact-list">
+              <li class="compact-item">
+                <a class="row-title" href="https://ckan.opendata.swiss/dataset/bauten-dachmodell-3d" rel="noopener noreferrer" target="_blank">Stadt Zürich 3D roof model LoD2 (Bauten - Dachmodell 3D, CityGML)</a>
+                <span class="compact-meta">Open Data Zürich (opendata.swiss: commercial use allowed, reference not required; city default CC0)</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta" rel="noopener noreferrer" target="_blank">swisstopo swissBUILDINGS3D 3.0 (Beta)</a>
+                <span class="compact-meta">swisstopo open government data terms (free use with source attribution)</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.wien.gv.at/stadtentwicklung/stadtvermessung/geodaten/dachmodell/produkt-lod2.html" rel="noopener noreferrer" target="_blank">Wien Dachmodell LOD2 (Stadt Wien 3D city model)</a>
+                <span class="compact-meta">CC BY 4.0, Stadt Wien</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://data.cityofnewyork.us/d/tnru-abg2" rel="noopener noreferrer" target="_blank">NYC 3-D Building Model (NYC Open Data)</a>
+                <span class="compact-meta">NYC Open Data terms of use (public, no fee)</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.asg.ed.tum.de/gis/projekte/new-york-city-3d/" rel="noopener noreferrer" target="_blank">TUM New York City 3D (CityGML LoD2 buildings and street space)</a>
+                <span class="compact-meta">Open data; copyright stays with the original NYC providers</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.geospatial.jp/ckan/dataset/plateau-01100-sapporo-shi-2020" rel="noopener noreferrer" target="_blank">Project PLATEAU Sapporo (3D city model, CityGML)</a>
+                <span class="compact-meta">PLATEAU site policy section 3 (CC BY 4.0 compatible, attribution to MLIT)</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.geospatial.jp/ckan/dataset/plateau" rel="noopener noreferrer" target="_blank">Project PLATEAU catalogue (all Japanese cities)</a>
+                <span class="compact-meta">PLATEAU site policy (CC BY 4.0 compatible)</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://geoservices.ign.fr/bdtopo" rel="noopener noreferrer" target="_blank">IGN BD TOPO (buildings with heights, France)</a>
+                <span class="compact-meta">Licence Ouverte Etalab 2.0</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://environment.data.gov.uk/survey" rel="noopener noreferrer" target="_blank">Environment Agency LiDAR composite DSM/DTM (England)</a>
+                <span class="compact-meta">Open Government Licence v3</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://www.usgs.gov/3d-elevation-program" rel="noopener noreferrer" target="_blank">USGS 3D Elevation Program (lidar point clouds and DEMs)</a>
+                <span class="compact-meta">US public domain</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6" rel="noopener noreferrer" target="_blank">NRCan Automatically Extracted Buildings (Canada)</a>
+                <span class="compact-meta">Open Government Licence - Canada</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://docs.overturemaps.org/guides/buildings/" rel="noopener noreferrer" target="_blank">Overture Maps buildings (global; OSM + ML footprints, heights where known)</a>
+                <span class="compact-meta">ODbL 1.0</span>
+              </li>
+              <li class="compact-item">
+                <a class="row-title" href="https://github.com/microsoft/GlobalMLBuildingFootprints" rel="noopener noreferrer" target="_blank">Microsoft Global ML Building Footprints</a>
+                <span class="compact-meta">ODbL 1.0</span>
+              </li>
+            </ul>
+          </details>
+        </section>
+
+        <section id="audio-type" aria-labelledby="audio-type-heading">
+          <div class="section-head">
+            <h2 id="audio-type-heading">Audio &amp; Typography</h2>
+          </div>
+          <div class="plain-grid">
+            <div class="plain-card">
+              <h3>Procedural Web Audio</h3>
+              <p>All train ambience, rail acoustics, station chimes, and optional background tracks are synthesized in real time with the native Web Audio API. No third-party music recordings or sound sample packs are bundled.</p>
+            </div>
+            <div class="plain-card">
+              <h3>System Typography</h3>
+              <p>The interface uses local neo-grotesque system sans-serif fonts only. No Google Fonts CDN calls or embedded web-font binaries are shipped or requested.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="build-tools" aria-labelledby="build-tools-heading">
+          <div class="section-head">
+            <h2 id="build-tools-heading">Build &amp; Development Tools</h2>
+            <span class="section-count">13 packages</span>
+          </div>
+          <details>
+            <summary>Show build, test, and asset-pipeline dependencies</summary>
+            <ul class="list">
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://gltf-transform.dev/" rel="noopener noreferrer" target="_blank">@gltf-transform/core</a>
+              <span class="row-version">v4.5.1</span>
+              <div class="item-meta">Copyright (c) 2024 Don McCurdy</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://gltf-transform.dev/extensions.html" rel="noopener noreferrer" target="_blank">@gltf-transform/extensions</a>
+              <span class="row-version">v4.5.1</span>
+              <div class="item-meta">Copyright (c) 2024 Don McCurdy</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://gltf-transform.dev/functions.html" rel="noopener noreferrer" target="_blank">@gltf-transform/functions</a>
+              <span class="row-version">v4.5.1</span>
+              <div class="item-meta">Copyright (c) 2024 Don McCurdy</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node" rel="noopener noreferrer" target="_blank">@types/node</a>
+              <span class="row-version">v22.20.8</span>
+              <div class="item-meta">Copyright (c) Microsoft Corporation.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react" rel="noopener noreferrer" target="_blank">@types/react</a>
+              <span class="row-version">v19.3.3</span>
+              <div class="item-meta">Copyright (c) Microsoft Corporation.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom" rel="noopener noreferrer" target="_blank">@types/react-dom</a>
+              <span class="row-version">v19.3.0</span>
+              <div class="item-meta">Copyright (c) Microsoft Corporation.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/three" rel="noopener noreferrer" target="_blank">@types/three</a>
+              <span class="row-version">v0.187.0</span>
+              <div class="item-meta">Copyright (c) Microsoft Corporation.</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react" rel="noopener noreferrer" target="_blank">@vitejs/plugin-react</a>
+              <span class="row-version">v4.7.0</span>
+              <div class="item-meta">Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/zeux/meshoptimizer" rel="noopener noreferrer" target="_blank">meshoptimizer</a>
+              <span class="row-version">v1.3.0</span>
+              <div class="item-meta">Copyright (c) 2016-2026 Arseny Kapoulkine</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://playwright.dev" rel="noopener noreferrer" target="_blank">playwright-core</a>
+              <span class="row-version">v1.66.0</span>
+              <div class="item-meta">copyright notice that is included in or attached to the work</div>
+            </div>
+            <span class="license-pill">Apache-2.0</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://www.typescriptlang.org/" rel="noopener noreferrer" target="_blank">typescript</a>
+              <span class="row-version">v5.9.3</span>
+              
+            </div>
+            <span class="license-pill">Apache-2.0</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://vite.dev" rel="noopener noreferrer" target="_blank">vite</a>
+              <span class="row-version">v6.4.6</span>
+              <div class="item-meta">Copyright (c) 2019-present, VoidZero Inc. and Vite contributors</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://github.com/vitest-dev/vitest" rel="noopener noreferrer" target="_blank">vitest</a>
+              <span class="row-version">v3.2.7</span>
+              <div class="item-meta">Copyright (c) 2021-Present Vitest Team</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+            </ul>
+          </details>
+        </section>
+      </main>
+
+      <footer>
+        <span>Chill Window · v2.4.211</span>
+        <div class="footer-links">
+          <a href="https://github.com/orriduck/chill-window" rel="noopener noreferrer" target="_blank">Source on GitHub</a>
+          <a href="/">← Back to train</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

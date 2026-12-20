@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { withMutedQuery } from './lib/browser.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -104,7 +105,7 @@ async function run() {
       pageErrors.push(err.message || String(err))
     })
 
-    await page.goto(url, { waitUntil: 'networkidle' })
+    await page.goto(withMutedQuery(url), { waitUntil: 'networkidle' })
     await page.waitForFunction(
       () => Boolean(window.__CHILL_WINDOW_ENGINE__ && document.querySelector('.hud-shell')),
       null,

@@ -29,6 +29,11 @@ import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
 import { CANONICAL_CABIN_STYLE } from './cabinThemes'
+import {
+  buildBeverageSteamMaterial,
+  buildWetWindowRainEffect,
+  buildWindowCondensationEffect
+} from './windowWeatherFx'
 
 export const HEADLIGHT_BEAM_LENGTH_M = 30.0
 
@@ -45,12 +50,16 @@ export interface TrainSharedUniforms {
   uFrostAmount: THREE.UniformNode<'float', number>
   uSnowFlecks: THREE.UniformNode<'float', number>
   uRainGlass: THREE.UniformNode<'float', number>
+  uRainSlipstream: THREE.UniformNode<'float', number>
+  uRainFlowSpeed: THREE.UniformNode<'float', number>
+  uWindowCondensation: THREE.UniformNode<'float', number>
   uTunnelGlassMask: THREE.UniformNode<'float', number>
   uIsInteriorView: THREE.UniformNode<'float', number>
   uSunbeamStrength: THREE.UniformNode<'float', number>
   uHeadlightBeam: THREE.UniformNode<'float', number>
   uConsistReversed: THREE.UniformNode<'float', number>
   uSteamBoost: THREE.UniformNode<'float', number>
+  uCozySteam: THREE.UniformNode<'float', number>
   uSkyHorizon: THREE.UniformNode<'color', THREE.Color>
   uDaylight: THREE.UniformNode<'float', number>
 }
@@ -182,17 +191,13 @@ export function createWindowGlazingMaterial(
     .mul(shared.uTunnelGlassMask)
     .clamp(0.0, 0.45)
 
-  // Subtle vertical animated raindrop streaks gliding down exterior glazing during rain (zero dots, zero inside tunnels!)
-  const rainUvA = vec2(paneUv.x.mul(86.0), paneUv.y.mul(11.0).add(shared.uTime.mul(1.75)))
-  const rainUvB = vec2(paneUv.x.mul(142.0).add(4.1), paneUv.y.mul(16.0).add(shared.uTime.mul(2.45)))
-  const rainStreakA = smoothstep(float(0.88), float(0.985), tslNoise2D(rainUvA))
-  const rainStreakB = smoothstep(float(0.90), float(0.99), tslNoise2D(rainUvB))
-  const rainStreaks = rainStreakA
-    .mul(0.55)
-    .add(rainStreakB.mul(0.75))
-    .mul(shared.uRainGlass)
-    .mul(shared.uTunnelGlassMask)
-    .clamp(0.0, 0.42)
+  // Slipstream-angled procedural raindrop beads & rivulet streaks (gravity + train-speed airflow; 0 in dry weather & tunnels)
+  const rainFx = buildWetWindowRainEffect(shared, isSkylight)
+  const rainStreaks = rainFx.totalRainMask
+  const rainBeads = rainFx.beadHeadMask
+
+  // Subtle lower-sill interior condensation fog (0 in dry clear weather & skylights; central 70%+ stays clear)
+  const condensation = buildWindowCondensationEffect(shared.uWindowCondensation, isSkylight)
 
   // Separate interior (`window`) vs exterior (`exterior` / `platform` / `cabin`) optical behavior:
   // Inside `window` view, center glass stays crystal-clear (`alpha <= 0.04`, `warmGlowStrength = 0`)
@@ -221,23 +226,41 @@ export function createWindowGlazingMaterial(
   const fritRadius = fritZone.mul(0.8)
   const frit = float(1.0).sub(smoothstep(fritRadius.sub(0.05), fritRadius.add(0.05), fritCell)).mul(step(float(0.02), fritZone))
 
+  const duskMask = float(1.0).sub(shared.uDaylight).clamp(0.0, 1.0)
+  const condTint = mix(
+    mix(color('#c6d6e2'), shared.uSkyHorizon, float(0.42)),
+    color('#eadbc8'),
+    duskMask.mul(shared.uInteriorGlow.clamp(0.0, 1.0)).mul(0.45)
+  )
+  const rainCol = mix(color('#9eb4c6'), color('#ddeaf5'), rainBeads.mul(0.55))
+
   let surfaceCol = mix(glassTint, frostTint, frostRing.mul(0.82))
+  surfaceCol = mix(surfaceCol, condTint, condensation.mul(0.68))
   surfaceCol = mix(surfaceCol, color('#f5f9ff'), snowFlecks.mul(0.62))
-  surfaceCol = mix(surfaceCol, color('#cfe0ee'), rainStreaks.mul(0.50))
+  surfaceCol = mix(surfaceCol, rainCol, rainStreaks.mul(0.44))
   surfaceCol = mix(surfaceCol, color('#0b0c0d'), frit)
   mat.colorNode = surfaceCol
-  mat.roughnessNode = mix(float(0.06), float(0.52), frostRing.max(snowFlecks.mul(0.35)).max(frit))
+  mat.roughnessNode = mix(
+    float(0.06),
+    float(0.54),
+    frostRing.max(condensation.mul(0.88)).max(snowFlecks.mul(0.35)).max(frit)
+  )
 
   // Warm inviting amber glow strictly on OUTWARD-FACING exterior panes (`isExterior`) at dusk & night!
-  const duskMask = float(1.0).sub(shared.uDaylight).clamp(0.0, 1.0)
   const warmGlowStrength = shared.uInteriorGlow
     .mul(duskMask.mul(0.90).add(0.04))
     .mul(isSkylight ? 0.55 : 1.0)
     .mul(isExterior)
   const interiorEdgeCol = color('#ffca78').mul(lampGhostRaw.add(edgeWarmReflect).mul(0.65))
-  const precipGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.35)).mul(
-    snowFlecks.mul(0.22).add(rainStreaks.mul(0.16))
+  const rainGlintTint = mix(
+    shared.uSkyHorizon.mul(0.85).add(color('#dcebf8').mul(0.45)),
+    color('#ffe4b8'),
+    duskMask.mul(shared.uInteriorGlow.clamp(0.0, 1.0)).mul(0.45)
   )
+  const precipGlintCol = mix(color('#dcebf8'), color('#ffe4b8'), shared.uInteriorGlow.mul(0.35))
+    .mul(snowFlecks.mul(0.22))
+    .add(rainGlintTint.mul(rainStreaks.mul(0.08).add(rainBeads.mul(0.17))))
+    .add(condTint.mul(condensation.mul(mix(float(0.07), float(0.14), isInterior)).mul(shared.uDaylight.mul(0.55).add(shared.uInteriorGlow.clamp(0.0, 1.0).mul(0.45)))))
   const cabinReflDir = reflect(viewDir.negate(), normalWorld)
   const ceilingStrip = smoothstep(float(0.4), float(0.47), cabinReflDir.y).mul(
     float(1.0).sub(smoothstep(float(0.53), float(0.6), cabinReflDir.y))
@@ -271,8 +294,10 @@ export function createWindowGlazingMaterial(
   const paneAlpha = baseAlpha
     .add(fresnelAlpha)
     .add(frostAlpha)
+    .add(condensation.mul(mix(float(0.20), float(0.25), isInterior)))
     .add(snowFlecks.mul(0.14))
-    .add(rainStreaks.mul(0.15))
+    .add(rainStreaks.mul(mix(float(0.14), float(0.10), isInterior)))
+    .add(rainBeads.mul(mix(float(0.12), float(0.15), isInterior)))
     .add(lampGhostRaw.mul(0.85))
     .add(edgeWarmReflect.mul(0.65))
     .add(warmGlowStrength.mul(0.34))
@@ -417,12 +442,16 @@ export class TrainMaterialPalette {
       uFrostAmount: uniform(0.45),
       uSnowFlecks: uniform(0.8),
       uRainGlass: uniform(0.0),
+      uRainSlipstream: uniform(0.0),
+      uRainFlowSpeed: uniform(0.48),
+      uWindowCondensation: uniform(0.0),
       uTunnelGlassMask: uniform(1.0),
       uIsInteriorView: uniform(1.0),
       uSunbeamStrength: uniform(0.65),
       uHeadlightBeam: uniform(0.0),
       uConsistReversed: uniform(0.0),
       uSteamBoost: uniform(0.0),
+      uCozySteam: uniform(0.0),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
       uDaylight: uniform(0.75)
     }
@@ -963,27 +992,8 @@ export class TrainMaterialPalette {
       .add(0.90)
     this.stoveEmber.emissiveNode = color('#ff8a36').mul(emberPulse.mul(this.shared.uStoveGlow).mul(4.0))
 
-    // Delicate rising coffee/tea steam wisps
-    this.steamMat = new THREE.MeshBasicNodeMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    })
-    const steamUv = uv()
-    const steamDrift = sin(steamUv.y.mul(8.0).sub(this.shared.uTime.mul(2.6))).mul(0.15)
-    const steamCenterX = abs(steamUv.x.sub(0.5).add(steamDrift)).mul(2.0)
-    const steamFadeX = float(1.0).sub(smoothstep(float(0.0), float(0.85), steamCenterX))
-    const steamFadeY = smoothstep(float(0.0), float(0.25), steamUv.y).mul(
-      float(1.0).sub(smoothstep(float(0.28), float(1.0), steamUv.y))
-    )
-    const wisp = tslFbm3(vec2(steamUv.x.mul(3.2).add(steamDrift), steamUv.y.mul(5.0).sub(this.shared.uTime.mul(0.9))))
-    const wispMask = smoothstep(float(0.42), float(0.78), wisp)
-    this.steamMat.colorNode = color('#f5efe6')
-    this.steamMat.opacityNode = steamFadeX
-      .mul(steamFadeX)
-      .mul(steamFadeY)
-      .mul(wispMask)
-      .mul(float(0.14).add(this.shared.uSteamBoost.mul(0.3)))
+    // Delicate rising coffee/tea steam wisps (weather + cabin warmth responsive, zero textures)
+    this.steamMat = buildBeverageSteamMaterial(this.shared)
 
     // Soft additive locomotive volumetric headlight cone + illuminated drifting snowflakes sparkling inside the beam!
     this.headlightConeMat = new THREE.MeshBasicNodeMaterial({

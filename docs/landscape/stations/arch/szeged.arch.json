@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "id": "szeged",
+  "name": "Szeged",
+  "tier": "tier2-regional",
+  "layout": "terminus",
+  "routeStationNumber": 9,
+  "travelBearingDeg": 21.7,
+  "platformSideInGame": 1,
+  "terminusEndZM": 30.5,
+  "realTrackCount": 6,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "mav-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -284,
+    "alongMaxM": 42,
+    "leftMinM": -26,
+    "leftMaxM": 52
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -88.0, "alongMax": 36.5, "leftMin": 9.5, "leftMax": 42.0 },
+    { "name": "platforms", "alongMin": -286.0, "alongMax": 40.0, "leftMin": -26.0, "leftMax": 9.8 }
+  ],
+  "terminus": {
+    "bufferZ": 31.2,
+    "bufferTrackXs": [0.0, -4.20, -14.50],
+    "crossConcourse": {
+      "alongMin": 32.8,
+      "alongMax": 39.2,
+      "leftMin": -23.2,
+      "leftMax": 10.6
+    }
+  },
+  "headhouse": {
+    "osmId": "way/96573781",
+    "archetype": "historic-pavilion",
+    "architect": "Ferenc Pfaff",
+    "inceptionYear": 1902,
+    "style": "1902 Ferenc Pfaff Neo-Renaissance red-ochre brick and cream stucco landmark headhouse (Nagyállomás) with projecting central entrance pavilion, steep mansard slate roofs, flanking railway post wing, and Indóház tér entrance canopy",
+    "footprintLocalM": {
+      "alongMin": -65.5,
+      "alongMax": 34.8,
+      "leftMin": 10.6,
+      "leftMax": 39.2
+    },
+    "mainHallLocalM": {
+      "alongMin": -65.5,
+      "alongMax": 34.8,
+      "leftMin": 10.6,
+      "leftMax": 39.2
+    },
+    "notchedSouthWingLocalM": {
+      "alongMin": -86.6,
+      "alongMax": -65.2,
+      "leftMin": 11.6,
+      "leftMax": 24.4
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.6,
+    "roofTopM": 16.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.36,
+      "style": "ferenc-pfaff-brick-stucco-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Indóház tér Entrance Canopy",
+      "alongMin": -32.0,
+      "alongMax": 2.0,
+      "leftMin": 39.0,
+      "leftMax": 46.2,
+      "roofY": 6.2,
+      "columnPitchM": 11.0
+    },
+    "forecourtApron": {
+      "name": "Indóház tér Plaza Apron",
+      "alongMin": -86.0,
+      "alongMax": 38.0,
+      "leftMin": 39.0,
+      "leftMax": 52.0,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#c97d5d",
+      "concretePlinthHex": "#e6dbc2",
+      "steelSilverHex": "#2d353e",
+      "roofMetalHex": "#3a404a",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. vágány (Főperon)",
+      "osmId": "way/189060391",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 10.20,
+      "alongMin": -282.0,
+      "alongMax": 32.8,
+      "rampZ1": false,
+      "canopyAlongMin": -205.0,
+      "canopyAlongMax": 32.2,
+      "copingEdges": ["neg"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2–3. vágány (Szigetperon)",
+      "osmId": "way/189060392",
+      "role": "island",
+      "leftMin": -12.20,
+      "leftMax": -5.88,
+      "alongMin": -278.0,
+      "alongMax": 32.8,
+      "rampZ1": false,
+      "canopyAlongMin": -258.0,
+      "canopyAlongMax": 32.2,
+      "windowSignAlongZs": [-242.0, -214.0, -186.0, -144.0, -100.0, -48.0, -24.0, -6.0, 12.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "4–5. vágány (Külső peron)",
+      "osmId": "way/189060393",
+      "role": "visual",
+      "leftMin": -23.20,
+      "leftMax": -16.80,
+      "alongMin": -220.0,
+      "alongMax": 32.8,
+      "rampZ1": false,
+      "canopyAlongMin": -165.0,
+      "canopyAlongMax": 30.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.75,
+    "crownHeightAbovePlatformM": 6.20,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.50,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "MÁV",
+    "signStyle": "mav-hungary-blue-yellow-stripe",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Szeged_nagy%C3%A1llom%C3%A1s_2-3_peron_(Kiskun_IC)_inform%C3%A1ci%C3%B3s_t%C3%A1bla_2012-12-23.JPG",
+    "signPalette": {
+      "bgHex": "#0a3678",
+      "accentHex": "#f2c41a",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-yellow-bottom-stripe",
+      "alignment": "center",
+      "typography": "MÁV-START bold sans-serif"
+    },
+    "trackLabels": ["1. vágány", "2–3. vágány", "4–5. vágány"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "mav-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "mav-backlit-hanging-signs",
+      "hydraulic-terminus-buffer-stops"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -48.0,
+    "elevatorKiosks": [
+      { "name": "Aluljáró Lift 1. peron", "leftM": 6.40, "alongM": -48.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Aluljáró Lift 2–3. peron", "leftM": -9.04, "alongM": -48.0, "widthX": 2.2, "lengthZ": 9.4 },
+      { "name": "Aluljáró Lift 4–5. peron", "leftM": -20.00, "alongM": -48.0, "widthX": 2.2, "lengthZ": 9.2 }
+    ],
+    "secondaryStairKiosks": [],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 6.40, "alongM": -118.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "2-3", "leftM": -9.04, "alongM": -118.0, "widthX": 2.0, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/szeged.json",
+    "refs": "docs/landscape/stations/refs/szeged.json",
+    "commons": [
+      {
+        "title": "NagyállomásSzeged.jpg",
+        "shows": "1902-ferenc-pfaff-brick-and-stucco-headhouse-facade",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Nagy%C3%A1llom%C3%A1sSzeged.jpg"
+      },
+      {
+        "title": "Szeged nagyállomás 2-3 peron (Kiskun IC) információs tábla 2012-12-23.JPG",
+        "shows": "mav-platform-signage-and-historic-canopy",
+        "licence": "CC BY-SA 2.5 hu",
+        "url": "https://commons.wikimedia.org/wiki/File:Szeged_nagy%C3%A1llom%C3%A1s_2-3_peron_(Kiskun_IC)_inform%C3%A1ci%C3%B3s_t%C3%A1bla_2012-12-23.JPG"
+      },
+      {
+        "title": "Bahnhof, Gebäude, Indóházplatz, 2023 Szeged.jpg",
+        "shows": "indohaz-ter-forecourt-and-pavilion-wings",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Geb%C3%A4ude,_Ind%C3%B3h%C3%A1zplatz,_2023_Szeged.jpg"
+      },
+      {
+        "title": "Szeged-Nagyállomás MÁV-Start 7715 sz vonat 2013-01-04.JPG",
+        "shows": "dead-end-terminus-tracks-and-arched-platform-canopy",
+        "licence": "CC BY-SA 2.5 hu",
+        "url": "https://commons.wikimedia.org/wiki/File:Szeged-Nagy%C3%A1llom%C3%A1s_M%C3%81V-Start_7715_sz_vonat_2013-01-04.JPG"
+      }
+    ]
+  }
+}

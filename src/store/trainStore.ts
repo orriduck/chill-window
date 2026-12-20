@@ -8,6 +8,7 @@ import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChanne
 import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
+import type { ViewpointProfileId } from '../core/viewpointProfiles'
 
 export interface HoveredInteractableState {
   label: string
@@ -177,6 +178,18 @@ export function resolveInitialDebugMode(search?: string): boolean {
   return new URLSearchParams(query).get('debug') === '1'
 }
 
+export function resolveMutedPreviewMode(search?: string): boolean {
+  const query =
+    typeof search === 'string'
+      ? search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : ''
+  if (!query) return false
+  const val = new URLSearchParams(query).get('mute')
+  return val === '1' || val === 'true'
+}
+
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
@@ -186,7 +199,12 @@ export type BiomeId =
   | 'autumn-valley'
   | 'lantern-towns'
   | 'aurora-tundra'
-export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu' | 'journal'
+export type ActiveDrawer = 'none' | 'view' | 'time' | 'sound' | 'route' | 'menu' | 'journal'
+
+export interface StreamingStatus {
+  active: boolean
+  label: string
+}
 
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
@@ -199,7 +217,9 @@ export interface TrainActions {
   resetCamera?: () => void
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
-  enterRide?: () => void
+  enterRide?: (opts?: { muted?: boolean }) => void
+  resumeFromStandby?: () => void
+  toggleBackgroundAudio?: () => void
 }
 
 export interface JumpLoading {
@@ -289,6 +309,11 @@ export interface TrainState {
   biomeIlluminatedUntil: number
   hoveredInteractable: HoveredInteractableState | null
   carriageTransitionActive: boolean
+  viewpointFadeActive: boolean
+  activeViewpointProfile: ViewpointProfileId
+  backgroundPaused: boolean
+  backgroundAudioEnabled: boolean
+  streamingStatus: StreamingStatus | null
 
   actions: TrainActions
 
@@ -364,6 +389,11 @@ export interface TrainState {
   illuminatePlace: (durationMs?: number) => void
   setHoveredInteractable: (hover: HoveredInteractableState | null) => void
   setCarriageTransitionActive: (active: boolean) => void
+  setViewpointFadeActive: (active: boolean) => void
+  setActiveViewpointProfile: (profile: ViewpointProfileId) => void
+  setBackgroundPaused: (paused: boolean) => void
+  setBackgroundAudioEnabled: (enabled: boolean) => void
+  setStreamingStatus: (status: StreamingStatus | null) => void
   registerActions: (actions: TrainActions) => void
 }
 
@@ -438,7 +468,12 @@ export const INITIAL_TRAIN_STATE = {
   toastMessage: null as string | null,
   biomeIlluminatedUntil: 0,
   hoveredInteractable: null as HoveredInteractableState | null,
-  carriageTransitionActive: false
+  carriageTransitionActive: false,
+  viewpointFadeActive: false,
+  activeViewpointProfile: 'window' as ViewpointProfileId,
+  backgroundPaused: false,
+  backgroundAudioEnabled: true,
+  streamingStatus: null as StreamingStatus | null
 }
 
 export const useTrainStore = create<TrainState>((set) => ({
@@ -528,5 +563,10 @@ export const useTrainStore = create<TrainState>((set) => ({
     set({ biomeIlluminatedUntil: Date.now() + durationMs }),
   setHoveredInteractable: (hoveredInteractable) => set({ hoveredInteractable }),
   setCarriageTransitionActive: (carriageTransitionActive) => set({ carriageTransitionActive }),
+  setViewpointFadeActive: (viewpointFadeActive) => set({ viewpointFadeActive }),
+  setActiveViewpointProfile: (activeViewpointProfile) => set({ activeViewpointProfile }),
+  setBackgroundPaused: (backgroundPaused) => set({ backgroundPaused }),
+  setBackgroundAudioEnabled: (backgroundAudioEnabled) => set({ backgroundAudioEnabled }),
+  setStreamingStatus: (streamingStatus) => set({ streamingStatus }),
   registerActions: (actions) => set((s) => ({ actions: { ...s.actions, ...actions } }))
 }))

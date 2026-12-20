@@ -50,6 +50,17 @@ import {
   getSegmentLevelCrossingS
 } from './WorldSpline'
 import {
+  TRACK_CLEAR_M,
+  computeBridgeApproachFactor,
+  computeTreeScale,
+  evaluateScenicClearing,
+  isNearSignalOnSide,
+  isTreeClearOfCorridor,
+  pickFramingSpecies,
+  sampleRegionFraming,
+  signalClearanceSitesInRange
+} from './ForestFraming'
+import {
   RING1_GRID_STEP_M,
   RING2_GRID_STEP_M,
   UnifiedWorldSurface,
@@ -557,10 +568,16 @@ interface SpeciesPool {
 }
 
 const MAX_SHADOW_PROXY = 400
-const MAX_NEAR_UNSHADOW = 1150
-const MAX_MID = 3000
-const MAX_FAR = 5600
+const MAX_NEAR_UNSHADOW = 1400
+const MAX_MID = 5200
+const MAX_FAR = 12800
 const TREE_SLICE_STEP_M = 60
+/** Base far-fill span for open plains; mountain/forest regions stretch deeper with shadow-free impostors. */
+const FAR_FILL_BASE_MIN_LATERAL_M = 120.0
+const FAR_FILL_BASE_SPAN_M = 400.0
+const FAR_FILL_FRAMED_MIN_LATERAL_M = 140.0
+const FAR_FILL_FRAMED_SPAN_M = 520.0
+const FOREGROUND_BAND_SPAN_M = 44.0
 const CANOPY_PROFILE_BINS = 12
 
 interface CanopyProfile {
@@ -633,7 +650,17 @@ export class ForestLodSystem {
   public readonly group = new THREE.Group()
 
   private readonly spline: WorldSpline
-  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private stopWorldPosVersion = -1
+  private stopWorldPosFn = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private getStopWorldPos() {
+    const v = this.spline.getRebaseVersion()
+    if (v !== this.stopWorldPosVersion) {
+      this.stopWorldPosVersion = v
+      const spline = this.spline
+      this.stopWorldPosFn = (stopS: number) => spline.sampleLocal(stopS).worldPos
+    }
+    return this.stopWorldPosFn
+  }
   private readonly surface: UnifiedWorldSurface
   private readonly pools = new Map<TreeSpeciesId, SpeciesPool>()
   private readonly poolList: SpeciesPool[] = []
@@ -667,6 +694,7 @@ export class ForestLodSystem {
   private readonly tmpSphere = new THREE.Sphere()
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
+  private readonly tmpCamWorldPos = new THREE.Vector3()
   private readonly tmpCamDir = new THREE.Vector3()
   private readonly tmpTrackA = new THREE.Vector3()
   private readonly tmpTrackB = new THREE.Vector3()
@@ -706,6 +734,15 @@ export class ForestLodSystem {
     const { TreeJsForestLayer } = await import('./treejs/TreeJsForestLayer')
     const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset)
     await layer.build()
+    this.attachTreeJsLayer(layer)
+  }
+
+  /** Test seam for wiring a stubbed TreeJsForestLayer without WebGPU compute pipelines. */
+  public attachTreeJsForTest(layer: TreeJsForestLayer): void {
+    this.attachTreeJsLayer(layer)
+  }
+
+  private attachTreeJsLayer(layer: TreeJsForestLayer): void {
     this.treeJs = layer
     this.treeJsHandled = SPECIES_LIST.map((_, i) => layer.handles(i))
     this.canopyProfiles = this.poolList.map((p, i) => this.speciesProfile(p, i))
@@ -1160,6 +1197,14 @@ export class ForestLodSystem {
     return { x: t.x, z: t.y, dirX: t.z, dirZ: t.w }
   }
 
+  public async prepareTreeJsForWarmup(
+    renderer: THREE.WebGPURenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera
+  ): Promise<void> {
+    await this.treeJs?.prepareDetailLevelsForWarmup(renderer, scene, camera)
+  }
+
   /**
    * Temporarily mark all 6 tree species' Near/Shadow/Mid/Far InstancedMeshes visible (count >= 1)
    * during Engine boot warmup so every species' WebGPU + CSM shadow pipeline compiles ONCE at boot!
@@ -1414,11 +1459,19 @@ export class ForestLodSystem {
     const sStart = sl * TREE_SLICE_STEP_M
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     const biomeMid = sampleBiomeAt(sMid)
+    const regionMidW = sampleRegionWeights(sMid)
+    const framingMid = sampleRegionFraming(regionMidW)
     const candidates = Math.round(
-      370 * biomeMid.primary.treeDensity * sampleRegionScalar(sampleRegionWeights(sMid), 'treeDensityScale')
+      370 * biomeMid.primary.treeDensity * sampleRegionScalar(regionMidW, 'treeDensityScale')
     )
-    const segIdx = getLegAtDistance(sMid).segIndex
+    const legLookup = getLegAtDistance(sMid)
+    const segIdx = legLookup.segIndex
+    const leg = legLookup.leg
     const crS = getSegmentLevelCrossingS(segIdx)
+    const signalSites = signalClearanceSitesInRange(
+      sStart - TRACK_CLEAR_M.signalAlongClearM,
+      sStart + TREE_SLICE_STEP_M + TRACK_CLEAR_M.signalAlongClearM
+    )
 
     // Pre-sample spline 31 times (every 2m) along this 60m slice -> 12x fewer spline allocations!
     const KNOTS = 30
@@ -1427,6 +1480,7 @@ export class ForestLodSystem {
     const kWZ = new Float64Array(KNOTS + 1)
     const kRX = new Float32Array(KNOTS + 1)
     const kRZ = new Float32Array(KNOTS + 1)
+    const kCurv = new Float32Array(KNOTS + 1)
     const kViad = new Float32Array(KNOTS + 1)
     const kTun = new Float32Array(KNOTS + 1)
     const kShed = new Float32Array(KNOTS + 1)
@@ -1437,6 +1491,7 @@ export class ForestLodSystem {
       kWZ[k] = smp.worldPos.z
       kRX[k] = smp.flatRight.x
       kRZ[k] = smp.flatRight.z
+      kCurv[k] = smp.curvature
       kViad[k] = smp.viaductFactor
       kTun[k] = smp.tunnelFactor
       kShed[k] = smp.snowShedFactor
@@ -1447,45 +1502,103 @@ export class ForestLodSystem {
     const bWorldXYZ: number[][] = [[], [], [], []]
     const bBasis9: number[][] = [[], [], [], []]
 
-    for (let i = 0; i < candidates; i++) {
+    const extraFarCandidates = Math.round(candidates * framingMid.farCanopyRatio)
+    const fgCandidates = framingMid.framingStrength > 0.001 ? Math.round(candidates * framingMid.foregroundDensityBoost) : 0
+    const farEndIdx = candidates + extraFarCandidates
+    const totalCandidates = farEndIdx + fgCandidates
+    const framedActive = framingMid.framingStrength > 0.001
+    const farMinLat = framedActive ? FAR_FILL_FRAMED_MIN_LATERAL_M : FAR_FILL_BASE_MIN_LATERAL_M
+    const farSpan = framedActive ? FAR_FILL_FRAMED_SPAN_M : FAR_FILL_BASE_SPAN_M
+
+    for (let i = 0; i < totalCandidates; i++) {
+      const isFarFill = i >= candidates && i < farEndIdx
+      const isForegroundPass = i >= farEndIdx
       const r1 = hash2D(sl * 3.17 + i * 0.73, 1.91)
       const r2 = hash2D(sl * 5.71 + i * 1.13, 4.33)
       const r3 = hash2D(sl * 2.31 + i * 1.97, 8.71)
       const r4 = hash2D(sl * 7.13 + i * 0.41, 13.17)
       const rSp = hash2D(sl * 11.3 + i * 2.17, 5.13)
+      const rClear = hash2D(sl * 4.91 + i * 1.63, 17.53)
 
       const s = sStart + r1 * TREE_SLICE_STEP_M
       if (isTerminusReturnS(s)) continue
-      const side = r2 < 0.5 ? -1 : 1
+      const side: -1 | 1 = r2 < 0.5 ? -1 : 1
       const minLat = side > 0 ? 16.5 : 13.0
-      const lateral = side * (minLat + Math.pow(r3, 1.55) * 504.0)
+      const tallMinLat = side > 0 ? TRACK_CLEAR_M.tallRightMinM : TRACK_CLEAR_M.tallLeftMinM
+      const lateral = isForegroundPass
+        ? side * (tallMinLat + Math.pow(r3, 1.32) * FOREGROUND_BAND_SPAN_M)
+        : isFarFill
+          ? side * (farMinLat + Math.pow(r3, framedActive ? 1.12 : 1.15) * farSpan)
+          : side * (minLat + Math.pow(r3, 1.55) * 504.0)
+
+      // Smoothly feather the outer edge of the extended far hillside canopy so no hard treeline wall appears
+      if (isFarFill && framedActive && Math.abs(lateral) > 540) {
+        const edgeFade = Math.max(0, 1 - (Math.abs(lateral) - 540) / 125)
+        if (rClear > edgeFade) continue
+      }
 
       const grove =
         0.56 +
         0.26 * Math.sin(s * 0.011 + lateral * 0.017) +
         0.18 * Math.cos(s * 0.023 - lateral * 0.029)
-      if (r4 > grove + 0.28) continue
+      if (!isForegroundPass && r4 > grove + (isFarFill && framedActive ? 0.36 : 0.28)) continue
+      if (isForegroundPass && r4 > grove + 0.34) continue
 
       const fIdx = r1 * KNOTS
       const k0 = Math.min(KNOTS - 1, Math.floor(fIdx))
       const kt = fIdx - k0
+      const curvature = kCurv[k0] + (kCurv[k0 + 1] - kCurv[k0]) * kt
       const viaductFactor = kViad[k0] + (kViad[k0 + 1] - kViad[k0]) * kt
       const tunnelFactor = kTun[k0] + (kTun[k0 + 1] - kTun[k0]) * kt
       const snowShedFactor = kShed[k0] + (kShed[k0 + 1] - kShed[k0]) * kt
       const stationFactor = kStat[k0] + (kStat[k0 + 1] - kStat[k0]) * kt
 
       const platLat = lateral * -getStationPlatformSideAtS(s)
-      if (viaductFactor > 0.2 && Math.abs(lateral) < 38) continue
-      if (tunnelFactor > 0.12 && Math.abs(lateral) < 26) continue
-      if (snowShedFactor > 0.12 && Math.abs(lateral) < 22) continue
-      // Clear multi-track station yards (up to 6 tracks + 3 platforms + surrounding city blocks)
-      if (stationFactor > 0.10 && (Math.abs(lateral) < 46 || (platLat > -46 && platLat < 86))) continue
-      if (crS !== null && Math.abs(s - crS) < 46 && Math.abs(lateral) < 46) continue
+      if (
+        !isTreeClearOfCorridor({
+          s,
+          lateralM: lateral,
+          platLatM: platLat,
+          isTallFraming: isForegroundPass,
+          isFarFill,
+          viaductFactor,
+          tunnelFactor,
+          snowShedFactor,
+          stationFactor,
+          levelCrossingS: crS,
+          signalSites
+        })
+      ) {
+        continue
+      }
 
       const lw = sampleLandformWeights(s, Math.max(-220, Math.min(220, lateral)))
       const settle = sampleSettlementDensity(s)
       if (settle.zone === 'approach' && Math.abs(lateral) < 58 && r4 > 0.24) continue
       if (settle.zone === 'outskirts' && Math.abs(lateral) < 32 && r4 > 0.58) continue
+
+      const bridgeApproachFactor = framedActive ? computeBridgeApproachFactor(s - leg.startS, leg.viaductRangeInLeg) : 0
+      const preClearing = framedActive
+        ? evaluateScenicClearing({
+            s,
+            lateralM: lateral,
+            curvature,
+            viaductFactor,
+            bridgeApproachFactor,
+            stationFactor,
+            settlementZone: settle.zone,
+            landform: lw,
+            relElevM: null,
+            aboveWaterM: null,
+            clearingBias: framingMid.clearingBias
+          })
+        : { openness: 0, reason: 'none' as const }
+
+      // Open scenic breathing windows (呼吸口) in the foreground corridor without balding distant hillsides
+      if (framedActive && preClearing.openness > 0.08) {
+        if (isForegroundPass && rClear > 1 - preClearing.openness * 0.94) continue
+        if (!isForegroundPass && !isFarFill && Math.abs(lateral) < 58 && rClear > 1 - preClearing.openness * 0.82) continue
+      }
 
       const landformTreeAffinity =
         lw.woodland * 1.18 +
@@ -1494,7 +1607,8 @@ export class ForestLodSystem {
         lw.coast * 0.72 +
         lw.marsh * 0.42 +
         lw.steppe * 0.18
-      if (r4 > landformTreeAffinity + 0.12) continue
+      const affinityBoost = isFarFill && framedActive ? 0.2 : 0.12
+      if (r4 > landformTreeAffinity + affinityBoost) continue
 
       const baseWX = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt
       const baseWZ = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt
@@ -1507,18 +1621,32 @@ export class ForestLodSystem {
       const projLat = surface.lateralM
       const absProjLat = Math.abs(projLat)
 
-      // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops & alternating platform sides!)
+      // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops, Track 2 & signals!)
       const projPlatLat = projLat * -getStationPlatformSideAtS(surface.nearestS)
-      if (absProjLat < 12.5) continue
+      if (
+        !isTreeClearOfCorridor({
+          s: surface.nearestS,
+          lateralM: projLat,
+          platLatM: projPlatLat,
+          isTallFraming: isForegroundPass,
+          isFarFill,
+          viaductFactor: surface.viaductFactor,
+          tunnelFactor,
+          snowShedFactor,
+          stationFactor: surface.stationFactor,
+          levelCrossingS: crS,
+          signalSites
+        })
+      ) {
+        continue
+      }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.stopWorldPos, hash2D(sl * 1.73 + i * 3.07, 21.7))
+      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.getStopWorldPos(), hash2D(sl * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = stationKitBuiltUpCover(wx, wz)
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = stationKitTreeKeep(wx, wz)
       if (treeKeep < 1 && hash2D(sl * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
-      if (surface.viaductFactor > 0.2 && absProjLat < 38) continue
-      if (surface.stationFactor > 0.10 && (absProjLat < 46 || (projPlatLat > -46 && projPlatLat < 86))) continue
 
       // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
       // Guarantees 100% mathematically ZERO floating trees across ALL 3 rings & all 420 km!
@@ -1540,9 +1668,33 @@ export class ForestLodSystem {
       if (anchorY - surface.trackElev > 142) continue
       if (effectiveSlope > 0.94) continue
 
+      const regionW = sampleRegionWeights(s, projLat)
+      const framing = framedActive ? sampleRegionFraming(regionW) : framingMid
+      const fullClearing =
+        framing.framingStrength > 0.001
+          ? evaluateScenicClearing({
+              s: surface.nearestS,
+              lateralM: projLat,
+              curvature,
+              viaductFactor: Math.max(viaductFactor, surface.viaductFactor),
+              bridgeApproachFactor,
+              stationFactor: Math.max(stationFactor, surface.stationFactor),
+              settlementZone: settle.zone,
+              landform: lw,
+              relElevM: anchorY - surface.trackElev,
+              aboveWaterM: anchorY - WATER_LEVEL_Y,
+              clearingBias: framing.clearingBias
+            })
+          : preClearing
+
+      // Apply terrain-aware waterfront & downhill mountain-shelf overlooks
+      if (framing.framingStrength > 0.001 && fullClearing.openness > preClearing.openness + 0.04) {
+        if (isForegroundPass && rClear > 1 - fullClearing.openness * 0.94) continue
+        if (!isForegroundPass && !isFarFill && absProjLat < 58 && rClear > 1 - fullClearing.openness * 0.82) continue
+      }
+
       const biome = sampleBiomeAt(s).primary
       let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-      const regionW = sampleRegionWeights(s, projLat)
       const regionMix = REGION_REGISTRY[pickRegion(regionW, hash2D(sl * 3.71 + i * 1.93, 29.3))].treeMix
       if (regionMix) {
         let acc = 0
@@ -1570,15 +1722,32 @@ export class ForestLodSystem {
           }
         }
       }
+      if (!regionMix && !inKitCity) {
+        chosen = pickFramingSpecies(chosen, biome.treeSpecies, framing, isForegroundPass, hash2D(sl * 9.17 + i * 1.43, 23.1))
+      }
       if (chosen === 'riparian-willow' && regionGrowsSpecies(regionW, 'weeping-willow')) chosen = 'weeping-willow'
       if (inKitCity) chosen = CITY_TREE_SPECIES
 
+      const spIdx = this.speciesIndexById.get(chosen) ?? 0
+      const spec = SPECIES_LIST[spIdx]
       const rootEmbed = (isRing2Band ? 0.85 : 0.58) + effectiveSlope * 0.98
       const placedY = anchorY - rootEmbed
-      const scale = 0.78 + r4 * 0.74
-      const sx = scale * (0.92 + r1 * 0.18)
-      const sy = scale * (0.88 + r3 * 0.26)
-      const sz = scale * (0.92 + r1 * 0.18)
+      const forestLandformWeight = Math.min(1, (lw.woodland + lw.mountain * 0.95 + lw.riverForest * 0.85) * 1.35)
+      const nearSignal = isNearSignalOnSide(surface.nearestS, projLat, signalSites)
+      const { sx, sy, sz } = computeTreeScale({
+        speciesId: spec.id,
+        isConifer: spec.isConifer,
+        lateralM: projLat,
+        isForegroundPass,
+        isFarFill,
+        nearSignal,
+        framing: inKitCity ? { ...framing, framingStrength: 0 } : framing,
+        forestLandformWeight,
+        clearingOpenness: fullClearing.openness,
+        r1,
+        r3,
+        r4
+      })
       const yaw = r2 * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)
@@ -1586,7 +1755,7 @@ export class ForestLodSystem {
       // Column-major 3x3 for Ry(yaw) * S(sx, sy, sz):
       // col0 = (cy*sx, 0, -syaw*sx), col1 = (0, sy, 0), col2 = (syaw*sz, 0, cy*sz)
       const bIdx = lateral < -110 ? 0 : lateral < 0 ? 1 : lateral <= 110 ? 2 : 3
-      bSpecies[bIdx].push(this.speciesIndexById.get(chosen) ?? 0)
+      bSpecies[bIdx].push(spIdx)
       bWorldXYZ[bIdx].push(wx, placedY, wz)
       bBasis9[bIdx].push(cy * sx, 0, -syaw * sx, 0, sy, 0, syaw * sz, 0, cy * sz)
     }
@@ -1639,12 +1808,12 @@ export class ForestLodSystem {
         if (z > maxZ) maxZ = z
       }
       const cx = (minX + maxX) * 0.5
-      const cy = (minY + maxY) * 0.5 + 8.0
+      const cy = (minY + maxY) * 0.5 + 12.0
       const cz = (minZ + maxZ) * 0.5
       let maxR2 = 0
       for (let i = 0; i < count; i++) {
         const dx = worldXYZ[i * 3] - cx
-        const dy = worldXYZ[i * 3 + 1] + 8.0 - cy
+        const dy = worldXYZ[i * 3 + 1] + 12.0 - cy
         const dz = worldXYZ[i * 3 + 2] - cz
         const d2 = dx * dx + dy * dy + dz * dz
         if (d2 > maxR2) maxR2 = d2
@@ -1657,7 +1826,7 @@ export class ForestLodSystem {
         sphereWX: cx,
         sphereWY: cy,
         sphereWZ: cz,
-        sphereRadius: Math.sqrt(maxR2) + 18.0
+        sphereRadius: Math.sqrt(maxR2) + 26.0
       }
     }
 
@@ -1681,6 +1850,7 @@ export class ForestLodSystem {
       this.projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       this.frustum.setFromProjectionMatrix(this.projScreenMat)
       this.lastPackCamPos.copy(camera.position)
+      camera.getWorldPosition(this.tmpCamWorldPos)
       camera.getWorldDirection(this.lastPackCamDir)
     }
 
@@ -1697,6 +1867,17 @@ export class ForestLodSystem {
     const originZ = this.spline.originOffset.z
     const focusX = focusPos.x
     const focusZ = focusPos.z
+    const treeRefX = camera ? this.tmpCamWorldPos.x : focusPos.x
+    const treeRefY = camera ? this.tmpCamWorldPos.y : focusPos.y
+    const treeRefZ = camera ? this.tmpCamWorldPos.z : focusPos.z
+    const treeJsLod = this.treeJs?.lodConfig
+    const treeJsLightM = treeJsLod?.lightM ?? 40
+    const treeJsImpostorM = treeJsLod?.impostorM ?? 120
+    const treeJsMaxSq = (treeJsLod?.maxDistanceM ?? FOREST_SPAWN_MAX_RADIUS_M) ** 2
+    let treeJsNear = 0
+    let treeJsMid = 0
+    let treeJsFar = 0
+    let treeJsShadow = 0
 
     const boxX = this.uShadowTrack.value.x
     const boxZ = this.uShadowTrack.value.y
@@ -1776,10 +1957,34 @@ export class ForestLodSystem {
           if (distSq > farSpawnMaxSq) continue
 
           const spIdx = spArr[i]
-          if (this.treeJsHandled[spIdx]) continue
+          const bOff = i * 9
+          if (this.treeJsHandled[spIdx]) {
+            const scale = basis[bOff + 4]
+            const tdx = lx - treeRefX
+            const tdy = ly - treeRefY
+            const tdz = lz - treeRefZ
+            const treeDistSq = tdx * tdx + tdy * tdy + tdz * tdz
+            const lightDist = treeJsLightM * scale
+            const lightDistSq = lightDist * lightDist
+            if (shadowOnly) {
+              if (treeDistSq <= lightDistSq) treeJsShadow++
+              continue
+            }
+            if (treeDistSq <= lightDistSq) {
+              treeJsNear++
+              treeJsShadow++
+            } else {
+              const impDist = treeJsImpostorM * scale
+              if (treeDistSq <= impDist * impDist) {
+                treeJsMid++
+              } else if (treeDistSq <= treeJsMaxSq) {
+                treeJsFar++
+              }
+            }
+            continue
+          }
           const pool = this.poolList[spIdx]
           const c = this.packCounters[spIdx]
-          const bOff = i * 9
 
           if (
             reachesShadowBox &&
@@ -1811,10 +2016,10 @@ export class ForestLodSystem {
       }
     }
 
-    let totalNear = 0
-    let totalMid = 0
-    let totalFar = 0
-    let totalShadow = 0
+    let totalNear = treeJsNear
+    let totalMid = treeJsMid
+    let totalFar = treeJsFar
+    let totalShadow = treeJsShadow
 
     for (let i = 0; i < this.poolList.length; i++) {
       const pool = this.poolList[i]
@@ -1850,7 +2055,10 @@ export class ForestLodSystem {
       totalFar += c.far
     }
 
-    this.stats = { near: totalNear, mid: totalMid, far: totalFar, shadowCasting: totalShadow }
+    this.stats.near = totalNear
+    this.stats.mid = totalMid
+    this.stats.far = totalFar
+    this.stats.shadowCasting = totalShadow
   }
 
   public dispose(): void {

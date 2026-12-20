@@ -1,0 +1,254 @@
+{
+ "id": "tbilisi-central",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#74787f",
+   "share": 0.121
+  },
+  {
+   "hex": "#bebcbb",
+   "share": 0.121
+  },
+  {
+   "hex": "#d6d5d6",
+   "share": 0.119
+  },
+  {
+   "hex": "#b0aa9a",
+   "share": 0.118
+  },
+  {
+   "hex": "#6f6a63",
+   "share": 0.116
+  },
+  {
+   "hex": "#919498",
+   "share": 0.109
+  },
+  {
+   "hex": "#938c7c",
+   "share": 0.108
+  },
+  {
+   "hex": "#f4f3ed",
+   "share": 0.073
+  },
+  {
+   "hex": "#e7d6ad",
+   "share": 0.073
+  },
+  {
+   "hex": "#d47999",
+   "share": 0.041
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#74787f",
+   "share": 0.093
+  },
+  {
+   "hex": "#bebcbb",
+   "share": 0.093
+  },
+  {
+   "hex": "#d6d5d6",
+   "share": 0.091
+  },
+  {
+   "hex": "#b0aa9a",
+   "share": 0.091
+  },
+  {
+   "hex": "#6f6a63",
+   "share": 0.089
+  },
+  {
+   "hex": "#3a3433",
+   "share": 0.087
+  },
+  {
+   "hex": "#505358",
+   "share": 0.084
+  },
+  {
+   "hex": "#919498",
+   "share": 0.083
+  },
+  {
+   "hex": "#938c7c",
+   "share": 0.083
+  },
+  {
+   "hex": "#f4f3ed",
+   "share": 0.056
+  },
+  {
+   "hex": "#e7d6ad",
+   "share": 0.056
+  },
+  {
+   "hex": "#694837",
+   "share": 0.034
+  },
+  {
+   "hex": "#d47999",
+   "share": 0.031
+  },
+  {
+   "hex": "#b5505e",
+   "share": 0.03
+  }
+ ],
+ "sources": [
+  {
+   "title": "Tbilisi railway station june 2010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tbilisi_railway_station_june_2010.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Manfred Rackelhuhn"
+  },
+  {
+   "title": "Georgian Railways VMK-002 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Railways_VMK-002_1.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Vicky van Dal"
+  },
+  {
+   "title": "Штадлер Тбилиси.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A8%D1%82%D0%B0%D0%B4%D0%BB%D0%B5%D1%80_%D0%A2%D0%B1%D0%B8%D0%BB%D0%B8%D1%81%D0%B8.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Красный"
+  },
+  {
+   "title": "Georgian Railways VMK-002 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Railways_VMK-002_3.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Vicky van Dal"
+  },
+  {
+   "title": "Georgian Railways VMK-002 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Railways_VMK-002_2.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Vicky van Dal"
+  },
+  {
+   "title": "Tbilisi Central Station - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tbilisi_Central_Station_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "DJMX"
+  },
+  {
+   "title": "Tbilisi, Georgia (27786052764).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tbilisi,_Georgia_(27786052764).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Sasha India"
+  },
+  {
+   "title": "Graffiti on railcar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Graffiti_on_railcar.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Seif Sallam"
+  },
+  {
+   "title": "Pirosmani plaque.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pirosmani_plaque.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "kjmyshr"
+  },
+  {
+   "title": "Stone building in Georgia with signs.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stone_building_in_Georgia_with_signs.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Kolya Pynti"
+  },
+  {
+   "title": "MaximGorkiinTbilisi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MaximGorkiinTbilisi.jpg",
+   "licence": "Copyrighted free use",
+   "shows": "street",
+   "author": "User:გიორგიმელა"
+  },
+  {
+   "title": "Kirche Neu-Tiflis.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kirche_Neu-Tiflis.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Traubenberger"
+  },
+  {
+   "title": "Georgian Labour-party central.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Labour-party_central.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Traubenberger"
+  },
+  {
+   "title": "სასტუმრო პრესტიჟი.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%E1%83%A1%E1%83%90%E1%83%A1%E1%83%A2%E1%83%A3%E1%83%9B%E1%83%A0%E1%83%9D_%E1%83%9E%E1%83%A0%E1%83%94%E1%83%A1%E1%83%A2%E1%83%98%E1%83%9F%E1%83%98.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "David Bailey from Laktasi, Bosnia and Herzegovina"
+  },
+  {
+   "title": "Cliffriverview.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cliffriverview.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Matt Bateman"
+  },
+  {
+   "title": "St. Peter & Paul cathedral, Tbilisi (A).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Peter_%26_Paul_cathedral,_Tbilisi_(A).jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Kober"
+  },
+  {
+   "title": "Didube-Chugureti, Tbilisi, Georgia - panoramio (6).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Didube-Chugureti,_Tbilisi,_Georgia_-_panoramio_(6).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "G.N."
+  },
+  {
+   "title": "King Tamar's Bridge in Tbilisi on River Mtkvari.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:King_Tamar%27s_Bridge_in_Tbilisi_on_River_Mtkvari.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Ekkatterrinna"
+  },
+  {
+   "title": "Nighttime cityscape of central Tbilisi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nighttime_cityscape_of_central_Tbilisi.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "Alf Altendorf"
+  },
+  {
+   "title": "2025-06-11 Panorama of Didube from Bidzina Kvernadze 2nd Lane.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025-06-11_Panorama_of_Didube_from_Bidzina_Kvernadze_2nd_Lane.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Yuri Samoylov"
+  },
+  {
+   "title": "Views of Tbilisi. Mt. Mtatsminda and neighborhoods at its foothills. 2023 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Views_of_Tbilisi._Mt._Mtatsminda_and_neighborhoods_at_its_foothills._2023_03.jpg",
+   "licence": "CC0",
+   "shows": "skyline",
+   "author": "Kober"
+  }
+ ]
+}

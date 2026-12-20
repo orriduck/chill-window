@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { withMutedQuery } from './lib/browser.mjs'
 
 const OUT_DIR =
   process.env.CHILL_STAGE2_OUT_DIR ||
@@ -130,6 +131,7 @@ async function run() {
         '--disable-background-timer-throttling',
         '--disable-renderer-backgrounding',
         '--disable-backgrounding-occluded-windows',
+        '--mute-audio',
         '--window-size=1440,900'
       ]
     })
@@ -147,7 +149,7 @@ async function run() {
     page.on('pageerror', (err) => pageErrors.push(err.message || String(err)))
 
     const navT0 = Date.now()
-    await page.goto(url, { waitUntil: 'networkidle' })
+    await page.goto(withMutedQuery(url), { waitUntil: 'networkidle' })
     await page.waitForFunction(
       () => Boolean(window.__CHILL_WINDOW_ENGINE__ && document.querySelector('.hud-shell')),
       null,

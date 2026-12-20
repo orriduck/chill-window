@@ -13,6 +13,7 @@ import { makeFrame, simplifyIndices } from './geo.mjs'
 import { LANDUSE_CLASS, MAJOR_ROADS, RADIUS_M, featureCentre, ringsArea, toFeatures } from './osm.mjs'
 import { buildingHeight } from './rings.mjs'
 import { OSM_DIR } from './paths.mjs'
+import { coastlineWaterPolygons } from './coastline.mjs'
 
 export const CORRIDOR_LINE_M = 10_500
 export const CORRIDOR_BUILDING_HALF_M = 700
@@ -112,6 +113,13 @@ export async function deriveCorridor(st, { elements = null } = {}) {
   const dist = lineIndex(lines, CORRIDOR_WATER_HALF_M)
   const els = elements ?? (await readElements(cutStation(st, regionsFor(st))))
   const feats = toFeatures({ elements: els }, frame)
+  const coastCorridor = coastlineWaterPolygons(feats, CORRIDOR_WATER_RADIUS_M + 100).map((p, i) => ({
+    id: `coastline/${i}`,
+    tags: { natural: 'water', water: 'sea' },
+    kind: 'area',
+    rings: p.rings
+  }))
+  if (coastCorridor.length) feats.push(...coastCorridor)
   const toTrack = (pts) => pts.map(([e, n]) => frame.enToTrack(e, n))
   // Ring B (massing) holds every building whose centre is within RADIUS_M (derive.mjs inCircle).
   const inRingB = (f) => Math.hypot(...featureCentre(f)) <= RADIUS_M
@@ -141,12 +149,23 @@ export async function deriveCorridor(st, { elements = null } = {}) {
       tiles.set(k, [cur[0] + 1, cur[1] + area])
       continue
     }
-    if (f.kind === 'line' && t.highway && (MAJOR_ROADS.includes(t.highway) || MINOR.has(t.highway)) && t.tunnel !== 'yes' && t.tunnel !== 'building_passage' && t.area !== 'yes') {
+    if (f.kind === 'line' && t.highway && (MAJOR_ROADS.includes(t.highway) || MINOR.has(t.highway)) && (!t.tunnel || t.tunnel === 'no') && t.covered !== 'yes' && !(Number(t.layer) < 0) && t.area !== 'yes') {
       const half = MAJOR_ROADS.includes(t.highway) ? CORRIDOR_MAJOR_ROAD_HALF_M : CORRIDOR_MINOR_ROAD_HALF_M
       for (const ln of f.lines) {
         let run = []
         const flush = () => {
-          if (run.length >= 2) roads.push({ cls: t.highway, bridge: t.bridge, local: toTrack(simp(run, 2)).map(([a, l]) => [r1(a), r1(l)]) })
+          if (run.length >= 2) {
+            roads.push({
+              cls: t.highway,
+              bridge: t.bridge,
+              ...(t.oneway ? { oneway: t.oneway } : {}),
+              ...(t.lanes ? { lanes: t.lanes } : {}),
+              ...(t.width ? { width: t.width } : {}),
+              ...(t.layer ? { layer: t.layer } : {}),
+              ...(t.junction === 'roundabout' ? { junction: t.junction } : {}),
+              local: toTrack(simp(run, 2)).map(([a, l]) => [r1(a), r1(l)])
+            })
+          }
           run = []
         }
         for (const p of ln) {

@@ -1,0 +1,348 @@
+{
+ "id": "erzincan",
+ "name": "Erzincan",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 39.7337337,
+  "lon": 39.4930838
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 9,
+   "candidates": 15,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 5
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q99539633",
+  "label": "Erzincan railway station",
+  "inception": "1938",
+  "url": "https://www.wikidata.org/wiki/Q99539633"
+ },
+ "photos": [
+  {
+   "title": "Ters lale - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ters_lale_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Ters_lale_-_panoramio.jpg/960px-Ters_lale_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "mehmetakyüz24",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Ters lale",
+   "via": "geosearch",
+   "distM": 1216
+  },
+  {
+   "title": "Erzincan tren istasyonu 1 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_1_2011.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Erzincan_tren_istasyonu_1_2011.jpg/960px-Erzincan_tren_istasyonu_1_2011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1497,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Özgür Esen ( Surdurulebiliryasam )",
+   "captured": "2011-02-23",
+   "shows": "exterior",
+   "description": "Erzincan railway station. Turkiye.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Erzincan tren istasyonu 2 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_2_2011.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Erzincan_tren_istasyonu_2_2011.jpg/960px-Erzincan_tren_istasyonu_2_2011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1489,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Özgür Esen ( Surdurulebiliryasam )",
+   "captured": "2011-02-23",
+   "shows": "exterior",
+   "description": "Erzincan railway station. Turkiye.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Erzincan tren istasyonu 3 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_3_2011.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Erzincan_tren_istasyonu_3_2011.jpg/960px-Erzincan_tren_istasyonu_3_2011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1497,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Özgür Esen ( Surdurulebiliryasam )",
+   "captured": "2011-02-23",
+   "shows": "exterior",
+   "description": "Erzincan railway station. Turkiye.",
+   "via": "geosearch"
+  },
+  {
+   "title": "08.11.25 Erzincan DE22022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:08.11.25_Erzincan_DE22022.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/08.11.25_Erzincan_DE22022.jpg/960px-08.11.25_Erzincan_DE22022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6005,
+   "height": 3992,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Phil Richards",
+   "captured": "Taken on 8",
+   "shows": "exterior",
+   "description": "One of TCDD's long distance overnight trains is photographed at a prolonged station stop at Erzincan on 8 November 2025. DE22022 worked train 22010 \"Doğu Ekspre",
+   "via": "geosearch"
+  },
+  {
+   "title": "Muhammed KÖSEN'den yılın fotoğrafı... - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Muhammed_K%C3%96SEN%27den_y%C4%B1l%C4%B1n_foto%C4%9Fraf%C4%B1..._-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Muhammed_K%C3%96SEN%27den_y%C4%B1l%C4%B1n_foto%C4%9Fraf%C4%B1..._-_panoramio.jpg/960px-Muhammed_K%C3%96SEN%27den_y%C4%B1l%C4%B1n_foto%C4%9Fraf%C4%B1..._-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Muhammed KÖSEN",
+   "captured": "Taken on 6",
+   "shows": "area",
+   "description": "Muhammed KÖSEN'den yılın fotoğrafı...",
+   "via": "geosearch",
+   "distM": 1734
+  },
+  {
+   "title": "Carabus (Procrustes) chevrolati korbi Breuning, 1928 male (3392083322).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Carabus_(Procrustes)_chevrolati_korbi_Breuning,_1928_male_(3392083322).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Carabus_%28Procrustes%29_chevrolati_korbi_Breuning%2C_1928_male_%283392083322%29.jpg/960px-Carabus_%28Procrustes%29_chevrolati_korbi_Breuning%2C_1928_male_%283392083322%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3450,
+   "height": 1515,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Udo Schmidt from Deutschland",
+   "captured": "2009-03-28",
+   "shows": "area",
+   "description": "Familie: Carabidae Grösse: 28 mm Fundort: Türkei, Tülü/Sathan, Erzincan leg. Staven Willmer, 2003; det. K.Staven, 2003 Foto: U.Schmidt, 2009",
+   "via": "geosearch",
+   "distM": 1903
+  },
+  {
+   "title": "Erzincan tren istasyonu 4 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_tren_istasyonu_4_2011.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Erzincan_tren_istasyonu_4_2011.jpg/960px-Erzincan_tren_istasyonu_4_2011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1500,
+   "height": 2000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Özgür Esen ( Surdurulebiliryasam )",
+   "captured": "2011-02-23",
+   "shows": "exterior",
+   "description": "Erzincan railway station. Turkiye.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Erzincan - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzincan_-_panoramio.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/ff/Erzincan_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 640,
+   "height": 480,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Öner Akgün",
+   "captured": "19 June 20",
+   "shows": "street",
+   "description": "erzincan",
+   "via": "geosearch",
+   "distM": 1849
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Erzincan-Erzurum | Part2 (Tour of Türkiye - Video #39)",
+   "url": "https://www.youtube.com/watch?v=x83zw2KjYL0",
+   "channel": "BATIBEY Hotels & Journeys",
+   "length": "59:45",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=x83zw2KjYL0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Erzincan-Erzurum | Part1 (Tour of Türkiye - Video #39)",
+   "url": "https://www.youtube.com/watch?v=42_GhuKtyTE",
+   "channel": "BATIBEY Hotels & Journeys",
+   "length": "59:51",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=42_GhuKtyTE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Erzincan Merkez - Havadan 4K Drone Çekimi / 3.10.25",
+   "url": "https://www.youtube.com/watch?v=cKlzgQmoNo8",
+   "channel": "Mehmet İkbal ŞAHİN Video Günlüğü",
+   "length": "6:39",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=cKlzgQmoNo8&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Erzincan’da Kış | Karlı Dağlardan Fırat Nehri Vadisine • 4K Drone",
+   "url": "https://www.youtube.com/watch?v=W71qOu0aKYI",
+   "channel": "Mehmet Akif Taş",
+   "length": "0:47",
+   "published": "6d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=W71qOu0aKYI&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Bilfer Madencilik / Erzincan-Kemaliye",
+    "url": "https://sketchfab.com/3d-models/none-214a2cf9b02f4d02829f6f356f76c4ba",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "havadanharita",
+    "published": "2022-10-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "EKSN_ERZINCAN-CATI",
+    "url": "https://sketchfab.com/3d-models/none-de6f717a1ca748a196566700eb0f6d88",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "sselim",
+    "published": "2024-11-25",
+    "kind": "model"
+   },
+   {
+    "name": "Erzincan Anatolian Textile Center",
+    "url": "https://sketchfab.com/3d-models/none-f536c8a6525c4be4bb3b5e72a03ce9dc",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "mnkkoyuncu",
+    "published": "2024-01-21",
+    "kind": "model"
+   },
+   {
+    "name": "Emres House",
+    "url": "https://sketchfab.com/3d-models/none-a614c5308ced420f9f28a52492740474",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "emraslay",
+    "published": "2021-12-13",
+    "kind": "model"
+   },
+   {
+    "name": "Kemaliye (Eğin)",
+    "url": "https://sketchfab.com/3d-models/none-f6dccea233ba493fabc770120623b17b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "skaradogan",
+    "published": "2025-05-01",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/39.7337337/39.4930838",
+  "overture": "https://explore.overturemaps.org/#16.5/39.7337337/39.4930838",
+  "googleEarth3d": "https://earth.google.com/web/@39.7337337,39.4930838,1185a,1500d,35y,76h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/39.7337337/39.4930838",
+  "mapillary": "https://www.mapillary.com/app/?lat=39.7337337&lng=39.4930838&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/39.7337337/39.4930838",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Erzincan%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Erzincan%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Erzincan%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Erzincan&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

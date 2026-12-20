@@ -6,7 +6,9 @@
 //   c: ring C tiles seen from the track [along, left, footprintM2, meanHdm, p90Hdm, maxHdm, count] (tile centre, metres)
 //   d: ring D and far landmarks [along, left, heightM, footprintM2]
 //   station: station building {h, pts (decimetres), parts?: [[heightDm, minHeightDm, roof, x0, y0, ...]]}; canopies: [heightDm, x0, y0, ...] decimetres
-//   roads: [class, bridge (0|1), x0, y0, ...] decimetres
+//   platforms: OSM platforms within 350 m [surfaceCode, covered (0|1), ref, x0, y0, ...] decimetres
+//   roads: [class, flags, halfWidthDm, x0, y0, ...] decimetres (v2; legacy v1 was [class, bridge (0|1), x0, y0, ...])
+//          flags: bit 0 = bridge, bit 1 = oneway, bits 2..4 = signed 3-bit layer [-4..3]
 //   bf: ring B far blocks [heightDm, x0, y0, ...] metres: touching buildings merged into one hull, towers kept apart
 //   bt: built-up 250 m tiles 2-5 km out [i, j, footprintPct] (tile i along, j left; trees thin with cover)
 //   water: water areas [[outer x0, y0, ...], [hole x0, y0, ...], ...] decimetres
@@ -24,12 +26,153 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { expectedWidthM } from '../../../scripts/lib/roadMetrics.mjs'
+import { makeFrame } from './geo.mjs'
 
 export const KIT_VERSION = 1
+export const KIT_ROAD_FLAG_BRIDGE = 1
+export const KIT_ROAD_FLAG_ONEWAY = 2
+const ROAD_HALF_WIDTH_MIN_DM = 10
+const ROAD_HALF_WIDTH_MAX_DM = 160
+const STREET_MATCH_CELL_M = 20
+const STREET_SURFACE_MATCH_M = 8
+const STREET_SUBSURFACE_MATCH_M = 2.5
+const DEG_TO_RAD = Math.PI / 180
+
+/** True when a road way is underground or covered under a building and must be excluded from surface roads. */
+export function isSubsurfaceRoad(r) {
+  if (r.tunnel && r.tunnel !== 'no') return true
+  if (r.covered === 'yes') return true
+  if (r.layer !== undefined && r.layer !== null && r.layer !== '') {
+    const layer = Number(r.layer)
+    if (Number.isFinite(layer) && layer < 0) return true
+  }
+  return false
+}
+
+/** Encodes road flags: bit 0 = bridge, bit 1 = oneway, bits 2..4 = two's-complement signed 3-bit layer [-4..3]. */
+export function encodeRoadFlags({ bridge = false, oneway = false, layer = 0 } = {}) {
+  const clamped = Math.max(-4, Math.min(3, Math.round(Number(layer) || 0)))
+  return (bridge ? KIT_ROAD_FLAG_BRIDGE : 0) | (oneway ? KIT_ROAD_FLAG_ONEWAY : 0) | ((clamped & 7) << 2)
+}
+
+function parseLeadingNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null
+  const m = /^\s*([\d.]+)/.exec(String(v ?? ''))
+  if (!m) return null
+  const n = Number(m[1])
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** Half carriageway width in decimetres using `roadMetrics.expectedWidthM()` (clamped to 1.0–16.0 m half). */
+export function roadHalfWidthDm(cls, { width = null, lanes = null, oneway = 0 } = {}) {
+  const w = expectedWidthM({ cls, width: width > 0 ? width : null, lanes: lanes > 0 ? lanes : null, oneway: oneway ? 1 : 0 })
+  return Math.max(ROAD_HALF_WIDTH_MIN_DM, Math.min(ROAD_HALF_WIDTH_MAX_DM, Math.round((w / 2) * 10)))
+}
+
+function buildStreetMetaLookup(osmFrame, streets) {
+  if (!streets?.ways?.length || !streets?.classes?.length) return null
+  const sameFrame =
+    !osmFrame?.origin ||
+    !streets.frame?.origin ||
+    (osmFrame.origin[0] === streets.frame.origin[0] &&
+      osmFrame.origin[1] === streets.frame.origin[1] &&
+      osmFrame.travelBearingDeg === streets.frame.travelBearingDeg)
+  const sf = sameFrame ? null : makeFrame(streets.frame.origin[0], streets.frame.origin[1], streets.frame.travelBearingDeg)
+  const of = sameFrame ? null : makeFrame(osmFrame.origin[0], osmFrame.origin[1], osmFrame.travelBearingDeg)
+  const sfe = sameFrame ? 0 : Math.sin(streets.frame.travelBearingDeg * DEG_TO_RAD)
+  const sfn = sameFrame ? 0 : Math.cos(streets.frame.travelBearingDeg * DEG_TO_RAD)
+  const toOsmTrack = (sa, sl) => {
+    if (sameFrame) return [sa, sl]
+    const e = sa * sfe - sl * sfn
+    const n = sa * sfn + sl * sfe
+    const [lat, lon] = sf.fromEN(e, n)
+    return of.toTrack(lat, lon)
+  }
+
+  const indexGrid = (grid, list, item) => {
+    const idx = list.length
+    list.push(item)
+    const pts = item.pts
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]
+      const gx0 = Math.floor(Math.min(x0, x1) / STREET_MATCH_CELL_M)
+      const gx1 = Math.floor(Math.max(x0, x1) / STREET_MATCH_CELL_M)
+      const gy0 = Math.floor(Math.min(y0, y1) / STREET_MATCH_CELL_M)
+      const gy1 = Math.floor(Math.max(y0, y1) / STREET_MATCH_CELL_M)
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const k = `${gx},${gy}`
+          let bucket = grid.get(k)
+          if (!bucket) grid.set(k, (bucket = []))
+          bucket.push([idx, i])
+        }
+      }
+    }
+  }
+
+  const surfaceList = []
+  const surfaceGrid = new Map()
+  const subsurfaceList = []
+  const subsurfaceGrid = new Map()
+  for (const w of streets.ways) {
+    const [, clsIdx, lanes, widthDm, oneway, , flags, layer, ...flat] = w
+    const pts = []
+    for (let i = 0; i + 1 < flat.length; i += 2) pts.push(toOsmTrack(flat[i] / 10, flat[i + 1] / 10))
+    if (pts.length < 2) continue
+    const item = {
+      cls: streets.classes[clsIdx],
+      lanes: lanes > 0 ? lanes : null,
+      width: widthDm > 0 ? widthDm / 10 : null,
+      oneway: oneway ? 1 : 0,
+      bridge: Boolean(flags & 1),
+      tunnel: Boolean(flags & 2),
+      layer: Number(layer) || 0,
+      pts
+    }
+    if (item.tunnel || item.layer < 0) indexGrid(subsurfaceGrid, subsurfaceList, item)
+    else indexGrid(surfaceGrid, surfaceList, item)
+  }
+
+  const nearest = (grid, list, cls, a, l, maxD) => {
+    const ca = Math.floor(a / STREET_MATCH_CELL_M)
+    const cl = Math.floor(l / STREET_MATCH_CELL_M)
+    let best = null
+    let bestD = maxD
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        const bucket = grid.get(`${ca + da},${cl + dl}`)
+        if (!bucket) continue
+        for (const [si, pi] of bucket) {
+          const s = list[si]
+          if (s.cls !== cls) continue
+          const [x0, y0] = s.pts[pi], [x1, y1] = s.pts[pi + 1]
+          const d = segDist(a, l, x0, y0, x1, y1)
+          if (d < bestD) {
+            bestD = d
+            best = s
+          }
+        }
+      }
+    }
+    return best
+  }
+
+  return (r) => {
+    const pts = r.local
+    const mid = pts[Math.floor(pts.length / 2)]
+    const hit = nearest(surfaceGrid, surfaceList, r.cls, mid[0], mid[1], STREET_SURFACE_MATCH_M)
+    if (hit) return hit
+    const sub = nearest(subsurfaceGrid, subsurfaceList, r.cls, mid[0], mid[1], STREET_SUBSURFACE_MATCH_M)
+    return sub ?? null
+  }
+}
 export const ROOF_CODES = ['flat', 'gabled', 'hipped', 'quadruple_saltbox', 'mansard', 'gambrel', 'skillion', 'pyramidal', 'dome', 'round', 'onion', 'half-hipped']
 export const MATERIAL_CODES = ['', 'plaster', 'brick', 'concrete', 'stone', 'sandstone', 'glass', 'mirror', 'metal', 'wood', 'timber_framing']
 export const KIND_CODES = ['', 'commercial', 'office', 'retail', 'apartments', 'residential', 'house', 'church', 'school', 'hotel', 'train_station', 'roof', 'kiosk', 'industrial', 'public', 'civic', 'university', 'hospital', 'museum']
 export const ROAD_CODES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'service', 'busway']
+export const PLATFORM_SURFACE_CODES = ['', 'asphalt', 'paved', 'paving_stones', 'concrete', 'wood', 'gravel', 'cobblestone', 'stone', 'sett']
+const PLATFORM_RADIUS_M = 350
 
 const NAMED_COLOURS = {
   white: 0xf2f0ea, grey: 0x9a9a96, gray: 0x9a9a96, lightgrey: 0xc4c3bf, darkgrey: 0x5f605e, beige: 0xd9cdb0, cream: 0xeee3c8,
@@ -215,6 +358,7 @@ export function buildFarBlocks(bRows) {
 export function buildKit(osm, massing, streets = null, palette = null, corridor = null) {
   const a = []
   for (const b of osm.buildings ?? []) {
+    if (b.b === 'roof' || b.b === 'no') continue
     const outer = b.local?.[0]
     if (!outer || outer.length < 4) continue
     const h = b.h ?? b.hEst ?? 8
@@ -263,16 +407,46 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     if (!outer || outer.length < 4) continue
     canopies.push([dm(Number(cn.h) || 7), ...ringPts(outer, dm)])
   }
+  const platforms = []
+  for (const pl of osm.station?.platforms ?? []) {
+    const pts = pl.form === 'area' ? pl.local?.[0] : pl.local
+    if (!pts || pts.length < (pl.form === 'area' ? 4 : 2)) continue
+    let sa = 0, sl = 0
+    for (const [pa, plf] of pts) { sa += pa; sl += plf }
+    if (Math.hypot(sa / pts.length, sl / pts.length) > PLATFORM_RADIUS_M) continue
+    platforms.push([code(PLATFORM_SURFACE_CODES, pl.surface), pl.covered === 'yes' ? 1 : 0, pl.ref ?? '', ...ringPts(pts, dm)])
+  }
   const corridorWater = new Set((corridor?.water ?? []).map((w) => w.id))
-  const osmRoads = [...(osm.roads ?? []), ...(corridor?.roads ?? [])]
-  const osmWater = [...(osm.water ?? []).filter((w) => !corridorWater.has(w.id)), ...(corridor?.water ?? [])]
+  const hasCorridorCoast = (corridor?.water ?? []).some((w) => String(w.id ?? '').startsWith('coastline/'))
+  const osmWater = [
+    ...(osm.water ?? []).filter((w) => !corridorWater.has(w.id) && !(hasCorridorCoast && String(w.id ?? '').startsWith('coastline/'))),
+    ...(corridor?.water ?? [])
+  ]
   const cardGreen = new Set((osm.green ?? []).map((g) => g.id))
   const osmGreen = [...(osm.green ?? []), ...(corridor?.green ?? []).filter((g) => !cardGreen.has(g.id))]
+  const streetMeta = buildStreetMetaLookup(osm.frame, streets)
   const roads = []
-  for (const r of osmRoads) {
-    if (!r.local || r.local.length < 2) continue
-    roads.push([roadCode(r.cls), r.bridge ? 1 : 0, ...r.local.flatMap(([x, y]) => [dm(x), dm(y)])])
+  const pushRoad = (r, isCorridor) => {
+    if (!r.local || r.local.length < 2) return
+    if (isSubsurfaceRoad(r)) return
+    const meta = !isCorridor && streetMeta ? streetMeta(r) : null
+    const rawLayer = r.layer !== undefined && r.layer !== null && r.layer !== '' ? Number(r.layer) : NaN
+    const layer = Number.isFinite(rawLayer) ? rawLayer : (meta && !meta.tunnel && meta.layer >= 0 ? meta.layer : 0)
+    const hasExplicitTags = r.oneway !== undefined || r.lanes !== undefined || r.width !== undefined || r.layer !== undefined
+    if (!hasExplicitTags && meta && (meta.tunnel || meta.layer < 0)) return
+    const oneway =
+      r.oneway !== undefined
+        ? r.oneway === 'yes' || r.oneway === '1' || r.oneway === '-1' || r.oneway === 1 || r.oneway === -1 || r.junction === 'roundabout'
+        : r.junction === 'roundabout' || Boolean(meta?.oneway)
+    const bridge = Boolean((r.bridge && r.bridge !== 'no') || meta?.bridge)
+    const width = parseLeadingNum(r.width) ?? meta?.width ?? null
+    const lanes = parseLeadingNum(r.lanes) ?? meta?.lanes ?? null
+    const flags = encodeRoadFlags({ bridge, oneway, layer })
+    const halfDm = roadHalfWidthDm(r.cls, { width, lanes, oneway: oneway ? 1 : 0 })
+    roads.push([roadCode(r.cls), flags, halfDm, ...r.local.flatMap(([x, y]) => [dm(x), dm(y)])])
   }
+  for (const r of osm.roads ?? []) pushRoad(r, false)
+  for (const r of corridor?.roads ?? []) pushRoad(r, true)
   const water = []
   for (const w of osmWater) {
     if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
@@ -306,6 +480,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     station,
     ...(palette?.wall?.length ? { pal: palette.wall.flatMap((w) => [colourCode(w.hex), Math.round(w.share * 1000)]) } : {}),
     canopies,
+    ...(platforms.length ? { platforms } : {}),
     a,
     b: bRows,
     bf: buildFarBlocks(bRows),

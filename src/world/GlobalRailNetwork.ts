@@ -64,14 +64,33 @@ export interface CorridorClimateSpec {
   weatherWeights: Record<WeatherPreset, number>
 }
 
+/**
+ * Reversal mode at a station:
+ * - `'terminus'`: dead-end terminal with buffer stops ahead of `stopS` (e.g. Zürich HB, future Budapest-Keleti);
+ *   the track/platform terminates at `foldS`, yard tracks have one throat, and the atlas draws a terminus spur.
+ * - `'through-reverse'`: Keilbahnhof / wedge or through-platform reversal (e.g. Sargans);
+ *   the train reverses on the platform (`foldS`, `TERMINUS_STUB_M` return retrace, consist flip),
+ *   while tracks and platforms continue past the stop with no buffer wall and no corridor truncation.
+ *
+ * Orientation note (east-end vs west-end reversals):
+ * Route arc-length `s` always increases in the direction of inbound travel and every station's local frame
+ * aligns `+along` (`+Z`) with its inbound travel bearing (`travelBearingDeg`). Both east-end termini
+ * (e.g. Zürich HB, arriving eastbound) and west-end termini (e.g. Budapest-Keleti, arriving westbound)
+ * therefore fold at `+TERMINUS_BUFFER_AHEAD_M` ahead of `stopS` and depart back out along `-along`
+ * without any station-specific sign flips.
+ */
+export type ReversalMode = 'terminus' | 'through-reverse'
+
 export interface GlobalStationSpec {
   id: string
   index: number // 0 .. N-1
   stationNumber: number // 1 .. N
   isAnchorHub: boolean
   isWildernessHalt: boolean
-  /** Dead-end station (`src/world/terminus.ts` folds the line at its buffers). */
+  /** Dead-end terminus (`reversal === 'terminus'`, buffers ahead of `stopS` and spur on the atlas). */
   isTerminus: boolean
+  /** Reversal mode when trains change direction at this stop (`null` for standard through stops). */
+  reversal: ReversalMode | null
   name: string
   localName: string
   signTitle: string
@@ -1056,8 +1075,10 @@ interface CompactStationRow {
   trunk?: string
   /** Real January and July mean temperature (°C) at this station, where the profile's reference station is far off. */
   normals?: readonly [number, number]
-  /** Dead-end station: the train runs into the hall, stops at the buffers and leaves the way it came. */
+  /** Dead-end station shorthand (equivalent to `reversal: 'terminus'`). */
   terminus?: boolean
+  /** Reversal mode at this station: dead-end `'terminus'` or `'through-reverse'` (Keilbahnhof / wedge). */
+  reversal?: ReversalMode
 }
 
 /**
@@ -1071,15 +1092,15 @@ interface CompactStationRow {
  */
 const COMPACT_STATIONS: readonly CompactStationRow[] = [
   // ── 1. Central & Southeast Europe (Zürich -> Wien -> Budapest -> İstanbul) ──────────────────
-  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true },
+  { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true, reversal: 'terminus' },
   { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional' },
   { id: 'innsbruck-hbf', name: 'Innsbruck Hbf', country: 'Austria', lat: 47.26, lon: 11.40, tz: 1, iana: 'Europe/Vienna', elevM: 582, profile: 'swiss-alps', tier: 'regional' },
   { id: 'salzburg-hbf', name: 'Salzburg Hbf', country: 'Austria', lat: 47.81, lon: 13.05, tz: 1, iana: 'Europe/Vienna', elevM: 424, profile: 'swiss-alps', tier: 'regional' },
   { id: 'linz-hbf', name: 'Linz Hbf', country: 'Austria', lat: 48.29, lon: 14.29, tz: 1, iana: 'Europe/Vienna', elevM: 266, profile: 'austria-danube', tier: 'regional' },
   { id: 'wien-hbf', name: 'Wien Hauptbahnhof', localName: 'Wien Hbf', country: 'Austria', lat: 48.19, lon: 16.38, tz: 1, iana: 'Europe/Vienna', elevM: 206, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Arlberg–Westbahn' },
   { id: 'gyor', name: 'Győr', country: 'Hungary', lat: 47.68, lon: 17.63, tz: 1, iana: 'Europe/Budapest', elevM: 121, profile: 'austria-danube', tier: 'regional' },
-  { id: 'budapest-keleti', name: 'Budapest-Keleti', country: 'Hungary', lat: 47.50, lon: 19.08, tz: 1, iana: 'Europe/Budapest', elevM: 112, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Danube Mainline' },
-  { id: 'szeged', name: 'Szeged', country: 'Hungary', lat: 46.24, lon: 20.14, tz: 1, iana: 'Europe/Budapest', elevM: 79, profile: 'balkan-orient', tier: 'regional' },
+  { id: 'budapest-keleti', name: 'Budapest-Keleti', country: 'Hungary', lat: 47.50, lon: 19.08, tz: 1, iana: 'Europe/Budapest', elevM: 112, profile: 'austria-danube', tier: 'hub', anchor: true, trunk: 'Danube Mainline', terminus: true, reversal: 'terminus' },
+  { id: 'szeged', name: 'Szeged', country: 'Hungary', lat: 46.24, lon: 20.14, tz: 1, iana: 'Europe/Budapest', elevM: 79, profile: 'balkan-orient', tier: 'regional', terminus: true, reversal: 'terminus' },
   { id: 'belgrade-centar', name: 'Belgrade Centar', country: 'Serbia', lat: 44.79, lon: 20.45, tz: 1, iana: 'Europe/Belgrade', elevM: 117, profile: 'balkan-orient', tier: 'regional' },
   { id: 'nis', name: 'Niš', country: 'Serbia', lat: 43.31, lon: 21.88, tz: 1, iana: 'Europe/Belgrade', elevM: 195, profile: 'balkan-orient', tier: 'regional' },
   { id: 'sofia-central', name: 'Sofia Central', country: 'Bulgaria', lat: 42.71, lon: 23.32, tz: 2, iana: 'Europe/Sofia', elevM: 550, profile: 'balkan-orient', tier: 'regional' },
@@ -1100,11 +1121,11 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'tbilisi-central', name: 'Tbilisi Central', country: 'Georgia', lat: 41.72, lon: 44.80, tz: 4, iana: 'Asia/Tbilisi', elevM: 454, profile: 'caucasus', tier: 'hub', anchor: true },
   { id: 'ganja', name: 'Ganja', country: 'Azerbaijan', lat: 40.71, lon: 46.36, tz: 4, iana: 'Asia/Baku', elevM: 408, profile: 'caucasus', tier: 'regional' },
   { id: 'kurdamir', name: 'Kurdamir', country: 'Azerbaijan', lat: 40.34, lon: 48.16, tz: 4, iana: 'Asia/Baku', elevM: 8, profile: 'caucasus', tier: 'regional' },
-  { id: 'baku-central', name: 'Baku Central', country: 'Azerbaijan', lat: 40.38, lon: 49.85, tz: 4, iana: 'Asia/Baku', elevM: -24, profile: 'caucasus', tier: 'hub', hasPier: true },
+  { id: 'baku-central', name: 'Baku Central', country: 'Azerbaijan', lat: 40.38, lon: 49.85, tz: 4, iana: 'Asia/Baku', elevM: -24, profile: 'caucasus', tier: 'hub', hasPier: true, terminus: true, reversal: 'terminus' },
 
   // ── 3. Caspian Subsea & Kazakhstan Silk Road (Baku -> Aktau -> Almaty -> Khorgos) ──────────
   { id: 'aktau-port', name: 'Aktau Port', country: 'Kazakhstan', lat: 43.65, lon: 51.16, tz: 5, iana: 'Asia/Aqtau', elevM: -22, profile: 'caspian-steppe', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Caspian Sea Subsea Tunnel', hasPier: true },
-  { id: 'beyneu', name: 'Beyneu', country: 'Kazakhstan', lat: 45.32, lon: 55.20, tz: 5, iana: 'Asia/Aqtau', elevM: 16, profile: 'caspian-steppe', tier: 'regional' },
+  { id: 'beyneu', name: 'Beyneu', country: 'Kazakhstan', lat: 45.32, lon: 55.20, tz: 5, iana: 'Asia/Aqtau', elevM: 16, profile: 'caspian-steppe', tier: 'regional', reversal: 'through-reverse' },
   { id: 'shalkar', name: 'Shalkar', country: 'Kazakhstan', lat: 47.83, lon: 59.60, tz: 5, iana: 'Asia/Aqtobe', elevM: 170, profile: 'caspian-steppe', tier: 'regional' },
   { id: 'aral', name: 'Aral', country: 'Kazakhstan', lat: 46.80, lon: 61.67, tz: 5, iana: 'Asia/Qyzylorda', elevM: 58, profile: 'caspian-steppe', tier: 'regional' },
   { id: 'kazaly', name: 'Kazaly', country: 'Kazakhstan', lat: 45.85, lon: 62.15, tz: 5, iana: 'Asia/Qyzylorda', elevM: 64, profile: 'caspian-steppe', tier: 'regional' },
@@ -1306,7 +1327,8 @@ function formatSignTitle(name: string, localName: string): string {
 function buildLegStructures(
   lengthM: number,
   legKind: LegKind,
-  profile: CorridorProfile
+  profile: CorridorProfile,
+  toIsReversal: boolean
 ): {
   viaductRangeInLeg: [number, number]
   tunnelRangeInLeg: [number, number] | null
@@ -1346,7 +1368,7 @@ function buildLegStructures(
   }
 
   const levelCrossingLocalS =
-    legKind === 'real-osm' && !profile.mountainTunnel && lengthM >= 16000
+    legKind === 'real-osm' && !profile.mountainTunnel && !toIsReversal && lengthM >= 16000
       ? Math.round(lengthM - 2220)
       : null
 
@@ -1393,7 +1415,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const endS = startS + lengthM
     cumulativeDistancesM[i + 1] = endS
 
-    const structs = buildLegStructures(lengthM, legKind, toProfile)
+    const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
+    const structs = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
     const realDistanceKm = Math.round(lengthM / 1000)
     const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 
@@ -1438,12 +1461,14 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
             ? 'town'
             : 'village'
 
+    const reversal: ReversalMode | null = row.reversal ?? (row.terminus ? 'terminus' : null)
     stations[i] = {
       id: row.id,
       index: i,
       stationNumber: i + 1,
       isAnchorHub: Boolean(row.anchor),
-      isTerminus: Boolean(row.terminus),
+      isTerminus: reversal === 'terminus',
+      reversal,
       isWildernessHalt,
       name: row.name,
       localName,

@@ -15,7 +15,8 @@ import {
   texture,
   uniform,
   uv,
-  vec2
+  vec2,
+  vertexColor
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import { trainWindowSpillNode } from '../world/trainWindowSpill'
@@ -31,14 +32,13 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
-import { getNearestStationAtDistance } from '../world/GlobalRailNetwork'
-import { hasStationKit, kitDrawsStationHouse } from '../world/stations/stationKits'
+import { getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
+import { hasHeroStation, hasStationKit, kitDrawsStationHouse } from '../world/stations/stationKits'
 import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
   buildExtraPlatforms,
   buildGrandTrainShed,
-  buildParkedNeighborTrain,
   buildStationYardTracksAndGantries,
   computeStationYardLayout,
   createSapporoDepartureBoardTexture,
@@ -46,6 +46,29 @@ import {
   type YardArchitectMaterials,
   clipPlatformSpan
 } from './StationYardArchitect'
+import {
+  CANOPY_POOL_LIGHT_CONFIG,
+  buildHangingPlatformPidBoard,
+  computePlatformPidPlacement,
+  createCanopyPoolEmissiveNode,
+  createPlatformPuddleNodes,
+  type BuiltPlatformPid,
+  type PidAvoidSocket
+} from './StationDwellCraft'
+import { buildParkedNeighborTrain } from './ParkedTrainBuilder'
+import {
+  PASSING_SHAPE_MODELS,
+  TRAIN_MODEL_REGISTRY,
+  resolveRegionalParkedTrainSpec,
+  type ParkedTrainModelSpec
+} from '../rolling-stock/TrainModelRegistry'
+import type { PassingShapeId } from '../rolling-stock/TrainModelSpec'
+import {
+  createParkedLiveryMaterials,
+  disposePassingLiveryMaterials,
+  type PassingLiveryMaterials
+} from '../train-exterior/PassingTrainLivery'
+import type { TrainMaterialPalette } from '../train/TrainMaterials'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
@@ -53,6 +76,748 @@ export const PLATFORM_WIDTH_M = 5.4
 export const PLATFORM_LENGTH_M = 310.0 // Full 16-car (~301m) platform span: z in [-277m .. +33m]
 export const PLATFORM_CENTER_Z = -122.0
 export const PLATFORM_TOP_Y = 0.96
+
+export interface StationRigidZone {
+  minX?: number
+  maxX?: number
+  minY?: number
+  maxY?: number
+  minZ?: number
+  maxZ?: number
+  /** Smooth feather width (m) along X transitioning from bendWeight=1 outside to 0 inside. */
+  featherX?: number
+  /** Smooth feather width (m) along Z transitioning from bendWeight=1 outside to 0 inside. */
+  featherZ?: number
+}
+
+export interface CurvedPlatformStationConfig {
+  /** Maximum Z span (m) of any triangle inside curved zones before Z-plane subdivision. */
+  maxSegmentZ: number
+  /** Sub-mesh name pattern that remains 100% rigid (never subdivided or bent). */
+  rigidMeshNameRe: RegExp
+  /** Station-local spatial zones that stay 100% rigid (headhouses, domes, concourse decks). */
+  rigidZones: readonly StationRigidZone[]
+}
+
+/**
+ * Opt-in curved-platform configuration for stations with curved real-track throats.
+ * Straight stations (e.g. `zurich-hb`) are intentionally absent and remain bit-identical.
+ */
+export const CURVED_PLATFORM_STATION_CONFIGS: Readonly<Record<string, CurvedPlatformStationConfig>> = {
+  'basel-sbb': {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep 1907 Neo-Baroque sandstone headhouse, twin domes & Centralbahnplatz forecourt (x >= 16.5 m) 100% rigid;
+    // feather across the glazed concourse bridge [10.4 .. 16.5 m] so all 4 platforms & Perronhalle bend cleanly at weight 1.0.
+    rigidZones: [{ minX: 16.5, featherX: 6.1 }]
+  },
+  york: {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep 1877 Victorian yellow-brick headhouse & Station Road porte-cochère (x >= 40.0 m) 100% rigid;
+    // feather across [36.0 .. 40.0 m] so the East Grand Vault eave meets the rigid masonry wall cleanly.
+    rigidZones: [{ minX: 40.0, featherX: 4.0 }]
+  },
+  'belgrade-centar': {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep Prokop elevated concrete deck slab, 2023 upper terminal hall & flank abutments 100% rigid
+    // while east/west platforms, canopies, signage, luminaires & furniture follow WorldSpline curvature.
+    rigidZones: [
+      { minZ: -44.5, maxZ: 44.5, minY: 6.8, featherZ: 2.0 },
+      { minZ: -44.5, maxZ: 44.5, minX: 14.0, featherX: 2.0 },
+      { minZ: -44.5, maxZ: 44.5, maxX: -35.5, featherX: 2.0 }
+    ]
+  }
+}
+
+export interface StationCurveSample {
+  /** Track 1 centerline lateral offset in stop-anchor local X (+flatLeft, meters). */
+  dx: number
+  /** Track 1 centerline vertical offset relative to stop anchor Y (meters). */
+  dy: number
+  /** Track 1 centerline forward displacement in stop-anchor local Z (+fwdFlat, meters). */
+  z: number
+  /** Local tangent yaw relative to stop-anchor forward axis (radians, +yaw bends toward +X / flatLeft). */
+  yaw: number
+  cosYaw: number
+  sinYaw: number
+}
+
+export interface StationCurveProfile {
+  stopS: number
+  zMin: number
+  zMax: number
+  stepM: number
+  /** True iff spline deviates laterally by > 5 mm or yaws by > 0.0005 rad within [zMin, zMax]. */
+  isCurved: boolean
+  maxAbsDxM: number
+  maxAbsYawRad: number
+  sample(z: number, out?: StationCurveSample): StationCurveSample
+  /** Bend a straight station-local point (x, y, z) onto the curved spline frame with weight in [0, 1]. */
+  bendPoint(x: number, y: number, z: number, weight?: number, out?: THREE.Vector3): THREE.Vector3
+  /** Rotate a straight station-local normal (nx, ny, nz) by yaw(z) * weight around +Y. */
+  bendNormal(nx: number, ny: number, nz: number, z: number, weight?: number, out?: THREE.Vector3): THREE.Vector3
+}
+
+export interface HeroCurveBendResult {
+  applied: boolean
+  profile: StationCurveProfile | null
+  bentMeshCount: number
+  rigidMeshCount: number
+  addedTriangles: number
+}
+
+const CURVE_SMOOTHSTEP = (t: number): number => {
+  if (t <= 0) return 0
+  if (t >= 1) return 1
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Evaluate bend weight in [0, 1] for a straight station-local vertex (x, y, z):
+ * returns 0 inside rigid headhouse zones and 1 across bendable platforms, canopies, and sheds.
+ */
+export function evaluateStationBendWeight(
+  x: number,
+  y: number,
+  z: number,
+  rigidZones: readonly StationRigidZone[]
+): number {
+  let maxRigid = 0
+  for (let i = 0; i < rigidZones.length; i++) {
+    const rz = rigidZones[i]
+    let fx = 1
+    if (rz.minX !== undefined) {
+      fx *= rz.featherX && rz.featherX > 0
+        ? CURVE_SMOOTHSTEP((x - (rz.minX - rz.featherX)) / rz.featherX)
+        : x >= rz.minX ? 1 : 0
+    }
+    if (rz.maxX !== undefined && fx > 0) {
+      fx *= rz.featherX && rz.featherX > 0
+        ? CURVE_SMOOTHSTEP(((rz.maxX + rz.featherX) - x) / rz.featherX)
+        : x <= rz.maxX ? 1 : 0
+    }
+    if (fx <= 0) continue
+
+    let fy = 1
+    if (rz.minY !== undefined) fy *= y >= rz.minY ? 1 : 0
+    if (rz.maxY !== undefined) fy *= y <= rz.maxY ? 1 : 0
+    if (fy <= 0) continue
+
+    let fz = 1
+    if (rz.minZ !== undefined) {
+      fz *= rz.featherZ && rz.featherZ > 0
+        ? CURVE_SMOOTHSTEP((z - (rz.minZ - rz.featherZ)) / rz.featherZ)
+        : z >= rz.minZ ? 1 : 0
+    }
+    if (rz.maxZ !== undefined && fz > 0) {
+      fz *= rz.featherZ && rz.featherZ > 0
+        ? CURVE_SMOOTHSTEP(((rz.maxZ + rz.featherZ) - z) / rz.featherZ)
+        : z <= rz.maxZ ? 1 : 0
+    }
+    const rigid = fx * fy * fz
+    if (rigid > maxRigid) {
+      maxRigid = rigid
+      if (maxRigid >= 1) return 0
+    }
+  }
+  return 1 - maxRigid
+}
+
+/**
+ * Sample a fast C1-interpolated stop-local curvature profile `(dx(z), dy(z), z_act(z), yaw(z))`
+ * directly from `WorldSpline` around `stopS`.
+ */
+export function buildStationCurveProfile(
+  spline: WorldSpline,
+  stopS: number,
+  zMin: number,
+  zMax: number,
+  stepM = 2.0,
+  stationIndex1Based?: number
+): StationCurveProfile {
+  const s0 = spline.sampleLocal(stopS)
+  const fl0 = Math.hypot(s0.tangent.x, s0.tangent.z) || 1
+  const fx0 = s0.tangent.x / fl0
+  const fz0 = s0.tangent.z / fl0
+  const lx0 = s0.flatLeft.x
+  const lz0 = s0.flatLeft.z
+
+  const fold = stationIndex1Based ? terminusFoldForStop(stationIndex1Based, stopS) : null
+  const foldLimitZ = fold ? fold.foldS - stopS - 0.5 : Infinity
+  const preFold = Number.isFinite(foldLimitZ) ? spline.sampleLocal(stopS + foldLimitZ) : null
+
+  const zStart = Math.floor((zMin - stepM) / stepM) * stepM
+  const zEnd = Math.ceil((zMax + stepM) / stepM) * stepM
+  const count = Math.max(2, Math.round((zEnd - zStart) / stepM) + 1)
+
+  const dxArr = new Float64Array(count)
+  const dyArr = new Float64Array(count)
+  const czArr = new Float64Array(count)
+  const yawArr = new Float64Array(count)
+
+  let maxAbsDxM = 0
+  let maxAbsYawRad = 0
+
+  for (let i = 0; i < count; i++) {
+    const z = zStart + i * stepM
+    let wx: number
+    let wy: number
+    let wz: number
+    let tfx: number
+    let tfz: number
+    if (preFold && z > foldLimitZ) {
+      const dz = z - foldLimitZ
+      const pFl = Math.hypot(preFold.tangent.x, preFold.tangent.z) || 1
+      tfx = preFold.tangent.x / pFl
+      tfz = preFold.tangent.z / pFl
+      wx = preFold.worldPos.x + tfx * dz - s0.worldPos.x
+      wy = preFold.worldPos.y - s0.worldPos.y
+      wz = preFold.worldPos.z + tfz * dz - s0.worldPos.z
+    } else {
+      const p = spline.sampleLocal(stopS + z)
+      const pFl = Math.hypot(p.tangent.x, p.tangent.z) || 1
+      tfx = p.tangent.x / pFl
+      tfz = p.tangent.z / pFl
+      wx = p.worldPos.x - s0.worldPos.x
+      wy = p.worldPos.y - s0.worldPos.y
+      wz = p.worldPos.z - s0.worldPos.z
+    }
+    const dx = wx * lx0 + wz * lz0
+    const cz = wx * fx0 + wz * fz0
+    const sinY = tfx * lx0 + tfz * lz0
+    const cosY = tfx * fx0 + tfz * fz0
+    const yaw = Math.atan2(sinY, cosY)
+
+    dxArr[i] = dx
+    dyArr[i] = wy
+    czArr[i] = cz
+    yawArr[i] = yaw
+
+    if (z >= zMin && z <= zMax) {
+      const adx = Math.abs(dx)
+      const ayaw = Math.abs(yaw)
+      if (adx > maxAbsDxM) maxAbsDxM = adx
+      if (ayaw > maxAbsYawRad) maxAbsYawRad = ayaw
+    }
+  }
+
+  const isCurved = maxAbsDxM > 0.005 || maxAbsYawRad > 0.0005
+  const tmpSample: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+
+  const sample = (z: number, out: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }): StationCurveSample => {
+    if (!isCurved) {
+      out.dx = 0
+      out.dy = 0
+      out.z = z
+      out.yaw = 0
+      out.cosYaw = 1
+      out.sinYaw = 0
+      return out
+    }
+    const u = (z - zStart) / stepM
+    if (u <= 0) {
+      const extra = z - zStart
+      const yaw = yawArr[0]
+      const cosYaw = Math.cos(yaw)
+      const sinYaw = Math.sin(yaw)
+      out.dx = dxArr[0] + extra * sinYaw
+      out.dy = dyArr[0]
+      out.z = czArr[0] + extra * cosYaw
+      out.yaw = yaw
+      out.cosYaw = cosYaw
+      out.sinYaw = sinYaw
+      return out
+    }
+    if (u >= count - 1) {
+      const last = count - 1
+      const extra = z - (zStart + last * stepM)
+      const yaw = yawArr[last]
+      const cosYaw = Math.cos(yaw)
+      const sinYaw = Math.sin(yaw)
+      out.dx = dxArr[last] + extra * sinYaw
+      out.dy = dyArr[last]
+      out.z = czArr[last] + extra * cosYaw
+      out.yaw = yaw
+      out.cosYaw = cosYaw
+      out.sinYaw = sinYaw
+      return out
+    }
+    const i = Math.floor(u)
+    const t = u - i
+    const dx = dxArr[i] + (dxArr[i + 1] - dxArr[i]) * t
+    const dy = dyArr[i] + (dyArr[i + 1] - dyArr[i]) * t
+    const cz = czArr[i] + (czArr[i + 1] - czArr[i]) * t
+    const yaw = yawArr[i] + (yawArr[i + 1] - yawArr[i]) * t
+    out.dx = dx
+    out.dy = dy
+    out.z = cz
+    out.yaw = yaw
+    out.cosYaw = Math.cos(yaw)
+    out.sinYaw = Math.sin(yaw)
+    return out
+  }
+
+  const bendPoint = (x: number, y: number, z: number, weight = 1, out = new THREE.Vector3()): THREE.Vector3 => {
+    if (!isCurved || weight <= 1e-6) {
+      return out.set(x, y, z)
+    }
+    const s = sample(z, tmpSample)
+    const bx = s.dx + x * s.cosYaw
+    const by = y + s.dy
+    const bz = s.z - x * s.sinYaw
+    if (weight >= 1 - 1e-6) {
+      return out.set(bx, by, bz)
+    }
+    return out.set(x + (bx - x) * weight, y + (by - y) * weight, z + (bz - z) * weight)
+  }
+
+  const bendNormal = (nx: number, ny: number, nz: number, z: number, weight = 1, out = new THREE.Vector3()): THREE.Vector3 => {
+    if (!isCurved || weight <= 1e-6) {
+      return out.set(nx, ny, nz)
+    }
+    const s = sample(z, tmpSample)
+    const yaw = weight >= 1 - 1e-6 ? s.yaw : s.yaw * weight
+    const cy = Math.cos(yaw)
+    const sy = Math.sin(yaw)
+    return out.set(nx * cy + nz * sy, ny, -nx * sy + nz * cy).normalize()
+  }
+
+  return {
+    stopS,
+    zMin,
+    zMax,
+    stepM,
+    isCurved,
+    maxAbsDxM,
+    maxAbsYawRad,
+    sample,
+    bendPoint,
+    bendNormal
+  }
+}
+
+interface SplitVertex {
+  x: number
+  y: number
+  z: number
+  nx: number
+  ny: number
+  nz: number
+  u: number
+  v: number
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
+function lerpSplitVertex(a: SplitVertex, b: SplitVertex, t: number): SplitVertex {
+  const s = 1 - t
+  return {
+    x: a.x * s + b.x * t,
+    y: a.y * s + b.y * t,
+    z: a.z * s + b.z * t,
+    nx: a.nx * s + b.nx * t,
+    ny: a.ny * s + b.ny * t,
+    nz: a.nz * s + b.nz * t,
+    u: a.u * s + b.u * t,
+    v: a.v * s + b.v * t,
+    r: a.r * s + b.r * t,
+    g: a.g * s + b.g * t,
+    b: a.b * s + b.b * t,
+    a: a.a * s + b.a * t
+  }
+}
+
+/**
+ * Split a convex polygon (in counter-clockwise winding) by the plane `z = zCut` into
+ * `below` (`z <= zCut`) and `above` (`z >= zCut`) convex polygons in O(V) time, preventing
+ * exponential triangle blowup when a single long platform/roof triangle crosses many Z planes.
+ */
+function clipConvexPolyByZPlane(
+  poly: SplitVertex[],
+  zCut: number
+): { below: SplitVertex[]; above: SplitVertex[] } {
+  const below: SplitVertex[] = []
+  const above: SplitVertex[] = []
+  const n = poly.length
+  const eps = 1e-5
+  for (let i = 0; i < n; i++) {
+    const a = poly[i]
+    const b = poly[(i + 1) % n]
+    const da = a.z - zCut
+    const db = b.z - zCut
+    const aBelow = da <= eps
+    const aAbove = da >= -eps
+
+    if (aBelow) below.push(a)
+    if (aAbove) above.push(a)
+
+    // Strictly crossing the plane (neither endpoint lies on zCut)
+    if ((da < -eps && db > eps) || (da > eps && db < -eps)) {
+      const t = (zCut - a.z) / (b.z - a.z)
+      const mid = lerpSplitVertex(a, b, t)
+      mid.z = zCut
+      below.push(mid)
+      above.push(mid)
+    }
+  }
+  return { below, above }
+}
+
+function fanTriangulatePoly(
+  poly: SplitVertex[],
+  out: [SplitVertex, SplitVertex, SplitVertex][]
+): void {
+  if (poly.length < 3) return
+  const v0 = poly[0]
+  for (let i = 1; i + 1 < poly.length; i++) {
+    out.push([v0, poly[i], poly[i + 1]])
+  }
+}
+
+function sliceTriByZPlanes(
+  tri: [SplitVertex, SplitVertex, SplitVertex],
+  cutPlanes: readonly number[],
+  firstCut: number,
+  lastCut: number,
+  out: [SplitVertex, SplitVertex, SplitVertex][]
+): void {
+  let rem: SplitVertex[] = [tri[0], tri[1], tri[2]]
+  for (let c = firstCut; c <= lastCut; c++) {
+    if (rem.length < 3) break
+    const { below, above } = clipConvexPolyByZPlane(rem, cutPlanes[c])
+    if (below.length >= 3) fanTriangulatePoly(below, out)
+    rem = above
+  }
+  if (rem.length >= 3) fanTriangulatePoly(rem, out)
+}
+
+/**
+ * Subdivide long-Z triangles crossing curved zones and bend vertices/normals cleanly along `profile`.
+ * Handles quantized/interleaved `GLTFLoader` geometries and preserves UVs, vertex colors, winding order,
+ * and rigid headhouse zones with zero extra draw calls.
+ */
+export function bendMeshGeometryAlongCurve(
+  mesh: THREE.Mesh,
+  localToHero: THREE.Matrix4,
+  profile: StationCurveProfile,
+  config: CurvedPlatformStationConfig,
+  heroRootMatrixWorld?: THREE.Matrix4
+): { bent: boolean; addedTriangles: number } {
+  const geom = mesh.geometry
+  if (!geom || !profile.isCurved) return { bent: false, addedTriangles: 0 }
+  const posAttr = geom.getAttribute('position')
+  if (!posAttr || posAttr.count === 0) return { bent: false, addedTriangles: 0 }
+
+  const normAttr = geom.getAttribute('normal') ?? null
+  const uvAttr = geom.getAttribute('uv') ?? null
+  const colorAttr = geom.getAttribute('color') ?? null
+  const colorSize = colorAttr ? colorAttr.itemSize : 0
+  const vertCount = posAttr.count
+
+  const normalMat = new THREE.Matrix3().getNormalMatrix(localToHero)
+  const tmpV = new THREE.Vector3()
+  const tmpN = new THREE.Vector3()
+
+  // Decode & transform all source vertices into station-local Float32 coordinates
+  const srcX = new Float32Array(vertCount)
+  const srcY = new Float32Array(vertCount)
+  const srcZ = new Float32Array(vertCount)
+  const srcW = new Float32Array(vertCount)
+  const srcNx = normAttr ? new Float32Array(vertCount) : null
+  const srcNy = normAttr ? new Float32Array(vertCount) : null
+  const srcNz = normAttr ? new Float32Array(vertCount) : null
+  const srcU = uvAttr ? new Float32Array(vertCount) : null
+  const srcV = uvAttr ? new Float32Array(vertCount) : null
+  const srcCol = colorAttr ? new Float32Array(vertCount * colorSize) : null
+
+  let minZ = Infinity
+  let maxZ = -Infinity
+  let anyActiveVertex = false
+  const smp: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+
+  for (let i = 0; i < vertCount; i++) {
+    tmpV.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).applyMatrix4(localToHero)
+    srcX[i] = tmpV.x
+    srcY[i] = tmpV.y
+    srcZ[i] = tmpV.z
+    if (tmpV.z < minZ) minZ = tmpV.z
+    if (tmpV.z > maxZ) maxZ = tmpV.z
+
+    const w = evaluateStationBendWeight(tmpV.x, tmpV.y, tmpV.z, config.rigidZones)
+    srcW[i] = w
+    if (w > 1e-6) {
+      profile.sample(tmpV.z, smp)
+      if (Math.abs(smp.dx) > 1e-4 || Math.abs(smp.yaw) > 1e-5) anyActiveVertex = true
+    }
+
+    if (normAttr && srcNx && srcNy && srcNz) {
+      tmpN.set(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i)).applyMatrix3(normalMat).normalize()
+      srcNx[i] = tmpN.x
+      srcNy[i] = tmpN.y
+      srcNz[i] = tmpN.z
+    }
+    if (uvAttr && srcU && srcV) {
+      srcU[i] = uvAttr.getX(i)
+      srcV[i] = uvAttr.getY(i)
+    }
+    if (colorAttr && srcCol) {
+      const base = i * colorSize
+      srcCol[base] = colorAttr.getX(i)
+      srcCol[base + 1] = colorAttr.getY(i)
+      srcCol[base + 2] = colorAttr.getZ(i)
+      if (colorSize >= 4) srcCol[base + 3] = colorAttr.getW(i)
+    }
+  }
+
+  if (!anyActiveVertex) return { bent: false, addedTriangles: 0 }
+
+  // Build global curved-zone Z cut planes so adjacent quads split identically (zero T-junctions!)
+  const step = Math.max(2.0, config.maxSegmentZ)
+  const cutPlanes: number[] = []
+  const firstPlane = Math.ceil((minZ + 0.05) / step) * step
+  for (let zCut = firstPlane; zCut <= maxZ - 0.05; zCut += step) {
+    const sMid = profile.sample(zCut, smp)
+    const curvedMid = Math.abs(sMid.dx) > 1e-4 || Math.abs(sMid.yaw) > 1e-5
+    if (curvedMid) {
+      cutPlanes.push(zCut)
+    } else {
+      const sPrev = profile.sample(zCut - step, smp)
+      const cPrev = Math.abs(sPrev.dx) > 1e-4 || Math.abs(sPrev.yaw) > 1e-5
+      const sNext = profile.sample(zCut + step, smp)
+      const cNext = Math.abs(sNext.dx) > 1e-4 || Math.abs(sNext.yaw) > 1e-5
+      if (cPrev || cNext) cutPlanes.push(zCut)
+    }
+  }
+
+  const outPos: number[] = []
+  const outNorm: number[] = []
+  const outUv: number[] = []
+  const outCol: number[] = []
+  const outIdx: number[] = []
+
+  // Push bent base vertices (indices 0 .. vertCount-1) so unsplit triangles reuse them with zero duplication
+  const bentV = new THREE.Vector3()
+  const bentN = new THREE.Vector3()
+  for (let i = 0; i < vertCount; i++) {
+    const w = srcW[i]
+    profile.bendPoint(srcX[i], srcY[i], srcZ[i], w, bentV)
+    outPos.push(bentV.x, bentV.y, bentV.z)
+    if (srcNx && srcNy && srcNz) {
+      profile.bendNormal(srcNx[i], srcNy[i], srcNz[i], srcZ[i], w, bentN)
+      outNorm.push(bentN.x, bentN.y, bentN.z)
+    }
+    if (srcU && srcV) {
+      outUv.push(srcU[i], srcV[i])
+    }
+    if (srcCol) {
+      const base = i * colorSize
+      for (let c = 0; c < colorSize; c++) outCol.push(srcCol[base + c])
+    }
+  }
+
+  const makeSplitV = (i: number): SplitVertex => ({
+    x: srcX[i],
+    y: srcY[i],
+    z: srcZ[i],
+    nx: srcNx ? srcNx[i] : 0,
+    ny: srcNy ? srcNy[i] : 1,
+    nz: srcNz ? srcNz[i] : 0,
+    u: srcU ? srcU[i] : 0,
+    v: srcV ? srcV[i] : 0,
+    r: srcCol ? srcCol[i * colorSize] : 1,
+    g: srcCol ? srcCol[i * colorSize + 1] : 1,
+    b: srcCol ? srcCol[i * colorSize + 2] : 1,
+    a: srcCol && colorSize >= 4 ? srcCol[i * colorSize + 3] : 1
+  })
+
+  const pushSplitVertex = (sv: SplitVertex): number => {
+    const idx = outPos.length / 3
+    const w = evaluateStationBendWeight(sv.x, sv.y, sv.z, config.rigidZones)
+    profile.bendPoint(sv.x, sv.y, sv.z, w, bentV)
+    outPos.push(bentV.x, bentV.y, bentV.z)
+    if (srcNx && srcNy && srcNz) {
+      profile.bendNormal(sv.nx, sv.ny, sv.nz, sv.z, w, bentN)
+      outNorm.push(bentN.x, bentN.y, bentN.z)
+    }
+    if (srcU && srcV) {
+      outUv.push(sv.u, sv.v)
+    }
+    if (srcCol) {
+      outCol.push(sv.r, sv.g, sv.b)
+      if (colorSize >= 4) outCol.push(sv.a)
+    }
+    return idx
+  }
+
+  const indexArr = geom.index ? geom.index.array : null
+  const triCount = Math.floor((indexArr ? indexArr.length : vertCount) / 3)
+  let addedTriangles = 0
+
+  for (let t = 0; t < triCount; t++) {
+    const i0 = indexArr ? indexArr[t * 3] : t * 3
+    const i1 = indexArr ? indexArr[t * 3 + 1] : t * 3 + 1
+    const i2 = indexArr ? indexArr[t * 3 + 2] : t * 3 + 2
+
+    const z0 = srcZ[i0]
+    const z1 = srcZ[i1]
+    const z2 = srcZ[i2]
+    const tMinZ = Math.min(z0, z1, z2)
+    const tMaxZ = Math.max(z0, z1, z2)
+    const maxW = Math.max(srcW[i0], srcW[i1], srcW[i2])
+
+    if (maxW <= 1e-6 || tMaxZ - tMinZ <= step * 1.05 || cutPlanes.length === 0) {
+      outIdx.push(i0, i1, i2)
+      continue
+    }
+
+    let firstCut = -1
+    let lastCut = -1
+    for (let c = 0; c < cutPlanes.length; c++) {
+      const zc = cutPlanes[c]
+      if (zc > tMinZ + 0.05 && zc < tMaxZ - 0.05) {
+        if (firstCut === -1) firstCut = c
+        lastCut = c
+      }
+    }
+    if (firstCut === -1) {
+      outIdx.push(i0, i1, i2)
+      continue
+    }
+
+    const pieces: [SplitVertex, SplitVertex, SplitVertex][] = []
+    sliceTriByZPlanes([makeSplitV(i0), makeSplitV(i1), makeSplitV(i2)], cutPlanes, firstCut, lastCut, pieces)
+    addedTriangles += Math.max(0, pieces.length - 1)
+    for (let p = 0; p < pieces.length; p++) {
+      const [va, vb, vc] = pieces[p]
+      outIdx.push(pushSplitVertex(va), pushSplitVertex(vb), pushSplitVertex(vc))
+    }
+  }
+
+  const nextGeom = new THREE.BufferGeometry()
+  nextGeom.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3))
+  if (srcNx) nextGeom.setAttribute('normal', new THREE.Float32BufferAttribute(outNorm, 3))
+  if (srcU) nextGeom.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2))
+  if (srcCol) nextGeom.setAttribute('color', new THREE.Float32BufferAttribute(outCol, colorSize))
+  const finalVertCount = outPos.length / 3
+  nextGeom.setIndex(finalVertCount > 65535 ? new THREE.Uint32BufferAttribute(outIdx, 1) : new THREE.Uint16BufferAttribute(outIdx, 1))
+  nextGeom.computeBoundingBox()
+  nextGeom.computeBoundingSphere()
+
+  const prevGeom = mesh.geometry
+  mesh.geometry = nextGeom
+  if (!mesh.userData?.sharedAssetGeom) prevGeom.dispose()
+  mesh.userData.sharedAssetGeom = false
+
+  // Align mesh local transform with heroRoot so baked station-local coordinates sit directly in heroRoot space
+  if (mesh.parent && heroRootMatrixWorld) {
+    const heroToParent = mesh.parent.matrixWorld.clone().invert().multiply(heroRootMatrixWorld)
+    heroToParent.decompose(mesh.position, mesh.quaternion, mesh.scale)
+  } else {
+    mesh.position.set(0, 0, 0)
+    mesh.quaternion.identity()
+    mesh.scale.set(1, 1, 1)
+  }
+  mesh.updateMatrix()
+
+  return { bent: true, addedTriangles }
+}
+
+/**
+ * Apply the opt-in curved-platform spline-bend vertex pass to a sculpted hero station GLB root
+ * (`platforms_*`, `shed_*`, `canopies_*`, `furniture_*`, signage, clocks, luminaires & sockets)
+ * while keeping rigid headhouses unbent and straight stations bit-identical.
+ */
+export function bendHeroStationAlongSpline(
+  stationId: string,
+  heroRoot: THREE.Object3D,
+  spline: WorldSpline,
+  stopS: number,
+  stationIndex1Based?: number
+): HeroCurveBendResult {
+  const config = CURVED_PLATFORM_STATION_CONFIGS[stationId]
+  if (!config) {
+    return { applied: false, profile: null, bentMeshCount: 0, rigidMeshCount: 0, addedTriangles: 0 }
+  }
+
+  heroRoot.updateMatrixWorld(true)
+  const invHeroRoot = heroRoot.matrixWorld.clone().invert()
+  const tmpBox = new THREE.Box3()
+  const tmpMat = new THREE.Matrix4()
+  const meshes: { mesh: THREE.Mesh; localToHero: THREE.Matrix4 }[] = []
+  let zMin = -300
+  let zMax = 180
+
+  heroRoot.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+    const localToHero = tmpMat.copy(invHeroRoot).multiply(obj.matrixWorld).clone()
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
+    if (obj.geometry.boundingBox) {
+      tmpBox.copy(obj.geometry.boundingBox).applyMatrix4(localToHero)
+      if (Number.isFinite(tmpBox.min.z) && tmpBox.min.z < zMin) zMin = tmpBox.min.z
+      if (Number.isFinite(tmpBox.max.z) && tmpBox.max.z > zMax) zMax = tmpBox.max.z
+    }
+    meshes.push({ mesh: obj, localToHero })
+  })
+
+  const profile = buildStationCurveProfile(spline, stopS, zMin, zMax, 2.0, stationIndex1Based)
+  if (!profile.isCurved) {
+    return { applied: false, profile, bentMeshCount: 0, rigidMeshCount: meshes.length, addedTriangles: 0 }
+  }
+
+  let bentMeshCount = 0
+  let rigidMeshCount = 0
+  let addedTriangles = 0
+
+  for (let i = 0; i < meshes.length; i++) {
+    const { mesh, localToHero } = meshes[i]
+    if (config.rigidMeshNameRe.test(mesh.name || '')) {
+      rigidMeshCount++
+      continue
+    }
+    const res = bendMeshGeometryAlongCurve(mesh, localToHero, profile, config, heroRoot.matrixWorld)
+    if (res.bent) {
+      bentMeshCount++
+      addedTriangles += res.addedTriangles
+    } else {
+      rigidMeshCount++
+    }
+  }
+
+  // Bend platform-attached socket Empties (canopy lights, travelers, signs, clocks) so pooled lights/travelers follow the curve!
+  const bentSocketPos = new THREE.Vector3()
+  const socketYawQuat = new THREE.Quaternion()
+  const yUp = new THREE.Vector3(0, 1, 0)
+  const smp: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+  heroRoot.traverse((obj) => {
+    const name = obj.name || ''
+    if (!/^socket_(canopy_light|traveler|sign|clock|departure_board)_/i.test(name)) return
+    const p = obj.position
+    const w = evaluateStationBendWeight(p.x, p.y, p.z, config.rigidZones)
+    if (w <= 1e-6) return
+    const origZ = p.z
+    profile.bendPoint(p.x, p.y, p.z, w, bentSocketPos)
+    obj.position.copy(bentSocketPos)
+    const yaw = profile.sample(origZ, smp).yaw * w
+    if (Math.abs(yaw) > 1e-6) {
+      socketYawQuat.setFromAxisAngle(yUp, yaw)
+      obj.quaternion.premultiply(socketYawQuat)
+    }
+    obj.updateMatrix()
+  })
+
+  heroRoot.updateMatrixWorld(true)
+  return {
+    applied: bentMeshCount > 0,
+    profile,
+    bentMeshCount,
+    rigidMeshCount,
+    addedTriangles
+  }
+}
 
 interface BuiltStation {
   descriptor: StationDescriptor
@@ -62,6 +827,7 @@ interface BuiltStation {
   signalRed: THREE.MeshStandardNodeMaterial
   signMat: THREE.MeshStandardNodeMaterial | null
   signTexture: THREE.CanvasTexture | null
+  pidBoard: BuiltPlatformPid | null
   canopyLightLocalPositions: THREE.Vector3[]
   shadowCasters: THREE.Mesh[]
   worldAnchor: THREE.Vector3
@@ -92,6 +858,7 @@ interface PendingStationBuild {
   signalRed: THREE.MeshStandardNodeMaterial
   signMat: THREE.MeshStandardNodeMaterial | null
   signTexture: THREE.CanvasTexture | null
+  pidBoard: BuiltPlatformPid | null
   canopyLightLocalPositions: THREE.Vector3[]
   worldAnchor: THREE.Vector3
   basisQuat: THREE.Quaternion
@@ -114,7 +881,117 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
   const titleText = desc.signTitle || desc.name.toUpperCase()
   const subText = `${desc.operator} · ${desc.country}`.toUpperCase()
 
-  if (style === 'cn-hsr-canopy') {
+  const isHungarianMav = desc.country === 'Hungary'
+  const isSerbianSrbijaVoz = desc.country === 'Serbia'
+  const isBulgarianBdz = desc.country === 'Bulgaria'
+
+  if (isHungarianMav) {
+    // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
+    // MÁV Signal Blue (RAL 5005 #0a3678) with crisp white inner perimeter border, MÁV traffic-yellow (#f2c41a) lower accent stripe & bold centered white sans-serif.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0d3f88')
+    grad.addColorStop(1, '#072a60')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#f2c41a'
+    ctx.fillRect(18, 214, 988, 24)
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+
+    const primaryLabel = desc.name
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 104
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 48 && ctx.measureText(primaryLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(primaryLabel, 512, 118)
+  } else if (isSerbianSrbijaVoz) {
+    // Authentic Srbija Voz / Infrastruktura železnice Srbije platform station board (photo ref: Commons "Belgrade Centre railway station (20191010 182004).jpg"):
+    // deep Serbian railway blue (#0c336b -> #08234d), crisp white inset frame, sky-blue accent stripe & bilingual Cyrillic + Latin station title.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0f3d7d')
+    grad.addColorStop(1, '#08234d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#4ea3e8'
+    ctx.fillRect(18, 218, 988, 18)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+
+    const cyrillicLabel =
+      desc.stationId === 'belgrade-centar'
+        ? 'БЕОГРАД ЦЕНТАР'
+        : desc.stationId === 'nis'
+          ? 'НИШ'
+          : desc.name.toUpperCase()
+    const latinLabel =
+      desc.stationId === 'belgrade-centar'
+        ? 'BEOGRAD CENTAR · PROKOP'
+        : `${desc.name.toUpperCase()} · SRBIJA VOZ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 82
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(cyrillicLabel, 512, 98)
+
+    ctx.fillStyle = '#d8e8fa'
+    ctx.font = '600 34px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(latinLabel, 512, 174)
+  } else if (isBulgarianBdz) {
+    // Authentic BDŽ / NKJI Bulgarian platform station board (photo refs: Commons "Platforms of Central Railway Station Sofia 2012 PD 10.jpg" & "Plovdiv Central railway station platform side, 2007.JPG"):
+    // deep railway cobalt-navy (#0c3876 -> #07234d), crisp white inset frame & centered bilingual Bulgarian Cyrillic + Latin title.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0c3876')
+    grad.addColorStop(1, '#07234d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+    ctx.fillStyle = 'rgba(245, 248, 252, 0.35)'
+    ctx.fillRect(96, 138, 832, 3)
+
+    const cyrillicLabel =
+      desc.stationId === 'sofia-central'
+        ? 'СОФИЯ ЦЕНТРАЛНА'
+        : desc.stationId === 'plovdiv'
+          ? 'ПЛОВДИВ'
+          : desc.name.toUpperCase()
+    const latinLabel =
+      desc.stationId === 'sofia-central'
+        ? 'SOFIA CENTRAL · BDŽ'
+        : desc.stationId === 'plovdiv'
+          ? 'PLOVDIV · BDŽ'
+          : `${desc.name.toUpperCase()} · BDŽ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 80
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(cyrillicLabel, 512, 88)
+
+    ctx.fillStyle = '#dcebfb'
+    ctx.font = '600 36px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(latinLabel, 512, 182)
+  } else if (style === 'cn-hsr-canopy') {
     // Authentic China Railway HSR royal-blue backlit hanging station board (`07-shanghai-hongqiao.jpg`)
     const grad = ctx.createLinearGradient(0, 0, 0, 256)
     grad.addColorStop(0, '#224f9c')
@@ -164,32 +1041,78 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.font = '700 28px -apple-system, BlinkMacSystemFont, sans-serif'
     ctx.fillText('JR HOKKAIDO · PLATFORM 1 / 2 · 札幌駅', 512, 192)
   } else if (style === 'swiss-gleishalle') {
-    // Classic SBB/ÖBB deep cobalt railway board with SBB signal-red left accent bar
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#183b75')
-    grad.addColorStop(1, '#102954')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-    ctx.fillStyle = '#df001b'
-    ctx.fillRect(14, 14, 24, 228)
-    ctx.strokeStyle = '#d4dfee'
-    ctx.lineWidth = 5
-    ctx.strokeRect(14, 14, 996, 228)
+    const isSwissSbb = desc.stationId === 'zurich-hb' || desc.country === 'Switzerland'
+    const isAustrianOebb = desc.country === 'Austria'
+    if (isSwissSbb) {
+      // Authentic SBB CFF FFS station name board (photo ref: Commons "Zürich HB, sign in 2018.jpg"):
+      // pure borderless SBB cobalt blue (#193670), zero red bar, zero outline box, bold left-aligned Helvetica white.
+      const grad = ctx.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, '#1d3d7c')
+      grad.addColorStop(1, '#152f63')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1024, 256)
 
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 74
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    while (titleFontPx > 36 && ctx.measureText(titleText).width > 880) {
-      titleFontPx -= 4
+      const primaryLabel = desc.stationId === 'zurich-hb' ? 'Zürich HB' : desc.name
+      ctx.fillStyle = '#f5f7fa'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      let titleFontPx = 126
+      ctx.font = `700 ${titleFontPx}px "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif`
+      while (titleFontPx > 56 && ctx.measureText(primaryLabel).width > 780) {
+        titleFontPx -= 4
+        ctx.font = `700 ${titleFontPx}px "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif`
+      }
+      ctx.fillText(primaryLabel, 68, 152)
+    } else if (isAustrianOebb) {
+      // Authentic ÖBB Austrian platform station name board (photo ref: Commons "Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg"):
+      // deep ultramarine ÖBB blue (#0d3b75) with crisp inset thin white perimeter frame & bold centered white sans-serif.
+      const grad = ctx.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, '#0f4180')
+      grad.addColorStop(1, '#092d5c')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1024, 256)
+
+      ctx.strokeStyle = '#f4f7fb'
+      ctx.lineWidth = 10
+      ctx.strokeRect(20, 20, 984, 216)
+
+      const primaryLabel = desc.name
+      ctx.fillStyle = '#f7f9fc'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      let titleFontPx = 112
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      while (titleFontPx > 52 && ctx.measureText(primaryLabel).width > 860) {
+        titleFontPx -= 4
+        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+      }
+      ctx.fillText(primaryLabel, 512, 132)
+    } else {
+      // Non-Swiss European stations sharing swiss-gleishalle until per-country sign refs land
+      const grad = ctx.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, '#183b75')
+      grad.addColorStop(1, '#102954')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1024, 256)
+      ctx.strokeStyle = '#d4dfee'
+      ctx.lineWidth = 5
+      ctx.strokeRect(14, 14, 996, 228)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      let titleFontPx = 74
       ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    }
-    ctx.fillText(titleText, 524, 106)
+      while (titleFontPx > 36 && ctx.measureText(titleText).width > 880) {
+        titleFontPx -= 4
+        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
+      }
+      ctx.fillText(titleText, 524, 106)
 
-    ctx.fillStyle = '#c9dbf5'
-    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(subText, 524, 186)
+      ctx.fillStyle = '#c9dbf5'
+      ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
+      ctx.fillText(subText, 524, 186)
+    }
   } else if (style === 'paris-vault') {
     // Classic SNCF Parisian Hall 1 navy & warm amber station board (`08-paris-gare-de-lyon.jpg`)
     ctx.fillStyle = '#14233d'
@@ -268,6 +1191,217 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.fillStyle = '#c8d6eb'
     ctx.font = '600 25px -apple-system, BlinkMacSystemFont, sans-serif'
     ctx.fillText(desc.subtitle.toUpperCase(), 512, 184)
+  } else if (desc.country === 'Türkiye') {
+    // Authentic Turkish TCDD / Marmaray station board (photo ref: Commons "File:Sirkeci_Marmaray.jpg"):
+    // crisp off-white enamel field, TCDD crimson-red top band, Marmaray Bosphorus-azure bottom band, bold dark-slate Turkish typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#edf1f5')
+    grad.addColorStop(1, '#dce3ec')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#b91c24'
+    ctx.fillRect(0, 0, 1024, 30)
+    ctx.fillStyle = '#0d5c9e'
+    ctx.fillRect(0, 224, 1024, 32)
+    ctx.strokeStyle = '#1b2736'
+    ctx.lineWidth = 6
+    ctx.strokeRect(10, 10, 1004, 236)
+
+    const trTitle = desc.stationId === 'istanbul-marmaray' ? 'İSTANBUL · SİRKECİ' : desc.name.toLocaleUpperCase('tr-TR')
+    const trSub = desc.stationId === 'istanbul-marmaray' ? 'TCDD · MARMARAY' : `${desc.operator.toLocaleUpperCase('tr-TR')} · TÜRKİYE`
+    ctx.fillStyle = '#141d29'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 86
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 42 && ctx.measureText(trTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(trTitle, 512, 108)
+
+    ctx.fillStyle = '#0d5c9e'
+    ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(trSub, 512, 184)
+  } else if (desc.country === 'Georgia') {
+    // Authentic Georgian Railway (GR / საქართველოს რკინიგზა) bilingual station platform board
+    // (photo ref: Commons "Tbilisi railway station platforms.jpg"): deep Caucasus railway navy,
+    // crimson Georgian Railway top accent band, crisp white inset border & Georgian + Latin typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#10346b')
+    grad.addColorStop(1, '#081d3f')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#c41e3a'
+    ctx.fillRect(14, 14, 996, 22)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const geTitle =
+      desc.stationId === 'tbilisi-central'
+        ? 'თბილისი ცენტრალი'
+        : desc.stationId === 'akhalkalaki'
+          ? 'ახალქალაქი'
+          : desc.name.toUpperCase()
+    const geSub =
+      desc.stationId === 'tbilisi-central'
+        ? 'TBILISI CENTRAL · საქართველოს რკინიგზა'
+        : `${desc.name.toUpperCase()} · საქართველოს რკინიგზა`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 74
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    while (titleFontPx > 38 && ctx.measureText(geTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    }
+    ctx.fillText(geTitle, 512, 106)
+
+    ctx.fillStyle = '#dcebfb'
+    let subFontPx = 30
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    while (subFontPx > 20 && ctx.measureText(geSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    }
+    ctx.fillText(geSub, 512, 184)
+  } else if (desc.country === 'Azerbaijan') {
+    // Authentic ADY (Azərbaycan Dəmir Yolları) platform station board
+    // (photo ref: Commons "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg"):
+    // Caspian corporate navy-blue field, crisp ADY azure top band, white inset frame & Azerbaijani + English typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0b3d7a')
+    grad.addColorStop(1, '#06254d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#0099d8'
+    ctx.fillRect(14, 14, 996, 22)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const azTitle =
+      desc.stationId === 'baku-central'
+        ? 'BAKI DƏMİRYOL VAĞZALI'
+        : desc.stationId === 'ganja'
+          ? 'GƏNCƏ'
+          : desc.stationId === 'kurdamir'
+            ? 'KÜRDƏMİR'
+            : desc.name.toUpperCase()
+    const azSub =
+      desc.stationId === 'baku-central'
+        ? 'BAKU CENTRAL · AZƏRBAYCAN DƏMİR YOLLARI · ADY'
+        : `${desc.name.toUpperCase()} · AZƏRBAYCAN DƏMİR YOLLARI · ADY`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 68
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 36 && ctx.measureText(azTitle).width > 910) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(azTitle, 512, 108)
+
+    ctx.fillStyle = '#d4ecfa'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 20 && ctx.measureText(azSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(azSub, 512, 184)
+  } else if (desc.country === 'Kazakhstan') {
+    // Authentic Kazakhstan Temir Zholy (KTZ / ҚТЖ) platform station board:
+    // Caspian royal navy-blue with Kazakh gold top/bottom accent bands, crisp white inset border & bilingual Kazakh Cyrillic + Latin typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0a3670')
+    grad.addColorStop(1, '#06244d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#f0c030'
+    ctx.fillRect(14, 14, 996, 18)
+    ctx.fillRect(14, 224, 996, 18)
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 6
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const kzTitle =
+      desc.stationId === 'aktau-port'
+        ? 'МАҢҒЫСТАУ'
+        : desc.stationId === 'beyneu'
+          ? 'БЕЙНЕУ'
+          : desc.stationId === 'shalkar'
+            ? 'ШАЛҚАР'
+            : desc.name.toUpperCase()
+    const kzSub =
+      desc.stationId === 'aktau-port'
+        ? 'MANGISTAU · AKTAU PORT · ҚТЖ / KTZ'
+        : `${desc.name.toUpperCase()} · ҚТЖ / KTZ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 82
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 40 && ctx.measureText(kzTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(kzTitle, 512, 106)
+
+    ctx.fillStyle = '#f5dc86'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 18 && ctx.measureText(kzSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(kzSub, 512, 182)
+  } else if (desc.country === 'UK') {
+    // Authentic UK National Rail / LNER platform station board (photo ref: Commons "York railway station MMB 02 91128.jpg"):
+    // deep LNER charcoal-slate field, heritage crimson top band, crisp off-white inset frame & bold British sans-serif.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#222830')
+    grad.addColorStop(1, '#14181e')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#b5121b'
+    ctx.fillRect(14, 14, 996, 24)
+    ctx.strokeStyle = '#f4f2ec'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const ukTitle = desc.name.toUpperCase()
+    const ukSub =
+      desc.stationId === 'york'
+        ? 'LNER · EAST COAST MAIN LINE · NATIONAL RAIL'
+        : `${desc.operator.toUpperCase()} · NATIONAL RAIL`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 92
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(ukTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(ukTitle, 512, 114)
+
+    ctx.fillStyle = '#e6e2d8'
+    let subFontPx = 28
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (subFontPx > 18 && ctx.measureText(ukSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(ukSub, 512, 188)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'
@@ -464,6 +1598,9 @@ export class StationManager {
   public readonly group = new THREE.Group()
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
+  private readonly trainPalette: TrainMaterialPalette | null
+  private readonly parkedLiveryMats = new Map<PassingShapeId, PassingLiveryMaterials>()
+  private disposed = false
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
   private precompilesPending = 0
@@ -472,6 +1609,15 @@ export class StationManager {
   private readonly travelerPoolGroup = new THREE.Group()
   private lastTravelerStationIdx = -1
   private lastTravelerLayout: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
+  private readonly heroOverrides = new Map<
+    string,
+    {
+      canopyLights: THREE.Vector3[]
+      travelers: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[]
+      signMat: THREE.MeshStandardNodeMaterial | null
+      pidBoard: BuiltPlatformPid | null
+    }
+  >()
   private readonly tmpLightPos = new THREE.Vector3()
   private readonly tmpTravPos = new THREE.Vector3()
   private readonly tmpTravQuat = new THREE.Quaternion()
@@ -481,10 +1627,15 @@ export class StationManager {
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
 
   private readonly uTime = uniform(0.0)
+  private readonly uDaylight = uniform(0.85)
   private readonly uLampGlow = uniform(1.0)
   private readonly uWindowGlow = uniform(1.0)
   private readonly uWetness = uniform(0.08)
   private readonly uSnowCover = uniform(0.6)
+  private readonly uCanopyPoolA = uniform(new THREE.Vector3(0, 4.6, -17))
+  private readonly uCanopyPoolB = uniform(new THREE.Vector3(0, 4.6, 10))
+  private readonly uCanopyPoolWeight = uniform(0.0)
+  private lastLocalSolarTime = 10.17
 
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly safetyYellowMat: THREE.MeshStandardNodeMaterial
@@ -511,6 +1662,14 @@ export class StationManager {
   private readonly brickFacadeMat: THREE.MeshStandardNodeMaterial
   private readonly cnCanopyWhiteMat: THREE.MeshStandardNodeMaterial
   private readonly parisSteelMat: THREE.MeshStandardNodeMaterial
+  private readonly heroSandstoneMat: THREE.MeshStandardNodeMaterial
+  private readonly heroConcreteMat: THREE.MeshStandardNodeMaterial
+  private readonly heroAsphaltMat: THREE.MeshStandardNodeMaterial
+  private readonly heroSlateMat: THREE.MeshStandardNodeMaterial
+  private readonly heroTactileMat: THREE.MeshStandardNodeMaterial
+  private readonly heroWindowMat: THREE.MeshStandardNodeMaterial
+  private readonly heroIronMat: THREE.MeshStandardNodeMaterial
+  private readonly heroSteelMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly swissRedMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
@@ -521,10 +1680,17 @@ export class StationManager {
   private readonly clockSize: number
   private lastClockMinuteKey = -1
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null) {
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null, trainPalette?: TrainMaterialPalette | null) {
     this.spline = spline
     this.assets = assets ?? null
+    this.trainPalette = trainPalette ?? null
     this.group.name = 'StationManager'
+    if (this.trainPalette) {
+      for (const id of ['sncf-tgv-m', 'cr220j-fuxing', 'amtrak-avelia-liberty'] as const) {
+        const spec = TRAIN_MODEL_REGISTRY[id] as ParkedTrainModelSpec
+        this.parkedLiveryMats.set(spec.passingShape, createParkedLiveryMaterials(spec, this.trainPalette))
+      }
+    }
     const pbr = getProceduralTextureLibrary()
     const webp = getLoadedPbrLibrary()
     const ashlarPbr = clonePbrSetWithRepeat(webp?.ashlarStone, 0.36, 0.36)
@@ -605,7 +1771,7 @@ export class StationManager {
     this.limestoneMat.colorNode = mix(limeBase, limeBase.mul(0.68), this.uWetness.mul(0.62))
     this.limestoneMat.roughnessNode = mix(float(0.76), float(0.24), this.uWetness.mul(0.80))
 
-    // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal)
+    // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal) + world-anchored rain puddles & canopy pools
     this.concreteArchMat = new THREE.MeshStandardNodeMaterial({
       color: '#c8c6be',
       map: concretePbr.albedo,
@@ -618,9 +1784,20 @@ export class StationManager {
     const concBase = concretePbr.albedo
       ? texture(webp!.archConcrete.albedo, uv().mul(0.34)).rgb.mul(color('#cfd0ca'))
       : color('#c2c1ba')
-    this.concreteArchMat.colorNode = mix(concBase, concBase.mul(0.64), this.uWetness.mul(0.68))
-    this.concreteArchMat.roughnessNode = mix(float(0.78), float(0.22), this.uWetness.mul(0.84))
-    this.concreteArchMat.emissiveNode = trainWindowSpillNode(6.5, 0.5).mul(this.uWetness.mul(0.5).add(0.6))
+    const concPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
+    const concPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      concPuddles.puddleMask
+    )
+    this.concreteArchMat.colorNode = concBase.mul(concPuddles.dampScale)
+    this.concreteArchMat.roughnessNode = concPuddles.roughnessNode
+    this.concreteArchMat.emissiveNode = trainWindowSpillNode(6.5, 0.44)
+      .mul(this.uWetness.mul(0.5).add(0.55))
+      .add(concPuddles.skyReflEmissive)
+      .add(concPool)
 
     // Brushed Architectural Steel & Anodized Canopy Trusses
     this.brushedSteelMat = new THREE.MeshStandardNodeMaterial({
@@ -689,7 +1866,7 @@ export class StationManager {
     const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
     const cabinSpill = trainWindowSpillNode(6.5, 0.62).mul(wetGlaze.mul(0.7).add(0.55)).mul(float(1.0).sub(boardGap.mul(0.6)))
     this.timberDeckMat.emissiveNode = color('#ffb24d')
-      .mul(lampReflect.mul(0.58).mul(wetReflectBoost).mul(this.uLampGlow))
+      .mul(lampReflect.mul(0.36).mul(wetReflectBoost).mul(this.uLampGlow))
       .add(cabinSpill)
 
     this.roofSnowMat = new THREE.MeshStandardNodeMaterial({
@@ -737,7 +1914,13 @@ export class StationManager {
     })
 
     this.lampBulbMat = new THREE.MeshStandardNodeMaterial({ color: '#fff3d6', roughness: 0.22, metalness: 0.02 })
-    this.lampBulbMat.emissiveNode = color('#ffc46b').mul(this.uLampGlow.mul(3.8))
+    // Calibrated peak emissive avoids blowing out bloom (> 1.12 threshold) into flat white ceiling bars
+    this.lampBulbMat.emissiveNode = color('#ffd08a').mul(
+      this.uLampGlow
+        .mul(1.22)
+        .add(0.18)
+        .clamp(CANOPY_POOL_LIGHT_CONFIG.lampBulbMinEmissive, CANOPY_POOL_LIGHT_CONFIG.lampBulbMaxEmissive)
+    )
 
     this.lampHaloMat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -754,7 +1937,11 @@ export class StationManager {
     const haloEdgeSoft = pow(haloNdotV, float(2.8))
     this.lampHaloMat.colorNode = mix(color('#ffca74'), color('#fff0c8'), float(1.0).sub(haloV))
     // Delicate atmospheric lamp cones with feathered edges so stone/concrete/cedar PBR surfaces & dark pillars read crisply!
-    this.lampHaloMat.opacityNode = haloFalloff.mul(haloEdgeSoft).mul(this.uLampGlow).mul(0.095).clamp(0.0, 0.11)
+    this.lampHaloMat.opacityNode = haloFalloff
+      .mul(haloEdgeSoft)
+      .mul(this.uLampGlow)
+      .mul(CANOPY_POOL_LIGHT_CONFIG.lampHaloOpacity)
+      .clamp(0.0, 0.09)
 
     this.villageWindowMat = new THREE.MeshStandardNodeMaterial({
       color: '#f8dfaa',
@@ -836,6 +2023,114 @@ export class StationManager {
       metalness: 0.66
     })
 
+    // Shared pre-warmed PBR materials for Pack v2 sculpted Hero Stations (0 new texture files, TSL metric positionLocal UVs!)
+    // 1. Vertex-colored sandstone & granite masonry (warm 1871 Swiss sandstone + dressed granite plinths/coping)
+    this.heroSandstoneMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.02
+    })
+    const hsUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.24), positionLocal.y.mul(0.28))
+    const hsTex = webp?.archConcrete.albedo ?? webp?.ashlarStone.albedo ?? null
+    const hsGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.32)) : color('#e8e2d6').rgb
+    const hsBase = hsGrain.mul(vertexColor().rgb).mul(color('#f2e6cf').rgb)
+    this.heroSandstoneMat.colorNode = mix(hsBase, hsBase.mul(0.68), this.uWetness.mul(0.55))
+    this.heroSandstoneMat.roughnessNode = mix(float(0.84), float(0.32), this.uWetness.mul(0.75))
+
+    // 1b. Neutral vertex-colored architectural concrete & pale granite (Tier 2 regional headhouses & platform coping)
+    this.heroConcreteMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.80,
+      metalness: 0.03
+    })
+    const hcGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.42)) : color('#e6e8eb').rgb
+    const hcBase = hcGrain.mul(vertexColor().rgb).mul(color('#eceff2').rgb)
+    const hcPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.80)
+    const hcPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      hcPuddles.puddleMask
+    )
+    this.heroConcreteMat.colorNode = hcBase.mul(hcPuddles.dampScale)
+    this.heroConcreteMat.roughnessNode = hcPuddles.roughnessNode
+    this.heroConcreteMat.emissiveNode = hcPuddles.skyReflEmissive.add(hcPool.mul(0.75))
+
+    // 2. Swiss weathered grey-charcoal poured-asphalt platform wearing course with world-anchored rain puddles & canopy light pools
+    this.heroAsphaltMat = new THREE.MeshStandardNodeMaterial({
+      color: '#5a6068',
+      roughness: 0.78,
+      metalness: 0.02
+    })
+    const aspUv = positionLocal.xz.mul(0.22)
+    const aspNoise = tslFbm3(positionLocal.xz.mul(0.45))
+    const aspTex = webp?.archConcrete.albedo ?? null
+    const aspBase = (aspTex ? texture(aspTex, aspUv).rgb.mul(color('#727880').rgb) : color('#5c626a').rgb).mul(
+      mix(float(0.88), float(1.12), aspNoise)
+    )
+    const aspPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
+    const aspPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      aspPuddles.puddleMask
+    )
+    this.heroAsphaltMat.colorNode = aspBase.mul(aspPuddles.dampScale)
+    this.heroAsphaltMat.roughnessNode = aspPuddles.roughnessNode
+    this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.2, 0.44)
+      .mul(float(0.46).add(this.uWetness.mul(0.54)).add(aspPuddles.puddleMask.mul(0.28)))
+      .add(aspPuddles.skyReflEmissive)
+      .add(aspPool)
+
+    // 3. Steep dark Swiss mansard slate & Gleishalle zinc lower haunches
+    this.heroSlateMat = new THREE.MeshStandardNodeMaterial({
+      color: '#3b434e',
+      roughness: 0.66,
+      metalness: 0.14
+    })
+    const hSlateNoise = tslFbm3(positionLocal.xz.mul(0.35))
+    const hSlateBase = mix(color('#434d5a'), color('#28313b'), this.uWetness.mul(0.55)).mul(
+      mix(float(0.88), float(1.10), hSlateNoise)
+    )
+    this.heroSlateMat.colorNode = mix(hSlateBase, color('#d6e1ec'), smoothstep(float(0.30), float(0.72), this.uSnowCover).mul(0.34))
+    this.heroSlateMat.roughnessNode = mix(float(0.66), float(0.24), this.uWetness.mul(0.82))
+
+    // 4. Crisp SBB white tactile safety strip & buffer beam stripes
+    this.heroTactileMat = new THREE.MeshStandardNodeMaterial({
+      color: '#eef0eb',
+      roughness: 0.66,
+      metalness: 0.0
+    })
+    this.heroTactileMat.emissiveNode = trainWindowSpillNode(6.5, 0.35)
+
+    // 5. Architectural station window glazing: dark reflective glass in daylight, warm backlit amber at dusk & night!
+    this.heroWindowMat = new THREE.MeshStandardNodeMaterial({
+      color: '#2b3846',
+      roughness: 0.16,
+      metalness: 0.14
+    })
+    const nightWindowFactor = smoothstep(float(0.62), float(1.18), this.uWindowGlow)
+    this.heroWindowMat.colorNode = mix(color('#2a3745'), color('#f5d89e'), nightWindowFactor.mul(0.85))
+    this.heroWindowMat.emissiveNode = color('#ffb854').mul(nightWindowFactor.mul(2.15))
+
+    // 6. Cast-iron Gleishalle trusses, columns, canopies & SBB benches (UV-free procedural metallic PBR)
+    this.heroIronMat = new THREE.MeshStandardNodeMaterial({
+      color: '#2d343d',
+      roughness: 0.46,
+      metalness: 0.72
+    })
+
+    // 7. Brushed silver-grey structural steel for modern Tier 2 wave-arch canopies, mullions & kiosks (UV-free PBR)
+    this.heroSteelMat = new THREE.MeshStandardNodeMaterial({
+      color: '#b6c0ca',
+      roughness: 0.34,
+      metalness: 0.62
+    })
+
     // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
     // vertexColors: true lets coat vertices stay white (full coat color) while hat/boots/luggage bake charcoal -> 1 draw call per traveler!
     this.travelerCoatMats = [
@@ -884,7 +2179,7 @@ export class StationManager {
       const cTex = texture(this.clockTex, uv())
       // Multiply backlit glow BY the dial texture so jet-black hands & ticks NEVER wash out at dusk/night!
       this.clockMat.colorNode = cTex.rgb
-      this.clockMat.emissiveNode = cTex.rgb.mul(color('#ffe5b8')).mul(this.uLampGlow.mul(0.32))
+      this.clockMat.emissiveNode = cTex.rgb.mul(color('#fff2d6')).mul(this.uLampGlow.mul(0.48).add(0.18))
     }
 
     // Permanent 4-instance animated traveler pool (zero per-station geometry allocation, subtle idle breathing & head sway!)
@@ -945,10 +2240,15 @@ export class StationManager {
     }
     this.group.add(this.travelerPoolGroup)
 
-    // Permanent fixed pool of 2 wide-radius canopy PointLights mounted directly on `this.group` (always visible = true):
-    // Prevents WebGPU LightsNode shader recompilations when stations stream in/out while keeping fragment light cost lean!
+    // Permanent fixed pool of 2 calibrated canopy PointLights mounted directly on `this.group` (always visible = true):
+    // Prevents WebGPU LightsNode shader recompilations while keeping dusk/night platform pools focused beneath luminaires!
     for (let i = 0; i < 2; i++) {
-      const pt = new THREE.PointLight(0xffc168, 0, 38, 1.35)
+      const pt = new THREE.PointLight(
+        CANOPY_POOL_LIGHT_CONFIG.colorHex,
+        0,
+        CANOPY_POOL_LIGHT_CONFIG.distanceM,
+        CANOPY_POOL_LIGHT_CONFIG.decay
+      )
       pt.position.set(0, -100, 0)
       this.group.add(pt)
       this.canopyLightPool.push(pt)
@@ -980,10 +2280,58 @@ export class StationManager {
       this.brickFacadeMat,
       this.cnCanopyWhiteMat,
       this.parisSteelMat,
+      this.heroSandstoneMat,
+      this.heroConcreteMat,
+      this.heroAsphaltMat,
+      this.heroSlateMat,
+      this.heroTactileMat,
+      this.heroWindowMat,
+      this.heroIronMat,
+      this.heroSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats
+      ...this.travelerCoatMats,
+      ...this.getAllParkedLiveryMaterials()
     ]
+  }
+
+  private getParkedLiveryMaterials(spec: ParkedTrainModelSpec): PassingLiveryMaterials {
+    let mats = this.parkedLiveryMats.get(spec.passingShape)
+    if (!mats) {
+      mats = createParkedLiveryMaterials(spec, this.trainPalette)
+      this.parkedLiveryMats.set(spec.passingShape, mats)
+    }
+    return mats
+  }
+
+  private getAllParkedLiveryMaterials(): THREE.Material[] {
+    const out: THREE.Material[] = []
+    for (const m of this.parkedLiveryMats.values()) {
+      out.push(m.body, m.accent, m.dark, m.headlamp, m.windows)
+    }
+    return out
+  }
+
+  private attachParkedTrainAsync(
+    stationGroup: THREE.Group,
+    trackLocalX: number,
+    spec: ParkedTrainModelSpec,
+    liveryMats: PassingLiveryMaterials
+  ): void {
+    const assets = this.assets
+    if (!assets) return
+    const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+    void Promise.all([assets.loadModel(keys.loco), assets.loadModel(keys.coach)])
+      .then(() => {
+        if (this.disposed || stationGroup.userData.disposed) return
+        const parked = buildParkedNeighborTrain(trackLocalX, spec, assets, liveryMats)
+        if (!parked) return
+        stationGroup.add(parked.group)
+        if (this.asyncCompile && !stationGroup.userData.skipPrecompile) {
+          void this.asyncCompile(parked.group, true).catch(() => undefined)
+        }
+      })
+      .catch(() => undefined)
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -1024,8 +2372,10 @@ export class StationManager {
     localSolarTime = 10.17
   ): void {
     this.uTime.value = elapsed
+    this.uDaylight.value = daylightFactor
     this.uWetness.value = wetness
     this.uSnowCover.value = snowCover
+    this.lastLocalSolarTime = localSolarTime
 
     // Redraw the 256px Swiss station clock canvas at most once per in-game minute (zero per-frame upload cost!)
     if (this.clockCtx && this.clockTex) {
@@ -1061,6 +2411,12 @@ export class StationManager {
       if (st.signMat) {
         st.signMat.emissiveIntensity = this.uLampGlow.value * 0.36
       }
+      if (st.pidBoard) {
+        st.pidBoard.screenMat.emissiveIntensity = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+      }
 
       const distToTrain = Math.abs(st.descriptor.stopS - trainS)
       // Keep stations visible out to 2,000m (aligned with 3.1+ km full-frame railway render distance!)
@@ -1079,8 +2435,29 @@ export class StationManager {
 
     // Position the permanent canopy PointLight pool & 4-instance animated traveler pool at the nearest active station!
     if (nearestLitStation) {
-      const activeLight = THREE.MathUtils.lerp(1.6, 7.0, duskStrength)
-      const locs = nearestLitStation.canopyLightLocalPositions
+      const heroOv = this.heroOverrides.get(nearestLitStation.descriptor.stationId)
+      if (heroOv?.signMat) {
+        heroOv.signMat.emissiveIntensity = this.uLampGlow.value * 0.40
+      }
+      if (heroOv?.pidBoard) {
+        heroOv.pidBoard.screenMat.emissiveIntensity = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+      }
+      const activeLight = THREE.MathUtils.lerp(
+        CANOPY_POOL_LIGHT_CONFIG.dayIntensity,
+        CANOPY_POOL_LIGHT_CONFIG.nightIntensity,
+        duskStrength
+      )
+      const locs = heroOv && heroOv.canopyLights.length > 0 ? heroOv.canopyLights : nearestLitStation.canopyLightLocalPositions
+      if (locs.length > 0) {
+        this.uCanopyPoolA.value.copy(locs[0])
+        this.uCanopyPoolB.value.copy(locs[1] ?? locs[0])
+        this.uCanopyPoolWeight.value = 1.0
+      } else {
+        this.uCanopyPoolWeight.value = 0.0
+      }
       for (let i = 0; i < this.canopyLightPool.length; i++) {
         const pt = this.canopyLightPool[i]
         if (i < locs.length) {
@@ -1096,9 +2473,13 @@ export class StationManager {
       }
 
       const stIdx = nearestLitStation.descriptor.index
-      if (this.lastTravelerStationIdx !== stIdx) {
+      const desiredTravelers =
+        heroOv && heroOv.travelers.length > 0
+          ? heroOv.travelers
+          : computeStationTravelerLayout(stIdx, nearestLitStation.descriptor.platformSide)
+      if (this.lastTravelerStationIdx !== stIdx || this.lastTravelerLayout !== desiredTravelers) {
         this.lastTravelerStationIdx = stIdx
-        this.lastTravelerLayout = computeStationTravelerLayout(stIdx, nearestLitStation.descriptor.platformSide)
+        this.lastTravelerLayout = desiredTravelers
         for (let ti = 0; ti < this.travelerPool.length; ti++) {
           const slot = this.travelerPool[ti]
           const spec = this.lastTravelerLayout[ti]
@@ -1131,6 +2512,7 @@ export class StationManager {
         slot.group.quaternion.copy(this.tmpTravQuat)
       }
     } else {
+      this.uCanopyPoolWeight.value = 0.0
       for (let i = 0; i < this.canopyLightPool.length; i++) {
         this.canopyLightPool[i].intensity = 0
       }
@@ -1175,6 +2557,7 @@ export class StationManager {
       signalRed: job.signalRed,
       signMat: job.signMat,
       signTexture: job.signTexture,
+      pidBoard: job.pidBoard,
       canopyLightLocalPositions: job.canopyLightLocalPositions,
       shadowCasters: [],
       worldAnchor: job.worldAnchor,
@@ -1246,10 +2629,177 @@ export class StationManager {
     }
   }
 
+  /**
+   * Binds a Pack v2 sculpted `hero-station.glb` onto StationManager's pre-warmed shared PBR materials,
+   * live ticking clock & operator signboard CanvasTextures, and extracts `socket_canopy_light_*` and
+   * `socket_traveler_*` Empties to drive the permanent 2-PointLight and 4-traveler pools.
+   * Returns a cleanup callback invoked when `StationSurroundings` evicts the station pack.
+   */
+  public bindHeroStationGlb(stationId: string, heroRoot: THREE.Object3D): () => void {
+    const idx1 = getStationIndexById(stationId)
+    const desc = idx1 >= 1 ? getStationDescriptor(idx1) : null
+    const curveBend = desc
+      ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)
+      : null
+    const signTex = desc ? createStationSignTexture(desc) : null
+    if (signTex) {
+      signTex.flipY = false // glTF planar UVs expect flipY=false so SBB signs read right-side up!
+      signTex.needsUpdate = true
+    }
+    const signMat = signTex
+      ? new THREE.MeshStandardNodeMaterial({
+          color: '#ffffff',
+          map: signTex,
+          emissive: '#ffffff',
+          emissiveMap: signTex,
+          emissiveIntensity: this.uLampGlow.value * 0.44 + 0.16,
+          roughness: 0.24,
+          metalness: 0.12
+        })
+      : null
+
+    const canopyLights: THREE.Vector3[] = []
+    const travelers: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
+    const avoidSockets: PidAvoidSocket[] = []
+    const overheadMeshes: THREE.Mesh[] = []
+    const euler = new THREE.Euler()
+
+    heroRoot.updateMatrixWorld(true)
+    heroRoot.traverse((obj) => {
+      const name = obj.name || ''
+      if (/^socket_canopy_light_/i.test(name)) {
+        canopyLights.push(obj.position.clone())
+      } else if (/^socket_(sign|clock|departure_board)_/i.test(name)) {
+        avoidSockets.push({ x: obj.position.x, y: obj.position.y, z: obj.position.z })
+      } else if (/^socket_traveler_/i.test(name)) {
+        euler.setFromQuaternion(obj.quaternion, 'YXZ')
+        const idx = travelers.length
+        travelers.push({
+          localX: obj.position.x,
+          localZ: obj.position.z,
+          baseYaw: euler.y,
+          coatPaletteIdx: ((idx1 || 1) + idx * 2) % 6
+        })
+      }
+      if (!(obj instanceof THREE.Mesh)) return
+      const origMat = obj.material
+      const src = Array.isArray(origMat) ? origMat[0] : origMat
+      const key = (src?.name || '').toLowerCase().replace(/\.\d+$/, '')
+      let bound: THREE.Material | null = null
+      if (key === 'sandstone_warm') bound = this.heroSandstoneMat
+      else if (key === 'stone_ashlar' || key === 'paving_granite') bound = this.stoneMat
+      else if (key === 'limestone_warm') bound = this.limestoneMat
+      else if (key === 'concrete_arch') bound = this.heroConcreteMat
+      else if (key === 'asphalt_platform') bound = this.heroAsphaltMat
+      else if (key === 'roof_slate' || key === 'roof_zinc') bound = this.heroSlateMat
+      else if (key === 'iron_dark') bound = this.heroIronMat
+      else if (key === 'steel_brushed') bound = this.heroSteelMat
+      else if (key === 'glass_canopy') bound = this.glassCanopyMat
+      else if (key === 'window_glow') bound = this.heroWindowMat
+      else if (key === 'lamp_glow') bound = this.lampBulbMat
+      else if (key === 'safety_tactile') bound = this.heroTactileMat
+      else if (key === 'swiss_red') bound = this.swissRedMat
+      else if (key === 'clock_face') bound = this.clockMat
+      else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
+
+      if (bound) {
+        obj.material = bound
+        if (Array.isArray(origMat)) origMat.forEach((m) => m.dispose())
+        else origMat?.dispose()
+      }
+      obj.castShadow = false
+      obj.receiveShadow =
+        bound !== this.glassCanopyMat &&
+        bound !== this.villageWindowMat &&
+        bound !== this.heroWindowMat &&
+        bound !== this.lampBulbMat
+      if (
+        bound === this.heroIronMat ||
+        bound === this.heroSteelMat ||
+        bound === this.heroConcreteMat ||
+        bound === this.heroSlateMat ||
+        bound === this.heroSandstoneMat
+      ) {
+        overheadMeshes.push(obj)
+      }
+    })
+
+    // Mount a crisp, country-authentic double-sided hanging departure PID board inside the dwell window view!
+    let pidBoard: BuiltPlatformPid | null = null
+    if (desc) {
+      const fold = terminusFoldForStop(desc.index, desc.stopS)
+      const terminusEndZ = fold?.mode === 'terminus' ? fold.foldS - desc.stopS - 1.5 : undefined
+      const sideSign = desc.platformSide
+      const playerLight =
+        canopyLights.find((p) => Math.sign(p.x) === sideSign) ?? canopyLights[0] ?? null
+      const anchorZ = playerLight && Math.abs(playerLight.z) > 120 ? playerLight.z + 10.0 : 0.0
+      const pidPlacement = computePlatformPidPlacement({
+        sideSign,
+        canopyRefX: playerLight?.x ?? null,
+        canopyRefY: playerLight?.y ?? null,
+        anchorZ,
+        terminusEndZ,
+        avoidSockets
+      })
+      let pidYaw = 0
+      if (curveBend?.applied && curveBend.profile) {
+        const origZ = pidPlacement.z
+        const bentPid = curveBend.profile.bendPoint(pidPlacement.x, pidPlacement.y, pidPlacement.z, 1.0)
+        pidPlacement.x = bentPid.x
+        pidPlacement.y = bentPid.y
+        pidPlacement.z = bentPid.z
+        pidYaw = curveBend.profile.sample(origZ).yaw
+      }
+      // Raycast straight up against hero canopy/shed structure so twin hanger rods terminate flush at the soffit!
+      if (overheadMeshes.length > 0) {
+        const rayOrigin = new THREE.Vector3(pidPlacement.x, pidPlacement.y + 0.31, pidPlacement.z)
+        const rayDir = new THREE.Vector3(0, 1, 0)
+        const raycaster = new THREE.Raycaster(rayOrigin, rayDir, 0.25, 6.8)
+        const hits = raycaster.intersectObjects(overheadMeshes, false)
+        if (hits.length > 0) {
+          pidPlacement.rodTopY = Math.max(pidPlacement.y + 0.65, Math.min(9.8, hits[0].point.y + 0.04))
+        }
+      }
+      const initEmissive = Math.min(
+        CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+        this.uLampGlow.value * 0.42 + 0.14
+      )
+      pidBoard = buildHangingPlatformPidBoard(desc, pidPlacement, this.heroIronMat, this.lastLocalSolarTime, initEmissive)
+      if (Math.abs(pidYaw) > 1e-6) {
+        pidBoard.group.rotation.y = pidYaw
+      }
+      const pidParent = heroRoot.getObjectByName('hero_detail') ?? heroRoot
+      pidParent.add(pidBoard.group)
+      pidBoard.group.updateMatrix()
+    }
+
+    if (canopyLights.length > 0 || travelers.length > 0 || signMat || pidBoard) {
+      this.heroOverrides.set(stationId, {
+        canopyLights: canopyLights.slice(0, 2),
+        travelers: travelers.slice(0, 4),
+        signMat,
+        pidBoard
+      })
+      this.lastTravelerStationIdx = -1
+    }
+
+    return () => {
+      const cur = this.heroOverrides.get(stationId)
+      if (cur?.signMat === signMat && cur?.pidBoard === pidBoard) {
+        this.heroOverrides.delete(stationId)
+        this.lastTravelerStationIdx = -1
+      }
+      pidBoard?.dispose()
+      signMat?.dispose()
+      signTex?.dispose()
+    }
+  }
+
   private bindStationGlb(
     glb: THREE.Object3D,
     options: {
       wallMat?: THREE.MeshStandardNodeMaterial
+      roofMat?: THREE.MeshStandardNodeMaterial
       hideSnow?: boolean
       castShadow?: boolean
     }
@@ -1279,6 +2829,10 @@ export class StationManager {
         obj.material = this.timberDarkMat
       } else if (key === 'steel_brushed' || key === 'steel_painted') {
         obj.material = this.brushedSteelMat
+        obj.castShadow = false
+        obj.userData.baseCastShadow = false
+      } else if (key === 'roof_steel') {
+        obj.material = options.roofMat ?? this.heroSlateMat
         obj.castShadow = false
         obj.userData.baseCastShadow = false
       } else if (key === 'iron_dark') {
@@ -1384,7 +2938,7 @@ export class StationManager {
 
     const yardLayout = computeStationYardLayout(desc.stationTier, sideSign)
     const terminusFold = terminusFoldForStop(desc.index, desc.stopS)
-    if (terminusFold) {
+    if (terminusFold?.mode === 'terminus') {
       const endZ = terminusFold.foldS - desc.stopS - 1.5
       yardLayout.terminusEndZ = endZ
       yardLayout.extraPlatforms = yardLayout.extraPlatforms.map((p) => ({ ...p, ...clipPlatformSpan(p.centerZ, p.length, endZ) }))
@@ -1480,6 +3034,7 @@ export class StationManager {
       signalRed,
       signMat: null,
       signTexture: null,
+      pidBoard: null,
       canopyLightLocalPositions: [],
       worldAnchor: smp.pos.clone(),
       basisQuat: group.quaternion.clone(),
@@ -1523,7 +3078,11 @@ export class StationManager {
     if (job.stage === 0) {
       // Stage 0: Platform 1, Multi-Track Station Yard (2/4/6 tracks + 1/2/3 platforms), Grand Train Shed,
       // Parked Neighbor Trainset at Hubs, Signal Gantry & Approach Avenue!
+      // When `hasHeroStation(desc.stationId)` is true, Pack v2 `hero-station.glb` owns the headhouse,
+      // train shed, platforms, canopies, buffers & furniture; StationBuilder keeps only yard tracks,
+      // catenary gantries, parked neighbor trainset, and the permanent light/traveler pools!
       const { yardLayout } = job
+      const isHero = hasHeroStation(desc.stationId)
       const platCenterX = innerEdgeX + sideSign * (PLATFORM_WIDTH_M * 0.5)
       const isModernConcrete =
         desc.stationStyle === 'cn-hsr-canopy' ||
@@ -1534,52 +3093,54 @@ export class StationManager {
       const platDeckMat = isModernConcrete ? this.concreteArchMat : this.timberDeckMat
       const platEdgeMat = isEdinburgh ? this.limestoneMat : this.safetyYellowMat
 
-      const platSpan = clipPlatformSpan(PLATFORM_CENTER_Z, PLATFORM_LENGTH_M, job.yardLayout.terminusEndZ)
-      const platBody = new THREE.Mesh(
-        new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, platSpan.length),
-        platBodyMat
-      )
-      platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, platSpan.centerZ)
-      platBody.receiveShadow = true
-      platBody.castShadow = true
-      platBody.userData.baseCastShadow = true
-      staticRoot.add(platBody)
+      if (!isHero) {
+        const platSpan = clipPlatformSpan(PLATFORM_CENTER_Z, PLATFORM_LENGTH_M, job.yardLayout.terminusEndZ)
+        const platBody = new THREE.Mesh(
+          new THREE.BoxGeometry(PLATFORM_WIDTH_M, PLATFORM_TOP_Y + 0.9, platSpan.length),
+          platBodyMat
+        )
+        platBody.position.set(platCenterX, (PLATFORM_TOP_Y - 0.9) * 0.5, platSpan.centerZ)
+        platBody.receiveShadow = true
+        platBody.castShadow = true
+        platBody.userData.baseCastShadow = true
+        staticRoot.add(platBody)
 
-      const deckPlanks = new THREE.Mesh(
-        new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, platSpan.length - 1.0),
-        platDeckMat
-      )
-      deckPlanks.position.set(platCenterX + (sideSign > 0 ? 0.20 : 0), PLATFORM_TOP_Y + 0.015, platSpan.centerZ)
-      deckPlanks.receiveShadow = true
-      staticRoot.add(deckPlanks)
+        const deckPlanks = new THREE.Mesh(
+          new THREE.BoxGeometry(PLATFORM_WIDTH_M - 0.72, 0.045, platSpan.length - 1.0),
+          platDeckMat
+        )
+        deckPlanks.position.set(platCenterX + (sideSign > 0 ? 0.20 : 0), PLATFORM_TOP_Y + 0.015, platSpan.centerZ)
+        deckPlanks.receiveShadow = true
+        staticRoot.add(deckPlanks)
 
-      const safetyEdge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.035, platSpan.length - 0.6),
-        platEdgeMat
-      )
-      safetyEdge.position.set(innerEdgeX + sideSign * 0.26, PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
-      staticRoot.add(safetyEdge)
-
-      // On even stations (`sideSign === -1`), Platform 1 is a true Island Platform between Track 1 (0) & Track 2 (-8.76)!
-      if (sideSign === -1) {
-        const outerEdge = new THREE.Mesh(
+        const safetyEdge = new THREE.Mesh(
           new THREE.BoxGeometry(0.22, 0.035, platSpan.length - 0.6),
           platEdgeMat
         )
-        outerEdge.position.set(innerEdgeX + sideSign * (PLATFORM_WIDTH_M - 0.26), PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
-        staticRoot.add(outerEdge)
-      }
+        safetyEdge.position.set(innerEdgeX + sideSign * 0.26, PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
+        staticRoot.add(safetyEdge)
 
-      const rampGeom = new THREE.BoxGeometry(PLATFORM_WIDTH_M, 0.25, 5.4)
-      for (const endSign of job.yardLayout.terminusEndZ === undefined ? [-1, 1] : [-1]) {
-        const ramp = new THREE.Mesh(rampGeom, platBodyMat)
-        ramp.position.set(
-          platCenterX,
-          PLATFORM_TOP_Y * 0.45,
-          platSpan.centerZ + endSign * (platSpan.length * 0.5 + 2.4)
-        )
-        ramp.rotation.x = endSign * 0.20
-        staticRoot.add(ramp)
+        // On even stations (`sideSign === -1`), Platform 1 is a true Island Platform between Track 1 (0) & Track 2 (-8.76)!
+        if (sideSign === -1) {
+          const outerEdge = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.035, platSpan.length - 0.6),
+            platEdgeMat
+          )
+          outerEdge.position.set(innerEdgeX + sideSign * (PLATFORM_WIDTH_M - 0.26), PLATFORM_TOP_Y + 0.02, platSpan.centerZ)
+          staticRoot.add(outerEdge)
+        }
+
+        const rampGeom = new THREE.BoxGeometry(PLATFORM_WIDTH_M, 0.25, 5.4)
+        for (const endSign of job.yardLayout.terminusEndZ === undefined ? [-1, 1] : [-1]) {
+          const ramp = new THREE.Mesh(rampGeom, platBodyMat)
+          ramp.position.set(
+            platCenterX,
+            PLATFORM_TOP_Y * 0.45,
+            platSpan.centerZ + endSign * (platSpan.length * 0.5 + 2.4)
+          )
+          ramp.rotation.x = endSign * 0.20
+          staticRoot.add(ramp)
+        }
       }
 
       // Multi-Track Yard Architecture (Tracks 3..6, Platforms 2..3, Grand Train Shed, Parked SBB Trainset!)
@@ -1618,18 +3179,55 @@ export class StationManager {
         parisSteelMat: this.parisSteelMat
       }
 
-      buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
+      if (!isHero) {
+        buildExtraPlatforms(staticRoot, yardLayout, yardMats, desc)
+      }
       const toStation = new THREE.Matrix4().compose(this.spline.sampleLocal(desc.stopS).pos, group.quaternion, new THREE.Vector3(1, 1, 1)).invert()
-      buildStationYardTracksAndGantries(staticRoot, yardLayout, yardMats, {
-        track2X: (z) => -evaluateTrack2LateralOffset(desc.stopS + z),
-        toLocal: (z, x, out) => {
-          const at = this.spline.sampleLocal(desc.stopS + z)
-          return out.copy(at.pos).addScaledVector(at.flatLeft, x).applyMatrix4(toStation)
+      const reversalFold = terminusFoldForStop(desc.index, desc.stopS)
+      const isThroughReverse = reversalFold?.mode === 'through-reverse'
+      const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
+      const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
+      buildStationYardTracksAndGantries(
+        staticRoot,
+        yardLayout,
+        yardMats,
+        {
+          track2X: (z) => -evaluateTrack2LateralOffset(desc.stopS + z),
+          toLocal: (z, x, out) => {
+            if (preFoldSample && z > foldMaxZ - 0.5) {
+              const dz = z - (foldMaxZ - 0.5)
+              return out
+                .copy(preFoldSample.pos)
+                .addScaledVector(preFoldSample.tangent, dz)
+                .addScaledVector(preFoldSample.flatLeft, x)
+                .applyMatrix4(toStation)
+            }
+            const at = this.spline.sampleLocal(desc.stopS + z)
+            return out.copy(at.pos).addScaledVector(at.flatLeft, x).applyMatrix4(toStation)
+          }
+        },
+        {
+          skipBufferStops: isHero || isThroughReverse,
+          throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
         }
-      })
-      buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
-      if (yardLayout.parkedTrainTrackLocalX !== null) {
-        buildParkedNeighborTrain(staticRoot, yardLayout.parkedTrainTrackLocalX, yardMats)
+      )
+      if (!isHero) {
+        buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
+      }
+      if (yardLayout.parkedTrainTrackLocalX !== null && this.assets) {
+        const parkedSpec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
+        const liveryMats = this.getParkedLiveryMaterials(parkedSpec)
+        const parked = buildParkedNeighborTrain(
+          yardLayout.parkedTrainTrackLocalX,
+          parkedSpec,
+          this.assets,
+          liveryMats
+        )
+        if (parked) {
+          group.add(parked.group)
+        } else if (typeof this.assets.loadModel === 'function') {
+          this.attachParkedTrainAsync(group, yardLayout.parkedTrainTrackLocalX, parkedSpec, liveryMats)
+        }
       }
 
       // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo JR Hokkaido hub!
@@ -1694,6 +3292,14 @@ export class StationManager {
     if (job.stage === 1) {
       // Stage 1: GPU-Instanced Tier-Adaptive Canopy Bays (across Platforms 1/2/3 in ONE InstancedMesh!) + Lamp Halos + Enamel Signboard
       const { yardLayout } = job
+      if (hasHeroStation(desc.stationId)) {
+        job.canopyLightLocalPositions.push(
+          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 3.6, -18),
+          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 3.6, 14)
+        )
+        job.stage = 2
+        return null
+      }
       const baySlots = yardLayout.canopyBaySlots
 
       if (this.assets && this.assets.hasModel(job.canopyKey) && baySlots.length > 0) {
@@ -1816,6 +3422,34 @@ export class StationManager {
         staticRoot.add(rod)
       }
 
+      if (desc.stationStyle !== 'jp-concourse') {
+        const clockZ = sideSign > 0 ? 11.6 : 3.6
+        const pidPlacement = computePlatformPidPlacement({
+          sideSign,
+          canopyRefX: canopyColX - sideSign * 0.9,
+          canopyRefY: PLATFORM_TOP_Y + 3.65,
+          anchorZ: 0,
+          terminusEndZ: job.yardLayout.terminusEndZ,
+          avoidSockets: [
+            { x: signX, y: signY, z: signZ },
+            { x: canopyColX + sideSign * 0.42, y: PLATFORM_TOP_Y + 3.4, z: clockZ }
+          ]
+        })
+        const initEmissive = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+        const pidBoard = buildHangingPlatformPidBoard(
+          desc,
+          pidPlacement,
+          this.ironMat,
+          this.lastLocalSolarTime,
+          initEmissive
+        )
+        group.add(pidBoard.group)
+        job.pidBoard = pidBoard
+      }
+
       job.stage = 2
       return null
     }
@@ -1823,6 +3457,10 @@ export class StationManager {
     if (job.stage === 2) {
       // Stage 2: Sculpted Benches, Luggage Trolley, 4 Editorial Travelers & Hero Station House (incl. Bergen Granite Terminal!)
       const { yardLayout } = job
+      if (hasHeroStation(desc.stationId)) {
+        job.stage = 3
+        return null
+      }
       const benchZs =
         desc.stationTier === 'halt'
           ? [-12, 8]
@@ -1988,20 +3626,30 @@ export class StationManager {
           mod.add(plinth, hall, cedarBand, winBand, roofCap)
           staticRoot.add(mod)
         } else {
+          const isHokkaido = !job.isCityStation && desc.stationStyle === 'jp-concourse'
           const key: ModelKey = job.isCityStation
             ? cityBlockKeys[(desc.index + i) % cityBlockKeys.length]
-            : i % 2 === 0
-              ? 'chalet-a'
-              : 'chalet-b'
+            : isHokkaido
+              ? i % 2 === 0
+                ? 'hokkaido-house-flat'
+                : 'hokkaido-house-gable'
+              : i % 2 === 0
+                ? 'chalet-a'
+                : 'chalet-b'
           if (this.assets && this.assets.hasModel(key)) {
             const ch = this.assets.cloneModel(key, { cloneMaterials: false })
             const chaletMat = job.isCityStation
               ? regionalUrbanMat
-              : pIdx % 2 === 0
-                ? job.stationHousePalette
-                : this.chaletPalettes[1]
+              : isHokkaido
+                ? i % 3 === 2
+                  ? this.chaletPalettes[2]
+                  : this.chaletPalettes[3]
+                : pIdx % 2 === 0
+                  ? job.stationHousePalette
+                  : this.chaletPalettes[1]
             this.bindStationGlb(ch, {
               wallMat: chaletMat,
+              roofMat: isHokkaido ? this.heroSlateMat : undefined,
               hideSnow: !isSnowy,
               castShadow: false
             })
@@ -2017,7 +3665,7 @@ export class StationManager {
             ch.rotation.y = yaw
             ch.scale.set(sc, scY, sc)
           }
-          if (hasSmoke && !job.isCityStation) {
+          if (hasSmoke && !job.isCityStation && !isHokkaido) {
             const sm = new THREE.Mesh(job.chaletSmokeGeom, this.smokeMat)
             sm.position.set(vx + blockSideSign * 1.4 * sc, vy + 10.6 * sc, vz - 1.7 * sc)
             sm.rotation.y = Math.PI * 0.25
@@ -2097,6 +3745,7 @@ export class StationManager {
       signalRed: job.signalRed,
       signMat: job.signMat,
       signTexture: job.signTexture,
+      pidBoard: job.pidBoard,
       canopyLightLocalPositions: job.canopyLightLocalPositions,
       shadowCasters,
       worldAnchor: job.worldAnchor,
@@ -2111,8 +3760,10 @@ export class StationManager {
   }
 
   private disposeStation(st: BuiltStation): void {
+    st.group.userData.disposed = true
     st.group.userData.skipPrecompile = true
     st.signTexture?.dispose()
+    st.pidBoard?.dispose()
     const sharedMats = new Set<THREE.Material>([
       this.stoneMat,
       this.safetyYellowMat,
@@ -2137,9 +3788,18 @@ export class StationManager {
       this.brickFacadeMat,
       this.cnCanopyWhiteMat,
       this.parisSteelMat,
+      this.heroSandstoneMat,
+      this.heroConcreteMat,
+      this.heroAsphaltMat,
+      this.heroSlateMat,
+      this.heroTactileMat,
+      this.heroWindowMat,
+      this.heroIronMat,
+      this.heroSteelMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats
+      ...this.travelerCoatMats,
+      ...this.getAllParkedLiveryMaterials()
     ])
     const disposedGeoms = new Set<THREE.BufferGeometry>()
     const disposedMats = new Set<THREE.Material>()
@@ -2168,11 +3828,16 @@ export class StationManager {
   }
 
   public dispose(): void {
+    this.disposed = true
     this.cancelPendingBuild()
     for (const st of this.stations.values()) {
       this.disposeStation(st)
     }
     this.stations.clear()
+    for (const mats of this.parkedLiveryMats.values()) {
+      disposePassingLiveryMaterials(mats)
+    }
+    this.parkedLiveryMats.clear()
     this.clockTex?.dispose()
     this.sapporoBoardTex?.dispose()
     disposeObject3D(this.group)

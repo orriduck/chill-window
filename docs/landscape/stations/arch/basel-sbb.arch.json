@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "id": "basel-sbb",
+  "name": "Basel SBB",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 190,
+  "travelBearingDeg": 108.4,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 18,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 4,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "sbb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "curvedPlatforms": {
+    "enabled": true,
+    "maxSegmentZ": 6.0,
+    "rigidZones": [
+      { "minX": 16.5, "featherX": 6.1 }
+    ]
+  },
+  "heroBoundsLocal": {
+    "alongMinM": -288,
+    "alongMaxM": 170,
+    "leftMinM": -54,
+    "leftMaxM": 53
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -46.0, "alongMax": 126.0, "leftMin": 14.0, "leftMax": 52.0 },
+    { "name": "perronhalle", "alongMin": -90.0, "alongMax": 170.0, "leftMin": -54.0, "leftMax": 28.0 },
+    { "name": "west_platforms", "alongMin": -288.0, "alongMax": -88.0, "leftMin": -42.0, "leftMax": 12.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/100712891",
+    "archetype": "neo-baroque-twin-domes",
+    "entranceSide": "pos",
+    "architect": "Emil Faesch & Emmanuel La Roche (Swiss Federal Railways, 1907)",
+    "inceptionYear": 1907,
+    "style": "Iconic 1907 Neo-Baroque French-influenced pale sandstone headhouse (Basel SBB, Centralbahnplatz) featuring a grand rusticated limestone colonnade, monumental central arched entrance hall with broken pediment and grand SBB Mondaine facade clock, twin octagonal copper-slate domed flanking pavilions with cupola lanterns, glazed Centralbahnplatz canopy, and the multi-bay 1907 riveted steel-and-glass arched Perronhalle over tracks 1–9",
+    "footprintLocalM": {
+      "alongMin": -42.0,
+      "alongMax": 122.0,
+      "leftMin": 18.0,
+      "leftMax": 42.0
+    },
+    "mainHallLocalM": {
+      "alongMin": -42.0,
+      "alongMax": 122.0,
+      "leftMin": 18.0,
+      "leftMax": 42.0
+    },
+    "centralPavilion": {
+      "alongMin": 20.0,
+      "alongMax": 60.0,
+      "leftMin": 16.5,
+      "leftMax": 44.5,
+      "eaveM": 15.8,
+      "roofTopM": 20.5,
+      "pedimentTopM": 21.4
+    },
+    "domedPavilions": [
+      { "name": "West Baroque Dome Pavilion (Elsässerbahnhof Wing)", "alongCenter": -24.0, "halfZ": 14.0, "leftMin": 16.8, "leftMax": 43.8, "eaveM": 14.6, "drumTopM": 16.8, "domeTopM": 23.6, "lanternTopM": 26.2 },
+      { "name": "East Baroque Dome Pavilion (Centralbahnplatz)", "alongCenter": 104.0, "halfZ": 14.0, "leftMin": 16.8, "leftMax": 43.8, "eaveM": 14.6, "drumTopM": 16.8, "domeTopM": 23.6, "lanternTopM": 26.2 }
+    ],
+    "plinthDepthM": -1.6,
+    "eaveM": 12.8,
+    "roofTopM": 16.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 3,
+      "glazingRatio": 0.36,
+      "style": "basel-sbb-1907-neo-baroque-sandstone"
+    },
+    "forecourtCanopy": {
+      "name": "Centralbahnplatz Entrance Canopy",
+      "alongMin": 14.0,
+      "alongMax": 66.0,
+      "leftMin": 44.2,
+      "leftMax": 51.0,
+      "roofY": 6.6,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Centralbahnplatz Granite Promenade",
+      "alongMin": -44.0,
+      "alongMax": 124.0,
+      "leftMin": 42.0,
+      "leftMax": 51.5,
+      "pavingMaterial": "stone_ashlar"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#f7edd8",
+      "concretePlinthHex": "#968c7e",
+      "steelSilverHex": "#313a44",
+      "roofMetalHex": "#3d4c52",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "trainShed": {
+    "alongMin": -28.0,
+    "alongMax": 168.0,
+    "bayPitchM": 16.0,
+    "bays": [
+      { "name": "Perronhalle Gleis 1–3", "leftMin": -13.60, "leftMax": 10.40, "springY": 8.20, "crownY": 14.60, "skylightFrac": 0.46 },
+      { "name": "Perronhalle Gleis 4–6", "leftMin": -32.80, "leftMax": -13.60, "springY": 8.20, "crownY": 13.80, "skylightFrac": 0.44 },
+      { "name": "Perronhalle Gleis 7–9", "leftMin": -52.00, "leftMax": -32.80, "springY": 8.20, "crownY": 13.80, "skylightFrac": 0.44 }
+    ]
+  },
+  "platforms": [
+    {
+      "name": "Perron Gleis 3 / 4",
+      "osmId": "way/130282749",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -286.0,
+      "canopyAlongMax": -28.0,
+      "windowSignAlongZs": [-270.0, -254.0, -222.0, -174.0, -110.0, -62.0, -12.0, 20.0, 36.0],
+      "crossSignAlongZs": [-238.0, -142.0, -78.0, 4.0, 36.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Perron Gleis 1 / 2 (Bahnhofshalle)",
+      "osmId": "way/130282752",
+      "role": "island",
+      "leftMin": 1.72,
+      "leftMax": 9.80,
+      "alongMin": -286.0,
+      "alongMax": 166.0,
+      "canopyAlongMin": -286.0,
+      "canopyAlongMax": -28.0,
+      "windowSignAlongZs": [-270.0, -254.0, -222.0, -142.0, -78.0, -12.0, 20.0, 52.0, 100.0, 148.0],
+      "crossSignAlongZs": [-238.0, -110.0, -46.0, 4.0, 36.0, 84.0, 132.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Perron Gleis 5 / 6",
+      "osmId": "way/146719576",
+      "role": "visual",
+      "leftMin": -20.40,
+      "leftMax": -13.20,
+      "alongMin": -240.0,
+      "alongMax": 166.0,
+      "canopyAlongMin": -240.0,
+      "canopyAlongMax": -28.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Perron Gleis 7 / 8",
+      "osmId": "way/146719576",
+      "role": "visual",
+      "leftMin": -39.40,
+      "leftMax": -32.40,
+      "alongMin": -210.0,
+      "alongMax": 166.0,
+      "canopyAlongMin": -210.0,
+      "canopyAlongMax": -28.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "butterfly",
+    "eaveHeightAbovePlatformM": 4.35,
+    "crownHeightAbovePlatformM": 5.25,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.32,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "SBB CFF FFS",
+    "signStyle": "sbb-switzerland-borderless-cobalt",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Basel_SBB,_Perron_in_2016_(27287757235).jpg",
+    "signPalette": {
+      "bgHex": "#193670",
+      "textHex": "#f5f7fa",
+      "border": "none",
+      "alignment": "left",
+      "typography": "Helvetica Neue bold (Basel SBB)"
+    },
+    "trackLabels": ["Gleis 1 / 2", "Gleis 3 / 4", "Gleis 5 / 6", "Gleis 7 / 8"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D"],
+    "clockStyle": "sbb-mondaine-double-sided",
+    "furniture": [
+      "sbb-slatted-benches",
+      "sbb-glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "sbb-cobalt-hanging-signs",
+      "sbb-mondaine-clocks"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -60.0,
+    "underpassSecondaryAlongM": 88.0,
+    "elevatorKiosks": [
+      { "name": "Passerelle Kiosk Gleis 3/4", "leftM": -4.38, "alongM": -60.0, "widthX": 2.0, "lengthZ": 8.8 },
+      { "name": "Passerelle Kiosk Gleis 1/2", "leftM": 5.76, "alongM": -60.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Passerelle Kiosk Gleis 5/6", "leftM": -16.80, "alongM": -60.0, "widthX": 2.2, "lengthZ": 9.0 },
+      { "name": "Ost-Unterführung Gleis 1/2", "leftM": 5.76, "alongM": 88.0, "widthX": 2.2, "lengthZ": 9.0 }
+    ],
+    "waitingBooths": [
+      { "platform": "3/4", "leftM": -4.38, "alongM": -150.0, "widthX": 1.85, "lengthZ": 6.8 },
+      { "platform": "1/2", "leftM": 5.76, "alongM": 26.0, "widthX": 2.1, "lengthZ": 7.2 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/basel-sbb.json",
+    "refs": "docs/landscape/stations/refs/basel-sbb.json",
+    "commons": [
+      {
+        "title": "Basel SBB.jpg",
+        "shows": "1907-neo-baroque-sandstone-headhouse-and-twin-domed-pavilions",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Basel_SBB.jpg"
+      },
+      {
+        "title": "Basel SBB, Perron in 2016 (27287757235).jpg",
+        "shows": "basel-sbb-steel-glass-perronhalle-sbb-cobalt-signage-and-mondaine-clocks",
+        "licence": "CC BY-SA 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Basel_SBB,_Perron_in_2016_(27287757235).jpg"
+      },
+      {
+        "title": "Luftbild Basel Bahnhof SBB.jpg",
+        "shows": "basel-sbb-headhouse-domes-and-multi-bay-platform-hall-aerial",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Luftbild_Basel_Bahnhof_SBB.jpg"
+      },
+      {
+        "title": "Basel Bahnhof SBB 03.jpg",
+        "shows": "centralbahnplatz-central-arched-portal-and-facade-clock",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Basel_Bahnhof_SBB_03.jpg"
+      }
+    ]
+  }
+}

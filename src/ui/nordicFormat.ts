@@ -54,6 +54,78 @@ export function formatNextStop(params: {
   }
 }
 
+/** Compact Solari drum readout for Block 4: next station + estimated arrival or dwell time. */
+export function formatSolariEta(params: {
+  phase: StationPhase
+  hold: boolean
+  dwellRemainingSec: number
+  nextStationName: string
+  nextStationDistanceM: number
+  nextStationEtaSec: number
+  currentStationName: string | null
+}): { name: string; eta: string; atStation: boolean } {
+  if (params.phase === 'dwelling') {
+    const safeSec = Math.max(0, Math.round(params.dwellRemainingSec))
+    const mins = Math.floor(safeSec / 60)
+    const secs = safeSec % 60
+    return {
+      name: params.currentStationName ?? params.nextStationName,
+      eta: params.hold ? 'Held' : `Dep ${mins}:${String(secs).padStart(2, '0')}`,
+      atStation: true
+    }
+  }
+  const etaSec = Math.max(0, Math.round(params.nextStationEtaSec))
+  if (etaSec > 0) {
+    if (etaSec < 60) {
+      return { name: params.nextStationName, eta: 'ETA <1m', atStation: false }
+    }
+    const mins = Math.round(etaSec / 60)
+    if (mins >= 60) {
+      const hrs = Math.floor(mins / 60)
+      const rem = mins % 60
+      return {
+        name: params.nextStationName,
+        eta: rem === 0 ? `ETA ${hrs}h` : `ETA ${hrs}h ${String(rem).padStart(2, '0')}m`,
+        atStation: false
+      }
+    }
+    return { name: params.nextStationName, eta: `ETA ${mins}m`, atStation: false }
+  }
+  const m = Math.max(0, params.nextStationDistanceM)
+  const fallback = m >= 1000 ? `${Math.round(m / 1000)} km` : m > 0 ? `${Math.round(m / 10) * 10} m` : 'At stop'
+  return { name: params.nextStationName, eta: fallback, atStation: false }
+}
+
+/** Ultra-compact icon+number ETA token for resting wayfinding bar (e.g. `32m`, `1h14m`, `0:16`, `HOLD`). */
+export function formatCompactEta(params: {
+  phase: StationPhase
+  hold: boolean
+  dwellRemainingSec: number
+  nextStationDistanceM: number
+  nextStationEtaSec: number
+}): string {
+  if (params.phase === 'dwelling') {
+    if (params.hold) return 'HOLD'
+    const safeSec = Math.max(0, Math.round(params.dwellRemainingSec))
+    const mins = Math.floor(safeSec / 60)
+    const secs = safeSec % 60
+    return `${mins}:${String(secs).padStart(2, '0')}`
+  }
+  const etaSec = Math.max(0, Math.round(params.nextStationEtaSec))
+  if (etaSec > 0) {
+    if (etaSec < 60) return '<1m'
+    const mins = Math.round(etaSec / 60)
+    if (mins >= 60) {
+      const hrs = Math.floor(mins / 60)
+      const rem = mins % 60
+      return rem === 0 ? `${hrs}h` : `${hrs}h${String(rem).padStart(2, '0')}m`
+    }
+    return `${mins}m`
+  }
+  const m = Math.max(0, params.nextStationDistanceM)
+  return m >= 1000 ? `${Math.round(m / 1000)}km` : m > 0 ? `${Math.round(m / 10) * 10}m` : '0m'
+}
+
 export function formatLegMinutes(minutes: number): string {
   const safe = Math.max(1, Math.round(minutes))
   if (safe < 60) return `~${safe} min`

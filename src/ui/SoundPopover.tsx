@@ -2,13 +2,28 @@ import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
 import { IconAudio, IconAudioMuted } from './HudIcons'
-import { IconClose, IconMusic, IconRails, IconTrackPiano, IconTrackPulse, IconTrackRhodes, IconTrackStrings } from './PanelIcons'
+import {
+  IconClose,
+  IconMusic,
+  IconRails,
+  IconTrackPiano,
+  IconTrackPulse,
+  IconTrackRhodes,
+  IconTrackStrings
+} from './PanelIcons'
 
 const TRACK_ICONS: Record<RadioChannelId, React.FC<{ size?: number }>> = {
   'felt-piano': IconTrackPiano,
   'alpine-rhodes': IconTrackRhodes,
   'nocturne-strings': IconTrackStrings,
   'minimalist-pulse': IconTrackPulse
+}
+
+const TRACK_SHORT: Record<RadioChannelId, string> = {
+  'felt-piano': 'Piano',
+  'alpine-rhodes': 'Rhodes',
+  'nocturne-strings': 'Strings',
+  'minimalist-pulse': 'Pulse'
 }
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -22,7 +37,11 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const setRadioVolume = useTrainStore((s) => s.setRadioVolume)
 
   return (
-    <div className="nordic-sheet sound-drawer compact-drawer" role="dialog" aria-label="Sound and Music">
+    <div
+      className="nordic-sheet sound-drawer compact-drawer solari-popover solari-popover-audio"
+      role="dialog"
+      aria-label="Sound and Music"
+    >
       <div className="compact-drawer-bar">
         <button
           className={`compact-toggle-chip ${!audioMuted ? 'active' : ''}`}
@@ -31,8 +50,8 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
           title={audioMuted ? 'Audio Muted (M)' : 'Audio Active (M)'}
         >
-          {audioMuted ? <IconAudioMuted size={15} /> : <IconAudio size={15} />}
-          <span>{audioMuted ? 'Off' : 'On'}</span>
+          {audioMuted ? <IconAudioMuted size={14} /> : <IconAudio size={14} />}
+          <span>{audioMuted ? 'Muted' : 'Sound On'}</span>
         </button>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
           <IconClose size={14} />
@@ -73,6 +92,9 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         <span className="compact-slider-pct">{Math.round(radioVolume * 100)}</span>
       </div>
 
+      <div className="compact-divider" />
+
+      <div className="popover-section-label">Background Music</div>
       <div className="compact-radio-grid" role="group" aria-label="Background Music">
         {RADIO_CHANNELS.map((ch) => {
           const on = radioChannel === ch.id
@@ -83,12 +105,12 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               aria-pressed={on}
               aria-label={ch.label}
               title={`${ch.label} · ${ch.tagline}`}
-              data-tip={ch.label}
               data-track={ch.id}
               className={`compact-chip-btn compact-track-btn ${on ? 'active' : ''}`}
               onClick={() => actions.toggleBackgroundTrack?.(ch.id)}
             >
-              <TrackIcon size={16} />
+              <TrackIcon size={14} />
+              <span className="compact-track-name">{TRACK_SHORT[ch.id]}</span>
             </button>
           )
         })}
