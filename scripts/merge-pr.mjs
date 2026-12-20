@@ -51,6 +51,12 @@ export function buildReleaseCommitEnv(baseEnv = process.env) {
   }
 }
 
+export function buildCleanProdEnv(baseEnv = process.env) {
+  const env = { ...baseEnv }
+  delete env.NODE_ENV
+  return env
+}
+
 function defaultExec(cmd, args, { cwd, env = process.env, inherit = false } = {}) {
   const res = spawnSync(cmd, args, {
     cwd,
@@ -163,9 +169,18 @@ export async function mergePr(options = {}) {
     }
 
     const headPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-    if (!hasStaleAutoBump && headPkg.version !== baseVersion) {
+    const mergeBaseRes = gitStatusOk(exec, root, ['merge-base', baseRef, countRef])
+    let forkVersion = baseVersion
+    if (mergeBaseRes.status === 0) {
+      try {
+        forkVersion = readBaseVersion(exec, root, mergeBaseRes.stdout.trim())
+      } catch {
+        forkVersion = baseVersion
+      }
+    }
+    if (!hasStaleAutoBump && headPkg.version !== forkVersion) {
       log(
-        `[merge:pr] Note: branch package.json is ${headPkg.version} (${baseRef} is ${baseVersion}); ` +
+        `[merge:pr] Note: branch package.json changed from ${forkVersion} to ${headPkg.version}; ` +
           `feature PRs should leave the version untouched. Normalizing to ${nextVersion}.`
       )
     }
@@ -176,8 +191,14 @@ export async function mergePr(options = {}) {
         dryRun: true,
         skipDocsSync
       })
-      const remoteBranchExists =
-        gitStatusOk(exec, root, ['rev-parse', '--verify', `refs/remotes/${remote}/${branch}`]).status === 0
+      const remoteBranchRef = `refs/remotes/${remote}/${branch}`
+      const remoteBranchExists = gitStatusOk(exec, root, ['rev-parse', '--verify', remoteBranchRef]).status === 0
+      const baseAlreadyMerged = gitStatusOk(exec, root, ['merge-base', '--is-ancestor', baseRef, countRef]).status === 0
+      const remoteBranchIsAncestor =
+        remoteBranchExists &&
+        baseAlreadyMerged &&
+        gitStatusOk(exec, root, ['merge-base', '--is-ancestor', remoteBranchRef, countRef]).status === 0
+      const needsBranchSync = remoteBranchExists && !remoteBranchIsAncestor
 
       log(`[merge:pr --dry-run] Branch: ${branch} (${aheadCount} feature commit${aheadCount === 1 ? '' : 's'} ahead of ${baseRef})`)
       if (hasStaleAutoBump) {
@@ -197,7 +218,7 @@ export async function mergePr(options = {}) {
           fullVerify && !skipChecks ? 'npm run typecheck && npm test && npm run check:budgets' : null,
           `git commit -m "chore(release): bump version to v${nextVersion}"`,
           push
-            ? remoteBranchExists
+            ? needsBranchSync
               ? `git push --atomic --force-with-lease ${remote} +HEAD:refs/heads/${branch} HEAD:refs/heads/${base}`
               : `git push ${remote} HEAD:refs/heads/${base}`
             : '(push skipped via --no-push)'
@@ -253,19 +274,20 @@ export async function mergePr(options = {}) {
 
     // 6. Run build & release checks before committing
     if (!skipChecks) {
+      const prodEnv = buildCleanProdEnv()
       if (!skipBuild) {
         log('[merge:pr] Running npm run build...')
-        runOrThrow(exec, npmCmd, ['run', 'build'], { cwd: root, inherit: true })
+        runOrThrow(exec, npmCmd, ['run', 'build'], { cwd: root, env: prodEnv, inherit: true })
       }
       log('[merge:pr] Running npm run check:release...')
-      runOrThrow(exec, npmCmd, ['run', 'check:release'], { cwd: root, inherit: true })
+      runOrThrow(exec, npmCmd, ['run', 'check:release'], { cwd: root, env: prodEnv, inherit: true })
       log('[merge:pr] Running npm run docs:check...')
-      runOrThrow(exec, npmCmd, ['run', 'docs:check'], { cwd: root, inherit: true })
+      runOrThrow(exec, npmCmd, ['run', 'docs:check'], { cwd: root, env: prodEnv, inherit: true })
       if (fullVerify) {
         log('[merge:pr] Running full verification (typecheck, test, check:budgets)...')
-        runOrThrow(exec, npmCmd, ['run', 'typecheck'], { cwd: root, inherit: true })
-        runOrThrow(exec, npmCmd, ['test'], { cwd: root, inherit: true })
-        runOrThrow(exec, npmCmd, ['run', 'check:budgets'], { cwd: root, inherit: true })
+        runOrThrow(exec, npmCmd, ['run', 'typecheck'], { cwd: root, env: prodEnv, inherit: true })
+        runOrThrow(exec, npmCmd, ['test'], { cwd: root, env: prodEnv, inherit: true })
+        runOrThrow(exec, npmCmd, ['run', 'check:budgets'], { cwd: root, env: prodEnv, inherit: true })
       }
     }
 
@@ -310,10 +332,16 @@ export async function mergePr(options = {}) {
       }
     }
 
-    // 8. Strictly fast-forward push HEAD -> remote/base (atomically syncing remote/branch if present)
-    const remoteBranchCheck = gitStatusOk(exec, root, ['rev-parse', '--verify', `refs/remotes/${remote}/${branch}`])
+    // 8. Strictly fast-forward push HEAD -> remote/base.
+    // Only sync remote/branch when HEAD no longer contains it (i.e. after a rebase), so a
+    // non-rebased PR avoids triggering a redundant pull_request workflow run.
+    const remoteBranchRef = `refs/remotes/${remote}/${branch}`
+    const remoteBranchCheck = gitStatusOk(exec, root, ['rev-parse', '--verify', remoteBranchRef])
+    const remoteBranchAlreadyAncestor =
+      remoteBranchCheck.status === 0 &&
+      gitStatusOk(exec, root, ['merge-base', '--is-ancestor', remoteBranchRef, 'HEAD']).status === 0
     let pushArgs
-    if (remoteBranchCheck.status === 0) {
+    if (remoteBranchCheck.status === 0 && !remoteBranchAlreadyAncestor) {
       const oldBranchSha = remoteBranchCheck.stdout.trim()
       pushArgs = [
         'push',

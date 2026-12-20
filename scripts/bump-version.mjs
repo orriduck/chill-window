@@ -189,7 +189,14 @@ export async function bumpVersionFiles(rootDir = process.cwd(), options = {}) {
 
   if (!skipDocsSync) {
     const syncFn = syncDocsFn ?? (await import('./docs-sync.mjs')).syncDocs
-    const result = await syncFn(root, { check: false })
+    const prevNodeEnv = process.env.NODE_ENV
+    let result
+    try {
+      result = await syncFn(root, { check: false })
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = prevNodeEnv
+    }
     if (result?.problems?.length) {
       throw new Error(`docs:sync reported problems:\n- ${result.problems.join('\n- ')}`)
     }
