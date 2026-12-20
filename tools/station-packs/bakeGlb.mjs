@@ -14,7 +14,7 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
-export const BAKE_GLB_SCHEMA_VERSION = 3
+export const BAKE_GLB_SCHEMA_VERSION = 4
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 const SPAN_INV = 1 / BAKED_SPAN_SCALE

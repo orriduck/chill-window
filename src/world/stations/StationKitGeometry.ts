@@ -904,6 +904,48 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 }
 
 const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4, 6]
+export const KIT_ROAD_FLAG_BRIDGE = 1
+export const KIT_ROAD_FLAG_ONEWAY = 2
+
+export interface DecodedKitRoad {
+  cls: number
+  flags: number
+  bridge: boolean
+  oneway: boolean
+  layer: number
+  halfWidthM: number
+  coordOffset: number
+}
+
+/** Decodes a v2 road row `[cls, flags, halfWidthDm, x0, y0, ...]` or legacy v1 `[cls, bridge, x0, y0, ...]`. */
+export function decodeKitRoad(row: number[]): DecodedKitRoad {
+  if (row.length % 2 === 1 && row.length >= 7) {
+    const cls = row[0]
+    const flags = row[1]
+    const rawLayer = (flags >> 2) & 7
+    return {
+      cls,
+      flags,
+      bridge: Boolean(flags & KIT_ROAD_FLAG_BRIDGE),
+      oneway: Boolean(flags & KIT_ROAD_FLAG_ONEWAY),
+      layer: rawLayer >= 4 ? rawLayer - 8 : rawLayer,
+      halfWidthM: row[2] / 10,
+      coordOffset: 3
+    }
+  }
+  const cls = row[0]
+  const bridge = Boolean(row[1])
+  return {
+    cls,
+    flags: bridge ? KIT_ROAD_FLAG_BRIDGE : 0,
+    bridge,
+    oneway: false,
+    layer: 0,
+    halfWidthM: (ROAD_WIDTH_M[cls] ?? 6) / 2,
+    coordOffset: 2
+  }
+}
+
 export const ROAD_LIFT_M = 0.18
 const GROUND_LIFT_M = 0.04
 const WATER_LIFT_M = 0.02
@@ -913,6 +955,7 @@ interface RibbonBand {
   half: number
   colour: [number, number, number]
   lift: number
+  oneway?: boolean
 }
 
 /** Strips of constant width along OSM polylines, lifted above the ground; cut on the game's ballast and beyond `maxDistM`. */
@@ -966,7 +1009,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: { pts: [
           } else {
             const across = [band.half, -band.half, -band.half, band.half]
             const at = [prevAlong, prevAlong, along, along]
-            const c: [number, number, number] = [band.half / 16, 0, 0]
+            const c: [number, number, number] = [Math.min(1, band.half / 16), band.oneway ? 1 : 0, 0]
             corners.forEach(([x, z], q) => pushVert(acc, x, kitFlatY(placer.ground(x, z), gl) + band.lift, z, 0, 1, 0, c, mark, across[q], at[q]))
           }
           upTri(acc, i0, i0 + 1, i0 + 2)
@@ -995,7 +1038,8 @@ const ZEBRA_LEN_M = 3.2
 export function roadJunctions(kit: StationKitData): Map<string, number[]> {
   const at = new Map<string, number[]>()
   kit.roads.forEach((row, r) => {
-    for (let i = 2; i + 1 < row.length; i += 2) {
+    const { coordOffset } = decodeKitRoad(row)
+    for (let i = coordOffset; i + 1 < row.length; i += 2) {
       const key = `${row[i]},${row[i + 1]}`
       const list = at.get(key)
       if (!list) at.set(key, [r])
@@ -1009,15 +1053,17 @@ export function roadJunctions(kit: StationKitData): Map<string, number[]> {
 /** Zebra strips on each street arm at a junction with a busier street, set back by the other street's half width. */
 function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
   const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
+  const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
-    const usable = rows.filter((r) => kit.roads[r][0] <= ZEBRA_CLASS_MAX)
-    if (usable.length < 2 || !usable.some((r) => kit.roads[r][0] <= ZEBRA_MAJOR_MAX)) continue
+    const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX)
+    if (usable.length < 2 || !usable.some((r) => decoded[r].cls <= ZEBRA_MAJOR_MAX)) continue
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
     for (const r of usable) {
       const row = kit.roads[r]
-      const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => (ROAD_WIDTH_M[kit.roads[o][0]] ?? 6) / 2))
-      const half = (ROAD_WIDTH_M[row[0]] ?? 6) / 2
-      const pts = outlineFromFlat(row, 2, 0.1)
+      const dec = decoded[r]
+      const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => decoded[o].halfWidthM))
+      const half = dec.halfWidthM
+      const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
       for (let i = 0; i < pts.length; i++) {
         if (Math.abs(pts[i][0] - jx) > 0.05 || Math.abs(pts[i][1] - jy) > 0.05) continue
         for (const k of [i - 1, i + 1]) {
@@ -1027,7 +1073,7 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
           const s0 = otherHalf + 1.5
           if (len < s0 + ZEBRA_LEN_M + 2) continue
           const ux = dx / len, uy = dy / len
-          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: half - 0.3, colour: [1, 1, 1], lift: ROAD_LIFT_M + 0.015 }], mark: ROAD_ZEBRA_CODE })
+          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_M + 0.015 }], mark: ROAD_ZEBRA_CODE })
         }
       }
     }
@@ -1037,7 +1083,14 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
 
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
-  const paths = kit.roads.map((row) => ({ pts: outlineFromFlat(row, 2, 0.1), bands: [{ half: (ROAD_WIDTH_M[row[0]] ?? 6) / 2, colour: asphalt, lift: ROAD_LIFT_M }], mark: ROAD_MARK_CODE + row[0] }))
+  const paths = kit.roads.map((row) => {
+    const dec = decodeKitRoad(row)
+    return {
+      pts: outlineFromFlat(row, dec.coordOffset, 0.1),
+      bands: [{ half: dec.halfWidthM, colour: asphalt, lift: ROAD_LIFT_M, oneway: dec.oneway }],
+      mark: ROAD_MARK_CODE + dec.cls
+    }
+  })
   yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_M)
   yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), maxDistM, ROAD_STEP_M)
 }
@@ -1069,11 +1122,12 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     return !ex.ballast.some((b) => ga > b.along0 - 4 && ga < b.along1 + 4 && gl - w < b.left1 + 3 && gl + w > b.left0 - 3)
   }
   const junctions = roadJunctions(kit)
-  const meetsTraffic = (row: number[], last: boolean) => (junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[2]},${row[3]}`) ?? []).some((o) => kit.roads[o][0] < 8)
+  const meetsTraffic = (row: number[], coordOffset: number, last: boolean) => (junctions.get(last ? `${row[row.length - 2]},${row[row.length - 1]}` : `${row[coordOffset]},${row[coordOffset + 1]}`) ?? []).some((o) => kit.roads[o][0] < 8)
   kit.roads.forEach((row, r) => {
-    const cls = row[0]
-    const half = (ROAD_WIDTH_M[cls] ?? 6) / 2
-    const pts = outlineFromFlat(row, 2, 0.1)
+    const dec = decodeKitRoad(row)
+    const cls = dec.cls
+    const half = dec.halfWidthM
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
     let carry = hash(r * 1.7) * LAMP_STEP_M
     let carCarry = hash(r * 2.3) * CAR_STEP_M
     let side = 1
@@ -1111,7 +1165,7 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     }
     if (cls === 8 && pts.length >= 2) {
       for (const [e, n] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
-        if (Math.hypot(pts[e][0], pts[e][1]) > PROPS_MAX_DIST_M || out.bollards.length >= MAX_BOLLARDS * 4 || !meetsTraffic(row, e > 0)) continue
+        if (Math.hypot(pts[e][0], pts[e][1]) > PROPS_MAX_DIST_M || out.bollards.length >= MAX_BOLLARDS * 4 || !meetsTraffic(row, dec.coordOffset, e > 0)) continue
         const da = pts[n][0] - pts[e][0], dl = pts[n][1] - pts[e][1]
         const len = Math.hypot(da, dl) || 1
         for (let k = -1.5; k <= 1.5; k += 1) {
@@ -1134,8 +1188,9 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
   const cells = new Map<string, [number, number, number, number, number][]>()
   const key = (a: number, l: number) => `${Math.floor(a / SIGNAL_CELL_M)},${Math.floor(l / SIGNAL_CELL_M)}`
   for (const row of kit.roads) {
-    const half = (ROAD_WIDTH_M[row[0]] ?? 6) / 2
-    const pts = outlineFromFlat(row, 2, 0.1)
+    const dec = decodeKitRoad(row)
+    const half = dec.halfWidthM
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i]
       const [a1, l1] = pts[i + 1]

@@ -530,11 +530,25 @@ export function derive(st, resolved, src, ground = null) {
       if (len > 0) bump(roadKm, t.highway, len / 1000)
       const dRoad = Math.hypot(...featureCentre(f))
       const major = MAJOR_ROADS.includes(t.highway) && (!t.highway.startsWith('tertiary') || dRoad <= 1200)
-      // Every drivable street to 2 km: the station kit draws the whole street grid of rings A and B.
+      // Every drivable surface street to 2 km: exclude underground tunnels, building passages, covered ways and layer < 0.
       const minorNear = MINOR_ROADS.includes(t.highway)
-      if (major || minorNear) {
+      const isTunnel = Boolean(t.tunnel && t.tunnel !== 'no')
+      const isCovered = t.covered === 'yes'
+      const layerNum = t.layer !== undefined && t.layer !== null && t.layer !== '' ? Number(t.layer) : NaN
+      const isSubsurface = Number.isFinite(layerNum) && layerNum < 0
+      if ((major || minorNear) && !isTunnel && !isCovered && !isSubsurface) {
         for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, major ? 4 : 2))) {
-          roads.push({ cls: t.highway, n: major ? t.name : undefined, bridge: t.bridge, tunnel: t.tunnel, ...enc })
+          roads.push({
+            cls: t.highway,
+            n: major ? t.name : undefined,
+            bridge: t.bridge,
+            ...(t.oneway ? { oneway: t.oneway } : {}),
+            ...(t.lanes ? { lanes: t.lanes } : {}),
+            ...(t.width ? { width: t.width } : {}),
+            ...(t.layer ? { layer: t.layer } : {}),
+            ...(t.junction === 'roundabout' ? { junction: t.junction } : {}),
+            ...enc
+          })
         }
       }
     }
