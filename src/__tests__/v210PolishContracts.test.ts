@@ -24,11 +24,11 @@ import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 const ROOT = resolve(process.cwd())
 
 describe('v2.1.0+ Interior, Camera 360°, Cache-Busting & Icon-First UX Contracts', () => {
-  it('syncs APP_VERSION with package.json (2.4.119) and appends per-file ?h=<8-char-sha256> to every GLB and WebP texture URL', async () => {
+  it('syncs APP_VERSION with package.json (2.4.120) and appends per-file ?h=<8-char-sha256> to every GLB and WebP texture URL', async () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }
-    expect(pkg.version).toBe('2.4.119')
-    expect(APP_VERSION).toBe('2.4.119')
-    expect(APP_VERSION_TAG).toBe('v2.4.119')
+    expect(pkg.version).toBe('2.4.120')
+    expect(APP_VERSION).toBe('2.4.120')
+    expect(APP_VERSION_TAG).toBe('v2.4.120')
 
     // Every single GLB in ASSET_MANIFEST carries ?h=<8-char-sha256>
     for (const key of ALL_MODEL_KEYS) {
@@ -36,7 +36,7 @@ describe('v2.1.0+ Interior, Camera 360°, Cache-Busting & Icon-First UX Contract
     }
 
     // SharedTextureCache automatically appends ?h=<8-char-sha256> to known /textures/* requests
-    // (and falls back to ?v=2.4.119 only for unknown dynamic paths)
+    // (and falls back to ?v=2.4.120 only for unknown dynamic paths)
     const requestedUrls: string[] = []
     const cache = new SharedTextureCache(async (url) => {
       requestedUrls.push(url)
@@ -51,9 +51,9 @@ describe('v2.1.0+ Interior, Camera 360°, Cache-Busting & Icon-First UX Contract
     for (const u of requestedUrls) {
       expect(u).toMatch(/\.webp\?h=[0-9a-f]{8}$/)
     }
-    // Unknown dynamic path falls back cleanly to ?v=2.4.119
+    // Unknown dynamic path falls back cleanly to ?v=2.4.120
     expect(withAssetVersion('/textures/foliage/unknown_dynamic.webp')).toBe(
-      '/textures/foliage/unknown_dynamic.webp?v=2.4.119'
+      '/textures/foliage/unknown_dynamic.webp?v=2.4.120'
     )
     // Idempotency check
     const hashedLounge = withAssetVersion('/models/train/coach-lounge.glb')

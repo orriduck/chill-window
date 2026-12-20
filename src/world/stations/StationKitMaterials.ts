@@ -45,6 +45,10 @@ function ditherMask(uReveal: Node): Node {
 
 export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnowCover: Node): StationKitMaterials {
   const uReveal = uniform(0)
+  ;(uReveal as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => number) => unknown }).onObjectUpdate(({ object }, self) => {
+    const v = object?.userData?.kitReveal
+    return typeof v === 'number' ? v : self.value
+  })
   const noiseTex = getSharedTslNoiseTexture()
   const atlas = createFacadeInteriorAtlas()
   const tint = attribute('tint', 'vec4')
@@ -265,6 +269,15 @@ export function createStationKitMaterials(uDaylight: Node, uWetness: Node, uSnow
   const uZebraColour = uniform(new THREE.Color(0xe2e2da))
   const uCentreColour = uniform(new THREE.Color(0xe2e2da))
   const uLaneColour = uniform(new THREE.Color(0xe2e2da))
+  const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane') => {
+    ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+      const hex = object?.userData?.kitRoadPaint?.[key]
+      if (typeof hex === 'number') self.value.setHex(hex)
+    })
+  }
+  bindRoadPaint(uZebraColour, 'zebra')
+  bindRoadPaint(uCentreColour, 'centre')
+  bindRoadPaint(uLaneColour, 'lane')
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))

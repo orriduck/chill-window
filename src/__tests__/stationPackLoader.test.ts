@@ -5,7 +5,14 @@ import { buildPacks } from '../../tools/station-packs/bake.mjs'
 import { REAL_TRACK_LINE_DELTAS } from '../generated/realTrackLines'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { hasRealTrackLine, realTrackLine, setRealTrackLine } from '../world/realTrack'
-import { PACK_KEEP_BEHIND_M, PACK_PREFETCH_AHEAD_M, StationPackLoader } from '../world/stations/StationPackLoader'
+import {
+  PACK_KEEP_BEHIND_M,
+  PACK_PREFETCH_AHEAD_M,
+  PACK_PREFETCH_ETA_SECONDS,
+  PACK_PREFETCH_MAX_AHEAD_M,
+  StationPackLoader,
+  prefetchAheadForSpeed
+} from '../world/stations/StationPackLoader'
 import { decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
@@ -151,5 +158,33 @@ describe('StationPackLoader', () => {
     expect(Array.from(tr.inbound)).toEqual(undelta(src.inbound))
     expect(Array.from(tr.outbound)).toEqual(undelta(src.outbound))
     expect(realTrackLine('zurich-hb')).toBe(tr)
+  })
+
+  it('extends the prefetch ring by ETA for faster trains and caps it at PACK_PREFETCH_MAX_AHEAD_M', async () => {
+    expect(prefetchAheadForSpeed(0)).toBe(PACK_PREFETCH_AHEAD_M)
+    expect(prefetchAheadForSpeed(40)).toBe(PACK_PREFETCH_AHEAD_M)
+    expect(prefetchAheadForSpeed(85)).toBe(85 * PACK_PREFETCH_ETA_SECONDS)
+    expect(prefetchAheadForSpeed(500)).toBe(PACK_PREFETCH_MAX_AHEAD_M)
+
+    setRealTrackLine('linz-hbf', null)
+    setStationKitTerrain('linz-hbf', null)
+    const { requests, loader } = rig()
+    await loader.init()
+    const farAhead = 95_000
+    loader.update(at(farAhead), 40)
+    await settle()
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(0)
+
+    // Accelerating to 85 m/s (306 km/h) extends the ETA horizon past 95 km without moving the train.
+    loader.update(at(farAhead), 85)
+    await settle()
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
+    const diag = loader.diagnostics()
+    expect(diag.prefetchAheadM).toBe(85 * PACK_PREFETCH_ETA_SECONDS)
+    const entry = diag.packs.find((p) => p.id === 'linz-hbf')!
+    expect(entry.state).toBe('held')
+    expect(entry.etaSeconds).toBe(Math.round(farAhead / 85))
   })
 })

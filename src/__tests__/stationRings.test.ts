@@ -432,6 +432,75 @@ describe('station surroundings system', () => {
     expect(sys.getDiagnostics().stations).toHaveLength(1)
     sys.dispose()
   })
+
+  it('holds multiple close station kits simultaneously with independent reveal and clean per-kit eviction', async () => {
+    const stopA = stop
+    const stopB = stop + 25_000
+    const closeStops = [
+      { id: 'zurich-hb', stopS: stopA },
+      { id: 'sargans', stopS: stopB }
+    ]
+    const lookup = (s: number, rangeM: number) =>
+      closeStops
+        .map((k) => ({ id: k.id, stopS: k.stopS, along: s - k.stopS }))
+        .filter((k) => Math.abs(k.along) <= rangeM)
+        .sort((a, b) => Math.abs(a.along) - Math.abs(b.along))
+
+    settleAuditRig(rig, stopA + 10_000)
+    const sys = new StationSurroundingsSystem(
+      rig.spline,
+      rig.surface,
+      { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) },
+      null,
+      async (kitId) => readFileSync(resolve('public/stations', `${kitId}.json`), 'utf8'),
+      async () => {},
+      lookup
+    )
+    sys.update(stopA + 10_000, 1 / 45)
+    await Promise.resolve()
+    await new Promise((r) => setTimeout(r, 0))
+    for (let f = 0; f < 10_000; f++) {
+      sys.update(stopA + 10_000, 1 / 45)
+      const st = sys.getDiagnostics().stations
+      if (st.length === 2 && st.every((k) => k.state === 'ready' && k.reveal >= 1)) break
+    }
+    const both = sys.getDiagnostics().stations
+    expect(both).toHaveLength(2)
+    expect(both[0].id).toBe('zurich-hb')
+    expect(both[1].id).toBe('sargans')
+    expect(both[0].reveal).toBe(1)
+    expect(both[1].reveal).toBe(1)
+    expect(sys.group.children).toHaveLength(2)
+    const combinedTrees = stationKitTrees()!
+    expect(combinedTrees.length).toBeGreaterThan(0)
+
+    // Move beyond STATION_KIT_RELEASE_M of stopA (35 km > 32 km) while staying 10 km past stopB.
+    sys.update(stopA + 35_000, 0.5)
+    const fading = sys.getDiagnostics().stations
+    expect(fading).toHaveLength(2)
+    expect(fading[0].id).toBe('sargans')
+    expect(fading[0].reveal).toBe(1)
+    expect(fading[1].id).toBe('zurich-hb')
+    expect(fading[1].reveal).toBeLessThan(1)
+    expect(fading[1].reveal).toBeGreaterThan(0)
+
+    // Finish fade-out of stopA: only sargans stays mounted, and its trees stay intact.
+    for (let i = 0; i < 160; i++) sys.update(stopA + 35_000, 1 / 45)
+    const afterEvict = sys.getDiagnostics().stations
+    expect(afterEvict).toHaveLength(1)
+    expect(afterEvict[0].id).toBe('sargans')
+    expect(afterEvict[0].reveal).toBe(1)
+    expect(sys.group.children).toHaveLength(1)
+    expect(stationKitTrees()!.length).toBeLessThan(combinedTrees.length)
+    expect(stationKitTrees()!.length).toBeGreaterThan(0)
+
+    // Jump far away drops the remaining kit immediately with zero leaked trees.
+    sys.dropUnlessNear(stopA + 500_000)
+    expect(sys.getDiagnostics().stations).toHaveLength(0)
+    expect(sys.group.children).toHaveLength(0)
+    expect(stationKitTrees()).toBeNull()
+    sys.dispose()
+  }, { timeout: 120_000 })
 })
 
 describe.each(STATION_KIT_IDS.slice(1))('station kit %s path', (id) => {

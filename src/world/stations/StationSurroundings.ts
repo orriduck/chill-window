@@ -39,7 +39,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, prepareStationKitPrereqs, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees, stationKitText } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
@@ -291,6 +291,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
 }
 
 interface ActiveKit {
+  key: string
   id: string
   stopS: number
   state: KitState
@@ -309,11 +310,17 @@ interface ActiveKit {
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
+  roadPaint: { zebra: number; centre: number; lane: number }
+  reveal: number
   releasing: boolean
   error?: string
   aborted: boolean
   progress: number
 }
+
+const kitKey = (id: string, stopS: number): string => `${id}@${Math.round(stopS)}`
+
+type KitRangeLookup = (s: number, rangeM: number) => { id: string; stopS: number; along: number }[]
 
 type KitMeshGroup = RingId | 'Bfar' | 'roads'
 const MESH_GROUPS: readonly KitMeshGroup[] = ['A', 'B', 'Bfar', 'C', 'D', 'roads']
@@ -324,17 +331,19 @@ function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
 }
 
 /**
- * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Takes the kit from its station pack
- * (StationPackLoader, usually prefetched) when the train is within STATION_KIT_LOAD_M of the stop, builds the geometry a few milliseconds per frame,
- * compiles it off the frame, then fades it in; frees it beyond STATION_KIT_RELEASE_M.
+ * Real surroundings of kit stations (rings A–D of docs/landscape/stations). Holds one or more loaded/built station
+ * kits simultaneously (for close stops < 62 km apart), takes each kit from its station pack (StationPackLoader, usually
+ * prefetched) when the train is within STATION_KIT_LOAD_M of the stop, builds geometry within a shared per-frame time
+ * budget prioritized nearest-first, compiles it off the frame, fades each kit independently, and frees it beyond
+ * STATION_KIT_RELEASE_M.
  */
 export class StationSurroundingsSystem {
   public readonly group = new THREE.Group()
   private readonly mats: StationKitMaterials
-  private kit: ActiveKit | null = null
-  private reveal = 0
+  private readonly kits = new Map<string, ActiveKit>()
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
+  private lastTrainS = 0
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
   private booting = false
@@ -345,90 +354,139 @@ export class StationSurroundingsSystem {
     uniforms: { uDaylight: Node; uWetness: Node; uSnowCover: Node },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
     private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
-    private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {}
+    private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {},
+    private readonly kitsInRange: KitRangeLookup = stationKitsInRange
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
   }
 
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
-    if (this.kit && this.kit.frameAnchorS !== this.spline.getAnchorS()) this.free()
-    const k = this.kit
-    if (k) {
-      const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
-      k.releasing = !keep || keep.id !== k.id || Math.abs(keep.stopS - k.stopS) > 1
-    } else {
-      const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
-      if (near) this.start(near.id, near.stopS)
+    this.lastTrainS = trainS
+    const anchorS = this.spline.getAnchorS()
+    for (const k of [...this.kits.values()]) {
+      if (k.frameAnchorS !== anchorS) this.freeKit(k.key)
     }
 
-    const cur = this.kit
-    if (!cur) return
-    if (cur.state === 'building' && cur.job) this.stepBuild(cur)
-    if (cur.state === 'ready' || cur.releasing) {
-      const target = cur.releasing ? 0 : 1
-      const step = dt / REVEAL_SECONDS
-      this.reveal = target > this.reveal ? Math.min(target, this.reveal + step) : Math.max(target, this.reveal - step)
-      if (cur.releasing && (this.reveal <= 0 || cur.state !== 'ready')) this.free()
+    const keepList = this.kitsInRange(trainS, STATION_KIT_RELEASE_M)
+    const keepKeys = new Set(keepList.map((k) => kitKey(k.id, k.stopS)))
+    for (const k of this.kits.values()) {
+      k.releasing = !keepKeys.has(k.key)
     }
-    this.mats.uReveal.value = this.reveal
-    if (this.kit) {
-      const o = this.spline.originOffset
-      this.kit.group.position.set(this.kit.anchor.x - o.x, this.kit.anchor.y - o.y, this.kit.anchor.z - o.z)
-      this.cameraPos = cameraPos
-      this.applyRingVisibility()
+    for (const near of this.kitsInRange(trainS, STATION_KIT_LOAD_M)) {
+      const key = kitKey(near.id, near.stopS)
+      if (!this.kits.has(key)) this.start(near.id, near.stopS)
     }
+
+    if (this.kits.size === 0) {
+      this.mats.uReveal.value = 0
+      return
+    }
+
+    const ordered = this.orderedKits(trainS)
+    // Share ONE per-frame build budget across all building kits, nearest kit first.
+    let remainingMs = this.booting ? BOOT_BUILD_BUDGET_MS : BUILD_BUDGET_MS
+    for (const k of ordered) {
+      if (k.state === 'building' && k.job && remainingMs > 0) {
+        remainingMs -= this.stepBuild(k, remainingMs)
+      }
+    }
+
+    this.cameraPos = cameraPos
+    const o = this.spline.originOffset
+    let primaryReveal = 0
+    let primarySet = false
+    for (const k of ordered) {
+      if (k.state === 'ready' || k.releasing) {
+        const target = k.releasing ? 0 : 1
+        const step = dt / REVEAL_SECONDS
+        k.reveal = target > k.reveal ? Math.min(target, k.reveal + step) : Math.max(target, k.reveal - step)
+        if (k.releasing && (k.reveal <= 0 || k.state !== 'ready')) {
+          this.freeKit(k.key)
+          continue
+        }
+      }
+      if (!primarySet) {
+        primaryReveal = k.reveal
+        primarySet = true
+      }
+      this.syncKitReveal(k)
+      k.group.position.set(k.anchor.x - o.x, k.anchor.y - o.y, k.anchor.z - o.z)
+      this.applyRingVisibility(k)
+    }
+    this.mats.uReveal.value = primaryReveal
   }
 
   /**
-   * A jump or a clock reset: a kit the train is no longer near goes at once instead of fading out over
+   * A jump or a clock reset: any kit the train is no longer near goes at once instead of fading out over
    * REVEAL_SECONDS, which would draw it for seconds around the new stop.
    */
   dropUnlessNear(trainS: number): void {
-    const k = this.kit
-    if (!k) return
-    const keep = nearestStationKit(trainS, STATION_KIT_RELEASE_M)
-    if (k.releasing || !keep || keep.id !== k.id || Math.abs(keep.stopS - k.stopS) > 1) this.free()
+    const keepKeys = new Set(this.kitsInRange(trainS, STATION_KIT_RELEASE_M).map((k) => kitKey(k.id, k.stopS)))
+    for (const k of [...this.kits.values()]) {
+      if (k.releasing || !keepKeys.has(k.key)) this.freeKit(k.key)
+    }
   }
 
-  /** While the loading screen is up: a bigger build slice per frame, and the kit shows at once when ready. */
+  /** While the loading screen is up: a bigger build slice per frame, and kits show at once when ready. */
   setBooting(on: boolean): void {
     this.booting = on
   }
 
-  /** Whether the kit near `trainS` still has work to do before it is drawn, and how far it got (0..1). */
+  /** Whether any kit near `trainS` still has work to do before it is drawn, and combined progress (0..1). */
   bootState(trainS: number): { pending: boolean; progress: number } {
-    const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
-    if (!near) return { pending: false, progress: 1 }
-    const k = this.kit
-    if (!k || k.id !== near.id) return { pending: true, progress: 0 }
-    if (k.state === 'ready' || k.state === 'error') return { pending: false, progress: 1 }
-    return { pending: true, progress: k.state === 'compiling' ? 0.97 : k.progress }
+    const wanted = this.kitsInRange(trainS, STATION_KIT_LOAD_M)
+    if (wanted.length === 0) return { pending: false, progress: 1 }
+    let pending = false
+    let sum = 0
+    for (const near of wanted) {
+      const k = this.kits.get(kitKey(near.id, near.stopS))
+      if (!k) {
+        pending = true
+      } else if (k.state === 'ready' || k.state === 'error') {
+        sum += 1
+      } else {
+        pending = true
+        sum += k.state === 'compiling' ? 0.97 : k.progress
+      }
+    }
+    return { pending, progress: sum / wanted.length }
   }
 
   setRingVisible(flags: Partial<Record<RingId, boolean>>): void {
     for (const r of RING_IDS) if (typeof flags[r] === 'boolean') this.ringOn[r] = flags[r]!
-    this.applyRingVisibility()
+    for (const k of this.kits.values()) this.applyRingVisibility(k)
   }
 
-  /** The kit group while it fades out after the train left its range (test hook: a jump leaves it behind). */
+  /** The first kit group fading out after the train left its range (test hook: a jump leaves it behind). */
   releasingGroupForTest(): THREE.Object3D | null {
-    return this.kit?.releasing ? this.kit.group : null
+    for (const k of this.kits.values()) if (k.releasing) return k.group
+    return null
   }
 
   getDiagnostics(): StationSurroundingsDiagnostics {
-    const k = this.kit
     return {
       rings: { ...this.ringOn },
-      stations: k
-        ? [{ id: k.id, state: k.state, stopS: k.stopS, bytes: k.bytes, fetchMs: Math.round(k.fetchMs), parseMs: Math.round(k.parseMs * 10) / 10, buildMs: Math.round(k.buildMs), worstStepMs: Math.round(k.worstStepMs * 10) / 10, worstStepSamples: k.worstStepSamples, reveal: Math.round(this.reveal * 100) / 100, rings: JSON.parse(JSON.stringify(k.ringStats)), ...(k.error ? { error: k.error } : {}) }]
-        : []
+      stations: this.orderedKits(this.lastTrainS).map((k) => ({
+        id: k.id,
+        state: k.state,
+        stopS: k.stopS,
+        bytes: k.bytes,
+        fetchMs: Math.round(k.fetchMs),
+        parseMs: Math.round(k.parseMs * 10) / 10,
+        buildMs: Math.round(k.buildMs),
+        worstStepMs: Math.round(k.worstStepMs * 10) / 10,
+        worstStepSamples: k.worstStepSamples,
+        reveal: Math.round(k.reveal * 100) / 100,
+        rings: JSON.parse(JSON.stringify(k.ringStats)),
+        ...(k.error ? { error: k.error } : {})
+      }))
     }
   }
 
   getLayout(id: string): StationLayoutExport | null {
-    const k = this.kit
-    if (!k || k.id !== id || k.state !== 'ready') return null
+    const k = this.findKitById(id, true)
+    if (!k) return null
     const smp = this.spline.sampleLocal(k.stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
@@ -448,16 +506,30 @@ export class StationSurroundingsSystem {
   }
 
   dispose(): void {
-    this.free()
+    for (const key of [...this.kits.keys()]) this.freeKit(key)
     this.mats.dispose()
     this.group.removeFromParent()
+  }
+
+  private orderedKits(trainS: number): ActiveKit[] {
+    return [...this.kits.values()].sort((a, b) => Math.abs(alongFromStop(trainS, a.stopS)) - Math.abs(alongFromStop(trainS, b.stopS)))
+  }
+
+  private findKitById(id: string, readyOnly = false): ActiveKit | null {
+    for (const k of this.orderedKits(this.lastTrainS)) {
+      if (k.id === id && (!readyOnly || k.state === 'ready')) return k
+    }
+    return null
   }
 
   private start(id: string, stopS: number): void {
     const smp = this.spline.sampleLocal(stopS)
     const group = new THREE.Group()
     group.name = `StationKit_${id}`
+    const key = kitKey(id, stopS)
+    const roadPaint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country)
     const kit: ActiveKit = {
+      key,
       id,
       stopS,
       state: 'loading',
@@ -476,12 +548,13 @@ export class StationSurroundingsSystem {
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       ringStats: emptyStats(),
       placements: [],
+      roadPaint,
+      reveal: 0,
       releasing: false,
       aborted: false,
       progress: 0
     }
-    this.kit = kit
-    this.reveal = 0
+    this.kits.set(key, kit)
     Promise.all([this.fetchKit(id), this.preparePrereqs(id)]).then(
       ([text]) => {
         if (kit.aborted) return
@@ -513,7 +586,7 @@ export class StationSurroundingsSystem {
     kit.progress = 0.1
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)
-    setStationKitTrees(Float64Array.from(trees))
+    setStationKitTreesFor(kit.key, Float64Array.from(trees))
     yield
     yield* this.registerPanorama(kit, data)
     kit.progress = 0.2
@@ -531,10 +604,9 @@ export class StationSurroundingsSystem {
     yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
     accs.roads.push(paved)
     kit.progress = 0.5
-    const paint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(kit.id) - 1]?.country)
-    this.mats.uZebraColour.value.setHex(paint.zebra)
-    this.mats.uCentreColour.value.setHex(paint.centre)
-    this.mats.uLaneColour.value.setHex(paint.lane)
+    this.mats.uZebraColour.value.setHex(kit.roadPaint.zebra)
+    this.mats.uCentreColour.value.setHex(kit.roadPaint.centre)
+    this.mats.uLaneColour.value.setHex(kit.roadPaint.lane)
     const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     yield* buildStreetProps(data, placer, ex, props)
     this.addStreetProps(kit, props)
@@ -569,6 +641,8 @@ export class StationSurroundingsSystem {
         mesh.receiveShadow = ring === 'A' || ring === 'roads'
         mesh.matrixAutoUpdate = false
         mesh.updateMatrix()
+        mesh.userData.kitReveal = kit.reveal
+        mesh.userData.kitRoadPaint = kit.roadPaint
         kit.ringMeshes[ring].push(mesh)
         kit.ringStats[ring].triangles += accTriangles(acc)
         kit.ringStats[ring].meshes++
@@ -579,11 +653,10 @@ export class StationSurroundingsSystem {
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
   }
 
-  private stepBuild(kit: ActiveKit): void {
+  private stepBuild(kit: ActiveKit, budgetMs: number): number {
     const t0 = performance.now()
     let done = false
-    const budget = this.booting ? BOOT_BUILD_BUDGET_MS : BUILD_BUDGET_MS
-    while (performance.now() - t0 < budget) {
+    while (performance.now() - t0 < budgetMs) {
       const w0 = placerWork.samples
       done = Boolean(kit.job!.next().done)
       kit.worstStepSamples = Math.max(kit.worstStepSamples, placerWork.samples - w0)
@@ -592,31 +665,37 @@ export class StationSurroundingsSystem {
     const spent = performance.now() - t0
     kit.buildMs += spent
     kit.worstStepMs = Math.max(kit.worstStepMs, spent)
-    if (!done) return
+    if (!done) return spent
     kit.job = null
     kit.data = null
     if (!this.compile) {
-      this.applyRingVisibility()
+      this.applyRingVisibility(kit)
       this.finish(kit)
-      return
+      return spent
     }
     kit.state = 'compiling'
-    this.applyRingVisibility()
+    this.applyRingVisibility(kit)
     this.compile(kit.group).then(
       () => this.finish(kit),
       () => this.finish(kit)
     )
+    return spent
   }
 
   private finish(kit: ActiveKit): void {
     if (kit.aborted) return
     kit.state = 'ready'
     kit.progress = 1
-    if (this.booting) this.reveal = 1
+    if (this.booting) kit.reveal = 1
+    this.syncKitReveal(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
-    this.applyRingVisibility()
+    this.applyRingVisibility(kit)
+  }
+
+  private syncKitReveal(kit: ActiveKit): void {
+    for (const child of kit.group.children) child.userData.kitReveal = kit.reveal
   }
 
   private addStreetProps(kit: ActiveKit, props: StreetProps): void {
@@ -651,14 +730,14 @@ export class StationSurroundingsSystem {
       mesh.receiveShadow = false
       mesh.matrixAutoUpdate = false
       mesh.updateMatrix()
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
   }
 
-  private applyRingVisibility(): void {
-    const k = this.kit
-    if (!k) return
+  private applyRingVisibility(k: ActiveKit): void {
     if (k.state === 'compiling') {
       for (const child of k.group.children) child.visible = true
       return
@@ -679,13 +758,13 @@ export class StationSurroundingsSystem {
   setRoadIsolationForTest(mode: 0 | 1 | 2): void {
     this.roadIsolation = mode
     this.mats.uRoadMask.value = mode
-    this.applyRingVisibility()
+    for (const k of this.kits.values()) this.applyRingVisibility(k)
   }
 
   /** Test hook: screen position (NDC x, y; NaN behind the camera) of kit-local [along, left] points on the drawn street surface. */
   projectForTest(id: string, flat: number[], camera: THREE.Camera): number[] | null {
-    const k = this.kit
-    if (!k || k.id !== id || k.state !== 'ready') return null
+    const k = this.findKitById(id, true)
+    if (!k) return null
     const placer = makePlacer(this.spline, this.surface, k.stopS, k.anchor)
     const v = new THREE.Vector3()
     const out: number[] = []
@@ -701,10 +780,11 @@ export class StationSurroundingsSystem {
     return out
   }
 
-  /** Test hook: instance count of each street prop kind the loaded kit placed (lamps, cars, bollards, ...). */
-  streetPropsForTest(): Record<string, number> {
+  /** Test hook: instance count of each street prop kind the nearest (or named) loaded kit placed (lamps, cars, bollards, ...). */
+  streetPropsForTest(id?: string): Record<string, number> {
+    const k = id ? this.findKitById(id) : this.orderedKits(this.lastTrainS)[0] ?? null
     const out: Record<string, number> = {}
-    for (const m of this.kit?.ringMeshes.roads ?? []) if (m instanceof THREE.InstancedMesh) out[m.name.split('_').pop()!] = m.count
+    for (const m of k?.ringMeshes.roads ?? []) if (m instanceof THREE.InstancedMesh) out[m.name.split('_').pop()!] = m.count
     return out
   }
 
@@ -724,7 +804,7 @@ export class StationSurroundingsSystem {
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUp({ originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
+    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
@@ -740,20 +820,21 @@ export class StationSurroundingsSystem {
     if (!albedo || !emissive || !ca || !ce) return
     yield
     yield* paintStationPanorama(shapes, ca, ce)
-    setStationKitPanorama({ stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile })
+    setStationKitPanoramaFor(kit.key, { stopS: kit.stopS, albedo, emissive, maxElevDeg: shapes.maxElevDeg, groundV: shapes.groundV, profile: shapes.profile })
   }
 
-  private free(): void {
-    const k = this.kit
+  private freeKit(key: string): void {
+    const k = this.kits.get(key)
     if (!k) return
-    setStationKitBuiltUp(null)
-    setStationKitTrees(null)
-    setStationKitPanorama(null)
+    this.kits.delete(key)
+    setStationKitBuiltUpFor(key, null)
+    setStationKitTreesFor(key, null)
+    setStationKitPanoramaFor(key, null)
     k.aborted = true
+    k.job = null
+    k.data = null
     for (const list of Object.values(k.ringMeshes)) for (const m of list) m.geometry.dispose()
     k.group.removeFromParent()
-    this.kit = null
-    this.reveal = 0
-    this.mats.uReveal.value = 0
+    if (this.kits.size === 0) this.mats.uReveal.value = 0
   }
 }

@@ -34,16 +34,27 @@ export interface StationPackIndex {
 }
 
 /**
- * Rings by route distance to the stop. Prefetch: kit, terrain.bin and track.bin download in the background when the
- * stop is this far ahead or nearer. Ready: StationSurroundings parses and builds the kit inside STATION_KIT_LOAD_M
- * (the per-frame build budget and scene-pass compile). Evict: once the stop is more than STATION_KIT_RELEASE_M behind,
- * the GPU kit is freed and held bytes, streamed terrain and real-track lines are dropped.
+ * Rings by route distance and ETA to the stop. Prefetch: kit, terrain.bin and track.bin download in the background
+ * when the stop is within `max(PACK_PREFETCH_AHEAD_M, speedMs * PACK_PREFETCH_ETA_SECONDS)` (capped at
+ * PACK_PREFETCH_MAX_AHEAD_M). Ready: StationSurroundings parses and builds the kit inside STATION_KIT_LOAD_M.
+ * Evict: once the stop is more than STATION_KIT_RELEASE_M behind, the GPU kit is freed and held bytes, streamed
+ * terrain and real-track lines are dropped.
  */
 export const PACK_PREFETCH_AHEAD_M = 60_000
+/** Lead time (seconds) for ETA-based prefetch on faster trains (e.g. 1200 s = 20 min -> 100 km at 300 km/h). */
+export const PACK_PREFETCH_ETA_SECONDS = 1_200
+/** Upper cap on the ETA prefetch horizon so extreme speeds never fetch the whole loop. */
+export const PACK_PREFETCH_MAX_AHEAD_M = 250_000
 export const PACK_KEEP_BEHIND_M = STATION_KIT_RELEASE_M
-/** The rings are re-checked after the train moved this far. */
+/** The rings are re-checked after the train moved (or the ETA prefetch horizon grew) by this much. */
 const RING_CHECK_STEP_M = 250
 const CACHE_NAME = 'chill-window-packs-v1'
+
+/** Effective prefetch distance ahead of the train for its current speed (metres). */
+export function prefetchAheadForSpeed(speedMs = 0): number {
+  const safeSpeed = Number.isFinite(speedMs) && speedMs > 0 ? speedMs : 0
+  return Math.min(PACK_PREFETCH_MAX_AHEAD_M, Math.max(PACK_PREFETCH_AHEAD_M, Math.round(safeSpeed * PACK_PREFETCH_ETA_SECONDS)))
+}
 
 type PackState = 'idle' | 'fetching' | 'held' | 'error'
 
@@ -67,6 +78,7 @@ interface PackSlot {
 
 export interface StationPackDiagnostics {
   indexLoaded: boolean
+  prefetchAheadM: number
   packs: {
     id: string
     state: PackState
@@ -79,6 +91,7 @@ export interface StationPackDiagnostics {
     reason: 'prefetch' | 'demand' | null
     requestedAheadM: number | null
     heldAheadM: number | null
+    etaSeconds: number | null
     error?: string
   }[]
 }
@@ -93,7 +106,9 @@ export class StationPackLoader {
   private index: StationPackIndex | null = null
   private readonly slots = new Map<string, PackSlot>()
   private lastCheckS = Number.NaN
+  private lastPrefetchAheadM = PACK_PREFETCH_AHEAD_M
   private trainS = Number.NaN
+  private trainSpeedMs = 0
   private cache: Promise<Cache | null> | null = null
 
   constructor(
@@ -131,18 +146,21 @@ export class StationPackLoader {
     return this.slots.get(id)?.entry ?? null
   }
 
-  /** Call every frame with the train's route distance; cheap until the train has moved RING_CHECK_STEP_M. */
-  update(trainS: number): void {
+  /** Call every frame with the train's route distance and speed (m/s); cheap until the train moved RING_CHECK_STEP_M. */
+  update(trainS: number, speedMs = 0): void {
     if (!this.index || !Number.isFinite(trainS)) return
     this.trainS = trainS
-    if (Math.abs(trainS - this.lastCheckS) < RING_CHECK_STEP_M) return
+    this.trainSpeedMs = Number.isFinite(speedMs) && speedMs > 0 ? speedMs : 0
+    const aheadM = prefetchAheadForSpeed(this.trainSpeedMs)
+    if (Math.abs(trainS - this.lastCheckS) < RING_CHECK_STEP_M && Math.abs(aheadM - this.lastPrefetchAheadM) < RING_CHECK_STEP_M) return
     this.lastCheckS = trainS
+    this.lastPrefetchAheadM = aheadM
     for (const { id, stopS } of stationKitStops()) {
       const slot = this.slots.get(id)
       if (!slot) continue
       const ahead = forward(trainS, stopS)
       const behind = forward(stopS, trainS)
-      const wanted = ahead <= PACK_PREFETCH_AHEAD_M || behind <= PACK_KEEP_BEHIND_M
+      const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
         if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
@@ -157,17 +175,20 @@ export class StationPackLoader {
    * Ensures `track.bin` and `terrain.bin` are loaded and registered for every active kit station inside the streaming
    * window around `trainS` (used at boot and on station jumps so only nearby stations download).
    */
-  async ensureWindow(trainS: number): Promise<void> {
+  async ensureWindow(trainS: number, speedMs = 0): Promise<void> {
     if (!this.index || !Number.isFinite(trainS)) return
     this.trainS = trainS
+    this.trainSpeedMs = Number.isFinite(speedMs) && speedMs > 0 ? speedMs : 0
+    const aheadM = prefetchAheadForSpeed(this.trainSpeedMs)
     this.lastCheckS = trainS
+    this.lastPrefetchAheadM = aheadM
     const pending: Promise<unknown>[] = []
     for (const { id, stopS } of stationKitStops()) {
       const slot = this.slots.get(id)
       if (!slot) continue
       const ahead = forward(trainS, stopS)
       const behind = forward(stopS, trainS)
-      const wanted = ahead <= PACK_PREFETCH_AHEAD_M || behind <= PACK_KEEP_BEHIND_M
+      const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         pending.push(this.ensurePrereqs(id))
       } else if (slot.state === 'held' || slot.trackLoaded || slot.terrainLoaded) {
@@ -212,22 +233,28 @@ export class StationPackLoader {
     const ids = new Set(activeStationKitIds())
     return {
       indexLoaded: this.index !== null,
+      prefetchAheadM: this.lastPrefetchAheadM,
       packs: [...this.slots.values()]
         .filter((s) => ids.has(s.entry.id))
-        .map((s) => ({
-          id: s.entry.id,
-          state: s.state,
-          trackLoaded: s.trackLoaded,
-          terrainLoaded: s.terrainLoaded,
-          fetches: s.fetches,
-          cacheHits: s.cacheHits,
-          bytes: s.lastBytes,
-          fetchMs: Math.round(s.lastFetchMs),
-          reason: s.reason,
-          requestedAheadM: s.requestedAheadM,
-          heldAheadM: s.heldAheadM,
-          ...(s.error ? { error: s.error } : {})
-        }))
+        .map((s) => {
+          const ahead = this.aheadOf(s.entry.id)
+          const etaSeconds = ahead !== null && this.trainSpeedMs > 0.5 ? Math.round(ahead / this.trainSpeedMs) : null
+          return {
+            id: s.entry.id,
+            state: s.state,
+            trackLoaded: s.trackLoaded,
+            terrainLoaded: s.terrainLoaded,
+            fetches: s.fetches,
+            cacheHits: s.cacheHits,
+            bytes: s.lastBytes,
+            fetchMs: Math.round(s.lastFetchMs),
+            reason: s.reason,
+            requestedAheadM: s.requestedAheadM,
+            heldAheadM: s.heldAheadM,
+            etaSeconds,
+            ...(s.error ? { error: s.error } : {})
+          }
+        })
     }
   }
 
