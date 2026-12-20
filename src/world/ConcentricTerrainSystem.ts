@@ -11,6 +11,7 @@ import {
 } from './UnifiedWorldSurface'
 
 export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint -> ZERO snow pokethrough on track cuts, Loco, or Car 16 Tail!
+const RING2_REFRESH_ROWS_PER_FRAME = 3 // ~603 verts/frame (~0.8–1.1 ms) on idle frames -> full 201-row sweep in ~1.5 s at 45 fps
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
@@ -78,6 +79,9 @@ export class ConcentricTerrainSystem {
 
   private lastRing0MinS = Number.NaN
   private lastRing0MaxS = Number.NaN
+  private lastRing2CacheCenterS = Number.NaN
+  private ring2RefreshRow = 0
+  private ring2RefreshDirty = false
   private ring1Rebuilds = 0
   private ring2Rebuilds = 0
 
@@ -240,6 +244,9 @@ export class ConcentricTerrainSystem {
     this.ring2.built = false
     this.lastRing0MinS = Number.NaN
     this.lastRing0MaxS = Number.NaN
+    this.lastRing2CacheCenterS = Number.NaN
+    this.ring2RefreshRow = 0
+    this.ring2RefreshDirty = false
     this.update(focusS, focusWorldPos, ring0MinS, ring0MaxS, true)
   }
 
@@ -285,6 +292,9 @@ export class ConcentricTerrainSystem {
       ring2CenterWZ: effectiveR2CZ
     })
 
+    const cacheBounds = this.surface.getCacheBounds()
+    const cacheCenterS = cacheBounds ? cacheBounds.centerS : Number.NaN
+
     if (doRing1Shift) {
       this.fillRingIncremental(this.ring1, effectiveR1CX, effectiveR1CZ, 'ring1', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
       this.ring1Rebuilds++
@@ -294,11 +304,44 @@ export class ConcentricTerrainSystem {
     }
 
     if (doRing2Shift) {
-      this.fillRingIncremental(this.ring2, effectiveR2CX, effectiveR2CZ, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, force)
+      const wasRing2RefreshDirty = this.ring2RefreshDirty
+      const slide = this.fillRingIncremental(
+        this.ring2,
+        effectiveR2CX,
+        effectiveR2CZ,
+        'ring2',
+        ring0MinS,
+        ring0MaxS,
+        effectiveR1CX,
+        effectiveR1CZ,
+        force,
+        wasRing2RefreshDirty
+      )
       this.ring2Rebuilds++
-    } else if (doRing1Shift) {
-      // Fast O(N) recess-only update for Ring 2 inner seam (zero surface evaluations -> ~0.10ms!)
-      this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, false)
+      this.ring2RefreshDirty = false
+      if (!slide.didSlide) {
+        // Full rebuild evaluated every vertex against the current cache center.
+        this.lastRing2CacheCenterS = cacheCenterS
+        this.ring2RefreshRow = this.ring2.vertsPerSide
+      } else if (cacheCenterS !== this.lastRing2CacheCenterS) {
+        // Spline cache moved -> schedule rolling interior refresh across subsequent idle frames.
+        this.lastRing2CacheCenterS = cacheCenterS
+        this.ring2RefreshRow = 0
+      } else if (this.ring2RefreshRow < this.ring2.vertsPerSide) {
+        // Keep active rolling sweep aligned with surviving shifted rows.
+        this.ring2RefreshRow = Math.max(0, Math.min(this.ring2.vertsPerSide, this.ring2RefreshRow - slide.dzCells))
+      }
+    } else {
+      if (cacheCenterS !== this.lastRing2CacheCenterS) {
+        this.lastRing2CacheCenterS = cacheCenterS
+        this.ring2RefreshRow = 0
+      }
+      if (doRing1Shift) {
+        // Fast O(N) recess-only update for Ring 2 inner seam (zero surface evaluations -> ~0.10ms!)
+        this.applyRecessAndMarkDirty(this.ring2, 'ring2', ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ, false)
+      } else if (this.ring2.built && this.ring2RefreshRow < this.ring2.vertsPerSide) {
+        this.refreshRing2Rows(RING2_REFRESH_ROWS_PER_FRAME, ring0MinS, ring0MaxS, effectiveR1CX, effectiveR1CZ)
+      }
     }
 
     this.lastRing0MinS = ring0MinS
@@ -311,6 +354,68 @@ export class ConcentricTerrainSystem {
     this.ring2.mesh.position.set(this.ring2.centerWX - ox, 0, this.ring2.centerWZ - oz)
   }
 
+  private refreshRing2Rows(
+    rowCount: number,
+    ring0MinS: number,
+    ring0MaxS: number,
+    r1CX: number,
+    r1CZ: number
+  ): void {
+    const ring = this.ring2
+    const {
+      vertsPerSide,
+      cells,
+      gridStep,
+      biomeData,
+      patchData,
+      rawHeights,
+      nearestSArr,
+      lateralArr,
+      centerWX,
+      centerWZ
+    } = ring
+    const halfCells = cells * 0.5
+    const endRow = Math.min(vertsPerSide, this.ring2RefreshRow + rowCount)
+
+    for (let iz = this.ring2RefreshRow; iz < endRow; iz++) {
+      const wz = centerWZ + (iz - halfCells) * gridStep
+      const rowOff = iz * vertsPerSide
+      for (let ix = 0; ix < vertsPerSide; ix++) {
+        const wx = centerWX + (ix - halfCells) * gridStep
+        const vIdx = rowOff + ix
+        const surf = this.surface.evaluateWorldSurface(wx, wz)
+        if (
+          Math.abs(surf.height - rawHeights[vIdx]) > 1e-3 ||
+          Math.abs(surf.nearestS - nearestSArr[vIdx]) > 1e-2 ||
+          Math.abs(surf.lateralM - lateralArr[vIdx]) > 1e-2
+        ) {
+          rawHeights[vIdx] = surf.height
+          nearestSArr[vIdx] = surf.nearestS
+          lateralArr[vIdx] = surf.lateralM
+
+          const bOff = vIdx * 4
+          biomeData[bOff] = surf.snowCover
+          biomeData[bOff + 1] = surf.coast
+          biomeData[bOff + 2] = surf.autumnWeight
+          biomeData[bOff + 3] = surf.marsh
+
+          patchData[bOff] = surf.riverForest
+          patchData[bOff + 1] = surf.steppe
+          patchData[bOff + 2] = surf.settlementDensity
+          patchData[bOff + 3] = surf.mountain
+
+          this.ring2RefreshDirty = true
+        }
+      }
+    }
+
+    this.ring2RefreshRow = endRow
+    if (this.ring2RefreshRow >= vertsPerSide && this.ring2RefreshDirty) {
+      this.applyRecessAndMarkDirty(ring, 'ring2', ring0MinS, ring0MaxS, r1CX, r1CZ, true)
+      this.ring2RefreshDirty = false
+    }
+  }
+
   private fillRingIncremental(
     ring: ConcentricRingBuffer,
     centerWX: number,
@@ -320,8 +425,9 @@ export class ConcentricTerrainSystem {
     ring0MaxS: number,
     r1CX: number,
     r1CZ: number,
-    forceFull: boolean
-  ): void {
+    forceFull: boolean,
+    forceFullNormals = false
+  ): { didSlide: boolean; dzCells: number } {
     const {
       vertsPerSide,
       cells,
@@ -432,7 +538,18 @@ export class ConcentricTerrainSystem {
           }
         }
       }
-      this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true, dxCells, dzCells)
+      this.applyRecessAndMarkDirty(
+        ring,
+        kind,
+        ring0MinS,
+        ring0MaxS,
+        r1CX,
+        r1CZ,
+        true,
+        forceFullNormals ? 0 : dxCells,
+        forceFullNormals ? 0 : dzCells
+      )
+      return { didSlide: true, dzCells }
     } else {
       // Full grid population (boot & teleport jumps only!)
       let vIdx = 0
@@ -463,6 +580,7 @@ export class ConcentricTerrainSystem {
         }
       }
       this.applyRecessAndMarkDirty(ring, kind, ring0MinS, ring0MaxS, r1CX, r1CZ, true)
+      return { didSlide: false, dzCells: 0 }
     }
   }
 

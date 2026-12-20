@@ -310,8 +310,8 @@ class ProceduralRing {
     const nearLine = ridgeNear.mul(relief)
     const farLine = max(ridgeFar.mul(relief), cover)
     const aa = top.mul(0.012)
-    const nearMask = smoothstep(nearLine.add(aa), nearLine.sub(aa), y)
-    const farMask = smoothstep(farLine.add(aa), farLine.sub(aa), y)
+    const nearMask = float(1).sub(smoothstep(nearLine.sub(aa), nearLine.add(aa), y))
+    const farMask = float(1).sub(smoothstep(farLine.sub(aa), farLine.add(aa), y))
 
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
     mat.positionNode = vec3(sin(ang).mul(PROCEDURAL_RADIUS_M), y, cos(ang).mul(PROCEDURAL_RADIUS_M))
@@ -721,7 +721,12 @@ export class HorizonBandSystem {
     const sample = (x: number, z: number) => this.surface.sampleTerrainHeight(x, z)
     const b = this.ridgeScanBase
     for (; this.ridgeCursor < end; this.ridgeCursor++) {
-      ring.raw[this.ridgeCursor] = scanRidgeColumn(sample, b.x, b.z, b.y, (this.ridgeCursor / RING_SEGMENTS) * Math.PI * 2)
+      const a0 = (this.ridgeCursor / RING_SEGMENTS) * Math.PI * 2
+      const a1 = ((this.ridgeCursor + 0.5) / RING_SEGMENTS) * Math.PI * 2
+      ring.raw[this.ridgeCursor] = Math.max(
+        scanRidgeColumn(sample, b.x, b.z, b.y, a0),
+        scanRidgeColumn(sample, b.x, b.z, b.y, a1)
+      )
     }
     if (this.ridgeCursor >= RING_SEGMENTS) dilateColumns(ring.raw, ring.target)
   }
