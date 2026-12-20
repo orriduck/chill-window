@@ -104,6 +104,8 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/stations/wien-hbf.terrain.json": "cc7db45d",
   "/stations/york.json": "25abf166",
   "/stations/york.terrain.json": "97b258d1",
+  "/stations/yozgat.json": "8eff15f1",
+  "/stations/yozgat.terrain.json": "c0584b28",
   "/stations/zurich-hb.json": "6050b92e",
   "/stations/zurich-hb.terrain.json": "55e88590",
   "/textures/foliage/bark_birch_albedo.webp": "7dd4e554",

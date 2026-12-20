@@ -1944,17 +1944,17 @@
   "yozgat": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
-   "method": "table-fallback",
-   "offsetFromTableM": 0,
-   "buildings": 0,
+   "method": "override",
+   "offsetFromTableM": 5460,
+   "buildings": 333,
    "rings": {
-    "A": 0,
-    "B": 0,
-    "C": 139
+    "A": 63,
+    "B": 270,
+    "C": 51
    },
-   "committedBytes": 18394,
-   "bytes": 12960,
-   "png": 5069
+   "committedBytes": 68040,
+   "bytes": 52424,
+   "png": 10284
   },
   "sivas": {
    "ok": true,
@@ -3048,6 +3048,16 @@
   },
   "ankara-yht": {
    "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "yozgat": {
+   "wikidata": "no-wikidata-tag",
    "commons": "ok",
    "panoramax": "empty",
    "mapillary": "needs-token",

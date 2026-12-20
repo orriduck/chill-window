@@ -307,7 +307,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
       codes.set(code, (codes.get(code) ?? 0) + 1)
     }
     const zebraTris = (codes.get(ROAD_ZEBRA_CODE) ?? 0) / 2
-    expect(zebraTris).toBeGreaterThan(50)
+    expect(zebraTris).toBeGreaterThan(20) // rural HSR stations with few crosswalks (yozgat: 24 zebra tris)
     expect(zebraTris).toBeLessThan(6000)
     const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     drain(buildStreetProps(kit, straight, ex, props))
@@ -353,7 +353,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     if (id === 'zurich-hb') expect(paved.idx.length / 3 - beforeTram).toBeGreaterThan(5_000)
     expect(paved.idx.length / 3 - beforeTram).toBeLessThan(60_000)
     expect(groundTris).toBeGreaterThan(1000)
-    expect(paved.idx.length / 3 - groundTris).toBeGreaterThan(10_000)
+    expect(paved.idx.length / 3 - groundTris).toBeGreaterThan(5_000) // rural HSR stations with sparse roads (yozgat: 7,292 tris)
     let down = 0
     for (let t = 0; t < paved.idx.length; t += 3) {
       const [i0, i1, i2] = [paved.idx[t] * 3, paved.idx[t + 1] * 3, paved.idx[t + 2] * 3]

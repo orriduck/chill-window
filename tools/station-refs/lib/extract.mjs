@@ -3,7 +3,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSy
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { USER_AGENT } from './http.mjs'
-import { CACHE_DIR } from './paths.mjs'
+import { CACHE_DIR, TOOL_DIR } from './paths.mjs'
 
 // Regional OSM extracts from Geofabrik, cut locally with osmium-tool (brew install osmium-tool).
 // Raw .osm.pbf files live in .cache/station-refs/extracts and never go into git.
@@ -109,12 +109,20 @@ export function stationPbf(id) {
   return join(DIR, 'stations', `${id}.osm.pbf`)
 }
 
-/** Cut the 23 km box around the route-table point from each region, filter to the tags we use, merge. */
+function overrideCenter(st) {
+  const p = join(TOOL_DIR, 'overrides.json')
+  if (!existsSync(p)) return st
+  const o = JSON.parse(readFileSync(p, 'utf8'))[st.id]
+  return o?.lat != null && o?.lon != null ? { lat: o.lat, lon: o.lon } : st
+}
+
+/** Cut the 23 km box around the route-table (or override) point from each region, filter to the tags we use, merge. */
 export function cutStation(st, regions) {
   const out = stationPbf(st.id)
   if (existsSync(out)) return out
   mkdirSync(join(DIR, 'stations'), { recursive: true })
-  const bbox = cutBox(st.lat, st.lon).map((v) => v.toFixed(6)).join(',')
+  const c = overrideCenter(st)
+  const bbox = cutBox(c.lat, c.lon).map((v) => v.toFixed(6)).join(',')
   const parts = []
   regions.forEach((r, i) => {
     const cut = join(DIR, 'stations', `${st.id}.${i}.cut.pbf`)
