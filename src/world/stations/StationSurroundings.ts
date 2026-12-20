@@ -339,6 +339,15 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       }
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
+    },
+    railY(x: number, z: number, ga: number) {
+      placerWork.samples++
+      const a = fx * x + fz * z
+      if (Number.isFinite(foldAlong) && ((a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) || ga > foldAlong)) {
+        return 0
+      }
+      const w = path(x, z)
+      return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
   }
 }

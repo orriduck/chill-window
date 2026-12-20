@@ -22,6 +22,8 @@ export interface KitTrackPlacer {
   track(x: number, z: number): [number, number]
   ground(x: number, z: number): { low: number; mid: number; high: number }
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
+  /** True game rail-top height at `(x, z)` (resolves inbound vs outbound branch on reversing stations). */
+  railY?(x: number, z: number, ga: number): number | undefined
 }
 
 export interface KitTrackExclusion {
@@ -88,6 +90,14 @@ const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
 export const JOIN_TOL_M = 0.05
 /** A junction end left without a partner within this of a game track bends onto it; farther out it is a dead end. */
 const JOIN_REACH_M = 40
+/**
+ * A disconnected open end (e.g. an OSM wye/branch whose connecting crossover was simplified or dropped) that lies
+ * within `CONVERGE_REACH_M` laterally of a game track and aims directly into the game ballast within `CONVERGE_RAY_M`
+ * at a genuine converging turnout angle (`sin >= CONVERGE_MIN_SIN`) is promoted to a smooth turnout onto the line.
+ */
+const CONVERGE_REACH_M = 18
+const CONVERGE_RAY_M = 28
+const CONVERGE_MIN_SIN = 0.12
 
 /**
  * Flat kit ground (paving, trackside, roads, rail beds) at kit-local (x, z), `gl` metres left of Track 1. Next to the
@@ -218,6 +228,8 @@ interface Piece {
   ends: [KitTrackEnd, KitTrackEnd]
   /** Sample beyond each end inside the cover (the way runs on into the game ballast there), if any. */
   next: [Sample | null, Sample | null]
+  /** Optional subdivided tangent extension samples (from endP toward `next`) for promoted converging switch mouths. */
+  ext?: [Sample[] | null, Sample[] | null]
   /** For junction ends: the other piece and the index of its segment the end meets. */
   link: [{ pc: Piece; i: number } | null, { pc: Piece; i: number } | null]
   /** Built run (after turnouts) and how many points were added before S[0]. */
@@ -333,13 +345,65 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     let changed = pieces.length !== before
     for (const pc of pieces)
       for (const side of [0, 1] as const) {
-        if (pc.ends[side] !== 'junction') continue
+        if (pc.ends[side] === 'junction') {
+          const p = pc.S[side === 0 ? 0 : pc.S.length - 1]
+          const link = joined(pc, p)
+          pc.link[side] = link
+          if (link) continue
+          const t = nearestTrack(p.ga, p.gl)
+          pc.ends[side] = t !== null && Math.abs(p.gl - t) < JOIN_REACH_M ? 'turnout' : 'dead-end'
+          changed = true
+          continue
+        }
+        if (pc.ends[side] !== 'dead-end' || pc.S.length < 2 || length(pc) < MIN_RUN_M) continue
         const p = pc.S[side === 0 ? 0 : pc.S.length - 1]
-        const link = joined(pc, p)
-        pc.link[side] = link
-        if (link) continue
+        const q = pc.S[side === 0 ? 1 : pc.S.length - 2]
         const t = nearestTrack(p.ga, p.gl)
-        pc.ends[side] = t !== null && Math.abs(p.gl - t) < JOIN_REACH_M ? 'turnout' : 'dead-end'
+        if (t === null) continue
+        const lat0 = Math.abs(p.gl - t)
+        if (lat0 > CONVERGE_REACH_M || lat0 < 0.5) continue
+        const dx = p.x - q.x, dz = p.z - q.z, dl = Math.hypot(dx, dz)
+        if (dl < 0.2) continue
+        const ux = dx / dl, uz = dz / dl
+        const probeD = Math.min(10, CONVERGE_RAY_M)
+        const [gaProbe, glProbe] = placer.track(p.x + ux * probeD, p.z + uz * probeD)
+        if (Math.abs(gaProbe - p.ga) > probeD * 2.5) continue
+        const convSin = (lat0 - Math.abs(glProbe - t)) / probeD
+        if (convSin < CONVERGE_MIN_SIN) continue
+        let hitD = -1
+        for (let d = 2; d <= CONVERGE_RAY_M; d += 2) {
+          const [gaH, glH] = placer.track(p.x + ux * d, p.z + uz * d)
+          if (Math.abs(gaH - p.ga) > d * 2.5) break
+          if (onBallast(gaH, glH)) {
+            hitD = d
+            break
+          }
+        }
+        if (hitD < 0) continue
+        const steps = Math.max(1, Math.ceil(hitD / KIT_TRACK_STEP_M))
+        const dirS = side === 0 ? -1 : 1
+        const extPts: Sample[] = []
+        for (let step = 1; step <= steps; step++) {
+          const d = (hitD * step) / steps
+          const tx = p.x + ux * d, tz = p.z + uz * d
+          const [gaH, glH] = placer.track(tx, tz)
+          extPts.push({
+            a: tx * placer.fx + tz * placer.fz,
+            l: tx * placer.lx + tz * placer.lz,
+            x: tx,
+            z: tz,
+            ga: gaH,
+            gl: glH,
+            s: p.s + dirS * d,
+            state: step === steps ? 'cover' : 'draw'
+          })
+        }
+        pc.ends[side] = 'turnout'
+        pc.next[side] = extPts[extPts.length - 1]
+        if (extPts.length > 1) {
+          if (!pc.ext) pc.ext = [null, null]
+          pc.ext[side] = extPts.slice(0, -1)
+        }
         changed = true
       }
     if (!changed) break
@@ -359,13 +423,19 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         ends[side] = 'cut'
         continue
       }
-      const len = Math.min(length(pc), Math.min(TURNOUT_MAX_M, Math.max(TURNOUT_MIN_M, Math.abs(endP.gl - target) * TURNOUT_M_PER_M)))
+      const extMid = pc.ext?.[side]?.map((p) => ({ ...p })) ?? []
+      const extSpan = pc.next[side] ? Math.abs(pc.next[side]!.s - endP.s) : 0
+      const len = Math.min(length(pc) + extSpan, Math.min(TURNOUT_MAX_M, Math.max(TURNOUT_MIN_M, Math.abs(endP.gl - target) * TURNOUT_M_PER_M)))
       const join = { ...(pc.next[side] ?? endP) }
       ;[join.x, join.z] = shiftLateral(placer, join.x, join.z, join.ga, target)
       join.gl = target
       if (pc.next[side]) {
-        if (side === 0) run.unshift(join), (pc.offset = 1)
-        else run.push(join)
+        if (side === 0) {
+          run.unshift(join, ...extMid.reverse())
+          pc.offset = 1 + extMid.length
+        } else {
+          run.push(...extMid, join)
+        }
       } else run[side === 0 ? 0 : run.length - 1] = join
       for (const p of run) {
         const d = Math.abs(join.s - p.s)
@@ -388,7 +458,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const g = placer.ground(p.x, p.z)
       const tracks = gameTracks(p.ga)
       const near = tracks.length ? Math.min(...tracks.map((t) => Math.abs(p.gl - t))) : Infinity
-      const railY = tracks.length ? placer.line(p.ga).y : undefined
+      const railY = tracks.length ? (placer.railY ? placer.railY(p.x, p.z, p.ga) : placer.line(p.ga).y) : undefined
       const w = railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
       const flat = kitFlatY(g, p.gl)
       const y = w > 0 ? flat + (railY! - RAIL_STACK_M - flat) * w : flat
