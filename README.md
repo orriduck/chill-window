@@ -131,12 +131,14 @@ npm run build                   # Production Vite bundle (regenerates the asset 
 npm run preview                 # Serve the production bundle locally
 npm run typecheck               # TypeScript strict check
 npm run test                    # Vitest unit suite, including the rendering-stability benchmark (no GPU)
+npm run test:changed            # Run only Vitest tests affected by current git changes
 npm run check:budgets           # Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets
 npm run check:packs             # Station pack gate: index present, files match hashes and sources, per-pack size cap
 npm run check:station-heroes    # Static GLB gate for Pack v2 sculpted hero stations: meshopt, 0 embedded images, sockets, Track 1/2 clearance and platform contact
 npm run packs:bake              # Bake content-hashed station packs (public/packs/) and print the size report
 npm run check:interiors         # Static GLB socket, ground-contact and duplicate-mesh gate
 npm run check:regions           # Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate
+npm run check:skills            # Domain skill loop validator: core sections, repo path hygiene, bloat cap, and optional --diff gate
 npm run check:release           # Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version
 npm run smoke:deploy            # Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers
 npm run smoke:live              # Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders

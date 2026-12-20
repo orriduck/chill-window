@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { syncAboutPage } from './generate-about-page.mjs'
+import { checkSkillsStatic } from './ci/check-skill-loop.mjs'
 
 export const DOC_FILES = ['README.md', 'AGENTS.md']
 
@@ -19,6 +20,8 @@ export const SCRIPT_DESCRIPTIONS = {
   'packs:bake': 'Bake content-hashed station packs (public/packs/) and print the size report',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',
+  'check:skills': 'Domain skill loop validator: core sections, repo path hygiene, bloat cap, and optional --diff gate',
+  'test:changed': 'Run only Vitest tests affected by current git changes',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
   'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',
   'smoke:live': 'Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders',
@@ -262,6 +265,11 @@ export async function syncDocs(root = process.cwd(), { check = false } = {}) {
   }
   const about = syncAboutPage(root, { check })
   if (about.changed) changed.push('public/about/index.html')
+  if (check) {
+    const skills = checkSkillsStatic(root)
+    for (const w of skills.warnings) console.warn(`[docs] skill warn: ${w}`)
+    for (const e of skills.errors) problems.push(`skill loop: ${e}`)
+  }
   return { changed, problems, facts }
 }
 
