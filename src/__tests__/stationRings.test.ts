@@ -226,7 +226,8 @@ describe('station kits', () => {
     { id: 'innsbruck-hbf', preserveIdx: [1, 41], skipIdx: [0] },
     { id: 'salzburg-hbf', preserveIdx: [0, 15], skipIdx: [38, 73] },
     { id: 'sargans', preserveIdx: [2, 14], skipIdx: [0] },
-    { id: 'wien-hbf', preserveIdx: [0, 11, 45, 58], skipIdx: [33] }
+    { id: 'wien-hbf', preserveIdx: [0, 11, 45, 58], skipIdx: [33] },
+    { id: 'budapest-keleti', preserveIdx: [1, 5, 11, 16, 39], skipIdx: [0, 7] }
   ])('ships %s as a Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
     const kit = readKit(id)
     const stop = getStationStopS(getStationIndexById(id))

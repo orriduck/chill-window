@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "id": "budapest-keleti",
+  "name": "Budapest-Keleti",
+  "tier": "hero",
+  "layout": "terminus",
+  "routeStationNumber": 8,
+  "travelBearingDeg": 270.1,
+  "platformSideInGame": -1,
+  "terminusEndZM": 30.5,
+  "realTrackCount": 13,
+  "realPlatformCount": 7,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 3,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "mav-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -284,
+    "alongMaxM": 84,
+    "leftMinM": -54,
+    "leftMaxM": 54
+  },
+  "excludeBoxes": [
+    {
+      "name": "main_hall_and_wings",
+      "alongMin": -135.5,
+      "alongMax": 72.0,
+      "leftMin": -52.8,
+      "leftMax": 52.0
+    },
+    {
+      "name": "east_platform_canopies",
+      "alongMin": -282.0,
+      "alongMax": -116.0,
+      "leftMin": -19.5,
+      "leftMax": 26.5
+    }
+  ],
+  "headhouse": {
+    "osmId": "relation/9906133",
+    "architect": "Gyula Rochlitz & János Feketeházy",
+    "inceptionYear": 1884,
+    "style": "Eclectic Neo-Renaissance limestone triumphal-arch headhouse (Baross tér facade, Watt & Stephenson pier niches, Bezerédi crown pediment) with symmetrical twin flanking pavilion wings",
+    "footprintLocalM": {
+      "alongMin": -116.3,
+      "alongMax": 68.3,
+      "leftMin": -52.2,
+      "leftMax": 51.3
+    },
+    "barossTerFacade": {
+      "osmId": "way/1512257035",
+      "facing": "Baross tér (West, +Z)",
+      "alongMin": 64.3,
+      "alongMax": 69.4,
+      "leftMin": -19.8,
+      "leftMax": 26.4,
+      "leftCenterM": 3.3,
+      "archOpeningWidthM": 23.6,
+      "archSpringM": 13.4,
+      "archCrownM": 25.8,
+      "corniceTopM": 31.8,
+      "atticTopM": 37.6,
+      "crownPedimentTopM": 42.8,
+      "glazingOffsetFrontM": 0.35
+    },
+    "wings": {
+      "northWing": {
+        "name": "Thököly út Arrival Wing (Érkezési oldal)",
+        "osmIds": ["way/1512257037", "way/1512257039", "way/1512257041", "way/1512257043", "way/1512257044"],
+        "leftInnerM": -19.8,
+        "galleryLeftOuterM": -45.4,
+        "centralPavilionLeftOuterM": -52.2,
+        "galleryEaveM": 10.6,
+        "galleryRidgeM": 13.0,
+        "pavilionEaveM": 15.6,
+        "pavilionRidgeM": 19.6
+      },
+      "southWing": {
+        "name": "Kerepesi út Departure & Royal Wing (Indulási oldal / Királyi Váró)",
+        "osmIds": ["way/1512257038", "way/1512257040", "way/1512257042", "way/1512257045", "way/1512257046"],
+        "leftInnerM": 26.4,
+        "galleryLeftOuterM": 40.9,
+        "centralPavilionLeftOuterM": 48.6,
+        "cornerPavilionLeftOuterM": 51.2,
+        "galleryEaveM": 10.6,
+        "galleryRidgeM": 13.0,
+        "pavilionEaveM": 15.6,
+        "pavilionRidgeM": 19.6
+      }
+    },
+    "plinthDepthM": -1.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 3,
+      "glazingRatio": 0.36,
+      "archStyle": "eclectic-neo-renaissance"
+    },
+    "palette": {
+      "limestonePrimaryHex": "#dfd0b2",
+      "limestoneWarmShadeHex": "#c7b593",
+      "granitePlinthHex": "#8a857b",
+      "roofSlateHex": "#3b434d",
+      "ironVaultHex": "#2c333b",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "trainShed": {
+    "osmId": "way/1512257036",
+    "type": "single-span-glazed-barrel-vault",
+    "name": "1884 Feketeházy Glazed Iron Barrel Vault (Csarnok)",
+    "alongMinM": -116.3,
+    "alongMaxM": 64.4,
+    "leftMinM": -19.8,
+    "leftMaxM": 26.4,
+    "clearSpanM": 46.2,
+    "springHeightM": 13.2,
+    "crownHeightM": 30.8,
+    "monitorRidgeHeightM": 32.6,
+    "trussCount": 15,
+    "trussPitchM": 12.6,
+    "trussDepthM": 1.65,
+    "skylightGlazingFraction": 0.56,
+    "eastPortalFanlightScreen": true
+  },
+  "platforms": [
+    {
+      "name": "Vágány 6 / 7 (Player Boarding Island)",
+      "osmId": "relation/20670372",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -278.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -252.0,
+      "canopyAlongMax": -116.3,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Vágány 7 / 8 (Window-Seat View Island)",
+      "osmId": "relation/20670374",
+      "role": "island",
+      "leftMin": 1.68,
+      "leftMax": 9.80,
+      "alongMin": -278.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -252.0,
+      "canopyAlongMax": -116.3,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Vágány 5 (North Hall Side Platform)",
+      "osmId": "relation/20670372",
+      "role": "hall-side",
+      "leftMin": -19.50,
+      "leftMax": -14.64,
+      "alongMin": -256.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -238.0,
+      "canopyAlongMax": -116.3,
+      "copingEdges": ["pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Vágány 9 / 10 (South Hall Side Platform)",
+      "osmId": "relation/20670373",
+      "role": "hall-side",
+      "leftMin": 18.40,
+      "leftMax": 26.10,
+      "alongMin": -248.0,
+      "alongMax": 32.5,
+      "canopyAlongMin": -232.0,
+      "canopyAlongMax": -116.3,
+      "copingEdges": ["neg"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass-east-extensions",
+    "alongMinM": -252.0,
+    "alongMaxM": -116.3,
+    "deckHeightAbovePlatformM": 4.45,
+    "postPitchM": 16.0
+  },
+  "signageAndFurniture": {
+    "operator": "MÁV-START",
+    "signStyle": "mav-hungary-signal-blue-white-yellow",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Budapest-Keleti_B%C3%A9k%C3%A9s-Nesebar-Albena_ir%C3%A1nyt%C3%A1bla_7._v%C3%A1g%C3%A1ny_2015-07-03.JPG",
+    "signPalette": {
+      "bgHex": "#0a3678",
+      "textHex": "#ffffff",
+      "accentHex": "#f2c41a",
+      "border": "white-inner-frame-with-mav-yellow-footer-band",
+      "alignment": "center",
+      "typography": "MÁV grotesque sans-serif bold"
+    },
+    "trackLabels": ["5. vágány", "6. vágány", "7. vágány", "8. vágány", "9. vágány"],
+    "clockStyle": "mav-hall-station-clock",
+    "furniture": [
+      "dark-iron-slatted-benches",
+      "glazed-platform-windbreaks",
+      "metro-m2-m4-underpass-kiosks",
+      "mav-platform-sign-gantries",
+      "friction-buffer-stops"
+    ]
+  },
+  "circulation": {
+    "keresztperonAlongRangeM": [31.6, 64.4],
+    "keresztperonLeftRangeM": [-19.6, 26.2],
+    "underpassKiosks": [
+      { "name": "M2/M4 Aluljáró Vágány 7/8", "leftM": 5.74, "alongM": -56.0, "widthX": 2.8, "lengthZ": 10.4 },
+      { "name": "Keleti Aluljáró Vágány 7/8", "leftM": 5.74, "alongM": -152.0, "widthX": 2.8, "lengthZ": 10.0 },
+      { "name": "M2/M4 Aluljáró Vágány 6/7", "leftM": -4.38, "alongM": -72.0, "widthX": 2.1, "lengthZ": 9.4 }
+    ],
+    "forecourt": {
+      "name": "Baross tér",
+      "alongRangeM": [68.4, 82.0],
+      "leftRangeM": [-48.0, 52.0],
+      "pavingMaterial": "paving_granite"
+    }
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/budapest-keleti.json",
+    "refs": "docs/landscape/stations/refs/budapest-keleti.json",
+    "commons": [
+      {
+        "title": "14-05-06-budapest-RalfR-11.jpg",
+        "shows": "exterior-baross-ter-triumphal-arch-facade",
+        "licence": "GFDL 1.2",
+        "url": "https://commons.wikimedia.org/wiki/File:14-05-06-budapest-RalfR-11.jpg"
+      },
+      {
+        "title": "Budapest, Keleti pályaudvar, 2014 (07).jpg",
+        "shows": "exterior-headhouse-and-wings",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Budapest,_Keleti_p%C3%A1lyaudvar,_2014_(07).jpg"
+      },
+      {
+        "title": "Budapest Keleti (6576900859).jpg",
+        "shows": "interior-glazed-iron-barrel-vault-hall",
+        "licence": "CC BY-SA 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Budapest_Keleti_(6576900859).jpg"
+      },
+      {
+        "title": "Avala Express Keleti.jpg",
+        "shows": "interior-platforms-buffers-and-hall-trusses",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Avala_Express_Keleti.jpg"
+      },
+      {
+        "title": "Budapest-Keleti platform in 2014.JPG",
+        "shows": "platform-asphalt-and-east-canopies",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Budapest-Keleti_platform_in_2014.JPG"
+      },
+      {
+        "title": "Keletipu légifotó.jpg",
+        "shows": "aerial-headhouse-barrel-vault-and-wings",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Keletipu_l%C3%A9gifot%C3%B3.jpg"
+      },
+      {
+        "title": "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG",
+        "shows": "mav-blue-white-yellow-platform-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Budapest-Keleti_B%C3%A9k%C3%A9s-Nesebar-Albena_ir%C3%A1nyt%C3%A1bla_7._v%C3%A1g%C3%A1ny_2015-07-03.JPG"
+      }
+    ]
+  }
+}
