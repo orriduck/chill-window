@@ -1,0 +1,295 @@
+{
+ "id": "ankara-yht",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#928b83",
+   "share": 0.167
+  },
+  {
+   "hex": "#a7a4a1",
+   "share": 0.149
+  },
+  {
+   "hex": "#727476",
+   "share": 0.148
+  },
+  {
+   "hex": "#e0d9cb",
+   "share": 0.147
+  },
+  {
+   "hex": "#c5c1b7",
+   "share": 0.134
+  },
+  {
+   "hex": "#816b4a",
+   "share": 0.115
+  },
+  {
+   "hex": "#f3f4f0",
+   "share": 0.087
+  },
+  {
+   "hex": "#dea886",
+   "share": 0.053
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#928b83",
+   "share": 0.105
+  },
+  {
+   "hex": "#a7a4a1",
+   "share": 0.094
+  },
+  {
+   "hex": "#727476",
+   "share": 0.093
+  },
+  {
+   "hex": "#e0d9cb",
+   "share": 0.092
+  },
+  {
+   "hex": "#393b3e",
+   "share": 0.085
+  },
+  {
+   "hex": "#c5c1b7",
+   "share": 0.084
+  },
+  {
+   "hex": "#634930",
+   "share": 0.084
+  },
+  {
+   "hex": "#55585b",
+   "share": 0.082
+  },
+  {
+   "hex": "#3d2717",
+   "share": 0.078
+  },
+  {
+   "hex": "#816b4a",
+   "share": 0.072
+  },
+  {
+   "hex": "#f3f4f0",
+   "share": 0.055
+  },
+  {
+   "hex": "#dea886",
+   "share": 0.033
+  },
+  {
+   "hex": "#b9784b",
+   "share": 0.027
+  },
+  {
+   "hex": "#78a3cd",
+   "share": 0.016
+  }
+ ],
+ "sources": [
+  {
+   "title": "Ankara asv2021-10 img19 Railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_asv2021-10_img19_Railway_station.jpg",
+   "licence": "FAL",
+   "shows": "exterior",
+   "author": "A.Savin"
+  },
+  {
+   "title": "Başkentray ve DE22 Ankara Garı 19042025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ba%C5%9Fkentray_ve_DE22_Ankara_Gar%C4%B1_19042025.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "DE22000 Ankara Garı’na yaklaşıyor 19042025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DE22000_Ankara_Gar%C4%B1%E2%80%99na_yakla%C5%9F%C4%B1yor_19042025.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "Başkentray DE22000 Ankara Garı’na yaklaşıyor 19042025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ba%C5%9Fkentray_DE22000_Ankara_Gar%C4%B1%E2%80%99na_yakla%C5%9F%C4%B1yor_19042025.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "Başkentray DE22000 Ankara Garı’na yaklaşıyor 19042025 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ba%C5%9Fkentray_DE22000_Ankara_Gar%C4%B1%E2%80%99na_yakla%C5%9F%C4%B1yor_19042025_1.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "Başkentray DE22000 Ankara Garı’na yaklaşıyor 19042025 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ba%C5%9Fkentray_DE22000_Ankara_Gar%C4%B1%E2%80%99na_yakla%C5%9F%C4%B1yor_19042025_2.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "Ankara Garı, Demokrasi Meydanı.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Gar%C4%B1,_Demokrasi_Meydan%C4%B1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Modern primat"
+  },
+  {
+   "title": "Ankara Medipol Üniversitesi, Ankara (24.03.2023) 63.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Medipol_%C3%9Cniversitesi,_Ankara_(24.03.2023)_63.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "area",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "Ankara Medipol Üniversitesi, Ankara (24.03.2023) 64.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Medipol_%C3%9Cniversitesi,_Ankara_(24.03.2023)_64.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "area",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "Ankara Medipol Üniversitesi, Ankara (24.03.2023) 65.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Medipol_%C3%9Cniversitesi,_Ankara_(24.03.2023)_65.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "area",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "Tandoğan mey..JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Tando%C4%9Fan_mey..JPG",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Reality"
+  },
+  {
+   "title": "Tandoğan3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Tando%C4%9Fan3.JPG",
+   "licence": "CC BY 3.0",
+   "shows": "skyline",
+   "author": "Reality"
+  },
+  {
+   "title": "Tandoğan2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Tando%C4%9Fan2.JPG",
+   "licence": "CC BY 3.0",
+   "shows": "skyline",
+   "author": "Reality"
+  },
+  {
+   "title": "Tandoğan.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Tando%C4%9Fan.JPG",
+   "licence": "CC BY 3.0",
+   "shows": "skyline",
+   "author": "Reality"
+  },
+  {
+   "title": "Su Perileri, Ankara (24.03.2023) 18.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Su_Perileri,_Ankara_(24.03.2023)_18.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "Su perileri, Ankara 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Su_perileri,_Ankara_2.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Veritas-tr"
+  },
+  {
+   "title": "Su perileri, Ankara.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Su_perileri,_Ankara.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Veritas-tr"
+  },
+  {
+   "title": "CSO Ada Ankara, 2022 28.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CSO_Ada_Ankara,_2022_28.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "CSO Ada Ankara, 2022 31.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CSO_Ada_Ankara,_2022_31.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "CSO Ada Ankara, 2022 34.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CSO_Ada_Ankara,_2022_34.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "CSO Ada Ankara, 2022 36.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CSO_Ada_Ankara,_2022_36.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "CSO Ada Ankara, 2022 37.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CSO_Ada_Ankara,_2022_37.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Gargarapalvin"
+  },
+  {
+   "title": "Ziya Gökalp Caddesi 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ziya_G%C3%B6kalp_Caddesi_02.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Panegyrics of Granovetter"
+  },
+  {
+   "title": "Ankara Garı panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Gar%C4%B1_panorama.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "skyline",
+   "author": "Kayra"
+  },
+  {
+   "title": "Ankara asv2021-10 img50 view from Gençlik Park Ferris wheel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_asv2021-10_img50_view_from_Gen%C3%A7lik_Park_Ferris_wheel.jpg",
+   "licence": "FAL",
+   "shows": "skyline",
+   "author": "A.Savin"
+  },
+  {
+   "title": "Ankara asv2021-10 img51 view from Gençlik Park Ferris wheel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_asv2021-10_img51_view_from_Gen%C3%A7lik_Park_Ferris_wheel.jpg",
+   "licence": "FAL",
+   "shows": "skyline",
+   "author": "A.Savin"
+  },
+  {
+   "title": "2025-05-02 MKE General Directorate building in Ankara.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025-05-02_MKE_General_Directorate_building_in_Ankara.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "street",
+   "author": "Alexkom000"
+  },
+  {
+   "title": "2025-05-02 Güral Porselen Mosaic Sculpture in Ankara.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025-05-02_G%C3%BCral_Porselen_Mosaic_Sculpture_in_Ankara.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "street",
+   "author": "Alexkom000"
+  }
+ ]
+}
