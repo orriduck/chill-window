@@ -130,6 +130,7 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
 
   const isHungarianMav = desc.country === 'Hungary'
   const isSerbianSrbijaVoz = desc.country === 'Serbia'
+  const isBulgarianBdz = desc.country === 'Bulgaria'
 
   if (isHungarianMav) {
     // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
@@ -172,8 +173,16 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.lineWidth = 8
     ctx.strokeRect(18, 18, 988, 220)
 
-    const cyrillicLabel = desc.stationId === 'belgrade-centar' ? 'БЕОГРАД ЦЕНТАР' : desc.name.toUpperCase()
-    const latinLabel = desc.stationId === 'belgrade-centar' ? 'BEOGRAD CENTAR · PROKOP' : `${desc.name.toUpperCase()} · SRBIJA VOZ`
+    const cyrillicLabel =
+      desc.stationId === 'belgrade-centar'
+        ? 'БЕОГРАД ЦЕНТАР'
+        : desc.stationId === 'nis'
+          ? 'НИШ'
+          : desc.name.toUpperCase()
+    const latinLabel =
+      desc.stationId === 'belgrade-centar'
+        ? 'BEOGRAD CENTAR · PROKOP'
+        : `${desc.name.toUpperCase()} · SRBIJA VOZ`
     ctx.fillStyle = '#ffffff'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -188,6 +197,47 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.fillStyle = '#d8e8fa'
     ctx.font = '600 34px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.fillText(latinLabel, 512, 174)
+  } else if (isBulgarianBdz) {
+    // Authentic BDŽ / NKJI Bulgarian platform station board (photo refs: Commons "Platforms of Central Railway Station Sofia 2012 PD 10.jpg" & "Plovdiv Central railway station platform side, 2007.JPG"):
+    // deep railway cobalt-navy (#0c3876 -> #07234d), crisp white inset frame & centered bilingual Bulgarian Cyrillic + Latin title.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0c3876')
+    grad.addColorStop(1, '#07234d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+    ctx.fillStyle = 'rgba(245, 248, 252, 0.35)'
+    ctx.fillRect(96, 138, 832, 3)
+
+    const cyrillicLabel =
+      desc.stationId === 'sofia-central'
+        ? 'СОФИЯ ЦЕНТРАЛНА'
+        : desc.stationId === 'plovdiv'
+          ? 'ПЛОВДИВ'
+          : desc.name.toUpperCase()
+    const latinLabel =
+      desc.stationId === 'sofia-central'
+        ? 'SOFIA CENTRAL · BDŽ'
+        : desc.stationId === 'plovdiv'
+          ? 'PLOVDIV · BDŽ'
+          : `${desc.name.toUpperCase()} · BDŽ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 80
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(cyrillicLabel, 512, 88)
+
+    ctx.fillStyle = '#dcebfb'
+    ctx.font = '600 36px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(latinLabel, 512, 182)
   } else if (style === 'cn-hsr-canopy') {
     // Authentic China Railway HSR royal-blue backlit hanging station board (`07-shanghai-hongqiao.jpg`)
     const grad = ctx.createLinearGradient(0, 0, 0, 256)

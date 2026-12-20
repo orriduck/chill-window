@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "id": "nis",
+  "name": "Niš",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 11,
+  "travelBearingDeg": 88.2,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 6,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "srbija-voz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -215,
+    "alongMaxM": 170,
+    "leftMinM": -88,
+    "leftMaxM": 17
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -20.5, "alongMax": 23.0, "leftMin": -81.0, "leftMax": -26.0 },
+    { "name": "platforms", "alongMin": -215.0, "alongMax": 175.0, "leftMin": -22.5, "leftMax": 16.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/357181526",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "neg",
+    "architect": "Yugoslav Railways (JŽ) regional modernist reconstruction",
+    "inceptionYear": 1884,
+    "style": "Serbian regional junction terminal (Железничка станица Ниш) with warm beige-sandstone concrete concourse hall, proud double-height glazed curtain walls, overhanging steel roof deck, clerestory monitor, and Dimitrija Tucovića forecourt canopy",
+    "footprintLocalM": {
+      "alongMin": -19.8,
+      "alongMax": 21.8,
+      "leftMin": -78.0,
+      "leftMax": -28.2
+    },
+    "mainHallLocalM": {
+      "alongMin": -19.8,
+      "alongMax": 21.8,
+      "leftMin": -78.0,
+      "leftMax": -28.2
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 10.8,
+    "roofTopM": 12.1,
+    "skylightMonitorTopM": 13.5,
+    "facadeRhythm": {
+      "bayWidthM": 6.8,
+      "storeys": 2,
+      "glazingRatio": 0.44,
+      "style": "serbian-regional-modernist-stone-glass"
+    },
+    "forecourtCanopy": {
+      "name": "Dimitrija Tucovića Entrance Canopy",
+      "side": "neg",
+      "alongMin": -15.0,
+      "alongMax": 17.0,
+      "leftMin": -85.2,
+      "leftMax": -77.8,
+      "roofY": 6.0,
+      "columnPitchM": 10.0
+    },
+    "forecourtApron": {
+      "name": "Niš Station Forecourt Plaza",
+      "side": "neg",
+      "alongMin": -20.2,
+      "alongMax": 22.2,
+      "leftMin": -87.5,
+      "leftMax": -77.8,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#cbb9a4",
+      "concretePlinthHex": "#8a857e",
+      "steelSilverHex": "#8e99a4",
+      "roofMetalHex": "#526b7a",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Peron 2 (Glavni prolazni)",
+      "osmId": "way/1007123419",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 4.95,
+      "alongMin": -210.0,
+      "alongMax": 148.0,
+      "canopyAlongMin": -165.0,
+      "canopyAlongMax": 115.0,
+      "windowSignAlongZs": [-120.0, -88.0, -56.0, -24.0, -6.0, 14.0, 38.0],
+      "crossSignAlongZs": [-48.0, -14.0, 18.0, 48.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 3 (Ostrvski peron)",
+      "osmId": "way/1007123420",
+      "role": "island",
+      "leftMin": 8.40,
+      "leftMax": 15.80,
+      "alongMin": -188.0,
+      "alongMax": 168.0,
+      "canopyAlongMin": -145.0,
+      "canopyAlongMax": 110.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 1 (Stanični peron)",
+      "osmId": "way/1007123421",
+      "role": "visual",
+      "leftMin": -22.20,
+      "leftMax": -17.30,
+      "alongMin": -167.0,
+      "alongMax": 165.0,
+      "canopyAlongMin": -54.0,
+      "canopyAlongMax": 58.0,
+      "copingEdges": ["pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "butterfly",
+    "eaveHeightAbovePlatformM": 4.45,
+    "crownHeightAbovePlatformM": 5.40,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.34,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "Srbija Voz",
+    "signStyle": "srbija-voz-blue-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1_railway_station_2.JPG",
+    "signPalette": {
+      "bgHex": "#0f3d7d",
+      "accentHex": "#4ea3e8",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-sky-blue-bottom-stripe",
+      "alignment": "center",
+      "typography": "bilingual Serbian Cyrillic + Latin bold sans-serif"
+    },
+    "trackLabels": ["1. peron", "2. peron", "3. peron"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "srbija-voz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "srbija-voz-bilingual-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -24.0,
+    "underpassSecondaryAlongM": 44.0,
+    "elevatorKiosks": [
+      { "name": "Podvožnjak Peron 3", "leftM": 12.10, "alongM": -24.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Podvožnjak Peron 1", "leftM": -19.75, "alongM": -24.0, "widthX": 2.1, "lengthZ": 9.0 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Istočni prolaz Peron 3", "leftM": 12.10, "alongM": 44.0, "widthX": 2.2, "lengthZ": 8.6 },
+      { "name": "Podvožnjak Peron 2", "leftM": 3.32, "alongM": -56.0, "widthX": 1.65, "lengthZ": 8.4 }
+    ],
+    "waitingBooths": [
+      { "platform": "3", "leftM": 12.10, "alongM": -78.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "3", "leftM": 12.10, "alongM": 82.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "1", "leftM": -19.75, "alongM": 26.0, "widthX": 1.9, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/nis.json",
+    "refs": "docs/landscape/stations/refs/nis.json",
+    "commons": [
+      {
+        "title": "Niš railway station 2.JPG",
+        "shows": "headhouse-facade-and-forecourt",
+        "licence": "CC BY 2.5",
+        "url": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1_railway_station_2.JPG"
+      },
+      {
+        "title": "Niš railway station.JPG",
+        "shows": "station-building-overview",
+        "licence": "CC BY 2.5",
+        "url": "https://commons.wikimedia.org/wiki/File:Ni%C5%A1_railway_station.JPG"
+      },
+      {
+        "title": "441-751 + Balkan Express Niš, 2007 (02).JPG",
+        "shows": "through-platforms-and-balkan-express-tracks",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:441-751_%2B_Balkan_Express_Ni%C5%A1,_2007_(02).JPG"
+      },
+      {
+        "title": "27.09.13 Niš 710.010 (10101065055).jpg",
+        "shows": "regional-platforms-and-yard-layout",
+        "licence": "CC BY-SA 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:27.09.13_Ni%C5%A1_710.010_(10101065055).jpg"
+      }
+    ]
+  }
+}

@@ -936,6 +936,246 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'nis') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Peron 2 Srbija Voz (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Peron 2 Eye-Level & Bilingual Signs (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -31.0, left: 2.30, up: 2.55 },
+        straightLookAt: { along: 24.0, left: 3.30, up: 3.70 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Nis Regional Headhouse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: -116.0, up: 14.0 },
+        straightLookAt: { along: 2.0, left: -54.0, up: 7.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Platforms & Headhouse Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -155.0, left: 82.0, up: 66.0 },
+        straightLookAt: { along: 0.0, left: -24.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -60.0, left: 2.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Peron 2 Srbija Voz (Dusk)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Nis Regional Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: -116.0, up: 14.0 },
+        straightLookAt: { along: 2.0, left: -54.0, up: 7.0 },
+        fov: 48
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Peron 1 & Headhouse Trackside (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -54.0, left: -12.5, up: 4.0 },
+        straightLookAt: { along: 6.0, left: -34.0, up: 6.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'sofia-central') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Peron II BDZ (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Peron I Eye-Level & Arched Bays (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 22.0, left: -4.4, up: 4.1 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Sofia 1974 White-Marble Hall 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -118.0, left: -124.0, up: 22.0 },
+        straightLookAt: { along: 34.0, left: -42.0, up: 10.5 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Central Hall & 5 Canopy Bays Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -215.0, left: 118.0, up: 86.0 },
+        straightLookAt: { along: 16.0, left: 8.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Arched Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -320.0, left: 4.0, up: 7.5 },
+        straightLookAt: { along: -95.0, left: 12.0, up: 7.5 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Peron II BDZ (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Sofia 1974 White-Marble Hall 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -118.0, left: -124.0, up: 22.0 },
+        straightLookAt: { along: 34.0, left: -42.0, up: 10.5 },
+        fov: 48
+      },
+      {
+        name: 'island-canopies-dusk',
+        label: '8. Peron II Arched Bays & BDZ Signs (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -38.0, left: 13.5, up: 3.0 },
+        straightLookAt: { along: 28.0, left: 16.8, up: 4.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'plovdiv') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Peron BDZ (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Viennese Arches (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -31.0, left: 2.30, up: 2.55 },
+        straightLookAt: { along: 26.0, left: 3.30, up: 3.90 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1908 Pernigoni Pavilion 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 74.0, up: 15.0 },
+        straightLookAt: { along: -12.0, left: 25.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. 1908 Headhouse & Platforms Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -175.0, left: -94.0, up: 66.0 },
+        straightLookAt: { along: -10.0, left: 4.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Arched Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -275.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -85.0, left: 4.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Peron BDZ (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1908 Pernigoni Pavilion 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 74.0, up: 15.0 },
+        straightLookAt: { along: -12.0, left: 25.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'trackside-pavilion-dusk',
+        label: '8. 2. Peron & 1908 Headhouse Trackside (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -52.0, left: -8.5, up: 3.8 },
+        straightLookAt: { along: -4.0, left: 18.0, up: 8.0 },
+        fov: 50
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }

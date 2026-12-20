@@ -579,12 +579,17 @@ def add_tier2_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win,
     add_quad_box(bm_steel, x0 - overhang, x1 + overhang, eave_y - 0.25, eave_y + 0.45, z0 - overhang, z1 + overhang)
     add_quad_box(bm_roof, x0 - overhang + 0.15, x1 + overhang - 0.15, eave_y + 0.42, roof_y, z0 - overhang + 0.15, z1 + overhang - 0.15)
     # Central Bahnhofplatz main concourse entrance portal frame (Holzbauer focal accent)
+    ent_neg = str(hh_cfg.get('entranceSide', 'pos')).lower() == 'neg'
+    ent_x = x0 if ent_neg else x1
+    ent_s = -1.0 if ent_neg else 1.0
     ez0 = 0.5 * (z0 + z1) - 22.0
     ez1 = 0.5 * (z0 + z1) + 22.0
     if ez0 > z0 + 6.0 and ez1 < z1 - 6.0:
-        add_quad_box(bm_conc, x1 - 0.2, x1 + 1.05, 0.90, eave_y + 0.3, ez0 - 1.2, ez0 + 0.6)
-        add_quad_box(bm_conc, x1 - 0.2, x1 + 1.05, 0.90, eave_y + 0.3, ez1 - 0.6, ez1 + 1.2)
-        add_quad_box(bm_roof, x1 - 0.2, x1 + 1.15, eave_y - 0.45, eave_y + 0.55, ez0 - 1.2, ez1 + 1.2)
+        pxa, pxb = sorted((ent_x - ent_s * 0.2, ent_x + ent_s * 1.05))
+        rxa, rxb = sorted((ent_x - ent_s * 0.2, ent_x + ent_s * 1.15))
+        add_quad_box(bm_conc, pxa, pxb, 0.90, eave_y + 0.3, ez0 - 1.2, ez0 + 0.6)
+        add_quad_box(bm_conc, pxa, pxb, 0.90, eave_y + 0.3, ez1 - 0.6, ez1 + 1.2)
+        add_quad_box(bm_roof, rxa, rxb, eave_y - 0.45, eave_y + 0.55, ez0 - 1.2, ez1 + 1.2)
 
     # Raised glazed concourse clerestory skylight monitor along the central hall spine
     mx0 = x0 + (x1 - x0) * 0.26
@@ -654,13 +659,14 @@ def add_tier2_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win,
         # Translucent forecourt canopy glass deck
         add_quad_box(bm_glass, fx0 + 0.4, fx1 - 0.4, fy + 0.08, fy + 0.16, fz0 + 0.4, fz1 - 0.4)
         # Slender cylindrical-profile steel columns & transverse trusses + warm soffit luminaires
-        col_x = fx1 - 3.2
+        fc_neg = str(fc.get('side', hh_cfg.get('entranceSide', 'pos'))).lower() == 'neg'
+        col_x = fx0 + min(3.2, 0.35 * (fx1 - fx0)) if fc_neg else fx1 - min(3.2, 0.35 * (fx1 - fx0))
         fz = fz0 + 6.0
         while fz <= fz1 - 4.0:
             add_quad_box(bm_plinth, col_x - 0.32, col_x + 0.32, plinth_y0, 0.45, fz - 0.32, fz + 0.32)
             add_quad_box(bm_steel, col_x - 0.20, col_x + 0.20, 0.40, fy - 0.15, fz - 0.20, fz + 0.20)
             add_quad_box(bm_steel, fx0, fx1, fy - 0.26, fy + 0.10, fz - 0.18, fz + 0.18)
-            add_quad_box(bm_lamp, fx0 + 2.5, fx1 - 2.5, fy - 0.32, fy - 0.22, fz - 0.14, fz + 0.14)
+            add_quad_box(bm_lamp, fx0 + 1.4, fx1 - 1.4, fy - 0.32, fy - 0.22, fz - 0.14, fz + 0.14)
             fz += fpitch
 
     # 5. Bahnhofplatz Granite / Concrete Forecourt Plaza Apron
@@ -668,9 +674,12 @@ def add_tier2_headhouse(bm_conc, bm_plinth, bm_steel, bm_roof, bm_glass, bm_win,
     if apron:
         ax0, ax1 = float(apron['leftMin']), float(apron['leftMax'])
         az0, az1 = float(apron['alongMin']), float(apron['alongMax'])
+        ap_neg = str(apron.get('side', hh_cfg.get('entranceSide', 'pos'))).lower() == 'neg'
         add_quad_box(bm_plinth, ax0, ax1, -1.20, -0.26, az0, az1)
         # Subtle entry terrace step along the headhouse entrance facade
-        add_quad_box(bm_conc, ax0, ax0 + 4.5, -0.26, 0.16, z0 + 4.0, z1 - 4.0)
+        step_w = min(4.5, ax1 - ax0)
+        sx0, sx1 = (ax1 - step_w, ax1) if ap_neg else (ax0, ax0 + step_w)
+        add_quad_box(bm_conc, sx0, sx1, -0.26, 0.16, z0 + 4.0, z1 - 4.0)
 
     if pre_counts is not None:
         for bm, start_n in zip(bms_all, pre_counts):

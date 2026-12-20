@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "id": "plovdiv",
+  "name": "Plovdiv",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 13,
+  "travelBearingDeg": 76.2,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 9,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "bdz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -282,
+    "alongMaxM": 140,
+    "leftMinM": -32,
+    "leftMaxM": 50
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -60.2, "alongMax": 40.5, "leftMin": 14.5, "leftMax": 36.5 },
+    { "name": "forecourt_canopy", "alongMin": -36.0, "alongMax": 37.5, "leftMin": 34.5, "leftMax": 60.5 },
+    { "name": "platforms", "alongMin": -282.0, "alongMax": 140.0, "leftMin": -32.0, "leftMax": 15.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/91797107",
+    "archetype": "historic-pavilion",
+    "architect": "Prof. Mariano Pernigoni (1908)",
+    "inceptionYear": 1908,
+    "style": "Historic 1908 Italian-Viennese Art Nouveau / Neo-Baroque tripartite limestone pavilion (Централна гара Пловдив) with projecting central risalit, flanking end pavilions, mansard slate roofs, arched windows, and restored glazed square entrance canopy",
+    "footprintLocalM": {
+      "alongMin": -59.4,
+      "alongMax": 39.0,
+      "leftMin": 15.2,
+      "leftMax": 34.8
+    },
+    "mainHallLocalM": {
+      "alongMin": -59.4,
+      "alongMax": 39.0,
+      "leftMin": 15.2,
+      "leftMax": 34.8
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 12.2,
+    "roofTopM": 16.4,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 3,
+      "glazingRatio": 0.36,
+      "style": "plovdiv-1908-pernigoni-limestone-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Tsentralna Gara Square Entrance Canopy",
+      "alongMin": -30.0,
+      "alongMax": 26.0,
+      "leftMin": 34.6,
+      "leftMax": 44.2,
+      "roofY": 6.2,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Plovdiv Central Station Square",
+      "alongMin": -59.5,
+      "alongMax": 39.5,
+      "leftMin": 34.6,
+      "leftMax": 48.5,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#e8d9be",
+      "concretePlinthHex": "#9d9383",
+      "steelSilverHex": "#333b45",
+      "roofMetalHex": "#3b444f",
+      "windowGlowHex": "#ffd488"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. перон (Главен перон)",
+      "osmId": "way/150636344",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 4.88,
+      "alongMin": -278.0,
+      "alongMax": 138.0,
+      "canopyAlongMin": -195.0,
+      "canopyAlongMax": 105.0,
+      "windowSignAlongZs": [-124.0, -96.0, -64.0, -28.0, -10.0, 8.0, 26.0],
+      "crossSignAlongZs": [-50.0, -16.0, 14.0, 44.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. перон (Островен перон)",
+      "osmId": "way/150636347",
+      "role": "island",
+      "leftMin": -13.40,
+      "leftMax": -5.88,
+      "alongMin": -245.0,
+      "alongMax": 136.0,
+      "canopyAlongMin": -175.0,
+      "canopyAlongMax": 105.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "1А перон (Предгаров перон)",
+      "osmId": "way/150636338",
+      "role": "visual",
+      "leftMin": 8.10,
+      "leftMax": 14.95,
+      "alongMin": -165.0,
+      "alongMax": 95.0,
+      "canopyAlongMin": -62.0,
+      "canopyAlongMax": 42.0,
+      "copingEdges": ["neg"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "3. перон (Външен перон)",
+      "osmId": "way/150636353",
+      "role": "visual",
+      "leftMin": -31.20,
+      "leftMax": -22.20,
+      "alongMin": -168.0,
+      "alongMax": 82.0,
+      "canopyAlongMin": -135.0,
+      "canopyAlongMax": 65.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.60,
+    "crownHeightAbovePlatformM": 5.70,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.42,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "BDŽ",
+    "signStyle": "bdz-bulgaria-blue-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Plovdiv_Central_railway_station_platform_side,_2007.JPG",
+    "signPalette": {
+      "bgHex": "#0c3876",
+      "accentHex": "#f5f8fc",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-center-divider",
+      "alignment": "center",
+      "typography": "bilingual Bulgarian Cyrillic + Latin bold sans-serif"
+    },
+    "trackLabels": ["1. перон", "2. перон", "3. перон"],
+    "sectorLabels": ["А", "Б", "В"],
+    "clockStyle": "bdz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "bdz-bilingual-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -36.0,
+    "underpassSecondaryAlongM": 46.0,
+    "elevatorKiosks": [
+      { "name": "Подлез 2. перон", "leftM": -9.64, "alongM": -36.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Подлез 1А перон", "leftM": 11.50, "alongM": -36.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Подлез 3. перон", "leftM": -26.70, "alongM": -36.0, "widthX": 2.2, "lengthZ": 9.0 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Източен подлез 2. перон", "leftM": -9.64, "alongM": 46.0, "widthX": 2.2, "lengthZ": 8.6 },
+      { "name": "Подлез 1. перон", "leftM": 3.28, "alongM": -64.0, "widthX": 1.65, "lengthZ": 8.4 }
+    ],
+    "waitingBooths": [
+      { "platform": "2", "leftM": -9.64, "alongM": -88.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "2", "leftM": -9.64, "alongM": 80.0, "widthX": 2.1, "lengthZ": 7.0 },
+      { "platform": "3", "leftM": -26.70, "alongM": 28.0, "widthX": 2.0, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/plovdiv.json",
+    "refs": "docs/landscape/stations/refs/plovdiv.json",
+    "commons": [
+      {
+        "title": "Plovdiv Railway Station TB 1.jpg",
+        "shows": "1908-pernigoni-limestone-headhouse-forecourt-facade",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Plovdiv_Railway_Station_TB_1.jpg"
+      },
+      {
+        "title": "Plovdiv Central railway station platform side, 2007.JPG",
+        "shows": "platform-side-headhouse-canopy-and-bdz-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Plovdiv_Central_railway_station_platform_side,_2007.JPG"
+      },
+      {
+        "title": "Gare centrale de Plovdiv.jpg",
+        "shows": "central-risalit-and-arched-facade-details",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Gare_centrale_de_Plovdiv.jpg"
+      },
+      {
+        "title": "44 131.1 + train Plovdiv, 2007.JPG",
+        "shows": "through-platforms-canopy-bays-and-bdz-tracks",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:44_131.1_%2B_train_Plovdiv,_2007.JPG"
+      }
+    ]
+  }
+}
