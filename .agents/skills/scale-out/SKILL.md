@@ -290,6 +290,14 @@ Gotchas (proven on the Győr run):
 - Without `LINE_VIA`, `track --only gyor` traced the inbound leg onto GYSEV Line 8 (Sopron, WSW) because Győr's 62° station axis aligns backwards with the Sopron branch rather than curving NW onto MÁV Line 1 across the Rába. Pinning `'gyor': { inbound: [47.7158, 17.496] }` in `tools/station-refs/lib/track.mjs` keeps inbound on MÁV Line 1 via Abda/Öttevény (inbound max 5.0 m / p90 0.3 m; outbound max 2.7 m / p90 0.5 m).
 - `probe-track-joins.mjs --shots` embeds shot labels directly into an SVG string without XML escaping; avoid `&` in custom shot labels or `sharp` fails with `xmlParseEntityRef`.
 
+#### Wien Hauptbahnhof (station 6)
+
+Station 6 in route order (`wien-hbf`, `GLOBAL_STATIONS` index 5, through station, hub, region `danube`, Westbahn inbound from Linz / Meidling, Ostbahn outbound toward Himberg / Győr). Needs the `austria` Geofabrik extract only.
+
+**Stop slide (`STOP_ALONG_M`).** At `0`, the OSM station node sits near the west throat curve (`94.1°` axis vs `102.2°` dead-straight platform tracks), giving 42.1 m inbound / 18.4 m outbound error. Sliding `'wien-hbf': 210` in `tools/station-refs/lib/derive.mjs` places the entire `[-277, +33]` m game platform inside Wien Hbf's main through platforms (`[-398, +53]` m), snaps cleanly onto `way/749257227` (`usage=main`, `through=true`, axis `103.9°`), and cuts errors to 16.3 m inbound / 9.1 m outbound (p90 1.0 m / 1.1 m) with no `LINE_VIA` needed. Re-run `streets`, `viewpoints`, `palette`, `track`, `corridor`, and `kit` after setting `STOP_ALONG_M` so every file shares the shifted frame.
+
+**Pack and checks.** Kit: 280 ring A, 8,493 ring B, 13,516 corridor buildings (2–10 km), 5,204 road pieces, 50 canopies, `rings.D.cover` 200×200 land-cover grid; v2 pack 2,997,420 B raw (2.86 MB) / 1,307,740 B gzip (1.25 MB). Muted `ride-wien-hbf`: 44.8 fps, p95 33.4 ms, max 195 draw calls, prefetch 248 ms at 33.7 km ahead, `parseMs` 18.1 ms, `buildMs` 2,935 ms (`worstStepMs` 23.1 ms), 0 errors. Evidence: [`review.webp`](../../../docs/landscape/stations/evidence/wien-hbf/review.webp).
+
 ## 8. Station packs and streaming
 
 Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no

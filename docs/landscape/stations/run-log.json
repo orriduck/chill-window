@@ -36,16 +36,16 @@
    "endpoint": "geofabrik:austria",
    "method": "name-match",
    "offsetFromTableM": 578,
-   "buildings": 8946,
+   "buildings": 8786,
    "rings": {
-    "A": 410,
-    "B": 8536,
-    "C": 50548,
-    "D": 69
+    "A": 280,
+    "B": 8506,
+    "C": 49626,
+    "D": 70
    },
-   "committedBytes": 1251152,
-   "bytes": 960700,
-   "png": 53040
+   "committedBytes": 1205666,
+   "bytes": 917936,
+   "png": 53183
   },
   "innsbruck-hbf": {
    "ok": true,

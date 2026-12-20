@@ -1,0 +1,246 @@
+{
+ "id": "wien-hbf",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#858482",
+   "share": 0.169
+  },
+  {
+   "hex": "#63676e",
+   "share": 0.16
+  },
+  {
+   "hex": "#a3a2a0",
+   "share": 0.138
+  },
+  {
+   "hex": "#c1bfba",
+   "share": 0.12
+  },
+  {
+   "hex": "#e2dbcb",
+   "share": 0.117
+  },
+  {
+   "hex": "#7b6244",
+   "share": 0.101
+  },
+  {
+   "hex": "#f8f6ed",
+   "share": 0.068
+  },
+  {
+   "hex": "#bc916a",
+   "share": 0.067
+  },
+  {
+   "hex": "#e6ca88",
+   "share": 0.061
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#46494f",
+   "share": 0.118
+  },
+  {
+   "hex": "#858482",
+   "share": 0.117
+  },
+  {
+   "hex": "#63676e",
+   "share": 0.11
+  },
+  {
+   "hex": "#3d2d2a",
+   "share": 0.101
+  },
+  {
+   "hex": "#a3a2a0",
+   "share": 0.095
+  },
+  {
+   "hex": "#c1bfba",
+   "share": 0.083
+  },
+  {
+   "hex": "#e2dbcb",
+   "share": 0.081
+  },
+  {
+   "hex": "#7b6244",
+   "share": 0.07
+  },
+  {
+   "hex": "#f8f6ed",
+   "share": 0.047
+  },
+  {
+   "hex": "#bc916a",
+   "share": 0.046
+  },
+  {
+   "hex": "#3964c9",
+   "share": 0.046
+  },
+  {
+   "hex": "#e6ca88",
+   "share": 0.042
+  },
+  {
+   "hex": "#c64d1b",
+   "share": 0.028
+  },
+  {
+   "hex": "#e1ae23",
+   "share": 0.018
+  }
+ ],
+ "sources": [
+  {
+   "title": "commons-42810286",
+   "page": "https://commons.wikimedia.org/wiki/File:Stra%C3%9Fenbahnhaltestelle_Hauptbahnhof_Ost_(Wien).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-1a1016be",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=1a1016be-314e-4970-9ef4-5048ba6a4139",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "panoramax-813cb79d",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=813cb79d-f47f-4d03-bf89-85bb22bab816",
+   "licence": "CC-BY-SA-4.0",
+   "shows": "street"
+  },
+  {
+   "title": "commons-32885611",
+   "page": "https://commons.wikimedia.org/wiki/File:Fendt_Farmer_306_LS_Turbomatik_Wien_HBF.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street"
+  },
+  {
+   "title": "Wien - Favoriten - Hauptbahnhof - 2025 05 07-1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien_-_Favoriten_-_Hauptbahnhof_-_2025_05_07-1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Eweht"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (46169694052).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(46169694052).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (45912417942).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(45912417942).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (31022764027).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(31022764027).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (44145178980).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44145178980).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "D 40147 \"Hortobágy\" Wien - Lviv (44403203880).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44403203880).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-950619.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-950619.jpg",
+   "licence": "Attribution",
+   "shows": "street",
+   "author": "Kurt Rasmussen"
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-969034.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-969034.jpg",
+   "licence": "Attribution",
+   "shows": "street",
+   "author": "Kurt Rasmussen"
+  },
+  {
+   "title": "Wien-wiener-linien-sl-d-969033.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wien-wiener-linien-sl-d-969033.jpg",
+   "licence": "Attribution",
+   "shows": "street",
+   "author": "Kurt Rasmussen"
+  },
+  {
+   "title": "Escalators at Südtiroler Platz-Hauptbahnhof metro station Flickr - d26b73.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Escalators_at_S%C3%BCdtiroler_Platz-Hauptbahnhof_metro_station_Flickr_-_d26b73.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "d26b73 from Vienna, Austria"
+  },
+  {
+   "title": "Leaving the frame - Flickr - d26b73.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Leaving_the_frame_-_Flickr_-_d26b73.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "d26b73 from Vienna, Austria"
+  },
+  {
+   "title": "Wiedner Gürtel, Vienna.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wiedner_G%C3%BCrtel,_Vienna.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Herzi Pinki"
+  },
+  {
+   "title": "RJ 78 Wien - Breclav (29752910887).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RJ_78_Wien_-_Breclav_(29752910887).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "RJ 78 Wien - Breclav (29752905417).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RJ_78_Wien_-_Breclav_(29752905417).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "Erste Campus 2014 001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erste_Campus_2014_001.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Linie29"
+  },
+  {
+   "title": "EC 147 D 40147 \"Hortobágy\" Wien - Lviv (44689663581).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EC_147_D_40147_%22Hortob%C3%A1gy%22_Wien_-_Lviv_(44689663581).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Dining Car from Wien"
+  },
+  {
+   "title": "Erste Campus 2014 002.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erste_Campus_2014_002.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Linie29"
+  }
+ ]
+}

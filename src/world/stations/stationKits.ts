@@ -12,7 +12,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'linz-hbf',
   'sargans',
   'sofia-central',
-  'gyor'
+  'gyor',
+  'wien-hbf'
 ]
 
 /**
