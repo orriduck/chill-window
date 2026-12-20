@@ -2,9 +2,12 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise'
 import { sampleRegionLandformBias, sampleRegionWeightsOnLeg } from './regions/RegionSampler'
 import {
   CORRIDOR_TRANSITION_M,
+  GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATIONS,
   STATION_CORRIDOR_HOLD_M,
   getLegAtDistance,
+  getStationIndexById,
+  getStationStopS,
   sampleGlobalLocation,
   type GlobalStationSpec,
   type LandformId,
@@ -12,6 +15,7 @@ import {
   type SettlementScale,
   type StationTier
 } from './GlobalRailNetwork'
+import { STATION_KIT_IDS, STATION_KIT_PREVIEW_IDS } from './stations/stationKits'
 
 export const LANDFORM_IDS: readonly LandformId[] = [
   'woodland',
@@ -92,14 +96,58 @@ function buildNoiseBank(seed: number): NoiseBank {
   }
 }
 
-// Randomized per fresh runtime session, deterministic when overridden for tests/screenshots
-let activeSessionSeed =
-  typeof window !== 'undefined' && typeof Math !== 'undefined'
-    ? Math.floor(Math.random() * 0x7fffffff)
-    : 20261213
+/**
+ * Deterministic terrain landform seed shared between offline Pack v2 baking (`bakeGlb.mjs`)
+ * and live runtime rendering so baked station streets and live terrain sit on the exact same
+ * heightfield. Session randomness is reserved for weather, clouds, and procedural props.
+ */
+export const DETERMINISTIC_TERRAIN_SEED = 20261213
+
+/** Radius around every kit station within which terrain height stays locked to `DETERMINISTIC_TERRAIN_SEED`. */
+export const STATION_KIT_SEED_LOCK_RADIUS_M = 10_500
+const STATION_KIT_SEED_BLEND_M = 1_500
+
+let lockedKitStops: number[] | null = null
+function getLockedKitStops(): number[] {
+  if (!lockedKitStops) {
+    const ids = new Set([...STATION_KIT_IDS, ...STATION_KIT_PREVIEW_IDS])
+    lockedKitStops = []
+    for (const id of ids) {
+      const idx = getStationIndexById(id)
+      if (idx >= 1) lockedKitStops.push(getStationStopS(idx))
+    }
+  }
+  return lockedKitStops
+}
+
+/** Returns 1.0 inside any kit station's 10.5 km lock radius, smoothly blending to 0.0 by 12.0 km. */
+function kitSeedLockWeight(s: number): number {
+  let minD = Infinity
+  const stops = getLockedKitStops()
+  for (let i = 0; i < stops.length; i++) {
+    let d = s - stops[i]
+    d -= Math.round(d / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M
+    const ad = Math.abs(d)
+    if (ad < minD) minD = ad
+  }
+  if (minD <= STATION_KIT_SEED_LOCK_RADIUS_M) return 1
+  if (minD >= STATION_KIT_SEED_LOCK_RADIUS_M + STATION_KIT_SEED_BLEND_M) return 0
+  return 1 - smoothstep(STATION_KIT_SEED_LOCK_RADIUS_M, STATION_KIT_SEED_LOCK_RADIUS_M + STATION_KIT_SEED_BLEND_M, minD)
+}
+
+// Deterministic across live sessions and offline Pack v2 bakes (explicitly overridable via setTerrainSessionSeed for tests).
+let activeSessionSeed = DETERMINISTIC_TERRAIN_SEED
 
 let activeNoiseBank: NoiseBank = buildNoiseBank(activeSessionSeed)
 const cachedBanks = new Map<number, NoiseBank>([[activeSessionSeed, activeNoiseBank]])
+const detScratch: LandformWeights = {
+  woodland: 0,
+  mountain: 0,
+  marsh: 0,
+  riverForest: 0,
+  steppe: 0,
+  coast: 0
+}
 
 export function setTerrainSessionSeed(seed: number): number {
   const next = (Math.floor(seed) >>> 0) || 1
@@ -199,6 +247,28 @@ export function sampleLandformWeightsInto(
     bRiver = Math.max(0, bRiver + bias[3])
     bSteppe = Math.max(0, bSteppe + bias[4])
     bCoast = Math.max(0, bCoast + bias[5])
+  }
+
+  // When no explicit seed argument is passed and the session seed differs from the deterministic bake seed,
+  // lock terrain landforms inside every station kit's 10.5 km radius (with a 1.5 km C1 blend out to 12.0 km)
+  // so baked Pack v2 roads and live terrain remain on the exact same heightfield.
+  if (typeof seed !== 'number' && activeNoiseBank.seed !== DETERMINISTIC_TERRAIN_SEED) {
+    const lockW = kitSeedLockWeight(s)
+    if (lockW >= 1) {
+      return sampleLandformWeightsInto(s, lateralOffsetM, out, DETERMINISTIC_TERRAIN_SEED)
+    }
+    if (lockW > 0) {
+      sampleLandformWeightsInto(s, lateralOffsetM, out, activeNoiseBank.seed)
+      sampleLandformWeightsInto(s, lateralOffsetM, detScratch, DETERMINISTIC_TERRAIN_SEED)
+      const inv = 1 - lockW
+      out.woodland = out.woodland * inv + detScratch.woodland * lockW
+      out.mountain = out.mountain * inv + detScratch.mountain * lockW
+      out.marsh = out.marsh * inv + detScratch.marsh * lockW
+      out.riverForest = out.riverForest * inv + detScratch.riverForest * lockW
+      out.steppe = out.steppe * inv + detScratch.steppe * lockW
+      out.coast = out.coast * inv + detScratch.coast * lockW
+      return out
+    }
   }
 
   const bank = getNoiseBank(seed)

@@ -297,13 +297,16 @@ describe('Rendering stability baseline: same seed, same world after re-streaming
     expectSamePlacements(before.trees, again.trees, 'trees (fresh session)')
     expectSamePlacements(before.cover, again.cover, 'ground cover (fresh session)')
 
+    // Open-line point outside every kit station's 10.5–12 km deterministic seed-lock band.
+    const sOpenLine = 18_500
+    const openRef = placementsAt(rig, forest, cover, sOpenLine)
     const other = makeStreamRig(SEED + 1)
     const forest3 = new ForestLodSystem(other.spline, null, other.surface)
     const cover3 = new GroundCoverRing(other.spline, null, other.surface)
-    const different = placementsAt(other, forest3, cover3, s0)
+    const different = placementsAt(other, forest3, cover3, sOpenLine)
     const findDiff = indexPlaced(different.trees)
-    const shared = before.trees.filter((p) => findDiff(p)).length
-    expect(shared / before.trees.length, 'a different seed must change the forest').toBeLessThan(0.9)
+    const shared = openRef.trees.filter((p) => findDiff(p)).length
+    expect(shared / openRef.trees.length, 'a different seed must change the forest').toBeLessThan(0.9)
 
     for (const sys of [forest, cover, forest2, cover2, forest3, cover3]) sys.dispose()
     for (const r of [rig, fresh, other]) r.dispose()

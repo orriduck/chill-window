@@ -14,14 +14,12 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
-export const BAKE_GLB_SCHEMA_VERSION = 4
+export const BAKE_GLB_SCHEMA_VERSION = 5
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
-const SPAN_INV = 1 / BAKED_SPAN_SCALE
 
 const ROAD_MAX_DIST_M = 2_000
 const NEAR_STREET_RADIUS_M = 600
-const AUDIT_SEED = 20261213
 
 let ioPromise = null
 
@@ -101,7 +99,7 @@ function splitAccByRadius(acc, radiusM, newAcc) {
  * unchanged; independent Y scale on flat upward-facing streets so 0.02 m ground-to-road lift keeps ~1 mm Y precision),
  * Int8 normalized normals, Uint8 normalized `_TINT`, and Int16 `_SPAN`.
  */
-function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY = false, wrapSpanY = false }) {
+function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY = false, wrapSpanY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
   if (!acc.idx.length) return
   const vc = acc.pos.length / 3
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
@@ -139,8 +137,20 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
   }
 
   const nrmQ = new Int8Array(vc * 3)
-  for (let i = 0; i < vc * 3; i++) {
-    nrmQ[i] = Math.max(-127, Math.min(127, Math.round(acc.nrm[i] * 127)))
+  if (normalSnap > 0) {
+    for (let i = 0; i < vc; i++) {
+      const qx = Math.round(acc.nrm[i * 3] * normalSnap) / normalSnap
+      const qy = Math.round(acc.nrm[i * 3 + 1] * normalSnap) / normalSnap
+      const qz = Math.round(acc.nrm[i * 3 + 2] * normalSnap) / normalSnap
+      const len = Math.hypot(qx, qy, qz) || 1
+      nrmQ[i * 3] = Math.max(-127, Math.min(127, Math.round((qx / len) * 127)))
+      nrmQ[i * 3 + 1] = Math.max(-127, Math.min(127, Math.round((qy / len) * 127)))
+      nrmQ[i * 3 + 2] = Math.max(-127, Math.min(127, Math.round((qz / len) * 127)))
+    }
+  } else {
+    for (let i = 0; i < vc * 3; i++) {
+      nrmQ[i] = Math.max(-127, Math.min(127, Math.round(acc.nrm[i] * 127)))
+    }
   }
 
   const tint = new Uint8Array(acc.tint.length)
@@ -148,12 +158,17 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
     tint[i] = Math.round(Math.min(1, Math.max(0, acc.tint[i])) * 255)
   }
 
+  const localSpanInv = 1 / spanScale
   const spanQ = new Int16Array(acc.span.length)
-  for (let i = 0; i < acc.span.length; i += 2) {
-    const s0 = acc.span[i]
-    const s1 = wrapSpanY ? (((acc.span[i + 1] % 9) + 9) % 9) : acc.span[i + 1]
-    spanQ[i] = Math.max(-32767, Math.min(32767, Math.round(s0 * SPAN_INV)))
-    spanQ[i + 1] = Math.max(-32767, Math.min(32767, Math.round(s1 * SPAN_INV)))
+  for (let i = 0; i < vc; i++) {
+    // Only rail beds (code 8), zebras (15), and marked streets (>=16) read `_SPAN` in StationKitMaterials;
+    // zero unused `_SPAN` on ground/water/trackside/skirts so meshopt + gzip compress cleanly.
+    const code = tint[i * 4 + 3]
+    if (ring === 'roads' && code < 8) continue
+    const s0 = acc.span[i * 2]
+    const s1 = wrapSpanY ? (((acc.span[i * 2 + 1] % 9) + 9) % 9) : acc.span[i * 2 + 1]
+    spanQ[i * 2] = Math.max(-32767, Math.min(32767, Math.round(s0 * localSpanInv)))
+    spanQ[i * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(s1 * localSpanInv)))
   }
 
   const idx = vc > 65535 ? new Uint32Array(acc.idx) : new Uint16Array(acc.idx)
@@ -171,7 +186,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
     .setMesh(mesh)
     .setTranslation([cx, cy, cz])
     .setScale([sx, sy, sz])
-    .setExtras({ ring, triangles: acc.idx.length / 3, spanScale: BAKED_SPAN_SCALE })
+    .setExtras({ ring, triangles: acc.idx.length / 3, spanScale })
   scene.addChild(node)
 }
 
@@ -189,9 +204,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
 
-  patchMod.setTerrainSessionSeed(AUDIT_SEED)
+  patchMod.setTerrainSessionSeed(patchMod.DETERMINISTIC_TERRAIN_SEED)
   realTrackMod.clearRealTrackLines()
   if (track) realTrackMod.setRealTrackLine(id, track)
+  kitsMod.setBakePreviewKitId?.(id)
   kitsMod.setStationKitTerrain(id, terrain ?? null)
 
   const spline = new splineMod.WorldSpline(stopS)
@@ -239,6 +255,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(geomMod.buildRingD(kit, placer, ex, ringD, placements))
 
   kitsMod.setStationKitTerrain(id, null)
+  kitsMod.setBakePreviewKitId?.(null)
   realTrackMod.setRealTrackLine(id, null)
 
   const doc = new Document()
@@ -250,7 +267,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_A`, ring: 'A', acc: ringA })
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
-  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_C`, ring: 'C', acc: ringC })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
