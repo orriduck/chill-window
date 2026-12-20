@@ -1961,15 +1961,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 605,
-   "buildings": 10498,
+   "buildings": 10481,
    "rings": {
-    "A": 171,
-    "B": 10327,
-    "C": 15362
+    "A": 169,
+    "B": 10312,
+    "C": 15382
    },
-   "committedBytes": 564271,
-   "bytes": 316606,
-   "png": 44762
+   "committedBytes": 582256,
+   "bytes": 334306,
+   "png": 44723
   },
   "erzincan": {
    "ok": true,
@@ -3058,6 +3058,16 @@
   },
   "yozgat": {
    "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "sivas": {
+   "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
    "mapillary": "needs-token",

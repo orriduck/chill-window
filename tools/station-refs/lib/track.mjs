@@ -24,7 +24,8 @@ const LINE_VIA = {
   nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 },
   'budapest-keleti': { inbound: [47.4472, 18.975], outbound: [47.4797, 19.2111] },
   szeged: { inbound: [46.3102, 20.0663], outbound: [46.1922, 20.0295] },
-  'istanbul-marmaray': { maxTurnDeg: 16 }
+  'istanbul-marmaray': { maxTurnDeg: 16 },
+  sivas: { inbound: [39.7241, 36.8714], maxTurnDeg: 15 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {
