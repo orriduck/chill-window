@@ -7,6 +7,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App'
 import { Engine } from './core/Engine'
+import { BOOT_ERROR_MESSAGE, buildBootErrorDiagnostics } from './core/bootDiagnostics'
 import { useTrainStore } from './store/trainStore'
 
 window.addEventListener('vite:preloadError', (event) => {
@@ -33,12 +34,12 @@ if (canvas) {
   window.addEventListener('pagehide', disposeOnHide, { once: true })
   void engine.init().catch((err) => {
     console.error('[Chill Window] Engine boot error:', err)
-    const detail =
-      err instanceof Error && err.message
-        ? err.message
-        : 'Unable to initialize WebGPU or WebGL 2 graphics context.'
-    useTrainStore
-      .getState()
-      .setBootError(`Graphics initialization paused: ${detail}`)
+    const state = useTrainStore.getState()
+    const diagnostics = buildBootErrorDiagnostics({
+      err,
+      backend: engine.getBootBackend(),
+      stage: state.loadingStage
+    })
+    state.setBootError(BOOT_ERROR_MESSAGE, diagnostics)
   })
 }
