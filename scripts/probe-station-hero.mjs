@@ -1493,7 +1493,246 @@ function shotsForStation(id) {
         straightPosition: { along: -26.0, left: 19.5, up: 2.8 },
         straightLookAt: { along: 34.0, left: 20.5, up: 4.3 },
         fov: 50
->>>>>>> cb038e2f (feat(stations): add western Türkiye Tier 2 heroes for Edirne, İzmit, and Eskişehir)
+      }
+    ]
+  }
+  if (id === 'yozgat') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Peron YHT TCDD (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: 3.1, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 4.5, up: 3.8 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Yozgat YHT Gari Concourse 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 96.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 36.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Yozgat YHT Platforms & Hall Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -155.0, left: -88.0, up: 62.0 },
+        straightLookAt: { along: 4.0, left: 16.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West YHT Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -60.0, left: 4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Peron YHT TCDD (Dusk)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Yozgat YHT Gari Concourse 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 96.0, up: 15.0 },
+        straightLookAt: { along: 4.0, left: 36.0, up: 8.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-concourse-dusk',
+        label: '8. Yozgat YHT Trackside Concourse (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: -7.5, up: 3.8 },
+        straightLookAt: { along: 4.0, left: 26.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'sivas') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1./2. Peron TCDD (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Historic Arch (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -30.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 26.0, left: -4.4, up: 3.9 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. 1930 Sivas Gari Masonry Pavilion 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 58.0, left: 118.0, up: 15.0 },
+        straightLookAt: { along: 0.0, left: 60.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Sivas Gari & Through Canopies Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -165.0, left: -92.0, up: 66.0 },
+        straightLookAt: { along: 0.0, left: 24.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Historic Canopies (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -245.0, left: -3.0, up: 5.8 },
+        straightLookAt: { along: -65.0, left: 4.0, up: 6.5 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1./2. Peron TCDD (Dusk)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. 1930 Sivas Gari Pavilion 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 58.0, left: 118.0, up: 15.0 },
+        straightLookAt: { along: 0.0, left: 60.0, up: 8.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-pavilion-dusk',
+        label: '8. Sivas Gari Trackside Arches (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -62.0, left: 14.0, up: 4.2 },
+        straightLookAt: { along: 0.0, left: 54.0, up: 8.0 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'erzincan') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 2. Peron TCDD (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 2. Peron Eye-Level & Canopy (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -32.0, left: 2.8, up: 2.55 },
+        straightLookAt: { along: 26.0, left: 3.3, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Erzincan Gari Valley Headhouse 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: -88.0, up: 14.0 },
+        straightLookAt: { along: -2.0, left: -34.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Erzincan Gari & Valley Backdrop Aerial',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -148.0, left: 82.0, up: 58.0 },
+        straightLookAt: { along: -4.0, left: -14.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Valley Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -205.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -45.0, left: -4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 2. Peron TCDD (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Erzincan Gari Headhouse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: -88.0, up: 14.0 },
+        straightLookAt: { along: -2.0, left: -34.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'trackside-headhouse-dusk',
+        label: '8. Erzincan Gari Trackside Glazing (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -56.0, left: -12.5, up: 3.6 },
+        straightLookAt: { along: -2.0, left: -30.0, up: 7.0 },
+        fov: 50
       }
     ]
   }

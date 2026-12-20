@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "id": "sivas",
+  "name": "Sivas",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 20,
+  "travelBearingDeg": 60.4,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 14,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -214,
+    "alongMaxM": 124,
+    "leftMinM": -8,
+    "leftMaxM": 86
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -31.5, "alongMax": 32.5, "leftMin": 48.5, "leftMax": 72.0 },
+    { "name": "platforms", "alongMin": -215.0, "alongMax": 124.0, "leftMin": -8.0, "leftMax": 48.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/591393884",
+    "archetype": "historic-pavilion",
+    "architect": "Early Turkish Republican TCDD Station Architecture (1930)",
+    "inceptionYear": 1930,
+    "style": "Historic Anatolian masonry and warm cream-ochre stucco headhouse (Sivas Garı) on İstasyon Caddesi with tripartite projecting entrance pavilion, flanking 2-storey arcaded wings, projecting end pavilions, steep slate hipped-mansard roof, proud warm-lit arched openings, and glazed forecourt entrance canopy",
+    "footprintLocalM": {
+      "alongMin": -29.2,
+      "alongMax": 30.2,
+      "leftMin": 49.5,
+      "leftMax": 70.1
+    },
+    "mainHallLocalM": {
+      "alongMin": -29.2,
+      "alongMax": 30.2,
+      "leftMin": 49.5,
+      "leftMax": 70.1
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.8,
+    "roofTopM": 15.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.2,
+      "storeys": 2,
+      "glazingRatio": 0.36,
+      "style": "sivas-1930-anatolian-masonry-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Sivas Garı İstasyon Caddesi Entrance Canopy",
+      "alongMin": -18.0,
+      "alongMax": 18.0,
+      "leftMin": 69.9,
+      "leftMax": 78.2,
+      "roofY": 6.4,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Sivas Gar Meydanı Plaza",
+      "alongMin": -31.0,
+      "alongMax": 32.0,
+      "leftMin": 69.9,
+      "leftMax": 84.5,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#e5d5bc",
+      "concretePlinthHex": "#8d8274",
+      "steelSilverHex": "#3b434d",
+      "roofMetalHex": "#3c4550",
+      "windowGlowHex": "#ffd68a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (Ada)",
+      "osmId": "way/903798995",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -210.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -152.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-122.0, -74.0, -10.0],
+      "crossSignAlongZs": [-138.0, -58.0, -42.0, 22.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (Orta)",
+      "osmId": "way/903798995",
+      "role": "island",
+      "leftMin": 1.80,
+      "leftMax": 8.60,
+      "alongMin": -160.0,
+      "alongMax": 56.0,
+      "canopyAlongMin": -136.0,
+      "canopyAlongMax": 48.0,
+      "windowSignAlongZs": [-74.0, -26.0, 6.0, 22.0],
+      "crossSignAlongZs": [-122.0, -58.0, -42.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "3. Peron (YHT)",
+      "osmId": "way/903798994",
+      "role": "visual",
+      "leftMin": 18.60,
+      "leftMax": 26.80,
+      "alongMin": -180.0,
+      "alongMax": 88.0,
+      "canopyAlongMin": -120.0,
+      "canopyAlongMax": 72.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Gar Peronu (Sivas Garı)",
+      "osmId": "way/903798996",
+      "role": "visual",
+      "leftMin": 36.20,
+      "leftMax": 49.50,
+      "alongMin": -180.0,
+      "alongMax": 120.0,
+      "canopyAlongMin": -84.0,
+      "canopyAlongMax": 84.0,
+      "copingEdges": ["neg"],
+      "canopyType": "historic-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "historic-arch",
+    "eaveHeightAbovePlatformM": 4.55,
+    "crownHeightAbovePlatformM": 5.65,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.40,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD",
+    "signStyle": "tcdd-turkey-enamel-red-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Sivas_Gar.jpg",
+    "signPalette": {
+      "bgHex": "#edf1f5",
+      "accentHex": "#b91c24",
+      "bottomBandHex": "#0d5c9e",
+      "textHex": "#141d29",
+      "border": "dark-slate-perimeter-frame-with-crimson-top-and-azure-bottom-bands",
+      "alignment": "center",
+      "typography": "Turkish bold sans-serif uppercase"
+    },
+    "trackLabels": ["1. Peron", "2. Peron", "3. Peron", "Gar Peronu"],
+    "sectorLabels": ["A", "B", "C", "D"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "tcdd-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -34.0,
+    "underpassSecondaryAlongM": 26.0,
+    "elevatorKiosks": [
+      { "name": "Alt Geçit 1. Peron", "leftM": -4.38, "alongM": -34.0, "widthX": 2.1, "lengthZ": 9.0 },
+      { "name": "Alt Geçit 2. Peron", "leftM": 5.20, "alongM": -34.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Alt Geçit 3. Peron", "leftM": 22.70, "alongM": -34.0, "widthX": 2.3, "lengthZ": 9.4 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Gar Peronu Merdiven", "leftM": 42.85, "alongM": 26.0, "widthX": 2.3, "lengthZ": 9.0 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": -4.38, "alongM": -98.0, "widthX": 1.9, "lengthZ": 6.8 },
+      { "platform": "2", "leftM": 5.20, "alongM": -98.0, "widthX": 2.1, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/sivas.json",
+    "refs": "docs/landscape/stations/refs/sivas.json",
+    "commons": [
+      {
+        "title": "Sivas Gar.jpg",
+        "shows": "historic-sivas-gari-masonry-headhouse-and-tcdd-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sivas_Gar.jpg"
+      },
+      {
+        "title": "Sivas yht gar.jpg",
+        "shows": "sivas-yht-and-regional-station-platforms",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sivas_yht_gar.jpg"
+      },
+      {
+        "title": "Sivas yht.jpg",
+        "shows": "sivas-canopies-and-anatolian-platform-context",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sivas_yht.jpg"
+      },
+      {
+        "title": "07.11.25 Sivas HT80109.jpg",
+        "shows": "sivas-station-yard-tracks-and-winter-light",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:07.11.25_Sivas_HT80109.jpg"
+      }
+    ]
+  }
+}
