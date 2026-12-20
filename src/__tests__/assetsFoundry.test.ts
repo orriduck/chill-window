@@ -27,10 +27,10 @@ import {
 } from '../core/pbrLibrary'
 
 describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', () => {
-  it('declares all 65 sculpted Blender GLBs (23 Wave 1 + 42 Wave 2) on disk within 10 MB', () => {
+  it('declares all 67 sculpted Blender GLBs (23 Wave 1 + 44 Wave 2) on disk within 10 MB', () => {
     expect(WAVE1_MODEL_KEYS).toHaveLength(23)
-    expect(WAVE2_MODEL_KEYS).toHaveLength(42)
-    expect(ALL_MODEL_KEYS).toHaveLength(65)
+    expect(WAVE2_MODEL_KEYS).toHaveLength(44)
+    expect(ALL_MODEL_KEYS).toHaveLength(67)
     expect(ASSET_MANIFEST['coach-lounge-lod']).toEqual({
       url: withAssetVersion('/models/train/coach-lounge-lod.glb'),
       wave: 1,
@@ -118,7 +118,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     }
   })
 
-  it('loads all 65 models through AssetRegistry and merges static meshes by material cleanly', async () => {
+  it('loads all 67 models through AssetRegistry and merges static meshes by material cleanly', async () => {
     expect(normalizeSharedTextureUrl('/models/../textures/wood.webp')).toBe('/textures/wood.webp')
 
     const registry = new AssetRegistry(new SharedTextureCache(), {
@@ -135,7 +135,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     })
 
     const loaded = await registry.loadAll()
-    expect(loaded).toHaveLength(65)
+    expect(loaded).toHaveLength(67)
     expect(registry.hasModel('locomotive')).toBe(true)
     expect(registry.hasModel('coach-lounge-lod')).toBe(true)
     expect(registry.hasModel('coach-sleeper')).toBe(true)
@@ -156,7 +156,7 @@ describe('Wave 1 + Wave 2 Blender Asset Foundry & Overland Landscape Systems', (
     expect(registry.hasModel('nordic-car')).toBe(true)
     expect(registry.hasModel('tree-nordic-spruce')).toBe(true)
     expect(registry.hasModel('tree-riparian-willow')).toBe(true)
-    expect(registry.getStats().loadedCount).toBe(65)
+    expect(registry.getStats().loadedCount).toBe(67)
 
     // Verify mergeStaticMeshesByMaterial collapses duplicate-material meshes into 1 draw call
     const staticRoot = new THREE.Group()
