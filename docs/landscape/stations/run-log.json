@@ -130,15 +130,15 @@
    "endpoint": "geofabrik:hungary+serbia+romania",
    "method": "name-match",
    "offsetFromTableM": 259,
-   "buildings": 6700,
+   "buildings": 6860,
    "rings": {
-    "A": 511,
-    "B": 6189,
-    "C": 19835
+    "A": 521,
+    "B": 6339,
+    "C": 19855
    },
-   "committedBytes": 555638,
-   "bytes": 387649,
-   "png": 39481
+   "committedBytes": 574476,
+   "bytes": 404272,
+   "png": 39994
   },
   "belgrade-centar": {
    "ok": true,
@@ -2990,6 +2990,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "szeged": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",

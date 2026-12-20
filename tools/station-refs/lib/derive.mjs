@@ -207,14 +207,15 @@ const STOP_ALONG_M = {
   'salzburg-hbf': 220,
   'innsbruck-hbf': 60,
   'wien-hbf': 210,
-  'budapest-keleti': 27
+  'budapest-keleti': 27,
+  szeged: 50
 }
 
 /**
  * Dead-end termini whose inbound direction of travel must face toward the buffers/headhouse even when the coarse
  * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
  */
-const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti'])
+const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged'])
 
 function orientTerminusAxis(feats, lat, lon, axis) {
   const frame = makeFrame(lat, lon, axis.bearingDeg)

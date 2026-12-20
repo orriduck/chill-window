@@ -1,0 +1,268 @@
+{
+ "id": "szeged",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#897f74",
+   "share": 0.149
+  },
+  {
+   "hex": "#96938e",
+   "share": 0.132
+  },
+  {
+   "hex": "#c4c2c0",
+   "share": 0.122
+  },
+  {
+   "hex": "#ada8a5",
+   "share": 0.121
+  },
+  {
+   "hex": "#dfd9d8",
+   "share": 0.114
+  },
+  {
+   "hex": "#646b72",
+   "share": 0.095
+  },
+  {
+   "hex": "#806654",
+   "share": 0.081
+  },
+  {
+   "hex": "#bd967d",
+   "share": 0.067
+  },
+  {
+   "hex": "#f8f7f4",
+   "share": 0.065
+  },
+  {
+   "hex": "#e1ba9c",
+   "share": 0.055
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#897f74",
+   "share": 0.115
+  },
+  {
+   "hex": "#96938e",
+   "share": 0.102
+  },
+  {
+   "hex": "#575351",
+   "share": 0.097
+  },
+  {
+   "hex": "#c4c2c0",
+   "share": 0.094
+  },
+  {
+   "hex": "#ada8a5",
+   "share": 0.093
+  },
+  {
+   "hex": "#dfd9d8",
+   "share": 0.088
+  },
+  {
+   "hex": "#646b72",
+   "share": 0.073
+  },
+  {
+   "hex": "#34363b",
+   "share": 0.064
+  },
+  {
+   "hex": "#806654",
+   "share": 0.062
+  },
+  {
+   "hex": "#534137",
+   "share": 0.054
+  },
+  {
+   "hex": "#bd967d",
+   "share": 0.051
+  },
+  {
+   "hex": "#f8f7f4",
+   "share": 0.05
+  },
+  {
+   "hex": "#e1ba9c",
+   "share": 0.042
+  },
+  {
+   "hex": "#d34a47",
+   "share": 0.015
+  }
+ ],
+ "sources": [
+  {
+   "title": "NagyállomásSzeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nagy%C3%A1llom%C3%A1sSzeged.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Somorjai Ferenc"
+  },
+  {
+   "title": "24.09.13 Szeged Bzmot 238 (10100951935).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:24.09.13_Szeged_Bzmot_238_(10100951935).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Phil Richards from London, UK"
+  },
+  {
+   "title": "Bzmot 410.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bzmot_410.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "K. Regő"
+  },
+  {
+   "title": "Bahnhof, Gebäude 'Kőlyuk', 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Geb%C3%A4ude_%27K%C5%91lyuk%27,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Szeged Nagyállomás Bo kocsi 2010-06-12.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_Nagy%C3%A1llom%C3%A1s_Bo_kocsi_2010-06-12.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Beroesz"
+  },
+  {
+   "title": "Szeged-Nagyállomás MÁV-Start 7715 sz vonat 2013-01-04.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged-Nagy%C3%A1llom%C3%A1s_M%C3%81V-Start_7715_sz_vonat_2013-01-04.JPG",
+   "licence": "CC BY-SA 2.5 hu",
+   "shows": "exterior",
+   "author": "User:Beroesz"
+  },
+  {
+   "title": "Bahnhof, Gebäude, Indóházplatz, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Geb%C3%A4ude,_Ind%C3%B3h%C3%A1zplatz,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Brücke, Máglyastrasse, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BCcke,_M%C3%A1glyastrasse,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Brücke, O, Máglyastrasse, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Br%C3%BCcke,_O,_M%C3%A1glyastrasse,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Bahnhof, Hauptgebäude, 'Szeged vasútállomás' Straßenbahnhaltestelle, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof,_Hauptgeb%C3%A4ude,_%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "'Szeged vasútállomás' Straßenbahnhaltestelle, außer Betrieb, 2023 Szeged.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%27Szeged_vas%C3%BAt%C3%A1llom%C3%A1s%27_Stra%C3%9Fenbahnhaltestelle,_au%C3%9Fer_Betrieb,_2023_Szeged.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Globetrotter19"
+  },
+  {
+   "title": "Szeged H-START Ao 50 55 19-37 070-2 (706 Paprika IC) 2016-04-17.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_H-START_Ao_50_55_19-37_070-2_(706_Paprika_IC)_2016-04-17.JPG",
+   "licence": "CC BY-SA 2.5 hu",
+   "shows": "area",
+   "author": "User:Beroesz"
+  },
+  {
+   "title": "Kiskunfélegyháza H-RCH Fals 6656 154-8 teherkocsi 2013-08-01.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kiskunf%C3%A9legyh%C3%A1za_H-RCH_Fals_6656_154-8_teherkocsi_2013-08-01.JPG",
+   "licence": "CC BY-SA 2.5 hu",
+   "shows": "area",
+   "author": "Beroesz"
+  },
+  {
+   "title": "Szeged, Galamb utca 6. - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_Galamb_utca_6._-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Beroesz"
+  },
+  {
+   "title": "A Bánomkert sor és az Oldal utca sarka a vasúti töltésről fényképezve. Fortepan 15881.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_B%C3%A1nomkert_sor_%C3%A9s_az_Oldal_utca_sarka_a_vas%C3%BAti_t%C3%B6lt%C3%A9sr%C5%91l_f%C3%A9nyk%C3%A9pezve._Fortepan_15881.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "FOTO:Fortepan — ID 15881 : Adományozó/Donor: Szánthó Zoltán."
+  },
+  {
+   "title": "Szeged Wolf-ház (Bokor utca 2.) 2011-04-15.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged_Wolf-h%C3%A1z_(Bokor_utca_2.)_2011-04-15.JPG",
+   "licence": "CC BY-SA 2.5 hu",
+   "shows": "landmark",
+   "author": "Beroesz"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 31.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_31.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 33.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_33.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 34.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_34.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 42.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_42.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 44.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_44.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 43.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_43.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  },
+  {
+   "title": "Szeged, Hősök kapuja, 45.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Szeged,_H%C5%91s%C3%B6k_kapuja,_45.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Christo"
+  }
+ ]
+}
