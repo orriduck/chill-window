@@ -43,7 +43,9 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
-  getStationPlatformSideAtS
+  getStationIndexById,
+  getStationPlatformSideAtS,
+  getStationStopS
 } from './GlobalRailNetwork'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
@@ -76,10 +78,15 @@ import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurrou
 import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
+  STATION_KIT_TERRAIN_OUTER_M,
+  alongFromStop,
+  hasStationKitTerrain,
   insideStationKitCity,
+  lastChangedStationKitTerrainId,
   stationKitCorridorCover,
   nearestStationKit,
   stationKitPanorama,
+  stationKitTerrainVersion,
   stationPacksIfReady
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
@@ -478,6 +485,7 @@ export class WorldStreamer {
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
   private lastKitElapsed = -1
+  private lastKitTerrainVersion = stationKitTerrainVersion()
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
   private horizonAtmosphere: HorizonBandAtmosphereNodes | null = null
@@ -1557,7 +1565,20 @@ export class WorldStreamer {
     const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
     const ring0MinS = (centerChunkNow - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
     const ring0MaxS = (centerChunkNow + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M
-    this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+    if (stationKitTerrainVersion() !== this.lastKitTerrainVersion) {
+      this.lastKitTerrainVersion = stationKitTerrainVersion()
+      const changedId = lastChangedStationKitTerrainId()
+      const changedIdx = changedId && hasStationKitTerrain(changedId) ? getStationIndexById(changedId) : null
+      if (changedIdx && Math.abs(alongFromStop(trainS, getStationStopS(changedIdx))) <= STATION_KIT_TERRAIN_OUTER_M + 6_000) {
+        this.concentricTerrain.rebuildAround(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+        this.forestLod.rebuildAround(trainS, trainSmp.pos, atmosphereInfo.camera)
+        this.groundCover.rebuildAround(trainS, trainSmp.pos, atmosphereInfo.camera)
+      } else {
+        this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+      }
+    } else {
+      this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
+    }
     const t1 = performance.now()
 
     // Update Overland-grade 3-tier Forest LOD & Streaming Near-Field Ground Cover Ring
@@ -1810,6 +1831,7 @@ export class WorldStreamer {
     const focusSmp = this.spline.sampleLocal(trainS)
 
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
+    this.lastKitTerrainVersion = stationKitTerrainVersion()
     this.concentricTerrain.rebuildAround(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {

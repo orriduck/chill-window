@@ -361,8 +361,8 @@ export const REAL_TRACK_MAX_CURVATURE = ${REAL_MAX_CURVATURE}
 
 export interface RealTrackLine {
   terminus: boolean
-  inbound: readonly number[]
-  outbound: readonly number[]
+  inbound: readonly number[] | Int16Array
+  outbound: readonly number[] | Int16Array
 }
 
 export const REAL_TRACK_IDS: readonly string[] = [${sorted.map((id) => `'${id}'`).join(', ')}]

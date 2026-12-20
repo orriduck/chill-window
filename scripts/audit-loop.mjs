@@ -7,8 +7,8 @@
  *   npm run audit:loop -- --step 10000 --limit 200
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { loadSourceModules } from './lib/ssr.mjs'
 
 function parseArgs(argv) {
@@ -41,7 +41,17 @@ async function run() {
   let minTrackClearance = Infinity
   let minDeckClearance = Infinity
   let minTunnelCover = Infinity
-  await audit.loadRealTrackLines()
+  const packsDir = resolve('public/packs')
+  const packsIndex = join(packsDir, 'index.json')
+  if (existsSync(packsIndex)) {
+    const idx = JSON.parse(readFileSync(packsIndex, 'utf8'))
+    for (const p of idx.packs) {
+      const f = p.files?.track
+      if (!f) continue
+      const buf = readFileSync(join(packsDir, p.path, f.file))
+      audit.setRealTrackLine(p.id, audit.decodeRealTrackBin(buf, { terminus: Boolean(f.terminus), inbound: f.inbound, outbound: f.outbound }))
+    }
+  }
   const rig = audit.createAuditRig()
   try {
     const legs = opts.region ? transects.regionLegs(opts.region) : net.GLOBAL_LEGS

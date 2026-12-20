@@ -1,5 +1,7 @@
+import type { RealTrackLine } from '../../generated/realTrack'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
-import { STATION_KIT_RELEASE_M, activeStationKitIds, stationKitStops, type StationKitTerrain } from './stationKits'
+import { decodeRealTrackBin, setRealTrackLine } from '../realTrack'
+import { STATION_KIT_RELEASE_M, activeStationKitIds, setStationKitTerrain, stationKitStops, type StationKitTerrain } from './stationKits'
 
 /** One file of a station pack (tools/station-packs/bake.mjs). */
 export interface StationPackFile {
@@ -8,6 +10,9 @@ export interface StationPackFile {
   hash: string
   n?: number
   cellM?: number
+  terminus?: boolean
+  inbound?: number
+  outbound?: number
 }
 
 export interface StationPackEntry {
@@ -29,10 +34,10 @@ export interface StationPackIndex {
 }
 
 /**
- * Rings by route distance to the stop. Prefetch: the kit bytes download in the background when the stop is this far
- * ahead or nearer. Ready: StationSurroundings parses and builds the kit inside STATION_KIT_LOAD_M (the per-frame
- * build budget and scene-pass compile). Evict: once the stop is more than STATION_KIT_RELEASE_M behind, the GPU kit
- * is freed and the held bytes are dropped.
+ * Rings by route distance to the stop. Prefetch: kit, terrain.bin and track.bin download in the background when the
+ * stop is this far ahead or nearer. Ready: StationSurroundings parses and builds the kit inside STATION_KIT_LOAD_M
+ * (the per-frame build budget and scene-pass compile). Evict: once the stop is more than STATION_KIT_RELEASE_M behind,
+ * the GPU kit is freed and held bytes, streamed terrain and real-track lines are dropped.
  */
 export const PACK_PREFETCH_AHEAD_M = 60_000
 export const PACK_KEEP_BEHIND_M = STATION_KIT_RELEASE_M
@@ -46,6 +51,10 @@ interface PackSlot {
   entry: StationPackEntry
   state: PackState
   text: Promise<string> | null
+  terrainPromise: Promise<StationKitTerrain | null> | null
+  terrainLoaded: boolean
+  trackPromise: Promise<RealTrackLine | null> | null
+  trackLoaded: boolean
   fetches: number
   cacheHits: number
   lastBytes: number
@@ -61,6 +70,8 @@ export interface StationPackDiagnostics {
   packs: {
     id: string
     state: PackState
+    trackLoaded: boolean
+    terrainLoaded: boolean
     fetches: number
     cacheHits: number
     bytes: number
@@ -75,8 +86,8 @@ export interface StationPackDiagnostics {
 const forward = (from: number, to: number): number => (((to - from) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
 
 /**
- * Reads public/packs/index.json once, then streams station packs by route distance (see the rings above). Pack files
- * are content-hashed, so a copy in Cache Storage is always current and a second visit downloads nothing.
+ * Reads public/packs/index.json once, then streams station packs (kit, terrain.bin, track.bin) by route distance.
+ * Pack files are content-hashed, so a copy in Cache Storage is always current and a second visit downloads nothing.
  */
 export class StationPackLoader {
   private index: StationPackIndex | null = null
@@ -95,7 +106,24 @@ export class StationPackLoader {
     const res = await this.fetchFn(`${this.base}index.json`, { cache: 'no-cache' })
     if (!res.ok) throw new Error(`station pack index: HTTP ${res.status}`)
     this.index = (await res.json()) as StationPackIndex
-    for (const entry of this.index.packs) this.slots.set(entry.id, { entry, state: 'idle', text: null, fetches: 0, cacheHits: 0, lastBytes: 0, lastFetchMs: 0, requestedAheadM: null, heldAheadM: null, reason: null })
+    for (const entry of this.index.packs) {
+      this.slots.set(entry.id, {
+        entry,
+        state: 'idle',
+        text: null,
+        terrainPromise: null,
+        terrainLoaded: false,
+        trackPromise: null,
+        trackLoaded: false,
+        fetches: 0,
+        cacheHits: 0,
+        lastBytes: 0,
+        lastFetchMs: 0,
+        requestedAheadM: null,
+        heldAheadM: null,
+        reason: null
+      })
+    }
     void this.pruneCache()
   }
 
@@ -115,9 +143,48 @@ export class StationPackLoader {
       const ahead = forward(trainS, stopS)
       const behind = forward(stopS, trainS)
       const wanted = ahead <= PACK_PREFETCH_AHEAD_M || behind <= PACK_KEEP_BEHIND_M
-      if (wanted && slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
-      else if (!wanted && slot.state === 'held') this.evict(slot)
+      if (wanted) {
+        if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
+        if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
+        if (!slot.terrainPromise && slot.entry.files.terrain) void this.loadTerrain(slot).catch(() => {})
+      } else if (slot.state === 'held' || slot.trackLoaded || slot.terrainLoaded) {
+        this.evict(slot)
+      }
     }
+  }
+
+  /**
+   * Ensures `track.bin` and `terrain.bin` are loaded and registered for every active kit station inside the streaming
+   * window around `trainS` (used at boot and on station jumps so only nearby stations download).
+   */
+  async ensureWindow(trainS: number): Promise<void> {
+    if (!this.index || !Number.isFinite(trainS)) return
+    this.trainS = trainS
+    this.lastCheckS = trainS
+    const pending: Promise<unknown>[] = []
+    for (const { id, stopS } of stationKitStops()) {
+      const slot = this.slots.get(id)
+      if (!slot) continue
+      const ahead = forward(trainS, stopS)
+      const behind = forward(stopS, trainS)
+      const wanted = ahead <= PACK_PREFETCH_AHEAD_M || behind <= PACK_KEEP_BEHIND_M
+      if (wanted) {
+        pending.push(this.ensurePrereqs(id))
+      } else if (slot.state === 'held' || slot.trackLoaded || slot.terrainLoaded) {
+        this.evict(slot)
+      }
+    }
+    await Promise.all(pending)
+  }
+
+  /** Ensures `track.bin` and `terrain.bin` for one station are fetched and registered. */
+  async ensurePrereqs(id: string): Promise<void> {
+    const slot = this.slots.get(id)
+    if (!slot) return
+    await Promise.all([
+      slot.entry.files.track ? this.loadTrack(slot).catch(() => null) : Promise.resolve(null),
+      slot.entry.files.terrain ? this.loadTerrain(slot).catch(() => null) : Promise.resolve(null)
+    ])
   }
 
   /** The kit JSON text: the prefetched copy when there is one, otherwise fetched now. */
@@ -129,11 +196,16 @@ export class StationPackLoader {
 
   /** The real terrain grid of a pack, or null when the pack has none. */
   async terrain(id: string): Promise<StationKitTerrain | null> {
-    const entry = this.entry(id)
-    const f = entry?.files.terrain
-    if (!entry || !f || !f.n || !f.cellM) return null
-    const res = await this.get(this.url(entry, f))
-    return { cellM: f.cellM, n: f.n, h: new Int16Array(await res.arrayBuffer()) }
+    const slot = this.slots.get(id)
+    if (!slot || !slot.entry.files.terrain) return null
+    return this.loadTerrain(slot)
+  }
+
+  /** The real-track curvature table of a pack, or null when the pack has none. */
+  async track(id: string): Promise<RealTrackLine | null> {
+    const slot = this.slots.get(id)
+    if (!slot || !slot.entry.files.track) return null
+    return this.loadTrack(slot)
   }
 
   diagnostics(): StationPackDiagnostics {
@@ -145,6 +217,8 @@ export class StationPackLoader {
         .map((s) => ({
           id: s.entry.id,
           state: s.state,
+          trackLoaded: s.trackLoaded,
+          terrainLoaded: s.terrainLoaded,
           fetches: s.fetches,
           cacheHits: s.cacheHits,
           bytes: s.lastBytes,
@@ -160,6 +234,55 @@ export class StationPackLoader {
   private aheadOf(id: string): number | null {
     const stop = stationKitStops().find((k) => k.id === id)
     return stop && Number.isFinite(this.trainS) ? Math.round(forward(this.trainS, stop.stopS)) : null
+  }
+
+  private loadTerrain(slot: PackSlot): Promise<StationKitTerrain | null> {
+    if (slot.terrainPromise) return slot.terrainPromise
+    const f = slot.entry.files.terrain
+    if (!f || !f.n || !f.cellM) return Promise.resolve(null)
+    const n = f.n
+    const cellM = f.cellM
+    const p = this.get(this.url(slot.entry, f), slot)
+      .then((res) => res.arrayBuffer())
+      .then((buf) => {
+        const expected = n * n * 2
+        if (buf.byteLength !== expected) throw new Error(`terrain.bin is ${buf.byteLength} bytes, expected ${expected}`)
+        const terrain: StationKitTerrain = { cellM, n, h: new Int16Array(buf) }
+        if (slot.terrainPromise === p) {
+          slot.terrainLoaded = true
+          setStationKitTerrain(slot.entry.id, terrain)
+        }
+        return terrain
+      })
+      .catch((err: unknown) => {
+        if (slot.terrainPromise === p) slot.terrainPromise = null
+        throw err
+      })
+    slot.terrainPromise = p
+    return p
+  }
+
+  private loadTrack(slot: PackSlot): Promise<RealTrackLine | null> {
+    if (slot.trackPromise) return slot.trackPromise
+    const f = slot.entry.files.track
+    if (!f || typeof f.inbound !== 'number' || typeof f.outbound !== 'number') return Promise.resolve(null)
+    const meta = { terminus: Boolean(f.terminus), inbound: f.inbound, outbound: f.outbound }
+    const p = this.get(this.url(slot.entry, f), slot)
+      .then((res) => res.arrayBuffer())
+      .then((buf) => {
+        const line = decodeRealTrackBin(buf, meta)
+        if (slot.trackPromise === p) {
+          slot.trackLoaded = true
+          setRealTrackLine(slot.entry.id, line)
+        }
+        return line
+      })
+      .catch((err: unknown) => {
+        if (slot.trackPromise === p) slot.trackPromise = null
+        throw err
+      })
+    slot.trackPromise = p
+    return p
   }
 
   private loadKit(slot: PackSlot, reason: 'prefetch' | 'demand'): Promise<string> {
@@ -191,6 +314,16 @@ export class StationPackLoader {
   private evict(slot: PackSlot): void {
     slot.state = 'idle'
     slot.text = null
+    slot.terrainPromise = null
+    if (slot.terrainLoaded) {
+      slot.terrainLoaded = false
+      setStationKitTerrain(slot.entry.id, null)
+    }
+    slot.trackPromise = null
+    if (slot.trackLoaded) {
+      slot.trackLoaded = false
+      setRealTrackLine(slot.entry.id, null)
+    }
   }
 
   private url(entry: StationPackEntry, f: StationPackFile): string {

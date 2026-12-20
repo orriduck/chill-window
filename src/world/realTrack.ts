@@ -3,6 +3,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from './Gl
 import { TERMINUS_STUB_M, terminusFoldForStop } from './terminus'
 
 interface RealTrackStop {
+  id: string
   line: RealTrackLine
   stopS: number
   outStartS: number
@@ -10,49 +11,89 @@ interface RealTrackStop {
 }
 
 let stops: RealTrackStop[] | null = null
-let lines: Readonly<Record<string, RealTrackLine>> | null = null
-let loading: Promise<void> | null = null
+const lines: Record<string, RealTrackLine> = {}
+let trackVersion = 0
+let lastChangedTrackId: string | null = null
 
-function undelta(text: string): number[] {
-  const out: number[] = []
-  let v = 0
-  for (const d of text.split(',')) out.push((v += Number(d)))
-  return out
+/** Decodes `track.bin` (little-endian Int16 curvature in 1e-6/m, inbound then outbound) from a station pack. */
+export function decodeRealTrackBin(
+  buf: ArrayBuffer | ArrayBufferView,
+  meta: { terminus: boolean; inbound: number; outbound: number }
+): RealTrackLine {
+  const view = ArrayBuffer.isView(buf)
+    ? new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+    : new DataView(buf)
+  const expected = (meta.inbound + meta.outbound) * 2
+  if (view.byteLength !== expected) {
+    throw new Error(`track.bin is ${view.byteLength} bytes, expected ${expected}`)
+  }
+  const inbound = new Int16Array(meta.inbound)
+  for (let i = 0; i < meta.inbound; i++) inbound[i] = view.getInt16(i * 2, true)
+  const outbound = new Int16Array(meta.outbound)
+  const off = meta.inbound * 2
+  for (let i = 0; i < meta.outbound; i++) outbound[i] = view.getInt16(off + i * 2, true)
+  return { terminus: Boolean(meta.terminus), inbound, outbound }
 }
 
-/**
- * Fetch the curvature tables (a lazy chunk, kept out of the initial bundle). Await it before the first `WorldSpline`
- * is built: the app does so behind the loading screen, tests in their setup file.
- */
-export function loadRealTrackLines(): Promise<void> {
-  loading ??= import('../generated/realTrackLines').then(({ REAL_TRACK_LINE_DELTAS }) => {
-    lines = Object.fromEntries(
-      Object.entries(REAL_TRACK_LINE_DELTAS).map(([id, l]) => [id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) }])
-    )
-    stops = null
-  })
-  return loading
+/** Registers or evicts a station's streamed real-track curvature table (`track.bin` from its station pack). */
+export function setRealTrackLine(id: string, line: RealTrackLine | null): void {
+  const prev = lines[id] ?? null
+  if (line === null) {
+    if (!prev) return
+    delete lines[id]
+  } else {
+    if (prev === line) return
+    lines[id] = line
+  }
+  stops = null
+  trackVersion++
+  lastChangedTrackId = id
+}
+
+export function hasRealTrackLine(id: string): boolean {
+  return id in lines
+}
+
+export function clearRealTrackLines(): void {
+  let changed = false
+  for (const id of Object.keys(lines)) {
+    delete lines[id]
+    changed = true
+  }
+  if (!changed) return
+  stops = null
+  trackVersion++
+  lastChangedTrackId = null
+}
+
+/** Monotonic counter bumped whenever a streamed real-track line is registered or evicted. */
+export function realTrackVersion(): number {
+  return trackVersion
+}
+
+/** Station id whose real-track line was most recently added or removed. */
+export function lastChangedRealTrackId(): string | null {
+  return lastChangedTrackId
 }
 
 export function realTrackLine(id: string): RealTrackLine | null {
-  return lines?.[id] ?? null
+  return lines[id] ?? null
 }
 
 function realTrackStops(): RealTrackStop[] {
   if (stops) return stops
-  if (!lines) throw new Error('real-track lines not loaded: await loadRealTrackLines() before building the spline')
   stops = []
   for (const [id, line] of Object.entries(lines)) {
     const idx = getStationIndexById(id)
     if (idx === null || idx === undefined || idx < 1) continue
     const stopS = getStationStopS(idx)
     const fold = line.terminus ? terminusFoldForStop(idx, stopS) : null
-    stops.push({ line, stopS, outStartS: fold ? fold.foldS : stopS, outSkipM: fold ? TERMINUS_STUB_M : 0 })
+    stops.push({ id, line, stopS, outStartS: fold ? fold.foldS : stopS, outSkipM: fold ? TERMINUS_STUB_M : 0 })
   }
   return stops
 }
 
-function sampleKappa(table: readonly number[], d: number): number {
+function sampleKappa(table: readonly number[] | Int16Array, d: number): number {
   const u = d / REAL_TRACK_STEP_M
   const i = Math.floor(u)
   if (i >= table.length - 1) return (table[table.length - 1] ?? 0) * 1e-6

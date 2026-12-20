@@ -6,7 +6,7 @@ import { ForestLodSystem } from '../ForestLodSystem'
 import { setTerrainSessionSeed } from '../TerrainPatchField'
 import { DOUBLE_TRACK_CENTER_LAT_M } from '../GlobalRailNetwork'
 
-export { loadRealTrackLines } from '../realTrack'
+export { decodeRealTrackBin, setRealTrackLine } from '../realTrack'
 
 export const AUDIT_SEED = 20261213
 export const TUNNEL_CROWN_ABOVE_RAIL_M = 2.35 + 5.95
