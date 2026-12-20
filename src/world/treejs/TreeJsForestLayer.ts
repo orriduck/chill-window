@@ -564,6 +564,33 @@ export class TreeJsForestLayer {
     }
   }
 
+  public async prepareDetailLevelsForWarmup(
+    renderer: THREE.WebGPURenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera
+  ): Promise<void> {
+    if (!this.ready) return
+    for (const sf of this.forests.values()) {
+      const { forest } = sf
+      if (!sf.impostorBaked) {
+        forest.beforeInstancedRender(renderer, scene, camera)
+        await forest.lodReady
+        sf.impostorBaked = true
+      }
+      if (!sf.lodConfigured && forest.lodActive) {
+        sf.lodConfigured = configureDetailLevelShadows(forest)
+      }
+      if (forest.lodActive) {
+        for (const variant of forest.variants) {
+          for (const mesh of variant.meshes) {
+            mesh.userData.skipWarmup = true
+          }
+        }
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
   public treeCount(): number {
     let n = 0
     for (const { forest } of this.forests.values()) n += forest.size

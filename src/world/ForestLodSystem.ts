@@ -1164,6 +1164,14 @@ export class ForestLodSystem {
     return { x: t.x, z: t.y, dirX: t.z, dirZ: t.w }
   }
 
+  public async prepareTreeJsForWarmup(
+    renderer: THREE.WebGPURenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera
+  ): Promise<void> {
+    await this.treeJs?.prepareDetailLevelsForWarmup(renderer, scene, camera)
+  }
+
   /**
    * Temporarily mark all 6 tree species' Near/Shadow/Mid/Far InstancedMeshes visible (count >= 1)
    * during Engine boot warmup so every species' WebGPU + CSM shadow pipeline compiles ONCE at boot!
