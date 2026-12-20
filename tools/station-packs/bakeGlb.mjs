@@ -19,7 +19,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
-export const BAKE_GLB_SCHEMA_VERSION = 7
+export const BAKE_GLB_SCHEMA_VERSION = 8
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 

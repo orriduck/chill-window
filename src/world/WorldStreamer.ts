@@ -391,7 +391,17 @@ export class WorldStreamer {
   private readonly pooledRailRibbonGroup = new THREE.Group()
   private readonly pooledTerrainGroup = new THREE.Group()
   private readonly spline: WorldSpline
-  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private stopWorldPosVersion = -1
+  private stopWorldPosFn = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
+  private getStopWorldPos() {
+    const v = this.spline.getRebaseVersion()
+    if (v !== this.stopWorldPosVersion) {
+      this.stopWorldPosVersion = v
+      const spline = this.spline
+      this.stopWorldPosFn = (stopS: number) => spline.sampleLocal(stopS).worldPos
+    }
+    return this.stopWorldPosFn
+  }
   private readonly assets: AssetRegistry | null
   private readonly chunks = new Map<number, StreamedChunk>()
 
@@ -1684,9 +1694,7 @@ export class WorldStreamer {
       const changedId = lastChangedStationKitTerrainId()
       const changedIdx = changedId && hasStationKitTerrain(changedId) ? getStationIndexById(changedId) : null
       if (changedIdx && Math.abs(alongFromStop(trainS, getStationStopS(changedIdx))) <= STATION_KIT_TERRAIN_OUTER_M + 6_000) {
-        this.concentricTerrain.rebuildAround(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
-        this.forestLod.rebuildAround(trainS, trainSmp.pos, atmosphereInfo.camera)
-        this.groundCover.rebuildAround(trainS, trainSmp.pos, atmosphereInfo.camera)
+        this.rebuildAround(trainS, atmosphereInfo.camera)
       } else {
         this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
       }
@@ -2197,7 +2205,7 @@ export class WorldStreamer {
         !hasTunnel &&
         midSmp.stationFactor < 0.2 &&
         midSmp.snowCover > 0.55 &&
-        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.stopWorldPos)
+        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.getStopWorldPos())
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
@@ -2255,7 +2263,7 @@ export class WorldStreamer {
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
-          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.stopWorldPos)) continue
+          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.getStopWorldPos())) continue
           const py = y - embedDepth
           quat.setFromAxisAngle(up, r2 * Math.PI * 2)
           scale.set(sc * (0.95 + r1 * 0.32), sc * (1.08 + r4 * 0.52), sc * (0.92 + r2 * 0.28))
@@ -2449,7 +2457,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.stopWorldPos) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
+    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6

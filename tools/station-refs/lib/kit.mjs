@@ -417,7 +417,11 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     platforms.push([code(PLATFORM_SURFACE_CODES, pl.surface), pl.covered === 'yes' ? 1 : 0, pl.ref ?? '', ...ringPts(pts, dm)])
   }
   const corridorWater = new Set((corridor?.water ?? []).map((w) => w.id))
-  const osmWater = [...(osm.water ?? []).filter((w) => !corridorWater.has(w.id)), ...(corridor?.water ?? [])]
+  const hasCorridorCoast = (corridor?.water ?? []).some((w) => String(w.id ?? '').startsWith('coastline/'))
+  const osmWater = [
+    ...(osm.water ?? []).filter((w) => !corridorWater.has(w.id) && !(hasCorridorCoast && String(w.id ?? '').startsWith('coastline/'))),
+    ...(corridor?.water ?? [])
+  ]
   const cardGreen = new Set((osm.green ?? []).map((g) => g.id))
   const osmGreen = [...(osm.green ?? []), ...(corridor?.green ?? []).filter((g) => !cardGreen.has(g.id))]
   const streetMeta = buildStreetMetaLookup(osm.frame, streets)
