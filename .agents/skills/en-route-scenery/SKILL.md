@@ -1,0 +1,91 @@
+---
+name: en-route-scenery
+description: Author, tune, and verify Chill Window en-route open-line scenery — ForestFraming tall foreground conifers & scenic clearings, TreeJsForestLayer LOD/shadow budgets & live ForestLodSystem stats, 2.5D single-sided inward HorizonBandSystem, 3-ring concentric terrain (Ring 2 CACHE_HALF_SPAN_S rolling refresh), regional biomes & architecture, coastal/water continuity, and cross-viewpoint 238 ms fade + single-source-of-truth placement metadata. Load before editing ForestFraming.ts, ForestLodSystem.ts, TreeJsForestLayer.ts, HorizonBandSystem.ts, UnifiedWorldSurface.ts, ConcentricTerrainSystem.ts, WorldStreamer.ts, BladeGrassField.ts, GroundCoverRing.ts, waterOptics.ts, viewpointProfiles.ts, or src/world/regions/*.
+---
+
+# En-Route Scenery (Open-Line Forests, Terrain, Horizons, Regions & Water)
+
+This skill governs everything the passenger sees **between stations** across the `44,771 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
+
+> **Scope boundary:** Inside `0–10 km` station kits use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for station buildings use [`station-craft`](../station-craft/SKILL.md); for rails/signals/bridges/kinematics use [`railway-craft`](../railway-craft/SKILL.md).
+
+---
+
+## 1. Architecture & File Map
+
+| Layer | Key Files | Core Constants & Contracts |
+| --- | --- | --- |
+| **Forest Framing & Clearings** | `src/world/ForestFraming.ts`, `ForestLodSystem.ts` | `18–28 m` tall foreground conifers in mountain/boreal regions (`REGION_FOREST_FRAMING`), `~33%` asymmetric scenic view clearings, kinematic crown-tip clearance (`\|lat\| - crownRadius * sy >= envelope`), signal sightline `signalAlongClearM = 26 m`. |
+| **`@casmo/tree.js` GPU Forest** | `src/world/treejs/TreeJsForestLayer.ts`, `treeJsSeason.ts` | `VARIANTS = 3`/species, `stripFruitAndFlowers` (saves ~7.5–8k tris/tree), `TREEJS_LOD_CONFIG`: `lightM = 40`, `impostorM = 120`, `maxDistanceM = 1140`. Shadows: Full casts+receives, Light receives-only, Impostor shadow-free. Stay under `4,096` trees/variant storage-buffer cliff. Live `ForestLodSystem.stats` reports real `near`/`mid`/`far`/`shadowCasting`. |
+| **3-Ring Concentric Terrain** | `src/world/UnifiedWorldSurface.ts`, `ConcentricTerrainSystem.ts`, `WorldStreamer.ts` | Ring 0 (`±220 m`, `6 m` row step, `-720..+1440 m`), Ring 1 (`±1600 m`, `32 m` grid, `RING1_INNER_RECESS_M = 22`), Ring 2 (`±5200 m`, `52 m` grid, `RING2_REFRESH_ROWS_PER_FRAME = 3` rolling refresh). Phase-invariant `CACHE_GRID_SNAP_S = 384 m`, `CACHE_HALF_SPAN_S = 13824 m`. **Hard invariant:** `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0`. |
+| **2.5D Inward Horizon Bands** | `src/world/regions/horizons/HorizonBandSystem.ts`, `HorizonCatalog.ts` | Single-sided inward (`THREE.FrontSide`, `inwardFlip`), deep skirts (`BAND_SKIRT_DEPTH_M = 120`, `PROCEDURAL_SKIRT_DEPTH_M = 160`, `CITY_RING_SKIRT_DEPTH_M = 160`), live `HorizonSnowState` (`snowLineM`/`elevDatumM`/`freshSnow`), **separate** `placeholderAlbedo` and `placeholderEmissive` textures per `Band` so WebGPU never merges bindings, `scanRidgeColumn` + `dilateColumns`. |
+| **Near Ground Cover** | `src/world/BladeGrassField.ts` (GrassWorks), `GroundCoverRing.ts`, `ReedLod.ts` | Double-buffered `384 m` blade-grass field (`MAX_DISTANCE_M = 96`, `grassThroughSnow`) + `GroundCoverRing` shrubs/reeds (`MAX_GRASS = 14000`, `MAX_SHRUB = 960`, `MAX_REED = 1000`). When `BladeGrassField` is active, `GroundCoverRing.setGrassSuppressed(true)` runs (see Gotcha #4!). |
+| **Regions & Regional Art** | `src/world/regions/RegionRegistry.ts`, `RegionSampler.ts`, `RegionAssetStreamer.ts`, `jiangnan/WaterTownKit.ts`, `RegionPlain.ts` | `25` regions (`jiangnan` pilot `art: true`; `hokkaido` and Wave 2–5 regions planned), `check:regions` lazy-budget gate, `verify:regions` 12-shot baseline pack. |
+| **Water & Coastline** | `src/world/waterOptics.ts`, `WorldStreamer.ts` | Dual-scrolling TSL capillary ripples + GGX sun/moon specular + Schlick Fresnel + Beer-Lambert depth absorption + `uFrozenLake` mirror ice + `y <= 3.2 m` wet shoreline band. |
+| **Viewpoint Profiles & Fade** | `src/core/viewpointProfiles.ts`, `src/core/Engine.ts` | `window` / `exterior` / `platform` profiles; cross-mode fade `105 + 18 + 115 = 238 ms` (`0 ms` when `prefers-reduced-motion`). **Single-Source-of-Truth Invariant (`diffWorldPlacementMetadata`):** profiles ONLY change visibility, LOD, and shadow hints — NEVER alter position, rotation, scale, footprint, or seed! |
+
+---
+
+## 2. Exact Commands & Verification Gates
+
+```sh
+# Static & unit verification (no GPU)
+npx vitest run \
+  src/__tests__/horizonBands.test.ts \
+  src/__tests__/regionContract.test.ts \
+  src/__tests__/unifiedTerrainAndConsist.test.ts \
+  src/__tests__/temporalStability.test.ts \
+  src/__tests__/renderStability.test.ts \
+  src/__tests__/runtimePolishDebt.test.ts
+npm run check:regions
+
+# Headless full-loop ground-contact & clearance audit (every 2 km, no GPU)
+npm run audit:loop
+
+# WebGPU visual & open-line scoring (GPU-locked)
+npm run build
+npm run verify:visual
+npm run verify:regions -- --region jiangnan
+npm run verify:horizon
+npm run score:open-line
+npm run verify:route-stability
+```
+
+### Hard Budgets & Invariants
+
+- **45 FPS Cap & Frame Pacing (`AGENTS.md`):** `avg <= 24 ms`, `p95 <= 34 ms`, `max <= 50 ms`, `<= 220` active draw calls, zero streaming stalls (`> 100 ms`).
+- **Ground Contact:** `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0` across every camera mode, region, and `audit:loop` sample.
+- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` uses **15 / 16** WebGPU sampled textures; do not add a 16th texture without removing an existing one.
+- **Seasonality:** Foliage color, snowline, and grass-through-snow come strictly from real date + latitude + elevation (`seasonalSnow.ts`, `treeJsSeason.ts`) — never fixed autumn palettes in June or manual UI switches.
+
+---
+
+## 3. Domain-Specific Gotchas (File-Cited)
+
+1. **`@casmo/tree.js` 4,096/variant cliff & crown radius (`ForestFraming.ts` / `TreeJsForestLayer.ts`):** Spruce has `crownRadiusM = 7.72 m` (`heightM = 14.95 m`) at `scale = 1.0`, and tree.js scales LOD distance by `dist / scale` while doubling GPU storage buffers past `4,096` trees/variant. Always check `isTreeClearOfCorridor` with scaled crown radius, keep native biome conifers for tall framing, and use shadow-free far impostors past `175 m` instead of crossing `4,096`/variant.
+2. **Unique placeholder textures on `HorizonBandSystem` (`Band`):** Sharing one `new THREE.Texture()` placeholder between `albedoNode` and `emissiveNode` caused Three.js WebGPU to merge them into one binding. Always allocate distinct `placeholderAlbedo` and `placeholderEmissive` instances per `Band`.
+3. **Never let `ProceduralRing` or `Band` lift into the sky (`HorizonBandSystem.ts`):** Keep `BASE_BELOW_CAMERA_M = 2` and deep skirts (`>= 120–160 m`) with `THREE.FrontSide` inward winding so elevated exterior views never peek underneath or see back-face gaps.
+4. **`groundCoverInstances = 0` telemetry blind spot (`Engine.ts:1184,2843`):** When `BladeGrassField` succeeds, `Engine` calls `worldStreamer.groundCover.setGrassSuppressed(true)` (`GroundCoverRing` grass count becomes `0`), while `getVisualDiagnostics().groundCoverInstances` still reads only `worldStreamer.getGroundCoverCount()` (shrubs + reeds), ignoring `BladeGrassField`! Fix telemetry before raising grass density or weakening `verify:visual` assertions.
+5. **Kazakh Steppe sawtooth horizon spikes (`UnifiedWorldSurface.ts`):** `RING2_GRID_STEP_M = 52 m` aliased the ~430 m crease octave into sawtooth spikes on flat steppe; use `softRidge` (`softSteppeRidgeWeight`) on flat steppe regions.
+6. **Boot-set exclusion for regional art (`check-regions.mjs`):** All region-specific GLBs/textures (e.g. `jiangnan`, `hokkaido`) must load lazily via `RegionAssetStreamer.ts` — zero bytes added to initial JS (`<= 550 KB` gzip) or boot download.
+7. **Temporal stability on `BladeGrassField` & `ForestLodSystem`:** Snap grass field centers to `CENTER_SNAP_M = 48 m` world grid (`snapToWorldGrid`) and use screen-space IGN (`tslScreenIgn`) for LOD fades so camera pans produce zero shimmer (`temporalStability.test.ts`).
+
+---
+
+## 4. Cross-Composition & Handoff Matrix
+
+| Neighbour Skill | Interface Contract | Who Owns What |
+| --- | --- | --- |
+| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `insideStationKitCity`, `stationKitTreeKeep` (`lc`), `stationKitPanorama`, `uSnowLineM`/`uElevDatumM`, `terrainMat` `15/16` texture cap | `en-route-scenery` defers to loaded station kits inside `0–2 km` and `>= 20%` corridor tiles, modulates open-line trees via `lc`, and shares `terrainMat` + snowline uniforms seamlessly. |
+| [`railway-craft`](../railway-craft/SKILL.md) | `signalClearanceSitesInRange`, `WorldSpline` viaduct/tunnel/crossing/station factors, `evaluateTrack2LateralOffset` | `en-route-scenery` keeps all trees, grass, reeds, and regional houses strictly outside track, signal, bridge, and crossing envelopes. |
+| [`station-craft`](../station-craft/SKILL.md) | `ViewpointProfile` (`window`/`exterior`/`platform`), `HERO_DETAIL_CULL_M = 450` | `en-route-scenery` owns the 238 ms cross-viewpoint fade & CSM shadow split profiles without disturbing station hero placement. |
+| [`landscape-acceptance`](../landscape-acceptance/SKILL.md) | `score:open-line`, `score:frame-share`, `verify:regions`, `verify:horizon` | Acceptance scorers evaluate open-line ground/tree realism (`seatShare` = 29% near ground, 15% trees) and regional baselines. |
+
+---
+
+## 5. Iteration Log & Open Gaps
+
+- **2026-12-20 (v2.4.140–v2.4.165):** Shipped `ForestFraming.ts` tall conifers + clearings (`fb95ed7b`), 238 ms cross-viewpoint fade + `viewpointProfiles.ts` (`fe35cfff`), 2.5D single-sided inward `HorizonBandSystem` + deep skirts + live snowline (`8694413f`), and live `ForestLodSystem.stats` (`c59abfa8`).
+- **Open Gap — Triangle Budget on Cruise & Jiangnan (`verify:visual` / `verify:regions`):** Audit and trim triangle spikes (`> 850k` mean, `986k–1.86M` in Jiangnan) across `WaterTownKit` (`MAX_HOUSES_PER_VARIANT = 1600`, `NEAR_LOD_M = 300`), `BladeGrassField` density, `TrainConsist` exterior LOD, and `TreeJsForestLayer` impostor thresholds.
+- **Open Gap — Regional Vernacular Art Packs:** Resume `hokkaido` (PR #315) and expand Wave 2–5 regional buildings/barns/fences/hedgerows/utility poles (PNW, US East, Anatolia, Kazakh Steppe) under `RegionAssetStreamer.ts`.
+- **Open Gap — Offshore Water & Weather Atmosphere:** Pilot lazy-loaded `WateryJS` (`wateryjs/offshore`, MIT) for Caspian/Bosphorus/lakes/rivers, add soft cloud-shadow sweeps on Ring 1/2 terrain (0 extra textures via `tslNoise2D`), and evaluate lazy wet-window rain/coffee steam (`three-fluid-fx`, MIT).

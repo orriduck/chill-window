@@ -6,7 +6,16 @@ description: The plan for taking Chill Window scenery from one hand-built statio
 # Scale-out
 
 One station was built by hand. The other stations must come from the same data, rules and bake, not from more hand work.
-This skill says how. It does not restate the other skills and docs; it points to them:
+This skill is the **master index and router**. Load the specialized modular domain skill for your task before making changes, and log new domain lessons in that skill's Iteration Log / Gotchas instead of expanding this file:
+
+| Domain | Skill | Owns |
+| --- | --- | --- |
+| **Station surroundings (0–10 km)** | [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | OSM Rings A/B/C/D + corridor, `streets.mjs`, Road Stages A1–B2 (`roadGraph` + `roads.png` SDF), `coastline.mjs`, steep-slope grounding, seasonal snowline & zero-texture apron detail, Pack v2 |
+| **Station craft** | [`station-craft`](../station-craft/SKILL.md) | Tier 1 sculpted Blender 5.3 hubs & Tier 2 parametric `station_tier2.py` + `arch/*.arch.json`, `PLATFORM_TOP_Y = 0.96 m`, shared PBR, operator signage/clocks/sockets, `check-station-heroes`, legacy-asset audit |
+| **Railway craft** | [`railway-craft`](../railway-craft/SKILL.md) | `realTrack` tracing, `overrides.json`, `LINE_VIA`/`maxTurnDeg`, `ALLOW_TUNNEL_SNAP`, terminus/through-reverse/Schleife routing, ballast clearance, trackside furniture/signals/sleepers/bridges, Border Neutral Section hook |
+| **En-route scenery** | [`en-route-scenery`](../en-route-scenery/SKILL.md) | `ForestFraming`, `TreeJsForestLayer` LOD/shadow budgets & live stats, 2.5D inward `HorizonBandSystem`, 3-ring terrain (`CACHE_HALF_SPAN_S` refresh), regional art/biomes, water continuity, 238 ms viewpoint fade & placement invariance |
+
+Supporting acceptance & subsystem skills and docs:
 
 - Judge scenery with [`landscape-acceptance`](../landscape-acceptance/SKILL.md); judge trains with
   [`train-acceptance`](../train-acceptance/SKILL.md); build rolling stock with [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md).

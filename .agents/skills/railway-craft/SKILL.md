@@ -1,0 +1,117 @@
+---
+name: railway-craft
+description: Author, debug, and verify Chill Window railway geometry and trackside engineering — realTrack OSM tracing, overrides.json, LINE_VIA & maxTurnDeg, ALLOW_TUNNEL_SNAP, terminus/through-reverse/forward-Schleife routing, ballast clearance, trackside signals/signs/sleepers/catenary/level-crossings/bridges, and future physical Border Neutral Section coasting. Load before editing tools/station-refs/lib/track.mjs, derive.mjs, overrides.json, src/world/realTrack.ts, src/world/terminus.ts, src/world/trackside/*, or src/stations/StationMotion.ts.
+---
+
+# Railway Craft (Real Track, Routing, Trackside & Kinematics)
+
+This skill governs the **railway itself** — how the 1:1 continuous line follows real OSM tracks near stations, how termini and junctions reverse or loop, how rails/ballast/sleepers/catenary/signals/bridges/crossings are constructed, and how train kinematics respond to physical railway infrastructure.
+
+> **Scope boundary:** For yard-ladder turnout solvers and `kitTrackGraph.ts` OSM rail stitching math, also load [`station-track`](../station-track/SKILL.md). For station buildings/platforms use [`station-craft`](../station-craft/SKILL.md); for 0–10 km urban rings use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for forests/horizons use [`en-route-scenery`](../en-route-scenery/SKILL.md).
+
+---
+
+## 1. Real-Track Tracing & Frame Resolution (`0–10 km`)
+
+Near every kit station, the continuous spline follows the real OSM main-line track (`tools/station-refs/lib/track.mjs`, `derive.mjs`, `src/world/realTrack.ts`) instead of moving real buildings to fit a procedural curve.
+
+### Core Constants (`tools/station-refs/lib/track.mjs` & `derive.mjs`)
+
+- `REAL_ZONE_M = 9_600` (real OSM curvature), `REAL_BLEND_END_M = 10_000` (short `400 m` curvature blend back to the global route — never a long linear blend), `REAL_STEP_M = 8` m (`track.bin` Int16 LE `1e-6/m`, `5.0 KB` per station).
+- Pure-pursuit tracer: `LOOKAHEAD_M = 80`, `PURSUIT_STEP_M = 4`, `START_RAMP_M = 130`, `MAX_KAPPA_RATE = 7.5e-5 /m²`, `REAL_MAX_CURVATURE = 1 / 190` (tighter than the open-line `480 m` limit to follow real station throats).
+- `snapToTrack` (`derive.mjs`): prefers a `usage=main` through track within `PLATFORM_TRACK_LEFT_M = 12 m` of the nearest through track; keeps `service=siding` (many platform tracks carry it, e.g. `basel-sbb`, `tbilisi-central`) and `tunnel=building_passage` (`belgrade-centar`, `budapest-keleti`); skips only `yard`, `spur`, `crossover`, and ordinary tunnels.
+- `rawTrack` (`track.mjs`): queries both `railway=rail` and `railway=construction` (`construction=rail|railway`, cost penalty `f = 3.5`, excluding tram/subway) so modernized corridors (`sofia-central`) remain continuous.
+
+### Per-Station Overrides (Use Only When Real Geography Demands It)
+
+| Mechanism | File | When to Use |
+| --- | --- | --- |
+| **`overrides.json`** | `tools/station-refs/overrides.json` (honored by `extract.mjs` `cutStation()`) | Rounded route-table lat/lon sits `> 4.5 km` from the real passenger station (`yozgat` `5.45 km`, `akhalkalaki` `9.89 km`) or points to a cargo-only quay (`aktau-port` -> `Mangistau` `+13.09 km`). |
+| **`ALLOW_TUNNEL_SNAP`** | `tools/station-refs/lib/derive.mjs` | Deep bored-tunnel passenger line sits below a dead-end historic surface terminal (`istanbul-marmaray` beneath Sirkeci Garı). |
+| **`STOP_ALONG_M`** | `tools/station-refs/lib/derive.mjs` | Station OSM node sits near a throat curve inside the `330 m` straight platform; slide along the straight track while keeping `[-277, +33]` m on real platforms (`salzburg-hbf: 220`, `wien-hbf: 210`, `budapest-keleti: 27`, `szeged: 50`, `baku-central: -86`). |
+| **`LINE_VIA` & `maxTurnDeg`** | `tools/station-refs/lib/track.mjs` | Branching throats where bearing alone picks the wrong line (`innsbruck-hbf`, `gyor`, `nis`, `budapest-keleti`, `szeged`, `sivas`, `baku-central`) or coarse OSM digitization kinks exceed the default `12°` turn cap (`ganja: 14`, `nis`/`sivas`/`kars`/`akhalkalaki: 15`, `istanbul-marmaray: 16`, `erzincan`/`erzurum: 17`). **Always print endpoint lat/lon** — never trust low `max`/`p90` alone! |
+
+---
+
+## 2. Reversal Modes & Junction Geometry
+
+| Mode | Flag (`GlobalRailNetwork.ts` / `derive.mjs`) | Behavior & Invariants |
+| --- | --- | --- |
+| **Dead-End Terminus** | `reversal: 'terminus'` + `TERMINUS_IDS` (`zurich-hb`, `budapest-keleti`, `szeged`, `baku-central`) | `orientTerminusAxis` flips axis toward buffers (`TERMINUS_BUFFER_AHEAD_M = 32 m`), keeps `490 m` stub (`TERMINUS_STUB_M`), train arrives, reverses on same platform track, and leaves on real outbound line. `makePlacer.track()` guards straight-frame fallback strictly to `Math.hypot(x, z) < TERMINUS_STRAIGHT_M (2000 m)` for loop-in termini. Level crossings suppressed inside the 3 km fold (`toIsReversal`). Track even/odd reversal parity across the loop! |
+| **Through-Reverse** | `reversal: 'through-reverse'` (tested via `setStationReversalOverrideForTest`) | Separates dead-end buffer truncation (`terminusEndAlong === Infinity`, no buffers, untruncated platforms) from spline-fold pathing (`reversalFoldAlong`); continues Track 1 & 2 to `throughContinuationEndZ` matching `ex.ballast`/`ex.rails`. |
+| **Forward Schleife / Through** | `reversal: null` (default, incl. `sargans` `890 -> 881 -> 880`) | Prefer real forward junctions when OSM has an actual connecting chord (`sargans` Buchs branch joins at east throat `+306 m`, `R >= 385 m`). |
+
+---
+
+## 3. Ballast Clearance, Trackbed & Trackside Infrastructure
+
+| Element | Code Location | Key Constants & Visual Rules |
+| --- | --- | --- |
+| **Yard Ladder & Kit Rails** | `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts`, `src/world/stations/kitTrackGraph.ts` | See [`station-track`](../station-track/SKILL.md). Main ballast envelope `MAIN_BALLAST_LEFT = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]`; road overpasses set `KIT_ROAD_FLAG_NO_BALLAST_CUT = 32` (`RAIL_CLEARANCE_M = 6.5 m`) so bridges do not cut ballast or get cut by it. Kit 3D rails `< 270 m` (`metalness = 0.3`), 3D sleepers `< 25 m`. |
+| **Ballast & Sleepers** | `src/world/trackBedPattern.ts`, `src/world/trackside/sleepers.ts`, `WorldStreamer.ts` | Neutral grey ballast `#48474a`–`#77767a` (never blue-grey), flat cess strip `+5 cm` above corridor ground for a clean toe line. `SLEEPER_PITCH_M = 0.6`, `SLEEPER_WIDTH_M = 0.26`, `SLEEPER_HALF_LENGTH_M = 1.3`, `MAX_SLEEPERS = 3400`; 3D sleepers fade `60–90 m` into `fwidth`-filtered bed pattern. North America (`us`) uses timber (`#4e3b2e`), all others concrete (`#aeaeaa`). |
+| **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between `30 m` catenary portals), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`). |
+| **Bridges, Tunnels & Crossings** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Animated level-crossing gates + alternating lamps (`AnimatedCrossing`), masonry/steel viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain & subsea tunnels (`subsea-tunnel` legs), snow sheds. |
+
+### Future Hook — Border Neutral Section (`40–50 km/h` Coasting)
+
+When implementing international voltage/frequency border crossings (e.g. `15 kV 16.7 Hz` ↔ `25 kV 50 Hz`, or `1435 mm ↔ 1520 mm` gauge-change approaches like `akhalkalaki`):
+- **Kinematics (`src/stations/StationMotion.ts`):** Introduce a short deterministic neutral-section speed envelope (`40–50 km/h` or traction-cutout coast `tractionEffort = 0`, `isCoasting = true`) keyed purely off `GlobalRailNetwork.ts` country-border `s` coordinates.
+- **Pure Physical Audio-Visual (`Soundscape.ts` + `TrainConsist.ts` + `WorldStructures.ts`):** Pantograph brief drop/raise, faint blue overhead contact-wire arc spark at night/dusk, circuit-breaker relay thump, traction inverter whine drop into pure rail-clack coasting, and trackside neutral-section phase-break sign (`TracksideSigns.ts`).
+- **Hard UX Invariant:** **Zero UI popups, zero toast banners, zero switches** (Zero-Switch Immersion UX in `AGENTS.md`).
+
+---
+
+## 4. Exact Commands & Verification Gates
+
+```sh
+# Trace real track and rebuild pack after any derive/track change
+npm run refs:stations -- track --only <id>           # add --terminus <id> for dead-end termini
+npm run refs:stations -- corridor --only <id>
+npm run refs:stations -- kit --only <id>
+npm run packs:bake
+
+# Mandatory rail & routing test suite (pure Node / Vitest, no GPU)
+npx vitest run \
+  src/__tests__/realTrack.test.ts \
+  src/__tests__/terminus.test.ts \
+  src/__tests__/worldSpline.test.ts \
+  src/__tests__/yardTrackGraph.test.ts \
+  src/__tests__/trackConnections.test.ts \
+  src/__tests__/stationRings.test.ts \
+  src/__tests__/worldMapData.test.ts
+
+# Muted visual verification of track joins (dev server required for /src imports)
+npx vite --port 5297 &
+node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> --shots shots.json --label after
+```
+
+---
+
+## 5. Domain-Specific Gotchas (File-Cited)
+
+1. **Always re-run `track`, `corridor`, and `kit` after `osm --rederive`:** Rederiving shifts `resolved.snap` and `travelBearingDeg`; an old `.line.json` will be misaligned by tens of metres.
+2. **Streamed `track.bin` jump race (`Engine.ts` / `StationSurroundings.ts`):** A synchronous atlas jump can land in the same `anchorS` bucket while evicting the previous station on the same tick; track `WorldSpline.getRebaseVersion()` and diff sorted nearby loaded real-track IDs so kits always re-anchor onto the real line.
+3. **Never trust low `max`/`p90` without checking lat/lon endpoints:** At `nis` and `innsbruck-hbf`, tracing the wrong branch still reported `~2 m` max error because the tracer hugged the wrong rail cleanly!
+4. **Consecutive termini (`budapest-keleti` -> `szeged`):** Create 4-waypoint atlas legs (`[from, fromJunction, toJunction, to]`) and share throat corridors out to `~3.7–4.5 km` (`sepStartM` in `terminus.test.ts`).
+5. **Small/sparse stations run floor (`trackConnections.test.ts`):** Stations with few non-main sidings (`edirne` 12, `izmit` 9, `yozgat` 2) have low non-game-ballast run counts once the game double track sits cleanly on the real main line; never disable zero-cut, junction, turnout, buffer, or bed-grounding invariants.
+6. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
+
+---
+
+## 6. Cross-Composition & Handoff Matrix
+
+| Neighbour Skill | Interface Contract | Who Owns What |
+| --- | --- | --- |
+| [`station-track`](../station-track/SKILL.md) | `solveYardTrackGraph`, `buildKitTrackGraph`, `shiftLateral`, `kitFlatY` | `station-track` is the deep reference for yard-ladder & OSM rail-stitching algorithms; `railway-craft` covers the broader main-line trace, routing, trackside furniture, and kinematics. |
+| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `osm/<id>.json` frame, `track.bin`, `ex.ballast`, `KIT_ROAD_FLAG_NO_BALLAST_CUT` | `railway-craft` produces the authoritative track geometry & clearance envelopes; `station-surroundings-10km` routes roads/buildings around them. |
+| [`station-craft`](../station-craft/SKILL.md) | `Track 1/2` envelopes, `platformSideInGame`, `terminusEndZM`, `evaluateTrack2LateralOffset` | `railway-craft` fixes track centerline & reversal mode; `station-craft` shapes platforms/canopies/buffers to clear them. |
+| [`en-route-scenery`](../en-route-scenery/SKILL.md) | `signalClearanceSitesInRange`, `TRACK_CLEAR_M`, viaduct/tunnel/crossing clear zones | `railway-craft` defines signal/structure positions; `en-route-scenery` keeps forest crowns and grass outside sightline & structure envelopes. |
+
+---
+
+## 7. Iteration Log & Open Gaps
+
+- **2026-12-18 – 2026-12-20 (v2.4.102–v2.4.181):** Generalized `terminus` & `through-reverse` modes, added `ALLOW_TUNNEL_SNAP`, `overrides.json` in `cutStation()`, `construction=rail` fallback, `building_passage` retention, streamed `track.bin` (PR #339), and Sargans real forward `890 -> 881 -> 880` Schleife routing.
+- **Open Gap — Country Sleeper Pitch, Fasteners & Trackside Detail:** Differentiate regional sleeper pitch/clip silhouettes, catenary registration arms/tension weights, acoustic noise barriers near dense urban approaches, and masonry/concrete viaduct transition abutments.
+- **Open Gap — Dynamic Signal Aspect Logic:** Signals currently use static role-based aspects (`distant`/`home` = caution, `starter`/`block` = clear in `TracksideSignals.ts`); add train-proximity aspect transitions (red behind tail, yellow approaching occupied/dwelling stop, green ahead).
+- **Open Gap — Physical Border Neutral Section Hook:** Implement zero-UI `40–50 km/h` coasting + pantograph/arc/relay audio-visual cue at international voltage/gauge boundaries in `StationMotion.ts` & `Soundscape.ts`.
