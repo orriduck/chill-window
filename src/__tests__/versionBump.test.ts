@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -77,18 +77,31 @@ function makeFixtureReadme(version: string): string {
   return `# Chill Window\n\nVersion <!-- docs:begin version -->${version}<!-- docs:end version -->\n`
 }
 
-function syncFixtureReadme(rootDir: string) {
+function makeFixtureAbout(version: string): string {
+  return `<!DOCTYPE html><html><body><span class="version-badge">v${version}</span></body></html>\n`
+}
+
+function syncFixtureDocs(rootDir: string) {
   const pkg = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8')) as { version: string }
+  const changed: string[] = []
   const readmePath = join(rootDir, 'README.md')
   const before = readFileSync(readmePath, 'utf8')
   const after = before.replace(
     /<!-- docs:begin version -->.*?<!-- docs:end version -->/,
     `<!-- docs:begin version -->${pkg.version}<!-- docs:end version -->`
   )
-  const changed: string[] = []
   if (after !== before) {
     writeFileSync(readmePath, after, 'utf8')
     changed.push('README.md')
+  }
+  const aboutPath = join(rootDir, 'public/about/index.html')
+  if (existsSync(aboutPath)) {
+    const aboutBefore = readFileSync(aboutPath, 'utf8')
+    const aboutAfter = makeFixtureAbout(pkg.version)
+    if (aboutAfter !== aboutBefore) {
+      writeFileSync(aboutPath, aboutAfter, 'utf8')
+      changed.push('public/about/index.html')
+    }
   }
   return Promise.resolve({ changed, problems: [] })
 }
@@ -175,7 +188,7 @@ describe('version bump helpers (scripts/bump-version.mjs)', () => {
       syncDocsFn: async (rootDir: string) => {
         // Simulate Vite createServer() mutating NODE_ENV to development during docs:sync
         process.env.NODE_ENV = 'development'
-        return syncFixtureReadme(rootDir)
+        return syncFixtureDocs(rootDir)
       }
     })
     expect(process.env.NODE_ENV).toBe(prevNodeEnv)
@@ -228,7 +241,14 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(isValidBranchName('orriduck/cw-tool-autoversion')).toBe(false)
     expect(isValidBranchName('feat_underscore')).toBe(false)
 
-    expect(isAutoBumpCommit('chore(release): bump version to v2.4.120', ['package.json', 'package-lock.json', 'README.md'])).toBe(true)
+    expect(
+      isAutoBumpCommit('chore(release): bump version to v2.4.120', [
+        'package.json',
+        'package-lock.json',
+        'README.md',
+        'public/about/index.html'
+      ])
+    ).toBe(true)
     expect(isAutoBumpCommit('chore(release): bump version to v2.4.120', ['package.json', 'src/index.ts'])).toBe(false)
     expect(isAutoBumpCommit('feat(stations): add kit', ['package.json'])).toBe(false)
 
@@ -255,7 +275,9 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     writeFileSync(join(workerA, 'package.json'), makeFixturePkg('2.4.119'))
     writeFileSync(join(workerA, 'package-lock.json'), makeFixtureLock('2.4.119'))
     writeFileSync(join(workerA, 'README.md'), makeFixtureReadme('2.4.119'))
-    runGit(workerA, ['add', 'package.json', 'package-lock.json', 'README.md'])
+    mkdirSync(join(workerA, 'public/about'), { recursive: true })
+    writeFileSync(join(workerA, 'public/about/index.html'), makeFixtureAbout('2.4.119'))
+    runGit(workerA, ['add', 'package.json', 'package-lock.json', 'README.md', 'public/about/index.html'])
     runGit(workerA, ['commit', '-m', 'chore: initial baseline v2.4.119'])
     runGit(workerA, ['push', '-u', 'origin', 'main'])
 
@@ -288,13 +310,14 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(dry.from).toBe('2.4.119')
     expect(dry.to).toBe('2.4.120')
     expect(JSON.parse(readFileSync(join(workerA, 'package.json'), 'utf8')).version).toBe('2.4.119')
+    expect(dry.changedFiles).toContain('public/about/index.html')
     expect(dryLogs.some((l) => l.includes('2.4.119 -> 2.4.120'))).toBe(true)
 
     // 2. Real merge on Worker A (not rebased -> pushes HEAD:main directly without redundant branch force-push)
     const resA = await mergePr({
       root: workerA,
       skipChecks: true,
-      syncDocsFn: syncFixtureReadme,
+      syncDocsFn: syncFixtureDocs,
       log: () => {}
     })
     expect(resA.pushed).toBe(true)
@@ -303,6 +326,14 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(runGit(workerA, ['log', '-1', '--format=%an <%ae> | %cn <%ce> | %s']).trim()).toBe(
       `${RELEASE_AUTHOR.name} <${RELEASE_AUTHOR.email}> | ${RELEASE_AUTHOR.name} <${RELEASE_AUTHOR.email}> | chore(release): bump version to v2.4.120`
     )
+    expect(runGit(workerA, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']).trim().split('\n').sort()).toEqual([
+      'README.md',
+      'package-lock.json',
+      'package.json',
+      'public/about/index.html'
+    ])
+    expect(runGit(workerA, ['status', '--porcelain']).trim()).toBe('')
+    expect(readFileSync(join(workerA, 'public/about/index.html'), 'utf8')).toContain('v2.4.120')
     expect(runGit(workerA, ['rev-parse', 'origin/main']).trim()).toBe(resA.sha)
     // origin/station-alpha is an ancestor of origin/main so GitHub marks the PR merged without re-triggering PR CI
     runGit(workerA, ['merge-base', '--is-ancestor', 'origin/station-alpha', 'origin/main'])
@@ -311,7 +342,7 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     const resB = await mergePr({
       root: workerB,
       skipChecks: true,
-      syncDocsFn: syncFixtureReadme,
+      syncDocsFn: syncFixtureDocs,
       log: () => {}
     })
     expect(resB.pushed).toBe(true)
@@ -319,6 +350,8 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(resB.to).toBe('2.4.121')
     expect(JSON.parse(readFileSync(join(workerB, 'package.json'), 'utf8')).version).toBe('2.4.121')
     expect(readFileSync(join(workerB, 'README.md'), 'utf8')).toContain('2.4.121')
+    expect(readFileSync(join(workerB, 'public/about/index.html'), 'utf8')).toContain('v2.4.121')
+    expect(runGit(workerB, ['status', '--porcelain']).trim()).toBe('')
     expect(existsSync(join(workerB, 'alpha.txt'))).toBe(true)
     expect(existsSync(join(workerB, 'beta.txt'))).toBe(true)
     expect(runGit(workerB, ['rev-parse', 'origin/main']).trim()).toBe(resB.sha)
@@ -335,7 +368,7 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
       fetch: false,
       push: false,
       skipChecks: true,
-      syncDocsFn: syncFixtureReadme,
+      syncDocsFn: syncFixtureDocs,
       log: () => {}
     })
     expect(pre.to).toBe('2.4.121')
@@ -343,7 +376,7 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     const resC = await mergePr({
       root: workerA,
       skipChecks: true,
-      syncDocsFn: syncFixtureReadme,
+      syncDocsFn: syncFixtureDocs,
       log: () => {}
     })
     expect(resC.pushed).toBe(true)
@@ -369,7 +402,8 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
         writeFileSync(join(workerA, 'package.json'), makeFixturePkg('2.4.123'))
         writeFileSync(join(workerA, 'package-lock.json'), makeFixtureLock('2.4.123'))
         writeFileSync(join(workerA, 'README.md'), makeFixtureReadme('2.4.123'))
-        runGit(workerA, ['add', 'racer.txt', 'package.json', 'package-lock.json', 'README.md'])
+        writeFileSync(join(workerA, 'public/about/index.html'), makeFixtureAbout('2.4.123'))
+        runGit(workerA, ['add', 'racer.txt', 'package.json', 'package-lock.json', 'README.md', 'public/about/index.html'])
         runGit(workerA, ['commit', '-m', 'chore(release): concurrent landing v2.4.123'])
         runGit(workerA, ['push', 'origin', 'HEAD:refs/heads/main'])
       }
@@ -386,7 +420,7 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     const resDelta = await mergePr({
       root: workerB,
       skipChecks: true,
-      syncDocsFn: syncFixtureReadme,
+      syncDocsFn: syncFixtureDocs,
       exec: raceExec,
       log: () => {}
     })
@@ -395,6 +429,8 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(resDelta.attempts).toBe(2)
     expect(resDelta.from).toBe('2.4.123')
     expect(resDelta.to).toBe('2.4.124')
+    expect(readFileSync(join(workerB, 'public/about/index.html'), 'utf8')).toContain('v2.4.124')
+    expect(runGit(workerB, ['status', '--porcelain']).trim()).toBe('')
     expect(existsSync(join(workerB, 'racer.txt'))).toBe(true)
     expect(existsSync(join(workerB, 'delta.txt'))).toBe(true)
     expect(runGit(workerB, ['rev-parse', 'origin/main']).trim()).toBe(resDelta.sha)
