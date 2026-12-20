@@ -57,6 +57,10 @@ const YARD_SHOULDER_Y = -0.55
 const YARD_RAIL_W = 0.09
 const YARD_RAIL_H = 0.16
 const YARD_PATH_STEP_M = 2
+/** Camera distance (m) beyond which 3D yard concrete sleepers defer to `YardTrackBeds`'s procedural sleeper shader. */
+export const YARD_SLEEPER_CULL_DIST_M = 150.0
+const YARD_SLEEPER_REPACK_STEP_M = 4.0
+const YARD_SLEEPER_FRUSTUM_RADIUS_M = 2.0
 
 export interface YardTrackMaterials {
   yardBallastMat: THREE.Material
@@ -171,7 +175,7 @@ export function buildYardTrackGeometry(
   for (const site of detectYardTurnoutSites(graph, map, YARD_BED_Y)) {
     emitTurnoutHardware(site, turnoutSink)
   }
-  const mesh = (g: Buf, mat: THREE.Material, name: string) => {
+  const mesh = (g: Buf, mat: THREE.Material, name: string): THREE.Mesh => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2))
@@ -181,6 +185,7 @@ export function buildYardTrackGeometry(
     me.name = name
     me.receiveShadow = true
     staticRoot.add(me)
+    return me
   }
   mesh(shoulder, mats.yardBallastMat, 'YardTrackShoulders')
   mesh(bed, mats.yardTrackBedMat, 'YardTrackBeds')
@@ -189,8 +194,104 @@ export function buildYardTrackGeometry(
     const inst = new THREE.InstancedMesh(sharedSleeperGeometry(), mats.yardSleeperMat, sleepers.length)
     inst.name = 'YardSleepers'
     inst.receiveShadow = true
-    sleepers.forEach((mx, k) => inst.setMatrixAt(k, mx))
+    const totalSleepers = sleepers.length
+    const canonicalMatrices = new Float32Array(totalSleepers * 16)
+    const localPositions = new Float32Array(totalSleepers * 3)
+    const sleeperBounds = new THREE.Box3()
+    const tmpPos = new THREE.Vector3()
+    sleepers.forEach((mx, k) => {
+      inst.setMatrixAt(k, mx)
+      canonicalMatrices.set(mx.elements, k * 16)
+      tmpPos.setFromMatrixPosition(mx)
+      localPositions[k * 3] = tmpPos.x
+      localPositions[k * 3 + 1] = tmpPos.y
+      localPositions[k * 3 + 2] = tmpPos.z
+      sleeperBounds.expandByPoint(tmpPos)
+    })
+    sleeperBounds.expandByScalar(YARD_SLEEPER_FRUSTUM_RADIUS_M)
+    inst.userData.totalSleepers = totalSleepers
     inst.computeBoundingSphere()
+
+    // Attach a zero-draw-call `THREE.LOD` controller directly under `YardSleepers` (survives
+    // `mergeStaticMeshesByMaterial(staticRoot)`, which only merges non-instanced meshes, and keeps
+    // `staticRoot.children` strictly the 4 canonical meshes). Compacts only sleepers within
+    // `YARD_SLEEPER_CULL_DIST_M` and inside the camera frustum; distant/aerial sleepers defer to
+    // `YardTrackBeds`'s procedural sleeper shader (`inst.count = 0`, never setting `inst.visible = false`
+    // so `sleeperLod` continues receiving `update(camera)` when the camera approaches back into range!).
+    const tmpInv = new THREE.Matrix4()
+    const tmpLocalCam = new THREE.Vector3()
+    const tmpLocalDir = new THREE.Vector3()
+    const tmpWorldDir = new THREE.Vector3()
+    const tmpProjModel = new THREE.Matrix4()
+    const localFrustum = new THREE.Frustum()
+    const tmpSphere = new THREE.Sphere(new THREE.Vector3(), YARD_SLEEPER_FRUSTUM_RADIUS_M)
+    const cullSq = YARD_SLEEPER_CULL_DIST_M * YARD_SLEEPER_CULL_DIST_M
+    const repackStepSq = YARD_SLEEPER_REPACK_STEP_M * YARD_SLEEPER_REPACK_STEP_M
+    let lastCamX = Number.POSITIVE_INFINITY
+    let lastCamY = Number.POSITIVE_INFINITY
+    let lastCamZ = Number.POSITIVE_INFINITY
+    let lastDirX = 0
+    let lastDirY = 0
+    let lastDirZ = 0
+
+    const sleeperLod = new THREE.LOD()
+    sleeperLod.name = 'YardSleepersLodController'
+    sleeperLod.autoUpdate = true
+    sleeperLod.update = (camera: THREE.Camera) => {
+      if ((camera as THREE.OrthographicCamera).isOrthographicCamera) return
+      tmpInv.copy(inst.matrixWorld).invert()
+      tmpLocalCam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(tmpInv)
+      camera.getWorldDirection(tmpWorldDir)
+      tmpLocalDir.copy(tmpWorldDir).transformDirection(tmpInv)
+
+      const dxCam = tmpLocalCam.x - lastCamX
+      const dyCam = tmpLocalCam.y - lastCamY
+      const dzCam = tmpLocalCam.z - lastCamZ
+      const dirDot = tmpLocalDir.x * lastDirX + tmpLocalDir.y * lastDirY + tmpLocalDir.z * lastDirZ
+      if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam < repackStepSq && dirDot > 0.996) {
+        return
+      }
+      lastCamX = tmpLocalCam.x
+      lastCamY = tmpLocalCam.y
+      lastCamZ = tmpLocalCam.z
+      lastDirX = tmpLocalDir.x
+      lastDirY = tmpLocalDir.y
+      lastDirZ = tmpLocalDir.z
+
+      // O(1) far/aerial reject (e.g. 400 m aerial exterior view -> 0 sleeper triangles; keep inst.visible = true
+      // so WebGPURenderer keeps visiting child `sleeperLod` when camera zooms back in!)
+      const bx = tmpLocalCam.x < sleeperBounds.min.x ? sleeperBounds.min.x - tmpLocalCam.x : tmpLocalCam.x > sleeperBounds.max.x ? tmpLocalCam.x - sleeperBounds.max.x : 0
+      const by = tmpLocalCam.y < sleeperBounds.min.y ? sleeperBounds.min.y - tmpLocalCam.y : tmpLocalCam.y > sleeperBounds.max.y ? tmpLocalCam.y - sleeperBounds.max.y : 0
+      const bz = tmpLocalCam.z < sleeperBounds.min.z ? sleeperBounds.min.z - tmpLocalCam.z : tmpLocalCam.z > sleeperBounds.max.z ? tmpLocalCam.z - sleeperBounds.max.z : 0
+      if (bx * bx + by * by + bz * bz > cullSq) {
+        inst.count = 0
+        return
+      }
+
+      // Build camera frustum in `inst` local space once, then test each sleeper within distance cap
+      tmpProjModel.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(inst.matrixWorld)
+      localFrustum.setFromProjectionMatrix(tmpProjModel)
+      const dst = inst.instanceMatrix.array as Float32Array
+      let written = 0
+      for (let k = 0; k < totalSleepers; k++) {
+        const px = localPositions[k * 3]
+        const py = localPositions[k * 3 + 1]
+        const pz = localPositions[k * 3 + 2]
+        const dx = px - tmpLocalCam.x
+        const dy = py - tmpLocalCam.y
+        const dz = pz - tmpLocalCam.z
+        if (dx * dx + dy * dy + dz * dz > cullSq) continue
+        tmpSphere.center.set(px, py, pz)
+        if (!localFrustum.intersectsSphere(tmpSphere)) continue
+        const sOff = k * 16
+        const dOff = written * 16
+        for (let e = 0; e < 16; e++) dst[dOff + e] = canonicalMatrices[sOff + e]
+        written++
+      }
+      inst.count = written
+      if (written > 0) inst.instanceMatrix.needsUpdate = true
+    }
+    inst.add(sleeperLod)
     staticRoot.add(inst)
   }
 }
