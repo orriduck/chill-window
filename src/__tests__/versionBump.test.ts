@@ -169,7 +169,16 @@ describe('version bump helpers (scripts/bump-version.mjs)', () => {
     expect(readFileSync(join(dir, 'package-lock.json'), 'utf8')).toBe(lockBefore)
     expect(readFileSync(join(dir, 'README.md'), 'utf8')).toBe(readmeBefore)
 
-    const live = await bumpVersionFiles(dir, { dryRun: false, syncDocsFn: syncFixtureReadme })
+    const prevNodeEnv = process.env.NODE_ENV
+    const live = await bumpVersionFiles(dir, {
+      dryRun: false,
+      syncDocsFn: async (rootDir: string) => {
+        // Simulate Vite createServer() mutating NODE_ENV to development during docs:sync
+        process.env.NODE_ENV = 'development'
+        return syncFixtureReadme(rootDir)
+      }
+    })
+    expect(process.env.NODE_ENV).toBe(prevNodeEnv)
     expect(live.from).toBe('2.4.119')
     expect(live.to).toBe('2.4.120')
     expect(live.dryRun).toBe(false)
@@ -281,7 +290,7 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(JSON.parse(readFileSync(join(workerA, 'package.json'), 'utf8')).version).toBe('2.4.119')
     expect(dryLogs.some((l) => l.includes('2.4.119 -> 2.4.120'))).toBe(true)
 
-    // 2. Real merge on Worker A -> assigns 2.4.120 and fast-forwards origin/main + origin/station-alpha
+    // 2. Real merge on Worker A (not rebased -> pushes HEAD:main directly without redundant branch force-push)
     const resA = await mergePr({
       root: workerA,
       skipChecks: true,
@@ -295,7 +304,8 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
       `${RELEASE_AUTHOR.name} <${RELEASE_AUTHOR.email}> | ${RELEASE_AUTHOR.name} <${RELEASE_AUTHOR.email}> | chore(release): bump version to v2.4.120`
     )
     expect(runGit(workerA, ['rev-parse', 'origin/main']).trim()).toBe(resA.sha)
-    expect(runGit(workerA, ['rev-parse', 'origin/station-alpha']).trim()).toBe(resA.sha)
+    // origin/station-alpha is an ancestor of origin/main so GitHub marks the PR merged without re-triggering PR CI
+    runGit(workerA, ['merge-base', '--is-ancestor', 'origin/station-alpha', 'origin/main'])
 
     // 3. Real merge on parallel Worker B (which started on 2.4.119) -> cleanly rebases onto 2.4.120 and assigns 2.4.121
     const resB = await mergePr({
