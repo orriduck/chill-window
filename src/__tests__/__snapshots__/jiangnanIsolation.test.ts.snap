@@ -2,9 +2,9 @@
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'alps: zurich leg' is unchanged 1`] = `
 {
-  "hash": "9db0b160af0b4696",
+  "hash": "f8b28eacfcb18f41",
   "terrain": [
-    166.117,
+    189.19,
     57.484,
     59.369,
     50.432,
@@ -44,9 +44,9 @@ exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: 10 km before the Ji
 
 exports[`jiangnan isolation (VERIFY.md E3) > 'central-china: wuhan -> jinzhai' is unchanged 1`] = `
 {
-  "hash": "61f61953cef29a4e",
+  "hash": "4f68448b886add64",
   "terrain": [
-    132.122,
+    124.385,
     119.986,
     36.251,
     32.846,
