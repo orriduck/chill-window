@@ -79,6 +79,8 @@ describe('standalone /about licenses & attributions page', () => {
       'Wikimedia Commons',
       'Panoramax',
       'Basis Universal Transcoder',
+      'Three.js Grassworks (v1.3.0)',
+      'included in the deployed build, source not in this repo',
       'WateryJS',
       'maxliebscher/WateryJS',
       'Copyright (c) 2026 Max Liebscher and WateryJS contributors',
@@ -88,6 +90,7 @@ describe('standalone /about licenses & attributions page', () => {
     ]) {
       expect(html).toContain(needle)
     }
+    expect(html).not.toContain('optional, not bundled')
   })
 
   it('contains zero placeholders, zero scripts, and zero external font CDN requests', () => {

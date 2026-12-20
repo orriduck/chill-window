@@ -210,10 +210,10 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: 'WebAssembly KTX2 texture transcoder (basis_transcoder.js & basis_transcoder.wasm) served from three/examples/jsm/libs/basis at /basis/.'
     },
     {
-      name: 'Three.js Grassworks (optional, not bundled)',
+      name: 'Three.js Grassworks (v1.3.0)',
       license: 'Commercial',
       url: null,
-      detail: 'Loaded only when a private local checkout is present. Public builds omit it completely and use the built-in GroundCoverRing grass.'
+      detail: 'Commercial license, included in the deployed build, source not in this repo. Checked out at build time by CI via private deploy key; local checkouts and forks without vendor/grassworks fall back to the built-in GroundCoverRing grass.'
     }
   ]
 
