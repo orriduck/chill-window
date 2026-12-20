@@ -1,0 +1,264 @@
+{
+ "id": "plovdiv",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#e0dcd3",
+   "share": 0.16
+  },
+  {
+   "hex": "#8e8d8b",
+   "share": 0.146
+  },
+  {
+   "hex": "#a9a6a1",
+   "share": 0.132
+  },
+  {
+   "hex": "#6f7376",
+   "share": 0.126
+  },
+  {
+   "hex": "#bcbebe",
+   "share": 0.113
+  },
+  {
+   "hex": "#dac5a9",
+   "share": 0.094
+  },
+  {
+   "hex": "#8e7454",
+   "share": 0.085
+  },
+  {
+   "hex": "#bc9a7a",
+   "share": 0.081
+  },
+  {
+   "hex": "#f8f6ef",
+   "share": 0.064
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#e0dcd3",
+   "share": 0.111
+  },
+  {
+   "hex": "#8e8d8b",
+   "share": 0.101
+  },
+  {
+   "hex": "#575042",
+   "share": 0.094
+  },
+  {
+   "hex": "#a9a6a1",
+   "share": 0.092
+  },
+  {
+   "hex": "#6f7376",
+   "share": 0.088
+  },
+  {
+   "hex": "#bcbebe",
+   "share": 0.079
+  },
+  {
+   "hex": "#505a64",
+   "share": 0.078
+  },
+  {
+   "hex": "#3d352c",
+   "share": 0.076
+  },
+  {
+   "hex": "#dac5a9",
+   "share": 0.065
+  },
+  {
+   "hex": "#8e7454",
+   "share": 0.059
+  },
+  {
+   "hex": "#bc9a7a",
+   "share": 0.056
+  },
+  {
+   "hex": "#f8f6ef",
+   "share": 0.045
+  },
+  {
+   "hex": "#94471a",
+   "share": 0.033
+  },
+  {
+   "hex": "#d88b30",
+   "share": 0.023
+  }
+ ],
+ "sources": [
+  {
+   "title": "Plovdiv Railway Station TB 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Railway_Station_TB_1.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Todor Bozhinov / Тодор Божинов"
+  },
+  {
+   "title": "Gare centrale de Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_centrale_de_Plovdiv.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "HAF 932"
+  },
+  {
+   "title": "Central Train Station, Plovdiv 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_1.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "Central Train Station, Plovdiv 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_2.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "Central Train Station, Plovdiv 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_3.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "Plovdiv station 2006 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_station_2006_5.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Smiley.toerist"
+  },
+  {
+   "title": "View from Dzhendem Hill 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Dzhendem_Hill_3.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "ViktorShapilov.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ViktorShapilov.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Виктор Шапилов"
+  },
+  {
+   "title": "Dzhendem.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dzhendem.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Gatanass from Espoo, Finland"
+  },
+  {
+   "title": "St. Joseph Church, Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Joseph_Church,_Plovdiv.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "Tsentralen Square - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tsentralen_Square_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Mister No"
+  },
+  {
+   "title": "Plovdiv Center, Plovdiv, Bulgaria - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Center,_Plovdiv,_Bulgaria_-_panoramio_(1).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Mister No"
+  },
+  {
+   "title": "Sculptur Fountain Plovdiv by night.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Sculptur_Fountain_Plovdiv_by_night.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Michael Desnoyelles"
+  },
+  {
+   "title": "Sculptur Fountain Plovdiv.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Sculptur_Fountain_Plovdiv.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Michael Desnoyelles"
+  },
+  {
+   "title": "Plovdiv Center, Plovdiv, Bulgaria - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Center,_Plovdiv,_Bulgaria_-_panoramio_(2).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "street",
+   "author": "Mister No"
+  },
+  {
+   "title": "Bunardzhika view.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bunardzhika_view.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Erwan Martin from Plouzané, France"
+  },
+  {
+   "title": "City Centre Plovdiv - panoramio - Colin W.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:City_Centre_Plovdiv_-_panoramio_-_Colin_W.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Colin W"
+  },
+  {
+   "title": "BASA-Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:BASA-Plovdiv.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Спасимир"
+  },
+  {
+   "title": "BASA-Plovdiv 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:BASA-Plovdiv_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Спасимир"
+  },
+  {
+   "title": "View to Central District in Plovdiv 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_Central_District_in_Plovdiv_4.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "View from Bunardzhik Hill in Plovdiv 13.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Bunardzhik_Hill_in_Plovdiv_13.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "View to District West in Plovdiv 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_District_West_in_Plovdiv_1.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Isip2 westboro"
+  },
+  {
+   "title": "View to District West in Plovdiv 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_District_West_in_Plovdiv_2.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Isip2 westboro"
+  }
+ ]
+}

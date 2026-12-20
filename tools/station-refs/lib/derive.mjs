@@ -248,7 +248,12 @@ export function snapToTrack(st, resolved0, raw) {
   const behind = crossings(-SNAP_THROUGH_M)
   const through = (c) => ahead.some((x) => Math.abs(x.l - c.l) <= reach) && behind.some((x) => Math.abs(x.l - c.l) <= reach)
   const nearest = (list) => list.reduce((b, c) => (!b || Math.abs(c.l) < Math.abs(b.l) ? c : b), null)
-  const best = nearest(here.filter(through)) ?? nearest(here)
+  const throughList = here.filter(through)
+  const nearThrough = nearest(throughList)
+  // Prefer a main through track within PLATFORM_TRACK_LEFT_M of the nearest through track so the stop
+  // aligns with track.mjs stopTrackL() when a siding sits slightly closer to the station node (Plovdiv).
+  const mainNear = nearThrough && nearest(throughList.filter((c) => c.usage === 'main' && Math.abs(c.l - nearThrough.l) <= PLATFORM_TRACK_LEFT_M))
+  const best = mainNear ?? nearThrough ?? nearest(here)
   if (!best) return resolved
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180

@@ -1,0 +1,919 @@
+{
+ "id": "plovdiv",
+ "name": "Plovdiv",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 42.1342619,
+  "lon": 24.741424
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 40,
+   "candidates": 337,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q7205164",
+  "label": "Plovdiv Central railway station",
+  "commonsCategory": "Plovdiv Central train station",
+  "image": "Plovdiv Railway Station TB 1.jpg",
+  "url": "https://www.wikidata.org/wiki/Q7205164",
+  "enwiki": "https://en.wikipedia.org/wiki/Plovdiv_Central_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Plovdiv Railway Station TB 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Railway_Station_TB_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Plovdiv_Railway_Station_TB_1.jpg/960px-Plovdiv_Railway_Station_TB_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2767,
+   "height": 2668,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Todor Bozhinov / Тодор Божинов",
+   "captured": "2011-09-24",
+   "shows": "exterior",
+   "description": "Facade of the central railway station of Plovdiv, Bulgaria",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Plovdiv Central railway station platform side, 2007.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Central_railway_station_platform_side,_2007.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Plovdiv_Central_railway_station_platform_side%2C_2007.JPG/960px-Plovdiv_Central_railway_station_platform_side%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 2000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2007-10-16",
+   "shows": "platform",
+   "description": "View of the platform side of the station building at Plovdiv Central railway station , Bulgaria.",
+   "via": "category",
+   "distM": 39
+  },
+  {
+   "title": "44 131.1 + train Plovdiv, 2007.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:44_131.1_%2B_train_Plovdiv,_2007.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/44_131.1_%2B_train_Plovdiv%2C_2007.JPG/960px-44_131.1_%2B_train_Plovdiv%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2472,
+   "height": 1638,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2007-10-16",
+   "shows": "rolling-stock",
+   "description": "BDŽ class 44 locomotive no.44 131.1 laying over in a bay platform with a passenger train at Plovdiv Central railway station , Bulgaria.",
+   "via": "category",
+   "distM": 39
+  },
+  {
+   "title": "Siemens Desiro class 10, Plovdiv, 2007.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Siemens_Desiro_class_10,_Plovdiv,_2007.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Siemens_Desiro_class_10%2C_Plovdiv%2C_2007.JPG/960px-Siemens_Desiro_class_10%2C_Plovdiv%2C_2007.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2956,
+   "height": 1918,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Bahnfrend",
+   "captured": "2007-10-16",
+   "shows": "rolling-stock",
+   "description": "Passengers boarding a Siemens Desiro (BDŽ class 10) diesel multiple unit at Plovdiv Central railway station , Bulgaria.",
+   "via": "category",
+   "distM": 39
+  },
+  {
+   "title": "28.09.12 Plovdiv 07069 (8054628569).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:28.09.12_Plovdiv_07069_(8054628569).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/28.09.12_Plovdiv_07069_%288054628569%29.jpg/960px-28.09.12_Plovdiv_07069_%288054628569%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2012-09-28",
+   "shows": "rolling-stock",
+   "description": "The other branch in the Plovdiv area that is a regular candidate for loco haulage is that to Peshtera. Again this is as a result of a large number of Desiro DMU",
+   "via": "category",
+   "distM": 45
+  },
+  {
+   "title": "27.09.12 Plovdiv 31003 & 07123 (8047923851).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:27.09.12_Plovdiv_31003_%26_07123_(8047923851).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/27.09.12_Plovdiv_31003_%26_07123_%288047923851%29.jpg/960px-27.09.12_Plovdiv_31003_%26_07123_%288047923851%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Phil Richards from London, UK",
+   "captured": "2012-09-27",
+   "shows": "platform",
+   "description": "Bulgaria Trip Day Four. The second of three daily departures from Plovdiv to Panagyurishte is seen in one of the bay platforms. Train 81204, 14:21 Plovdiv to Pa",
+   "via": "category",
+   "distM": 102
+  },
+  {
+   "title": "Gare centrale de Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_centrale_de_Plovdiv.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Gare_centrale_de_Plovdiv.jpg/960px-Gare_centrale_de_Plovdiv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "HAF 932",
+   "captured": "2017-06-06",
+   "shows": "exterior",
+   "description": "Plovdiv main train station by night",
+   "via": "category",
+   "distM": 102
+  },
+  {
+   "title": "Central Train Station, Plovdiv 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_1.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Central_Train_Station%2C_Plovdiv_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 490,
+   "height": 1008,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "exterior",
+   "description": "Plovdiv Central train station",
+   "via": "category",
+   "distM": 40
+  },
+  {
+   "title": "Central Train Station, Plovdiv 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Central_Train_Station%2C_Plovdiv_2.jpg/960px-Central_Train_Station%2C_Plovdiv_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1008,
+   "height": 490,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "exterior",
+   "description": "Plovdiv Central train station",
+   "via": "category",
+   "distM": 40
+  },
+  {
+   "title": "Central Train Station, Plovdiv 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Train_Station,_Plovdiv_3.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/75/Central_Train_Station%2C_Plovdiv_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 490,
+   "height": 1008,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "exterior",
+   "description": "Plovdiv Central train station",
+   "via": "category",
+   "distM": 53
+  },
+  {
+   "title": "Plovdiv station 2006 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_station_2006_5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Plovdiv_station_2006_5.jpg/960px-Plovdiv_station_2006_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1944,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Smiley.toerist",
+   "captured": "2006",
+   "shows": "exterior",
+   "description": "Trein in Plovdiv station",
+   "via": "category"
+  },
+  {
+   "title": "View from Dzhendem Hill 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Dzhendem_Hill_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/View_from_Dzhendem_Hill_3.jpg/960px-View_from_Dzhendem_Hill_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1960,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "skyline",
+   "description": "View from Dzhendem Hill in Plovdiv",
+   "via": "category"
+  },
+  {
+   "title": "ViktorShapilov.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ViktorShapilov.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/ViktorShapilov.jpg/960px-ViktorShapilov.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 1840,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Виктор Шапилов",
+   "captured": "2012-06-19",
+   "shows": "area",
+   "description": "Personal photo of Viktor Shapilov!",
+   "via": "geosearch",
+   "distM": 123
+  },
+  {
+   "title": "Dzhendem.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dzhendem.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Dzhendem.jpg/960px-Dzhendem.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5760,
+   "height": 3840,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Gatanass from Espoo, Finland",
+   "captured": "2014-06-06",
+   "shows": "area",
+   "description": "View of Dzhendem hill and Markovo Tepe Mall in Plovdiv",
+   "via": "geosearch",
+   "distM": 404
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185626+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185626%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185626%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185626%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 709
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185616+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185616%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185616%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185616%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 710
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185636+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185636%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185636%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185636%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 710
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185645+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185645%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185645%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185645%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 710
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185600+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185600%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185600%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185600%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 711
+  },
+  {
+   "title": "Plovdiv, Bulgaria Bebop Drone 2015-08-24T185608+0000 AF2719.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv,_Bulgaria_Bebop_Drone_2015-08-24T185608%2B0000_AF2719.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185608%2B0000_AF2719.jpg/960px-Plovdiv%2C_Bulgaria_Bebop_Drone_2015-08-24T185608%2B0000_AF2719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "w0zny",
+   "captured": "2015-08-24",
+   "shows": "aerial",
+   "description": "The making of this document was supported by Wikimedia Polska .",
+   "via": "geosearch",
+   "distM": 711
+  },
+  {
+   "title": "Bulgaria Bulgaria-0757 - Church of St Constantine and Helena (7432424978).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bulgaria_Bulgaria-0757_-_Church_of_St_Constantine_and_Helena_(7432424978).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Bulgaria_Bulgaria-0757_-_Church_of_St_Constantine_and_Helena_%287432424978%29.jpg/960px-Bulgaria_Bulgaria-0757_-_Church_of_St_Constantine_and_Helena_%287432424978%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 6000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dennis G. Jarvis",
+   "captured": "2012-05-06",
+   "shows": "interior",
+   "description": "Inside shots of the church. The Church of St Constantine and Helena is considered to be among the oldest churches in the city. It was built in 337 AD at the sig",
+   "via": "geosearch",
+   "distM": 750
+  },
+  {
+   "title": "St. Joseph Church, Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Joseph_Church,_Plovdiv.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/St._Joseph_Church%2C_Plovdiv.jpg/960px-St._Joseph_Church%2C_Plovdiv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1960,
+   "height": 4032,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "area",
+   "description": "St. Joseph Church, Plovdiv",
+   "via": "geosearch",
+   "distM": 819
+  },
+  {
+   "title": "Tsentralen Square - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tsentralen_Square_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Tsentralen_Square_-_panoramio.jpg/960px-Tsentralen_Square_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Tsentralen Square",
+   "via": "geosearch",
+   "distM": 1058
+  },
+  {
+   "title": "Plovdiv Center, Plovdiv, Bulgaria - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Center,_Plovdiv,_Bulgaria_-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Plovdiv_Center%2C_Plovdiv%2C_Bulgaria_-_panoramio_%281%29.jpg/960px-Plovdiv_Center%2C_Plovdiv%2C_Bulgaria_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Central Square sculpture fountain, Plovdiv Center, Plovdiv, Bulgaria",
+   "via": "geosearch",
+   "distM": 1066
+  },
+  {
+   "title": "Sculptur Fountain Plovdiv by night.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Sculptur_Fountain_Plovdiv_by_night.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Sculptur_Fountain_Plovdiv_by_night.JPG/960px-Sculptur_Fountain_Plovdiv_by_night.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4592,
+   "height": 3448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Desnoyelles",
+   "captured": "2015-09-19",
+   "shows": "street",
+   "description": "Fountain in Plovdiv Bulgaria by night",
+   "via": "geosearch",
+   "distM": 1087
+  },
+  {
+   "title": "Sculptur Fountain Plovdiv.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Sculptur_Fountain_Plovdiv.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Sculptur_Fountain_Plovdiv.JPG/960px-Sculptur_Fountain_Plovdiv.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3448,
+   "height": 4592,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Desnoyelles",
+   "captured": "2015-09-20",
+   "shows": "street",
+   "description": "Fountain in Plovdiv Bulgaria",
+   "via": "geosearch",
+   "distM": 1087
+  },
+  {
+   "title": "Plovdiv Center, Plovdiv, Bulgaria - panoramio (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Center,_Plovdiv,_Bulgaria_-_panoramio_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Plovdiv_Center%2C_Plovdiv%2C_Bulgaria_-_panoramio_%282%29.jpg/960px-Plovdiv_Center%2C_Plovdiv%2C_Bulgaria_-_panoramio_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Plovdiv Center, Plovdiv, Bulgaria",
+   "via": "geosearch",
+   "distM": 1092
+  },
+  {
+   "title": "Bunardzhika view.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bunardzhika_view.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Bunardzhika_view.jpg/960px-Bunardzhika_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10000,
+   "height": 1983,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erwan Martin from Plouzané, France",
+   "captured": "2014-08-11",
+   "shows": "skyline",
+   "description": "View from Alyosha Monument at the top of the Bunardzhik hill",
+   "via": "geosearch",
+   "distM": 1104
+  },
+  {
+   "title": "City Centre Plovdiv - panoramio - Colin W.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:City_Centre_Plovdiv_-_panoramio_-_Colin_W.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/City_Centre_Plovdiv_-_panoramio_-_Colin_W.jpg/960px-City_Centre_Plovdiv_-_panoramio_-_Colin_W.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1712,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Colin W",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "City Centre Plovdiv",
+   "via": "geosearch",
+   "distM": 1178
+  },
+  {
+   "title": "Bulgaria Bulgaria-0754 - Church of St Constantine and Helena (7432417374).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bulgaria_Bulgaria-0754_-_Church_of_St_Constantine_and_Helena_(7432417374).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Bulgaria_Bulgaria-0754_-_Church_of_St_Constantine_and_Helena_%287432417374%29.jpg/960px-Bulgaria_Bulgaria-0754_-_Church_of_St_Constantine_and_Helena_%287432417374%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2848,
+   "height": 4288,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Dennis G. Jarvis",
+   "captured": "2012-05-06",
+   "shows": "interior",
+   "description": "Inside shot of the church. The Church of St Constantine and Helena is considered to be among the oldest churches in the city. It was built in 337 AD at the sigh",
+   "via": "geosearch",
+   "distM": 1221
+  },
+  {
+   "title": "Pl. Stambolov - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pl._Stambolov_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Pl._Stambolov_-_panoramio.jpg/960px-Pl._Stambolov_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 3216,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Mister No",
+   "captured": "Taken on 6",
+   "shows": "interior",
+   "description": "Pl. Stambolov",
+   "via": "geosearch",
+   "distM": 1254
+  },
+  {
+   "title": "BASA-Plovdiv.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:BASA-Plovdiv.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/BASA-Plovdiv.jpg/960px-BASA-Plovdiv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2688,
+   "height": 1520,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Спасимир",
+   "captured": "26 June 20",
+   "shows": "landmark",
+   "description": "Сградата на Държавния архив, Пловдив",
+   "via": "geosearch"
+  },
+  {
+   "title": "BASA-Plovdiv 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:BASA-Plovdiv_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/BASA-Plovdiv_01.jpg/960px-BASA-Plovdiv_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2688,
+   "height": 1520,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Спасимир",
+   "captured": "26 June 20",
+   "shows": "landmark",
+   "description": "Сградата на Държавен архив - Пловдив",
+   "via": "geosearch"
+  },
+  {
+   "title": "View to Central District in Plovdiv 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_Central_District_in_Plovdiv_4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/View_to_Central_District_in_Plovdiv_4.jpg/960px-View_to_Central_District_in_Plovdiv_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1960,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "skyline",
+   "description": "View from Dzhendem Hill in Plovdiv",
+   "via": "geosearch"
+  },
+  {
+   "title": "View from Bunardzhik Hill in Plovdiv 13.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Bunardzhik_Hill_in_Plovdiv_13.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/View_from_Bunardzhik_Hill_in_Plovdiv_13.jpg/960px-View_from_Bunardzhik_Hill_in_Plovdiv_13.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1960,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "skyline",
+   "description": "View from Bunardzhik Hill‎ in Plovdiv",
+   "via": "geosearch"
+  },
+  {
+   "title": "View to District West in Plovdiv 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_District_West_in_Plovdiv_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/View_to_District_West_in_Plovdiv_1.jpg/960px-View_to_District_West_in_Plovdiv_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1960,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "skyline",
+   "description": "View from Dzhendem Hill in Plovdiv",
+   "via": "geosearch"
+  },
+  {
+   "title": "View to District West in Plovdiv 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_to_District_West_in_Plovdiv_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/View_to_District_West_in_Plovdiv_2.jpg/960px-View_to_District_West_in_Plovdiv_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1960,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "captured": "2019-07",
+   "shows": "skyline",
+   "description": "View from Dzhendem Hill in Plovdiv",
+   "via": "geosearch"
+  },
+  {
+   "title": "Plovdiv Municipality.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Municipality.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Plovdiv_Municipality.jpg/960px-Plovdiv_Municipality.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Община Пловдив",
+   "captured": "2017-03-29",
+   "shows": "interior",
+   "description": "Plovdiv Municipality",
+   "via": "geosearch"
+  },
+  {
+   "title": "Plovdiv Municipality1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plovdiv_Municipality1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Plovdiv_Municipality1.jpg/960px-Plovdiv_Municipality1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Община Пловдив",
+   "captured": "2020-05-02",
+   "shows": "interior",
+   "description": "Сградата на Община Пловдив разположена на пл. \"Стефан Стамболов\"",
+   "via": "geosearch"
+  },
+  {
+   "title": "Professional School of Interior Architecture and Woodworking, Plovdiv 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Professional_School_of_Interior_Architecture_and_Woodworking,_Plovdiv_2.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/4/41/Professional_School_of_Interior_Architecture_and_Woodworking%2C_Plovdiv_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 490,
+   "height": 1008,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Isip2 westboro",
+   "shows": "interior",
+   "description": "Professional School of Interior Architecture and Woodworking, Plovdiv",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "2022 4K CabRide: Burgas - Plovdiv - Sofia",
+   "url": "https://www.youtube.com/watch?v=ClQqtb88xxs",
+   "channel": "NKrail",
+   "length": "6:24:41",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "3:55:20",
+     "shows": "chapter: Plovdiv / Пловдив",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=ClQqtb88xxs&t=14120s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "4K CABVIEW Sofia - Plovdiv - Svilengrad",
+   "url": "https://www.youtube.com/watch?v=-EjmzmKchng",
+   "channel": "NKrail",
+   "length": "4:30:41",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "2:42:00",
+     "shows": "chapter: Plovdiv / Пловдив",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=-EjmzmKchng&t=9720s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Bulgaria📍Plovdiv-WALKING TOUR PhillipopolisTheatre|Roman|Puldin Fortress|Milyo|City of 7 Hills|Sofia",
+   "url": "https://www.youtube.com/watch?v=0un_y9yLDzc",
+   "channel": "Live 2 Explore with Me",
+   "length": "16:53",
+   "published": "11mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "3:10",
+     "shows": "chapter: Arrival in Plovdiv",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=0un_y9yLDzc&t=190s"
+    },
+    {
+     "t": "5:47",
+     "shows": "chapter: Central Plovdiv and culture",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=0un_y9yLDzc&t=347s"
+    },
+    {
+     "t": "11:19",
+     "shows": "chapter: Plovdiv's seven hills",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=0un_y9yLDzc&t=679s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Plovdiv, Bulgaria Walking Tour - (oldest city in Europe) - 4K - with Captions -",
+   "url": "https://www.youtube.com/watch?v=DacjU_PSJ74",
+   "channel": "Mr Walk",
+   "length": "30:06",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "1:23",
+     "shows": "chapter: Old Town of Plovdiv",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=DacjU_PSJ74&t=83s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Europe's Oldest City From Above - Plovdiv in 4K by Drone",
+   "url": "https://www.youtube.com/watch?v=t6rwIf5q_gY",
+   "channel": "Oktay Shakirov | Drones",
+   "length": "3:47",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=t6rwIf5q_gY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Unification Day - Drone Footage in Plovdiv, Bulgaria",
+   "url": "https://www.youtube.com/watch?v=m4a1M_RC8NA",
+   "channel": "Prima Drona",
+   "length": "1:12",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=m4a1M_RC8NA&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Thirst",
+    "url": "https://sketchfab.com/3d-models/none-3d80b3edee0245368cf7b1765f61e6eb",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "urbanscansproject",
+    "published": "2023-10-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Plovdiv Roman Stadium",
+    "url": "https://sketchfab.com/3d-models/none-630fc44b32024d8d98c16537af88a39e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "kultraltd",
+    "published": "2019-07-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Old Town (Plovdiv)",
+    "url": "https://sketchfab.com/3d-models/none-58f10b91c41d40228c0edf60010b53d3",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "bg3d",
+    "published": "2021-04-11",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roman theatre,plovdiv,scan,map",
+    "url": "https://sketchfab.com/3d-models/none-33c977d7231741c5a3a07ec7ad787eab",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "asensio",
+    "published": "2021-05-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Soviet Soldier Monument (UPDATED MODEL - Hi Q)",
+    "url": "https://sketchfab.com/3d-models/none-db1835c8927c43638c04dcfd0aa2f840",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "senselab",
+    "published": "2020-01-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Corinthian Capital - Trimontium",
+    "url": "https://sketchfab.com/3d-models/none-ad82060c1b3049d39359f018f31cd106",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "t.tenev.zklas",
+    "published": "2022-08-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Cobbled Street Plovdiv",
+    "url": "https://sketchfab.com/3d-models/none-4db9767e1a8843acbf1a6a3bd09aab29",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "ElitzArt",
+    "published": "2023-02-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Plovdiv post office",
+    "url": "https://sketchfab.com/3d-models/none-d5c6d61bf3204ca09b0b5c2fb3657c48",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "adventurer_99",
+    "published": "2022-07-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Plovdiv Graff 1",
+    "url": "https://sketchfab.com/3d-models/none-cff63fbdf8d948efa0353a0c57a7dffb",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "adventurer_99",
+    "published": "2022-07-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Mosaic fragment from Great Basilica of Plovdiv",
+    "url": "https://sketchfab.com/3d-models/none-00e5aee0f14f45bab4e56cf5b3964b09",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "luthonium",
+    "published": "2022-10-25",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/42.1342619/24.741424",
+  "overture": "https://explore.overturemaps.org/#16.5/42.1342619/24.741424",
+  "googleEarth3d": "https://earth.google.com/web/@42.1342619,24.741424,164a,1500d,35y,76h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/42.1342619/24.741424",
+  "mapillary": "https://www.mapillary.com/app/?lat=42.1342619&lng=24.741424&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/42.1342619/24.741424",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Plovdiv%20Central%20Station%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Plovdiv%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Plovdiv%20Central%20Station%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Plovdiv%20Central%20Station&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
