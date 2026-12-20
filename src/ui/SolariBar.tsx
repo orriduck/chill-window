@@ -121,8 +121,8 @@ export interface SolariBlockProps {
   icon: React.ReactNode
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
   compactValue?: React.ReactNode
-  /** Label revealed inline on hover or keyboard focus. */
-  expandLabel: React.ReactNode
+  /** Label revealed inline on hover or keyboard focus (optional when resting value is already complete). */
+  expandLabel?: React.ReactNode
   interactive?: boolean
   active?: boolean
   ariaLabel?: string
@@ -154,11 +154,13 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
           <span className="wayfind-value solari-mono-num">{compactValue}</span>
         </FlipValue>
       )}
-      <span className="wayfind-expand">
-        <span className="wayfind-expand-inner">
-          <span className="wayfind-expand-text">{expandLabel}</span>
+      {expandLabel !== undefined && (
+        <span className="wayfind-expand">
+          <span className="wayfind-expand-inner">
+            <span className="wayfind-expand-text">{expandLabel}</span>
+          </span>
         </span>
-      </span>
+      )}
     </span>
   )
 
@@ -328,14 +330,19 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
           />
 
-          {/* 3. Region */}
+          {/* 3. Region (Full Country Name + Region Name cleanly at rest) */}
           <SolariBlock
             id="region"
-            flipKey={`${currentRegionId}|${plate.code}`}
+            flipKey={`${currentRegionId}|${plate.name}`}
             icon={<IconRegionPin size={15} />}
-            compactValue={plate.code}
-            expandLabel={`${regionName} · ${plate.name}`}
-            ariaLabel={`Region ${regionName}, ${plate.name}`}
+            compactValue={
+              <span className="wayfind-region-pair">
+                <span className="wayfind-region-country">{plate.name}</span>
+                <span className="wayfind-region-sep" aria-hidden="true">·</span>
+                <span className="wayfind-region-sub">{regionName}</span>
+              </span>
+            }
+            ariaLabel={`Region ${plate.name}, ${regionName}`}
           />
 
           {/* 4. Next Station (ETA) */}

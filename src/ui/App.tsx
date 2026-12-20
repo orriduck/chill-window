@@ -342,14 +342,14 @@ export const App: React.FC = () => {
                   cy="8"
                   r="5.5"
                   fill="none"
-                  stroke="rgba(236, 236, 232, 0.18)"
-                  strokeWidth="1.4"
+                  stroke="rgba(244, 244, 240, 0.16)"
+                  strokeWidth="1.6"
                 />
                 <path
                   d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
                   fill="none"
-                  stroke="#ECECE8"
-                  strokeWidth="1.5"
+                  stroke="#F0C445"
+                  strokeWidth="1.75"
                   strokeLinecap="round"
                 />
               </svg>
