@@ -208,7 +208,8 @@ const STOP_ALONG_M = {
   'innsbruck-hbf': 60,
   'wien-hbf': 210,
   'budapest-keleti': 27,
-  szeged: 50
+  szeged: 50,
+  'istanbul-marmaray': 20
 }
 
 /**
@@ -216,6 +217,12 @@ const STOP_ALONG_M = {
  * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
  */
 const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged'])
+
+/**
+ * Stations whose real through main line runs in a deep bored tunnel beneath the historic surface terminal
+ * (e.g. İstanbul Marmaray beneath Sirkeci Garı).
+ */
+const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray'])
 
 function orientTerminusAxis(feats, lat, lon, axis) {
   const frame = makeFrame(lat, lon, axis.bearingDeg)
@@ -260,11 +267,13 @@ export function snapToTrack(st, resolved0, raw) {
   const frame0 = makeFrame(resolved.lat, resolved.lon, 0)
   const feats = toFeatures(raw, frame0)
   const frame = makeFrame(resolved.lat, resolved.lon, axis.bearingDeg)
+  const allowTunnel = ALLOW_TUNNEL_SNAP.has(st.id)
+  const skipTunnel = (t) => !allowTunnel && t.tunnel === 'yes'
   const crossings = (at) => {
     const out = []
     for (const f of feats) {
       const t = f.tags
-      if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+      if (f.kind !== 'line' || t.railway !== 'rail' || skipTunnel(t) || SNAP_SKIP_SERVICE.includes(t.service)) continue
       for (const line of f.lines) {
         for (let i = 1; i < line.length; i++) {
           const [a0, l0] = frame.enToTrack(...line[i - 1])
@@ -292,8 +301,8 @@ export function snapToTrack(st, resolved0, raw) {
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
-  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id) }
-  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest open-air through rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
+  const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id, allowTunnel) }
+  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }
 
@@ -303,15 +312,15 @@ const PLATFORM_TRACK_LEFT_M = 12
  * The game draws the platform straight along the card axis, so the axis must follow the real track under the platform,
  * not the mean of every main line within 450 m (2 degrees off at Salzburg, 20-37 m off the real track 330 m out).
  */
-function platformAxis(raw, lat, lon, coarse, trackId) {
+function platformAxis(raw, lat, lon, coarse, trackId, allowTunnel = false) {
   const frameN = makeFrame(lat, lon, 0)
   const frame = makeFrame(lat, lon, coarse.bearingDeg)
-  const stop = stopTrackAxis(raw, frameN, frame, coarse, trackId)
+  const stop = stopTrackAxis(raw, frameN, frame, coarse, trackId, allowTunnel)
   if (stop) return stop
   const lines = []
   for (const f of toFeatures(raw, frameN)) {
     const t = f.tags
-    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    if (f.kind !== 'line' || t.railway !== 'rail' || (!allowTunnel && t.tunnel === 'yes') || SNAP_SKIP_SERVICE.includes(t.service)) continue
     for (const line of f.lines) {
       for (let i = 1; i < line.length; i++) {
         const p = line[i - 1]
@@ -347,7 +356,7 @@ const STOP_TRACK_FIT_MIN_M = 200
  * node) out to the ends of the platform straight, fitted where the train stands. Nearby turnouts and sidings within a
  * few metres pulled the all-tracks fit 3 degrees off at Linz Hbf.
  */
-function stopTrackAxis(raw, frameN, frame, coarse, trackId) {
+function stopTrackAxis(raw, frameN, frame, coarse, trackId, allowTunnel = false) {
   const key = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`
   const adj = new Map()
   const link = (p, q) => {
@@ -358,7 +367,7 @@ function stopTrackAxis(raw, frameN, frame, coarse, trackId) {
   let start = null
   for (const f of toFeatures(raw, frameN)) {
     const t = f.tags
-    if (f.kind !== 'line' || t.railway !== 'rail' || t.tunnel === 'yes' || SNAP_SKIP_SERVICE.includes(t.service)) continue
+    if (f.kind !== 'line' || t.railway !== 'rail' || (!allowTunnel && t.tunnel === 'yes') || SNAP_SKIP_SERVICE.includes(t.service)) continue
     for (const line of f.lines) {
       for (let i = 1; i < line.length; i++) {
         const p = line[i - 1]

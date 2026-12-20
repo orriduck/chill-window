@@ -1,0 +1,150 @@
+{
+ "id": "istanbul-marmaray",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   41.0137998,
+   28.9771585
+  ],
+  "travelBearingDeg": 80
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-104669031",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(10582793774).jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Istanbul%2C_Turkey_%2810582793774%29.jpg/1280px-Istanbul%2C_Turkey_%2810582793774%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY 2.0",
+   "captured": "Taken on 1",
+   "lat": 41.01333333,
+   "lon": 28.97716667,
+   "headingDeg": 329.11742000000004,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 52,
+   "serves": [
+    "street"
+   ],
+   "along": -8.3,
+   "left": -51.2,
+   "headingRelDeg": -111
+  },
+  {
+   "id": "commons-96339642",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Oct_2019_12_36_14_741000.jpeg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Istanbul_Oct_2019_12_36_14_741000.jpeg/1280px-Istanbul_Oct_2019_12_36_14_741000.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2019-10-18",
+   "lat": 41.01418611,
+   "lon": 28.97673889,
+   "headingDeg": 319.67871,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 56,
+   "serves": [
+    "street"
+   ],
+   "along": -27.2,
+   "left": 48.4,
+   "headingRelDeg": -120
+  },
+  {
+   "id": "commons-104669023",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(10583002923).jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Istanbul%2C_Turkey_%2810583002923%29.jpg/1280px-Istanbul%2C_Turkey_%2810583002923%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY 2.0",
+   "captured": "Taken on 1",
+   "lat": 41.013,
+   "lon": 28.97733333,
+   "headingDeg": 120.37338999999997,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 90,
+   "serves": [
+    "street"
+   ],
+   "along": -1,
+   "left": -90.1,
+   "headingRelDeg": 40
+  },
+  {
+   "id": "panoramax-531b89f7",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=531b89f7-d5e5-48aa-be58-0b7965c0cadc",
+   "image": "https://panoramax.openstreetmap.fr/derivates/53/1b/89/f7/d5e5-48aa-be58-0b7965c0cadc/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-05-06",
+   "lat": 41.0146527,
+   "lon": 28.9755302,
+   "headingDeg": 39,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 166,
+   "serves": [
+    "street"
+   ],
+   "along": -118.1,
+   "left": 117.1,
+   "headingRelDeg": -41
+  },
+  {
+   "id": "panoramax-2c627a03",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=2c627a03-f084-4255-858c-b8143df8b9d7",
+   "image": "https://panoramax.openstreetmap.fr/derivates/2c/62/7a/03/f084-4255-858c-b8143df8b9d7/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-05-06",
+   "lat": 41.0144424,
+   "lon": 28.9753516,
+   "headingDeg": 9,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 168,
+   "serves": [
+    "street"
+   ],
+   "along": -136.9,
+   "left": 96.7,
+   "headingRelDeg": -71
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}
