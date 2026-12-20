@@ -1191,11 +1191,15 @@ export interface KitRailStats {
 function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], n: [number, number, number], col: [number, number, number], code: number): void {
   const i0 = acc.pos.length / 3
   for (const v of [a, b, c, d]) pushVert(acc, v[0], v[1], v[2], n[0], n[1], n[2], col, code)
-  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-  const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-  const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0]
-  if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) acc.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
-  else acc.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2)
+  const tri = (u: [number, number, number], v: [number, number, number], w: [number, number, number], iu: number, iv: number, iw: number) => {
+    const e1x = v[0] - u[0], e1y = v[1] - u[1], e1z = v[2] - u[2]
+    const e2x = w[0] - u[0], e2y = w[1] - u[1], e2z = w[2] - u[2]
+    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x
+    if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) acc.idx.push(iu, iv, iw)
+    else acc.idx.push(iu, iw, iv)
+  }
+  tri(a, b, c, i0, i0 + 1, i0 + 2)
+  tri(a, c, d, i0, i0 + 2, i0 + 3)
 }
 
 /**

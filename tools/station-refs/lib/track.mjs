@@ -26,7 +26,7 @@ async function rawTrack(st, lat, lon, refresh) {
   const path = cachePath('osm-track', st.id)
   let raw = refresh ? null : readCache(path)
   if (!raw || raw.center?.lat !== lat || raw.center?.lon !== lon) {
-    const q = `[out:json][timeout:180];way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});out tags geom;`
+    const q = `[out:json][timeout:180];(way["railway"="rail"](around:${FETCH_RADIUS_M},${lat},${lon});way["railway"="construction"]["construction"~"^(rail|railway)$"](around:${FETCH_RADIUS_M},${lat},${lon}););out tags geom;`
     const res = await overpass(q, st.country)
     raw = { center: { lat, lon }, endpoint: res.endpoint, osmBase: res.json.osm3s?.timestamp_osm_base, elements: res.json.elements }
     writeCache(path, raw)
@@ -46,7 +46,8 @@ function buildGraph(raw, frame) {
     if (el.type !== 'way' || !el.geometry) continue
     const t = el.tags ?? {}
     if (SKIP_SERVICE.has(t.service) || t.tunnel === 'building_passage') continue
-    const f = t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
+    if (t.railway === 'construction' && t.construction !== 'rail' && t.construction !== 'railway') continue
+    const f = t.railway === 'construction' ? 3.5 : t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
     let prev = null
     for (const g of el.geometry) {
       const [a, l] = frame.toTrack(g.lat, g.lon)

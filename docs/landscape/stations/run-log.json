@@ -394,16 +394,16 @@
    "endpoint": "geofabrik:bulgaria",
    "method": "name-match",
    "offsetFromTableM": 256,
-   "buildings": 9196,
+   "buildings": 9202,
    "rings": {
-    "A": 245,
-    "B": 8951,
-    "C": 33136,
-    "D": 243
+    "A": 231,
+    "B": 8971,
+    "C": 32995,
+    "D": 245
    },
-   "committedBytes": 776058,
-   "bytes": 538416,
-   "png": 50957
+   "committedBytes": 782375,
+   "bytes": 543843,
+   "png": 51150
   },
   "plovdiv": {
    "ok": true,
@@ -2957,6 +2957,16 @@
    "manual": "none"
   },
   "linz-hbf": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "sofia-central": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

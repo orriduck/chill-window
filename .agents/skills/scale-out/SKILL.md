@@ -271,6 +271,17 @@ Gotchas (each proven on the Sargans data, v2.4.116):
 - `probe-debug-views.mjs` jumps and shoots without waiting for the kit, so its first cells show the base scene; use `probe-track-joins.mjs --shots` for kit shots, and run it against `npx vite` (it imports `/src` modules), not `vite preview`.
 - CI failed three times in a row on vitest's "Timeout calling onTaskUpdate" with every test passing. The worker reads RPC replies only in a macrotask (timeout 60 s), and vitest awaits only microtasks between synchronous tests, so a file of them that runs over 60 s fails: `horizonBands` took 66 s and `stationRings` 81–92 s with four live kits. A global `afterEach` now yields one macrotask after each test (`src/__tests__/setup/yieldBetweenTests.ts`). The same failure hit #327, #328, #330 and #333 at random, because those files sat near 60 s.
 
+#### Sofia Central (station 12)
+
+Station 12 in route order (`sofia-central`, Bulgaria, regional, region `balkans`, through station). Extract: `bulgaria` (~4.5 min). Origin snapped cleanly onto `way/22565785` (`usage=main`, `leftM: 30.8`, `through: true`, axis 116.2° along Platform I `[-406, +222]` m). Real line: inbound max 2.3 m / p90 1.0 m (via Voluyak/Kostinbrod toward Niš); outbound max 2.2 m / p90 1.0 m (via Poduyane/Iskar toward Plovdiv). Kit: 231 Ring A, 8,971 Ring B, 10,126 corridor buildings, 4,866 roads, 26 canopies; v2 pack 2.28 MB raw / 1.00 MB gzip (`scene.glb` 824 KB raw / 446 KB gzip). Evidence: [`review.webp`](../../../docs/landscape/stations/evidence/sofia-central/review.webp).
+
+Gotchas (proven on the Sofia Central run):
+- Main-line segments under active OSM modernization (`railway=construction` with `construction=rail|railway`, 3–5.4 km outbound past Poduyane) broke `track` because `rawTrack` queried `railway=rail` only. `track.mjs` now includes `construction=rail|railway` ways at a penalty (`f = 3.5`, excluding `tram`/`subway`), so operational tracks always win unless there is a construction gap.
+- Adjacent bus stations tagged `amenity=bus_station` + `building=transportation` + `public_transport=station` (Central Bus Station Sofia, 300 m away) outscored an unnamed `building=train_station` right on Platform I (`way/1575151092`). `findStationBuilding` in `derive.mjs` now skips `amenity=bus_station` unless it is also a train station.
+- `sideQuad` in `StationKitGeometry.ts` only checked triangle `(a,b,c)` winding and reused its sign for `(a,c,d)`, emitting 2 downward-facing rail-head triangles at a sharp turnout bend (`stationRings.test.ts`). Orienting each triangle independently against `n` fixes it generically.
+- Open visual caveat (all kit stations): OSM `building=roof` platform canopies (19 in Sofia Central) are present in both `kit.canopies` (7 m flat canopy on posts) and `kit.a` (drawn as a low 3.2 m walled building with an untagged pitched terracotta roof cutting through the canopy posts).
+- `stationRings.test.ts` looped all `STATION_KIT_IDS` in a single 5 s test (`ships a kit for every listed station`); splitting it into `it.each(STATION_KIT_IDS)` with a 15 s timeout prevents flakes as the kit list grows.
+
 ## 8. Station packs and streaming
 
 Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no

@@ -128,6 +128,7 @@ function findStationBuilding(feats, st, resolved) {
     const d = Math.hypot(c[0], c[1])
     if (d > 700) continue
     const t = f.tags
+    if (t.amenity === 'bus_station' && t.building !== 'train_station' && t.railway !== 'station') continue
     let s = 0
     if (t.building === 'train_station') s += 3
     if (t.railway === 'station' || t.public_transport === 'station') s += 2
