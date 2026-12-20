@@ -282,6 +282,14 @@ Gotchas (proven on the Sofia Central run):
 - Open visual caveat (all kit stations): OSM `building=roof` platform canopies (19 in Sofia Central) are present in both `kit.canopies` (7 m flat canopy on posts) and `kit.a` (drawn as a low 3.2 m walled building with an untagged pitched terracotta roof cutting through the canopy posts).
 - `stationRings.test.ts` looped all `STATION_KIT_IDS` in a single 5 s test (`ships a kit for every listed station`); splitting it into `it.each(STATION_KIT_IDS)` with a 15 s timeout prevents flakes as the kit list grows.
 
+#### Győr (station 7)
+
+Station 7 in route order (`gyor`, Hungary, region `danube`, through station on MÁV Line 1 between Wien Hbf and Budapest-Keleti). Bounding box clips the Slovak border, so `streets` and `osm --rederive` pull both `hungary` and `slovakia` extracts (~670 MB total). Snap landed cleanly on main through-track `way/348178834` (`leftM: 4.7`, `bearingDeg: 62`), `rings.D.cover` 200x200 populated. Pack: 1.37 MB raw / 623 KB gzip (`scene.glb` 540 KB raw / 314 KB gzip, `kit.json` 796 KB raw / 289 KB gzip, `terrain.bin` 29 KB, `track.bin` 5 KB). Evidence: [`docs/landscape/stations/evidence/gyor/review.webp`](../../../docs/landscape/stations/evidence/gyor/review.webp).
+
+Gotchas (proven on the Győr run):
+- Without `LINE_VIA`, `track --only gyor` traced the inbound leg onto GYSEV Line 8 (Sopron, WSW) because Győr's 62° station axis aligns backwards with the Sopron branch rather than curving NW onto MÁV Line 1 across the Rába. Pinning `'gyor': { inbound: [47.7158, 17.496] }` in `tools/station-refs/lib/track.mjs` keeps inbound on MÁV Line 1 via Abda/Öttevény (inbound max 5.0 m / p90 0.3 m; outbound max 2.7 m / p90 0.5 m).
+- `probe-track-joins.mjs --shots` embeds shot labels directly into an SVG string without XML escaping; avoid `&` in custom shot labels or `sharp` fails with `xmlParseEntityRef`.
+
 ## 8. Station packs and streaming
 
 Goal: every station's scenery comes as one content-hashed pack, fetched ahead of the train, so 190 stations cost no
