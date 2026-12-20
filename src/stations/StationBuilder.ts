@@ -471,6 +471,51 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
     ctx.fillStyle = '#0d5c9e'
     ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.fillText(trSub, 512, 184)
+  } else if (desc.country === 'Georgia') {
+    // Authentic Georgian Railway (GR / საქართველოს რკინიგზა) bilingual station platform board
+    // (photo ref: Commons "Tbilisi railway station platforms.jpg"): deep Caucasus railway navy,
+    // crimson Georgian Railway top accent band, crisp white inset border & Georgian + Latin typography.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#10346b')
+    grad.addColorStop(1, '#081d3f')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#c41e3a'
+    ctx.fillRect(14, 14, 996, 22)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 7
+    ctx.strokeRect(14, 14, 996, 228)
+
+    const geTitle =
+      desc.stationId === 'tbilisi-central'
+        ? 'თბილისი ცენტრალი'
+        : desc.stationId === 'akhalkalaki'
+          ? 'ახალქალაქი'
+          : desc.name.toUpperCase()
+    const geSub =
+      desc.stationId === 'tbilisi-central'
+        ? 'TBILISI CENTRAL · საქართველოს რკინიგზა'
+        : `${desc.name.toUpperCase()} · საქართველოს რკინიგზა`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 74
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    while (titleFontPx > 38 && ctx.measureText(geTitle).width > 900) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    }
+    ctx.fillText(geTitle, 512, 106)
+
+    ctx.fillStyle = '#dcebfb'
+    let subFontPx = 30
+    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    while (subFontPx > 20 && ctx.measureText(geSub).width > 920) {
+      subFontPx -= 2
+      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
+    }
+    ctx.fillText(geSub, 512, 184)
   } else {
     // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
     const isVictorian = style === 'victorian-iron'

@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "id": "tbilisi-central",
+  "name": "Tbilisi Central",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 25,
+  "travelBearingDeg": 150.8,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 10,
+  "realPlatformCount": 3,
+  "gameYardTrackCount": 6,
+  "gameYardPlatformCount": 4,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "gr-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -300,
+    "alongMaxM": 144,
+    "leftMinM": -96,
+    "leftMaxM": 66
+  },
+  "excludeBoxes": [
+    {
+      "name": "terminal_main_sw",
+      "alongMin": -76.0,
+      "alongMax": 138.0,
+      "leftMin": -88.0,
+      "leftMax": -17.5
+    },
+    {
+      "name": "concourse_bridge_ne",
+      "alongMin": -43.0,
+      "alongMax": 0.0,
+      "leftMin": -19.0,
+      "leftMax": 63.0
+    },
+    {
+      "name": "through_platforms",
+      "alongMin": -298.0,
+      "alongMax": 124.0,
+      "leftMin": -34.0,
+      "leftMax": 17.5
+    }
+  ],
+  "headhouse": {
+    "osmId": "relation/22855696",
+    "osmName": "თბილისი-ცენტრალი ტერმინალი",
+    "osmNameEn": "Tbilisi-Central Terminal",
+    "wikidata": "Q1341835",
+    "inceptionYear": 1872,
+    "renovationYear": 2010,
+    "style": "Monumental renovated Caucasus rail hub & commercial concourse combining warm pale Bolnisi-limestone vertical colonnade piers, recessed dark-glass curtain-wall entry bays, a clean stepped cornice and roof crown, an over-track elevated concourse sky-bridge spanning all platforms, and the 24 m Dadiani St north-east lantern pavilion grounded on Tbilisi's Kura River canyon terrain",
+    "plinthDepthM": -3.60,
+    "mainTerminalSW": {
+      "name": "Sadguris Moedani (Station Square) Main Terminal",
+      "alongMin": -73.5,
+      "alongMax": 134.5,
+      "solidLeftMin": -86.0,
+      "solidLeftMax": -35.8,
+      "cantileverLeftMax": -18.2,
+      "cantileverSoffitY": 7.80,
+      "concourseDeckTopY": 8.90,
+      "eaveM": 17.60,
+      "parapetTopM": 18.80,
+      "centralAtrium": {
+        "alongMin": -26.0,
+        "alongMax": 62.0,
+        "eaveM": 21.60,
+        "crownTopM": 23.80
+      },
+      "southStepWing": {
+        "alongMin": 118.0,
+        "alongMax": 134.5,
+        "leftMin": -68.2,
+        "leftMax": -25.0
+      },
+      "stationSquareCanopy": {
+        "alongMin": -24.0,
+        "alongMax": 58.0,
+        "leftMin": -93.0,
+        "leftMax": -85.8,
+        "eaveY": 6.40,
+        "ridgeY": 7.30
+      },
+      "forecourtApron": {
+        "name": "Sadguris Moedani (Station Square) Promenade",
+        "alongMin": -73.5,
+        "alongMax": 134.5,
+        "leftMin": -95.0,
+        "leftMax": -85.5
+      }
+    },
+    "overTrackBridge": {
+      "name": "Tbilisi Central Over-Track Concourse Sky-Bridge",
+      "alongMin": -41.4,
+      "alongMax": -2.6,
+      "leftMin": -35.8,
+      "leftMax": 33.4,
+      "soffitClearanceY": 7.80,
+      "deckTopY": 8.90,
+      "curtainWallTopY": 16.40,
+      "eaveY": 17.60,
+      "skylightRidgeY": 19.60,
+      "pierLeftXs": [-33.80, -21.44, -8.58, 6.40, 13.00, 33.40]
+    },
+    "dadianiPavilionNE": {
+      "name": "Dadiani St / Nadzaladevi North-East Pavilion & 24 m Crown Tower",
+      "towerPartOsmId": "way/1591268826",
+      "alongMin": -41.4,
+      "alongMax": -2.6,
+      "leftMin": 33.4,
+      "leftMax": 61.0,
+      "eaveM": 17.60,
+      "parapetTopM": 18.80,
+      "crownTower": {
+        "alongMin": -35.3,
+        "alongMax": -8.9,
+        "leftMin": 25.8,
+        "leftMax": 56.0,
+        "minH": 16.00,
+        "topH": 24.00
+      },
+      "forecourtApron": {
+        "name": "Tsotne Dadiani St Forecourt Terrace",
+        "alongMin": -41.4,
+        "alongMax": -2.6,
+        "leftMin": 60.5,
+        "leftMax": 65.5
+      }
+    },
+    "palette": {
+      "limestonePrimaryHex": "#f7f1e4",
+      "limestoneTrimHex": "#e6dac6",
+      "limestoneDeepHex": "#cbbda5",
+      "basaltPlinthHex": "#6f6b64",
+      "concreteLightHex": "#eceee9",
+      "concretePierHex": "#c8ccd0",
+      "concreteCopingHex": "#8d9298",
+      "roofDeckHex": "#8a8f96",
+      "steelSilverHex": "#b4bec8",
+      "anthraciteIronHex": "#28303a",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Platform 1 (Player Window-Side / Dadiani Side)",
+      "osmId": "relation/22855735",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 8.20,
+      "alongMin": -294.0,
+      "alongMax": 96.0,
+      "canopyRuns": [[-292.0, -42.0], [-2.0, 90.0]],
+      "copingEdges": ["neg"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 2 / 3 (Central Through-Island)",
+      "osmId": "relation/22855736",
+      "role": "island",
+      "leftMin": -11.28,
+      "leftMax": -5.88,
+      "alongMin": -294.0,
+      "alongMax": 96.0,
+      "canopyRuns": [[-292.0, -42.0], [-2.0, 90.0]],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 4 / 5 (Terminal-Side Island)",
+      "osmId": "relation/22855710",
+      "role": "island",
+      "leftMin": -24.04,
+      "leftMax": -18.84,
+      "alongMin": -244.0,
+      "alongMax": 96.0,
+      "canopyRuns": [[-236.0, -42.0], [-2.0, 88.0]],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Platform 6 (Sadguris Moedani Terminal Apron Platform)",
+      "osmId": "relation/22855710",
+      "role": "visual",
+      "leftMin": -35.80,
+      "leftMax": -31.80,
+      "alongMin": -156.0,
+      "alongMax": 116.0,
+      "canopyRuns": [],
+      "copingEdges": ["pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilevered-steel-glass-caucasus-bays",
+    "deckHeightAbovePlatformM": 4.35,
+    "postPitchM": 12.0
+  },
+  "signageAndFurniture": {
+    "operator": "GR",
+    "operatorLocal": "საქართველოს რკინიგზა",
+    "signStyle": "gr-georgia-navy-crimson-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Tbilisi_railway_station_platforms.jpg",
+    "signPalette": {
+      "bgHex": "#0e2d5c",
+      "textHex": "#ffffff",
+      "crimsonBandHex": "#c41e3a",
+      "border": "thin-inset-white-frame-with-crimson-top-band",
+      "alignment": "center",
+      "typography": "Bilingual Georgian Mkhedruli + Latin uppercase (თბილისი ცენტრალი / TBILISI CENTRAL · საქართველოს რკინიგზა)"
+    },
+    "trackLabels": ["ბაქანი 1 / Platform 1", "ბაქანი 2/3 / Platform 2/3", "ბაქანი 4/5 / Platform 4/5", "ბაქანი 6 / Platform 6"],
+    "clockStyle": "gr-station-clock",
+    "furniture": [
+      "dark-iron-slatted-benches",
+      "glazed-platform-waiting-booths",
+      "underpass-stair-glass-kiosks",
+      "gr-bilingual-hanging-signs-and-clocks"
+    ]
+  },
+  "circulation": {
+    "underpassKiosks": [
+      { "name": "Platform 1 NW Underpass Stair Kiosk", "leftM": 5.35, "alongM": -88.0, "widthX": 2.3, "lengthZ": 9.8 },
+      { "name": "Platform 1 Far-NW Underpass Kiosk", "leftM": 5.35, "alongM": -176.0, "widthX": 2.3, "lengthZ": 9.8 },
+      { "name": "Platform 1 SE Underpass Stair Kiosk", "leftM": 5.35, "alongM": 46.0, "widthX": 2.3, "lengthZ": 9.6 },
+      { "name": "Platform 2/3 NW Underpass Stair Kiosk", "leftM": -8.58, "alongM": -88.0, "widthX": 2.2, "lengthZ": 9.8 },
+      { "name": "Platform 2/3 SE Underpass Stair Kiosk", "leftM": -8.58, "alongM": 46.0, "widthX": 2.2, "lengthZ": 9.6 },
+      { "name": "Platform 4/5 NW Underpass Stair Kiosk", "leftM": -21.44, "alongM": -88.0, "widthX": 2.2, "lengthZ": 9.6 }
+    ],
+    "waitingBooths": [
+      { "platform": "Platform 1", "leftM": 5.35, "alongM": -132.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Platform 1", "leftM": 5.35, "alongM": -220.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Platform 1", "leftM": 5.35, "alongM": 20.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Platform 2/3", "leftM": -8.58, "alongM": -132.0, "widthX": 1.45, "lengthZ": 5.4 },
+      { "platform": "Platform 2/3", "leftM": -8.58, "alongM": 20.0, "widthX": 1.45, "lengthZ": 5.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/tbilisi-central.json",
+    "refs": "docs/landscape/stations/refs/tbilisi-central.json",
+    "commons": [
+      {
+        "title": "Tbilisi railway station june 2010.jpg",
+        "shows": "renovated-tbilisi-central-limestone-and-dark-glass-terminal-facade",
+        "licence": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Tbilisi_railway_station_june_2010.jpg"
+      },
+      {
+        "title": "Tbilisi Central Station - panoramio.jpg",
+        "shows": "station-square-forecourt-colonnade-and-curtain-wall-facade",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Tbilisi_Central_Station_-_panoramio.jpg"
+      },
+      {
+        "title": "Tbilisi railway station platforms.jpg",
+        "shows": "multi-bay-through-platforms-canopies-and-over-track-bridge-from-mamulishvilta-bridge",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Tbilisi_railway_station_platforms.jpg"
+      },
+      {
+        "title": "Штадлер Тбилиси.jpg",
+        "shows": "platform-edge-canopy-lighting-and-georgian-railway-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:%D0%A8%D1%82%D0%B0%D0%B4%D0%BB%D0%B5%D1%80_%D0%A2%D0%B1%D0%B8%D0%BB%D0%B8%D1%81%D0%B8.jpg"
+      },
+      {
+        "title": "Georgian Railway ES Class at Tbilisi 1.jpg",
+        "shows": "platform-concrete-deck-canopy-steelwork-and-canyon-hills",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Georgian_Railway_ES_Class_at_Tbilisi_1.jpg"
+      }
+    ]
+  }
+}
