@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "id": "wien-hbf",
+  "name": "Wien Hauptbahnhof",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 6,
+  "travelBearingDeg": 103.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 12,
+  "realPlatformCount": 5,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "oebb-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -356,
+    "alongMaxM": 56,
+    "leftMinM": -78,
+    "leftMaxM": 76
+  },
+  "excludeBoxes": [
+    { "name": "west_hall", "alongMin": -430, "alongMax": -18, "leftMin": -73, "leftMax": 68 },
+    { "name": "east_platforms", "alongMin": -20, "alongMax": 52, "leftMin": -54, "leftMax": 50 },
+    { "name": "north_forecourt", "alongMin": -400, "alongMax": -242, "leftMin": 50, "leftMax": 73.5 },
+    { "name": "south_forecourt", "alongMin": -412, "alongMax": -255, "leftMin": -92, "leftMax": -64 }
+  ],
+  "headhouse": {
+    "osmId": "way/423692233",
+    "architect": "Theo Hotz Partner Architekten / Albert Wimmer / Ernst Hoffmann",
+    "inceptionYear": 2014,
+    "style": "Contemporary Austrian elevated glass-and-concrete concourse podium crowned by the pleated diamond steel-and-skylight Rautendach",
+    "northMainHallLocalM": {
+      "alongMin": -342.0,
+      "alongMax": -192.0,
+      "leftMin": 54.5,
+      "leftMax": 67.5,
+      "eaveM": 11.6,
+      "roofTopM": 12.6
+    },
+    "northEastWingLocalM": {
+      "alongMin": -192.0,
+      "alongMax": -24.0,
+      "leftMin": 54.5,
+      "leftMax": 62.5,
+      "eaveM": 8.4,
+      "roofTopM": 9.2
+    },
+    "northForecourtCanopy": {
+      "osmId": "way/423690297",
+      "name": "Südtiroler Platz / Wiedner Gürtel Rautendach Forecourt Canopy",
+      "alongMin": -346.0,
+      "alongMax": -208.0,
+      "leftMin": 62.0,
+      "leftMax": 73.0,
+      "eaveY": 10.2,
+      "ridgeY": 14.8,
+      "diamondCount": 3
+    },
+    "northForecourtApron": {
+      "name": "Hauptbahnhof Nord / Südtiroler Platz",
+      "alongMin": -348.0,
+      "alongMax": -190.0,
+      "leftMin": 66.5,
+      "leftMax": 73.4,
+      "pavingMaterial": "concrete_arch"
+    },
+    "southMainHallLocalM": {
+      "alongMin": -342.0,
+      "alongMax": -188.0,
+      "leftMin": -65.5,
+      "leftMax": -54.5,
+      "eaveM": 10.8,
+      "roofTopM": 11.8
+    },
+    "southEastWingLocalM": {
+      "alongMin": -188.0,
+      "alongMax": -24.0,
+      "leftMin": -63.5,
+      "leftMax": -55.0,
+      "eaveM": 7.8,
+      "roofTopM": 8.6
+    },
+    "southForecourtCanopy": {
+      "osmId": "way/195723260",
+      "name": "Am Hauptbahnhof / Sonnwendviertel Entrance Canopy",
+      "alongMin": -332.0,
+      "alongMax": -246.0,
+      "leftMin": -74.5,
+      "leftMax": -65.0,
+      "eaveY": 7.4,
+      "ridgeY": 10.6,
+      "diamondCount": 2
+    },
+    "southForecourtApron": {
+      "name": "Am Hauptbahnhof (Sonnwendviertel)",
+      "alongMin": -344.0,
+      "alongMax": -188.0,
+      "leftMin": -76.0,
+      "leftMax": -65.0,
+      "pavingMaterial": "concrete_arch"
+    },
+    "plinthDepthM": -1.8,
+    "facadeRhythm": {
+      "bayWidthM": 8.0,
+      "storeys": 2,
+      "glazingRatio": 0.68,
+      "style": "curtain-wall-silver-steel-concrete-fins"
+    },
+    "palette": {
+      "rautendachBrightHex": "#f2f5f9",
+      "rautendachShadeHex": "#cfd6df",
+      "concretePrimaryHex": "#c8cdd4",
+      "concretePlinthHex": "#747a82",
+      "graniteCopingHex": "#a4aab2",
+      "steelSilverHex": "#b6c0ca",
+      "anthraciteTrimHex": "#2f3640",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "rautendach": {
+    "type": "pleated-diamond-origami-canopy",
+    "architect": "Theo Hotz Partner Architekten",
+    "westGrandHall": {
+      "osmIds": [
+        "way/1027693364",
+        "way/1027693365",
+        "way/1027693366",
+        "way/1028368561",
+        "way/1028368562",
+        "way/1028368563",
+        "way/1028368564",
+        "way/1028368565",
+        "way/1028368566",
+        "way/1028368567",
+        "way/1028368568",
+        "way/1028368569",
+        "way/1028368570",
+        "way/1028368571"
+      ],
+      "alongRangeM": [-344.0, -144.0],
+      "moduleLengthM": 50.0,
+      "staggerRatio": 0.5,
+      "eaveHeightM": 9.8,
+      "ridgeHeightM": 16.8,
+      "clerestorySkylightSlots": true,
+      "rows": [
+        { "name": "South Outer (11/12)", "centerX": -42.5, "halfWidthX": 9.6, "pierXs": [-42.5], "stagger": 0.0 },
+        { "name": "South Mid (9/10)", "centerX": -22.3, "halfWidthX": 9.6, "pierXs": [-22.3], "stagger": 0.5 },
+        { "name": "Central Hero Span (7/8 + 5/6)", "centerX": 0.1, "halfWidthX": 11.4, "pierXs": [-4.38, 4.54], "stagger": 0.0 },
+        { "name": "North Mid (3/4)", "centerX": 25.4, "halfWidthX": 9.6, "pierXs": [25.4], "stagger": 0.5 },
+        { "name": "North Outer (1/2)", "centerX": 45.3, "halfWidthX": 9.6, "pierXs": [45.3], "stagger": 0.0 }
+      ]
+    },
+    "eastPlatformCanopies": {
+      "osmIds": [
+        "way/1029344096",
+        "way/1029344097",
+        "way/1029344098",
+        "way/1029344099",
+        "way/1029344100",
+        "way/1277681819",
+        "way/1277681820",
+        "way/1277681821",
+        "way/1277681822",
+        "way/1277681823"
+      ],
+      "alongRangeM": [-144.0, 44.0],
+      "moduleLengthM": 34.0,
+      "eaveHeightM": 6.85,
+      "ridgeHeightM": 9.85,
+      "eastProwRidgeHeightM": 11.8,
+      "clerestorySkylightSlots": true
+    }
+  },
+  "platforms": [
+    {
+      "name": "Bahnsteig 7/8",
+      "osmId": "relation/5578436",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -292.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 44.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 5/6",
+      "osmId": "relation/5578435",
+      "role": "island",
+      "leftMin": 1.68,
+      "leftMax": 7.40,
+      "alongMin": -244.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 44.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Bahnsteig 3/4",
+      "osmId": "relation/5578434",
+      "role": "visual",
+      "leftMin": 22.40,
+      "leftMax": 28.40,
+      "alongMin": -235.0,
+      "alongMax": 34.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 20.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 1/2",
+      "osmId": "relation/5578434",
+      "role": "visual",
+      "leftMin": 42.60,
+      "leftMax": 48.00,
+      "alongMin": -224.0,
+      "alongMax": 28.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 12.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 9/10",
+      "osmId": "relation/5578432",
+      "role": "visual",
+      "leftMin": -26.00,
+      "leftMax": -18.60,
+      "alongMin": -260.0,
+      "alongMax": 34.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 20.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Bahnsteig 11/12",
+      "osmId": "relation/5578433",
+      "role": "visual",
+      "leftMin": -45.80,
+      "leftMax": -39.20,
+      "alongMin": -260.0,
+      "alongMax": 24.0,
+      "canopyAlongMin": -144.0,
+      "canopyAlongMax": 10.0,
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "signageAndFurniture": {
+    "operator": "ÖBB",
+    "signStyle": "oebb-austria-blue-white-frame",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Platform_7_at_Wien_Hauptbahnhof_November_2024.jpg",
+    "signPalette": {
+      "bgHex": "#0d3b75",
+      "textHex": "#f7f9fc",
+      "border": "thin-inset-white-frame",
+      "alignment": "center",
+      "typography": "Frutiger / ÖBB Sans bold"
+    },
+    "trackLabels": ["Bahnsteig 7 / 8", "Bahnsteig 5 / 6", "Bahnsteig 3 / 4", "Bahnsteig 1 / 2", "Bahnsteig 9 / 10", "Bahnsteig 11 / 12"],
+    "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D", "Sektor E"],
+    "clockStyle": "oebb-station-clock",
+    "furniture": [
+      "oebb-slatted-benches",
+      "oebb-glass-waiting-booths",
+      "bahnhofcity-underpass-escalator-lift-kiosks",
+      "backlit-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "eastPassageAxisAlongM": -48.0,
+    "westConcourseAxisAlongM": -212.0,
+    "elevatorKiosks": [
+      { "name": "Abgang Ost Bahnsteig 7/8", "leftM": -4.38, "alongM": -48.0, "widthX": 2.1, "lengthZ": 10.2 },
+      { "name": "Abgang Ost Bahnsteig 5/6", "leftM": 4.54, "alongM": -48.0, "widthX": 2.2, "lengthZ": 10.4 },
+      { "name": "Abgang Ost Bahnsteig 3/4", "leftM": 25.40, "alongM": -48.0, "widthX": 2.3, "lengthZ": 10.0 },
+      { "name": "Abgang Ost Bahnsteig 9/10", "leftM": -22.30, "alongM": -48.0, "widthX": 2.3, "lengthZ": 10.0 },
+      { "name": "Abgang BahnhofCity Bahnsteig 7/8", "leftM": -4.38, "alongM": -212.0, "widthX": 2.1, "lengthZ": 10.8 },
+      { "name": "Abgang BahnhofCity Bahnsteig 5/6", "leftM": 4.54, "alongM": -212.0, "widthX": 2.2, "lengthZ": 10.8 }
+    ],
+    "waitingBooths": [
+      { "platform": "7/8", "leftM": -4.38, "alongM": -110.0, "widthX": 1.9, "lengthZ": 7.6 },
+      { "platform": "7/8", "leftM": -4.38, "alongM": -168.0, "widthX": 1.9, "lengthZ": 7.6 },
+      { "platform": "5/6", "leftM": 4.54, "alongM": -110.0, "widthX": 2.0, "lengthZ": 7.6 },
+      { "platform": "5/6", "leftM": 4.54, "alongM": -168.0, "widthX": 2.0, "lengthZ": 7.6 },
+      { "platform": "5/6", "leftM": 4.54, "alongM": 26.0, "widthX": 2.0, "lengthZ": 6.8 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/wien-hbf.json",
+    "refs": "docs/landscape/stations/refs/wien-hbf.json",
+    "commons": [
+      {
+        "title": "Wien - Favoriten - Hauptbahnhof - 2025 05 07-1.jpg",
+        "shows": "exterior-rautendach-and-glass-concourse",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Wien_-_Favoriten_-_Hauptbahnhof_-_2025_05_07-1.jpg"
+      },
+      {
+        "title": "Platform 7 at Wien Hauptbahnhof November 2024.jpg",
+        "shows": "platform-rautendach-underside-skylights-and-oebb-signage",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Platform_7_at_Wien_Hauptbahnhof_November_2024.jpg"
+      },
+      {
+        "title": "Vienna aerial new Hauptbahnhof 2aug14 - 3 (15102397411).jpg",
+        "shows": "aerial-diamond-roof-layout-over-through-tracks",
+        "licence": "CC BY-SA 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Vienna_aerial_new_Hauptbahnhof_2aug14_-_3_%2815102397411%29.jpg"
+      },
+      {
+        "title": "Interior of Wien Hauptbahnhof.jpg",
+        "shows": "bahnhofcity-concourse-glazing-and-columns",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Interior_of_Wien_Hauptbahnhof.jpg"
+      },
+      {
+        "title": "Wiedner Gürtel, Vienna.jpg",
+        "shows": "north-forecourt-suedtiroler-platz-entrance",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Wiedner_G%C3%BCrtel,_Vienna.jpg"
+      },
+      {
+        "title": "Wien Hbf Wartebereich.JPG",
+        "shows": "underpass-podium-stone-and-circulation",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Wien_Hbf_Wartebereich.JPG"
+      }
+    ]
+  }
+}

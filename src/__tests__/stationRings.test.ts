@@ -225,8 +225,9 @@ describe('station kits', () => {
   it.each([
     { id: 'innsbruck-hbf', preserveIdx: [1, 41], skipIdx: [0] },
     { id: 'salzburg-hbf', preserveIdx: [0, 15], skipIdx: [38, 73] },
-    { id: 'sargans', preserveIdx: [2, 14], skipIdx: [0] }
-  ])('ships %s as a Tier 2 Alpine Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
+    { id: 'sargans', preserveIdx: [2, 14], skipIdx: [0] },
+    { id: 'wien-hbf', preserveIdx: [0, 11, 45, 58], skipIdx: [33] }
+  ])('ships %s as a Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
     const kit = readKit(id)
     const stop = getStationStopS(getStationIndexById(id))
     const ex: KitExclusion = stationExclusion(id, stop)

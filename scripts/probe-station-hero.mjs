@@ -456,6 +456,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'wien-hbf') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Bahnsteig 5/6 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Bahnsteig 5/6 Eye-Level & Rautendach (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -36.0, left: 3.1, up: 2.6 },
+        straightLookAt: { along: 16.0, left: 4.5, up: 4.5 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Am Hauptbahnhof Concourse & Rautendach 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -108.0, up: 16.0 },
+        straightLookAt: { along: -285.0, left: -45.0, up: 11.0 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Rautendach Diamond Mosaic Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -78.0, left: -115.0, up: 86.0 },
+        straightLookAt: { along: -232.0, left: 2.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Rautendach Silhouette (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -420.0, left: -8.0, up: 14.0 },
+        straightLookAt: { along: -255.0, left: 4.0, up: 12.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Bahnsteig 5/6 (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Am Hauptbahnhof Concourse 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: -108.0, up: 16.0 },
+        straightLookAt: { along: -285.0, left: -45.0, up: 11.0 },
+        fov: 46
+      },
+      {
+        name: 'rautendach-under-dusk',
+        label: '8. Under Rautendach & Skylights (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -202.0, left: -4.2, up: 3.4 },
+        straightLookAt: { along: -78.0, left: 2.0, up: 7.5 },
+        fov: 52
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
@@ -517,6 +597,8 @@ async function main() {
             const st = e.getStationSurroundingsDiagnostics?.().stations ?? []
             if (st.some((k) => k.id === stationId && k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
           }
+          // Re-pin exact stop distance after async pack streaming so Shot 1 matches docked train position
+          e.setRouteDistanceForTest(s)
         },
         { s: routeS(shot.at ?? 0), hour: shot.hour, weather: shot.weather, stationId: o.station }
       )
