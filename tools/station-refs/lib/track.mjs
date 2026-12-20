@@ -23,7 +23,8 @@ const LINE_VIA = {
   gyor: { inbound: [47.7158, 17.496] },
   nis: { inbound: [43.39087, 21.78689], maxTurnDeg: 15 },
   'budapest-keleti': { inbound: [47.4472, 18.975], outbound: [47.4797, 19.2111] },
-  szeged: { inbound: [46.3102, 20.0663], outbound: [46.1922, 20.0295] }
+  szeged: { inbound: [46.3102, 20.0663], outbound: [46.1922, 20.0295] },
+  'istanbul-marmaray': { maxTurnDeg: 16 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {
@@ -326,7 +327,8 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
     startSign: terminus ? -1 : 1,
     goal: terminus ? null : [1, 0],
     via: toLocal(via.outbound),
-    avoid: terminus ? inbound.ways : new Set()
+    avoid: terminus ? inbound.ways : new Set(),
+    maxTurnDeg: via.maxTurnDeg
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const legIn = pursue(inbound.pts, [0, 0], Math.PI, -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)

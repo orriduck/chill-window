@@ -1883,16 +1883,16 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 642,
-   "buildings": 11720,
+   "buildings": 10817,
    "rings": {
-    "A": 487,
-    "B": 11233,
-    "C": 45945,
-    "D": 529
+    "A": 683,
+    "B": 10134,
+    "C": 46519,
+    "D": 548
    },
-   "committedBytes": 698885,
-   "bytes": 462252,
-   "png": 33333
+   "committedBytes": 731286,
+   "bytes": 516580,
+   "png": 31258
   },
   "izmit": {
    "ok": true,
@@ -3017,6 +3017,16 @@
    "manual": "none"
   },
   "izmit": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "istanbul-marmaray": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",

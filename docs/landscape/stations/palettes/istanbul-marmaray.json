@@ -1,0 +1,286 @@
+{
+ "id": "istanbul-marmaray",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#736a63",
+   "share": 0.171
+  },
+  {
+   "hex": "#a9a098",
+   "share": 0.15
+  },
+  {
+   "hex": "#8a8682",
+   "share": 0.146
+  },
+  {
+   "hex": "#bfbbb9",
+   "share": 0.12
+  },
+  {
+   "hex": "#ded9d5",
+   "share": 0.117
+  },
+  {
+   "hex": "#ceb293",
+   "share": 0.069
+  },
+  {
+   "hex": "#e6ceb6",
+   "share": 0.065
+  },
+  {
+   "hex": "#a47d61",
+   "share": 0.065
+  },
+  {
+   "hex": "#f7f4ee",
+   "share": 0.062
+  },
+  {
+   "hex": "#394c71",
+   "share": 0.035
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#736a63",
+   "share": 0.126
+  },
+  {
+   "hex": "#38302e",
+   "share": 0.118
+  },
+  {
+   "hex": "#a9a098",
+   "share": 0.111
+  },
+  {
+   "hex": "#554f49",
+   "share": 0.11
+  },
+  {
+   "hex": "#8a8682",
+   "share": 0.108
+  },
+  {
+   "hex": "#bfbbb9",
+   "share": 0.088
+  },
+  {
+   "hex": "#ded9d5",
+   "share": 0.086
+  },
+  {
+   "hex": "#ceb293",
+   "share": 0.051
+  },
+  {
+   "hex": "#e6ceb6",
+   "share": 0.048
+  },
+  {
+   "hex": "#a47d61",
+   "share": 0.048
+  },
+  {
+   "hex": "#f7f4ee",
+   "share": 0.045
+  },
+  {
+   "hex": "#703c23",
+   "share": 0.026
+  },
+  {
+   "hex": "#394c71",
+   "share": 0.026
+  },
+  {
+   "hex": "#bb4422",
+   "share": 0.01
+  }
+ ],
+ "sources": [
+  {
+   "title": "commons-104669031",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(10582793774).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street"
+  },
+  {
+   "title": "commons-96339642",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Oct_2019_12_36_14_741000.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street"
+  },
+  {
+   "title": "commons-104669023",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(10583002923).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street"
+  },
+  {
+   "title": "Bahnhofsfront-Istanbul-Sirkeci retouched.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhofsfront-Istanbul-Sirkeci_retouched.jpg",
+   "licence": "CC BY-SA 2.5",
+   "shows": "exterior",
+   "author": "Bahnhofsfront-Istanbul-Sirkeci.jpg : Martin Dürrschnabel derivative work: Dha ( "
+  },
+  {
+   "title": "Istanbul Aug 2023 17 01 34 363000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Aug_2023_17_01_34_363000.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Robot8A"
+  },
+  {
+   "title": "Sirkeci Garı’ndaki havada asılan kağıtlar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sirkeci_Gar%C4%B1%E2%80%99ndaki_havada_as%C4%B1lan_ka%C4%9F%C4%B1tlar.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Kayra"
+  },
+  {
+   "title": "Istanbul Oct 2019 12 48 04 617000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_Oct_2019_12_48_04_617000.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Robot8A"
+  },
+  {
+   "title": "Istanbul (7266787970).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_(7266787970).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Aleksandr Zykov from Russia"
+  },
+  {
+   "title": "Istanbul - panoramio (88).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_-_panoramio_(88).jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Tanya Dedyukhina"
+  },
+  {
+   "title": "Old City Viva Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_City_Viva_Hotel.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Hamdigumus"
+  },
+  {
+   "title": "Istanbul, Turkey (10583002923).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(10583002923).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "David Berkowitz from New York, NY, USA"
+  },
+  {
+   "title": "Istanbul modern tram Sirkeci 2010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_modern_tram_Sirkeci_2010.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Maurits90"
+  },
+  {
+   "title": "Osmanlı Sarayının Bahçesi, Gülhane Parkı.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osmanl%C4%B1_Saray%C4%B1n%C4%B1n_Bah%C3%A7esi,_G%C3%BClhane_Park%C4%B1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "OĞUZHAN KÖSEOĞLU"
+  },
+  {
+   "title": "Snapshotonawinterday - Flickr - @Tuncay.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Snapshotonawinterday_-_Flickr_-_@Tuncay.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Tuncay from Istanbul, Turkey"
+  },
+  {
+   "title": "Istanbul استانبول 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_%D8%A7%D8%B3%D8%AA%D8%A7%D9%86%D8%A8%D9%88%D9%84_07.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Mostafameraji"
+  },
+  {
+   "title": "Istanbul استانبول 09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_%D8%A7%D8%B3%D8%AA%D8%A7%D9%86%D8%A8%D9%88%D9%84_09.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Mostafameraji"
+  },
+  {
+   "title": "Istanbul استانبول 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_%D8%A7%D8%B3%D8%AA%D8%A7%D9%86%D8%A8%D9%88%D9%84_06.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Mostafameraji"
+  },
+  {
+   "title": "Istanbul استانبول 08.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Istanbul_%D8%A7%D8%B3%D8%AA%D8%A7%D9%86%D8%A8%D9%88%D9%84_08.jpg",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Mostafameraji"
+  },
+  {
+   "title": "Minimum Seconds - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Minimum_Seconds_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "M. PINARCI"
+  },
+  {
+   "title": "Neorion Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Neorion_Hotel.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "OrkutMuratYilmaz"
+  },
+  {
+   "title": "My Dream Istanbul Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:My_Dream_Istanbul_Hotel.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Yasin isa yildirim"
+  },
+  {
+   "title": "Best Town Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Best_Town_Hotel.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Flanoz"
+  },
+  {
+   "title": "Best Town Hotel 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Best_Town_Hotel_2.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Mathemonkey"
+  },
+  {
+   "title": "Maywood Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Maywood_Hotel.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "Mathemonkey"
+  },
+  {
+   "title": "Sehir Hotel Old City.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sehir_Hotel_Old_City.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "OrkutMuratYilmaz"
+  },
+  {
+   "title": "Viva Deluxe Hotel.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Viva_Deluxe_Hotel.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "OrkutMuratYilmaz"
+  }
+ ]
+}
