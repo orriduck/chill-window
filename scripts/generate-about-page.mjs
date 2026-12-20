@@ -321,15 +321,18 @@ export function renderAboutHtml(rootDir = process.cwd()) {
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <style>
       :root {
-        --bg: #0e0f11;
-        --glass-surface: rgba(255, 255, 255, 0.045);
-        --glass-surface-hover: rgba(255, 255, 255, 0.085);
-        --ink: rgba(248, 249, 247, 0.96);
-        --ink-secondary: rgba(232, 236, 240, 0.76);
-        --ink-muted: rgba(232, 236, 240, 0.54);
+        --bg: #0e1014;
+        --panel-bg: linear-gradient(180deg, #1b2029 0%, #151920 56%, #12151b 100%);
+        --panel-well: #101318;
+        --ink: #f4f4f0;
+        --ink-secondary: #a2a8b2;
+        --ink-muted: #7b828d;
         --hairline: rgba(255, 255, 255, 0.13);
         --hairline-subtle: rgba(255, 255, 255, 0.08);
-        --specular: rgba(255, 255, 255, 0.20);
+        --specular: rgba(255, 255, 255, 0.14);
+        --signal-amber: #f0c445;
+        --signal-amber-bg: radial-gradient(110% 135% at 50% 12%, #f8db7a 0%, #f0c445 58%, #dfa826 100%);
+        --signal-ink: #111317;
         --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
         --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -370,13 +373,13 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       }
 
       a:hover {
-        color: #ffffff;
-        text-decoration-color: rgba(255, 255, 255, 0.72);
+        color: var(--signal-amber);
+        text-decoration-color: var(--signal-amber);
       }
 
       a:focus-visible,
       summary:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.72);
+        outline: 2px solid var(--signal-amber);
         outline-offset: 3px;
         border-radius: 6px;
       }
@@ -399,23 +402,24 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 7px 14px;
+        padding: 7px 15px;
         border-radius: 999px;
-        border: 1px solid var(--hairline);
-        background:
-          radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 100%),
-          rgba(255, 255, 255, 0.04);
-        box-shadow: inset 0 1px 0 var(--specular);
+        border: 1px solid rgba(255, 240, 185, 0.45);
+        background: var(--signal-amber-bg);
+        box-shadow:
+          0 0 18px rgba(240, 196, 69, 0.20),
+          inset 0 1px 0 rgba(255, 255, 255, 0.48);
         font-size: 13px;
-        font-weight: 500;
-        color: var(--ink);
+        font-weight: 600;
+        color: var(--signal-ink);
         text-decoration: none;
         letter-spacing: -0.005em;
       }
 
       .back-link:hover {
-        background: rgba(255, 255, 255, 0.12);
-        border-color: rgba(255, 255, 255, 0.26);
+        color: var(--signal-ink);
+        background: radial-gradient(110% 135% at 50% 12%, #fce48f 0%, #f5cb4f 58%, #e5b12e 100%);
+        border-color: rgba(255, 246, 205, 0.72);
       }
 
       .version-badge {
@@ -423,8 +427,9 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         align-items: center;
         padding: 5px 12px;
         border-radius: 999px;
-        border: 1px solid var(--hairline-subtle);
-        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--hairline);
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
         font-family: var(--font-sans);
         font-size: 12px;
         font-weight: 500;
@@ -469,17 +474,18 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         align-items: center;
         padding: 6px 13px;
         border-radius: 999px;
-        border: 1px solid var(--hairline-subtle);
-        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--hairline);
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
         color: var(--ink-secondary);
         text-decoration: none;
-        font-weight: 400;
+        font-weight: 500;
       }
 
       .meta-links a:hover {
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.11);
-        border-color: var(--hairline);
+        color: var(--signal-amber);
+        background: #202630;
+        border-color: rgba(240, 196, 69, 0.44);
       }
 
       section {
@@ -533,13 +539,14 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         margin: 0;
         padding: 0;
         border: 1px solid var(--hairline);
-        border-radius: 20px;
+        border-radius: 18px;
         background:
-          radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 58%),
-          var(--glass-surface);
+          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 56%),
+          var(--panel-bg);
         box-shadow:
-          0 14px 40px rgba(0, 0, 0, 0.24),
-          inset 0 1px 0 var(--specular);
+          0 12px 34px rgba(0, 0, 0, 0.36),
+          inset 0 1px 0 var(--specular),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.40);
         overflow: hidden;
       }
 
@@ -635,9 +642,9 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       details {
         margin-top: 14px;
         border: 1px solid var(--hairline);
-        border-radius: 18px;
-        background: var(--glass-surface);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        border-radius: 16px;
+        background: var(--panel-bg);
+        box-shadow: inset 0 1px 0 var(--specular);
         overflow: hidden;
       }
 
@@ -740,12 +747,12 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .plain-card {
         padding: 18px 20px;
         border: 1px solid var(--hairline);
-        border-radius: 20px;
+        border-radius: 18px;
         background:
-          radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 62%),
-          var(--glass-surface);
+          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 60%),
+          var(--panel-bg);
         box-shadow:
-          0 12px 32px rgba(0, 0, 0, 0.20),
+          0 12px 32px rgba(0, 0, 0, 0.34),
           inset 0 1px 0 var(--specular);
       }
 

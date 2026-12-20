@@ -10,7 +10,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #0e0f11;
+  background: #0e1014;
   font-family: var(--font-sans);
   font-weight: 400;
   color: var(--ink-primary);
@@ -43,27 +43,19 @@ body {
   padding: 20px 24px 12px;
 }
 
-/* Unified Airy Diffused Frosted Glass Sheet */
+/* Unified Opaque Backlit Anodized Architectural Lightbox Panel (Zero Glass Blur) */
 .nordic-sheet {
   pointer-events: auto;
-  background:
-    radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 55%, transparent 100%),
-    var(--surface-popover);
-  backdrop-filter: var(--blur-popover);
-  -webkit-backdrop-filter: var(--blur-popover);
-  border: 1px solid var(--hairline);
+  background: var(--backlight-panel-bg);
+  border: 1px solid var(--housing-border);
   border-radius: var(--radius-sheet);
-  box-shadow:
-    0 16px 44px rgba(0, 0, 0, 0.24),
-    0 0 28px rgba(255, 255, 255, 0.04),
-    inset 0 1px 0 var(--specular-top),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: var(--backlight-panel-shadow);
 }
 
 .nordic-eyebrow {
   font-family: var(--font-sans);
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
   color: var(--ink-secondary);
@@ -75,7 +67,7 @@ body {
   color: var(--ink-secondary);
   font-family: var(--font-sans);
   font-size: 20px;
-  font-weight: 300;
+  font-weight: 400;
   line-height: 1;
   padding: 2px 4px;
   cursor: pointer;
@@ -84,7 +76,7 @@ body {
 
 .nordic-close-btn:hover,
 .nordic-close-btn:focus-visible {
-  color: #ffffff;
+  color: var(--ink-primary);
   outline: none;
 }
 
@@ -94,8 +86,8 @@ body {
   color: var(--ink-secondary);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.03em;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   padding: 3px 0;
   cursor: pointer;
   position: relative;
@@ -104,13 +96,12 @@ body {
 
 .nordic-link:hover,
 .nordic-link:focus-visible {
-  color: #ffffff;
+  color: var(--ink-primary);
   outline: none;
 }
 
 .nordic-link.active {
-  color: #ffffff;
-  font-weight: 500;
+  color: var(--signal-amber);
 }
 
 .nordic-link.active::after {
@@ -119,11 +110,11 @@ body {
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.78);
+  height: 1.5px;
+  background: var(--signal-amber);
 }
 
-/* Monochrome Frosted Hairline Range Slider */
+/* Backlit Hairline Range Slider */
 .nordic-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -135,40 +126,40 @@ body {
 }
 
 .nordic-slider::-webkit-slider-runnable-track {
-  height: 1.5px;
+  height: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .nordic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
-  margin-top: -4.75px;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
   border-radius: 50%;
-  background: rgba(250, 251, 252, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  background: var(--signal-amber);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 8px var(--signal-amber-glow);
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 .nordic-slider:hover::-webkit-slider-thumb {
-  background: #ffffff;
-  transform: scale(1.16);
+  background: var(--signal-amber-bright);
+  transform: scale(1.14);
 }
 
 .nordic-slider::-moz-range-track {
-  height: 1.5px;
+  height: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.18);
   border: none;
 }
 
 .nordic-slider::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: rgba(250, 251, 252, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: var(--signal-amber);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }

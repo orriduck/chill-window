@@ -1,9 +1,9 @@
-/* Animated Monochrome Bayer Dither Start Screen & Mijksenaar Neo-Grotesque Diffused Glass Controls */
+/* Animated Monochrome Bayer Dither Start Screen & Illuminated Schiphol / JFK T6 Lightbox Controls */
 .loading-screen {
   position: fixed;
   overflow: hidden;
   inset: 0;
-  background: #0e0f11;
+  background: #0e1014;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -42,9 +42,9 @@
   background:
     radial-gradient(
       ellipse 58% 54% at 50% 48%,
-      rgba(12, 13, 16, 0.70) 0%,
-      rgba(12, 13, 16, 0.32) 58%,
-      rgba(10, 11, 14, 0.62) 100%
+      rgba(12, 14, 18, 0.72) 0%,
+      rgba(12, 14, 18, 0.34) 58%,
+      rgba(10, 12, 16, 0.64) 100%
     );
 }
 
@@ -64,7 +64,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-secondary);
+  color: var(--signal-amber);
 }
 
 /* Clean Architectural Neo-Grotesque Title (Zero Serif) */
@@ -76,18 +76,17 @@
   color: var(--ink-primary);
   margin: 0;
   line-height: 1.04;
-  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.42);
+  text-shadow: 0 0 24px rgba(244, 244, 240, 0.14);
 }
 
 .loading-subtitle {
   margin: 10px 0 0;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 400;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
+  letter-spacing: 0.005em;
+  line-height: 1.45;
   color: var(--ink-secondary);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Real Stage Progress Bar & Entry Action Swap */
@@ -95,7 +94,7 @@
   display: grid;
   justify-items: center;
   margin-top: 34px;
-  width: min(360px, 88vw);
+  width: min(380px, 90vw);
 }
 
 .loading-meter-wrap,
@@ -145,36 +144,33 @@
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Ultra-Minimal Luminous Diffused Frosted Glass Primary Pill CTA */
+/* Illuminated Schiphol Signal-Amber Boarding Lightbox Pill CTA (Opaque, Zero Glass Blur) */
 .entry-btn-primary {
   flex-direction: row;
   flex-wrap: wrap;
   gap: 12px;
   padding: 13px 22px;
   min-height: 48px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 240, 185, 0.50);
   border-radius: 999px;
-  background:
-    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(26, 30, 36, 0.32) 100%);
-  backdrop-filter: var(--blur-bar);
-  -webkit-backdrop-filter: var(--blur-bar);
-  color: #ffffff;
+  background: var(--backlight-amber-bg);
+  color: var(--ink-on-signal);
   box-shadow:
-    0 14px 38px rgba(0, 0, 0, 0.30),
-    0 0 32px rgba(255, 255, 255, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    0 12px 34px rgba(0, 0, 0, 0.44),
+    0 0 28px rgba(240, 196, 69, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(120, 82, 8, 0.36);
 }
 
 .entry-btn-primary:hover,
 .entry-btn-primary:focus-visible {
   background:
-    radial-gradient(120% 160% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.13) 55%, rgba(26, 30, 36, 0.36) 100%);
-  border-color: rgba(255, 255, 255, 0.42);
+    radial-gradient(110% 135% at 50% 12%, #fce48f 0%, #f5cb4f 58%, #e5b12e 100%);
+  border-color: rgba(255, 246, 205, 0.72);
   box-shadow:
-    0 16px 44px rgba(0, 0, 0, 0.34),
-    0 0 40px rgba(255, 255, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.46);
+    0 14px 40px rgba(0, 0, 0, 0.48),
+    0 0 36px rgba(240, 196, 69, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62);
   transform: translateY(-1px);
   outline: none;
 }
@@ -186,30 +182,25 @@
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #ffffff;
-  text-shadow: var(--glass-text-shadow);
+  color: var(--ink-on-signal);
 }
 
 .entry-btn-quiet {
-  padding: 7px 15px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 8px 16px;
+  border: 1px solid var(--housing-border);
   border-radius: 999px;
-  background: rgba(26, 30, 36, 0.28);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: var(--backlight-panel-bg);
+  box-shadow: var(--backlight-panel-shadow);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.005em;
-  color: var(--ink-secondary);
-  text-shadow: var(--glass-text-shadow);
+  color: var(--ink-primary);
 }
 
 .entry-btn-quiet:hover,
 .entry-btn-quiet:focus-visible {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--housing-hover);
+  border-color: var(--housing-border-strong);
   outline: none;
 }
 
@@ -218,33 +209,33 @@
   align-items: center;
   gap: 6px;
   padding-left: 12px;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 1px solid rgba(17, 19, 23, 0.22);
   font-size: 12px;
-  color: var(--ink-secondary);
+  color: var(--ink-on-signal-sub);
 }
 
 .place-line-name {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
-  color: rgba(248, 249, 247, 0.88);
+  font-weight: 600;
+  color: var(--ink-on-signal);
 }
 
 .place-line-glyph {
   display: inline-flex;
-  color: var(--ink-secondary);
+  color: var(--ink-on-signal-sub);
 }
 
 .place-line-region {
   font-size: 11.5px;
-  font-weight: 400;
-  color: var(--ink-secondary);
+  font-weight: 500;
+  color: var(--ink-on-signal-sub);
 }
 
 .loading-meter-track {
   position: relative;
   width: 100%;
-  height: 2px;
+  height: 2.5px;
   background: rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   overflow: hidden;
@@ -253,7 +244,8 @@
 .loading-meter-fill {
   position: relative;
   height: 100%;
-  background: rgba(248, 249, 247, 0.92);
+  background: var(--signal-amber);
+  box-shadow: 0 0 10px var(--signal-amber-glow);
   transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -271,7 +263,7 @@
   white-space: nowrap;
   font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.10em;
   text-transform: uppercase;
   color: var(--ink-secondary);
@@ -293,13 +285,13 @@
 .loading-pct {
   font-family: var(--font-sans);
   font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-primary);
+  font-weight: 600;
+  color: var(--signal-amber);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
-/* Diffused Frosted Glass Start Screen Version Pill */
+/* Opaque Anodized Start Screen Version Pill */
 .start-version-wrap {
   position: absolute;
   bottom: 24px;
@@ -313,11 +305,9 @@
   align-items: center;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(26, 30, 36, 0.28);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: var(--backlight-panel-bg);
+  border: 1px solid var(--housing-border);
+  box-shadow: var(--backlight-panel-shadow);
   font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 500;
@@ -330,19 +320,19 @@
 
 .start-version-tag:hover,
 .start-version-tag:focus-visible {
-  color: #ffffff;
-  border-color: var(--hairline-strong);
-  background: rgba(255, 255, 255, 0.14);
+  color: var(--signal-amber);
+  border-color: var(--signal-amber-line);
+  background: var(--housing-hover);
   outline: none;
 }
 
-/* Low-CPU Background Standby Overlay — Mijksenaar Iconic Diffused Frosted Glass */
+/* Low-CPU Background Standby Overlay — Opaque Backlit Lightbox Card */
 .standby-overlay {
   position: fixed;
   inset: 0;
   z-index: 90;
   overflow: hidden;
-  background: #0e0f11;
+  background: #0e1014;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -354,20 +344,12 @@
 .standby-card {
   position: relative;
   z-index: 2;
-  width: min(410px, 92vw);
+  width: min(440px, 92vw);
   padding: 24px 24px 22px;
-  border-radius: 26px;
-  background:
-    radial-gradient(120% 140% at 50% -10%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 100%),
-    rgba(26, 30, 36, 0.34);
-  backdrop-filter: var(--blur-popover);
-  -webkit-backdrop-filter: var(--blur-popover);
-  border: 1px solid var(--hairline);
-  box-shadow:
-    0 20px 56px rgba(0, 0, 0, 0.30),
-    0 0 36px rgba(255, 255, 255, 0.05),
-    inset 0 1px 0 var(--specular-top),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 22px;
+  background: var(--backlight-panel-bg);
+  border: 1px solid var(--housing-border);
+  box-shadow: var(--backlight-panel-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -388,9 +370,9 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: var(--ink-primary);
+  background: var(--signal-amber-soft);
+  border: 1px solid var(--signal-amber-line);
+  color: var(--signal-amber);
 }
 
 .standby-title {
@@ -400,18 +382,18 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
-  text-shadow: var(--glass-text-shadow);
+  text-shadow: var(--backlight-glow);
 }
 
-/* Iconic Mijksenaar 3-Slot Wayfinding Readout Strip */
+/* Backlit 3-Slot Wayfinding Readout Strip */
 .standby-strip {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  grid-template-columns: 1fr 1.25fr 0.9fr;
+  border-radius: 14px;
+  border: 1px solid var(--housing-border-subtle);
+  background: var(--housing-well);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   overflow: hidden;
 }
 
@@ -437,10 +419,14 @@
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.12) 50%,
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
+}
+
+.standby-cell:first-child .wayfind-glyph-inline {
+  color: var(--signal-amber);
 }
 
 .standby-cell-primary {
@@ -449,17 +435,23 @@
   justify-content: center;
   gap: 5px;
   max-width: 100%;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink-primary);
-  text-shadow: var(--glass-text-shadow);
+  text-shadow: var(--backlight-glow);
   font-variant-numeric: tabular-nums;
+}
+
+.standby-cell-primary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wayfind-glyph-inline {
   flex: none;
-  opacity: 0.90;
+  opacity: 0.94;
 }
 
 .standby-cell-secondary {
@@ -470,7 +462,6 @@
   font-size: 10.5px;
   font-weight: 400;
   color: var(--ink-secondary);
-  text-shadow: var(--glass-text-shadow);
   font-variant-numeric: tabular-nums;
 }
 
@@ -490,46 +481,48 @@
   min-height: 38px;
   padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--housing-border);
+  background: var(--housing-well);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 500;
-  text-shadow: var(--glass-text-shadow);
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .standby-btn:hover,
 .standby-btn:focus-visible {
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.30);
-  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink-primary);
+  border-color: var(--housing-border-strong);
+  background: var(--housing-hover);
   outline: none;
 }
 
 .standby-btn.is-on {
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.13);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--ink-primary);
+  border-color: var(--signal-amber-line);
+  background: var(--signal-amber-soft);
+}
+
+.standby-btn.is-on svg {
+  color: var(--signal-amber);
 }
 
 .standby-btn-primary {
-  background:
-    radial-gradient(120% 150% at 50% 0%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.15) 100%);
-  border-color: rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  color: #ffffff;
+  background: var(--backlight-amber-bg);
+  border-color: rgba(255, 240, 185, 0.48);
+  box-shadow: var(--backlight-amber-shadow);
+  color: var(--ink-on-signal);
+  font-weight: 600;
 }
 
 .standby-btn-primary:hover,
 .standby-btn-primary:focus-visible {
   background:
-    radial-gradient(120% 150% at 50% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.20) 100%);
-  border-color: rgba(255, 255, 255, 0.48);
-  color: #ffffff;
+    radial-gradient(110% 135% at 50% 12%, #fce48f 0%, #f5cb4f 58%, #e5b12e 100%);
+  border-color: rgba(255, 246, 205, 0.72);
+  color: var(--ink-on-signal);
 }
 
 .boot-error-card {
@@ -555,20 +548,14 @@
 .boot-retry-btn {
   margin-top: 6px;
   padding: 9px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 240, 185, 0.48);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: var(--backlight-amber-bg);
+  color: var(--ink-on-signal);
   font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
-}
-
-.boot-retry-btn:hover {
-  background: rgba(255, 255, 255, 0.26);
-  border-color: rgba(255, 255, 255, 0.44);
 }
 
 /* Tasteful Dark-Slate Cross-Breath Veil for Carriage-to-Carriage Switches (~220ms, zero white flash) */
@@ -606,7 +593,7 @@
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Serene Diffused Glass Travel Journal Modal */
+/* Opaque Backlit Travel Journal Modal */
 .journal-modal {
   width: min(640px, 92vw);
   max-height: min(80vh, 660px);
@@ -615,7 +602,6 @@
   gap: 14px;
   padding: 20px 22px;
   overflow: hidden;
-  background: rgba(20, 24, 30, 0.56);
 }
 
 .journal-stamp-bar {
@@ -623,9 +609,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
   padding: 10px 12px;
-  border: 1px solid var(--hairline-subtle);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--housing-border-subtle);
+  border-radius: 10px;
+  background: var(--housing-well);
 }
 
 .journal-stamp-cell {
@@ -654,9 +640,9 @@
   resize: vertical;
   min-height: 76px;
   padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: rgba(14, 18, 24, 0.44);
+  border: 1px solid var(--housing-border);
+  border-radius: 10px;
+  background: var(--housing-well);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -665,7 +651,7 @@
 
 .journal-textarea:focus {
   outline: none;
-  border-color: var(--hairline-strong);
+  border-color: var(--signal-amber-line);
 }
 
 .journal-compose-foot {
@@ -682,13 +668,13 @@
 
 .journal-save-btn {
   padding: 7px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 240, 185, 0.48);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.20);
-  color: #ffffff;
+  background: var(--backlight-amber-bg);
+  color: var(--ink-on-signal);
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -711,15 +697,15 @@
   text-align: center;
   font-size: 12.5px;
   color: var(--ink-secondary);
-  border: 1px dashed var(--hairline);
-  border-radius: 12px;
+  border: 1px dashed var(--housing-border);
+  border-radius: 10px;
 }
 
 .journal-entry-card {
   padding: 11px 13px;
-  border: 1px solid var(--hairline-subtle);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--housing-border-subtle);
+  border-radius: 10px;
+  background: var(--housing-well);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -736,8 +722,8 @@
 }
 
 .journal-entry-station {
-  color: var(--ink-primary);
-  font-weight: 500;
+  color: var(--signal-amber);
+  font-weight: 600;
 }
 
 .journal-delete-btn {

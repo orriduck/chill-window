@@ -111,10 +111,10 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             </span>
             <span className="standby-cell-secondary">{nextStop.name}</span>
           </div>
-          <div className="standby-cell" title={`${regionName} · ${plate.name}`}>
+          <div className="standby-cell" title={`${plate.name} · ${regionName}`}>
             <span className="standby-cell-primary">
               <IconRegionPin size={14} className="wayfind-glyph-inline" />
-              <span>{plate.code}</span>
+              <span>{plate.name}</span>
             </span>
             <span className="standby-cell-secondary">{regionName}</span>
           </div>
