@@ -1,0 +1,108 @@
+{
+ "id": "ankara-yht",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   39.9358966,
+   32.843356
+  ],
+  "travelBearingDeg": 125.2
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-25095935",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Nasrettin_Hoca2.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Nasrettin_Hoca2.JPG/1280px-Nasrettin_Hoca2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 3.0",
+   "captured": "2013-03-09",
+   "lat": 39.93633333,
+   "lon": 32.84416667,
+   "headingDeg": 247.69696969696997,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 84,
+   "serves": [
+    "street"
+   ],
+   "along": 28.5,
+   "left": 79.5,
+   "headingRelDeg": 122
+  },
+  {
+   "id": "commons-25095936",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Nasrettin_Hoca.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Nasrettin_Hoca.JPG/1280px-Nasrettin_Hoca.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 3.0",
+   "captured": "2013-03-09",
+   "lat": 39.93633333,
+   "lon": 32.84416667,
+   "headingDeg": 353.3155339805801,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 84,
+   "serves": [
+    "street"
+   ],
+   "along": 28.5,
+   "left": 79.5,
+   "headingRelDeg": -132
+  },
+  {
+   "id": "commons-110990427",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Ankara_Tren_Gar%C4%B1.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Ankara_Tren_Gar%C4%B1.jpg/1280px-Ankara_Tren_Gar%C4%B1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2021-10-12",
+   "lat": 39.935044,
+   "lon": 32.843644,
+   "headingDeg": 338.3853300733497,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 98,
+   "serves": [
+    "street"
+   ],
+   "along": 74.7,
+   "left": -63.3,
+   "headingRelDeg": -147
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

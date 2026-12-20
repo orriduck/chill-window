@@ -1930,16 +1930,16 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 536,
-   "buildings": 6420,
+   "buildings": 6397,
    "rings": {
-    "A": 162,
-    "B": 6258,
-    "C": 29426,
+    "A": 150,
+    "B": 6247,
+    "C": 29416,
     "D": 329
    },
-   "committedBytes": 603632,
-   "bytes": 431925,
-   "png": 46174
+   "committedBytes": 628499,
+   "bytes": 456391,
+   "png": 46275
   },
   "yozgat": {
    "ok": true,
@@ -3037,6 +3037,16 @@
    "manual": "none"
   },
   "eskisehir": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "ankara-yht": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
