@@ -1976,45 +1976,45 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 752,
-   "buildings": 2292,
+   "buildings": 2287,
    "rings": {
-    "A": 110,
-    "B": 2182,
-    "C": 1822
+    "A": 108,
+    "B": 2179,
+    "C": 1827
    },
-   "committedBytes": 204238,
-   "bytes": 138793,
-   "png": 24428
+   "committedBytes": 199375,
+   "bytes": 134083,
+   "png": 24414
   },
   "erzurum": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 637,
-   "buildings": 3652,
+   "buildings": 3656,
    "rings": {
     "A": 112,
-    "B": 3540,
-    "C": 1757
+    "B": 3544,
+    "C": 1754
    },
-   "committedBytes": 331877,
-   "bytes": 231929,
-   "png": 34309
+   "committedBytes": 340410,
+   "bytes": 240169,
+   "png": 34483
   },
   "kars": {
    "ok": true,
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 1525,
-   "buildings": 656,
+   "buildings": 652,
    "rings": {
-    "A": 209,
+    "A": 205,
     "B": 447,
-    "C": 783
+    "C": 788
    },
-   "committedBytes": 184498,
-   "bytes": 150699,
-   "png": 23881
+   "committedBytes": 180305,
+   "bytes": 146658,
+   "png": 23773
   },
   "newcastle": {
    "ok": true,
@@ -3087,6 +3087,16 @@
    "manual": "none"
   },
   "kars": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "erzurum": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

@@ -1,0 +1,298 @@
+{
+ "id": "erzurum",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#767067",
+   "share": 0.213
+  },
+  {
+   "hex": "#958b7d",
+   "share": 0.183
+  },
+  {
+   "hex": "#c4bfb8",
+   "share": 0.156
+  },
+  {
+   "hex": "#a3a5a3",
+   "share": 0.156
+  },
+  {
+   "hex": "#ddd9d2",
+   "share": 0.142
+  },
+  {
+   "hex": "#f2f1ef",
+   "share": 0.094
+  },
+  {
+   "hex": "#d9b077",
+   "share": 0.056
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#635849",
+   "share": 0.123
+  },
+  {
+   "hex": "#767067",
+   "share": 0.121
+  },
+  {
+   "hex": "#958b7d",
+   "share": 0.104
+  },
+  {
+   "hex": "#443f3a",
+   "share": 0.096
+  },
+  {
+   "hex": "#c4bfb8",
+   "share": 0.089
+  },
+  {
+   "hex": "#a3a5a3",
+   "share": 0.088
+  },
+  {
+   "hex": "#ddd9d2",
+   "share": 0.08
+  },
+  {
+   "hex": "#382921",
+   "share": 0.065
+  },
+  {
+   "hex": "#f2f1ef",
+   "share": 0.053
+  },
+  {
+   "hex": "#284d7c",
+   "share": 0.046
+  },
+  {
+   "hex": "#81401c",
+   "share": 0.045
+  },
+  {
+   "hex": "#b36c35",
+   "share": 0.04
+  },
+  {
+   "hex": "#d9b077",
+   "share": 0.032
+  },
+  {
+   "hex": "#eb9514",
+   "share": 0.018
+  }
+ ],
+ "sources": [
+  {
+   "title": "TCDD ERZURUM GAR BİNASI 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_04.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "TCDD ERZURUM GAR BİNASI 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_01.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "TCDD ERZURUM GAR BİNASI 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_05.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "TCDD ERZURUM GAR BİNASI 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_02.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "TCDD ERZURUM GAR BİNASI 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_03.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "TCDD ERZURUM GAR BİNASI KIŞ.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TCDD_ERZURUM_GAR_B%C4%B0NASI_KI%C5%9E.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Hanifiyucal"
+  },
+  {
+   "title": "Erzurum Kongre ve Milli Mücadele Müzesi - Museum of Erzurum Congress and Turkish War of National Independence 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Kongre_ve_Milli_M%C3%BCcadele_M%C3%BCzesi_-_Museum_of_Erzurum_Congress_and_Turkish_War_of_National_Independence_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Kongre ve Milli Mücadele Müzesi - Museum of Erzurum Congress and Turkish War of National Independence 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Kongre_ve_Milli_M%C3%BCcadele_M%C3%BCzesi_-_Museum_of_Erzurum_Congress_and_Turkish_War_of_National_Independence_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Kongre ve Milli Mücadele Müzesi - Museum of Erzurum Congress and Turkish War of National Independence 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Kongre_ve_Milli_M%C3%BCcadele_M%C3%BCzesi_-_Museum_of_Erzurum_Congress_and_Turkish_War_of_National_Independence_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Taşhan - Rüstem Paşa Caravanserai 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ta%C5%9Fhan_-_R%C3%BCstem_Pa%C5%9Fa_Caravanserai_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum-Çaykara.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum-%C3%87aykara.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Eğitmen Mahmut"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Tower, Yakutiye.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tower,_Yakutiye.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Citadel - Erzurum Kalesi 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Citadel_-_Erzurum_Kalesi_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Yakutiye Madrasah - Yakutiye Medresesi 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yakutiye_Madrasah_-_Yakutiye_Medresesi_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_05.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Yakutiye Madrasah - Yakutiye Medresesi 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yakutiye_Madrasah_-_Yakutiye_Medresesi_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_10.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Yakutiye Medresesi, Erzurum 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Yakutiye_Medresesi,_Erzurum_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Yakutiye Madrasah 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Yakutiye_Madrasah_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Citadel - Erzurum Kalesi 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Citadel_-_Erzurum_Kalesi_06.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Citadel - Erzurum Kalesi 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Citadel_-_Erzurum_Kalesi_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum Citadel - Erzurum Kalesi 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_Citadel_-_Erzurum_Kalesi_03.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Mısırcı - Corn seller, Erzurum.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:M%C4%B1s%C4%B1rc%C4%B1_-_Corn_seller,_Erzurum.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Erzurum view from Yakutiye Madrasah.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erzurum_view_from_Yakutiye_Madrasah.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Havuzbaşı, Erzurum 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Havuzba%C5%9F%C4%B1,_Erzurum_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Zeynel Cebeci"
+  },
+  {
+   "title": "Taşhan - Rüstem Paşa Caravanserai 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ta%C5%9Fhan_-_R%C3%BCstem_Pa%C5%9Fa_Caravanserai_04.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Zeynel Cebeci"
+  }
+ ]
+}
