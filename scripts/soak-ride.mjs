@@ -11,7 +11,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames, withMutedQuery } from './lib/browser.mjs'
 
 const args = process.argv.slice(2)
 const opt = (k, d) => {
@@ -29,7 +29,7 @@ const MAX_SHAKE_MDEG = 0.5
 const SOAK_LIMITS = { heapMbPerMin: 2, geometriesPerMin: 1, texturesPerMin: 1 }
 
 const preview = URL_OVERRIDE ? null : await startPreview(Number(opt('port', 4331)))
-const url = URL_OVERRIDE || preview.url
+const url = withMutedQuery(URL_OVERRIDE || preview.url)
 const { browser, context } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1, extraArgs: ['--mute-audio', '--js-flags=--expose-gc', '--enable-precise-memory-info'] })
 const page = await context.newPage()
 const errors = []

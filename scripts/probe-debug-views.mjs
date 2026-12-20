@@ -13,7 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
-import { launchWebGpuBrowser, startPreview, waitFrames } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
 import { classShares, readFrameClasses } from './lib/frameShare.mjs'
 
 const CLASSES = readFrameClasses()
@@ -81,7 +81,7 @@ async function main() {
   const outDir = resolve(o.out)
   mkdirSync(outDir, { recursive: true })
   const preview = o.url ? null : await startPreview(o.port)
-  const base = o.url ?? preview.url
+  const base = withMutedQuery(o.url ?? preview.url)
   const url = base + (base.includes('?') ? '&' : '?') + 'debugCamera=1'
   const { browser, context } = await launchWebGpuBrowser({ width: 1280, height: 800, dpr: 1 })
   const page = await context.newPage()

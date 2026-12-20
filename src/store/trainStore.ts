@@ -177,6 +177,18 @@ export function resolveInitialDebugMode(search?: string): boolean {
   return new URLSearchParams(query).get('debug') === '1'
 }
 
+export function resolveMutedPreviewMode(search?: string): boolean {
+  const query =
+    typeof search === 'string'
+      ? search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : ''
+  if (!query) return false
+  const val = new URLSearchParams(query).get('mute')
+  return val === '1' || val === 'true'
+}
+
 export type WeatherPreset = 'clear' | 'snow' | 'rain' | 'mist'
 export type RenderQualityTier = 'eco' | 'high' | 'ultra'
 export type StationPhase = 'cruising' | 'approaching' | 'braking' | 'dwelling' | 'departing'
@@ -199,7 +211,7 @@ export interface TrainActions {
   resetCamera?: () => void
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
-  enterRide?: () => void
+  enterRide?: (opts?: { muted?: boolean }) => void
 }
 
 export interface JumpLoading {

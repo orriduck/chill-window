@@ -1,7 +1,7 @@
 import { mkdirSync, renameSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { launchWebGpuBrowser, startPreview } from './lib/browser.mjs'
+import { launchWebGpuBrowser, startPreview, withMutedQuery } from './lib/browser.mjs'
 
 export const DEFAULT_URL = 'https://chill-window.orriduck.workers.dev'
 
@@ -98,7 +98,7 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
   const t0 = Date.now()
   const elapsed = () => (Date.now() - t0) / 1000
   try {
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
+    await page.goto(withMutedQuery(url), { waitUntil: 'domcontentloaded', timeout: 60000 })
     result.gpu = await page.evaluate(async () => {
       if (!navigator.gpu) return 'no navigator.gpu (WebGL fallback)'
       const a = await navigator.gpu.requestAdapter()

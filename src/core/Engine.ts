@@ -58,6 +58,7 @@ import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } fro
 import type { StationManager } from '../stations/StationBuilder'
 import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
 import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
+import { createEngineAudioController, type EngineAudioController } from '../audio/audioEntryControl'
 import type {
   PassingWhooshKind,
   Soundscape,
@@ -555,6 +556,7 @@ export class Engine {
   private cameraRig!: CameraRig
   private cabinInteraction: CabinInteraction | null = null
   private soundscape!: Soundscape
+  private audioControl!: EngineAudioController
   private readonly audioMotionScratch: TrainAudioMotion = {
     speedRatio: 0,
     acceleration: 0,
@@ -1138,7 +1140,12 @@ export class Engine {
     const { Soundscape: SoundscapeCtor } = await soundscapeModulePromise
     if (this.disposed) return
     this.soundscape = new SoundscapeCtor()
-    this.soundscape.prewarmAudioDevice()
+    this.audioControl = createEngineAudioController({
+      soundscape: this.soundscape,
+      getStore: () => useTrainStore.getState(),
+      persistJourneySnapshot: () => this.persistJourneySnapshot()
+    })
+    this.audioControl.prewarmIfAllowed()
     this.renderFrame()
     this.registerStoreActionsAndSubscriptions()
     this.setupResizeAndShortcuts()
@@ -1761,22 +1768,13 @@ export class Engine {
         )
       },
       toggleAudio: () => {
-        const s = useTrainStore.getState()
-        if (s.audioMuted) {
-          this.unmuteAudio(true)
-        } else {
-          s.setAudioMuted(true)
-          this.soundscape.setMuted(true)
-        }
+        this.audioControl.toggleAudio()
       },
-      enterRide: () => {
-        if (useTrainStore.getState().audioMuted) this.unmuteAudio(false)
+      enterRide: (opts?: { muted?: boolean }) => {
+        this.audioControl.enterRide(opts)
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
-        const s = useTrainStore.getState()
-        s.setRadioChannel(s.radioChannel === channel ? null : channel)
-        this.persistJourneySnapshot()
-        if (s.audioMuted) this.unmuteAudio(false)
+        this.audioControl.toggleBackgroundTrack(channel)
       }
     })
 
@@ -1881,24 +1879,6 @@ export class Engine {
       }
       if (state.radioChannel !== prev.radioChannel) {
         this.soundscape.setRadioChannel(state.radioChannel)
-      }
-    })
-  }
-
-  /** Starts the Web Audio graph from a user gesture: train sound plus the saved background track, if any. */
-  private unmuteAudio(withChime: boolean): void {
-    const s = useTrainStore.getState()
-    this.soundscape.setRadioChannel(s.radioChannel)
-    void this.soundscape.unlockAndUnmute(s.railsVolume, s.radioVolume).then((ok) => {
-      const latest = useTrainStore.getState()
-      latest.setAudioUnlocked(ok)
-      if (ok) {
-        latest.setAudioMuted(false)
-        if (withChime) this.soundscape.playStationChime('arrival')
-      } else {
-        latest.setAudioMuted(true)
-        this.soundscape.setMuted(true)
-        latest.showToast('Audio unavailable — click Sound to retry')
       }
     })
   }
