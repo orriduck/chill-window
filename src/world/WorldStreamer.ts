@@ -106,7 +106,9 @@ export const CHUNK_LENGTH_M = 60
 const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
 const MACRO_RELIEF_FREQ = 0.012
 const FAR_ROCK_SCALE = 1 / 80
-const HILL_SCAN_SCALE = 0.2
+const HILL_SCAN_SCALE = 0.42
+const WIDE_HILL_SCAN_SCALE = 0.10
+const SOIL_SCAN_TILE_M = 2.4
 const MACRO_RELIEF_STEP_M = 6
 const MACRO_RELIEF_GAIN = 9.0
 export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tunnels/bridges)
@@ -1027,7 +1029,7 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
-    const nearFade = float(1.0).sub(smoothstep(float(28.0), float(110.0), camDist))
+    const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
     const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ()) : null
     if (nearScan && groundScans) {
       const meanLuma = vec3(...GROUND_PBR_SPECS.ground.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
@@ -1036,23 +1038,33 @@ export class WorldStreamer {
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }
 
-    // Mid and far hills: the ground scan at hill scale for detail, macro colour patches, bare soil and rock by slope.
-    const midFar = smoothstep(float(45.0), float(160.0), camDist)
-    const wideMix = smoothstep(float(500.0), float(1600.0), camDist)
+    // Mid and far hills: sharper mid-ground grass/soil scans + macro colour patches, bare soil and rock by slope.
+    const midFar = smoothstep(float(40.0), float(145.0), camDist)
+    const wideMix = smoothstep(float(220.0), float(760.0), camDist)
     const meadowScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE)) : null
-    const meadowWide = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE * 0.25)) : null
+    const meadowWide = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(WIDE_HILL_SCAN_SCALE)) : null
+    const soilUv = vec2(
+      worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
+      worldXZ().x.mul(0.57).add(worldXZ().y.mul(0.82))
+    ).div(SOIL_SCAN_TILE_M)
+    const soilDetail = groundScans
+      ? texture(groundScans.ground.albedo, soilUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.45, 1.75)
+      : vec3(1.0, 1.0, 1.0)
+    const soilNormalTS = groundScans
+      ? texture(groundScans.ground.normal, soilUv).rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0)).normalize()
+      : null
     const cragAlbedo = graniteAlbedoTex ? texture(graniteAlbedoTex, worldXZ().mul(FAR_ROCK_SCALE)).rgb : null
     const macroHue = tslFbm3(worldXZ().mul(0.0021))
     const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
     if (meadowScan && meadowWide) {
-      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.6).add(1.0).clamp(0.45, 1.8)
+      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85)
       groundVegetated = mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar)
     }
     const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
     const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
     groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6))
     groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55))
-    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
+    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(soilDetail)
     const soilPatch = smoothstep(float(0.62), float(0.86), macroTone.add(slope.mul(1.4))).mul(midFar)
     groundVegetated = mix(groundVegetated, hillSoil, soilPatch.mul(0.6))
 
@@ -1149,8 +1161,9 @@ export class WorldStreamer {
       .mul(farReliefFade)
     let farWorld = normalWorld.add(macroTilt).normalize()
     if (meadowScan && meadowWide) {
-      const scanN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
-      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.7)).normalize()
+      const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
+      const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
+      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.78)).normalize()
     }
     const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
     // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer

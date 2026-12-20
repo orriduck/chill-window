@@ -176,9 +176,9 @@ export function buildShrubClumpGeometry(): THREE.BufferGeometry {
   return g
 }
 
-const MAX_GRASS_INSTANCES = 6400
-const MAX_SHRUB_INSTANCES = 640
-const MAX_REED_INSTANCES = 420
+const MAX_GRASS_INSTANCES = 14000
+const MAX_SHRUB_INSTANCES = 960
+const MAX_REED_INSTANCES = 1000
 const RING_STEP_M = 12
 const NEAR_SHOULDER_EDGE_M = 4.5
 
@@ -486,9 +486,9 @@ export class GroundCoverRing {
 
   private buildStep(st: number): CachedCoverStep {
     const s0 = st * RING_STEP_M
-    const grassPerStep = 210
-    const nearPerStep = 300
-    const shrubPerStep = 48
+    const grassPerStep = 480
+    const nearPerStep = 640
+    const shrubPerStep = 68
     const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
 
@@ -568,7 +568,7 @@ export class GroundCoverRing {
         0.5 +
         0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
         0.22 * Math.cos(s * 0.27 - lateral * 0.23)
-      if (snowCover > 0.65 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
+      if (snowCover > 0.82 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
 
       const lw = sampleLandformWeights(s, lateral)
       const settle = sampleSettlementDensity(s)
