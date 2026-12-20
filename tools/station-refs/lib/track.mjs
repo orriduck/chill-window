@@ -32,7 +32,8 @@ const LINE_VIA = {
   kars: { maxTurnDeg: 15 },
   akhalkalaki: { maxTurnDeg: 15 },
   ganja: { maxTurnDeg: 14 },
-  'baku-central': { inbound: [40.44036, 49.77355], outbound: [40.42737, 49.94221] }
+  'baku-central': { inbound: [40.44036, 49.77355], outbound: [40.42737, 49.94221] },
+  beyneu: { inbound: [45.21376, 55.16815], outbound: [45.2608, 55.3186] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

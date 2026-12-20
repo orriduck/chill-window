@@ -1,0 +1,162 @@
+{
+ "id": "beyneu",
+ "generated": "2026-12-20",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#9d9992",
+   "share": 0.178
+  },
+  {
+   "hex": "#aeb4b5",
+   "share": 0.168
+  },
+  {
+   "hex": "#83827e",
+   "share": 0.159
+  },
+  {
+   "hex": "#d2d5d2",
+   "share": 0.137
+  },
+  {
+   "hex": "#cdb392",
+   "share": 0.112
+  },
+  {
+   "hex": "#f3f1e8",
+   "share": 0.093
+  },
+  {
+   "hex": "#f0d8af",
+   "share": 0.081
+  },
+  {
+   "hex": "#845c44",
+   "share": 0.073
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#9d9992",
+   "share": 0.108
+  },
+  {
+   "hex": "#aeb4b5",
+   "share": 0.102
+  },
+  {
+   "hex": "#665549",
+   "share": 0.1
+  },
+  {
+   "hex": "#83827e",
+   "share": 0.096
+  },
+  {
+   "hex": "#d2d5d2",
+   "share": 0.083
+  },
+  {
+   "hex": "#65696a",
+   "share": 0.078
+  },
+  {
+   "hex": "#554435",
+   "share": 0.075
+  },
+  {
+   "hex": "#cdb392",
+   "share": 0.068
+  },
+  {
+   "hex": "#494b52",
+   "share": 0.067
+  },
+  {
+   "hex": "#f3f1e8",
+   "share": 0.056
+  },
+  {
+   "hex": "#3a2f28",
+   "share": 0.055
+  },
+  {
+   "hex": "#f0d8af",
+   "share": 0.049
+  },
+  {
+   "hex": "#845c44",
+   "share": 0.044
+  },
+  {
+   "hex": "#b87b51",
+   "share": 0.021
+  }
+ ],
+ "sources": [
+  {
+   "title": "Бейнеу Мәдениет үйі 20210406 090643.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_%D0%9C%D3%99%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%D1%82_%D2%AF%D0%B9%D1%96_20210406_090643.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Бейнеу. 20210406 074008.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._20210406_074008.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Бейнеу 20210406 074210.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_20210406_074210.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Бейнеу. Акимат 20210406 090750 (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%90%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_090750_(2).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Бейнеу. Гостиница Арна 20210406 074300.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%93%D0%BE%D1%81%D1%82%D0%B8%D0%BD%D0%B8%D1%86%D0%B0_%D0%90%D1%80%D0%BD%D0%B0_20210406_074300.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Бейнеу. Сельский акимат 20210406 074019.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%A1%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%B8%D0%B9_%D0%B0%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_074019.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Мағыпар"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M29S000 (2529201820909067 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M29S000_(2529201820909067_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Erlan"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M30S000 (1106697082005477 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M30S000_(1106697082005477_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Erlan"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M31S000 (1823728048649701 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M31S000_(1823728048649701_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Erlan"
+  }
+ ]
+}

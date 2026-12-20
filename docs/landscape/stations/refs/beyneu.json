@@ -1,0 +1,291 @@
+{
+ "id": "beyneu",
+ "name": "Beyneu",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 45.3222019,
+  "lon": 55.1968361
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 9,
+   "candidates": 15,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 1
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 3
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3457230",
+  "label": "Beyneu railway station",
+  "url": "https://www.wikidata.org/wiki/Q3457230"
+ },
+ "photos": [
+  {
+   "title": "Бейнеу Мәдениет үйі 20210406 090643.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_%D0%9C%D3%99%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%D1%82_%D2%AF%D0%B9%D1%96_20210406_090643.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_%D0%9C%D3%99%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%D1%82_%D2%AF%D0%B9%D1%96_20210406_090643.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_%D0%9C%D3%99%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%D1%82_%D2%AF%D0%B9%D1%96_20210406_090643.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3360,
+   "height": 1676,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Дом культура",
+   "via": "geosearch",
+   "distM": 341
+  },
+  {
+   "title": "Бейнеу. 20210406 074008.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._20210406_074008.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._20210406_074008.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._20210406_074008.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4109,
+   "height": 2491,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Бейнеу",
+   "via": "geosearch",
+   "distM": 514
+  },
+  {
+   "title": "Бейнеу 20210406 074210.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_20210406_074210.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_20210406_074210.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83_20210406_074210.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4094,
+   "height": 2409,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Бейнеу",
+   "via": "geosearch",
+   "distM": 546
+  },
+  {
+   "title": "Бейнеу. Акимат 20210406 090750 (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%90%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_090750_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%90%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_090750_%282%29.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%90%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_090750_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4127,
+   "height": 2199,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Акимат",
+   "via": "geosearch"
+  },
+  {
+   "title": "Бейнеу. Гостиница Арна 20210406 074300.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%93%D0%BE%D1%81%D1%82%D0%B8%D0%BD%D0%B8%D1%86%D0%B0_%D0%90%D1%80%D0%BD%D0%B0_20210406_074300.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%93%D0%BE%D1%81%D1%82%D0%B8%D0%BD%D0%B8%D1%86%D0%B0_%D0%90%D1%80%D0%BD%D0%B0_20210406_074300.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%93%D0%BE%D1%81%D1%82%D0%B8%D0%BD%D0%B8%D1%86%D0%B0_%D0%90%D1%80%D0%BD%D0%B0_20210406_074300.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4128,
+   "height": 3096,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Гостиница Арна",
+   "via": "geosearch"
+  },
+  {
+   "title": "Бейнеу. Сельский акимат 20210406 074019.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%A1%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%B8%D0%B9_%D0%B0%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_074019.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%A1%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%B8%D0%B9_%D0%B0%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_074019.jpg/960px-%D0%91%D0%B5%D0%B9%D0%BD%D0%B5%D1%83._%D0%A1%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%B8%D0%B9_%D0%B0%D0%BA%D0%B8%D0%BC%D0%B0%D1%82_20210406_074019.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4128,
+   "height": 3096,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-04-06",
+   "shows": "landmark",
+   "description": "Сельский акимат",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M29S000 (2529201820909067 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M29S000_(2529201820909067_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Mapillary_%28Erlan%29_2026-10-16_02H47M29S000_%282529201820909067_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg/960px-Mapillary_%28Erlan%29_2026-10-16_02H47M29S000_%282529201820909067_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Erlan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M30S000 (1106697082005477 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M30S000_(1106697082005477_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mapillary_%28Erlan%29_2026-10-16_02H47M30S000_%281106697082005477_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg/960px-Mapillary_%28Erlan%29_2026-10-16_02H47M30S000_%281106697082005477_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Erlan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mapillary (Erlan) 2026-10-16 02H47M31S000 (1823728048649701 at BGuF79IZMpo5UNvyfSwbtK) taken with LENOVO TB350XU.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mapillary_(Erlan)_2026-10-16_02H47M31S000_(1823728048649701_at_BGuF79IZMpo5UNvyfSwbtK)_taken_with_LENOVO_TB350XU.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Mapillary_%28Erlan%29_2026-10-16_02H47M31S000_%281823728048649701_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg/960px-Mapillary_%28Erlan%29_2026-10-16_02H47M31S000_%281823728048649701_at_BGuF79IZMpo5UNvyfSwbtK%29_taken_with_LENOVO_TB350XU.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4160,
+   "height": 3120,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Erlan",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Photo from Mapillary",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "World Cycle Tour; Shetpe to Beyneu Road Kazakhstan.",
+   "url": "https://www.youtube.com/watch?v=SdeZDoxXvWY",
+   "channel": "Garry McGivern Travelsonabike 2",
+   "length": "0:09",
+   "published": "11y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=SdeZDoxXvWY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Tour mit dem \"KAMA3\" (Kasachstan) Oral - Beyneu",
+   "url": "https://www.youtube.com/watch?v=DfmEdT2nfHw",
+   "channel": "Luc YI Braun",
+   "length": "1:21:39",
+   "published": "13d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=DfmEdT2nfHw&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Tour de Teemu: Sirvan, Azerbaijan - Beyneu, Kazakhstan. January 2019 [4K drone video]",
+   "url": "https://www.youtube.com/watch?v=vy877I3I5YA",
+   "channel": "tourdeteemu",
+   "length": "1:00",
+   "published": "7y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=vy877I3I5YA&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Asyk",
+    "url": "https://sketchfab.com/3d-models/none-9e7e37bea63c4010a7e85d772e47d4c1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "erkosherkosh",
+    "published": "2018-10-11",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/45.3222019/55.1968361",
+  "overture": "https://explore.overturemaps.org/#16.5/45.3222019/55.1968361",
+  "googleEarth3d": "https://earth.google.com/web/@45.3222019,55.1968361,16a,1500d,35y,329h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/45.3222019/55.1968361",
+  "mapillary": "https://www.mapillary.com/app/?lat=45.3222019&lng=55.1968361&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/45.3222019/55.1968361",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Beyneu%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Beyneu%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Beyneu%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Beyneu&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

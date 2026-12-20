@@ -1194,15 +1194,15 @@
    "endpoint": "geofabrik:kazakhstan",
    "method": "name-match",
    "offsetFromTableM": 353,
-   "buildings": 3137,
+   "buildings": 3097,
    "rings": {
-    "A": 168,
-    "B": 2969,
-    "C": 5922
+    "A": 163,
+    "B": 2934,
+    "C": 5942
    },
-   "committedBytes": 164850,
-   "bytes": 85507,
-   "png": 21214
+   "committedBytes": 164082,
+   "bytes": 85303,
+   "png": 21181
   },
   "shalkar": {
    "ok": true,
@@ -3174,6 +3174,16 @@
    "kartaview": "blocked",
    "sketchfab": "empty",
    "youtube": "empty",
+   "manual": "none"
+  },
+  "beyneu": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
    "manual": "none"
   }
  },
