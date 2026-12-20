@@ -9,6 +9,7 @@ import {
   cos,
   float,
   fwidth,
+  int,
   mix,
   normalWorld,
   positionWorld,
@@ -28,6 +29,19 @@ import { createCinematicWaterMaterial } from './waterOptics'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
+import {
+  TERRAIN_LAYER_GRANITE,
+  TERRAIN_LAYER_GROUND,
+  TERRAIN_LAYER_SNOW,
+  buildTerrainPbrArrays,
+  groundSurfaceArrayNodes,
+  type TerrainPbrArrayPack
+} from './terrainTextureArray'
+import {
+  computeCloudShadowOffset,
+  computeCloudShadowStrength,
+  terrainCloudShadowNode
+} from './terrainCloudShadows'
 import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
 import {
   mergeStaticMeshesByMaterial,
@@ -412,6 +426,7 @@ export class WorldStreamer {
   public onChunksChanged?: () => void
 
   // Shared PBR + TSL materials
+  private terrainPbrArrays: TerrainPbrArrayPack | null = null
   private readonly terrainMat: THREE.MeshStandardNodeMaterial
   private readonly ballastMat: THREE.MeshStandardNodeMaterial
   private readonly railMat: THREE.MeshStandardNodeMaterial
@@ -510,6 +525,9 @@ export class WorldStreamer {
   private readonly uRoadSplatAxisV = uniform(new THREE.Vector2(0, 0))
   private readonly uRoadSplatBias = uniform(new THREE.Vector2(-1, -1))
   private readonly uRoadSplatActive = uniform(0.0)
+  // Zero-texture world-anchored procedural moving cloud shadows across mid/far terrain
+  private readonly uCloudShadowOffset = uniform(new THREE.Vector2(0, 0))
+  private readonly uCloudShadowStrength = uniform(0.0)
   private lastWireVertCount = 0
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
@@ -880,14 +898,6 @@ export class WorldStreamer {
       metalness: 0.02
     })
 
-    if (webp?.snowSastrugi.normal) {
-      mat.normalMap = webp.snowSastrugi.normal
-      mat.normalScale = new THREE.Vector2(0.46, 0.46)
-    } else if (pbr) {
-      mat.normalMap = pbr.snowMicro.normal
-      mat.normalScale = new THREE.Vector2(0.42, 0.42)
-    }
-
     // aBiomeData: x=snowCover, y=coastWeight, z=autumnWeight, w=marshWeight
     // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=mountainWeight
     const biomeAttr = attribute('aBiomeData', 'vec4')
@@ -922,31 +932,33 @@ export class WorldStreamer {
     const triUvY = worldXZ().mul(0.024)
     const triUvZ = positionWorld.xy.mul(0.024)
 
-    const graniteAlbedoTex = webp?.alpineGranite.albedo ?? null
-    const graniteNormalTex = webp?.alpineGranite.normal ?? null
-    const snowAlbedoTex = webp?.snowSastrugi.albedo ?? pbr?.snowMicro.albedo ?? null
-    const snowNormalTex = webp?.snowSastrugi.normal ?? null
+    // Pack all 7 terrain PBR maps (granite + snow + forest-ground) into TWO 2D DataArrayTextures
+    // (1 sRGB albedo array + 1 linear normal/roughness array) -> frees 5 WebGPU fragment slots (15/16 -> 10/16)!
     const groundScans = getLoadedGroundPbr()
-    const duffAlbedoTex = groundScans?.ground.albedo ?? null
-    const duffNormalTex = groundScans?.ground.normal ?? null
-    const duffRoughTex = groundScans?.ground.roughness ?? null
+    const arrays = buildTerrainPbrArrays({ webp, pbr, groundScans })
+    this.terrainPbrArrays = arrays
+    const { albedoArray, normalRoughArray } = arrays
+    const graniteLayer = int(TERRAIN_LAYER_GRANITE)
+    const snowLayer = int(TERRAIN_LAYER_SNOW)
+    const groundLayer = int(TERRAIN_LAYER_GROUND)
 
-    const triGraniteRgb = graniteAlbedoTex
-      ? texture(graniteAlbedoTex, triUvX)
+    const triGraniteRgb = arrays.hasGraniteAlbedo
+      ? texture(albedoArray, triUvX)
+          .depth(graniteLayer)
           .rgb.mul(triW.x)
-          .add(texture(graniteAlbedoTex, triUvY).rgb.mul(triW.y))
-          .add(texture(graniteAlbedoTex, triUvZ).rgb.mul(triW.z))
+          .add(texture(albedoArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
+          .add(texture(albedoArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
       : null
 
-    const triGraniteNorm = graniteNormalTex
-      ? texture(graniteNormalTex, triUvX)
+    const triGraniteNorm = arrays.hasGraniteNormal
+      ? texture(normalRoughArray, triUvX)
+          .depth(graniteLayer)
           .rgb.mul(triW.x)
-          .add(texture(graniteNormalTex, triUvY).rgb.mul(triW.y))
-          .add(texture(graniteNormalTex, triUvZ).rgb.mul(triW.z))
+          .add(texture(normalRoughArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
+          .add(texture(normalRoughArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
       : null
 
-    // Derive cliff micro-roughness from triplanar granite albedo + rock ridges (keeps terrainMat <= 15 sampled
-    // textures in Fragment stage so Road Stage B2's road-splat SDF stays within WebGPU's 16-texture baseline limit).
+    // Derive cliff micro-roughness from triplanar granite albedo + rock ridges
     const triGraniteRough = triGraniteRgb
       ? mix(float(0.68), float(0.90), rockRidges.mul(0.5).add(triGraniteRgb.r.mul(0.5)))
       : float(0.78)
@@ -984,7 +996,7 @@ export class WorldStreamer {
 
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
     const snowUv = worldXZ().mul(0.038)
-    const snowSample = snowAlbedoTex ? texture(snowAlbedoTex, snowUv).rgb : color('#edf3f9')
+    const snowSample = arrays.hasSnowAlbedo ? texture(albedoArray, snowUv).depth(snowLayer).rgb : color('#edf3f9')
     const driftBand = sin(worldXZ().x.mul(0.18).add(worldXZ().y.mul(0.11)).add(midNoise.mul(4.5)))
       .mul(0.5)
       .add(0.5)
@@ -998,11 +1010,12 @@ export class WorldStreamer {
     const microFleck = tslFbm3(worldXZ().mul(0.36))
     const litterSpeck = tslFbm3(worldXZ().mul(0.78))
     const duffUv = worldXZ().mul(0.085)
-    const duffDetailMod = groundScans
-      ? texture(groundScans.ground.albedo, duffUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.68, 1.32)
-      : duffAlbedoTex
-        ? texture(duffAlbedoTex, duffUv).rgb.mul(1.45).clamp(0.68, 1.32)
-        : vec3(1.0, 1.0, 1.0)
+    const duffDetailMod = arrays.hasGroundScan
+      ? texture(albedoArray, duffUv)
+          .depth(groundLayer)
+          .rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear))
+          .clamp(0.68, 1.32)
+      : vec3(1.0, 1.0, 1.0)
     const pineDuff = mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const mossyHeather = mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
     const coastalMeadow = mix(
@@ -1060,10 +1073,16 @@ export class WorldStreamer {
     groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
 
     const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
-    const nearScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ()) : null
-    if (nearScan && groundScans) {
-      const meanLuma = vec3(...GROUND_PBR_SPECS.ground.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
-      const fineLuma = texture(groundScans.ground.albedo, worldXZ().div(0.65)).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(meanLuma)
+    const groundSpec = GROUND_PBR_SPECS.ground
+    const nearScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ())
+      : null
+    if (nearScan) {
+      const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
+      const fineLuma = texture(albedoArray, worldXZ().div(0.65))
+        .depth(groundLayer)
+        .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
+        .div(meanLuma)
       const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8)
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }
@@ -1071,19 +1090,33 @@ export class WorldStreamer {
     // Mid and far hills: sharper mid-ground grass/soil scans + macro colour patches, bare soil and rock by slope.
     const midFar = smoothstep(float(40.0), float(145.0), camDist)
     const wideMix = smoothstep(float(220.0), float(760.0), camDist)
-    const meadowScan = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(HILL_SCAN_SCALE)) : null
-    const meadowWide = groundScans ? groundSurfaceNodes(groundScans.ground, worldXZ().mul(WIDE_HILL_SCAN_SCALE)) : null
+    const meadowScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
+      : null
+    const meadowWide = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
+      : null
     const soilUv = vec2(
       worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
       worldXZ().x.mul(0.57).add(worldXZ().y.mul(0.82))
     ).div(SOIL_SCAN_TILE_M)
-    const soilDetail = groundScans
-      ? texture(groundScans.ground.albedo, soilUv).rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear)).clamp(0.45, 1.75)
+    const soilDetail = arrays.hasGroundScan
+      ? texture(albedoArray, soilUv)
+          .depth(groundLayer)
+          .rgb.div(vec3(...groundSpec.meanLinear))
+          .clamp(0.45, 1.75)
       : vec3(1.0, 1.0, 1.0)
-    const soilNormalTS = groundScans
-      ? texture(groundScans.ground.normal, soilUv).rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0)).normalize()
+    const soilNormalTS = arrays.hasGroundScan
+      ? texture(normalRoughArray, soilUv)
+          .depth(groundLayer)
+          .rgb.mul(2.0)
+          .sub(1.0)
+          .mul(vec3(1.0, -1.0, 1.0))
+          .normalize()
       : null
-    const cragAlbedo = graniteAlbedoTex ? texture(graniteAlbedoTex, worldXZ().mul(FAR_ROCK_SCALE)).rgb : null
+    const cragAlbedo = arrays.hasGraniteAlbedo
+      ? texture(albedoArray, worldXZ().mul(FAR_ROCK_SCALE)).depth(graniteLayer).rgb
+      : null
     const macroHue = tslFbm3(worldXZ().mul(0.0021))
     const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
     if (meadowScan && meadowWide) {
@@ -1171,6 +1204,14 @@ export class WorldStreamer {
     const roadAsphaltSnow = mix(roadAsphaltWet, snowField, snowMask.mul(0.55))
     col = mix(col, roadAsphaltSnow, roadAsphaltMask)
 
+    // Zero-texture world-anchored moving procedural cloud shadows across mid/far sunlit terrain
+    const cloudShadow = terrainCloudShadowNode({
+      uOffset: this.uCloudShadowOffset,
+      uStrength: this.uCloudShadowStrength,
+      camDist
+    })
+    col = col.mul(mix(vec3(1.0, 1.0, 1.0), vec3(0.68, 0.73, 0.82), cloudShadow))
+
     mat.colorNode = col
 
     // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
@@ -1187,15 +1228,16 @@ export class WorldStreamer {
           return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
         })()
       : vec3(0.0, 0.0, 0.0)
-    const snowRelief = snowNormalTex
+    const snowRelief = arrays.hasSnowNormal
       ? (() => {
-          const sN = texture(snowNormalTex, snowUv).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
+          const sN = texture(normalRoughArray, snowUv).depth(snowLayer).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
           return vec3(sN.x, float(0.0), sN.y)
         })()
       : vec3(0.0, 0.0, 0.0)
-    const duffRelief = duffNormalTex
+    const duffNrSample = arrays.hasGroundScan ? texture(normalRoughArray, duffUv).depth(groundLayer) : null
+    const duffRelief = duffNrSample
       ? (() => {
-          const dN = texture(duffNormalTex, duffUv)
+          const dN = duffNrSample
             .rgb.sub(vec3(0.5, 0.5, 0.5))
             .mul(float(1.0).sub(snowMask).mul(float(1.0).sub(cliffMask)).mul(0.38))
           return vec3(dN.x, float(0.0), dN.y)
@@ -1235,11 +1277,11 @@ export class WorldStreamer {
     const smoothRoadView = transformNormalByViewMatrix(normalWorld, cameraViewMatrix).normalize()
     mat.normalNode = mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
 
-    // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise to stay within WebGPU's 16-texture limit)
+    // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise)
     const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
     const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
-    const duffRough = duffRoughTex
-      ? mix(duffRoughProc, texture(duffRoughTex, duffUv).r, float(0.65))
+    const duffRough = duffNrSample
+      ? mix(duffRoughProc, duffNrSample.a, float(0.65))
       : duffRoughProc
     const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
     const nearRough = nearScan ? mix(marshDampRough, nearScan.roughness, nearFade) : marshDampRough
@@ -1595,6 +1637,23 @@ export class WorldStreamer {
     return this.groundCover.getInstanceCount()
   }
 
+  /** Read-only terrain material & TextureArray diagnostics for unit tests and verification. */
+  public getTerrainMaterialDiagnostics(): {
+    terrainMat: THREE.MeshStandardNodeMaterial
+    arrays: TerrainPbrArrayPack | null
+    roadSplatPlaceholder: THREE.DataTexture
+    cloudShadowStrength: number
+    cloudShadowOffset: THREE.Vector2
+  } {
+    return {
+      terrainMat: this.terrainMat,
+      arrays: this.terrainPbrArrays,
+      roadSplatPlaceholder: this.roadSplatPlaceholder,
+      cloudShadowStrength: this.uCloudShadowStrength.value,
+      cloudShadowOffset: this.uCloudShadowOffset.value
+    }
+  }
+
   /**
    * Return all deferred world structure materials (viaducts, tunnels, bridges, chalets, beacons)
    * so Engine boot warmup compiles their WebGPU pipelines ONCE at startup (zero mid-cruise compile stalls!).
@@ -1639,6 +1698,7 @@ export class WorldStreamer {
       snowLineM?: number
       trackElevationM?: number
       seasonSnow?: number
+      cloudCover?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
       focusPos: THREE.Vector3
@@ -1666,6 +1726,15 @@ export class WorldStreamer {
     this.uSnowLineM.value = atmosphereInfo.snowLineM ?? 4000
     this.uFreshSnow.value = Math.max(0, liveSnow - (atmosphereInfo.seasonSnow ?? liveSnow))
     this.uWetness.value = liveWetness
+    computeCloudShadowOffset(elapsed, this.uCloudShadowOffset.value)
+    this.uCloudShadowStrength.value = computeCloudShadowStrength({
+      daylightFactor: atmosphereInfo.daylightFactor,
+      sunElev: atmosphereInfo.sunDir.y,
+      wetness: liveWetness,
+      mistFactor: this.horizonAtmosphere?.mist.value ?? 0,
+      freshSnow: this.uFreshSnow.value,
+      cloudCover: atmosphereInfo.cloudCover
+    })
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
@@ -3260,6 +3329,8 @@ export class WorldStreamer {
     this.stationSurroundings?.dispose()
     this.stationSurroundings = null
     this.roadSplatPlaceholder.dispose()
+    this.terrainPbrArrays?.dispose()
+    this.terrainPbrArrays = null
     this.boxGirderMat?.dispose()
     this.sleeperGeom.dispose()
     this.mastGeom.dispose()

@@ -55,7 +55,7 @@ npm run verify:route-stability
 
 - **45 FPS Cap & Frame Pacing (`AGENTS.md`):** `avg <= 24 ms`, `p95 <= 34 ms`, `max <= 50 ms`, `<= 220` active draw calls, zero streaming stalls (`> 100 ms`).
 - **Ground Contact:** `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0` across every camera mode, region, and `audit:loop` sample.
-- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` uses **15 / 16** WebGPU sampled textures; do not add a 16th texture without removing an existing one.
+- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` uses **10 / 16** WebGPU sampled textures (packed via `terrainTextureArray.ts` 2D `DataArrayTexture`s: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots).
 - **Seasonality:** Foliage color, snowline, and grass-through-snow come strictly from real date + latitude + elevation (`seasonalSnow.ts`, `treeJsSeason.ts`) — never fixed autumn palettes in June or manual UI switches.
 
 ---
@@ -86,6 +86,7 @@ npm run verify:route-stability
 ## 5. Iteration Log & Open Gaps
 
 - **2026-12-20 (v2.4.140–v2.4.165):** Shipped `ForestFraming.ts` tall conifers + clearings (`fb95ed7b`), 238 ms cross-viewpoint fade + `viewpointProfiles.ts` (`fe35cfff`), 2.5D single-sided inward `HorizonBandSystem` + deep skirts + live snowline (`8694413f`), and live `ForestLodSystem.stats` (`c59abfa8`).
+- **2026-12-20 (`perf-terrain-texarray-clouds`):** Packed `terrainMat`'s 7 PBR maps (granite, snow, forest-ground) into two 3-layer `1024×1024` 2D `DataArrayTexture`s (`terrainTextureArray.ts`), dropping live WebGPU fragment sampled textures from **15/16 → 10/16** (`0 B` extra static textures, `0` WGSL errors), and added zero-texture world-anchored drifting procedural cloud shadows (`terrainCloudShadows.ts`, `7200 m` wrap-exact, `0` at overcast/mist/night). Evidence: `docs/perf/evidence/terrain-texarray-clouds.webp`.
 - **Open Gap — Triangle Budget on Cruise & Jiangnan (`verify:visual` / `verify:regions`):** Audit and trim triangle spikes (`> 850k` mean, `986k–1.86M` in Jiangnan) across `WaterTownKit` (`MAX_HOUSES_PER_VARIANT = 1600`, `NEAR_LOD_M = 300`), `BladeGrassField` density, `TrainConsist` exterior LOD, and `TreeJsForestLayer` impostor thresholds.
 - **Open Gap — Regional Vernacular Art Packs:** Resume `hokkaido` (PR #315) and expand Wave 2–5 regional buildings/barns/fences/hedgerows/utility poles (PNW, US East, Anatolia, Kazakh Steppe) under `RegionAssetStreamer.ts`.
 - **Open Gap — Offshore Water & Weather Atmosphere:** Pilot lazy-loaded `WateryJS` (`wateryjs/offshore`, MIT) for Caspian/Bosphorus/lakes/rivers, add soft cloud-shadow sweeps on Ring 1/2 terrain (0 extra textures via `tslNoise2D`), and evaluate lazy wet-window rain/coffee steam (`three-fluid-fx`, MIT).
