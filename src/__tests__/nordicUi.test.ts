@@ -32,6 +32,7 @@ import {
 import { App } from '../ui/App'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { MenuSheet } from '../ui/NordicDrawers'
+import { ViewPopover } from '../ui/ViewPopover'
 import { RouteAtlasModal } from '../ui/RouteAtlasModal'
 
 const ROOT = resolve(process.cwd())
@@ -75,6 +76,10 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
 
     for (const rel of [
       'src/ui/App.tsx',
+      'src/ui/SolariBar.tsx',
+      'src/ui/DitherBackground.tsx',
+      'src/ui/StandbyOverlay.tsx',
+      'src/ui/ViewPopover.tsx',
       'src/ui/NordicDrawers.tsx',
       'src/ui/SoundPopover.tsx',
       'src/ui/RouteAtlasModal.tsx',
@@ -102,6 +107,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     })
     const normalAppHtml =
       renderToStaticMarkup(React.createElement(App)) +
+      renderToStaticMarkup(React.createElement(ViewPopover, { onClose: () => {} })) +
       renderToStaticMarkup(React.createElement(MenuSheet, { onClose: () => {} }))
     expect(normalAppHtml).not.toMatch(/Display Clarity/i)
     expect(normalAppHtml).not.toMatch(/Cruise Speed/i)
@@ -112,14 +118,15 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Reset Camera/i)
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
 
-    // Icon-first compact HUD & Cabin Drawer: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer, Atmosphere themes or verbose footer!
+    // Bottom-centered Solari bar, View & Options popovers: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer or verbose footer
     expect(normalAppHtml).toContain(APP_VERSION_TAG)
+    expect(normalAppHtml).toContain('data-testid="solari-bar"')
     expect(normalAppHtml).toContain('aria-label="Window"')
     expect(normalAppHtml).toContain('aria-label="Exterior"')
     expect(normalAppHtml).not.toContain('aria-label="Platform"')
     expect(normalAppHtml).toContain('aria-label="Route Atlas"')
     expect(normalAppHtml).toContain('aria-label="Travel Journal"')
-    expect(normalAppHtml).toContain('aria-label="Cabin Menu"')
+    expect(normalAppHtml).toContain('aria-label="Options"')
     expect(normalAppHtml).toContain('aria-label="Car 02 · 1st Class"')
     expect(normalAppHtml).toContain('aria-label="Car 04 · Nightjet Sleeper"')
     expect(normalAppHtml).toContain('aria-label="Car 05 · Deluxe Suite"')
@@ -172,7 +179,8 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(useTrainStore.getState().loadingProgress).toBe(100)
     const readyHtml = renderToStaticMarkup(React.createElement(App))
     expect(readyHtml).toContain('hud-shell')
-    expect(readyHtml).toContain('hud-edge-scrim-top')
+    expect(readyHtml).toContain('hud-edge-scrim-bottom')
+    expect(readyHtml).toContain('data-testid="start-version"')
     expect(readyHtml).toContain('data-entry-action="continue"')
     expect(readyHtml).toContain('data-entry-action="choose-station"')
     expect(readyHtml).toContain('Start ride')
@@ -204,6 +212,9 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
   it('strictly enforces ZERO manual biome, time, or weather switch controls in the UI', () => {
     const uiFiles = [
       'src/ui/App.tsx',
+      'src/ui/SolariBar.tsx',
+      'src/ui/ViewPopover.tsx',
+      'src/ui/StandbyOverlay.tsx',
       'src/ui/NordicDrawers.tsx',
       'src/ui/SoundPopover.tsx',
       'src/ui/RouteAtlasModal.tsx'

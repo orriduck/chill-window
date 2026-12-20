@@ -1,43 +1,48 @@
 :root {
-  /* Nordic Editorial Palette — Warm Archival Ivory & Smoked Slate (Overland Phase 21) */
-  --ink-primary: #f6f3ec;
-  --ink-secondary: rgba(246, 243, 236, 0.70);
-  --ink-whisper: rgba(246, 243, 236, 0.48);
-  --ink-faint: rgba(246, 243, 236, 0.28);
+  /* Low-Color Monochrome Graphite & Warm Off-White Palette */
+  --ink-primary: #ecece8;
+  --ink-secondary: #9ea2a6;
+  --ink-whisper: rgba(236, 236, 232, 0.56);
+  --ink-faint: rgba(236, 236, 232, 0.36);
+  --ink-inverse: #141618;
+  --ink-inverse-sub: rgba(20, 22, 24, 0.64);
+  --ink-muted: #9ea2a6;
 
-  --hairline: rgba(246, 243, 236, 0.16);
-  --hairline-subtle: rgba(246, 243, 236, 0.10);
-  --hairline-strong: rgba(246, 243, 236, 0.28);
+  --hairline: rgba(255, 255, 255, 0.12);
+  --hairline-subtle: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.24);
+  --seam-dark: rgba(0, 0, 0, 0.38);
+  --seam-hinge: rgba(0, 0, 0, 0.32);
 
-  /* Warm Nordic Amber — Sparingly Used Only for Active Highlights */
-  --accent-amber: #d9a55c;
-  --accent-amber-bright: #f0c27a;
-  --accent-amber-soft: rgba(217, 165, 92, 0.16);
-  --accent-amber-line: rgba(217, 165, 92, 0.58);
+  /* High-Contrast Monochrome Active Accents (Zero Rainbow / Zero Neon) */
+  --accent-active: #ecece8;
+  --accent-active-soft: rgba(236, 236, 232, 0.12);
+  --accent-active-line: rgba(236, 236, 232, 0.42);
 
-  /* Airy Smoked-Slate Frosted Glass — Exclusively for Secondary Drawers */
-  --surface-glass: rgba(16, 20, 24, 0.58);
-  --surface-glass-deep: rgba(14, 18, 22, 0.72);
-  --blur-glass: blur(26px) saturate(135%);
+  /* Translucent Matte Graphite Surfaces */
+  --surface-bar: rgba(20, 22, 24, 0.78);
+  --surface-popover: rgba(18, 20, 22, 0.84);
+  --surface-glass: rgba(20, 22, 24, 0.76);
+  --surface-glass-deep: rgba(14, 16, 18, 0.88);
+  --blur-bar: blur(18px) saturate(110%);
 
-  /* 3-Layer Floating Type Legibility Without Boxes */
-  --ink-float-sub: rgba(246, 243, 236, 0.90);
+  /* Subtle Legibility Shadows */
+  --ink-float-sub: rgba(236, 236, 232, 0.88);
   --float-shadow:
-    0 1px 2px rgba(8, 12, 16, 0.72),
-    0 1px 10px rgba(8, 12, 16, 0.56),
-    0 2px 22px rgba(8, 12, 16, 0.42);
+    0 1px 2px rgba(8, 10, 12, 0.72),
+    0 1px 10px rgba(8, 10, 12, 0.48);
   --float-shadow-strong:
-    0 1px 3px rgba(8, 12, 16, 0.78),
-    0 2px 12px rgba(8, 12, 16, 0.62),
-    0 3px 26px rgba(8, 12, 16, 0.48);
+    0 1px 3px rgba(8, 10, 12, 0.82),
+    0 2px 14px rgba(8, 10, 12, 0.56);
 
-  /* Editorial Typography — Zero-Latency System Serif + Clean Humanist Sans (Zero Google Fonts CDN) */
+  /* System Editorial & Technical Typography (Zero Google Fonts CDN) */
   --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
 
-  --tracking-eyebrow: 0.18em;
-  --tracking-label: 0.14em;
+  --tracking-eyebrow: 0.14em;
+  --tracking-label: 0.10em;
   --tracking-serif: 0.014em;
 
-  --radius-sheet: 12px;
+  --radius-sheet: 14px;
+  --radius-bar: 18px;
 }

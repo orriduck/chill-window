@@ -59,6 +59,7 @@ import type { StationManager } from '../stations/StationBuilder'
 import type { CameraRig, CameraRigDiagnostics } from '../camera/CameraRig'
 import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
 import { createEngineAudioController, type EngineAudioController } from '../audio/audioEntryControl'
+import { advanceMotionInBackground } from './backgroundAdvance'
 import type {
   PassingWhooshKind,
   Soundscape,
@@ -463,6 +464,8 @@ export interface ChillWindowEngineHandle {
   getOriginOffsetForTest: () => number[]
   getCameraPoseForTest: () => number[]
   getShadowMapRenderCount: () => number
+  setBackgroundPausedForTest?: (paused: boolean) => void
+  setStreamingStatusForTest?: (status: { active: boolean; label: string } | null) => void
   getStationSurroundingsDiagnostics: () => ReturnType<WorldStreamer['getStationSurroundingsDiagnostics']>
   /** Station pack rings: per pack its state, network fetches, Cache Storage hits and how far ahead it was requested and held. */
   getStationPackDiagnostics: () => StationPackDiagnostics | null
@@ -636,6 +639,12 @@ export class Engine {
   private persistTimer = 0
   private lastLegIndex = 0
   private disposed = false
+  private backgroundPaused = false
+  private backgroundPausedAtMs = 0
+  private backgroundStartS = 0
+  private backgroundTimerId: number | null = null
+  private audioSuspendedForBackground = false
+  private streamingOverrideForTest: { active: boolean; label: string } | null | undefined = undefined
   private carriageSwapTimer: number | null = null
   private carriageFadeTimer: number | null = null
   private suppressNextCarriageVeil = false
@@ -2078,6 +2087,22 @@ export class Engine {
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
+      },
+      resumeFromStandby: () => {
+        this.setBackgroundPaused(false)
+      },
+      toggleBackgroundAudio: () => {
+        const s = useTrainStore.getState()
+        const nextEnabled = !s.backgroundAudioEnabled
+        s.setBackgroundAudioEnabled(nextEnabled)
+        if (!this.backgroundPaused || this.audioControl.forceMuted || s.audioMuted) return
+        if (!nextEnabled) {
+          this.soundscape.setMuted(true)
+          this.audioSuspendedForBackground = true
+        } else if (this.audioSuspendedForBackground) {
+          this.soundscape.setMuted(false)
+          this.audioSuspendedForBackground = false
+        }
       }
     })
 
@@ -2176,11 +2201,7 @@ export class Engine {
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (!document.hidden) {
-          // Reset frame clock on tab return so dt clamps cleanly with zero physics jump or audio burst
-          this.lastFrameMs = performance.now()
-          this.frameLimiter.reset()
-        }
+        this.setBackgroundPaused(document.hidden)
       },
       { signal }
     )
@@ -2266,10 +2287,133 @@ export class Engine {
       inTunnel: smp.tunnelFactor > 0.45,
       cameraPannedAway: this.cameraRig.isWindowPannedAway()
     })
+
+    const nextStreaming = this.resolveStreamingStatus()
+    const prevStreaming = store.streamingStatus
+    if (
+      (nextStreaming?.active ?? false) !== (prevStreaming?.active ?? false) ||
+      (nextStreaming?.label ?? '') !== (prevStreaming?.label ?? '')
+    ) {
+      store.setStreamingStatus(nextStreaming)
+    }
+  }
+
+  private resolveStreamingStatus(): { active: boolean; label: string } | null {
+    if (this.streamingOverrideForTest !== undefined) {
+      return this.streamingOverrideForTest
+    }
+    const packs = stationPacksIfReady()
+    const surr = this.worldStreamer.getStationSurroundingsDiagnostics()
+    if (surr) {
+      const activeStation = surr.stations.find(
+        (st) => st.state === 'loading' || st.state === 'building' || st.state === 'compiling'
+      )
+      if (activeStation) {
+        const displayName = packs?.entry(activeStation.id)?.name ?? activeStation.id
+        return { active: true, label: displayName }
+      }
+    }
+    const packDiag = packs?.diagnostics()
+    if (packDiag) {
+      const fetchingPack = packDiag.packs.find((p) => p.state === 'fetching')
+      if (fetchingPack) {
+        const displayName = packs?.entry(fetchingPack.id)?.name ?? fetchingPack.id
+        return { active: true, label: displayName }
+      }
+    }
+    if (this.worldStreamer.sceneryChunksLoading()) {
+      return { active: true, label: 'Scenery' }
+    }
+    return null
+  }
+
+  private stepBackgroundMotion(): void {
+    if (this.disposed || this.freezeMotionForTest) return
+    const nowMs = Date.now()
+    const elapsedSec = Math.max(0, (nowMs - this.backgroundPausedAtMs) / 1000)
+    this.backgroundPausedAtMs = nowMs
+    if (elapsedSec <= 0.01) return
+
+    const store = useTrainStore.getState()
+    if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
+      this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
+    }
+    advanceMotionInBackground(this.stationMotion, elapsedSec, (stationId) => {
+      store.recordVisitedStation(stationId)
+    })
+    if (!this.freezeTimeForTest) {
+      this.elapsed += elapsedSec
+    }
+    const snap = this.stationMotion.getSnapshot()
+    const loc = sampleGlobalLocation(snap.s)
+    const landform = sampleLandformWeights(snap.s, -35)
+    this.lastClimate = this.climateClock.step(elapsedSec, loc, landform)
+    this.syncTelemetryToStore()
+  }
+
+  private setBackgroundPaused(paused: boolean): void {
+    if (this.disposed) return
+    if (this.backgroundPaused === paused) return
+    this.backgroundPaused = paused
+    const store = useTrainStore.getState()
+
+    if (paused) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId)
+        this.rafId = 0
+      }
+      this.backgroundPausedAtMs = Date.now()
+      this.backgroundStartS = this.stationMotion.s
+
+      // Default backgroundAudioEnabled is ON; only silence if user disabled background audio
+      if (!store.backgroundAudioEnabled && !store.audioMuted && !this.audioControl.forceMuted) {
+        this.soundscape.setMuted(true)
+        this.audioSuspendedForBackground = true
+      }
+
+      if (this.backgroundTimerId === null) {
+        this.backgroundTimerId = window.setInterval(() => {
+          if (!this.backgroundPaused || this.disposed) return
+          this.stepBackgroundMotion()
+        }, 1000)
+      }
+
+      this.persistJourneySnapshot()
+      store.setBackgroundPaused(true)
+    } else {
+      if (this.backgroundTimerId !== null) {
+        window.clearInterval(this.backgroundTimerId)
+        this.backgroundTimerId = null
+      }
+      this.stepBackgroundMotion()
+
+      if (this.audioSuspendedForBackground) {
+        this.audioSuspendedForBackground = false
+        if (!store.audioMuted && !this.audioControl.forceMuted) {
+          this.soundscape.setMuted(false)
+        }
+      }
+
+      const movedWhileHidden = Math.abs(this.stationMotion.s - this.backgroundStartS)
+      if (movedWhileHidden > 25) {
+        this.syncAfterJump(true, false)
+        this.persistJourneySnapshot()
+      } else {
+        this.syncTelemetryToStore()
+      }
+
+      // Reset frame clock on tab return so dt clamps cleanly with zero physics jump or audio burst
+      this.lastFrameMs = performance.now()
+      this.frameLimiter.reset()
+      store.setBackgroundPaused(false)
+      if (!this.rafId) {
+        this.rafId = requestAnimationFrame(this.tick)
+      }
+    }
   }
 
   private tick = (nowMs: number): void => {
-    if (this.disposed) return
+    if (this.disposed || this.backgroundPaused) return
     this.rafId = requestAnimationFrame(this.tick)
     if (!this.frameLimiter.shouldRender(nowMs)) return
 
@@ -3467,6 +3611,13 @@ export class Engine {
       setActiveDrawer: (drawer: ActiveDrawer) => {
         useTrainStore.getState().setActiveDrawer(drawer)
       },
+      setBackgroundPausedForTest: (paused: boolean) => {
+        this.setBackgroundPaused(Boolean(paused))
+      },
+      setStreamingStatusForTest: (status: { active: boolean; label: string } | null) => {
+        this.streamingOverrideForTest = status === null ? undefined : status
+        useTrainStore.getState().setStreamingStatus(status)
+      },
       getStationSurroundingsDiagnostics: () => this.worldStreamer.getStationSurroundingsDiagnostics(),
       getStationPackDiagnostics: () => stationPacksIfReady()?.diagnostics() ?? null,
       getCityPanoramaForTest: () => import('../world/stations/StationPanorama').then((m) => m.panoramaDataUrl(stationKitPanorama())),
@@ -3881,6 +4032,10 @@ export class Engine {
     if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.rafId)
+    if (this.backgroundTimerId !== null) {
+      window.clearInterval(this.backgroundTimerId)
+      this.backgroundTimerId = null
+    }
     if (this.carriageSwapTimer !== null) {
       window.clearTimeout(this.carriageSwapTimer)
       this.carriageSwapTimer = null
