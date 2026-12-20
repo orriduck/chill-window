@@ -16,6 +16,15 @@
   "safetyLineStyle": "srbija-voz-white-tactile",
   "platformHeightRealM": 0.55,
   "platformTopGameM": 0.96,
+  "curvedPlatforms": {
+    "enabled": true,
+    "maxSegmentZ": 6.0,
+    "rigidZones": [
+      { "minZ": -44.5, "maxZ": 44.5, "minY": 6.8, "featherZ": 2.0 },
+      { "minZ": -44.5, "maxZ": 44.5, "minX": 14.0, "featherX": 2.0 },
+      { "minZ": -44.5, "maxZ": 44.5, "maxX": -35.5, "featherX": 2.0 }
+    ]
+  },
   "heroBoundsLocal": {
     "alongMinM": -242,
     "alongMaxM": 144,

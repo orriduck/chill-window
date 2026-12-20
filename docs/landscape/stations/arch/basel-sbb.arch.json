@@ -16,6 +16,13 @@
   "safetyLineStyle": "sbb-white-tactile",
   "platformHeightRealM": 0.55,
   "platformTopGameM": 0.96,
+  "curvedPlatforms": {
+    "enabled": true,
+    "maxSegmentZ": 6.0,
+    "rigidZones": [
+      { "minX": 16.5, "featherX": 6.1 }
+    ]
+  },
   "heroBoundsLocal": {
     "alongMinM": -288,
     "alongMaxM": 170,

@@ -77,6 +77,748 @@ export const PLATFORM_LENGTH_M = 310.0 // Full 16-car (~301m) platform span: z i
 export const PLATFORM_CENTER_Z = -122.0
 export const PLATFORM_TOP_Y = 0.96
 
+export interface StationRigidZone {
+  minX?: number
+  maxX?: number
+  minY?: number
+  maxY?: number
+  minZ?: number
+  maxZ?: number
+  /** Smooth feather width (m) along X transitioning from bendWeight=1 outside to 0 inside. */
+  featherX?: number
+  /** Smooth feather width (m) along Z transitioning from bendWeight=1 outside to 0 inside. */
+  featherZ?: number
+}
+
+export interface CurvedPlatformStationConfig {
+  /** Maximum Z span (m) of any triangle inside curved zones before Z-plane subdivision. */
+  maxSegmentZ: number
+  /** Sub-mesh name pattern that remains 100% rigid (never subdivided or bent). */
+  rigidMeshNameRe: RegExp
+  /** Station-local spatial zones that stay 100% rigid (headhouses, domes, concourse decks). */
+  rigidZones: readonly StationRigidZone[]
+}
+
+/**
+ * Opt-in curved-platform configuration for stations with curved real-track throats.
+ * Straight stations (e.g. `zurich-hb`) are intentionally absent and remain bit-identical.
+ */
+export const CURVED_PLATFORM_STATION_CONFIGS: Readonly<Record<string, CurvedPlatformStationConfig>> = {
+  'basel-sbb': {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep 1907 Neo-Baroque sandstone headhouse, twin domes & Centralbahnplatz forecourt (x >= 16.5 m) 100% rigid;
+    // feather across the glazed concourse bridge [10.4 .. 16.5 m] so all 4 platforms & Perronhalle bend cleanly at weight 1.0.
+    rigidZones: [{ minX: 16.5, featherX: 6.1 }]
+  },
+  york: {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep 1877 Victorian yellow-brick headhouse & Station Road porte-cochère (x >= 40.0 m) 100% rigid;
+    // feather across [36.0 .. 40.0 m] so the East Grand Vault eave meets the rigid masonry wall cleanly.
+    rigidZones: [{ minX: 40.0, featherX: 4.0 }]
+  },
+  'belgrade-centar': {
+    maxSegmentZ: 6.0,
+    rigidMeshNameRe: /headhouse_curtain_windows/i,
+    // Keep Prokop elevated concrete deck slab, 2023 upper terminal hall & flank abutments 100% rigid
+    // while east/west platforms, canopies, signage, luminaires & furniture follow WorldSpline curvature.
+    rigidZones: [
+      { minZ: -44.5, maxZ: 44.5, minY: 6.8, featherZ: 2.0 },
+      { minZ: -44.5, maxZ: 44.5, minX: 14.0, featherX: 2.0 },
+      { minZ: -44.5, maxZ: 44.5, maxX: -35.5, featherX: 2.0 }
+    ]
+  }
+}
+
+export interface StationCurveSample {
+  /** Track 1 centerline lateral offset in stop-anchor local X (+flatLeft, meters). */
+  dx: number
+  /** Track 1 centerline vertical offset relative to stop anchor Y (meters). */
+  dy: number
+  /** Track 1 centerline forward displacement in stop-anchor local Z (+fwdFlat, meters). */
+  z: number
+  /** Local tangent yaw relative to stop-anchor forward axis (radians, +yaw bends toward +X / flatLeft). */
+  yaw: number
+  cosYaw: number
+  sinYaw: number
+}
+
+export interface StationCurveProfile {
+  stopS: number
+  zMin: number
+  zMax: number
+  stepM: number
+  /** True iff spline deviates laterally by > 5 mm or yaws by > 0.0005 rad within [zMin, zMax]. */
+  isCurved: boolean
+  maxAbsDxM: number
+  maxAbsYawRad: number
+  sample(z: number, out?: StationCurveSample): StationCurveSample
+  /** Bend a straight station-local point (x, y, z) onto the curved spline frame with weight in [0, 1]. */
+  bendPoint(x: number, y: number, z: number, weight?: number, out?: THREE.Vector3): THREE.Vector3
+  /** Rotate a straight station-local normal (nx, ny, nz) by yaw(z) * weight around +Y. */
+  bendNormal(nx: number, ny: number, nz: number, z: number, weight?: number, out?: THREE.Vector3): THREE.Vector3
+}
+
+export interface HeroCurveBendResult {
+  applied: boolean
+  profile: StationCurveProfile | null
+  bentMeshCount: number
+  rigidMeshCount: number
+  addedTriangles: number
+}
+
+const CURVE_SMOOTHSTEP = (t: number): number => {
+  if (t <= 0) return 0
+  if (t >= 1) return 1
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Evaluate bend weight in [0, 1] for a straight station-local vertex (x, y, z):
+ * returns 0 inside rigid headhouse zones and 1 across bendable platforms, canopies, and sheds.
+ */
+export function evaluateStationBendWeight(
+  x: number,
+  y: number,
+  z: number,
+  rigidZones: readonly StationRigidZone[]
+): number {
+  let maxRigid = 0
+  for (let i = 0; i < rigidZones.length; i++) {
+    const rz = rigidZones[i]
+    let fx = 1
+    if (rz.minX !== undefined) {
+      fx *= rz.featherX && rz.featherX > 0
+        ? CURVE_SMOOTHSTEP((x - (rz.minX - rz.featherX)) / rz.featherX)
+        : x >= rz.minX ? 1 : 0
+    }
+    if (rz.maxX !== undefined && fx > 0) {
+      fx *= rz.featherX && rz.featherX > 0
+        ? CURVE_SMOOTHSTEP(((rz.maxX + rz.featherX) - x) / rz.featherX)
+        : x <= rz.maxX ? 1 : 0
+    }
+    if (fx <= 0) continue
+
+    let fy = 1
+    if (rz.minY !== undefined) fy *= y >= rz.minY ? 1 : 0
+    if (rz.maxY !== undefined) fy *= y <= rz.maxY ? 1 : 0
+    if (fy <= 0) continue
+
+    let fz = 1
+    if (rz.minZ !== undefined) {
+      fz *= rz.featherZ && rz.featherZ > 0
+        ? CURVE_SMOOTHSTEP((z - (rz.minZ - rz.featherZ)) / rz.featherZ)
+        : z >= rz.minZ ? 1 : 0
+    }
+    if (rz.maxZ !== undefined && fz > 0) {
+      fz *= rz.featherZ && rz.featherZ > 0
+        ? CURVE_SMOOTHSTEP(((rz.maxZ + rz.featherZ) - z) / rz.featherZ)
+        : z <= rz.maxZ ? 1 : 0
+    }
+    const rigid = fx * fy * fz
+    if (rigid > maxRigid) {
+      maxRigid = rigid
+      if (maxRigid >= 1) return 0
+    }
+  }
+  return 1 - maxRigid
+}
+
+/**
+ * Sample a fast C1-interpolated stop-local curvature profile `(dx(z), dy(z), z_act(z), yaw(z))`
+ * directly from `WorldSpline` around `stopS`.
+ */
+export function buildStationCurveProfile(
+  spline: WorldSpline,
+  stopS: number,
+  zMin: number,
+  zMax: number,
+  stepM = 2.0,
+  stationIndex1Based?: number
+): StationCurveProfile {
+  const s0 = spline.sampleLocal(stopS)
+  const fl0 = Math.hypot(s0.tangent.x, s0.tangent.z) || 1
+  const fx0 = s0.tangent.x / fl0
+  const fz0 = s0.tangent.z / fl0
+  const lx0 = s0.flatLeft.x
+  const lz0 = s0.flatLeft.z
+
+  const fold = stationIndex1Based ? terminusFoldForStop(stationIndex1Based, stopS) : null
+  const foldLimitZ = fold ? fold.foldS - stopS - 0.5 : Infinity
+  const preFold = Number.isFinite(foldLimitZ) ? spline.sampleLocal(stopS + foldLimitZ) : null
+
+  const zStart = Math.floor((zMin - stepM) / stepM) * stepM
+  const zEnd = Math.ceil((zMax + stepM) / stepM) * stepM
+  const count = Math.max(2, Math.round((zEnd - zStart) / stepM) + 1)
+
+  const dxArr = new Float64Array(count)
+  const dyArr = new Float64Array(count)
+  const czArr = new Float64Array(count)
+  const yawArr = new Float64Array(count)
+
+  let maxAbsDxM = 0
+  let maxAbsYawRad = 0
+
+  for (let i = 0; i < count; i++) {
+    const z = zStart + i * stepM
+    let wx: number
+    let wy: number
+    let wz: number
+    let tfx: number
+    let tfz: number
+    if (preFold && z > foldLimitZ) {
+      const dz = z - foldLimitZ
+      const pFl = Math.hypot(preFold.tangent.x, preFold.tangent.z) || 1
+      tfx = preFold.tangent.x / pFl
+      tfz = preFold.tangent.z / pFl
+      wx = preFold.worldPos.x + tfx * dz - s0.worldPos.x
+      wy = preFold.worldPos.y - s0.worldPos.y
+      wz = preFold.worldPos.z + tfz * dz - s0.worldPos.z
+    } else {
+      const p = spline.sampleLocal(stopS + z)
+      const pFl = Math.hypot(p.tangent.x, p.tangent.z) || 1
+      tfx = p.tangent.x / pFl
+      tfz = p.tangent.z / pFl
+      wx = p.worldPos.x - s0.worldPos.x
+      wy = p.worldPos.y - s0.worldPos.y
+      wz = p.worldPos.z - s0.worldPos.z
+    }
+    const dx = wx * lx0 + wz * lz0
+    const cz = wx * fx0 + wz * fz0
+    const sinY = tfx * lx0 + tfz * lz0
+    const cosY = tfx * fx0 + tfz * fz0
+    const yaw = Math.atan2(sinY, cosY)
+
+    dxArr[i] = dx
+    dyArr[i] = wy
+    czArr[i] = cz
+    yawArr[i] = yaw
+
+    if (z >= zMin && z <= zMax) {
+      const adx = Math.abs(dx)
+      const ayaw = Math.abs(yaw)
+      if (adx > maxAbsDxM) maxAbsDxM = adx
+      if (ayaw > maxAbsYawRad) maxAbsYawRad = ayaw
+    }
+  }
+
+  const isCurved = maxAbsDxM > 0.005 || maxAbsYawRad > 0.0005
+  const tmpSample: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+
+  const sample = (z: number, out: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }): StationCurveSample => {
+    if (!isCurved) {
+      out.dx = 0
+      out.dy = 0
+      out.z = z
+      out.yaw = 0
+      out.cosYaw = 1
+      out.sinYaw = 0
+      return out
+    }
+    const u = (z - zStart) / stepM
+    if (u <= 0) {
+      const extra = z - zStart
+      const yaw = yawArr[0]
+      const cosYaw = Math.cos(yaw)
+      const sinYaw = Math.sin(yaw)
+      out.dx = dxArr[0] + extra * sinYaw
+      out.dy = dyArr[0]
+      out.z = czArr[0] + extra * cosYaw
+      out.yaw = yaw
+      out.cosYaw = cosYaw
+      out.sinYaw = sinYaw
+      return out
+    }
+    if (u >= count - 1) {
+      const last = count - 1
+      const extra = z - (zStart + last * stepM)
+      const yaw = yawArr[last]
+      const cosYaw = Math.cos(yaw)
+      const sinYaw = Math.sin(yaw)
+      out.dx = dxArr[last] + extra * sinYaw
+      out.dy = dyArr[last]
+      out.z = czArr[last] + extra * cosYaw
+      out.yaw = yaw
+      out.cosYaw = cosYaw
+      out.sinYaw = sinYaw
+      return out
+    }
+    const i = Math.floor(u)
+    const t = u - i
+    const dx = dxArr[i] + (dxArr[i + 1] - dxArr[i]) * t
+    const dy = dyArr[i] + (dyArr[i + 1] - dyArr[i]) * t
+    const cz = czArr[i] + (czArr[i + 1] - czArr[i]) * t
+    const yaw = yawArr[i] + (yawArr[i + 1] - yawArr[i]) * t
+    out.dx = dx
+    out.dy = dy
+    out.z = cz
+    out.yaw = yaw
+    out.cosYaw = Math.cos(yaw)
+    out.sinYaw = Math.sin(yaw)
+    return out
+  }
+
+  const bendPoint = (x: number, y: number, z: number, weight = 1, out = new THREE.Vector3()): THREE.Vector3 => {
+    if (!isCurved || weight <= 1e-6) {
+      return out.set(x, y, z)
+    }
+    const s = sample(z, tmpSample)
+    const bx = s.dx + x * s.cosYaw
+    const by = y + s.dy
+    const bz = s.z - x * s.sinYaw
+    if (weight >= 1 - 1e-6) {
+      return out.set(bx, by, bz)
+    }
+    return out.set(x + (bx - x) * weight, y + (by - y) * weight, z + (bz - z) * weight)
+  }
+
+  const bendNormal = (nx: number, ny: number, nz: number, z: number, weight = 1, out = new THREE.Vector3()): THREE.Vector3 => {
+    if (!isCurved || weight <= 1e-6) {
+      return out.set(nx, ny, nz)
+    }
+    const s = sample(z, tmpSample)
+    const yaw = weight >= 1 - 1e-6 ? s.yaw : s.yaw * weight
+    const cy = Math.cos(yaw)
+    const sy = Math.sin(yaw)
+    return out.set(nx * cy + nz * sy, ny, -nx * sy + nz * cy).normalize()
+  }
+
+  return {
+    stopS,
+    zMin,
+    zMax,
+    stepM,
+    isCurved,
+    maxAbsDxM,
+    maxAbsYawRad,
+    sample,
+    bendPoint,
+    bendNormal
+  }
+}
+
+interface SplitVertex {
+  x: number
+  y: number
+  z: number
+  nx: number
+  ny: number
+  nz: number
+  u: number
+  v: number
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
+function lerpSplitVertex(a: SplitVertex, b: SplitVertex, t: number): SplitVertex {
+  const s = 1 - t
+  return {
+    x: a.x * s + b.x * t,
+    y: a.y * s + b.y * t,
+    z: a.z * s + b.z * t,
+    nx: a.nx * s + b.nx * t,
+    ny: a.ny * s + b.ny * t,
+    nz: a.nz * s + b.nz * t,
+    u: a.u * s + b.u * t,
+    v: a.v * s + b.v * t,
+    r: a.r * s + b.r * t,
+    g: a.g * s + b.g * t,
+    b: a.b * s + b.b * t,
+    a: a.a * s + b.a * t
+  }
+}
+
+/**
+ * Split a convex polygon (in counter-clockwise winding) by the plane `z = zCut` into
+ * `below` (`z <= zCut`) and `above` (`z >= zCut`) convex polygons in O(V) time, preventing
+ * exponential triangle blowup when a single long platform/roof triangle crosses many Z planes.
+ */
+function clipConvexPolyByZPlane(
+  poly: SplitVertex[],
+  zCut: number
+): { below: SplitVertex[]; above: SplitVertex[] } {
+  const below: SplitVertex[] = []
+  const above: SplitVertex[] = []
+  const n = poly.length
+  const eps = 1e-5
+  for (let i = 0; i < n; i++) {
+    const a = poly[i]
+    const b = poly[(i + 1) % n]
+    const da = a.z - zCut
+    const db = b.z - zCut
+    const aBelow = da <= eps
+    const aAbove = da >= -eps
+
+    if (aBelow) below.push(a)
+    if (aAbove) above.push(a)
+
+    // Strictly crossing the plane (neither endpoint lies on zCut)
+    if ((da < -eps && db > eps) || (da > eps && db < -eps)) {
+      const t = (zCut - a.z) / (b.z - a.z)
+      const mid = lerpSplitVertex(a, b, t)
+      mid.z = zCut
+      below.push(mid)
+      above.push(mid)
+    }
+  }
+  return { below, above }
+}
+
+function fanTriangulatePoly(
+  poly: SplitVertex[],
+  out: [SplitVertex, SplitVertex, SplitVertex][]
+): void {
+  if (poly.length < 3) return
+  const v0 = poly[0]
+  for (let i = 1; i + 1 < poly.length; i++) {
+    out.push([v0, poly[i], poly[i + 1]])
+  }
+}
+
+function sliceTriByZPlanes(
+  tri: [SplitVertex, SplitVertex, SplitVertex],
+  cutPlanes: readonly number[],
+  firstCut: number,
+  lastCut: number,
+  out: [SplitVertex, SplitVertex, SplitVertex][]
+): void {
+  let rem: SplitVertex[] = [tri[0], tri[1], tri[2]]
+  for (let c = firstCut; c <= lastCut; c++) {
+    if (rem.length < 3) break
+    const { below, above } = clipConvexPolyByZPlane(rem, cutPlanes[c])
+    if (below.length >= 3) fanTriangulatePoly(below, out)
+    rem = above
+  }
+  if (rem.length >= 3) fanTriangulatePoly(rem, out)
+}
+
+/**
+ * Subdivide long-Z triangles crossing curved zones and bend vertices/normals cleanly along `profile`.
+ * Handles quantized/interleaved `GLTFLoader` geometries and preserves UVs, vertex colors, winding order,
+ * and rigid headhouse zones with zero extra draw calls.
+ */
+export function bendMeshGeometryAlongCurve(
+  mesh: THREE.Mesh,
+  localToHero: THREE.Matrix4,
+  profile: StationCurveProfile,
+  config: CurvedPlatformStationConfig,
+  heroRootMatrixWorld?: THREE.Matrix4
+): { bent: boolean; addedTriangles: number } {
+  const geom = mesh.geometry
+  if (!geom || !profile.isCurved) return { bent: false, addedTriangles: 0 }
+  const posAttr = geom.getAttribute('position')
+  if (!posAttr || posAttr.count === 0) return { bent: false, addedTriangles: 0 }
+
+  const normAttr = geom.getAttribute('normal') ?? null
+  const uvAttr = geom.getAttribute('uv') ?? null
+  const colorAttr = geom.getAttribute('color') ?? null
+  const colorSize = colorAttr ? colorAttr.itemSize : 0
+  const vertCount = posAttr.count
+
+  const normalMat = new THREE.Matrix3().getNormalMatrix(localToHero)
+  const tmpV = new THREE.Vector3()
+  const tmpN = new THREE.Vector3()
+
+  // Decode & transform all source vertices into station-local Float32 coordinates
+  const srcX = new Float32Array(vertCount)
+  const srcY = new Float32Array(vertCount)
+  const srcZ = new Float32Array(vertCount)
+  const srcW = new Float32Array(vertCount)
+  const srcNx = normAttr ? new Float32Array(vertCount) : null
+  const srcNy = normAttr ? new Float32Array(vertCount) : null
+  const srcNz = normAttr ? new Float32Array(vertCount) : null
+  const srcU = uvAttr ? new Float32Array(vertCount) : null
+  const srcV = uvAttr ? new Float32Array(vertCount) : null
+  const srcCol = colorAttr ? new Float32Array(vertCount * colorSize) : null
+
+  let minZ = Infinity
+  let maxZ = -Infinity
+  let anyActiveVertex = false
+  const smp: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+
+  for (let i = 0; i < vertCount; i++) {
+    tmpV.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).applyMatrix4(localToHero)
+    srcX[i] = tmpV.x
+    srcY[i] = tmpV.y
+    srcZ[i] = tmpV.z
+    if (tmpV.z < minZ) minZ = tmpV.z
+    if (tmpV.z > maxZ) maxZ = tmpV.z
+
+    const w = evaluateStationBendWeight(tmpV.x, tmpV.y, tmpV.z, config.rigidZones)
+    srcW[i] = w
+    if (w > 1e-6) {
+      profile.sample(tmpV.z, smp)
+      if (Math.abs(smp.dx) > 1e-4 || Math.abs(smp.yaw) > 1e-5) anyActiveVertex = true
+    }
+
+    if (normAttr && srcNx && srcNy && srcNz) {
+      tmpN.set(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i)).applyMatrix3(normalMat).normalize()
+      srcNx[i] = tmpN.x
+      srcNy[i] = tmpN.y
+      srcNz[i] = tmpN.z
+    }
+    if (uvAttr && srcU && srcV) {
+      srcU[i] = uvAttr.getX(i)
+      srcV[i] = uvAttr.getY(i)
+    }
+    if (colorAttr && srcCol) {
+      const base = i * colorSize
+      srcCol[base] = colorAttr.getX(i)
+      srcCol[base + 1] = colorAttr.getY(i)
+      srcCol[base + 2] = colorAttr.getZ(i)
+      if (colorSize >= 4) srcCol[base + 3] = colorAttr.getW(i)
+    }
+  }
+
+  if (!anyActiveVertex) return { bent: false, addedTriangles: 0 }
+
+  // Build global curved-zone Z cut planes so adjacent quads split identically (zero T-junctions!)
+  const step = Math.max(2.0, config.maxSegmentZ)
+  const cutPlanes: number[] = []
+  const firstPlane = Math.ceil((minZ + 0.05) / step) * step
+  for (let zCut = firstPlane; zCut <= maxZ - 0.05; zCut += step) {
+    const sMid = profile.sample(zCut, smp)
+    const curvedMid = Math.abs(sMid.dx) > 1e-4 || Math.abs(sMid.yaw) > 1e-5
+    if (curvedMid) {
+      cutPlanes.push(zCut)
+    } else {
+      const sPrev = profile.sample(zCut - step, smp)
+      const cPrev = Math.abs(sPrev.dx) > 1e-4 || Math.abs(sPrev.yaw) > 1e-5
+      const sNext = profile.sample(zCut + step, smp)
+      const cNext = Math.abs(sNext.dx) > 1e-4 || Math.abs(sNext.yaw) > 1e-5
+      if (cPrev || cNext) cutPlanes.push(zCut)
+    }
+  }
+
+  const outPos: number[] = []
+  const outNorm: number[] = []
+  const outUv: number[] = []
+  const outCol: number[] = []
+  const outIdx: number[] = []
+
+  // Push bent base vertices (indices 0 .. vertCount-1) so unsplit triangles reuse them with zero duplication
+  const bentV = new THREE.Vector3()
+  const bentN = new THREE.Vector3()
+  for (let i = 0; i < vertCount; i++) {
+    const w = srcW[i]
+    profile.bendPoint(srcX[i], srcY[i], srcZ[i], w, bentV)
+    outPos.push(bentV.x, bentV.y, bentV.z)
+    if (srcNx && srcNy && srcNz) {
+      profile.bendNormal(srcNx[i], srcNy[i], srcNz[i], srcZ[i], w, bentN)
+      outNorm.push(bentN.x, bentN.y, bentN.z)
+    }
+    if (srcU && srcV) {
+      outUv.push(srcU[i], srcV[i])
+    }
+    if (srcCol) {
+      const base = i * colorSize
+      for (let c = 0; c < colorSize; c++) outCol.push(srcCol[base + c])
+    }
+  }
+
+  const makeSplitV = (i: number): SplitVertex => ({
+    x: srcX[i],
+    y: srcY[i],
+    z: srcZ[i],
+    nx: srcNx ? srcNx[i] : 0,
+    ny: srcNy ? srcNy[i] : 1,
+    nz: srcNz ? srcNz[i] : 0,
+    u: srcU ? srcU[i] : 0,
+    v: srcV ? srcV[i] : 0,
+    r: srcCol ? srcCol[i * colorSize] : 1,
+    g: srcCol ? srcCol[i * colorSize + 1] : 1,
+    b: srcCol ? srcCol[i * colorSize + 2] : 1,
+    a: srcCol && colorSize >= 4 ? srcCol[i * colorSize + 3] : 1
+  })
+
+  const pushSplitVertex = (sv: SplitVertex): number => {
+    const idx = outPos.length / 3
+    const w = evaluateStationBendWeight(sv.x, sv.y, sv.z, config.rigidZones)
+    profile.bendPoint(sv.x, sv.y, sv.z, w, bentV)
+    outPos.push(bentV.x, bentV.y, bentV.z)
+    if (srcNx && srcNy && srcNz) {
+      profile.bendNormal(sv.nx, sv.ny, sv.nz, sv.z, w, bentN)
+      outNorm.push(bentN.x, bentN.y, bentN.z)
+    }
+    if (srcU && srcV) {
+      outUv.push(sv.u, sv.v)
+    }
+    if (srcCol) {
+      outCol.push(sv.r, sv.g, sv.b)
+      if (colorSize >= 4) outCol.push(sv.a)
+    }
+    return idx
+  }
+
+  const indexArr = geom.index ? geom.index.array : null
+  const triCount = Math.floor((indexArr ? indexArr.length : vertCount) / 3)
+  let addedTriangles = 0
+
+  for (let t = 0; t < triCount; t++) {
+    const i0 = indexArr ? indexArr[t * 3] : t * 3
+    const i1 = indexArr ? indexArr[t * 3 + 1] : t * 3 + 1
+    const i2 = indexArr ? indexArr[t * 3 + 2] : t * 3 + 2
+
+    const z0 = srcZ[i0]
+    const z1 = srcZ[i1]
+    const z2 = srcZ[i2]
+    const tMinZ = Math.min(z0, z1, z2)
+    const tMaxZ = Math.max(z0, z1, z2)
+    const maxW = Math.max(srcW[i0], srcW[i1], srcW[i2])
+
+    if (maxW <= 1e-6 || tMaxZ - tMinZ <= step * 1.05 || cutPlanes.length === 0) {
+      outIdx.push(i0, i1, i2)
+      continue
+    }
+
+    let firstCut = -1
+    let lastCut = -1
+    for (let c = 0; c < cutPlanes.length; c++) {
+      const zc = cutPlanes[c]
+      if (zc > tMinZ + 0.05 && zc < tMaxZ - 0.05) {
+        if (firstCut === -1) firstCut = c
+        lastCut = c
+      }
+    }
+    if (firstCut === -1) {
+      outIdx.push(i0, i1, i2)
+      continue
+    }
+
+    const pieces: [SplitVertex, SplitVertex, SplitVertex][] = []
+    sliceTriByZPlanes([makeSplitV(i0), makeSplitV(i1), makeSplitV(i2)], cutPlanes, firstCut, lastCut, pieces)
+    addedTriangles += Math.max(0, pieces.length - 1)
+    for (let p = 0; p < pieces.length; p++) {
+      const [va, vb, vc] = pieces[p]
+      outIdx.push(pushSplitVertex(va), pushSplitVertex(vb), pushSplitVertex(vc))
+    }
+  }
+
+  const nextGeom = new THREE.BufferGeometry()
+  nextGeom.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3))
+  if (srcNx) nextGeom.setAttribute('normal', new THREE.Float32BufferAttribute(outNorm, 3))
+  if (srcU) nextGeom.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2))
+  if (srcCol) nextGeom.setAttribute('color', new THREE.Float32BufferAttribute(outCol, colorSize))
+  const finalVertCount = outPos.length / 3
+  nextGeom.setIndex(finalVertCount > 65535 ? new THREE.Uint32BufferAttribute(outIdx, 1) : new THREE.Uint16BufferAttribute(outIdx, 1))
+  nextGeom.computeBoundingBox()
+  nextGeom.computeBoundingSphere()
+
+  const prevGeom = mesh.geometry
+  mesh.geometry = nextGeom
+  if (!mesh.userData?.sharedAssetGeom) prevGeom.dispose()
+  mesh.userData.sharedAssetGeom = false
+
+  // Align mesh local transform with heroRoot so baked station-local coordinates sit directly in heroRoot space
+  if (mesh.parent && heroRootMatrixWorld) {
+    const heroToParent = mesh.parent.matrixWorld.clone().invert().multiply(heroRootMatrixWorld)
+    heroToParent.decompose(mesh.position, mesh.quaternion, mesh.scale)
+  } else {
+    mesh.position.set(0, 0, 0)
+    mesh.quaternion.identity()
+    mesh.scale.set(1, 1, 1)
+  }
+  mesh.updateMatrix()
+
+  return { bent: true, addedTriangles }
+}
+
+/**
+ * Apply the opt-in curved-platform spline-bend vertex pass to a sculpted hero station GLB root
+ * (`platforms_*`, `shed_*`, `canopies_*`, `furniture_*`, signage, clocks, luminaires & sockets)
+ * while keeping rigid headhouses unbent and straight stations bit-identical.
+ */
+export function bendHeroStationAlongSpline(
+  stationId: string,
+  heroRoot: THREE.Object3D,
+  spline: WorldSpline,
+  stopS: number,
+  stationIndex1Based?: number
+): HeroCurveBendResult {
+  const config = CURVED_PLATFORM_STATION_CONFIGS[stationId]
+  if (!config) {
+    return { applied: false, profile: null, bentMeshCount: 0, rigidMeshCount: 0, addedTriangles: 0 }
+  }
+
+  heroRoot.updateMatrixWorld(true)
+  const invHeroRoot = heroRoot.matrixWorld.clone().invert()
+  const tmpBox = new THREE.Box3()
+  const tmpMat = new THREE.Matrix4()
+  const meshes: { mesh: THREE.Mesh; localToHero: THREE.Matrix4 }[] = []
+  let zMin = -300
+  let zMax = 180
+
+  heroRoot.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
+    const localToHero = tmpMat.copy(invHeroRoot).multiply(obj.matrixWorld).clone()
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
+    if (obj.geometry.boundingBox) {
+      tmpBox.copy(obj.geometry.boundingBox).applyMatrix4(localToHero)
+      if (Number.isFinite(tmpBox.min.z) && tmpBox.min.z < zMin) zMin = tmpBox.min.z
+      if (Number.isFinite(tmpBox.max.z) && tmpBox.max.z > zMax) zMax = tmpBox.max.z
+    }
+    meshes.push({ mesh: obj, localToHero })
+  })
+
+  const profile = buildStationCurveProfile(spline, stopS, zMin, zMax, 2.0, stationIndex1Based)
+  if (!profile.isCurved) {
+    return { applied: false, profile, bentMeshCount: 0, rigidMeshCount: meshes.length, addedTriangles: 0 }
+  }
+
+  let bentMeshCount = 0
+  let rigidMeshCount = 0
+  let addedTriangles = 0
+
+  for (let i = 0; i < meshes.length; i++) {
+    const { mesh, localToHero } = meshes[i]
+    if (config.rigidMeshNameRe.test(mesh.name || '')) {
+      rigidMeshCount++
+      continue
+    }
+    const res = bendMeshGeometryAlongCurve(mesh, localToHero, profile, config, heroRoot.matrixWorld)
+    if (res.bent) {
+      bentMeshCount++
+      addedTriangles += res.addedTriangles
+    } else {
+      rigidMeshCount++
+    }
+  }
+
+  // Bend platform-attached socket Empties (canopy lights, travelers, signs, clocks) so pooled lights/travelers follow the curve!
+  const bentSocketPos = new THREE.Vector3()
+  const socketYawQuat = new THREE.Quaternion()
+  const yUp = new THREE.Vector3(0, 1, 0)
+  const smp: StationCurveSample = { dx: 0, dy: 0, z: 0, yaw: 0, cosYaw: 1, sinYaw: 0 }
+  heroRoot.traverse((obj) => {
+    const name = obj.name || ''
+    if (!/^socket_(canopy_light|traveler|sign|clock|departure_board)_/i.test(name)) return
+    const p = obj.position
+    const w = evaluateStationBendWeight(p.x, p.y, p.z, config.rigidZones)
+    if (w <= 1e-6) return
+    const origZ = p.z
+    profile.bendPoint(p.x, p.y, p.z, w, bentSocketPos)
+    obj.position.copy(bentSocketPos)
+    const yaw = profile.sample(origZ, smp).yaw * w
+    if (Math.abs(yaw) > 1e-6) {
+      socketYawQuat.setFromAxisAngle(yUp, yaw)
+      obj.quaternion.premultiply(socketYawQuat)
+    }
+    obj.updateMatrix()
+  })
+
+  heroRoot.updateMatrixWorld(true)
+  return {
+    applied: bentMeshCount > 0,
+    profile,
+    bentMeshCount,
+    rigidMeshCount,
+    addedTriangles
+  }
+}
+
 interface BuiltStation {
   descriptor: StationDescriptor
   group: THREE.Group
@@ -1896,6 +2638,9 @@ export class StationManager {
   public bindHeroStationGlb(stationId: string, heroRoot: THREE.Object3D): () => void {
     const idx1 = getStationIndexById(stationId)
     const desc = idx1 >= 1 ? getStationDescriptor(idx1) : null
+    const curveBend = desc
+      ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)
+      : null
     const signTex = desc ? createStationSignTexture(desc) : null
     if (signTex) {
       signTex.flipY = false // glTF planar UVs expect flipY=false so SBB signs read right-side up!
@@ -1996,6 +2741,15 @@ export class StationManager {
         terminusEndZ,
         avoidSockets
       })
+      let pidYaw = 0
+      if (curveBend?.applied && curveBend.profile) {
+        const origZ = pidPlacement.z
+        const bentPid = curveBend.profile.bendPoint(pidPlacement.x, pidPlacement.y, pidPlacement.z, 1.0)
+        pidPlacement.x = bentPid.x
+        pidPlacement.y = bentPid.y
+        pidPlacement.z = bentPid.z
+        pidYaw = curveBend.profile.sample(origZ).yaw
+      }
       // Raycast straight up against hero canopy/shed structure so twin hanger rods terminate flush at the soffit!
       if (overheadMeshes.length > 0) {
         const rayOrigin = new THREE.Vector3(pidPlacement.x, pidPlacement.y + 0.31, pidPlacement.z)
@@ -2011,6 +2765,9 @@ export class StationManager {
         this.uLampGlow.value * 0.42 + 0.14
       )
       pidBoard = buildHangingPlatformPidBoard(desc, pidPlacement, this.heroIronMat, this.lastLocalSolarTime, initEmissive)
+      if (Math.abs(pidYaw) > 1e-6) {
+        pidBoard.group.rotation.y = pidYaw
+      }
       const pidParent = heroRoot.getObjectByName('hero_detail') ?? heroRoot
       pidParent.add(pidBoard.group)
       pidBoard.group.updateMatrix()
