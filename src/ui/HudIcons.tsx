@@ -6,7 +6,7 @@ export interface HudIconProps {
 }
 
 export const Svg: React.FC<{ size?: number; className?: string; children: React.ReactNode }> = ({
-  size = 16,
+  size = 18,
   className,
   children
 }) => (
@@ -16,7 +16,7 @@ export const Svg: React.FC<{ size?: number; className?: string; children: React.
     viewBox="0 0 20 20"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.75"
+    strokeWidth="2.1"
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
@@ -73,7 +73,7 @@ export const IconHold: React.FC<HudIconProps> = (p) => (
 
 export const IconDepart: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
-    <path d="M6.5 5l8 5-8 5V5z" />
+    <path d="M6 4.5l9 5.5-9 5.5V4.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.2" />
   </Svg>
 )
 

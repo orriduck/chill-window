@@ -60,8 +60,8 @@
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px 7px 10px;
+  gap: 9px;
+  padding: 8px 16px 8px 12px;
   border-radius: 999px;
   background: var(--backlight-panel-bg);
   border: 1px solid var(--housing-border);
@@ -86,9 +86,9 @@
 
 .streaming-loader-label {
   font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink-primary);
   text-shadow: var(--backlight-glow);
   white-space: nowrap;
@@ -129,7 +129,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 4px 5px;
+  padding: 4px 6px;
   border-radius: var(--radius-bar);
   background: var(--backlight-panel-bg);
   border: 1px solid var(--housing-border);
@@ -144,8 +144,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  padding: 0 11px;
+  height: 40px;
+  padding: 0 13px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
@@ -162,13 +162,13 @@
 }
 
 .solari-block.is-icon-only {
-  padding: 0 10px;
+  padding: 0 12px;
 }
 
 .solari-block.is-icon-only:hover,
 .solari-block.is-icon-only:focus-visible,
 .solari-block.is-icon-only.is-hovered {
-  padding: 0 13px;
+  padding: 0 15px;
 }
 
 /* Crisp Architectural Divider Hairlines Between Neutral Slots */
@@ -179,7 +179,7 @@
   top: 50%;
   transform: translateY(-50%);
   width: 1px;
-  height: 15px;
+  height: 18px;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0) 0%,
@@ -192,8 +192,8 @@
 
 /* Iconic Schiphol Backlit Signal-Amber Departure Plaque (Next Station ETA) */
 .solari-block-next-station {
-  margin: 0 3px;
-  padding: 0 12px;
+  margin: 0 4px;
+  padding: 0 14px;
   background: var(--backlight-amber-bg);
   border-color: rgba(255, 240, 185, 0.42);
   box-shadow: var(--backlight-amber-shadow);
@@ -206,14 +206,14 @@
 }
 
 .solari-block-next-station .wayfind-value {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-on-signal);
   text-shadow: none;
 }
 
 .solari-block-next-station .wayfind-expand-text {
   color: var(--ink-on-signal);
-  font-weight: 600;
+  font-weight: 700;
   text-shadow: none;
 }
 
@@ -291,7 +291,7 @@
 
 .solari-block.is-active .wayfind-expand-text {
   color: var(--ink-on-signal);
-  font-weight: 600;
+  font-weight: 700;
   text-shadow: none;
 }
 
@@ -309,20 +309,20 @@
   justify-content: center;
   flex: none;
   color: inherit;
-  opacity: 0.94;
+  opacity: 0.96;
   filter: var(--backlight-icon-glow);
 }
 
 .wayfind-value-wrap {
-  margin-left: 6px;
+  margin-left: 7px;
 }
 
 .wayfind-value {
   display: inline-block;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
   color: inherit;
   text-shadow: var(--backlight-glow);
   white-space: nowrap;
@@ -332,22 +332,23 @@
 .wayfind-region-pair {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 6px;
   white-space: nowrap;
 }
 
 .wayfind-region-country {
-  font-weight: 500;
+  font-weight: 700;
   color: var(--ink-primary);
 }
 
 .wayfind-region-sep {
   color: var(--ink-faint);
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .wayfind-region-sub {
-  font-weight: 400;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--ink-secondary);
 }
 
@@ -373,10 +374,10 @@
 }
 
 .wayfind-expand-text {
-  padding-left: 7px;
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.005em;
+  padding-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
@@ -387,7 +388,7 @@
 
 .solari-block.is-icon-only.is-active .wayfind-expand-text {
   color: var(--ink-on-signal);
-  font-weight: 600;
+  font-weight: 700;
   text-shadow: none;
 }
 
@@ -445,35 +446,6 @@
   }
 }
 
-/* Crisp Opaque Micro Version Tag Inside .hud-bottom */
-.hud-version-tag {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: #14181f;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
-  font-family: var(--font-sans);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--ink-secondary);
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-  line-height: 1.25;
-  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
-}
-
-.hud-version-tag:hover,
-.hud-version-tag:focus-visible {
-  color: var(--signal-amber);
-  border-color: var(--signal-amber-line);
-  background: #1a1f28;
-  outline: none;
-}
-
 /* Floating Opaque Backlit Lightbox Popovers Above the Badges */
 .compact-drawer {
   position: absolute;
@@ -513,18 +485,18 @@
 
 .popover-title {
   font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
   text-shadow: var(--backlight-glow);
 }
 
 .popover-section-label {
   font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
   color: var(--ink-secondary);
 }
 
@@ -570,15 +542,15 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
+  height: 38px;
   padding: 0 11px;
   border-radius: 10px;
   border: 1px solid var(--housing-border-subtle);
   background: var(--housing-well);
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   transition:
     color 150ms ease,
@@ -600,7 +572,7 @@
   border-color: rgba(255, 240, 185, 0.45);
   box-shadow: var(--backlight-amber-shadow);
   color: var(--ink-on-signal);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .popover-choice-btn.active .popover-kbd {
@@ -634,15 +606,15 @@
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 11px;
+  min-height: 38px;
+  padding: 7px 12px;
   border-radius: 10px;
   border: 1px solid var(--housing-border-subtle);
   background: var(--housing-well);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -767,8 +739,8 @@
 .compact-about-link {
   display: inline-block;
   font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink-secondary);
   text-decoration: none;
   transition: color 150ms ease;
@@ -780,11 +752,30 @@
   outline: none;
 }
 
-.compact-version-meta {
+.compact-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--housing-well);
+  border: 1px solid var(--housing-border);
   font-family: var(--font-sans);
-  font-size: 10.5px;
-  color: var(--ink-whisper);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  line-height: 1.25;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.compact-version-badge:hover,
+.compact-version-badge:focus-visible {
+  color: var(--signal-amber);
+  border-color: var(--signal-amber-line);
+  background: var(--housing-hover);
+  outline: none;
 }
 
 .compact-row-icon {
@@ -1715,12 +1706,12 @@
 
   .wayfind-pill-telemetry .solari-block {
     height: 36px;
-    padding: 0 7px;
+    padding: 0 5.5px;
   }
 
   .wayfind-pill-telemetry .solari-block-next-station {
-    margin: 0 2px;
-    padding: 0 8px;
+    margin: 0 1.5px;
+    padding: 0 7px;
   }
 
   .wayfind-pill-controls .solari-block {
@@ -1729,29 +1720,40 @@
   }
 
   .wayfind-pill-telemetry .wayfind-icon svg {
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
   }
 
   .wayfind-pill-controls .wayfind-icon svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
 
   .wayfind-value-wrap {
-    margin-left: 4px;
+    margin-left: 3.5px;
   }
 
   .wayfind-value {
-    font-size: 11px;
-    letter-spacing: -0.02em;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
   }
 
   .wayfind-region-pair {
     gap: 3px;
-    max-width: 120px;
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .wayfind-region-country {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .wayfind-region-sub {
+    font-size: 11.5px;
+    font-weight: 500;
   }
 
   .solari-block:hover .wayfind-expand,

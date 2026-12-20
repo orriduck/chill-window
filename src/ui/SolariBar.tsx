@@ -314,7 +314,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="time"
             flipKey={`${clockText}|${zoneText}`}
-            icon={<IconClock size={15} />}
+            icon={<IconClock size={17} />}
             compactValue={clockText}
             expandLabel={zoneText}
             ariaLabel={`Local time ${clockText} ${zoneText}`}
@@ -324,7 +324,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="weather"
             flipKey={`${weather}|${roundedTemp}|${daylightFactor < 0.25 ? 'n' : 'd'}`}
-            icon={<WeatherIcon size={15} />}
+            icon={<WeatherIcon size={17} />}
             compactValue={tempShort}
             expandLabel={weatherWord}
             ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
@@ -334,7 +334,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="region"
             flipKey={`${currentRegionId}|${plate.name}`}
-            icon={<IconRegionPin size={15} />}
+            icon={<IconRegionPin size={17} />}
             compactValue={
               <span className="wayfind-region-pair">
                 <span className="wayfind-region-country">{plate.name}</span>
@@ -349,7 +349,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="next-station"
             flipKey={`${nextStopFull.name}|${compactEta}`}
-            icon={<IconNextStop size={15} />}
+            icon={<IconNextStop size={17} />}
             compactValue={compactEta}
             expandLabel={nextStopFull.name}
             interactive
@@ -367,7 +367,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="speed"
             flipKey={resolveSpeedFlipKey(displaySpeed)}
-            icon={<IconSpeedGauge size={15} />}
+            icon={<IconSpeedGauge size={17} />}
             compactValue={displaySpeed}
             expandLabel="km/h"
             ariaLabel={`Speed ${displaySpeed} km/h`}
@@ -380,7 +380,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="view"
             flipKey={`view|${cameraMode}`}
-            icon={<ViewIcon size={16} />}
+            icon={<ViewIcon size={18} />}
             expandLabel={`View · ${viewModeLabel}`}
             interactive
             active={activeDrawer === 'view'}
@@ -393,7 +393,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="audio"
             flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
-            icon={<AudioIcon size={16} />}
+            icon={<AudioIcon size={18} />}
             expandLabel={`Audio · ${audioStateText}`}
             interactive
             active={activeDrawer === 'sound'}
@@ -406,7 +406,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="options"
             flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}
-            icon={<IconCabinMenu size={16} />}
+            icon={<IconCabinMenu size={18} />}
             expandLabel={`Options · ${optionsDetail}`}
             interactive
             active={activeDrawer === 'menu'}

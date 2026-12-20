@@ -111,7 +111,7 @@ describe('standalone /about licenses & attributions page', () => {
     }
   })
 
-  it('exposes subtle /about links from the bottom HUD version tag and the Cabin Menu drawer', () => {
+  it('exposes /about links from the start screen version badge and the Options menu', () => {
     useTrainStore.setState({
       ...INITIAL_TRAIN_STATE,
       ready: true,
@@ -121,7 +121,8 @@ describe('standalone /about licenses & attributions page', () => {
     const appHtml = renderToStaticMarkup(React.createElement(App))
     const menuHtml = renderToStaticMarkup(React.createElement(MenuSheet, { onClose: () => {} }))
 
-    expect(appHtml).toMatch(/<a[^>]*href="\/about"[^>]*data-testid="app-version"[^>]*>v/)
+    expect(appHtml).toMatch(/<a[^>]*href="\/about"[^>]*data-testid="start-version"[^>]*>v/)
+    expect(menuHtml).toMatch(/<a[^>]*href="\/about"[^>]*data-testid="app-version"[^>]*>v/)
     expect(menuHtml).toMatch(/<a[^>]*href="\/about"[^>]*>About &amp; Licenses<\/a>/)
   })
 })

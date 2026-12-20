@@ -226,7 +226,15 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       <div className="compact-divider" />
       <div className="compact-footer-row">
         <a href="/about" className="compact-about-link">About &amp; Licenses</a>
-        <span className="compact-version-meta">{APP_VERSION_TAG}</span>
+        <a
+          href="/about"
+          className="compact-version-badge"
+          data-testid="app-version"
+          title="About & Licenses"
+          aria-label={`About & Licenses (${APP_VERSION_TAG})`}
+        >
+          {APP_VERSION_TAG}
+        </a>
       </div>
     </div>
   )

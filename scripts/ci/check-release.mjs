@@ -120,12 +120,13 @@ export function evaluateRelease(rootDir = process.cwd()) {
   )
 
   const app = readFileSync(join(root, 'src/ui/App.tsx'), 'utf8')
-  const bottom = app.indexOf('className="hud-bottom"')
-  const tag = app.indexOf('data-testid="app-version"')
+  const drawers = readFileSync(join(root, 'src/ui/NordicDrawers.tsx'), 'utf8')
+  const hasHudBottom = app.includes('className="hud-bottom"') && app.includes('<LazyMenuSheet')
+  const hasMenuVersionTag = /data-testid="app-version"[^>]*>\s*\{APP_VERSION_TAG\}/.test(drawers)
   add(
-    'Version tag renders inside the bottom HUD row',
-    bottom > 0 && tag > bottom && /data-testid="app-version"[^>]*>\s*\{APP_VERSION_TAG\}/.test(app),
-    'src/ui/App.tsx .hud-bottom > [data-testid=app-version] = {APP_VERSION_TAG}'
+    'Version tag renders inside the Options menu',
+    hasHudBottom && hasMenuVersionTag,
+    'src/ui/NordicDrawers.tsx MenuSheet > [data-testid=app-version] = {APP_VERSION_TAG}'
   )
 
   return { ok: checks.every((c) => c.ok), checks }
