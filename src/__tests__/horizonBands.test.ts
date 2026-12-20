@@ -194,7 +194,15 @@ describe('horizon ring coverage', () => {
     isRegionReady: (id: RegionId) => ready.has(id)
   }
 
-  const sys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+  const flatSurface = { sampleTerrainHeight: () => 0 }
+  const stubPos = new THREE.Vector3()
+  const stubTangent = new THREE.Vector3(0, 0, 1)
+  const stubRight = new THREE.Vector3(1, 0, 0)
+  const stubSpline = {
+    originOffset: new THREE.Vector3(),
+    sampleLocal: (s: number) => ({ pos: stubPos.set(0, 0, s), tangent: stubTangent, flatRight: stubRight })
+  }
+  const sys = new HorizonBandSystem(stubSpline, flatSurface, sources, atmosphere())
   afterAll(() => sys.dispose())
   const cam = new THREE.Vector3()
   const STATIONS_PER_TEST = 24
@@ -208,12 +216,42 @@ describe('horizon ring coverage', () => {
     for (let i = first; i <= last; i++) {
       const stop = getStationStopS(i)
       for (const s of [stop, stop + GLOBAL_LEGS[i - 1].lengthM / 2]) {
-        cam.copy(rig.spline.sampleLocal(s).pos)
+        cam.set(0, 0, s)
         sys.update(s, cam, 0)
         expect(sys.ringCoverage(), `station ${i} s ${Math.round(s)} assets ${loaded}`).toBeGreaterThan(0.999)
       }
     }
   }, 60_000)
+
+  it('scans real UnifiedWorldSurface ridges and keeps full ring coverage across representative biomes', () => {
+    ready = new Set<RegionId>(REGION_IDS)
+    const realSys = new HorizonBandSystem(rig.spline, rig.surface, sources, atmosphere())
+    try {
+      // Representative biomes: Alps, Steppe, Coast, Canyon, Jiangnan, Hokkaido.
+      const sampleStations = [
+        'innsbruck-hbf',
+        'shalkar',
+        'seattle-king-street',
+        'glenwood-springs',
+        'shanghai-hongqiao',
+        'sapporo-station'
+      ] as const
+      for (const id of sampleStations) {
+        const idx = getStationIndexById(id)
+        const s = getStationStopS(idx) + GLOBAL_LEGS[idx - 1].lengthM / 2
+        rig.spline.rebaseToS(s)
+        cam.copy(rig.spline.sampleLocal(s).pos)
+        realSys.update(s, cam, 0)
+        expect(realSys.ringCoverage(), `${id} mid-leg`).toBeGreaterThan(0.999)
+        const ridge = realSys.ridgeForTest()
+        expect(ridge.edge.length, id).toBe(ridge.columns)
+        expect(Number.isFinite(ridge.relief), id).toBe(true)
+        expect(ridge.relief, id).toBeGreaterThanOrEqual(0)
+      }
+    } finally {
+      realSys.dispose()
+    }
+  }, 30_000)
 
   it('keeps the procedural ring visible, shadowless and under 200 triangles', () => {
     const ring = sys.group.getObjectByName(`HorizonBand_${PROCEDURAL_RING_ID}`) as THREE.Mesh
