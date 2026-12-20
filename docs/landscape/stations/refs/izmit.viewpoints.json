@@ -1,0 +1,213 @@
+{
+ "id": "izmit",
+ "generated": "2026-12-20",
+ "frame": {
+  "origin": [
+   40.7613632,
+   29.917696
+  ],
+  "travelBearingDeg": 96.9
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-6e6c35f2",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=6e6c35f2-85fa-48bf-a467-2fb1a93f7e66",
+   "image": "https://panoramax.burakonder.net/derivatives/6e/6c/35/f2/85fa-48bf-a467-2fb1a93f7e66/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-05-10",
+   "lat": 40.7622384,
+   "lon": 29.9182912,
+   "headingDeg": 211,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 109,
+   "serves": [
+    "street"
+   ],
+   "along": 38.1,
+   "left": 102.6,
+   "headingRelDeg": 114
+  },
+  {
+   "id": "panoramax-175115c2",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=175115c2-751e-4258-9046-b4b913454f1e",
+   "image": "https://panoramax.burakonder.net/derivatives/17/51/15/c2/751e-4258-9046-b4b913454f1e/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-05-10",
+   "lat": 40.7620931,
+   "lon": 29.9186055,
+   "headingDeg": 211,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 112,
+   "serves": [
+    "street"
+   ],
+   "along": 66.3,
+   "left": 89.8,
+   "headingRelDeg": 114
+  },
+  {
+   "id": "commons-48694340",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_Herakles_heykeli.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/KAEM_Herakles_heykeli.jpg/1280px-KAEM_Herakles_heykeli.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76238069,
+   "lon": 29.91778347,
+   "headingDeg": 91,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 113,
+   "serves": [
+    "street"
+   ],
+   "along": -6.3,
+   "left": 113.2,
+   "headingRelDeg": -6
+  },
+  {
+   "id": "commons-48694517",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(2).jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/KAEM_buluntu_%282%29.jpg/1280px-KAEM_buluntu_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76217008,
+   "lon": 29.91676969,
+   "headingDeg": 351,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 119,
+   "serves": [
+    "street"
+   ],
+   "along": -88.2,
+   "left": 79.7,
+   "headingRelDeg": -106
+  },
+  {
+   "id": "commons-48694519",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_buluntu_(4).jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/KAEM_buluntu_%284%29.jpg/1280px-KAEM_buluntu_%284%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76205919,
+   "lon": 29.91629997,
+   "headingDeg": 322,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 141,
+   "serves": [
+    "street"
+   ],
+   "along": -126,
+   "left": 62.7,
+   "headingRelDeg": -135
+  },
+  {
+   "id": "commons-48694615",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_Karamano%C4%9Fullar%C4%B1_sikkeleri.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/KAEM_Karamano%C4%9Fullar%C4%B1_sikkeleri.jpg/1280px-KAEM_Karamano%C4%9Fullar%C4%B1_sikkeleri.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76264569,
+   "lon": 29.91713119,
+   "headingDeg": 348,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 150,
+   "serves": [
+    "street"
+   ],
+   "along": -64.4,
+   "left": 135.9,
+   "headingRelDeg": -109
+  },
+  {
+   "id": "commons-48600392",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina.jpg/1280px-Kocaeli_Arkeoloji_ve_Etnografya_M%C3%BCzesi_ana_bina.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76208297,
+   "lon": 29.91608358,
+   "headingDeg": 256,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 158,
+   "serves": [
+    "street"
+   ],
+   "along": -144.4,
+   "left": 63.1,
+   "headingRelDeg": 159
+  },
+  {
+   "id": "commons-48600692",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KAEM_Roma_ve_Bizans_s%C3%BCtunlar%C4%B1.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/KAEM_Roma_ve_Bizans_s%C3%BCtunlar%C4%B1.jpg/1280px-KAEM_Roma_ve_Bizans_s%C3%BCtunlar%C4%B1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-04-29",
+   "lat": 40.76235608,
+   "lon": 29.91635489,
+   "headingDeg": 226,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 158,
+   "serves": [
+    "street"
+   ],
+   "along": -125.4,
+   "left": 96,
+   "headingRelDeg": 129
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

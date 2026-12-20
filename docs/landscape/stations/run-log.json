@@ -1899,16 +1899,16 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 248,
-   "buildings": 7501,
+   "buildings": 7495,
    "rings": {
-    "A": 437,
-    "B": 7064,
-    "C": 13969,
+    "A": 429,
+    "B": 7066,
+    "C": 13968,
     "D": 28
    },
-   "committedBytes": 564267,
-   "bytes": 411134,
-   "png": 29953
+   "committedBytes": 582979,
+   "bytes": 428959,
+   "png": 30055
   },
   "eskisehir": {
    "ok": true,
@@ -3010,6 +3010,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "izmit": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",
