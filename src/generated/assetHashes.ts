@@ -68,6 +68,8 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/models/world/tunnel-portal.glb": "7b91214a",
   "/stations/akhalkalaki.json": "85197708",
   "/stations/akhalkalaki.terrain.json": "6474dcf7",
+  "/stations/aktau-port.json": "11a44426",
+  "/stations/aktau-port.terrain.json": "a1c3ee51",
   "/stations/ankara-yht.json": "2ae029d9",
   "/stations/ankara-yht.terrain.json": "c960bae2",
   "/stations/baku-central.json": "a5cf608b",
