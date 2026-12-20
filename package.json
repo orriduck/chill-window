@@ -22,6 +22,8 @@
     "smoke:live": "node scripts/smoke-live.mjs",
     "docs:sync": "node scripts/docs-sync.mjs",
     "docs:check": "node scripts/docs-sync.mjs --check",
+    "version:bump": "node scripts/bump-version.mjs",
+    "merge:pr": "node scripts/merge-pr.mjs",
     "verify:release": "node scripts/verify-release.mjs",
     "verify:player": "node scripts/verify-player-baseline.mjs",
     "verify:visual": "node scripts/verify-visual.mjs",
