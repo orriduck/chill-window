@@ -175,11 +175,16 @@
   transition: opacity 500ms ease;
 }
 
+/* The faded meter shares the grid cell with the entry buttons; opacity < 1 lifts it above them once their
+   fade-in transform ends, so it must not take clicks. */
 .is-choosing .loading-meter-wrap {
   opacity: 0;
+  pointer-events: none;
 }
 
 .entry-choice {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
