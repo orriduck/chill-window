@@ -1,17 +1,22 @@
 import * as THREE from 'three/webgpu'
 import { GLOBAL_LOOP_LENGTH_M, getNearestStationAtDistance } from '../GlobalRailNetwork'
 import type { SplineSample } from '../WorldSpline'
-import { signalFamilyForCountry, type SignalFamily } from './signalStyles'
+import { familyHasDistantSignal, signalFamilyForCountry, type SignalFamily } from './signalStyles'
 
 export type SignKind = 'distance' | 'speed'
+export type MicroSignKind = 'hectometre' | 'countdown' | 'whistle'
 
 const MILE_M = 1609.344
 const SPEED_BOARD_BEFORE_STOP_M = 1500
+const DISTANT_SIGNAL_BEFORE_STOP_M = 1830
+const WHISTLE_BOARD_BEFORE_STOP_M = 360
+const HECTOMETRE_STEP_M = 200
 const SIGN_SNAP_M = 60
 const SIGN_LAT_M = 3.5
-const MAX_SIGNS = 40
-const MAX_SEGMENTS = MAX_SIGNS * 28
-const MAX_PLATES = MAX_SIGNS * 2
+const BOLLARD_LAT_M = 3.25
+const MAX_POSTS = 112
+const MAX_PLATES = 260
+const MAX_SEGMENTS = 1440
 
 export interface SignSite {
   s: number
@@ -19,6 +24,15 @@ export interface SignSite {
   kind: SignKind
   family: SignalFamily
   label: string
+}
+
+export interface MicroSignSite {
+  s: number
+  track: 1 | 2
+  kind: MicroSignKind
+  family: SignalFamily
+  /** Stripe count (1..3) for approach countdown boards, or hectometre index (2, 4, 6, 8). */
+  value: number
 }
 
 interface SignLook {
@@ -30,6 +44,7 @@ interface SignLook {
   border: string | null
   face: string
   ink: string
+  diamond?: boolean
 }
 
 /** Distance posts: kilometres everywhere except miles in the USA, Canada (railway miles) and the UK. */
@@ -56,13 +71,13 @@ const DISTANCE_LOOK: Record<SignalFamily, SignLook> = {
 }
 
 const SPEED_LOOK: Record<SignalFamily, SignLook> = {
-  ch: { postH: 2.4, postR: 0.04, postColor: '#7d8084', plateW: 0.6, plateH: 0.5, border: '#141516', face: '#ecebe6', ink: '#141516' },
+  ch: { postH: 2.4, postR: 0.04, postColor: '#7d8084', plateW: 0.56, plateH: 0.56, border: '#141516', face: '#f59e0b', ink: '#141516', diamond: true },
   de: { postH: 2.4, postR: 0.04, postColor: '#7d8084', plateW: 0.5, plateH: 0.66, border: '#141516', face: '#ecebe6', ink: '#141516' },
-  fr: { postH: 2.4, postR: 0.04, postColor: '#7d8084', plateW: 0.6, plateH: 0.5, border: '#141516', face: '#f2c418', ink: '#141516' },
+  fr: { postH: 2.4, postR: 0.04, postColor: '#7d8084', plateW: 0.54, plateH: 0.54, border: '#141516', face: '#f2c418', ink: '#141516', diamond: true },
   cn: { postH: 2.2, postR: 0.05, postColor: '#d8d6d0', plateW: 0.6, plateH: 0.6, border: '#141516', face: '#ecebe6', ink: '#141516' },
   osjd: { postH: 2.2, postR: 0.05, postColor: '#d8d6d0', plateW: 0.46, plateH: 0.6, border: '#141516', face: '#ecebe6', ink: '#141516' },
-  jp: { postH: 2.2, postR: 0.05, postColor: '#e4e2dc', plateW: 0.6, plateH: 0.5, border: '#141516', face: '#f2c418', ink: '#141516' },
-  us: { postH: 2.4, postR: 0.04, postColor: '#9aa0a3', plateW: 0.5, plateH: 0.62, border: null, face: '#ecebe6', ink: '#141516' },
+  jp: { postH: 2.2, postR: 0.05, postColor: '#e4e2dc', plateW: 0.54, plateH: 0.54, border: '#141516', face: '#f2c418', ink: '#141516', diamond: true },
+  us: { postH: 2.4, postR: 0.04, postColor: '#9aa0a3', plateW: 0.52, plateH: 0.52, border: '#141516', face: '#f2c418', ink: '#141516', diamond: true },
   uk: { postH: 2.0, postR: 0.04, postColor: '#9aa0a3', plateW: 0.62, plateH: 0.5, border: '#141516', face: '#ecebe6', ink: '#141516' }
 }
 
@@ -74,6 +89,12 @@ const DIGIT_SEGMENTS: Record<string, number[]> = {
   '0': [0, 1, 2, 3, 4, 5], '1': [1, 2], '2': [0, 1, 6, 4, 3], '3': [0, 1, 6, 2, 3], '4': [5, 6, 1, 2],
   '5': [0, 5, 6, 2, 3], '6': [0, 5, 4, 3, 2, 6], '7': [0, 1, 2], '8': [0, 1, 2, 3, 4, 5, 6], '9': [0, 1, 2, 3, 5, 6]
 }
+
+const C_PLINTH = '#9c9992'
+const C_CLAMP = '#5c6066'
+const C_WHITE = '#ecebe6'
+const C_BLACK = '#141516'
+const C_AMBER_CAP = '#f2c418'
 
 function snap(s: number): number {
   return Math.round(s / SIGN_SNAP_M) * SIGN_SNAP_M
@@ -108,6 +129,52 @@ export function signSitesInRange(minS: number, maxS: number): SignSite[] {
   return sites
 }
 
+/**
+ * Enriched lineside micro-detail boards (200 m hectometre bollards, 3-2-1 distant approach countdown
+ * chevron boards, and station-throat whistle boards) rendered into the exact same 3 instanced meshes.
+ */
+export function microDetailSitesInRange(minS: number, maxS: number): MicroSignSite[] {
+  const sites: MicroSignSite[] = []
+
+  // 1. Station-approach countdown markers (3, 2, 1 stripes before distant/home signal) + whistle boards
+  const seen = new Set<number>()
+  const reach = DISTANT_SIGNAL_BEFORE_STOP_M + 400
+  for (let probe = minS - reach; probe <= maxS + reach; probe += 1000) {
+    const near = getNearestStationAtDistance(probe)
+    if (seen.has(near.stopS)) continue
+    seen.add(near.stopS)
+    const family = signalFamilyForCountry(near.station.country)
+    const stop = near.stopS
+
+    const whistleS = snap(stop - WHISTLE_BOARD_BEFORE_STOP_M) + 12
+    if (whistleS >= minS && whistleS <= maxS) {
+      sites.push({ s: whistleS, track: 1, kind: 'whistle', family, value: 1 })
+    }
+
+    const baseBefore = familyHasDistantSignal(family) ? DISTANT_SIGNAL_BEFORE_STOP_M : 630
+    for (let stripes = 1; stripes <= 3; stripes++) {
+      const s = snap(stop - baseBefore - stripes * 100) + 12
+      if (s >= minS && s <= maxS) {
+        sites.push({ s, track: 1, kind: 'countdown', family, value: stripes })
+      }
+    }
+  }
+
+  // 2. 200 m intermediate hectometre / cess reflector bollards on open line (skips km posts)
+  const firstHm = Math.ceil(minS / HECTOMETRE_STEP_M)
+  for (let k = firstHm; k * HECTOMETRE_STEP_M <= maxS; k++) {
+    const mod5 = ((k % 5) + 5) % 5
+    if (mod5 === 0) continue // km post already stands here
+    const s = k * HECTOMETRE_STEP_M
+    const near = getNearestStationAtDistance(s)
+    if (near.distanceM < 420) continue
+    const family = signalFamilyForCountry(near.station.country)
+    sites.push({ s, track: 1, kind: 'hectometre', family, value: mod5 * 2 })
+  }
+
+  return sites
+}
+
 export interface SignPlacementContext {
   sampleLocal(s: number): SplineSample
   track2LateralM(s: number): number
@@ -126,7 +193,10 @@ function makeMesh(geom: THREE.BufferGeometry, mat: THREE.Material, max: number, 
   return mesh
 }
 
-/** Lineside boards in three draws: posts, plates and seven-segment numerals, all instanced with colours. */
+/**
+ * Lineside boards and micro-detail markers in three draws total:
+ * posts, plates (including plinths & diamond speed plaques), and seven-segment numerals/chevrons.
+ */
 export class TracksideSigns {
   readonly group = new THREE.Group()
   private readonly posts: THREE.InstancedMesh
@@ -137,58 +207,90 @@ export class TracksideSigns {
   private readonly postGeom = new THREE.CylinderGeometry(1, 1, 1, 8).translate(0, 0.5, 0)
   private readonly boxGeom = new THREE.BoxGeometry(1, 1, 1)
 
+  // Hoisted scratch math for zero runtime allocations inside rebuild()
+  private readonly up = new THREE.Vector3(0, 1, 0)
+  private readonly zAxis = new THREE.Vector3(0, 0, 1)
+  private readonly fwd = new THREE.Vector3()
+  private readonly side = new THREE.Vector3()
+  private readonly base = new THREE.Matrix4()
+  private readonly local = new THREE.Matrix4()
+  private readonly out = new THREE.Matrix4()
+  private readonly pos = new THREE.Vector3()
+  private readonly q = new THREE.Quaternion()
+  private readonly scl = new THREE.Vector3()
+  private readonly col = new THREE.Color()
+
   constructor() {
     this.group.name = 'TracksideSigns'
-    this.mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.05 })
+    this.mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.52, metalness: 0.08 })
     this.mat.name = 'TracksideSignBoard'
-    this.inkMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, metalness: 0 })
+    this.inkMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.68, metalness: 0 })
     this.inkMat.name = 'TracksideSignInk'
-    this.posts = makeMesh(this.postGeom, this.mat, MAX_SIGNS, 'TracksideSignPosts')
+    this.posts = makeMesh(this.postGeom, this.mat, MAX_POSTS, 'TracksideSignPosts')
     this.plates = makeMesh(this.boxGeom, this.mat, MAX_PLATES, 'TracksideSignPlates')
     this.segments = makeMesh(this.boxGeom, this.inkMat, MAX_SEGMENTS, 'TracksideSignNumerals')
     this.group.add(this.posts, this.plates, this.segments)
+  }
+
+  private put(
+    mesh: THREE.InstancedMesh,
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    c: string,
+    rotZ = 0
+  ): void {
+    if (rotZ !== 0) this.q.setFromAxisAngle(this.zAxis, rotZ)
+    else this.q.identity()
+    this.local.compose(this.pos.set(x, y, z), this.q, this.scl.set(sx, sy, sz))
+    this.out.multiplyMatrices(this.base, this.local)
+    mesh.setMatrixAt(i, this.out)
+    mesh.setColorAt(i, this.col.set(c))
+  }
+
+  private setBaseFrame(smp: SplineSample, track: 1 | 2, latM: number, track2LatM: number): void {
+    const dir = track === 1 ? 1 : -1
+    const lat = track === 1 ? -latM : track2LatM + latM
+    this.fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
+    this.side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)
+    this.base
+      .makeBasis(this.side, this.up, this.fwd)
+      .setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.3, smp.pos.z + smp.flatRight.z * lat)
   }
 
   rebuild(minS: number, maxS: number, ctx: SignPlacementContext): void {
     let nPost = 0
     let nPlate = 0
     let nSeg = 0
-    const up = new THREE.Vector3(0, 1, 0)
-    const fwd = new THREE.Vector3()
-    const side = new THREE.Vector3()
-    const base = new THREE.Matrix4()
-    const local = new THREE.Matrix4()
-    const out = new THREE.Matrix4()
-    const pos = new THREE.Vector3()
-    const q = new THREE.Quaternion()
-    const scl = new THREE.Vector3()
-    const col = new THREE.Color()
-    const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: string) => {
-      local.compose(pos.set(x, y, z), q.identity(), scl.set(sx, sy, sz))
-      out.multiplyMatrices(base, local)
-      mesh.setMatrixAt(i, out)
-      mesh.setColorAt(i, col.set(c))
-    }
 
+    // 1. Primary distance posts & station-approach speed boards (with plinths, clamps & diamond speed plaques)
     for (const site of signSitesInRange(minS, maxS)) {
-      if (nPost >= MAX_SIGNS || nPlate + 2 > MAX_PLATES || nSeg + site.label.length * 7 > MAX_SEGMENTS) break
+      if (nPost >= MAX_POSTS || nPlate + 4 > MAX_PLATES || nSeg + site.label.length * 7 > MAX_SEGMENTS) break
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp)) continue
       const look = site.kind === 'speed' ? SPEED_LOOK[site.family] : DISTANCE_LOOK[site.family]
-      const dir = site.track === 1 ? 1 : -1
-      const lat = site.track === 1 ? -SIGN_LAT_M : ctx.track2LateralM(site.s) + SIGN_LAT_M
-      fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
-      side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)
-      base.makeBasis(side, up, fwd).setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.3, smp.pos.z + smp.flatRight.z * lat)
+      this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
 
       const plateY = look.postH - look.plateH * 0.5
-      put(this.posts, nPost++, 0, 0, 0.04, look.postR, look.postH - 0.02, look.postR, look.postColor)
-      if (look.border) put(this.plates, nPlate++, 0, plateY, -0.01, look.plateW + 0.05, look.plateH + 0.05, 0.02, look.border)
-      put(this.plates, nPlate++, 0, plateY, -0.03, look.plateW, look.plateH, 0.025, look.face)
+      const rotZ = look.diamond ? Math.PI * 0.25 : 0
+      this.put(this.posts, nPost++, 0, 0, 0.04, look.postR, look.postH - 0.02, look.postR, look.postColor)
+      // Concrete foundation collar + rear mounting bracket
+      this.put(this.plates, nPlate++, 0, 0.09, 0.04, 0.22, 0.18, 0.22, C_PLINTH)
+      this.put(this.plates, nPlate++, 0, plateY, 0.015, look.plateW * 0.65, 0.055, 0.04, C_CLAMP)
+      if (look.border) {
+        this.put(this.plates, nPlate++, 0, plateY, -0.01, look.plateW + 0.055, look.plateH + 0.055, 0.02, look.border, rotZ)
+      }
+      this.put(this.plates, nPlate++, 0, plateY, -0.03, look.plateW, look.plateH, 0.025, look.face, rotZ)
 
+      // Numeric digits (remain upright even inside diamond speed-limit plaques)
       const chars = site.label.length
-      const digitH = look.plateH * 0.62
-      const digitW = Math.min(digitH * 0.55, (look.plateW * 0.82) / (chars + (chars - 1) * 0.35))
+      const digitScale = look.diamond ? 0.5 : 0.62
+      const digitH = look.plateH * digitScale
+      const digitW = Math.min(digitH * 0.55, (look.plateW * (look.diamond ? 0.66 : 0.82)) / (chars + (chars - 1) * 0.35))
       const stroke = digitW * 0.18
       const pitch = digitW * 1.35
       for (let c = 0; c < chars; c++) {
@@ -197,12 +299,70 @@ export class TracksideSigns {
           const [sx, sy, horizontal] = SEGMENTS[segIdx]
           const x = cx - sx * digitW
           const y = plateY + sy * digitH * 0.5
-          put(this.segments, nSeg++, x, y, -0.048, horizontal ? digitW : stroke, horizontal ? stroke : digitH * 0.5, 0.008, look.ink)
+          this.put(
+            this.segments,
+            nSeg++,
+            x,
+            y,
+            -0.048,
+            horizontal ? digitW : stroke,
+            horizontal ? stroke : digitH * 0.5,
+            0.008,
+            look.ink
+          )
         }
       }
     }
 
-    for (const [mesh, n] of [[this.posts, nPost], [this.plates, nPlate], [this.segments, nSeg]] as const) {
+    // 2. Micro-details: approach countdown chevron boards, whistle boards & 200 m hectometre bollards
+    for (const site of microDetailSitesInRange(minS, maxS)) {
+      if (nPost >= MAX_POSTS || nPlate + 3 > MAX_PLATES || nSeg + 5 > MAX_SEGMENTS) break
+      const smp = ctx.sampleLocal(site.s)
+      if (ctx.skip(site.s, smp)) continue
+
+      if (site.kind === 'hectometre') {
+        this.setBaseFrame(smp, site.track, BOLLARD_LAT_M, ctx.track2LateralM(site.s))
+        const darkBody = site.family === 'ch' || site.family === 'de'
+        this.put(this.posts, nPost++, 0, 0, 0.02, 0.042, 0.72, 0.042, darkBody ? '#2a2c30' : '#d8d6d0')
+        this.put(this.plates, nPlate++, 0, 0.58, -0.022, 0.14, 0.12, 0.02, darkBody ? C_WHITE : C_BLACK)
+        this.put(this.plates, nPlate++, 0, 0.43, -0.02, 0.14, 0.045, 0.018, C_AMBER_CAP)
+      } else if (site.kind === 'countdown') {
+        this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
+        const postH = 1.65
+        const plateH = 0.78
+        const plateW = 0.28
+        const plateY = postH - plateH * 0.5
+        this.put(this.posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
+        this.put(this.plates, nPlate++, 0, plateY, -0.01, plateW + 0.04, plateH + 0.04, 0.018, C_BLACK)
+        this.put(this.plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
+        // 1, 2, or 3 diagonal black countdown stripes (Ne 3 / Repere style)
+        for (let st = 0; st < site.value; st++) {
+          const sy = plateY + (st - (site.value - 1) * 0.5) * 0.2
+          this.put(this.segments, nSeg++, 0, sy, -0.044, plateW * 0.86, 0.065, 0.008, C_BLACK, 0.36)
+        }
+      } else {
+        // Whistle board ('P' / 'W' compact trackside marker before station throat)
+        this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
+        const postH = 1.7
+        const plateW = 0.34
+        const plateH = 0.46
+        const plateY = postH - plateH * 0.5
+        this.put(this.posts, nPost++, 0, 0, 0.04, 0.032, postH - 0.02, 0.032, '#7d8084')
+        this.put(this.plates, nPlate++, 0, plateY, -0.01, plateW + 0.045, plateH + 0.045, 0.018, C_BLACK)
+        this.put(this.plates, nPlate++, 0, plateY, -0.028, plateW, plateH, 0.02, C_WHITE)
+        // Crisp 'P' glyph built from 4 bar segments (0 extra draw calls)
+        this.put(this.segments, nSeg++, 0.065, plateY, -0.044, 0.042, 0.28, 0.008, C_BLACK)
+        this.put(this.segments, nSeg++, 0.0, plateY + 0.115, -0.044, 0.14, 0.042, 0.008, C_BLACK)
+        this.put(this.segments, nSeg++, 0.0, plateY + 0.005, -0.044, 0.14, 0.042, 0.008, C_BLACK)
+        this.put(this.segments, nSeg++, -0.055, plateY + 0.06, -0.044, 0.042, 0.13, 0.008, C_BLACK)
+      }
+    }
+
+    for (const [mesh, n] of [
+      [this.posts, nPost],
+      [this.plates, nPlate],
+      [this.segments, nSeg]
+    ] as const) {
       mesh.count = n
       mesh.visible = n > 0
       if (n > 0) {
