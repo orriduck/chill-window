@@ -31,7 +31,7 @@ export const SOLARI_BLOCK_ORDER = [
 
 export type SolariBlockId = (typeof SOLARI_BLOCK_ORDER)[number]
 
-const FLIP_DURATION_MS = 300
+const FLIP_DURATION_MS = 280
 
 const WEATHER_LABELS: Record<WeatherPreset, string> = {
   clear: 'Clear',
@@ -125,11 +125,11 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   const isFlipping = flipState !== null
 
   const face = (
-    <span className="solari-drum-stage" aria-hidden="false">
+    <span className="solari-text-stage" aria-hidden="false">
       {flipState && (
         <span
           key={`out-${flipState.token}`}
-          className="solari-drum-face is-leaving"
+          className="solari-text-face is-leaving"
           aria-hidden="true"
         >
           <span className="solari-primary">{flipState.leavingPrimary}</span>
@@ -138,7 +138,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
       )}
       <span
         key={`in-${flipState?.token ?? 0}`}
-        className={`solari-drum-face ${isFlipping ? 'is-entering' : ''}`}
+        className={`solari-text-face ${isFlipping ? 'is-entering' : ''}`}
       >
         <span className="solari-primary">{primary}</span>
         <span className="solari-secondary">{secondary}</span>
