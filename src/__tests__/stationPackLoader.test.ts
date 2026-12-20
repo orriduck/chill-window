@@ -16,7 +16,15 @@ import {
 import { decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
-const { files } = buildPacks({ stationsDir: 'public/stations', stations, tracks: REAL_TRACK_LINE_DELTAS }) as { files: Map<string, Buffer> }
+const { files } = (await buildPacks({
+  stationsDir: 'public/stations',
+  stations,
+  tracks: REAL_TRACK_LINE_DELTAS,
+  bakeScene: async ({ id, kit }: { id: string; kit: unknown }) => ({
+    glb: Buffer.from(`mock-glb-${id}`),
+    trimmedKit: Buffer.from(JSON.stringify(kit))
+  })
+})) as { files: Map<string, Buffer> }
 
 function undelta(text: string): number[] {
   const out: number[] = []
@@ -67,12 +75,14 @@ describe('StationPackLoader', () => {
     loader.update(at(PACK_PREFETCH_AHEAD_M + 5_000))
     await settle()
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(0)
+    expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(0)
     expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(0)
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(0)
 
     loader.update(at(PACK_PREFETCH_AHEAD_M - 1_000))
     await settle()
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
     expect(hasRealTrackLine('linz-hbf')).toBe(true)
@@ -80,13 +90,17 @@ describe('StationPackLoader', () => {
 
     const d = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     expect(d.state).toBe('held')
+    expect(d.sceneLoaded).toBe(true)
     expect(d.trackLoaded).toBe(true)
     expect(d.terrainLoaded).toBe(true)
     expect(d.reason).toBe('prefetch')
     expect(d.requestedAheadM).toBe(PACK_PREFETCH_AHEAD_M - 1_000)
     const text = await loader.kitText('linz-hbf')
-    expect(text).toBe(readFileSync('public/stations/linz-hbf.json', 'utf8'))
+    expect(text).toBe(JSON.stringify(JSON.parse(readFileSync('public/stations/linz-hbf.json', 'utf8'))))
+    const scene = await loader.kitScene('linz-hbf')
+    expect(scene && Buffer.from(scene).toString('utf8')).toBe('mock-glb-linz-hbf')
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
 
     loader.update(at(-PACK_KEEP_BEHIND_M + 1_000))
     expect(loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!.state).toBe('held')
@@ -96,6 +110,7 @@ describe('StationPackLoader', () => {
     loader.update(at(-PACK_KEEP_BEHIND_M - 1_000))
     const evicted = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     expect(evicted.state).toBe('idle')
+    expect(evicted.sceneLoaded).toBe(false)
     expect(evicted.trackLoaded).toBe(false)
     expect(evicted.terrainLoaded).toBe(false)
     expect(hasRealTrackLine('linz-hbf')).toBe(false)
@@ -104,8 +119,9 @@ describe('StationPackLoader', () => {
     loader.update(at(10_000))
     await settle()
     const again = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
-    expect(again).toMatchObject({ state: 'held', trackLoaded: true, terrainLoaded: true, fetches: 3, cacheHits: 3 })
+    expect(again).toMatchObject({ state: 'held', sceneLoaded: true, trackLoaded: true, terrainLoaded: true, fetches: 4, cacheHits: 4 })
     expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'scene.glb')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
   })

@@ -1,6 +1,17 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+export const STREET_CAR_COLOURS: readonly number[] = [
+  0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0
+]
+
+export function streetPropColourHex(kind: 'lamps' | 'cars' | 'bollards' | 'signals', index: number): number {
+  if (kind === 'lamps') return 0x3c4044
+  if (kind === 'bollards') return 0x50545a
+  if (kind === 'signals') return 0x2b2e31
+  return STREET_CAR_COLOURS[Math.floor(Math.abs(Math.sin(index * 12.9898) * 43758.5453) % STREET_CAR_COLOURS.length)]
+}
+
 /** Local frame of every prop: +z along the street, +x toward the street centre, y up from the kerb. */
 function part(geo: THREE.BufferGeometry, x: number, y: number, z: number): THREE.BufferGeometry {
   geo.translate(x, y, z)

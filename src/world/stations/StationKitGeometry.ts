@@ -48,6 +48,10 @@ export interface StationKitData {
   /** Radius (m) to which roads, water and city ground are drawn; 2 km when absent. */
   rM?: number
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
+  /** Rings and layers pre-baked into the station pack's meshopt GLB (`scene.glb`). */
+  bakedRings?: readonly string[]
+  /** Building counts of the rings pre-baked into `scene.glb` (for diagnostics). */
+  bakedBuildings?: Partial<Record<RingId, number>>
 }
 
 export type RingId = 'A' | 'B' | 'C' | 'D'

@@ -24,7 +24,7 @@ export interface StationPackEntry {
   path: string
   hash: string
   bytes: number
-  files: { kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
+  files: { scene?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
 }
 
 export interface StationPackIndex {
@@ -62,6 +62,8 @@ interface PackSlot {
   entry: StationPackEntry
   state: PackState
   text: Promise<string> | null
+  scenePromise: Promise<ArrayBuffer | null> | null
+  sceneLoaded: boolean
   terrainPromise: Promise<StationKitTerrain | null> | null
   terrainLoaded: boolean
   trackPromise: Promise<RealTrackLine | null> | null
@@ -82,6 +84,7 @@ export interface StationPackDiagnostics {
   packs: {
     id: string
     state: PackState
+    sceneLoaded: boolean
     trackLoaded: boolean
     terrainLoaded: boolean
     fetches: number
@@ -126,6 +129,8 @@ export class StationPackLoader {
         entry,
         state: 'idle',
         text: null,
+        scenePromise: null,
+        sceneLoaded: false,
         terrainPromise: null,
         terrainLoaded: false,
         trackPromise: null,
@@ -163,9 +168,10 @@ export class StationPackLoader {
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
+        if (!slot.scenePromise && slot.entry.files.scene) void this.loadScene(slot).catch(() => {})
         if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
         if (!slot.terrainPromise && slot.entry.files.terrain) void this.loadTerrain(slot).catch(() => {})
-      } else if (slot.state === 'held' || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -191,7 +197,7 @@ export class StationPackLoader {
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         pending.push(this.ensurePrereqs(id))
-      } else if (slot.state === 'held' || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -213,6 +219,13 @@ export class StationPackLoader {
     const slot = this.slots.get(id)
     if (!slot) return Promise.reject(new Error(`no station pack for ${id}`))
     return slot.text ?? this.loadKit(slot, 'demand')
+  }
+
+  /** The baked meshopt + GPU-instanced glTF binary (`scene.glb`), or null when the pack has none. */
+  kitScene(id: string): Promise<ArrayBuffer | null> {
+    const slot = this.slots.get(id)
+    if (!slot || !slot.entry.files.scene) return Promise.resolve(null)
+    return this.loadScene(slot)
   }
 
   /** The real terrain grid of a pack, or null when the pack has none. */
@@ -242,6 +255,7 @@ export class StationPackLoader {
           return {
             id: s.entry.id,
             state: s.state,
+            sceneLoaded: s.sceneLoaded,
             trackLoaded: s.trackLoaded,
             terrainLoaded: s.terrainLoaded,
             fetches: s.fetches,
@@ -261,6 +275,24 @@ export class StationPackLoader {
   private aheadOf(id: string): number | null {
     const stop = stationKitStops().find((k) => k.id === id)
     return stop && Number.isFinite(this.trainS) ? Math.round(forward(this.trainS, stop.stopS)) : null
+  }
+
+  private loadScene(slot: PackSlot): Promise<ArrayBuffer | null> {
+    if (slot.scenePromise) return slot.scenePromise
+    const f = slot.entry.files.scene
+    if (!f) return Promise.resolve(null)
+    const p = this.get(this.url(slot.entry, f), slot)
+      .then((res) => res.arrayBuffer())
+      .then((buf) => {
+        if (slot.scenePromise === p) slot.sceneLoaded = true
+        return buf
+      })
+      .catch((err: unknown) => {
+        if (slot.scenePromise === p) slot.scenePromise = null
+        throw err
+      })
+    slot.scenePromise = p
+    return p
   }
 
   private loadTerrain(slot: PackSlot): Promise<StationKitTerrain | null> {
@@ -341,6 +373,8 @@ export class StationPackLoader {
   private evict(slot: PackSlot): void {
     slot.state = 'idle'
     slot.text = null
+    slot.scenePromise = null
+    slot.sceneLoaded = false
     slot.terrainPromise = null
     if (slot.terrainLoaded) {
       slot.terrainLoaded = false
