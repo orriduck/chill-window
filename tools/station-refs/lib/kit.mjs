@@ -427,7 +427,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     if (isSubsurfaceRoad(r)) return
     const meta = !isCorridor && streetMeta ? streetMeta(r) : null
     const rawLayer = r.layer !== undefined && r.layer !== null && r.layer !== '' ? Number(r.layer) : NaN
-    const layer = Number.isFinite(rawLayer) ? rawLayer : (meta?.layer ?? 0)
+    const layer = Number.isFinite(rawLayer) ? rawLayer : (meta && !meta.tunnel && meta.layer >= 0 ? meta.layer : 0)
     const hasExplicitTags = r.oneway !== undefined || r.lanes !== undefined || r.width !== undefined || r.layer !== undefined
     if (!hasExplicitTags && meta && (meta.tunnel || meta.layer < 0)) return
     const oneway =
