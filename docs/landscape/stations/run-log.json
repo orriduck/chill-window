@@ -1915,15 +1915,15 @@
    "endpoint": "geofabrik:turkey",
    "method": "name-match",
    "offsetFromTableM": 432,
-   "buildings": 13281,
+   "buildings": 13300,
    "rings": {
     "A": 309,
-    "B": 12972,
-    "C": 45240
+    "B": 12991,
+    "C": 45214
    },
-   "committedBytes": 643194,
-   "bytes": 368730,
-   "png": 45102
+   "committedBytes": 658422,
+   "bytes": 382976,
+   "png": 45234
   },
   "ankara-yht": {
    "ok": true,
@@ -3030,6 +3030,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "eskisehir": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",

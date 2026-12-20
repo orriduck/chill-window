@@ -1,0 +1,395 @@
+{
+ "id": "eskisehir",
+ "name": "Eskişehir",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 39.7796402,
+  "lon": 30.5049597
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 9,
+   "candidates": 34,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q6070729",
+  "label": "Eskişehir railway station",
+  "commonsCategory": "Eskişehir railway station",
+  "image": "Eskişehirtrengarı.JPG",
+  "inception": "1892",
+  "url": "https://www.wikidata.org/wiki/Q6070729",
+  "enwiki": "https://en.wikipedia.org/wiki/Eski%C5%9Fehir_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Eskişehirtrengarı.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehirtrengar%C4%B1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Eski%C5%9Fehirtrengar%C4%B1.JPG/960px-Eski%C5%9Fehirtrengar%C4%B1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Aycan",
+   "captured": "7 August 2",
+   "shows": "exterior",
+   "description": "Eskişehir Rail Station",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Eskişehir railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_railway_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Eski%C5%9Fehir_railway_station.jpg/960px-Eski%C5%9Fehir_railway_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 2268,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Metuboy",
+   "captured": "2021-10-12",
+   "shows": "exterior",
+   "description": "Eskişehir railway station",
+   "via": "category",
+   "distM": 92
+  },
+  {
+   "title": "YHT at Eskişehir 20220411.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:YHT_at_Eski%C5%9Fehir_20220411.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/YHT_at_Eski%C5%9Fehir_20220411.jpg/960px-YHT_at_Eski%C5%9Fehir_20220411.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Zafer",
+   "captured": "2022-04-11",
+   "shows": "exterior",
+   "description": "YHT at Eskişehir 20220411",
+   "via": "category",
+   "distM": 106
+  },
+  {
+   "title": "Eskişehir gar 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_gar_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Eski%C5%9Fehir_gar_2.jpg/960px-Eski%C5%9Fehir_gar_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 2296,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-14",
+   "shows": "interior",
+   "description": "Eskişehir gar",
+   "via": "category",
+   "distM": 126
+  },
+  {
+   "title": "Eskişehir gar 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_gar_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Eski%C5%9Fehir_gar_1.jpg/960px-Eski%C5%9Fehir_gar_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 2296,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Alikam1896",
+   "captured": "2023-07-14",
+   "shows": "exterior",
+   "description": "Eskişehir gar",
+   "via": "category",
+   "distM": 240
+  },
+  {
+   "title": "Eskişehir Train Station Ticketing Area.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_Train_Station_Ticketing_Area.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Eski%C5%9Fehir_Train_Station_Ticketing_Area.jpg/960px-Eski%C5%9Fehir_Train_Station_Ticketing_Area.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Raicem",
+   "captured": "2023-10-31",
+   "shows": "exterior",
+   "description": "Eskişehir Train Station Ticketing Area",
+   "via": "category",
+   "distM": 244
+  },
+  {
+   "title": "Eskişehir Train Station - 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_Train_Station_-_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Eski%C5%9Fehir_Train_Station_-_2.jpg/960px-Eski%C5%9Fehir_Train_Station_-_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Raicem",
+   "captured": "2023-10-31",
+   "shows": "exterior",
+   "description": "Eskişehir Train Station",
+   "via": "category",
+   "distM": 251
+  },
+  {
+   "title": "Eskisehir Train Station Steam Locomotive.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Eskisehir_Train_Station_Steam_Locomotive.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Eskisehir_Train_Station_Steam_Locomotive.JPG/960px-Eskisehir_Train_Station_Steam_Locomotive.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Ex13",
+   "captured": "2012",
+   "shows": "rolling-stock",
+   "description": "Eskisehir Train Station Steam Locomotive",
+   "via": "category"
+  },
+  {
+   "title": "Bild från familjen von Hallwyls resa genom Mindre Asien och Turkiet 27 April - 20 Juni 1901 - Hallwylska museet - 103238.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:Bild_fr%C3%A5n_familjen_von_Hallwyls_resa_genom_Mindre_Asien_och_Turkiet_27_April_-_20_Juni_1901_-_Hallwylska_museet_-_103238.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Bild_fr%C3%A5n_familjen_von_Hallwyls_resa_genom_Mindre_Asien_och_Turkiet_27_April_-_20_Juni_1901_-_Hallwylska_museet_-_103238.tif/lossy-page1-960px-Bild_fr%C3%A5n_familjen_von_Hallwyls_resa_genom_Mindre_Asien_och_Turkiet_27_April_-_20_Juni_1901_-_Hallwylska_museet_-_103238.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3973,
+   "height": 3172,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Jenny Bergensten",
+   "captured": "1901 date ",
+   "shows": "rolling-stock",
+   "description": "Note: For documentary purposes the original description has been retained. Factual corrections and alternative descriptions are encouraged separately from the o",
+   "via": "category"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Eskişehir Walking Tour 🇹🇷 | City Center, Porsuk River & Trams | 4K HDR Natural Sounds (No Talking)",
+   "url": "https://www.youtube.com/watch?v=TzBfgX-Qx_o",
+   "channel": "Pure Walking Mood",
+   "length": "56:48",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "8:55",
+     "shows": "chapter: Eskişehir Yediler Park",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=TzBfgX-Qx_o&t=535s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Turkey, Eskisehir | Walking Tour from Espark to Train station | Summer 2021 | Eskişehir",
+   "url": "https://www.youtube.com/watch?v=dwgYTVFnyr0",
+   "channel": "Jeff Strides ",
+   "length": "17:55",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=dwgYTVFnyr0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Eskişehir Drone Çekimi 4K Ultra HD 60 Fps | Odunpazarı | Şelale Park | Sazova #eskişehir #tourism",
+   "url": "https://www.youtube.com/watch?v=yddKJUf2VSQ",
+   "channel": "Dronoloji",
+   "length": "13:20",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=yddKJUf2VSQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "#eskişehir Tarih:15/08/2025 Drone: Dji mini 4 pro",
+   "url": "https://www.youtube.com/watch?v=KEHp-F301so",
+   "channel": "Mr.Aydın",
+   "length": "1:47",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=KEHp-F301so&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Kurşunlu Cami ve Külliyesi  Eskişehir",
+    "url": "https://sketchfab.com/3d-models/none-3af16f213e4f416aa1099f03bc1c9d49",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "sanchodru",
+    "published": "2018-01-21",
+    "kind": "model"
+   },
+   {
+    "name": "Ankara-İstanbul YHT  (Eskişehir)",
+    "url": "https://sketchfab.com/3d-models/none-f4d9752b0abf4668ae171a9a3dfcb52a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Dynamica_Muhendislik",
+    "published": "2023-04-01",
+    "kind": "model"
+   },
+   {
+    "name": "Şafak Yavuzlar' ın 'Bilinmeyen Umman' fotoğraf",
+    "url": "https://sketchfab.com/3d-models/none-bd26ebee3dd24140b0a8f9cddab297e8",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "safakyavuzlar",
+    "published": "2018-05-24",
+    "kind": "model"
+   },
+   {
+    "name": "Eskişehir Osmangazi Üniversitesi Meşelik Kampüsü",
+    "url": "https://sketchfab.com/3d-models/none-15951bb4e1cd47f192c6bad62750c405",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "esogu",
+    "published": "2020-02-28",
+    "kind": "model"
+   },
+   {
+    "name": "LuniSolar - Eskişehir Fabrikası r3",
+    "url": "https://sketchfab.com/3d-models/none-9108600406104694901f22ea8eba6558",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "1dajans",
+    "published": "2021-11-02",
+    "kind": "model"
+   },
+   {
+    "name": "Eskişehir Magnet",
+    "url": "https://sketchfab.com/3d-models/none-6c806e1a7a6046be81d06aeb65c84105",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "oraltosun",
+    "published": "2016-03-14",
+    "kind": "model"
+   },
+   {
+    "name": "Eskişehir Büyükşehir Belediyesi Kalyon Müze Gemi",
+    "url": "https://sketchfab.com/3d-models/none-ff8461a336ee4e53b3d035928685f299",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "hakan12u4",
+    "published": "2025-10-04",
+    "kind": "model"
+   },
+   {
+    "name": "Yazılıkaya Midas Anıtı VR",
+    "url": "https://sketchfab.com/3d-models/none-944acaf04cc740c5bf79647fc8c91080",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "downoflight",
+    "published": "2021-01-08",
+    "kind": "model"
+   },
+   {
+    "name": "mansion",
+    "url": "https://sketchfab.com/3d-models/none-a65b96930e3b4f4b8c35e6106f1f7184",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "handeshahd",
+    "published": "2021-04-22",
+    "kind": "model"
+   },
+   {
+    "name": "F-4E Phantom II Turkish Air Force 50th",
+    "url": "https://sketchfab.com/3d-models/none-a5eaca98bb3a4bc490503812ccbae649",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "raaytech",
+    "published": "2025-04-28",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/39.7796402/30.5049597",
+  "overture": "https://explore.overturemaps.org/#16.5/39.7796402/30.5049597",
+  "googleEarth3d": "https://earth.google.com/web/@39.7796402,30.5049597,792a,1500d,35y,78h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/39.7796402/30.5049597",
+  "mapillary": "https://www.mapillary.com/app/?lat=39.7796402&lng=30.5049597&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/39.7796402/30.5049597",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Eski%C5%9Fehir%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Eski%C5%9Fehir%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Eski%C5%9Fehir%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Eski%C5%9Fehir&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
