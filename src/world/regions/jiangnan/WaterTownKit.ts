@@ -61,7 +61,8 @@ const BALCONY_FLOOR_Y = 2.95
 const VIEW_RADIUS_M = 1250
 const REBUILD_STEP_M = 140
 const MAX_HOUSES_PER_VARIANT = 1600
-const NEAR_LOD_M = 300
+export const WATER_TOWN_NEAR_LOD_M = 180
+const NEAR_LOD_M = WATER_TOWN_NEAR_LOD_M
 const MAX_QUAYS = 700
 const MAX_BRIDGES = 48
 const MIN_TRACK_CLEARANCE_M = 45
@@ -671,15 +672,19 @@ export class WaterTownSystem {
     }
     for (let v = 0; v < 3; v++) {
       this.housesNear[v].count = counts[v]
+      this.housesNear[v].visible = counts[v] > 0
       this.housesFar[v].count = counts[v + 3]
-      this.housesNear[v].instanceMatrix.needsUpdate = true
-      this.housesFar[v].instanceMatrix.needsUpdate = true
+      this.housesFar[v].visible = counts[v + 3] > 0
+      if (counts[v] > 0) this.housesNear[v].instanceMatrix.needsUpdate = true
+      if (counts[v + 3] > 0) this.housesFar[v].instanceMatrix.needsUpdate = true
     }
     this.quays.count = quayCount
-    this.quays.instanceMatrix.needsUpdate = true
+    this.quays.visible = quayCount > 0
+    if (quayCount > 0) this.quays.instanceMatrix.needsUpdate = true
     this.rebuildWater(origin)
     this.bridges.count = bridgeCount
-    this.bridges.instanceMatrix.needsUpdate = true
+    this.bridges.visible = bridgeCount > 0
+    if (bridgeCount > 0) this.bridges.instanceMatrix.needsUpdate = true
     this.stats = {
       towns: [...this.towns.values()].filter((t) => t.houses.length > 0).length,
       houses,
