@@ -17,9 +17,9 @@ import {
   vec3,
   vec4
 } from 'three/tsl'
-import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import type { bloom as BloomFn } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
-import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import type { fxaa as FxaaFn } from 'three/addons/tsl/display/FXAANode.js'
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import { AssetRegistry } from './Assets'
@@ -48,7 +48,7 @@ import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
-import { WorldStreamer } from '../world/WorldStreamer'
+import type { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import type { TrainConsist, ConsistMetrics } from '../train/TrainConsist'
@@ -56,7 +56,7 @@ import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/Pas
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import type { StationManager } from '../stations/StationBuilder'
-import { CameraRig, type CameraRigDiagnostics } from '../camera/CameraRig'
+import type { CameraRig, CameraRigDiagnostics } from '../camera/CameraRig'
 import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
 import { createEngineAudioController, type EngineAudioController } from '../audio/audioEntryControl'
 import type {
@@ -610,6 +610,8 @@ export class Engine {
   }
 
   private renderPipeline: THREE.RenderPipeline | null = null
+  private bloomFn: typeof BloomFn | null = null
+  private fxaaFn: typeof FxaaFn | null = null
   private compileChain: Promise<void> = Promise.resolve()
   private bloomNode: BloomNode | null = null
   private pipelineMsaaSamples = 0
@@ -696,6 +698,12 @@ export class Engine {
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
+    const worldStreamerModulePromise = import('../world/WorldStreamer')
+    const cameraRigModulePromise = import('../camera/CameraRig')
+    const postProcessModulePromise = Promise.all([
+      import('three/addons/tsl/display/BloomNode.js'),
+      import('three/addons/tsl/display/FXAANode.js')
+    ])
     const bootWarmupModulePromise = import('./bootPipelineWarmup')
     const atmosphereModulePromise = import('../atmosphere/Atmosphere')
     const valleyMistModulePromise = import('../atmosphere/ValleyMist')
@@ -799,7 +807,9 @@ export class Engine {
     this.valleyMist = new ValleyMistSystemCtor(this.spline)
     this.scene.add(this.valleyMist.group)
 
-    this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
+    const { WorldStreamer: WorldStreamerCtor } = await worldStreamerModulePromise
+    if (this.disposed) return
+    this.worldStreamer = new WorldStreamerCtor(this.spline, this.assets, this.renderFoundation.uniforms)
     const asyncCompile = (obj: THREE.Object3D, distinct?: boolean): Promise<void> => {
       this.compilesPending++
       return this.compileForScenePass(obj, { distinct }).finally(() => {
@@ -834,7 +844,9 @@ export class Engine {
     this.passingTrain = new PassingTrainCtor(this.consist.palette, this.assets)
     this.scene.add(this.passingTrain.group)
 
-    this.cameraRig = new CameraRig(
+    const { CameraRig: CameraRigCtor } = await cameraRigModulePromise
+    if (this.disposed) return
+    this.cameraRig = new CameraRigCtor(
       this.canvas,
       window.innerWidth / Math.max(1, window.innerHeight),
       { signal: this.abortController.signal }
@@ -1022,6 +1034,10 @@ export class Engine {
     if (this.backendLabel === 'WebGPU') await this.worldStreamer.forestLod.enableTreeJs()
 
     store.setLoadingProgress(60, 'Pipelines …', 'TSL PIPELINES')
+    const [{ bloom: bloomFn }, { fxaa: fxaaFn }] = await postProcessModulePromise
+    if (this.disposed) return
+    this.bloomFn = bloomFn
+    this.fxaaFn = fxaaFn
     this.setupPostProcessing()
     const warmup = await bootWarmupModulePromise
     if (this.disposed) return
@@ -1231,7 +1247,8 @@ export class Engine {
       const scenePass = pass(this.scene, this.cameraRig.camera, { samples: msaaSamples })
       const scenePassColor = scenePass.getTextureNode('output')
       // Half-res soft-knee Bloom for warm lamps, snow glints & dusk station lights
-      const bloomPass = bloom(scenePassColor, 0.12, 0.36, 1.12)
+      if (!this.bloomFn || !this.fxaaFn) return false
+      const bloomPass = this.bloomFn(scenePassColor, 0.12, 0.36, 1.12)
       bloomPass.smoothWidth.value = 0.14
       bloomPass.setResolutionScale(0.5)
 
@@ -1269,7 +1286,7 @@ export class Engine {
 
       const gradedOut = vec4(graded, toneMapped.a)
       pipeline.outputColorTransform = false
-      pipeline.outputNode = useFxaa ? fxaa(gradedOut) : gradedOut
+      pipeline.outputNode = useFxaa ? this.fxaaFn(gradedOut) : gradedOut
 
       this.bloomNode = bloomPass
       this.renderPipeline = pipeline

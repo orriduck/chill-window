@@ -36,14 +36,18 @@ interface VendorGrassModule {
 
 const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/src/index.js')
 
-const FIELD_SIZE_M = 384
-const GRID_VERTS = 129
+const FIELD_SIZE_M = 576
+const GRID_VERTS = 145
 const GRID_STEP_M = FIELD_SIZE_M / (GRID_VERTS - 1)
 const MASK_RES = 512
-const MAX_DISTANCE_M = 96
+const MAX_DISTANCE_M = 240
 const TILE_SIZE_M = 16
 const RECENTER_AFTER_M = 48
-const LEAD_M = 40
+const LEAD_M = 72
+const FAR_TAPER_START_M = 180
+const FAR_TAPER_END_M = MAX_DISTANCE_M
+const BEHIND_CULL_START_M = 52
+const BEHIND_CULL_END_M = 96
 const SHOULDER_EDGE_M = 4.5
 const SHOULDER_RAMP_M = 2.6
 const BLADE_HEIGHT_M = 0.36
@@ -53,8 +57,54 @@ const ROWS_PER_SLICE = 8
 const MASK_ROWS_PER_SLICE = 128
 const SHIFT_WAIT_MAX_FRAMES = 90
 const CENTER_SNAP_M = 48
-/** Nominal visible blade count at 100% mask cover across MAX_DISTANCE_M (96 m) weighted by LOD ring densities. */
+/** Nominal visible blade count at 100% mask cover (forward-biased 240m reach with blind-spot trim; <= baseline total). */
 const NOMINAL_VISIBLE_BLADES = 39_700
+
+/**
+ * Published near-ground blade-grass reach, forward heading bias, and far exponential taper parameters.
+ * Expands visual reach from the old hard 96 m bald-ring cutoff to 240 m without increasing total instances.
+ */
+export const BLADE_GRASS_CONFIG = Object.freeze({
+  fieldSizeM: FIELD_SIZE_M,
+  gridVerts: GRID_VERTS,
+  tileSizeM: TILE_SIZE_M,
+  centerSnapM: CENTER_SNAP_M,
+  maxDistanceM: MAX_DISTANCE_M,
+  leadM: LEAD_M,
+  farTaperStartM: FAR_TAPER_START_M,
+  farTaperEndM: FAR_TAPER_END_M,
+  behindCullStartM: BEHIND_CULL_START_M,
+  behindCullEndM: BEHIND_CULL_END_M,
+  nominalVisibleBlades: NOMINAL_VISIBLE_BLADES,
+  lod: Object.freeze({
+    // Preserve full near-window fidelity (detail 4, density 9 out to ~31 m); take savings strictly in far tiers + behind-camera trim.
+    high: Object.freeze({ detail: 4, density: 9, distance: 0.13 }),
+    medium: Object.freeze({ detail: 2, density: 4.2, distance: 0.32 }),
+    low: Object.freeze({ detail: 1, density: 2.0, distance: 0.65 }),
+    veryLow: Object.freeze({ detail: 1, density: 0.85, distance: 1.0 })
+  })
+})
+
+/**
+ * Exponential far-edge taper across [180, 240] m combined with a behind-camera blind-spot taper across
+ * [-52, -96] m along the train heading vector so distant grass melts seamlessly into the terrain PBR
+ * surface with zero traveling cutoff ring and zero wasted behind-train blades.
+ */
+export function computeFarGrassTaper(distFromCamM: number, alongHeadingM: number): number {
+  let farWeight = 1
+  if (distFromCamM >= FAR_TAPER_END_M) return 0
+  if (distFromCamM > FAR_TAPER_START_M) {
+    const t = (distFromCamM - FAR_TAPER_START_M) / (FAR_TAPER_END_M - FAR_TAPER_START_M)
+    farWeight = Math.exp(-3.8 * t * t) * (1 - t)
+  }
+  if (alongHeadingM <= -BEHIND_CULL_END_M) return 0
+  if (alongHeadingM < -BEHIND_CULL_START_M) {
+    const bt = (-alongHeadingM - BEHIND_CULL_START_M) / (BEHIND_CULL_END_M - BEHIND_CULL_START_M)
+    const behindWeight = 1 - bt * bt * (3 - 2 * bt)
+    return farWeight * behindWeight
+  }
+  return farWeight
+}
 
 /**
  * Zero-allocation live instance counter for a visible BladeGrassField buffer scene.
@@ -105,19 +155,22 @@ interface Palette {
   heightScale: number
 }
 
+// Color-matched to WorldStreamer.ts terrain PBR green/meadow patches (`pineDuff #1d2d1a/#3a4d2a`,
+// `mossyHeather #34502b/#62723f`, `marshFloor #181f17/#666c32`, `steppeGrass #6b6338/#ad9654`)
+// so blades dissolve seamlessly into the ground across the 180–240 m far taper.
 const PAL = {
-  greenBase: new THREE.Color('#22361a'),
-  greenTip: new THREE.Color('#4f6e33'),
-  greenVar: new THREE.Color('#6b7c3c'),
-  autumnBase: new THREE.Color('#4a3018'),
-  autumnTip: new THREE.Color('#b47a2c'),
-  autumnVar: new THREE.Color('#c99a46'),
-  steppeBase: new THREE.Color('#5a502e'),
-  steppeTip: new THREE.Color('#b29c58'),
-  steppeVar: new THREE.Color('#cbb268'),
-  marshBase: new THREE.Color('#1f2e19'),
-  marshTip: new THREE.Color('#66713a'),
-  marshVar: new THREE.Color('#9a8948'),
+  greenBase: new THREE.Color('#25391f'),
+  greenTip: new THREE.Color('#4d6535'),
+  greenVar: new THREE.Color('#62723f'),
+  autumnBase: new THREE.Color('#462c16'),
+  autumnTip: new THREE.Color('#ad7329'),
+  autumnVar: new THREE.Color('#c49342'),
+  steppeBase: new THREE.Color('#635a33'),
+  steppeTip: new THREE.Color('#9d894c'),
+  steppeVar: new THREE.Color('#b49c5a'),
+  marshBase: new THREE.Color('#1d281a'),
+  marshTip: new THREE.Color('#515e2d'),
+  marshVar: new THREE.Color('#6b7036'),
   winterBase: new THREE.Color('#5e5342'),
   winterTip: new THREE.Color('#b8ab92'),
   winterVar: new THREE.Color('#dce3ea')
@@ -290,13 +343,13 @@ export class BladeGrassField {
         grassType: 'blade',
         castShadow: false,
         receiveShadow: true,
-        lodTransitionWidth: 0.06,
-        lodEndTransitionWidth: 0.22,
+        lodTransitionWidth: 0.08,
+        lodEndTransitionWidth: 0.25,
         lod: {
-          high: { detail: 4, density: 9, distance: 0.3 },
-          medium: { detail: 3, density: 6, distance: 0.5 },
-          low: { detail: 2, density: 4, distance: 0.75 },
-          veryLow: { detail: 1, density: 2.5, distance: 1.0 }
+          high: { ...BLADE_GRASS_CONFIG.lod.high },
+          medium: { ...BLADE_GRASS_CONFIG.lod.medium },
+          low: { ...BLADE_GRASS_CONFIG.lod.low },
+          veryLow: { ...BLADE_GRASS_CONFIG.lod.veryLow }
         },
         grassParams: {
           bladeWidth: 0.06,
@@ -314,9 +367,9 @@ export class BladeGrassField {
           widthVariationIntensity: 0.4,
           colorVariationIntensity: 0.35,
           colorNoiseScale: 0.06,
-          baseColor: '#22361a',
-          tipColor: '#4f6e33',
-          variationColor: '#6b7c3c'
+          baseColor: '#25391f',
+          tipColor: '#4d6535',
+          variationColor: '#62723f'
         }
       })
       buf.grass.setInteraction(false)
@@ -657,11 +710,17 @@ export class BladeGrassField {
     }
     const px = job.img.data
     const scale = (N - 1) / (MASK_RES - 1)
+    const halfField = FIELD_SIZE_M * 0.5
+    const pxStepM = FIELD_SIZE_M / (MASK_RES - 1)
+    const fx = this.forward.x
+    const fz = this.forward.z
     const vEnd = Math.min(MASK_RES, job.maskRow + rows)
     for (let v = job.maskRow; v < vEnd; v++) {
       const fr = v * scale
       const r0 = Math.min(N - 2, Math.floor(fr))
       const tr = fr - r0
+      // Pixel offset relative to the un-biased camera anchor (buffer center sits +LEAD_M ahead along forward)
+      const dzCam = -halfField + v * pxStepM + fz * LEAD_M
       for (let u = 0; u < MASK_RES; u++) {
         const fc = u * scale
         const c0 = Math.min(N - 2, Math.floor(fc))
@@ -676,16 +735,22 @@ export class BladeGrassField {
         const k11 = job.cover[i11]
         let h = 0
         if (k00 + k01 + k10 + k11 > 0) {
-          const w00 = (1 - tr) * (1 - tc)
-          const w01 = (1 - tr) * tc
-          const w10 = tr * (1 - tc)
-          const w11 = tr * tc
-          const cov = k00 * w00 + k01 * w01 + k10 * w10 + k11 * w11
-          const lat = job.lat[i00] * w00 + job.lat[i01] * w01 + job.lat[i10] * w10 + job.lat[i11] * w11
-          const re = job.rightEdge[i00] * w00 + job.rightEdge[i01] * w01 + job.rightEdge[i10] * w10 + job.rightEdge[i11] * w11
-          const beyond = lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re
-          const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
-          h = cov * shoulder
+          const dxCam = -halfField + u * pxStepM + fx * LEAD_M
+          const distCam = Math.hypot(dxCam, dzCam)
+          const alongHeading = dxCam * fx + dzCam * fz
+          const farTaper = computeFarGrassTaper(distCam, alongHeading)
+          if (farTaper > 0) {
+            const w00 = (1 - tr) * (1 - tc)
+            const w01 = (1 - tr) * tc
+            const w10 = tr * (1 - tc)
+            const w11 = tr * tc
+            const cov = k00 * w00 + k01 * w01 + k10 * w10 + k11 * w11
+            const lat = job.lat[i00] * w00 + job.lat[i01] * w01 + job.lat[i10] * w10 + job.lat[i11] * w11
+            const re = job.rightEdge[i00] * w00 + job.rightEdge[i01] * w01 + job.rightEdge[i10] * w10 + job.rightEdge[i11] * w11
+            const beyond = lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re
+            const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
+            h = cov * shoulder * farTaper
+          }
         }
         const o = (v * MASK_RES + u) * 4
         const g = Math.round((1 - h) * 255)
