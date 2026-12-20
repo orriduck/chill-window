@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "id": "akhalkalaki",
+  "name": "Akhalkalaki",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 24,
+  "travelBearingDeg": 121.2,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 14,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "gr-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -168,
+    "alongMaxM": 76,
+    "leftMinM": -8,
+    "leftMaxM": 60
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -45.0, "alongMax": 70.0, "leftMin": 12.5, "leftMax": 60.0 },
+    { "name": "platforms", "alongMin": -168.0, "alongMax": 76.0, "leftMin": -8.0, "leftMax": 12.5 }
+  ],
+  "headhouse": {
+    "osmId": "way/844180510",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "pos",
+    "architect": "J. MAYER H.-Inspired Georgian BTK International Break-of-Gauge Terminal",
+    "inceptionYear": 2017,
+    "style": "Sculpted modern cantilevered architectural concrete and panoramic glass international break-of-gauge halt station (Akhalkalaki International Railway Station, 1,705 m Javakheti plateau) featuring a J. MAYER H.-inspired crisp folded/cantilevered concrete roof ribbon soaring over both the trackside concourse and forecourt drop-off, leaning origami concrete portal fins, full-height proud double-storey glazing, and brushed-steel cantilever-glass platform canopies",
+    "footprintLocalM": {
+      "alongMin": -41.5,
+      "alongMax": 65.5,
+      "leftMin": 16.6,
+      "leftMax": 47.0
+    },
+    "mainHallLocalM": {
+      "alongMin": -41.5,
+      "alongMax": 65.5,
+      "leftMin": 16.6,
+      "leftMax": 47.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.4,
+    "roofTopM": 12.6,
+    "skylightMonitorTopM": 14.2,
+    "facadeRhythm": {
+      "bayWidthM": 8.0,
+      "storeys": 2,
+      "glazingRatio": 0.66,
+      "style": "akhalkalaki-jmayerh-folded-cantilever-concrete-glass"
+    },
+    "forecourtApron": {
+      "name": "Akhalkalaki BTK International Forecourt Plaza",
+      "side": "pos",
+      "alongMin": -44.0,
+      "alongMax": 68.0,
+      "leftMin": 46.8,
+      "leftMax": 58.5,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e6e9ec",
+      "concretePlinthHex": "#78808a",
+      "steelSilverHex": "#aeb8c4",
+      "roofMetalHex": "#37404b",
+      "windowGlowHex": "#ffd892"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. Peron (1435 mm BTK)",
+      "osmId": "way/844180511",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -165.0,
+      "alongMax": 48.0,
+      "canopyAlongMin": -120.0,
+      "canopyAlongMax": 42.0,
+      "windowSignAlongZs": [-106.0, -58.0, -10.0],
+      "crossSignAlongZs": [-74.0, -42.0, 22.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "2. Peron (1520 mm International)",
+      "osmId": "way/844180511",
+      "role": "island",
+      "leftMin": 1.80,
+      "leftMax": 6.80,
+      "alongMin": -54.0,
+      "alongMax": 52.0,
+      "canopyAlongMin": -46.0,
+      "canopyAlongMax": 44.0,
+      "windowSignAlongZs": [-32.0, -16.0, 16.0],
+      "crossSignAlongZs": [32.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Terminal Concourse Apron",
+      "osmId": "way/844180512",
+      "role": "visual",
+      "leftMin": 12.20,
+      "leftMax": 16.60,
+      "alongMin": -50.0,
+      "alongMax": 70.0,
+      "copingEdges": ["neg"],
+      "canopyType": "cantilever-glass",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilever-glass",
+    "eaveHeightAbovePlatformM": 4.60,
+    "crownHeightAbovePlatformM": 5.50,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.44,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "GR",
+    "signStyle": "gr-georgian-railway-highland-navy",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Akhalkalaki_View.jpg",
+    "signPalette": {
+      "bgHex": "#0e1b33",
+      "accentHex": "#f4f7fb",
+      "textHex": "#ffffff",
+      "border": "double-white-enamel-perimeter-frame",
+      "alignment": "center",
+      "typography": "Georgian Railway bold sans-serif / serif uppercase"
+    },
+    "trackLabels": ["Platform 1 (1435 mm)", "Platform 2 (1520 mm)", "International Terminal"],
+    "sectorLabels": ["A", "B", "C"],
+    "clockStyle": "gr-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "gr-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -34.0,
+    "underpassSecondaryAlongM": 48.0,
+    "elevatorKiosks": [
+      { "name": "Underpass Platform 1", "leftM": -4.38, "alongM": -34.0, "widthX": 2.1, "lengthZ": 9.0 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Concourse Stair Kiosk", "leftM": 14.4, "alongM": -32.0, "widthX": 2.0, "lengthZ": 8.4 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": -4.38, "alongM": -82.0, "widthX": 1.9, "lengthZ": 6.8 },
+      { "platform": "3", "leftM": 14.4, "alongM": 48.0, "widthX": 1.9, "lengthZ": 6.6 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/akhalkalaki.json",
+    "refs": "docs/landscape/stations/refs/akhalkalaki.json",
+    "commons": [
+      {
+        "title": "Akhalkalaki View.jpg",
+        "shows": "javakheti-plateau-highland-context-and-daylight-palette",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Akhalkalaki_View.jpg"
+      },
+      {
+        "title": "Mt Didi Abuli (view from south).jpg",
+        "shows": "javakheti-volcanic-peaks-and-winter-snow-skyline",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Mt_Didi_Abuli_(view_from_south).jpg"
+      },
+      {
+        "title": "Untitled1 - panoramio (1499).jpg",
+        "shows": "akhalkalaki-regional-stone-and-steppe-palette",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Untitled1_-_panoramio_(1499).jpg"
+      }
+    ]
+  }
+}
