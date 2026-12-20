@@ -8,5 +8,10 @@
     "lat": 41.322844,
     "lon": 43.513352,
     "note": "Akhalkalaki International Railway Station (node/3242484462, Q86664865, way/844180510) lies 9.89 km SSE of the rounded route-table point (41.41, 43.49), where auto-resolve previously matched the town bus station way/1408903516."
+  },
+  "aktau-port": {
+    "lat": 43.696951,
+    "lon": 51.308965,
+    "note": "Mangistau / Mangyshlak passenger railway station (node/4034464670, way/315799623, way/1124249047) lies 13.09 km ENE of the rounded route-table point (43.65, 51.16) in Aktau city centre; Aktau Port (node/7066248958, 43.599563, 51.222556) is a dead-end industrial cargo quay with spurs only and no passenger platforms or station building, while the real main line runs continuously from Aktau Port through Mangistau NE toward Beyneu."
   }
 }

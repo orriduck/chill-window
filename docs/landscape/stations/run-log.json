@@ -1177,17 +1177,17 @@
   "aktau-port": {
    "ok": true,
    "endpoint": "geofabrik:kazakhstan",
-   "method": "table-fallback",
-   "offsetFromTableM": 0,
-   "buildings": 1884,
+   "method": "override",
+   "offsetFromTableM": 13069,
+   "buildings": 2803,
    "rings": {
-    "A": 79,
-    "B": 1805,
-    "C": 10551
+    "A": 147,
+    "B": 2656,
+    "C": 7860
    },
-   "committedBytes": 287482,
-   "bytes": 198396,
-   "png": 36593
+   "committedBytes": 180369,
+   "bytes": 104086,
+   "png": 24617
   },
   "beyneu": {
    "ok": true,
@@ -3153,6 +3153,16 @@
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "aktau-port": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
    "youtube": "ok",
    "manual": "none"
   }

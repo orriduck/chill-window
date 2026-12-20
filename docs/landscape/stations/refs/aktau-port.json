@@ -1,0 +1,170 @@
+{
+ "id": "aktau-port",
+ "name": "Aktau Port",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 43.6969832,
+  "lon": 51.3091045
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 1,
+   "candidates": 5,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "empty",
+   "count": 0
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Мангистау. ж.д.вокзал.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg/960px-%D0%9C%D0%B0%D0%BD%D0%B3%D0%B8%D1%81%D1%82%D0%B0%D1%83._%D0%B6.%D0%B4.%D0%B2%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3970,
+   "height": 2613,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2021-11-07",
+   "shows": "area",
+   "description": "Мангистау. ж.д.вокзал",
+   "via": "geosearch",
+   "distM": 74
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "🌊 POV 4K: Aktau Walking Tour | Caspian Sea Seafront Promenade | Kazakhstan",
+   "url": "https://www.youtube.com/watch?v=3okoJ_t2by0",
+   "channel": "CASPIAN_MOMENTS",
+   "length": "8:31",
+   "published": "3w ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=3okoJ_t2by0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "【4K Walk in Kazakhstan】Aktau City Walk in winter facing Caspian Sea",
+   "url": "https://www.youtube.com/watch?v=PHJ9MDhkjIw",
+   "channel": "Japanese 4K Traveler",
+   "length": "31:07",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=PHJ9MDhkjIw&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Актау - Каспийское Море (съемка с дрона) | Aktau - Caspian Sea 4K (drone footage)",
+   "url": "https://www.youtube.com/watch?v=fMp9XCHCuPw",
+   "channel": "Тайны степи",
+   "length": "2:24",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=fMp9XCHCuPw&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "AKTAU KAZAKHSTAN 🇰🇿 4K Drone | Tiramisu Mountain & Mangystau Desert | Relax Music",
+   "url": "https://www.youtube.com/watch?v=-3cMMJAzh64",
+   "channel": "VistaLapse",
+   "length": "54:36",
+   "published": "6mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=-3cMMJAzh64&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/43.6969832/51.3091045",
+  "overture": "https://explore.overturemaps.org/#16.5/43.6969832/51.3091045",
+  "googleEarth3d": "https://earth.google.com/web/@43.6969832,51.3091045,-22a,1500d,35y,342h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/43.6969832/51.3091045",
+  "mapillary": "https://www.mapillary.com/app/?lat=43.6969832&lng=51.3091045&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/43.6969832/51.3091045",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Aktau%20Port%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Aktau%20Port%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Aktau%20Port%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Aktau%20Port&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
