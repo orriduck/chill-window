@@ -15,7 +15,8 @@ export const ALLOWED_BUMP_FILES = Object.freeze([
   'package.json',
   'package-lock.json',
   'README.md',
-  'AGENTS.md'
+  'AGENTS.md',
+  'public/about/index.html'
 ])
 
 const VALID_BRANCH_RE = /^[A-Za-z0-9-]+$/
@@ -292,6 +293,12 @@ export async function mergePr(options = {}) {
     }
 
     // 7. Stage only allowed version/doc files and commit with mandatory author/committer
+    const unexpectedBumpFiles = (bumped.changedFiles ?? []).filter((file) => !ALLOWED_BUMP_FILES.includes(file))
+    if (unexpectedBumpFiles.length > 0) {
+      throw new Error(
+        `Refusing to omit synced file(s) outside ALLOWED_BUMP_FILES: ${unexpectedBumpFiles.join(', ')}. Update ALLOWED_BUMP_FILES in scripts/merge-pr.mjs.`
+      )
+    }
     const toStage = ALLOWED_BUMP_FILES.filter((file) => existsSync(join(root, file)))
     git(exec, root, ['add', '--', ...toStage])
 

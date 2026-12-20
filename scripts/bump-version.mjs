@@ -181,6 +181,9 @@ export async function bumpVersionFiles(rootDir = process.cwd(), options = {}) {
     if (!skipDocsSync && existsSync(join(root, 'README.md'))) {
       changedFiles.push('README.md')
     }
+    if (!skipDocsSync && existsSync(join(root, 'public/about/index.html'))) {
+      changedFiles.push('public/about/index.html')
+    }
     return { from, to: target, dryRun: true, changedFiles }
   }
 
@@ -238,7 +241,7 @@ function printHelp() {
 
 Auto-increments the patch version in package.json and package-lock.json
 (verifying every lockfile resolved URL uses ${NPM_REGISTRY_PREFIX}),
-then runs docs:sync to keep README.md and AGENTS.md in sync.
+then runs docs:sync to keep README.md, AGENTS.md, and public/about/index.html in sync.
 
 Options:
   --dry-run        Preview version bump and validate lockfile without editing files
