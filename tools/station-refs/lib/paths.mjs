@@ -1,8 +1,11 @@
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-export const CACHE_DIR = join(ROOT, '.cache/station-refs')
+export const CACHE_DIR =
+  process.env.CHILL_REFS_CACHE_DIR ??
+  (process.env.CI ? join(ROOT, '.cache/station-refs') : join(homedir(), '.cache/chill-window/station-refs'))
 export const OUT_DIR = join(ROOT, 'docs/landscape/stations')
 export const MANIFEST_PATH = join(OUT_DIR, 'manifest.json')
 export const OSM_DIR = join(OUT_DIR, 'osm')
