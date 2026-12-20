@@ -3,5 +3,10 @@
     "lat": 39.758201,
     "lon": 34.840114,
     "note": "Yozgat YHT Garı (node/10820058344, Q43401044, way/934295389) lies 5.45 km NE of the rounded route-table point (39.72, 34.80), beyond the 4.5 km auto-resolve radius."
+  },
+  "akhalkalaki": {
+    "lat": 41.322844,
+    "lon": 43.513352,
+    "note": "Akhalkalaki International Railway Station (node/3242484462, Q86664865, way/844180510) lies 9.89 km SSE of the rounded route-table point (41.41, 43.49), where auto-resolve previously matched the town bus station way/1408903516."
   }
 }
