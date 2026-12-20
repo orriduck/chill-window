@@ -619,6 +619,19 @@ describe('station surroundings system', () => {
   }, { timeout: 120_000 })
 })
 
+describe('station kit roof material filtering', () => {
+  it('filters pitched roof courses by pixel footprint across albedo, roughness, and normals with a monotonic crown cutoff', () => {
+    const matSrc = readFileSync(resolve('src/world/stations/StationKitMaterials.ts'), 'utf8')
+    expect(matSrc).toMatch(/const pitched = isRoof\.mul\(float\(1\)\.sub\(smoothstep\(0\.93,\s*0\.985,\s*n\.y\)\)\)/)
+    expect(matSrc).not.toMatch(/step\(n\.y,\s*0\.97\)/)
+    expect(matSrc).toMatch(/const coursePx = fwidth\(along\)\.div\(course\)\.max\(fwidth\(across\)\.div\(colW\)\)/)
+    expect(matSrc).toMatch(/const tileDetail = float\(1\)\.sub\(smoothstep\(0\.15,\s*0\.4,\s*coursePx\)\)\.mul\(float\(1\)\.sub\(farFade\)\)/)
+    expect(matSrc).toMatch(/const tileJit = .*\.mul\(tileDetail\)/)
+    expect(matSrc).toMatch(/const gap = mix\(gapMean,\s*rawGap,\s*tileDetail\)/)
+    expect(matSrc).toMatch(/const roofN = n\.add\(upS\.mul\(.*\)\.mul\(tileDetail\)\)/)
+  })
+})
+
 describe.each(STATION_KIT_IDS.slice(1))('station kit %s path', (id) => {
   const rig = createAuditRig()
   afterAll(() => rig.dispose())
