@@ -9,17 +9,36 @@
 // +y = up, +z = forward along the straight platform). At runtime `StationSurroundings` positions `kit.group` at
 // `anchor - originOffset` and sets `rotation.y = atan2(fx, fz)`.
 
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Document, NodeIO } from '@gltf-transform/core'
 import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 
-export const BAKE_GLB_SCHEMA_VERSION = 5
+export const BAKE_GLB_SCHEMA_VERSION = 6
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 
+const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const ROAD_MAX_DIST_M = 2_000
 const NEAR_STREET_RADIUS_M = 600
+
+/**
+ * Compiles the offline Road Stage B1 graph in memory from committed `docs/landscape/stations/streets/<id>.json`
+ * and `osm/<id>.json` when present (returning null to fall back cleanly to legacy `kit.roads`).
+ * Raw `roadGraph` JSON is never shipped in the pack's `trimmedKit`.
+ */
+export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
+  const streetsPath = join(rootDir, 'docs/landscape/stations/streets', `${id}.json`)
+  if (!existsSync(streetsPath)) return null
+  const streets = JSON.parse(readFileSync(streetsPath, 'utf8'))
+  const osmPath = join(rootDir, 'docs/landscape/stations/osm', `${id}.json`)
+  const osm = existsSync(osmPath) ? JSON.parse(readFileSync(osmPath, 'utf8')) : null
+  return serializeRoadGraph(compileRoadGraph({ streets, osm }))
+}
 
 let ioPromise = null
 
@@ -136,12 +155,21 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
     posQ[i * 3 + 2] = Math.max(-32767, Math.min(32767, Math.round((acc.pos[i * 3 + 2] - cz) / sz)))
   }
 
+  const isOuterRoad = name.endsWith('_roads_outer')
   const nrmQ = new Int8Array(vc * 3)
   if (normalSnap > 0) {
     for (let i = 0; i < vc; i++) {
-      const qx = Math.round(acc.nrm[i * 3] * normalSnap) / normalSnap
-      const qy = Math.round(acc.nrm[i * 3 + 1] * normalSnap) / normalSnap
-      const qz = Math.round(acc.nrm[i * 3 + 2] * normalSnap) / normalSnap
+      const rx = acc.nrm[i * 3], ry = acc.nrm[i * 3 + 1], rz = acc.nrm[i * 3 + 2]
+      // On matte roads beyond 600 m, snap tiny < 8% flat-ground normal jitter to pure (0, 1, 0) for meshopt/gzip.
+      if (isOuterRoad && ry > 0.99 && Math.abs(rx) < 0.08 && Math.abs(rz) < 0.08) {
+        nrmQ[i * 3] = 0
+        nrmQ[i * 3 + 1] = 127
+        nrmQ[i * 3 + 2] = 0
+        continue
+      }
+      const qx = Math.round(rx * normalSnap) / normalSnap
+      const qy = Math.round(ry * normalSnap) / normalSnap
+      const qz = Math.round(rz * normalSnap) / normalSnap
       const len = Math.hypot(qx, qy, qz) || 1
       nrmQ[i * 3] = Math.max(-127, Math.min(127, Math.round((qx / len) * 127)))
       nrmQ[i * 3 + 1] = Math.max(-127, Math.min(127, Math.round((qy / len) * 127)))
@@ -157,16 +185,31 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
   for (let i = 0; i < acc.tint.length; i++) {
     tint[i] = Math.round(Math.min(1, Math.max(0, acc.tint[i])) * 255)
   }
+  if (isOuterRoad) {
+    // Beyond 600 m, unmarked streets (cls >= 5 => code >= 21) have markLine=0 and sub-pixel gutter (_SPAN=0),
+    // so tint.rgb is unused by StationKitMaterials; canonicalizing it lets weld() + meshopt + gzip compress cleanly.
+    for (let i = 0; i < vc; i++) {
+      const code = tint[i * 4 + 3]
+      if (code >= 21) {
+        tint[i * 4] = 64
+        tint[i * 4 + 1] = 0
+        tint[i * 4 + 2] = 0
+      }
+    }
+  }
 
   const localSpanInv = 1 / spanScale
   const spanQ = new Int16Array(acc.span.length)
   for (let i = 0; i < vc; i++) {
     // Only rail beds (code 8), zebras (15), and marked streets (>=16) read `_SPAN` in StationKitMaterials;
-    // zero unused `_SPAN` on ground/water/trackside/skirts so meshopt + gzip compress cleanly.
+    // junction fill polygons (tint.b >= 128) and unmarked streets (cls >= 5 => code >= 21) never read `_SPAN.y`
+    // (and beyond 600 m unmarked kerb gutter in `_SPAN.x` is sub-pixel). Zeroing unused `_SPAN` compresses cleanly.
     const code = tint[i * 4 + 3]
     if (ring === 'roads' && code < 8) continue
+    if (ring === 'roads' && code >= 16 && tint[i * 4 + 2] >= 128) continue
+    if (ring === 'roads' && isOuterRoad && code >= 21) continue
     const s0 = acc.span[i * 2]
-    const s1 = wrapSpanY ? (((acc.span[i * 2 + 1] % 9) + 9) % 9) : acc.span[i * 2 + 1]
+    const s1 = ring === 'roads' && code >= 21 ? 0 : wrapSpanY ? (((acc.span[i * 2 + 1] % 9) + 9) % 9) : acc.span[i * 2 + 1]
     spanQ[i * 2] = Math.max(-32767, Math.min(32767, Math.round(s0 * localSpanInv)))
     spanQ[i * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(s1 * localSpanInv)))
   }
@@ -198,7 +241,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, mods }) {
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
@@ -243,11 +286,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     })
   )
-  drain(geomMod.buildRoads(kit, placer, ex, streets, reachM))
+  const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
+  drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: compiledRoadGraph }))
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
 
   const props = { lamps: [], cars: [], bollards: [], signals: [] }
-  drain(geomMod.buildStreetProps(kit, placer, ex, props))
+  drain(geomMod.buildStreetProps(kit, placer, ex, props, { roadGraph: compiledRoadGraph }))
 
   const ringC = geomMod.newAcc()
   drain(geomMod.buildRingC(kit, placer, ex, ringC, placements))

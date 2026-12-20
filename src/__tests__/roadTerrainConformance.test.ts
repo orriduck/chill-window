@@ -16,6 +16,8 @@ import {
 } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
 import {
+  KIT_ROAD_FLAG_NO_BALLAST_CUT,
+  KIT_ROAD_FLAG_PAIRED_DUAL,
   ROAD_CLASS_LIFT_STEP_M,
   ROAD_LIFT_M,
   ROAD_LIFT_MAX_M,
@@ -34,8 +36,17 @@ import {
   roadLiftM,
   type KitExclusion,
   type KitPlacer,
-  type StationKitData
+  type SerializedRoadGraph,
+  type StationKitData,
+  type StreetProps
 } from '../world/stations/StationKitGeometry'
+import {
+  RAIL_CLEARANCE_M,
+  WATER_CLEARANCE_M,
+  compileRoadGraph,
+  serializeRoadGraph
+  // @ts-expect-error -- ESM Node compiler module without .d.ts
+} from '../../tools/station-refs/lib/roadGraph.mjs'
 import { makePlacer, type StationSplineLike, type StationSurfaceLike } from '../world/stations/StationSurroundings'
 import { STATION_KIT_IDS } from '../world/stations/stationKits'
 
@@ -314,7 +325,7 @@ describe('Road Stage A2 — deterministic terrain seed, ring sampling, skirts, n
       v2Road(5, 3.5, [[100, 100], [100, 200]]),
       v2Road(8, 2.5, [[140, 100], [140, 160]])
     ])
-    const props = { lamps: [], cars: [], bollards: [], signals: [] }
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     drain(buildStreetProps(kit, flatPlacer, emptyExclusion(), props))
     const junctions = roadJunctions(kit)
     const decoded = kit.roads.map(decodeKitRoad)
@@ -367,7 +378,7 @@ describe('Road Stage A2 — deterministic terrain seed, ring sampling, skirts, n
       ground: () => ({ low: 0, mid: 0, high: 0 }),
       line: (along) => ({ x: 0, z: along, lx: 1, lz: 0, y: 0 })
     }
-    const props = { lamps: [], cars: [], bollards: [], signals: [] }
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
     drain(buildStreetProps(kit, flatPlacer, emptyExclusion(), props))
     expect(props.lamps.length / 4).toBeGreaterThan(20)
     expect(props.cars.length / 4).toBeGreaterThan(10)
@@ -394,4 +405,226 @@ describe('Road Stage A2 — deterministic terrain seed, ring sampling, skirts, n
     checkMinClearance(props.cars, 'car')
     checkMinClearance(props.bollards, 'bollard')
   }, 15_000)
+})
+
+describe('Road Stage B1b — offline roadGraph baking, junctions, bridges, portals & dual-carriageway hygiene', () => {
+  const flatPlacer: KitPlacer = {
+    fx: 0,
+    fz: 1,
+    lx: 1,
+    lz: 0,
+    track: (x, z) => [z, x],
+    ground: () => ({ low: 0, mid: 0, high: 0 }),
+    line: (along) => ({ x: 0, z: along, lx: 1, lz: 0, y: 0 })
+  }
+
+  it('emits finite, non-degenerate setback arms, plain-asphalt junction polygons, setback crossings, and tunnel portals', () => {
+    const compiled = compileRoadGraph({
+      ways: [
+        { cls: 'primary', lanes: 4, pts: [[-100, 0], [0, 0], [100, 0]] },
+        { cls: 'residential', pts: [[0, -80], [0, 0], [0, 80]] },
+        { cls: 'tertiary', pts: [[100, 0], [140, 0]] },
+        { cls: 'tertiary', tunnel: true, layer: -1, pts: [[140, 0], [220, 0]] }
+      ],
+      crossings: [{ x: 0, y: 10, kind: 'zebra' }]
+    })
+    const roadGraph = serializeRoadGraph(compiled) as SerializedRoadGraph
+    const acc = newAcc()
+    drain(buildRoads(baseKit([]), flatPlacer, emptyExclusion(), acc, 2_000, { roadGraph }))
+
+    const vc = acc.pos.length / 3
+    expect(vc).toBeGreaterThan(40)
+    for (let i = 0; i < acc.pos.length; i++) expect(Number.isFinite(acc.pos[i])).toBe(true)
+    for (let i = 0; i < acc.nrm.length; i++) expect(Number.isFinite(acc.nrm[i])).toBe(true)
+
+    // Every emitted triangle must be non-degenerate.
+    for (let i = 0; i < acc.idx.length; i += 3) {
+      const i0 = acc.idx[i] * 3, i1 = acc.idx[i + 1] * 3, i2 = acc.idx[i + 2] * 3
+      const e1x = acc.pos[i1] - acc.pos[i0], e1y = acc.pos[i1 + 1] - acc.pos[i0 + 1], e1z = acc.pos[i1 + 2] - acc.pos[i0 + 2]
+      const e2x = acc.pos[i2] - acc.pos[i0], e2y = acc.pos[i2 + 1] - acc.pos[i0 + 1], e2z = acc.pos[i2 + 2] - acc.pos[i0 + 2]
+      const area2 = Math.hypot(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x)
+      expect(area2).toBeGreaterThan(1e-4)
+    }
+
+    let junctionVerts = 0
+    let zebraVerts = 0
+    let portalHeadwallVerts = 0
+    let armInsideJunction = 0
+    for (let i = 0; i < vc; i++) {
+      const x = acc.pos[i * 3], y = acc.pos[i * 3 + 1], z = acc.pos[i * 3 + 2]
+      const code = Math.round(acc.tint[i * 4 + 3] * 255)
+      const isJunc = code >= ROAD_MARK_CODE && acc.tint[i * 4 + 2] > 0.5
+      if (isJunc) {
+        junctionVerts++
+        // Junction fill polygons carry zero _SPAN and plain asphalt flag so lane dashes never paint across intersections.
+        expect(acc.span[i * 2]).toBe(0)
+        expect(acc.span[i * 2 + 1]).toBe(0)
+      } else if (code >= ROAD_MARK_CODE) {
+        // Setback-trimmed arms must not overlap the junction centre (0, 0) within 4 m.
+        if (Math.hypot(x, z) < 4.0) armInsideJunction++
+        // Subsurface tunnel way (z in (145, 220)) must emit zero surface road vertices.
+        expect(z, 'tunnel road leaked onto surface').toBeLessThanOrEqual(141)
+      } else if (code === ROAD_ZEBRA_CODE) {
+        zebraVerts++
+      } else if (code === SURF_PLAIN && Math.abs(z - 140) < 1.5 && y > 2.0) {
+        portalHeadwallVerts++
+      }
+    }
+
+    expect(junctionVerts).toBeGreaterThanOrEqual(4)
+    expect(armInsideJunction).toBe(0)
+    expect(zebraVerts).toBeGreaterThanOrEqual(4)
+    expect(portalHeadwallVerts).toBeGreaterThanOrEqual(4)
+  })
+
+  it('preserves continuous rail and water bridge decks above clearance without ballast chopping, while cutting non-bridge roads', () => {
+    const compiled = compileRoadGraph({
+      ways: [
+        // 260 m rail overpass spanning across game ballast at left in [-10, 6] (x in [-10, 6] under flatPlacer)
+        { cls: 'primary', bridge: true, layer: 1, pts: [[100, -130], [100, 130]] },
+        // 160 m water bridge spanning water polygon at left in [180, 210]
+        { cls: 'secondary', bridge: true, layer: 1, pts: [[100, 140], [100, 300]] },
+        // Ground-level residential road crossing the same ballast -> MUST still be chopped!
+        { cls: 'residential', pts: [[250, -40], [250, 40]] }
+      ],
+      rails: [[[0, 0], [300, 0]]],
+      water: [[[60, 180], [140, 180], [140, 210], [60, 210]]]
+    })
+    const roadGraph = serializeRoadGraph(compiled) as SerializedRoadGraph
+    expect(roadGraph.edges.some((row) => Boolean(decodeKitRoad(row).flags & KIT_ROAD_FLAG_NO_BALLAST_CUT))).toBe(true)
+
+    const ex: KitExclusion = {
+      ...emptyExclusion(),
+      ballast: [{ along0: -500, along1: 500, left0: -10, left1: 6 }],
+      rails: [{ along0: -500, along1: 500, left: 0 }]
+    }
+    const acc = newAcc()
+    drain(buildRoads(baseKit([]), flatPlacer, ex, acc, 2_000, { roadGraph }))
+
+    let railDeckSpanTris = 0
+    let minRailDeckSpanY = Infinity
+    let maxRailDeckSpanY = -Infinity
+    let waterDeckSpanTris = 0
+    let maxWaterDeckSpanY = -Infinity
+    let groundRoadOnBallastVerts = 0
+    let parapetVerts = 0
+    let pierOnBallastVerts = 0
+
+    for (let i = 0; i < acc.idx.length; i += 3) {
+      const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
+      const code = Math.round(acc.tint[i0 * 4 + 3] * 255)
+      const xs = [acc.pos[i0 * 3], acc.pos[i1 * 3], acc.pos[i2 * 3]]
+      const ys = [acc.pos[i0 * 3 + 1], acc.pos[i1 * 3 + 1], acc.pos[i2 * 3 + 1]]
+      const zs = [acc.pos[i0 * 3 + 2], acc.pos[i1 * 3 + 2], acc.pos[i2 * 3 + 2]]
+      const minX = Math.min(...xs), maxX = Math.max(...xs)
+      const meanZ = (zs[0] + zs[1] + zs[2]) / 3
+      if (code === ROAD_MARK_CODE + 2 && Math.abs(meanZ - 100) < 12 && maxX > -8 && minX < 4) {
+        railDeckSpanTris++
+        minRailDeckSpanY = Math.min(minRailDeckSpanY, ...ys)
+        maxRailDeckSpanY = Math.max(maxRailDeckSpanY, ...ys)
+      }
+      if (code === ROAD_MARK_CODE + 3 && Math.abs(meanZ - 100) < 12 && maxX > 182 && minX < 208) {
+        waterDeckSpanTris++
+        maxWaterDeckSpanY = Math.max(maxWaterDeckSpanY, ...ys)
+      }
+    }
+
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      const x = acc.pos[i * 3], y = acc.pos[i * 3 + 1], z = acc.pos[i * 3 + 2]
+      const code = Math.round(acc.tint[i * 4 + 3] * 255)
+      if (code === ROAD_MARK_CODE + 6 && Math.abs(z - 250) < 10 && x > -9 && x < 5) {
+        groundRoadOnBallastVerts++
+      }
+      if (code === SURF_PLAIN && Math.abs(z - 100) < 12) {
+        if (y > RAIL_CLEARANCE_M + 0.5) parapetVerts++
+        if (y < 1.0 && x > -9 && x < 5) pierOnBallastVerts++
+      }
+    }
+
+    expect(railDeckSpanTris).toBeGreaterThanOrEqual(2)
+    expect(maxRailDeckSpanY).toBeGreaterThanOrEqual(RAIL_CLEARANCE_M + roadLiftM(2) - 0.05)
+    expect(minRailDeckSpanY).toBeGreaterThanOrEqual(6.0)
+    expect(waterDeckSpanTris).toBeGreaterThanOrEqual(2)
+    expect(maxWaterDeckSpanY).toBeGreaterThanOrEqual(WATER_CLEARANCE_M - 0.1)
+    expect(groundRoadOnBallastVerts).toBe(0)
+    expect(parapetVerts).toBeGreaterThanOrEqual(4)
+    expect(pierOnBallastVerts).toBe(0)
+  })
+
+  it('suppresses median-side street lamps and parked cars on paired dual-carriageway boulevards', () => {
+    const compiled = compileRoadGraph({
+      ways: [
+        { cls: 'tertiary', oneway: 1, name: 'bul. Hristo Botev', pts: [[0, 100], [240, 100]] },
+        { cls: 'tertiary', oneway: 1, name: 'bul. Hristo Botev', pts: [[240, 111], [0, 111]] }
+      ]
+    })
+    const roadGraph = serializeRoadGraph(compiled) as SerializedRoadGraph
+    expect(roadGraph.duals.length).toBeGreaterThanOrEqual(1)
+    expect(roadGraph.edges.every((row) => Boolean(decodeKitRoad(row).flags & KIT_ROAD_FLAG_PAIRED_DUAL))).toBe(true)
+
+    const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
+    drain(buildStreetProps(baseKit([]), flatPlacer, emptyExclusion(), props, { roadGraph }))
+
+    expect(props.lamps.length / 4).toBeGreaterThan(4)
+    expect(props.cars.length / 4).toBeGreaterThan(2)
+
+    // Median lies strictly between left = 100 and left = 111; every lamp & parked car must stay on the outer kerbs!
+    for (let i = 0; i < props.lamps.length; i += 4) {
+      const l = props.lamps[i]
+      expect(l > 100.5 && l < 110.5, `lamp spawned on dual-carriageway median at l=${l.toFixed(2)}`).toBe(false)
+    }
+    for (let i = 0; i < props.cars.length; i += 4) {
+      const l = props.cars[i]
+      expect(l > 100.5 && l < 110.5, `car spawned on dual-carriageway median at l=${l.toFixed(2)}`).toBe(false)
+    }
+  })
+
+  it('strips raw roadGraph from baked pack trimmedKit and preserves zurich-hb & plovdiv ground contact with 0 tunnel leaks', () => {
+    const indexPath = resolve('public/packs/index.json')
+    if (existsSync(indexPath)) {
+      const index = JSON.parse(readFileSync(indexPath, 'utf8')) as { packs: { id: string; path: string }[] }
+      for (const id of ['zurich-hb', 'plovdiv']) {
+        const pack = index.packs.find((p) => p.id === id)
+        expect(pack, `${id} pack missing`).toBeDefined()
+        const packedKit = JSON.parse(readFileSync(resolve('public/packs', pack!.path, 'kit.json'), 'utf8')) as Record<string, unknown>
+        expect(packedKit.roadGraph, `${id} pack kit.json must NOT ship raw roadGraph`).toBeUndefined()
+        expect(packedKit.roads, `${id} pack kit.json must strip roads`).toEqual([])
+        expect(packedKit.bakedRings).toContain('streets')
+        expect(packedKit.bakedRings).toContain('props')
+      }
+    }
+
+    for (const id of ['zurich-hb', 'plovdiv']) {
+      const sPath = resolve('docs/landscape/stations/streets', `${id}.json`)
+      const oPath = resolve('docs/landscape/stations/osm', `${id}.json`)
+      const kPath = resolve('public/stations', `${id}.json`)
+      if (!existsSync(sPath) || !existsSync(oPath) || !existsSync(kPath)) continue
+
+      const streets = JSON.parse(readFileSync(sPath, 'utf8'))
+      const osm = JSON.parse(readFileSync(oPath, 'utf8'))
+      const kit = JSON.parse(readFileSync(kPath, 'utf8')) as StationKitData
+      const rg = serializeRoadGraph(compileRoadGraph({ streets, osm })) as SerializedRoadGraph
+
+      let tunnelLeakCount = 0
+      for (const row of rg.edges) {
+        if (decodeKitRoad(row).layer < 0) tunnelLeakCount++
+      }
+      expect(tunnelLeakCount, `${id} roadGraph tunnel leaks`).toBe(0)
+
+      const acc = newAcc()
+      drain(buildRoads(kit, flatPlacer, emptyExclusion(), acc, 2_000, { roadGraph: rg }))
+      expect(acc.idx.length / 3, `${id} road triangles`).toBeGreaterThan(5_000)
+
+      let nonFinite = 0
+      let minRoadY = Infinity
+      for (let i = 0; i < acc.pos.length / 3; i++) {
+        const x = acc.pos[i * 3], y = acc.pos[i * 3 + 1], z = acc.pos[i * 3 + 2]
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) nonFinite++
+        const code = Math.round(acc.tint[i * 4 + 3] * 255)
+        if (code >= ROAD_MARK_CODE) minRoadY = Math.min(minRoadY, y)
+      }
+      expect(nonFinite, `${id} non-finite road vertices`).toBe(0)
+      expect(minRoadY, `${id} lowest road vertex above ground`).toBeGreaterThanOrEqual(ROAD_LIFT_M - 0.01)
+    }
+  }, 30_000)
 })
