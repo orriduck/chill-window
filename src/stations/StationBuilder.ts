@@ -46,6 +46,15 @@ import {
   type YardArchitectMaterials,
   clipPlatformSpan
 } from './StationYardArchitect'
+import {
+  CANOPY_POOL_LIGHT_CONFIG,
+  buildHangingPlatformPidBoard,
+  computePlatformPidPlacement,
+  createCanopyPoolEmissiveNode,
+  createPlatformPuddleNodes,
+  type BuiltPlatformPid,
+  type PidAvoidSocket
+} from './StationDwellCraft'
 import { buildParkedNeighborTrain } from './ParkedTrainBuilder'
 import {
   PASSING_SHAPE_MODELS,
@@ -76,6 +85,7 @@ interface BuiltStation {
   signalRed: THREE.MeshStandardNodeMaterial
   signMat: THREE.MeshStandardNodeMaterial | null
   signTexture: THREE.CanvasTexture | null
+  pidBoard: BuiltPlatformPid | null
   canopyLightLocalPositions: THREE.Vector3[]
   shadowCasters: THREE.Mesh[]
   worldAnchor: THREE.Vector3
@@ -106,6 +116,7 @@ interface PendingStationBuild {
   signalRed: THREE.MeshStandardNodeMaterial
   signMat: THREE.MeshStandardNodeMaterial | null
   signTexture: THREE.CanvasTexture | null
+  pidBoard: BuiltPlatformPid | null
   canopyLightLocalPositions: THREE.Vector3[]
   worldAnchor: THREE.Vector3
   basisQuat: THREE.Quaternion
@@ -862,6 +873,7 @@ export class StationManager {
       canopyLights: THREE.Vector3[]
       travelers: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[]
       signMat: THREE.MeshStandardNodeMaterial | null
+      pidBoard: BuiltPlatformPid | null
     }
   >()
   private readonly tmpLightPos = new THREE.Vector3()
@@ -873,10 +885,15 @@ export class StationManager {
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
 
   private readonly uTime = uniform(0.0)
+  private readonly uDaylight = uniform(0.85)
   private readonly uLampGlow = uniform(1.0)
   private readonly uWindowGlow = uniform(1.0)
   private readonly uWetness = uniform(0.08)
   private readonly uSnowCover = uniform(0.6)
+  private readonly uCanopyPoolA = uniform(new THREE.Vector3(0, 4.6, -17))
+  private readonly uCanopyPoolB = uniform(new THREE.Vector3(0, 4.6, 10))
+  private readonly uCanopyPoolWeight = uniform(0.0)
+  private lastLocalSolarTime = 10.17
 
   private readonly stoneMat: THREE.MeshStandardNodeMaterial
   private readonly safetyYellowMat: THREE.MeshStandardNodeMaterial
@@ -1012,7 +1029,7 @@ export class StationManager {
     this.limestoneMat.colorNode = mix(limeBase, limeBase.mul(0.68), this.uWetness.mul(0.62))
     this.limestoneMat.roughnessNode = mix(float(0.76), float(0.24), this.uWetness.mul(0.80))
 
-    // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal)
+    // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal) + world-anchored rain puddles & canopy pools
     this.concreteArchMat = new THREE.MeshStandardNodeMaterial({
       color: '#c8c6be',
       map: concretePbr.albedo,
@@ -1025,9 +1042,20 @@ export class StationManager {
     const concBase = concretePbr.albedo
       ? texture(webp!.archConcrete.albedo, uv().mul(0.34)).rgb.mul(color('#cfd0ca'))
       : color('#c2c1ba')
-    this.concreteArchMat.colorNode = mix(concBase, concBase.mul(0.64), this.uWetness.mul(0.68))
-    this.concreteArchMat.roughnessNode = mix(float(0.78), float(0.22), this.uWetness.mul(0.84))
-    this.concreteArchMat.emissiveNode = trainWindowSpillNode(6.5, 0.5).mul(this.uWetness.mul(0.5).add(0.6))
+    const concPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
+    const concPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      concPuddles.puddleMask
+    )
+    this.concreteArchMat.colorNode = concBase.mul(concPuddles.dampScale)
+    this.concreteArchMat.roughnessNode = concPuddles.roughnessNode
+    this.concreteArchMat.emissiveNode = trainWindowSpillNode(6.5, 0.44)
+      .mul(this.uWetness.mul(0.5).add(0.55))
+      .add(concPuddles.skyReflEmissive)
+      .add(concPool)
 
     // Brushed Architectural Steel & Anodized Canopy Trusses
     this.brushedSteelMat = new THREE.MeshStandardNodeMaterial({
@@ -1096,7 +1124,7 @@ export class StationManager {
     const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
     const cabinSpill = trainWindowSpillNode(6.5, 0.62).mul(wetGlaze.mul(0.7).add(0.55)).mul(float(1.0).sub(boardGap.mul(0.6)))
     this.timberDeckMat.emissiveNode = color('#ffb24d')
-      .mul(lampReflect.mul(0.58).mul(wetReflectBoost).mul(this.uLampGlow))
+      .mul(lampReflect.mul(0.36).mul(wetReflectBoost).mul(this.uLampGlow))
       .add(cabinSpill)
 
     this.roofSnowMat = new THREE.MeshStandardNodeMaterial({
@@ -1144,7 +1172,13 @@ export class StationManager {
     })
 
     this.lampBulbMat = new THREE.MeshStandardNodeMaterial({ color: '#fff3d6', roughness: 0.22, metalness: 0.02 })
-    this.lampBulbMat.emissiveNode = color('#ffc46b').mul(this.uLampGlow.mul(3.8))
+    // Calibrated peak emissive avoids blowing out bloom (> 1.12 threshold) into flat white ceiling bars
+    this.lampBulbMat.emissiveNode = color('#ffd08a').mul(
+      this.uLampGlow
+        .mul(1.22)
+        .add(0.18)
+        .clamp(CANOPY_POOL_LIGHT_CONFIG.lampBulbMinEmissive, CANOPY_POOL_LIGHT_CONFIG.lampBulbMaxEmissive)
+    )
 
     this.lampHaloMat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -1161,7 +1195,11 @@ export class StationManager {
     const haloEdgeSoft = pow(haloNdotV, float(2.8))
     this.lampHaloMat.colorNode = mix(color('#ffca74'), color('#fff0c8'), float(1.0).sub(haloV))
     // Delicate atmospheric lamp cones with feathered edges so stone/concrete/cedar PBR surfaces & dark pillars read crisply!
-    this.lampHaloMat.opacityNode = haloFalloff.mul(haloEdgeSoft).mul(this.uLampGlow).mul(0.095).clamp(0.0, 0.11)
+    this.lampHaloMat.opacityNode = haloFalloff
+      .mul(haloEdgeSoft)
+      .mul(this.uLampGlow)
+      .mul(CANOPY_POOL_LIGHT_CONFIG.lampHaloOpacity)
+      .clamp(0.0, 0.09)
 
     this.villageWindowMat = new THREE.MeshStandardNodeMaterial({
       color: '#f8dfaa',
@@ -1267,10 +1305,19 @@ export class StationManager {
     })
     const hcGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.42)) : color('#e6e8eb').rgb
     const hcBase = hcGrain.mul(vertexColor().rgb).mul(color('#eceff2').rgb)
-    this.heroConcreteMat.colorNode = mix(hcBase, hcBase.mul(0.66), this.uWetness.mul(0.58))
-    this.heroConcreteMat.roughnessNode = mix(float(0.80), float(0.28), this.uWetness.mul(0.78))
+    const hcPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.80)
+    const hcPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      hcPuddles.puddleMask
+    )
+    this.heroConcreteMat.colorNode = hcBase.mul(hcPuddles.dampScale)
+    this.heroConcreteMat.roughnessNode = hcPuddles.roughnessNode
+    this.heroConcreteMat.emissiveNode = hcPuddles.skyReflEmissive.add(hcPool.mul(0.75))
 
-    // 2. Swiss weathered grey-charcoal poured-asphalt platform wearing course with damp dusk sheen & warm window spill
+    // 2. Swiss weathered grey-charcoal poured-asphalt platform wearing course with world-anchored rain puddles & canopy light pools
     this.heroAsphaltMat = new THREE.MeshStandardNodeMaterial({
       color: '#5a6068',
       roughness: 0.78,
@@ -1282,9 +1329,20 @@ export class StationManager {
     const aspBase = (aspTex ? texture(aspTex, aspUv).rgb.mul(color('#727880').rgb) : color('#5c626a').rgb).mul(
       mix(float(0.88), float(1.12), aspNoise)
     )
-    this.heroAsphaltMat.colorNode = mix(aspBase, aspBase.mul(0.56), this.uWetness.mul(0.78))
-    this.heroAsphaltMat.roughnessNode = mix(float(0.78), float(0.18), this.uWetness.mul(0.88))
-    this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.2, 0.52).mul(this.uWetness.mul(0.6).add(0.45))
+    const aspPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
+    const aspPool = createCanopyPoolEmissiveNode(
+      this.uCanopyPoolA,
+      this.uCanopyPoolB,
+      this.uCanopyPoolWeight,
+      this.uLampGlow,
+      aspPuddles.puddleMask
+    )
+    this.heroAsphaltMat.colorNode = aspBase.mul(aspPuddles.dampScale)
+    this.heroAsphaltMat.roughnessNode = aspPuddles.roughnessNode
+    this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.2, 0.44)
+      .mul(float(0.46).add(this.uWetness.mul(0.54)).add(aspPuddles.puddleMask.mul(0.28)))
+      .add(aspPuddles.skyReflEmissive)
+      .add(aspPool)
 
     // 3. Steep dark Swiss mansard slate & Gleishalle zinc lower haunches
     this.heroSlateMat = new THREE.MeshStandardNodeMaterial({
@@ -1440,10 +1498,15 @@ export class StationManager {
     }
     this.group.add(this.travelerPoolGroup)
 
-    // Permanent fixed pool of 2 wide-radius canopy PointLights mounted directly on `this.group` (always visible = true):
-    // Prevents WebGPU LightsNode shader recompilations when stations stream in/out while keeping fragment light cost lean!
+    // Permanent fixed pool of 2 calibrated canopy PointLights mounted directly on `this.group` (always visible = true):
+    // Prevents WebGPU LightsNode shader recompilations while keeping dusk/night platform pools focused beneath luminaires!
     for (let i = 0; i < 2; i++) {
-      const pt = new THREE.PointLight(0xffc168, 0, 38, 1.35)
+      const pt = new THREE.PointLight(
+        CANOPY_POOL_LIGHT_CONFIG.colorHex,
+        0,
+        CANOPY_POOL_LIGHT_CONFIG.distanceM,
+        CANOPY_POOL_LIGHT_CONFIG.decay
+      )
       pt.position.set(0, -100, 0)
       this.group.add(pt)
       this.canopyLightPool.push(pt)
@@ -1567,8 +1630,10 @@ export class StationManager {
     localSolarTime = 10.17
   ): void {
     this.uTime.value = elapsed
+    this.uDaylight.value = daylightFactor
     this.uWetness.value = wetness
     this.uSnowCover.value = snowCover
+    this.lastLocalSolarTime = localSolarTime
 
     // Redraw the 256px Swiss station clock canvas at most once per in-game minute (zero per-frame upload cost!)
     if (this.clockCtx && this.clockTex) {
@@ -1604,6 +1669,12 @@ export class StationManager {
       if (st.signMat) {
         st.signMat.emissiveIntensity = this.uLampGlow.value * 0.36
       }
+      if (st.pidBoard) {
+        st.pidBoard.screenMat.emissiveIntensity = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+      }
 
       const distToTrain = Math.abs(st.descriptor.stopS - trainS)
       // Keep stations visible out to 2,000m (aligned with 3.1+ km full-frame railway render distance!)
@@ -1626,8 +1697,25 @@ export class StationManager {
       if (heroOv?.signMat) {
         heroOv.signMat.emissiveIntensity = this.uLampGlow.value * 0.40
       }
-      const activeLight = THREE.MathUtils.lerp(1.6, 7.0, duskStrength)
+      if (heroOv?.pidBoard) {
+        heroOv.pidBoard.screenMat.emissiveIntensity = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+      }
+      const activeLight = THREE.MathUtils.lerp(
+        CANOPY_POOL_LIGHT_CONFIG.dayIntensity,
+        CANOPY_POOL_LIGHT_CONFIG.nightIntensity,
+        duskStrength
+      )
       const locs = heroOv && heroOv.canopyLights.length > 0 ? heroOv.canopyLights : nearestLitStation.canopyLightLocalPositions
+      if (locs.length > 0) {
+        this.uCanopyPoolA.value.copy(locs[0])
+        this.uCanopyPoolB.value.copy(locs[1] ?? locs[0])
+        this.uCanopyPoolWeight.value = 1.0
+      } else {
+        this.uCanopyPoolWeight.value = 0.0
+      }
       for (let i = 0; i < this.canopyLightPool.length; i++) {
         const pt = this.canopyLightPool[i]
         if (i < locs.length) {
@@ -1682,6 +1770,7 @@ export class StationManager {
         slot.group.quaternion.copy(this.tmpTravQuat)
       }
     } else {
+      this.uCanopyPoolWeight.value = 0.0
       for (let i = 0; i < this.canopyLightPool.length; i++) {
         this.canopyLightPool[i].intensity = 0
       }
@@ -1726,6 +1815,7 @@ export class StationManager {
       signalRed: job.signalRed,
       signMat: job.signMat,
       signTexture: job.signTexture,
+      pidBoard: job.pidBoard,
       canopyLightLocalPositions: job.canopyLightLocalPositions,
       shadowCasters: [],
       worldAnchor: job.worldAnchor,
@@ -1825,6 +1915,8 @@ export class StationManager {
 
     const canopyLights: THREE.Vector3[] = []
     const travelers: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
+    const avoidSockets: PidAvoidSocket[] = []
+    const overheadMeshes: THREE.Mesh[] = []
     const euler = new THREE.Euler()
 
     heroRoot.updateMatrixWorld(true)
@@ -1832,6 +1924,8 @@ export class StationManager {
       const name = obj.name || ''
       if (/^socket_canopy_light_/i.test(name)) {
         canopyLights.push(obj.position.clone())
+      } else if (/^socket_(sign|clock|departure_board)_/i.test(name)) {
+        avoidSockets.push({ x: obj.position.x, y: obj.position.y, z: obj.position.z })
       } else if (/^socket_traveler_/i.test(name)) {
         euler.setFromQuaternion(obj.quaternion, 'YXZ')
         const idx = travelers.length
@@ -1874,19 +1968,71 @@ export class StationManager {
         bound !== this.villageWindowMat &&
         bound !== this.heroWindowMat &&
         bound !== this.lampBulbMat
+      if (
+        bound === this.heroIronMat ||
+        bound === this.heroSteelMat ||
+        bound === this.heroConcreteMat ||
+        bound === this.heroSlateMat ||
+        bound === this.heroSandstoneMat
+      ) {
+        overheadMeshes.push(obj)
+      }
     })
 
-    if (canopyLights.length > 0 || travelers.length > 0 || signMat) {
-      this.heroOverrides.set(stationId, { canopyLights: canopyLights.slice(0, 2), travelers: travelers.slice(0, 4), signMat })
+    // Mount a crisp, country-authentic double-sided hanging departure PID board inside the dwell window view!
+    let pidBoard: BuiltPlatformPid | null = null
+    if (desc) {
+      const fold = terminusFoldForStop(desc.index, desc.stopS)
+      const terminusEndZ = fold?.mode === 'terminus' ? fold.foldS - desc.stopS - 1.5 : undefined
+      const sideSign = desc.platformSide
+      const playerLight =
+        canopyLights.find((p) => Math.sign(p.x) === sideSign) ?? canopyLights[0] ?? null
+      const anchorZ = playerLight && Math.abs(playerLight.z) > 120 ? playerLight.z + 10.0 : 0.0
+      const pidPlacement = computePlatformPidPlacement({
+        sideSign,
+        canopyRefX: playerLight?.x ?? null,
+        canopyRefY: playerLight?.y ?? null,
+        anchorZ,
+        terminusEndZ,
+        avoidSockets
+      })
+      // Raycast straight up against hero canopy/shed structure so twin hanger rods terminate flush at the soffit!
+      if (overheadMeshes.length > 0) {
+        const rayOrigin = new THREE.Vector3(pidPlacement.x, pidPlacement.y + 0.31, pidPlacement.z)
+        const rayDir = new THREE.Vector3(0, 1, 0)
+        const raycaster = new THREE.Raycaster(rayOrigin, rayDir, 0.25, 6.8)
+        const hits = raycaster.intersectObjects(overheadMeshes, false)
+        if (hits.length > 0) {
+          pidPlacement.rodTopY = Math.max(pidPlacement.y + 0.65, Math.min(9.8, hits[0].point.y + 0.04))
+        }
+      }
+      const initEmissive = Math.min(
+        CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+        this.uLampGlow.value * 0.42 + 0.14
+      )
+      pidBoard = buildHangingPlatformPidBoard(desc, pidPlacement, this.heroIronMat, this.lastLocalSolarTime, initEmissive)
+      const pidParent = heroRoot.getObjectByName('hero_detail') ?? heroRoot
+      pidParent.add(pidBoard.group)
+      pidBoard.group.updateMatrix()
+    }
+
+    if (canopyLights.length > 0 || travelers.length > 0 || signMat || pidBoard) {
+      this.heroOverrides.set(stationId, {
+        canopyLights: canopyLights.slice(0, 2),
+        travelers: travelers.slice(0, 4),
+        signMat,
+        pidBoard
+      })
       this.lastTravelerStationIdx = -1
     }
 
     return () => {
       const cur = this.heroOverrides.get(stationId)
-      if (cur?.signMat === signMat) {
+      if (cur?.signMat === signMat && cur?.pidBoard === pidBoard) {
         this.heroOverrides.delete(stationId)
         this.lastTravelerStationIdx = -1
       }
+      pidBoard?.dispose()
       signMat?.dispose()
       signTex?.dispose()
     }
@@ -2131,6 +2277,7 @@ export class StationManager {
       signalRed,
       signMat: null,
       signTexture: null,
+      pidBoard: null,
       canopyLightLocalPositions: [],
       worldAnchor: smp.pos.clone(),
       basisQuat: group.quaternion.clone(),
@@ -2518,6 +2665,34 @@ export class StationManager {
         staticRoot.add(rod)
       }
 
+      if (desc.stationStyle !== 'jp-concourse') {
+        const clockZ = sideSign > 0 ? 11.6 : 3.6
+        const pidPlacement = computePlatformPidPlacement({
+          sideSign,
+          canopyRefX: canopyColX - sideSign * 0.9,
+          canopyRefY: PLATFORM_TOP_Y + 3.65,
+          anchorZ: 0,
+          terminusEndZ: job.yardLayout.terminusEndZ,
+          avoidSockets: [
+            { x: signX, y: signY, z: signZ },
+            { x: canopyColX + sideSign * 0.42, y: PLATFORM_TOP_Y + 3.4, z: clockZ }
+          ]
+        })
+        const initEmissive = Math.min(
+          CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
+          this.uLampGlow.value * 0.42 + 0.14
+        )
+        const pidBoard = buildHangingPlatformPidBoard(
+          desc,
+          pidPlacement,
+          this.ironMat,
+          this.lastLocalSolarTime,
+          initEmissive
+        )
+        group.add(pidBoard.group)
+        job.pidBoard = pidBoard
+      }
+
       job.stage = 2
       return null
     }
@@ -2813,6 +2988,7 @@ export class StationManager {
       signalRed: job.signalRed,
       signMat: job.signMat,
       signTexture: job.signTexture,
+      pidBoard: job.pidBoard,
       canopyLightLocalPositions: job.canopyLightLocalPositions,
       shadowCasters,
       worldAnchor: job.worldAnchor,
@@ -2830,6 +3006,7 @@ export class StationManager {
     st.group.userData.disposed = true
     st.group.userData.skipPrecompile = true
     st.signTexture?.dispose()
+    st.pidBoard?.dispose()
     const sharedMats = new Set<THREE.Material>([
       this.stoneMat,
       this.safetyYellowMat,
