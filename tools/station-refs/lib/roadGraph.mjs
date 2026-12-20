@@ -15,9 +15,9 @@
 //      tunnel/layer<0 portal cut markers where subsurface ways meet surface roads.
 
 import { gzipSync } from 'node:zlib'
-import { expectedWidthM, lineIndex, sampleWays } from '../../../scripts/lib/roadMetrics.mjs'
+import { lineIndex, sampleWays } from '../../../scripts/lib/roadMetrics.mjs'
 import { makeFrame } from './geo.mjs'
-import { KIT_ROAD_FLAG_BRIDGE, KIT_ROAD_FLAG_ONEWAY, ROAD_CODES, encodeRoadFlags, roadHalfWidthDm } from './kit.mjs'
+import { ROAD_CODES, encodeRoadFlags, roadHalfWidthDm } from './kit.mjs'
 import { CROSSING_KINDS, STREET_CLASSES } from './streets.mjs'
 
 export const ROAD_GRAPH_VERSION = 1
