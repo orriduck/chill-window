@@ -1093,7 +1093,7 @@ interface CompactStationRow {
 const COMPACT_STATIONS: readonly CompactStationRow[] = [
   // ── 1. Central & Southeast Europe (Zürich -> Wien -> Budapest -> İstanbul) ──────────────────
   { id: 'zurich-hb', name: 'Zürich HB', country: 'Switzerland', lat: 47.38, lon: 8.54, tz: 1, iana: 'Europe/Zurich', elevM: 408, profile: 'swiss-alps', tier: 'hub', anchor: true, trunk: 'LGV Sud-Est · TGV Lyria', terminus: true, reversal: 'terminus' },
-  { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional', reversal: 'through-reverse' },
+  { id: 'sargans', name: 'Sargans', country: 'Switzerland', lat: 47.05, lon: 9.44, tz: 1, iana: 'Europe/Zurich', elevM: 482, profile: 'swiss-alps', tier: 'regional' },
   { id: 'innsbruck-hbf', name: 'Innsbruck Hbf', country: 'Austria', lat: 47.26, lon: 11.40, tz: 1, iana: 'Europe/Vienna', elevM: 582, profile: 'swiss-alps', tier: 'regional' },
   { id: 'salzburg-hbf', name: 'Salzburg Hbf', country: 'Austria', lat: 47.81, lon: 13.05, tz: 1, iana: 'Europe/Vienna', elevM: 424, profile: 'swiss-alps', tier: 'regional' },
   { id: 'linz-hbf', name: 'Linz Hbf', country: 'Austria', lat: 48.29, lon: 14.29, tz: 1, iana: 'Europe/Vienna', elevM: 266, profile: 'austria-danube', tier: 'regional' },

@@ -1836,16 +1836,16 @@
    "endpoint": "geofabrik:switzerland+alsace+freiburg-regbez",
    "method": "name-match",
    "offsetFromTableM": 266,
-   "buildings": 14714,
+   "buildings": 14689,
    "rings": {
-    "A": 642,
-    "B": 14072,
+    "A": 618,
+    "B": 14071,
     "C": 40908,
     "D": 10
    },
-   "committedBytes": 1016406,
-   "bytes": 688295,
-   "png": 49489
+   "committedBytes": 1051681,
+   "bytes": 723202,
+   "png": 49633
   },
   "tianjin-south": {
    "ok": true,

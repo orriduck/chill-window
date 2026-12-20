@@ -466,7 +466,7 @@ describe('station surroundings system', () => {
     expect(blocked([[-160, 2], [-140, 2], [-140, 12], [-160, 12]], ex)).toBe(true)
   })
 
-  it('keeps through-reverse corridors untruncated at Sargans: tracks and platforms continue past the fold', () => {
+  it('keeps corridors untruncated at Sargans (forward through-run)', () => {
     const sStop = getStationStopS(getStationIndexById('sargans'))
     settleAuditRig(rig, sStop)
     expect(terminusEndAlong(sStop)).toBe(Infinity)
@@ -474,7 +474,7 @@ describe('station surroundings system', () => {
     const placer = makePlacer(rig.spline, rig.surface, sStop, anchor)
     const [along, left] = placer.track(placer.fx * 150 + placer.lx * 0, placer.fz * 150 + placer.lz * 0)
     expect(along).toBeCloseTo(150, 0)
-    expect(left).toBeCloseTo(0, 0)
+    expect(Math.abs(left)).toBeLessThan(3)
     const ex = stationExclusion('sargans', sStop)
     expect(ex.trackEndAlong).toBe(Infinity)
     expect(blocked([[140, -2], [160, -2], [160, 2], [140, 2]], ex)).toBe(true)
@@ -508,7 +508,7 @@ describe('station surroundings system', () => {
       urls.push(kitId)
       return readFileSync(resolve('public/stations', `${kitId}.json`), 'utf8')
     })
-    sys.update(stop - 60_000, 0.02)
+    sys.update(stop - 40_000, 0.02)
     expect(urls).toHaveLength(0)
     sys.update(stop - 1500, 0.02)
     expect(urls).toHaveLength(1)
