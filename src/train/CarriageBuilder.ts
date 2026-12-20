@@ -116,6 +116,10 @@ export interface BuiltCarriage {
   interiorGroup: THREE.Group | null
   propsRoot: THREE.Group | null
   interiorOnlyMeshes: THREE.Object3D[]
+  /** Exterior-only under-chassis bogie subtrees (hidden under solid floor in `window` profile). */
+  exteriorBogieNodes: THREE.Object3D[]
+  /** Exterior-only upper-roof gear such as pantographs (unseen from inside cabin in `window` profile). */
+  exteriorRoofNodes: THREE.Object3D[]
   interiorLights: THREE.PointLight[]
   stoveLight: THREE.PointLight | null
   pidDisplay?: SbbPidDisplay | null
@@ -423,6 +427,7 @@ function buildFallbackCoachShell(
 ): {
   shellRoot: THREE.Group
   cutawayNodes: BuiltCarriage['cutawayNodes']
+  exteriorBogieNodes: THREE.Object3D[]
 } {
   const shellRoot = new THREE.Group()
   const floor = new THREE.Mesh(
@@ -431,6 +436,17 @@ function buildFallbackCoachShell(
   )
   floor.position.set(0, CARRIAGE_FLOOR_Y - 0.04, 0)
   shellRoot.add(floor)
+
+  const bogies = new THREE.Group()
+  bogies.name = 'bogies'
+  const bogieMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 0.56, CARRIAGE_LENGTH_M - 3.2),
+    palette.darkSteel
+  )
+  bogieMesh.name = 'fallback_bogie_frame'
+  bogieMesh.position.set(0, 0.52, 0)
+  bogies.add(bogieMesh)
+  shellRoot.add(bogies)
 
   const roof = new THREE.Group()
   roof.name = 'roof'
@@ -470,7 +486,8 @@ function buildFallbackCoachShell(
 
   return {
     shellRoot,
-    cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight }
+    cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight },
+    exteriorBogieNodes: [bogies]
   }
 }
 
@@ -489,6 +506,7 @@ function mountCoachShellFromGlb(
   shellSockets: Map<string, ResolvedSocketTransform>
   usingBlender: boolean
   windowPanes: THREE.Box3[]
+  exteriorBogieNodes: THREE.Object3D[]
 } {
   if (!assets || !assets.hasModel(modelKey)) {
     const fb = buildFallbackCoachShell(palette, cutawayUniforms)
@@ -547,6 +565,7 @@ function mountCoachShellFromGlb(
     windowLeft,
     windowRight
   ])
+  const bogiesNode = shellRoot.getObjectByName('bogies') ?? null
   for (const staticName of ['floor_chassis', 'bogies', 'end_bulkheads', 'gangway_bellows']) {
     const node = shellRoot.getObjectByName(staticName)
     if (node) {
@@ -560,6 +579,11 @@ function mountCoachShellFromGlb(
     consolidateUntexturedStaticMeshes(axle)
     mergeStaticMeshesByMaterial(axle)
     disableSubtreeShadowCasting(axle)
+  }
+  if (bogiesNode) {
+    consolidateUntexturedStaticMeshes(bogiesNode, { skipNode: isWheelNode })
+    mergeStaticMeshesByMaterial(bogiesNode, isWheelNode)
+    disableSubtreeShadowCasting(bogiesNode)
   }
   const preserveThemeMats = new Set<THREE.Material>([
     palette.walnut,
@@ -579,10 +603,10 @@ function mountCoachShellFromGlb(
     palette.doorReadyLed
   ])
   consolidateUntexturedStaticMeshes(shellRoot, {
-    skipNode: (o) => cutawaySet.has(o) || isWheelNode(o),
+    skipNode: (o) => cutawaySet.has(o) || isWheelNode(o) || o === bogiesNode,
     preserveMaterials: preserveThemeMats
   })
-  mergeStaticMeshesByMaterial(shellRoot, (o) => cutawaySet.has(o) || isWheelNode(o))
+  mergeStaticMeshesByMaterial(shellRoot, (o) => cutawaySet.has(o) || isWheelNode(o) || o === bogiesNode)
   applyExteriorShadowDiscipline(shellRoot)
 
   // Helper to preserve live-themeable cutaway materials & animated sliding vestibule doors!
@@ -725,7 +749,8 @@ function mountCoachShellFromGlb(
     cutawayNodes: { roof, wallLeft, wallRight, windowLeft, windowRight },
     shellSockets,
     usingBlender: true,
-    windowPanes
+    windowPanes,
+    exteriorBogieNodes: bogiesNode ? [bogiesNode] : []
   }
 }
 
@@ -739,6 +764,8 @@ export function buildLocomotive(
   const root = new THREE.Group()
   root.name = 'Car_0_Locomotive'
   const wheelPivots: THREE.Object3D[] = []
+  const exteriorBogieNodes: THREE.Object3D[] = []
+  const exteriorRoofNodes: THREE.Object3D[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -754,14 +781,29 @@ export function buildLocomotive(
         obj.material = palette.headlampTopBar
       }
     })
+    const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
+    const bogiesNode = locoGlb.getObjectByName('bogies') ?? null
+    const pantographNode = locoGlb.getObjectByName('pantograph') ?? null
+    if (bogiesNode) exteriorBogieNodes.push(bogiesNode)
+    if (pantographNode) exteriorRoofNodes.push(pantographNode)
     collectWheelPivots(locoGlb, wheelPivots)
     for (const axle of wheelPivots) {
       consolidateUntexturedStaticMeshes(axle)
       mergeStaticMeshesByMaterial(axle)
       disableSubtreeShadowCasting(axle)
     }
+    if (bogiesNode) {
+      consolidateUntexturedStaticMeshes(bogiesNode, { skipNode: isWheelNode })
+      mergeStaticMeshesByMaterial(bogiesNode, isWheelNode)
+      disableSubtreeShadowCasting(bogiesNode)
+    }
+    if (pantographNode) {
+      consolidateUntexturedStaticMeshes(pantographNode)
+      mergeStaticMeshesByMaterial(pantographNode)
+      disableSubtreeShadowCasting(pantographNode)
+    }
     consolidateUntexturedStaticMeshes(locoGlb, {
-      skipNode: (o) => /^wheel_axle_\d+$/i.test(o.name || ''),
+      skipNode: (o) => isWheelNode(o) || o === bogiesNode || o === pantographNode,
       preserveMaterials: new Set<THREE.Material>([
         palette.bodySlate,
         palette.bodySlateDark,
@@ -772,7 +814,7 @@ export function buildLocomotive(
         palette.headlampTopBar
       ])
     })
-    mergeStaticMeshesByMaterial(locoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
+    mergeStaticMeshesByMaterial(locoGlb, (o) => isWheelNode(o) || o === bogiesNode || o === pantographNode)
     applyExteriorShadowDiscipline(locoGlb)
     root.add(locoGlb)
     usingBlender = true
@@ -781,8 +823,23 @@ export function buildLocomotive(
       new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.14, 2.3, CARRIAGE_LENGTH_M - 1.0),
       palette.bodySlate
     )
+    hull.name = 'fallback_loco_hull'
     hull.position.set(0, 2.2, 0)
-    root.add(hull)
+    const bogies = new THREE.Group()
+    bogies.name = 'bogies'
+    const bogieMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, CARRIAGE_LENGTH_M - 3.6), palette.darkSteel)
+    bogieMesh.name = 'fallback_loco_bogies'
+    bogieMesh.position.set(0, 0.52, 0)
+    bogies.add(bogieMesh)
+    const pantograph = new THREE.Group()
+    pantograph.name = 'pantograph'
+    const pantoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 2.0), palette.darkSteel)
+    pantoMesh.name = 'fallback_loco_pantograph'
+    pantoMesh.position.set(0, 4.1, -2.0)
+    pantograph.add(pantoMesh)
+    exteriorBogieNodes.push(bogies)
+    exteriorRoofNodes.push(pantograph)
+    root.add(hull, bogies, pantograph)
   }
 
   // Soft additive volumetric dusk/night headlight cones aligned to flush LED projector strips (+/-0.72, 1.44, 9.34)
@@ -821,6 +878,8 @@ export function buildLocomotive(
     interiorGroup: null,
     propsRoot: null,
     interiorOnlyMeshes: [],
+    exteriorBogieNodes,
+    exteriorRoofNodes,
     interiorLights: [],
     stoveLight: null,
     headlightCones: [coneL, coneR],
@@ -859,7 +918,7 @@ export function buildPanoramaLoungeCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, shellSockets, usingBlender, windowPanes } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender, windowPanes, exteriorBogieNodes } = mountCoachShellFromGlb(
     'coach-lounge',
     assets,
     palette,
@@ -1127,6 +1186,8 @@ export function buildPanoramaLoungeCar(
     interiorGroup: interior,
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    exteriorBogieNodes,
+    exteriorRoofNodes: [],
     interiorLights: [lampLightA, lampLightB],
     stoveLight,
     pidDisplay,
@@ -1369,7 +1430,7 @@ export function buildSleeperBerthCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender, exteriorBogieNodes } = mountCoachShellFromGlb(
     'coach-sleeper',
     assets,
     palette,
@@ -1728,6 +1789,8 @@ export function buildSleeperBerthCar(
     interiorGroup: interior,
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    exteriorBogieNodes,
+    exteriorRoofNodes: [],
     interiorLights: [sleepLightA, sleepLightB],
     stoveLight: sleepCoveLight,
     headlightCones: [],
@@ -1764,7 +1827,7 @@ export function buildDeluxeSuiteCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender, exteriorBogieNodes } = mountCoachShellFromGlb(
     'coach-deluxe',
     assets,
     palette,
@@ -2069,6 +2132,8 @@ export function buildDeluxeSuiteCar(
     interiorGroup: interior,
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    exteriorBogieNodes,
+    exteriorRoofNodes: [],
     interiorLights: [dlxLightA, dlxLightB],
     stoveLight: dlxCoveLight,
     headlightCones: [],
@@ -2145,7 +2210,7 @@ export function buildDiningBistroCar(
     wallRight: uniform(1.0)
   }
 
-  const { shellRoot, cutawayNodes, shellSockets, usingBlender } = mountCoachShellFromGlb(
+  const { shellRoot, cutawayNodes, shellSockets, usingBlender, exteriorBogieNodes } = mountCoachShellFromGlb(
     'coach-cafe',
     assets,
     palette,
@@ -2535,6 +2600,8 @@ export function buildDiningBistroCar(
     interiorGroup: interior,
     propsRoot: builtProps.root,
     interiorOnlyMeshes: collectInteriorOnlyMeshes(shellRoot),
+    exteriorBogieNodes,
+    exteriorRoofNodes: [],
     interiorLights: [cafeLightA, cafeLightB],
     stoveLight: cafeCoveLight,
     pidDisplay,
@@ -2563,6 +2630,8 @@ export function buildRearLocomotive(
   const root = new THREE.Group()
   root.name = 'Car_16_RearGirunoPowerCar'
   const wheelPivots: THREE.Object3D[] = []
+  const exteriorBogieNodes: THREE.Object3D[] = []
+  const exteriorRoofNodes: THREE.Object3D[] = []
   const cutawayUniforms: CutawayPartUniforms = {
     roof: uniform(1.0),
     wallLeft: uniform(1.0),
@@ -2587,14 +2656,29 @@ export function buildRearLocomotive(
       }
     })
 
+    const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
+    const bogiesNode = rearLocoGlb.getObjectByName('bogies') ?? null
+    const pantographNode = rearLocoGlb.getObjectByName('pantograph') ?? null
+    if (bogiesNode) exteriorBogieNodes.push(bogiesNode)
+    if (pantographNode) exteriorRoofNodes.push(pantographNode)
     collectWheelPivots(rearLocoGlb, wheelPivots)
     for (const axle of wheelPivots) {
       consolidateUntexturedStaticMeshes(axle)
       mergeStaticMeshesByMaterial(axle)
       disableSubtreeShadowCasting(axle)
     }
+    if (bogiesNode) {
+      consolidateUntexturedStaticMeshes(bogiesNode, { skipNode: isWheelNode })
+      mergeStaticMeshesByMaterial(bogiesNode, isWheelNode)
+      disableSubtreeShadowCasting(bogiesNode)
+    }
+    if (pantographNode) {
+      consolidateUntexturedStaticMeshes(pantographNode)
+      mergeStaticMeshesByMaterial(pantographNode)
+      disableSubtreeShadowCasting(pantographNode)
+    }
     consolidateUntexturedStaticMeshes(rearLocoGlb, {
-      skipNode: (o) => /^wheel_axle_\d+$/i.test(o.name || ''),
+      skipNode: (o) => isWheelNode(o) || o === bogiesNode || o === pantographNode,
       preserveMaterials: new Set<THREE.Material>([
         palette.bodySlate,
         palette.bodySlateDark,
@@ -2605,7 +2689,7 @@ export function buildRearLocomotive(
         palette.rearTopBar
       ])
     })
-    mergeStaticMeshesByMaterial(rearLocoGlb, (o) => /^wheel_axle_\d+$/i.test(o.name || ''))
+    mergeStaticMeshesByMaterial(rearLocoGlb, (o) => isWheelNode(o) || o === bogiesNode || o === pantographNode)
     applyExteriorShadowDiscipline(rearLocoGlb)
 
     // Rotate 180 deg around Y so the rear gangway couples flush to Car 15 (+Z) and bullet nose streams aft (-Z)!
@@ -2617,8 +2701,23 @@ export function buildRearLocomotive(
       new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.14, 2.3, CARRIAGE_LENGTH_M - 1.0),
       palette.bodySlate
     )
+    hull.name = 'fallback_rear_loco_hull'
     hull.position.set(0, 2.2, 0)
-    root.add(hull)
+    const bogies = new THREE.Group()
+    bogies.name = 'bogies'
+    const bogieMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, CARRIAGE_LENGTH_M - 3.6), palette.darkSteel)
+    bogieMesh.name = 'fallback_rear_loco_bogies'
+    bogieMesh.position.set(0, 0.52, 0)
+    bogies.add(bogieMesh)
+    const pantograph = new THREE.Group()
+    pantograph.name = 'pantograph'
+    const pantoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 2.0), palette.darkSteel)
+    pantoMesh.name = 'fallback_rear_loco_pantograph'
+    pantoMesh.position.set(0, 4.1, 2.0)
+    pantograph.add(pantoMesh)
+    exteriorBogieNodes.push(bogies)
+    exteriorRoofNodes.push(pantograph)
+    root.add(hull, bogies, pantograph)
   }
 
   return {
@@ -2637,6 +2736,8 @@ export function buildRearLocomotive(
     interiorGroup: null,
     propsRoot: null,
     interiorOnlyMeshes: [],
+    exteriorBogieNodes,
+    exteriorRoofNodes,
     interiorLights: [],
     stoveLight: null,
     headlightCones: [],

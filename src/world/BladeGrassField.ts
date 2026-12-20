@@ -294,6 +294,15 @@ export class BladeGrassField {
 
   private setWorldOffset: ((x: number, z: number) => void) | null = null
 
+  /** Pure `.visible` toggle for viewpoint profiles (zero disposal, zero shader recompile). */
+  public setViewVisible(visible: boolean): void {
+    this.root.visible = visible
+  }
+
+  public isViewVisible(): boolean {
+    return this.root.visible
+  }
+
   public applyOriginShift(delta: THREE.Vector3): void {
     const job = this.job
     if (job && job.shiftDelta && job.phase === 'ready' && job.shiftDelta.equals(delta)) {
@@ -347,6 +356,7 @@ export class BladeGrassField {
   }
 
   public update(elapsed: number, dt: number, forward: THREE.Vector3, season: NearGrassSeason): void {
+    if (!this.root.visible) return
     this.syncWorldOffset()
     this.clock.elapsed = elapsed
     this.clock.delta = dt

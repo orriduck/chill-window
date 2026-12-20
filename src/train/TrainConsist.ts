@@ -29,6 +29,11 @@ import {
   resolveExteriorLodDecision,
   type ExteriorLodTier
 } from '../train-exterior/ExteriorLodPolicy'
+import {
+  getViewpointProfile,
+  resolveViewpointProfileId,
+  type ViewpointProfile
+} from '../core/viewpointProfiles'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 
 export const CAR_COUNT = 16
@@ -111,6 +116,7 @@ export interface ConsistVisualOptions {
   weather: WeatherPreset
   skyHorizon: THREE.Color
   cameraMode: CameraMode
+  viewpointProfile?: ViewpointProfile
   cameraWorldPos: THREE.Vector3
   camera?: THREE.Camera
   lodState?: LodState
@@ -481,7 +487,10 @@ export class TrainConsist {
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     this.lastActiveCarIndex = activeCarIndex
-    const isInteriorView = opts.cameraMode === 'window'
+    const profile =
+      opts.viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(opts.cameraMode))
+    const vis = profile.visibility
+    const isInteriorView = vis.showCabinInterior
 
     // Animate platform-side sliding plug doors on the active hero carriage during station dwell!
     const targetDoorsOpen = opts.doorsCommandOpen ? 1.0 : 0.0
@@ -500,10 +509,11 @@ export class TrainConsist {
         this.doorOpenProgress = targetDoorsOpen
       }
     }
-    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is explicitly selected in `exterior` view, mount its dedicated hero shell
-    // so authentic sleeper/deluxe window patterns & warm interior suite glow render cleanly with ZERO impact on Car 02 views!
+    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is selected in exterior/platform view, mount its
+    // exterior coach shell (keeping interior furniture/props hidden via profile visibility!) so its
+    // authentic sleeper/deluxe window pattern renders cleanly with zero unseen interior draw cost.
     const mountHeroForSleeperExterior =
-      opts.cameraMode === 'exterior' &&
+      !isInteriorView &&
       (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
 
     const useFrustum = Boolean(opts.camera)
@@ -518,7 +528,7 @@ export class TrainConsist {
       : null
     this.lastExteriorLodTier = lodDecision?.tier ?? (isInteriorView ? 'LOD0' : 'LOD1')
 
-    // In `exterior` view, render the mirrored rear Giruno power car whenever it is in frustum
+    // In `exterior` / `platform` profiles, render the mirrored rear Giruno power car whenever in frustum
     const tailPos = this.carPositions[CAR_COUNT - 1]
     let rearLocoInFrustum = true
     if (useFrustum) {
@@ -526,7 +536,10 @@ export class TrainConsist {
       this.coachSphere.radius = 12.5
       rearLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
-    const showRearLoco = opts.cameraMode === 'exterior' && rearLocoInFrustum
+    const showRearLoco = vis.showRearLocomotive && rearLocoInFrustum
+    const maxCoachDistSq = Number.isFinite(vis.maxCoachDistanceM)
+      ? vis.maxCoachDistanceM * vis.maxCoachDistanceM
+      : Number.POSITIVE_INFINITY
 
     let totalInstancedLogical = 0
     let nearInstCount = 0
@@ -541,11 +554,13 @@ export class TrainConsist {
       const dz = cp.z - camPos.z
       const distSq = dx * dx + dy * dy + dz * dz
 
+      if (!vis.showFullConsist && distSq > maxCoachDistSq) continue
+
       if (useFrustum) {
         this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
         this.coachSphere.radius = isInteriorView ? 8.2 : 12.5
         if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
-          // Keep adjacent coach within 32m only if in exterior shadow range; in window/cabin cull fully!
+          // Keep adjacent coach within 32m only if in exterior shadow range; in window cull fully!
           if (isInteriorView || distSq > 34 * 34) continue
         }
       }
@@ -719,7 +734,6 @@ export class TrainConsist {
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
     const activeCar = this.selectableCars[resolvedId]
-    const hideLocoWheels = isInteriorView
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {
@@ -728,31 +742,31 @@ export class TrainConsist {
       frontLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
+      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+        car.wheelPivots[wi].visible = vis.showExteriorWheelsets
+      }
+      for (let bi = 0; bi < car.exteriorBogieNodes.length; bi++) {
+        car.exteriorBogieNodes[bi].visible = vis.showExteriorBogies
+      }
+      for (let ri = 0; ri < car.exteriorRoofNodes.length; ri++) {
+        car.exteriorRoofNodes[ri].visible = vis.showExteriorRoofEquipment
+      }
+
       if (carIdx === 0) {
         car.root.visible = !isInteriorView || frontLocoInFrustum
-        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-          car.wheelPivots[wi].visible = !hideLocoWheels
-        }
         continue
       }
       if (carIdx === CAR_COUNT - 1) {
         car.root.visible = showRearLoco
-        for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-          car.wheelPivots[wi].visible = !hideLocoWheels
-        }
         continue
       }
 
       const isSelected = car === activeCar
 
-      // Intermediate hero cars (`lounge`, `sleeper`, `bistro`) mount their shell when active in `window`/`cabin`,
-      // OR when Car 04 (`sleeper`) is selected in `exterior` view to showcase `coach-sleeper.glb`'s double-row windows!
+      // Intermediate hero cars (`lounge`, `sleeper`, `deluxe`, `bistro`) mount their shell when active in `window`,
+      // OR when Car 04/05 (`sleeper`/`deluxe`) is selected in exterior/platform view for their exterior window pattern
+      // (with interior furniture, beds, lamps, curtains & props strictly hidden in exterior/platform profiles!).
       car.root.visible = (isInteriorView || mountHeroForSleeperExterior) && isSelected
-
-      // In interior views (`window`/`cabin`) wheels sit underneath the solid carriage floor. Skipping them saves ~12 draw calls cleanly!
-      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
-        car.wheelPivots[wi].visible = !isInteriorView
-      }
 
       // Update sliding plug doors on this hero car (only active car's platform side opens!)
       const activeDoorSide = this.lastDoorPlatformSide
@@ -771,13 +785,14 @@ export class TrainConsist {
         door.vestibuleGlow.visible = dp > 0.04
       }
 
-      const showDetailedInterior = (isInteriorView || mountHeroForSleeperExterior) && isSelected
-      const showCurtains = showDetailedInterior
+      const showDetailedInterior = vis.showCabinInterior && isSelected
+      const showProps = vis.showCabinProps && isSelected
+      const showCurtains = vis.showCabinCurtains && isSelected
       if (car.interiorGroup) {
         car.interiorGroup.visible = showDetailedInterior
       }
       if (car.propsRoot) {
-        car.propsRoot.visible = showCurtains
+        car.propsRoot.visible = showProps
       }
       for (let ci = 0; ci < car.curtainPanels.length; ci++) {
         car.curtainPanels[ci].mesh.visible = showCurtains
@@ -786,7 +801,7 @@ export class TrainConsist {
         car.interiorOnlyMeshes[ii].visible = showDetailedInterior
       }
 
-      // Keep all carriage roofs and walls permanently solid and opaque (immersive 3-mode shell contract; zero cutaway slicing!)
+      // Keep all carriage roofs and walls permanently solid and opaque (immersive shell contract; zero cutaway slicing!)
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallLeft, car.cutawayUniforms.wallLeft, 1.0, 0)
       applyCutawayOpacityState(car.cutawayNodes.wallRight, car.cutawayUniforms.wallRight, 1.0, 0)
@@ -794,7 +809,10 @@ export class TrainConsist {
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
       if (isSelected) {
         const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
-        const lampIntensity = showDetailedInterior && opts.cabinLampsOn ? 2.25 * nightLampBoost : 0.0
+        const lampIntensity =
+          vis.enableInteriorLightIntensity && showDetailedInterior && opts.cabinLampsOn
+            ? 2.25 * nightLampBoost
+            : 0.0
         this.activeInteriorLightRig.position.copy(car.root.position)
         this.activeInteriorLightRig.quaternion.copy(car.root.quaternion)
 
@@ -825,7 +843,10 @@ export class TrainConsist {
         if (car.stoveLight) {
           const flicker = 0.88 + 0.12 * Math.sin(elapsed * 7.5)
           const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
-          const stoveInt = showDetailedInterior && opts.stoveLit ? 2.2 * flicker * hearthBoost : 0.0
+          const stoveInt =
+            vis.enableInteriorLightIntensity && showDetailedInterior && opts.stoveLit
+              ? 2.2 * flicker * hearthBoost
+              : 0.0
           this.rigStoveLight.position.copy(car.stoveLight.position)
           this.rigStoveLight.color.copy(car.stoveLight.color)
           this.rigStoveLight.distance = car.stoveLight.distance
@@ -836,7 +857,7 @@ export class TrainConsist {
           this.rigStoveLight.intensity = 0
         }
 
-        if (car.pidDisplay && opts.pidRoute && showDetailedInterior) {
+        if (car.pidDisplay && opts.pidRoute && vis.showCabinPidDisplay && showDetailedInterior) {
           car.pidDisplay.update(opts.pidRoute)
         }
       }
@@ -926,6 +947,15 @@ export class TrainConsist {
       }
       for (let ii = 0; ii < car.interiorOnlyMeshes.length; ii++) {
         car.interiorOnlyMeshes[ii].visible = true
+      }
+      for (let wi = 0; wi < car.wheelPivots.length; wi++) {
+        car.wheelPivots[wi].visible = true
+      }
+      for (let bi = 0; bi < car.exteriorBogieNodes.length; bi++) {
+        car.exteriorBogieNodes[bi].visible = true
+      }
+      for (let ri = 0; ri < car.exteriorRoofNodes.length; ri++) {
+        car.exteriorRoofNodes[ri].visible = true
       }
       for (const cone of car.headlightCones) cone.visible = true
       applyCutawayOpacityState(car.cutawayNodes.roof, car.cutawayUniforms.roof, 1.0, 0)

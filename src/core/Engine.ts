@@ -104,6 +104,19 @@ import {
   type WeatherPreset
 } from '../store/trainStore'
 import { setWorldAnchor } from './worldAnchor'
+import {
+  detectPrefersReducedMotion,
+  getViewpointProfile,
+  isCrossModeTransition,
+  resolveCameraModeForProfile,
+  resolveEffectiveFadeTimings,
+  resolveViewpointProfileId,
+  type ViewpointFadeTimings,
+  type ViewpointLodHints,
+  type ViewpointProfile,
+  type ViewpointProfileId,
+  type ViewpointVisibilityFlags
+} from './viewpointProfiles'
 import type { createDebugCamera } from '../debug/debugCamera'
 
 export interface VisualDiagnostics {
@@ -323,6 +336,17 @@ export interface ChillWindowEngineHandle {
   setPassingTrainEnabledForTest: (enabled: boolean) => void
   triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
+  getViewpointProfileDiagnostics: () => {
+    profileId: ViewpointProfileId
+    cameraMode: CameraMode
+    fadeActive: boolean
+    transitionCount: number
+    lastTransitionKind: 'none' | 'fade' | 'instant' | 'smooth-intra'
+    fadeTimings: Readonly<ViewpointFadeTimings>
+    visibility: Readonly<ViewpointVisibilityFlags>
+    lod: Readonly<ViewpointLodHints>
+  }
+  setViewpointProfileForTest: (profileId: ViewpointProfileId, immediate?: boolean) => void
   getMotionDiagnostics: () => StationMotionSnapshot
   getPerfProfile: () => PerfProfileReport
   departNow: () => void
@@ -614,6 +638,11 @@ export class Engine {
   private carriageFadeTimer: number | null = null
   private suppressNextCarriageVeil = false
   private suppressNextCameraModeSub = false
+  private activeViewpointProfileId: ViewpointProfileId = 'window'
+  private viewpointFadeOutTimer: number | null = null
+  private viewpointFadeInTimer: number | null = null
+  private viewpointTransitionCount = 0
+  private lastViewpointTransitionKind: 'none' | 'fade' | 'instant' | 'smooth-intra' = 'none'
   private readonly isolationSaved = new Map<THREE.Object3D, boolean>()
   private cachedPropsRef: readonly CabinPropId[] | null = null
   private cachedPropsSet = new Set<CabinPropId>()
@@ -941,6 +970,8 @@ export class Engine {
     })
 
     this.syncSeatMetadata(store.activeCarriage, store.activeSeatIndex)
+    this.activeViewpointProfileId = resolveViewpointProfileId(store.cameraMode)
+    useTrainStore.getState().setActiveViewpointProfile(this.activeViewpointProfileId)
     this.cameraRig.setMode(
       store.cameraMode,
       store.activeCarriage,
@@ -953,7 +984,7 @@ export class Engine {
     )
 
     // Re-sync pole anti-occlusion & Layer 1 RenderFoundation with snapped initial camera pose
-    const initRf = this.syncRenderFoundation(store.cameraMode)
+    const initRf = this.syncRenderFoundation(store.cameraMode, this.getActiveViewpointProfile())
     const initPose = this.consist.getActiveCarriageWorldPose(store.activeCarriage, store.activeSeatIndex)
     this.worldStreamer.update(snap.s, 0, {
       sunDir: this.atmosphere.sunDirection,
@@ -1593,11 +1624,21 @@ export class Engine {
     const s = useTrainStore.getState()
     const safeIdx = this.syncSeatMetadata(s.activeCarriage, seatIndex)
     const targetMode: CameraMode = 'window'
+    if (isCrossModeTransition(this.activeViewpointProfileId, 'window')) {
+      this.startViewpointTransition('window', immediate)
+      if (!immediate) {
+        this.soundscape.playInteractionFoley('seat')
+        const label = useTrainStore.getState().activeSeatLabel
+        useTrainStore.getState().showToast(label)
+      }
+      return
+    }
     if (s.cameraMode !== targetMode) {
       this.suppressNextCameraModeSub = true
       s.setCameraMode(targetMode)
       this.suppressNextCameraModeSub = false
     }
+    this.lastViewpointTransitionKind = immediate ? 'instant' : 'smooth-intra'
     this.cameraRig.setMode(
       targetMode,
       s.activeCarriage,
@@ -1613,6 +1654,212 @@ export class Engine {
       const label = useTrainStore.getState().activeSeatLabel
       useTrainStore.getState().showToast(label)
     }
+  }
+
+  private getActiveViewpointProfile(): ViewpointProfile {
+    return getViewpointProfile(this.activeViewpointProfileId)
+  }
+
+  private cancelPendingViewpointFade(): void {
+    if (this.viewpointFadeOutTimer !== null) {
+      window.clearTimeout(this.viewpointFadeOutTimer)
+      this.viewpointFadeOutTimer = null
+    }
+    if (this.viewpointFadeInTimer !== null) {
+      window.clearTimeout(this.viewpointFadeInTimer)
+      this.viewpointFadeInTimer = null
+    }
+  }
+
+  private applyPlatformCameraPose(): void {
+    const s = useTrainStore.getState()
+    const snap = this.stationMotion.getSnapshot()
+    const platformSide = (snap.currentStation ?? snap.nextStation).platformSide
+    // Use the active carriage's live track-aligned basis so termini (e.g. Zürich HB) stay on the open platform deck!
+    const carPose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, 0)
+    const carFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(carPose.carQuat).setY(0).normalize()
+    const carLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(carPose.carQuat).setY(0).normalize()
+    // Stand on the open platform deck beside the coaches looking forward along the train & station hall!
+    const eye = carPose.carPos
+      .clone()
+      .addScaledVector(carFwd, -20)
+      .addScaledVector(carLeft, platformSide * 4.4)
+    eye.y = carPose.carPos.y + 2.65
+    const target = carPose.carPos
+      .clone()
+      .addScaledVector(carFwd, 18)
+      .addScaledVector(carLeft, platformSide * 1.2)
+    target.y = carPose.carPos.y + 2.6
+    this.cameraRig.setDirectLookAt(eye, target, 48)
+  }
+
+  private syncNearGroundVisibility(profile: ViewpointProfile): void {
+    if (!this.bladeGrass) return
+    const camDist = this.cameraRig.getCameraDistanceToTarget()
+    const visible =
+      profile.visibility.showNearGroundDetail || camDist <= profile.lod.farDetailCullDistanceM
+    this.bladeGrass.setViewVisible(visible)
+  }
+
+  private applyAtomicViewpointSwitch(
+    targetProfileId: ViewpointProfileId,
+    options?: { syncStore?: boolean; renderNow?: boolean }
+  ): void {
+    if (this.disposed) return
+    this.activeViewpointProfileId = targetProfileId
+    const profile = getViewpointProfile(targetProfileId)
+    const targetCameraMode = resolveCameraModeForProfile(targetProfileId)
+    const store = useTrainStore.getState()
+    store.setActiveViewpointProfile(targetProfileId)
+    if (options?.syncStore !== false && store.cameraMode !== targetCameraMode) {
+      this.suppressNextCameraModeSub = true
+      store.setCameraMode(targetCameraMode)
+      this.suppressNextCameraModeSub = false
+    }
+
+    const s = useTrainStore.getState()
+    const snap = this.stationMotion.getSnapshot()
+    if (targetProfileId === 'platform') {
+      this.cameraRig.setMode(
+        'exterior',
+        s.activeCarriage,
+        this.consist,
+        this.spline,
+        snap.s,
+        true,
+        s.activeSeatIndex,
+        this.worldStreamer.unifiedSurface
+      )
+      this.applyPlatformCameraPose()
+    } else {
+      this.cameraRig.setMode(
+        targetCameraMode,
+        s.activeCarriage,
+        this.consist,
+        this.spline,
+        snap.s,
+        true,
+        s.activeSeatIndex,
+        this.worldStreamer.unifiedSurface
+      )
+    }
+
+    const rf = this.syncRenderFoundation(targetCameraMode, profile)
+    this.atmosphere.csmShadowNode.forceUpdateAllCascades()
+    this.syncNearGroundVisibility(profile)
+
+    const smp = this.spline.sampleLocal(snap.s)
+    const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+    this.consist.update(this.spline, snap.s, {
+      dt: 0,
+      elapsed: this.elapsed,
+      speedMs: snap.speedMs,
+      accelerationMs2: snap.accelerationMs2,
+      daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      tunnelFactor: smp.tunnelFactor,
+      weather: this.lastClimate.dominantWeather,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      cameraMode: targetCameraMode,
+      viewpointProfile: profile,
+      cameraWorldPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
+      lodState: rf.lodState,
+      activeCarriage: s.activeCarriage,
+      cabinLampsOn: s.cabinLampsOn,
+      stoveLit: s.stoveLit,
+      curtainsClosed: s.curtainsClosed,
+      berthCurtainsClosed: s.berthCurtainsClosed,
+      compartmentDoorOpen: s.compartmentDoorOpen,
+      enabledProps: this.getEnabledPropsSet(s.enabledProps),
+      radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
+      stationPhase: snap.phase,
+      stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
+      doorsCommandOpen: snap.doorsOpen
+    })
+    const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
+    this.worldStreamer.update(snap.s, this.elapsed, {
+      sunDir: this.atmosphere.sunDirection,
+      skyHorizon: this.atmosphere.skyHorizonColor,
+      skyZenith: this.atmosphere.skyZenithColor,
+      sunColor: this.atmosphere.sunLightColor,
+      daylightFactor: this.atmosphere.daylightFactor,
+      exteriorLuminance: extLum,
+      wetness: this.lastClimate.wetness,
+      snowCover: this.lastClimate.snowCover,
+      snowLineM: this.lastClimate.snowLineM,
+      trackElevationM: this.lastClimate.trackElevationM,
+      seasonSnow: this.lastClimate.seasonSnow,
+      auroraVisibility: this.atmosphere.auroraVisibility,
+      cabinLampsOn: s.cabinLampsOn,
+      focusPos: smp.pos,
+      cameraMode: targetCameraMode,
+      cameraPos: this.cameraRig.camera.position,
+      camera: this.cameraRig.camera,
+      carriagePos: pose.cabinCenter,
+      shadowPolicy: rf.shadowPolicy,
+      lodState: rf.lodState
+    })
+    if (options?.renderNow !== false) {
+      this.renderFrame()
+    }
+  }
+
+  private startViewpointTransition(
+    targetProfileId: ViewpointProfileId,
+    immediate = false
+  ): void {
+    const crossMode = isCrossModeTransition(this.activeViewpointProfileId, targetProfileId)
+    if (immediate) {
+      this.cancelPendingViewpointFade()
+      useTrainStore.getState().setViewpointFadeActive(false)
+      this.lastViewpointTransitionKind = 'instant'
+      this.applyAtomicViewpointSwitch(targetProfileId, { syncStore: true, renderNow: true })
+      return
+    }
+
+    if (!crossMode) {
+      this.lastViewpointTransitionKind = 'smooth-intra'
+      const s = useTrainStore.getState()
+      this.cameraRig.setMode(
+        resolveCameraModeForProfile(targetProfileId),
+        s.activeCarriage,
+        this.consist,
+        this.spline,
+        this.stationMotion.s,
+        false,
+        s.activeSeatIndex,
+        this.worldStreamer.unifiedSurface
+      )
+      return
+    }
+
+    this.cancelPendingViewpointFade()
+    const profile = getViewpointProfile(targetProfileId)
+    const timings = resolveEffectiveFadeTimings(profile, detectPrefersReducedMotion())
+    this.viewpointTransitionCount++
+
+    if (timings.fadeOutMs <= 0) {
+      useTrainStore.getState().setViewpointFadeActive(false)
+      this.lastViewpointTransitionKind = 'instant'
+      this.applyAtomicViewpointSwitch(targetProfileId, { syncStore: true, renderNow: true })
+      return
+    }
+
+    this.lastViewpointTransitionKind = 'fade'
+    useTrainStore.getState().setViewpointFadeActive(true)
+    this.viewpointFadeOutTimer = window.setTimeout(() => {
+      this.viewpointFadeOutTimer = null
+      if (this.disposed) return
+      this.applyAtomicViewpointSwitch(targetProfileId, { syncStore: true, renderNow: true })
+      this.viewpointFadeInTimer = window.setTimeout(() => {
+        this.viewpointFadeInTimer = null
+        if (!this.disposed) {
+          useTrainStore.getState().setViewpointFadeActive(false)
+        }
+      }, timings.holdMs)
+    }, timings.fadeOutMs)
   }
 
   private resolveCabinHoverMeta(hit: CabinHitResult): { label: string; stateText?: string } {
@@ -1815,60 +2062,29 @@ export class Engine {
         }
 
         const safeSeatIdx = this.syncSeatMetadata(state.activeCarriage, 0)
-        if (this.suppressNextCarriageVeil) {
-          this.suppressNextCarriageVeil = false
-          useTrainStore.getState().setCarriageTransitionActive(false)
-          this.cameraRig.setMode(
-            state.cameraMode,
-            state.activeCarriage,
-            this.consist,
-            this.spline,
-            this.stationMotion.s,
-            true,
-            safeSeatIdx,
-            this.worldStreamer.unifiedSurface
-          )
-        } else {
-          // Tasteful ~220ms dark-slate editorial cross-breath synced cleanly with carriage swap + seat settle
+        const immediateCarriage = this.suppressNextCarriageVeil
+        this.suppressNextCarriageVeil = false
+        useTrainStore.getState().setCarriageTransitionActive(false)
+        if (!immediateCarriage) {
           this.soundscape.playInteractionFoley('seat')
-          useTrainStore.getState().setCarriageTransitionActive(true)
-          const targetCarriage = state.activeCarriage
-          this.carriageSwapTimer = window.setTimeout(() => {
-            this.carriageSwapTimer = null
-            if (this.disposed) return
-            const latest = useTrainStore.getState()
-            this.cameraRig.setMode(
-              latest.cameraMode,
-              targetCarriage,
-              this.consist,
-              this.spline,
-              this.stationMotion.s,
-              true,
-              latest.activeSeatIndex,
-              this.worldStreamer.unifiedSurface
-            )
-            this.carriageFadeTimer = window.setTimeout(() => {
-              this.carriageFadeTimer = null
-              if (!this.disposed) {
-                useTrainStore.getState().setCarriageTransitionActive(false)
-              }
-            }, 32)
-          }, 108)
         }
+        // Keep coach switching inside the active mode smooth (no black fade veil!).
+        this.lastViewpointTransitionKind = immediateCarriage ? 'instant' : 'smooth-intra'
+        this.cameraRig.setMode(
+          resolveCameraModeForProfile(this.activeViewpointProfileId),
+          state.activeCarriage,
+          this.consist,
+          this.spline,
+          this.stationMotion.s,
+          immediateCarriage,
+          safeSeatIdx,
+          this.worldStreamer.unifiedSurface
+        )
       } else if (state.cameraMode !== prev.cameraMode) {
         if (this.suppressNextCameraModeSub) {
           this.suppressNextCameraModeSub = false
         } else {
-          this.cameraRig.setMode(
-            state.cameraMode,
-            state.activeCarriage,
-            this.consist,
-            this.spline,
-            this.stationMotion.s,
-            false,
-            state.activeSeatIndex,
-            this.worldStreamer.unifiedSurface
-          )
+          this.startViewpointTransition(resolveViewpointProfileId(state.cameraMode), false)
         }
       }
       if (state.cabinLampsOn !== prev.cabinLampsOn || state.stoveLit !== prev.stoveLit) {
@@ -2119,6 +2335,8 @@ export class Engine {
     const tAtm1 = performance.now()
 
     // 4. Update 16-car articulated consist, bogies, cutaway, sliding doors, props & dynamic interior-to-exterior lighting
+    const activeProfile = this.getActiveViewpointProfile()
+    const renderedCameraMode = resolveCameraModeForProfile(activeProfile.id)
     this.pidRouteScratch.currentStationIndex = snap.currentStation?.index ?? null
     this.pidRouteScratch.nextStationIndex = snap.nextStation.index
     this.pidRouteScratch.nextStationDistanceM = snap.distanceToNextStationM
@@ -2136,7 +2354,8 @@ export class Engine {
       tunnelFactor: focusSmp.tunnelFactor,
       weather: this.lastClimate.dominantWeather,
       skyHorizon: this.atmosphere.skyHorizonColor,
-      cameraMode: store.cameraMode,
+      cameraMode: renderedCameraMode,
+      viewpointProfile: activeProfile,
       cameraWorldPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
       lodState: this.renderFoundation.getLodState(),
@@ -2170,7 +2389,7 @@ export class Engine {
     }
     const tTrain1 = performance.now()
 
-    // 5. Update 4-view CameraRig (with terrain clearance & tunnel-envelope protection)
+    // 5. Update CameraRig (with terrain clearance & tunnel-envelope protection)
     this.cameraRig.update(
       dt,
       this.elapsed,
@@ -2183,7 +2402,8 @@ export class Engine {
     this.atmosphere.uFogEye.value.copy(this.cameraRig.fogEye)
     this.atmosphere.uFogEyeBlend.value = this.cameraRig.fogEyeBlend
     this.passingTrain.cullToCamera(this.cameraRig.camera)
-    const rfState = this.syncRenderFoundation(store.cameraMode)
+    const rfState = this.syncRenderFoundation(renderedCameraMode, activeProfile)
+    this.syncNearGroundVisibility(activeProfile)
     const tCam1 = performance.now()
 
     // 6. Stream infinite curved world chunks, weather-reactive wetness/snow & living stations
@@ -2204,7 +2424,7 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       focusPos: focusSmp.pos,
       speedMs: snap.speedMs,
-      cameraMode: store.cameraMode,
+      cameraMode: renderedCameraMode,
       cameraPos: this.cameraRig.camera.position,
       camera: this.cameraRig.camera,
       carriagePos: activeCarPose.cabinCenter,
@@ -2247,7 +2467,7 @@ export class Engine {
     audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
     audioMotion.acceleration = snap.accelerationMs2
     audioMotion.weather = this.lastClimate.dominantWeather
-    audioMotion.cameraMode = store.cameraMode
+    audioMotion.cameraMode = renderedCameraMode
     audioMotion.tunnelFactor = focusSmp.tunnelFactor
     audioMotion.tunnelStyle = focusSmp.tunnelStyle
     audioMotion.stoveLit = store.stoveLit
@@ -2497,12 +2717,13 @@ export class Engine {
     this.renderFrame()
   }
 
-  private syncRenderFoundation(cameraMode: CameraMode) {
+  private syncRenderFoundation(cameraMode: CameraMode, viewpointProfile?: ViewpointProfile) {
     const cameraDistanceM = this.cameraRig.getCameraDistanceToTarget()
     return this.renderFoundation.update({
       camera: this.cameraRig.camera,
       cameraDistanceM,
       cameraMode,
+      viewpointProfile: viewpointProfile ?? this.getActiveViewpointProfile(),
       csmShadowNode: this.atmosphere.csmShadowNode
     })
   }
@@ -2510,6 +2731,10 @@ export class Engine {
   private exposeDebugCamera(create: typeof createDebugCamera): void {
     const look = new THREE.Vector3()
     const toMode = (mode: CameraMode) => {
+      this.cancelPendingViewpointFade()
+      this.activeViewpointProfileId = resolveViewpointProfileId(mode)
+      useTrainStore.getState().setViewpointFadeActive(false)
+      useTrainStore.getState().setActiveViewpointProfile(this.activeViewpointProfileId)
       this.suppressNextCameraModeSub = true
       useTrainStore.getState().setCameraMode(mode)
       this.suppressNextCameraModeSub = false
@@ -2635,6 +2860,22 @@ export class Engine {
       triggerPassingWhoosh: (kind: PassingWhooshKind, intensity = 1.0) =>
         this.soundscape.triggerPassingWhoosh(kind, intensity),
       getCameraDiagnostics: () => this.cameraRig.getDiagnostics(),
+      getViewpointProfileDiagnostics: () => {
+        const profile = this.getActiveViewpointProfile()
+        return {
+          profileId: profile.id,
+          cameraMode: useTrainStore.getState().cameraMode,
+          fadeActive: useTrainStore.getState().viewpointFadeActive,
+          transitionCount: this.viewpointTransitionCount,
+          lastTransitionKind: this.lastViewpointTransitionKind,
+          fadeTimings: profile.fade,
+          visibility: profile.visibility,
+          lod: profile.lod
+        }
+      },
+      setViewpointProfileForTest: (profileId: ViewpointProfileId, immediate = false) => {
+        this.startViewpointTransition(profileId, immediate)
+      },
       getMotionDiagnostics: () => this.stationMotion.getSnapshot(),
       departNow: () => {
         useTrainStore.getState().actions.departNow?.()
@@ -2820,97 +3061,7 @@ export class Engine {
       auditGroundContact: () => this.worldStreamer.auditGroundContact(),
       setCameraMode: (rawMode: CameraMode, immediate = true) => {
         const mode = resolveCameraMode(rawMode)
-        if (!immediate) {
-          const prevMode = useTrainStore.getState().cameraMode
-          if (prevMode !== mode) {
-            useTrainStore.getState().setCameraMode(mode)
-          } else {
-            const s = useTrainStore.getState()
-            this.cameraRig.setMode(
-              mode,
-              s.activeCarriage,
-              this.consist,
-              this.spline,
-              this.stationMotion.s,
-              false,
-              s.activeSeatIndex,
-              this.worldStreamer.unifiedSurface
-            )
-          }
-          return
-        }
-        this.suppressNextCameraModeSub = true
-        useTrainStore.getState().setCameraMode(mode)
-        this.suppressNextCameraModeSub = false
-        const s = useTrainStore.getState()
-        this.cameraRig.setMode(
-          mode,
-          s.activeCarriage,
-          this.consist,
-          this.spline,
-          this.stationMotion.s,
-          true,
-          s.activeSeatIndex,
-          this.worldStreamer.unifiedSurface
-        )
-        // Settle cutaway, RenderFoundation & pole anti-occlusion instantly when switching immediately
-        if (immediate) {
-          const rf = this.syncRenderFoundation(mode)
-          this.atmosphere.csmShadowNode.forceUpdateAllCascades()
-          const snap = this.stationMotion.getSnapshot()
-          const smp = this.spline.sampleLocal(snap.s)
-          const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
-          this.consist.update(this.spline, snap.s, {
-            dt: 0,
-            elapsed: this.elapsed,
-            speedMs: snap.speedMs,
-            accelerationMs2: snap.accelerationMs2,
-            daylightFactor: this.atmosphere.daylightFactor,
-            exteriorLuminance: extLum,
-            wetness: this.lastClimate.wetness,
-            tunnelFactor: smp.tunnelFactor,
-            weather: this.lastClimate.dominantWeather,
-            skyHorizon: this.atmosphere.skyHorizonColor,
-            cameraMode: mode,
-            cameraWorldPos: this.cameraRig.camera.position,
-            camera: this.cameraRig.camera,
-            activeCarriage: s.activeCarriage,
-            cabinLampsOn: s.cabinLampsOn,
-            stoveLit: s.stoveLit,
-            curtainsClosed: s.curtainsClosed,
-            berthCurtainsClosed: s.berthCurtainsClosed,
-            compartmentDoorOpen: s.compartmentDoorOpen,
-            enabledProps: this.getEnabledPropsSet(s.enabledProps),
-            radioPlaying: !s.audioMuted && s.radioVolume > 0.02,
-            stationPhase: snap.phase,
-            stationPlatformSide: (snap.currentStation ?? snap.nextStation).platformSide,
-            doorsCommandOpen: snap.doorsOpen
-          })
-          const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
-          this.worldStreamer.update(this.stationMotion.s, this.elapsed, {
-            sunDir: this.atmosphere.sunDirection,
-            skyHorizon: this.atmosphere.skyHorizonColor,
-            skyZenith: this.atmosphere.skyZenithColor,
-            sunColor: this.atmosphere.sunLightColor,
-            daylightFactor: this.atmosphere.daylightFactor,
-            exteriorLuminance: extLum,
-            wetness: this.lastClimate.wetness,
-            snowCover: this.lastClimate.snowCover,
-            snowLineM: this.lastClimate.snowLineM,
-            trackElevationM: this.lastClimate.trackElevationM,
-            seasonSnow: this.lastClimate.seasonSnow,
-            auroraVisibility: this.atmosphere.auroraVisibility,
-            cabinLampsOn: s.cabinLampsOn,
-            focusPos: smp.pos,
-            cameraMode: mode,
-            cameraPos: this.cameraRig.camera.position,
-            camera: this.cameraRig.camera,
-            carriagePos: pose.cabinCenter,
-            shadowPolicy: rf.shadowPolicy,
-            lodState: rf.lodState
-          })
-          this.renderFrame()
-        }
+        this.startViewpointTransition(resolveViewpointProfileId(mode), immediate)
       },
       setCarriage: (carriage: CarriageId, immediate = true) => {
         if (immediate) this.suppressNextCarriageVeil = true
@@ -3396,11 +3547,18 @@ export class Engine {
         this.renderFrame()
       },
       focusLocomotiveCloseup: () => {
+        this.cancelPendingViewpointFade()
+        this.activeViewpointProfileId = 'exterior'
+        useTrainStore.getState().setViewpointFadeActive(false)
+        useTrainStore.getState().setActiveViewpointProfile('exterior')
+        this.suppressNextCameraModeSub = true
         useTrainStore.getState().setCameraMode('exterior')
+        this.suppressNextCameraModeSub = false
         const s = useTrainStore.getState()
         const snap = this.stationMotion.getSnapshot()
         const smp = this.spline.sampleLocal(snap.s)
         const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+        const extProfile = getViewpointProfile('exterior')
         this.consist.update(this.spline, snap.s, {
           dt: 0,
           elapsed: this.elapsed,
@@ -3413,6 +3571,7 @@ export class Engine {
           weather: this.lastClimate.dominantWeather,
           skyHorizon: this.atmosphere.skyHorizonColor,
           cameraMode: 'exterior',
+          viewpointProfile: extProfile,
           cameraWorldPos: this.cameraRig.camera.position,
           activeCarriage: s.activeCarriage,
           cabinLampsOn: s.cabinLampsOn,
@@ -3432,15 +3591,26 @@ export class Engine {
           .addScaledVector(lp.forward, 8.2)
           .add(new THREE.Vector3(0, 1.55, 0))
         this.cameraRig.setDirectLookAt(eye, target, 40)
+        this.syncRenderFoundation('exterior', extProfile)
+        this.syncNearGroundVisibility(extProfile)
         this.renderFrame()
       },
       focusCarriageExteriorCloseup: (carriage: CarriageId, side: 1 | -1 = -1) => {
+        this.cancelPendingViewpointFade()
+        this.activeViewpointProfileId = 'exterior'
+        useTrainStore.getState().setViewpointFadeActive(false)
+        useTrainStore.getState().setActiveViewpointProfile('exterior')
+        this.suppressNextCarriageVeil = true
         useTrainStore.getState().setActiveCarriage(carriage)
+        this.suppressNextCarriageVeil = false
+        this.suppressNextCameraModeSub = true
         useTrainStore.getState().setCameraMode('exterior')
+        this.suppressNextCameraModeSub = false
         const s = useTrainStore.getState()
         const snap = this.stationMotion.getSnapshot()
         const smp = this.spline.sampleLocal(snap.s)
         const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
+        const extProfile = getViewpointProfile('exterior')
         const carPose = this.consist.getActiveCarriageWorldPose(carriage, 0)
         const carLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(carPose.carQuat).normalize()
         const carFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(carPose.carQuat).normalize()
@@ -3451,6 +3621,8 @@ export class Engine {
           .addScaledVector(carFwd, 5.2)
           .add(new THREE.Vector3(0, 0.55, 0))
         this.cameraRig.setDirectLookAt(eye, target, 38)
+        this.syncRenderFoundation('exterior', extProfile)
+        this.syncNearGroundVisibility(extProfile)
         this.consist.update(this.spline, snap.s, {
           dt: 0,
           elapsed: this.elapsed,
@@ -3463,6 +3635,7 @@ export class Engine {
           weather: this.lastClimate.dominantWeather,
           skyHorizon: this.atmosphere.skyHorizonColor,
           cameraMode: 'exterior',
+          viewpointProfile: extProfile,
           cameraWorldPos: this.cameraRig.camera.position,
           camera: this.cameraRig.camera,
           activeCarriage: carriage,
@@ -3531,7 +3704,11 @@ export class Engine {
           eye.y += vertical
         }
         this.cameraRig.setDirectLookAt(eye, target, fov)
-        const rf = this.syncRenderFoundation('exterior')
+        this.activeViewpointProfileId = ground ? 'platform' : 'exterior'
+        const zoomProfile = this.getActiveViewpointProfile()
+        useTrainStore.getState().setActiveViewpointProfile(this.activeViewpointProfileId)
+        const rf = this.syncRenderFoundation('exterior', zoomProfile)
+        this.syncNearGroundVisibility(zoomProfile)
         this.atmosphere.csmShadowNode.forceUpdateAllCascades()
         const smp = this.spline.sampleLocal(snap.s)
         const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
@@ -3547,6 +3724,7 @@ export class Engine {
           weather: this.lastClimate.dominantWeather,
           skyHorizon: this.atmosphere.skyHorizonColor,
           cameraMode: 'exterior',
+          viewpointProfile: zoomProfile,
           cameraWorldPos: this.cameraRig.camera.position,
           camera: this.cameraRig.camera,
           lodState: rf.lodState,
@@ -3672,6 +3850,7 @@ export class Engine {
       window.clearTimeout(this.carriageFadeTimer)
       this.carriageFadeTimer = null
     }
+    this.cancelPendingViewpointFade()
     this.unsubStore?.()
     this.abortController.abort()
     this.cabinInteraction?.dispose()

@@ -332,6 +332,7 @@ export class CameraRig {
     this.crane.active = false
     this.testPose = true
     this.debugPose = null
+    this.hasAnchorPos = false
     this.fogEyeBlend = 0
     const dist = eye.distanceTo(target)
     this.controls.minDistance = Math.min(4.0, Math.max(1.0, dist * 0.5))
@@ -412,6 +413,8 @@ export class CameraRig {
       this.mode !== nextMode || this.activeCarriage !== carriage || this.activeSeatIndex !== seatIndex
     const seatOnlyChange =
       this.mode === 'window' && nextMode === 'window' && this.activeCarriage === carriage && this.activeSeatIndex !== seatIndex
+    const intraWindowCoachSwitch =
+      this.mode === 'window' && nextMode === 'window' && this.activeCarriage !== carriage
 
     // Capture true live world camera direction BEFORE mutating mode/freelook
     this.camera.getWorldDirection(this.crane.fromDir)
@@ -427,19 +430,22 @@ export class CameraRig {
     }
 
     // Configure smooth damped transitions:
-    // - Seat-to-seat glide: 0.48 s (`0.42–0.58 s`) smooth interior path with natural yaw/pitch follow
-    // - Mode switch: 0.62–0.70 s (`0.55–0.75 s`) cubic-eased interpolation of position, gaze & FOV
+    // - Seat-to-seat glide: 0.48 s smooth interior path with natural yaw/pitch follow
+    // - Intra-window coach switch: 0.56 s smooth cabin-height glide (no ceiling clip, no black veil!)
+    // - Direct CameraRig cross-mode call (when immediate=false): smooth interpolation
     if (!immediate && modeChanged) {
       this.crane.active = true
       this.crane.elapsed = 0
       this.crane.fromMode = prevMode
       this.crane.toMode = nextMode
-      this.crane.isSeatGlide = seatOnlyChange
+      this.crane.isSeatGlide = seatOnlyChange || intraWindowCoachSwitch
       this.crane.duration = seatOnlyChange
         ? 0.48
-        : nextMode === 'exterior'
-          ? 1.4
-          : 0.64
+        : intraWindowCoachSwitch
+          ? 0.56
+          : nextMode === 'exterior'
+            ? 1.4
+            : 0.64
       this.crane.fromEye.copy(this.camera.position)
       if (prevMode === 'window') {
         // OrbitControls is disabled in seated window mode; anchor fromTarget to live camera gaze!
@@ -447,12 +453,14 @@ export class CameraRig {
       } else {
         this.controls.getTarget(this.crane.fromTarget)
       }
-      // Keep interior seat glide subtle and strictly below ceiling
+      // Keep interior seat/coach glide subtle and strictly below carriage ceiling
       this.crane.arcLift = seatOnlyChange
         ? 0.08
-        : nextMode === 'exterior'
-          ? 3.2
-          : 0.55
+        : intraWindowCoachSwitch
+          ? 0.0
+          : nextMode === 'exterior'
+            ? 3.2
+            : 0.55
     } else {
       this.crane.active = false
     }

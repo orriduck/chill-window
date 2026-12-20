@@ -406,6 +406,26 @@
   opacity: 1;
 }
 
+/* Calm Cross-Viewpoint Fade Cut Overlay (WINDOW <-> EXTERIOR <-> PLATFORM, 180-250ms, opacity-only compositor layer) */
+.viewpoint-fade-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  background: #0b0f16;
+  opacity: 0;
+  will-change: opacity;
+  transition-property: opacity;
+  transition-duration: 115ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.viewpoint-fade-veil.active {
+  opacity: 1;
+  transition-duration: 105ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Serene Frosted Nordic Travel Journal Modal */
 .journal-modal {
   width: min(640px, 92vw);
@@ -573,5 +593,12 @@
   .loading-dial-hand,
   .entry-choice {
     animation: none;
+  }
+
+  .viewpoint-fade-veil,
+  .viewpoint-fade-veil.active,
+  .carriage-transition-veil,
+  .carriage-transition-veil.active {
+    transition-duration: 0.01ms !important;
   }
 }
