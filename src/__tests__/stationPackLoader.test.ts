@@ -1,14 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM Node build script without TypeScript declaration file
 import { buildPacks } from '../../tools/station-packs/bake.mjs'
 import { REAL_TRACK_LINE_DELTAS } from '../generated/realTrackLines'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { hasRealTrackLine, realTrackLine, setRealTrackLine } from '../world/realTrack'
 import { PACK_KEEP_BEHIND_M, PACK_PREFETCH_AHEAD_M, StationPackLoader } from '../world/stations/StationPackLoader'
-import { decodeStationKitTerrain } from '../world/stations/stationKits'
+import { decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
 const { files } = buildPacks({ stationsDir: 'public/stations', stations, tracks: REAL_TRACK_LINE_DELTAS }) as { files: Map<string, Buffer> }
+
+function undelta(text: string): number[] {
+  const out: number[] = []
+  let v = 0
+  for (const d of text.split(',')) out.push((v += Number(d)))
+  return out
+}
 
 function rig() {
   const requests: string[] = []
@@ -30,52 +38,105 @@ function rig() {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0))
-const kitRequests = (r: string[], id: string) => r.filter((u) => u.includes(`/stations/${id}/`) && u.endsWith('kit.json'))
+const fileRequests = (r: string[], id: string, file: string) => r.filter((u) => u.includes(`/stations/${id}/`) && u.endsWith(file))
 
 describe('StationPackLoader', () => {
   const linz = getStationStopS(getStationIndexById('linz-hbf'))
   const at = (aheadM: number) => (((linz - aheadM) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
 
-  it('prefetches inside the prefetch ring, serves the held copy, evicts behind the keep ring, and reuses Cache Storage', async () => {
+  afterEach(() => {
+    for (const [id, l] of Object.entries(REAL_TRACK_LINE_DELTAS)) {
+      setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
+      setStationKitTerrain(id, null)
+    }
+  })
+
+  it('prefetches kit, track.bin and terrain.bin inside the prefetch ring, evicts behind the keep ring, and reuses Cache Storage', async () => {
+    setRealTrackLine('linz-hbf', null)
+    setStationKitTerrain('linz-hbf', null)
     const { requests, loader } = rig()
     await loader.init()
     expect(requests).toEqual(['/packs/index.json'])
     loader.update(at(PACK_PREFETCH_AHEAD_M + 5_000))
     await settle()
-    expect(kitRequests(requests, 'linz-hbf')).toHaveLength(0)
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(0)
+    expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(0)
+    expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(0)
+
     loader.update(at(PACK_PREFETCH_AHEAD_M - 1_000))
     await settle()
-    expect(kitRequests(requests, 'linz-hbf')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
+    expect(hasRealTrackLine('linz-hbf')).toBe(true)
+    expect(hasStationKitTerrain('linz-hbf')).toBe(true)
+
     const d = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
     expect(d.state).toBe('held')
+    expect(d.trackLoaded).toBe(true)
+    expect(d.terrainLoaded).toBe(true)
     expect(d.reason).toBe('prefetch')
     expect(d.requestedAheadM).toBe(PACK_PREFETCH_AHEAD_M - 1_000)
     const text = await loader.kitText('linz-hbf')
     expect(text).toBe(readFileSync('public/stations/linz-hbf.json', 'utf8'))
-    expect(kitRequests(requests, 'linz-hbf')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
 
     loader.update(at(-PACK_KEEP_BEHIND_M + 1_000))
     expect(loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!.state).toBe('held')
+    expect(hasRealTrackLine('linz-hbf')).toBe(true)
+    expect(hasStationKitTerrain('linz-hbf')).toBe(true)
+
     loader.update(at(-PACK_KEEP_BEHIND_M - 1_000))
-    expect(loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!.state).toBe('idle')
+    const evicted = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
+    expect(evicted.state).toBe('idle')
+    expect(evicted.trackLoaded).toBe(false)
+    expect(evicted.terrainLoaded).toBe(false)
+    expect(hasRealTrackLine('linz-hbf')).toBe(false)
+    expect(hasStationKitTerrain('linz-hbf')).toBe(false)
 
     loader.update(at(10_000))
     await settle()
     const again = loader.diagnostics().packs.find((p) => p.id === 'linz-hbf')!
-    expect(again).toMatchObject({ state: 'held', fetches: 1, cacheHits: 1 })
-    expect(kitRequests(requests, 'linz-hbf')).toHaveLength(1)
+    expect(again).toMatchObject({ state: 'held', trackLoaded: true, terrainLoaded: true, fetches: 3, cacheHits: 3 })
+    expect(fileRequests(requests, 'linz-hbf', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'track.bin')).toHaveLength(1)
+    expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
   })
 
-  it('fetches on demand after a jump and shares one request between callers', async () => {
+  it('ensureWindow streams track.bin and terrain.bin ONLY for stations near bootS, not every station in the network', async () => {
+    for (const id of Object.keys(REAL_TRACK_LINE_DELTAS)) {
+      setRealTrackLine(id, null)
+      setStationKitTerrain(id, null)
+    }
     const { requests, loader } = rig()
     await loader.init()
-    const [a, b] = await Promise.all([loader.kitText('sargans'), loader.kitText('sargans')])
+    await loader.ensureWindow(0)
+    expect(fileRequests(requests, 'zurich-hb', 'track.bin')).toHaveLength(1)
+    expect(fileRequests(requests, 'zurich-hb', 'terrain.bin')).toHaveLength(1)
+    expect(hasRealTrackLine('zurich-hb')).toBe(true)
+    expect(hasStationKitTerrain('zurich-hb')).toBe(true)
+    for (const farId of ['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'linz-hbf']) {
+      expect(fileRequests(requests, farId, 'track.bin')).toHaveLength(0)
+      expect(fileRequests(requests, farId, 'terrain.bin')).toHaveLength(0)
+      expect(hasRealTrackLine(farId)).toBe(false)
+      expect(hasStationKitTerrain(farId)).toBe(false)
+    }
+  })
+
+  it('fetches kit and prereqs on demand after a jump and shares one request between callers', async () => {
+    setRealTrackLine('sargans', null)
+    setStationKitTerrain('sargans', null)
+    const { requests, loader } = rig()
+    await loader.init()
+    const [a, b] = await Promise.all([loader.kitText('sargans'), loader.kitText('sargans'), loader.ensurePrereqs('sargans'), loader.ensurePrereqs('sargans')])
     expect(a).toBe(b)
-    expect(kitRequests(requests, 'sargans')).toHaveLength(1)
+    expect(fileRequests(requests, 'sargans', 'kit.json')).toHaveLength(1)
+    expect(fileRequests(requests, 'sargans', 'track.bin')).toHaveLength(1)
+    expect(fileRequests(requests, 'sargans', 'terrain.bin')).toHaveLength(1)
     expect(loader.diagnostics().packs.find((p) => p.id === 'sargans')!.reason).toBe('demand')
   })
 
-  it('decodes terrain.bin to the same grid as the legacy terrain JSON', async () => {
+  it('decodes terrain.bin and track.bin to the exact same values as their sources', async () => {
     const { loader } = rig()
     await loader.init()
     const t = (await loader.terrain('zurich-hb'))!
@@ -83,5 +144,12 @@ describe('StationPackLoader', () => {
     expect(t.n).toBe(legacy.n)
     expect(t.cellM).toBe(legacy.cellM)
     expect(Array.from(t.h)).toEqual(Array.from(legacy.h))
+
+    const tr = (await loader.track('zurich-hb'))!
+    const src = REAL_TRACK_LINE_DELTAS['zurich-hb']
+    expect(tr.terminus).toBe(src.terminus)
+    expect(Array.from(tr.inbound)).toEqual(undelta(src.inbound))
+    expect(Array.from(tr.outbound)).toEqual(undelta(src.outbound))
+    expect(realTrackLine('zurich-hb')).toBe(tr)
   })
 })

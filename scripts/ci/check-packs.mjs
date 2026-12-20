@@ -101,6 +101,15 @@ export function evaluatePacks(rootDir = process.cwd()) {
     capBad.length === 0,
     capBad.length ? `over cap: ${capBad.join(', ')}` : sizes.join(', ')
   )
+  const distAssetsDir = join(root, 'dist/assets')
+  const realTrackChunks = existsSync(distAssetsDir)
+    ? readdirSync(distAssetsDir).filter((f) => f.endsWith('.js') && /realTrackLines/i.test(f))
+    : []
+  add(
+    'Real-track tables stay out of client JS chunks',
+    realTrackChunks.length === 0,
+    realTrackChunks.length ? `found bundled real-track chunks: ${realTrackChunks.join(', ')}` : '0 realTrackLines JS chunks in dist/assets'
+  )
   return { ok: checks.every((c) => c.ok), checks }
 }
 

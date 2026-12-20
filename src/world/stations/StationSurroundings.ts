@@ -39,7 +39,7 @@ import { createStreetPropGeometries } from './streetPropGeometry'
 const CAR_COLOURS = [0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0]
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees, stationKitText } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, kitDrawsStationHouse, nearestStationKit, prepareStationKitPrereqs, setStationKitBuiltUp, setStationKitPanorama, setStationKitTrees, stationKitText } from './stationKits'
 
 type Node = any
 
@@ -344,7 +344,8 @@ export class StationSurroundingsSystem {
     private readonly surface: StationSurfaceLike,
     uniforms: { uDaylight: Node; uWetness: Node; uSnowCover: Node },
     private readonly compile: ((obj: THREE.Object3D) => Promise<void>) | null = null,
-    private readonly fetchKit: (id: string) => Promise<string> = stationKitText
+    private readonly fetchKit: (id: string) => Promise<string> = stationKitText,
+    private readonly preparePrereqs: (id: string) => Promise<void> = fetchKit === stationKitText ? prepareStationKitPrereqs : async () => {}
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover)
@@ -481,8 +482,8 @@ export class StationSurroundingsSystem {
     }
     this.kit = kit
     this.reveal = 0
-    this.fetchKit(id).then(
-      (text) => {
+    Promise.all([this.fetchKit(id), this.preparePrereqs(id)]).then(
+      ([text]) => {
         if (kit.aborted) return
         kit.bytes = text.length
         const t0 = performance.now()

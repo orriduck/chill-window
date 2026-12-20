@@ -119,10 +119,32 @@ const TERRAIN_LAT_INNER_M = 60
 const TERRAIN_LAT_OUTER_M = 240
 
 const kitTerrains = new Map<string, StationKitTerrain>()
+let terrainVersion = 0
+let lastChangedTerrainId: string | null = null
 
 export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
-  if (terrain) kitTerrains.set(id, terrain)
-  else kitTerrains.delete(id)
+  const prev = kitTerrains.get(id) ?? null
+  if (terrain) {
+    if (prev === terrain) return
+    kitTerrains.set(id, terrain)
+  } else {
+    if (!prev) return
+    kitTerrains.delete(id)
+  }
+  terrainVersion++
+  lastChangedTerrainId = id
+}
+
+export function hasStationKitTerrain(id: string): boolean {
+  return kitTerrains.has(id)
+}
+
+export function stationKitTerrainVersion(): number {
+  return terrainVersion
+}
+
+export function lastChangedStationKitTerrainId(): string | null {
+  return lastChangedTerrainId
 }
 
 export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string }): StationKitTerrain {
@@ -161,23 +183,29 @@ export function stationKitText(id: string): Promise<string> {
   return stationPacks().then((p) => p.kitText(id))
 }
 
-/** Fetches every kit's terrain grid from its pack. The world reads it synchronously, so call this before the terrain is built. */
-export async function loadStationKitTerrains(): Promise<void> {
+/** Ensures a station's streamed `track.bin` and `terrain.bin` are loaded and registered before its kit builds. */
+export async function prepareStationKitPrereqs(id: string): Promise<void> {
   let packs: StationPackLoader
   try {
     packs = await stationPacks()
   } catch {
     return
   }
-  await Promise.all(
-    activeStationKitIds().map(async (id) => {
-      try {
-        setStationKitTerrain(id, await packs.terrain(id))
-      } catch {
-        setStationKitTerrain(id, null)
-      }
-    })
-  )
+  await packs.ensurePrereqs(id)
+}
+
+/**
+ * Loads `index.json` and streams `track.bin` + `terrain.bin` ONLY for stations in the active window around `focusS`
+ * (instead of downloading every station's track and terrain at boot).
+ */
+export async function ensureStationPacksAt(focusS: number): Promise<void> {
+  let packs: StationPackLoader
+  try {
+    packs = await stationPacks()
+  } catch {
+    return
+  }
+  await packs.ensureWindow(focusS)
 }
 
 /** Ground height in metres relative to the stop at track-local (along, left), bilinear between cells. */

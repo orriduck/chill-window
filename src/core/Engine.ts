@@ -45,7 +45,8 @@ import {
 import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
-import { loadRealTrackLines } from '../world/realTrack'
+import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
+import { hasRealTrackLine, lastChangedRealTrackId, realTrackVersion } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
@@ -71,7 +72,7 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { hasStationKit, loadStationKitTerrains, stationKitPanorama, stationPacksIfReady } from '../world/stations/stationKits'
+import { alongFromStop, ensureStationPacksAt, hasStationKit, stationKitPanorama, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
@@ -79,7 +80,9 @@ import {
   STATION_ZONE_KMH,
   getLegAtDistance,
   getNearestStationAtDistance,
+  getStationIndexById,
   getStationSpecByIndex,
+  getStationStopS,
   legRunSeconds,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
@@ -638,6 +641,7 @@ export class Engine {
   private curtainBeat = 0
   private curtainDetailMs = 0
   private pipelineWarmup: ScenePipelineWarmupReport | null = null
+  private lastRealTrackVersion = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -661,7 +665,8 @@ export class Engine {
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
     const bootWarmupModulePromise = import('./bootPipelineWarmup')
-    const realTrackPromise = loadRealTrackLines()
+    const savedJourney = loadPersistedJourneyProgress()
+    const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -714,9 +719,9 @@ export class Engine {
       }),
       loadSharedPbrLibrary(this.assets.getTextureCache()),
       loadGroundPbrLibrary(this.renderer, this.assets.getTextureCache().getTargetAnisotropy()),
-      loadStationKitTerrains(),
-      realTrackPromise
+      ensureStationPacksAt(bootS)
     ])
+    this.lastRealTrackVersion = realTrackVersion()
     this.pbrLibrary = pbrLib
     if (this.disposed) {
       this.assets.dispose()
@@ -732,8 +737,6 @@ export class Engine {
     this.scene = new THREE.Scene()
     this.atmosphere = new Atmosphere(this.scene, this.renderFoundation.uniforms)
 
-    const savedJourney = loadPersistedJourneyProgress()
-    const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
     this.spline = new WorldSpline(bootS)
     this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
     if (savedJourney && savedJourney.routeDistanceM > 25) {
@@ -1373,6 +1376,8 @@ export class Engine {
     if (Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
       this.spline.rebaseToS(snap.s)
     }
+    this.lastRealTrackVersion = realTrackVersion()
+    void stationPacksIfReady()?.ensureWindow(snap.s).catch(() => {})
     this.spline.recenterOriginImmediate(snap.s)
     this.atmosphere.csmShadowNode.forceUpdateAllCascades()
     this.worldStreamer.rebuildAround(snap.s)
@@ -1717,7 +1722,10 @@ export class Engine {
       startFromStation: (stationZeroIndex: number) => {
         if (this.jumpSettle) return
         const store = useTrainStore.getState()
-        const name = getStationSpecByIndex(Math.max(0, Math.floor(stationZeroIndex)) + 1).name
+        const stationNumber = Math.max(0, Math.floor(stationZeroIndex)) + 1
+        const name = getStationSpecByIndex(stationNumber).name
+        const targetS = getStationStopS(stationNumber)
+        const packsReady = ensureStationPacksAt(targetS).catch(() => {})
         const jump = { name, startMs: performance.now(), steady: 0, jumped: false }
         this.compileDone = this.compileTotal = 0
         this.jumpSettle = jump
@@ -1726,16 +1734,18 @@ export class Engine {
         store.setJumpLoading({ stationName: name, progress: 4, stage: 'Moving the train…' })
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            if (this.jumpSettle !== jump) return
-            const prevS = this.stationMotion.s
-            const st = this.stationMotion.startFromStation(stationZeroIndex)
-            this.initialStartS += this.stationMotion.s - prevS
-            this.worldStreamer.setStationKitBooting(true)
-            this.syncAfterJump(true, true)
-            jump.name = st.name
-            jump.jumped = true
-            useTrainStore.getState().recordVisitedStation(st.stationId)
-            this.persistJourneySnapshot()
+            void packsReady.then(() => {
+              if (this.jumpSettle !== jump || this.disposed) return
+              const prevS = this.stationMotion.s
+              const st = this.stationMotion.startFromStation(stationZeroIndex)
+              this.initialStartS += this.stationMotion.s - prevS
+              this.worldStreamer.setStationKitBooting(true)
+              this.syncAfterJump(true, true)
+              jump.name = st.name
+              jump.jumped = true
+              useTrainStore.getState().recordVisitedStation(st.stationId)
+              this.persistJourneySnapshot()
+            })
           })
         )
       },
@@ -2044,6 +2054,20 @@ export class Engine {
     }
 
     const snap = this.stationMotion.getSnapshot()
+
+    // If a streamed track.bin landed after a synchronous jump into its zone, rebase the spline onto the real line.
+    if (realTrackVersion() !== this.lastRealTrackVersion) {
+      this.lastRealTrackVersion = realTrackVersion()
+      const changedId = lastChangedRealTrackId()
+      const changedIdx = changedId && hasRealTrackLine(changedId) ? getStationIndexById(changedId) : null
+      if (changedIdx && Math.abs(alongFromStop(snap.s, getStationStopS(changedIdx))) <= REAL_TRACK_BLEND_END_M + 12_000) {
+        this.spline.rebaseToS(snap.s)
+        this.spline.recenterOriginImmediate(snap.s)
+        this.worldStreamer.rebuildAround(snap.s)
+        this.stationManager.rebuildAround(snap.s)
+        this.valleyMist.rebuildAround(snap.s)
+      }
+    }
 
     // 2. Seamless floating-origin recentering so world render coordinates stay small forever
     const originDelta = this.bladeGrass
