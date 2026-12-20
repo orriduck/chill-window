@@ -1,0 +1,658 @@
+{
+ "id": "edirne",
+ "name": "Edirne",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 41.655207,
+  "lon": 26.580514
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 27,
+   "candidates": 228,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q5338332",
+  "label": "Edirne railway station",
+  "commonsCategory": "Edirne railway station",
+  "image": "Edirne railway station.jpg",
+  "inception": "1971",
+  "url": "https://www.wikidata.org/wiki/Q5338332",
+  "enwiki": "https://en.wikipedia.org/wiki/Edirne_railway_station"
+ },
+ "photos": [
+  {
+   "title": "Edirne railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne_railway_station.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Edirne_railway_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 960,
+   "height": 720,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ihsan Dolguner",
+   "shows": "exterior",
+   "description": "Edirne railway station.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Edirne%2C_Edirne_Merkez-Edirne%2C_Turkey_-_panoramio_%283%29.jpg/960px-Edirne%2C_Edirne_Merkez-Edirne%2C_Turkey_-_panoramio_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 3240,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Selami Akceylan",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Edirne, Edirne Merkez/Edirne, Turkey",
+   "via": "category"
+  },
+  {
+   "title": "Edirne, Edirne Merkez-Edirne, Turkey - panoramio (4).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne,_Edirne_Merkez-Edirne,_Turkey_-_panoramio_(4).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Edirne%2C_Edirne_Merkez-Edirne%2C_Turkey_-_panoramio_%284%29.jpg/960px-Edirne%2C_Edirne_Merkez-Edirne%2C_Turkey_-_panoramio_%284%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 3240,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Selami Akceylan",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Edirne, Edirne Merkez/Edirne, Turkey",
+   "via": "category"
+  },
+  {
+   "title": "Andrinople - la gare - btv1b9024088f.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Andrinople_-_la_gare_-_btv1b9024088f.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Andrinople_-_la_gare_-_btv1b9024088f.jpg/960px-Andrinople_-_la_gare_-_btv1b9024088f.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7000,
+   "height": 5101,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Agence de presse Meurisse. Agence photographique (commanditaire)",
+   "captured": "1923 date ",
+   "shows": "exterior",
+   "description": "Référence bibliographique : Meurisse, 7011 A Appartient à l’ensemble documentaire : Pho20Meu Image de presse Couverture : 13 juin 1923 Langue : français Éditeur",
+   "via": "category"
+  },
+  {
+   "title": "Grecs quittant la ville sur le toit d'un train chargé de mobilier, de matellas et d'objets divers - A36431S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier,_de_matellas_et_d%27objets_divers_-_A36431S.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier%2C_de_matellas_et_d%27objets_divers_-_A36431S.jpg/960px-Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier%2C_de_matellas_et_d%27objets_divers_-_A36431S.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1899,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gadmer Frédéric",
+   "captured": "4 November",
+   "shows": "rolling-stock",
+   "description": "Lieu : Edirne Lieu : Andrinople (actuelle Edirne), Turquie Mission : 1922-1923 - Turquie - Frédéric Gadmer et Camille Sauvageot - (29 octobre-6 février) Thème :",
+   "via": "category"
+  },
+  {
+   "title": "Femmes et enfants grecs s'apprêtant à quitter la ville, aux abords de la gare ; derrière eux, un soldat (grec ou allié) ; près du groupe, un foyer avec une marmite et un récipent en cuivre - A36421S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Femmes_et_enfants_grecs_s%27appr%C3%AAtant_%C3%A0_quitter_la_ville,_aux_abords_de_la_gare_;_derri%C3%A8re_eux,_un_soldat_(grec_ou_alli%C3%A9)_;_pr%C3%A8s_du_groupe,_un_foyer_avec_une_marmite_et_un_r%C3%A9cipent_en_cuivre_-_A36421S.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Femmes_et_enfants_grecs_s%27appr%C3%AAtant_%C3%A0_quitter_la_ville%2C_aux_abords_de_la_gare_%3B_derri%C3%A8re_eux%2C_un_soldat_%28grec_ou_alli%C3%A9%29_%3B_pr%C3%A8s_du_groupe%2C_un_foyer_avec_une_marmite_et_un_r%C3%A9cipent_en_cuivre_-_A36421S.jpg/960px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1899,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gadmer Frédéric",
+   "captured": "4 November",
+   "shows": "exterior",
+   "description": "Lieu : Edirne Lieu : Andrinople (actuelle Edirne), Turquie Mission : 1922-1923 - Turquie - Frédéric Gadmer et Camille Sauvageot - (29 octobre-6 février) Thème :",
+   "via": "category"
+  },
+  {
+   "title": "Grecs quittant la ville près d'un amas de mobiliers, aux abords de la gare - A36419S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grecs_quittant_la_ville_pr%C3%A8s_d%27un_amas_de_mobiliers,_aux_abords_de_la_gare_-_A36419S.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Grecs_quittant_la_ville_pr%C3%A8s_d%27un_amas_de_mobiliers%2C_aux_abords_de_la_gare_-_A36419S.jpg/960px-Grecs_quittant_la_ville_pr%C3%A8s_d%27un_amas_de_mobiliers%2C_aux_abords_de_la_gare_-_A36419S.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1899,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gadmer Frédéric",
+   "captured": "4 November",
+   "shows": "exterior",
+   "description": "Lieu : Edirne Lieu : Andrinople (actuelle Edirne), Turquie Mission : 1922-1923 - Turquie - Frédéric Gadmer et Camille Sauvageot - (29 octobre-6 février) Thème :",
+   "via": "category"
+  },
+  {
+   "title": "Grecs quittant la ville, au pied d'un train chargé de mobilier - A36428S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grecs_quittant_la_ville,_au_pied_d%27un_train_charg%C3%A9_de_mobilier_-_A36428S.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Grecs_quittant_la_ville%2C_au_pied_d%27un_train_charg%C3%A9_de_mobilier_-_A36428S.jpg/960px-Grecs_quittant_la_ville%2C_au_pied_d%27un_train_charg%C3%A9_de_mobilier_-_A36428S.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1899,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gadmer Frédéric",
+   "captured": "4 November",
+   "shows": "rolling-stock",
+   "description": "Lieu : Edirne Lieu : Andrinople (actuelle Edirne), Turquie Mission : 1922-1923 - Turquie - Frédéric Gadmer et Camille Sauvageot - (29 octobre-6 février) Thème :",
+   "via": "category"
+  },
+  {
+   "title": "Grecs quittant la ville sur le toit d'un train chargé de mobilier, de matelas et d'objets divers - A36432S.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier,_de_matelas_et_d%27objets_divers_-_A36432S.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier%2C_de_matelas_et_d%27objets_divers_-_A36432S.jpg/960px-Grecs_quittant_la_ville_sur_le_toit_d%27un_train_charg%C3%A9_de_mobilier%2C_de_matelas_et_d%27objets_divers_-_A36432S.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1899,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gadmer Frédéric",
+   "captured": "4 November",
+   "shows": "rolling-stock",
+   "description": "Lieu : Edirne Lieu : Andrinople (actuelle Edirne), Turquie Mission : 1922-1923 - Turquie - Frédéric Gadmer et Camille Sauvageot - (29 octobre-6 février) Thème :",
+   "via": "category"
+  },
+  {
+   "title": "Gölet... - panoramio (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:G%C3%B6let..._-_panoramio_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/G%C3%B6let..._-_panoramio_%281%29.jpg/960px-G%C3%B6let..._-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1362,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Sinan Şahin",
+   "captured": "6 July 201",
+   "shows": "area",
+   "description": "Gölet...",
+   "via": "geosearch"
+  },
+  {
+   "title": "Edirne Gölet... - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Edirne_G%C3%B6let..._-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Edirne_G%C3%B6let..._-_panoramio.jpg/960px-Edirne_G%C3%B6let..._-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6016,
+   "height": 4000,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Sinan Şahin",
+   "captured": "Taken on 3",
+   "shows": "area",
+   "description": "Edirne Barış Parkı (Suni Gölet)",
+   "via": "geosearch"
+  },
+  {
+   "title": "Süle Çelebi Camii 26.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_Camii_26.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/S%C3%BCle_%C3%87elebi_Camii_26.JPG/960px-S%C3%BCle_%C3%87elebi_Camii_26.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "area",
+   "description": "Süle Çelebi Camii",
+   "via": "geosearch"
+  },
+  {
+   "title": "Fatma Hanım Türbesi.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fatma_Han%C4%B1m_T%C3%BCrbesi.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Fatma_Han%C4%B1m_T%C3%BCrbesi.jpg/960px-Fatma_Han%C4%B1m_T%C3%BCrbesi.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ali Osman Dilekoğlu",
+   "captured": "2021-07-22",
+   "shows": "landmark",
+   "description": "This picture was uploaded via app \"Wiki Loves Monuments Turkey\" .",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kazzaz Salih Camii in 2024 5822.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Kazzaz_Salih_Camii_in_2024_5822.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Kazzaz_Salih_Camii_in_2024_5822.jpg/960px-Kazzaz_Salih_Camii_in_2024_5822.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5504,
+   "height": 8256,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-01",
+   "shows": "landmark",
+   "description": "This mosque was built by a philanthropist named Salih, one of the tradesmen of Kazzaz. It was built as a mosque and has a wooden roof and a single minaret. Noth",
+   "via": "geosearch"
+  },
+  {
+   "title": "Kadı Bedreddin Camii 24.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kad%C4%B1_Bedreddin_Camii_24.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Kad%C4%B1_Bedreddin_Camii_24.JPG/960px-Kad%C4%B1_Bedreddin_Camii_24.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "landmark",
+   "description": "Kadı Bedreddin Camii",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Kadı Bedreddin Camii 25.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Kad%C4%B1_Bedreddin_Camii_25.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Kad%C4%B1_Bedreddin_Camii_25.JPG/960px-Kad%C4%B1_Bedreddin_Camii_25.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "landmark",
+   "description": "Kadı Bedreddin Camii",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 22.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_22.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_22.JPG/960px-Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_22.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "landmark",
+   "description": "Hacı Ali Çeşmesi, Edirne",
+   "via": "geosearch"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 23.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_23.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_23.JPG/960px-Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_23.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "landmark",
+   "description": "Hacı Ali Çeşmesi, Edirne",
+   "via": "geosearch"
+  },
+  {
+   "title": "Hacı Ali Çeşmesi, Edirne, 24.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi,_Edirne,_24.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_24.JPG/960px-Hac%C4%B1_Ali_%C3%87e%C5%9Fmesi%2C_Edirne%2C_24.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Sadrettin",
+   "shows": "landmark",
+   "description": "Hacı Ali Çeşmesi, Edirne",
+   "via": "geosearch"
+  },
+  {
+   "title": "Nazır Mehmet Bey Çeşmesi Sol.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Naz%C4%B1r_Mehmet_Bey_%C3%87e%C5%9Fmesi_Sol.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Naz%C4%B1r_Mehmet_Bey_%C3%87e%C5%9Fmesi_Sol.jpg/960px-Naz%C4%B1r_Mehmet_Bey_%C3%87e%C5%9Fmesi_Sol.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ali Osman Dilekoğlu",
+   "captured": "2021-07-22",
+   "shows": "landmark",
+   "description": "This picture was uploaded via app \"Wiki Loves Monuments Turkey\" .",
+   "via": "geosearch"
+  },
+  {
+   "title": "Tavanlı Çeşme (Abdurrahman mahallesi).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tavanl%C4%B1_%C3%87e%C5%9Fme_(Abdurrahman_mahallesi).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Tavanl%C4%B1_%C3%87e%C5%9Fme_%28Abdurrahman_mahallesi%29.jpg/960px-Tavanl%C4%B1_%C3%87e%C5%9Fme_%28Abdurrahman_mahallesi%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ali Osman Dilekoğlu",
+   "captured": "2021-07-22",
+   "shows": "interior",
+   "description": "This picture was uploaded via app \"Wiki Loves Monuments Turkey\" .",
+   "via": "geosearch"
+  },
+  {
+   "title": "Турция,Abdurrahman Mh., Одрин - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%83%D1%80%D1%86%D0%B8%D1%8F,Abdurrahman_Mh.,_%D0%9E%D0%B4%D1%80%D0%B8%D0%BD_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/%D0%A2%D1%83%D1%80%D1%86%D0%B8%D1%8F%2CAbdurrahman_Mh.%2C_%D0%9E%D0%B4%D1%80%D0%B8%D0%BD_-_panoramio.jpg/960px-%D0%A2%D1%83%D1%80%D1%86%D0%B8%D1%8F%2CAbdurrahman_Mh.%2C_%D0%9E%D0%B4%D1%80%D0%B8%D0%BD_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1944,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Moni Monev",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Турция,Abdurrahman Mh., Одрин",
+   "via": "geosearch",
+   "distM": 1717
+  },
+  {
+   "title": "Süle Çelebi mosque in 2024 6232.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_mosque_in_2024_6232.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/S%C3%BCle_%C3%87elebi_mosque_in_2024_6232.jpg/960px-S%C3%BCle_%C3%87elebi_mosque_in_2024_6232.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-04",
+   "shows": "interior",
+   "description": "Interior of the mosque. A site has text, part of it reads “Visiting the mosques of Edirne is not only a great lesson on architecture and history but also an ill",
+   "via": "geosearch",
+   "distM": 1780
+  },
+  {
+   "title": "Süle Çelebi mosque in 2024 6230.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_mosque_in_2024_6230.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/S%C3%BCle_%C3%87elebi_mosque_in_2024_6230.jpg/960px-S%C3%BCle_%C3%87elebi_mosque_in_2024_6230.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-04",
+   "shows": "interior",
+   "description": "Interior of the mosque. A site has text, part of it reads “Visiting the mosques of Edirne is not only a great lesson on architecture and history but also an ill",
+   "via": "geosearch",
+   "distM": 1780
+  },
+  {
+   "title": "Süle Çelebi mosque in 2024 6231.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_mosque_in_2024_6231.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/S%C3%BCle_%C3%87elebi_mosque_in_2024_6231.jpg/960px-S%C3%BCle_%C3%87elebi_mosque_in_2024_6231.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5504,
+   "height": 8256,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-04",
+   "shows": "interior",
+   "description": "Interior of the mosque. A site has text, part of it reads “Visiting the mosques of Edirne is not only a great lesson on architecture and history but also an ill",
+   "via": "geosearch",
+   "distM": 1780
+  },
+  {
+   "title": "Süle Çelebi mosque in 2024 6233.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_mosque_in_2024_6233.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/S%C3%BCle_%C3%87elebi_mosque_in_2024_6233.jpg/960px-S%C3%BCle_%C3%87elebi_mosque_in_2024_6233.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5504,
+   "height": 8256,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-04",
+   "shows": "interior",
+   "description": "Interior of the mosque. A site has text, part of it reads “Visiting the mosques of Edirne is not only a great lesson on architecture and history but also an ill",
+   "via": "geosearch",
+   "distM": 1780
+  },
+  {
+   "title": "Süle Çelebi mosque in 2024 6234.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:S%C3%BCle_%C3%87elebi_mosque_in_2024_6234.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/S%C3%BCle_%C3%87elebi_mosque_in_2024_6234.jpg/960px-S%C3%BCle_%C3%87elebi_mosque_in_2024_6234.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Dosseman",
+   "captured": "2024-06-04",
+   "shows": "interior",
+   "description": "Interior of the mosque. A site has text, part of it reads “Visiting the mosques of Edirne is not only a great lesson on architecture and history but also an ill",
+   "via": "geosearch",
+   "distM": 1780
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Walking EDIRNE City Center (Turkey) | 4K Virtual Tour of the Former Ottoman Capital",
+   "url": "https://www.youtube.com/watch?v=W8Y_OnnBo-I",
+   "channel": "Walk or Bike in Cities",
+   "length": "22:21",
+   "published": "5mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=W8Y_OnnBo-I&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Edirne: Inside the Forgotten Ottoman Capital Most Have Never Seen - 4K Walking Tour",
+   "url": "https://www.youtube.com/watch?v=QYG1umuhZ5g",
+   "channel": "Travelinita Walking Tours",
+   "length": "1:24:45",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "11:19",
+     "shows": "chapter: Edirne Town Hall",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=QYG1umuhZ5g&t=679s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "edirne/odrin 4k fpv #drone #avata2 #babaeski #edirne",
+   "url": "https://www.youtube.com/watch?v=mCaXfWhfAAE",
+   "channel": "osirisFPV",
+   "length": "2:46",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=mCaXfWhfAAE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Selimiye Mosque Edirne Turkey | Drone Video 4K",
+   "url": "https://www.youtube.com/watch?v=R3SiIPku138",
+   "channel": "Nelstill",
+   "length": "2:46",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=R3SiIPku138&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "PETA - Edirne Selimiye Camii / Mosque",
+    "url": "https://sketchfab.com/3d-models/none-d66f74669ec04a959aa04e170f2f6039",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "petaaerial",
+    "published": "2022-02-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum Lion of the entrance",
+    "url": "https://sketchfab.com/3d-models/none-bb6322dc46a946bf8f818ffa62616c35",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-02-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum Statue of Hermes",
+    "url": "https://sketchfab.com/3d-models/none-f1966bef146f420daf971c82c13b62fc",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-01-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum roman modillon",
+    "url": "https://sketchfab.com/3d-models/none-c6ae7d7a3f2c419ca004939f87a18fb5",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-02-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum roman capital",
+    "url": "https://sketchfab.com/3d-models/none-5d7b7b559f774c4290daa7993d52850c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-02-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum Theater mask n28 from Ainos",
+    "url": "https://sketchfab.com/3d-models/none-1c53e2270d244746ac75b5fe394ff66d",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-01-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum ottoman capital",
+    "url": "https://sketchfab.com/3d-models/none-5236ddbd627447ca8d5435101884e829",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-02-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum Woman statue",
+    "url": "https://sketchfab.com/3d-models/none-7ca6bee152ad4e118638de508b9b2604",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-01-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum archaic capital 2048",
+    "url": "https://sketchfab.com/3d-models/none-3ff7345f2beb403aaf5d08b7bf24309e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-02-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Edirne Museum Archaic capital n 2047",
+    "url": "https://sketchfab.com/3d-models/none-7e8b1b9740d7461e8ba9b54fcfcca915",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AOROC",
+    "published": "2023-01-21",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.655207/26.580514",
+  "overture": "https://explore.overturemaps.org/#16.5/41.655207/26.580514",
+  "googleEarth3d": "https://earth.google.com/web/@41.655207,26.580514,42a,1500d,35y,135h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.655207/26.580514",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.655207&lng=26.580514&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.655207/26.580514",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Edirne%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Edirne%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Edirne%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Edirne&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

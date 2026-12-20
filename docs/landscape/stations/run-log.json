@@ -1868,15 +1868,15 @@
    "endpoint": "geofabrik:turkey+greece",
    "method": "name-match",
    "offsetFromTableM": 1862,
-   "buildings": 2174,
+   "buildings": 2147,
    "rings": {
-    "A": 89,
-    "B": 2085,
-    "C": 1574
+    "A": 82,
+    "B": 2065,
+    "C": 1599
    },
-   "committedBytes": 310365,
-   "bytes": 230367,
-   "png": 36061
+   "committedBytes": 324464,
+   "bytes": 244808,
+   "png": 36001
   },
   "istanbul-marmaray": {
    "ok": true,
@@ -2997,6 +2997,16 @@
    "manual": "none"
   },
   "szeged": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "edirne": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

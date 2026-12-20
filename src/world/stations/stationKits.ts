@@ -18,7 +18,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'belgrade-centar',
   'plovdiv',
   'budapest-keleti',
-  'szeged'
+  'szeged',
+  'edirne'
 ]
 
 /**
