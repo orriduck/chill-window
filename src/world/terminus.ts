@@ -46,11 +46,26 @@ export interface TerminusFold {
   junctionEndS: number
 }
 
-const REVERSAL_STATIONS: readonly { idx: number; mode: ReversalMode }[] = GLOBAL_STATIONS
+const BASE_REVERSAL_STATIONS: readonly { idx: number; mode: ReversalMode }[] = GLOBAL_STATIONS
   .filter((st): st is (typeof GLOBAL_STATIONS)[number] & { reversal: ReversalMode } => st.reversal !== null)
   .map((st) => ({ idx: st.index + 1, mode: st.reversal }))
 
-const REVERSAL_BY_INDEX = new Map<number, ReversalMode>(REVERSAL_STATIONS.map((r) => [r.idx, r.mode]))
+let REVERSAL_STATIONS: readonly { idx: number; mode: ReversalMode }[] = BASE_REVERSAL_STATIONS
+const REVERSAL_BY_INDEX = new Map<number, ReversalMode>(BASE_REVERSAL_STATIONS.map((r) => [r.idx, r.mode]))
+
+/** Test-only hook: temporarily override a 1-based station's reversal mode (pass `null` to clear, omit args to reset). */
+export function setStationReversalOverrideForTest(stationIndex1Based?: number, mode: ReversalMode | null = null): void {
+  if (stationIndex1Based === undefined) {
+    REVERSAL_BY_INDEX.clear()
+    for (const r of BASE_REVERSAL_STATIONS) REVERSAL_BY_INDEX.set(r.idx, r.mode)
+    REVERSAL_STATIONS = BASE_REVERSAL_STATIONS
+    return
+  }
+  const idx = inLapIndex(stationIndex1Based)
+  if (mode === null) REVERSAL_BY_INDEX.delete(idx)
+  else REVERSAL_BY_INDEX.set(idx, mode)
+  REVERSAL_STATIONS = [...REVERSAL_BY_INDEX.entries()].map(([i, m]) => ({ idx: i, mode: m })).sort((a, b) => a.idx - b.idx)
+}
 
 function inLapIndex(stationIndex1Based: number): number {
   const n = GLOBAL_STATIONS.length

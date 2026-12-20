@@ -29,14 +29,15 @@ export const STATION_KIT_IDS: readonly string[] = [
   'erzincan',
   'erzurum',
   'kars',
-  'akhalkalaki'
+  'akhalkalaki',
+  'basel-sbb'
 ]
 
 /**
  * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
  */
-export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['basel-sbb', 'york']
+export const STATION_KIT_PREVIEW_IDS: readonly string[] = ['york']
 
 function previewKitIds(): string[] {
   if (typeof window === 'undefined' || !window.location) return []
