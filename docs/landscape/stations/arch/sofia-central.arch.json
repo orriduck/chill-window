@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "id": "sofia-central",
+  "name": "Sofia Central",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 12,
+  "travelBearingDeg": 116.2,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 13,
+  "realPlatformCount": 6,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "bdz-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -290,
+    "alongMaxM": 230,
+    "leftMinM": -74,
+    "leftMaxM": 90
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -72.0, "alongMax": 144.0, "leftMin": -66.0, "leftMax": -1.0 },
+    { "name": "west_canopy", "alongMin": -352.0, "alongMax": -68.0, "leftMin": -12.0, "leftMax": 0.0 },
+    { "name": "platforms", "alongMin": -305.0, "alongMax": 240.0, "leftMin": -12.0, "leftMax": 108.0 }
+  ],
+  "headhouse": {
+    "osmId": "way/1575151092",
+    "archetype": "modern-concrete-glass",
+    "entranceSide": "neg",
+    "architect": "Milko Bechev / IPP Transproekt (1974), EU modernization (2014–2016)",
+    "inceptionYear": 1974,
+    "style": "Monumental Bulgarian modernist white-marble and glass central station hall (Централна гара София) with soaring cantilevered aluminum roof deck, proud double-height concourse curtain walls, central clerestory skylight monitor, and Maria Luiza Blvd forecourt canopy",
+    "footprintLocalM": {
+      "alongMin": -68.0,
+      "alongMax": 140.0,
+      "leftMin": -63.0,
+      "leftMax": -12.6
+    },
+    "mainHallLocalM": {
+      "alongMin": -68.0,
+      "alongMax": 140.0,
+      "leftMin": -63.0,
+      "leftMax": -12.6
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 14.4,
+    "roofTopM": 16.0,
+    "skylightMonitorTopM": 17.8,
+    "facadeRhythm": {
+      "bayWidthM": 8.0,
+      "storeys": 3,
+      "glazingRatio": 0.50,
+      "style": "sofia-modernist-white-marble-concourse"
+    },
+    "forecourtCanopy": {
+      "name": "Maria Luiza Blvd Concourse Entrance Canopy",
+      "side": "neg",
+      "alongMin": -44.0,
+      "alongMax": 112.0,
+      "leftMin": -71.5,
+      "leftMax": -62.8,
+      "roofY": 7.6,
+      "columnPitchM": 16.0
+    },
+    "forecourtApron": {
+      "name": "Maria Luiza Blvd Station Plaza",
+      "side": "neg",
+      "alongMin": -70.0,
+      "alongMax": 142.0,
+      "leftMin": -73.0,
+      "leftMax": -62.8,
+      "pavingMaterial": "concrete_arch"
+    },
+    "palette": {
+      "masonryMaterial": "concrete_arch",
+      "concretePrimaryHex": "#e6e8ec",
+      "concretePlinthHex": "#969ca4",
+      "steelSilverHex": "#a6b0ba",
+      "roofMetalHex": "#454f5a",
+      "windowGlowHex": "#ffd890"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Перон I (Platform I)",
+      "osmId": "way/89178867",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 50.0,
+      "canopyAlongMin": -276.0,
+      "canopyAlongMax": 44.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Перон II (Platform II)",
+      "osmId": "way/89178865",
+      "role": "island",
+      "leftMin": 11.10,
+      "leftMax": 22.60,
+      "alongMin": -286.0,
+      "alongMax": 225.0,
+      "canopyAlongMin": -275.0,
+      "canopyAlongMax": 215.0,
+      "windowSignAlongZs": [-96.0, -64.0, -32.0, -14.0, 2.0, 20.0, 44.0],
+      "crossSignAlongZs": [-64.0, -24.0, 12.0, 48.0],
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Перон III (Platform III)",
+      "osmId": "way/89179179",
+      "role": "visual",
+      "leftMin": 29.80,
+      "leftMax": 42.20,
+      "alongMin": -280.0,
+      "alongMax": 225.0,
+      "canopyAlongMin": -270.0,
+      "canopyAlongMax": 215.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Перон IV (Platform IV)",
+      "osmId": "way/89179184",
+      "role": "visual",
+      "leftMin": 51.20,
+      "leftMax": 62.20,
+      "alongMin": -280.0,
+      "alongMax": 215.0,
+      "canopyAlongMin": -270.0,
+      "canopyAlongMax": 205.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Перон V (Platform V)",
+      "osmId": "way/89179176",
+      "role": "visual",
+      "leftMin": 76.40,
+      "leftMax": 88.20,
+      "alongMin": -270.0,
+      "alongMax": 105.0,
+      "canopyAlongMin": -260.0,
+      "canopyAlongMax": 98.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "oebb-wave-arch",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "oebb-wave-arch",
+    "eaveHeightAbovePlatformM": 4.70,
+    "crownHeightAbovePlatformM": 5.85,
+    "columnPitchM": 16.0,
+    "skylightWidthFraction": 0.36,
+    "structureMaterial": "steel_brushed",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "BDŽ",
+    "signStyle": "bdz-bulgaria-blue-bilingual",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_10.jpg",
+    "signPalette": {
+      "bgHex": "#0c3876",
+      "accentHex": "#f5f8fc",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-center-divider",
+      "alignment": "center",
+      "typography": "bilingual Bulgarian Cyrillic + Latin bold sans-serif"
+    },
+    "trackLabels": ["Перон I", "Перон II", "Перон III", "Перон IV", "Перон V"],
+    "sectorLabels": ["З", "Ц", "И"],
+    "clockStyle": "bdz-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "bdz-bilingual-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -34.0,
+    "underpassSecondaryAlongM": 76.0,
+    "elevatorKiosks": [
+      { "name": "Подлез Перон I", "leftM": -4.38, "alongM": -56.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Подлез Перон II", "leftM": 16.85, "alongM": -56.0, "widthX": 2.5, "lengthZ": 9.8 },
+      { "name": "Подлез Перон III", "leftM": 36.00, "alongM": -56.0, "widthX": 2.5, "lengthZ": 9.8 },
+      { "name": "Подлез Перон IV", "leftM": 56.70, "alongM": -56.0, "widthX": 2.4, "lengthZ": 9.6 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Източен подлез Перон II", "leftM": 16.85, "alongM": 76.0, "widthX": 2.3, "lengthZ": 9.0 },
+      { "name": "Източен подлез Перон III", "leftM": 36.00, "alongM": 76.0, "widthX": 2.3, "lengthZ": 9.0 }
+    ],
+    "waitingBooths": [
+      { "platform": "I", "leftM": -4.38, "alongM": -118.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "II", "leftM": 16.85, "alongM": -118.0, "widthX": 2.2, "lengthZ": 7.4 },
+      { "platform": "II", "leftM": 16.85, "alongM": 128.0, "widthX": 2.2, "lengthZ": 7.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/sofia-central.json",
+    "refs": "docs/landscape/stations/refs/sofia-central.json",
+    "commons": [
+      {
+        "title": "Sofia Railway Station 2026 3.jpg",
+        "shows": "renovated-white-marble-modernist-headhouse-facade",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_3.jpg"
+      },
+      {
+        "title": "Sofia Central Stations Aerial.jpg",
+        "shows": "headhouse-massing-and-parallel-platform-canopy-bays",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sofia_Central_Stations_Aerial.jpg"
+      },
+      {
+        "title": "Platforms of Central Railway Station Sofia 2012 PD 10.jpg",
+        "shows": "bdz-bilingual-platform-signage-and-arched-canopy-bays",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Platforms_of_Central_Railway_Station_Sofia_2012_PD_10.jpg"
+      },
+      {
+        "title": "Sofia Railway Station 2026 2.jpg",
+        "shows": "modernized-concourse-glazing-and-forecourt-plaza",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:Sofia_Railway_Station_2026_2.jpg"
+      }
+    ]
+  }
+}
