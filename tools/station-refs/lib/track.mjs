@@ -30,7 +30,8 @@ const LINE_VIA = {
   erzincan: { maxTurnDeg: 17 },
   erzurum: { maxTurnDeg: 17 },
   kars: { maxTurnDeg: 15 },
-  akhalkalaki: { maxTurnDeg: 15 }
+  akhalkalaki: { maxTurnDeg: 15 },
+  ganja: { maxTurnDeg: 14 }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

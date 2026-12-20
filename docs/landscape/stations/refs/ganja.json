@@ -1,0 +1,461 @@
+{
+ "id": "ganja",
+ "name": "Ganja",
+ "generated": "2026-12-20",
+ "point": {
+  "lat": 40.7143764,
+  "lon": 46.3671944
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 14,
+   "candidates": 320,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "blocked",
+   "error": "fetch failed"
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Bahlul Mustafazadeh in November 2026.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahlul_Mustafazadeh_in_November_2026.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Bahlul_Mustafazadeh_in_November_2026.jpg/960px-Bahlul_Mustafazadeh_in_November_2026.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1837,
+   "height": 1800,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Aykhan Zayedzadeh",
+   "captured": "22 Novembe",
+   "shows": "area",
+   "description": "Bahlul Mustafazadeh in November 2026",
+   "via": "geosearch",
+   "distM": 1013
+  },
+  {
+   "title": "Bahlul Mustafazadeh in November 2026 (74723).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahlul_Mustafazadeh_in_November_2026_(74723).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Bahlul_Mustafazadeh_in_November_2026_%2874723%29.jpg/960px-Bahlul_Mustafazadeh_in_November_2026_%2874723%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1929,
+   "height": 1800,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Aykhan Zayedzadeh",
+   "captured": "22 Novembe",
+   "shows": "area",
+   "description": "Bahlul Mustafazadeh in November 2026",
+   "via": "geosearch",
+   "distM": 1013
+  },
+  {
+   "title": "Imarat Tayfa in tour on Ganja, Kapaz PFK v Qarabağ FK, 22 November 2026 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Imarat_Tayfa_in_tour_on_Ganja,_Kapaz_PFK_v_Qaraba%C4%9F_FK,_22_November_2026_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Imarat_Tayfa_in_tour_on_Ganja%2C_Kapaz_PFK_v_Qaraba%C4%9F_FK%2C_22_November_2026_01.jpg/960px-Imarat_Tayfa_in_tour_on_Ganja%2C_Kapaz_PFK_v_Qaraba%C4%9F_FK%2C_22_November_2026_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2581,
+   "height": 1800,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "ChanisCaucasi",
+   "captured": "2026-11-22",
+   "shows": "area",
+   "description": "Imarat Tayfa in tour on Ganja, Kapaz PFK v Qarabağ FK, 22 November 2026",
+   "via": "geosearch",
+   "distM": 1013
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Aleksandr_Nevski_kils%C9%99si_%283855%29_1.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2344,
+   "height": 1675,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Aleksandr_Nevski_kils%C9%99si_%283855%29_2.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2398,
+   "height": 2711,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Aleksandr_Nevski_kils%C9%99si_%283855%29_3.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2708,
+   "height": 3421,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Aleksandr_Nevski_kils%C9%99si_%283855%29_4.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 3630,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Aleksandr_Nevski_kils%C9%99si_%283855%29_5.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2057,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 6.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_6.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Aleksandr_Nevski_kils%C9%99si_%283855%29_6.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2887,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 7.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_7.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Aleksandr_Nevski_kils%C9%99si_%283855%29_7.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_7.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2889,
+   "height": 2738,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Aleksandr Nevski kilsəsi (3855) 8.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aleksandr_Nevski_kils%C9%99si_(3855)_8.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Aleksandr_Nevski_kils%C9%99si_%283855%29_8.jpg/960px-Aleksandr_Nevski_kils%C9%99si_%283855%29_8.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2961,
+   "height": 3085,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Rəcəb Yaxşı",
+   "captured": "2026-09-01",
+   "shows": "landmark",
+   "description": "This is a photo of a monument in Azerbaijan identified by the ID 3855",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Ganja Azerbaijan Historical Museum (132860341).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_Historical_Museum_(132860341).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Ganja_Azerbaijan_Historical_Museum_%28132860341%29.jpeg/960px-Ganja_Azerbaijan_Historical_Museum_%28132860341%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "İlkin Mete",
+   "captured": "15 May 201",
+   "shows": "skyline",
+   "description": "500px provided description: Ganja Azerbaijan [#city ,#architecture ,#cityscape ,#building ,#azerbaijan ,#Ganja]",
+   "via": "geosearch-10km",
+   "distM": 2980
+  },
+  {
+   "title": "Ganja Azerbaijan (132860345).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ganja_Azerbaijan_(132860345).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Ganja_Azerbaijan_%28132860345%29.jpeg/960px-Ganja_Azerbaijan_%28132860345%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "İlkin Mete",
+   "captured": "10 Septemb",
+   "shows": "skyline",
+   "description": "500px provided description: Ganja Azerbaijan [#city ,#architecture ,#cityscape ,#building ,#azerbaijan ,#Ganja]",
+   "via": "geosearch-10km",
+   "distM": 2980
+  },
+  {
+   "title": "Historical Building In City Ganja Azerbaijan (132096699).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Historical_Building_In_City_Ganja_Azerbaijan_(132096699).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Historical_Building_In_City_Ganja_Azerbaijan_%28132096699%29.jpeg/960px-Historical_Building_In_City_Ganja_Azerbaijan_%28132096699%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1365,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "İlkin Mete",
+   "captured": "19 October",
+   "shows": "skyline",
+   "description": "500px provided description: Historical building in city Ganja Azerbaijan [#church ,#architecture ,#cityscape ,#building ,#historical]",
+   "via": "geosearch-10km",
+   "distM": 4483
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Walking through the fields of ganja in Jamaica 🌿",
+   "url": "https://www.youtube.com/watch?v=LH2ygwuNRo8",
+   "channel": "Humboldt Documentary",
+   "length": "0:42",
+   "published": "1d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=LH2ygwuNRo8&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Azari People's Lifestyle inside the Ganja City 🇦🇿 || Walking Tour in Ganja City",
+   "url": "https://www.youtube.com/watch?v=fezDFxZgre0",
+   "channel": "NOMADIC SHAN",
+   "length": "20:41",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=fezDFxZgre0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Drone Exposes Illegal Ganja Cultivation Across Acres Of Land In Sundargarh's Bonai | Odisha News",
+   "url": "https://www.youtube.com/watch?v=XLYzzrgiErc",
+   "channel": "OTV Next",
+   "length": "1:27",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=XLYzzrgiErc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Drone over the Ganja Field in Jamaica",
+   "url": "https://www.youtube.com/watch?v=uLR_vuXDkL8",
+   "channel": "Bubbleman's World",
+   "length": "3:27",
+   "published": "9y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=uLR_vuXDkL8&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Cannabis Bud - Lemon Haze - Scan -VR/AR Ready",
+    "url": "https://sketchfab.com/3d-models/none-c11c0a7995494630bd85637c7dfc09a8",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "SpitFire.Capu.RageKlan",
+    "published": "2021-03-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Ganja White Knight Mural Chicago",
+    "url": "https://sketchfab.com/3d-models/none-bd40913e4069442bb6573da04d2625b9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "alexcox",
+    "published": "2023-03-14",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Cannabis Weed Pile",
+    "url": "https://sketchfab.com/3d-models/none-dd4cf348118f41dd8530567ae1fcce1e",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "GuillaumeDGNS",
+    "published": "2023-04-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Cannabis Weed Bag 3",
+    "url": "https://sketchfab.com/3d-models/none-2eb4cfc8a5db463ab4f63d574860a73f",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "GuillaumeDGNS",
+    "published": "2022-06-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Ganja Gavial",
+    "url": "https://sketchfab.com/3d-models/none-a3c1635c0c3747d386da7788efde1da1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "hamsterspit",
+    "published": "2016-11-16",
+    "kind": "model"
+   },
+   {
+    "name": "Sprigatito Ganja, free download",
+    "url": "https://sketchfab.com/3d-models/none-0cde47e02df34a92aeb1eca2a0773f9d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "sanwa123",
+    "published": "2022-03-01",
+    "kind": "model"
+   },
+   {
+    "name": "Purple haze Ganja plant natural",
+    "url": "https://sketchfab.com/3d-models/none-2e7ead2889fb4d8bbe3107b32f92862e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "3dUVpro",
+    "published": "2025-04-28",
+    "kind": "model"
+   },
+   {
+    "name": "Marihuana plant purple joint grass Ganja",
+    "url": "https://sketchfab.com/3d-models/none-b4512ae808334721847aff78cbb9f1ed",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "3dUVpro",
+    "published": "2025-04-09",
+    "kind": "model"
+   },
+   {
+    "name": "Weed Bag Half Full",
+    "url": "https://sketchfab.com/3d-models/none-c8e17ed670fe4c87b71d977f92f777fb",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "3D_Crackhouse",
+    "published": "2024-07-25",
+    "kind": "model"
+   },
+   {
+    "name": "Kapsul Ganja",
+    "url": "https://sketchfab.com/3d-models/none-2d11748e6d3a4deab98c4d33d10b88f5",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "bilah5",
+    "published": "2023-10-05",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.7143764/46.3671944",
+  "overture": "https://explore.overturemaps.org/#16.5/40.7143764/46.3671944",
+  "googleEarth3d": "https://earth.google.com/web/@40.7143764,46.3671944,408a,1500d,35y,102h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.7143764/46.3671944",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.7143764&lng=46.3671944&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.7143764/46.3671944",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Ganja%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Ganja%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Ganja%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Ganja&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

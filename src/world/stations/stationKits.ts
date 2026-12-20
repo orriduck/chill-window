@@ -30,8 +30,9 @@ export const STATION_KIT_IDS: readonly string[] = [
   'erzurum',
   'kars',
   'akhalkalaki',
-  'basel-sbb',
-  'tbilisi-central'
+  'tbilisi-central',
+  'ganja',
+  'basel-sbb'
 ]
 
 /**

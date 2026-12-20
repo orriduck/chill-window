@@ -301,15 +301,15 @@
    "endpoint": "geofabrik:azerbaijan",
    "method": "name-match",
    "offsetFromTableM": 768,
-   "buildings": 1959,
+   "buildings": 1955,
    "rings": {
-    "A": 308,
-    "B": 1651,
-    "C": 3216
+    "A": 297,
+    "B": 1658,
+    "C": 3215
    },
-   "committedBytes": 266995,
-   "bytes": 209788,
-   "png": 24439
+   "committedBytes": 272999,
+   "bytes": 215613,
+   "png": 24675
   },
   "kurdamir": {
    "ok": true,
@@ -3120,6 +3120,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "error",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "ganja": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "blocked",
    "sketchfab": "ok",
