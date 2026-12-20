@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type CameraMode, type JumpLoading } from '../store/trainStore'
 import { PlaceLine, PlacePanel } from './PlacePanel'
+import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { resolveShortcutAction } from './keyboardShortcuts'
@@ -250,6 +251,8 @@ export const App: React.FC = () => {
   const biomeIlluminatedUntil = useTrainStore((s) => s.biomeIlluminatedUntil)
   const hoveredInteractable = useTrainStore((s) => s.hoveredInteractable)
   const carriageTransitionActive = useTrainStore((s) => s.carriageTransitionActive)
+  const viewpointFadeActive = useTrainStore((s) => s.viewpointFadeActive)
+  const activeViewpointProfile = useTrainStore((s) => s.activeViewpointProfile)
   const actions = useTrainStore((s) => s.actions)
 
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
@@ -385,6 +388,7 @@ export const App: React.FC = () => {
             className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
             aria-hidden="true"
           />
+          <ViewpointFadeOverlay active={viewpointFadeActive} profileId={activeViewpointProfile} />
           {showHoverTag && hoveredInteractable && (
             <div
               className="diegetic-hover-tag"

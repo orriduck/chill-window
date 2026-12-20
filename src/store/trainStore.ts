@@ -8,6 +8,7 @@ import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChanne
 import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
+import type { ViewpointProfileId } from '../core/viewpointProfiles'
 
 export interface HoveredInteractableState {
   label: string
@@ -301,6 +302,8 @@ export interface TrainState {
   biomeIlluminatedUntil: number
   hoveredInteractable: HoveredInteractableState | null
   carriageTransitionActive: boolean
+  viewpointFadeActive: boolean
+  activeViewpointProfile: ViewpointProfileId
 
   actions: TrainActions
 
@@ -376,6 +379,8 @@ export interface TrainState {
   illuminatePlace: (durationMs?: number) => void
   setHoveredInteractable: (hover: HoveredInteractableState | null) => void
   setCarriageTransitionActive: (active: boolean) => void
+  setViewpointFadeActive: (active: boolean) => void
+  setActiveViewpointProfile: (profile: ViewpointProfileId) => void
   registerActions: (actions: TrainActions) => void
 }
 
@@ -450,7 +455,9 @@ export const INITIAL_TRAIN_STATE = {
   toastMessage: null as string | null,
   biomeIlluminatedUntil: 0,
   hoveredInteractable: null as HoveredInteractableState | null,
-  carriageTransitionActive: false
+  carriageTransitionActive: false,
+  viewpointFadeActive: false,
+  activeViewpointProfile: 'window' as ViewpointProfileId
 }
 
 export const useTrainStore = create<TrainState>((set) => ({
@@ -540,5 +547,7 @@ export const useTrainStore = create<TrainState>((set) => ({
     set({ biomeIlluminatedUntil: Date.now() + durationMs }),
   setHoveredInteractable: (hoveredInteractable) => set({ hoveredInteractable }),
   setCarriageTransitionActive: (carriageTransitionActive) => set({ carriageTransitionActive }),
+  setViewpointFadeActive: (viewpointFadeActive) => set({ viewpointFadeActive }),
+  setActiveViewpointProfile: (activeViewpointProfile) => set({ activeViewpointProfile }),
   registerActions: (actions) => set((s) => ({ actions: { ...s.actions, ...actions } }))
 }))
