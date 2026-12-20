@@ -31,12 +31,14 @@ const zurich = getGlobalStationById('zurich-hb')
 const sargans = getGlobalStationById('sargans')
 const budapest = getGlobalStationById('budapest-keleti')
 const szeged = getGlobalStationById('szeged')
+const baku = getGlobalStationById('baku-central')
 const innsbruck = getGlobalStationById('innsbruck-hbf')
 const synthThrough = getGlobalStationById('sens')
 const zurichIdx = zurich.index + 1
 const sargansIdx = sargans.index + 1
 const budapestIdx = budapest.index + 1
 const szegedIdx = szeged.index + 1
+const bakuIdx = baku.index + 1
 const innsbruckIdx = innsbruck.index + 1
 const synthThroughIdx = synthThrough.index + 1
 
@@ -165,12 +167,14 @@ describe('reversal modes (terminus & through-reverse)', () => {
 
   it('bends the outbound line away from the inbound line beyond the junction', () => {
     // Real-track termini can share a throat corridor before their junction
-    // (Budapest-Keleti -> Kőbánya felső splits at ~3 km; Szeged-Rendező splits MÁV 140/136 at ~3.7 km).
+    // (Budapest-Keleti -> Kőbánya felső splits at ~3 km; Szeged-Rendező splits MÁV 140/136 at ~3.7 km;
+    //  Baku Central -> Keşlə splits Biləcəri inbound / Abşeron outbound at ~3.5 km).
     setStationReversalOverrideForTest(synthThroughIdx, 'through-reverse')
     for (const [idx, sepStartM] of [
       [zurichIdx, 2000],
       [budapestIdx, 4000],
       [szegedIdx, 4500],
+      [bakuIdx, 4500],
       [synthThroughIdx, 2500]
     ] as const) {
       const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
@@ -201,18 +205,17 @@ describe('reversal modes (terminus & through-reverse)', () => {
     curtainsClosed: false
   })
 
-  it('reverses at zurich-hb, budapest-keleti, and szeged with every car and the passenger seat in place (under 1 cm)', () => {
+  it('reverses at zurich-hb, budapest-keleti, szeged, and baku-central with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
-    // Lap 0: Zürich #1 (F->T), Budapest-Keleti #8 (T->F), Szeged #9 (F->T).
-    // With 3 reversals per lap (odd), lap 1 starts flipped relative to lap 0.
+    // Lap 0: Zürich #1 (F->T), Budapest-Keleti #8 (T->F), Szeged #9 (F->T), Baku Central #28 (T->F).
+    // With 4 reversals per lap (even), lap 1 matches lap 0 orientation.
     for (const lap of [0, 1]) {
-      const flip = lap % 2 === 1
-      for (const [idx, baseBefore] of [
+      for (const [idx, expectedBefore] of [
         [zurichIdx, false],
         [budapestIdx, true],
-        [szegedIdx, false]
+        [szegedIdx, false],
+        [bakuIdx, true]
       ] as const) {
-        const expectedBefore = flip ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
         motion.startAtStationDwell(lap * 190 + idx, 1)
         const stopS = motion.s
@@ -242,7 +245,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('boards at Zürich HB, Sargans (forward through), and nearby termini from the atlas and entry screen', () => {
-    for (const st of [zurich, budapest, szeged]) {
+    for (const st of [zurich, budapest, szeged, baku]) {
       const idx = st.index + 1
       for (const lap of [0, 1]) {
         const stopS = lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
@@ -345,7 +348,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
   })
 
   it('keeps viaducts, tunnels and level crossings out of all fold zones', () => {
-    for (const idx of [zurichIdx, budapestIdx, szegedIdx]) {
+    for (const idx of [zurichIdx, budapestIdx, szegedIdx, bakuIdx]) {
       const stopS = getStationStopS(idx)
       const fold = terminusFoldForStop(idx, stopS)!
       const lo = stopS - 3000, hi = fold.junctionEndS

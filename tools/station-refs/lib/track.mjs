@@ -31,7 +31,8 @@ const LINE_VIA = {
   erzurum: { maxTurnDeg: 17 },
   kars: { maxTurnDeg: 15 },
   akhalkalaki: { maxTurnDeg: 15 },
-  ganja: { maxTurnDeg: 14 }
+  ganja: { maxTurnDeg: 14 },
+  'baku-central': { inbound: [40.44036, 49.77355], outbound: [40.42737, 49.94221] }
 }
 
 async function rawTrack(st, lat, lon, refresh) {

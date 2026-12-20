@@ -210,14 +210,15 @@ const STOP_ALONG_M = {
   'wien-hbf': 210,
   'budapest-keleti': 27,
   szeged: 50,
-  'istanbul-marmaray': 20
+  'istanbul-marmaray': 20,
+  'baku-central': -86
 }
 
 /**
  * Dead-end termini whose inbound direction of travel must face toward the buffers/headhouse even when the coarse
  * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
  */
-const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged'])
+const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
 
 /**
  * Stations whose real through main line runs in a deep bored tunnel beneath the historic surface terminal
