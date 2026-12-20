@@ -36,14 +36,14 @@ import {
   queryRendererMaxAnisotropy,
   type AssetLayerStats
 } from '../assets/AssetFoundation'
-import { Atmosphere } from '../atmosphere/Atmosphere'
+import type { Atmosphere } from '../atmosphere/Atmosphere'
 import {
   GlobalClimateClock,
   type ClimateTestOverride,
   type PlanetaryClimateSnapshot
 } from '../atmosphere/GlobalClimateClock'
-import { ValleyMistSystem } from '../atmosphere/ValleyMist'
-import { ContactAOSystem } from '../atmosphere/ContactAO'
+import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
+import type { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
@@ -65,10 +65,10 @@ import type {
   SoundscapeTopologyDiagnostics,
   TrainAudioMotion
 } from '../audio/Soundscape'
-import {
+import type {
   CabinInteraction,
-  type CabinHitResult,
-  type InteractiveCabinKind
+  CabinHitResult,
+  InteractiveCabinKind
 } from '../train/CabinInteraction'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
@@ -696,6 +696,10 @@ export class Engine {
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
     const bootWarmupModulePromise = import('./bootPipelineWarmup')
+    const atmosphereModulePromise = import('../atmosphere/Atmosphere')
+    const valleyMistModulePromise = import('../atmosphere/ValleyMist')
+    const contactAoModulePromise = import('../atmosphere/ContactAO')
+    const cabinInteractionModulePromise = import('../train/CabinInteraction')
     const savedJourney = loadPersistedJourneyProgress()
     const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
@@ -767,7 +771,10 @@ export class Engine {
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
-    this.atmosphere = new Atmosphere(this.scene, this.renderFoundation.uniforms)
+    const [{ Atmosphere: AtmosphereCtor }, { ContactAOSystem: ContactAOSystemCtor }, { ValleyMistSystem: ValleyMistSystemCtor }] =
+      await Promise.all([atmosphereModulePromise, contactAoModulePromise, valleyMistModulePromise])
+    if (this.disposed) return
+    this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
     this.spline = new WorldSpline(bootS)
     this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
@@ -785,10 +792,10 @@ export class Engine {
     this.initialStartS = this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
 
-    this.contactAo = new ContactAOSystem()
+    this.contactAo = new ContactAOSystemCtor()
     this.scene.add(this.contactAo.group)
 
-    this.valleyMist = new ValleyMistSystem(this.spline)
+    this.valleyMist = new ValleyMistSystemCtor(this.spline)
     this.scene.add(this.valleyMist.group)
 
     this.worldStreamer = new WorldStreamer(this.spline, this.assets, this.renderFoundation.uniforms)
@@ -842,7 +849,9 @@ export class Engine {
     }
     this.atmosphere.setShadowCamera(this.cameraRig.camera)
 
-    this.cabinInteraction = new CabinInteraction(
+    const { CabinInteraction: CabinInteractionCtor } = await cabinInteractionModulePromise
+    if (this.disposed) return
+    this.cabinInteraction = new CabinInteractionCtor(
       this.canvas,
       this.cameraRig.camera,
       this.consist.group,
