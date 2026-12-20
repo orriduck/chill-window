@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "id": "gyor",
+  "name": "Győr",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 7,
+  "travelBearingDeg": 62.0,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 8,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "mav-white-tactile",
+  "platformHeightRealM": 0.33,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -284,
+    "alongMaxM": 150,
+    "leftMinM": -44,
+    "leftMaxM": 46
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -125.0, "alongMax": 58.0, "leftMin": 9.5, "leftMax": 40.0 },
+    { "name": "platforms", "alongMin": -286.0, "alongMax": 150.0, "leftMin": -44.0, "leftMax": 9.8 }
+  ],
+  "headhouse": {
+    "osmId": "way/499267028",
+    "archetype": "historic-pavilion",
+    "architect": "Ferenc Pfaff (original) / János Dianóczky & József Éhn (1953–1958)",
+    "inceptionYear": 1894,
+    "style": "Historic Central-European yellow-and-cream Habsburg-era tripartite pavilion headhouse with mansard slate roofs, arched concourse facades, west railway wing, and Révai Miklós utca entrance canopy",
+    "footprintLocalM": {
+      "alongMin": -46.0,
+      "alongMax": 57.0,
+      "leftMin": 10.6,
+      "leftMax": 34.8
+    },
+    "mainHallLocalM": {
+      "alongMin": -46.0,
+      "alongMax": 57.0,
+      "leftMin": 10.6,
+      "leftMax": 34.8
+    },
+    "notchedSouthWingLocalM": {
+      "alongMin": -118.0,
+      "alongMax": -45.5,
+      "leftMin": 11.8,
+      "leftMax": 32.0
+    },
+    "plinthDepthM": -1.6,
+    "eaveM": 11.8,
+    "roofTopM": 15.8,
+    "facadeRhythm": {
+      "bayWidthM": 6.4,
+      "storeys": 2,
+      "glazingRatio": 0.35,
+      "style": "habsburg-yellow-cream-pavilion"
+    },
+    "forecourtCanopy": {
+      "name": "Révai Miklós utca Entrance Canopy",
+      "alongMin": -12.0,
+      "alongMax": 24.0,
+      "leftMin": 34.6,
+      "leftMax": 42.2,
+      "roofY": 6.2,
+      "columnPitchM": 12.0
+    },
+    "forecourtApron": {
+      "name": "Honvéd liget / Révai Miklós utca Forecourt",
+      "alongMin": -118.0,
+      "alongMax": 58.0,
+      "leftMin": 34.5,
+      "leftMax": 45.5,
+      "pavingMaterial": "sandstone_warm"
+    },
+    "palette": {
+      "masonryMaterial": "sandstone_warm",
+      "concretePrimaryHex": "#ebd89e",
+      "concretePlinthHex": "#9b9486",
+      "steelSilverHex": "#36404a",
+      "roofMetalHex": "#3c4550",
+      "windowGlowHex": "#ffd48a"
+    }
+  },
+  "platforms": [
+    {
+      "name": "1. peron (Főperon)",
+      "osmId": "way/102735042",
+      "role": "player",
+      "leftMin": 1.68,
+      "leftMax": 10.20,
+      "alongMin": -280.0,
+      "alongMax": 145.0,
+      "canopyAlongMin": -210.0,
+      "canopyAlongMax": 125.0,
+      "windowSignAlongZs": [-124.0, -98.0, -66.0, -30.0, -12.0, 4.0, 20.0],
+      "copingEdges": ["neg"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "A peron (Szigetperon)",
+      "osmId": "relation/20173387",
+      "role": "island",
+      "leftMin": -12.20,
+      "leftMax": -5.88,
+      "alongMin": -245.0,
+      "alongMax": 145.0,
+      "canopyAlongMin": -175.0,
+      "canopyAlongMax": 120.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 14.0,
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "B peron",
+      "osmId": "relation/20173388",
+      "role": "visual",
+      "leftMin": -26.40,
+      "leftMax": -18.20,
+      "alongMin": -175.0,
+      "alongMax": 130.0,
+      "canopyAlongMin": -150.0,
+      "canopyAlongMax": 105.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "C peron",
+      "osmId": "relation/20173389",
+      "role": "visual",
+      "leftMin": -42.20,
+      "leftMax": -34.20,
+      "alongMin": -120.0,
+      "alongMax": 120.0,
+      "canopyAlongMin": -102.0,
+      "canopyAlongMax": 96.0,
+      "copingEdges": ["neg", "pos"],
+      "canopyType": "butterfly",
+      "canopyPitchM": 16.0,
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "butterfly",
+    "eaveHeightAbovePlatformM": 4.55,
+    "crownHeightAbovePlatformM": 5.55,
+    "columnPitchM": 14.0,
+    "skylightWidthFraction": 0.34,
+    "structureMaterial": "iron_dark",
+    "roofMaterial": "roof_slate"
+  },
+  "signageAndFurniture": {
+    "operator": "MÁV",
+    "signStyle": "mav-hungary-blue-yellow-stripe",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Single_platform_indicator_at_Gy%C5%91r.jpg",
+    "signPalette": {
+      "bgHex": "#0a3678",
+      "accentHex": "#f2c41a",
+      "textHex": "#ffffff",
+      "border": "white-inset-frame-with-yellow-bottom-stripe",
+      "alignment": "center",
+      "typography": "MÁV-START bold sans-serif"
+    },
+    "trackLabels": ["1. vágány", "2–3. vágány", "4–5. vágány", "6–7. vágány"],
+    "sectorLabels": ["A", "B", "C", "D"],
+    "clockStyle": "mav-station-clock",
+    "furniture": [
+      "regional-slatted-benches",
+      "glass-waiting-booths",
+      "underpass-stair-elevator-kiosks",
+      "mav-backlit-hanging-signs"
+    ]
+  },
+  "circulation": {
+    "underpassMainAxisAlongM": -18.0,
+    "underpassSecondaryAlongM": 54.0,
+    "elevatorKiosks": [
+      { "name": "Aluljáró Lift Peron 1", "leftM": 6.40, "alongM": -56.0, "widthX": 2.3, "lengthZ": 9.4 },
+      { "name": "Aluljáró Lift Peron A", "leftM": -9.04, "alongM": -56.0, "widthX": 2.2, "lengthZ": 9.4 },
+      { "name": "Aluljáró Lift Peron B", "leftM": -22.30, "alongM": -56.0, "widthX": 2.2, "lengthZ": 9.2 },
+      { "name": "Aluljáró Lift Peron C", "leftM": -38.20, "alongM": -56.0, "widthX": 2.2, "lengthZ": 9.2 }
+    ],
+    "secondaryStairKiosks": [
+      { "name": "Keleti Aluljáró Peron 1", "leftM": 6.40, "alongM": 54.0, "widthX": 2.1, "lengthZ": 8.6 },
+      { "name": "Keleti Aluljáró Peron A", "leftM": -9.04, "alongM": 54.0, "widthX": 2.1, "lengthZ": 8.6 }
+    ],
+    "waitingBooths": [
+      { "platform": "1", "leftM": 6.40, "alongM": -96.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "A", "leftM": -9.04, "alongM": -96.0, "widthX": 2.0, "lengthZ": 7.0 },
+      { "platform": "A", "leftM": -9.04, "alongM": 92.0, "widthX": 2.0, "lengthZ": 7.0 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/gyor.json",
+    "refs": "docs/landscape/stations/refs/gyor.json",
+    "commons": [
+      {
+        "title": "Győr, vasútállomás, 32.jpg",
+        "shows": "station-headhouse-and-forecourt-facade",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_32.jpg"
+      },
+      {
+        "title": "Single platform indicator at Győr.jpg",
+        "shows": "mav-platform-signage-and-steel-canopy",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Single_platform_indicator_at_Gy%C5%91r.jpg"
+      },
+      {
+        "title": "ÖBB 1116 221, Győr, vasútállomás, RailJet.jpg",
+        "shows": "through-platforms-canopies-and-railjet-stop",
+        "licence": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:%C3%96BB_1116_221,_Gy%C5%91r,_vas%C3%BAt%C3%A1llom%C3%A1s,_RailJet.jpg"
+      },
+      {
+        "title": "Főpályaudvar, szivárvány, 2020 Győr.jpg",
+        "shows": "main-station-facade-and-park-forecourt",
+        "licence": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:F%C5%91p%C3%A1lyaudvar,_sziv%C3%A1rv%C3%A1ny,_2020_Gy%C5%91r.jpg"
+      }
+    ]
+  }
+}

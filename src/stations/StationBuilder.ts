@@ -128,7 +128,67 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
   const titleText = desc.signTitle || desc.name.toUpperCase()
   const subText = `${desc.operator} · ${desc.country}`.toUpperCase()
 
-  if (style === 'cn-hsr-canopy') {
+  const isHungarianMav = desc.country === 'Hungary'
+  const isSerbianSrbijaVoz = desc.country === 'Serbia'
+
+  if (isHungarianMav) {
+    // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
+    // MÁV Signal Blue (RAL 5005 #0a3678) with crisp white inner perimeter border, MÁV traffic-yellow (#f2c41a) lower accent stripe & bold centered white sans-serif.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0d3f88')
+    grad.addColorStop(1, '#072a60')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#f2c41a'
+    ctx.fillRect(18, 214, 988, 24)
+    ctx.strokeStyle = '#f5f8fc'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+
+    const primaryLabel = desc.name
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 104
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 48 && ctx.measureText(primaryLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(primaryLabel, 512, 118)
+  } else if (isSerbianSrbijaVoz) {
+    // Authentic Srbija Voz / Infrastruktura železnice Srbije platform station board (photo ref: Commons "Belgrade Centre railway station (20191010 182004).jpg"):
+    // deep Serbian railway blue (#0c336b -> #08234d), crisp white inset frame, sky-blue accent stripe & bilingual Cyrillic + Latin station title.
+    const grad = ctx.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#0f3d7d')
+    grad.addColorStop(1, '#08234d')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1024, 256)
+
+    ctx.fillStyle = '#4ea3e8'
+    ctx.fillRect(18, 218, 988, 18)
+    ctx.strokeStyle = '#f4f7fb'
+    ctx.lineWidth = 8
+    ctx.strokeRect(18, 18, 988, 220)
+
+    const cyrillicLabel = desc.stationId === 'belgrade-centar' ? 'БЕОГРАД ЦЕНТАР' : desc.name.toUpperCase()
+    const latinLabel = desc.stationId === 'belgrade-centar' ? 'BEOGRAD CENTAR · PROKOP' : `${desc.name.toUpperCase()} · SRBIJA VOZ`
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let titleFontPx = 82
+    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
+      titleFontPx -= 4
+      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
+    }
+    ctx.fillText(cyrillicLabel, 512, 98)
+
+    ctx.fillStyle = '#d8e8fa'
+    ctx.font = '600 34px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+    ctx.fillText(latinLabel, 512, 174)
+  } else if (style === 'cn-hsr-canopy') {
     // Authentic China Railway HSR royal-blue backlit hanging station board (`07-shanghai-hongqiao.jpg`)
     const grad = ctx.createLinearGradient(0, 0, 0, 256)
     grad.addColorStop(0, '#224f9c')
@@ -180,7 +240,6 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
   } else if (style === 'swiss-gleishalle') {
     const isSwissSbb = desc.stationId === 'zurich-hb' || desc.country === 'Switzerland'
     const isAustrianOebb = desc.country === 'Austria'
-    const isHungarianMav = desc.country === 'Hungary'
     if (isSwissSbb) {
       // Authentic SBB CFF FFS station name board (photo ref: Commons "Zürich HB, sign in 2018.jpg"):
       // pure borderless SBB cobalt blue (#193670), zero red bar, zero outline box, bold left-aligned Helvetica white.
@@ -225,32 +284,6 @@ function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture 
         ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
       }
       ctx.fillText(primaryLabel, 512, 132)
-    } else if (isHungarianMav) {
-      // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
-      // MÁV Signal Blue (RAL 5005 #0a3678) with crisp white inner perimeter border, MÁV traffic-yellow (#f2c41a) lower accent stripe & bold centered white sans-serif.
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, '#0d3f88')
-      grad.addColorStop(1, '#072a60')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 1024, 256)
-
-      ctx.fillStyle = '#f2c41a'
-      ctx.fillRect(18, 214, 988, 24)
-      ctx.strokeStyle = '#f5f8fc'
-      ctx.lineWidth = 8
-      ctx.strokeRect(18, 18, 988, 220)
-
-      const primaryLabel = desc.name
-      ctx.fillStyle = '#ffffff'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      let titleFontPx = 104
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-      while (titleFontPx > 48 && ctx.measureText(primaryLabel).width > 880) {
-        titleFontPx -= 4
-        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-      }
-      ctx.fillText(primaryLabel, 512, 118)
     } else {
       // Non-Swiss European stations sharing swiss-gleishalle until per-country sign refs land
       const grad = ctx.createLinearGradient(0, 0, 0, 256)
