@@ -10,7 +10,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #14191d;
+  background: #0e0f11;
   font-family: var(--font-sans);
   font-weight: 400;
   color: var(--ink-primary);
@@ -39,19 +39,21 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 28px 36px;
+  justify-content: flex-end;
+  padding: 20px 24px 12px;
 }
 
-/* Unified Nordic Translucent Editorial Sheet (Zero GPU backdrop-filter readback over Retina WebGPU!) */
+/* Unified Monochrome Matte Translucent Sheet */
 .nordic-sheet {
   pointer-events: auto;
-  background: linear-gradient(162deg, rgba(18, 23, 29, 0.89) 0%, rgba(12, 16, 21, 0.85) 100%);
+  background: var(--surface-popover);
+  backdrop-filter: var(--blur-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sheet);
   box-shadow:
-    0 24px 64px rgba(8, 11, 14, 0.46),
-    inset 0 1px 0 rgba(246, 243, 236, 0.09);
+    0 20px 56px rgba(0, 0, 0, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .nordic-eyebrow {
@@ -76,8 +78,10 @@ body {
   transition: color 0.16s ease;
 }
 
-.nordic-close-btn:hover {
+.nordic-close-btn:hover,
+.nordic-close-btn:focus-visible {
   color: var(--ink-primary);
+  outline: none;
 }
 
 .nordic-link {
@@ -87,19 +91,22 @@ body {
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   padding: 3px 0;
   cursor: pointer;
   position: relative;
-  transition: color 0.18s ease;
+  transition: color 0.16s ease;
 }
 
-.nordic-link:hover {
+.nordic-link:hover,
+.nordic-link:focus-visible {
   color: var(--ink-primary);
+  outline: none;
 }
 
 .nordic-link.active {
-  color: var(--accent-amber);
+  color: var(--ink-primary);
+  font-weight: 500;
 }
 
 .nordic-link.active::after {
@@ -109,10 +116,10 @@ body {
   right: 0;
   bottom: -1px;
   height: 1px;
-  background: var(--accent-amber);
+  background: var(--ink-primary);
 }
 
-/* Hairline Range Slider */
+/* Monochrome Hairline Range Slider */
 .nordic-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -136,13 +143,13 @@ body {
   margin-top: -4.5px;
   border-radius: 50%;
   background: var(--ink-primary);
-  border: 1px solid rgba(16, 20, 24, 0.45);
+  border: 1px solid rgba(14, 16, 18, 0.55);
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
 .nordic-slider:hover::-webkit-slider-thumb {
-  background: var(--accent-amber);
-  transform: scale(1.15);
+  background: #ffffff;
+  transform: scale(1.16);
 }
 
 .nordic-slider::-moz-range-track {
@@ -156,5 +163,5 @@ body {
   height: 10px;
   border-radius: 50%;
   background: var(--ink-primary);
-  border: 1px solid rgba(16, 20, 24, 0.45);
+  border: 1px solid rgba(14, 16, 18, 0.55);
 }

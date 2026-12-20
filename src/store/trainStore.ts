@@ -199,7 +199,12 @@ export type BiomeId =
   | 'autumn-valley'
   | 'lantern-towns'
   | 'aurora-tundra'
-export type ActiveDrawer = 'none' | 'time' | 'sound' | 'route' | 'menu' | 'journal'
+export type ActiveDrawer = 'none' | 'view' | 'time' | 'sound' | 'route' | 'menu' | 'journal'
+
+export interface StreamingStatus {
+  active: boolean
+  label: string
+}
 
 export interface TrainActions {
   setCameraMode?: (mode: CameraMode) => void
@@ -213,6 +218,8 @@ export interface TrainActions {
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
   enterRide?: (opts?: { muted?: boolean }) => void
+  resumeFromStandby?: () => void
+  toggleBackgroundAudio?: () => void
 }
 
 export interface JumpLoading {
@@ -304,6 +311,9 @@ export interface TrainState {
   carriageTransitionActive: boolean
   viewpointFadeActive: boolean
   activeViewpointProfile: ViewpointProfileId
+  backgroundPaused: boolean
+  backgroundAudioEnabled: boolean
+  streamingStatus: StreamingStatus | null
 
   actions: TrainActions
 
@@ -381,6 +391,9 @@ export interface TrainState {
   setCarriageTransitionActive: (active: boolean) => void
   setViewpointFadeActive: (active: boolean) => void
   setActiveViewpointProfile: (profile: ViewpointProfileId) => void
+  setBackgroundPaused: (paused: boolean) => void
+  setBackgroundAudioEnabled: (enabled: boolean) => void
+  setStreamingStatus: (status: StreamingStatus | null) => void
   registerActions: (actions: TrainActions) => void
 }
 
@@ -457,7 +470,10 @@ export const INITIAL_TRAIN_STATE = {
   hoveredInteractable: null as HoveredInteractableState | null,
   carriageTransitionActive: false,
   viewpointFadeActive: false,
-  activeViewpointProfile: 'window' as ViewpointProfileId
+  activeViewpointProfile: 'window' as ViewpointProfileId,
+  backgroundPaused: false,
+  backgroundAudioEnabled: true,
+  streamingStatus: null as StreamingStatus | null
 }
 
 export const useTrainStore = create<TrainState>((set) => ({
@@ -549,5 +565,8 @@ export const useTrainStore = create<TrainState>((set) => ({
   setCarriageTransitionActive: (carriageTransitionActive) => set({ carriageTransitionActive }),
   setViewpointFadeActive: (viewpointFadeActive) => set({ viewpointFadeActive }),
   setActiveViewpointProfile: (activeViewpointProfile) => set({ activeViewpointProfile }),
+  setBackgroundPaused: (backgroundPaused) => set({ backgroundPaused }),
+  setBackgroundAudioEnabled: (backgroundAudioEnabled) => set({ backgroundAudioEnabled }),
+  setStreamingStatus: (streamingStatus) => set({ streamingStatus }),
   registerActions: (actions) => set((s) => ({ actions: { ...s.actions, ...actions } }))
 }))

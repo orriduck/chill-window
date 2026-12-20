@@ -1,9 +1,21 @@
 import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
+import { APP_VERSION_TAG } from '../core/assetVersion'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
-import { IconJournal } from './HudIcons'
-import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose, IconPropLamp, IconPropLaptop, IconPropPlant, IconPropSpeaker, IconPropThrow } from './PanelIcons'
+import { IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
+import {
+  IconCarBistro,
+  IconCarDeluxe,
+  IconCarLounge,
+  IconCarSleeper,
+  IconClose,
+  IconPropLamp,
+  IconPropLaptop,
+  IconPropPlant,
+  IconPropSpeaker,
+  IconPropThrow
+} from './PanelIcons'
 
 const CARRIAGE_CHIPS: readonly {
   id: CarriageId
@@ -27,52 +39,113 @@ const PROP_ICON_MAP: Record<CabinPropId, React.FC<{ size?: number }>> = {
 }
 
 /**
- * Compact Icon-First Cabin Drawer:
- * - 4 compact carriage chips (`02`, `04`, `05`, `07` with carriage icons & hover tooltips)
- * - 6 compact prop toggle icons (Speaker, Journal, Throw, Lamp, Plant, Laptop)
- * - Single canonical interior style (zero multi-theme switcher, zero verbose text clutter).
- * - Developer controls (`Display Clarity` & `Cruise Speed`) remain strictly gated behind `?debug=1` / `Shift+Alt+D`.
+ * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
+ * - Route Atlas & Travel Journal modals
+ * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
+ * - 4 carriage chips (`02`, `04`, `05`, `07`) & 6 cabin prop toggles
+ * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
+ * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const enabledProps = useTrainStore((s) => s.enabledProps)
+  const stationPhase = useTrainStore((s) => s.stationPhase)
+  const stationHold = useTrainStore((s) => s.stationHold)
   const debugMode = useTrainStore((s) => s.debugMode)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
+  const actions = useTrainStore((s) => s.actions)
 
   const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
+  const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
   const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
+  const showDwellActions = stationPhase === 'dwelling'
+
   return (
-    <div className="nordic-sheet menu-drawer compact-drawer" role="dialog" aria-label="Cabin Menu">
+    <div
+      className="nordic-sheet menu-drawer compact-drawer solari-popover solari-popover-options"
+      role="dialog"
+      aria-label="Options Menu"
+    >
       <div className="compact-drawer-bar">
-        <div className="compact-carriage-grid" role="radiogroup" aria-label="Carriage">
-          {CARRIAGE_CHIPS.map(({ id, code, label, Icon }) => (
-            <button
-              key={id}
-              role="radio"
-              aria-checked={activeCarriage === id}
-              aria-label={label}
-              title={label}
-              data-tip={label}
-              data-carriage={id}
-              className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
-              onClick={() => setActiveCarriage(id)}
-            >
-              <Icon size={15} />
-              <span className="compact-car-code">{code}</span>
-            </button>
-          ))}
-        </div>
+        <span className="popover-title">Options</span>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close Menu">
           <IconClose size={14} />
         </button>
       </div>
 
+      <div className="popover-action-list">
+        <button
+          className="popover-list-btn"
+          onClick={() => setActiveDrawer('route')}
+          aria-label="Route Atlas"
+        >
+          <IconRouteAtlas size={14} />
+          <span className="popover-list-text">Route Atlas &amp; Timetable</span>
+        </button>
+        <button
+          className="popover-list-btn"
+          onClick={() => setActiveDrawer('journal')}
+          aria-label="Travel Journal"
+        >
+          <IconJournal size={14} />
+          <span className="popover-list-text">Travel Journal</span>
+        </button>
+      </div>
+
+      {showDwellActions && (
+        <>
+          <div className="compact-divider" />
+          <div className="popover-dwell-row">
+            <button
+              className={`popover-choice-btn ${stationHold ? 'active' : ''}`}
+              onClick={() => actions.toggleStationHold?.()}
+              aria-label={stationHold ? 'Release Hold' : 'Hold at Station'}
+              aria-pressed={stationHold}
+            >
+              <IconHold size={14} />
+              <span className="popover-choice-label">{stationHold ? 'Held' : 'Hold'}</span>
+            </button>
+            <button
+              className="popover-choice-btn"
+              onClick={() => actions.departNow?.()}
+              aria-label="Depart Station"
+            >
+              <IconDepart size={14} />
+              <span className="popover-choice-label">Depart</span>
+            </button>
+          </div>
+        </>
+      )}
+
       <div className="compact-divider" />
 
+      <div className="popover-section-label">Carriage</div>
+      <div className="compact-carriage-grid" role="radiogroup" aria-label="Carriage">
+        {CARRIAGE_CHIPS.map(({ id, code, label, Icon }) => (
+          <button
+            key={id}
+            role="radio"
+            aria-checked={activeCarriage === id}
+            aria-label={label}
+            title={label}
+            data-tip={label}
+            data-carriage={id}
+            className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
+            onClick={() => setActiveCarriage(id)}
+          >
+            <Icon size={15} />
+            <span className="compact-car-code">{code}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="compact-divider" />
+
+      <div className="popover-section-label">Cabin Objects</div>
       <div className="compact-prop-row" role="group" aria-label="Cabin Props">
         {CABIN_PROP_CATALOG.map((p) => {
           const on = enabledProps.includes(p.id)
@@ -149,10 +222,12 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
         </div>
       )}
+
       <div className="compact-divider" />
-      <a href="/about" className="compact-about-link">
-        About &amp; Licenses
-      </a>
+      <div className="compact-footer-row">
+        <a href="/about" className="compact-about-link">About &amp; Licenses</a>
+        <span className="compact-version-meta">{APP_VERSION_TAG}</span>
+      </div>
     </div>
   )
 }
