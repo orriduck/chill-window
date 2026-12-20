@@ -46,7 +46,7 @@ import { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
-import { hasRealTrackLine, lastChangedRealTrackId, realTrackVersion } from '../world/realTrack'
+import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
 import { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
@@ -73,7 +73,7 @@ import {
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
-import { alongFromStop, ensureStationPacksAt, hasStationKit, stationKitPanorama, stationPacksIfReady } from '../world/stations/stationKits'
+import { ensureStationPacksAt, hasStationKit, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
@@ -81,7 +81,6 @@ import {
   STATION_ZONE_KMH,
   getLegAtDistance,
   getNearestStationAtDistance,
-  getStationIndexById,
   getStationSpecByIndex,
   getStationStopS,
   legRunSeconds,
@@ -644,6 +643,7 @@ export class Engine {
   private curtainDetailMs = 0
   private pipelineWarmup: ScenePipelineWarmupReport | null = null
   private lastRealTrackVersion = 0
+  private appliedNearRealTracks = ''
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -724,6 +724,7 @@ export class Engine {
       ensureStationPacksAt(bootS)
     ])
     this.lastRealTrackVersion = realTrackVersion()
+    this.appliedNearRealTracks = this.loadedNearRealTracksKey(bootS)
     this.pbrLibrary = pbrLib
     if (this.disposed) {
       this.assets.dispose()
@@ -1379,6 +1380,13 @@ export class Engine {
     }
   }
 
+  private loadedNearRealTracksKey(s: number): string {
+    return stationKitsInRange(s, REAL_TRACK_BLEND_END_M + 12_000)
+      .filter((k) => hasRealTrackLine(k.id))
+      .map((k) => k.id)
+      .join(',')
+  }
+
   private syncAfterJump(immediateCamera = true, easeWeather = false): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
@@ -1386,6 +1394,7 @@ export class Engine {
       this.spline.rebaseToS(snap.s)
     }
     this.lastRealTrackVersion = realTrackVersion()
+    this.appliedNearRealTracks = this.loadedNearRealTracksKey(snap.s)
     void stationPacksIfReady()?.ensureWindow(snap.s).catch(() => {})
     this.spline.recenterOriginImmediate(snap.s)
     this.atmosphere.csmShadowNode.forceUpdateAllCascades()
@@ -2041,14 +2050,16 @@ export class Engine {
     // If a streamed track.bin landed after a synchronous jump into its zone, rebase the spline onto the real line.
     if (realTrackVersion() !== this.lastRealTrackVersion) {
       this.lastRealTrackVersion = realTrackVersion()
-      const changedId = lastChangedRealTrackId()
-      const changedIdx = changedId && hasRealTrackLine(changedId) ? getStationIndexById(changedId) : null
-      if (changedIdx && Math.abs(alongFromStop(snap.s, getStationStopS(changedIdx))) <= REAL_TRACK_BLEND_END_M + 12_000) {
-        this.spline.rebaseToS(snap.s)
-        this.spline.recenterOriginImmediate(snap.s)
-        this.worldStreamer.rebuildAround(snap.s)
-        this.stationManager.rebuildAround(snap.s)
-        this.valleyMist.rebuildAround(snap.s)
+      const nearLoaded = this.loadedNearRealTracksKey(snap.s)
+      if (nearLoaded !== this.appliedNearRealTracks) {
+        this.appliedNearRealTracks = nearLoaded
+        if (nearLoaded) {
+          this.spline.rebaseToS(snap.s)
+          this.spline.recenterOriginImmediate(snap.s)
+          this.worldStreamer.rebuildAround(snap.s)
+          this.stationManager.rebuildAround(snap.s)
+          this.valleyMist.rebuildAround(snap.s)
+        }
       }
     }
 

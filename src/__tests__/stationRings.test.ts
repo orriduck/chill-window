@@ -428,6 +428,13 @@ describe('station surroundings system', () => {
     sys.update(stop - 1500, 1 / 45)
     expect(urls).toHaveLength(3)
     expect(sys.getDiagnostics().stations).toHaveLength(1)
+    // Rebasing at the exact same anchorS (e.g. when streamed track.bin arrives after a jump) must still rebuild the kit.
+    const sameAnchor = rig.spline.getAnchorS()
+    rig.spline.rebaseToS(sameAnchor)
+    expect(rig.spline.getAnchorS()).toBe(sameAnchor)
+    sys.update(stop - 1500, 1 / 45)
+    expect(urls).toHaveLength(4)
+    expect(sys.getDiagnostics().stations).toHaveLength(1)
     sys.dispose()
   })
 

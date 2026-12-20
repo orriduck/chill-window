@@ -380,6 +380,7 @@ export class WorldSpline {
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)
   private anchorS = 0
+  private rebaseVersion = 0
   public readonly originOffset = new THREE.Vector3(0, 0, 0)
   public originShiftCount = 0
 
@@ -395,6 +396,7 @@ export class WorldSpline {
   public rebaseToS(targetS: number): void {
     const safeTarget = Number.isFinite(targetS) ? targetS : 0
     this.anchorS = Math.floor(safeTarget / STEP_M) * STEP_M
+    this.rebaseVersion++
     this.positiveKnots.reset()
     this.negativeKnots.reset()
     const startElev = evaluateElevation(this.anchorS)
@@ -407,6 +409,10 @@ export class WorldSpline {
 
   public getAnchorS(): number {
     return this.anchorS
+  }
+
+  public getRebaseVersion(): number {
+    return this.rebaseVersion
   }
 
   public ensureCoverage(minS: number, maxS: number): void {

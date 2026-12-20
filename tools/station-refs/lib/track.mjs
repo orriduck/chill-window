@@ -47,7 +47,7 @@ function buildGraph(raw, frame) {
   for (const el of raw.elements) {
     if (el.type !== 'way' || !el.geometry) continue
     const t = el.tags ?? {}
-    if (SKIP_SERVICE.has(t.service) || t.tunnel === 'building_passage') continue
+    if (SKIP_SERVICE.has(t.service)) continue
     if (t.railway === 'construction' && t.construction !== 'rail' && t.construction !== 'railway') continue
     const f = t.railway === 'construction' ? 3.5 : t.service ? 2.5 : t.usage === 'main' ? 1 : t.usage === 'branch' ? 1.25 : 1.6
     let prev = null
