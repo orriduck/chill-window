@@ -1,0 +1,331 @@
+{
+  "schemaVersion": 1,
+  "id": "ankara-yht",
+  "name": "Ankara YHT",
+  "tier": "hero",
+  "layout": "through",
+  "routeStationNumber": 18,
+  "travelBearingDeg": 125.2,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 12,
+  "realPlatformCount": 6,
+  "gameYardTrackCount": 5,
+  "gameYardPlatformCount": 3,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "tcdd-yht-white-tactile",
+  "platformHeightRealM": 0.55,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -290,
+    "alongMaxM": 262,
+    "leftMinM": -158,
+    "leftMaxM": 58
+  },
+  "excludeBoxes": [
+    {
+      "name": "atg_main_terminal",
+      "alongMin": -118.0,
+      "alongMax": 254.0,
+      "leftMin": -156.0,
+      "leftMax": -50.0
+    },
+    {
+      "name": "historic_north_wing",
+      "alongMin": -62.0,
+      "alongMax": 92.0,
+      "leftMin": 7.0,
+      "leftMax": 58.0
+    },
+    {
+      "name": "through_platforms",
+      "alongMin": -290.0,
+      "alongMax": 100.0,
+      "leftMin": -46.0,
+      "leftMax": 10.0
+    }
+  ],
+  "atgTerminal": {
+    "osmId": "way/1079040723",
+    "osmName": "Ankara Tren Garı (ATG)",
+    "wikidata": "Q31189493",
+    "architect": "A Tasarım Mimarlık (Ali Osman Öztürk)",
+    "inceptionYear": 2016,
+    "style": "Contemporary Turkish high-speed rail curved air-rights terminal straddling YHT platforms 4B–6C with open rail-level track portals, sweeping aerodynamic white-steel wave roof, glazed skylight ribbons, and diagonal white-steel diagrid exoskeleton",
+    "alongMinM": -110.0,
+    "alongMaxM": 246.0,
+    "alongCenterM": 68.0,
+    "northRailEdgeLeftM": -53.2,
+    "southBowCenterLeftM": -151.0,
+    "southBowEndLeftM": -123.0,
+    "southPodiumInnerLeftM": -118.0,
+    "railPortalSoffitY": 8.20,
+    "concourseDeckTopY": 9.30,
+    "eaveEndY": 16.50,
+    "eaveMidY": 22.80,
+    "crownArchRiseM": 2.80,
+    "plinthDepthM": -3.60,
+    "forecourtApron": {
+      "name": "Celal Bayar Bulvarı ATG Forecourt",
+      "alongMin": -108.0,
+      "alongMax": 244.0,
+      "outerMarginM": 7.5
+    }
+  },
+  "spanningBridge": {
+    "name": "ATG Air-Rights Spanning Concourse Bridge",
+    "alongMinM": -28.0,
+    "alongMaxM": 28.0,
+    "leftMinM": -54.0,
+    "leftMaxM": 9.0,
+    "soffitClearanceY": 7.80,
+    "deckTopY": 8.85,
+    "curtainWallTopY": 14.95,
+    "roofEaveY": 15.10,
+    "roofCrownY": 18.40,
+    "roofOverhangZ": 1.80,
+    "diagridBays": 6,
+    "pierLeftXs": [5.20, -4.38, -17.34, -30.20, -38.40]
+  },
+  "headhouse": {
+    "osmId": "way/1079039328",
+    "osmName": "Ankara Garı (1937)",
+    "wikidata": "Q800389",
+    "architect": "Şekip Akalın",
+    "inceptionYear": 1937,
+    "style": "Early Republican Turkish Art Deco / First National Modernist cream-travertine stone headhouse with symmetrical colonnaded Demokrasi Meydanı portico, rhythmic vertical piers, and raised glazed central hall",
+    "plinthDepthM": -1.80,
+    "centralHall": {
+      "alongMin": -14.0,
+      "alongMax": 44.0,
+      "leftMin": 8.4,
+      "leftMax": 45.6,
+      "eaveM": 15.4,
+      "clerestoryTopM": 18.4
+    },
+    "portico": {
+      "alongMin": -2.0,
+      "alongMax": 42.0,
+      "leftMin": 45.6,
+      "leftMax": 54.4,
+      "eaveM": 14.8,
+      "columnCount": 8
+    },
+    "westWing": {
+      "alongMin": -60.0,
+      "alongMax": -14.0,
+      "leftMin": 19.0,
+      "leftMax": 39.2,
+      "eaveM": 11.8
+    },
+    "eastWing": {
+      "alongMin": 44.0,
+      "alongMax": 89.0,
+      "leftMin": 19.4,
+      "leftMax": 39.6,
+      "eaveM": 11.8
+    },
+    "forecourtApron": {
+      "name": "Demokrasi Meydanı / Ankara Gar Meydanı",
+      "alongMin": -60.0,
+      "alongMax": 89.0,
+      "leftMin": 45.0,
+      "leftMax": 57.5
+    },
+    "palette": {
+      "atgWhiteCompositeHex": "#f3f6fa",
+      "atgPearlRoofHex": "#d6dfe8",
+      "atgConcretePierHex": "#b4bcc4",
+      "granitePlinthHex": "#787c82",
+      "travertineCreamHex": "#fffaf0",
+      "travertineTrimHex": "#e5dac5",
+      "artDecoPlinthHex": "#8a857c",
+      "steelSilverHex": "#b6c0ca",
+      "anthraciteIronHex": "#2b323b",
+      "windowGlowHex": "#ffbe64"
+    }
+  },
+  "platforms": [
+    {
+      "name": "Peron 1 (Window-Side & Historic Ankara Garı Platform)",
+      "osmId": "way/645091462",
+      "role": "window-side",
+      "leftMin": 1.68,
+      "leftMax": 8.30,
+      "alongMin": -286.0,
+      "alongMax": 94.0,
+      "canopyRuns": [[-266.0, -28.0], [28.0, 86.0]],
+      "copingEdges": ["neg"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 2 / 3 (Player Island Between Track 1 & Track 2)",
+      "osmId": "way/643144816",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -286.0,
+      "alongMax": 48.0,
+      "canopyRuns": [[-266.0, -28.0], [28.0, 44.0]],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 4 / 5 (Through-Yard Island)",
+      "osmId": "way/643144816",
+      "role": "island",
+      "leftMin": -20.04,
+      "leftMax": -14.64,
+      "alongMin": -252.0,
+      "alongMax": 48.0,
+      "canopyRuns": [[-236.0, -28.0], [28.0, 44.0]],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": true
+    },
+    {
+      "name": "Peron 6 / 7 (Outer Through-Yard Island)",
+      "osmId": "way/643144812",
+      "role": "visual",
+      "leftMin": -32.80,
+      "leftMax": -27.60,
+      "alongMin": -240.0,
+      "alongMax": 48.0,
+      "canopyRuns": [[-224.0, -28.0], [28.0, 44.0]],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "Peron 3 (Middle Yard Platform)",
+      "osmId": "way/643144812",
+      "role": "visual",
+      "leftMin": -43.00,
+      "leftMax": -34.00,
+      "alongMin": -152.0,
+      "alongMax": 210.0,
+      "canopyRuns": [],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "ATG YHT Peron 4B / 4C",
+      "osmId": "way/495021959",
+      "role": "atg-hall",
+      "leftMin": -72.00,
+      "leftMax": -60.40,
+      "alongMin": -134.0,
+      "alongMax": 258.0,
+      "canopyRuns": [],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "ATG YHT Peron 5B / 5C",
+      "osmId": "way/495021958",
+      "role": "atg-hall",
+      "leftMin": -92.20,
+      "leftMax": -80.20,
+      "alongMin": -134.0,
+      "alongMax": 258.0,
+      "canopyRuns": [],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    },
+    {
+      "name": "ATG YHT Peron 6B / 6C",
+      "osmId": "relation/20811721",
+      "role": "atg-hall",
+      "leftMin": -112.00,
+      "leftMax": -100.40,
+      "alongMin": -134.0,
+      "alongMax": 258.0,
+      "canopyRuns": [],
+      "copingEdges": ["neg", "pos"],
+      "hasDetailedFurniture": false
+    }
+  ],
+  "canopies": {
+    "archetype": "cantilevered-steel-glass-yht-bays",
+    "deckHeightAbovePlatformM": 4.45,
+    "postPitchM": 12.0
+  },
+  "signageAndFurniture": {
+    "operator": "TCDD YHT",
+    "signStyle": "tcdd-white-crimson-azure",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Ankara_station_platforms_2.jpg",
+    "signPalette": {
+      "bgHex": "#e6ebf0",
+      "textHex": "#141d29",
+      "tcddRedHex": "#b91c24",
+      "yhtBlueHex": "#0d5c9e",
+      "border": "tcdd-crimson-header-and-azure-footer-band",
+      "alignment": "center",
+      "typography": "Turkish sans-serif bold uppercase (ANKARA YHT / TCDD YHT · TÜRKİYE)"
+    },
+    "trackLabels": ["Peron 1", "Peron 2 / 3", "Peron 4 / 5", "Peron 6 / 7", "ATG YHT 4B–6C"],
+    "clockStyle": "tcdd-station-clock",
+    "furniture": [
+      "dark-iron-slatted-benches",
+      "glazed-platform-windbreaks",
+      "escalator-underpass-glass-kiosks",
+      "tcdd-yht-hanging-signs-and-clocks"
+    ]
+  },
+  "circulation": {
+    "underpassKiosks": [
+      { "name": "Peron 1 West Escalator Kiosk", "leftM": 5.30, "alongM": -84.0, "widthX": 2.4, "lengthZ": 10.0 },
+      { "name": "Peron 1 Far-West Passage Kiosk", "leftM": 5.20, "alongM": -172.0, "widthX": 2.3, "lengthZ": 9.6 },
+      { "name": "Peron 2/3 West Escalator Kiosk", "leftM": -4.38, "alongM": -84.0, "widthX": 2.2, "lengthZ": 10.0 },
+      { "name": "Peron 2/3 Far-West Passage Kiosk", "leftM": -4.38, "alongM": -172.0, "widthX": 2.2, "lengthZ": 9.6 },
+      { "name": "Peron 4/5 Central Escalator Kiosk", "leftM": -17.34, "alongM": -84.0, "widthX": 2.2, "lengthZ": 9.8 }
+    ],
+    "windbreaks": [
+      { "platform": "Peron 1", "leftM": 5.20, "alongM": -128.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Peron 1", "leftM": 5.20, "alongM": -216.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Peron 1", "leftM": 5.20, "alongM": 56.0, "widthX": 1.50, "lengthZ": 5.6 },
+      { "platform": "Peron 2/3", "leftM": -4.38, "alongM": -128.0, "widthX": 1.45, "lengthZ": 5.4 },
+      { "platform": "Peron 2/3", "leftM": -4.38, "alongM": -216.0, "widthX": 1.45, "lengthZ": 5.4 }
+    ]
+  },
+  "references": {
+    "osm": "docs/landscape/stations/osm/ankara-yht.json",
+    "refs": "docs/landscape/stations/refs/ankara-yht.json",
+    "commons": [
+      {
+        "title": "Ankara asv2021-10 img19 Railway station.jpg",
+        "shows": "exterior-1937-art-deco-ankara-gari-cream-travertine-portico",
+        "licence": "FAL",
+        "url": "https://commons.wikimedia.org/wiki/File:Ankara_asv2021-10_img19_Railway_station.jpg"
+      },
+      {
+        "title": "Ankara station platforms 2.jpg",
+        "shows": "looking-west-at-platforms-from-atg-overpass-bridge",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ankara_station_platforms_2.jpg"
+      },
+      {
+        "title": "Ankara station platforms 3.jpg",
+        "shows": "through-platforms-canopies-and-tcdd-signage",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ankara_station_platforms_3.jpg"
+      },
+      {
+        "title": "Ankara Garı, Demokrasi Meydanı.jpg",
+        "shows": "1937-historic-north-wing-facade-and-forecourt-square",
+        "licence": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ankara_Gar%C4%B1,_Demokrasi_Meydan%C4%B1.jpg"
+      },
+      {
+        "title": "Ankara Garı panorama.jpg",
+        "shows": "wide-panorama-of-ankara-station-complex-and-tracks",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Ankara_Gar%C4%B1_panorama.jpg"
+      },
+      {
+        "title": "Izmir Mavi Train at Ankara.jpg",
+        "shows": "platform-edge-tactile-strip-and-overhead-catenary-clearance",
+        "licence": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Izmir_Mavi_Train_at_Ankara.jpg"
+      }
+    ]
+  }
+}

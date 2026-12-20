@@ -1176,6 +1176,86 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'ankara-yht') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> Peron 1 & 1937 Ankara Gari (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. Peron 2/3 Eye-Level & ATG Spanning Bridge (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -44.0, left: -2.85, up: 2.55 },
+        straightLookAt: { along: 16.0, left: -4.2, up: 5.5 },
+        fov: 52
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. ATG Curved Hall & Diagrid 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -172.0, left: -178.0, up: 22.0 },
+        straightLookAt: { along: 28.0, left: -78.0, up: 12.5 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. ATG Curved Hall, Bridge & 1937 Wing Aerial',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -205.0, left: 105.0, up: 86.0 },
+        straightLookAt: { along: 35.0, left: -42.0, up: 10.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Spanning Bridge Portal (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -235.0, left: -3.5, up: 6.5 },
+        straightLookAt: { along: -20.0, left: -2.0, up: 9.0 },
+        fov: 48
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> Peron 1 & 1937 Wing (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. ATG Curved Hall & Diagrid 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -172.0, left: -178.0, up: 22.0 },
+        straightLookAt: { along: 28.0, left: -78.0, up: 12.5 },
+        fov: 48
+      },
+      {
+        name: 'overhead-clearance-dusk',
+        label: '8. Under Spanning Bridge & Through-Tracks (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -54.0, left: -0.5, up: 4.3 },
+        straightLookAt: { along: 55.0, left: -1.5, up: 5.5 },
+        fov: 54
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
