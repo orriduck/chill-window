@@ -235,7 +235,10 @@ describe('station kits', () => {
     { id: 'belgrade-centar', preserveIdx: [5, 7, 8, 9, 15], skipIdx: [0, 1] },
     { id: 'nis', preserveIdx: [1, 2, 3, 5, 7], skipIdx: [0] },
     { id: 'sofia-central', preserveIdx: [0, 2, 3, 24, 32], skipIdx: [1] },
-    { id: 'plovdiv', preserveIdx: [1, 2, 3, 6], skipIdx: [0] }
+    { id: 'plovdiv', preserveIdx: [1, 2, 3, 6], skipIdx: [0] },
+    { id: 'edirne', preserveIdx: [1, 2, 3, 4, 13], skipIdx: [0] },
+    { id: 'izmit', preserveIdx: [1, 3, 4, 5, 6], skipIdx: [0, 2] },
+    { id: 'eskisehir', preserveIdx: [0, 1, 2, 6, 11], skipIdx: [7, 8, 9, 10, 32, 45] }
   ])('ships %s as a Pack v2 hero with tight multi-box OSM exclusion', async ({ id, preserveIdx, skipIdx }) => {
     const kit = readKit(id)
     const stop = getStationStopS(getStationIndexById(id))

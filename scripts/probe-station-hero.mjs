@@ -1256,6 +1256,247 @@ function shotsForStation(id) {
       }
     ]
   }
+  if (id === 'edirne') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Peron TCDD (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: 3.4, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 5.5, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Edirne Gari Pavilion 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 46.0, left: 82.0, up: 14.0 },
+        straightLookAt: { along: -26.0, left: 28.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. Edirne Gari & Platforms Aerial (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -155.0, left: -88.0, up: 62.0 },
+        straightLookAt: { along: -18.0, left: 10.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -240.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -60.0, left: 4.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Peron TCDD (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Edirne Gari Pavilion 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 46.0, left: 82.0, up: 14.0 },
+        straightLookAt: { along: -26.0, left: 28.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'trackside-pavilion-dusk',
+        label: '8. Edirne Gari Trackside Glazing (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: -7.5, up: 3.6 },
+        straightLookAt: { along: -18.0, left: 22.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'izmit') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 1. Peron YHT TCDD (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 1. Peron Eye-Level & Cantilever (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -34.0, left: 3.3, up: 2.55 },
+        straightLookAt: { along: 28.0, left: 5.2, up: 3.7 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Izmit Gari Coastal YHT Hall 3/4 (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 102.0, up: 15.0 },
+        straightLookAt: { along: -6.0, left: 48.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'coastal-bay-aerial-day',
+        label: '4. Station & Gulf of Izmit Sea Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -145.0, left: 118.0, up: 58.0 },
+        straightLookAt: { along: 10.0, left: -140.0, up: 2.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -255.0, left: -2.0, up: 5.5 },
+        straightLookAt: { along: -70.0, left: 2.0, up: 6.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 1. Peron YHT TCDD (Dusk)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Izmit Gari Coastal YHT Hall 3/4 (Night)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 64.0, left: 102.0, up: 15.0 },
+        straightLookAt: { along: -6.0, left: 48.0, up: 7.5 },
+        fov: 46
+      },
+      {
+        name: 'headhouse-bay-dusk',
+        label: '8. Canopies & Izmit Gari Trackside (Dusk)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -68.0, left: -10.5, up: 4.0 },
+        straightLookAt: { along: -4.0, left: 38.0, up: 7.5 },
+        fov: 50
+      }
+    ]
+  }
+  if (id === 'eskisehir') {
+    return [
+      {
+        name: 'window-platform-day',
+        label: '1. Window Seat -> 2./3. Peron YHT (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'platform-eye-day',
+        label: '2. 3. Peron Eye-Level & Track 1/2 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -32.0, left: -3.2, up: 2.55 },
+        straightLookAt: { along: 26.0, left: -4.4, up: 3.9 },
+        fov: 50
+      },
+      {
+        name: 'facade-3q-day',
+        label: '3. Eskisehir YHT Gari Hall 3/4 (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 118.0, left: -146.0, up: 18.0 },
+        straightLookAt: { along: 232.0, left: -72.0, up: 8.5 },
+        fov: 48
+      },
+      {
+        name: 'shed-aerial-day',
+        label: '4. YHT Platforms & Headhouse Aerial (Day)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -185.0, left: 95.0, up: 76.0 },
+        straightLookAt: { along: 55.0, left: -12.0, up: 7.0 },
+        fov: 48
+      },
+      {
+        name: 'approach-throat-day',
+        label: '5. West Throat & YHT Canopies (Day 14:00)',
+        hour: 14.0,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -310.0, left: -2.0, up: 6.5 },
+        straightLookAt: { along: -80.0, left: 2.0, up: 7.0 },
+        fov: 46
+      },
+      {
+        name: 'window-platform-dusk',
+        label: '6. Window Seat -> 2./3. Peron YHT (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'rain',
+        at: 0,
+        windowSeat: true
+      },
+      {
+        name: 'facade-3q-night',
+        label: '7. Eskisehir YHT Gari Hall 3/4 (Night 22:30)',
+        hour: 22.5,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: 118.0, left: -146.0, up: 18.0 },
+        straightLookAt: { along: 232.0, left: -72.0, up: 8.5 },
+        fov: 48
+      },
+      {
+        name: 'island-canopies-dusk',
+        label: '8. 2. Peron YHT Wave Canopies (Dusk 20:15)',
+        hour: 20.25,
+        weather: 'clear',
+        at: 0,
+        straightPosition: { along: -26.0, left: 19.5, up: 2.8 },
+        straightLookAt: { along: 34.0, left: 20.5, up: 4.3 },
+        fov: 50
+>>>>>>> cb038e2f (feat(stations): add western Türkiye Tier 2 heroes for Edirne, İzmit, and Eskişehir)
+      }
+    ]
+  }
   return [
     { name: 'platform-eye-day', label: '1. Platform Eye (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -25, left: 4.2, up: 2.6 }, straightLookAt: { along: 25, left: 4.0, up: 4.0 }, fov: 50 },
     { name: 'shed-aerial-day', label: '2. Aerial (Day)', hour: 14.0, weather: 'clear', at: 0, straightPosition: { along: -150, left: -110, up: 70 }, straightLookAt: { along: 0, left: 0, up: 8 }, fov: 46 }
