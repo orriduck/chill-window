@@ -115,8 +115,8 @@ export interface HorizonBandSources {
   /** The loaded texture for a versioned or plain asset URL, or null while it is not resident. */
   texture(path: string): THREE.Texture | null
   isRegionReady(id: RegionId): boolean
-  /** Closed city ring of the loaded station kit, or null. */
-  cityPanorama?: () => StationKitPanorama | null
+  /** Closed city ring of the loaded station kit nearest to `trainS`, or null. */
+  cityPanorama?: (trainS?: number) => StationKitPanorama | null
 }
 
 export interface HorizonBandAtmosphereNodes {
@@ -530,7 +530,7 @@ export class HorizonBandSystem {
 
   private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number): void {
     const city = this.cityRing
-    city.bind(this.sources.cityPanorama?.() ?? null)
+    city.bind(this.sources.cityPanorama?.(trainS) ?? null)
     const p = city.panorama
     let target = 0
     if (p) {

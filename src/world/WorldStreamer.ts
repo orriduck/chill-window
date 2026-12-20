@@ -1360,11 +1360,11 @@ export class WorldStreamer {
   }
 
   /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
-  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null): void {
+  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null, speedMs = 0): void {
     if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
-    stationPacksIfReady()?.update(trainS)
+    stationPacksIfReady()?.update(trainS, speedMs)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
@@ -1512,6 +1512,7 @@ export class WorldStreamer {
       auroraVisibility?: number
       cabinLampsOn?: boolean
       focusPos: THREE.Vector3
+      speedMs?: number
       cameraMode?: string
       cameraPos?: THREE.Vector3
       camera?: THREE.Camera
@@ -1543,7 +1544,7 @@ export class WorldStreamer {
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uElevDatumM.value = (atmosphereInfo.trackElevationM ?? 0) - trainSmp.pos.y
     this.updateRegionKits(trainS)
-    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null)
+    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null, atmosphereInfo.speedMs ?? 0)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)

@@ -69,6 +69,17 @@ export function alongFromStop(s: number, stopS: number): number {
   return d - Math.round(d / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M
 }
 
+/** Every kit stop within `rangeM` of route distance `s`, sorted nearest-first. */
+export function stationKitsInRange(s: number, rangeM: number): { id: string; stopS: number; along: number }[] {
+  const out: { id: string; stopS: number; along: number }[] = []
+  for (const k of stationKitStops()) {
+    const along = alongFromStop(s, k.stopS)
+    if (Math.abs(along) <= rangeM) out.push({ id: k.id, stopS: s - along, along })
+  }
+  out.sort((a, b) => Math.abs(a.along) - Math.abs(b.along))
+  return out
+}
+
 /** The kit stop nearest to route distance `s`, with the signed distance from it, or `null` when none is within `rangeM`. */
 export function nearestStationKit(s: number, rangeM: number): { id: string; stopS: number; along: number } | null {
   let best: { id: string; stopS: number; along: number } | null = null
@@ -321,48 +332,102 @@ export function decodeLandCover(lc: { cellM: number; n: number; rle: string }): 
 }
 
 /**
- * Share of the region forest to keep at world (wx, wz) from the loaded kit's OSM land cover: 1 outside every kit grid
- * and on unmapped cells, fading back to 1 over the grid's last kilometre.
+ * Share of the region forest to keep at world (wx, wz) from all loaded kits' OSM land cover: 1 outside every kit grid
+ * and on unmapped cells, fading back to 1 over each grid's last kilometre.
  */
 export function stationKitTreeKeep(wx: number, wz: number): number {
-  const g = builtUp?.landCover
-  if (!builtUp || !g) return 1
-  const dx = wx - builtUp.originX
-  const dz = wz - builtUp.originZ
-  const half = (g.n * g.cellM) / 2
-  const a = dx * builtUp.fx + dz * builtUp.fz + half
-  const l = dx * builtUp.lx + dz * builtUp.lz + half
-  const i = Math.floor(a / g.cellM)
-  const j = Math.floor(l / g.cellM)
-  if (i < 0 || j < 0 || i >= g.n || j >= g.n) return 1
-  const keep = LAND_COVER_TREE_KEEP[g.codes[i * g.n + j]] ?? 1
-  const edge = Math.min(a, l, 2 * half - a, 2 * half - l)
-  const t = Math.min(1, edge / LAND_COVER_EDGE_FADE_M)
-  return 1 + (keep - 1) * t
+  if (builtUps.size === 0) return 1
+  let out = 1
+  for (const b of builtUps.values()) {
+    const g = b.landCover
+    if (!g) continue
+    const dx = wx - b.originX
+    const dz = wz - b.originZ
+    const half = (g.n * g.cellM) / 2
+    const a = dx * b.fx + dz * b.fz + half
+    const l = dx * b.lx + dz * b.lz + half
+    const i = Math.floor(a / g.cellM)
+    const j = Math.floor(l / g.cellM)
+    if (i < 0 || j < 0 || i >= g.n || j >= g.n) continue
+    const keep = LAND_COVER_TREE_KEEP[g.codes[i * g.n + j]] ?? 1
+    const edge = Math.min(a, l, 2 * half - a, 2 * half - l)
+    const t = Math.min(1, edge / LAND_COVER_EDGE_FADE_M)
+    out = Math.min(out, 1 + (keep - 1) * t)
+  }
+  return out
 }
 
-let builtUp: StationKitBuiltUp | null = null
+const DEFAULT_KIT_KEY = '__default__'
+const builtUps = new Map<string, StationKitBuiltUp>()
 let builtUpVersion = 0
 
 export const builtUpTileKey = (i: number, j: number) => (i + 512) * 1024 + (j + 512)
 
-export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
-  if (next === builtUp) return
-  builtUp = next
+export function setStationKitBuiltUpFor(key: string, next: StationKitBuiltUp | null): void {
+  const prev = builtUps.get(key) ?? null
+  if (next === prev) return
+  if (next) builtUps.set(key, next)
+  else builtUps.delete(key)
   builtUpVersion++
 }
 
-let kitTrees: Float64Array | null = null
+export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
+  if (next === null) {
+    if (builtUps.size === 0) return
+    builtUps.clear()
+    builtUpVersion++
+    return
+  }
+  setStationKitBuiltUpFor(DEFAULT_KIT_KEY, next)
+}
+
+const kitTreesMap = new Map<string, Float64Array>()
+let mergedKitTrees: Float64Array | null = null
+let mergedKitTreesDirty = false
+
+/** Registers or removes OSM street and park trees for one loaded kit (four numbers each: wx, wz, s, crown scale). */
+export function setStationKitTreesFor(key: string, next: Float64Array | null): void {
+  const prev = kitTreesMap.get(key) ?? null
+  if (next === prev) return
+  if (next && next.length > 0) kitTreesMap.set(key, next)
+  else kitTreesMap.delete(key)
+  mergedKitTreesDirty = true
+  builtUpVersion++
+}
 
 /** OSM street and park trees of the loaded kit, four numbers each: world x, world z, track s, crown scale. The forest system grows them. */
 export function setStationKitTrees(next: Float64Array | null): void {
-  if (next === kitTrees) return
-  kitTrees = next
-  builtUpVersion++
+  if (next === null) {
+    if (kitTreesMap.size === 0) return
+    kitTreesMap.clear()
+    mergedKitTrees = null
+    mergedKitTreesDirty = false
+    builtUpVersion++
+    return
+  }
+  setStationKitTreesFor(DEFAULT_KIT_KEY, next)
 }
 
 export function stationKitTrees(): Float64Array | null {
-  return kitTrees
+  if (mergedKitTreesDirty) {
+    mergedKitTreesDirty = false
+    if (kitTreesMap.size === 0) {
+      mergedKitTrees = null
+    } else if (kitTreesMap.size === 1) {
+      mergedKitTrees = kitTreesMap.values().next().value!
+    } else {
+      let total = 0
+      for (const a of kitTreesMap.values()) total += a.length
+      const out = new Float64Array(total)
+      let off = 0
+      for (const a of kitTreesMap.values()) {
+        out.set(a, off)
+        off += a.length
+      }
+      mergedKitTrees = out
+    }
+  }
+  return mergedKitTrees
 }
 
 /** Closed 360-degree city ring painted from the loaded kit (StationPanorama.ts), seen from the stop. */
@@ -377,14 +442,37 @@ export interface StationKitPanorama {
   profile: Float32Array
 }
 
-let kitPanorama: StationKitPanorama | null = null
+const kitPanoramas = new Map<string, StationKitPanorama>()
 
-export function setStationKitPanorama(next: StationKitPanorama | null): void {
-  kitPanorama = next
+export function setStationKitPanoramaFor(key: string, next: StationKitPanorama | null): void {
+  if (next) kitPanoramas.set(key, next)
+  else kitPanoramas.delete(key)
 }
 
-export function stationKitPanorama(): StationKitPanorama | null {
-  return kitPanorama
+export function setStationKitPanorama(next: StationKitPanorama | null): void {
+  if (next === null) {
+    kitPanoramas.clear()
+    return
+  }
+  kitPanoramas.set(DEFAULT_KIT_KEY, next)
+}
+
+/** Returns the loaded city panorama nearest to `trainS` (or the sole loaded one when `trainS` is omitted). */
+export function stationKitPanorama(trainS?: number): StationKitPanorama | null {
+  if (kitPanoramas.size === 0) return null
+  if (kitPanoramas.size === 1 || typeof trainS !== 'number' || !Number.isFinite(trainS)) {
+    return kitPanoramas.values().next().value ?? null
+  }
+  let best: StationKitPanorama | null = null
+  let bestD = Infinity
+  for (const p of kitPanoramas.values()) {
+    const d = Math.abs(alongFromStop(trainS, p.stopS))
+    if (d < bestD) {
+      bestD = d
+      best = p
+    }
+  }
+  return best
 }
 
 export function stationKitBuiltUpVersion(): number {
@@ -393,8 +481,12 @@ export function stationKitBuiltUpVersion(): number {
 
 /** Footprint cover (0..1) of the kit city tile under world (wx, wz); 0 outside every loaded kit. */
 export function stationKitBuiltUpCover(wx: number, wz: number): number {
-  const b = builtUp
-  return b ? b.cover.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0 : 0
+  let best = 0
+  for (const b of builtUps.values()) {
+    const v = b.cover.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0
+    if (v > best) best = v
+  }
+  return best
 }
 
 function tileAt(b: StationKitBuiltUp, wx: number, wz: number): [number, number] {
@@ -403,28 +495,33 @@ function tileAt(b: StationKitBuiltUp, wx: number, wz: number): [number, number] 
   return [Math.floor((dx * b.fx + dz * b.fz) / b.tileM), Math.floor((dx * b.lx + dz * b.lz) / b.tileM)]
 }
 
-/** Footprint cover (0..1) of the corridor tile under world (wx, wz); 0 outside the loaded kit's corridor (no procedural settlement where it is above 0). */
+/** Footprint cover (0..1) of the corridor tile under world (wx, wz); 0 outside every loaded kit's corridor. */
 export function stationKitCorridorCover(wx: number, wz: number): number {
-  const b = builtUp
-  return b?.corridor?.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0
+  let best = 0
+  for (const b of builtUps.values()) {
+    const v = b.corridor?.get(builtUpTileKey(...tileAt(b, wx, wz))) ?? 0
+    if (v > best) best = v
+  }
+  return best
 }
 
-/** True where the loaded kit city has a park, wood or cemetery: trees may stand there inside the city. */
+/** True where any loaded kit city has a park, wood or cemetery: trees may stand there inside the city. */
 export function stationKitGreenAt(wx: number, wz: number): boolean {
-  const b = builtUp
-  if (!b || b.green.length === 0) return false
-  const dx = wx - b.originX
-  const dz = wz - b.originZ
-  const a = dx * b.fx + dz * b.fz
-  const l = dx * b.lx + dz * b.lz
-  for (const g of b.green) {
-    if (a < g.a0 || a > g.a1 || l < g.l0 || l > g.l1) continue
-    let inside = false
-    const r = g.ring
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      if (r[i][1] > l !== r[j][1] > l && a < ((r[j][0] - r[i][0]) * (l - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside
+  for (const b of builtUps.values()) {
+    if (b.green.length === 0) continue
+    const dx = wx - b.originX
+    const dz = wz - b.originZ
+    const a = dx * b.fx + dz * b.fz
+    const l = dx * b.lx + dz * b.lz
+    for (const g of b.green) {
+      if (a < g.a0 || a > g.a1 || l < g.l0 || l > g.l1) continue
+      let inside = false
+      const r = g.ring
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if (r[i][1] > l !== r[j][1] > l && a < ((r[j][0] - r[i][0]) * (l - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside
+      }
+      if (inside) return true
     }
-    if (inside) return true
   }
   return false
 }
