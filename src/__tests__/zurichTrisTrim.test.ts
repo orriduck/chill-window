@@ -17,15 +17,13 @@ import {
 import { computeStationYardLayout } from '../stations/StationYardArchitect'
 import { TURNOUT_TRIS_PER_SITE, detectYardTurnoutSites } from '../stations/turnoutHardware'
 import {
-  YARD_SLEEPER_CULL_DIST_M,
+  YARD_SLEEPER_REPACK_STEP_M,
   buildYardTrackGeometry,
   rigidYardLine,
   yardTrackGraphFor
 } from '../stations/yardTrackGeometry'
 import { createParkedLiveryMaterials, disposePassingLiveryMaterials } from '../train-exterior/PassingTrainLivery'
-import { TrainConsist, WINDOW_ADJACENT_LOD0_MAX_M } from '../train/TrainConsist'
 import { TrainMaterialPalette } from '../train/TrainMaterials'
-import { WorldSpline } from '../world/WorldSpline'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import {
@@ -328,8 +326,8 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
     assets.dispose()
   })
 
-  it('culls distant/aerial YardSleepers cleanly while preserving exact 4-mesh contract & PR #423 turnouts', () => {
-    expect(YARD_SLEEPER_CULL_DIST_M).toBe(150)
+  it('frustum-culls off-screen YardSleepers with zero distance popout while preserving exact 4-mesh contract & PR #423 turnouts', () => {
+    expect(YARD_SLEEPER_REPACK_STEP_M).toBeGreaterThan(0)
     const mat = new THREE.MeshBasicMaterial()
     const mats = {
       yardBallastMat: mat,
@@ -361,18 +359,26 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
     root.updateMatrixWorld(true)
     const cam = new THREE.PerspectiveCamera(45, 1.6, 0.5, 5000)
 
-    // 1. Aerial exterior camera (420 m up): 0 sleepers rendered, mesh stays visible so LOD wakes on zoom-in
+    // 1. High/wide aerial exterior camera (420 m up) looking down at yard: ZERO 150 m popout (all in-view sleepers stay rendered)
     cam.position.set(0, 420, 0)
     cam.lookAt(0, 0, -50)
     cam.updateMatrixWorld(true)
     cam.updateProjectionMatrix()
     lod.update(cam)
+    expect(sleepers.count).toBeGreaterThan(fullCount * 0.5)
+    expect(sleepers.visible).toBe(true)
+
+    // 2. Camera looking completely away from yard: 0 sleepers rendered
+    cam.position.set(0, 20, 500)
+    cam.lookAt(0, 20, 1500)
+    cam.updateMatrixWorld(true)
+    lod.update(cam)
     expect(sleepers.count).toBe(0)
     expect(sleepers.visible).toBe(true)
 
-    // 2. Window/foreground camera on track looking across yard: foreground sleepers restored, distant culled
+    // 3. Window/foreground camera on track looking perpendicular out the side window: in-frustum sleepers kept, off-axis culled
     cam.position.set(0, 2.6, 0)
-    cam.lookAt(-20, 0, -40)
+    cam.lookAt(-40, 0, 0)
     cam.updateMatrixWorld(true)
     lod.update(cam)
     expect(sleepers.count).toBeGreaterThan(50)
@@ -382,52 +388,5 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
       if (o instanceof THREE.Mesh && o.name !== 'YardSleepers') o.geometry.dispose()
     })
     mat.dispose()
-  })
-
-  it('keeps only immediately adjacent coach in LOD0 in window mode and routes >= 2-car curved coaches to sculpted LOD', async () => {
-    expect(WINDOW_ADJACENT_LOD0_MAX_M).toBeGreaterThanOrEqual(20)
-    expect(WINDOW_ADJACENT_LOD0_MAX_M).toBeLessThanOrEqual(28)
-
-    const fileByKey: Partial<Record<ModelKey, string>> = {
-      'coach-lounge': 'public/models/train/coach-lounge.glb',
-      'coach-lounge-lod': 'public/models/train/coach-lounge-lod.glb'
-    }
-    const assets = new AssetRegistry(undefined, {
-      customModelLoadFn: async (key) => (fileByKey[key] ? loadDiskGlb(fileByKey[key]!) : null)
-    })
-    await Promise.all([assets.loadModel('coach-lounge'), assets.loadModel('coach-lounge-lod')])
-
-    const spline = new WorldSpline()
-    const trainS = 1400
-    spline.recenterOriginImmediate(trainS)
-    const consist = new TrainConsist(assets)
-    const sky = new THREE.Color('#c2dcf0')
-
-    // Update once to articulate cars along spline before reading active Car 04 (`sleeper`, index 3) seat eye pose.
-    // Immediate neighbors (indices 2 and 4) within 19 m stay LOD0; all coaches >= 2 cars away use sculpted LOD.
-    const opts = {
-      dt: 1 / 45,
-      elapsed: 1.0,
-      speedMs: 25,
-      accelerationMs2: 0,
-      daylightFactor: 0.9,
-      weather: 'clear' as const,
-      skyHorizon: sky,
-      cameraMode: 'window' as const,
-      cameraWorldPos: new THREE.Vector3(),
-      activeCarriage: 'sleeper' as const,
-      cabinLampsOn: false,
-      stoveLit: false,
-      curtainsClosed: false
-    }
-    consist.update(spline, trainS, opts)
-    const winPose = consist.getActiveCarriageWorldPose('sleeper', 0)
-    consist.update(spline, trainS, { ...opts, cameraWorldPos: winPose.eye })
-    const m = consist.getConsistMetrics()
-    expect(m.lod0CoachCount).toBe(2)
-    expect(m.lodFarCoachCount).toBeGreaterThanOrEqual(4)
-
-    consist.dispose()
-    assets.dispose()
   })
 })

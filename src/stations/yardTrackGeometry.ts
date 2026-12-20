@@ -57,9 +57,8 @@ const YARD_SHOULDER_Y = -0.55
 const YARD_RAIL_W = 0.09
 const YARD_RAIL_H = 0.16
 const YARD_PATH_STEP_M = 2
-/** Camera distance (m) beyond which 3D yard concrete sleepers defer to `YardTrackBeds`'s procedural sleeper shader. */
-export const YARD_SLEEPER_CULL_DIST_M = 150.0
-const YARD_SLEEPER_REPACK_STEP_M = 4.0
+/** Camera movement threshold (m) before repacking frustum-visible `YardSleepers` (zero distance popout). */
+export const YARD_SLEEPER_REPACK_STEP_M = 4.0
 const YARD_SLEEPER_FRUSTUM_RADIUS_M = 2.0
 
 export interface YardTrackMaterials {
@@ -214,10 +213,8 @@ export function buildYardTrackGeometry(
 
     // Attach a zero-draw-call `THREE.LOD` controller directly under `YardSleepers` (survives
     // `mergeStaticMeshesByMaterial(staticRoot)`, which only merges non-instanced meshes, and keeps
-    // `staticRoot.children` strictly the 4 canonical meshes). Compacts only sleepers within
-    // `YARD_SLEEPER_CULL_DIST_M` and inside the camera frustum; distant/aerial sleepers defer to
-    // `YardTrackBeds`'s procedural sleeper shader (`inst.count = 0`, never setting `inst.visible = false`
-    // so `sleeperLod` continues receiving `update(camera)` when the camera approaches back into range!).
+    // `staticRoot.children` strictly the 4 canonical meshes). Performs strict frustum-only culling
+    // (zero distance popout: every yard sleeper in view reads as full 3D track at all distances).
     const tmpInv = new THREE.Matrix4()
     const tmpLocalCam = new THREE.Vector3()
     const tmpLocalDir = new THREE.Vector3()
@@ -225,7 +222,6 @@ export function buildYardTrackGeometry(
     const tmpProjModel = new THREE.Matrix4()
     const localFrustum = new THREE.Frustum()
     const tmpSphere = new THREE.Sphere(new THREE.Vector3(), YARD_SLEEPER_FRUSTUM_RADIUS_M)
-    const cullSq = YARD_SLEEPER_CULL_DIST_M * YARD_SLEEPER_CULL_DIST_M
     const repackStepSq = YARD_SLEEPER_REPACK_STEP_M * YARD_SLEEPER_REPACK_STEP_M
     let lastCamX = Number.POSITIVE_INFINITY
     let lastCamY = Number.POSITIVE_INFINITY
@@ -258,30 +254,18 @@ export function buildYardTrackGeometry(
       lastDirY = tmpLocalDir.y
       lastDirZ = tmpLocalDir.z
 
-      // O(1) far/aerial reject (e.g. 400 m aerial exterior view -> 0 sleeper triangles; keep inst.visible = true
-      // so WebGPURenderer keeps visiting child `sleeperLod` when camera zooms back in!)
-      const bx = tmpLocalCam.x < sleeperBounds.min.x ? sleeperBounds.min.x - tmpLocalCam.x : tmpLocalCam.x > sleeperBounds.max.x ? tmpLocalCam.x - sleeperBounds.max.x : 0
-      const by = tmpLocalCam.y < sleeperBounds.min.y ? sleeperBounds.min.y - tmpLocalCam.y : tmpLocalCam.y > sleeperBounds.max.y ? tmpLocalCam.y - sleeperBounds.max.y : 0
-      const bz = tmpLocalCam.z < sleeperBounds.min.z ? sleeperBounds.min.z - tmpLocalCam.z : tmpLocalCam.z > sleeperBounds.max.z ? tmpLocalCam.z - sleeperBounds.max.z : 0
-      if (bx * bx + by * by + bz * bz > cullSq) {
+      // Build camera frustum in `inst` local space once; O(1) reject when entire yard is off-screen
+      tmpProjModel.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(inst.matrixWorld)
+      localFrustum.setFromProjectionMatrix(tmpProjModel)
+      if (!localFrustum.intersectsBox(sleeperBounds)) {
         inst.count = 0
         return
       }
 
-      // Build camera frustum in `inst` local space once, then test each sleeper within distance cap
-      tmpProjModel.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(inst.matrixWorld)
-      localFrustum.setFromProjectionMatrix(tmpProjModel)
       const dst = inst.instanceMatrix.array as Float32Array
       let written = 0
       for (let k = 0; k < totalSleepers; k++) {
-        const px = localPositions[k * 3]
-        const py = localPositions[k * 3 + 1]
-        const pz = localPositions[k * 3 + 2]
-        const dx = px - tmpLocalCam.x
-        const dy = py - tmpLocalCam.y
-        const dz = pz - tmpLocalCam.z
-        if (dx * dx + dy * dy + dz * dz > cullSq) continue
-        tmpSphere.center.set(px, py, pz)
+        tmpSphere.center.set(localPositions[k * 3], localPositions[k * 3 + 1], localPositions[k * 3 + 2])
         if (!localFrustum.intersectsSphere(tmpSphere)) continue
         const sOff = k * 16
         const dOff = written * 16
