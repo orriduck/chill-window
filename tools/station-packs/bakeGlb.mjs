@@ -17,8 +17,9 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
+import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
-export const BAKE_GLB_SCHEMA_VERSION = 6
+export const BAKE_GLB_SCHEMA_VERSION = 7
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 
@@ -287,7 +288,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
-  drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: compiledRoadGraph }))
+  const roadSplat = bakeRoadSplat({ kit, placer, ex })
+  drain(
+    geomMod.buildRoads(kit, placer, ex, streets, reachM, {
+      roadGraph: compiledRoadGraph,
+      omitCorridorRoads: Boolean(roadSplat)
+    })
+  )
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
 
   const props = { lamps: [], cars: [], bollards: [], signals: [] }
@@ -442,9 +449,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   return {
     glb,
     trimmedKit: Buffer.from(JSON.stringify(trimmed)),
+    roadSplat: roadSplat ? { png: roadSplat.png, meta: roadSplat.meta } : null,
     stats: {
       bakedBuildings,
       propCounts,
+      roadSplat: roadSplat?.stats ?? null,
       triangles: {
         A: ringA.idx.length / 3,
         roadsNear: streetsNear.idx.length / 3,

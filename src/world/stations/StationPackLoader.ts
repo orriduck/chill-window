@@ -1,6 +1,7 @@
 import type { RealTrackLine } from '../../generated/realTrack'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
 import { decodeRealTrackBin, setRealTrackLine } from '../realTrack'
+import type { RoadSplatAsset, RoadSplatMeta } from './roadSplat'
 import { STATION_KIT_RELEASE_M, activeStationKitIds, setStationKitTerrain, stationKitStops, type StationKitTerrain } from './stationKits'
 
 /** One file of a station pack (tools/station-packs/bake.mjs). */
@@ -13,6 +14,12 @@ export interface StationPackFile {
   terminus?: boolean
   inbound?: number
   outbound?: number
+  w?: number
+  h?: number
+  minA?: number
+  maxA?: number
+  minL?: number
+  maxL?: number
 }
 
 export interface StationPackEntry {
@@ -24,7 +31,7 @@ export interface StationPackEntry {
   path: string
   hash: string
   bytes: number
-  files: { scene?: StationPackFile; hero?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
+  files: { scene?: StationPackFile; roads?: StationPackFile; hero?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
 }
 
 export interface StationPackIndex {
@@ -64,6 +71,8 @@ interface PackSlot {
   text: Promise<string> | null
   scenePromise: Promise<ArrayBuffer | null> | null
   sceneLoaded: boolean
+  roadsPromise: Promise<RoadSplatAsset | null> | null
+  roadsLoaded: boolean
   heroPromise: Promise<ArrayBuffer | null> | null
   heroLoaded: boolean
   terrainPromise: Promise<StationKitTerrain | null> | null
@@ -87,6 +96,7 @@ export interface StationPackDiagnostics {
     id: string
     state: PackState
     sceneLoaded: boolean
+    roadsLoaded: boolean
     heroLoaded: boolean
     trackLoaded: boolean
     terrainLoaded: boolean
@@ -134,6 +144,8 @@ export class StationPackLoader {
         text: null,
         scenePromise: null,
         sceneLoaded: false,
+        roadsPromise: null,
+        roadsLoaded: false,
         heroPromise: null,
         heroLoaded: false,
         terrainPromise: null,
@@ -174,10 +186,11 @@ export class StationPackLoader {
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
         if (!slot.scenePromise && slot.entry.files.scene) void this.loadScene(slot).catch(() => {})
+        if (!slot.roadsPromise && slot.entry.files.roads) void this.loadRoads(slot).catch(() => {})
         if (!slot.heroPromise && slot.entry.files.hero) void this.loadHero(slot).catch(() => {})
         if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
         if (!slot.terrainPromise && slot.entry.files.terrain) void this.loadTerrain(slot).catch(() => {})
-      } else if (slot.state === 'held' || slot.sceneLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.roadsLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -203,7 +216,7 @@ export class StationPackLoader {
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         pending.push(this.ensurePrereqs(id))
-      } else if (slot.state === 'held' || slot.sceneLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
+      } else if (slot.state === 'held' || slot.sceneLoaded || slot.roadsLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
         this.evict(slot)
       }
     }
@@ -232,6 +245,13 @@ export class StationPackLoader {
     const slot = this.slots.get(id)
     if (!slot || !slot.entry.files.scene) return Promise.resolve(null)
     return this.loadScene(slot)
+  }
+
+  /** The baked corridor Road-Splat SDF PNG (`roads.png`) + track-local bbox metadata, or null when absent. */
+  kitRoadSplat(id: string): Promise<RoadSplatAsset | null> {
+    const slot = this.slots.get(id)
+    if (!slot || !slot.entry.files.roads) return Promise.resolve(null)
+    return this.loadRoads(slot)
   }
 
   /** The sculpted Tier 1 hero station glTF binary (`hero-station.glb`), or null when the pack has none. */
@@ -269,6 +289,7 @@ export class StationPackLoader {
             id: s.entry.id,
             state: s.state,
             sceneLoaded: s.sceneLoaded,
+            roadsLoaded: s.roadsLoaded,
             heroLoaded: s.heroLoaded,
             trackLoaded: s.trackLoaded,
             terrainLoaded: s.terrainLoaded,
@@ -306,6 +327,35 @@ export class StationPackLoader {
         throw err
       })
     slot.scenePromise = p
+    return p
+  }
+
+  private loadRoads(slot: PackSlot): Promise<RoadSplatAsset | null> {
+    if (slot.roadsPromise) return slot.roadsPromise
+    const f = slot.entry.files.roads
+    if (
+      !f ||
+      typeof f.w !== 'number' ||
+      typeof f.h !== 'number' ||
+      typeof f.minA !== 'number' ||
+      typeof f.maxA !== 'number' ||
+      typeof f.minL !== 'number' ||
+      typeof f.maxL !== 'number'
+    ) {
+      return Promise.resolve(null)
+    }
+    const meta: RoadSplatMeta = { w: f.w, h: f.h, minA: f.minA, maxA: f.maxA, minL: f.minL, maxL: f.maxL }
+    const p = this.get(this.url(slot.entry, f), slot)
+      .then((res) => res.arrayBuffer())
+      .then((bytes) => {
+        if (slot.roadsPromise === p) slot.roadsLoaded = true
+        return { bytes, meta }
+      })
+      .catch((err: unknown) => {
+        if (slot.roadsPromise === p) slot.roadsPromise = null
+        throw err
+      })
+    slot.roadsPromise = p
     return p
   }
 
@@ -407,6 +457,8 @@ export class StationPackLoader {
     slot.text = null
     slot.scenePromise = null
     slot.sceneLoaded = false
+    slot.roadsPromise = null
+    slot.roadsLoaded = false
     slot.heroPromise = null
     slot.heroLoaded = false
     slot.terrainPromise = null

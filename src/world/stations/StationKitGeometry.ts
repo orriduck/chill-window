@@ -957,6 +957,8 @@ export interface SerializedRoadGraph {
 
 export interface BuildRoadsOptions {
   roadGraph?: SerializedRoadGraph | null
+  /** Road Stage B2: omit > 2 km corridor 3D ribbons when the pack ships a terrain road-splat SDF (`roads.png`). */
+  omitCorridorRoads?: boolean
 }
 
 export interface BuildStreetPropsOptions {
@@ -1986,7 +1988,9 @@ function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
   const rg = opts?.roadGraph ?? null
+  const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
+    const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
     const paths: RibbonPath[] = kit.roads.map((row) => {
       const dec = decodeKitRoad(row)
       return {
@@ -1995,8 +1999,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         mark: ROAD_MARK_CODE + dec.cls
       }
     })
-    yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
-    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), maxDistM, ROAD_STEP_NEAR_M)
+    yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M)
     return
   }
 
@@ -2037,8 +2041,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     })
   }
 
-  // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M without overlapping the 0-2 km roadGraph.
-  if (maxDistM > ROAD_NEAR_MAX_M) {
+  // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M unless replaced by the Road Stage B2 terrain splat.
+  if (maxDistM > ROAD_NEAR_MAX_M && !omitCorridor) {
     for (const row of kit.roads) {
       const dec = decodeKitRoad(row)
       const clipped = clipPolylineOutsideRadius(outlineFromFlat(row, dec.coordOffset, 0.1), ROAD_NEAR_MAX_M)
