@@ -316,15 +316,15 @@
    "endpoint": "geofabrik:azerbaijan",
    "method": "nearest-train-station",
    "offsetFromTableM": 1343,
-   "buildings": 298,
+   "buildings": 299,
    "rings": {
-    "A": 39,
-    "B": 259,
-    "C": 67
+    "A": 38,
+    "B": 261,
+    "C": 66
    },
-   "committedBytes": 139029,
-   "bytes": 108584,
-   "png": 24020
+   "committedBytes": 142994,
+   "bytes": 112320,
+   "png": 24170
   },
   "baku-central": {
    "ok": true,
@@ -3134,6 +3134,16 @@
    "kartaview": "blocked",
    "sketchfab": "ok",
    "youtube": "ok",
+   "manual": "none"
+  },
+  "kurdamir": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "empty",
+   "youtube": "empty",
    "manual": "none"
   }
  },
