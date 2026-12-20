@@ -145,16 +145,16 @@
    "endpoint": "geofabrik:serbia",
    "method": "name-match",
    "offsetFromTableM": 473,
-   "buildings": 7836,
+   "buildings": 7851,
    "rings": {
-    "A": 297,
-    "B": 7539,
-    "C": 39113,
+    "A": 296,
+    "B": 7555,
+    "C": 39086,
     "D": 215
    },
-   "committedBytes": 696039,
-   "bytes": 486501,
-   "png": 50036
+   "committedBytes": 716657,
+   "bytes": 506602,
+   "png": 50026
   },
   "nis": {
    "ok": true,
@@ -2977,6 +2977,16 @@
    "manual": "none"
   },
   "gyor": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "belgrade-centar": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",

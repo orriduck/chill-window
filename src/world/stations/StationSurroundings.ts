@@ -80,6 +80,7 @@ export interface StationSplineLike {
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
+  getRebaseVersion?(): number
 }
 
 export interface StationSurfaceLike {
@@ -93,16 +94,16 @@ export interface StationSurfaceLike {
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
 const FOCUS_CACHE_MAX = 8
-const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: number; centerS: number }>>()
+const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: number; centerS: number; rebaseVersion?: number }>>()
 
 /**
  * Runs `fn` with the surface's projection cache centred on `focusS`, then puts the live cache back. A kit is built
  * once, wherever the train is, but must sample the ground the terrain will draw when the train gets there: a point
  * outside the live window projects onto its edge and gets the wrong corridor blend (houses floated 9 km out).
  */
-function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, focusS: number, fn: () => T): T {
+function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, rebaseVersion: number, focusS: number, fn: () => T): T {
   if (!surface.swapCache || !surface.ensureCacheAround) return fn()
-  const live = surface.swapCache(null) as { anchorS: number; centerS: number } | null
+  const live = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number } | null
   if (live && live.anchorS === anchorS && Math.abs(focusS - live.centerS) <= CACHE_HALF_SPAN_S - FOCUS_EDGE_M) {
     surface.swapCache(live)
     return fn()
@@ -111,9 +112,10 @@ function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, focusS:
   if (!byKey) focusCaches.set(surface, (byKey = new Map()))
   const key = Math.floor(focusS / CACHE_GRID_SNAP_S)
   let c = byKey.get(key)
-  if (!c || c.anchorS !== anchorS) {
+  if (!c || c.anchorS !== anchorS || c.rebaseVersion !== rebaseVersion) {
     surface.ensureCacheAround(focusS)
-    c = surface.swapCache(null) as { anchorS: number; centerS: number }
+    c = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number }
+    c.rebaseVersion = rebaseVersion
     byKey.set(key, c)
     if (byKey.size > FOCUS_CACHE_MAX) byKey.delete(byKey.keys().next().value!)
   }
@@ -293,7 +295,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
         const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
         return { low: Math.min(mid, t1, t2) - anchor.y, mid: mid - anchor.y, high: Math.max(mid, t1, t2) - anchor.y }
       }
-      return withCacheFocus(surface, spline.getAnchorS(), path(x, z).s, sample)
+      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, path(x, z).s, sample)
     },
     line(along: number) {
       placerWork.samples++
@@ -318,6 +320,7 @@ interface ActiveKit {
   worstStepSamples: number
   anchor: THREE.Vector3
   frameAnchorS: number
+  frameRebaseVersion: number
   job: Generator<void, void, void> | null
   group: THREE.Group
   bakedRoot: THREE.Group
@@ -379,8 +382,9 @@ export class StationSurroundingsSystem {
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
     this.lastTrainS = trainS
     const anchorS = this.spline.getAnchorS()
+    const rebaseVersion = this.spline.getRebaseVersion?.() ?? 0
     for (const k of [...this.kits.values()]) {
-      if (k.frameAnchorS !== anchorS) this.freeKit(k.key)
+      if (k.frameAnchorS !== anchorS || k.frameRebaseVersion !== rebaseVersion) this.freeKit(k.key)
     }
 
     const keepList = this.kitsInRange(trainS, STATION_KIT_RELEASE_M)
@@ -565,6 +569,7 @@ export class StationSurroundingsSystem {
       worstStepSamples: 0,
       anchor: smp.worldPos.clone(),
       frameAnchorS: this.spline.getAnchorS(),
+      frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,
       job: null,
       group,
       bakedRoot,
