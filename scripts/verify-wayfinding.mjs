@@ -95,36 +95,43 @@ try {
     const rect = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right } }
     return { first: rect('.wayfind-pill-telemetry'), second: rect('.wayfind-pill-controls'), blocks: Array.from(document.querySelectorAll('[data-solari-block]')).map((el) => ({ id: el.dataset.solariBlock, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width })), viewportWidth: innerWidth }
   })
-  check('core instrument order', results.badges.blocks.map((b) => b.id).join(',') === 'time,weather,region,next-station,speed,view,audio,options')
-  check('all badge targets are at least 44px', results.badges.blocks.every((b) => b.height >= 44 && b.width >= 44))
+  check('core instrument order', results.badges.blocks.map((block) => block.id).join(',') === 'next-station,time,weather,speed,view,audio,options')
+  check('all badge targets are at least 44px', results.badges.blocks.every((block) => block.height >= 44 && block.width >= 44))
   check('badges fit viewport', results.badges.first.x >= 0 && results.badges.first.right <= results.badges.viewportWidth + 1)
-  check(mobile ? 'mobile stacks two badges' : 'desktop spaces two badges', mobile ? results.badges.second.y > results.badges.first.y : results.badges.second.x > results.badges.first.right)
   if (mobile) {
-    const regionValue = page.locator('[data-solari-block="region"] .wayfind-value-wrap')
-    check('mobile keeps the region name behind its icon', !(await regionValue.isVisible()))
-    check('mobile icon controls are compact 44px squares', results.badges.blocks.slice(5).every((block) => block.width === 44 && block.height === 44))
+    check('mobile icon controls are 44px squares', results.badges.blocks.slice(-3).every((block) => block.width === 44 && block.height === 44))
     check('mobile controls have no visible text labels', await page.locator('.wayfind-pill-controls button').evaluateAll((buttons) => buttons.every((button) => button.innerText.trim() === '')))
-    const region = page.locator('[data-solari-block="region"]')
-    await activate(region)
-    await page.locator('#wayfind-detail-region').waitFor({ state: 'visible' })
-    await activate(region)
   }
+  const carousel = page.locator('.journey-carousel')
+  const layouts = async () => page.locator('.journey-carousel, [data-solari-block="next-station"], [data-solari-block="speed"]').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return [x, y, width, height]
+    })
+  )
+  async function verifyCarousel() {
+    const initial = await layouts()
+    await activate(carousel)
+    await page.locator('.journey-carousel[aria-label$="Show station"]').waitFor()
+    await page.waitForTimeout(180)
+    assert.deepEqual(await layouts(), initial, 'the region view keeps all three controls anchored')
+    await activate(carousel)
+    await page.locator('.journey-carousel[aria-label$="Show region"]').waitFor()
+    await page.waitForTimeout(180)
+    assert.deepEqual(await layouts(), initial, 'returning to the station keeps all three controls anchored')
+    results.checks.push('station and region carousel keeps the station area, ETA and speed stable')
+  }
+  await verifyCarousel()
   const time = page.locator('[data-solari-block="time"]')
   const timeDetail = page.locator('#wayfind-detail-time')
   if (!mobile) {
     await time.hover()
     await time.focus()
     check('telemetry stays collapsed on hover and focus', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
-    check('hover and focus leave the inline label collapsed', await time.locator('.wayfind-expand').evaluate((element) => getComputedStyle(element).opacity === '0'))
   }
   await activate(time)
   check('telemetry details open on click or tap', await time.getAttribute('aria-expanded') === 'true')
   await timeDetail.waitFor({ state: 'visible' })
-  if (!mobile) {
-    const inlineLabel = time.locator('.wayfind-expand')
-    await page.waitForFunction((element) => getComputedStyle(element).opacity === '1', await inlineLabel.elementHandle())
-    check('the desktop inline label is visible after click', await inlineLabel.isVisible())
-  }
   await shot('details')
   await activate(time)
   check('a second click or tap closes telemetry details', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
