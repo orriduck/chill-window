@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cachePath, cachedJson } from './http.mjs'
-import { haversineM, makeFrame } from './geo.mjs'
+import { assertFrame, haversineM, makeFrame } from './geo.mjs'
 import { OSM_DIR, REFS_DIR } from './paths.mjs'
 
 const RADIUS_M = 400
@@ -32,9 +32,28 @@ function headingDiff(a, b) {
   return Math.abs(((a - b + 540) % 360) - 180)
 }
 
-function toLocal(frame, v) {
+function photoPose(frame, v) {
   const [along, left] = frame.toTrack(v.lat, v.lon)
-  return { ...v, along: Math.round(along * 10) / 10, left: Math.round(left * 10) / 10, headingRelDeg: Math.round((((v.headingDeg - frame.travelBearingDeg) % 360) + 540) % 360 - 180) }
+  const headingRelDeg = (((v.headingDeg - frame.travelBearingDeg) % 360) + 540) % 360 - 180
+  return { ...v, along, left, headingRelDeg }
+}
+
+function toLocal(frame, v) {
+  const { along, left, headingRelDeg } = photoPose(frame, v)
+  return { ...v, along: Math.round(along * 10) / 10, left: Math.round(left * 10) / 10, headingRelDeg: Math.round(headingRelDeg) }
+}
+
+/** The scorer can use the original camera coordinates without the file format's rounding. */
+export function viewpointsInFrame(refs, target) {
+  assertFrame(refs.frame)
+  assertFrame(target)
+  const frame = makeFrame(...target.origin, target.travelBearingDeg)
+  return refs.viewpoints.map((v) => {
+    if (![v.lat, v.lon, v.headingDeg].every(Number.isFinite) || Math.abs(v.lat) > 90 || Math.abs(v.lon) > 180) {
+      throw new Error(`Invalid photo coordinates or heading for ${v.id}`)
+    }
+    return photoPose(frame, v)
+  })
 }
 
 async function panoramax(point) {

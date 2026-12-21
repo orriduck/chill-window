@@ -50,6 +50,39 @@ export function makeFrame(lat0, lon0, travelBearingDeg = 0) {
   }
 }
 
+export function assertFrame(frame) {
+  const origin = frame?.origin
+  if (
+    !Array.isArray(origin) || origin.length !== 2 ||
+    !Number.isFinite(origin[0]) || Math.abs(origin[0]) >= 90 ||
+    !Number.isFinite(origin[1]) || Math.abs(origin[1]) > 180 ||
+    !Number.isFinite(frame.travelBearingDeg)
+  ) {
+    throw new Error('Missing or invalid station frame (origin, travelBearingDeg)')
+  }
+}
+
+export function sameFrame(src, dst) {
+  assertFrame(src)
+  assertFrame(dst)
+  return src.origin[0] === dst.origin[0] && src.origin[1] === dst.origin[1] && src.travelBearingDeg === dst.travelBearingDeg
+}
+
+/** Convert track-local metres via geographic coordinates. Each origin has its own east scale. */
+export function makeFrameConverter(srcFrame, dstFrame) {
+  if (sameFrame(srcFrame, dstFrame)) return (a, l) => [a, l]
+  const sf = makeFrame(...srcFrame.origin, srcFrame.travelBearingDeg)
+  const df = makeFrame(...dstFrame.origin, dstFrame.travelBearingDeg)
+  const sfe = Math.sin(srcFrame.travelBearingDeg * RAD)
+  const sfn = Math.cos(srcFrame.travelBearingDeg * RAD)
+  return (a, l) => {
+    const e = a * sfe - l * sfn
+    const n = a * sfn + l * sfe
+    const [lat, lon] = sf.fromEN(e, n)
+    return df.toTrack(lat, lon)
+  }
+}
+
 function perpDist(p, a, b) {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]

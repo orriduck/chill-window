@@ -16,7 +16,7 @@
 
 import { gzipSync } from 'node:zlib'
 import { lineIndex, sampleWays } from '../../../scripts/lib/roadMetrics.mjs'
-import { makeFrame } from './geo.mjs'
+import { makeFrameConverter } from './geo.mjs'
 import { ROAD_CODES, encodeRoadFlags, roadHalfWidthDm } from './kit.mjs'
 import { CROSSING_KINDS, STREET_CLASSES } from './streets.mjs'
 
@@ -41,7 +41,6 @@ const MAJOR_OR_BUSY = new Set([
   'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'
 ])
 const NON_TRAFFIC = new Set(['pedestrian', 'service'])
-const DEG_TO_RAD = Math.PI / 180
 const EPS = 1e-6
 
 const dm = (v) => Math.round(v * 10)
@@ -292,28 +291,6 @@ export function simplifyPolylinePinned(pts, tolM = DEFAULT_DP_TOL_M) {
   const out = []
   for (let i = 0; i < pts.length; i++) if (keep[i]) out.push([pts[i][0], pts[i][1]])
   return out
-}
-
-function makeFrameConverter(srcFrame, dstFrame) {
-  if (
-    !srcFrame?.origin ||
-    !dstFrame?.origin ||
-    (srcFrame.origin[0] === dstFrame.origin[0] &&
-      srcFrame.origin[1] === dstFrame.origin[1] &&
-      srcFrame.travelBearingDeg === dstFrame.travelBearingDeg)
-  ) {
-    return (a, l) => [a, l]
-  }
-  const sf = makeFrame(srcFrame.origin[0], srcFrame.origin[1], srcFrame.travelBearingDeg)
-  const df = makeFrame(dstFrame.origin[0], dstFrame.origin[1], dstFrame.travelBearingDeg)
-  const sfe = Math.sin(srcFrame.travelBearingDeg * DEG_TO_RAD)
-  const sfn = Math.cos(srcFrame.travelBearingDeg * DEG_TO_RAD)
-  return (a, l) => {
-    const e = a * sfe - l * sfn
-    const n = a * sfn + l * sfe
-    const [lat, lon] = sf.fromEN(e, n)
-    return df.toTrack(lat, lon)
-  }
 }
 
 /** Matches street names from osm/<id>.json `roads[].n` onto streets ways by spatial proximity & class. */
