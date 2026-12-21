@@ -106,13 +106,45 @@ export function computeFarGrassTaper(distFromCamM: number, alongHeadingM: number
   return farWeight
 }
 
+export function hasBladeGrassCover(coverShare: number): boolean {
+  return Number.isFinite(coverShare) && coverShare > 0
+}
+
+export interface BladeGrassBufferVisibilityTarget {
+  group: { visible: boolean }
+  grass: { setEnabled(enabled: boolean): unknown }
+  coverShare: number
+}
+
+/**
+ * Keep only the active buffer visible and enabled when it has non-zero baked cover.
+ * Prevents zero-cover tiles (paved cities/stations, deep snow) from submitting draw calls
+ * while keeping `BladeGrassField.root` driven by viewpoint visibility so `update()` still
+ * rebakes and recovers automatically when the train leaves into a meadow.
+ */
+export function syncBladeGrassBuffersVisibility(
+  buffers: readonly BladeGrassBufferVisibilityTarget[],
+  activeIndex: number,
+  lost: boolean
+): boolean {
+  let anyVisible = false
+  for (let i = 0; i < buffers.length; i++) {
+    const buf = buffers[i]
+    const visible = !lost && i === activeIndex && hasBladeGrassCover(buf.coverShare)
+    buf.group.visible = visible
+    buf.grass.setEnabled(visible)
+    if (visible) anyVisible = true
+  }
+  return anyVisible
+}
+
 /**
  * Zero-allocation live instance counter for a visible BladeGrassField buffer scene.
  * Sums visible InstancedMesh / InstancedBufferGeometry blade instances scaled by the baked grass-map cover share,
  * falling back to the weighted LOD blade estimate only when visible non-instanced tile meshes exist.
  */
 export function countVisibleGrassInstances(root: THREE.Object3D, coverShare: number): number {
-  if (!root.visible || !(coverShare > 0)) return 0
+  if (!root.visible || !hasBladeGrassCover(coverShare)) return 0
   const clampedCover = coverShare > 1 ? 1 : coverShare
   let instanced = 0
   let visibleMeshes = 0
@@ -373,20 +405,26 @@ export class BladeGrassField {
         }
       })
       buf.grass.setInteraction(false)
-      buf.grass.setEnabled(i === 0)
+      buf.grass.setEnabled(false)
+      buf.group.visible = false
       field.buffers.push(buf)
       field.job = null
     }
     field.active = 0
-    field.buffers[0].group.visible = true
+    field.syncBufferVisibility()
     return field
   }
 
   private setWorldOffset: ((x: number, z: number) => void) | null = null
 
+  private syncBufferVisibility(): boolean {
+    return syncBladeGrassBuffersVisibility(this.buffers, this.active, this.lost)
+  }
+
   /** Pure `.visible` toggle for viewpoint profiles (zero disposal, zero shader recompile). */
   public setViewVisible(visible: boolean): void {
     this.root.visible = visible
+    this.syncBufferVisibility()
   }
 
   public isViewVisible(): boolean {
@@ -412,7 +450,7 @@ export class BladeGrassField {
 
   public invalidate(focus: THREE.Vector3, forward: THREE.Vector3): void {
     this.lost = true
-    for (const b of this.buffers) b.group.visible = false
+    this.syncBufferVisibility()
     if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
     const act = this.buffers[this.active]
     const job = this.startJob(act, focus.x + this.forward.x * LEAD_M, focus.z + this.forward.z * LEAD_M, null)
@@ -484,13 +522,14 @@ export class BladeGrassField {
       if (this.job.phase === 'ready' && !this.job.shiftDelta) this.swapTo(this.job)
     }
 
-    if (!this.lost) act.grass.update(this.clock)
+    if (!this.lost && hasBladeGrassCover(act.coverShare)) act.grass.update(this.clock)
     const nowAct = this.buffers[this.active]
-    if (nowAct !== act && !this.lost) nowAct.grass.update(this.clock)
+    if (nowAct !== act && !this.lost && hasBladeGrassCover(nowAct.coverShare)) nowAct.grass.update(this.clock)
   }
 
   public getStats(): Record<string, unknown> {
     const act = this.buffers[this.active]
+    const coverActive = Boolean(act && !this.lost && hasBladeGrassCover(act.coverShare))
     return {
       ...(act?.grass.getStats() ?? {}),
       recenters: this.recenters,
@@ -500,6 +539,8 @@ export class BladeGrassField {
       bake: this.lastBake,
       camera: this.ctx.camera.position.toArray().map((v) => Math.round(v)),
       lost: this.lost,
+      coverActive,
+      activeBufferVisible: Boolean(act?.group.visible),
       jobPhase: this.job?.phase ?? null
     }
   }
@@ -533,19 +574,12 @@ export class BladeGrassField {
 
   private swapTo(job: FieldJob): void {
     const next = job.target
-    const prevIdx = this.active
     const nextIdx = this.buffers.indexOf(next)
     this.job = null
     this.lost = false
-    if (nextIdx !== prevIdx) {
-      const prev = this.buffers[prevIdx]
-      prev.group.visible = false
-      prev.grass.setEnabled(false)
-    }
-    next.grass.setEnabled(true)
-    next.group.visible = true
-    this.syncWorldOffset()
     this.active = nextIdx
+    this.syncBufferVisibility()
+    this.syncWorldOffset()
     this.recenters++
   }
 
