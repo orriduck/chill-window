@@ -23,6 +23,26 @@ describe('Cabin journey', () => {
     train.dispose()
   })
 
+  it('lets a ray reach the journal through the transparent steam over the cup', () => {
+    const train = new TrainConsist()
+    const seats = train.getCarriageSeats('lounge')
+    const camera = new THREE.PerspectiveCamera(54, 1280 / 800, 0.14, 300)
+    const floor = train.getActiveCarriageRoot('lounge')
+    camera.position.copy(seats[0].eye)
+    camera.lookAt(seats[0].look)
+    camera.updateMatrixWorld()
+    floor.updateMatrixWorld(true)
+    const ray = new THREE.Raycaster()
+    const page = new THREE.Vector3(0.91, 1.08 + 0.75, 0.14).project(camera)
+    ray.setFromCamera(new THREE.Vector2(page.x, page.y), camera)
+    const service = floor.getObjectByName('InteractiveTeaService')!
+    const steam = service.children.find(o => o instanceof THREE.Mesh && o.material === train.palette.steamMat)!
+    const bounds = new THREE.Box3().setFromObject(steam)
+    expect(ray.ray.intersectsBox(bounds)).toBe(true)
+    expect(ray.intersectObject(steam)).toHaveLength(0)
+    train.dispose()
+  })
+
   it('remembers physical seat and fixture state separately per coach, including reload', () => {
     let value = ''
     const storage = { getItem: () => value, setItem: (_: string, v: string) => { value = v } }
