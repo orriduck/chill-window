@@ -1,7 +1,8 @@
 // Top-down road capture for the roads dimension (.agents/skills/landscape-acceptance/SKILL.md). Real WebGPU renders:
 // per tile a full render, a street-only render (setLandscapeIsolationForTest('stationRoads')), two sky-only renders
 // and, near the stop, a zebra-only render. OSM is drawn into the same screen through the engine's projection of
-// kit-local points, so scene and OSM masks share pixels exactly. Numbers come from roadMetrics.mjs.
+// kit-local points. A reprojected cutout gets diagnostic overlays only until registration is verified.
+import { makeFrameConverter, sameFrame } from '../../tools/station-refs/lib/geo.mjs'
 import { waitFrames } from './browser.mjs'
 import { MAJOR, expectedWidthM, kitJunctions, measureTile, roadLuminance, sampleWays, streetFacts, summariseZone, tramCoverage } from './roadMetrics.mjs'
 
@@ -196,16 +197,47 @@ async function waitRevealed(page, id, timeoutMs = 90_000) {
 
 const groupOf = (cls) => (MAJOR.has(cls) ? 'major' : cls.startsWith('tertiary') ? 'tertiary' : ['residential', 'unclassified', 'living_street'].includes(cls) ? 'minor' : 'other')
 
+/** Keep the street schema in dm, without rounding the transformed coordinates a second time. */
+export function streetsInFrame(streets, target) {
+  if (sameFrame(streets.frame, target)) return streets
+  const convert = makeFrameConverter(streets.frame, target)
+  const point = ([a, l, ...tags]) => {
+    const [x, y] = convert(a / 10, l / 10)
+    return [x * 10, y * 10, ...tags]
+  }
+  const line = (row, offset) => {
+    const out = row.slice(0, offset)
+    for (let i = offset; i < row.length; i += 2) out.push(...point([row[i], row[i + 1]]))
+    return out
+  }
+  const result = {
+    ...streets,
+    frame: target,
+    cutFrame: streets.cutFrame ?? streets.frame,
+    ways: streets.ways.map((row) => line(row, 8)),
+    tram: streets.tram.map((row) => line(row, 0))
+  }
+  for (const key of ['junctions', 'joins', 'ends', 'signals', 'crossings', 'stops']) {
+    if (streets[key]) result[key] = streets[key].map(point)
+  }
+  return result
+}
+
 /**
  * Capture and measure the roads evidence. `h` = { frameAt, settle, pose, isolate, writeImage } from score-landscape.mjs.
  * Returns ev.roads: one summary per zone plus the furniture counts (signals, crossings, tram, stops).
  */
-export async function captureRoads(page, st, streets, kit, h) {
-  const facts = streetFacts(streets, 2000)
+export async function captureRoads(page, st, streets, target, kit, h) {
+  const reference = streetsInFrame(streets, target)
+  const facts = streetFacts(reference, 2000)
   const ways = facts.ways
   const expW = ways.map(expectedWidthM)
   const props = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getStationStreetPropsForTest())
   const out = { zones: {}, osm: { ways: ways.length, junctions: facts.junctions.length, signalNodes: facts.signalNodes.length, signalisedJunctions: facts.signalised.length, paintedCrossings: facts.crossings.length, tramKm: facts.tramKm, busStops: facts.busStops, tramStops: facts.tramStops }, sceneProps: props }
+  // A transformed cutout can omit part of the target disc. Keep the overlays for registration checks.
+  if (reference.cutFrame || !Number.isFinite(reference.radiusM) || reference.radiusM < 2000) {
+    out.missing = 'IoU N/A until full 2 km coverage and pixel registration are verified'
+  }
   for (const zone of ROAD_ZONES) {
     const eyeM = zone.halfH / Math.tan((FOV_DEG / 2) * (Math.PI / 180))
     const samples = sampleWays(ways, zone.radiusM, zone.stepM)
@@ -215,7 +247,7 @@ export async function captureRoads(page, st, streets, kit, h) {
     const parts = []
     const grid = cells(zone.radiusM, zone.halfH)
     const centre = grid.reduce((b, c) => (Math.hypot(c.a, c.l) < Math.hypot(b.a, b.l) ? c : b), grid[0])
-    for (const c of grid) {
+    for (const c of out.missing ? [centre] : grid) {
       let camA = c.a
       let camL = c.l
       for (let k = 0; k < 3; k++) {
@@ -276,6 +308,9 @@ export async function captureRoads(page, st, streets, kit, h) {
         wantLum: zone.detail, picture: c === centre, colours: OSM_COLOURS, ppm,
         labels: ['render (top-down)', 'OSM (width by class; red signals, white crossings, purple tram)', 'overlay: green both, red OSM only, blue scene only']
       })
+      if (masks.picture) await h.writeImage(`roads-topdown-${zone.id}.webp`, masks.picture)
+      if (masks.picture && zone.detail) await h.writeImage('roads-air.webp', full, true)
+      if (out.missing) continue
       const n = masks.w * masks.h
       const road = unpackBits(masks.road, n)
       const lum = masks.lum ? new Uint8Array(Buffer.from(masks.lum, 'base64')) : null
@@ -297,14 +332,18 @@ export async function captureRoads(page, st, streets, kit, h) {
         crossings: crossings.map((x, i) => ({ id: i, x: xPx[i][0], y: xPx[i][1], inCell: inCell(c, x[0], x[1]) }))
       }
       parts.push(measureTile(tile))
-      if (masks.picture) await h.writeImage(`roads-topdown-${zone.id}.webp`, masks.picture)
-      if (masks.picture && zone.detail) await h.writeImage('roads-air.webp', full, true)
       console.log(`[score] roads ${zone.id} tile ${parts.length}/${grid.length}: ${Math.round(ppm * 100) / 100} px/m`)
+    }
+    if (out.missing) {
+      out.zones[zone.id] = { radiusM: zone.radiusM, iou: null }
+      console.log(`[score] roads ${zone.id}: ${out.missing}`)
+      continue
     }
     const kj = kitJunctions(kit.roads, zone.radiusM)
     out.zones[zone.id] = summariseZone(parts, { ways, stepM: zone.stepM, radiusM: zone.radiusM, osmJunctions: junctions, kitJunctions: kj, crossings: zone.detail })
     console.log(`[score] roads ${zone.id}: IoU ${out.zones[zone.id].iou} recall ${out.zones[zone.id].recall} gaps ${out.zones[zone.id].gaps}`)
   }
+  if (out.missing) return out
   const signalKinds = Object.entries(props).filter(([k]) => /signal|traffic/i.test(k))
   out.furniture = {
     signals: { osmNodes: facts.signalNodes.length, osmJunctions: facts.signalised.length, scene: signalKinds.reduce((a, [, v]) => a + v, 0) },

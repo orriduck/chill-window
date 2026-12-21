@@ -16,6 +16,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './lib/browser.mjs'
 import { dataUrlBytes } from './lib/imageDiff.mjs'
 import { compose, fetchImage, freePort, pixels, readJson, shuffle } from './lib/scoreShared.mjs'
@@ -38,6 +39,8 @@ import {
   visibleLayerMask
 } from './lib/landscapeMetrics.mjs'
 import { LANDSCAPE_JUDGED as JUDGED, TARGET, scoreJudges, scoreLandscape, summariseRuns } from './lib/landscapeScore.mjs'
+import { assertFrame, sameFrame } from '../tools/station-refs/lib/geo.mjs'
+import { viewpointsInFrame } from '../tools/station-refs/lib/viewpoints.mjs'
 import { captureRoads } from './lib/roadCapture.mjs'
 import { applyShot, buildShots, pinFrames, planStation, readOsm, waitStationReady } from './verify-stations.mjs'
 
@@ -143,6 +146,17 @@ function viewpointShot(vp, st) {
   }
 }
 
+/** Partial runs and --skip-capture must not promote local coordinates from an older card. */
+export function currentReferences(prev, target) {
+  if (!prev || (prev.referenceFrame && sameFrame(prev.referenceFrame, target))) return prev
+  return {
+    ...prev,
+    refs: [],
+    missingRefs: [{ shot: 'all', how: 'Recapture photos with --parts refs in the current station frame' }],
+    roads: { missing: 'IoU N/A for cached evidence without a matching station frame. Recapture with --parts roads' }
+  }
+}
+
 async function capture(opts, st, osm, work, prev) {
   const want = (p) => opts.parts.has(p)
   for (let k = 1; want('runs') && k <= opts.runs; k++) {
@@ -170,7 +184,7 @@ async function capture(opts, st, osm, work, prev) {
   const errors = []
   const preview = await startPreview(await freePort(opts.port))
   let browser
-  const ev = { horizonBins: prev?.horizonBins ?? null, hasKit: prev?.hasKit ?? null, near: prev?.near ?? [], refs: prev?.refs ?? [], materials: prev?.materials ?? [], horizon: prev?.horizon ?? null, missingRefs: prev?.missingRefs ?? null, groundContact: prev?.groundContact ?? null, roads: prev?.roads ?? null }
+  const ev = { referenceFrame: osm.frame, horizonBins: prev?.horizonBins ?? null, hasKit: prev?.hasKit ?? null, near: prev?.near ?? [], refs: prev?.refs ?? [], materials: prev?.materials ?? [], horizon: prev?.horizon ?? null, missingRefs: prev?.missingRefs ?? null, groundContact: prev?.groundContact ?? null, roads: prev?.roads ?? null }
   if (!['near', 'sweep', 'refs', 'roads'].some(want)) return { ...ev, errors: prev?.errors ?? [], stability, budgets: budgetsRow }
   try {
     const launched = await launchWebGpuBrowser({ width: 1440, height: 900, dpr: 1.5 })
@@ -262,7 +276,7 @@ async function capture(opts, st, osm, work, prev) {
       ev.missingRefs = vps?.missing ?? [{ shot: 'all', how: `npm run refs:stations -- viewpoints --only ${st.id}` }]
       ev.refs = []
     }
-    for (const vp of want('refs') ? (vps?.viewpoints ?? []) : []) {
+    for (const vp of want('refs') && vps ? viewpointsInFrame(vps, osm.frame) : []) {
       let photoUrl
       try {
         photoUrl = await fetchImage(vp.image, resolve('.cache/landscape-refs', st.id))
@@ -341,7 +355,7 @@ async function capture(opts, st, osm, work, prev) {
     const streets = readJson(resolve('docs/landscape/stations/streets', `${st.id}.json`))
     const kit = readJson(resolve('public/stations', `${st.id}.json`))
     if (want('roads') && streets && kit && ev.hasKit) {
-      ev.roads = await captureRoads(page, st, streets, kit, {
+      ev.roads = await captureRoads(page, st, streets, osm.frame, kit, {
         frameAt,
         settle,
         isolate,
@@ -578,6 +592,7 @@ async function main() {
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version
   const st = await planStation(opts.station)
   const { osm } = readOsm(opts.station)
+  assertFrame(osm.frame)
   const work = resolve('.verify/landscape', st.id)
   mkdirSync(work, { recursive: true })
   const evPath = resolve(work, 'evidence.json')
@@ -586,9 +601,9 @@ async function main() {
     captured = readJson(evPath)?.captured
     if (!captured) throw new Error(`no captured evidence at ${evPath}; run without --skip-capture`)
   } else {
-    captured = await capture(opts, st, osm, work, readJson(evPath)?.captured ?? null)
+    captured = await capture(opts, st, osm, work, currentReferences(readJson(evPath)?.captured, osm.frame))
   }
-  const ev = collectEvidence(work, captured, osm)
+  const ev = collectEvidence(work, currentReferences(captured, osm.frame), osm)
   ev.judges = readJudges(work)
   ev.frameShare = readRouteFrameShare()
   writeFileSync(evPath, JSON.stringify({ captured, scored: { ...ev, captured: undefined } }, null, 1))
@@ -617,7 +632,9 @@ async function main() {
   if (pack) console.log(`[score] judge pack (${pack.items} items) -> ${pack.packDir}; put answers in ${resolve(work, 'judge', 'answers')} and rerun with --skip-capture`)
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}
