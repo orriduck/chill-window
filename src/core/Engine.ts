@@ -79,6 +79,7 @@ import type {
   CabinHitResult,
   InteractiveCabinKind
 } from '../train/CabinInteraction'
+import { seatLabel } from '../train-interior/loungeSeats'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
@@ -1637,6 +1638,8 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
+      berthCurtainsClosed: store.berthCurtainsClosed,
+      compartmentDoorOpen: store.compartmentDoorOpen,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
@@ -1683,6 +1686,8 @@ export class Engine {
       cabinLampsOn: store.cabinLampsOn,
       stoveLit: store.stoveLit,
       curtainsClosed: store.curtainsClosed,
+      berthCurtainsClosed: store.berthCurtainsClosed,
+      compartmentDoorOpen: store.compartmentDoorOpen,
       enabledProps: this.getEnabledPropsSet(store.enabledProps),
       radioPlaying: !store.audioMuted && store.radioVolume > 0.02,
       stationPhase: snap.phase,
@@ -1724,12 +1729,15 @@ export class Engine {
     this.lastAudioS = snap.s
   }
 
+  private seatLabelsReversed = false
+
   private syncSeatMetadata(carriage: CarriageId, seatIndex: number): number {
     const seats = this.consist.getCarriageSeats(carriage)
     const count = Math.max(1, seats.length)
     const safeIdx = ((Math.floor(seatIndex) % count) + count) % count
-    const label = seats[safeIdx]?.label ?? 'Window Seat'
-    useTrainStore.getState().setActiveSeat(safeIdx, label, count)
+    this.seatLabelsReversed = this.consist.reversed
+    this.cabinInteraction?.clearHover()
+    useTrainStore.getState().setActiveSeat(safeIdx, seats.map(seat => seatLabel(seat, this.seatLabelsReversed)))
     return safeIdx
   }
 
@@ -1745,6 +1753,10 @@ export class Engine {
         useTrainStore.getState().showToast(label)
       }
       return
+    }
+    if (this.viewpointFadeOutTimer !== null) {
+      this.cancelPendingViewpointFade()
+      s.setViewpointFadeActive(false)
     }
     if (s.cameraMode !== targetMode) {
       this.suppressNextCameraModeSub = true
@@ -1933,6 +1945,12 @@ export class Engine {
     }
 
     if (!crossMode) {
+      // A second choice before the opaque frame supersedes the queued profile swap.
+      if (this.viewpointFadeOutTimer !== null) {
+        this.cancelPendingViewpointFade()
+        useTrainStore.getState().setViewpointFadeActive(false)
+        return
+      }
       this.lastViewpointTransitionKind = 'smooth-intra'
       const s = useTrainStore.getState()
       this.cameraRig.setMode(
@@ -1978,9 +1996,9 @@ export class Engine {
   private resolveCabinHoverMeta(hit: CabinHitResult): { label: string; stateText?: string } {
     const s = useTrainStore.getState()
     if (hit.type === 'seat') {
-      const seats = this.consist.getCarriageSeats(s.activeCarriage)
       return {
-        label: hit.label ?? seats[hit.seatIndex]?.label ?? `Seat ${hit.seatIndex + 1}`
+        label: s.seatLabels[hit.seatIndex] ?? hit.label ?? `Seat ${hit.seatIndex + 1}`,
+        stateText: 'Sit here'
       }
     }
     if (hit.kind === 'lamp') {
@@ -2195,7 +2213,7 @@ export class Engine {
           this.carriageFadeTimer = null
         }
 
-        const safeSeatIdx = this.syncSeatMetadata(state.activeCarriage, 0)
+        const safeSeatIdx = this.syncSeatMetadata(state.activeCarriage, state.activeSeatIndex)
         const immediateCarriage = this.suppressNextCarriageVeil
         this.suppressNextCarriageVeil = false
         useTrainStore.getState().setCarriageTransitionActive(false)
@@ -2303,7 +2321,18 @@ export class Engine {
       (e) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
         const s = useTrainStore.getState()
+        if (e.isComposing || e.ctrlKey || e.metaKey || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
         const action = resolveShortcutAction(e)
+        if (action === 'cabin-light' || action === 'cabin-tea' || action === 'cabin-journal' ||
+            action === 'cabin-shade' || action === 'cabin-cove') {
+          if (e.repeat || e.altKey || !this.enteredRide || this.backgroundPaused ||
+              s.activeDrawer !== 'none' || s.viewpointFadeActive || s.cameraMode !== 'window') return
+          this.handleCabinInteraction({
+            'cabin-light': 'lamp', 'cabin-tea': 'tea', 'cabin-journal': 'journal',
+            'cabin-shade': 'curtain', 'cabin-cove': 'stove'
+          }[action] as InteractiveCabinKind)
+          return
+        }
         if (action === 'close-overlay') {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
         } else if (action === 'view-window') s.setCameraMode('window')
@@ -2325,6 +2354,9 @@ export class Engine {
     const settlement = sampleSettlementDensity(snap.s)
     const store = useTrainStore.getState()
 
+    if (this.seatLabelsReversed !== this.consist.reversed) {
+      this.syncSeatMetadata(store.activeCarriage, store.activeSeatIndex)
+    }
     if (loc.currentLeg !== this.lastLegIndex) {
       this.lastLegIndex = loc.currentLeg
       store.illuminatePlace(5500)
@@ -3349,7 +3381,7 @@ export class Engine {
         if (immediate) this.suppressNextCarriageVeil = true
         useTrainStore.getState().setActiveCarriage(carriage)
         this.suppressNextCarriageVeil = false
-        const safeSeatIdx = this.syncSeatMetadata(carriage, 0)
+        const safeSeatIdx = this.syncSeatMetadata(carriage, useTrainStore.getState().activeSeatIndex)
         const s = useTrainStore.getState()
         this.cameraRig.setMode(
           s.cameraMode,

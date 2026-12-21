@@ -1032,6 +1032,7 @@ export class TrainMaterialPalette {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       fog: false
     })
@@ -1060,6 +1061,7 @@ export class TrainMaterialPalette {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       fog: false
     })

@@ -34,6 +34,7 @@ Sit beside a warm, glowing Contemporary Modern Nordic carriage window as a monum
 | --- | --- |
 | `1` / `2` | Switch view: **Window** · **Exterior** (far oblique view; drag or `←` / `→` orbits it) |
 | `[` / `]` | Cycle in-seat / berth / armchair / corridor viewpoints inside active carriage |
+| `L` / `C` / `B` / `T` / `J` | Window view: cabin lights, ambient cove, blinds, tea, travel journal |
 | Click interior object (`Window`) | Toggle Cabin Lamps, Ambient Cove, Motorized Window Shades, Berth Privacy Curtains, Compartment Sliding Doors, pour fresh Coffee/Tea steam, write in Travel Journal, or switch seats |
 | Drag | Freelook (`Window`) · orbit around the train (`Exterior`) |
 | `R` / Double-click | Recenter camera |
@@ -51,7 +52,7 @@ npm run dev
 
 ## Network
 
-Version <!-- docs:begin version -->2.4.211<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
+Version <!-- docs:begin version -->2.4.214<!-- docs:end version --> runs <!-- docs:begin station-count -->190<!-- docs:end station-count --> stations over a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop with a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car consist. Anchor hubs, in travel order:
 
 <!-- docs:begin hubs -->
 - Zürich HB (Switzerland)
@@ -114,7 +115,7 @@ Every station belongs to one of <!-- docs:begin region-count -->25<!-- docs:end 
 Selectable carriage interiors:
 
 <!-- docs:begin interiors -->
-- **Car 02 · 1st Class Saloon** (`lounge`, 2 camera seats)
+- **Car 02 · 1st Class Saloon** (`lounge`, 4 camera seats)
 - **Car 04 · Nightjet Sleeper** (`sleeper`, 4 camera seats)
 - **Car 05 · Deluxe Suite** (`deluxe`, 3 camera seats)
 - **Car 07 · SBB Restaurant** (`bistro`, 2 camera seats)

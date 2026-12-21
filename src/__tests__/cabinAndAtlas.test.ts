@@ -71,16 +71,15 @@ describe('Phase 3 Living Cabin Themes, Cozy Props, Generative Radio & Route Atla
     const { props } = buildLoungeCabinProps(consist.palette)
     expect(props).toHaveLength(6)
 
-    const enabled = new Set<CabinPropId>(['gramophone', 'sketchbook'])
+    props[0].touchTime = 0.52
     for (let i = 0; i < 40; i++) {
-      updateCabinPropsAnimation(props, enabled, 0.05, true)
+      updateCabinPropsAnimation(props, 0.05, true)
     }
-    const gram = props.find((p) => p.id === 'gramophone')!
-    const fern = props.find((p) => p.id === 'fern')!
-    expect(gram.group.visible).toBe(true)
-    expect(gram.progress).toBeGreaterThan(0.95)
-    expect(fern.group.visible).toBe(false)
-    expect(fern.progress).toBeLessThan(0.05)
+    for (const prop of props) {
+      expect(prop.group.visible).toBe(true)
+      expect(prop.group.scale.toArray()).toEqual([1, 1, 1])
+      expect(prop.group.rotation.y).toBeCloseTo(prop.restYaw)
+    }
 
     consist.dispose()
   })

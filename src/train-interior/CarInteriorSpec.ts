@@ -1,3 +1,4 @@
+import { LOUNGE_SEATS } from './loungeSeats'
 import type { CarriageId } from '../store/trainStore'
 import type { ModelKey } from '../core/Assets'
 import type { InteractiveCabinKind } from '../train/CabinInteraction'
@@ -58,7 +59,7 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
     title: 'Car 02 · 1st Class Saloon',
     subtitle: 'SBB Giruno 2+1 Panorama Lounge with Overhead Frosted Luggage Racks',
     shellModelKey: 'coach-lounge',
-    seatCount: 2,
+    seatCount: LOUNGE_SEATS.length,
     windowBayPitchM: 2.2,
     hasGlassVestibulePartition: true,
     hasOverheadLuggageRacks: true,

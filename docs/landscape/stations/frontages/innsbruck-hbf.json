@@ -1,0 +1,340 @@
+{
+  "station": "innsbruck-hbf",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "cardTimestamp": "2026-12-18T21:21:19Z",
+  "hashes": {
+    "card": "8111b913df287915bd0eadfd04914adae58c0a6b5e1b473bb95314df36e77df6",
+    "kit": "a0d6ad1bbc0b9e6ce1ddce8d95bd72c0435305b179b19235146e78fba52df5bc",
+    "opl": "58d31977a45688d67a45da1987b1db398861571b980b22f28428be7b397b5707"
+  },
+  "bounds": [
+    0,
+    400,
+    0,
+    85
+  ],
+  "apartments": [
+    {
+      "way": "way/56133043",
+      "levels": 4,
+      "outlineDm": [
+        1474,
+        813,
+        1478,
+        651,
+        1627,
+        651,
+        1625,
+        811
+      ],
+      "entries": [
+        {
+          "node": "n14489495939",
+          "xy": [
+            160.63725075559478,
+            65.10727092511604
+          ],
+          "edge": 1,
+          "road": "w300708952",
+          "axisM": 4.281026862587597,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56133088",
+      "levels": 6,
+      "outlineDm": [
+        1625,
+        811,
+        1627,
+        651,
+        1780,
+        648,
+        1778,
+        811
+      ],
+      "entries": [
+        {
+          "node": "n14489495940",
+          "xy": [
+            164.8513255247634,
+            64.98125272690791
+          ],
+          "edge": 1,
+          "road": "w300708952",
+          "axisM": 4.116416541732552,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/98064906",
+      "levels": 5,
+      "outlineDm": [
+        1778,
+        803,
+        1780,
+        648,
+        1923,
+        648,
+        1921,
+        805
+      ],
+      "entries": [
+        {
+          "node": "n14489495942",
+          "xy": [
+            190.25947991573733,
+            64.81762584897707
+          ],
+          "edge": 1,
+          "road": "w300708950",
+          "axisM": 3.6577954415713907,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56133050",
+      "levels": 5,
+      "outlineDm": [
+        1921,
+        805,
+        1923,
+        648,
+        2068,
+        651,
+        2068,
+        807
+      ],
+      "entries": [
+        {
+          "node": "n14489495943",
+          "xy": [
+            194.95249712534965,
+            64.96826780599726
+          ],
+          "edge": 1,
+          "road": "w300708950",
+          "axisM": 3.7522703362783973,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/98064910",
+      "levels": 6,
+      "outlineDm": [
+        2068,
+        807,
+        2068,
+        651,
+        2202,
+        653,
+        2203,
+        810
+      ],
+      "entries": [
+        {
+          "node": "n14489495947",
+          "xy": [
+            216.38859144761904,
+            65.26159397841974
+          ],
+          "edge": 1,
+          "road": "w300708950",
+          "axisM": 3.789481879145262,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56133045",
+      "levels": 5,
+      "outlineDm": [
+        2203,
+        792,
+        2202,
+        653,
+        2357,
+        653,
+        2360,
+        795
+      ],
+      "entries": []
+    },
+    {
+      "way": "way/56133074",
+      "levels": 5,
+      "outlineDm": [
+        2360,
+        795,
+        2357,
+        653,
+        2587,
+        654,
+        2587,
+        736,
+        2443,
+        738,
+        2444,
+        792
+      ],
+      "entries": [
+        {
+          "node": "n4907999071",
+          "xy": [
+            248.1566943545735,
+            65.17769487722249
+          ],
+          "edge": 1,
+          "road": "w148129734",
+          "axisM": 3.2060966592844404,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56133055",
+      "levels": 7,
+      "outlineDm": [
+        2446,
+        827,
+        2443,
+        738,
+        2786,
+        733,
+        2786,
+        824
+      ],
+      "entries": [
+        {
+          "node": "n14489495956",
+          "xy": [
+            261.82845341938764,
+            73.56622542502207
+          ],
+          "edge": 1,
+          "road": "w148129734",
+          "axisM": 10.93777622981846,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56150888",
+      "levels": 6,
+      "outlineDm": [
+        2999,
+        435,
+        2997,
+        217,
+        3095,
+        217,
+        3095,
+        285,
+        3136,
+        284,
+        3137,
+        434
+      ],
+      "entries": [
+        {
+          "node": "n759997806",
+          "xy": [
+            306.2867707354855,
+            21.695860584509617
+          ],
+          "edge": 1,
+          "road": "w148129700",
+          "axisM": 6.189351712488012,
+          "sidewalk": {
+            "side": "right",
+            "value": "yes",
+            "surface": "asphalt",
+            "widthM": null
+          }
+        }
+      ]
+    },
+    {
+      "way": "way/56150886",
+      "levels": 6,
+      "outlineDm": [
+        3001,
+        669,
+        2999,
+        435,
+        3447,
+        432,
+        3449,
+        664,
+        3307,
+        665,
+        3306,
+        570,
+        3152,
+        571,
+        3152,
+        668
+      ],
+      "entries": [
+        {
+          "node": "n759997811",
+          "xy": [
+            300.02271349887604,
+            54.048237563658596
+          ],
+          "edge": 0,
+          "road": "w148129763",
+          "axisM": 5.1191289817178856,
+          "sidewalk": {
+            "side": "right",
+            "value": "separate",
+            "surface": null,
+            "widthM": null
+          },
+          "footway": "w1500699671",
+          "pathM": 0.8322126909503503
+        }
+      ]
+    }
+  ]
+}

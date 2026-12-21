@@ -66,7 +66,8 @@ export class CabinInteraction {
   private downX = 0
   private downY = 0
   private downTime = 0
-  private pointerActive = false
+  private pointerId: number | null = null
+  private readonly localHit = new THREE.Vector3()
   private hoverThrottle = 0
   private currentHover: HoveredInteractable | null = null
   private disposed = false
@@ -89,6 +90,8 @@ export class CabinInteraction {
     canvas.addEventListener('pointermove', this.onPointerMove, { signal })
     canvas.addEventListener('pointerup', this.onPointerUp, { signal })
     canvas.addEventListener('pointerleave', this.onPointerLeave, { signal })
+    canvas.addEventListener('pointercancel', this.onPointerLeave, { signal })
+    canvas.addEventListener('lostpointercapture', this.onPointerLeave, { signal })
   }
 
   public getHoveredInteractable(): HoveredInteractable | null {
@@ -135,6 +138,12 @@ export class CabinInteraction {
       let cur: THREE.Object3D | null = hitObj
       let skippedOccupiedSeat = false
       while (cur) {
+        const bounds = cur.userData.seatBounds as THREE.Box3[] | undefined
+        if (bounds) {
+          cur.worldToLocal(this.localHit.copy(this.hitBuffer[i].point))
+          const index = bounds.findIndex(box => box.containsPoint(this.localHit))
+          if (index >= 0 && index !== currentSeatIndex) return { type: 'seat', seatIndex: index }
+        }
         const seatIdx = cur.userData?.interactiveSeatIndex
         if (typeof seatIdx === 'number') {
           if (mode === 'window' && seatIdx === currentSeatIndex) {
@@ -194,21 +203,27 @@ export class CabinInteraction {
   }
 
   private readonly onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return
-    this.pointerActive = true
+    if (e.button !== 0 || e.isPrimary === false || this.pointerId !== null) {
+      this.onPointerLeave()
+      return
+    }
+    this.pointerId = e.pointerId
     this.downX = e.clientX
     this.downY = e.clientY
     this.downTime = performance.now()
   }
 
   private readonly onPointerMove = (e: PointerEvent): void => {
-    if (this.pointerActive) {
+    if (this.pointerId !== null) {
+      if (e.pointerId !== this.pointerId) return
       const dragDist = Math.hypot(e.clientX - this.downX, e.clientY - this.downY)
       if (dragDist > 6) {
-        this.clearHover()
+        // Latch a drag even when the finger moves back to its starting pixel.
+        this.onPointerLeave()
       }
       return
     }
+    if (e.buttons || e.pointerType === 'touch') return
     const now = performance.now()
     if (now - this.hoverThrottle < 55) return
     this.hoverThrottle = now
@@ -218,12 +233,13 @@ export class CabinInteraction {
   }
 
   private readonly onPointerLeave = (): void => {
+    this.pointerId = null
     this.clearHover()
   }
 
   private readonly onPointerUp = (e: PointerEvent): void => {
-    if (!this.pointerActive) return
-    this.pointerActive = false
+    if (this.pointerId === null || e.pointerId !== this.pointerId) return
+    this.pointerId = null
 
     const dist = Math.hypot(e.clientX - this.downX, e.clientY - this.downY)
     const dur = performance.now() - this.downTime
@@ -246,19 +262,11 @@ export class CabinInteraction {
         }
       }
     }
-    if (!hit && this.currentHover) {
-      const hoverDist = Math.hypot(
-        e.clientX - this.currentHover.screenX,
-        e.clientY - this.currentHover.screenY
-      )
-      if (hoverDist <= 5) {
-        hit = this.currentHover.hit
-      }
-    }
     if (hit?.type === 'prop') {
       this.callbacks.onInteract(hit.kind, hit.propId)
       // Refresh hover state text immediately after toggle (e.g., ON -> OFF)
-      this.emitHoverForHit(hit, e.clientX, e.clientY)
+      if (e.pointerType === 'touch') this.clearHover()
+      else this.emitHoverForHit(hit, e.clientX, e.clientY)
     } else if (hit?.type === 'seat') {
       this.clearHover()
       this.callbacks.onSelectSeat?.(hit.seatIndex)

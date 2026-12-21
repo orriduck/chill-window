@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { realTrackLine, setRealTrackLine } from '../world/realTrack'
+import { RING2_GRID_STEP_M, UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
 import {
   STATION_KIT_GROUND_BELOW_RAIL_M,
@@ -45,5 +46,48 @@ describe('station kit terrain grid', () => {
     expect(at2(30, 4000)).toBeCloseTo(before.near, 3)
     expect(at2(STATION_KIT_TERRAIN_OUTER_M + 800)).toBeCloseTo(before.far, 3)
     expect(Math.abs(at2(5000) - before.mid)).toBeGreaterThan(1)
+  })
+
+  it.each(['sargans', 'innsbruck-hbf'])('matches preloaded ground after a same-anchor track replacement at %s', (id) => {
+    const stopS = getStationStopS(getStationIndexById(id))
+    const line = realTrackLine(id)
+    const terrain = decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8')))
+    expect(line).not.toBeNull()
+    const spline = new WorldSpline(0)
+    const surface = new UnifiedWorldSurface(spline)
+    const board = () => {
+      spline.rebaseToS(stopS)
+      surface.syncActiveRingBounds({ focusS: stopS })
+    }
+    try {
+      setStationKitTerrain(id, terrain)
+      setRealTrackLine(id, null)
+      board()
+      setRealTrackLine(id, line)
+      board()
+      const reference = new WorldSpline(0)
+      const ready = new UnifiedWorldSurface(reference)
+      reference.rebaseToS(stopS)
+      ready.syncActiveRingBounds({ focusS: stopS })
+      // Compare a fixed grid on both sides of the track, including Ring C slopes.
+      const grid = (s: UnifiedWorldSurface) => {
+        const heights = []
+        for (let x = -80; x <= 80; x += 8) {
+          for (let z = -80; z <= 80; z += 8) {
+            heights.push(s.sampleGridTriangleHeight(x * RING2_GRID_STEP_M, z * RING2_GRID_STEP_M, RING2_GRID_STEP_M).y)
+          }
+        }
+        return heights
+      }
+      const expected = grid(ready)
+      expect(grid(surface)).toEqual(expected)
+      const cache = surface.swapCache(null)
+      surface.swapCache(cache)
+      surface.ensureCacheAround(stopS)
+      expect(surface.swapCache(null)).toBe(cache)
+    } finally {
+      setStationKitTerrain(id, null)
+      setRealTrackLine(id, line)
+    }
   })
 })
