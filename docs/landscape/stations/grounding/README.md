@@ -98,3 +98,16 @@ No console, page, HTTP or WGSL errors were recorded. All sampled tree audits ret
 2. **Verification available.** Run the scripted input checks, late-load controls, decoded mesh checks and resource comparison. A missing Aral pack and a missing Shalkar reference both failed closed in negative checks. A person must inspect direction, occlusion, continuity, shoreline and intersections. Reject visibly misplaced geometry even with a green numerical screen.
 3. **Pilot only.** Keep the existing station data unchanged. Before a production change, resolve the resource alerts, check redundant rebase cost, assess the street-mask registration and obtain an independent review. The next visual experiment should establish where mapped streets and heights are lost before adding detail. Compare independent road control points with the projected mask and inspect a known junction at street level.
 4. **Trial handoff pending.** The coordinator can assign [one Salzburg reproduction](HANDOFF.md) to GPT-6.1-Sol. The operator checks independent completion against the held record in `trunk.jsonl` and `pilot.jsonl`, including missing evidence and honest failures. If instructions require coaching, revise them before repeating. No batch station work until that reproduction and the outstanding pilot checks pass. Any rollout requires a separate production decision.
+
+## Secondary road check and engineering verification
+
+Both runs used `npm run score:landscape -- --station sargans --parts roads,near` under the same GPU lock in independent capture directories. [Partial scorecard](../evidence/2.4.211/sargans/score/scorecard.md) · [500 m overlay](../evidence/2.4.211/sargans/score/roads-topdown-inner.webp) · [2 km overlay](../evidence/2.4.211/sargans/score/roads-topdown-outer.webp).
+
+| Road zone | IoU, trunk → pilot | Centreline p90, m | Matched junctions | Mask gaps per km | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 500 m | 0.07 → 0.07 | 12.80 → 12.80 | 19 / 174 both | 5.70 → 5.70 | Fail both |
+| 2 km | 0.05 → 0.05 | 13.36 → 13.36 | 68 / 1,171 both | 4.67 → 4.67 | Fail both |
+
+The overlays show coherent offsets between the two networks. Verify the common camera frame before attributing the 94 inner and 539 outer mask discontinuities to individual roads. The inner minor-road width estimate moved from 8.35 to 8.18 m and the major/minor ratio from 0.91 to 0.93. The road score stayed at zero. The partial card lacks complete horizon, stability, route performance and independent visual reviews and is **not accepted**. No other station has a new road score in this pilot.
+
+All seven local `npm run verify:release -- --ci` steps passed on the prototype, including 1,126 tests with two todos and a Wrangler dry-run. The separate locked browser runs cover only this protocol. Initial JS remained 467.3 KB gzip, models 8.01 MB, textures 3.61 MB and pack index 5,616 B gzip. A detached trunk checkout with freshly baked packs reproduced the entire failing screen and both development controls byte for byte with the final CLI.

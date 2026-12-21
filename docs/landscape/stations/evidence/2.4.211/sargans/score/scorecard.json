@@ -1,0 +1,1219 @@
+{
+ "station": "sargans",
+ "version": "2.4.211",
+ "commit": "8da5fb8c",
+ "generated": "2026-12-21T00:14:09.773Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 3,
+     "cause": "no matched-viewpoint photo: fidelity to the place is unmeasured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 3,
+   "measured": null,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "2 tree model(s) in view",
+     "size": 0.33
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "2 tree model(s) in view",
+     "size": 0.33
+    }
+   ]
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "roads",
+   "name": "Roads against the OSM network",
+   "blocksMerge": false,
+   "score": 0,
+   "measured": 0,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [
+    {
+     "level": 0,
+     "cause": "road network within 500 m: top-down road mask overlaps OSM by IoU 0.07 (recall 0.13, precision 0.13; pass ≥ 0.6)",
+     "size": 0.93
+    },
+    {
+     "level": 2,
+     "cause": "road centrelines within 500 m sit 12.8 m (p90) off OSM (limit 4 m)",
+     "size": 0.64
+    },
+    {
+     "level": 0,
+     "cause": "19 of 174 OSM junctions within 500 m have a scene junction within 12 m (11 %)",
+     "size": 0.89
+    },
+    {
+     "level": 0,
+     "cause": "patchy road pieces within 500 m: 94 gaps where OSM is continuous (0 on bridges; 5.7 per km, 188 dangling ends)",
+     "size": 2.85
+    },
+    {
+     "level": 1,
+     "cause": "all roads the same width within 500 m: major roads ×0.93 the residential width (OSM ×1.08)",
+     "size": 1
+    },
+    {
+     "level": 1,
+     "cause": "road widths within 500 m 93.28 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+     "size": 0.93
+    },
+    {
+     "level": 0,
+     "cause": "junctions not one surface within 500 m: 98.67 % of 75 simple junctions (notched corners, missing junction fill 98.67 %; markings running through 2.67 %)",
+     "size": 0.99
+    },
+    {
+     "level": 0,
+     "cause": "road network within 2000 m: top-down road mask overlaps OSM by IoU 0.05 (recall 0.1, precision 0.1; pass ≥ 0.6)",
+     "size": 0.95
+    },
+    {
+     "level": 2,
+     "cause": "road centrelines within 2000 m sit 13.36 m (p90) off OSM (limit 4 m)",
+     "size": 0.67
+    },
+    {
+     "level": 0,
+     "cause": "68 of 1171 OSM junctions within 2000 m have a scene junction within 12 m (6 %)",
+     "size": 0.94
+    },
+    {
+     "level": 0,
+     "cause": "patchy road pieces within 2000 m: 539 gaps where OSM is continuous (0 on bridges; 4.67 per km, 1078 dangling ends)",
+     "size": 2.34
+    },
+    {
+     "level": 2,
+     "cause": "road surface within 2000 m falls into 293 separate pieces where OSM has 34",
+     "size": 0.86
+    },
+    {
+     "level": 1,
+     "cause": "all roads the same width within 2000 m: major roads ×0.93 the residential width (OSM ×1.08)",
+     "size": 1
+    },
+    {
+     "level": 1,
+     "cause": "road widths within 2000 m 71.49 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+     "size": 0.71
+    },
+    {
+     "level": 0,
+     "cause": "painted crossings within 500 m: 0 % present of 20 in OSM",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 0,
+     "cause": "road network within 500 m: top-down road mask overlaps OSM by IoU 0.07 (recall 0.13, precision 0.13; pass ≥ 0.6)",
+     "size": 0.93
+    },
+    {
+     "level": 0,
+     "cause": "19 of 174 OSM junctions within 500 m have a scene junction within 12 m (11 %)",
+     "size": 0.89
+    },
+    {
+     "level": 0,
+     "cause": "patchy road pieces within 500 m: 94 gaps where OSM is continuous (0 on bridges; 5.7 per km, 188 dangling ends)",
+     "size": 2.85
+    },
+    {
+     "level": 0,
+     "cause": "junctions not one surface within 500 m: 98.67 % of 75 simple junctions (notched corners, missing junction fill 98.67 %; markings running through 2.67 %)",
+     "size": 0.99
+    },
+    {
+     "level": 0,
+     "cause": "road network within 2000 m: top-down road mask overlaps OSM by IoU 0.05 (recall 0.1, precision 0.1; pass ≥ 0.6)",
+     "size": 0.95
+    },
+    {
+     "level": 0,
+     "cause": "68 of 1171 OSM junctions within 2000 m have a scene junction within 12 m (6 %)",
+     "size": 0.94
+    },
+    {
+     "level": 0,
+     "cause": "patchy road pieces within 2000 m: 539 gaps where OSM is continuous (0 on bridges; 4.67 per km, 1078 dangling ends)",
+     "size": 2.34
+    },
+    {
+     "level": 0,
+     "cause": "painted crossings within 500 m: 0 % present of 20 in OSM",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ]
+  }
+ ],
+ "totalGap": 13,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "stability",
+  "performance"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 1,
+   "level": 2,
+   "cause": "horizon sweep not measured",
+   "size": 1,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "patchy road pieces within 500 m: 94 gaps where OSM is continuous (0 on bridges; 5.7 per km, 188 dangling ends)",
+   "size": 2.85,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "patchy road pieces within 2000 m: 539 gaps where OSM is continuous (0 on bridges; 4.67 per km, 1078 dangling ends)",
+   "size": 2.34,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "painted crossings within 500 m: 0 % present of 20 in OSM",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "junctions not one surface within 500 m: 98.67 % of 75 simple junctions (notched corners, missing junction fill 98.67 %; markings running through 2.67 %)",
+   "size": 0.99,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "road network within 2000 m: top-down road mask overlaps OSM by IoU 0.05 (recall 0.1, precision 0.1; pass ≥ 0.6)",
+   "size": 0.95,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "68 of 1171 OSM junctions within 2000 m have a scene junction within 12 m (6 %)",
+   "size": 0.94,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "road network within 500 m: top-down road mask overlaps OSM by IoU 0.07 (recall 0.13, precision 0.13; pass ≥ 0.6)",
+   "size": 0.93,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 3,
+   "level": 0,
+   "cause": "19 of 174 OSM junctions within 500 m have a scene junction within 12 m (11 %)",
+   "size": 0.89,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 2,
+   "level": 1,
+   "cause": "all roads the same width within 500 m: major roads ×0.93 the residential width (OSM ×1.08)",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 2,
+   "level": 1,
+   "cause": "all roads the same width within 2000 m: major roads ×0.93 the residential width (OSM ×1.08)",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 2,
+   "level": 1,
+   "cause": "road widths within 500 m 93.28 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+   "size": 0.93,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 2,
+   "level": 1,
+   "cause": "road widths within 2000 m 71.49 % off the OSM width (tagged, lanes × 3.25 m or class) per way, median",
+   "size": 0.71,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "road surface within 2000 m falls into 293 separate pieces where OSM has 34",
+   "size": 0.86,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "road centrelines within 2000 m sit 13.36 m (p90) off OSM (limit 4 m)",
+   "size": 0.67,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "road centrelines within 500 m sit 12.8 m (p90) off OSM (limit 4 m)",
+   "size": 0.64,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "horizon": null,
+  "refs": [],
+  "near": [
+   {
+    "id": "arrive",
+    "maskSource": "stationKits",
+    "maskPct": 9.092,
+    "edgeDensity": 0.212,
+    "periodicity": 0.161,
+    "paletteBins": 8,
+    "paletteEntropyBits": 2.215
+   },
+   {
+    "id": "depart",
+    "maskSource": "stationKits",
+    "maskPct": 5.716,
+    "edgeDensity": 0.189,
+    "periodicity": 0.026,
+    "paletteBins": 6,
+    "paletteEntropyBits": 1.749
+   },
+   {
+    "id": "exterior",
+    "maskSource": "stationKits",
+    "maskPct": 63.01,
+    "edgeDensity": 0.287,
+    "periodicity": 0.018,
+    "paletteBins": 7,
+    "paletteEntropyBits": 2.038
+   },
+   {
+    "id": "aerial",
+    "maskSource": "stationKits",
+    "maskPct": 73.215,
+    "edgeDensity": 0.331,
+    "periodicity": 0.007,
+    "paletteBins": 6,
+    "paletteEntropyBits": 2.26
+   }
+  ],
+  "layout": null,
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 0,
+   "shots": [],
+   "approach": null,
+   "route": null,
+   "budgets": null,
+   "errors": []
+  },
+  "stability": null,
+  "judges": null,
+  "materials": [
+   {
+    "layer": "ConcentricTerrainSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 100000,
+    "instances": 2,
+    "trisPerInstance": 80000,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 20000
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 15,
+    "triangles": 65010,
+    "instances": 15,
+    "trisPerInstance": 15954,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeFar",
+    "meshes": 22,
+    "triangles": 64157,
+    "instances": 22,
+    "trisPerInstance": 9168,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 15,
+    "triangles": 62386,
+    "instances": 15,
+    "trisPerInstance": 17521,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 62386
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 15,
+    "triangles": 43037,
+    "instances": 15,
+    "trisPerInstance": 7611,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 43037
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TrackSleeperConcrete",
+    "meshes": 1,
+    "triangles": 38400,
+    "instances": 3200,
+    "trisPerInstance": 12,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 38400
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 15,
+    "triangles": 33678,
+    "instances": 15,
+    "trisPerInstance": 9149,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "tree.js leaves",
+    "meshes": 6,
+    "triangles": 25920,
+    "instances": 6,
+    "trisPerInstance": 6912,
+    "maps": [
+     "map",
+     "colorNode"
+    ],
+    "transparent": false,
+    "roughness": 0.65,
+    "metalness": 0,
+    "receiveShadowTriangles": 25920
+   },
+   {
+    "layer": "PooledRailRibbon",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 24206,
+    "instances": 2,
+    "trisPerInstance": 15288,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.94,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 24206
+   },
+   {
+    "layer": "PooledCorridorTerrainGroup",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 18720,
+    "instances": 1,
+    "trisPerInstance": 18720,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 18720
+   },
+   {
+    "layer": "ForestLodSystem",
+    "material": "tree.js bark",
+    "meshes": 6,
+    "triangles": 18234,
+    "instances": 6,
+    "trisPerInstance": 4468,
+    "maps": [
+     "map",
+     "normalMap",
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.95,
+    "metalness": 0,
+    "receiveShadowTriangles": 18234
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacade",
+    "meshes": 3,
+    "triangles": 11747,
+    "instances": 3,
+    "trisPerInstance": 6807,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 6807
+   },
+   {
+    "layer": "stationKits",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 13,
+    "triangles": 8406,
+    "instances": 13,
+    "trisPerInstance": 4828,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.34,
+    "metalness": 0.62,
+    "receiveShadowTriangles": 7268
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 5832,
+    "instances": 18,
+    "trisPerInstance": 324,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 1,
+    "triangles": 4032,
+    "instances": 72,
+    "trisPerInstance": 56,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 3276,
+    "instances": 91,
+    "trisPerInstance": 36,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalBody",
+    "meshes": 1,
+    "triangles": 3200,
+    "instances": 5,
+    "trisPerInstance": 640,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.62,
+    "metalness": 0.18,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 2,
+    "triangles": 2664,
+    "instances": 74,
+    "trisPerInstance": 36,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "PooledCatenaryWireMat",
+    "meshes": 1,
+    "triangles": 1512,
+    "instances": 1,
+    "trisPerInstance": 1512,
+    "maps": [],
+    "transparent": true,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalLamp",
+    "meshes": 1,
+    "triangles": 600,
+    "instances": 6,
+    "trisPerInstance": 100,
+    "maps": [],
+    "transparent": false,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   }
+  ],
+  "missingRefs": null,
+  "roads": {
+   "zones": {
+    "inner": {
+     "radiusM": 500,
+     "metresPerPixel": 0.36,
+     "minGapM": 3,
+     "iou": 0.07,
+     "recall": 0.13,
+     "precision": 0.13,
+     "centrelineErrorMedianM": 5.92,
+     "centrelineErrorP90M": 12.8,
+     "missingSharePct": 44.72,
+     "osmKm": 16.49,
+     "gaps": 94,
+     "bridgeGaps": 0,
+     "gapsPerKm": 5.7,
+     "danglingEnds": 188,
+     "sceneParts": 20,
+     "osmParts": 22,
+     "worstGapWays": [
+      {
+       "id": 193668421,
+       "cls": "unclassified",
+       "gaps": 10,
+       "bridge": false,
+       "firstAt": [
+        196,
+        83
+       ]
+      },
+      {
+       "id": 788701614,
+       "cls": "service",
+       "gaps": 5,
+       "bridge": false,
+       "firstAt": [
+        170,
+        71
+       ]
+      },
+      {
+       "id": 43107167,
+       "cls": "residential",
+       "gaps": 4,
+       "bridge": false,
+       "firstAt": [
+        -203,
+        -267
+       ]
+      },
+      {
+       "id": 32394556,
+       "cls": "tertiary",
+       "gaps": 4,
+       "bridge": false,
+       "firstAt": [
+        -346,
+        239
+       ]
+      },
+      {
+       "id": 789085866,
+       "cls": "tertiary",
+       "gaps": 3,
+       "bridge": false,
+       "firstAt": [
+        35,
+        -150
+       ]
+      }
+     ],
+     "junctions": {
+      "osm": 174,
+      "scene": 167,
+      "matched": 19,
+      "positionErrorMedianM": 7.57,
+      "renderedShare": 0.28,
+      "recall": 0.11,
+      "precision": 0.15
+     },
+     "junctionSurface": {
+      "measured": 75,
+      "notchPct": 98.67,
+      "paintThroughPct": 2.67,
+      "badPct": 98.67,
+      "medianFill": 0.31
+     },
+     "hierarchy": {
+      "ways": 144,
+      "sceneWidthM": {
+       "major": 7.64,
+       "tertiary": 14.75,
+       "minor": 8.18
+      },
+      "osmWidthM": {
+       "major": 6.5,
+       "tertiary": 8.5,
+       "minor": 6
+      },
+      "widthErrorMedianPct": 93.28,
+      "distinctSceneWidths": 27,
+      "busyGroup": "major",
+      "sceneMajorToMinor": 0.93,
+      "osmMajorToMinor": 1.08
+     },
+     "crossings": {
+      "osm": 20,
+      "present": 0,
+      "recall": 0
+     }
+    },
+    "outer": {
+     "radiusM": 2000,
+     "metresPerPixel": 1.21,
+     "minGapM": 4.86,
+     "iou": 0.05,
+     "recall": 0.1,
+     "precision": 0.1,
+     "centrelineErrorMedianM": 6.48,
+     "centrelineErrorP90M": 13.36,
+     "missingSharePct": 55.31,
+     "osmKm": 115.31,
+     "gaps": 539,
+     "bridgeGaps": 0,
+     "gapsPerKm": 4.67,
+     "danglingEnds": 1078,
+     "sceneParts": 293,
+     "osmParts": 34,
+     "worstGapWays": [
+      {
+       "id": 789715575,
+       "cls": "primary",
+       "gaps": 12,
+       "bridge": false,
+       "firstAt": [
+        -674,
+        -132
+       ]
+      },
+      {
+       "id": 33101819,
+       "cls": "motorway",
+       "gaps": 10,
+       "bridge": false,
+       "firstAt": [
+        -1291,
+        -318
+       ]
+      },
+      {
+       "id": 1062807312,
+       "cls": "motorway",
+       "gaps": 10,
+       "bridge": false,
+       "firstAt": [
+        -1942,
+        -352
+       ]
+      },
+      {
+       "id": 1063800973,
+       "cls": "tertiary",
+       "gaps": 10,
+       "bridge": false,
+       "firstAt": [
+        -1276,
+        -460
+       ]
+      },
+      {
+       "id": 26469919,
+       "cls": "residential",
+       "gaps": 9,
+       "bridge": false,
+       "firstAt": [
+        -1406,
+        -393
+       ]
+      }
+     ],
+     "junctions": {
+      "osm": 1171,
+      "scene": 1022,
+      "matched": 68,
+      "positionErrorMedianM": 7.72,
+      "renderedShare": 0.19,
+      "recall": 0.06,
+      "precision": 0.09
+     },
+     "hierarchy": {
+      "ways": 452,
+      "sceneWidthM": {
+       "major": 7.9,
+       "tertiary": 7.29,
+       "minor": 8.5
+      },
+      "osmWidthM": {
+       "major": 6.5,
+       "tertiary": 8.5,
+       "minor": 6
+      },
+      "widthErrorMedianPct": 71.49,
+      "distinctSceneWidths": 34,
+      "busyGroup": "major",
+      "sceneMajorToMinor": 0.93,
+      "osmMajorToMinor": 1.08
+     }
+    }
+   },
+   "osm": {
+    "ways": 1795,
+    "junctions": 1171,
+    "signalNodes": 16,
+    "signalisedJunctions": 4,
+    "paintedCrossings": 87,
+    "tramKm": 0,
+    "busStops": 65,
+    "tramStops": 0
+   },
+   "sceneProps": {
+    "lamps": 445,
+    "cars": 350,
+    "signals": 9
+   },
+   "furniture": {
+    "signals": {
+     "osmNodes": 16,
+     "osmJunctions": 4,
+     "scene": 9,
+     "recall": 1
+    },
+    "crossings": {
+     "osm": 20,
+     "present": 0,
+     "recall": 0
+    },
+    "tram": {
+     "osmKm": 0,
+     "coverage": null,
+     "sceneStops": 0,
+     "osmStops": 0
+    },
+    "busStops": {
+     "osm": 65
+    }
+   }
+  }
+ }
+}
