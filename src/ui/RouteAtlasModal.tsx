@@ -466,6 +466,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
     <div
       className="atlas-backdrop"
       ref={dialogRef}
+      onKeyDown={(event) => event.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label="Global Trans-Continental Rail Atlas"

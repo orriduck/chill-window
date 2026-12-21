@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from '
 import { resolve } from 'node:path'
 import { createServer } from 'node:net'
 import { cpus, loadavg, platform, release } from 'node:os'
+import { execFileSync } from 'node:child_process'
 import { launchWebGpuBrowser, startPreview, assertAudioMuted, waitFrames } from './lib/browser.mjs'
 
 // Run under /usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock. Each mode owns its browser and server.
@@ -22,6 +23,8 @@ mkdirSync(out, { recursive: true })
 copyFileSync(new URL(import.meta.url), resolve(out, 'harness.mjs'))
 process.env.npm_config_cache ??= resolve('.cache/npm')
 const results = {
+  gitHead: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  trackedWorktreeDirty: execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim() !== '',
   version: JSON.parse(readFileSync('package.json')).version,
   mode: mobile ? 'desktop Chrome touch emulation, 390x844' : 'desktop Chrome, 1440x900',
   environment: { cpu: cpus()[0]?.model, cores: cpus().length, os: `${platform()} ${release()}`, loadAverage: loadavg(), lockInode: statSync('/tmp/chill-window-gpu.lock').ino, backgroundLoad: 'An inherited iOS 17.2 simulator/WebKit workload remains running; this host is not performance-isolated.' },
@@ -107,6 +110,9 @@ try {
   await activate(page.locator('[data-solari-block="next-station"]'))
   await page.locator('.atlas-search input').waitFor()
   check('atlas receives initial focus', await page.locator('.atlas-header .nordic-close-btn').evaluate((el) => el === document.activeElement))
+  const atlasCamera = (await diagnostic()).cameraMode
+  await page.keyboard.press('2')
+  check('atlas keeps view shortcuts inside the dialog', (await diagnostic()).cameraMode === atlasCamera)
   await page.keyboard.press('Shift+Tab')
   check('atlas traps reverse Tab in its station directory', await page.evaluate(() => document.activeElement?.hasAttribute('data-station-row')))
   await page.keyboard.press('Tab')
@@ -157,6 +163,9 @@ try {
   check('standby focus starts on Resume', await page.locator('[data-testid="standby-resume"]').evaluate((el) => el === document.activeElement))
   await page.keyboard.press('Tab')
   check('standby traps Tab on its sound control', await page.locator('[data-testid="standby-audio-toggle"]').evaluate((el) => el === document.activeElement))
+  const standbyCamera = (await diagnostic()).cameraMode
+  await page.keyboard.press('2')
+  check('standby keeps view shortcuts inside the dialog', (await diagnostic()).cameraMode === standbyCamera)
   await page.keyboard.press('Shift+Tab')
   check('standby sound preference defaults On', await page.locator('[data-testid="standby-audio-toggle"]').getAttribute('aria-pressed') === 'true')
   check('muted ride is clearly identified', await page.locator('.standby-audio-note').isVisible())
@@ -177,6 +186,7 @@ try {
   await waitFrames(page, 12)
   check('resume restarts 3D frames', await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getPerfProfile().frameCount > 0))
   check('resume retains elapsed train position', (await diagnostic()).trainS >= Math.floor(results.pause.motion))
+  check('resume retains the selected camera', (await diagnostic()).cameraMode === standbyCamera)
   await shot('resumed')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
