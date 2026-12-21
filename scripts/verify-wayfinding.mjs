@@ -63,14 +63,14 @@ try {
   await page.locator('[data-entry-action="continue"]').waitFor({ timeout: 90000 })
   results.start = await page.evaluate(() => ({
     version: document.querySelector('[data-testid="start-version"]')?.textContent,
-    subtitle: document.querySelector('.loading-subtitle')?.textContent,
+    station: document.querySelector('.loading-screen .departure-name')?.innerText,
     entryCovered: (() => { const el = document.querySelector('[data-entry-action="continue"]'); const r = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(),
     loadingMeterPresent: !!document.querySelector('.loading-meter-wrap'),
     ua: navigator.userAgent, touch: matchMedia('(pointer: coarse)').matches
   }))
   check('ready entry has no overlapping progress meter', !results.start.loadingMeterPresent && !results.start.entryCovered)
   check('start version matches build', results.start.version === `v${results.version}`)
-  check('accepted subtitle', results.start.subtitle === 'The infinite global train travel experience')
+  check('entry identifies the journey', !!results.start.station?.trim())
   await shot('start')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const staticBackground = await page.locator('[data-testid="dither-background"]').evaluate((canvas) => canvas.toDataURL())
@@ -118,6 +118,18 @@ try {
       return [x, y, width, height]
     })
   )
+  async function checkMobileJoint(label, selector) {
+    if (!mobile) return
+    const panel = page.locator(selector)
+    await panel.waitFor({ state: 'visible' })
+    const joint = await panel.evaluate((element) => {
+      const sheet = element.getBoundingClientRect()
+      const bar = document.querySelector('.solari-bar').getBoundingClientRect()
+      return [sheet.left - bar.left, sheet.right - bar.right, bar.top - sheet.bottom]
+    })
+    assert.deepEqual(joint, [0, 0, 0], label + ' must meet both edges and the top of the instrument bar')
+    results.checks.push(label + ' shares both edges and has no gap')
+  }
   async function verifyCarousel() {
     const initial = await layouts()
     await activate(carousel)
@@ -141,6 +153,7 @@ try {
   await activate(time)
   check('telemetry details open on click or tap', await time.getAttribute('aria-expanded') === 'true')
   await timeDetail.waitFor({ state: 'visible' })
+  await checkMobileJoint('Time detail', '#wayfind-detail-time')
   await shot('details')
   await activate(time)
   check('a second click or tap closes telemetry details', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
@@ -184,7 +197,14 @@ try {
   await page.locator('.loading-screen').waitFor({ state: 'detached', timeout: 30000 })
   check('row activation boards at Sargans', (await diagnostic()).stationPhase === 'dwelling')
 
+  if (mobile) {
+    const sound = page.locator('[data-solari-block="audio"]')
+    await activate(sound)
+    await checkMobileJoint('Sound', '.solari-popover-audio')
+    await activate(page.locator('[aria-label="Close Sound"]'))
+  }
   await activate(page.locator('[data-solari-block="view"]'))
+  await checkMobileJoint('View', '.solari-popover-view')
   await activate(page.locator('[aria-label="Exterior"]'))
   await waitFrames(page, 10)
   check('exterior view still works', (await diagnostic()).cameraMode === 'exterior')
@@ -194,6 +214,7 @@ try {
   // Close View if the selected mode did not close it, then use only the ordinary Options actions.
   await activate(page.locator('[data-solari-block="options"]'))
   await page.locator('[data-testid="standby-entry"]').waitFor()
+  await checkMobileJoint('Options', '.wayfind-options-stack')
   if (await page.locator('[aria-label="Depart Station"]').isVisible()) await activate(page.locator('[aria-label="Depart Station"]'))
   await page.waitForTimeout(2000)
   await activate(page.locator('[data-testid="standby-entry"]'))
@@ -228,8 +249,17 @@ try {
   await shot('resumed')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  results.reducedMotion = await page.locator('.solari-text-face').first().evaluate((el) => getComputedStyle(el).animationName)
-  check('reduced motion suppresses text rolls', results.reducedMotion === 'none')
+  const beforeSwitch = await layouts()
+  await activate(carousel)
+  results.reducedMotion = await carousel.evaluate((el) => ({
+    face: el.dataset.face,
+    outgoing: el.querySelectorAll('.is-leaving').length,
+    animations: el.getAnimations({ subtree: true }).length
+  }))
+  check('reduced motion shows the new face immediately', results.reducedMotion.face === 'region'
+    && results.reducedMotion.outgoing === 0 && results.reducedMotion.animations === 0)
+  assert.deepEqual(await layouts(), beforeSwitch, 'reduced motion keeps instruments anchored')
+  await activate(carousel)
   if (perf) {
     // Five sequential ordinary cruise windows. No frame-cap override, freeze, profiler or debug isolation.
     await page.waitForTimeout(3000)

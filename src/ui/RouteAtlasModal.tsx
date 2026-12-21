@@ -1,6 +1,7 @@
 import { IconRouteAtlas } from './HudIcons'
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
+import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { useDialogFocus } from './useDialogFocus'
 import { useTrainStore } from '../store/trainStore'
@@ -463,6 +464,8 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
   const displayTime = formatClock24(timeOfDay)
   const displayZone = localZoneLabel || formatUtcOffset(timezoneOffsetHours)
+  const localTime = useReadingChange<HTMLSpanElement>(displayZone)
+  const climate = useReadingChange<HTMLSpanElement>(weather)
 
   return (
     <div
@@ -485,7 +488,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </div>
           <div className="atlas-header-right">
             <div className="atlas-live">
-              <span className="atlas-live-station">{highlightedStationName}</span>
+              <FlipValue className="atlas-live-station" flipKey={highlightedStationName}>{highlightedStationName}</FlipValue>
               <span className="atlas-live-phase">{stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
               {stationPhase !== 'dwelling' && (
                 <span className="atlas-live-eta">
@@ -512,13 +515,13 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Local Time</span>
-            <span className="atlas-stat-val">
+            <span ref={localTime} className="atlas-stat-val">
               <JourneyValue value={`${displayTime} · ${displayZone}`} />
             </span>
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Regional Climate</span>
-            <span className="atlas-stat-val">
+            <span ref={climate} data-weather={weather} className="atlas-stat-val">
               <JourneyValue value={`${formatWeatherLabel(weather)} · ${formatTemperatureC(temperatureC)}`} />
             </span>
           </div>

@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type React from 'react'
+import { FlipValue } from './FlipValue'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import {
@@ -11,8 +12,6 @@ import {
   IconTerrainWater,
   type HudIconProps
 } from './HudIcons'
-
-const PLACE_SWAP_MS = 1000
 
 type Terrain = 'mountain' | 'hills' | 'plain' | 'desert' | 'water' | 'forest' | 'coast'
 
@@ -81,41 +80,6 @@ export function countryPlate(country: string): { code: string; name: string } {
   return COUNTRY_PLATES[country] ?? { code: country.slice(0, 2).toUpperCase(), name: country }
 }
 
-/** Cross-fades between the old and new content whenever `swapKey` changes. */
-const PlaceSwap: React.FC<{ swapKey: string; className: string; children: React.ReactNode }> = ({
-  swapKey,
-  className,
-  children
-}) => {
-  const last = useRef({ key: swapKey, node: children })
-  const [leaving, setLeaving] = useState<{ key: string; node: React.ReactNode } | null>(null)
-
-  useLayoutEffect(() => {
-    const prev = last.current
-    last.current = { key: swapKey, node: children }
-    if (prev.key !== swapKey) setLeaving(prev)
-  })
-
-  useEffect(() => {
-    if (!leaving) return
-    const timer = window.setTimeout(() => setLeaving(null), PLACE_SWAP_MS)
-    return () => window.clearTimeout(timer)
-  }, [leaving])
-
-  return (
-    <span className={`place-swap ${className}`}>
-      {leaving && (
-        <span key={`out-${leaving.key}`} className="place-swap-item is-leaving" aria-hidden="true">
-          {leaving.node}
-        </span>
-      )}
-      <span key={`in-${swapKey}`} className={`place-swap-item ${leaving ? 'is-entering' : ''}`}>
-        {children}
-      </span>
-    </span>
-  )
-}
-
 function describePlace(country: string, regionId: RegionId) {
   return {
     plate: countryPlate(country),
@@ -124,43 +88,16 @@ function describePlace(country: string, regionId: RegionId) {
   }
 }
 
-export const PlacePanel: React.FC<{
-  country: string
-  regionId: RegionId
-  illuminated: boolean
-}> = ({ country, regionId, illuminated }) => {
-  const { plate, regionName, TerrainIcon } = describePlace(country, regionId)
-
-  return (
-    <div
-      className={`place-whisper ${illuminated ? 'illuminated' : ''}`}
-      aria-label={`${plate.name}, ${regionName}`}
-      data-testid="place-panel"
-    >
-      <PlaceSwap swapKey={plate.code + plate.name} className="place-country">
-        <span className="place-plate" aria-hidden="true">{plate.code}</span>
-        <span className="place-title">{plate.name}</span>
-      </PlaceSwap>
-      <PlaceSwap swapKey={regionId} className="place-region">
-        <span className="place-region-glyph" aria-hidden="true">
-          <TerrainIcon size={15} />
-        </span>
-        <span className="place-eyebrow">{regionName}</span>
-      </PlaceSwap>
-    </div>
-  )
-}
-
 export const PlaceLine: React.FC<{ country: string; regionId: RegionId }> = ({ country, regionId }) => {
   const { plate, regionName, TerrainIcon } = describePlace(country, regionId)
   return (
-    <span className="place-line">
-      <span className="place-plate" aria-hidden="true">{plate.code}</span>
-      <span className="place-line-name">{plate.name}</span>
-      <span className="place-line-glyph" aria-hidden="true">
-        <TerrainIcon size={14} />
+    <FlipValue flipKey={`${plate.name}|${regionName}`} className="place-reading">
+      <span className="place-line">
+        <span className="place-plate" hidden aria-hidden="true">{plate.code}</span>
+        <span className="place-line-name">{plate.name}</span>
+        <span className="place-line-glyph" aria-hidden="true"><TerrainIcon size={14} /></span>
+        <span className="place-line-region">{regionName}</span>
       </span>
-      <span className="place-line-region">{regionName}</span>
-    </span>
+    </FlipValue>
   )
 }

@@ -4,8 +4,9 @@ import type { RegionId } from '../world/regions/RegionSpec'
 import { DepartureBoard } from './DepartureBoard'
 import { formatCompactEta, formatSolariEta } from './nordicFormat'
 import { DitherBackground } from './DitherBackground'
+import { JourneyHorizon } from './JourneyHorizon'
 import { useDialogFocus } from './useDialogFocus'
-import { IconAudio, IconAudioMuted, IconHold, IconNextStop } from './HudIcons'
+import { IconAudio, IconAudioMuted, IconNextStop } from './HudIcons'
 
 export interface StandbyOverlayProps {
   visible: boolean
@@ -85,32 +86,13 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Standby view"
-      aria-describedby="standby-description"
       data-testid="standby-overlay"
     >
       <DitherBackground active={false} pixelSize={4} variant="standby" />
-      <div className="dither-arch-grid is-standby" aria-hidden="true" />
-      <div className="dither-vignette" aria-hidden="true" />
-
+      <JourneyHorizon />
       <div className="standby-card">
         <header className="departure-header">
-          <span className="sign-category"><IconHold size={28} /></span>
-          <div>
-            <h2 className="standby-title">Standby</h2>
-            <p id="standby-description" className="standby-description">Your journey continues.</p>
-          </div>
-        </header>
-        <DepartureBoard
-          station={nextStop.name}
-          atStation={nextStop.atStation}
-          event={departureLabel}
-          countdown={compactEta}
-          country={currentCountry}
-          regionId={currentRegionId}
-          timeOfDay={timeOfDay}
-          zone={localZoneLabel}
-        />
-        <div className="standby-actions">
+          <h2 className="standby-title">Standby</h2>
           <button
             type="button"
             className={`standby-btn ${audible ? 'is-on' : ''}`}
@@ -122,9 +104,17 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             <span>Sound {audioShort}
               {audioMuted && <small className="standby-audio-note">Ride muted</small>}
             </span>
-            {audible ? <IconAudio size={24} /> : <IconAudioMuted size={24} />}
+            {audible ? <IconAudio size={18} /> : <IconAudioMuted size={18} />}
           </button>
-
+        </header>
+        <div className="standby-journey">
+          <DepartureBoard
+            station={nextStop.name}
+            atStation={nextStop.atStation}
+            country={currentCountry}
+            regionId={currentRegionId}
+            timing={{ event: departureLabel, countdown: compactEta, timeOfDay, zone: localZoneLabel }}
+          />
           <button
             type="button"
             className="standby-btn standby-btn-primary"
@@ -133,8 +123,8 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             aria-label="Resume view"
             onClick={onResume}
           >
-            <span>Resume</span>
-            <IconNextStop size={32} />
+            Resume
+            <IconNextStop size={18} />
           </button>
         </div>
       </div>

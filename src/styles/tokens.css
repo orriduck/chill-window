@@ -1,4 +1,7 @@
 :root {
+  --station-type: 720 20px/1.15 var(--font-display);
+  --station-tracking: -0.018em;
+  --sign-easing: cubic-bezier(.22, 1, .36, 1);
   --ink-primary: #f5f7fc;
   --ink-secondary: #b0bdce;
   --ink-whisper: #7f90a5;
@@ -28,7 +31,7 @@
   --service-blue: #33475c;
   --service-active: #445e78;
   --frame: 1px solid #ffffff12;
-  --seam: 1px solid #ffffff12;
+  --seam: 1px solid #ffffff0c;
   --backlight-panel-bg: linear-gradient(150deg, #1b2028, #11151b 80%);
   --backlight-panel-shadow:
     0 2px 0 #080b0f88, 0 7px 18px #0003, inset 0 1px #ffffff08;

@@ -159,6 +159,12 @@ export function collectAboutData(rootDir = process.cwd()) {
 
   const dataAttributions = [
     {
+      name: 'Plus Jakarta Sans',
+      license: 'SIL OFL 1.1',
+      url: 'https://github.com/tokotype/PlusJakartaSans',
+      detail: 'Copyright 2020 The Plus Jakarta Sans Project Authors. Self-hosted Latin and extended Latin variable fonts for the interface.'
+    },
+    {
       name: 'Arimo',
       license: 'SIL OFL 1.1',
       url: 'https://github.com/googlefonts/arimo',
@@ -873,7 +879,7 @@ ${open3dRows}
             </div>
             <div class="plain-card">
               <h3>Interface type</h3>
-              <p>The interface uses Helvetica Neue or Helvetica where available, with self-hosted Arimo and system sans-serif fallbacks.</p>
+              <p>The interface uses self-hosted Plus Jakarta Sans, with Arimo and system sans-serif fallbacks.</p>
             </div>
           </div>
         </section>
