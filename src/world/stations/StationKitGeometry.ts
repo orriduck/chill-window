@@ -1608,12 +1608,12 @@ function simplifyPolyline2DPinned(pts: [number, number][], tolM: number): [numbe
   return out
 }
 
-/** Visvalingam-Whyatt vertex collapse for outer junction polygons (> 600 m) to <= maxVerts (e.g. 4-gon = 2 tris). */
+/** Remove redundant collinear points from outer junctions without changing ribbon attachment boundaries. */
 function simplifyOuterJunctionPoly(poly: [number, number][], maxVerts = 4): [number, number][] {
   if (poly.length <= maxVerts) return poly
   const ring = poly.slice()
   while (ring.length > maxVerts) {
-    let bestI = 0
+    let bestI = -1
     let bestArea = Infinity
     const n = ring.length
     for (let i = 0; i < n; i++) {
@@ -1621,8 +1621,11 @@ function simplifyOuterJunctionPoly(poly: [number, number][], maxVerts = 4): [num
       const p1 = ring[i]
       const p2 = ring[(i + 1) % n]
       const area = Math.abs((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])) * 0.5
-      if (area < bestArea) { bestArea = area; bestI = i }
+      const between = (p1[0] - p0[0]) * (p1[0] - p2[0]) + (p1[1] - p0[1]) * (p1[1] - p2[1])
+      if (area <= 1e-6 && between <= 0 && area < bestArea) { bestArea = area; bestI = i }
     }
+    // The vertex target never takes precedence over the original fill and its road-end connections.
+    if (bestI < 0) break
     ring.splice(bestI, 1)
   }
   return ring

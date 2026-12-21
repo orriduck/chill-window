@@ -17,6 +17,8 @@ const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
   .update(readFileSync(join(__dirname, 'bakeRoadSplat.mjs')))
+  // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
+  .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
   // bakeStationGlb places geometry against the runtime spline, even with identical track.bin bytes.
   .update(readFileSync(join(__dirname, '../../src/world/realTrack.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/WorldSpline.ts')))
