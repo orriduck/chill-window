@@ -23,8 +23,9 @@ export function formatTemperatureC(tempC: number): string {
 
 export function formatClock24(hourFloat: number): string {
   const norm = ((hourFloat % 24) + 24) % 24
-  const h24 = Math.floor(norm)
-  const mins = Math.floor((norm - h24) * 60)
+  const totalMinutes = Math.floor(norm * 60 + 1e-9) % (24 * 60)
+  const h24 = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
   return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
 }
 

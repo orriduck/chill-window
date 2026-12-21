@@ -7,6 +7,7 @@ import { computeDitherColor } from '../ui/DitherBackground'
 import { StandbyEntry } from '../ui/StandbyEntry'
 import { StandbyOverlay, type StandbyOverlayProps } from '../ui/StandbyOverlay'
 import { SolariBlock } from '../ui/SolariBar'
+import { formatClock24 } from '../ui/nordicFormat'
 
 const standby: StandbyOverlayProps = {
   visible: true, timeOfDay: 22.5, localZoneLabel: 'CET', currentCountry: 'Switzerland', currentRegionId: 'alps',
@@ -14,6 +15,24 @@ const standby: StandbyOverlayProps = {
   nextStationDistanceM: 22_000, nextStationEtaSec: 840, currentStationName: null,
   audioMuted: false, backgroundAudioEnabled: true, onToggleBackgroundAudio: () => {}, onResume: () => {}
 }
+
+describe('24-hour civil time', () => {
+  it('displays every exact civil minute without floating-point underflow', () => {
+    for (let hour = 0; hour < 24; hour++) {
+      for (let minute = 0; minute < 60; minute++) {
+        expect(formatClock24(hour + minute / 60)).toBe(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`)
+      }
+    }
+  })
+
+  it('wraps midnight and retains the previous minute before its boundary', () => {
+    expect(formatClock24(24 + 1 / 60)).toBe('00:01')
+    expect(formatClock24(-1 / 60)).toBe('23:59')
+    expect(formatClock24(1 / 60 - 0.001 / 3600)).toBe('00:00')
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, timeOfDay: 1 / 60 }))
+    expect(html).toContain('00:01')
+  })
+})
 
 describe('wayfinding station directory', () => {
   it('finds countries and local names, ignoring accents and case without changing route order', () => {
