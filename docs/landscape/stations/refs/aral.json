@@ -1,0 +1,177 @@
+{
+ "id": "aral",
+ "name": "Aral",
+ "generated": "2026-12-21",
+ "point": {
+  "lat": 46.801214,
+  "lon": 61.6751675
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 3,
+   "candidates": 5,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 4
+  },
+  "youtube": {
+   "status": "empty",
+   "count": 0
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Арал IMG 20220612 201613.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201613.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201613.jpg/960px-%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201613.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 1820,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2022-06-12",
+   "shows": "area",
+   "description": "Аральск",
+   "via": "geosearch"
+  },
+  {
+   "title": "Арал IMG 20220612 201710.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201710.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201710.jpg/960px-%D0%90%D1%80%D0%B0%D0%BB_IMG_20220612_201710.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2239,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2022-06-12",
+   "shows": "area",
+   "description": "Аральск",
+   "via": "geosearch"
+  },
+  {
+   "title": "Арал MG 20220612 201634.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%90%D1%80%D0%B0%D0%BB_MG_20220612_201634.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/%D0%90%D1%80%D0%B0%D0%BB_MG_20220612_201634.jpg/960px-%D0%90%D1%80%D0%B0%D0%BB_MG_20220612_201634.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2071,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Мағыпар",
+   "captured": "2022-06-12",
+   "shows": "area",
+   "description": "Аральск",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [],
+ "threeD": {
+  "openData": [
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Fishing Rusty Boat",
+    "url": "https://sketchfab.com/3d-models/none-52077d1271a94d1dbd2e1e4da4c7ecd8",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "fardor",
+    "published": "2026-01-08",
+    "kind": "model"
+   },
+   {
+    "name": "Aral Tanker",
+    "url": "https://sketchfab.com/3d-models/none-0e537aa5ce19489fb9d10abbd1907e26",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "timtheterrible",
+    "published": "2016-04-23",
+    "kind": "model"
+   },
+   {
+    "name": "skidstorm - aral",
+    "url": "https://sketchfab.com/3d-models/none-46a99810522541a9a24ce3ccb47a72c7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "amogusstrikesback2",
+    "published": "2026-12-14",
+    "kind": "model"
+   },
+   {
+    "name": "Benzinfass Aral",
+    "url": "https://sketchfab.com/3d-models/none-6a730738d9dc4884b51fb090e1a70bc0",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "thomas.deuschle.murthum",
+    "published": "2017-03-15",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/46.801214/61.6751675",
+  "overture": "https://explore.overturemaps.org/#16.5/46.801214/61.6751675",
+  "googleEarth3d": "https://earth.google.com/web/@46.801214,61.6751675,58a,1500d,35y,98h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/46.801214/61.6751675",
+  "mapillary": "https://www.mapillary.com/app/?lat=46.801214&lng=61.6751675&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/46.801214/61.6751675",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Aral%20sea%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Aral%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Aral%20sea%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Aral%20sea&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ },
+ "manualArchitectureReferences": [
+  {
+   "url": "https://railways.kz/ru/news2026/v-kyzylordinskoj-oblasti-zavershena-rekonstrukciya-treh-zhelezno/",
+   "author": "KTZ press service",
+   "date": "2026-09-18",
+   "rights": "All rights reserved; linked/view-only architecture reference, no photo pixels shipped",
+   "shows": "Aral Tengizi hall exterior roof lettering and tall-window waiting hall; other stations on the article excluded",
+   "location": "Aral, Kazakhstan; corroborated by way/220451653 and government station-square photograph"
+  }
+ ]
+}

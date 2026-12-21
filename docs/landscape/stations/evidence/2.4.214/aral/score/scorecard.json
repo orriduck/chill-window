@@ -1,0 +1,720 @@
+{
+ "station": "aral",
+ "version": "2.4.214",
+ "commit": "c06940ea",
+ "generated": "2026-12-21T14:06:37.566Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 3,
+     "cause": "no matched-viewpoint photo: fidelity to the place is unmeasured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "only 5 colour bins hold ≥ 1 % of the buildings in view",
+     "size": 0.17
+    },
+    {
+     "level": 3,
+     "cause": "2 tree model(s) in view",
+     "size": 0.33
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "only 5 colour bins hold ≥ 1 % of the buildings in view",
+     "size": 0.17
+    }
+   ]
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "roads",
+   "name": "Roads against the OSM network",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "stability tests not run",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ]
+  }
+ ],
+ "totalGap": 12,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "stability",
+  "performance"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "stability tests not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 1,
+   "level": 2,
+   "cause": "horizon sweep not measured",
+   "size": 1,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "roads not measured",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  },
+  {
+   "dimension": "richness",
+   "lost": 1,
+   "level": 2,
+   "cause": "only 5 colour bins hold ≥ 1 % of the buildings in view",
+   "size": 0.17,
+   "classes": [
+    "buildings"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "horizon": null,
+  "refs": [],
+  "near": [
+   {
+    "id": "arrive",
+    "maskSource": "stationKits",
+    "maskPct": 14.022,
+    "edgeDensity": 0.058,
+    "periodicity": 0.185,
+    "paletteBins": 5,
+    "paletteEntropyBits": 1.606
+   },
+   {
+    "id": "depart",
+    "maskSource": "stationKits",
+    "maskPct": 29.892,
+    "edgeDensity": 0.067,
+    "periodicity": 0.079,
+    "paletteBins": 5,
+    "paletteEntropyBits": 1.841
+   },
+   {
+    "id": "exterior",
+    "maskSource": "stationKits",
+    "maskPct": 52.503,
+    "edgeDensity": 0.254,
+    "periodicity": 0.043,
+    "paletteBins": 5,
+    "paletteEntropyBits": 2.048
+   },
+   {
+    "id": "aerial",
+    "maskSource": "stationKits",
+    "maskPct": 83.462,
+    "edgeDensity": 0.349,
+    "periodicity": 0.014,
+    "paletteBins": 6,
+    "paletteEntropyBits": 2.24
+   }
+  ],
+  "layout": null,
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 0,
+   "shots": [],
+   "approach": null,
+   "route": null,
+   "budgets": null,
+   "errors": []
+  },
+  "stability": null,
+  "judges": null,
+  "materials": [
+   {
+    "layer": "ConcentricTerrainSystem",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 100000,
+    "instances": 2,
+    "trisPerInstance": 80000,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 20000
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 17,
+    "triangles": 58920,
+    "instances": 17,
+    "trisPerInstance": 14821,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 58920
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeNear",
+    "meshes": 14,
+    "triangles": 55402,
+    "instances": 14,
+    "trisPerInstance": 10158,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 17,
+    "triangles": 44918,
+    "instances": 17,
+    "trisPerInstance": 14363,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 44918
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacadeFar",
+    "meshes": 14,
+    "triangles": 44071,
+    "instances": 14,
+    "trisPerInstance": 11309,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TrackSleeperConcrete",
+    "meshes": 1,
+    "triangles": 38400,
+    "instances": 3200,
+    "trisPerInstance": 12,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 38400
+   },
+   {
+    "layer": "PooledRailRibbon",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 2,
+    "triangles": 24206,
+    "instances": 2,
+    "trisPerInstance": 15288,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.94,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 24206
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitRoad",
+    "meshes": 12,
+    "triangles": 22716,
+    "instances": 12,
+    "trisPerInstance": 4535,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0,
+    "receiveShadowTriangles": 22716
+   },
+   {
+    "layer": "PooledCorridorTerrainGroup",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 18720,
+    "instances": 1,
+    "trisPerInstance": 18720,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.88,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 18720
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitFacade",
+    "meshes": 2,
+    "triangles": 5990,
+    "instances": 2,
+    "trisPerInstance": 5470,
+    "maps": [
+     "colorNode",
+     "normalNode",
+     "roughnessNode",
+     "emissiveNode"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 5470
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 5832,
+    "instances": 18,
+    "trisPerInstance": 324,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 12,
+    "triangles": 5632,
+    "instances": 12,
+    "trisPerInstance": 2256,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.34,
+    "metalness": 0.62,
+    "receiveShadowTriangles": 5160
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 1,
+    "triangles": 4704,
+    "instances": 84,
+    "trisPerInstance": 56,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalBody",
+    "meshes": 1,
+    "triangles": 4152,
+    "instances": 6,
+    "trisPerInstance": 692,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.62,
+    "metalness": 0.18,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "MeshStandardNodeMaterial",
+    "meshes": 1,
+    "triangles": 3276,
+    "instances": 91,
+    "trisPerInstance": 36,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "stationKits",
+    "material": "StationKitStreetProps",
+    "meshes": 1,
+    "triangles": 2664,
+    "instances": 74,
+    "trisPerInstance": 36,
+    "maps": [
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "PooledCatenaryWireMat",
+    "meshes": 1,
+    "triangles": 1512,
+    "instances": 1,
+    "trisPerInstance": 1512,
+    "maps": [],
+    "transparent": true,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignalLamp",
+    "meshes": 1,
+    "triangles": 800,
+    "instances": 8,
+    "trisPerInstance": 100,
+    "maps": [],
+    "transparent": false,
+    "roughness": null,
+    "metalness": null,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignInk",
+    "meshes": 1,
+    "triangles": 588,
+    "instances": 49,
+    "trisPerInstance": 12,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.68,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "PooledCorridorProps",
+    "material": "TracksideSignBoard",
+    "meshes": 1,
+    "triangles": 416,
+    "instances": 13,
+    "trisPerInstance": 32,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.52,
+    "metalness": 0.08,
+    "receiveShadowTriangles": 0
+   }
+  ],
+  "missingRefs": [
+   {
+    "shot": "arrive",
+    "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+   },
+   {
+    "shot": "depart",
+    "how": "As arrive, for the departure side"
+   },
+   {
+    "shot": "exterior",
+    "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+   },
+   {
+    "shot": "skyline",
+    "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+   },
+   {
+    "shot": "aerial",
+    "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+   },
+   {
+    "shot": "horizon",
+    "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+   }
+  ],
+  "roads": null
+ }
+}

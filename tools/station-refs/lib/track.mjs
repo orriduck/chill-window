@@ -32,6 +32,8 @@ const LINE_VIA = {
   kars: { maxTurnDeg: 15 },
   akhalkalaki: { maxTurnDeg: 15 },
   ganja: { maxTurnDeg: 14 },
+  // OSM way/232103470 has 17.1°, 15.1° and 17.8° vertices on the real outbound S-bend.
+  aral: { maxTurnDeg: 19 },
   'baku-central': { inbound: [40.44036, 49.77355], outbound: [40.42737, 49.94221] },
   beyneu: { inbound: [45.21376, 55.16815], outbound: [45.2608, 55.3186] }
 }
