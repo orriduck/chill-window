@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
+import { JourneyValue } from './JourneyValue'
 import { useDialogFocus } from './useDialogFocus'
 import { useTrainStore } from '../store/trainStore'
 import {
@@ -494,7 +495,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
               <span className="atlas-live-pill-eta">
                 {stationPhase === 'dwelling'
                   ? 'Platform Docked'
-                  : `${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`}
+                  : <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />}
               </span>
             </div>
             <button
@@ -512,18 +513,18 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         <div className="atlas-telemetry-grid">
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Coordinates</span>
-            <span className="atlas-stat-val">{formatLatLon(latitudeDeg, longitudeDeg)}</span>
+            <span className="atlas-stat-val"><JourneyValue value={formatLatLon(latitudeDeg, longitudeDeg)} /></span>
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Local Time</span>
             <span className="atlas-stat-val">
-              {displayTime} · {displayZone}
+              <JourneyValue value={`${displayTime} · ${displayZone}`} />
             </span>
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Regional Climate</span>
             <span className="atlas-stat-val">
-              {formatWeatherLabel(weather)} · {formatTemperatureC(temperatureC)}
+              <JourneyValue value={`${formatWeatherLabel(weather)} · ${formatTemperatureC(temperatureC)}`} />
             </span>
           </div>
           <div className="atlas-stat">
@@ -533,7 +534,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Journey Logged</span>
             <span className="atlas-stat-val">
-              {totalJourneyKm.toFixed(1)} km · {visitedStationIds.length}/{GLOBAL_STATION_COUNT} Stamps
+              <JourneyValue value={`${totalJourneyKm.toFixed(1)} km · ${visitedStationIds.length}/${GLOBAL_STATION_COUNT} Stamps`} />
             </span>
           </div>
         </div>

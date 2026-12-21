@@ -99,13 +99,35 @@ try {
   check('all badge targets are at least 44px', results.badges.blocks.every((b) => b.height >= 44 && b.width >= 44))
   check('badges fit viewport', results.badges.first.x >= 0 && results.badges.first.right <= results.badges.viewportWidth + 1)
   check(mobile ? 'mobile stacks two badges' : 'desktop spaces two badges', mobile ? results.badges.second.y > results.badges.first.y : results.badges.second.x > results.badges.first.right)
+  if (mobile) {
+    const regionValue = page.locator('[data-solari-block="region"] .wayfind-value-wrap')
+    check('mobile keeps the region name behind its icon', !(await regionValue.isVisible()))
+    check('mobile icon controls are compact 44px squares', results.badges.blocks.slice(5).every((block) => block.width === 44 && block.height === 44))
+    check('mobile controls have no visible text labels', await page.locator('.wayfind-pill-controls button').evaluateAll((buttons) => buttons.every((button) => button.innerText.trim() === '')))
+    const region = page.locator('[data-solari-block="region"]')
+    await activate(region)
+    await page.locator('#wayfind-detail-region').waitFor({ state: 'visible' })
+    await activate(region)
+  }
   const time = page.locator('[data-solari-block="time"]')
-  if (mobile) await activate(time)
-  else await time.focus()
-  check('telemetry details open through keyboard or touch', await time.getAttribute('aria-expanded') === 'true')
-  await page.locator('#wayfind-detail-time').waitFor({ state: 'visible' })
+  const timeDetail = page.locator('#wayfind-detail-time')
+  if (!mobile) {
+    await time.hover()
+    await time.focus()
+    check('telemetry stays collapsed on hover and focus', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
+    check('hover and focus leave the inline label collapsed', await time.locator('.wayfind-expand').evaluate((element) => getComputedStyle(element).opacity === '0'))
+  }
+  await activate(time)
+  check('telemetry details open on click or tap', await time.getAttribute('aria-expanded') === 'true')
+  await timeDetail.waitFor({ state: 'visible' })
+  if (!mobile) {
+    const inlineLabel = time.locator('.wayfind-expand')
+    await page.waitForFunction((element) => getComputedStyle(element).opacity === '1', await inlineLabel.elementHandle())
+    check('the desktop inline label is visible after click', await inlineLabel.isVisible())
+  }
   await shot('details')
-  await page.keyboard.press('Escape')
+  await activate(time)
+  check('a second click or tap closes telemetry details', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
 
   await activate(page.locator('[data-solari-block="next-station"]'))
   await page.locator('.atlas-search input').waitFor()

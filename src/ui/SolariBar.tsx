@@ -4,6 +4,8 @@ import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
+import { FlipValue } from './FlipValue'
+import { JourneyValue } from './JourneyValue'
 import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
@@ -11,6 +13,7 @@ import {
   IconCabinMenu,
   IconClock,
   IconExteriorTrain,
+  IconHold,
   IconNextStop,
   IconRegionPin,
   IconSpeedGauge,
@@ -35,8 +38,6 @@ export const SOLARI_BLOCK_ORDER = [
 
 export type SolariBlockId = (typeof SOLARI_BLOCK_ORDER)[number]
 
-const FLIP_DURATION_MS = 280
-
 const WEATHER_LABELS: Record<WeatherPreset, string> = {
   clear: 'Clear',
   snow: 'Snow',
@@ -58,60 +59,8 @@ const CARRIAGE_SHORT_CODES: Record<CarriageId, string> = {
   bistro: 'Car 07'
 }
 
-/**
- * Computes the flip key for speed so digits roll briskly on meaningful changes
- * without strobing on sub-km/h jitter.
- */
 export function resolveSpeedFlipKey(speedKmh: number): string {
-  const rounded = Math.max(0, Math.round(speedKmh))
-  if (rounded === 0) return '0'
-  return String(Math.floor(rounded / 5) * 5)
-}
-
-interface FlipValueProps {
-  flipKey: string
-  children: React.ReactNode
-  className?: string
-}
-
-/** Text-only vertical flip/roll transition bound strictly to real value changes (settle once, zero bounce). */
-const FlipValue: React.FC<FlipValueProps> = ({ flipKey, children, className = '' }) => {
-  const prevKeyRef = useRef(flipKey)
-  const prevNodeRef = useRef<React.ReactNode>(children)
-  const [flipState, setFlipState] = useState<{ token: number; leaving: React.ReactNode } | null>(null)
-
-  useEffect(() => {
-    if (prevKeyRef.current !== flipKey) {
-      const leaving = prevNodeRef.current
-      prevKeyRef.current = flipKey
-      setFlipState((prev) => ({
-        token: (prev?.token ?? 0) + 1,
-        leaving
-      }))
-    }
-    prevNodeRef.current = children
-  }, [flipKey, children])
-
-  useEffect(() => {
-    if (!flipState) return
-    const timer = window.setTimeout(() => setFlipState(null), FLIP_DURATION_MS)
-    return () => window.clearTimeout(timer)
-  }, [flipState])
-
-  const isFlipping = flipState !== null
-
-  return (
-    <span className={`solari-text-stage ${className}`} data-flipping={isFlipping ? 'true' : 'false'}>
-      {flipState && (
-        <span key={`out-${flipState.token}`} className="solari-text-face is-leaving" aria-hidden="true">
-          {flipState.leaving}
-        </span>
-      )}
-      <span key={`in-${flipState?.token ?? 0}`} className={`solari-text-face ${isFlipping ? 'is-entering' : ''}`}>
-        {children}
-      </span>
-    </span>
-  )
+  return String(Math.max(0, Math.round(speedKmh)))
 }
 
 export interface SolariBlockProps {
@@ -121,7 +70,7 @@ export interface SolariBlockProps {
   icon: React.ReactNode
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
   compactValue?: React.ReactNode
-  /** Label revealed inline on hover or keyboard focus (optional when resting value is already complete). */
+  /** Label revealed inline when the block is opened. */
   expandLabel?: React.ReactNode
   interactive?: boolean
   active?: boolean
@@ -129,7 +78,6 @@ export interface SolariBlockProps {
   ariaExpanded?: boolean
   onClick?: () => void
   className?: string
-  controlLabel?: string
 }
 
 export const SolariBlock: React.FC<SolariBlockProps> = ({
@@ -143,8 +91,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   ariaLabel,
   ariaExpanded,
   onClick,
-  className = '',
-  controlLabel
+  className = ''
 }) => {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const blockRef = useRef<HTMLButtonElement>(null)
@@ -166,18 +113,32 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   const inner = (
     <span className="wayfind-slot-core">
       <span className="wayfind-icon" aria-hidden="true">
-        {icon}
+        {id === 'region' ? (
+          <>
+            <span className="wayfind-region-mark">{icon}</span>
+            <FlipValue flipKey={flipKey} className="wayfind-region-mark-compact">{icon}</FlipValue>
+          </>
+        ) : icon}
       </span>
-      {controlLabel && <span className="wayfind-control-label" aria-hidden="true">{controlLabel}</span>}
       {compactValue !== undefined && (
-        <FlipValue flipKey={flipKey} className="wayfind-value-wrap">
-          <span className="wayfind-value solari-mono-num">{compactValue}</span>
-        </FlipValue>
+        typeof compactValue === 'string' || typeof compactValue === 'number' ? (
+          <span className="wayfind-value-wrap wayfind-value solari-mono-num">
+            <JourneyValue value={compactValue} />
+          </span>
+        ) : (
+          <FlipValue flipKey={flipKey} className="wayfind-value-wrap">
+            <span className="wayfind-value solari-mono-num">{compactValue}</span>
+          </FlipValue>
+        )
       )}
       {expandLabel !== undefined && (
         <span className="wayfind-expand">
           <span className="wayfind-expand-inner">
-            <span className="wayfind-expand-text">{expandLabel}</span>
+            {typeof expandLabel === 'string' && /\d/u.test(expandLabel) ? (
+              <span className="wayfind-expand-text"><JourneyValue value={expandLabel} /></span>
+            ) : (
+              <FlipValue flipKey={flipKey} className="wayfind-expand-text">{expandLabel}</FlipValue>
+            )}
           </span>
         </span>
       )}
@@ -220,9 +181,6 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
       aria-label={ariaLabel}
       aria-expanded={detailsOpen}
       aria-controls={`wayfind-detail-${id}`}
-      onFocus={(event) => {
-        if (event.currentTarget.matches(':focus-visible')) setDetailsOpen(true)
-      }}
       onBlur={() => setDetailsOpen(false)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -233,7 +191,9 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
       onClick={() => setDetailsOpen((open) => !open)}
     >
       {inner}
-      <span id={`wayfind-detail-${id}`} className="wayfind-detail" aria-hidden="true">{ariaLabel}</span>
+      <span id={`wayfind-detail-${id}`} className="wayfind-detail" aria-hidden="true">
+        {detailsOpen && ariaLabel && <JourneyValue value={ariaLabel} />}
+      </span>
     </button>
   )
 }
@@ -325,6 +285,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
     nextStationDistanceM,
     nextStationEtaSec
   })
+  const departureHeld = stationPhase === 'dwelling' && stationHold
 
   const displaySpeed = Math.max(0, Math.round(speedKmh))
   const viewModeLabel = cameraMode === 'exterior' ? 'Exterior' : 'Window'
@@ -359,7 +320,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           {/* 2. Weather / Temperature */}
           <SolariBlock
             id="weather"
-            flipKey={`${weather}|${roundedTemp}|${daylightFactor < 0.25 ? 'n' : 'd'}`}
+            flipKey={`${weather}|${roundedTemp}`}
             icon={<WeatherIcon size={17} />}
             compactValue={tempShort}
             expandLabel={weatherWord}
@@ -385,9 +346,9 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="next-station"
             flipKey={`${nextStopFull.name}|${compactEta}`}
-            icon={<IconNextStop size={17} />}
+            icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
             compactValue={compactEta}
-            controlLabel={nextStopFull.atStation ? (stationHold ? 'Held' : 'Dep') : 'ETA'}
+            className={departureHeld ? 'is-held' : undefined}
             expandLabel={nextStopFull.name}
             interactive
             active={activeDrawer === 'route'}
@@ -419,7 +380,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`view|${cameraMode}`}
             icon={<ViewIcon size={18} />}
             expandLabel={`View · ${viewModeLabel}`}
-            controlLabel="View"
             interactive
             active={activeDrawer === 'view'}
             ariaLabel="View"
@@ -433,7 +393,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
             icon={<AudioIcon size={18} />}
             expandLabel={`Audio · ${audioStateText}`}
-            controlLabel="Music"
             interactive
             active={activeDrawer === 'sound'}
             ariaLabel={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
@@ -447,7 +406,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}
             icon={<IconCabinMenu size={18} />}
             expandLabel={`Options · ${optionsDetail}`}
-            controlLabel="Options"
             interactive
             active={activeDrawer === 'menu'}
             ariaLabel="Options"

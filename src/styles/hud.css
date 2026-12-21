@@ -148,7 +148,7 @@
   min-width: 44px;
   padding: 0 13px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-primary);
   font-family: var(--font-sans);
@@ -164,12 +164,6 @@
 
 .solari-block.is-icon-only {
   padding: 0 12px;
-}
-
-.solari-block.is-icon-only:hover,
-.solari-block.is-icon-only:focus-visible,
-.solari-block.is-icon-only.is-hovered {
-  padding: 0 15px;
 }
 
 /* Crisp Architectural Divider Hairlines Between Neutral Slots */
@@ -296,7 +290,7 @@
   text-shadow: none;
 }
 
-/* Core Optical Alignment: Geometric ISO Pictogram + Backlit Value + Hover-Expandable Label */
+/* Pictogram, backlit value and disclosure label. */
 .wayfind-slot-core {
   display: inline-flex;
   align-items: center;
@@ -357,7 +351,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth 0fr -> 1fr Inline Hover/Focus Expansion */
+.journey-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  --number-flow-mask-height: 0.14em;
+}
+
+.journey-value-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Inline disclosure transition. */
 .wayfind-expand {
   display: grid;
   grid-template-columns: 0fr;
@@ -383,6 +394,14 @@
   white-space: nowrap;
 }
 
+.wayfind-region-mark {
+  display: inline-flex;
+}
+
+.solari-text-stage.wayfind-region-mark-compact {
+  display: none;
+}
+
 .solari-block.is-icon-only:not(.is-active) .wayfind-expand-text {
   color: var(--ink-primary);
 }
@@ -393,14 +412,12 @@
   text-shadow: none;
 }
 
-.solari-block:hover .wayfind-expand,
-.solari-block:focus-visible .wayfind-expand,
-.solari-block.is-hovered .wayfind-expand {
+.solari-block[aria-expanded="true"] .wayfind-expand {
   grid-template-columns: 1fr;
   opacity: 1;
 }
 
-/* Text-Only Vertical Flip Transition Bound Strictly to Value Changes */
+/* Crossfade changing place and mode labels. */
 .solari-text-stage {
   position: relative;
   display: inline-grid;
@@ -413,37 +430,32 @@
   grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
-  will-change: transform, opacity;
 }
 
 .solari-text-face.is-entering {
-  animation: solariTextIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: solariTextIn 160ms ease-out both;
 }
 
 .solari-text-face.is-leaving {
-  animation: solariTextOut 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: solariTextOut 160ms ease-out both;
   pointer-events: none;
 }
 
 @keyframes solariTextIn {
   0% {
     opacity: 0;
-    transform: perspective(260px) rotateX(-52deg) translateY(42%);
   }
   100% {
     opacity: 1;
-    transform: perspective(260px) rotateX(0deg) translateY(0);
   }
 }
 
 @keyframes solariTextOut {
   0% {
     opacity: 1;
-    transform: perspective(260px) rotateX(0deg) translateY(0);
   }
   100% {
     opacity: 0;
-    transform: perspective(260px) rotateX(52deg) translateY(-42%);
   }
 }
 
@@ -1511,7 +1523,7 @@
   outline: 2px solid var(--signal-amber-bright); outline-offset: -2px;
 }
 
-/* Telemetry details are available by tap or keyboard activation as well as hover. */
+/* Telemetry detail bubble for an open disclosure. */
 .wayfind-detail {
   display: none; position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: min(360px, 90vw); padding: 12px 16px; border-radius: 12px;
@@ -1519,7 +1531,6 @@
   color: var(--ink-primary); font-size: 14px; line-height: 1.4; text-align: center; box-shadow: var(--backlight-panel-shadow);
 }
 .solari-block[data-details-open="true"] .wayfind-detail { display: block; }
-.wayfind-control-label { display: none; }
 
 /* App composes the standby action beside the existing Options sheet. */
 .wayfind-options-stack {
@@ -1557,7 +1568,7 @@
   }
 }
 
-/* Mobile & Narrow Viewports: 2 Stacked Backlit Long Badges (Top: 5 Telemetry w/ Country · Region, Bottom: 3 Controls) */
+/* Compact instrument bar for narrow viewports. */
 @media (max-width: 860px) {
   .hud-shell {
     padding:
@@ -1575,37 +1586,77 @@
 
   .solari-bar {
     flex-direction: column;
-    gap: 7px;
+    gap: 4px;
   }
 
   .wayfind-pill {
-    padding: 3px 4px;
-    border-radius: 999px;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: var(--radius-bar);
+    isolation: isolate;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .wayfind-pill::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    z-index: -1;
+    border: 1px solid var(--housing-border);
+    border-radius: inherit;
+    background: var(--backlight-panel-bg);
+    box-shadow: var(--backlight-panel-shadow);
+    pointer-events: none;
+  }
+
+  .solari-block {
+    -webkit-tap-highlight-color: transparent;
   }
 
   .wayfind-pill-telemetry .solari-block {
     height: 44px;
-    padding: 0 5.5px;
+    padding: 0 clamp(4px, 2vw, 9px);
   }
 
   .wayfind-pill-telemetry .solari-block-next-station {
-    margin: 0 1.5px;
-    padding: 0 7px;
+    margin: 0;
+  }
+
+  .solari-bar .solari-block:is(.solari-block-next-station, .is-active) {
+    isolation: isolate;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .solari-bar .solari-block:is(.solari-block-next-station, .is-active)::after {
+    content: '';
+    position: absolute;
+    inset: 3px 0;
+    z-index: -1;
+    border: 1px solid rgba(255, 240, 185, 0.42);
+    border-radius: inherit;
+    background: var(--backlight-amber-bg);
+    box-shadow: var(--backlight-amber-shadow);
+    pointer-events: none;
   }
 
   .wayfind-pill-controls .solari-block {
     height: 44px;
-    padding: 0 14px;
+    width: 44px;
+    padding: 0;
   }
 
   .wayfind-pill-telemetry .wayfind-icon svg {
-    width: 13px;
-    height: 13px;
+    width: 17px;
+    height: 17px;
   }
 
   .wayfind-pill-controls .wayfind-icon svg {
-    width: 18px;
-    height: 18px;
+    width: 21px;
+    height: 21px;
   }
 
   .wayfind-value-wrap {
@@ -1613,32 +1664,20 @@
   }
 
   .wayfind-value {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: -0.025em;
+    letter-spacing: 0;
   }
 
-  .wayfind-region-pair {
-    gap: 3px;
-    max-width: 112px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .solari-block-region .wayfind-value-wrap,
+  .solari-block-next-station.is-held .wayfind-value-wrap,
+  .solari-block .wayfind-expand,
+  .wayfind-region-mark {
+    display: none;
   }
 
-  .wayfind-region-country {
-    font-size: 12.5px;
-    font-weight: 700;
-  }
-
-  .wayfind-region-sub {
-    font-size: 11.5px;
-    font-weight: 500;
-  }
-
-  .solari-block:hover .wayfind-expand,
-  .solari-block:focus-visible .wayfind-expand {
-    grid-template-columns: 0fr;
-    opacity: 0;
+  .solari-text-stage.wayfind-region-mark-compact {
+    display: inline-grid;
   }
 
   .solari-popover-view,
@@ -1648,9 +1687,10 @@
     right: auto;
     transform: translateX(-50%);
     width: min(326px, calc(100vw - 20px));
+    animation-name: centeredSheetReveal;
   }
 
-  @keyframes sheetReveal {
+  @keyframes centeredSheetReveal {
     from {
       opacity: 0;
       transform: translateX(-50%) translateY(6px);
@@ -1680,43 +1720,15 @@
   }
 }
 
-/* Compact Phones (e.g. 360px Android, 375px iPhone SE, 390px iPhone 15) */
-@media (max-width: 400px) {
-  .wayfind-pill-telemetry .solari-block {
-    padding: 0 4.5px;
-  }
-
-  .wayfind-pill-telemetry .solari-block-next-station {
-    padding: 0 6px;
-  }
-
-  .wayfind-region-pair {
-    max-width: 112px;
-  }
-
-  .wayfind-value {
-    font-size: 12.5px;
-  }
-}
-
-@media (max-width: 365px) {
-  .wayfind-region-pair {
-    max-width: 92px;
-  }
+@media (max-width: 360px) {
+  .wayfind-pill-telemetry { gap: 2px; }
+  .wayfind-pill-telemetry .solari-block { padding: 0 3px; }
+  .wayfind-pill-telemetry .wayfind-value { font-size: 14px; }
 }
 
 @media (max-width: 860px) {
   .wayfind-options-stack { left: 50%; right: auto; transform: translateX(-50%); width: min(326px, calc(100vw - 20px)); }
-  .wayfind-options-stack .solari-popover-options { left: auto; right: auto; transform: none; }
-  .wayfind-control-label { display: inline; margin-left: 7px; font-size: 12px; font-weight: 700; }
-  .solari-block-next-station .wayfind-slot-core { display: grid; grid-template-columns: auto auto; column-gap: 3px; row-gap: 2px; }
-  .solari-block-next-station .wayfind-control-label { grid-column: 1 / -1; grid-row: 1; margin: 0; font-size: 11px; letter-spacing: 0.04em; }
-  .solari-block-next-station .wayfind-icon { grid-column: 1; grid-row: 2; }
-  .solari-block-next-station .wayfind-value-wrap { grid-column: 2; grid-row: 2; margin: 0; }
-  .solari-block-next-station .wayfind-expand { display: none; }
-  .wayfind-region-pair { flex-direction: column; align-items: flex-start; gap: 1px; white-space: normal; overflow: visible; line-height: 1.2; }
-  .wayfind-region-country, .wayfind-region-sub { white-space: normal; overflow-wrap: anywhere; }
-  .wayfind-region-sep { display: none; }
+  .wayfind-options-stack .solari-popover-options { left: auto; right: auto; transform: none; animation-name: sheetReveal; }
   .wayfind-detail { position: fixed; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); left: 50%; max-width: calc(100vw - 24px); }
   .solari-block[data-details-open="true"] .wayfind-detail { display: block; }
 
@@ -1748,6 +1760,9 @@
   .solari-text-face.is-leaving { visibility: hidden; }
   .solari-text-face.is-entering,
   .solari-text-face.is-leaving,
+  .compact-drawer,
+  .atlas-modal,
+  .atlas-backdrop,
   .streaming-loader-ring,
   .atlas-beacon-pulse {
     animation: none !important;

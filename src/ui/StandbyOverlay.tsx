@@ -5,6 +5,8 @@ import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
 import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
 import { DitherBackground } from './DitherBackground'
+import { FlipValue } from './FlipValue'
+import { JourneyValue } from './JourneyValue'
 import { useDialogFocus } from './useDialogFocus'
 import {
   IconAudio,
@@ -116,28 +118,28 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
 
         <div className="standby-strip" role="group" aria-label="Journey status">
           <div className="standby-cell" title={`${nextStop.name} · ${nextStop.eta}`}>
-            <span className="standby-cell-label">{departureLabel}</span>
+            <FlipValue className="standby-cell-label" flipKey={departureLabel}>{departureLabel}</FlipValue>
             <span className="standby-cell-primary">
               <IconNextStop size={17} className="wayfind-glyph-inline" />
-              <span>{compactEta}</span>
+              <JourneyValue value={compactEta} />
             </span>
-            <span className="standby-cell-secondary">{nextStop.name}</span>
+            <FlipValue className="standby-cell-secondary" flipKey={nextStop.name}>{nextStop.name}</FlipValue>
           </div>
           <div className="standby-cell" title={`${plate.name} · ${regionName}`}>
             <span className="standby-cell-label">Region</span>
             <span className="standby-cell-primary">
               <IconRegionPin size={17} className="wayfind-glyph-inline" />
-              <span>{plate.name}</span>
+              <FlipValue flipKey={plate.name}>{plate.name}</FlipValue>
             </span>
-            <span className="standby-cell-secondary">{regionName}</span>
+            <FlipValue className="standby-cell-secondary" flipKey={regionName}>{regionName}</FlipValue>
           </div>
           <div className="standby-cell" title={`${clockText} ${zoneText}`}>
             <span className="standby-cell-label">Local time</span>
             <span className="standby-cell-primary">
               <IconClock size={17} className="wayfind-glyph-inline" />
-              <span>{clockText}</span>
+              <JourneyValue value={clockText} />
             </span>
-            <span className="standby-cell-secondary">{zoneText}</span>
+            <span className="standby-cell-secondary"><JourneyValue value={zoneText} /></span>
           </div>
         </div>
 
