@@ -137,3 +137,37 @@ export function apartmentFronts(card, kit, source, select) {
   }
   return { fronts, rows }
 }
+
+// Keep the source identity and quantised outline together. Ring indices can change on the next card.
+export function frontageInput(evidence, kit) {
+  const { station, attribution, license, cardTimestamp, hashes, bounds, rows } = evidence
+  const apartments = rows.filter(r => kit.apartmentFronts[r.i]).map(r => ({
+    way: r.id, levels: r.levels, outlineDm: kit.a[r.i].slice(5),
+    entries: (r.openings ?? []).flatMap(o => {
+      const road = o.section?.road
+      if (!road?.axisM || o.projection.d > 0.25 || (o.level && o.level !== '0')) return []
+      const path = o.section.crossings.find(h => h.kind === 'footway' && h.axisM > 0)
+      if (road.sidewalk.value !== 'yes' && !(road.sidewalk.value === 'separate' && path)) return []
+      return [{ node: o.id, xy: o.xy, edge: o.projection.edge, road: road.id, axisM: road.axisM,
+        sidewalk: road.sidewalk, ...(path ? { footway: path.id, pathM: path.axisM } : {}) }]
+    })
+  }))
+  return { station, attribution, license, cardTimestamp, hashes, bounds, apartments }
+}
+
+export function joinFrontages(card, kit, input) {
+  if (kit.id !== input.station || card.id !== kit.id) throw Error('Mismatched frontage station')
+  const ways = card.buildings.filter(b => !['roof', 'no'].includes(b.b) && b.local?.[0]?.length >= 4)
+  const apartmentFronts = {}, frontageSections = []
+  for (const { way, levels, outlineDm, entries } of input.apartments) {
+    const i = ways.findIndex(b => b.id === way)
+    const row = kit.a[i]
+    if (!row || ways[i].b !== 'apartments' || Number(ways[i].lv) !== levels ||
+        row.length !== outlineDm.length + 5 || outlineDm.some((v, j) => row[j + 5] !== v)) {
+      throw Error('Recompile stale frontage evidence for ' + way)
+    }
+    apartmentFronts[i] = [levels, Number(way.split('/')[1])]
+    for (const { edge, xy, axisM } of entries) frontageSections.push([i, edge, ...xy, axisM])
+  }
+  return { ...kit, apartmentFronts, frontageSections }
+}

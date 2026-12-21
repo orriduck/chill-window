@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- Keep the original grade below clipped frontage caps. Independent quantisation at T-junctions left gaps in an initially seamless source mesh. [Frontage checks](../../../docs/landscape/stations/FRONTAGES.md)
+
 **Preserve evidence before simplification (2026-12-21).** Use a complete-ways OSM cut in the card frame, including tagged nodes. Run `osmium cat CUT.osm.pbf -f opl > CUT.opl`, then `node tools/station-refs/apartment-fronts.mjs CARD.json KIT.json CUT.opl NEW_DIR A0 A1 L0 L1` with along/left bounds in metres. The tool writes evidence and a separate compiler input. Inspect unknowns and conflicts before a bounded bake. The optional Ring A field carries above-ground levels and way ID for a stable window motif. It says nothing about actual opening dimensions or shop use. A shared entrance cannot pick a facade. A sidewalk side tag or centre line does not delimit a strip. Keep axis distances, closed area intersections, explicit absence and missing tags separate. Compare a positive and an unaffected passenger window, then check real motion for changes in mesh identity, visibility, transform and frame pacing. See `streetEvidence.test.ts`.
 
 1. **Frame drift between `streets/<id>.json` and `osm/<id>.json` (`kit.mjs` Stage A1):** Rederiving `osm` shifts the snapped frame (e.g. `sargans` `43 m / 13.3°`, `basel-sbb` `108.4°`). `kit.mjs` transforms `streets` into `osm.frame` via `makeFrame` and indexes surface ways (`!tunnel && layer >= 0`) separately from subsurface ways; never allow a surface road touching a tunnel portal (`ankara-yht`) to inherit `meta.layer = -1`.

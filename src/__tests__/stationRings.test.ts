@@ -5,6 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { uniform } from 'three/tsl'
 // @ts-expect-error -- ESM Node tool without TypeScript declaration file
 import { buildKit } from '../../tools/station-refs/lib/kit.mjs'
+// @ts-expect-error -- ESM Node tool without TypeScript declaration file
+import { joinFrontages } from '../../tools/station-refs/lib/streetEvidence.mjs'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { TERMINUS_BUFFER_AHEAD_M, terminusEndAlong } from '../world/terminus'
@@ -113,7 +115,19 @@ describe('station kits', () => {
     const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
     const pPath = resolve('docs/landscape/stations/palettes', `${id}.json`)
     const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
-    expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(buildKit(osm, massing, streets, palette, corridor))))
+    const base = buildKit(osm, massing, streets, palette, corridor)
+    const fPath = resolve('docs/landscape/stations/frontages', `${id}.json`)
+    let expected = base
+    if (existsSync(fPath)) {
+      // The unmodified generator is the independent reference for all station and railway fields.
+      const input = JSON.parse(readFileSync(fPath, 'utf8'))
+      expected = joinFrontages(osm, structuredClone(base), input)
+      const { apartmentFronts, frontageSections, ...original } = expected
+      expect(original).toStrictEqual(base)
+      expect(Object.keys(apartmentFronts)).toHaveLength(input.apartments.length)
+      expect(frontageSections).toHaveLength(input.apartments.flatMap((row: { entries: unknown[] }) => row.entries).length)
+    }
+    expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(expected)))
   }, 15_000)
 
   it('replaces forest and settlements only inside the city radius', () => {
