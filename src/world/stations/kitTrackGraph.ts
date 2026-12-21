@@ -197,28 +197,29 @@ interface Sample {
 }
 
 /**
- * Point near (x, z) whose game-line coordinates are (ga, gl), by Newton steps on `placer.track` itself, so the result
- * agrees with the coordinates every other kit check reads (also where a terminus runs the line past twice).
+ * Move perpendicular to the *local* rail. On the return leg of a terminus,
+ * ga can be the station-axis projection, while gl is measured normal to a
+ * curved departure. Holding ga fixed there shears (even folds) a turnout.
+ * The gradient of the signed lateral distance gives the local normal on
+ * either branch. Re-evaluate after crossing a path segment boundary.
  */
 export function shiftLateral(placer: KitTrackPlacer, x: number, z: number, ga: number, gl: number): [number, number] {
   const h = 0.25
   for (let it = 0; it < 6; it++) {
-    const [a0, l0] = placer.track(x, z)
-    const ea = ga - a0, el = gl - l0
-    if (Math.hypot(ea, el) < 0.005) break
-    const [ax, lx] = placer.track(x + h, z)
-    const [az, lz] = placer.track(x, z + h)
-    const j00 = (ax - a0) / h, j01 = (az - a0) / h, j10 = (lx - l0) / h, j11 = (lz - l0) / h
-    const det = j00 * j11 - j01 * j10
-    if (Math.abs(det) < 1e-6) {
+    const l = placer.track(x, z)[1]
+    const error = gl - l
+    if (Math.abs(error) < 0.005) break
+    const dx = (placer.track(x + h, z)[1] - l) / h
+    const dz = (placer.track(x, z + h)[1] - l) / h
+    const norm2 = dx * dx + dz * dz
+    if (norm2 < 1e-6) {
       const ln = placer.line(ga)
-      const nx = placer.line(ga + 1)
-      x += ln.lx * el + (nx.x - ln.x) * ea
-      z += ln.lz * el + (nx.z - ln.z) * ea
-      continue
+      x += ln.lx * error
+      z += ln.lz * error
+    } else {
+      x += dx * error / norm2
+      z += dz * error / norm2
     }
-    x += (j11 * ea - j01 * el) / det
-    z += (-j10 * ea + j00 * el) / det
   }
   return [x, z]
 }
@@ -428,6 +429,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const len = Math.min(length(pc) + extSpan, Math.min(TURNOUT_MAX_M, Math.max(TURNOUT_MIN_M, Math.abs(endP.gl - target) * TURNOUT_M_PER_M)))
       const join = { ...(pc.next[side] ?? endP) }
       ;[join.x, join.z] = shiftLateral(placer, join.x, join.z, join.ga, target)
+      join.ga = placer.track(join.x, join.z)[0]
       join.gl = target
       if (pc.next[side]) {
         if (side === 0) {
@@ -443,6 +445,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         const w = smootherstep(1 - d / len)
         const gl = p.gl + (target - p.gl) * w
         ;[p.x, p.z] = shiftLateral(placer, p.x, p.z, p.ga, gl)
+        p.ga = placer.track(p.x, p.z)[0]
         p.gl = gl
       }
       const [, glBack] = placer.track(join.x, join.z)

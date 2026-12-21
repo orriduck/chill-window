@@ -345,10 +345,13 @@ function evaluateLineCurvature(s: number): number {
 }
 
 export function evaluateCurvature(s: number): number {
-  const f = terminusFoldNear(s, 0)
+  return curvatureOnSide(s, 0)
+}
+
+function curvatureOnSide(s: number, side: number, f = terminusFoldNear(s, 0)): number {
   if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateLineCurvature(s)
   const mirrored = -evaluateLineCurvature(2 * f.foldS - s)
-  if (s < f.throatS) {
+  if (s < f.throatS || (side < 0 && s === f.throatS)) {
     const u = s - f.foldS - TERMINUS_CROSSOVER_START_M
     const crossover = u > 0 ? TERMINUS_CROSSOVER_KAPPA * Math.sin((2 * Math.PI * u) / TERMINUS_CROSSOVER_M) : 0
     return mirrored + crossover
@@ -373,6 +376,28 @@ export function evaluateElevation(s: number): number {
 function terminusFoldAtKnot(s: number): boolean {
   const f = terminusFoldNear(s, 0)
   return f !== null && Math.abs(s - f.foldS) < 1e-6
+}
+
+// The crossover begins and ends halfway through a 4 m knot interval. Integrate
+// each side separately so Simpson weights never straddle the throat's k jump.
+function advance(s: number, h: number, x: number, z: number, theta: number): { x: number; z: number; theta: number } {
+  const mid = s + h / 2
+  const f = terminusFoldNear(mid, 0)
+  if (f && (mid === f.foldS + TERMINUS_CROSSOVER_START_M || mid === f.throatS || mid === f.junctionEndS)) {
+    const half = advance(s, h / 2, x, z, theta)
+    return advance(mid, h / 2, half.x, half.z, half.theta)
+  }
+  const k1 = curvatureOnSide(s, h)
+  const k2 = curvatureOnSide(mid, 0, f)
+  const k4 = curvatureOnSide(s + h, -h)
+  const a = theta + k1 * h / 2
+  const b = theta + k2 * h / 2
+  const end = theta + ((k1 + 4 * k2 + k4) / 6) * h
+  return {
+    x: x + ((Math.sin(theta) + 2 * Math.sin(a) + 2 * Math.sin(b) + Math.sin(end)) / 6) * h,
+    z: z + ((Math.cos(theta) + 2 * Math.cos(a) + 2 * Math.cos(b) + Math.cos(end)) / 6) * h,
+    theta: end
+  }
 }
 
 const AUTO_REBASE_JUMP_M = 120_000
@@ -437,18 +462,7 @@ export class WorldSpline {
     while (pos.s[pos.length - 1] < maxS) {
       const i = pos.length - 1
       const s0 = pos.s[i]
-      const x0 = pos.x[i]
-      const z0 = pos.z[i]
-      const th0 = pos.theta[i]
-      // 4th-order Runge-Kutta (RK4) integration in float64 -> sub-millimeter C2 arc-length accuracy!
-      const k1 = evaluateCurvature(s0)
-      const k2 = evaluateCurvature(s0 + STEP_M * 0.5)
-      const k4 = evaluateCurvature(s0 + STEP_M)
-      const thHalfA = th0 + k1 * (STEP_M * 0.5)
-      const thHalfB = th0 + k2 * (STEP_M * 0.5)
-      const thEnd = th0 + ((k1 + 4 * k2 + k4) / 6) * STEP_M
-      const xNext = x0 + ((Math.sin(th0) + 2 * Math.sin(thHalfA) + 2 * Math.sin(thHalfB) + Math.sin(thEnd)) / 6) * STEP_M
-      const zNext = z0 + ((Math.cos(th0) + 2 * Math.cos(thHalfA) + 2 * Math.cos(thHalfB) + Math.cos(thEnd)) / 6) * STEP_M
+      const { x: xNext, z: zNext, theta: thEnd } = advance(s0, STEP_M, pos.x[i], pos.z[i], pos.theta[i])
       const sNext = s0 + STEP_M
       if (terminusFoldAtKnot(sNext)) pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd + Math.PI, thEnd)
       else pos.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
@@ -457,17 +471,7 @@ export class WorldSpline {
     while (neg.s[neg.length - 1] > minS) {
       const i = neg.length - 1
       const s0 = neg.s[i]
-      const x0 = neg.x[i]
-      const z0 = neg.z[i]
-      const th0 = neg.thetaIn[i]
-      const k1 = evaluateCurvature(s0)
-      const k2 = evaluateCurvature(s0 - STEP_M * 0.5)
-      const k4 = evaluateCurvature(s0 - STEP_M)
-      const thHalfA = th0 - k1 * (STEP_M * 0.5)
-      const thHalfB = th0 - k2 * (STEP_M * 0.5)
-      const thEnd = th0 - ((k1 + 4 * k2 + k4) / 6) * STEP_M
-      const xNext = x0 - ((Math.sin(th0) + 2 * Math.sin(thHalfA) + 2 * Math.sin(thHalfB) + Math.sin(thEnd)) / 6) * STEP_M
-      const zNext = z0 - ((Math.cos(th0) + 2 * Math.cos(thHalfA) + 2 * Math.cos(thHalfB) + Math.cos(thEnd)) / 6) * STEP_M
+      const { x: xNext, z: zNext, theta: thEnd } = advance(s0, -STEP_M, neg.x[i], neg.z[i], neg.thetaIn[i])
       const sNext = s0 - STEP_M
       if (terminusFoldAtKnot(sNext)) neg.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd, thEnd - Math.PI)
       else neg.push(sNext, xNext, evaluateElevation(sNext), zNext, thEnd)
