@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 // A change owns its animation. Cancellation never queues a previous reading for replay.
-function advance(node: HTMLElement, from: Keyframe, finish?: () => void) {
+function advance(node: HTMLElement, from: Keyframe, finish?: () => void, to: Keyframe = { transform: 'translateY(0)', opacity: 1 }) {
   // A tab can be suspended between the CSS colour change and the first motion frame.
   const settleTone = () => {
     for (const effect of node.closest('[data-weather]')?.getAnimations?.({ subtree: true }) ?? []) {
@@ -14,7 +14,7 @@ function advance(node: HTMLElement, from: Keyframe, finish?: () => void) {
     finish?.()
     return
   }
-  const animation = node.animate([from, { transform: 'translateY(0)', opacity: 1 }], {
+  const animation = node.animate([from, to], {
     duration: 320,
     easing: 'cubic-bezier(.22, 1, .36, 1)'
   })
@@ -57,10 +57,11 @@ interface FlipValueProps {
   flipKey: string
   children: ReactNode
   className?: string
+  fade?: boolean
 }
 
 /** Text moves up by one masked line. Only the incoming face participates in layout. */
-export function FlipValue({ flipKey, children, className = '' }: FlipValueProps) {
+export function FlipValue({ flipKey, children, className = '', fade = false }: FlipValueProps) {
   const track = useRef<HTMLSpanElement>(null)
   const last = useRef({ key: flipKey, children })
   const [outgoing, setOutgoing] = useState<typeof last.current | null>(null)
@@ -72,8 +73,14 @@ export function FlipValue({ flipKey, children, className = '' }: FlipValueProps)
 
   useLayoutEffect(() => {
     if (!outgoing || !track.current) return
+    if (fade) {
+      const [before, after] = track.current.children
+      const leave = advance(before as HTMLElement, { opacity: 1 }, undefined, { opacity: 0 })
+      const enter = advance(after as HTMLElement, { opacity: 0 }, () => setOutgoing(null), { opacity: 1 })
+      return () => { leave?.(); enter?.() }
+    }
     return advance(track.current, { transform: 'translateY(100%)', opacity: 1 }, () => setOutgoing(null))
-  }, [outgoing])
+  }, [outgoing, fade])
 
   return (
     <span className={`solari-text-stage ${className}`}>

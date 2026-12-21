@@ -71,10 +71,11 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={railsVolume}
+          aria-valuetext={`${Math.round(railsVolume * 100)}%`}
           aria-label="Rails and Environment Volume"
           onChange={(e) => setRailsVolume(parseFloat(e.target.value))}
         />
-        <span className="compact-slider-pct">{Math.round(railsVolume * 100)}</span>
+        <span className="compact-slider-pct">{Math.round(railsVolume * 100)}%</span>
       </div>
 
       <div className="compact-slider-row">
@@ -88,10 +89,11 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={radioVolume}
+          aria-valuetext={`${Math.round(radioVolume * 100)}%`}
           aria-label="Background Music Volume"
           onChange={(e) => setRadioVolume(parseFloat(e.target.value))}
         />
-        <span className="compact-slider-pct">{Math.round(radioVolume * 100)}</span>
+        <span className="compact-slider-pct">{Math.round(radioVolume * 100)}%</span>
       </div>
 
       <div className="compact-divider" />

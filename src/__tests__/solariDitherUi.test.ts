@@ -117,8 +117,11 @@ describe('SolariBar compact signs, flip keys, and ETA formatting', () => {
     expect(html).toContain('data-testid="wayfind-pill-controls"')
     expect(html).toContain('14:05')
     expect(html).toContain('CET')
-    expect(html).toContain('4°')
-    expect(html).toContain('Sargans. Show region')
+    expect(html).toContain('data-light="day"')
+    expect(html).toContain('class="wayfind-unit">°C</span>')
+    expect(html).toContain('class="wayfind-unit">km/h</span>')
+    expect(html).toContain('class="wayfind-unit">min</span>')
+    expect(html).toContain('Sargans, Switzerland. Show region')
     expect(html).not.toContain('data-solari-block="region"')
     expect(html).toContain('18m')
     expect(html).toContain('Sargans')
@@ -178,7 +181,7 @@ describe('SolariBar compact signs, flip keys, and ETA formatting', () => {
       React.createElement(SolariBar, {
         timeOfDay: 14.09,
         localZoneLabel: 'CET',
-        daylightFactor: 0.85,
+        daylightFactor: 0.04,
         weather: 'snow',
         temperatureC: -3,
         currentCountry: 'Switzerland',
@@ -203,6 +206,8 @@ describe('SolariBar compact signs, flip keys, and ETA formatting', () => {
 
     expect(html).toMatch(/class="solari-block solari-block-view is-interactive is-icon-only is-active"[^>]*aria-expanded="true"/)
     expect(html).toContain('Audio · Piano')
+    expect(html).toContain('data-light="night"')
+    expect(html).toContain('data-weather="snow"')
   })
 })
 

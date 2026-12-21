@@ -264,11 +264,13 @@ export const App: React.FC = () => {
     ) : activeDrawer === 'menu' ? (
       <Suspense fallback={null}>
         <div className="wayfind-options-stack">
-          <LazyMenuSheet onClose={() => setActiveDrawer('none')} />
-          <StandbyEntry onEnter={actions.enterStandby ? () => {
-            setActiveDrawer('none')
-            actions.enterStandby?.()
-          } : undefined} />
+          <LazyMenuSheet
+            onClose={() => setActiveDrawer('none')}
+            standby={<StandbyEntry onEnter={actions.enterStandby ? () => {
+              setActiveDrawer('none')
+              actions.enterStandby?.()
+            } : undefined} />}
+          />
         </div>
       </Suspense>
     ) : null
@@ -379,6 +381,7 @@ export const App: React.FC = () => {
               activeDrawer={activeDrawer}
               debugMode={debugMode}
               onToggleDrawer={toggleDrawer}
+              carouselActive={entering && !backgroundPaused}
               popoverSlot={activePopover}
             />
           </div>
