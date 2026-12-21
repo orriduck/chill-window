@@ -106,7 +106,7 @@ function disc(r: number, depth: number, x: number, y: number, z: number, c: THRE
 
 /** Sun hood over a lamp: a half tube projecting toward the train for high daylight contrast. */
 function hood(r: number, x: number, y: number, z: number, c: THREE.Color): THREE.BufferGeometry {
-  return painted(new THREE.CylinderGeometry(r, r, 0.2, 10, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(x, y, z - 0.1), c)
+  return painted(new THREE.CylinderGeometry(r, r, 0.2, 10, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(x, y, z - 0.1), c)
 }
 
 function ladder(x: number, z: number, h: number): THREE.BufferGeometry[] {
@@ -148,7 +148,7 @@ function build(family: SignalFamily): SignalStyle {
   switch (family) {
     case 'ch': {
       // SBB type N: black screen with a white rim on a grey steel mast; signal number plate below.
-      parts.push(cyl(0.085, 0.1, 5.3, 0, 0, 0, C_MAST_GREY))
+      parts.push(cyl(0.085, 0.1, 4.1, 0, 0, 0, C_MAST_GREY))
       parts.push(box(0.74, 1.38, 0.06, 0, 4.75, 0.02, C_WHITE))
       parts.push(box(0.66, 1.3, 0.1, 0, 4.75, 0.0, C_BLACK))
       parts.push(box(0.36, 0.22, 0.04, 0, 3.75, -0.05, C_WHITE))
@@ -185,7 +185,7 @@ function build(family: SignalFamily): SignalStyle {
     }
     case 'fr': {
       // SNCF cible: tall black panel with a white rim, five lamp positions, white ID plate (plaque) on the mast.
-      parts.push(cyl(0.09, 0.11, 4.6, 0, 0, 0, C_MAST_GREY))
+      parts.push(cyl(0.09, 0.11, 3.4, 0, 0, 0, C_MAST_GREY))
       parts.push(box(0.56, 2.0, 0.06, 0, 4.3, 0.02, C_WHITE))
       parts.push(box(0.5, 1.94, 0.1, 0, 4.3, 0.0, C_BLACK))
       parts.push(box(0.32, 0.4, 0.03, 0, 2.7, -0.11, C_WHITE))
@@ -239,7 +239,7 @@ function build(family: SignalFamily): SignalStyle {
     }
     case 'jp': {
       // JR colour-light: round-cornered black backplate, four lamps (Y G R Y), white-black mast band.
-      parts.push(cyl(0.09, 0.12, 5.4, 0, 0, 0, C_CONCRETE))
+      parts.push(cyl(0.09, 0.12, 3.75, 0, 0, 0, C_CONCRETE))
       parts.push(box(0.5, 1.6, 0.08, 0, 4.55, 0.0, C_BLACK))
       parts.push(disc(0.25, 0.08, 0, 5.35, 0.0, C_BLACK))
       parts.push(disc(0.25, 0.08, 0, 3.75, 0.0, C_BLACK))
@@ -258,7 +258,7 @@ function build(family: SignalFamily): SignalStyle {
     }
     case 'us': {
       // North American searchlight: round black target with one lens, ladder and platform on the mast.
-      parts.push(cyl(0.1, 0.12, 5.0, 0, 0, 0, C_GALV))
+      parts.push(cyl(0.1, 0.12, 4.6, 0, 0, 0, C_GALV))
       parts.push(disc(0.46, 0.05, 0, 4.95, 0.0, C_BLACK, 24))
       parts.push(painted(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 12).rotateX(Math.PI / 2).translate(0, 4.95, 0.2), C_BLACK))
       parts.push(box(0.9, 0.05, 0.6, 0, 4.25, 0.1, C_GALV))
