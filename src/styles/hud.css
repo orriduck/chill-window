@@ -1096,8 +1096,7 @@
   .wayfind-pill-controls .solari-block { min-width: 44px; width: 44px; height: 44px; }
   .wayfind-value-wrap { margin-left: 3px; }
   .wayfind-value { font-size: 14px; }
-  .solari-block.is-telemetry .wayfind-slot-core { flex-direction: column; gap: 2px; }
-  .solari-block.is-telemetry .wayfind-value-wrap { margin: 0; }
+  .solari-block.is-telemetry .wayfind-icon svg { width: 15px; height: 15px; }
 
   .solari-popover-view,
   .solari-popover-audio,

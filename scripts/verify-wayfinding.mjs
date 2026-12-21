@@ -99,6 +99,15 @@ try {
   check('all badge targets are at least 44px', results.badges.blocks.every((block) => block.height >= 44 && block.width >= 44))
   check('badges fit viewport', results.badges.first.x >= 0 && results.badges.first.right <= results.badges.viewportWidth + 1)
   if (mobile) {
+    check('mobile instruments place the icon and reading on one line', await page.locator('.solari-block.is-telemetry').evaluateAll((buttons) =>
+      buttons.length === 3 && buttons.every((button) => {
+        const icon = button.querySelector('.wayfind-icon').getBoundingClientRect()
+        const value = button.querySelector('.wayfind-value').getBoundingClientRect()
+        const target = button.getBoundingClientRect()
+        return icon.left >= target.left && icon.right <= value.left && value.right <= target.right
+          && Math.abs(icon.y + icon.height / 2 - value.y - value.height / 2) < 1
+      })
+    ))
     check('mobile icon controls are 44px squares', results.badges.blocks.slice(-3).every((block) => block.width === 44 && block.height === 44))
     check('mobile controls have no visible text labels', await page.locator('.wayfind-pill-controls button').evaluateAll((buttons) => buttons.every((button) => button.innerText.trim() === '')))
   }
