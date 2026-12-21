@@ -1,4 +1,6 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
+import { useDialogFocus } from './useDialogFocus'
 import { useTrainStore } from '../store/trainStore'
 import {
   GLOBAL_ANCHOR_HUBS,
@@ -10,13 +12,11 @@ import {
   formatLatLon,
   formatUtcOffset,
   sampleGlobalLocation,
-  type LegKind,
-  type StationTier
+  type LegKind
 } from '../world/GlobalRailNetwork'
 import {
-  formatClock12,
+  formatClock24,
   formatEtaShort,
-  formatLegMinutes,
   formatTemperatureC,
   formatWeatherLabel
 } from './nordicFormat'
@@ -53,18 +53,6 @@ export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy =
   }
 }
 
-const TIER_LABELS: Record<StationTier, string> = {
-  hub: 'HUB',
-  regional: 'REGIONAL',
-  halt: 'HALT'
-}
-
-const LEG_KIND_LABELS: Record<LegKind, string> = {
-  'real-osm': 'OSM TRUNK',
-  'subsea-tunnel': 'SUBSEA TUNNEL',
-  'wilderness-overland': 'WILDERNESS'
-}
-
 const LEG_KIND_CLASS: Record<LegKind, string> = {
   'real-osm': 'is-osm',
   'subsea-tunnel': 'is-subsea',
@@ -75,31 +63,6 @@ const MAJOR_HUB_LABEL_BY_ID = new Map(MAJOR_HUB_LABELS.map((spec) => [spec.stati
 const SUBSEA_TUNNEL_COUNT = GLOBAL_LEGS.filter((leg) => leg.legKind === 'subsea-tunnel').length
 const CIRCUIT_KM_FORMATTED = GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')
 const INTERMEDIATE_STATIONS = GLOBAL_STATIONS.filter((st) => !st.isAnchorHub)
-const NON_ASCII_RE = /[^\x00-\x7F]/
-
-function formatBilingualLocalSuffix(name: string, localName: string): string | null {
-  if (!localName || localName === name) return null
-  return NON_ASCII_RE.test(localName) ? localName : null
-}
-
-const TIMETABLE_ROWS = GLOBAL_STATIONS.map((st) => ({
-  st,
-  numStr: String(st.stationNumber).padStart(3, '0'),
-  localSuffix: formatBilingualLocalSuffix(st.name, st.localName),
-  legMeta: `${st.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(st.estimatedMinutes)}`,
-  subLine: `${st.country} · ${st.operator} · ${st.trunkName}`,
-  rowKindClass: st.isAnchorHub ? 'is-anchor-hub' : 'is-intermediate-stop',
-  tierClass: st.isAnchorHub ? 'tier-anchor' : `tier-${st.stationTier}`,
-  tierLabel: st.isAnchorHub ? 'ANCHOR HUB' : TIER_LABELS[st.stationTier],
-  legKindClass:
-    st.legKind === 'subsea-tunnel'
-      ? 'kind-subsea'
-      : st.legKind === 'wilderness-overland'
-        ? 'kind-wilderness'
-        : 'kind-osm',
-  legKindLabel: LEG_KIND_LABELS[st.legKind]
-}))
-
 const ATLAS_PICK_RADIUS = 14
 
 /**
@@ -288,11 +251,17 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
   visitedSet: ReadonlySet<string>
   onBoard?: (stationIndex: number) => void
 }) {
+  const [focusedIndex, setFocusedIndex] = useState(highlightedIndex)
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent<SVGGElement>) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
       const idx = readStationIndexFromTarget(e.target)
-      if (idx !== null) {
+      if (idx === null) return
+      const next = timetableKeyIndex(e.key, idx, GLOBAL_STATION_COUNT)
+      if (next !== null) {
+        e.preventDefault()
+        setFocusedIndex(next)
+        e.currentTarget.querySelector<SVGGElement>(`[data-station-index="${next}"]`)?.focus()
+      } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         onBoard?.(idx)
       }
@@ -316,7 +285,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
               data-station-id={st.id}
               data-station-index={st.index}
               role="button"
-              tabIndex={0}
+              tabIndex={st.index === focusedIndex ? 0 : -1}
               aria-label={`Board at ${st.name}`}
             >
               {isHighlighted && (
@@ -381,7 +350,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
               data-station-index={st.index}
               data-anchor-hub="true"
               role="button"
-              tabIndex={0}
+              tabIndex={st.index === focusedIndex ? 0 : -1}
               aria-label={`Board at ${st.name}`}
             >
               {isHighlighted && (
@@ -428,105 +397,6 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
   )
 })
 
-/** Scrollable Planetary Timetable; isolated from per-frame distanceM updates via React.memo. */
-const AtlasTimetable = memo(function AtlasTimetable({
-  highlightedIndex,
-  stationPhase,
-  visitedSet,
-  startFromStation
-}: {
-  highlightedIndex: number
-  stationPhase: string
-  visitedSet: ReadonlySet<string>
-  startFromStation?: (stationIndex: number) => void
-}) {
-  const activeRowRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const rafId = window.requestAnimationFrame(() => {
-      const el = activeRowRef.current
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
-      }
-    })
-    return () => window.cancelAnimationFrame(rafId)
-  }, [highlightedIndex])
-
-  const onListKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      const idx = readStationIndexFromTarget(e.target)
-      if (idx !== null) {
-        e.preventDefault()
-        startFromStation?.(idx)
-      }
-    },
-    [startFromStation]
-  )
-
-  return (
-    <div className="atlas-timetable-col">
-      <div className="atlas-timetable-head">
-        <span className="nordic-eyebrow">
-          {GLOBAL_STATION_COUNT}-Station Planetary Timetable
-        </span>
-        <span className="atlas-readonly-tag">Click to Board</span>
-      </div>
-      <div
-        className="atlas-list atlas-station-list atlas-station-scroll"
-        onKeyDown={onListKeyDown}
-      >
-        {TIMETABLE_ROWS.map((row) => {
-          const { st } = row
-          const isHighlighted = st.index === highlightedIndex
-          const isStamped = visitedSet.has(st.id)
-          return (
-            <div
-              key={st.id}
-              ref={isHighlighted ? activeRowRef : undefined}
-              className={`atlas-row ${row.rowKindClass} ${isHighlighted ? 'active' : ''}`}
-              data-station-row={st.id}
-              data-station-index={st.index}
-              data-anchor-hub={st.isAnchorHub ? 'true' : undefined}
-              role="button"
-              tabIndex={0}
-              aria-label={`Board at ${st.name}`}
-              onClick={() => startFromStation?.(st.index)}
-            >
-              <div className="atlas-row-info">
-                <div className="atlas-row-top">
-                  <span className="atlas-row-name">
-                    <span className="atlas-row-num">{row.numStr}</span>
-                    <span className="atlas-row-title">{st.name}</span>
-                    {row.localSuffix && (
-                      <span className="atlas-row-local"> · {row.localSuffix}</span>
-                    )}
-                  </span>
-                  <span className="atlas-leg-meta">{row.legMeta}</span>
-                </div>
-                <span className="atlas-row-sub">{row.subLine}</span>
-                <div className="atlas-row-tags">
-                  <span className={`atlas-tier-badge ${row.tierClass}`}>
-                    {row.tierLabel}
-                  </span>
-                  <span className={`atlas-kind-badge ${row.legKindClass}`}>
-                    {row.legKindLabel}
-                  </span>
-                  {isStamped && <span className="atlas-stamp-badge">Stamped</span>}
-                  {isHighlighted && (
-                    <span className="atlas-live-tag">
-                      {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-})
-
 /**
  * Global Rail Atlas:
  * Renders a live Natural Earth 110m equirectangular vector world map with the dense 1:1
@@ -537,13 +407,15 @@ const AtlasTimetable = memo(function AtlasTimetable({
  * Zero biome, time, or weather override controls.
  */
 export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const [mapExpanded, setMapExpanded] = useState(false)
+  useDialogFocus(dialogRef, true, onClose)
   const distanceM = useTrainStore((s) => s.distanceM)
   const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
   const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
-  const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
   const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
@@ -587,12 +459,13 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       ? `${(nextStationDistanceM / 1000).toFixed(1)} km`
       : `${nextStationDistanceM} m`
 
-  const displayTime = localTimeLabel || formatClock12(timeOfDay)
+  const displayTime = formatClock24(timeOfDay)
   const displayZone = localZoneLabel || formatUtcOffset(timezoneOffsetHours)
 
   return (
     <div
       className="atlas-backdrop"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Global Trans-Continental Rail Atlas"
@@ -604,7 +477,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         <div className="drawer-header atlas-header">
           <div className="atlas-header-title">
             <div className="nordic-eyebrow">
-              {GLOBAL_STATION_COUNT} Stations · {CIRCUIT_KM_FORMATTED} km Real 1:1 Rail · Real Local Time · {SUBSEA_TUNNEL_COUNT} Subsea Tunnels
+              {GLOBAL_STATION_COUNT} Stations · {CIRCUIT_KM_FORMATTED} km Real 1:1 Rail · Real Local Time
             </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
           </div>
@@ -625,6 +498,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             </div>
             <button
               className="nordic-close-btn"
+              data-dialog-initial-focus
               onClick={onClose}
               aria-label="Close Global Rail Atlas"
             >
@@ -665,13 +539,17 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
         <div className="atlas-body atlas-body-world">
           {/* Natural Earth 110m Equirectangular Global Rail Vector Map */}
-          <div className="atlas-world-col">
+          <div className="atlas-world-col" data-expanded={mapExpanded}>
+            <button type="button" className="atlas-map-toggle" aria-expanded={mapExpanded} aria-controls="atlas-map-panel" onClick={() => setMapExpanded((open) => !open)}>
+              {mapExpanded ? "Hide world map" : "Show world map"}
+            </button>
+            <div id="atlas-map-panel" className="atlas-map-panel">
             <div className="atlas-world-frame">
               <svg
                 viewBox={`0 0 ${WORLD_MAP_WIDTH} ${WORLD_MAP_HEIGHT}`}
                 className="atlas-svg atlas-world-svg"
                 onClick={boardAtMapPoint}
-                role="img"
+                role="group"
                 aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Circuit Map`}
               >
                 <AtlasStaticMapBackdrop />
@@ -725,6 +603,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   Express
                 </span>
               </div>
+            </div>
             </div>
           </div>
 

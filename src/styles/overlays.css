@@ -141,7 +141,7 @@
   letter-spacing: -0.03em;
   color: var(--ink-primary);
   margin: 0;
-  line-height: 1.02;
+  line-height: 1.1;
   text-shadow: 0 0 28px rgba(244, 244, 240, 0.16);
 }
 
@@ -252,6 +252,7 @@
 }
 
 .entry-btn-quiet {
+  min-height: 44px;
   padding: 10px 20px;
   border: 1px solid var(--housing-border);
   border-radius: 999px;
@@ -431,7 +432,7 @@
 .standby-card {
   position: relative;
   z-index: 2;
-  width: min(510px, 92vw);
+  width: min(650px, 92vw);
   padding: 28px 28px 26px;
   border-radius: 22px;
   background: var(--backlight-panel-bg);
@@ -471,6 +472,11 @@
   color: var(--ink-primary);
   text-shadow: var(--backlight-glow);
 }
+
+.standby-description { margin: -8px 0 0; color: var(--ink-secondary); font-size: 14px; line-height: 1.5; }
+.standby-cell-label { font-size: 11px; line-height: 1.4; color: var(--ink-secondary); }
+.standby-audio-note { margin: -8px 0 0; color: var(--ink-secondary); font-size: 12px; }
+.standby-btn:focus-visible, .entry-btn:focus-visible, .start-version-tag:focus-visible { outline: 2px solid var(--signal-amber-bright); outline-offset: 4px; }
 
 /* Backlit 3-Slot Wayfinding Readout Strip */
 .standby-strip {
@@ -531,9 +537,7 @@
 }
 
 .standby-cell-primary span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .wayfind-glyph-inline {
@@ -543,9 +547,8 @@
 
 .standby-cell-secondary {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--ink-secondary);
@@ -841,6 +844,20 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-faint);
+}
+
+@media (max-width: 480px) {
+  .standby-card { padding: 24px 18px; gap: 18px; border-radius: 18px; }
+  .standby-strip { grid-template-columns: 1fr 1fr; }
+  .standby-cell:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--housing-border-subtle); }
+  .standby-cell { padding: 14px 8px; }
+  .standby-cell:nth-child(2)::before { display: none; }
+  .standby-cell-primary { font-size: 18px; }
+  .standby-cell-primary span { white-space: normal; }
+  .standby-actions { flex-wrap: wrap; gap: 10px; }
+  .standby-btn { padding: 0 18px; }
+  .standby-description { max-width: 240px; }
+  .start-version-tag { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

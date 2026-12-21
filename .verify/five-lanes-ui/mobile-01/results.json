@@ -1,0 +1,632 @@
+{
+  "version": "2.4.211",
+  "mode": "desktop Chrome touch emulation, 390x844",
+  "environment": {
+    "cpu": "Apple M1 Max",
+    "cores": 10,
+    "os": "darwin 27.4.0",
+    "loadAverage": [
+      172.6015625,
+      128.82470703125,
+      125.90478515625
+    ],
+    "lockInode": 995930483,
+    "backgroundLoad": "An inherited iOS 17.2 simulator/WebKit workload remains running; this host is not performance-isolated."
+  },
+  "checks": [
+    "ready entry has no overlapping progress meter",
+    "start version matches build",
+    "accepted subtitle",
+    "reduced motion keeps the start background static",
+    "journey launched with native input",
+    "core instrument order",
+    "all badge targets are at least 44px",
+    "badges fit viewport",
+    "mobile stacks two badges",
+    "telemetry details open through keyboard or touch",
+    "atlas receives initial focus",
+    "atlas traps reverse Tab in its station directory",
+    "atlas wraps Tab to Close",
+    "all 190 station rows are available",
+    "timetable is readable with no horizontal overflow",
+    "End navigates to the final station without boarding",
+    "Home returns to first station",
+    "Tab after the current row remains inside the atlas",
+    "search has an honest empty state",
+    "search narrows to the named station",
+    "row activation boards at Sargans",
+    "exterior view still works",
+    "return to the cabin still works",
+    "standby focus starts on Resume",
+    "standby traps Tab on its sound control",
+    "standby sound preference defaults On",
+    "muted ride is clearly identified",
+    "standby renders zero 3D frames",
+    "the train advances while the view rests",
+    "background sound can be disabled",
+    "resume restarts 3D frames",
+    "resume retains elapsed train position",
+    "reduced motion suppresses text rolls",
+    "no console or page errors"
+  ],
+  "errors": [],
+  "screenshots": [
+    "start.png",
+    "ride.png",
+    "details.png",
+    "timetable.png",
+    "map.png",
+    "standby.png",
+    "resumed.png"
+  ],
+  "performance": [],
+  "browserVersion": "159.0.8154.110",
+  "start": {
+    "version": "v2.4.211",
+    "subtitle": "The infinite global train travel experience",
+    "entryCovered": false,
+    "loadingMeterPresent": false,
+    "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "touch": true
+  },
+  "audio": {
+    "audioMuted": true,
+    "running": false,
+    "muted": true,
+    "contextState": "uninitialized"
+  },
+  "renderer": {
+    "backend": "WebGPU",
+    "dpr": 1.25,
+    "viewport": [
+      390,
+      844
+    ],
+    "msaaSamples": 0,
+    "fxaaActive": true,
+    "bloomActive": true,
+    "envBakeDurationMs": 48.5,
+    "iblState": {
+      "primary": "overcast",
+      "secondary": "night",
+      "blend": 1,
+      "dominant": "night"
+    },
+    "csmDiagnostics": {
+      "cascadeCount": 3,
+      "mapSize": 1024,
+      "maxFarM": 300,
+      "splitsM": [
+        35,
+        120,
+        300
+      ],
+      "texelSizesM": [
+        0.049,
+        0.176,
+        0.372
+      ],
+      "frustumWidthsM": [
+        50,
+        180,
+        381
+      ],
+      "texelSnappingEnabled": true,
+      "updateEveryFrames": [
+        1,
+        4,
+        8
+      ],
+      "fadeEnabled": true,
+      "farGroundingStrength": 0.08
+    },
+    "cameraMode": "window",
+    "activeCarriage": "lounge",
+    "trainS": 0,
+    "speedKmh": 0,
+    "stationPhase": "dwelling",
+    "biomeId": "nordic-alpine",
+    "biomeName": "Swiss & Tyrolean Alps",
+    "nextStationName": "Zürich HB",
+    "nextStationDistanceM": 0,
+    "activeChunks": 49,
+    "originShiftCount": 1,
+    "cutaway": {
+      "roofOpacity": 1,
+      "wallLeftOpacity": 1,
+      "wallRightOpacity": 1,
+      "allExteriorOpaque": true,
+      "interiorLightCount": 12,
+      "minLightFloorClearanceM": 0.03
+    },
+    "audioMuted": true,
+    "radioChannel": null,
+    "enabledProps": [
+      "gramophone",
+      "sketchbook",
+      "blanket",
+      "fern"
+    ],
+    "timeOfDay": 5.46,
+    "weather": "mist",
+    "latDeg": 47.4,
+    "lonDeg": 8.5,
+    "temperatureC": -5.5,
+    "wetness": 0.45,
+    "snowCover": 0,
+    "activeLandformLabel": "Alpine Mountain · Woodland",
+    "cabinLampsOn": true,
+    "stoveLit": true,
+    "curtainsClosed": false,
+    "berthCurtainsClosed": false,
+    "compartmentDoorOpen": false,
+    "interiorInteractables": {
+      "curtainProgress": 0,
+      "berthCurtainProgress": 0,
+      "compartmentDoorProgress": 0
+    },
+    "loadedModelsCount": 67,
+    "blenderAssetsActive": true,
+    "drawCalls": 177,
+    "triangles": 653972,
+    "geometries": 926,
+    "textures": 488,
+    "shadowCasterCount": 11,
+    "forestInstances": {
+      "near": 0,
+      "mid": 5,
+      "far": 2173,
+      "shadowCasting": 0
+    },
+    "groundContactAudit": {
+      "floatingTreeCount": 0,
+      "outOfTerrainBoundsTrees": 0,
+      "maxTreeGapM": 0,
+      "checkedTrees": 3087,
+      "byTier": {
+        "near": 0,
+        "mid": 554,
+        "far": 2692
+      }
+    },
+    "concentricTerrain": {
+      "ring1CenterWX": 0,
+      "ring1CenterWZ": 0,
+      "ring2CenterWX": 0,
+      "ring2CenterWZ": 0,
+      "ring1CoverageRadiusM": 1600,
+      "ring2CoverageRadiusM": 5200,
+      "ring1Rebuilds": 1,
+      "ring2Rebuilds": 1,
+      "drawCalls": 2
+    },
+    "consistMetrics": {
+      "carCount": 16,
+      "totalLengthM": 300.75,
+      "instancedCoachCount": 13,
+      "instancedPoolDrawCalls": 13,
+      "lod0CoachCount": 0,
+      "lodFarCoachCount": 0,
+      "activeCarIndex": 1,
+      "modelId": "sbb-giruno-rabe501",
+      "exteriorLodTier": "LOD0"
+    },
+    "groundCoverInstances": 0,
+    "contactAoInstances": 0,
+    "totalModelBudgetMb": 8.01,
+    "webglFallback": false,
+    "renderFoundation": {
+      "viewpointProfileId": "window",
+      "cameraNearM": 0.09,
+      "cameraFarM": 9000,
+      "depthPrecisionGain": 0.64,
+      "shadowMaxFarM": 300,
+      "shadowSplitsM": [
+        35,
+        120,
+        300
+      ],
+      "farGroundingStrength": 0.08,
+      "lodBand": "hero",
+      "cameraDistanceM": 0.5,
+      "effectiveDistanceM": 0.63,
+      "wireFade": 1,
+      "trimDetailFade": 1,
+      "foliageSoftness": 0,
+      "aerialHazeBoost": 0
+    },
+    "assetFoundation": {
+      "loadedCount": 67,
+      "totalCount": 67,
+      "failedKeys": [],
+      "texturePool": {
+        "uniqueUrls": 57,
+        "resolvedCount": 57,
+        "cacheHits": 15,
+        "cacheMisses": 57,
+        "targetAnisotropy": 8,
+        "mipmapsEnforced": true
+      }
+    },
+    "region": {
+      "weights": {
+        "a": "alps",
+        "b": "alps",
+        "weightB": 0,
+        "hard": false
+      },
+      "dominant": "alps",
+      "assets": {
+        "wantedRegions": [
+          "alps"
+        ],
+        "readyRegions": [
+          "alps"
+        ],
+        "loadedUrls": 2,
+        "pendingUrls": 0,
+        "failedUrls": []
+      },
+      "waterTowns": null,
+      "skyline": null,
+      "horizonBands": [
+        {
+          "id": "horizon-jiangnan-plain",
+          "bound": false,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "skyline-shanghai",
+          "bound": false,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "skyline-zurich",
+          "bound": true,
+          "weight": 1,
+          "arcDeg": 15,
+          "bearingDeg": -74.7,
+          "distM": 2281
+        },
+        {
+          "id": "horizon-procedural",
+          "bound": true,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "city-ring",
+          "bound": true,
+          "weight": 1,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        }
+      ]
+    }
+  },
+  "device": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": ""
+  },
+  "badges": {
+    "first": {
+      "x": 32.921875,
+      "y": 723,
+      "width": 324.15625,
+      "height": 52,
+      "right": 357.078125
+    },
+    "second": {
+      "x": 51.265625,
+      "y": 782,
+      "width": 287.453125,
+      "height": 52,
+      "right": 338.71875
+    },
+    "blocks": [
+      {
+        "id": "time",
+        "height": 44,
+        "width": 63.671875
+      },
+      {
+        "id": "weather",
+        "height": 44,
+        "width": 46.96875
+      },
+      {
+        "id": "region",
+        "height": 44,
+        "width": 98.375
+      },
+      {
+        "id": "next-station",
+        "height": 44,
+        "width": 58.140625
+      },
+      {
+        "id": "speed",
+        "height": 44,
+        "width": 44
+      },
+      {
+        "id": "view",
+        "height": 44,
+        "width": 84.375
+      },
+      {
+        "id": "audio",
+        "height": 44,
+        "width": 90.703125
+      },
+      {
+        "id": "options",
+        "height": 44,
+        "width": 102.375
+      }
+    ],
+    "viewportWidth": 390
+  },
+  "timetable": {
+    "height": 446,
+    "fontSize": "15px",
+    "rows": 190,
+    "dialogOverflow": false
+  },
+  "pause": {
+    "renderedFrames": 0,
+    "motion": 91156.01510191812
+  },
+  "reducedMotion": "none",
+  "finalRenderer": {
+    "backend": "WebGPU",
+    "dpr": 1.25,
+    "viewport": [
+      390,
+      844
+    ],
+    "msaaSamples": 0,
+    "fxaaActive": true,
+    "bloomActive": true,
+    "envBakeDurationMs": 48.5,
+    "iblState": {
+      "primary": "overcast",
+      "secondary": "night",
+      "blend": 1,
+      "dominant": "night"
+    },
+    "csmDiagnostics": {
+      "cascadeCount": 3,
+      "mapSize": 1024,
+      "maxFarM": 300,
+      "splitsM": [
+        35,
+        120,
+        300
+      ],
+      "texelSizesM": [
+        0.049,
+        0.176,
+        0.372
+      ],
+      "frustumWidthsM": [
+        50,
+        180,
+        381
+      ],
+      "texelSnappingEnabled": true,
+      "updateEveryFrames": [
+        1,
+        4,
+        8
+      ],
+      "fadeEnabled": true,
+      "farGroundingStrength": 0.08
+    },
+    "cameraMode": "window",
+    "activeCarriage": "lounge",
+    "trainS": 91159.9,
+    "speedKmh": 10.4,
+    "stationPhase": "departing",
+    "biomeId": "nordic-alpine",
+    "biomeName": "Swiss & Tyrolean Alps",
+    "nextStationName": "Innsbruck Hbf",
+    "nextStationDistanceM": 177026,
+    "activeChunks": 49,
+    "originShiftCount": 2,
+    "cutaway": {
+      "roofOpacity": 1,
+      "wallLeftOpacity": 1,
+      "wallRightOpacity": 1,
+      "allExteriorOpaque": true,
+      "interiorLightCount": 12,
+      "minLightFloorClearanceM": 0.03
+    },
+    "audioMuted": true,
+    "radioChannel": null,
+    "enabledProps": [
+      "gramophone",
+      "sketchbook",
+      "blanket",
+      "fern"
+    ],
+    "timeOfDay": 5.52,
+    "weather": "mist",
+    "latDeg": 47.1,
+    "lonDeg": 9.4,
+    "temperatureC": -5.5,
+    "wetness": 0.45,
+    "snowCover": 0,
+    "activeLandformLabel": "Alpine Mountain · Woodland",
+    "cabinLampsOn": true,
+    "stoveLit": true,
+    "curtainsClosed": false,
+    "berthCurtainsClosed": false,
+    "compartmentDoorOpen": false,
+    "interiorInteractables": {
+      "curtainProgress": 0,
+      "berthCurtainProgress": 0,
+      "compartmentDoorProgress": 0
+    },
+    "loadedModelsCount": 67,
+    "blenderAssetsActive": true,
+    "drawCalls": 151,
+    "triangles": 474321,
+    "geometries": 903,
+    "textures": 488,
+    "shadowCasterCount": 11,
+    "forestInstances": {
+      "near": 0,
+      "mid": 0,
+      "far": 5,
+      "shadowCasting": 0
+    },
+    "groundContactAudit": {
+      "floatingTreeCount": 0,
+      "outOfTerrainBoundsTrees": 0,
+      "maxTreeGapM": 0,
+      "checkedTrees": 225,
+      "byTier": {
+        "near": 12,
+        "mid": 102,
+        "far": 146
+      }
+    },
+    "concentricTerrain": {
+      "ring1CenterWX": 0,
+      "ring1CenterWZ": 0,
+      "ring2CenterWX": 0,
+      "ring2CenterWZ": 0,
+      "ring1CoverageRadiusM": 1600,
+      "ring2CoverageRadiusM": 5200,
+      "ring1Rebuilds": 2,
+      "ring2Rebuilds": 2,
+      "drawCalls": 2
+    },
+    "consistMetrics": {
+      "carCount": 16,
+      "totalLengthM": 300.75,
+      "instancedCoachCount": 13,
+      "instancedPoolDrawCalls": 13,
+      "lod0CoachCount": 0,
+      "lodFarCoachCount": 0,
+      "activeCarIndex": 1,
+      "modelId": "sbb-giruno-rabe501",
+      "exteriorLodTier": "LOD0"
+    },
+    "groundCoverInstances": 0,
+    "contactAoInstances": 0,
+    "totalModelBudgetMb": 8.01,
+    "webglFallback": false,
+    "renderFoundation": {
+      "viewpointProfileId": "window",
+      "cameraNearM": 0.09,
+      "cameraFarM": 9000,
+      "depthPrecisionGain": 0.64,
+      "shadowMaxFarM": 300,
+      "shadowSplitsM": [
+        35,
+        120,
+        300
+      ],
+      "farGroundingStrength": 0.08,
+      "lodBand": "hero",
+      "cameraDistanceM": 0.5,
+      "effectiveDistanceM": 0.63,
+      "wireFade": 1,
+      "trimDetailFade": 1,
+      "foliageSoftness": 0,
+      "aerialHazeBoost": 0
+    },
+    "assetFoundation": {
+      "loadedCount": 67,
+      "totalCount": 67,
+      "failedKeys": [],
+      "texturePool": {
+        "uniqueUrls": 57,
+        "resolvedCount": 57,
+        "cacheHits": 15,
+        "cacheMisses": 57,
+        "targetAnisotropy": 8,
+        "mipmapsEnforced": true
+      }
+    },
+    "region": {
+      "weights": {
+        "a": "alps",
+        "b": "alps",
+        "weightB": 0,
+        "hard": false
+      },
+      "dominant": "alps",
+      "assets": {
+        "wantedRegions": [
+          "alps"
+        ],
+        "readyRegions": [
+          "alps"
+        ],
+        "loadedUrls": 2,
+        "pendingUrls": 0,
+        "failedUrls": []
+      },
+      "waterTowns": null,
+      "skyline": null,
+      "horizonBands": [
+        {
+          "id": "horizon-jiangnan-plain",
+          "bound": false,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "skyline-shanghai",
+          "bound": false,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "skyline-zurich",
+          "bound": true,
+          "weight": 0,
+          "arcDeg": 15,
+          "bearingDeg": -74.7,
+          "distM": 2281
+        },
+        {
+          "id": "horizon-procedural",
+          "bound": true,
+          "weight": 0,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        },
+        {
+          "id": "city-ring",
+          "bound": true,
+          "weight": 1,
+          "arcDeg": 360,
+          "bearingDeg": 0,
+          "distM": 0
+        }
+      ]
+    }
+  },
+  "verdict": "VERIFIED",
+  "finalLockInode": 995930483
+}

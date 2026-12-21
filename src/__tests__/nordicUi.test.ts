@@ -217,7 +217,8 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       'src/ui/StandbyOverlay.tsx',
       'src/ui/NordicDrawers.tsx',
       'src/ui/SoundPopover.tsx',
-      'src/ui/RouteAtlasModal.tsx'
+      'src/ui/RouteAtlasModal.tsx',
+      'src/ui/AtlasTimetable.tsx'
     ]
     const forbiddenUiPatterns = [
       /\bjumpToBiome\b/,
@@ -240,12 +241,12 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       }
     }
 
-    // RouteAtlasModal: backdrop dismiss, close button and the single click-to-board station handler
+    // Boarding keeps one handler shared by the map and the station directory.
     const atlasSrc = readFileSync(resolve(ROOT, 'src/ui/RouteAtlasModal.tsx'), 'utf8')
     expect(atlasSrc).not.toMatch(/atlas-row-actions/)
-    expect((atlasSrc.match(/onClick=/g) ?? []).length).toBe(4)
     expect(atlasSrc).toMatch(/onClick=\{boardAtMapPoint\}/)
-    expect(atlasSrc).toMatch(/onClick=\{\(\) => startFromStation\?\.\(st\.index\)\}/)
+    const timetableSrc = readFileSync(resolve(ROOT, 'src/ui/AtlasTimetable.tsx'), 'utf8')
+    expect(timetableSrc).toMatch(/onClick=\{\(\) => startFromStation\?\.\(st\.index\)\}/)
   })
 
   it('muffles cabin interior audio while opening the exterior view to crisp air', () => {

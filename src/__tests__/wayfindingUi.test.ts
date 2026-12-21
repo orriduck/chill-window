@@ -1,0 +1,101 @@
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { AtlasTimetable, filterTimetableRows, timetableKeyIndex } from '../ui/AtlasTimetable'
+import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { computeDitherColor } from '../ui/DitherBackground'
+import { StandbyEntry } from '../ui/StandbyEntry'
+import { StandbyOverlay, type StandbyOverlayProps } from '../ui/StandbyOverlay'
+import { SolariBlock } from '../ui/SolariBar'
+
+const standby: StandbyOverlayProps = {
+  visible: true, timeOfDay: 22.5, localZoneLabel: 'CET', currentCountry: 'Switzerland', currentRegionId: 'alps',
+  stationPhase: 'cruising', stationHold: false, dwellRemainingSec: 13, nextStationName: 'Sargans',
+  nextStationDistanceM: 22_000, nextStationEtaSec: 840, currentStationName: null,
+  audioMuted: false, backgroundAudioEnabled: true, onToggleBackgroundAudio: () => {}, onResume: () => {}
+}
+
+describe('wayfinding station directory', () => {
+  it('finds countries and local names, ignoring accents and case without changing route order', () => {
+    const zurich = filterTimetableRows(' ZURICH ')
+    expect(zurich.map(({ st }) => st.id)).toContain('zurich-hb')
+    const swiss = filterTimetableRows('Switzerland')
+    expect(swiss.length).toBeGreaterThan(1)
+    expect(swiss.every(({ st }) => st.country.includes('Switzerland'))).toBe(true)
+    expect(filterTimetableRows('not-a-station-xyz')).toEqual([])
+    const local = GLOBAL_STATIONS.find((st) => st.localName !== st.name && /[^\x00-\x7F]/.test(st.localName))!
+    expect(filterTimetableRows(local.localName).some(({ st }) => st.id === local.id)).toBe(true)
+    expect(filterTimetableRows('').map(({ st }) => st.index)).toEqual(GLOBAL_STATIONS.map((st) => st.index))
+  })
+
+  it('browses to route endpoints without wrapping or turning Enter/Space into navigation', () => {
+    expect(timetableKeyIndex('ArrowUp', 0, 190)).toBe(0)
+    expect(timetableKeyIndex('ArrowDown', 189, 190)).toBe(189)
+    expect(timetableKeyIndex('End', 3, 190)).toBe(189)
+    expect(timetableKeyIndex('Home', 189, 190)).toBe(0)
+    expect(timetableKeyIndex('PageDown', 188, 190)).toBe(189)
+    expect(timetableKeyIndex('Enter', 3, 190)).toBeNull()
+    expect(timetableKeyIndex(' ', 3, 190)).toBeNull()
+    expect(timetableKeyIndex('End', 0, 0)).toBeNull()
+  })
+
+  it('exposes native boarding buttons, a single tab stop and the correct current location', () => {
+    const html = renderToStaticMarkup(React.createElement(AtlasTimetable, {
+      highlightedIndex: 1, stationPhase: 'cruising', visitedSet: new Set(['zurich-hb'])
+    }))
+    expect((html.match(/data-station-row=/g) ?? []).length).toBe(GLOBAL_STATIONS.length)
+    expect((html.match(/tabindex="0"/g) ?? []).length).toBe(1)
+    expect((html.match(/aria-current="location"/g) ?? []).length).toBe(1)
+    expect(html).toContain('type="search"')
+    expect(html).toContain('From Basel SBB')
+    expect(html).toContain('Next stop')
+    expect(html).toContain('Visited')
+  })
+})
+
+describe('standby presentation and telemetry', () => {
+  it('omits the standby entry when the host has no pause hook', () => {
+    expect(renderToStaticMarkup(React.createElement(StandbyEntry))).toBe('')
+    expect(renderToStaticMarkup(React.createElement(StandbyEntry, { onEnter: () => {} }))).toContain('Standby view')
+  })
+
+  it('shows local time, country and a labelled ETA, and distinguishes departure and hold', () => {
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, standby))
+    expect(html).toContain('22:30')
+    expect(html).toContain('Switzerland')
+    expect(html).toContain('Next station · ETA')
+    expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('Sound On')
+    expect(html).toContain('data-dialog-initial-focus="true"')
+    const dwelling = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, stationPhase: 'dwelling', currentStationName: 'Zürich HB' }))
+    expect(dwelling).toContain('Departs in')
+    expect(dwelling).toContain('0:13')
+    const held = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, stationPhase: 'dwelling', stationHold: true }))
+    expect(held).toContain('At platform · Held')
+  })
+
+  it('keeps the background sound preference On while making a muted ride explicit', () => {
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, audioMuted: true }))
+    expect(html).toContain('Sound On')
+    expect(html).toContain('Sound is muted for this ride.')
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).not.toContain('standby-btn is-on')
+    expect(renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, visible: false }))).toBe('')
+  })
+
+  it('offers telemetry details as a keyboard and touch operable button', () => {
+    const html = renderToStaticMarkup(React.createElement(SolariBlock, {
+      id: 'time', flipKey: '22:30', icon: null, compactValue: '22:30', expandLabel: 'CET', ariaLabel: 'Local time 22:30 CET'
+    }))
+    expect(html.startsWith('<button')).toBe(true)
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('aria-controls="wayfind-detail-time"')
+    expect(html).toContain('Local time 22:30 CET')
+  })
+})
+
+it('blends the previous slate/amber boundary continuously while preserving dither quantization', () => {
+  const before = computeDitherColor(0.6, 0.6 * 0.85 - 0.001, 1, 2)
+  const after = computeDitherColor(0.6, 0.6 * 0.85 + 0.001, 1, 2)
+  expect(Math.max(...after.map((channel, i) => Math.abs(channel - before[i])))).toBeLessThanOrEqual(1)
+})

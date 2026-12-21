@@ -218,6 +218,7 @@ export interface TrainActions {
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
   enterRide?: (opts?: { muted?: boolean }) => void
+  enterStandby?: () => void
   resumeFromStandby?: () => void
   toggleBackgroundAudio?: () => void
 }

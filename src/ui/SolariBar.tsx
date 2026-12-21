@@ -129,6 +129,7 @@ export interface SolariBlockProps {
   ariaExpanded?: boolean
   onClick?: () => void
   className?: string
+  controlLabel?: string
 }
 
 export const SolariBlock: React.FC<SolariBlockProps> = ({
@@ -142,13 +143,32 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   ariaLabel,
   ariaExpanded,
   onClick,
-  className = ''
+  className = '',
+  controlLabel
 }) => {
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const blockRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!detailsOpen) return
+    const dismiss = (event: PointerEvent) => {
+      if (!blockRef.current?.contains(event.target as Node)) setDetailsOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDetailsOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [detailsOpen])
   const inner = (
     <span className="wayfind-slot-core">
       <span className="wayfind-icon" aria-hidden="true">
         {icon}
       </span>
+      {controlLabel && <span className="wayfind-control-label" aria-hidden="true">{controlLabel}</span>}
       {compactValue !== undefined && (
         <FlipValue flipKey={flipKey} className="wayfind-value-wrap">
           <span className="wayfind-value solari-mono-num">{compactValue}</span>
@@ -191,14 +211,30 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   }
 
   return (
-    <div
+    <button
+      type="button"
+      ref={blockRef}
       className={sharedClasses}
       data-solari-block={id}
-      tabIndex={0}
+      data-details-open={detailsOpen}
       aria-label={ariaLabel}
+      aria-expanded={detailsOpen}
+      aria-controls={`wayfind-detail-${id}`}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(':focus-visible')) setDetailsOpen(true)
+      }}
+      onBlur={() => setDetailsOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          setDetailsOpen(false)
+          event.stopPropagation()
+        }
+      }}
+      onClick={() => setDetailsOpen((open) => !open)}
     >
       {inner}
-    </div>
+      <span id={`wayfind-detail-${id}`} className="wayfind-detail" aria-hidden="true">{ariaLabel}</span>
+    </button>
   )
 }
 
@@ -351,6 +387,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`${nextStopFull.name}|${compactEta}`}
             icon={<IconNextStop size={17} />}
             compactValue={compactEta}
+            controlLabel={nextStopFull.atStation ? (stationHold ? 'Held' : 'Dep') : 'ETA'}
             expandLabel={nextStopFull.name}
             interactive
             active={activeDrawer === 'route'}
@@ -382,6 +419,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`view|${cameraMode}`}
             icon={<ViewIcon size={18} />}
             expandLabel={`View · ${viewModeLabel}`}
+            controlLabel="View"
             interactive
             active={activeDrawer === 'view'}
             ariaLabel="View"
@@ -395,6 +433,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
             icon={<AudioIcon size={18} />}
             expandLabel={`Audio · ${audioStateText}`}
+            controlLabel="Music"
             interactive
             active={activeDrawer === 'sound'}
             ariaLabel={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
@@ -408,6 +447,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}
             icon={<IconCabinMenu size={18} />}
             expandLabel={`Options · ${optionsDetail}`}
+            controlLabel="Options"
             interactive
             active={activeDrawer === 'menu'}
             ariaLabel="Options"
