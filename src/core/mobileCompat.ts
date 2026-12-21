@@ -81,16 +81,28 @@ export function shouldUseCanvasAntialias(opts: {
 }
 
 /**
- * Full 350-pipeline boot precompilation (all 4 carriages + 19 deferred global GLBs + shadow pass)
- * is designed for WebGPU's async background pipeline compiler. On WebGL 2 fallback (e.g. iOS 17/18
- * Safari), ANGLE compiles shaders synchronously on the GPU process — precompiling 350 unused
- * shaders stalls boot for 30+ seconds and inflates WebKit.GPU memory toward Jetsam limits.
+ * Full ~350-pipeline boot precompilation (all 4 carriages + 19 deferred global GLBs + shadow pass)
+ * is reserved for desktop WebGPU (`> 1024px`). On WebGL 2 fallback and compact mobile viewports
+ * (`<= 1024px`), skipping full warmup cuts boot pipeline count, GPU/JS heap spikes, and stall risk
+ * while keeping DPR and canvas antialias unchanged.
  */
 export function shouldRunFullBootPipelineWarmup(opts: {
   isWebGPU: boolean
   viewportWidth: number
 }): boolean {
-  return opts.isWebGPU
+  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth)
+}
+
+/**
+ * Enable `@casmo/tree.js` GPU forests + 512x8 impostor atlases only on desktop WebGPU (`> 1024px`).
+ * Compact mobile viewports (`<= 1024px`) stay on classic `ForestLodSystem` to avoid double-allocating
+ * TreeJS forests and impostor atlases alongside preallocated forest pools.
+ */
+export function shouldEnableTreeJs(opts: {
+  isWebGPU: boolean
+  viewportWidth: number
+}): boolean {
+  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth)
 }
 
 /**
