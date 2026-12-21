@@ -312,7 +312,8 @@ export function buildBeverageSteamMaterial(shared: {
   const mat = new THREE.MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    forceSinglePass: true
   })
 
   const steamUv = uv()

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import CameraControls from 'camera-controls'
 import type { CameraMode, CarriageId } from '../store/trainStore'
+import { detectPrefersReducedMotion } from '../core/viewpointProfiles'
 import { linkAbortSignal } from '../core/disposeUtils'
 import type { TrainConsist } from '../train/TrainConsist'
 import type { WorldSpline } from '../world/WorldSpline'
@@ -415,6 +416,8 @@ export class CameraRig {
     const intraWindowCoachSwitch =
       this.mode === 'window' && nextMode === 'window' && this.activeCarriage !== carriage
 
+    if ((seatOnlyChange || intraWindowCoachSwitch) && detectPrefersReducedMotion()) immediate = true
+
     // Capture true live world camera direction BEFORE mutating mode/freelook
     this.camera.getWorldDirection(this.crane.fromDir)
     this.crane.fromFov = this.camera.fov
@@ -670,9 +673,9 @@ export class CameraRig {
       this.tmpCanonicalTarget.copy(pose.look)
       // Keep the opposite chair and wall switches in the narrower portrait frustum.
       if (pose.seat.facingZ && pose.seat.side === 'left' && this.camera.aspect < 1) {
-        const portrait = THREE.MathUtils.smoothstep(1 - this.camera.aspect, 0, 0.45)
-        this.tmpRight.set(1, 0, 0).applyQuaternion(pose.carQuat)
-        this.tmpCanonicalTarget.addScaledVector(this.tmpRight, -0.57 * portrait)
+        const portrait = THREE.MathUtils.smoothstep(1 - this.camera.aspect, 0, 0.6)
+        this.tmpRight.set(-0.57, -0.10, 0).applyQuaternion(pose.carQuat)
+        this.tmpCanonicalTarget.addScaledVector(this.tmpRight, portrait)
       }
       this.tmpCanonicalAnchor.copy(pose.carPos)
       return {
