@@ -61,15 +61,24 @@ describe('Cabin journey', () => {
     expect(cabinMemory(storage).read('lounge').activeSeatIndex).toBe(0)
   })
 
-  it('keeps the latest coach choice when the browser defers or skips a transition', () => {
+  it('leaves the controls outside the scene transition and keeps the latest coach choice', () => {
     const callbacks: (() => void)[] = []
     const before = useTrainStore.getState()
     const current = () => useTrainStore.getState().activeCarriage
-    vi.stubGlobal('document', { startViewTransition: (move: () => void) => callbacks.push(move) })
+    const scene = {
+      activeViewTransition: null as object | null,
+      startViewTransition: (move: () => void) => callbacks.push(move)
+    }
+    const pageTransition = vi.fn()
+    vi.stubGlobal('document', {
+      getElementById: (id: string) => id === 'scene-canvas' ? scene : null,
+      startViewTransition: pageTransition
+    })
     vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
     try {
       moveToCarriage('sleeper')
       moveToCarriage('lounge')
+      expect(callbacks).toHaveLength(1)
       callbacks.splice(0).forEach(move => move())
       expect(current()).toBe('lounge')
 
@@ -78,6 +87,15 @@ describe('Cabin journey', () => {
       callbacks.splice(0).reverse().forEach(move => move())
       expect(current()).toBe('bistro')
 
+      moveToCarriage('deluxe')
+      scene.activeViewTransition = {}
+      moveToCarriage('lounge')
+      expect(current()).toBe('lounge')
+      expect(callbacks).toHaveLength(1)
+      callbacks.splice(0).forEach(move => move())
+      expect(current()).toBe('lounge')
+      scene.activeViewTransition = null
+
       moveToCarriage('sleeper')
       vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
       moveToCarriage('deluxe')
@@ -85,10 +103,11 @@ describe('Cabin journey', () => {
       callbacks.splice(0).forEach(move => move())
       expect(current()).toBe('deluxe')
 
-      vi.stubGlobal('document', {})
+      vi.stubGlobal('document', { getElementById: () => ({}), startViewTransition: pageTransition })
       vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
       moveToCarriage('lounge')
       expect(current()).toBe('lounge')
+      expect(pageTransition).not.toHaveBeenCalled()
     } finally {
       useTrainStore.setState(before, true)
       vi.unstubAllGlobals()
