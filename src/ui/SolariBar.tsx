@@ -194,8 +194,9 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
 const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
 
-function JourneyCarousel({ station, region, country, active }: {
+function JourneyCarousel({ station, atStation, region, country, active }: {
   station: string
+  atStation: boolean
   region: string
   country: string
   active: boolean
@@ -205,6 +206,8 @@ function JourneyCarousel({ station, region, country, active }: {
   const place = showRegion ? region : station
   const nation = countryPlate(showRegion ? country : stationCountries.get(station) ?? country).name
   const label = nation && nation !== place ? `${place}, ${nation}` : place
+  const next = !showRegion && !atStation
+  const reading = next ? `Next station ${label}` : label
 
   // A tap, a new reading or returning to the ride starts a full five seconds.
   useEffect(() => {
@@ -225,18 +228,19 @@ function JourneyCarousel({ station, region, country, active }: {
       document.removeEventListener('visibilitychange', schedule)
       reduced.removeEventListener('change', schedule)
     }
-  }, [active, face, label])
+  }, [active, face, reading])
 
   return (
     <button
       type="button"
       className="journey-carousel"
       data-face={face}
-      aria-label={`${label}. Show ${showRegion ? 'station' : 'region'}`}
+      aria-label={`${reading}. Show ${showRegion ? 'station' : 'region'}`}
       onClick={() => setShowRegion(value => !value)}
     >
-      <FlipValue flipKey={`${face}:${label}`} className="journey-carousel-name" fade>
-        <span className={label.length > 23 ? 'is-long-place' : undefined}>
+      <FlipValue flipKey={`${face}:${reading}`} className="journey-carousel-name" fade>
+        <span className={label.length > (next ? 19 : 23) ? 'is-long-place' : undefined}>
+          {next && <span className="journey-next">Next</span>}
           {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
         </span>
       </FlipValue>
@@ -342,6 +346,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
         <div className="journey-sign">
           <JourneyCarousel
             station={nextStopFull.name}
+            atStation={nextStopFull.atStation}
             region={regionName}
             country={currentCountry}
             active={carouselActive && activeDrawer === 'none'}
