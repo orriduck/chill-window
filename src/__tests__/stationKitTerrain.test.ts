@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { realTrackLine, setRealTrackLine } from '../world/realTrack'
+import { RING2_GRID_STEP_M, UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
 import {
   STATION_KIT_GROUND_BELOW_RAIL_M,
@@ -45,5 +46,34 @@ describe('station kit terrain grid', () => {
     expect(at2(30, 4000)).toBeCloseTo(before.near, 3)
     expect(at2(STATION_KIT_TERRAIN_OUTER_M + 800)).toBeCloseTo(before.far, 3)
     expect(Math.abs(at2(5000) - before.mid)).toBeGreaterThan(1)
+  })
+
+  it('keeps the drawn ground on the real line when its pack arrives after boarding at the same stop', () => {
+    const id = 'sargans'
+    const stopS = getStationStopS(getStationIndexById(id))
+    const line = realTrackLine(id)
+    const terrain = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/sargans.terrain.json', 'utf8')))
+    expect(line).not.toBeNull()
+    const spline = new WorldSpline(0)
+    const surface = new UnifiedWorldSurface(spline)
+    const board = () => {
+      spline.rebaseToS(stopS)
+      surface.syncActiveRingBounds({ focusS: stopS })
+    }
+    try {
+      setStationKitTerrain(id, terrain)
+      setRealTrackLine(id, null)
+      board()
+      setRealTrackLine(id, line)
+      board()
+      // The old projection cut a valley through this slope instead of following the new curve.
+      const late = surface.sampleGridTriangleHeight(-2704, -1196, RING2_GRID_STEP_M).y
+      const ready = new UnifiedWorldSurface(spline)
+      ready.syncActiveRingBounds({ focusS: stopS })
+      expect(late).toBeCloseTo(ready.sampleGridTriangleHeight(-2704, -1196, RING2_GRID_STEP_M).y, 6)
+    } finally {
+      setStationKitTerrain(id, null)
+      setRealTrackLine(id, line)
+    }
   })
 })
