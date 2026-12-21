@@ -192,7 +192,6 @@ const BALLAST_UV_ORIGIN_STEP_M = 600
 const MAX_SLEEPERS = 3400
 const MAX_MASTS = 40
 const CATENARY_NEAR_BAND_M = 270
-const MAX_SNOW_FENCES = 260
 const MAX_CRAGS_PER_VARIANT = 300
 const TOTAL_RING0_CHUNKS = RING0_BACK_CHUNKS + RING0_AHEAD_CHUNKS + 1
 const STEPS_PER_CHUNK = 10
@@ -320,29 +319,6 @@ function buildMergedMastGeometry(): THREE.BufferGeometry {
   return merged
 }
 
-const SNOW_FENCE_BAY_M = CHUNK_LENGTH_M / 6
-const SNOW_FENCE_POSTS_PER_BAY = 4
-
-function buildMergedSnowFenceGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = []
-  for (let i = 0; i < SNOW_FENCE_POSTS_PER_BAY; i++) {
-    const post = new THREE.BoxGeometry(0.12, 1.35, 0.12)
-    post.translate(0, 0.62, (i * SNOW_FENCE_BAY_M) / SNOW_FENCE_POSTS_PER_BAY)
-    parts.push(post)
-  }
-
-  for (const y of [0.96, 0.56]) {
-    const rail = new THREE.BoxGeometry(0.06, 0.14, SNOW_FENCE_BAY_M + 0.06)
-    rail.translate(0.06, y, SNOW_FENCE_BAY_M / 2)
-    parts.push(rail)
-  }
-
-  const merged = mergeGeometries(parts, false)
-  for (const p of parts) p.dispose()
-  if (!merged) return new THREE.BoxGeometry(0.12, 1.35, 0.12)
-  return merged
-}
-
 function smoothBoulderNormals(geom: THREE.BufferGeometry): void {
   const pos = geom.getAttribute('position')
   const norm = geom.getAttribute('normal')
@@ -440,7 +416,6 @@ export class WorldStreamer {
   private readonly viaductStoneMat: THREE.MeshStandardNodeMaterial
   private readonly catenarySteelMat: THREE.MeshStandardNodeMaterial
   private readonly boulderMat: THREE.MeshStandardNodeMaterial
-  private readonly fenceWoodMat: THREE.MeshStandardNodeMaterial
   private readonly warmLampMat: THREE.MeshStandardNodeMaterial
   private readonly structureMats: StructureSharedMaterials
 
@@ -468,8 +443,6 @@ export class WorldStreamer {
   }
   private tracksideRange: [number, number, number] | null = null
   private tracksideDisposed = false
-  private readonly fenceGeom: THREE.BufferGeometry
-  private readonly fenceMesh: THREE.InstancedMesh
   private readonly cragGeomA: THREE.BufferGeometry
   private readonly cragGeomB: THREE.BufferGeometry
   private readonly cragMeshA: THREE.InstancedMesh
@@ -763,15 +736,6 @@ export class WorldStreamer {
       this.uAerialHazeBoost.mul(0.45)
     )
     this.tracksideCtx.catenarySteelMat = this.catenarySteelMat
-    this.fenceWoodMat = new THREE.MeshStandardNodeMaterial({
-      color: '#735a46',
-      map: sleeperWoodSet.albedo,
-      normalMap: sleeperWoodSet.normal,
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: sleeperWoodSet.roughness,
-      roughness: sleeperWoodSet.roughness ? 0.96 : 0.88,
-      metalness: 0.04
-    })
     this.warmLampMat = new THREE.MeshStandardNodeMaterial({
       color: '#fff1d0',
       emissive: '#ffc464',
@@ -844,14 +808,6 @@ export class WorldStreamer {
     this.mastMesh.receiveShadow = false
     this.mastMesh.castShadow = false
 
-    this.fenceGeom = buildMergedSnowFenceGeometry()
-    this.fenceMesh = new THREE.InstancedMesh(this.fenceGeom, this.fenceWoodMat, MAX_SNOW_FENCES)
-    this.fenceMesh.name = 'PooledSnowFences'
-    this.fenceMesh.count = 0
-    this.fenceMesh.frustumCulled = false
-    this.fenceMesh.receiveShadow = true
-    this.fenceMesh.castShadow = false
-
     this.cragGeomA = extractFirstMeshGeometry(this.assets, 'boulder-crag-a', 1).geometry
     this.cragGeomB = extractFirstMeshGeometry(this.assets, 'boulder-crag-b', 2).geometry
     smoothBoulderNormals(this.cragGeomA)
@@ -878,7 +834,6 @@ export class WorldStreamer {
       this.sleeperMesh,
       this.concreteSleeperMesh,
       this.mastMesh,
-      this.fenceMesh,
       this.cragMeshA,
       this.cragMeshB
     )
@@ -1997,7 +1952,7 @@ export class WorldStreamer {
       this.pendingCorridorStage = 3
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
     } else if (this.pendingCorridorStage === 3 && this.pendingCorridorMeta) {
-      // Stage 3: Update pooled sleepers, catenary masts, snow fences & crags (~1.2ms)
+      // Stage 3: Update pooled sleepers, catenary masts, and crags.
       const tChunk0 = performance.now()
       const meta = this.pendingCorridorMeta
       this.rebuildPooledInstancesOnly(meta.centerChunk, meta.minChunk, meta.maxChunk, atmosphereInfo.camera)
@@ -2131,8 +2086,7 @@ export class WorldStreamer {
   }
 
   /**
-   * Populate all global pooled corridor `InstancedMesh`es (sleepers, catenary masts, snow fences,
-   * sculpted Blender granite crags A/B) in ONE clean pass whenever the chunk window steps!
+   * Rebuild the corridor meshes and pooled sleepers, catenary masts, and crags when the chunk window moves.
    */
   private rebuildPooledCorridorProps(
     centerChunk: number,
@@ -2197,7 +2151,6 @@ export class WorldStreamer {
 
     let sleeperCount = 0
     let mastCount = 0
-    let fenceCount = 0
     const centerS = centerChunk * CHUNK_LENGTH_M
 
     const mat = new THREE.Matrix4()
@@ -2217,15 +2170,11 @@ export class WorldStreamer {
 
     const sleeperMinChunk = centerChunk - 6
     const sleeperMaxChunk = centerChunk + 9
-    const fenceMinChunk = centerChunk - 6
-    const fenceMaxChunk = centerChunk + 10
     const cragMinChunk = centerChunk - 7
     const cragMaxChunk = centerChunk + 11
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
       const sStart = idx * CHUNK_LENGTH_M
-      const sEnd = sStart + CHUNK_LENGTH_M
-      const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
 
       // 1. Double-Track Sleepers cached per chunk inside [-360m .. +600m] hero detail band (Track 1 + Track 2 -> 1 draw call!)
       if (idx >= sleeperMinChunk && idx <= sleeperMaxChunk) {
@@ -2279,43 +2228,7 @@ export class WorldStreamer {
         }
       }
 
-      // 2. Catenary portals are populated in one unified near/far pass below to guarantee zero chunk-edge gaps.
-      const hasTunnel =
-        this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
-        midSmp.tunnelFactor > 0.32 ||
-        this.spline.sampleLocal(sEnd - 10).tunnelFactor > 0.32
-
-      // 3. Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
-      const isBridge = midSmp.viaductFactor > 0.35
-      if (
-        idx >= fenceMinChunk &&
-        idx <= fenceMaxChunk &&
-        !isBridge &&
-        !hasTunnel &&
-        midSmp.stationFactor < 0.2 &&
-        midSmp.snowCover > 0.55 &&
-        !insideStationKitCity(midSmp.s, midSmp.worldPos.x, midSmp.worldPos.z, this.getStopWorldPos())
-      ) {
-        for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
-          const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if (isTerminusReturnS(s)) continue
-          const smp = this.spline.sampleLocal(s)
-          const lat = -8.4
-          const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
-          pos.set(smp.pos.x + smp.flatRight.x * lat, py, smp.pos.z + smp.flatRight.z * lat)
-          const next = this.spline.sampleLocal(s + SNOW_FENCE_BAY_M)
-          const nextY = this.unifiedSurface.evaluateCorridorPoint(next, lat).height
-          fwdFlat
-            .set(next.pos.x + next.flatRight.x * lat - pos.x, nextY - py, next.pos.z + next.flatRight.z * lat - pos.z)
-            .divideScalar(SNOW_FENCE_BAY_M)
-          leftFlat.set(fwdFlat.z, 0, -fwdFlat.x).normalize()
-          basis.makeBasis(leftFlat, up, fwdFlat)
-          mat.copy(basis).setPosition(pos)
-          this.fenceMesh.setMatrixAt(fenceCount++, mat)
-        }
-      }
-
-      // 4. Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
+      // Cache sculpted granite crags per chunk.
       if (idx >= cragMinChunk && idx <= cragMaxChunk && !this.cragChunkCache.has(idx)) {
         const items: CachedCragItem[] = []
         const candidateRocks = 22
@@ -2404,10 +2317,6 @@ export class WorldStreamer {
     this.mastMesh.count = mastCount
     this.mastMesh.visible = mastCount > 0
     if (mastCount > 0) this.mastMesh.instanceMatrix.needsUpdate = true
-
-    this.fenceMesh.count = fenceCount
-    this.fenceMesh.visible = fenceCount > 0
-    if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
     this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, centerS]
     this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, centerS)
@@ -3290,7 +3199,6 @@ export class WorldStreamer {
     this.mastGeom.dispose()
     this.tracksideDisposed = true
     this.trackside?.dispose()
-    this.fenceGeom.dispose()
     this.cragGeomA.dispose()
     this.cragGeomB.dispose()
     disposeObject3D(this.group)
