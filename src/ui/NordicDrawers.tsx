@@ -1,20 +1,14 @@
 import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
-import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
-import type { CabinPropId } from '../train/cabinThemes'
+import { moveToCarriage } from './cabinMove'
 import { IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import {
   IconCarBistro,
   IconCarDeluxe,
   IconCarLounge,
   IconCarSleeper,
-  IconClose,
-  IconPropLamp,
-  IconPropLaptop,
-  IconPropPlant,
-  IconPropSpeaker,
-  IconPropThrow
+  IconClose
 } from './PanelIcons'
 
 const CARRIAGE_CHIPS: readonly {
@@ -29,26 +23,16 @@ const CARRIAGE_CHIPS: readonly {
   { id: 'bistro', code: '07', label: 'Car 07 · SBB Restaurant', Icon: IconCarBistro }
 ] as const
 
-const PROP_ICON_MAP: Record<CabinPropId, React.FC<{ size?: number }>> = {
-  gramophone: IconPropSpeaker,
-  sketchbook: IconJournal,
-  blanket: IconPropThrow,
-  lantern: IconPropLamp,
-  fern: IconPropPlant,
-  spyglass: IconPropLaptop
-}
-
 /**
  * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
  * - Route Atlas & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
- * - 4 carriage chips (`02`, `04`, `05`, `07`) & 6 cabin prop toggles
+ * - 4 carriage chips (`02`, `04`, `05`, `07`) & direct interaction hints
  * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
-  const enabledProps = useTrainStore((s) => s.enabledProps)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const debugMode = useTrainStore((s) => s.debugMode)
@@ -56,9 +40,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
   const actions = useTrainStore((s) => s.actions)
 
-  const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
   const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
-  const toggleCabinProp = useTrainStore((s) => s.toggleCabinProp)
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
@@ -135,7 +117,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             data-tip={label}
             data-carriage={id}
             className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
-            onClick={() => setActiveCarriage(id)}
+            onClick={() => moveToCarriage(id)}
           >
             <Icon size={15} />
             <span className="compact-car-code">{code}</span>
@@ -145,26 +127,9 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="compact-divider" />
 
-      <div className="popover-section-label">Cabin Objects</div>
-      <div className="compact-prop-row" role="group" aria-label="Cabin Props">
-        {CABIN_PROP_CATALOG.map((p) => {
-          const on = enabledProps.includes(p.id)
-          const PropIcon = PROP_ICON_MAP[p.id]
-          return (
-            <button
-              key={p.id}
-              className={`compact-prop-icon ${on ? 'active' : ''}`}
-              aria-pressed={on}
-              aria-label={p.label}
-              title={p.label}
-              data-tip={p.label}
-              data-prop-id={p.id}
-              onClick={() => toggleCabinProp(p.id)}
-            >
-              <PropIcon size={15} />
-            </button>
-          )
-        })}
+      <div className="popover-section-label" role="note" aria-label="Cabin Props" style={{ lineHeight: 1.55 }}>
+        Tap a seat to move. Tap the wall switch for lights or the kettle for tea.
+        <br />L · Lights　C · Cove　B · Blinds<br />T · Tea　J · Journal　[ ] · Seats
       </div>
 
       {debugMode && (

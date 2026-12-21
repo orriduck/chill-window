@@ -4,6 +4,11 @@ export type ShortcutAction =
   | 'view-exterior'
   | 'seat-prev'
   | 'seat-next'
+  | 'cabin-light'
+  | 'cabin-cove'
+  | 'cabin-tea'
+  | 'cabin-shade'
+  | 'cabin-journal'
   | 'recenter'
   | 'toggle-sound'
   | 'toggle-developer'
@@ -44,6 +49,17 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
     bindings: [
       { action: 'seat-prev', key: '[' },
       { action: 'seat-next', key: ']' }
+    ]
+  },
+  {
+    keys: '`L` / `C` / `B` / `T` / `J`',
+    effect: 'Window view: cabin lights, ambient cove, blinds, tea, travel journal',
+    bindings: [
+      { action: 'cabin-light', key: 'l' },
+      { action: 'cabin-cove', key: 'c' },
+      { action: 'cabin-shade', key: 'b' },
+      { action: 'cabin-tea', key: 't' },
+      { action: 'cabin-journal', key: 'j' }
     ]
   },
   {

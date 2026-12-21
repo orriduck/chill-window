@@ -1,0 +1,1122 @@
+{
+ "profile": "train",
+ "model": "sbb-giruno-rabe501",
+ "version": "2.4.211",
+ "commit": "d16f1e41",
+ "generated": "2026-12-21T05:18:33.741Z",
+ "route": {
+  "station": "zurich-hb",
+  "afterM": 45000,
+  "routeS": 44815521
+ },
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 3,
+   "measured": null,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "cabin colours sit 0.13 further from the reference photos than the photos sit from each other (≤ 0.05 for 4)",
+     "size": 0.08
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "cabin colours sit 0.13 further from the reference photos than the photos sit from each other (≤ 0.05 for 4)",
+     "size": 0.08
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 3,
+   "measured": 3,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "gaps, seams, z-fighting and light leaks are not measured automatically; the judges decide above 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "gaps, seams, z-fighting and light leaks are not measured automatically; the judges decide above 3",
+     "size": 0
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": 4,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "live LOD sweep (visible train parts against camera distance) not run",
+     "size": 1
+    },
+    {
+     "level": 3,
+     "cause": "frame-to-frame pop check during a passing encounter is not automated; tests and the live sweep cap stability at 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "live LOD sweep (visible train parts against camera distance) not run",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 0,
+   "measured": 0,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [
+    {
+     "level": 0,
+     "cause": "seat-night: uncapped p95 frame 3.13 × the limit",
+     "size": 2.13
+    },
+    {
+     "level": 0,
+     "cause": "seat-day: uncapped p95 frame 2.82 × the limit",
+     "size": 1.82
+    },
+    {
+     "level": 3,
+     "cause": "one run is not a number: use --runs 3 for the spread",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 0,
+     "cause": "seat-night: uncapped p95 frame 3.13 × the limit",
+     "size": 2.13
+    },
+    {
+     "level": 0,
+     "cause": "seat-day: uncapped p95 frame 2.82 × the limit",
+     "size": 1.82
+    }
+   ]
+  }
+ ],
+ "totalGap": 13,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "stability",
+  "performance",
+  "stability (regressed)",
+  "performance (regressed)"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "performance",
+   "lost": 3,
+   "level": 0,
+   "cause": "seat-night: uncapped p95 frame 3.13 × the limit",
+   "size": 2.13,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 3
+  },
+  {
+   "dimension": "performance",
+   "lost": 3,
+   "level": 0,
+   "cause": "seat-day: uncapped p95 frame 2.82 × the limit",
+   "size": 1.82,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 3
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "live LOD sweep (visible train parts against camera distance) not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "performance",
+   "lost": 3,
+   "level": 0,
+   "cause": "seat-night: uncapped p95 frame 3.13 × the limit",
+   "size": 2.13,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 3
+  },
+  {
+   "dimension": "performance",
+   "lost": 3,
+   "level": 0,
+   "cause": "seat-day: uncapped p95 frame 2.82 × the limit",
+   "size": 1.82,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 3
+  },
+  {
+   "dimension": "stability",
+   "lost": 1,
+   "level": 2,
+   "cause": "live LOD sweep (visible train parts against camera distance) not run",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  }
+ ],
+ "evidence": {
+  "shots": [
+   {
+    "shot": "seat-day",
+    "maskPct": 47.172,
+    "edgeDensity": 0.173,
+    "periodicity": 0.017,
+    "paletteBins": 12,
+    "paletteEntropyBits": 3.159,
+    "trainTriangles": {
+     "active": 165502,
+     "consist": 180404,
+     "passing": 0,
+     "total": 180404
+    }
+   },
+   {
+    "shot": "seat-night",
+    "maskPct": 65.55,
+    "edgeDensity": 0.169,
+    "periodicity": 0.013,
+    "paletteBins": 16,
+    "paletteEntropyBits": 3.68,
+    "trainTriangles": {
+     "active": 165502,
+     "consist": 180500,
+     "passing": 0,
+     "total": 180500
+    }
+   }
+  ],
+  "refs": [
+   {
+    "shot": "seat-day",
+    "title": "SBB 501 First Class Interior.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:SBB_501_First_Class_Interior.jpg",
+    "licence": "CC BY-SA 4.0",
+    "author": "Superalbs",
+    "colourDist": 0.615,
+    "edgeRender": 0.408,
+    "edgePhoto": 0.343,
+    "edgeRatio": 1.19,
+    "paletteRender": 15,
+    "palettePhoto": 21,
+    "paletteRatio": 0.71
+   },
+   {
+    "shot": "seat-day",
+    "title": "Stadler EC250 - innoTrans 2016 (8).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Stadler_EC250_-_innoTrans_2016_(8).jpg",
+    "licence": "CC0",
+    "author": "ubahnverleih",
+    "colourDist": 0.648,
+    "edgeRender": 0.408,
+    "edgePhoto": 0.435,
+    "edgeRatio": 0.94,
+    "paletteRender": 15,
+    "palettePhoto": 17,
+    "paletteRatio": 0.88
+   },
+   {
+    "shot": "seat-day",
+    "title": "InnoTrans 2016 (230) Travelarz.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:InnoTrans_2016_(230)_Travelarz.JPG",
+    "licence": "CC BY-SA 3.0 pl",
+    "author": "Travelarz",
+    "colourDist": 0.524,
+    "edgeRender": 0.408,
+    "edgePhoto": 0.305,
+    "edgeRatio": 1.34,
+    "paletteRender": 15,
+    "palettePhoto": 16,
+    "paletteRatio": 0.94
+   }
+  ],
+  "refNoise": {
+   "seat-day": 0.461,
+   "all": 0.461
+  },
+  "light": [
+   {
+    "shot": "seat-day",
+    "crushedPct": 0.14,
+    "blownPct": 0,
+    "meanLuma": 87.65
+   },
+   {
+    "shot": "seat-night",
+    "crushedPct": 2.11,
+    "blownPct": 0.01,
+    "meanLuma": 75.77
+   }
+  ],
+  "viewpoints": [
+   {
+    "shot": "seat-day",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   },
+   {
+    "shot": "seat-night",
+    "occluded": false,
+    "hit": null,
+    "minDistM": null
+   }
+  ],
+  "partsSweep": null,
+  "perf": {
+   "runs": 1,
+   "shots": [
+    {
+     "id": "seat-day",
+     "camera": "window",
+     "runs": 1,
+     "triangles": {
+      "mean": 508378,
+      "spread": 0,
+      "max": 508378
+     },
+     "drawCalls": {
+      "mean": 161,
+      "spread": 0,
+      "max": 161
+     },
+     "fps": {
+      "mean": 44.78,
+      "spread": 0,
+      "max": 44.78
+     },
+     "avgMs": {
+      "mean": 22.33,
+      "spread": 0,
+      "max": 22.33
+     },
+     "p95Ms": {
+      "mean": 32.9,
+      "spread": 0,
+      "max": 32.9
+     },
+     "maxMs": {
+      "mean": 37.6,
+      "spread": 0,
+      "max": 37.6
+     },
+     "gpuAvgMs": {
+      "mean": 14.7,
+      "spread": 0,
+      "max": 14.7
+     },
+     "gpuP95Ms": {
+      "mean": 95.9,
+      "spread": 0,
+      "max": 95.9
+     }
+    },
+    {
+     "id": "seat-night",
+     "camera": "window",
+     "runs": 1,
+     "triangles": {
+      "mean": 508393,
+      "spread": 0,
+      "max": 508393
+     },
+     "drawCalls": {
+      "mean": 165,
+      "spread": 0,
+      "max": 165
+     },
+     "fps": {
+      "mean": 44.88,
+      "spread": 0,
+      "max": 44.88
+     },
+     "avgMs": {
+      "mean": 22.28,
+      "spread": 0,
+      "max": 22.28
+     },
+     "p95Ms": {
+      "mean": 30.9,
+      "spread": 0,
+      "max": 30.9
+     },
+     "maxMs": {
+      "mean": 34,
+      "spread": 0,
+      "max": 34
+     },
+     "gpuAvgMs": {
+      "mean": 14.75,
+      "spread": 0,
+      "max": 14.75
+     },
+     "gpuP95Ms": {
+      "mean": 106.4,
+      "spread": 0,
+      "max": 106.4
+     }
+    }
+   ],
+   "budgets": {
+    "ok": true,
+    "detail": null,
+    "initialJsGzipKb": 468.5
+   },
+   "errors": []
+  },
+  "stability": {
+   "ok": true,
+   "tests": [
+    "renderStability.test.ts",
+    "rollingStock.test.ts",
+    "doubleTrackAndStations.test.ts"
+   ],
+   "failed": null
+  },
+  "interiors": {
+   "ok": true,
+   "detail": "[PASS] Prop GLB geometry & forbidden duplicate sub-mesh scan: 0 forbidden duplicate sub-meshes across 8 prop GLBs; [PASS] Blender socket_* Empty contract & duplicate-ID check: All 4 coach GLBs (30 sockets) + 6 interior module GLBs (26 sockets) verified with 0 duplicates"
+  },
+  "judges": null,
+  "materials": [
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_matte_slate",
+    "meshes": 1,
+    "triangles": 24496,
+    "instances": 1,
+    "trisPerInstance": 24496,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.72,
+    "metalness": 0,
+    "receiveShadowTriangles": 24496
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_theme_upholstery_primary",
+    "meshes": 2,
+    "triangles": 19152,
+    "instances": 2,
+    "trisPerInstance": 10944,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0,
+    "receiveShadowTriangles": 19152
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_ext_swiss_white",
+    "meshes": 1,
+    "triangles": 12936,
+    "instances": 1,
+    "trisPerInstance": 12936,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.24,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 12936
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_theme_brass",
+    "meshes": 1,
+    "triangles": 12376,
+    "instances": 1,
+    "trisPerInstance": 12376,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 12376
+   },
+   {
+    "layer": "player-active",
+    "material": "SeatShellVeneer / Merged_SeatShellVeneer",
+    "meshes": 1,
+    "triangles": 9240,
+    "instances": 1,
+    "trisPerInstance": 9240,
+    "maps": [
+     "normalMap",
+     "colorNode",
+     "roughnessNode"
+    ],
+    "transparent": false,
+    "roughness": 0.44,
+    "metalness": 0,
+    "receiveShadowTriangles": 9240
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate_dark / wall_left_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 6028,
+    "instances": 1,
+    "trisPerInstance": 6028,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 6028
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate_dark / wall_right_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 6028,
+    "instances": 1,
+    "trisPerInstance": 6028,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 6028
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_brass / wall_left_theme_brass",
+    "meshes": 1,
+    "triangles": 6024,
+    "instances": 1,
+    "trisPerInstance": 6024,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 6024
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_brass / wall_right_theme_brass",
+    "meshes": 1,
+    "triangles": 6024,
+    "instances": 1,
+    "trisPerInstance": 6024,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 6024
+   },
+   {
+    "layer": "player",
+    "material": "chassis_ext_dark_steel",
+    "meshes": 1,
+    "triangles": 5940,
+    "instances": 1,
+    "trisPerInstance": 5940,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1.3,
+    "metalness": 0.78,
+    "receiveShadowTriangles": 5940
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_end_bulkheads_theme_brass",
+    "meshes": 1,
+    "triangles": 3960,
+    "instances": 1,
+    "trisPerInstance": 3960,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 3960
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_cab_console_glow",
+    "meshes": 1,
+    "triangles": 3696,
+    "instances": 1,
+    "trisPerInstance": 3696,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.18,
+    "metalness": 0,
+    "receiveShadowTriangles": 3696
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_ArmchairRoot_theme_headrest_accent",
+    "meshes": 1,
+    "triangles": 3696,
+    "instances": 1,
+    "trisPerInstance": 3696,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.94,
+    "metalness": 0,
+    "receiveShadowTriangles": 3696
+   },
+   {
+    "layer": "player-active",
+    "material": "LuggageFabric / Merged_LuggageFabric",
+    "meshes": 1,
+    "triangles": 3480,
+    "instances": 1,
+    "trisPerInstance": 3480,
+    "maps": [
+     "normalMap"
+    ],
+    "transparent": false,
+    "roughness": 0.86,
+    "metalness": 0,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "player-active",
+    "material": "gangway_bellows_ext_rubber",
+    "meshes": 1,
+    "triangles": 3224,
+    "instances": 1,
+    "trisPerInstance": 3224,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 3224
+   },
+   {
+    "layer": "player-active",
+    "material": "window_reveal_liner",
+    "meshes": 1,
+    "triangles": 3136,
+    "instances": 1,
+    "trisPerInstance": 3136,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.82,
+    "metalness": 0,
+    "receiveShadowTriangles": 3136
+   },
+   {
+    "layer": "player-active",
+    "material": "window_gasket",
+    "meshes": 1,
+    "triangles": 3136,
+    "instances": 1,
+    "trisPerInstance": 3136,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.62,
+    "metalness": 0,
+    "receiveShadowTriangles": 3136
+   },
+   {
+    "layer": "player",
+    "material": "chassis_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 3102,
+    "instances": 1,
+    "trisPerInstance": 3102,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 3102
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_brass / roof_theme_brass",
+    "meshes": 1,
+    "triangles": 2652,
+    "instances": 1,
+    "trisPerInstance": 2652,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 2652
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_end_bulkheads_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 2368,
+    "instances": 1,
+    "trisPerInstance": 2368,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 2368
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_MergedStatic",
+    "meshes": 10,
+    "triangles": 2098,
+    "instances": 10,
+    "trisPerInstance": 1040,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.34,
+    "metalness": 0.72,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "player-active",
+    "material": "floor_chassis_ext_dark_steel",
+    "meshes": 1,
+    "triangles": 1944,
+    "instances": 1,
+    "trisPerInstance": 1944,
+    "maps": [
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1.3,
+    "metalness": 0.78,
+    "receiveShadowTriangles": 1944
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_LoungeTableRoot_espresso_chrome",
+    "meshes": 1,
+    "triangles": 1904,
+    "instances": 1,
+    "trisPerInstance": 1904,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.72,
+    "metalness": 0.94,
+    "receiveShadowTriangles": 1904
+   },
+   {
+    "layer": "player",
+    "material": "chassis_ext_ivory",
+    "meshes": 1,
+    "triangles": 1716,
+    "instances": 1,
+    "trisPerInstance": 1716,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.82,
+    "receiveShadowTriangles": 1716
+   },
+   {
+    "layer": "player",
+    "material": "chassis_ext_rubber",
+    "meshes": 1,
+    "triangles": 1612,
+    "instances": 1,
+    "trisPerInstance": 1612,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.9,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 1612
+   },
+   {
+    "layer": "player-active",
+    "material": "floor_chassis_floor_led_dot",
+    "meshes": 1,
+    "triangles": 1512,
+    "instances": 1,
+    "trisPerInstance": 1512,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.2,
+    "metalness": 0,
+    "receiveShadowTriangles": 1512
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_tabletop_main",
+    "meshes": 1,
+    "triangles": 1512,
+    "instances": 1,
+    "trisPerInstance": 1512,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.74,
+    "metalness": 0.04,
+    "receiveShadowTriangles": 1512
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate / wall_left_ext_slate",
+    "meshes": 1,
+    "triangles": 1472,
+    "instances": 1,
+    "trisPerInstance": 1472,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0,
+    "receiveShadowTriangles": 1472
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate / wall_right_ext_slate",
+    "meshes": 1,
+    "triangles": 1472,
+    "instances": 1,
+    "trisPerInstance": 1472,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0,
+    "receiveShadowTriangles": 1472
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate / roof_ext_slate",
+    "meshes": 1,
+    "triangles": 1204,
+    "instances": 1,
+    "trisPerInstance": 1204,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.92,
+    "metalness": 0,
+    "receiveShadowTriangles": 1204
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_wainscot / wall_left_theme_wainscot",
+    "meshes": 1,
+    "triangles": 1080,
+    "instances": 1,
+    "trisPerInstance": 1080,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 1080
+   },
+   {
+    "layer": "player-active",
+    "material": "theme_wainscot / wall_right_theme_wainscot",
+    "meshes": 1,
+    "triangles": 1080,
+    "instances": 1,
+    "trisPerInstance": 1080,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.02,
+    "receiveShadowTriangles": 1080
+   },
+   {
+    "layer": "player-active",
+    "material": "Merged_floor_chassis_ext_ivory",
+    "meshes": 1,
+    "triangles": 1080,
+    "instances": 1,
+    "trisPerInstance": 1080,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.82,
+    "receiveShadowTriangles": 1080
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_slate_dark / roof_ext_slate_dark",
+    "meshes": 1,
+    "triangles": 1008,
+    "instances": 1,
+    "trisPerInstance": 1008,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 0.7,
+    "metalness": 0,
+    "receiveShadowTriangles": 1008
+   },
+   {
+    "layer": "player-active",
+    "material": "cove_led_warm / wall_left_cove_led_warm",
+    "meshes": 1,
+    "triangles": 936,
+    "instances": 1,
+    "trisPerInstance": 936,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.28,
+    "metalness": 0,
+    "receiveShadowTriangles": 936
+   },
+   {
+    "layer": "player-active",
+    "material": "cove_led_warm / wall_right_cove_led_warm",
+    "meshes": 1,
+    "triangles": 936,
+    "instances": 1,
+    "trisPerInstance": 936,
+    "maps": [],
+    "transparent": false,
+    "roughness": 0.28,
+    "metalness": 0,
+    "receiveShadowTriangles": 936
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_ivory / wall_left_ext_ivory",
+    "meshes": 1,
+    "triangles": 804,
+    "instances": 1,
+    "trisPerInstance": 804,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 804
+   },
+   {
+    "layer": "player-active",
+    "material": "ext_ivory / wall_right_ext_ivory",
+    "meshes": 1,
+    "triangles": 804,
+    "instances": 1,
+    "trisPerInstance": 804,
+    "maps": [
+     "map",
+     "normalMap",
+     "roughnessMap"
+    ],
+    "transparent": false,
+    "roughness": 1,
+    "metalness": 0.84,
+    "receiveShadowTriangles": 804
+   },
+   {
+    "layer": "player-active",
+    "material": "KettleSteel / Merged_KettleSteel",
+    "meshes": 1,
+    "triangles": 728,
+    "instances": 1,
+    "trisPerInstance": 728,
+    "maps": [
+     "normalMap"
+    ],
+    "transparent": false,
+    "roughness": 0.24,
+    "metalness": 0.9,
+    "receiveShadowTriangles": 0
+   },
+   {
+    "layer": "player-active",
+    "material": "LuggageShell / Merged_LuggageShell",
+    "meshes": 1,
+    "triangles": 672,
+    "instances": 1,
+    "trisPerInstance": 672,
+    "maps": [
+     "normalMap"
+    ],
+    "transparent": false,
+    "roughness": 0.34,
+    "metalness": 0.12,
+    "receiveShadowTriangles": 0
+   }
+  ],
+  "missingRefs": [
+   "seat-dusk",
+   "seat-night"
+  ]
+ }
+}

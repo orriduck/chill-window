@@ -171,6 +171,14 @@ describe('7-Layer Composable Architecture, 3-Mode Camera & 7 Interior Interactab
     expect(consist.getInteriorInteractableState().berthCurtainProgress).toBe(1)
     expect(consist.getInteriorInteractableState().compartmentDoorProgress).toBe(1)
     expect(deluxe.berthCurtainPanels[0].mesh.scale.z).toBeGreaterThan(openScaleZ + 0.5)
+    expect(sleeper.berthCurtainPanels[0].mesh.scale.z).toBe(openSleeperScaleZ)
+    expect(sleeper.compartmentDoors[0].leaves[0].group.position.z).toBe(closedSleeperDoorZ)
+    consist.update(spline, 0, {
+      ...baseUpdate,
+      activeCarriage: 'sleeper',
+      berthCurtainsClosed: true,
+      compartmentDoorOpen: true
+    })
     expect(sleeper.berthCurtainPanels[0].mesh.scale.z).toBeGreaterThan(openSleeperScaleZ + 0.5)
     expect(deluxe.compartmentDoors[0].leaves[0].group.position.z).toBeLessThan(closedDoorLeafAZ - 0.25)
     expect(sleeper.compartmentDoors[0].leaves[0].group.position.z).toBeGreaterThan(closedSleeperDoorZ + 0.5)

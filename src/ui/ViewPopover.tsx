@@ -1,4 +1,5 @@
 import React from 'react'
+import { moveToCarriage } from './cabinMove'
 import { useTrainStore, type CameraMode, type CarriageId } from '../store/trainStore'
 import { IconExteriorTrain, IconRecenter, IconSeatSwitch, IconWindowView } from './HudIcons'
 import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose } from './PanelIcons'
@@ -27,12 +28,12 @@ const CARRIAGE_QUICK_OPTIONS: readonly {
 
 export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const cameraMode = useTrainStore((s) => s.cameraMode)
-  const activeSeatLabel = useTrainStore((s) => s.activeSeatLabel)
+  const activeSeatIndex = useTrainStore((s) => s.activeSeatIndex)
+  const seatLabels = useTrainStore((s) => s.seatLabels)
   const seatCount = useTrainStore((s) => s.seatCount)
   const cameraPannedAway = useTrainStore((s) => s.cameraPannedAway)
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
-  const setActiveCarriage = useTrainStore((s) => s.setActiveCarriage)
   const actions = useTrainStore((s) => s.actions)
 
   const showSeat = cameraMode === 'window' && seatCount > 1
@@ -43,6 +44,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       className="nordic-sheet view-drawer compact-drawer solari-popover solari-popover-view"
       role="dialog"
       aria-label="Viewpoint Menu"
+      style={{ maxHeight: 'min(72dvh, 510px)', overflowY: 'auto' }}
     >
       <div className="compact-drawer-bar">
         <span className="popover-title">Viewpoint</span>
@@ -76,17 +78,23 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <>
           <div className="compact-divider" />
           <div className="popover-action-list">
-            {showSeat && (
+            {showSeat && seatLabels.map((label, index) => (
               <button
+                key={index}
                 className="popover-list-btn"
-                onClick={() => actions.cycleSeat?.(1)}
-                aria-label={`Switch Seat: ${activeSeatLabel}`}
+                aria-pressed={activeSeatIndex === index}
+                data-seat-index={index}
+                onClick={() => {
+                  if (index !== activeSeatIndex) actions.setSeatIndex?.(index)
+                  onClose()
+                }}
+                style={{ minHeight: 44 }}
               >
                 <IconSeatSwitch size={14} />
-                <span className="popover-list-text">{activeSeatLabel}</span>
-                <span className="popover-kbd">[ / ]</span>
+                <span className="popover-list-text">{label}</span>
+                {activeSeatIndex === index && <span aria-hidden="true">✓</span>}
               </button>
-            )}
+            ))}
             {showRecenter && (
               <button
                 className="popover-list-btn"
@@ -115,7 +123,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             title={`Car ${code} · ${name}`}
             data-carriage={id}
             className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
-            onClick={() => setActiveCarriage(id)}
+            onClick={() => moveToCarriage(id)}
           >
             <Icon size={14} />
             <span className="compact-car-code">{code}</span>

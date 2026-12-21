@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { LOUNGE_SEATS } from '../train-interior/loungeSeats'
 import { color, float, uniform } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
@@ -44,6 +45,7 @@ export const BOGIE_OFFSET_Z = 6.2
 export const WINDOW_BAY_CENTERS: readonly number[] = [-6.6, -4.4, -2.2, 0.0, 2.2, 4.4, 6.6]
 
 export interface CarriageSeatPose {
+  facingZ?: 1 | -1
   id: string
   label: string
   side: 'left' | 'right' | 'rear'
@@ -141,7 +143,7 @@ function addSeatClickTrigger(
   size: [number, number, number],
   pos: [number, number, number],
   label?: string
-): void {
+): THREE.Mesh {
   const hitMat = new THREE.MeshBasicNodeMaterial({ visible: false })
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), hitMat)
   mesh.name = `SeatTrigger_${seatIndex}`
@@ -151,6 +153,14 @@ function addSeatClickTrigger(
   mesh.userData.interactiveSeatIndex = seatIndex
   if (label) mesh.userData.interactiveLabel = label
   parent.add(mesh)
+  return mesh
+}
+
+function buildTeaSteam(palette: TrainMaterialPalette, width: number, height: number): THREE.Mesh {
+  const steam = new THREE.Mesh(createCrossedSteamGeometry(width, height), palette.steamMat)
+  // Transparent steam planes can overlap the journal. Only the porcelain should accept a tap.
+  steam.raycast = () => {}
+  return steam
 }
 
 function tagInteractiveSubtree(
@@ -954,28 +964,51 @@ export function buildPanoramaLoungeCar(
   rug.receiveShadow = true
   interior.add(rug)
 
-  // Authentic SBB Giruno 1st Class 2+1 facing bays across ALL 7 rectangular windows (`2.20m` pitch: -6.6..+6.6)
-  // Strict 1-to-1 alignment: cantilevered grey window table centered on each 1.62m window; solid matte-white 0.58m piers strictly behind seatbacks!
-  // Zero hotel bedside lamps on empty tables — lighting comes naturally from sculpted white dual-cove ceiling & illuminated frosted luggage racks!
+  // Register the actual hero chairs before batching. Only hits on their opaque GLB surfaces
+  // count. In particular, a ray through the gap beside the armrest can still reach the switch.
+  const loungeSeats: CarriageSeatPose[] = []
+  const seatBounds: THREE.Box3[] = []
+  staticFurniture.userData.seatBounds = seatBounds
   const PLINTH_H = 0.065
   for (let i = 0; i < WINDOW_BAY_CENTERS.length; i++) {
     const bz = WINDOW_BAY_CENTERS[i]
     const uphVariant = i % 2 === 0 ? 'primary' : 'secondary'
-
-    // +X Side: 1 wide solo SBB 1st Class facing bay (Platform Window Seat side!)
-    const soloA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-    soloA.position.set(1.00, PLINTH_H, bz - 0.82)
-    soloA.rotation.y = 0
-
-    const soloB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-    soloB.position.set(1.00, PLINTH_H, bz + 0.82)
-    soloB.rotation.y = Math.PI
+    for (const x of [1, -1.10, -0.50]) {
+      for (const facingZ of [1, -1] as const) {
+        const chair = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
+        chair.position.set(x, PLINTH_H, bz - facingZ * 0.82)
+        chair.rotation.y = facingZ === 1 ? 0 : Math.PI
+        const index = bz === 0 ? LOUNGE_SEATS.findIndex(s => s.x === x && s.facingZ === facingZ) : -1
+        if (index >= 0) {
+          const windowSeat = x > 0
+          const { id, label } = LOUNGE_SEATS[index]
+          const z = chair.position.z
+          loungeSeats[index] = {
+            id, label, facingZ, side: windowSeat ? 'left' : 'right',
+            eye: new THREE.Vector3(x + (windowSeat ? -0.25 : 0.12),
+              CARRIAGE_FLOOR_Y + (windowSeat ? 1.39 : 1.32), z + facingZ * (windowSeat ? 0.02 : 0.34)),
+            look: new THREE.Vector3(windowSeat ? 1.93 : 0.24,
+              CARRIAGE_FLOOR_Y + (windowSeat ? 0.77 : 1.32), facingZ * (windowSeat ? 1.02 : 4.40)),
+            maxYawDeg: 78, maxPitchDeg: 22
+          }
+          seatBounds[index] = new THREE.Box3().setFromObject(chair).expandByScalar(0.001)
+          // Projectable aim point for the accessibility/verification probe. No proxy hit volume.
+          addSeatClickTrigger(interior, index, [0.01, 0.01, 0.01], [x, 1.04, z], label).raycast = () => {}
+        }
+        // The throw rests on the adjacent bay's identical cushion, leaving both hero chairs free.
+        if (bz === 2.2 && x === 1 && facingZ === -1) {
+          const socket = resolveGlbSocketInInteriorSpace(chair, 'socket_throw')
+          if (socket) resolvedSockets.set(socket.name, socket)
+        }
+        staticFurniture.add(chair)
+      }
+    }
 
     const soloTable = cloneInteriorGlb(assets, 'lounge-table', palette)
     soloTable.position.set(1.08, PLINTH_H, bz)
     soloTable.rotation.y = 0
 
-    staticFurniture.add(soloA, soloB, soloTable)
+    staticFurniture.add(soloTable)
 
     if (bz === 0.0) {
       for (const sName of ['socket_tea_service', 'socket_journal', 'socket_lantern']) {
@@ -987,19 +1020,6 @@ export function buildPanoramaLoungeCar(
         const s = resolveGlbSocketInInteriorSpace(soloTable, sName, 0)
         if (s) resolvedSockets.set(sName, s)
       }
-    }
-
-    // -X Side: 2 side-by-side SBB 1st Class seats facing across cantilevered matte-grey table (authentic 2+1!)
-    for (const pairX of [-1.10, -0.50]) {
-      const pairA = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-      pairA.position.set(pairX, PLINTH_H, bz - 0.82)
-      pairA.rotation.y = 0
-
-      const pairB = cloneInteriorGlb(assets, 'armchair', palette, { upholsteryVariant: uphVariant })
-      pairB.position.set(pairX, PLINTH_H, bz + 0.82)
-      pairB.rotation.y = Math.PI
-
-      staticFurniture.add(pairA, pairB)
     }
 
     const pairTable = cloneInteriorGlb(assets, 'lounge-table', palette)
@@ -1027,7 +1047,7 @@ export function buildPanoramaLoungeCar(
       mergeStaticMeshesByMaterial(teaGroup)
       tagInteractiveSubtree(teaGroup, 'tea', 'Tea Service')
 
-      const steam = new THREE.Mesh(createCrossedSteamGeometry(0.18, 0.34), palette.steamMat)
+      const steam = buildTeaSteam(palette, 0.18, 0.34)
       steam.position.set(-0.06, 0.26, -0.06)
       steam.rotation.y = Math.PI * 0.44
       teaGroup.add(steam)
@@ -1130,10 +1150,6 @@ export function buildPanoramaLoungeCar(
   disableSubtreeShadowCasting(builtProps.root)
   root.add(builtProps.root)
 
-  // Clickable in-seat posture triggers (0 draw calls: material.visible=false)
-  addSeatClickTrigger(interior, 0, [0.78, 1.05, 0.78], [1.00, 0.56, -0.82], 'Platform Window Seat')
-  addSeatClickTrigger(interior, 1, [1.10, 1.05, 0.78], [-0.80, 0.56, -0.82], 'Opposite Bay Seat')
-
   // Permanently mounted practical interior PointLights (strict floor clearance: y - distance >= +0.03m > 0 -> ZERO under-train leak!)
   // lampLightA (2700K warm) bathes the hero passenger desk (z = 0), mug, teapot & open journal directly!
   const lampLightA = new THREE.PointLight(0xffcb82, 2.8, 2.35, 1.7)
@@ -1144,32 +1160,6 @@ export function buildPanoramaLoungeCar(
   const stoveLight = new THREE.PointLight(0xffb664, 1.5, 2.10, 1.8)
   stoveLight.position.set(0.0, 2.46, 2.4)
   root.add(lampLightA, lampLightB, stoveLight)
-
-  const loungeSeats: readonly CarriageSeatPose[] = [
-    {
-      id: 'lounge-window-armchair',
-      label: 'Platform Window Seat',
-      side: 'left',
-      // Seated INSIDE the +X solo SBB 1st Class window seat sitting upright (`y = 1.39m`) so 360° look-around clears the headrest
-      // framing the cantilevered matte-grey table with recessed brushed-aluminum cupholder, facing SBB red-headrest seat (`1`),
-      // recessed dual Swiss power sockets under armrest, brushed aluminum window sill & Zurich platform!
-      eye: new THREE.Vector3(0.66, CARRIAGE_FLOOR_Y + 1.39, -0.80),
-      look: new THREE.Vector3(1.88, CARRIAGE_FLOOR_Y + 0.90, 1.02),
-      maxYawDeg: 78,
-      maxPitchDeg: 22
-    },
-    {
-      id: 'lounge-fireside-armchair',
-      label: 'Opposite Bay Seat',
-      side: 'right',
-      // Seated inside the -X 2-seat bay slightly upright (`y = 1.32m`, `z = -0.48`) so both forward 0° aisle/PID
-      // framing and 180° lookback clear the `1.245m` headrest crown with zero near-occlusion!
-      eye: new THREE.Vector3(-0.38, CARRIAGE_FLOOR_Y + 1.32, -0.48),
-      look: new THREE.Vector3(0.24, CARRIAGE_FLOOR_Y + 1.32, 4.40),
-      maxYawDeg: 78,
-      maxPitchDeg: 22
-    }
-  ]
 
   return {
     role: 'lounge',
@@ -1634,7 +1624,7 @@ export function buildSleeperBerthCar(
   consolidateUntexturedStaticMeshes(sleeperTea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(sleeperTea)
   tagInteractiveSubtree(sleeperTea, 'tea', 'Coffee & Tea Service')
-  const sleeperSteam = new THREE.Mesh(createCrossedSteamGeometry(0.14, 0.26), palette.steamMat)
+  const sleeperSteam = buildTeaSteam(palette, 0.14, 0.26)
   sleeperSteam.position.set(-0.04, 0.22, -0.04)
   sleeperSteam.rotation.y = Math.PI * 0.44
   sleeperTea.add(sleeperSteam)
@@ -2094,7 +2084,7 @@ export function buildDeluxeSuiteCar(
   consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
   mergeStaticMeshesByMaterial(tea)
   tagInteractiveSubtree(tea, 'tea', 'Suite Tea Service')
-  const steam = new THREE.Mesh(createCrossedSteamGeometry(0.16, 0.30), palette.steamMat)
+  const steam = buildTeaSteam(palette, 0.16, 0.30)
   steam.position.set(-0.06, 0.24, -0.06)
   steam.rotation.y = Math.PI * 0.44
   tea.add(steam)
@@ -2467,7 +2457,7 @@ export function buildDiningBistroCar(
       consolidateUntexturedStaticMeshes(tea, { preserveMaterials: new Set([palette.brass]) })
       mergeStaticMeshesByMaterial(tea)
       tagInteractiveSubtree(tea, 'tea', 'Tea Service')
-      const bistroSteam = new THREE.Mesh(createCrossedSteamGeometry(0.16, 0.30), palette.steamMat)
+      const bistroSteam = buildTeaSteam(palette, 0.16, 0.30)
       bistroSteam.position.set(-0.06, 0.24, -0.06)
       bistroSteam.rotation.y = Math.PI * 0.44
       tea.add(bistroSteam)

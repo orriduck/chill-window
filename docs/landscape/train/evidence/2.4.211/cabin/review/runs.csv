@@ -1,0 +1,41 @@
+environment,build,pair,view,frames,fps,mean_ms,p50_ms,p95_ms,worst_ms,cpu_p95_ms,train_p95_ms,submit_p95_ms,draws,triangles,count_method,geometries,textures,train_s_m,bundle
+Chrome WebGPU desktop,base,1,rest,65,45.18,22.31,16.7,33.4,33.5,5.8,0.6,4.4,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,1,fixed,66,45.34,22.22,16.7,33.4,33.4,5.5,0.3,4.5,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,1,moving,135,44.93,22.22,16.7,33.4,33.4,6,0.4,5.2,195,703493,median,915,488,348.8,index-BQ-TzT6C.js
+Chrome WebGPU desktop,review,1,rest,66,44.93,22.22,16.7,33.4,33.4,6.4,0.3,5.4,197,707939,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,1,fixed,66,44.82,22.22,16.7,33.4,33.4,5.6,0.3,4.6,198,707971,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,1,moving,135,44.93,22.22,16.7,33.4,33.4,7.1,0.4,5.6,197,704939,median,925,488,348.8,index-D-v_1A4J.js
+Chrome WebGPU desktop,base,2,rest,66,45.43,22.22,16.7,33.4,33.4,5.6,0.4,4.8,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,2,fixed,66,45.28,22.22,16.7,33.4,33.4,5.2,0.4,4.3,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,2,moving,136,45.07,22.18,16.7,33.4,33.5,6.3,0.4,5.3,195,703493,median,915,488,348.5,index-BQ-TzT6C.js
+Chrome WebGPU desktop,review,2,rest,65,44.62,22.31,16.7,33.4,33.4,5.4,0.3,4.5,197,707939,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,2,fixed,65,45.17,22.31,16.7,33.4,33.4,5.9,0.3,4.7,198,707971,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,2,moving,137,45.11,22.14,16.7,33.4,33.4,6.9,0.3,5.8,197,704939,median,924,488,348.5,index-D-v_1A4J.js
+Chrome WebGPU desktop,base,3,rest,65,45.2,22.31,16.7,33.4,33.4,5.9,0.3,5.1,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,3,fixed,66,45.33,22.22,16.7,33.4,33.4,5.1,0.3,4.5,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,3,moving,135,44.92,22.22,16.7,33.4,33.4,6.1,0.3,5.3,195,703493,median,915,488,348.4,index-BQ-TzT6C.js
+Chrome WebGPU desktop,review,3,rest,65,45.18,22.31,16.7,33.4,33.4,5.4,0.3,4.5,197,707939,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,3,fixed,66,45.37,22.22,16.7,33.4,33.4,5.9,0.3,5.1,198,707971,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,3,moving,135,44.91,22.22,16.7,33.4,33.4,6,0.3,5.3,197,704939,median,924,488,348.4,index-D-v_1A4J.js
+Chrome WebGPU desktop,base,4,rest,66,45.31,22.22,16.7,33.4,33.4,5.8,0.3,5.1,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,4,fixed,65,45.19,22.05,16.7,33.4,33.4,5.4,0.3,4.7,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,4,moving,135,45.17,22.22,16.7,33.4,33.4,6.2,0.5,5.1,195,703493,median,915,488,348.4,index-BQ-TzT6C.js
+Chrome WebGPU desktop,review,4,rest,66,45.28,22.22,16.7,33.4,33.4,5.8,0.3,5,197,707939,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,4,fixed,65,45.18,22.05,16.7,33.4,33.5,5.4,0.3,4.7,198,707971,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,4,moving,135,45.17,22.22,16.7,33.4,33.5,6.3,0.3,5.3,197,704939,median,924,488,348.4,index-D-v_1A4J.js
+Chrome WebGPU desktop,base,5,rest,65,45.2,22.31,16.7,33.4,33.4,5.3,0.3,4.5,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,5,fixed,66,45.36,22.22,16.7,33.4,33.4,5.7,0.3,4.8,195,706493,median,915,488,0,index-BQ-TzT6C.js
+Chrome WebGPU desktop,base,5,moving,135,45.18,22.22,16.7,33.4,33.4,6.1,0.3,5.3,195,703493,median,915,488,348.4,index-BQ-TzT6C.js
+Chrome WebGPU desktop,review,5,rest,65,45.1,22.31,16.7,33.4,33.4,5.2,0.3,4.5,197,707939,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,5,fixed,66,45.32,22.22,16.7,33.4,33.4,5.6,0.3,4.9,198,707971,median,924,488,0,index-D-v_1A4J.js
+Chrome WebGPU desktop,review,5,moving,135,44.92,22.22,16.7,33.4,33.4,6.8,0.3,5.7,197,704939,median,924,488,348.5,index-D-v_1A4J.js
+Safari WebGL 2 Simulator,base,1,rest,109,26.58,37.63,37,45,49,10,1,8,180,670545,endpoint,276,150,0,index-BQ-TzT6C.js
+Safari WebGL 2 Simulator,base,1,fixed,112,27.45,36.46,36,45,51,9,1,8,180,670545,endpoint,276,150,0,index-BQ-TzT6C.js
+Safari WebGL 2 Simulator,base,1,fixed departure,155,23.46,42.61,37,48,433,14,1,10,184,752243,endpoint,279,150,354.24,index-BQ-TzT6C.js
+Safari WebGL 2 Simulator,review,1,rest,113,27.69,36.17,35,44,52,10,1,8,191,694522,endpoint,290,153,0,index-D-v_1A4J.js
+Safari WebGL 2 Simulator,review,1,fixed,119,29.14,34.31,34,43,49,9,1,7,183,675915,endpoint,290,153,0,index-D-v_1A4J.js
+Safari WebGL 2 Simulator,review,1,fixed departure,152,23.15,43.13,37,48,510,13,1,9,182,752157,endpoint,293,153,353.756,index-D-v_1A4J.js
+Safari WebGL 2 Simulator,base,2,rest,121,29.72,33.68,33,40,105,9,1,7,180,670545,median,276,150,0,index-BQ-TzT6C.js
+Safari WebGL 2 Simulator,base,2,ordinary departure,254,25.21,39.65,35,48,336,14,1,10,184,752247,median,280,150,367.473,index-BQ-TzT6C.js
+Safari WebGL 2 Simulator,review,2,rest,115,28.12,35.51,35,42,53,10,1,8,191,694522,median,290,153,0,index-D-v_1A4J.js
+Safari WebGL 2 Simulator,review,2,ordinary departure,236,23.33,42.83,38,50,334,15,1,10,195,699272,median,294,153,367.433,index-D-v_1A4J.js

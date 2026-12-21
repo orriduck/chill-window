@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import CameraControls from 'camera-controls'
 import type { CameraMode, CarriageId } from '../store/trainStore'
+import { detectPrefersReducedMotion } from '../core/viewpointProfiles'
 import { linkAbortSignal } from '../core/disposeUtils'
 import type { TrainConsist } from '../train/TrainConsist'
 import type { WorldSpline } from '../world/WorldSpline'
@@ -185,10 +186,8 @@ export class CameraRig {
     }
     if (this.mode !== 'window') return
     if (e.button !== 0 && e.button !== 2) return
-    // User drag immediately yields cleanly without fighting an active seat/mode glide
-    if (this.crane.active) {
-      this.crane.active = false
-    }
+    // Never snap a moving eye to its destination on pointer-down.
+    if (this.crane.active || e.isPrimary === false) return
     this.freelookDragging = true
     this.freelookPointerId = e.pointerId
     this.freelookLastX = e.clientX
@@ -407,6 +406,7 @@ export class CameraRig {
     seatIndex = this.activeSeatIndex,
     surface?: UnifiedWorldSurface | TerrainHeightSampler
   ): void {
+    const sameSeat = this.activeCarriage === carriage && this.activeSeatIndex === seatIndex
     const prevMode = this.mode
     const prevCarriage = this.activeCarriage
     const modeChanged =
@@ -415,6 +415,8 @@ export class CameraRig {
       this.mode === 'window' && nextMode === 'window' && this.activeCarriage === carriage && this.activeSeatIndex !== seatIndex
     const intraWindowCoachSwitch =
       this.mode === 'window' && nextMode === 'window' && this.activeCarriage !== carriage
+
+    if ((seatOnlyChange || intraWindowCoachSwitch) && detectPrefersReducedMotion()) immediate = true
 
     // Capture true live world camera direction BEFORE mutating mode/freelook
     this.camera.getWorldDirection(this.crane.fromDir)
@@ -465,12 +467,9 @@ export class CameraRig {
       this.crane.active = false
     }
 
-    if (nextMode === 'window') {
-      this.targetWindowYaw = 0
-      this.targetWindowPitch = 0
-      this.windowYaw = 0
-      this.windowPitch = 0
-    } else {
+    // Preserve the passenger's gaze when leaving and returning to the same seat.
+    if (!sameSeat) this.setWindowFreelookAngles(0, 0, true)
+    if (nextMode !== 'window') {
       this.controls.minDistance = 0
       this.controls.maxDistance = Infinity
       this.aerialLiftY = Number.NaN
@@ -488,11 +487,19 @@ export class CameraRig {
       surface
     )
 
+    // Car interiors are disjoint. Never fly the lens along the chord between coaches or
+    // through solid sleeper partitions. Arrive just above the new seat and settle locally.
+    if (this.crane.active && (intraWindowCoachSwitch || (seatOnlyChange && carriage !== 'lounge'))) {
+      this.crane.fromEye.copy(eye).addScaledVector(this.tmpUp, 0.065)
+      this.crane.fromDir.subVectors(target, eye).normalize()
+      this.crane.arcLift = 0
+    }
     this.prevAnchorPos.copy(anchor)
     this.hasAnchorPos = true
 
     if (immediate) this.fogEyeBlend = nextMode === 'exterior' ? 1 : 0
     if (immediate || !this.crane.active) {
+      if (nextMode === 'window') this.applyWindowLook(eye, target, target)
       this.controls.setLookAt(eye.x, eye.y, eye.z, target.x, target.y, target.z, false)
       this.camera.position.copy(eye)
       this.camera.lookAt(target)
@@ -540,6 +547,18 @@ export class CameraRig {
     )
     this.prevAnchorPos.copy(canonical.anchor)
     this.hasAnchorPos = true
+  }
+
+  private applyWindowLook(eye: THREE.Vector3, target: THREE.Vector3, out: THREE.Vector3): void {
+    this.tmpDir.subVectors(target, eye).normalize()
+    this.tmpQuatYaw.setFromAxisAngle(this.tmpUp, this.windowYaw)
+    this.tmpDir.applyQuaternion(this.tmpQuatYaw)
+
+    this.tmpRight.crossVectors(this.tmpDir, this.tmpUp).normalize()
+    this.tmpQuatPitch.setFromAxisAngle(this.tmpRight, this.windowPitch)
+    this.tmpDir.applyQuaternion(this.tmpQuatPitch)
+
+    out.copy(eye).addScaledVector(this.tmpDir, 20)
   }
 
   private getTargetFov(mode: CameraMode): number {
@@ -652,6 +671,12 @@ export class CameraRig {
     if (mode === 'window') {
       this.tmpCanonicalEye.copy(pose.eye)
       this.tmpCanonicalTarget.copy(pose.look)
+      // Keep the opposite chair and wall switches in the narrower portrait frustum.
+      if (pose.seat.facingZ && pose.seat.side === 'left' && this.camera.aspect < 1) {
+        const portrait = THREE.MathUtils.smoothstep(1 - this.camera.aspect, 0, 0.6)
+        this.tmpRight.set(-0.57, -0.10, 0).applyQuaternion(pose.carQuat)
+        this.tmpCanonicalTarget.addScaledVector(this.tmpRight, portrait)
+      }
       this.tmpCanonicalAnchor.copy(pose.carPos)
       return {
         eye: this.tmpCanonicalEye,
@@ -759,7 +784,16 @@ export class CameraRig {
       if (this.crane.isSeatGlide) {
         // Interior seat-to-seat glide: interpolate normalized look direction for silky gaze rotation!
         this.tmpTargetDir.subVectors(canonical.target, canonical.eye).normalize()
-        this.tmpBlendDir.lerpVectors(this.crane.fromDir, this.tmpTargetDir, t).normalize()
+        // Unit-vector lerp collapses for opposing chairs. Turn around world up along
+        // the shorter yaw arc, with an independent pitch so the horizon stays level.
+        const from = this.crane.fromDir
+        const to = this.tmpTargetDir
+        const yaw = Math.atan2(from.x, from.z)
+        const delta = Math.atan2(to.x, to.z) - yaw
+        const turn = yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * t
+        const pitch = THREE.MathUtils.lerp(Math.asin(from.y), Math.asin(to.y), t)
+        const horizontal = Math.cos(pitch)
+        this.tmpBlendDir.set(Math.sin(turn) * horizontal, Math.sin(pitch), Math.cos(turn) * horizontal)
         this.tmpTarget.copy(this.tmpEye).addScaledVector(this.tmpBlendDir, 12.0)
       } else if (this.crane.fromMode === 'window' && this.crane.toMode === 'exterior') {
         // Lead gaze smoothly onto the train as the camera glides out to the scenic exterior view
@@ -852,15 +886,7 @@ export class CameraRig {
       this.tmpEye.y += microY
       this.tmpEye.x += microX
 
-      this.tmpDir.subVectors(canonical.target, canonical.eye).normalize()
-      this.tmpQuatYaw.setFromAxisAngle(this.tmpUp, this.windowYaw)
-      this.tmpDir.applyQuaternion(this.tmpQuatYaw)
-
-      this.tmpRight.crossVectors(this.tmpDir, this.tmpUp).normalize()
-      this.tmpQuatPitch.setFromAxisAngle(this.tmpRight, this.windowPitch)
-      this.tmpDir.applyQuaternion(this.tmpQuatPitch)
-
-      this.tmpTarget.copy(this.tmpEye).addScaledVector(this.tmpDir, 20.0)
+      this.applyWindowLook(this.tmpEye, canonical.target, this.tmpTarget)
       this.camera.position.copy(this.tmpEye)
       this.camera.lookAt(this.tmpTarget)
       this.controls.setLookAt(
