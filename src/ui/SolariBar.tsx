@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
+import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
 import { FlipValue, useReadingChange } from './FlipValue'
@@ -74,7 +75,8 @@ export interface SolariBlockProps {
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
   compactValue?: React.ReactNode
   /** Optional extra detail shown on disclosure. */
-  expandLabel?: React.ReactNode
+  expandLabel?: string
+  unit?: string
   interactive?: boolean
   active?: boolean
   ariaLabel?: string
@@ -89,6 +91,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   icon,
   compactValue,
   expandLabel,
+  unit,
   interactive = false,
   active = false,
   ariaLabel,
@@ -123,6 +126,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
         typeof compactValue === 'string' || typeof compactValue === 'number' ? (
           <span className="wayfind-value-wrap wayfind-value solari-mono-num">
             <JourneyValue value={compactValue} />
+            {unit && <span className="wayfind-unit">{unit}</span>}
           </span>
         ) : (
           <FlipValue flipKey={flipKey} className="wayfind-value-wrap">
@@ -130,7 +134,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
           </FlipValue>
         )
       )}
-      {expandLabel !== undefined && <span className="wayfind-expand" hidden>{expandLabel}</span>}
+      {interactive && expandLabel !== undefined && <span className="wayfind-expand" hidden>{expandLabel}</span>}
     </span>
   )
 
@@ -168,7 +172,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
       data-solari-block={id}
       data-details-open={detailsOpen}
       data-weather={id === 'weather' ? flipKey : undefined}
-      aria-label={ariaLabel}
+      aria-label={detailsOpen && id === 'speed' ? `${ariaLabel}, ${expandLabel}` : ariaLabel}
       aria-expanded={detailsOpen}
       aria-controls={`wayfind-detail-${id}`}
       onBlur={() => setDetailsOpen(false)}
@@ -182,28 +186,61 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
     >
       {inner}
       <span id={`wayfind-detail-${id}`} className="wayfind-detail" aria-hidden="true">
-        {detailsOpen && ariaLabel && <span ref={detail} className="wayfind-detail-reading"><JourneyValue value={ariaLabel} /></span>}
+        {detailsOpen && expandLabel && <span ref={detail} className="wayfind-detail-reading"><JourneyValue value={expandLabel} /></span>}
       </span>
     </button>
   )
 }
 
-function JourneyCarousel({ station, location }: { station: string; location: string }) {
-  const [showLocation, setShowLocation] = useState(false)
-  const face = showLocation ? 'region' : 'station'
-  const label = showLocation ? location : station
+const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
+
+function JourneyCarousel({ station, region, country, active }: {
+  station: string
+  region: string
+  country: string
+  active: boolean
+}) {
+  const [showRegion, setShowRegion] = useState(false)
+  const face = showRegion ? 'region' : 'station'
+  const place = showRegion ? region : station
+  const nation = countryPlate(showRegion ? country : stationCountries.get(station) ?? country).name
+  const label = nation && nation !== place ? `${place}, ${nation}` : place
+
+  // A tap, a new reading or returning to the ride starts a full five seconds.
+  useEffect(() => {
+    if (!active) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let timer: number | undefined
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (!document.hidden && !reduced.matches) {
+        timer = window.setTimeout(() => setShowRegion(value => !value), 5000)
+      }
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    reduced.addEventListener('change', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
+      reduced.removeEventListener('change', schedule)
+    }
+  }, [active, face, label])
+
   return (
     <button
       type="button"
       className="journey-carousel"
       data-face={face}
-      aria-label={`${label}. Show ${showLocation ? 'station' : 'region'}`}
-      onClick={() => setShowLocation((show) => !show)}
+      aria-label={`${label}. Show ${showRegion ? 'station' : 'region'}`}
+      onClick={() => setShowRegion(value => !value)}
     >
-      <FlipValue flipKey={`${face}:${label}`} className="journey-carousel-name">{label}</FlipValue>
-      <span className="journey-carousel-pages" aria-hidden="true">
-        <i />
-      </span>
+      <FlipValue flipKey={`${face}:${label}`} className="journey-carousel-name" fade>
+        <span className={label.length > 23 ? 'is-long-place' : undefined}>
+          {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
+        </span>
+      </FlipValue>
+      <span className="journey-carousel-pages" aria-hidden="true"><i /></span>
     </button>
   )
 }
@@ -231,6 +268,7 @@ export interface SolariBarProps {
   activeDrawer: ActiveDrawer
   debugMode: boolean
   onToggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
+  carouselActive?: boolean
   popoverSlot?: React.ReactNode
 }
 
@@ -257,20 +295,19 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   activeDrawer,
   debugMode,
   onToggleDrawer,
+  carouselActive = true,
   popoverSlot
 }) => {
   const clockText = formatClock24(timeOfDay)
   const zoneText = localZoneLabel || 'UTC'
   const roundedTemp = Math.round(temperatureC)
-  const tempShort = `${roundedTemp}°`
   const weatherWord = WEATHER_LABELS[weather] ?? 'Clear'
 
-  const sky = weather === 'clear' && daylightFactor < 0.25 ? 'night' : weather
+  const night = daylightFactor < 0.25
+  const sky = weather === 'clear' && night ? 'night' : weather
   const WeatherIcon = WEATHER_ICONS[sky]
 
-  const plate = countryPlate(currentCountry)
   const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
-  const location = plate.name === regionName ? regionName : `${plate.name} · ${regionName}`
 
   const nextStopFull = formatSolariEta({
     phase: stationPhase,
@@ -281,6 +318,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
     nextStationEtaSec,
     currentStationName
   })
+  const minutes = /^ETA (<?\d+)m$/.exec(nextStopFull.eta)
   const departureHeld = stationPhase === 'dwelling' && stationHold
 
   const displaySpeed = Math.max(0, Math.round(speedKmh))
@@ -297,17 +335,23 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const optionsDetail = debugMode ? 'Debug' : CARRIAGE_SHORT_CODES[activeCarriage]
 
   return (
-    <div className="solari-bar-anchor">
+    <div className="solari-bar-anchor" data-light={night ? 'night' : 'day'}>
       {popoverSlot}
 
       <div className="solari-bar" role="region" aria-label="Journey Instrument Bar" data-testid="solari-bar">
         <div className="journey-sign">
-          <JourneyCarousel station={nextStopFull.name} location={location} />
+          <JourneyCarousel
+            station={nextStopFull.name}
+            region={regionName}
+            country={currentCountry}
+            active={carouselActive && activeDrawer === 'none'}
+          />
           <SolariBlock
             id="next-station"
             flipKey={nextStopFull.name}
             icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
-            compactValue={nextStopFull.eta}
+            compactValue={minutes ? `ETA ${minutes[1]}` : nextStopFull.eta}
+            unit={minutes ? 'min' : undefined}
             className={departureHeld ? 'is-held' : nextStopFull.atStation ? 'is-departure' : 'is-arrival'}
             interactive
             active={activeDrawer === 'route'}
@@ -335,7 +379,8 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             id="weather"
             flipKey={sky}
             icon={<WeatherIcon size={17} />}
-            compactValue={tempShort}
+            compactValue={roundedTemp}
+            unit="°C"
             expandLabel={weatherWord}
             ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
           />
@@ -345,7 +390,8 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={resolveSpeedFlipKey(displaySpeed)}
             icon={<IconSpeedGauge size={17} />}
             compactValue={displaySpeed}
-            expandLabel="km/h"
+            unit="km/h"
+            expandLabel={`${Math.round(displaySpeed / 1.609344)} mph`}
             ariaLabel={`Speed ${displaySpeed} km/h`}
           />
         </div>

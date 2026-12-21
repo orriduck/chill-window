@@ -132,14 +132,16 @@ try {
   }
   async function verifyCarousel() {
     const initial = await layouts()
+    const first = await carousel.getAttribute('data-face')
+    const other = first === 'station' ? 'region' : 'station'
     await activate(carousel)
-    await page.locator('.journey-carousel[aria-label$="Show station"]').waitFor()
+    await page.locator(`.journey-carousel[data-face="${other}"]`).waitFor()
     await page.waitForTimeout(180)
-    assert.deepEqual(await layouts(), initial, 'the region view keeps all three controls anchored')
+    assert.deepEqual(await layouts(), initial, 'the alternate view keeps all three controls anchored')
     await activate(carousel)
-    await page.locator('.journey-carousel[aria-label$="Show region"]').waitFor()
+    await page.locator(`.journey-carousel[data-face="${first}"]`).waitFor()
     await page.waitForTimeout(180)
-    assert.deepEqual(await layouts(), initial, 'returning to the station keeps all three controls anchored')
+    assert.deepEqual(await layouts(), initial, 'returning to the initial view keeps all three controls anchored')
     results.checks.push('station and region carousel keeps the station area, ETA and speed stable')
   }
   await verifyCarousel()
@@ -153,7 +155,15 @@ try {
   await activate(time)
   check('telemetry details open on click or tap', await time.getAttribute('aria-expanded') === 'true')
   await timeDetail.waitFor({ state: 'visible' })
-  await checkMobileJoint('Time detail', '#wayfind-detail-time')
+  check('time context adds only the zone inside the clock target', await timeDetail.evaluate((element) => {
+    const context = element.querySelector('.journey-value-announcement')?.textContent
+    const button = element.closest('button')
+    const detail = element.getBoundingClientRect()
+    const target = button.getBoundingClientRect()
+    return !!context && button.getAttribute('aria-label').endsWith(' ' + context) && !context.includes('Local time')
+      && detail.left >= target.left && detail.right <= target.right
+      && detail.top >= target.top && detail.bottom <= target.bottom
+  }))
   await shot('details')
   await activate(time)
   check('a second click or tap closes telemetry details', await time.getAttribute('aria-expanded') === 'false' && !(await timeDetail.isVisible()))
@@ -250,13 +260,15 @@ try {
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const beforeSwitch = await layouts()
+  const beforeFace = await carousel.getAttribute('data-face')
+  assert.ok(beforeFace === 'station' || beforeFace === 'region')
   await activate(carousel)
   results.reducedMotion = await carousel.evaluate((el) => ({
     face: el.dataset.face,
     outgoing: el.querySelectorAll('.is-leaving').length,
     animations: el.getAnimations({ subtree: true }).length
   }))
-  check('reduced motion shows the new face immediately', results.reducedMotion.face === 'region'
+  check('reduced motion shows the new face immediately', results.reducedMotion.face === (beforeFace === 'station' ? 'region' : 'station')
     && results.reducedMotion.outgoing === 0 && results.reducedMotion.animations === 0)
   assert.deepEqual(await layouts(), beforeSwitch, 'reduced motion keeps instruments anchored')
   await activate(carousel)

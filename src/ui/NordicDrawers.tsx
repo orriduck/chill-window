@@ -27,11 +27,11 @@ const CARRIAGE_CHIPS: readonly {
  * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
  * - Route Atlas & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
- * - 4 carriage chips (`02`, `04`, `05`, `07`) & direct interaction hints
+ * - Four quick carriage choices
  * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
-export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const MenuSheet: React.FC<{ onClose: () => void; standby?: React.ReactNode }> = ({ onClose, standby }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
@@ -60,29 +60,25 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         </button>
       </div>
 
-      <div className="popover-action-list">
+      <div className="menu-actions">
         <button
-          className="popover-list-btn"
+          className="popover-choice-btn"
           onClick={() => setActiveDrawer('route')}
           aria-label="Route Atlas"
         >
           <IconRouteAtlas size={14} />
-          <span className="popover-list-text">Route Atlas &amp; Timetable</span>
+          <span>Atlas</span>
         </button>
         <button
-          className="popover-list-btn"
+          className="popover-choice-btn"
           onClick={() => setActiveDrawer('journal')}
           aria-label="Travel Journal"
         >
           <IconJournal size={14} />
-          <span className="popover-list-text">Travel Journal</span>
+          <span>Journal</span>
         </button>
-      </div>
-
-      {showDwellActions && (
-        <>
-          <div className="compact-divider" />
-          <div className="popover-dwell-row">
+        {showDwellActions && (
+          <>
             <button
               className={`popover-choice-btn ${stationHold ? 'active' : ''}`}
               onClick={() => actions.toggleStationHold?.()}
@@ -100,9 +96,9 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <IconDepart size={14} />
               <span className="popover-choice-label">Depart</span>
             </button>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
 
       <div className="compact-divider" />
 
@@ -124,12 +120,6 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <span className="compact-car-code">{code}</span>
           </button>
         ))}
-      </div>
-
-      <div className="compact-divider" />
-
-      <div className="popover-section-label" role="note" aria-label="Cabin Props" style={{ lineHeight: 1.55 }}>
-        Tap a seat to move. Tap the switch for lights or the kettle for tea.
       </div>
 
       {debugMode && (
@@ -190,6 +180,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="compact-divider" />
       <div className="compact-footer-row">
+        {standby}
         <a href="/about" className="compact-about-link">About &amp; Licenses</a>
         <a
           href="/about"

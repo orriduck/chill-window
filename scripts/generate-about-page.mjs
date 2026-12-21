@@ -413,7 +413,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         align-items: center;
         min-height: 48px;
         padding: 0 16px;
-        font-weight: 700;
+        font-weight: 500;
       }
 
       .back-link {
@@ -431,7 +431,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h1 {
         font-family: var(--font-display);
-        font-weight: 700;
+        font-weight: 500;
         font-size: clamp(38px, 5vw, 56px);
         line-height: 1.04;
         letter-spacing: -0.03em;
@@ -466,7 +466,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         background: #304458;
         color: white;
         text-decoration: none;
-        font-weight: 700;
+        font-weight: 500;
         font-size: 14px;
       }
 
@@ -498,7 +498,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       h2 {
         font-family: var(--font-display);
-        font-weight: 700;
+        font-weight: 500;
         font-size: 20px;
         letter-spacing: -0.02em;
         margin: 0;
@@ -507,7 +507,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       .sub-heading {
         font-family: var(--font-sans);
-        font-weight: 600;
+        font-weight: 500;
         font-size: 15px;
         letter-spacing: -0.01em;
         margin: 0;
@@ -517,7 +517,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       .section-count {
         font-family: var(--font-sans);
         font-size: 12.5px;
-        font-weight: 600;
+        font-weight: 500;
         color: var(--ink-muted);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
@@ -566,7 +566,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
 
       .row-title {
         font-size: 15px;
-        font-weight: 600;
+        font-weight: 500;
         color: var(--ink);
         text-decoration: none;
         word-break: break-word;
@@ -599,7 +599,7 @@ export function renderAboutHtml(rootDir = process.cwd()) {
         flex: none;
         font-family: var(--font-sans);
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 500;
         letter-spacing: 0.015em;
         color: var(--ink);
         background: rgba(255, 255, 255, 0.08);
@@ -879,7 +879,7 @@ ${open3dRows}
             </div>
             <div class="plain-card">
               <h3>Interface type</h3>
-              <p>The interface uses self-hosted Plus Jakarta Sans, with Arimo and system sans-serif fallbacks.</p>
+              <p>The interface uses Avenir or Avenir Next when installed, with self-hosted Plus Jakarta Sans and Arimo as fallbacks.</p>
             </div>
           </div>
         </section>

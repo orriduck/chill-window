@@ -117,7 +117,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Window Shades/i)
     expect(normalAppHtml).not.toMatch(/Reset Camera/i)
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
-    expect(normalAppHtml).toContain('Tap a seat to move.')
+    expect(normalAppHtml).not.toContain('Tap a seat to move.')
     expect(normalAppHtml).not.toMatch(/L · Lights|T · Tea|popover-kbd/)
 
     // Bottom-centered Solari bar, View & Options popovers: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer or verbose footer
@@ -133,7 +133,7 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).toContain('aria-label="Car 04 · Nightjet Sleeper"')
     expect(normalAppHtml).toContain('aria-label="Car 05 · Deluxe Suite"')
     expect(normalAppHtml).toContain('aria-label="Car 07 · SBB Restaurant"')
-    expect(normalAppHtml).toContain('aria-label="Cabin Props"')
+    expect(normalAppHtml).not.toContain('aria-label="Cabin Props"')
     expect(normalAppHtml).not.toContain('Focus Timer')
     expect(normalAppHtml).not.toContain('Atmosphere')
     expect(normalAppHtml).not.toContain('Nightjet Midnight')

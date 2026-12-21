@@ -27,6 +27,6 @@
 }
 
 :root {
-  --font-sans: 'Plus Jakarta Sans', 'Arimo', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  --font-sans: Avenir, 'Avenir Next', 'Plus Jakarta Sans', 'Arimo', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
   --font-display: var(--font-sans);
 }

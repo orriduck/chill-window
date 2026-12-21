@@ -1,6 +1,6 @@
 :root {
-  --station-type: 720 20px/1.15 var(--font-display);
-  --station-tracking: -0.018em;
+  --station-type: 500 21px/1.15 var(--font-display);
+  --station-tracking: -0.01em;
   --sign-easing: cubic-bezier(.22, 1, .36, 1);
   --ink-primary: #f5f7fc;
   --ink-secondary: #b0bdce;
