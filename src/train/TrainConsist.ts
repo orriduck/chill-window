@@ -214,6 +214,7 @@ export class TrainConsist {
   private lastDoorPlatformSide: 1 | -1 = 1
   private brakePitchRad = 0
   private teaSteamTimer = 0
+  private teaCar = SELECTABLE_CAR_INDICES.lounge
 
   // Scratch vectors/matrices for zero-GC articulation
   private readonly tmpFront = new THREE.Vector3()
@@ -371,6 +372,7 @@ export class TrainConsist {
 
   /** Trigger a fresh rising steam puff ritual from the tea/coffee service */
   public triggerTeaSteamRitual(): void {
+    this.teaCar = this.lastActiveCarIndex
     this.teaSteamTimer = 6.5
     this.palette.shared.uSteamBoost.value = 1.0
   }
@@ -380,7 +382,7 @@ export class TrainConsist {
     const car = this.getCarriageById(carriage)
     for (const p of car.mountedProps) {
       if (p.id === propId) {
-        p.velocity = Math.max(p.velocity, 2.8)
+        p.touchTime = 0.52
       }
     }
   }
@@ -516,6 +518,7 @@ export class TrainConsist {
     //    frustum-cull all other passenger coaches (Cars 1..14); every drawn coach is the full Blender GLB.
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
+    const changedCar = this.lastActiveCarIndex !== activeCarIndex
     this.lastActiveCarIndex = activeCarIndex
     const profile =
       opts.viewpointProfile ?? getViewpointProfile(resolveViewpointProfileId(opts.cameraMode))
@@ -665,7 +668,7 @@ export class TrainConsist {
     this.palette.shared.uInteriorGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uInteriorGlow.value,
       targetInteriorGlow,
-      dt > 0 ? Math.min(1, dt * 6.0) : 1
+      !changedCar && dt > 0 ? Math.min(1, dt * 6.0) : 1
     )
     const targetStove = opts.stoveLit
       ? THREE.MathUtils.lerp(1.35, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
@@ -673,31 +676,20 @@ export class TrainConsist {
     this.palette.shared.uStoveGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uStoveGlow.value,
       targetStove,
-      dt > 0 ? Math.min(1, dt * 5.0) : 1
+      !changedCar && dt > 0 ? Math.min(1, dt * 5.0) : 1
     )
 
     if (this.teaSteamTimer > 0) {
       this.teaSteamTimer = Math.max(0, this.teaSteamTimer - dt)
     }
-    const steamTarget = this.teaSteamTimer > 0 ? Math.min(1, this.teaSteamTimer / 1.5) : 0
+    const steamTarget = this.teaCar === activeCarIndex && this.teaSteamTimer > 0 ? Math.min(1, this.teaSteamTimer / 1.5) : 0
     this.palette.shared.uSteamBoost.value = THREE.MathUtils.lerp(
       this.palette.shared.uSteamBoost.value,
       steamTarget,
-      dt > 0 ? Math.min(1, dt * 4.5) : 1
+      !changedCar && dt > 0 ? Math.min(1, dt * 4.5) : 1
     )
 
-    if (opts.enabledProps) {
-      for (const car of this.carriages) {
-        if (car.mountedProps.length > 0) {
-          updateCabinPropsAnimation(
-            car.mountedProps,
-            opts.enabledProps,
-            dt,
-            Boolean(opts.radioPlaying)
-          )
-        }
-      }
-    }
+    updateCabinPropsAnimation(this.selectableCars[resolvedId].mountedProps, dt, Boolean(opts.radioPlaying))
 
     const weatherFrost =
       opts.weather === 'snow'
@@ -790,25 +782,26 @@ export class TrainConsist {
     // Animate window shades open <-> closed
     const targetCurtain = opts.curtainsClosed ? 1.0 : 0.0
     this.curtainProgress =
-      dt > 0
+      !changedCar && dt > 0
         ? THREE.MathUtils.lerp(this.curtainProgress, targetCurtain, Math.min(1, dt * 5.5))
         : targetCurtain
 
     // Animate berth privacy curtains open <-> closed (Car 04 & Car 05)
     const targetBerthCurtain = opts.berthCurtainsClosed ? 1.0 : 0.0
     this.berthCurtainProgress =
-      dt > 0
+      !changedCar && dt > 0
         ? THREE.MathUtils.lerp(this.berthCurtainProgress, targetBerthCurtain, Math.min(1, dt * 6.0))
         : targetBerthCurtain
 
     // Animate interior compartment sliding doors closed <-> open (Car 04 & Car 05)
     const targetCompDoor = opts.compartmentDoorOpen ? 1.0 : 0.0
     this.compartmentDoorProgress =
-      dt > 0
+      !changedCar && dt > 0
         ? THREE.MathUtils.lerp(this.compartmentDoorProgress, targetCompDoor, Math.min(1, dt * 5.2))
         : targetCompDoor
 
     for (const car of this.carriages) {
+      if (car !== this.selectableCars[resolvedId]) continue
       for (const cp of car.curtainPanels) {
         if (cp.topDown) {
           cp.mesh.scale.y = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)

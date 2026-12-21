@@ -10,8 +10,8 @@ export interface MountedCabinProp {
   id: CabinPropId
   group: THREE.Group
   turntable?: THREE.Object3D
-  progress: number
-  velocity: number
+  restYaw: number
+  touchTime: number
 }
 
 const PROP_MODEL_MAP: Record<CabinPropId, ModelKey> = {
@@ -599,6 +599,12 @@ export function buildCarriageCabinProps(
     if (assets && assets.hasModel(modelKey)) {
       const glb = assets.cloneModel(modelKey, { cloneMaterials: false })
       palette.bindGlbMaterials(glb)
+      // The portable lamp operates the warm cove circuit, independent of overhead lights.
+      if (spec.id === 'lantern') glb.traverse(node => {
+        if (node instanceof THREE.Mesh && (node.material === palette.lampShadeWarm || node.material === palette.lampFilament)) {
+          node.material = palette.stoveEmber
+        }
+      })
       mergeStaticMeshesByMaterial(glb, (o) => o.name === 'turntable')
       if (Math.abs(scale - 1) > 1e-4) {
         glb.scale.setScalar(scale)
@@ -624,8 +630,8 @@ export function buildCarriageCabinProps(
       id: spec.id,
       group: holder,
       turntable,
-      progress: 1,
-      velocity: 0
+      restYaw: rotY,
+      touchTime: 0
     })
   }
 
@@ -645,48 +651,18 @@ export function buildLoungeCabinProps(
   return buildCarriageCabinProps('lounge', palette, assets)
 }
 
-/**
- * Spring-pop squash-and-stretch update for curated cozy cabin props.
- */
+/** Keep the physical footprint and socket height fixed, even while responding to a tap. */
 export function updateCabinPropsAnimation(
   props: MountedCabinProp[],
-  enabledSet: ReadonlySet<CabinPropId>,
   dt: number,
   radioPlaying: boolean
 ): void {
-  const safeDt = Math.min(0.05, Math.max(0, dt))
-  for (let i = 0; i < props.length; i++) {
-    const p = props[i]
-    const target = enabledSet.has(p.id) ? 1.0 : 0.0
-
-    if (safeDt === 0) {
-      p.progress = target
-      p.velocity = 0
-    } else {
-      const stiffness = 180
-      const damping = 16
-      const force = (target - p.progress) * stiffness - p.velocity * damping
-      p.velocity += force * safeDt
-      p.progress += p.velocity * safeDt
-      if (Math.abs(target - p.progress) < 0.002 && Math.abs(p.velocity) < 0.002) {
-        p.progress = target
-        p.velocity = 0
-      }
+  for (const prop of props) {
+    if (prop.touchTime > 0) {
+      prop.touchTime = Math.max(0, prop.touchTime - dt)
+      const t = prop.touchTime / 0.52
+      prop.group.rotation.y = prop.restYaw + Math.sin(t * Math.PI * 2) * t * 0.10
     }
-
-    const s = Math.max(0, p.progress)
-    p.group.visible = s > 0.015
-    if (p.group.visible) {
-      const stretchY = s + Math.max(0, p.velocity) * 0.045
-      const squashXZ = s - Math.max(0, p.velocity) * 0.025
-      p.group.scale.set(
-        Math.max(0.01, squashXZ),
-        Math.max(0.01, stretchY),
-        Math.max(0.01, squashXZ)
-      )
-      if (p.turntable && radioPlaying) {
-        p.turntable.rotation.y += safeDt * 2.2
-      }
-    }
+    if (prop.turntable && radioPlaying) prop.turntable.rotation.y += dt * 2.2
   }
 }

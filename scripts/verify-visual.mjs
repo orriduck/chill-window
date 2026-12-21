@@ -302,9 +302,11 @@ async function run() {
       { name: 'Carriage: Deluxe', selector: '.menu-drawer button[data-carriage="deluxe"]' },
       { name: 'Carriage: Bistro', selector: '.menu-drawer button[data-carriage="bistro"]' },
       { name: 'Carriage: 1st Class', selector: '.menu-drawer button[data-carriage="lounge"]' },
-      { name: 'Prop: Hi-Fi Speaker', selector: '.menu-drawer button[data-prop-id="gramophone"]' },
-      { name: 'Prop: Hi-Fi Speaker (restore)', selector: '.menu-drawer button[data-prop-id="gramophone"]' },
-      { name: 'Close Menu', selector: '.menu-drawer button[aria-label="Close Menu"]' }
+      { name: 'Close Menu', selector: '.menu-drawer button[aria-label="Close Menu"]' },
+      { name: 'Seats', selector: '.solari-bar button[data-solari-block="view"]' },
+      { name: 'Facing chair', selector: '.view-drawer button[data-seat-index="2"]' },
+      { name: 'Seats (return)', selector: '.solari-bar button[data-solari-block="view"]' },
+      { name: 'Original chair', selector: '.view-drawer button[data-seat-index="0"]' }
     ]
     let uiStressWorstMaxMs = 0
     let uiStressWorstStep = ''

@@ -353,7 +353,7 @@ export function buildBeverageSteamMaterial(shared: {
     .clamp(0.0, 0.72)
   mat.colorNode = mix(color('#f5efe6'), color('#ffe4be'), duskWarmth)
 
-  const opacityGain = float(0.14).add(cozy.mul(0.24)).add(boost.mul(0.28))
+  const opacityGain = float(0.012).add(cozy.mul(0.024)).add(boost.mul(0.32))
   mat.opacityNode = fadeX.mul(fadeX).mul(fadeY).mul(wispMask).mul(opacityGain).clamp(0.0, 0.58)
 
   return mat

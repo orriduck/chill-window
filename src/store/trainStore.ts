@@ -1,9 +1,6 @@
 import { create } from 'zustand'
-import {
-  loadPersistedCabinPrefs,
-  savePersistedCabinPrefs,
-  type CabinPropId
-} from '../train/cabinThemes'
+import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
+import { cabinMemory } from '../train-interior/cabinState'
 import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChannels'
 import type { StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
@@ -245,6 +242,7 @@ export interface TrainState {
   activeSeatIndex: number
   activeSeatLabel: string
   seatCount: number
+  seatLabels: readonly string[]
   cameraPannedAway: boolean
 
   // Live Read-Only Planetary Atmosphere & Quality
@@ -327,7 +325,7 @@ export interface TrainState {
   toggleDebugMode: () => void
   setCameraMode: (mode: CameraMode) => void
   setActiveCarriage: (carriage: CarriageId) => void
-  setActiveSeat: (index: number, label: string, count: number) => void
+  setActiveSeat: (index: number, labels: readonly string[]) => void
   setRenderQuality: (tier: RenderQualityTier) => void
   setTargetCruiseKmh: (kmh: number) => void
   updateTelemetry: (
@@ -374,7 +372,6 @@ export interface TrainState {
   setCurtainsClosed: (closed: boolean) => void
   setBerthCurtainsClosed: (closed: boolean) => void
   setCompartmentDoorOpen: (open: boolean) => void
-  toggleCabinProp: (prop: CabinPropId) => void
   setEnabledProps: (props: CabinPropId[]) => void
   setAudioMuted: (muted: boolean) => void
   setAudioUnlocked: (unlocked: boolean) => void
@@ -397,7 +394,7 @@ export interface TrainState {
   registerActions: (actions: TrainActions) => void
 }
 
-const persistedCabin = loadPersistedCabinPrefs()
+const cabins = cabinMemory()
 const persistedCarriage = loadPersistedCarriageId()
 const persistedRadioChannel = loadPersistedJourneyProgress()?.backgroundTrack ?? null
 // Migrate any legacy persisted `'cabin'` cutaway mode cleanly to `'window'` on boot
@@ -414,9 +411,10 @@ export const INITIAL_TRAIN_STATE = {
   debugMode: false,
   cameraMode: 'window' as CameraMode,
   activeCarriage: persistedCarriage,
-  activeSeatIndex: 0,
-  activeSeatLabel: 'Platform Window Seat',
-  seatCount: 2,
+  ...cabins.read(persistedCarriage),
+  activeSeatLabel: '',
+  seatLabels: [] as string[],
+  seatCount: 0,
   cameraPannedAway: false,
   timeOfDay: 16.48,
   localTimeLabel: '',
@@ -452,12 +450,7 @@ export const INITIAL_TRAIN_STATE = {
   nextStationEtaSec: 0,
   currentStationName: 'Zürich HB' as string | null,
   inTunnel: false,
-  cabinLampsOn: true,
-  stoveLit: true,
-  curtainsClosed: false,
-  berthCurtainsClosed: false,
-  compartmentDoorOpen: false,
-  enabledProps: persistedCabin.enabledProps,
+  enabledProps: CABIN_PROP_CATALOG.map(prop => prop.id),
   audioMuted: true,
   audioUnlocked: false,
   railsVolume: 0.76,
@@ -518,33 +511,24 @@ export const useTrainStore = create<TrainState>((set) => ({
   setActiveCarriage: (activeCarriage) => {
     const resolved = resolveCarriageId(activeCarriage)
     savePersistedCarriageId(resolved)
-    set({ activeCarriage: resolved, activeSeatIndex: 0, toastMessage: null })
+    set({ activeCarriage: resolved, ...cabins.read(resolved), toastMessage: null })
   },
-  setActiveSeat: (activeSeatIndex, activeSeatLabel, seatCount) =>
-    set({ activeSeatIndex, activeSeatLabel, seatCount }),
+  setActiveSeat: (activeSeatIndex, seatLabels) =>
+    set((s) => {
+      if (s.activeSeatIndex !== activeSeatIndex) cabins.write(s.activeCarriage, { activeSeatIndex })
+      return { activeSeatIndex, activeSeatLabel: seatLabels[activeSeatIndex], seatCount: seatLabels.length, seatLabels }
+    }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   setTargetCruiseKmh: (kmh) =>
     set({ targetCruiseKmh: Math.max(60, Math.min(200, Math.round(kmh))) }),
   updateTelemetry: (patch) => set((s) => ({ ...s, ...patch })),
-  setCabinLampsOn: (cabinLampsOn) => set({ cabinLampsOn }),
-  setStoveLit: (stoveLit) => set({ stoveLit }),
-  setCurtainsClosed: (curtainsClosed) => set({ curtainsClosed }),
-  setBerthCurtainsClosed: (berthCurtainsClosed) => set({ berthCurtainsClosed }),
-  setCompartmentDoorOpen: (compartmentDoorOpen) => set({ compartmentDoorOpen }),
-  toggleCabinProp: (prop) =>
-    set((s) => {
-      const exists = s.enabledProps.includes(prop)
-      const next = exists
-        ? s.enabledProps.filter((p) => p !== prop)
-        : [...s.enabledProps, prop]
-      savePersistedCabinPrefs({ enabledProps: next })
-      return { enabledProps: next }
-    }),
-  setEnabledProps: (enabledProps) =>
-    set(() => {
-      savePersistedCabinPrefs({ enabledProps })
-      return { enabledProps }
-    }),
+  setCabinLampsOn: (cabinLampsOn) => set((s) => cabins.write(s.activeCarriage, { cabinLampsOn })),
+  setStoveLit: (stoveLit) => set((s) => cabins.write(s.activeCarriage, { stoveLit })),
+  setCurtainsClosed: (curtainsClosed) => set((s) => cabins.write(s.activeCarriage, { curtainsClosed })),
+  setBerthCurtainsClosed: (berthCurtainsClosed) => set((s) => cabins.write(s.activeCarriage, { berthCurtainsClosed })),
+  setCompartmentDoorOpen: (compartmentDoorOpen) => set((s) => cabins.write(s.activeCarriage, { compartmentDoorOpen })),
+  // Compatibility for the offline inspection interface. No visibility setting is persisted.
+  setEnabledProps: (enabledProps) => set({ enabledProps }),
   setAudioMuted: (audioMuted) => set({ audioMuted }),
   setAudioUnlocked: (audioUnlocked) => set({ audioUnlocked }),
   setRailsVolume: (vol) => set({ railsVolume: Math.max(0, Math.min(1, vol)) }),

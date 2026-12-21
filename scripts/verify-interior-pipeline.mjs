@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
-import { withMutedQuery } from './lib/browser.mjs'
+import { waitForEngine, withMutedQuery } from './lib/browser.mjs'
 import { computeAssetHashes } from './generate-asset-hashes.mjs'
 
 function parseArgs(argv) {
@@ -123,11 +123,9 @@ async function run() {
     })
 
     await page.goto(withMutedQuery(url), { waitUntil: 'networkidle' })
-    await page.waitForFunction(
-      () => Boolean(window.__CHILL_WINDOW_ENGINE__ && document.querySelector('.hud-shell')),
-      null,
-      { timeout: 35000 }
-    )
+    await waitForEngine(page)
+    await page.locator('[data-solari-block="view"]').click()
+    await page.locator('.view-switcher-row').waitFor()
 
     const waitFrames = async (count = 8) => {
       await page.evaluate(
@@ -150,6 +148,34 @@ async function run() {
       .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
     if (viewModeAria.length !== 2 || viewModeAria[0] !== 'Window' || viewModeAria[1] !== 'Exterior') {
       throw new Error(`Expected camera view tabs [Window, Exterior], got: ${JSON.stringify(viewModeAria)}`)
+    }
+
+    await page.locator('.view-drawer [aria-label="Close View"]').click()
+
+    // A chair on the other side of the table must be usable before the player pans.
+    // Validate the eye and its local viewing axis, not just the selected index in the store.
+    for (const seat of [2, 0]) {
+      const pt = await page.evaluate(index => window.__CHILL_WINDOW_ENGINE__.findSeatTriggerScreenPoint(index), seat)
+      if (!pt) throw new Error(`Cannot reach facing chair ${seat} from the resting view`)
+      await page.mouse.click(pt.x, pt.y)
+      await page.waitForFunction(index => {
+        const e = window.__CHILL_WINDOW_ENGINE__
+        return !e.getCameraDiagnostics().isTransitioning && e.auditInteriorViewpoint().seatIndex === index
+      }, seat, { timeout: 5000 })
+      const result = await page.evaluate(() => {
+        const e = window.__CHILL_WINDOW_ENGINE__
+        const [, , z, qx, qy] = e.getCameraPoseForTest()
+        return { z, forward: 2 * (qx * qx + qy * qy) - 1, blocked: e.auditInteriorViewpoint().occluded }
+      })
+      const sign = seat === 0 ? 1 : -1
+      if (result.blocked || sign * result.z >= 0 || sign * result.forward <= 0) {
+        throw new Error(`Invalid chair ${seat} pose: ${JSON.stringify(result)}`)
+      }
+      const lamp = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.findInteractiveFixtureScreenPoint('lamp'))
+      if (!lamp) throw new Error(`No lamp in the resting view at chair ${seat}`)
+      await page.mouse.click(lamp.x, lamp.y)
+      const on = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics().cabinLampsOn)
+      if (on !== (seat === 0)) throw new Error(`Light switch failed at chair ${seat}`)
     }
 
     // Set clear Alpine daylight for crisp interior & exterior visibility
@@ -207,6 +233,7 @@ async function run() {
     const matrixResults = []
     const matrixFailures = []
     const keyShotMap = new Map([
+      ['lounge:2:0', { file: '06-car02-reverse.png', label: 'Car 02 · Facing window chair' }],
       ['lounge:0:0', { file: '01-car02-0deg.png', label: 'Car 02 · 1st Class Saloon (Seat 0 · 0°)' }],
       ['sleeper:0:0', { file: '02-car04-bunk-0deg.png', label: 'Car 04 · Nightjet Sleeper Compartment (Seat 0 · 0°)' }],
       ['deluxe:0:0', { file: '03-car05-bed-0deg.png', label: 'Car 05 · Deluxe Suite Window Bed (Seat 0 · 0°)' }],
