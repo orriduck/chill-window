@@ -72,8 +72,8 @@ describe('DitherBackground pause, reduced-motion, and Bayer 4x4 quantization', (
   })
 })
 
-describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
-  it('renders all 8 Solari blocks in exact left-to-right order', () => {
+describe('SolariBar compact signs, flip keys, and ETA formatting', () => {
+  it('keeps the ETA and instruments visible and initially shows the station in the carousel', () => {
     const html = renderToStaticMarkup(
       React.createElement(SolariBar, {
         timeOfDay: 14.09,
@@ -104,10 +104,9 @@ describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
     const matches = [...html.matchAll(/data-solari-block="([^"]+)"/g)].map((m) => m[1])
     expect(matches).toEqual([...SOLARI_BLOCK_ORDER])
     expect(matches).toEqual([
+      'next-station',
       'time',
       'weather',
-      'region',
-      'next-station',
       'speed',
       'view',
       'audio',
@@ -119,8 +118,8 @@ describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
     expect(html).toContain('14:05')
     expect(html).toContain('CET')
     expect(html).toContain('4°')
-    expect(html).toContain('Switzerland')
-    expect(html).toContain('Alps')
+    expect(html).toContain('Sargans. Show region')
+    expect(html).not.toContain('data-solari-block="region"')
     expect(html).toContain('18m')
     expect(html).toContain('Sargans')
     expect(html).toContain('142')

@@ -63,8 +63,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
   return (
     <section className="atlas-timetable-col" aria-label="Planetary Timetable">
       <div className="atlas-timetable-head">
-        <h4>Timetable <span>{GLOBAL_STATION_COUNT} stations</span></h4>
-        <span className="atlas-readonly-tag">Select to board</span>
+        <h4>Timetable</h4>
       </div>
       <label className="atlas-search">
         <span>Find a station or country</span>
@@ -72,10 +71,10 @@ export const AtlasTimetable = memo(function AtlasTimetable({
           onChange={(event) => setQuery(event.target.value)} />
       </label>
       <p className="atlas-list-hint" aria-live="polite">
-        {query ? `${rows.length} matching ${rows.length === 1 ? 'station' : 'stations'}` : 'Route order · Each leg is from the previous stop'}
+        {query ? `${rows.length} matching ${rows.length === 1 ? 'station' : 'stations'}` : 'Select a station to board'}
       </p>
       <div ref={listRef} className="atlas-list atlas-station-list atlas-station-scroll" onKeyDown={onListKeyDown}>
-        {rows.length === 0 && <p className="atlas-empty">No station found. Try a country or local station name.</p>}
+        {rows.length === 0 && <p className="atlas-empty"><strong>No stations found</strong>Try a country or local name.</p>}
         {rows.map(({ st, numStr, localSuffix, previous, legMeta }) => {
           const isHighlighted = st.index === highlightedIndex
           return (

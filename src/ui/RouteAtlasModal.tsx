@@ -1,3 +1,4 @@
+import { IconRouteAtlas } from './HudIcons'
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
 import { JourneyValue } from './JourneyValue'
@@ -477,26 +478,20 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
     >
       <div className="nordic-sheet atlas-modal atlas-modal-global">
         <div className="drawer-header atlas-header">
+          <span className="sign-category"><IconRouteAtlas size={26} /></span>
           <div className="atlas-header-title">
-            <div className="nordic-eyebrow">
-              {GLOBAL_STATION_COUNT} Stations · {CIRCUIT_KM_FORMATTED} km Real 1:1 Rail · Real Local Time
-            </div>
             <h3 className="drawer-title">Global Rail Atlas</h3>
+            <div className="nordic-eyebrow">{GLOBAL_STATION_COUNT} stations · {CIRCUIT_KM_FORMATTED} km</div>
           </div>
           <div className="atlas-header-right">
-            <div className="atlas-live-pill">
-              <span className="atlas-live-pill-dot" aria-hidden="true" />
-              <span className="atlas-live-pill-phase">
-                {stationPhase === 'dwelling' ? 'Dwelling' : 'En Route'}
-              </span>
-              <span className="atlas-live-pill-sep">·</span>
-              <span className="atlas-live-pill-station">{highlightedStationName}</span>
-              <span className="atlas-live-pill-sep atlas-live-pill-eta-sep">·</span>
-              <span className="atlas-live-pill-eta">
-                {stationPhase === 'dwelling'
-                  ? 'Platform Docked'
-                  : <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />}
-              </span>
+            <div className="atlas-live">
+              <span className="atlas-live-station">{highlightedStationName}</span>
+              <span className="atlas-live-phase">{stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
+              {stationPhase !== 'dwelling' && (
+                <span className="atlas-live-eta">
+                  <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />
+                </span>
+              )}
             </div>
             <button
               className="nordic-close-btn"
@@ -577,6 +572,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
             {/* Compact Cartographic Legend */}
             <div className="atlas-legend-bar">
+              <span>Real 1:1 Rail · Real Local Time</span>
               <div className="atlas-legend-group">
                 <span className="atlas-legend-item">
                   <span className="atlas-swatch swatch-osm" />

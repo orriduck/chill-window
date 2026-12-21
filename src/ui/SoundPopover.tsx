@@ -43,12 +43,14 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       aria-label="Sound and Music"
     >
       <div className="compact-drawer-bar">
+        <span className="sign-category"><IconMusic size={23} /></span>
+        <span className="popover-title">Sound</span>
         <button
           className={`compact-toggle-chip ${!audioMuted ? 'active' : ''}`}
           onClick={() => actions.toggleAudio?.()}
           aria-pressed={!audioMuted}
           aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
-          title={audioMuted ? 'Audio Muted (M)' : 'Audio Active (M)'}
+          title={audioMuted ? 'Audio Muted' : 'Audio Active'}
         >
           {audioMuted ? <IconAudioMuted size={14} /> : <IconAudio size={14} />}
           <span>{audioMuted ? 'Muted' : 'Sound On'}</span>

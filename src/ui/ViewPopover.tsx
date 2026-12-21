@@ -7,11 +7,10 @@ import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose 
 const VIEW_OPTIONS: readonly {
   id: CameraMode
   label: string
-  shortcut: string
   Icon: React.FC<{ size?: number }>
 }[] = [
-  { id: 'window', label: 'Window', shortcut: '1', Icon: IconWindowView },
-  { id: 'exterior', label: 'Exterior', shortcut: '2', Icon: IconExteriorTrain }
+  { id: 'window', label: 'Window', Icon: IconWindowView },
+  { id: 'exterior', label: 'Exterior', Icon: IconExteriorTrain }
 ] as const
 
 const CARRIAGE_QUICK_OPTIONS: readonly {
@@ -47,6 +46,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       style={{ maxHeight: 'min(72dvh, 510px)', overflowY: 'auto' }}
     >
       <div className="compact-drawer-bar">
+        <span className="sign-category"><IconWindowView size={23} /></span>
         <span className="popover-title">Viewpoint</span>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close View">
           <IconClose size={14} />
@@ -54,7 +54,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       </div>
 
       <div className="view-mode-grid view-switcher-row" role="tablist" aria-label="Camera Views">
-        {VIEW_OPTIONS.map(({ id, label, shortcut, Icon }) => {
+        {VIEW_OPTIONS.map(({ id, label, Icon }) => {
           const active = cameraMode === id
           return (
             <button
@@ -68,7 +68,6 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             >
               <Icon size={15} />
               <span className="popover-choice-label">{label}</span>
-              <span className="popover-kbd">{shortcut}</span>
             </button>
           )
         })}
@@ -103,7 +102,6 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               >
                 <IconRecenter size={14} />
                 <span className="popover-list-text">Recenter</span>
-                <span className="popover-kbd">R</span>
               </button>
             )}
           </div>

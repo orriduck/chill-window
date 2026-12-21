@@ -1,16 +1,16 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type JumpLoading } from '../store/trainStore'
-import { PlaceLine } from './PlacePanel'
+import { DepartureBoard } from './DepartureBoard'
+import { formatCompactEta } from './nordicFormat'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
 import { StandbyEntry } from './StandbyEntry'
-import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
-import { IconDepart, IconRouteAtlas } from './HudIcons'
+import { IconExteriorTrain, IconNextStop, IconRouteAtlas } from './HudIcons'
 
 const loadRouteAtlasModal = () =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
@@ -33,8 +33,7 @@ interface EditorialLoadingCurtainProps {
   choosing: boolean
   revealing: boolean
   hasSavedRide: boolean
-  country: string
-  regionId: RegionId
+  journey?: React.ComponentProps<typeof DepartureBoard>
   showVersionTag?: boolean
   onContinue: () => void
   onChooseStation: () => void
@@ -49,8 +48,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   choosing,
   revealing,
   hasSavedRide,
-  country,
-  regionId,
+  journey,
   showVersionTag = true,
   onContinue,
   onChooseStation
@@ -71,8 +69,31 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       <div className="dither-vignette" aria-hidden="true" />
 
       <div className="loading-centerpiece">
-        <h1 className="loading-title">{title}</h1>
-        {subtitle && <p className="loading-subtitle">{subtitle}</p>}
+        <header className="departure-header">
+          <span className="sign-category"><IconExteriorTrain size={32} /></span>
+          <div>
+            <h1 className="loading-title">{showVersionTag ? title : 'Chill Window'}</h1>
+            {subtitle && <p className="loading-subtitle">{subtitle}</p>}
+          </div>
+          {showVersionTag && (
+            <a href="/about" className="start-version-tag" data-testid="start-version"
+              title="About & Licenses" aria-label={`Chill Window ${APP_VERSION_TAG} — About & Licenses`}>
+              {APP_VERSION_TAG}
+            </a>
+          )}
+        </header>
+        {journey && (choosing || revealing) ? (
+          <DepartureBoard {...journey} />
+        ) : (
+          <div className="departure-board">
+            <div className="departure-location">
+              <span className="departure-phase">{showVersionTag ? 'Preparing your ride' : 'Boarding at'}</span>
+              <span className={showVersionTag ? 'departure-name loading-stage' : 'departure-name'}>
+                {showVersionTag ? loadingStage : title}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="loading-stage-swap">
           {!choosing && (
@@ -91,7 +112,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
                 />
               </div>
               <div className="loading-meter-meta">
-                <span className="loading-stage-pill">{loadingStage}</span>
+                <span className="loading-stage-pill">{showVersionTag ? 'Loading' : loadingStage}</span>
                 <span className="loading-pct">{clampedPct}%</span>
               </div>
               {detail && <div className="loading-detail">{detail}</div>}
@@ -106,38 +127,21 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
                 onClick={onContinue}
                 autoFocus
               >
-                <span className="entry-btn-label">
-                  <IconDepart size={16} />
-                  {hasSavedRide ? 'Continue ride' : 'Start ride'}
-                </span>
-                <PlaceLine country={country} regionId={regionId} />
+                <span>{hasSavedRide ? 'Continue ride' : 'Start ride'}</span>
+                <IconNextStop size={32} />
               </button>
               <button
                 className="entry-btn entry-btn-quiet"
                 data-entry-action="choose-station"
                 onClick={onChooseStation}
               >
-                <IconRouteAtlas size={16} />
-                Choose a station
+                <span>Choose a station</span>
+                <IconRouteAtlas size={32} />
               </button>
             </div>
           )}
         </div>
       </div>
-
-      {showVersionTag && (
-        <div className="start-version-wrap">
-          <a
-            href="/about"
-            className="start-version-tag"
-            data-testid="start-version"
-            title="About & Licenses"
-            aria-label={`Chill Window ${APP_VERSION_TAG} — About & Licenses`}
-          >
-            {APP_VERSION_TAG}
-          </a>
-        </div>
-      )}
     </div>
   )
 }
@@ -350,7 +354,7 @@ export const App: React.FC = () => {
                 <path
                   d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
                   fill="none"
-                  stroke="#F0C445"
+                  stroke="var(--signal-amber)"
                   strokeWidth="2.2"
                   strokeLinecap="round"
                 />
@@ -380,7 +384,7 @@ export const App: React.FC = () => {
             </Suspense>
           )}
 
-          {/* Journey telemetry and controls in two wayfinding badges. */}
+          {/* Journey telemetry and controls share one sign. */}
           <div className="hud-bottom">
             <SolariBar
               timeOfDay={timeOfDay}
@@ -445,8 +449,6 @@ export const App: React.FC = () => {
           choosing={false}
           revealing={jumpRevealing}
           hasSavedRide={hasSavedRide}
-          country={currentCountry}
-          regionId={currentRegionId}
           showVersionTag={false}
           onContinue={() => {}}
           onChooseStation={() => {}}
@@ -461,8 +463,13 @@ export const App: React.FC = () => {
           choosing={ready && !entered}
           revealing={entering}
           hasSavedRide={hasSavedRide}
-          country={currentCountry}
-          regionId={currentRegionId}
+          journey={{
+            station: stationPhase === 'dwelling' ? currentStationName ?? nextStationName : nextStationName,
+            atStation: stationPhase === 'dwelling',
+            event: stationPhase === 'dwelling' ? (stationHold ? 'Departure' : 'Departs in') : 'ETA',
+            countdown: formatCompactEta({ phase: stationPhase, hold: stationHold, dwellRemainingSec, nextStationDistanceM, nextStationEtaSec }),
+            country: currentCountry, regionId: currentRegionId, timeOfDay, zone: localZoneLabel
+          }}
           showVersionTag
           onContinue={() => {
             setEntered(true)
