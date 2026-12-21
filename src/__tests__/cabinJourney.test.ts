@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three/webgpu'
+import { useTrainStore } from '../store/trainStore'
+import { moveToCarriage } from '../ui/cabinMove'
 import { CabinInteraction } from '../train/CabinInteraction'
 import { cabinMemory } from '../train-interior/cabinState'
 import { LOUNGE_SEATS, seatLabel } from '../train-interior/loungeSeats'
@@ -57,6 +59,53 @@ describe('Cabin journey', () => {
     expect(cabinMemory(storage).read('bistro')).toMatchObject({ activeSeatIndex: 0, cabinLampsOn: true, stoveLit: false })
     value = '{'
     expect(cabinMemory(storage).read('lounge').activeSeatIndex).toBe(0)
+  })
+
+  it('keeps the latest coach choice when the browser defers or skips a transition', () => {
+    const callbacks: (() => void)[] = []
+    const before = useTrainStore.getState()
+    const current = () => useTrainStore.getState().activeCarriage
+    vi.stubGlobal('document', { startViewTransition: (move: () => void) => callbacks.push(move) })
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
+    try {
+      moveToCarriage('sleeper')
+      moveToCarriage('lounge')
+      callbacks.splice(0).forEach(move => move())
+      expect(current()).toBe('lounge')
+
+      moveToCarriage('deluxe')
+      moveToCarriage('bistro')
+      callbacks.splice(0).reverse().forEach(move => move())
+      expect(current()).toBe('bistro')
+
+      moveToCarriage('sleeper')
+      vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
+      moveToCarriage('deluxe')
+      expect(current()).toBe('deluxe')
+      callbacks.splice(0).forEach(move => move())
+      expect(current()).toBe('deluxe')
+
+      vi.stubGlobal('document', {})
+      vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
+      moveToCarriage('lounge')
+      expect(current()).toBe('lounge')
+    } finally {
+      useTrainStore.setState(before, true)
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps each coach in memory when storage reads and writes are denied', () => {
+    const denied = () => { throw new Error('denied') }
+    const cabins = cabinMemory({ getItem: denied, setItem: denied })
+    cabins.write('sleeper', { activeSeatIndex: 3, berthCurtainsClosed: true, compartmentDoorOpen: true })
+    cabins.write('deluxe', { activeSeatIndex: 1, cabinLampsOn: false })
+    expect(cabins.read('sleeper')).toMatchObject({
+      activeSeatIndex: 3, berthCurtainsClosed: true, compartmentDoorOpen: true, cabinLampsOn: true
+    })
+    expect(cabins.read('deluxe')).toMatchObject({
+      activeSeatIndex: 1, berthCurtainsClosed: false, compartmentDoorOpen: false, cabinLampsOn: false
+    })
   })
 
   it('exposes the switch, cove, shade, tea and journal through keyboard bindings', () => {

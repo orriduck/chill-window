@@ -800,33 +800,30 @@ export class TrainConsist {
         ? THREE.MathUtils.lerp(this.compartmentDoorProgress, targetCompDoor, Math.min(1, dt * 5.2))
         : targetCompDoor
 
-    for (const car of this.carriages) {
-      if (car !== this.selectableCars[resolvedId]) continue
-      for (const cp of car.curtainPanels) {
-        if (cp.topDown) {
-          cp.mesh.scale.y = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
-        } else {
-          cp.mesh.position.z = THREE.MathUtils.lerp(cp.openX, cp.closedX, this.curtainProgress)
-          cp.mesh.scale.z = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
-        }
+    const activeCar = this.selectableCars[resolvedId]
+    for (const cp of activeCar.curtainPanels) {
+      if (cp.topDown) {
+        cp.mesh.scale.y = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
+      } else {
+        cp.mesh.position.z = THREE.MathUtils.lerp(cp.openX, cp.closedX, this.curtainProgress)
+        cp.mesh.scale.z = THREE.MathUtils.lerp(cp.openScaleZ, cp.closedScaleZ, this.curtainProgress)
       }
-      for (const bc of car.berthCurtainPanels) {
-        bc.mesh.scale.z = THREE.MathUtils.lerp(bc.openScaleZ, bc.closedScaleZ, this.berthCurtainProgress)
-        bc.mesh.scale.x = THREE.MathUtils.lerp(bc.openPleatScaleX, bc.closedPleatScaleX, this.berthCurtainProgress)
-      }
-      const dp = this.compartmentDoorProgress
-      const kickFactor = Math.min(1, dp * 3.5)
-      const slideFactor = Math.max(0, (dp - 0.12) / 0.88)
-      for (const door of car.compartmentDoors) {
-        for (const leaf of door.leaves) {
-          leaf.group.position.x = leaf.baseX + leaf.kickX * kickFactor
-          leaf.group.position.z = leaf.baseZ + leaf.slideZ * slideFactor
-        }
+    }
+    for (const bc of activeCar.berthCurtainPanels) {
+      bc.mesh.scale.z = THREE.MathUtils.lerp(bc.openScaleZ, bc.closedScaleZ, this.berthCurtainProgress)
+      bc.mesh.scale.x = THREE.MathUtils.lerp(bc.openPleatScaleX, bc.closedPleatScaleX, this.berthCurtainProgress)
+    }
+    const dp = this.compartmentDoorProgress
+    const kickFactor = Math.min(1, dp * 3.5)
+    const slideFactor = Math.max(0, (dp - 0.12) / 0.88)
+    for (const door of activeCar.compartmentDoors) {
+      for (const leaf of door.leaves) {
+        leaf.group.position.x = leaf.baseX + leaf.kickX * kickFactor
+        leaf.group.position.z = leaf.baseZ + leaf.slideZ * slideFactor
       }
     }
 
     // 4. Visibility, Cutaway & Interior Lighting Discipline across all Hero Carriages
-    const activeCar = this.selectableCars[resolvedId]
     const headPos = this.carPositions[0]
     let frontLocoInFrustum = true
     if (isInteriorView && useFrustum) {
