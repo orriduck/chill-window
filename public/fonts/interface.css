@@ -1,12 +1,12 @@
 @font-face {
-  font-family: 'Inter';
-  src: url('/fonts/inter/InterVariable.woff2') format('woff2');
+  font-family: 'Arimo';
+  src: url('/fonts/arimo/ArimoVariable.woff2') format('woff2');
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400 700;
   font-display: swap;
 }
 
 :root {
-  --font-sans: 'Inter', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --font-sans: 'Helvetica Neue', Helvetica, 'Arimo', Arial, system-ui, sans-serif;
   --font-display: var(--font-sans);
 }

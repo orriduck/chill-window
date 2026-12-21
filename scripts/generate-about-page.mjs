@@ -159,10 +159,10 @@ export function collectAboutData(rootDir = process.cwd()) {
 
   const dataAttributions = [
     {
-      name: 'Inter',
+      name: 'Arimo',
       license: 'SIL OFL 1.1',
-      url: 'https://github.com/rsms/inter',
-      detail: 'Copyright The Inter Project Authors. Self-hosted interface and timetable typeface.'
+      url: 'https://github.com/googlefonts/arimo',
+      detail: 'Copyright The Arimo Project Authors. Self-hosted fallback for the interface and timetable.'
     },
     {
       name: 'OpenStreetMap & Geofabrik',
