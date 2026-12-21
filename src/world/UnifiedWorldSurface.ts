@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
-import { applyStationKitFlatten } from './stations/stationKits'
+import { applyStationKitFlatten, type StopWorldPos } from './stations/stationKits'
 import { canonicalCorridorS } from './terminus'
 import {
   TERRAIN_LATERAL_OFFSETS,
@@ -221,6 +221,7 @@ export function evaluateMacroWorldHeight(
 }
 
 interface SplineCacheState {
+  rebaseVersion: number
   centerS: number
   anchorS: number
   minS: number
@@ -261,21 +262,16 @@ const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 export class UnifiedWorldSurface {
   private readonly spline: WorldSpline
   private stopWorldPosVersion = -1
-  private stopWorldPosFn = (stopS: number) => {
-    const p = this.spline.sampleLocal(stopS)
-    const fl = Math.hypot(p.tangent.x, p.tangent.z) || 1
-    return { x: p.worldPos.x, y: p.worldPos.y, z: p.worldPos.z, fx: p.tangent.x / fl, fz: p.tangent.z / fl, lx: p.flatLeft.x, lz: p.flatLeft.z }
-  }
+  private stopWorldPosFn?: StopWorldPos
   /** Refreshes the closure identity on spline rebase so stationKits.ts WeakMap stopPosCaches never holds pre-rebase poses. */
   private getStopWorldPos() {
     const v = this.spline.getRebaseVersion()
-    if (v !== this.stopWorldPosVersion) {
+    if (!this.stopWorldPosFn || v !== this.stopWorldPosVersion) {
       this.stopWorldPosVersion = v
-      const spline = this.spline
-      this.stopWorldPosFn = (stopS: number) => {
-        const p = spline.sampleLocal(stopS)
-        const fl = Math.hypot(p.tangent.x, p.tangent.z) || 1
-        return { x: p.worldPos.x, y: p.worldPos.y, z: p.worldPos.z, fx: p.tangent.x / fl, fz: p.tangent.z / fl, lx: p.flatLeft.x, lz: p.flatLeft.z }
+      this.stopWorldPosFn = (stopS) => {
+        const { worldPos, tangent, flatLeft } = this.spline.sampleLocal(stopS)
+        const fl = Math.hypot(tangent.x, tangent.z) || 1
+        return { x: worldPos.x, y: worldPos.y, z: worldPos.z, fx: tangent.x / fl, fz: tangent.z / fl, lx: flatLeft.x, lz: flatLeft.z }
       }
     }
     return this.stopWorldPosFn
@@ -354,6 +350,8 @@ export class UnifiedWorldSurface {
     const splineAnchor = this.spline.getAnchorS()
     if (
       this.cache &&
+      // A streamed track can replace the curve at the same station without moving the anchor.
+      this.cache.rebaseVersion === this.spline.getRebaseVersion() &&
       this.cache.anchorS === splineAnchor &&
       Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S
     ) {
@@ -414,6 +412,7 @@ export class UnifiedWorldSurface {
     }
 
     this.cache = {
+      rebaseVersion: this.spline.getRebaseVersion(),
       centerS,
       anchorS: this.spline.getAnchorS(),
       minS,

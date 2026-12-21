@@ -6,7 +6,7 @@ import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, fl
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
@@ -161,8 +161,13 @@ export function createStationKitMaterials(
   const facadeOn = isWall.max(isGlass).mul(vertical)
   const isArch = step(ARCH_STYLE - 0.5, style).mul(isWall)
   const bay = mix(mix(float(2.4).add(sh(0.618).mul(1.4)), float(1.5).add(sh(0.618).mul(0.3)), isGlass), float(4.6), isArch)
-  const storey = mix(float(3.0).add(sh(0.381).mul(0.6)), float(7.5), isArch)
-  const groundOn = step(7, wallH).mul(isWall).mul(float(1).sub(isArch))
+  // Count rows in the existing street-to-eave span. The tag says nothing about
+  // bay dimensions or a commercial ground floor, so keep the ordinary window motif.
+  const slot = style.sub(FACADE_STYLES)
+  const tagged = step(0, slot).mul(step(slot, (APARTMENT_MAX_LEVELS - 1) * APARTMENT_VARIANTS - 1)).mul(isWall)
+  const levels = floor(slot.div(APARTMENT_VARIANTS)).add(2).max(1)
+  const storey = mix(mix(float(3.0).add(sh(0.381).mul(0.6)), float(7.5), isArch), wallH.div(levels).max(0.01), tagged)
+  const groundOn = step(7, wallH).mul(isWall).mul(float(1).sub(isArch).sub(tagged))
   const shopfront = step(0.45, sh(0.53)).mul(groundOn)
   const isGround = groundOn.mul(step(yb, GROUND_FLOOR_M))
   const isShop = isGround.mul(shopfront)
@@ -178,9 +183,10 @@ export function createStationKitMaterials(
   const upHigh = mix(mix(float(0.7).add(sh(0.47).mul(0.2)).mul(storey).min(storey.sub(0.35)), storey.sub(0.32), isGlass), float(6.6), isArch)
   const wHalf = mix(upHalf, mix(upHalf, bay.mul(0.46), shopfront), isGround)
   const wl = mix(upLow, mix(float(1.0), float(0.42), shopfront), isGround)
-  const wh = mix(upHigh, mix(float(2.6), float(3.15), shopfront), isGround)
+  const wh = mix(mix(upHigh, upHigh.min(storey.sub(0.6)), tagged), mix(float(2.6), float(3.15), shopfront), isGround)
   const roomTop = yb.sub(cy).add(wh)
-  const allowed = facadeOn.mul(step(roomTop, wallH.sub(0.55)).max(isGlass)).mul(step(1.5, cellX.abs().add(1)))
+  const allowed = facadeOn.mul(step(roomTop, wallH.sub(0.55)).max(isGlass))
+    .mul(mix(step(1.5, cellX.abs().add(1)), step(0, yb), tagged))
   const fw = mix(float(0.07), float(0.05), isGlass)
   const archOk = (x: Node, y: Node, half: Node, top: Node) => mix(float(1), step(x.mul(x).add(y.sub(top.sub(half)).max(0).pow(2)), half.mul(half)), isArch)
   const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh)).mul(archOk(cu, cy, wHalf, wh))

@@ -138,7 +138,7 @@ const focusCaches = new WeakMap<StationSurfaceLike, Map<number, { anchorS: numbe
 function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, rebaseVersion: number, focusS: number, fn: () => T): T {
   if (!surface.swapCache || !surface.ensureCacheAround) return fn()
   const live = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number } | null
-  if (live && live.anchorS === anchorS && Math.abs(focusS - live.centerS) <= CACHE_HALF_SPAN_S - FOCUS_EDGE_M) {
+  if (live && live.anchorS === anchorS && live.rebaseVersion === rebaseVersion && Math.abs(focusS - live.centerS) <= CACHE_HALF_SPAN_S - FOCUS_EDGE_M) {
     surface.swapCache(live)
     return fn()
   }
@@ -149,7 +149,6 @@ function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, rebaseV
   if (!c || c.anchorS !== anchorS || c.rebaseVersion !== rebaseVersion) {
     surface.ensureCacheAround(focusS)
     c = surface.swapCache(null) as { anchorS: number; centerS: number; rebaseVersion?: number }
-    c.rebaseVersion = rebaseVersion
     byKey.set(key, c)
     if (byKey.size > FOCUS_CACHE_MAX) byKey.delete(byKey.keys().next().value!)
   }
@@ -307,8 +306,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
   return {
-    fx: smp.tangent.x / fl,
-    fz: smp.tangent.z / fl,
+    fx,
+    fz,
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
     track(x: number, z: number): [number, number] {
