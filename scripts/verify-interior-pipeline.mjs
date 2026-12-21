@@ -150,6 +150,21 @@ async function run() {
       throw new Error(`Expected camera view tabs [Window, Exterior], got: ${JSON.stringify(viewModeAria)}`)
     }
 
+    // Send both clicks before the first crossfade finishes. A locator retry can mask a blocked chip.
+    const coach = id => page.locator(`.view-drawer [data-carriage="${id}"]`)
+    await coach('sleeper').hover()
+    const targets = await Promise.all(['sleeper', 'lounge'].map(id => coach(id).boundingBox()))
+    for (const box of targets) {
+      if (!box) throw new Error('Missing carriage chip')
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    await page.evaluate(async () => {
+      await document.activeViewTransition?.finished
+      await document.getElementById('scene-canvas').activeViewTransition?.finished
+    })
+    if (await coach('lounge').getAttribute('aria-checked') !== 'true') {
+      throw new Error('Rapid Car 04 → 02 clicks lost the return to Car 02')
+    }
     await page.locator('.view-drawer [aria-label="Close View"]').click()
 
     // A chair on the other side of the table must be usable before the player pans.
