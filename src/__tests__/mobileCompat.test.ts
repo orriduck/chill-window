@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   isCompactMobileViewport,
+  isHandheldMobileDevice,
   resolveAudioContextConstructor,
   resolveKtx2WorkerLimit,
   resolveTerrainArraySize,
@@ -84,13 +85,61 @@ describe('mobileCompat & iOS Safari compatibility policies', () => {
     expect(shouldUseCanvasAntialias({ hasWebGPUAdapter: false, viewportWidth: 393 })).toBe(false)
   })
 
-  it('gates full 350-pipeline boot precompilation to desktop WebGPU only', () => {
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1440 })).toBe(true)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1025 })).toBe(true)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1024 })).toBe(false)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393 })).toBe(false)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 393 })).toBe(false)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 1440 })).toBe(false)
+  it('detects handheld phones via Option A UA/UA-CH without relying on touch or viewport width alone', () => {
+    const iphoneChromeUa =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1'
+    const androidPhoneUa =
+      'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+    const desktopMacUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const touchLaptopUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const ipadUa =
+      'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+
+    expect(isHandheldMobileDevice({ userAgent: iphoneChromeUa })).toBe(true)
+    expect(isHandheldMobileDevice({ userAgent: androidPhoneUa })).toBe(true)
+    expect(isHandheldMobileDevice({ userAgent: '', userAgentData: { mobile: true } })).toBe(true)
+    expect(isHandheldMobileDevice({ userAgent: desktopMacUa, userAgentData: { mobile: false } })).toBe(false)
+    // Touch-screen laptop (desktop UA + maxTouchPoints > 0 ignored)
+    expect(isHandheldMobileDevice({ userAgent: touchLaptopUa, userAgentData: { mobile: false }, ...({ maxTouchPoints: 10 } as object) })).toBe(false)
+    // Explicitly out of scope for Option A (remain safely on desktop warmup=true)
+    expect(isHandheldMobileDevice({ userAgent: ipadUa })).toBe(false)
+    expect(isHandheldMobileDevice({ userAgent: desktopMacUa })).toBe(false) // iPhone "Request Desktop Website"
+    expect(isHandheldMobileDevice({ userAgent: '' })).toBe(false)
+    expect(isHandheldMobileDevice(undefined)).toBe(false)
+  })
+
+  it('skips full 350-pipeline boot precompilation only on WebGL 2 fallback or compact handheld WebGPU phones', () => {
+    const iphoneChromeUa =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1'
+    const androidPhoneUa =
+      'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+    const desktopUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const ipadUa =
+      'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+
+    // Wide & narrow desktop WebGPU keep full warmup
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1440, isHandheld: false })).toBe(true)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1024, isHandheld: false })).toBe(true)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393, isHandheld: false })).toBe(true)
+    // Touch-screen laptop (desktop UA) keeps full warmup even when narrow
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 900, isHandheld: isHandheldMobileDevice({ userAgent: desktopUa, userAgentData: { mobile: false } }) })).toBe(true)
+    // Unknown/empty UA, iPad, and iPhone desktop-site UA stay safely on warmup=true
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393, isHandheld: isHandheldMobileDevice({ userAgent: '' }) })).toBe(true)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 768, isHandheld: isHandheldMobileDevice({ userAgent: ipadUa }) })).toBe(true)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393, isHandheld: isHandheldMobileDevice({ userAgent: desktopUa }) })).toBe(true)
+    // Handheld phones (<= 1024px) on WebGPU skip full warmup
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393, isHandheld: isHandheldMobileDevice({ userAgent: iphoneChromeUa }) })).toBe(false)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1024, isHandheld: isHandheldMobileDevice({ userAgent: androidPhoneUa }) })).toBe(false)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393, isHandheld: isHandheldMobileDevice({ userAgentData: { mobile: true } }) })).toBe(false)
+    // Wide viewport (> 1024px) keeps full warmup even if handheld UA reported
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1025, isHandheld: true })).toBe(true)
+    // Mobile & desktop WebGL 2 unchanged (always false)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 393, isHandheld: true })).toBe(false)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 393, isHandheld: false })).toBe(false)
+    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 1440, isHandheld: false })).toBe(false)
   })
 
   it('caps KTX2 Basis workers and terrain array texture size on mobile & WebGL 2 fallback', () => {

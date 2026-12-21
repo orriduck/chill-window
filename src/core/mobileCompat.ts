@@ -32,9 +32,34 @@ export interface IdleWindowLike {
   clearTimeout: typeof clearTimeout
 }
 
+export interface HandheldNavigatorLike {
+  userAgent?: string
+  userAgentData?: {
+    mobile?: boolean
+  } | null
+}
+
+const HANDHELD_PHONE_UA_RE = /\b(iPhone|iPod|Android.*Mobile|Windows Phone)\b/i
+
 /** True on phones and narrow tablets (`<= 1024px`). */
 export function isCompactMobileViewport(width: number): boolean {
   return Number.isFinite(width) && width <= MOBILE_VIEWPORT_BREAKPOINT_PX
+}
+
+/**
+ * Best-effort phone detection via UA-CH (`userAgentData.mobile`) or explicit phone UA tokens.
+ * Does NOT rely on `pointer: coarse`, touch count, or viewport width alone so narrow desktop
+ * windows and touch-screen laptops stay on the desktop path.
+ * Caveats: UA/UA-CH can be spoofed or vary across browsers; iPad and iPhone "Request Desktop
+ * Website" (`Macintosh`) are intentionally NOT matched and safely remain on `warmup=true`.
+ */
+export function isHandheldMobileDevice(
+  nav: HandheldNavigatorLike | undefined = typeof navigator !== 'undefined' ? navigator : undefined
+): boolean {
+  if (!nav) return false
+  if (nav.userAgentData?.mobile === true) return true
+  const ua = typeof nav.userAgent === 'string' ? nav.userAgent : ''
+  return ua.length > 0 && HANDHELD_PHONE_UA_RE.test(ua)
 }
 
 /**
@@ -82,15 +107,21 @@ export function shouldUseCanvasAntialias(opts: {
 
 /**
  * Full ~350-pipeline boot precompilation (all 4 carriages + 19 deferred global GLBs + shadow pass)
- * is reserved for desktop WebGPU (`> 1024px`). On WebGL 2 fallback and compact mobile viewports
- * (`<= 1024px`), skipping full warmup cuts boot pipeline count, GPU/JS heap spikes, and stall risk
- * while keeping DPR and canvas antialias unchanged.
+ * runs on desktop WebGPU (including narrow desktop windows `<= 1024px` and touch-screen laptops).
+ * On WebGL 2 fallback, or on compact handheld phones running WebGPU (`<= 1024px` AND
+ * `isHandheldMobileDevice()`), skipping full warmup cuts boot pipeline count and GPU RSS spikes
+ * while keeping TreeJS, DPR, and canvas antialias unchanged.
+ * Caveats: UA/UA-CH can be spoofed or vary; iPad and iPhone "Request Desktop Website" safely
+ * remain on `warmup=true`.
  */
 export function shouldRunFullBootPipelineWarmup(opts: {
   isWebGPU: boolean
   viewportWidth: number
+  isHandheld?: boolean
 }): boolean {
-  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth)
+  if (!opts.isWebGPU) return false
+  const isHandheld = opts.isHandheld ?? isHandheldMobileDevice()
+  return !(isCompactMobileViewport(opts.viewportWidth) && isHandheld)
 }
 
 /**
