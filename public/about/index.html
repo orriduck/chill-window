@@ -12,16 +12,16 @@
     <link rel="stylesheet" href="/fonts/interface.css" />
     <style>
       :root {
-        --bg: #0b1320;
-        --panel-bg: linear-gradient(180deg, #19263a 0%, #121e30 100%);
-        --panel-well: #0c1522;
+        --bg: #060e20;
+        --panel-bg: #111317;
+        --panel-well: #161920;
         --ink: #f5f7fc;
         --ink-secondary: #b0bdce;
-        --ink-muted: #7b828d;
+        --ink-muted: #a4adba;
         --hairline: rgba(255, 255, 255, 0.13);
         --hairline-subtle: rgba(255, 255, 255, 0.08);
         --specular: rgba(255, 255, 255, 0.14);
-        --signal-amber: #f8d957;
+        --signal-amber: #e1cfaa;
         --signal-amber-bg: var(--signal-amber);
         --signal-ink: #111317;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -45,11 +45,8 @@
       body {
         margin: 0;
         min-height: 100vh;
-        background:
-          radial-gradient(900px 440px at 50% -140px, rgba(255, 255, 255, 0.06), transparent 72%),
-          radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-          linear-gradient(180deg, #121417 0%, #0d0e10 56%, #0b0c0e 100%);
-        background-size: auto, 8px 8px, auto;
+        background: radial-gradient(ellipse 100% 660px at 60% 0, #263b52, transparent 92%), var(--bg);
+        overflow-wrap: anywhere;
         color: var(--ink);
         line-height: 1.6;
       }
@@ -83,49 +80,28 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        padding-bottom: 24px;
+        border: 1.5px solid #252e38;
+        border-radius: 4px;
+        background: var(--panel-bg);
+        box-shadow: 0 3px #080a0e, inset 0 1px var(--specular);
+      }
+
+      .back-link, .version-badge {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 16px;
+        font-weight: 700;
       }
 
       .back-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 8px 17px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 240, 185, 0.45);
         background: var(--signal-amber-bg);
-        box-shadow:
-          0 0 18px rgba(240, 196, 69, 0.20),
-          inset 0 1px 0 rgba(255, 255, 255, 0.48);
-        font-size: 14px;
-        font-weight: 700;
         color: var(--signal-ink);
         text-decoration: none;
-        letter-spacing: -0.01em;
       }
 
-      .back-link:hover {
-        color: var(--signal-ink);
-        background: radial-gradient(110% 135% at 50% 12%, #fce48f 0%, #f5cb4f 58%, #e5b12e 100%);
-        border-color: rgba(255, 246, 205, 0.72);
-      }
-
-      .version-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 6px 13px;
-        border-radius: 999px;
-        border: 1px solid var(--hairline);
-        background: var(--panel-bg);
-        box-shadow: inset 0 1px 0 var(--specular);
-        font-family: var(--font-sans);
-        font-size: 12.5px;
-        font-weight: 600;
-        color: var(--ink-secondary);
-        letter-spacing: 0.02em;
-        font-variant-numeric: tabular-nums;
-      }
+      .back-link:hover { color: black; background: #f1e3c6; }
+      .version-badge { font-size: 14px; font-variant-numeric: tabular-nums; }
 
       header.hero {
         padding: 40px 0 34px;
@@ -151,30 +127,32 @@
       }
 
       .meta-links {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
+        display: grid;
+        grid-template-columns: repeat(5, auto);
+        gap: 1px;
+        background: #415064;
+        border: 1.5px solid #252e38;
+        border-radius: 4px;
+        box-shadow: 0 3px #080a0e;
       }
 
       .meta-links a {
-        display: inline-flex;
+        display: flex;
         align-items: center;
-        padding: 6px 13px;
-        border-radius: 999px;
-        border: 1px solid var(--hairline);
-        background: var(--panel-bg);
-        box-shadow: inset 0 1px 0 var(--specular);
-        color: var(--ink-secondary);
+        justify-content: center;
+        min-height: 46px;
+        background: #304458;
+        color: white;
         text-decoration: none;
-        font-weight: 500;
+        font-weight: 700;
+        font-size: 14px;
       }
 
-      .meta-links a:hover {
-        color: var(--signal-amber);
-        background: #202630;
-        border-color: rgba(240, 196, 69, 0.44);
+      .meta-links a:hover { background: #40566d; }
+      .meta-links a:focus-visible { outline-offset: -3px; }
+      @media (max-width: 610px) {
+        .meta-links { grid-template-columns: repeat(2, 1fr); }
+        .meta-links a:first-child { grid-column: 1 / -1; }
       }
 
       section {
@@ -228,15 +206,9 @@
         margin: 0;
         padding: 0;
         border: 1px solid var(--hairline);
-        border-radius: 18px;
-        background:
-          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 56%),
-          var(--panel-bg);
-        box-shadow:
-          0 12px 34px rgba(0, 0, 0, 0.36),
-          inset 0 1px 0 var(--specular),
-          inset 0 -1px 0 rgba(0, 0, 0, 0.40);
-        overflow: hidden;
+        border-radius: 4px;
+        background: var(--panel-bg);
+        box-shadow: 0 3px #080a0e, inset 0 1px var(--specular);
       }
 
       .row {
@@ -310,7 +282,7 @@
         color: var(--ink);
         background: rgba(255, 255, 255, 0.08);
         border: 1px solid var(--hairline);
-        border-radius: 999px;
+        border-radius: 3px;
         padding: 4px 11px;
         white-space: nowrap;
       }
@@ -331,7 +303,7 @@
       details {
         margin-top: 14px;
         border: 1px solid var(--hairline);
-        border-radius: 16px;
+        border-radius: 4px;
         background: var(--panel-bg);
         box-shadow: inset 0 1px 0 var(--specular);
         overflow: hidden;
@@ -380,10 +352,11 @@
       .notice-license {
         width: 100%;
         margin-top: 6px;
-        border-radius: 12px;
+        border-radius: 3px;
       }
 
       .notice-license summary {
+        min-height: 44px;
         padding: 9px 14px;
         font-size: 12.5px;
       }
@@ -436,13 +409,9 @@
       .plain-card {
         padding: 18px 20px;
         border: 1px solid var(--hairline);
-        border-radius: 18px;
-        background:
-          radial-gradient(88% 120% at 50% 0%, rgba(244, 245, 240, 0.06) 0%, transparent 60%),
-          var(--panel-bg);
-        box-shadow:
-          0 12px 32px rgba(0, 0, 0, 0.34),
-          inset 0 1px 0 var(--specular);
+        border-radius: 4px;
+        background: var(--panel-bg);
+        box-shadow: 0 3px #080a0e, inset 0 1px var(--specular);
       }
 
       .plain-card h3 {
@@ -477,6 +446,20 @@
         display: flex;
         align-items: center;
         gap: 18px;
+      }
+
+      @media (min-width: 980px) {
+        .page {
+          max-width: 1300px;
+          display: grid;
+          grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.65fr);
+          gap: 28px 48px;
+        }
+        .topbar, footer { grid-column: 1 / -1; }
+        header.hero { position: sticky; top: 24px; align-self: start; padding: 0; }
+        .meta-links { grid-template-columns: 1fr; }
+        .meta-links a { padding: 0 16px; justify-content: flex-start; }
+        main section:first-child { margin: 0; padding: 0; border: 0; }
       }
 
       @media (max-width: 640px) {
@@ -515,8 +498,7 @@
       <header class="hero">
         <h1>Chill Window</h1>
         <p class="lead">
-          A quiet 3D scenic railway built with Three.js WebGPU, React, and pure native Web Audio.
-          It glides along a continuous 1:1 real-distance global route lit by live astronomical solar time, with zero trackers or external font requests.
+          Software, data and licenses for the railway.
         </p>
         <div class="meta-links">
           <a href="https://github.com/orriduck/chill-window" rel="noopener noreferrer" target="_blank">GitHub</a>
@@ -796,8 +778,8 @@ SOFTWARE.</pre>
               <p>All train ambience, rail acoustics, station chimes, and optional background tracks are synthesized in real time with the native Web Audio API. No third-party music recordings or sound sample packs are bundled.</p>
             </div>
             <div class="plain-card">
-              <h3>System Typography</h3>
-              <p>The interface uses local neo-grotesque system sans-serif fonts only. No Google Fonts CDN calls or embedded web-font binaries are shipped or requested.</p>
+              <h3>Interface type</h3>
+              <p>The interface uses Helvetica Neue or Helvetica where available, with self-hosted Arimo and system sans-serif fallbacks.</p>
             </div>
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { IconJournal } from './HudIcons'
 import React, { useState } from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { formatLatLon, formatUtcOffset } from '../world/GlobalRailNetwork'
@@ -11,7 +12,7 @@ import {
 import { formatClock12, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
 
 /**
- * Strictly lazy-loaded serene frosted Nordic Travel Journal modal.
+ * Lazy-loaded Travel Journal modal.
  * Passengers leave personal travel notes (`留言`) automatically stamped with the live
  * station, real IANA local time, coordinates, weather, and active carriage.
  * Zero station/biome/time/weather override controls (preserves Zero-Switch Immersion UX).
@@ -82,8 +83,9 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
     >
       <div className="nordic-sheet journal-modal">
         <div className="drawer-header">
+          <span className="sign-category"><IconJournal size={24} /></span>
           <div>
-            <div className="nordic-eyebrow">Carriage Guestbook · {carriageTitle}</div>
+            <div className="nordic-eyebrow">{carriageTitle}</div>
             <h3 className="drawer-title">Travel Journal</h3>
           </div>
           <button
@@ -97,7 +99,7 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
 
         <div className="journal-stamp-bar" aria-label="Live journey stamp">
           <div className="journal-stamp-cell">
-            <span className="nordic-eyebrow">Station</span>
+            <span className="nordic-eyebrow">{stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
             <span className="journal-stamp-val">{stationStamp}</span>
           </div>
           <div className="journal-stamp-cell">
@@ -123,12 +125,12 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
             maxLength={600}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Leave a quiet note from this leg of the journey…"
+            placeholder="Write a note…"
             aria-label="Write a Travel Journal note"
           />
           <div className="journal-compose-foot">
             <span className="journal-hint">
-              Stamped automatically with station, real local time, coordinates &amp; weather
+              Includes your journey details
             </span>
             <button
               type="submit"
@@ -143,7 +145,7 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
         <div className="journal-entries" aria-label="Saved journal notes">
           {entries.length === 0 ? (
             <div className="journal-empty">
-              No notes yet. Write a memory from the window seat to keep in this carriage.
+              <strong>No notes yet</strong>Notes stay in this carriage.
             </div>
           ) : (
             entries.map((entry) => (

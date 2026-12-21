@@ -52,7 +52,7 @@ body {
 .nordic-sheet {
   pointer-events: auto;
   background: var(--backlight-panel-bg);
-  border: 1px solid var(--housing-border);
+  border: var(--frame);
   border-radius: var(--radius-sheet);
   box-shadow: var(--backlight-panel-shadow);
 }

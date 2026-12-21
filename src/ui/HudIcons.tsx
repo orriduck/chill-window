@@ -214,9 +214,7 @@ export const IconWeatherMist: React.FC<HudIconProps> = (p) => (
 
 export const IconNextStop: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
-    <path d="M3.5 10h11" />
-    <path d="M10.5 6l4 4-4 4" />
-    <line x1="16.5" y1="6" x2="16.5" y2="14" />
+    <path d="M2 8.5h10L8.5 5 11 2.5 18.5 10 11 17.5 8.5 15l3.5-3.5H2z" fill="currentColor" stroke="none" />
   </Svg>
 )
 

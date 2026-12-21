@@ -6,7 +6,7 @@ import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
 import { FlipValue } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
-import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
+import { formatClock24, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
   IconAudioMuted,
@@ -15,7 +15,6 @@ import {
   IconExteriorTrain,
   IconHold,
   IconNextStop,
-  IconRegionPin,
   IconSpeedGauge,
   IconWeatherClear,
   IconWeatherMist,
@@ -26,10 +25,9 @@ import {
 } from './HudIcons'
 
 export const SOLARI_BLOCK_ORDER = [
+  'next-station',
   'time',
   'weather',
-  'region',
-  'next-station',
   'speed',
   'view',
   'audio',
@@ -70,7 +68,7 @@ export interface SolariBlockProps {
   icon: React.ReactNode
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
   compactValue?: React.ReactNode
-  /** Label revealed inline when the block is opened. */
+  /** Optional extra detail shown on disclosure. */
   expandLabel?: React.ReactNode
   interactive?: boolean
   active?: boolean
@@ -112,14 +110,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   }, [detailsOpen])
   const inner = (
     <span className="wayfind-slot-core">
-      <span className="wayfind-icon" aria-hidden="true">
-        {id === 'region' ? (
-          <>
-            <span className="wayfind-region-mark">{icon}</span>
-            <FlipValue flipKey={flipKey} className="wayfind-region-mark-compact">{icon}</FlipValue>
-          </>
-        ) : icon}
-      </span>
+      <span className="wayfind-icon" aria-hidden="true">{icon}</span>
       {compactValue !== undefined && (
         typeof compactValue === 'string' || typeof compactValue === 'number' ? (
           <span className="wayfind-value-wrap wayfind-value solari-mono-num">
@@ -198,6 +189,25 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   )
 }
 
+function JourneyCarousel({ station, location }: { station: string; location: string }) {
+  const [showLocation, setShowLocation] = useState(false)
+  const label = showLocation ? location : station
+  return (
+    <button
+      type="button"
+      className="journey-carousel"
+      aria-label={`${label}. Show ${showLocation ? 'station' : 'region'}`}
+      onClick={() => setShowLocation((show) => !show)}
+    >
+      <FlipValue flipKey={label} className="journey-carousel-name">{label}</FlipValue>
+      <span className="journey-carousel-pages" aria-hidden="true">
+        <i className={!showLocation ? 'is-current' : undefined} />
+        <i className={showLocation ? 'is-current' : undefined} />
+      </span>
+    </button>
+  )
+}
+
 export interface SolariBarProps {
   timeOfDay: number
   localZoneLabel: string
@@ -268,6 +278,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
 
   const plate = countryPlate(currentCountry)
   const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
+  const location = plate.name === regionName ? regionName : `${plate.name} · ${regionName}`
 
   const nextStopFull = formatSolariEta({
     phase: stationPhase,
@@ -277,13 +288,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
     nextStationDistanceM,
     nextStationEtaSec,
     currentStationName
-  })
-  const compactEta = formatCompactEta({
-    phase: stationPhase,
-    hold: stationHold,
-    dwellRemainingSec,
-    nextStationDistanceM,
-    nextStationEtaSec
   })
   const departureHeld = stationPhase === 'dwelling' && stationHold
 
@@ -305,7 +309,27 @@ export const SolariBar: React.FC<SolariBarProps> = ({
       {popoverSlot}
 
       <div className="solari-bar" role="region" aria-label="Journey Instrument Bar" data-testid="solari-bar">
-        {/* Badge 1: Live Journey Telemetry (5 Icon + Number Slots) */}
+        <div className="journey-sign">
+          <JourneyCarousel station={nextStopFull.name} location={location} />
+          <SolariBlock
+            id="next-station"
+            flipKey={nextStopFull.name}
+            icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
+            compactValue={nextStopFull.eta}
+            className={departureHeld ? 'is-held' : undefined}
+            interactive
+            active={activeDrawer === 'route'}
+            ariaLabel={
+              nextStopFull.atStation
+                ? `At ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+                : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+            }
+            ariaExpanded={activeDrawer === 'route'}
+            onClick={() => onToggleDrawer('route')}
+          />
+
+        </div>
+
         <div className="wayfind-pill wayfind-pill-telemetry" data-testid="wayfind-pill-telemetry">
           {/* 1. Time / Timezone */}
           <SolariBlock
@@ -325,40 +349,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             compactValue={tempShort}
             expandLabel={weatherWord}
             ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
-          />
-
-          {/* 3. Region (Full Country Name + Region Name cleanly at rest) */}
-          <SolariBlock
-            id="region"
-            flipKey={`${currentRegionId}|${plate.name}`}
-            icon={<IconRegionPin size={17} />}
-            compactValue={
-              <span className="wayfind-region-pair">
-                <span className="wayfind-region-country">{plate.name}</span>
-                <span className="wayfind-region-sep" aria-hidden="true">·</span>
-                <span className="wayfind-region-sub">{regionName}</span>
-              </span>
-            }
-            ariaLabel={`Region ${plate.name}, ${regionName}`}
-          />
-
-          {/* 4. Next Station (ETA) */}
-          <SolariBlock
-            id="next-station"
-            flipKey={`${nextStopFull.name}|${compactEta}`}
-            icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
-            compactValue={compactEta}
-            className={departureHeld ? 'is-held' : undefined}
-            expandLabel={nextStopFull.name}
-            interactive
-            active={activeDrawer === 'route'}
-            ariaLabel={
-              nextStopFull.atStation
-                ? `At ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
-                : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
-            }
-            ariaExpanded={activeDrawer === 'route'}
-            onClick={() => onToggleDrawer('route')}
           />
 
           {/* 5. Speed */}

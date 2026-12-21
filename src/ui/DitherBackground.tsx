@@ -8,21 +8,10 @@ const BAYER_4X4 = new Uint8Array([
   15, 7, 13, 5
 ])
 
-/** Four cool shades shared by the entry and standby backgrounds. */
+/** Navy through slate blue. The display interpolates between stops instead of showing bands. */
 export const DITHER_PALETTE: readonly (readonly [number, number, number])[] = [
-  [11, 19, 32],
-  [18, 30, 48],
-  [31, 49, 74],
-  [61, 82, 113]
-] as const
-
-/** Muted signal-yellow falloff. */
-const DITHER_AMBER_PALETTE: readonly (readonly [number, number, number])[] = [
-  [13, 19, 28],
-  [33, 32, 26],
-  [66, 56, 35],
-  [113, 95, 48]
-] as const
+  [11, 17, 26], [20, 34, 50], [37, 59, 85], [63, 89, 119]
+]
 
 /** Returns whether the dither background should run its rAF loop. */
 export function shouldAnimateDither(active: boolean, reducedMotion: boolean): boolean {
@@ -47,75 +36,34 @@ export function computeDitherLevel(
   return idx <= 0 ? 0 : idx > maxIdx ? maxIdx : idx
 }
 
-/** Blend the light colours continuously before painting; no binary slate/amber seam. */
-export function computeDitherColor(cool: number, warm: number, x: number, y: number, target = [0, 0, 0]): readonly number[] {
-  const level = computeDitherLevel(Math.max(cool, warm), x, y)
-  const blend = warm / Math.max(0.001, cool + warm)
-  const weight = blend * blend * (3 - 2 * blend)
+/** Fine sub-channel dithering keeps the broad light wells smooth at low luminance. */
+export function computeDitherColor(ceiling: number, floor: number, x: number, y: number, target = [0, 0, 0]): readonly number[] {
+  const light = Math.min(1, Math.max(0, ceiling + floor))
+  const stop = light * (DITHER_PALETTE.length - 1)
+  const index = Math.min(Math.floor(stop), DITHER_PALETTE.length - 2)
+  const a = DITHER_PALETTE[index]
+  const b = DITHER_PALETTE[index + 1]
   for (let i = 0; i < 3; i++) {
-    const channel = DITHER_PALETTE[level][i]
-    target[i] = Math.round(channel + (DITHER_AMBER_PALETTE[level][i] - channel) * weight)
+    const channel = a[i] + (b[i] - a[i]) * (stop - index)
+    target[i] = computeDitherLevel(channel / 255, x, y, 256)
   }
   return target
 }
 
-/**
- * Architectural departures-hall directional light-field.
- * Produces a calm, geometric overhead lightwell + sweeping twilight amber horizon band
- * (zero noisy blotches), quantized cleanly through Bayer 4×4 ordered dithering.
- */
 function sampleArchitecturalLightField(
-  nx: number,
-  ny: number,
-  t: number,
-  px: number,
-  py: number,
-  pointerStrength: number,
-  isStandby: boolean
-): { cool: number; warm: number } {
-  // Subtle slow horizontal architectural light drift
-  const drift = Math.sin(t * 0.24) * 0.08
-  const sweepX = nx - (0.5 + drift)
-
-  // 1. Overhead terminal lightwell — broad calm directional wash from upper arch
-  const ceilingDistY = ny / 0.58
-  const ceilingSpreadX = (nx - 0.5) * 1.15
-  const overheadWash =
-    Math.exp(-(ceilingDistY * ceilingDistY * 1.45 + ceilingSpreadX * ceilingSpreadX * 0.65)) *
-    (isStandby ? 0.52 : 0.78)
-
-  // Subtle vertical architectural bay ribs modulating overhead lightwell falloff
-  const bayRib = 0.5 + 0.5 * Math.cos(nx * Math.PI * 10)
-  const bayMod = 0.92 + bayRib * 0.08
-
-  // 2. Horizon track-datum warm amber light band (anchored at y = 0.66)
-  const horizonY = isStandby ? 0.64 : 0.66
-  const dyH = (ny - horizonY) / (isStandby ? 0.16 : 0.20)
-  const horizonCore = Math.exp(-(dyH * dyH))
-  const horizonSweep = Math.exp(-(sweepX * sweepX * 1.35))
-  const gentleBreath = 0.92 + 0.08 * Math.sin(t * 0.42 + nx * 2.4)
-  let warm = horizonCore * (0.34 + 0.66 * horizonSweep) * gentleBreath * (isStandby ? 0.56 : 0.92)
-
-  // Cool atmospheric glow lifting subtly above the horizon
-  const upperBandY = (ny - (horizonY - 0.14)) / 0.28
-  let cool = overheadWash * bayMod + Math.exp(-(upperBandY * upperBandY)) * (isStandby ? 0.20 : 0.34)
-
-  // Subtle calm interactive lightwell follow on pointer move (start screen only)
-  if (!isStandby && pointerStrength > 0.005) {
-    const dx = nx - px
-    const dy = ny - py
-    const r2 = dx * dx + dy * dy
-    if (r2 < 0.18) {
-      const halo = Math.exp(-r2 * 18) * pointerStrength
-      const ripple = Math.sin(Math.sqrt(r2) * 32 - t * 1.4) * halo * 0.035
-      warm += halo * 0.16 + ripple
-      cool += halo * 0.12 + ripple
-    }
-  }
-
+  nx: number, ny: number, t: number, px: number, py: number,
+  pointerStrength: number, isStandby: boolean
+): { ceiling: number; floor: number } {
+  const drift = Math.sin(t * 0.24) * 0.055
+  const dx = nx - 0.38 - drift
+  const dy = ny - 0.1
+  const reflection = ny - 0.72
+  const ceiling = Math.exp(-dx * dx * 3 - dy * dy * 5)
+  const floor = Math.exp(-reflection * reflection * 32 - (nx - 0.72) ** 2 * 3)
+  const halo = pointerStrength > 0.005 ? pointerStrength * Math.exp(-((nx - px) ** 2 + (ny - py) ** 2) * 16) : 0
   return {
-    cool: cool < 0 ? 0 : cool > 1 ? 1 : cool,
-    warm: warm < 0 ? 0 : warm > 1 ? 1 : warm
+    ceiling: ceiling * (isStandby ? 0.55 : 0.84) + 0.1 * halo,
+    floor: floor * (isStandby ? 0.43 : 0.72)
   }
 }
 
@@ -183,7 +131,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
         const ny = y * invH
         for (let x = 0; x < gridW; x++) {
           const nx = x * invW
-          const { cool, warm } = sampleArchitecturalLightField(
+          const { ceiling, floor } = sampleArchitecturalLightField(
             nx,
             ny,
             t,
@@ -192,7 +140,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
             pointer.strength,
             isStandby
           )
-          const shade = computeDitherColor(cool, warm, x, y, shadeBuffer)
+          const shade = computeDitherColor(ceiling, floor, x, y, shadeBuffer)
           data[offset] = shade[0]
           data[offset + 1] = shade[1]
           data[offset + 2] = shade[2]

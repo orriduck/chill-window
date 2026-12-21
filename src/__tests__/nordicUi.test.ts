@@ -117,6 +117,8 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
     expect(normalAppHtml).not.toMatch(/Window Shades/i)
     expect(normalAppHtml).not.toMatch(/Reset Camera/i)
     expect(normalAppHtml).not.toMatch(/Shortcuts/i)
+    expect(normalAppHtml).toContain('Tap a seat to move.')
+    expect(normalAppHtml).not.toMatch(/L · Lights|T · Tea|popover-kbd/)
 
     // Bottom-centered Solari bar, View & Options popovers: version tag, 4 carriage chips, 6 prop icons, ZERO focus timer or verbose footer
     expect(normalAppHtml).toContain(APP_VERSION_TAG)

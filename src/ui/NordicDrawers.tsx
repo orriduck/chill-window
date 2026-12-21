@@ -2,7 +2,7 @@ import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { moveToCarriage } from './cabinMove'
-import { IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
+import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import {
   IconCarBistro,
   IconCarDeluxe,
@@ -53,6 +53,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       aria-label="Options Menu"
     >
       <div className="compact-drawer-bar">
+        <span className="sign-category"><IconCabinMenu size={23} /></span>
         <span className="popover-title">Options</span>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close Menu">
           <IconClose size={14} />
@@ -128,8 +129,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       <div className="compact-divider" />
 
       <div className="popover-section-label" role="note" aria-label="Cabin Props" style={{ lineHeight: 1.55 }}>
-        Tap a seat to move. Tap the wall switch for lights or the kettle for tea.
-        <br />L · Lights　C · Cove　B · Blinds<br />T · Tea　J · Journal　[ ] · Seats
+        Tap a seat to move. Tap the switch for lights or the kettle for tea.
       </div>
 
       {debugMode && (

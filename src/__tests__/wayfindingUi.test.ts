@@ -82,7 +82,8 @@ describe('standby presentation and telemetry', () => {
     const html = renderToStaticMarkup(React.createElement(StandbyOverlay, standby))
     expect(html).toContain('22:30')
     expect(html).toContain('Switzerland')
-    expect(html).toContain('Next station · ETA')
+    expect(html).toContain('Next station')
+    expect(html).toContain('>ETA<')
     expect(html).toContain('aria-modal="true"')
     expect(html).toContain('Sound On')
     expect(html).toContain('data-dialog-initial-focus="true"')
@@ -90,13 +91,14 @@ describe('standby presentation and telemetry', () => {
     expect(dwelling).toContain('Departs in')
     expect(dwelling).toContain('0:13')
     const held = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, stationPhase: 'dwelling', stationHold: true }))
-    expect(held).toContain('At platform · Held')
+    expect(held).toContain('At platform')
+    expect(held).toContain('HOLD')
   })
 
   it('keeps the background sound preference On while making a muted ride explicit', () => {
     const html = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, audioMuted: true }))
     expect(html).toContain('Sound On')
-    expect(html).toContain('Sound is muted for this ride.')
+    expect(html).toContain('Ride muted')
     expect(html).toContain('aria-pressed="true"')
     expect(html).not.toContain('standby-btn is-on')
     expect(renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, visible: false }))).toBe('')
@@ -113,8 +115,12 @@ describe('standby presentation and telemetry', () => {
   })
 })
 
-it('blends the previous slate/amber boundary continuously while preserving dither quantization', () => {
-  const before = computeDitherColor(0.6, 0.6 * 0.85 - 0.001, 1, 2)
-  const after = computeDitherColor(0.6, 0.6 * 0.85 + 0.001, 1, 2)
-  expect(Math.max(...after.map((channel, i) => Math.abs(channel - before[i])))).toBeLessThanOrEqual(1)
+it('keeps the cobalt light field continuous across adjacent palette stops', () => {
+  for (const stop of [1 / 3, 2 / 3]) {
+    const before = computeDitherColor(stop - 0.001, 0, 1, 2)
+    const after = computeDitherColor(stop, 0.001, 1, 2)
+    expect(Math.max(...after.map((channel, i) => Math.abs(channel - before[i])))).toBeLessThanOrEqual(1)
+    expect(after[2]).toBeGreaterThan(after[1])
+    expect(after[1]).toBeGreaterThan(after[0])
+  }
 })

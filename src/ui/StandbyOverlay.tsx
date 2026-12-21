@@ -1,22 +1,11 @@
 import React, { useRef } from 'react'
 import type { StationPhase } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
-import { getRegionSpec } from '../world/regions/RegionRegistry'
-import { countryPlate } from './PlacePanel'
-import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
+import { DepartureBoard } from './DepartureBoard'
+import { formatCompactEta, formatSolariEta } from './nordicFormat'
 import { DitherBackground } from './DitherBackground'
-import { FlipValue } from './FlipValue'
-import { JourneyValue } from './JourneyValue'
 import { useDialogFocus } from './useDialogFocus'
-import {
-  IconAudio,
-  IconAudioMuted,
-  IconClock,
-  IconDepart,
-  IconHold,
-  IconNextStop,
-  IconRegionPin
-} from './HudIcons'
+import { IconAudio, IconAudioMuted, IconHold, IconNextStop } from './HudIcons'
 
 export interface StandbyOverlayProps {
   visible: boolean
@@ -64,10 +53,6 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   useDialogFocus(dialogRef, visible, onResume)
   if (!visible) return null
 
-  const clockText = formatClock24(timeOfDay)
-  const zoneText = localZoneLabel || 'UTC'
-  const plate = countryPlate(currentCountry)
-  const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
   const nextStop = formatSolariEta({
     phase: stationPhase,
     hold: stationHold,
@@ -87,7 +72,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
 
   const audioShort = backgroundAudioEnabled ? 'On' : 'Off'
   const audible = backgroundAudioEnabled && !audioMuted
-  const departureLabel = nextStop.atStation ? (stationHold ? 'At platform · Held' : 'Departs in') : 'Next station · ETA'
+  const departureLabel = nextStop.atStation ? (stationHold ? 'Departure' : 'Departs in') : 'ETA'
   const audioAria = audioMuted && backgroundAudioEnabled
     ? 'Background audio: On (sound muted)'
     : `Background audio: ${audioShort}`
@@ -108,41 +93,23 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
       <div className="dither-vignette" aria-hidden="true" />
 
       <div className="standby-card">
-        <div className="standby-head">
-          <span className="standby-icon" aria-hidden="true">
-            <IconHold size={16} />
-          </span>
-          <h2 className="standby-title">Standby</h2>
-        </div>
-        <p id="standby-description" className="standby-description">The view is resting. Your journey continues.</p>
-
-        <div className="standby-strip" role="group" aria-label="Journey status">
-          <div className="standby-cell" title={`${nextStop.name} · ${nextStop.eta}`}>
-            <FlipValue className="standby-cell-label" flipKey={departureLabel}>{departureLabel}</FlipValue>
-            <span className="standby-cell-primary">
-              <IconNextStop size={17} className="wayfind-glyph-inline" />
-              <JourneyValue value={compactEta} />
-            </span>
-            <FlipValue className="standby-cell-secondary" flipKey={nextStop.name}>{nextStop.name}</FlipValue>
+        <header className="departure-header">
+          <span className="sign-category"><IconHold size={28} /></span>
+          <div>
+            <h2 className="standby-title">Standby</h2>
+            <p id="standby-description" className="standby-description">Your journey continues.</p>
           </div>
-          <div className="standby-cell" title={`${plate.name} · ${regionName}`}>
-            <span className="standby-cell-label">Region</span>
-            <span className="standby-cell-primary">
-              <IconRegionPin size={17} className="wayfind-glyph-inline" />
-              <FlipValue flipKey={plate.name}>{plate.name}</FlipValue>
-            </span>
-            <FlipValue className="standby-cell-secondary" flipKey={regionName}>{regionName}</FlipValue>
-          </div>
-          <div className="standby-cell" title={`${clockText} ${zoneText}`}>
-            <span className="standby-cell-label">Local time</span>
-            <span className="standby-cell-primary">
-              <IconClock size={17} className="wayfind-glyph-inline" />
-              <JourneyValue value={clockText} />
-            </span>
-            <span className="standby-cell-secondary"><JourneyValue value={zoneText} /></span>
-          </div>
-        </div>
-
+        </header>
+        <DepartureBoard
+          station={nextStop.name}
+          atStation={nextStop.atStation}
+          event={departureLabel}
+          countdown={compactEta}
+          country={currentCountry}
+          regionId={currentRegionId}
+          timeOfDay={timeOfDay}
+          zone={localZoneLabel}
+        />
         <div className="standby-actions">
           <button
             type="button"
@@ -152,8 +119,10 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             aria-label={audioAria}
             onClick={onToggleBackgroundAudio}
           >
-            {audible ? <IconAudio size={17} /> : <IconAudioMuted size={17} />}
-            <span>Sound {audioShort}</span>
+            <span>Sound {audioShort}
+              {audioMuted && <small className="standby-audio-note">Ride muted</small>}
+            </span>
+            {audible ? <IconAudio size={24} /> : <IconAudioMuted size={24} />}
           </button>
 
           <button
@@ -164,11 +133,10 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             aria-label="Resume view"
             onClick={onResume}
           >
-            <IconDepart size={16} />
             <span>Resume</span>
+            <IconNextStop size={32} />
           </button>
         </div>
-        {audioMuted && <p className="standby-audio-note">Sound is muted for this ride.</p>}
       </div>
     </div>
   )
