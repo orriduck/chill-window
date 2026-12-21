@@ -94,18 +94,6 @@ export function shouldRunFullBootPipelineWarmup(opts: {
 }
 
 /**
- * Enable `@casmo/tree.js` GPU forests + 512x8 impostor atlases only on desktop WebGPU (`> 1024px`).
- * Compact mobile viewports (`<= 1024px`) stay on classic `ForestLodSystem` to avoid double-allocating
- * TreeJS forests and impostor atlases alongside preallocated forest pools.
- */
-export function shouldEnableTreeJs(opts: {
-  isWebGPU: boolean
-  viewportWidth: number
-}): boolean {
-  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth)
-}
-
-/**
  * Cap Basis Universal KTX2 transcoder workers to prevent Safari WebAssembly memory bloat.
  * Each Basis worker allocates ~32–48 MB of WASM linear memory; capping to 1 on mobile/WebGL 2
  * slashes peak WASM memory from ~340 MB down to ~45 MB while keeping desktop fast.

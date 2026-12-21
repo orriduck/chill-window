@@ -9,7 +9,6 @@ import {
   resolveViewportSize,
   scheduleIdleWork,
   shouldResumeAudioContextState,
-  shouldEnableTreeJs,
   shouldRunFullBootPipelineWarmup,
   shouldUseCanvasAntialias,
   shouldUseMsaaPostProcess
@@ -92,15 +91,6 @@ describe('mobileCompat & iOS Safari compatibility policies', () => {
     expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393 })).toBe(false)
     expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 393 })).toBe(false)
     expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 1440 })).toBe(false)
-  })
-
-  it('gates TreeJS GPU forests to desktop WebGPU only while keeping mobile WebGPU on classic ForestLodSystem', () => {
-    expect(shouldEnableTreeJs({ isWebGPU: true, viewportWidth: 1440 })).toBe(true)
-    expect(shouldEnableTreeJs({ isWebGPU: true, viewportWidth: 1025 })).toBe(true)
-    expect(shouldEnableTreeJs({ isWebGPU: true, viewportWidth: 1024 })).toBe(false)
-    expect(shouldEnableTreeJs({ isWebGPU: true, viewportWidth: 393 })).toBe(false)
-    expect(shouldEnableTreeJs({ isWebGPU: false, viewportWidth: 393 })).toBe(false)
-    expect(shouldEnableTreeJs({ isWebGPU: false, viewportWidth: 1440 })).toBe(false)
   })
 
   it('caps KTX2 Basis workers and terrain array texture size on mobile & WebGL 2 fallback', () => {

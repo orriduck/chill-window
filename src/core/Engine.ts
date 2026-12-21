@@ -26,7 +26,6 @@ import {
   resolveKtx2WorkerLimit,
   resolveTerrainArraySize,
   resolveViewportSize,
-  shouldEnableTreeJs,
   shouldRunFullBootPipelineWarmup,
   shouldUseCanvasAntialias,
   shouldUseMsaaPostProcess
@@ -1093,14 +1092,7 @@ export class Engine {
       lodState: initRf.lodState
     })
 
-    if (
-      shouldEnableTreeJs({
-        isWebGPU: this.backendLabel === 'WebGPU',
-        viewportWidth: resolveViewportSize().width
-      })
-    ) {
-      await this.worldStreamer.forestLod.enableTreeJs()
-    }
+    if (this.backendLabel === 'WebGPU') await this.worldStreamer.forestLod.enableTreeJs()
 
     store.setLoadingProgress(60, 'Pipelines …', 'TSL PIPELINES')
     const [{ bloom: bloomFn }, { fxaa: fxaaFn }] = await postProcessModulePromise
