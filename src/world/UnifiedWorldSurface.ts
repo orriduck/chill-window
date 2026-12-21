@@ -221,6 +221,7 @@ export function evaluateMacroWorldHeight(
 }
 
 interface SplineCacheState {
+  rebaseVersion: number
   centerS: number
   anchorS: number
   minS: number
@@ -354,6 +355,8 @@ export class UnifiedWorldSurface {
     const splineAnchor = this.spline.getAnchorS()
     if (
       this.cache &&
+      // A streamed track can replace the curve at the same station without moving the anchor.
+      this.cache.rebaseVersion === this.spline.getRebaseVersion() &&
       this.cache.anchorS === splineAnchor &&
       Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S
     ) {
@@ -414,6 +417,7 @@ export class UnifiedWorldSurface {
     }
 
     this.cache = {
+      rebaseVersion: this.spline.getRebaseVersion(),
       centerS,
       anchorS: this.spline.getAnchorS(),
       minS,
