@@ -4,7 +4,7 @@ import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
-import { FlipValue } from './FlipValue'
+import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { formatClock24, formatSolariEta } from './nordicFormat'
 import {
@@ -43,6 +43,11 @@ const WEATHER_LABELS: Record<WeatherPreset, string> = {
   mist: 'Mist'
 }
 
+const WEATHER_ICONS = {
+  clear: IconWeatherClear, night: IconWeatherNight, rain: IconWeatherRain,
+  mist: IconWeatherMist, snow: IconWeatherSnow
+}
+
 const TRACK_SHORT_LABELS: Record<RadioChannelId, string> = {
   'felt-piano': 'Piano',
   'alpine-rhodes': 'Rhodes',
@@ -63,7 +68,7 @@ export function resolveSpeedFlipKey(speedKmh: number): string {
 
 export interface SolariBlockProps {
   id: SolariBlockId
-  /** Change in flipKey triggers a smooth text-only vertical flip on the value token. */
+  /** Semantic face, independent of numeric ticks. */
   flipKey: string
   icon: React.ReactNode
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
@@ -91,6 +96,9 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   onClick,
   className = ''
 }) => {
+  const context = id === 'time' || id === 'weather' ? flipKey : undefined
+  const reading = useReadingChange<HTMLSpanElement>(context)
+  const detail = useReadingChange<HTMLSpanElement>(context)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const blockRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -109,7 +117,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
     }
   }, [detailsOpen])
   const inner = (
-    <span className="wayfind-slot-core">
+    <span ref={reading} className="wayfind-slot-core">
       <span className="wayfind-icon" aria-hidden="true">{icon}</span>
       {compactValue !== undefined && (
         typeof compactValue === 'string' || typeof compactValue === 'number' ? (
@@ -122,17 +130,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
           </FlipValue>
         )
       )}
-      {expandLabel !== undefined && (
-        <span className="wayfind-expand">
-          <span className="wayfind-expand-inner">
-            {typeof expandLabel === 'string' && /\d/u.test(expandLabel) ? (
-              <span className="wayfind-expand-text"><JourneyValue value={expandLabel} /></span>
-            ) : (
-              <FlipValue flipKey={flipKey} className="wayfind-expand-text">{expandLabel}</FlipValue>
-            )}
-          </span>
-        </span>
-      )}
+      {expandLabel !== undefined && <span className="wayfind-expand" hidden>{expandLabel}</span>}
     </span>
   )
 
@@ -169,6 +167,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
       className={sharedClasses}
       data-solari-block={id}
       data-details-open={detailsOpen}
+      data-weather={id === 'weather' ? flipKey : undefined}
       aria-label={ariaLabel}
       aria-expanded={detailsOpen}
       aria-controls={`wayfind-detail-${id}`}
@@ -183,7 +182,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
     >
       {inner}
       <span id={`wayfind-detail-${id}`} className="wayfind-detail" aria-hidden="true">
-        {detailsOpen && ariaLabel && <JourneyValue value={ariaLabel} />}
+        {detailsOpen && ariaLabel && <span ref={detail} className="wayfind-detail-reading"><JourneyValue value={ariaLabel} /></span>}
       </span>
     </button>
   )
@@ -191,18 +190,19 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
 function JourneyCarousel({ station, location }: { station: string; location: string }) {
   const [showLocation, setShowLocation] = useState(false)
+  const face = showLocation ? 'region' : 'station'
   const label = showLocation ? location : station
   return (
     <button
       type="button"
       className="journey-carousel"
+      data-face={face}
       aria-label={`${label}. Show ${showLocation ? 'station' : 'region'}`}
       onClick={() => setShowLocation((show) => !show)}
     >
-      <FlipValue flipKey={label} className="journey-carousel-name">{label}</FlipValue>
+      <FlipValue flipKey={`${face}:${label}`} className="journey-carousel-name">{label}</FlipValue>
       <span className="journey-carousel-pages" aria-hidden="true">
-        <i className={!showLocation ? 'is-current' : undefined} />
-        <i className={showLocation ? 'is-current' : undefined} />
+        <i />
       </span>
     </button>
   )
@@ -265,16 +265,8 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const tempShort = `${roundedTemp}°`
   const weatherWord = WEATHER_LABELS[weather] ?? 'Clear'
 
-  const WeatherIcon =
-    weather === 'snow'
-      ? IconWeatherSnow
-      : weather === 'rain'
-        ? IconWeatherRain
-        : weather === 'mist'
-          ? IconWeatherMist
-          : daylightFactor < 0.25
-            ? IconWeatherNight
-            : IconWeatherClear
+  const sky = weather === 'clear' && daylightFactor < 0.25 ? 'night' : weather
+  const WeatherIcon = WEATHER_ICONS[sky]
 
   const plate = countryPlate(currentCountry)
   const regionName = getRegionSpec(currentRegionId)?.name ?? currentRegionId
@@ -316,7 +308,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={nextStopFull.name}
             icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
             compactValue={nextStopFull.eta}
-            className={departureHeld ? 'is-held' : undefined}
+            className={departureHeld ? 'is-held' : nextStopFull.atStation ? 'is-departure' : 'is-arrival'}
             interactive
             active={activeDrawer === 'route'}
             ariaLabel={
@@ -327,31 +319,27 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             ariaExpanded={activeDrawer === 'route'}
             onClick={() => onToggleDrawer('route')}
           />
-
         </div>
 
         <div className="wayfind-pill wayfind-pill-telemetry" data-testid="wayfind-pill-telemetry">
-          {/* 1. Time / Timezone */}
           <SolariBlock
             id="time"
-            flipKey={`${clockText}|${zoneText}`}
+            flipKey={zoneText}
             icon={<IconClock size={17} />}
             compactValue={clockText}
             expandLabel={zoneText}
             ariaLabel={`Local time ${clockText} ${zoneText}`}
           />
 
-          {/* 2. Weather / Temperature */}
           <SolariBlock
             id="weather"
-            flipKey={`${weather}|${roundedTemp}`}
+            flipKey={sky}
             icon={<WeatherIcon size={17} />}
             compactValue={tempShort}
             expandLabel={weatherWord}
             ariaLabel={`${weatherWord}, ${roundedTemp}°C`}
           />
 
-          {/* 5. Speed */}
           <SolariBlock
             id="speed"
             flipKey={resolveSpeedFlipKey(displaySpeed)}
@@ -362,9 +350,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           />
         </div>
 
-        {/* Badge 2: Interactive Controls (3 Icon Menu Slots) */}
         <div className="wayfind-pill wayfind-pill-controls" data-testid="wayfind-pill-controls">
-          {/* 6. View (Menu) */}
           <SolariBlock
             id="view"
             flipKey={`view|${cameraMode}`}
@@ -377,7 +363,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             onClick={() => onToggleDrawer('view')}
           />
 
-          {/* 7. Audio / Music (Menu) */}
           <SolariBlock
             id="audio"
             flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
@@ -390,7 +375,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             onClick={() => onToggleDrawer('sound')}
           />
 
-          {/* 8. Options (Menu) */}
           <SolariBlock
             id="options"
             flipKey={`options|${activeCarriage}|${debugMode ? 'd' : 'n'}`}

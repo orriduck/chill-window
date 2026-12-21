@@ -1,16 +1,16 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type JumpLoading } from '../store/trainStore'
 import { DepartureBoard } from './DepartureBoard'
-import { formatCompactEta } from './nordicFormat'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
+import { JourneyHorizon } from './JourneyHorizon'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
 import { StandbyEntry } from './StandbyEntry'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
-import { IconExteriorTrain, IconNextStop, IconRouteAtlas } from './HudIcons'
+import { IconNextStop } from './HudIcons'
 
 const loadRouteAtlasModal = () =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
@@ -25,8 +25,8 @@ const LazyTravelJournalModal = lazy(() =>
 )
 
 interface EditorialLoadingCurtainProps {
-  title?: string
-  subtitle?: string
+  boardingStation?: string
+  debugMode: boolean
   loadingProgress: number
   loadingStage: string
   detail?: string
@@ -34,14 +34,13 @@ interface EditorialLoadingCurtainProps {
   revealing: boolean
   hasSavedRide: boolean
   journey?: React.ComponentProps<typeof DepartureBoard>
-  showVersionTag?: boolean
   onContinue: () => void
   onChooseStation: () => void
 }
 
 const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
-  title = 'Chill Window',
-  subtitle = 'The infinite global train travel experience',
+  boardingStation,
+  debugMode,
   loadingProgress,
   loadingStage,
   detail,
@@ -49,77 +48,37 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   revealing,
   hasSavedRide,
   journey,
-  showVersionTag = true,
   onContinue,
   onChooseStation
 }) => {
-  const clampedPct = choosing ? 100 : Math.max(0, Math.min(100, Math.round(loadingProgress)))
+  const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
+  const entry = journey && (choosing || revealing)
 
   return (
     <div
       className={`loading-screen ${choosing ? 'is-choosing' : ''} ${revealing ? 'is-revealing' : ''}`}
       role={choosing ? 'dialog' : 'status'}
       aria-live="polite"
-      aria-label={choosing ? 'Start your ride' : undefined}
+      aria-label={choosing ? 'Start your ride' : 'Preparing your ride'}
       aria-hidden={revealing}
       inert={revealing}
     >
       <DitherBackground active={!revealing} pixelSize={4} variant="start" />
-      <div className="dither-arch-grid" aria-hidden="true" />
-      <div className="dither-vignette" aria-hidden="true" />
-
+      <JourneyHorizon />
       <div className="loading-centerpiece">
         <header className="departure-header">
-          <span className="sign-category"><IconExteriorTrain size={32} /></span>
-          <div>
-            <h1 className="loading-title">{showVersionTag ? title : 'Chill Window'}</h1>
-            {subtitle && <p className="loading-subtitle">{subtitle}</p>}
-          </div>
-          {showVersionTag && (
+          <h1 className="loading-title">Chill Window</h1>
+          {journey && (
             <a href="/about" className="start-version-tag" data-testid="start-version"
               title="About & Licenses" aria-label={`Chill Window ${APP_VERSION_TAG} — About & Licenses`}>
               {APP_VERSION_TAG}
             </a>
           )}
         </header>
-        {journey && (choosing || revealing) ? (
-          <DepartureBoard {...journey} />
-        ) : (
-          <div className="departure-board">
-            <div className="departure-location">
-              <span className="departure-phase">{showVersionTag ? 'Preparing your ride' : 'Boarding at'}</span>
-              <span className={showVersionTag ? 'departure-name loading-stage' : 'departure-name'}>
-                {showVersionTag ? loadingStage : title}
-              </span>
-            </div>
-          </div>
-        )}
 
-        <div className="loading-stage-swap">
-          {!choosing && (
-            <div className="loading-meter-wrap">
-              <div
-                className="loading-meter-track"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={clampedPct}
-                aria-label="Loading progress"
-              >
-                <div
-                  className="loading-meter-fill"
-                  style={{ width: `${clampedPct}%` }}
-                />
-              </div>
-              <div className="loading-meter-meta">
-                <span className="loading-stage-pill">{showVersionTag ? 'Loading' : loadingStage}</span>
-                <span className="loading-pct">{clampedPct}%</span>
-              </div>
-              {detail && <div className="loading-detail">{detail}</div>}
-            </div>
-          )}
-
-          {choosing && (
+        {entry ? (
+          <div className="entry-ready">
+            <DepartureBoard {...journey} />
             <div className="entry-choice">
               <button
                 className="entry-btn entry-btn-primary"
@@ -127,20 +86,32 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
                 onClick={onContinue}
                 autoFocus
               >
-                <span>{hasSavedRide ? 'Continue ride' : 'Start ride'}</span>
-                <IconNextStop size={32} />
+                {hasSavedRide ? 'Continue ride' : 'Start ride'}
+                <IconNextStop size={18} />
               </button>
-              <button
-                className="entry-btn entry-btn-quiet"
-                data-entry-action="choose-station"
-                onClick={onChooseStation}
-              >
-                <span>Choose a station</span>
-                <IconRouteAtlas size={32} />
+              <button className="entry-btn" data-entry-action="choose-station" onClick={onChooseStation}>
+                Choose a station
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="loading-meter-wrap">
+            {boardingStation && <div className="departure-name">{boardingStation}</div>}
+            <div className="loading-meter-meta">
+              <span>{boardingStation ? 'Boarding' : 'Preparing your ride'}</span>
+              <span className="loading-pct">{clampedPct}%</span>
+            </div>
+            <div className="loading-meter-track" role="progressbar" aria-label="Loading progress"
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampedPct}>
+              <div className="loading-meter-fill" style={{ width: `${clampedPct}%` }} />
+            </div>
+            {/* Keep boot probes available without announcing compiler events to passengers. */}
+            <div className="loading-diagnostics" hidden={!debugMode} aria-hidden="true">
+              <span className="loading-stage-pill">{loadingStage}</span>
+              {detail && <div className="loading-detail">{detail}</div>}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -253,7 +224,6 @@ export const App: React.FC = () => {
     return (
       <div className="loading-screen" role="alert" aria-live="assertive">
         <DitherBackground active={false} pixelSize={4} />
-        <div className="dither-vignette" aria-hidden="true" />
         <div className="nordic-sheet boot-error-card">
           <div className="loading-eyebrow">Renderer Unavailable</div>
           <h1 className="loading-title">Chill Window</h1>
@@ -441,15 +411,14 @@ export const App: React.FC = () => {
 
       {!showLoadingCurtain && jumpCurtain && (
         <EditorialLoadingCurtain
-          title={jumpCurtain.stationName}
-          subtitle={undefined}
+          boardingStation={jumpCurtain.stationName}
+          debugMode={debugMode}
           loadingProgress={jumpRevealing ? 100 : jumpCurtain.progress}
           loadingStage={jumpCurtain.stage}
           detail={jumpCurtain.detail}
           choosing={false}
           revealing={jumpRevealing}
           hasSavedRide={hasSavedRide}
-          showVersionTag={false}
           onContinue={() => {}}
           onChooseStation={() => {}}
         />
@@ -466,11 +435,10 @@ export const App: React.FC = () => {
           journey={{
             station: stationPhase === 'dwelling' ? currentStationName ?? nextStationName : nextStationName,
             atStation: stationPhase === 'dwelling',
-            event: stationPhase === 'dwelling' ? (stationHold ? 'Departure' : 'Departs in') : 'ETA',
-            countdown: formatCompactEta({ phase: stationPhase, hold: stationHold, dwellRemainingSec, nextStationDistanceM, nextStationEtaSec }),
-            country: currentCountry, regionId: currentRegionId, timeOfDay, zone: localZoneLabel
+            country: currentCountry,
+            regionId: currentRegionId
           }}
-          showVersionTag
+          debugMode={debugMode}
           onContinue={() => {
             setEntered(true)
             actions.enterRide?.({ muted: resolveMutedPreviewMode() })

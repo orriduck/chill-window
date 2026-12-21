@@ -1,5 +1,5 @@
 import type { RegionId } from '../world/regions/RegionSpec'
-import { FlipValue } from './FlipValue'
+import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { PlaceLine } from './PlacePanel'
 import { formatClock24 } from './nordicFormat'
@@ -7,37 +7,40 @@ import { formatClock24 } from './nordicFormat'
 interface DepartureBoardProps {
   station: string
   atStation: boolean
-  event: string
-  countdown: string
   country: string
   regionId: RegionId
-  timeOfDay: number
-  zone: string
+  timing?: { event: string; countdown: string; timeOfDay: number; zone: string }
 }
 
 export function DepartureBoard({
-  station, atStation, event, countdown, country, regionId, timeOfDay, zone
+  station, atStation, country, regionId, timing
 }: DepartureBoardProps) {
+  const zoneText = timing?.zone || 'UTC'
+  const clock = useReadingChange<HTMLElement>(zoneText)
   return (
-    <div className="departure-board" role="group" aria-label="Journey status">
-      <div className="departure-location">
-        <span className="departure-phase">{atStation ? 'At platform' : 'Next station'}</span>
-        <FlipValue className="departure-name" flipKey={station}>{station}</FlipValue>
-      </div>
-      <div className="departure-line">
-        <div className="departure-event">
-          <span>{event}</span>
-          <strong><JourneyValue value={countdown} /></strong>
+    <div className="departure-board" role="group" aria-label={atStation ? `At platform · ${station}` : `Next station · ${station}`}>
+      {atStation ? (
+        <PlaceLine country={country} regionId={regionId} />
+      ) : (
+        <span className="departure-phase">Next station</span>
+      )}
+      <FlipValue className="departure-name" flipKey={station}>{station}</FlipValue>
+      {timing && (
+        <div className="departure-line">
+          <div className="departure-event">
+            <span>{timing.event}</span>
+            <strong><JourneyValue value={timing.countdown} /></strong>
+          </div>
+          <div>
+            <span>Local time</span>
+            <strong ref={clock}>
+              <JourneyValue value={formatClock24(timing.timeOfDay)} />
+              <small><JourneyValue value={zoneText} /></small>
+            </strong>
+          </div>
         </div>
-        <div>
-          <span>Local time</span>
-          <strong><JourneyValue value={formatClock24(timeOfDay)} /><small><JourneyValue value={zone || 'UTC'} /></small></strong>
-        </div>
-        <div className="departure-region">
-          <span>Region</span>
-          <PlaceLine country={country} regionId={regionId} />
-        </div>
-      </div>
+      )}
+      {!atStation && <PlaceLine country={country} regionId={regionId} />}
     </div>
   )
 }
