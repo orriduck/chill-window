@@ -9,22 +9,21 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/fonts/interface.css" />
     <style>
       :root {
-        --bg: #0e1014;
-        --panel-bg: linear-gradient(180deg, #1b2029 0%, #151920 56%, #12151b 100%);
-        --panel-well: #101318;
-        --ink: #f4f4f0;
-        --ink-secondary: #a2a8b2;
+        --bg: #0b1320;
+        --panel-bg: linear-gradient(180deg, #19263a 0%, #121e30 100%);
+        --panel-well: #0c1522;
+        --ink: #f5f7fc;
+        --ink-secondary: #b0bdce;
         --ink-muted: #7b828d;
         --hairline: rgba(255, 255, 255, 0.13);
         --hairline-subtle: rgba(255, 255, 255, 0.08);
         --specular: rgba(255, 255, 255, 0.14);
-        --signal-amber: #f0c445;
-        --signal-amber-bg: radial-gradient(110% 135% at 50% 12%, #f8db7a 0%, #f0c445 58%, #dfa826 100%);
+        --signal-amber: #f8d957;
+        --signal-amber-bg: var(--signal-amber);
         --signal-ink: #111317;
-        --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
-        --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
 
@@ -510,7 +509,7 @@
     <div class="page">
       <nav class="topbar" aria-label="Page navigation">
         <a class="back-link" href="/">← Back to train</a>
-        <span class="version-badge">v2.4.215</span>
+        <span class="version-badge">v2.4.216</span>
       </nav>
 
       <header class="hero">
@@ -532,7 +531,7 @@
         <section id="software" aria-labelledby="software-heading">
           <div class="section-head">
             <h2 id="software-heading">Runtime Software</h2>
-            <span class="section-count">7 packages</span>
+            <span class="section-count">8 packages</span>
           </div>
           <ul class="list">
           <li class="row">
@@ -540,6 +539,14 @@
               <a class="row-title" href="https://github.com/Casmo/tree.js" rel="noopener noreferrer" target="_blank">@casmo/tree.js</a>
               <span class="row-version">v1.1.0</span>
               <div class="item-meta">Copyright (c) 2026 Mathieu</div>
+            </div>
+            <span class="license-pill">MIT</span>
+          </li>
+          <li class="row">
+            <div class="row-main">
+              <a class="row-title" href="https://number-flow.barvian.me" rel="noopener noreferrer" target="_blank">@number-flow/react</a>
+              <span class="row-version">v0.6.2</span>
+              <div class="item-meta">Copyright (c) 2024 Maxwell Barvian</div>
             </div>
             <span class="license-pill">MIT</span>
           </li>
@@ -658,9 +665,16 @@ SOFTWARE.</pre>
         <section id="data" aria-labelledby="data-heading">
           <div class="section-head">
             <h2 id="data-heading">Open Geodata &amp; Asset Attributions</h2>
-            <span class="section-count">7 sources</span>
+            <span class="section-count">8 sources</span>
           </div>
           <ul class="list">
+          <li class="row row-stack">
+            <div class="row-top">
+              <a class="row-title" href="https://github.com/rsms/inter" rel="noopener noreferrer" target="_blank">Inter</a>
+              <span class="license-pill">SIL OFL 1.1</span>
+            </div>
+            <p class="row-desc">Copyright The Inter Project Authors. Self-hosted interface and timetable typeface.</p>
+          </li>
           <li class="row row-stack">
             <div class="row-top">
               <a class="row-title" href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap &amp; Geofabrik</a>
@@ -906,7 +920,7 @@ SOFTWARE.</pre>
       </main>
 
       <footer>
-        <span>Chill Window · v2.4.215</span>
+        <span>Chill Window · v2.4.216</span>
         <div class="footer-links">
           <a href="https://github.com/orriduck/chill-window" rel="noopener noreferrer" target="_blank">Source on GitHub</a>
           <a href="/">← Back to train</a>

@@ -159,6 +159,12 @@ export function collectAboutData(rootDir = process.cwd()) {
 
   const dataAttributions = [
     {
+      name: 'Inter',
+      license: 'SIL OFL 1.1',
+      url: 'https://github.com/rsms/inter',
+      detail: 'Copyright The Inter Project Authors. Self-hosted interface and timetable typeface.'
+    },
+    {
       name: 'OpenStreetMap & Geofabrik',
       license: 'ODbL 1.0',
       url: 'https://www.openstreetmap.org/copyright',
@@ -319,22 +325,21 @@ export function renderAboutHtml(rootDir = process.cwd()) {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/fonts/interface.css" />
     <style>
       :root {
-        --bg: #0e1014;
-        --panel-bg: linear-gradient(180deg, #1b2029 0%, #151920 56%, #12151b 100%);
-        --panel-well: #101318;
-        --ink: #f4f4f0;
-        --ink-secondary: #a2a8b2;
+        --bg: #0b1320;
+        --panel-bg: linear-gradient(180deg, #19263a 0%, #121e30 100%);
+        --panel-well: #0c1522;
+        --ink: #f5f7fc;
+        --ink-secondary: #b0bdce;
         --ink-muted: #7b828d;
         --hairline: rgba(255, 255, 255, 0.13);
         --hairline-subtle: rgba(255, 255, 255, 0.08);
         --specular: rgba(255, 255, 255, 0.14);
-        --signal-amber: #f0c445;
-        --signal-amber-bg: radial-gradient(110% 135% at 50% 12%, #f8db7a 0%, #f0c445 58%, #dfa826 100%);
+        --signal-amber: #f8d957;
+        --signal-amber-bg: var(--signal-amber);
         --signal-ink: #111317;
-        --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
-        --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
 

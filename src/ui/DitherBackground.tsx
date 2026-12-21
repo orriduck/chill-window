@@ -8,20 +8,20 @@ const BAYER_4X4 = new Uint8Array([
   15, 7, 13, 5
 ])
 
-/** 4 anodized slate-obsidian & cool-ivory terminal lightwell shades. */
+/** Four cool shades shared by the entry and standby backgrounds. */
 export const DITHER_PALETTE: readonly (readonly [number, number, number])[] = [
-  [14, 17, 22],   // #0E1116 deep anodized obsidian
-  [23, 28, 36],   // #171C24 terminal slate panel
-  [41, 49, 61],   // #29313D brushed slate bevel
-  [76, 86, 100]   // #4C5664 cool overhead lightwell
+  [11, 19, 32],
+  [18, 30, 48],
+  [31, 49, 74],
+  [61, 82, 113]
 ] as const
 
-/** Restrained Schiphol warm signal-amber light-falloff shades (low 10–18% luminance). */
+/** Muted signal-yellow falloff. */
 const DITHER_AMBER_PALETTE: readonly (readonly [number, number, number])[] = [
-  [15, 17, 21],   // #0F1115 obsidian base
-  [31, 28, 24],
-  [65, 48, 29],
-  [119, 85, 42]
+  [13, 19, 28],
+  [33, 32, 26],
+  [66, 56, 35],
+  [113, 95, 48]
 ] as const
 
 /** Returns whether the dither background should run its rAF loop. */

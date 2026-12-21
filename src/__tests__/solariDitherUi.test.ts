@@ -130,10 +130,11 @@ describe('SolariBar 8-block order, flip keys, and ETA formatting', () => {
     expect(html).toContain('Options · Car 02')
   })
 
-  it('buckets speed flip keys cleanly and formats ETA / dwell states accurately', () => {
+  it('flips each displayed speed change and formats ETA / dwell states accurately', () => {
     expect(resolveSpeedFlipKey(0)).toBe('0')
-    expect(resolveSpeedFlipKey(141)).toBe('140')
-    expect(resolveSpeedFlipKey(144)).toBe('140')
+    expect(resolveSpeedFlipKey(140.6)).toBe('141')
+    expect(resolveSpeedFlipKey(141.3)).toBe('141')
+    expect(resolveSpeedFlipKey(144)).toBe('144')
     expect(resolveSpeedFlipKey(145)).toBe('145')
 
     expect(
