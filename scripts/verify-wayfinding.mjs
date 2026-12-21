@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict'
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { createServer } from 'node:net'
+import { cpus, loadavg, platform, release } from 'node:os'
+import { launchWebGpuBrowser, startPreview, assertAudioMuted, waitFrames } from './lib/browser.mjs'
+
+// Run under /usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock. Each mode owns its browser and server.
+const mobile = process.argv.includes('--mobile')
+const perf = process.argv.includes('--perf')
+const outArg = process.argv.indexOf('--out-dir')
+const out = resolve(outArg >= 0 ? process.argv[outArg + 1] : `.verify/five-lanes-ui/${mobile ? 'mobile' : 'desktop'}`)
+const portArg = process.argv.indexOf('--port')
+const reservation = createServer()
+await new Promise((resolvePort, reject) => {
+  reservation.once('error', reject)
+  reservation.listen(portArg >= 0 ? Number(process.argv[portArg + 1]) : 0, '127.0.0.1', resolvePort)
+})
+const port = reservation.address().port
+await new Promise((close) => reservation.close(close))
+mkdirSync(out, { recursive: true })
+copyFileSync(new URL(import.meta.url), resolve(out, 'harness.mjs'))
+process.env.npm_config_cache ??= resolve('.cache/npm')
+const results = {
+  version: JSON.parse(readFileSync('package.json')).version,
+  mode: mobile ? 'desktop Chrome touch emulation, 390x844' : 'desktop Chrome, 1440x900',
+  environment: { cpu: cpus()[0]?.model, cores: cpus().length, os: `${platform()} ${release()}`, loadAverage: loadavg(), lockInode: statSync('/tmp/chill-window-gpu.lock').ino, backgroundLoad: 'An inherited iOS 17.2 simulator/WebKit workload remains running; this host is not performance-isolated.' },
+  checks: [], errors: [], screenshots: [], performance: []
+}
+const preview = await startPreview(port)
+let browser
+let page
+process.once('SIGTERM', () => {
+  results.failure = 'The bounded probe received SIGTERM.'
+  results.verdict = 'NOT VERIFIED'
+  void (async () => {
+    if (browser) await browser.close().catch(() => {})
+    preview.stop()
+    writeFileSync(resolve(out, 'results.json'), JSON.stringify(results, null, 2))
+    process.exit(124)
+  })()
+})
+const check = (name, condition) => { assert.ok(condition, name); results.checks.push(name) }
+async function shot(name) {
+  await page.waitForTimeout(260)
+  await page.screenshot({ path: resolve(out, `${name}.png`) })
+  results.screenshots.push(`${name}.png`)
+}
+const diagnostic = () => page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
+try {
+  const launched = await launchWebGpuBrowser({ width: mobile ? 390 : 1440, height: mobile ? 844 : 900, dpr: mobile ? 2 : 1 })
+  browser = launched.browser
+  results.browserVersion = browser.version()
+  const context = mobile ? await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) : launched.context
+  page = await context.newPage()
+  page.on('pageerror', (error) => results.errors.push(`page: ${error.message}`))
+  page.on('console', (message) => { if (message.type() === 'error') results.errors.push(`console: ${message.text()}`) })
+  const activate = (locator) => mobile ? locator.tap() : locator.click()
+  await page.goto(preview.url, { waitUntil: 'domcontentloaded' })
+  await page.locator('[data-entry-action="continue"]').waitFor({ timeout: 90000 })
+  results.start = await page.evaluate(() => ({
+    version: document.querySelector('[data-testid="start-version"]')?.textContent,
+    subtitle: document.querySelector('.loading-subtitle')?.textContent,
+    entryCovered: (() => { const el = document.querySelector('[data-entry-action="continue"]'); const r = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(),
+    loadingMeterPresent: !!document.querySelector('.loading-meter-wrap'),
+    ua: navigator.userAgent, touch: matchMedia('(pointer: coarse)').matches
+  }))
+  check('ready entry has no overlapping progress meter', !results.start.loadingMeterPresent && !results.start.entryCovered)
+  check('start version matches build', results.start.version === `v${results.version}`)
+  check('accepted subtitle', results.start.subtitle === 'The infinite global train travel experience')
+  await shot('start')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const staticBackground = await page.locator('[data-testid="dither-background"]').evaluate((canvas) => canvas.toDataURL())
+  await page.waitForTimeout(250)
+  check('reduced motion keeps the start background static', staticBackground === await page.locator('[data-testid="dither-background"]').evaluate((canvas) => canvas.toDataURL()))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  if (mobile) await activate(page.locator('[data-entry-action="continue"]'))
+  else { await page.locator('[data-entry-action="continue"]').focus(); await page.keyboard.press('Enter') }
+  await page.locator('.loading-screen').waitFor({ state: 'detached', timeout: 25000 })
+  await waitFrames(page, 12)
+  check('journey launched with native input', await page.locator('.hud-shell.is-entered').count() === 1)
+  results.audio = await assertAudioMuted(page)
+  results.renderer = await diagnostic()
+  results.device = await page.evaluate(async () => {
+    const adapter = await navigator.gpu?.requestAdapter()
+    const info = adapter?.info
+    return info ? { vendor: info.vendor, architecture: info.architecture, device: info.device, description: info.description } : null
+  })
+  await shot('ride')
+
+  results.badges = await page.evaluate(() => {
+    const rect = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right } }
+    return { first: rect('.wayfind-pill-telemetry'), second: rect('.wayfind-pill-controls'), blocks: Array.from(document.querySelectorAll('[data-solari-block]')).map((el) => ({ id: el.dataset.solariBlock, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width })), viewportWidth: innerWidth }
+  })
+  check('core instrument order', results.badges.blocks.map((b) => b.id).join(',') === 'time,weather,region,next-station,speed,view,audio,options')
+  check('all badge targets are at least 44px', results.badges.blocks.every((b) => b.height >= 44 && b.width >= 44))
+  check('badges fit viewport', results.badges.first.x >= 0 && results.badges.first.right <= results.badges.viewportWidth + 1)
+  check(mobile ? 'mobile stacks two badges' : 'desktop spaces two badges', mobile ? results.badges.second.y > results.badges.first.y : results.badges.second.x > results.badges.first.right)
+  const time = page.locator('[data-solari-block="time"]')
+  if (mobile) await activate(time)
+  else await time.focus()
+  check('telemetry details open through keyboard or touch', await time.getAttribute('aria-expanded') === 'true')
+  await page.locator('#wayfind-detail-time').waitFor({ state: 'visible' })
+  await shot('details')
+  await page.keyboard.press('Escape')
+
+  await activate(page.locator('[data-solari-block="next-station"]'))
+  await page.locator('.atlas-search input').waitFor()
+  check('atlas receives initial focus', await page.locator('.atlas-header .nordic-close-btn').evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  check('atlas traps reverse Tab in its station directory', await page.evaluate(() => document.activeElement?.hasAttribute('data-station-row')))
+  await page.keyboard.press('Tab')
+  check('atlas wraps Tab to Close', await page.locator('.atlas-header .nordic-close-btn').evaluate((el) => el === document.activeElement))
+  results.timetable = await page.evaluate(() => ({ height: document.querySelector('.atlas-list').clientHeight, fontSize: getComputedStyle(document.querySelector('.atlas-row-title')).fontSize, rows: document.querySelectorAll('[data-station-row]').length, dialogOverflow: document.querySelector('.atlas-modal').scrollWidth > document.querySelector('.atlas-modal').clientWidth + 1 }))
+  check('all 190 station rows are available', results.timetable.rows === 190)
+  check('timetable is readable with no horizontal overflow', results.timetable.height >= (mobile ? 350 : 300) && !results.timetable.dialogOverflow)
+  await shot('timetable')
+  if (mobile) {
+    await activate(page.locator('.atlas-map-toggle'))
+    await page.locator('.atlas-world-frame').waitFor({ state: 'visible' })
+    await shot('map')
+    await activate(page.locator('.atlas-map-toggle'))
+  }
+  const firstRow = page.locator('[data-station-row="zurich-hb"]')
+  await firstRow.focus()
+  await page.keyboard.press('End')
+  check('End navigates to the final station without boarding', await page.evaluate(() => document.activeElement?.getAttribute('data-station-row')) === 'basel-sbb')
+  await page.keyboard.press('Home')
+  check('Home returns to first station', await firstRow.evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  check('Tab after the current row remains inside the atlas', await page.locator('.atlas-header .nordic-close-btn').evaluate((el) => el === document.activeElement))
+  await page.locator('.atlas-search input').fill('no-such-station-xyz')
+  await page.locator('.atlas-empty').waitFor()
+  check('search has an honest empty state', await page.locator('[data-station-row]').count() === 0)
+  await page.locator('.atlas-search input').fill('Sargans')
+  check('search narrows to the named station', await page.locator('[data-station-row]').count() === 1)
+  if (mobile) await activate(page.locator('[data-station-row="sargans"]'))
+  else { await page.locator('[data-station-row="sargans"]').focus(); await page.keyboard.press('Enter') }
+  await page.waitForFunction(() => window.__CHILL_WINDOW_ENGINE__.getMotionDiagnostics().currentStation?.name === 'Sargans', null, { timeout: 25000 })
+  await page.locator('.loading-screen').waitFor({ state: 'detached', timeout: 30000 })
+  check('row activation boards at Sargans', (await diagnostic()).stationPhase === 'dwelling')
+
+  await activate(page.locator('[data-solari-block="view"]'))
+  await activate(page.locator('[aria-label="Exterior"]'))
+  await waitFrames(page, 10)
+  check('exterior view still works', (await diagnostic()).cameraMode === 'exterior')
+  await activate(page.locator('[aria-label="Window"]'))
+  await waitFrames(page, 10)
+  check('return to the cabin still works', (await diagnostic()).cameraMode === 'window')
+  // Close View if the selected mode did not close it, then use only the ordinary Options actions.
+  await activate(page.locator('[data-solari-block="options"]'))
+  await page.locator('[data-testid="standby-entry"]').waitFor()
+  if (await page.locator('[aria-label="Depart Station"]').isVisible()) await activate(page.locator('[aria-label="Depart Station"]'))
+  await page.waitForTimeout(2000)
+  await activate(page.locator('[data-testid="standby-entry"]'))
+  await page.locator('[data-testid="standby-overlay"]').waitFor()
+  check('standby focus starts on Resume', await page.locator('[data-testid="standby-resume"]').evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  check('standby traps Tab on its sound control', await page.locator('[data-testid="standby-audio-toggle"]').evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  check('standby sound preference defaults On', await page.locator('[data-testid="standby-audio-toggle"]').getAttribute('aria-pressed') === 'true')
+  check('muted ride is clearly identified', await page.locator('.standby-audio-note').isVisible())
+  await shot('standby')
+  const beforePause = await page.evaluate(() => { const e = window.__CHILL_WINDOW_ENGINE__; e.resetPerfProfile(); return e.getMotionDiagnostics().s })
+  await page.waitForTimeout(3200)
+  results.pause = await page.evaluate(() => { const e = window.__CHILL_WINDOW_ENGINE__; return { renderedFrames: e.getPerfProfile().frameCount, motion: e.getMotionDiagnostics().s } })
+  results.pause.beforeS = beforePause
+  results.pause.movedM = results.pause.motion - beforePause
+  check('standby renders zero 3D frames', results.pause.renderedFrames === 0)
+  check('the train advances while the view rests', results.pause.motion > beforePause)
+  await activate(page.locator('[data-testid="standby-audio-toggle"]'))
+  check('background sound can be disabled', await page.locator('[data-testid="standby-audio-toggle"]').getAttribute('aria-pressed') === 'false')
+  await activate(page.locator('[data-testid="standby-audio-toggle"]'))
+  if (mobile) await activate(page.locator('[data-testid="standby-resume"]'))
+  else await page.keyboard.press('Escape')
+  await page.locator('[data-testid="standby-overlay"]').waitFor({ state: 'detached' })
+  await waitFrames(page, 12)
+  check('resume restarts 3D frames', await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getPerfProfile().frameCount > 0))
+  check('resume retains elapsed train position', (await diagnostic()).trainS >= Math.floor(results.pause.motion))
+  await shot('resumed')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  results.reducedMotion = await page.locator('.solari-text-face').first().evaluate((el) => getComputedStyle(el).animationName)
+  check('reduced motion suppresses text rolls', results.reducedMotion === 'none')
+  if (perf) {
+    // Five sequential ordinary cruise windows. No frame-cap override, freeze, profiler or debug isolation.
+    await page.waitForTimeout(3000)
+    for (let run = 0; run < 5; run++) {
+      await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.resetPerfProfile())
+      await page.waitForTimeout(8000)
+      const profile = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getPerfProfile())
+      results.performance.push(profile)
+      check(`cruise window ${run + 1} contains rendered work`, profile.frameCount > 100 && profile.realFps > 0)
+    }
+  }
+  results.finalRenderer = await diagnostic()
+  check('no console or page errors', results.errors.length === 0)
+  results.verdict = 'VERIFIED'
+} catch (error) {
+  results.failure = error.stack
+  results.verdict = 'NOT VERIFIED'
+  if (page) await shot('failure').catch(() => {})
+  process.exitCode = 1
+} finally {
+  results.finalLockInode = statSync('/tmp/chill-window-gpu.lock').ino
+  writeFileSync(resolve(out, 'results.json'), JSON.stringify(results, null, 2))
+  if (browser) await browser.close()
+  preview.stop()
+}
+console.log(`${results.mode}: ${results.verdict}, ${results.checks.length} checks, ${results.errors.length} console/page errors`)

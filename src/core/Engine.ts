@@ -2159,6 +2159,9 @@ export class Engine {
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
       },
+      enterStandby: () => {
+        this.setBackgroundPaused(true)
+      },
       resumeFromStandby: () => {
         this.setBackgroundPaused(false)
       },

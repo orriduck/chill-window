@@ -45,9 +45,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.48),
     inset 0 -1px 0 rgba(120, 82, 8, 0.34);
 
-  /* Unified Humanist Neo-Grotesque Transit Typography (Frutiger / SF Pro / Helvetica Neue — Zero Serif, Zero CDN) */
-  --font-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
-  --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Inter', sans-serif;
+  /* Use installed humanist faces, then the platform UI font. */
+  --font-display: 'Frutiger', 'Frutiger Neue', 'Myriad Pro', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Frutiger', 'Frutiger Neue', 'Myriad Pro', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   --tracking-eyebrow: 0.12em;
   --tracking-label: 0.06em;

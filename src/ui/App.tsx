@@ -5,6 +5,7 @@ import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
+import { StandbyEntry } from './StandbyEntry'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
@@ -63,6 +64,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       aria-live="polite"
       aria-label={choosing ? 'Start your ride' : undefined}
       aria-hidden={revealing}
+      inert={revealing}
     >
       <DitherBackground active={!revealing} pixelSize={4} variant="start" />
       <div className="dither-arch-grid" aria-hidden="true" />
@@ -287,14 +289,20 @@ export const App: React.FC = () => {
       </Suspense>
     ) : activeDrawer === 'menu' ? (
       <Suspense fallback={null}>
-        <LazyMenuSheet onClose={() => setActiveDrawer('none')} />
+        <div className="wayfind-options-stack">
+          <LazyMenuSheet onClose={() => setActiveDrawer('none')} />
+          <StandbyEntry onEnter={actions.enterStandby ? () => {
+            setActiveDrawer('none')
+            actions.enterStandby?.()
+          } : undefined} />
+        </div>
       </Suspense>
     ) : null
 
   return (
     <>
       {ready && (
-        <div className={`hud-shell ${entering ? 'is-entered' : 'is-waiting'}`}>
+        <div className={`hud-shell ${entering ? 'is-entered' : 'is-waiting'}`} inert={!entering || backgroundPaused}>
           <div
             className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
             aria-hidden="true"
@@ -372,7 +380,7 @@ export const App: React.FC = () => {
             </Suspense>
           )}
 
-          {/* Single Bottom-Centered Solari Rotating-Block Bar */}
+          {/* Journey telemetry and controls in two wayfinding badges. */}
           <div className="hud-bottom">
             <SolariBar
               timeOfDay={timeOfDay}
@@ -420,7 +428,10 @@ export const App: React.FC = () => {
           audioMuted={audioMuted}
           backgroundAudioEnabled={backgroundAudioEnabled}
           onToggleBackgroundAudio={() => actions.toggleBackgroundAudio?.()}
-          onResume={() => actions.resumeFromStandby?.()}
+          onResume={() => {
+            actions.resumeFromStandby?.()
+            window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-solari-block="options"]')?.focus({ preventScroll: true }))
+          }}
         />
       )}
 

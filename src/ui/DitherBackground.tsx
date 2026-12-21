@@ -19,9 +19,9 @@ export const DITHER_PALETTE: readonly (readonly [number, number, number])[] = [
 /** Restrained Schiphol warm signal-amber light-falloff shades (low 10–18% luminance). */
 const DITHER_AMBER_PALETTE: readonly (readonly [number, number, number])[] = [
   [15, 17, 21],   // #0F1115 obsidian base
-  [33, 30, 24],   // #211E18 subtle warm slate shadow
-  [68, 57, 30],   // #44391E restrained backlit amber wash
-  [124, 101, 40]  // #7C6528 warm horizon falloff crest
+  [31, 28, 24],
+  [65, 48, 29],
+  [119, 85, 42]
 ] as const
 
 /** Returns whether the dither background should run its rAF loop. */
@@ -45,6 +45,18 @@ export function computeDitherLevel(
   const scaled = clamped * maxIdx + threshold * 0.92
   const idx = Math.round(scaled)
   return idx <= 0 ? 0 : idx > maxIdx ? maxIdx : idx
+}
+
+/** Blend the light colours continuously before painting; no binary slate/amber seam. */
+export function computeDitherColor(cool: number, warm: number, x: number, y: number, target = [0, 0, 0]): readonly number[] {
+  const level = computeDitherLevel(Math.max(cool, warm), x, y)
+  const blend = warm / Math.max(0.001, cool + warm)
+  const weight = blend * blend * (3 - 2 * blend)
+  for (let i = 0; i < 3; i++) {
+    const channel = DITHER_PALETTE[level][i]
+    target[i] = Math.round(channel + (DITHER_AMBER_PALETTE[level][i] - channel) * weight)
+  }
+  return target
 }
 
 /**
@@ -95,8 +107,9 @@ function sampleArchitecturalLightField(
     const r2 = dx * dx + dy * dy
     if (r2 < 0.18) {
       const halo = Math.exp(-r2 * 18) * pointerStrength
-      warm += halo * 0.22
-      cool += halo * 0.16
+      const ripple = Math.sin(Math.sqrt(r2) * 32 - t * 1.4) * halo * 0.035
+      warm += halo * 0.16 + ripple
+      cool += halo * 0.12 + ripple
     }
   }
 
@@ -163,6 +176,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       const invH = 1 / Math.max(1, gridH - 1)
       const px = pointer.x
       const py = pointer.y
+      const shadeBuffer = [0, 0, 0]
 
       let offset = 0
       for (let y = 0; y < gridH; y++) {
@@ -178,10 +192,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
             pointer.strength,
             isStandby
           )
-          // Pick warm amber light-falloff where the horizon band dominates; cool slate lightwell elsewhere
-          const useWarm = warm > cool * 0.85
-          const level = computeDitherLevel(useWarm ? warm : cool, x, y)
-          const shade = useWarm ? DITHER_AMBER_PALETTE[level] : DITHER_PALETTE[level]
+          const shade = computeDitherColor(cool, warm, x, y, shadeBuffer)
           data[offset] = shade[0]
           data[offset + 1] = shade[1]
           data[offset + 2] = shade[2]
@@ -200,7 +211,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
     }
 
     const tick = (nowMs: number) => {
-      if (!shouldAnimateDither(active, reducedMotion)) {
+      if (!shouldAnimateDither(active, reducedMotion) || document.hidden) {
         stopLoop()
         return
       }
@@ -221,7 +232,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       stopLoop()
       resize()
       renderFrame(simTime)
-      if (shouldAnimateDither(active, reducedMotion)) {
+      if (shouldAnimateDither(active, reducedMotion) && !document.hidden) {
         lastDrawMs = 0
         rafId = window.requestAnimationFrame(tick)
       }
@@ -255,12 +266,14 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
 
     window.addEventListener('resize', onResize, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
+    document.addEventListener('visibilitychange', startOrPaint)
     mql?.addEventListener?.('change', onMotionChange)
 
     return () => {
       stopLoop()
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('visibilitychange', startOrPaint)
       mql?.removeEventListener?.('change', onMotionChange)
     }
   }, [active, pixelSize, isStandby])

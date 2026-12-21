@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import type { StationPhase } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
 import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
 import { DitherBackground } from './DitherBackground'
+import { useDialogFocus } from './useDialogFocus'
 import {
   IconAudio,
   IconAudioMuted,
@@ -35,7 +36,7 @@ export interface StandbyOverlayProps {
 }
 
 /**
- * Low-CPU background standby overlay displayed while the tab is hidden (`document.hidden`).
+ * Standby overlay for a resting view or hidden tab.
  * Uses a static single-frame Bayer ordered-dither backdrop (0 rAF loops) and compact
  * Mijksenaar wayfinding iconography while the train keeps advancing on schedule.
  */
@@ -57,6 +58,8 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   onToggleBackgroundAudio,
   onResume
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef, visible, onResume)
   if (!visible) return null
 
   const clockText = formatClock24(timeOfDay)
@@ -81,6 +84,8 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   })
 
   const audioShort = backgroundAudioEnabled ? 'On' : 'Off'
+  const audible = backgroundAudioEnabled && !audioMuted
+  const departureLabel = nextStop.atStation ? (stationHold ? 'At platform · Held' : 'Departs in') : 'Next station · ETA'
   const audioAria = audioMuted && backgroundAudioEnabled
     ? 'Background audio: On (sound muted)'
     : `Background audio: ${audioShort}`
@@ -88,8 +93,11 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   return (
     <div
       className="standby-overlay"
+      ref={dialogRef}
       role="dialog"
-      aria-label="Standby — paused in background"
+      aria-modal="true"
+      aria-label="Standby view"
+      aria-describedby="standby-description"
       data-testid="standby-overlay"
     >
       <DitherBackground active={false} pixelSize={4} variant="standby" />
@@ -103,9 +111,11 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
           </span>
           <h2 className="standby-title">Standby</h2>
         </div>
+        <p id="standby-description" className="standby-description">The view is resting. Your journey continues.</p>
 
         <div className="standby-strip" role="group" aria-label="Journey status">
           <div className="standby-cell" title={`${nextStop.name} · ${nextStop.eta}`}>
+            <span className="standby-cell-label">{departureLabel}</span>
             <span className="standby-cell-primary">
               <IconNextStop size={17} className="wayfind-glyph-inline" />
               <span>{compactEta}</span>
@@ -113,6 +123,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             <span className="standby-cell-secondary">{nextStop.name}</span>
           </div>
           <div className="standby-cell" title={`${plate.name} · ${regionName}`}>
+            <span className="standby-cell-label">Region</span>
             <span className="standby-cell-primary">
               <IconRegionPin size={17} className="wayfind-glyph-inline" />
               <span>{plate.name}</span>
@@ -120,6 +131,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             <span className="standby-cell-secondary">{regionName}</span>
           </div>
           <div className="standby-cell" title={`${clockText} ${zoneText}`}>
+            <span className="standby-cell-label">Local time</span>
             <span className="standby-cell-primary">
               <IconClock size={17} className="wayfind-glyph-inline" />
               <span>{clockText}</span>
@@ -131,20 +143,21 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
         <div className="standby-actions">
           <button
             type="button"
-            className={`standby-btn ${backgroundAudioEnabled ? 'is-on' : ''}`}
+            className={`standby-btn ${audible ? 'is-on' : ''}`}
             data-testid="standby-audio-toggle"
             aria-pressed={backgroundAudioEnabled}
             aria-label={audioAria}
             onClick={onToggleBackgroundAudio}
           >
-            {backgroundAudioEnabled ? <IconAudio size={17} /> : <IconAudioMuted size={17} />}
-            <span>{audioShort}</span>
+            {audible ? <IconAudio size={17} /> : <IconAudioMuted size={17} />}
+            <span>Sound {audioShort}</span>
           </button>
 
           <button
             type="button"
             className="standby-btn standby-btn-primary"
             data-testid="standby-resume"
+            data-dialog-initial-focus
             aria-label="Resume view"
             onClick={onResume}
           >
@@ -152,6 +165,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
             <span>Resume</span>
           </button>
         </div>
+        {audioMuted && <p className="standby-audio-note">Sound is muted for this ride.</p>}
       </div>
     </div>
   )
