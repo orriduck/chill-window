@@ -1,0 +1,1245 @@
+{
+  "base": "c06940ea1d7f00c13a0c6ca1a49b35bed658b05b",
+  "version": "2.4.214",
+  "scope": "Local candidate only. Live coverage remains 33/60; no PR, push, merge, version bump or deploy.",
+  "localPacks": 34,
+  "localHeroes": 34,
+  "guard": {
+    "command": "npm run verify:release -- --ci",
+    "testConcurrency": 1,
+    "thresholdsUnchanged": true,
+    "testSummary": "Tests  1182 passed | 2 todo (1184)",
+    "steps": [
+      "[PASS] typecheck (10.1s)",
+      "[PASS] build (8.9s)",
+      "[PASS] test (791.9s)",
+      "[PASS] check:budgets (8.7s)",
+      "[PASS] check:release (0.8s)",
+      "[PASS] docs:check (0.8s)",
+      "[PASS] wrangler dry-run (4.8s)"
+    ]
+  },
+  "aralPack": {
+    "id": "aral",
+    "name": "Aral",
+    "lon": 61.67,
+    "lat": 46.8,
+    "routeKm": 6088.968,
+    "path": "stations/aral/9cc91211617c/",
+    "hash": "9cc91211617c",
+    "bytes": 807552,
+    "files": {
+      "scene": {
+        "file": "scene.glb",
+        "bytes": 287868,
+        "hash": "97e24d5d7ae7"
+      },
+      "roads": {
+        "file": "roads.png",
+        "bytes": 14267,
+        "hash": "182a8c33ffa7",
+        "w": 2048,
+        "h": 1664,
+        "minA": -8228,
+        "maxA": 6001,
+        "minL": -5415,
+        "maxL": 6179
+      },
+      "hero": {
+        "file": "hero-station.glb",
+        "bytes": 60576,
+        "hash": "296df049192d"
+      },
+      "kit": {
+        "file": "kit.json",
+        "bytes": 410559,
+        "hash": "c5c8c10fce70"
+      },
+      "terrain": {
+        "file": "terrain.bin",
+        "bytes": 29282,
+        "hash": "568e9f0d3216",
+        "cellM": 150,
+        "n": 121
+      },
+      "track": {
+        "file": "track.bin",
+        "bytes": 5000,
+        "hash": "43f59556ac5e",
+        "terminus": false,
+        "inbound": 1250,
+        "outbound": 1250
+      }
+    },
+    "source": {
+      "kitBytes": 458021,
+      "terrainBytes": 39234
+    },
+    "totalGzip": 371595
+  },
+  "hero": {
+    "axis": "glTF X=left, Y=up, Z=along; values measured from decoded quantized export",
+    "headhouseBounds": {
+      "min": [
+        -41.90213070117831,
+        -1.5994855201080282,
+        -25.35286413752665
+      ],
+      "max": [
+        -27.128101434335683,
+        10.253765142477976,
+        23.149999618530273
+      ]
+    },
+    "designEnvelope": {
+      "alongMin": -24.8,
+      "alongMax": 22.6,
+      "leftMin": -40.8,
+      "leftMax": -27.8
+    },
+    "dimensionStatus": [
+      "47.4 m facade from dated OSM envelope, not a surveyed new facade",
+      "13 m depth fits mapped footprint; rear extent not independently measured",
+      "9.6 m roof height scaled from facade photo",
+      "16 facade bays counted approximately from partly occluded photos",
+      "trackside elevation uses interior window evidence and inferred matching rhythm"
+    ],
+    "primitives": [
+      {
+        "name": "Aral_blue_roof_legend",
+        "material": "steel_brushed.003",
+        "vertices": 2296,
+        "triangles": 2256,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_furniture_benches",
+        "material": "steel_brushed.003",
+        "vertices": 288,
+        "triangles": 144,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_headhouse_and_platform_stone",
+        "material": "concrete_arch.001",
+        "vertices": 1268,
+        "triangles": 648,
+        "hasColor0": true,
+        "distinctColors": 3
+      },
+      {
+        "name": "aral_headhouse_tall_glazing",
+        "material": "glass_canopy.001",
+        "vertices": 816,
+        "triangles": 408,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_headhouse_window_reveals",
+        "material": "steel_brushed.003",
+        "vertices": 3088,
+        "triangles": 1576,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_headhouse_window_shadow",
+        "material": "iron_dark.001",
+        "vertices": 816,
+        "triangles": 408,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_platforms_asphalt",
+        "material": "asphalt_platform.001",
+        "vertices": 64,
+        "triangles": 32,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "aral_platforms_safety_tactile",
+        "material": "safety_tactile.001",
+        "vertices": 96,
+        "triangles": 48,
+        "hasColor0": true,
+        "distinctColors": 1
+      },
+      {
+        "name": "operator_station_clock",
+        "material": "clock_face",
+        "vertices": 42,
+        "triangles": 40,
+        "hasColor0": false,
+        "distinctColors": 0
+      },
+      {
+        "name": "operator_station_signs",
+        "material": "sign_board",
+        "vertices": 16,
+        "triangles": 8,
+        "hasColor0": false,
+        "distinctColors": 0
+      }
+    ],
+    "sockets": [
+      {
+        "name": "socket_canopy_light_0",
+        "translation": [
+          -41.04999923706055,
+          4.650000095367432,
+          -3
+        ]
+      },
+      {
+        "name": "socket_canopy_light_1",
+        "translation": [
+          -27.549999237060547,
+          4.650000095367432,
+          -3
+        ]
+      },
+      {
+        "name": "socket_clock_0",
+        "translation": [
+          -5.050000190734863,
+          3.549999952316284,
+          -5
+        ]
+      },
+      {
+        "name": "socket_exclude_headhouse_0",
+        "translation": [
+          -42,
+          0,
+          -25.399999618530273
+        ]
+      },
+      {
+        "name": "socket_exclude_headhouse_1",
+        "translation": [
+          -42,
+          0,
+          23.399999618530273
+        ]
+      },
+      {
+        "name": "socket_exclude_headhouse_2",
+        "translation": [
+          -26.5,
+          0,
+          23.399999618530273
+        ]
+      },
+      {
+        "name": "socket_exclude_headhouse_3",
+        "translation": [
+          -26.5,
+          0,
+          -25.399999618530273
+        ]
+      },
+      {
+        "name": "socket_exclude_mapped_platform_0",
+        "translation": [
+          -15.600000381469727,
+          0,
+          -85
+        ]
+      },
+      {
+        "name": "socket_exclude_mapped_platform_1",
+        "translation": [
+          -15.600000381469727,
+          0,
+          110
+        ]
+      },
+      {
+        "name": "socket_exclude_mapped_platform_2",
+        "translation": [
+          -11,
+          0,
+          110
+        ]
+      },
+      {
+        "name": "socket_exclude_mapped_platform_3",
+        "translation": [
+          -11,
+          0,
+          -85
+        ]
+      },
+      {
+        "name": "socket_exclude_player_platform_0",
+        "translation": [
+          -6.949999809265137,
+          0,
+          -290
+        ]
+      },
+      {
+        "name": "socket_exclude_player_platform_1",
+        "translation": [
+          -6.949999809265137,
+          0,
+          39
+        ]
+      },
+      {
+        "name": "socket_exclude_player_platform_2",
+        "translation": [
+          -1.7999999523162842,
+          0,
+          39
+        ]
+      },
+      {
+        "name": "socket_exclude_player_platform_3",
+        "translation": [
+          -1.7999999523162842,
+          0,
+          -290
+        ]
+      },
+      {
+        "name": "socket_ground_footprint_0",
+        "translation": [
+          -44,
+          0,
+          -290
+        ]
+      },
+      {
+        "name": "socket_ground_footprint_1",
+        "translation": [
+          -44,
+          0,
+          110
+        ]
+      },
+      {
+        "name": "socket_ground_footprint_2",
+        "translation": [
+          -1.7999999523162842,
+          0,
+          110
+        ]
+      },
+      {
+        "name": "socket_ground_footprint_3",
+        "translation": [
+          -1.7999999523162842,
+          0,
+          -290
+        ]
+      },
+      {
+        "name": "socket_sign_0",
+        "translation": [
+          -4.949999809265137,
+          3.049999952316284,
+          -270
+        ]
+      },
+      {
+        "name": "socket_sign_1",
+        "translation": [
+          -4.949999809265137,
+          3.049999952316284,
+          -18
+        ]
+      },
+      {
+        "name": "socket_traveler_0",
+        "translation": [
+          -3.0999999046325684,
+          0.9599999785423279,
+          -264
+        ]
+      },
+      {
+        "name": "socket_traveler_1",
+        "translation": [
+          -5.699999809265137,
+          0.9599999785423279,
+          -245
+        ]
+      },
+      {
+        "name": "socket_traveler_2",
+        "translation": [
+          -3.0999999046325684,
+          0.9599999785423279,
+          -14
+        ]
+      },
+      {
+        "name": "socket_traveler_3",
+        "translation": [
+          -13,
+          0.9599999785423279,
+          -4
+        ]
+      }
+    ],
+    "packRole": {
+      "file": "hero-station.glb",
+      "bytes": 60576,
+      "hash": "296df049192d"
+    },
+    "sourceMatchesPackedHero": true,
+    "images": 0
+  },
+  "runtime": [
+    {
+      "run": "before",
+      "station": "aral",
+      "coldFirst10s": {
+        "frames": 445,
+        "seconds": 10.53,
+        "fps": 42.25,
+        "heldShare": 0.9,
+        "worstSecondFps": 16,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 516.6,
+        "hitches": 3,
+        "severeHitches": 2,
+        "hitchesPerMin": 17.09
+      },
+      "steady": {
+        "frames": 4505,
+        "seconds": 100.21,
+        "fps": 44.95,
+        "heldShare": 1,
+        "worstSecondFps": 43.28,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 33.5,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "maximumSampledDrawCalls": 167,
+      "readyThroughoutSteady": false,
+      "phases": [
+        "braking",
+        "dwelling",
+        "departing",
+        "cruising"
+      ]
+    },
+    {
+      "run": "before",
+      "station": "shalkar",
+      "coldFirst10s": {
+        "frames": 437,
+        "seconds": 10.03,
+        "fps": 43.56,
+        "heldShare": 0.89,
+        "worstSecondFps": 32,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 300,
+        "hitches": 1,
+        "severeHitches": 1,
+        "hitchesPerMin": 5.98
+      },
+      "steady": {
+        "frames": 4508,
+        "seconds": 100.2,
+        "fps": 44.99,
+        "heldShare": 1,
+        "worstSecondFps": 43.55,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 33.5,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "maximumSampledDrawCalls": 162,
+      "readyThroughoutSteady": true,
+      "phases": [
+        "braking",
+        "dwelling",
+        "departing",
+        "cruising"
+      ]
+    },
+    {
+      "run": "after",
+      "station": "aral",
+      "coldFirst10s": {
+        "frames": 424,
+        "seconds": 10.42,
+        "fps": 40.71,
+        "heldShare": 0.9,
+        "worstSecondFps": 4.62,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 416.6,
+        "hitches": 3,
+        "severeHitches": 3,
+        "hitchesPerMin": 17.28
+      },
+      "steady": {
+        "frames": 4508,
+        "seconds": 100.18,
+        "fps": 45,
+        "heldShare": 1,
+        "worstSecondFps": 44,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 49.9,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "maximumSampledDrawCalls": 163,
+      "readyThroughoutSteady": true,
+      "phases": [
+        "braking",
+        "dwelling",
+        "departing",
+        "cruising"
+      ]
+    },
+    {
+      "run": "after",
+      "station": "shalkar",
+      "coldFirst10s": {
+        "frames": 421,
+        "seconds": 10.63,
+        "fps": 39.59,
+        "heldShare": 0.8,
+        "worstSecondFps": 3.93,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.5,
+        "maxMs": 616.6,
+        "hitches": 4,
+        "severeHitches": 3,
+        "hitchesPerMin": 22.57
+      },
+      "steady": {
+        "frames": 4499,
+        "seconds": 100.21,
+        "fps": 44.89,
+        "heldShare": 0.99,
+        "worstSecondFps": 41,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 50,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "maximumSampledDrawCalls": 162,
+      "readyThroughoutSteady": true,
+      "phases": [
+        "braking",
+        "dwelling",
+        "departing",
+        "cruising"
+      ]
+    }
+  ],
+  "scopeLimits": [
+    "110 s dt-driven runs per station; ten measured 10 s windows after first 10 s; between-window screenshots are instrumentation and outside FPS summaries",
+    "No in-view disappearance observed in sampled frames; 1 s ready/reveal samples retained. Not exhaustive every-mesh continuity proof",
+    "Initial test-teleport/loading windows include severe hitches; see coldFirst10s",
+    "No GPU reserve, mobile, memory high-water or global multi-region route acceptance established"
+  ],
+  "originalPacksPreserved": 33,
+  "coldControlsPreserved": 33,
+  "deployedDrift": [
+    {
+      "id": "akhalkalaki",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 9950,
+          "deployedBytes": 9906,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1216,
+            2048,
+            1216
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aktau-port",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 21443,
+          "deployedBytes": 21280,
+          "decodedSame": true,
+          "dimensions": [
+            1664,
+            2048,
+            1664,
+            2048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ankara-yht",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 52462,
+          "deployedBytes": 52091,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1344,
+            2048,
+            1344
+          ]
+        }
+      ]
+    },
+    {
+      "id": "baku-central",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 57610,
+          "deployedBytes": 57294,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1344,
+            2048,
+            1344
+          ]
+        }
+      ]
+    },
+    {
+      "id": "basel-sbb",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 39543,
+          "deployedBytes": 39268,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            960,
+            2048,
+            960
+          ]
+        }
+      ]
+    },
+    {
+      "id": "belgrade-centar",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 54637,
+          "deployedBytes": 54369,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1664,
+            2048,
+            1664
+          ]
+        }
+      ]
+    },
+    {
+      "id": "beyneu",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 15607,
+          "deployedBytes": 15543,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1856,
+            2048,
+            1856
+          ]
+        }
+      ]
+    },
+    {
+      "id": "budapest-keleti",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 43707,
+          "deployedBytes": 43566,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            960,
+            2048,
+            960
+          ]
+        }
+      ]
+    },
+    {
+      "id": "edirne",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 20867,
+          "deployedBytes": 20775,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            640,
+            2048,
+            640
+          ]
+        }
+      ]
+    },
+    {
+      "id": "erzincan",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 19783,
+          "deployedBytes": 19681,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1152,
+            2048,
+            1152
+          ]
+        }
+      ]
+    },
+    {
+      "id": "erzurum",
+      "roles": [
+        {
+          "role": "scene",
+          "localBytes": 325436,
+          "deployedBytes": 325436,
+          "allDecodedAccessorsSame": true,
+          "decodedSceneStructureSame": false,
+          "structureDifferences": [
+            {
+              "path": "/nodes/6/matrix/5",
+              "local": 0.0006562298092476119,
+              "deployed": 0.0006562298092474087
+            },
+            {
+              "path": "/nodes/6/matrix/13",
+              "local": -3.183670062605721,
+              "deployed": -3.1836700626123733
+            }
+          ],
+          "accessorCounts": [
+            43,
+            43
+          ],
+          "nodeCounts": [
+            8,
+            8
+          ]
+        },
+        {
+          "role": "roads",
+          "localBytes": 32932,
+          "deployedBytes": 32704,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1536,
+            2048,
+            1536
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eskisehir",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 25788,
+          "deployedBytes": 25714,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            576,
+            2048,
+            576
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ganja",
+      "roles": [
+        {
+          "role": "scene",
+          "localBytes": 296404,
+          "deployedBytes": 296404,
+          "allDecodedAccessorsSame": true,
+          "decodedSceneStructureSame": false,
+          "structureDifferences": [
+            {
+              "path": "/nodes/6/matrix/5",
+              "local": 0.00106340417579804,
+              "deployed": 0.0010634041757980398
+            },
+            {
+              "path": "/nodes/6/matrix/13",
+              "local": -31.345102240823397,
+              "deployed": -31.34510224082339
+            }
+          ],
+          "accessorCounts": [
+            43,
+            43
+          ],
+          "nodeCounts": [
+            8,
+            8
+          ]
+        },
+        {
+          "role": "roads",
+          "localBytes": 13433,
+          "deployedBytes": 13330,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            704,
+            2048,
+            704
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gyor",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 19187,
+          "deployedBytes": 19088,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1344,
+            2048,
+            1344
+          ]
+        }
+      ]
+    },
+    {
+      "id": "innsbruck-hbf",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 34411,
+          "deployedBytes": 34189,
+          "decodedSame": true,
+          "dimensions": [
+            768,
+            2048,
+            768,
+            2048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "istanbul-marmaray",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 66857,
+          "deployedBytes": 66312,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            960,
+            2048,
+            960
+          ]
+        }
+      ]
+    },
+    {
+      "id": "izmit",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 34322,
+          "deployedBytes": 34196,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            512,
+            2048,
+            512
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kars",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 16857,
+          "deployedBytes": 16800,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            704,
+            2048,
+            704
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kurdamir",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 6828,
+          "deployedBytes": 6808,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            384,
+            2048,
+            384
+          ]
+        }
+      ]
+    },
+    {
+      "id": "linz-hbf",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 40576,
+          "deployedBytes": 40339,
+          "decodedSame": true,
+          "dimensions": [
+            1792,
+            2048,
+            1792,
+            2048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nis",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 33431,
+          "deployedBytes": 33222,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1280,
+            2048,
+            1280
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plovdiv",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 18944,
+          "deployedBytes": 18849,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1024,
+            2048,
+            1024
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salzburg-hbf",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 43305,
+          "deployedBytes": 43073,
+          "decodedSame": true,
+          "dimensions": [
+            1728,
+            2048,
+            1728,
+            2048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sargans",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 36350,
+          "deployedBytes": 36166,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1728,
+            2048,
+            1728
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shalkar",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 5935,
+          "deployedBytes": 5911,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            704,
+            2048,
+            704
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sivas",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 42587,
+          "deployedBytes": 42343,
+          "decodedSame": true,
+          "dimensions": [
+            1920,
+            2048,
+            1920,
+            2048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sofia-central",
+      "roles": [
+        {
+          "role": "scene",
+          "localBytes": 509076,
+          "deployedBytes": 509076,
+          "allDecodedAccessorsSame": true,
+          "decodedSceneStructureSame": false,
+          "structureDifferences": [
+            {
+              "path": "/nodes/6/matrix/5",
+              "local": 0.0015448786008152434,
+              "deployed": 0.001544878600815241
+            },
+            {
+              "path": "/nodes/6/matrix/13",
+              "local": 30.01063889069085,
+              "deployed": 30.01063889069077
+            }
+          ],
+          "accessorCounts": [
+            43,
+            43
+          ],
+          "nodeCounts": [
+            8,
+            8
+          ]
+        },
+        {
+          "role": "roads",
+          "localBytes": 31742,
+          "deployedBytes": 31564,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            512,
+            2048,
+            512
+          ]
+        }
+      ]
+    },
+    {
+      "id": "szeged",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 29549,
+          "deployedBytes": 29406,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1856,
+            2048,
+            1856
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tbilisi-central",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 46973,
+          "deployedBytes": 46735,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            768,
+            2048,
+            768
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wien-hbf",
+      "roles": [
+        {
+          "role": "scene",
+          "localBytes": 552020,
+          "deployedBytes": 552016,
+          "allDecodedAccessorsSame": true,
+          "decodedSceneStructureSame": false,
+          "structureDifferences": [
+            {
+              "path": "/nodes/7/matrix/5",
+              "local": 0.003109132798725164,
+              "deployed": 0.0031091327987251625
+            },
+            {
+              "path": "/nodes/7/matrix/13",
+              "local": 55.457519619308044,
+              "deployed": 55.457519619308
+            }
+          ],
+          "accessorCounts": [
+            49,
+            49
+          ],
+          "nodeCounts": [
+            9,
+            9
+          ]
+        },
+        {
+          "role": "roads",
+          "localBytes": 42537,
+          "deployedBytes": 42346,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1216,
+            2048,
+            1216
+          ]
+        }
+      ]
+    },
+    {
+      "id": "york",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 20015,
+          "deployedBytes": 19857,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1088,
+            2048,
+            1088
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yozgat",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 5783,
+          "deployedBytes": 5762,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            320,
+            2048,
+            320
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zurich-hb",
+      "roles": [
+        {
+          "role": "roads",
+          "localBytes": 54905,
+          "deployedBytes": 54653,
+          "decodedSame": true,
+          "dimensions": [
+            2048,
+            1408,
+            2048,
+            1408
+          ]
+        }
+      ]
+    }
+  ],
+  "landscape": {
+    "parts": "near,refs",
+    "accepted": false,
+    "reason": "Partial scorer; no matched reference cameras or blind judges; layout/roads/global route runs not measured by this invocation"
+  }
+}

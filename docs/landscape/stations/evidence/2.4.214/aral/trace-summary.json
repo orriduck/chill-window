@@ -1,0 +1,405 @@
+{
+  "id": "aral",
+  "sourcePath": "tools/station-refs/lib/track.mjs",
+  "sourceSha256": "56adee867b9031097b46a5a96fdf135aa9336a1cf50163007726994a7aeea561",
+  "sourceProvenance": "Audit used the unchanged c06940ea/33f48504 production tracing helpers before adding the station option; 12 and 19 degrees were explicit audit parameters. Candidate track.mjs SHA-256 is b5181582af4f9a5de22fa495218defa8d7d1c9526b85d64da76056dbf9f9e9e5; its only diff is the documented LINE_VIA.aral.maxTurnDeg option and comment.",
+  "frame": {
+    "origin": [
+      46.801214,
+      61.6751675
+    ],
+    "travelBearingDeg": 97.7,
+    "axisSource": "stop track under the platform (-290 to 60 m along, 982 m followed)",
+    "routeBearingDeg": 143,
+    "local": "[along, left] metres: along = direction of travel towards the next station, left = to the left of a passenger facing forward",
+    "platformSideInGame": "right"
+  },
+  "resolved": {
+    "lat": 46.801214,
+    "lon": 61.6751675,
+    "method": "name-match",
+    "nameScore": 0.5,
+    "osm": "node/1802312886",
+    "osmName": "\u0410\u0440\u0430\u043b \u0442\u0435\u04a3\u0456\u0437\u0456",
+    "osmNameEn": "Aral sea",
+    "offsetFromTableM": 414,
+    "endpoint": "regional extract",
+    "axis": {
+      "bearingDeg": 97.7,
+      "source": "stop track under the platform (-290 to 60 m along, 982 m followed)",
+      "routeBearingDeg": 143,
+      "coarseBearingDeg": 97.4
+    },
+    "snap": {
+      "from": [
+        46.80118,
+        61.675161
+      ],
+      "leftM": 3.8,
+      "track": "way/1468604927",
+      "usage": "main",
+      "rule": "nearest open-air through rail across the travel axis within 250 m",
+      "through": true
+    }
+  },
+  "inputSha256": {
+    "extract": "f299608599c52996a2822e0c28381cabc79b0d107068ad2c64254151588a03cb",
+    "inherited": "f299608599c52996a2822e0c28381cabc79b0d107068ad2c64254151588a03cb"
+  },
+  "comparison": {
+    "missingFromExtract": [],
+    "geometryDifferences": []
+  },
+  "results": [
+    {
+      "input": "extract",
+      "maxTurnDeg": 12,
+      "direction": "inbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        1468604929,
+        1159049912
+      ],
+      "endpoint": [
+        46.8829878,
+        61.5630477
+      ],
+      "turns": []
+    },
+    {
+      "input": "extract",
+      "maxTurnDeg": 12,
+      "direction": "outbound",
+      "success": false,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [],
+      "endpoint": null,
+      "turns": []
+    },
+    {
+      "input": "extract",
+      "maxTurnDeg": 19,
+      "direction": "inbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        1468604929,
+        1159049912
+      ],
+      "endpoint": [
+        46.8829878,
+        61.5630477
+      ],
+      "turns": []
+    },
+    {
+      "input": "extract",
+      "maxTurnDeg": 19,
+      "direction": "outbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        251890119,
+        232103470
+      ],
+      "endpoint": [
+        46.7092171,
+        61.7630155
+      ],
+      "turns": [
+        {
+          "deg": 17.091054848048408,
+          "alongLeft": [
+            5387.23143254736,
+            -5201.176273527225
+          ],
+          "latLon": [
+            46.7483691,
+            61.7361499
+          ]
+        },
+        {
+          "deg": 15.06669418794087,
+          "alongLeft": [
+            5465.575257108745,
+            -5782.721639149562
+          ],
+          "latLon": [
+            46.7430919,
+            61.7361462
+          ]
+        },
+        {
+          "deg": 17.801891963082603,
+          "alongLeft": [
+            5514.752803345731,
+            -5949.432121405807
+          ],
+          "latLon": [
+            46.7415469,
+            61.736493
+          ]
+        },
+        {
+          "deg": 11.824628782466903,
+          "alongLeft": [
+            6188.998990748402,
+            -6638.814809369497
+          ],
+          "latLon": [
+            46.7345906,
+            61.7440577
+          ]
+        }
+      ]
+    },
+    {
+      "input": "inherited",
+      "maxTurnDeg": 12,
+      "direction": "inbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        1468604929,
+        1159049912
+      ],
+      "endpoint": [
+        46.8829878,
+        61.5630477
+      ],
+      "turns": []
+    },
+    {
+      "input": "inherited",
+      "maxTurnDeg": 12,
+      "direction": "outbound",
+      "success": false,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [],
+      "endpoint": null,
+      "turns": []
+    },
+    {
+      "input": "inherited",
+      "maxTurnDeg": 19,
+      "direction": "inbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        1468604929,
+        1159049912
+      ],
+      "endpoint": [
+        46.8829878,
+        61.5630477
+      ],
+      "turns": []
+    },
+    {
+      "input": "inherited",
+      "maxTurnDeg": 19,
+      "direction": "outbound",
+      "success": true,
+      "stopL": 0.004097145603645979,
+      "nearStop": [
+        {
+          "way": 1468604926,
+          "leftM": 4.820968307695712,
+          "main": true
+        },
+        {
+          "way": 251894297,
+          "leftM": -7.6838222822511,
+          "main": false
+        },
+        {
+          "way": 1468604927,
+          "leftM": 0.004097145603645991,
+          "main": true
+        }
+      ],
+      "ways": [
+        1468604927,
+        251890119,
+        232103470
+      ],
+      "endpoint": [
+        46.7092171,
+        61.7630155
+      ],
+      "turns": [
+        {
+          "deg": 17.091054848048408,
+          "alongLeft": [
+            5387.23143254736,
+            -5201.176273527225
+          ],
+          "latLon": [
+            46.7483691,
+            61.7361499
+          ]
+        },
+        {
+          "deg": 15.06669418794087,
+          "alongLeft": [
+            5465.575257108745,
+            -5782.721639149562
+          ],
+          "latLon": [
+            46.7430919,
+            61.7361462
+          ]
+        },
+        {
+          "deg": 17.801891963082603,
+          "alongLeft": [
+            5514.752803345731,
+            -5949.432121405807
+          ],
+          "latLon": [
+            46.7415469,
+            61.736493
+          ]
+        },
+        {
+          "deg": 11.824628782466903,
+          "alongLeft": [
+            6188.998990748402,
+            -6638.814809369497
+          ],
+          "latLon": [
+            46.7345906,
+            61.7440577
+          ]
+        }
+      ]
+    }
+  ],
+  "license": "ODbL 1.0",
+  "attribution": "OpenStreetMap contributors"
+}

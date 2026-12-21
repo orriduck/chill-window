@@ -618,6 +618,7 @@ hash come from the bake; there is nothing to edit by hand. Then `npm run check:p
 
 **Gotchas.**
 
+- **2026-12-21 — Aral coverage and bake controls:** Route position is not shipped coverage: the 33-pack baseline includes York and Basel off-sequence. Compare the unchanged controls on the same source environment/cache before attributing PNG encoding or tiny glTF matrix tails to a new station; decode against deployed assets separately. Aral's ordinary prebuild adds one six-role pack while all 33 same-environment controls stay byte-identical. A capped 45 FPS steady window does not establish GPU reserve or erase cold-load spikes ([bounded evidence](../../../docs/landscape/stations/evidence/2.4.214/aral/README.md)).
 - The probe's frame deltas read 16.7 / 33.4 ms in turn: that is the 45 fps cap on a 60 Hz rAF, not a hitch. Count only
   gaps above 33.4 ms.
 - `KHR_mesh_quantization` scales `positionLocal` and shifts it by the node translation, which breaks TSL facade/road shaders (`u`, `yb`, `camLocal`, `roadNoise`) unless the shader reconstructs kit-local metres via `uMeshScale` / `uMeshOffset` (`UniformNode.onObjectUpdate`, v2 packs). Keep uniform XYZ scale on 3D facade meshes so normals stay exact; flat upward-facing streets (`normal = (0, 1, 0)`) use an independent Y scale (~1 mm precision) so the 0.02 m ground-to-road lift never Z-fights.

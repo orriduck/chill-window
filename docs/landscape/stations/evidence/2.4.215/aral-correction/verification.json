@@ -1,0 +1,2417 @@
+{
+  "checkedAt": "2026-12-21T15:14:39.058Z",
+  "base": "ce60c08533ac3b265d72ead648bca88c9e16697c",
+  "version": "2.4.215",
+  "liveShippedCount": 33,
+  "localPacks": 34,
+  "scope": "Uncommitted private replay and Aral-only correction. Full landscape and full release remain open.",
+  "lockInode": 995930483,
+  "poseErrors": [
+    {
+      "name": "city-day",
+      "maxNumericDifference": 0
+    },
+    {
+      "name": "track-day",
+      "maxNumericDifference": 0
+    },
+    {
+      "name": "facade-close",
+      "maxNumericDifference": 0
+    },
+    {
+      "name": "roof-title",
+      "maxNumericDifference": 0
+    },
+    {
+      "name": "city-dusk",
+      "maxNumericDifference": 0
+    },
+    {
+      "name": "city-night",
+      "maxNumericDifference": 0
+    }
+  ],
+  "placement": [
+    {
+      "side": "before",
+      "meshes": [
+        {
+          "name": "Aral_blue_roof_legend",
+          "maxErrorM": 1.7763568394002505e-15
+        },
+        {
+          "name": "aral_furniture_benches",
+          "maxErrorM": 4.440892098500626e-16
+        },
+        {
+          "name": "aral_headhouse_and_platform_stone",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "aral_headhouse_tall_glazing",
+          "maxErrorM": 1.7763568394002505e-15
+        },
+        {
+          "name": "aral_headhouse_window_reveals",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "aral_headhouse_window_shadow",
+          "maxErrorM": 1.7763568394002505e-15
+        },
+        {
+          "name": "aral_platforms_asphalt",
+          "maxErrorM": 5.551115123125783e-16
+        },
+        {
+          "name": "aral_platforms_safety_tactile",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "operator_station_clock",
+          "maxErrorM": 0
+        },
+        {
+          "name": "operator_station_signs",
+          "maxErrorM": 4.440892098500626e-16
+        }
+      ]
+    },
+    {
+      "side": "after",
+      "meshes": [
+        {
+          "name": "Aral_blue_roof_legend",
+          "maxErrorM": 1.7763568394002505e-15
+        },
+        {
+          "name": "aral_furniture_benches",
+          "maxErrorM": 4.440892098500626e-16
+        },
+        {
+          "name": "aral_headhouse_and_platform_stone",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "aral_headhouse_window_reveals",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "aral_headhouse_window_shadow",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "aral_platforms_asphalt",
+          "maxErrorM": 5.551115123125783e-16
+        },
+        {
+          "name": "aral_platforms_safety_tactile",
+          "maxErrorM": 8.881784197001252e-16
+        },
+        {
+          "name": "operator_station_clock",
+          "maxErrorM": 0
+        },
+        {
+          "name": "operator_station_signs",
+          "maxErrorM": 4.440892098500626e-16
+        }
+      ]
+    }
+  ],
+  "stable": [
+    {
+      "path": "src/stations/StationBuilder.ts",
+      "sameAsMain": true
+    },
+    {
+      "path": "src/world/stations/StationKitMaterials.ts",
+      "sameAsMain": true
+    },
+    {
+      "path": "tools/station-packs/bake.mjs",
+      "sameAsMain": true
+    },
+    {
+      "path": "tools/station-packs/bakeGlb.mjs",
+      "sameAsMain": true
+    },
+    {
+      "path": "scripts/lib/landscapeScore.mjs",
+      "sameAsMain": true
+    },
+    {
+      "path": "scripts/lib/stationLayout.mjs",
+      "sameAsMain": true
+    }
+  ],
+  "frozen": [
+    {
+      "path": "src/generated/realTrack.ts",
+      "sameAsOriginalCandidate": true
+    },
+    {
+      "path": "src/generated/realTrackLines.ts",
+      "sameAsOriginalCandidate": true
+    },
+    {
+      "path": "src/world/stations/stationKits.ts",
+      "sameAsOriginalCandidate": true
+    },
+    {
+      "path": "tools/station-refs/lib/track.mjs",
+      "sameAsOriginalCandidate": true
+    },
+    {
+      "path": "docs/landscape/stations/osm/aral.json",
+      "sameAsOriginalCandidate": true
+    },
+    {
+      "path": "public/stations/aral.json",
+      "sameAsOriginalCandidate": true
+    }
+  ],
+  "preservation": {
+    "pathsChecked": 27,
+    "changed": [],
+    "originalDirtyFiles": 18,
+    "originalPatchSha256": "75640d9f31b4293fff244c911ee999b67a6c54b8aa62b7f277aac70c1806f53a"
+  },
+  "pack": {
+    "environment": {
+      "node": "v26.6.0",
+      "zlib": "1.2.12",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "base": "ce60c08533ac3b265d72ead648bca88c9e16697c",
+    "checks": [
+      {
+        "id": "akhalkalaki",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "akhalkalaki",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "aktau-port",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "aktau-port",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "ankara-yht",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "ankara-yht",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "baku-central",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "baku-central",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "basel-sbb",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "basel-sbb",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "belgrade-centar",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "belgrade-centar",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "beyneu",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "beyneu",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "budapest-keleti",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "budapest-keleti",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "edirne",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "edirne",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "erzincan",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "erzincan",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "erzurum",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "erzurum",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "eskisehir",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "eskisehir",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "ganja",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "ganja",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "gyor",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "gyor",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "innsbruck-hbf",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "innsbruck-hbf",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "istanbul-marmaray",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "istanbul-marmaray",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "izmit",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "izmit",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "kars",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "kars",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "kurdamir",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "kurdamir",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "linz-hbf",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "linz-hbf",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "nis",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "nis",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "plovdiv",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "plovdiv",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "salzburg-hbf",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "salzburg-hbf",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sargans",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sargans",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "shalkar",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "shalkar",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sivas",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sivas",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sofia-central",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "sofia-central",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "szeged",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "szeged",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "tbilisi-central",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "tbilisi-central",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "wien-hbf",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "wien-hbf",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "york",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "york",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "yozgat",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "yozgat",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "zurich-hb",
+        "side": "before",
+        "entrySame": true,
+        "filesSame": true
+      },
+      {
+        "id": "zurich-hb",
+        "side": "after",
+        "entrySame": true,
+        "filesSame": true
+      }
+    ],
+    "preservedBefore": 33,
+    "preservedAfter": 33,
+    "aralRoles": [
+      {
+        "role": "scene",
+        "before": 287868,
+        "after": 287868,
+        "same": true
+      },
+      {
+        "role": "roads",
+        "before": 14267,
+        "after": 14267,
+        "same": true
+      },
+      {
+        "role": "hero",
+        "before": 60576,
+        "after": 57724,
+        "same": false
+      },
+      {
+        "role": "kit",
+        "before": 410559,
+        "after": 410559,
+        "same": true
+      },
+      {
+        "role": "terrain",
+        "before": 29282,
+        "after": 29282,
+        "same": true
+      },
+      {
+        "role": "track",
+        "before": 5000,
+        "after": 5000,
+        "same": true
+      }
+    ],
+    "aral": {
+      "id": "aral",
+      "name": "Aral",
+      "lon": 61.67,
+      "lat": 46.8,
+      "routeKm": 6088.968,
+      "path": "stations/aral/79788ebb7c41/",
+      "hash": "79788ebb7c41",
+      "bytes": 804700,
+      "files": {
+        "scene": {
+          "file": "scene.glb",
+          "bytes": 287868,
+          "hash": "97e24d5d7ae7"
+        },
+        "roads": {
+          "file": "roads.png",
+          "bytes": 14267,
+          "hash": "182a8c33ffa7",
+          "w": 2048,
+          "h": 1664,
+          "minA": -8228,
+          "maxA": 6001,
+          "minL": -5415,
+          "maxL": 6179
+        },
+        "hero": {
+          "file": "hero-station.glb",
+          "bytes": 57724,
+          "hash": "fbd398adb514"
+        },
+        "kit": {
+          "file": "kit.json",
+          "bytes": 410559,
+          "hash": "c5c8c10fce70"
+        },
+        "terrain": {
+          "file": "terrain.bin",
+          "bytes": 29282,
+          "hash": "568e9f0d3216",
+          "cellM": 150,
+          "n": 121
+        },
+        "track": {
+          "file": "track.bin",
+          "bytes": 5000,
+          "hash": "43f59556ac5e",
+          "terminus": false,
+          "inbound": 1250,
+          "outbound": 1250
+        }
+      },
+      "source": {
+        "kitBytes": 458021,
+        "terrainBytes": 39234
+      }
+    },
+    "aralGzip": 371573,
+    "heroes": [
+      {
+        "side": "before",
+        "bytes": 60576,
+        "gzip": 14178,
+        "triangles": 5568,
+        "draws": 10,
+        "sockets": 25,
+        "images": 0,
+        "meshes": [
+          {
+            "name": "Aral_blue_roof_legend",
+            "material": "steel_brushed.003",
+            "vertices": 2296,
+            "triangles": 2256,
+            "min": [
+              -41.11796719636432,
+              9.612546735487948,
+              -4.977336766477594
+            ],
+            "max": [
+              -41.082029803912825,
+              10.253765142477976,
+              2.7189282200298446
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.00784313725490196,
+                0.047058823529411764,
+                0.25098039215686274
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_furniture_benches",
+            "material": "steel_brushed.003",
+            "vertices": 288,
+            "triangles": 144,
+            "min": [
+              -4.809494323150121,
+              0.9605839652188854,
+              -265.20001220703125
+            ],
+            "max": [
+              -4.190505676849879,
+              1.8393950062624378,
+              -14.800000190734863
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.1607843137254902,
+                0.17647058823529413,
+                0.2
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_headhouse_and_platform_stone",
+            "material": "concrete_arch.001",
+            "vertices": 1268,
+            "triangles": 648,
+            "min": [
+              -41.90213070117831,
+              -1.5994855201080282,
+              -289.3999938964844
+            ],
+            "max": [
+              -1.797870777016879,
+              9.599485877735898,
+              109.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.47843137254901963,
+                0.4627450980392157,
+                0.4196078431372549
+              ],
+              "distinct": 3
+            }
+          },
+          {
+            "name": "aral_headhouse_tall_glazing",
+            "material": "glass_canopy.001",
+            "vertices": 816,
+            "triangles": 408,
+            "min": [
+              -41.18018815069722,
+              0.9598369957731898,
+              -23.799999237060547
+            ],
+            "max": [
+              -27.419812230772507,
+              8.350165033168919,
+              22.440000534057617
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.03137254901960784,
+                0.043137254901960784,
+                0.058823529411764705
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_headhouse_window_reveals",
+            "material": "steel_brushed.003",
+            "vertices": 3088,
+            "triangles": 1576,
+            "min": [
+              -41.467978723361966,
+              0.9599432264428431,
+              -271.3500061035156
+            ],
+            "max": [
+              -4.897022478267672,
+              9.660038002862425,
+              23.149999618530273
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.08627450980392157,
+                0.09411764705882353,
+                0.10588235294117647
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_headhouse_window_shadow",
+            "material": "iron_dark.001",
+            "vertices": 816,
+            "triangles": 408,
+            "min": [
+              -41.00520234267029,
+              0.9598369957731898,
+              -23.799999237060547
+            ],
+            "max": [
+              -27.594798038799443,
+              8.350165033168919,
+              22.440000534057617
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.0196078431372549,
+                0.03137254901960784,
+                0.043137254901960784
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_platforms_asphalt",
+            "material": "asphalt_platform.001",
+            "vertices": 64,
+            "triangles": 32,
+            "min": [
+              -15.597299199732682,
+              0.0480164731090843,
+              -289.3999938964844
+            ],
+            "max": [
+              -1.80270113405333,
+              0.9619695251638115,
+              109.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.1843137254901961,
+                0.1803921568627451,
+                0.17647058823529413
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_platforms_safety_tactile",
+            "material": "safety_tactile.001",
+            "vertices": 96,
+            "triangles": 48,
+            "min": [
+              -15.059062563121877,
+              0.9600833162843179,
+              -283.3999938964844
+            ],
+            "max": [
+              -2.3409377706641328,
+              0.971903134864669,
+              103.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.8392156862745098,
+                0.8313725490196079,
+                0.7764705882352941
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "operator_station_clock",
+            "material": "clock_face",
+            "vertices": 42,
+            "triangles": 40,
+            "min": [
+              -5.176001760336566,
+              3.1699994802474976,
+              -5.380000591278076
+            ],
+            "max": [
+              -4.923998144296003,
+              3.9299997091293335,
+              -4.62000036239624
+            ],
+            "color0": null
+          },
+          {
+            "name": "operator_station_signs",
+            "material": "sign_board",
+            "vertices": 16,
+            "triangles": 8,
+            "min": [
+              -5.035403048955413,
+              2.758842509026515,
+              -271.20001220703125
+            ],
+            "max": [
+              -4.864597046412019,
+              3.341135699515355,
+              -16.799999237060547
+            ],
+            "color0": null
+          }
+        ]
+      },
+      {
+        "side": "after",
+        "bytes": 57724,
+        "gzip": 14156,
+        "triangles": 5208,
+        "draws": 9,
+        "sockets": 29,
+        "images": 0,
+        "meshes": [
+          {
+            "name": "Aral_blue_roof_legend",
+            "material": "concrete_arch.002",
+            "vertices": 2296,
+            "triangles": 2256,
+            "min": [
+              -41.11796719636432,
+              9.612546735487948,
+              -4.977336766477594
+            ],
+            "max": [
+              -41.082029803912825,
+              10.253765142477976,
+              2.7189282200298446
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.00784313725490196,
+                0.047058823529411764,
+                0.25098039215686274
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_furniture_benches",
+            "material": "steel_brushed.002",
+            "vertices": 288,
+            "triangles": 144,
+            "min": [
+              -4.809494323150121,
+              0.9605839652188854,
+              -265.20001220703125
+            ],
+            "max": [
+              -4.190505676849879,
+              1.8393950062624378,
+              -14.800000190734863
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.1607843137254902,
+                0.17647058823529413,
+                0.2
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_headhouse_and_platform_stone",
+            "material": "concrete_arch.002",
+            "vertices": 1364,
+            "triangles": 696,
+            "min": [
+              -45.09850050622166,
+              -1.5994855201080282,
+              -289.3999938964844
+            ],
+            "max": [
+              -1.8014979202157164,
+              9.599485877735898,
+              109.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.47843137254901963,
+                0.4627450980392157,
+                0.4196078431372549
+              ],
+              "distinct": 3
+            }
+          },
+          {
+            "name": "aral_headhouse_window_reveals",
+            "material": "steel_brushed.002",
+            "vertices": 3088,
+            "triangles": 1576,
+            "min": [
+              -41.467978723361966,
+              0.9599432264428431,
+              -271.3500061035156
+            ],
+            "max": [
+              -4.897022478267672,
+              9.660038002862425,
+              23.149999618530273
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.08627450980392157,
+                0.09411764705882353,
+                0.10588235294117647
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_headhouse_window_shadow",
+            "material": "iron_dark.001",
+            "vertices": 816,
+            "triangles": 408,
+            "min": [
+              -41.00520234267029,
+              0.9600018125789029,
+              -23.799999237060547
+            ],
+            "max": [
+              -27.594798038799443,
+              7.449999644158615,
+              22.440000534057617
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.0196078431372549,
+                0.03137254901960784,
+                0.043137254901960784
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_platforms_asphalt",
+            "material": "asphalt_platform.001",
+            "vertices": 64,
+            "triangles": 32,
+            "min": [
+              -15.597299199732682,
+              0.0480164731090843,
+              -289.3999938964844
+            ],
+            "max": [
+              -1.80270113405333,
+              0.9619695251638115,
+              109.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.1843137254901961,
+                0.1803921568627451,
+                0.17647058823529413
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "aral_platforms_safety_tactile",
+            "material": "safety_tactile.001",
+            "vertices": 96,
+            "triangles": 48,
+            "min": [
+              -15.059062563121877,
+              0.9600833162843179,
+              -283.3999938964844
+            ],
+            "max": [
+              -2.3409377706641328,
+              0.971903134864669,
+              103.9000015258789
+            ],
+            "color0": {
+              "componentType": 5121,
+              "normalized": true,
+              "sample": [
+                0.8392156862745098,
+                0.8313725490196079,
+                0.7764705882352941
+              ],
+              "distinct": 1
+            }
+          },
+          {
+            "name": "operator_station_clock",
+            "material": "clock_face",
+            "vertices": 42,
+            "triangles": 40,
+            "min": [
+              -5.176001760336566,
+              3.1699994802474976,
+              -5.380000591278076
+            ],
+            "max": [
+              -4.923998144296003,
+              3.9299997091293335,
+              -4.62000036239624
+            ],
+            "color0": null
+          },
+          {
+            "name": "operator_station_signs",
+            "material": "sign_board",
+            "vertices": 16,
+            "triangles": 8,
+            "min": [
+              -5.035403048955413,
+              2.758842509026515,
+              -271.20001220703125
+            ],
+            "max": [
+              -4.864597046412019,
+              3.341135699515355,
+              -16.799999237060547
+            ],
+            "color0": null
+          }
+        ]
+      }
+    ],
+    "sourceMatchesPack": true
+  },
+  "runtime": [
+    {
+      "side": "before",
+      "readyMs": 28511,
+      "meshes": [
+        {
+          "name": "Aral_blue_roof_legend",
+          "min": [
+            -41.11796719636432,
+            9.61254673548795,
+            -4.977336766477594
+          ],
+          "max": [
+            -41.082029803912825,
+            10.253765142477977,
+            2.7189282200298446
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "b6c0ca",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.62,
+            "roughness": 0.34
+          },
+          "colorAttribute": {
+            "count": 2296,
+            "sample": [
+              0.00784313725490196,
+              0.047058823529411764,
+              0.25098039215686274
+            ]
+          }
+        },
+        {
+          "name": "aral_furniture_benches",
+          "min": [
+            -4.809494323150121,
+            0.9605839652188859,
+            -265.20001220703125
+          ],
+          "max": [
+            -4.190505676849879,
+            1.8393950062624373,
+            -14.800000190734863
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "b6c0ca",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.62,
+            "roughness": 0.34
+          },
+          "colorAttribute": {
+            "count": 288,
+            "sample": [
+              0.1607843137254902,
+              0.17647058823529413,
+              0.2
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_and_platform_stone",
+          "min": [
+            -41.90213070117831,
+            -1.5994855201080291,
+            -289.3999938964844
+          ],
+          "max": [
+            -1.797870777016879,
+            9.599485877735898,
+            109.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": true,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "it",
+              "E",
+              "ox",
+              "ki",
+              "fx",
+              "Xv",
+              "xA",
+              "yA",
+              "Wx",
+              "Es",
+              "j1",
+              "ml",
+              "Oa",
+              "Vd",
+              "oP",
+              "uP"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.03,
+            "roughness": 0.8
+          },
+          "colorAttribute": {
+            "count": 1268,
+            "sample": [
+              0.47843137254901963,
+              0.4627450980392157,
+              0.4196078431372549
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_tall_glazing",
+          "min": [
+            -41.18018815069722,
+            0.9598369957731894,
+            -23.799999237060547
+          ],
+          "max": [
+            -27.419812230772507,
+            8.350165033168917,
+            22.440000534057617
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "a8c4da",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 0.42,
+            "transparent": true,
+            "metalness": 0.1,
+            "roughness": 0.16
+          },
+          "colorAttribute": {
+            "count": 816,
+            "sample": [
+              0.03137254901960784,
+              0.043137254901960784,
+              0.058823529411764705
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_window_reveals",
+          "min": [
+            -41.467978723361966,
+            0.9599432264428422,
+            -271.3500061035156
+          ],
+          "max": [
+            -4.897022478267672,
+            9.660038002862425,
+            23.149999618530273
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "b6c0ca",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.62,
+            "roughness": 0.34
+          },
+          "colorAttribute": {
+            "count": 3088,
+            "sample": [
+              0.08627450980392157,
+              0.09411764705882353,
+              0.10588235294117647
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_window_shadow",
+          "min": [
+            -41.00520234267029,
+            0.9598369957731894,
+            -23.799999237060547
+          ],
+          "max": [
+            -27.594798038799443,
+            8.350165033168917,
+            22.440000534057617
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "2d343d",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.72,
+            "roughness": 0.46
+          },
+          "colorAttribute": {
+            "count": 816,
+            "sample": [
+              0.0196078431372549,
+              0.03137254901960784,
+              0.043137254901960784
+            ]
+          }
+        },
+        {
+          "name": "aral_platforms_asphalt",
+          "min": [
+            -15.597299199732682,
+            0.048016473109084856,
+            -289.3999938964844
+          ],
+          "max": [
+            -1.80270113405333,
+            0.961969525163811,
+            109.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "5a6068",
+            "vertexColors": false,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "it",
+              "ox",
+              "ki",
+              "fx",
+              "xA",
+              "yA",
+              "Wx",
+              "Es",
+              "E",
+              "ml",
+              "Oa",
+              "Xv",
+              "Vd",
+              "oP",
+              "uP"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.02,
+            "roughness": 0.78
+          },
+          "colorAttribute": {
+            "count": 64,
+            "sample": [
+              0.1843137254901961,
+              0.1803921568627451,
+              0.17647058823529413
+            ]
+          }
+        },
+        {
+          "name": "aral_platforms_safety_tactile",
+          "min": [
+            -15.059062563121877,
+            0.9600833162843188,
+            -283.3999938964844
+          ],
+          "max": [
+            -2.3409377706641328,
+            0.9719031348646681,
+            103.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "eef0eb",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0,
+            "roughness": 0.66
+          },
+          "colorAttribute": {
+            "count": 96,
+            "sample": [
+              0.8392156862745098,
+              0.8313725490196079,
+              0.7764705882352941
+            ]
+          }
+        },
+        {
+          "name": "operator_station_clock",
+          "min": [
+            -5.176001760336566,
+            3.1699994802474976,
+            -5.380000591278076
+          ],
+          "max": [
+            -4.923998144296003,
+            3.9299997091293335,
+            -4.62000036239624
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": false,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "ox",
+              "ki",
+              "fx",
+              "Wx"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.02,
+            "roughness": 0.42
+          },
+          "colorAttribute": null
+        },
+        {
+          "name": "operator_station_signs",
+          "min": [
+            -5.035403048955413,
+            2.7588425090265147,
+            -271.20001220703125
+          ],
+          "max": [
+            -4.864597046412019,
+            3.3411356995153554,
+            -16.799999237060547
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.12,
+            "roughness": 0.24
+          },
+          "colorAttribute": null
+        }
+      ],
+      "shots": [
+        {
+          "name": "city-day",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "track-day",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              22,
+              21,
+              -44
+            ],
+            "lookAt": [
+              -34,
+              17,
+              -1
+            ],
+            "local": [
+              22,
+              21,
+              -44
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "facade-close",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -65,
+              17,
+              -15
+            ],
+            "lookAt": [
+              -40.8,
+              18,
+              -1
+            ],
+            "local": [
+              -65,
+              17,
+              -15
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "roof-title",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -60,
+              23,
+              -1
+            ],
+            "lookAt": [
+              -40.8,
+              22,
+              -1
+            ],
+            "local": [
+              -60,
+              23,
+              -1
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "city-dusk",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "city-night",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        }
+      ],
+      "packs": [
+        {
+          "id": "aral",
+          "state": "held",
+          "sceneLoaded": true,
+          "roadsLoaded": true,
+          "heroLoaded": true,
+          "trackLoaded": true,
+          "terrainLoaded": true,
+          "fetches": 6,
+          "cacheHits": 0,
+          "bytes": 410558,
+          "fetchMs": 153,
+          "reason": "demand",
+          "requestedAheadM": 0,
+          "heldAheadM": 0,
+          "etaSeconds": null
+        }
+      ],
+      "frames": {
+        "frames": 181,
+        "seconds": 4.03,
+        "fps": 44.88,
+        "heldShare": 1,
+        "worstSecondFps": 44.52,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.4,
+        "maxMs": 33.5,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "failures": [],
+      "audio": {
+        "audioMuted": true,
+        "running": false,
+        "muted": true,
+        "contextState": "uninitialized"
+      },
+      "control": {
+        "camera": {
+          "mode": "exterior",
+          "fov": 44,
+          "position": [
+            -88,
+            23,
+            -44
+          ],
+          "lookAt": [
+            -35,
+            17,
+            2
+          ],
+          "local": [
+            -88,
+            23,
+            -47
+          ],
+          "trainS": 5872183
+        },
+        "kit": {
+          "id": "shalkar",
+          "state": "ready",
+          "stopS": 5872183,
+          "bytes": 764798,
+          "fetchMs": 30,
+          "parseMs": 38.7,
+          "buildMs": 1213,
+          "worstStepMs": 79.3,
+          "worstStepSamples": 3403,
+          "reveal": 1,
+          "rings": {
+            "A": {
+              "triangles": 17836,
+              "meshes": 14,
+              "buildings": 387
+            },
+            "B": {
+              "triangles": 49945,
+              "meshes": 16,
+              "buildings": 4001
+            },
+            "Bfar": {
+              "triangles": 37727,
+              "meshes": 16,
+              "buildings": 0
+            },
+            "C": {
+              "triangles": 1410,
+              "meshes": 1,
+              "buildings": 141
+            },
+            "D": {
+              "triangles": 0,
+              "meshes": 0,
+              "buildings": 0
+            },
+            "roads": {
+              "triangles": 77568,
+              "meshes": 26,
+              "buildings": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "side": "after",
+      "readyMs": 27078,
+      "meshes": [
+        {
+          "name": "Aral_blue_roof_legend",
+          "min": [
+            -41.11796719636432,
+            9.61254673548795,
+            -4.977336766477594
+          ],
+          "max": [
+            -41.082029803912825,
+            10.253765142477977,
+            2.7189282200298446
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": true,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "it",
+              "E",
+              "ox",
+              "ki",
+              "fx",
+              "Xv",
+              "xA",
+              "yA",
+              "Wx",
+              "Es",
+              "j1",
+              "ml",
+              "Oa",
+              "Vd",
+              "oP",
+              "uP"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.03,
+            "roughness": 0.8
+          },
+          "colorAttribute": {
+            "count": 2296,
+            "sample": [
+              0.00784313725490196,
+              0.047058823529411764,
+              0.25098039215686274
+            ]
+          }
+        },
+        {
+          "name": "aral_furniture_benches",
+          "min": [
+            -4.809494323150121,
+            0.9605839652188859,
+            -265.20001220703125
+          ],
+          "max": [
+            -4.190505676849879,
+            1.8393950062624373,
+            -14.800000190734863
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "b6c0ca",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.62,
+            "roughness": 0.34
+          },
+          "colorAttribute": {
+            "count": 288,
+            "sample": [
+              0.1607843137254902,
+              0.17647058823529413,
+              0.2
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_and_platform_stone",
+          "min": [
+            -45.09850050622166,
+            -1.5994855201080291,
+            -289.3999938964844
+          ],
+          "max": [
+            -1.8014979202157164,
+            9.599485877735898,
+            109.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": true,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "it",
+              "E",
+              "ox",
+              "ki",
+              "fx",
+              "Xv",
+              "xA",
+              "yA",
+              "Wx",
+              "Es",
+              "j1",
+              "ml",
+              "Oa",
+              "Vd",
+              "oP",
+              "uP"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.03,
+            "roughness": 0.8
+          },
+          "colorAttribute": {
+            "count": 1364,
+            "sample": [
+              0.47843137254901963,
+              0.4627450980392157,
+              0.4196078431372549
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_window_reveals",
+          "min": [
+            -41.467978723361966,
+            0.9599432264428422,
+            -271.3500061035156
+          ],
+          "max": [
+            -4.897022478267672,
+            9.660038002862425,
+            23.149999618530273
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "b6c0ca",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.62,
+            "roughness": 0.34
+          },
+          "colorAttribute": {
+            "count": 3088,
+            "sample": [
+              0.08627450980392157,
+              0.09411764705882353,
+              0.10588235294117647
+            ]
+          }
+        },
+        {
+          "name": "aral_headhouse_window_shadow",
+          "min": [
+            -41.00520234267029,
+            0.960001812578902,
+            -23.799999237060547
+          ],
+          "max": [
+            -27.594798038799443,
+            7.449999644158616,
+            22.440000534057617
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "2d343d",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.72,
+            "roughness": 0.46
+          },
+          "colorAttribute": {
+            "count": 816,
+            "sample": [
+              0.0196078431372549,
+              0.03137254901960784,
+              0.043137254901960784
+            ]
+          }
+        },
+        {
+          "name": "aral_platforms_asphalt",
+          "min": [
+            -15.597299199732682,
+            0.048016473109084856,
+            -289.3999938964844
+          ],
+          "max": [
+            -1.80270113405333,
+            0.961969525163811,
+            109.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "5a6068",
+            "vertexColors": false,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "it",
+              "ox",
+              "ki",
+              "fx",
+              "xA",
+              "yA",
+              "Wx",
+              "Es",
+              "E",
+              "ml",
+              "Oa",
+              "Xv",
+              "Vd",
+              "oP",
+              "uP"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.02,
+            "roughness": 0.78
+          },
+          "colorAttribute": {
+            "count": 64,
+            "sample": [
+              0.1843137254901961,
+              0.1803921568627451,
+              0.17647058823529413
+            ]
+          }
+        },
+        {
+          "name": "aral_platforms_safety_tactile",
+          "min": [
+            -15.059062563121877,
+            0.9600833162843188,
+            -283.3999938964844
+          ],
+          "max": [
+            -2.3409377706641328,
+            0.9719031348646681,
+            103.9000015258789
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "eef0eb",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0,
+            "roughness": 0.66
+          },
+          "colorAttribute": {
+            "count": 96,
+            "sample": [
+              0.8392156862745098,
+              0.8313725490196079,
+              0.7764705882352941
+            ]
+          }
+        },
+        {
+          "name": "operator_station_clock",
+          "min": [
+            -5.176001760336566,
+            3.1699994802474976,
+            -5.380000591278076
+          ],
+          "max": [
+            -4.923998144296003,
+            3.9299997091293335,
+            -4.62000036239624
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": false,
+            "hasColorNode": true,
+            "colorNodeTypes": [
+              "ox",
+              "ki",
+              "fx",
+              "Wx"
+            ],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.02,
+            "roughness": 0.42
+          },
+          "colorAttribute": null
+        },
+        {
+          "name": "operator_station_signs",
+          "min": [
+            -5.035403048955413,
+            2.7588425090265147,
+            -271.20001220703125
+          ],
+          "max": [
+            -4.864597046412019,
+            3.3411356995153554,
+            -16.799999237060547
+          ],
+          "visible": true,
+          "parentVisible": true,
+          "material": {
+            "name": "",
+            "type": "MeshStandardNodeMaterial",
+            "color": "ffffff",
+            "vertexColors": false,
+            "hasColorNode": false,
+            "colorNodeTypes": [],
+            "opacity": 1,
+            "transparent": false,
+            "metalness": 0.12,
+            "roughness": 0.24
+          },
+          "colorAttribute": null
+        }
+      ],
+      "shots": [
+        {
+          "name": "city-day",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "track-day",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              22,
+              21,
+              -44
+            ],
+            "lookAt": [
+              -34,
+              17,
+              -1
+            ],
+            "local": [
+              22,
+              21,
+              -44
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "facade-close",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -65,
+              17,
+              -15
+            ],
+            "lookAt": [
+              -40.8,
+              18,
+              -1
+            ],
+            "local": [
+              -65,
+              17,
+              -15
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "roof-title",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -60,
+              23,
+              -1
+            ],
+            "lookAt": [
+              -40.8,
+              22,
+              -1
+            ],
+            "local": [
+              -60,
+              23,
+              -1
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "city-dusk",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        },
+        {
+          "name": "city-night",
+          "camera": {
+            "mode": "exterior",
+            "fov": 44,
+            "position": [
+              -88,
+              23,
+              -47
+            ],
+            "lookAt": [
+              -35,
+              17,
+              -1
+            ],
+            "local": [
+              -88,
+              23,
+              -47
+            ],
+            "trainS": 6088968
+          }
+        }
+      ],
+      "packs": [
+        {
+          "id": "aral",
+          "state": "held",
+          "sceneLoaded": true,
+          "roadsLoaded": true,
+          "heroLoaded": true,
+          "trackLoaded": true,
+          "terrainLoaded": true,
+          "fetches": 6,
+          "cacheHits": 0,
+          "bytes": 410558,
+          "fetchMs": 166,
+          "reason": "demand",
+          "requestedAheadM": 0,
+          "heldAheadM": 0,
+          "etaSeconds": null
+        }
+      ],
+      "frames": {
+        "frames": 178,
+        "seconds": 4.02,
+        "fps": 44.32,
+        "heldShare": 1,
+        "worstSecondFps": 43.29,
+        "p50Ms": 16.7,
+        "p95Ms": 33.4,
+        "p99Ms": 33.5,
+        "maxMs": 50,
+        "hitches": 0,
+        "severeHitches": 0,
+        "hitchesPerMin": 0
+      },
+      "failures": [],
+      "audio": {
+        "audioMuted": true,
+        "running": false,
+        "muted": true,
+        "contextState": "uninitialized"
+      },
+      "control": {
+        "camera": {
+          "mode": "exterior",
+          "fov": 44,
+          "position": [
+            -88,
+            23,
+            -44
+          ],
+          "lookAt": [
+            -35,
+            17,
+            2
+          ],
+          "local": [
+            -88,
+            23,
+            -47
+          ],
+          "trainS": 5872183
+        },
+        "kit": {
+          "id": "shalkar",
+          "state": "ready",
+          "stopS": 5872183,
+          "bytes": 764798,
+          "fetchMs": 27,
+          "parseMs": 31.9,
+          "buildMs": 1263,
+          "worstStepMs": 51.7,
+          "worstStepSamples": 3403,
+          "reveal": 1,
+          "rings": {
+            "A": {
+              "triangles": 17836,
+              "meshes": 14,
+              "buildings": 387
+            },
+            "B": {
+              "triangles": 49945,
+              "meshes": 16,
+              "buildings": 4001
+            },
+            "Bfar": {
+              "triangles": 37727,
+              "meshes": 16,
+              "buildings": 0
+            },
+            "C": {
+              "triangles": 1410,
+              "meshes": 1,
+              "buildings": 141
+            },
+            "D": {
+              "triangles": 0,
+              "meshes": 0,
+              "buildings": 0
+            },
+            "roads": {
+              "triangles": 77568,
+              "meshes": 26,
+              "buildings": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "checks": {
+    "typecheck": "pass",
+    "normalProductionPrebuildAndBuild": "pass",
+    "stationHeroes": "all 34 pass",
+    "packs": "all 34 pass",
+    "budgets": "pass; initial JS 470.5 KB gzip",
+    "releaseStatic": "pass",
+    "docs": "pass",
+    "targetedTests": "12 pack/about tests pass; Aral whole-path test passes with 7 other tests filtered",
+    "fullRelease": "not run in this bounded correction; remains open",
+    "fullLandscape": "not run; remains NOT ACCEPTED with known verification gaps"
+  }
+}

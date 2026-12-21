@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "aral",
+  "name": "Aral Tengizi",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 32,
+  "travelBearingDeg": 97.7,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM": -290, "alongMaxM": 110, "leftMinM": -46, "leftMaxM": -1.8},
+  "excludeBoxes": [
+    {"name": "headhouse", "alongMin": -25.4, "alongMax": 23.4, "leftMin": -42.0, "leftMax": -26.5},
+    {"name": "entrance_porch", "alongMin": -6.5, "alongMax": 4.3, "leftMin": -45.5, "leftMax": -40.5},
+    {"name": "player_platform", "alongMin": -290, "alongMax": 39, "leftMin": -6.95, "leftMax": -1.8},
+    {"name": "mapped_platform", "alongMin": -85, "alongMax": 110, "leftMin": -15.6, "leftMax": -11.0}
+  ],
+  "headhouse": {
+    "osmId": "way/220451653",
+    "reference": "aral.references.md",
+    "modelEpoch": "2026-09-18 reconstruction",
+    "archetype": "aral-pier-and-window-hall",
+    "footprintLocalM": {"alongMin": -24.8, "alongMax": 22.6, "leftMin": -40.8, "leftMax": -27.8},
+    "plinthDepthM": -1.6,
+    "eaveM": 9.0,
+    "roofTopM": 9.6,
+    "fasciaEstimateM": {"bottomY": 7.85, "topY": 9.6, "status": "estimated from September 2026 official exterior, not a measured height"},
+    "entrancePorchEstimateM": {"alongMin": -6.2, "alongMax": 4.0, "projection": 3.3, "soffitY": 4.25, "roofTopY": 4.7, "status": "observed city-side flat porch with two piers; dimensions and concealed faces are estimates"},
+    "observed": ["flat cornice and parapet", "repeated pale stone piers and tall dark windows", "dark lower plinth", "blue roofline Cyrillic name", "single open waiting hall"],
+    "inferred": ["47.4 m facade from dated OSM envelope, not a surveyed new facade", "13 m depth fits mapped footprint; rear extent not independently measured", "9.6 m roof height scaled from facade photo", "16 facade bays counted approximately from partly occluded photos", "trackside elevation uses interior window evidence and inferred matching rhythm"],
+    "areaWarning": "KTZ reports 439.8 m2 building area; OSM footprint is 699 m2 and may predate reconstruction. These are not treated as the same measurement."
+  },
+  "platforms": [
+    {"name": "player", "osmId": "way/1009567512", "role": "player", "leftMin": -6.95, "leftMax": -1.8, "alongMin": -284, "alongMax": 33, "copingEdges": ["neg", "pos"]},
+    {"name": "mapped", "osmId": "way/1009567513", "role": "visual", "leftMin": -15.6, "leftMax": -11.0, "alongMin": -84, "alongMax": 104.5, "copingEdges": ["neg", "pos"]}
+  ],
+  "adaptations": ["Game platform top is 0.96 m; not a measured real platform height", "Player platform ends before Track 2 returns at the east throat", "No invented platform canopy or elevator kiosk", "Freestanding platform signs and clocks use the existing KTZ gameplay convention; not surveyed inventory"],
+  "signageAndFurniture": {
+    "operator": "KTZ",
+    "signPhotoRef": "https://railways.kz/ru/news2026/v-kyzylordinskoj-oblasti-zavershena-rekonstrukciya-treh-zhelezno/",
+    "headhouseLegend": "АРАЛ ТЕҢІЗІ ВОКЗАЛЫ",
+    "signStyle": "existing KTZ platform board convention; roofline title derived from the Aral-specific official photograph"
+  },
+  "references": {"osm": "../osm/aral.json", "provenanceAndRights": "aral.references.md", "officialKtzDate": "2026-09-18", "checked": "2026-12-21"}
+}

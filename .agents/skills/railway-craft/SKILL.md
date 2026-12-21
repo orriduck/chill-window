@@ -95,6 +95,7 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 4. **Consecutive termini (`budapest-keleti` -> `szeged`):** Create 4-waypoint atlas legs (`[from, fromJunction, toJunction, to]`) and share throat corridors out to `~3.7–4.5 km` (`sepStartM` in `terminus.test.ts`).
 5. **Small/sparse stations run floor (`trackConnections.test.ts`):** Stations with few non-main sidings (`edirne` 12, `izmit` 9, `yozgat` 2) have low non-game-ballast run counts once the game double track sits cleanly on the real main line; never disable zero-cut, junction, turnout, buffer, or bed-grounding invariants.
 6. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
+7. **Aral diagnostic (2026-12-21):** `no real outbound line ... within 12 m` can mean a distant turn rejection, not a missing stop track. Identical inherited-cache/extract geometry traces inbound at 12°, while outbound `way/232103470` has 17.1°/15.1°/17.8° vertices; the existing `LINE_VIA.aral.maxTurnDeg: 19` setting traces both main-line legs without moving the stop or using branch `251894296`. Preserve both direction/way-ID proofs before changing the card ([local evidence](../../../docs/landscape/stations/evidence/2.4.214/aral/trace-summary.json)).
 
 ---
 
