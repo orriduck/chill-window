@@ -60,6 +60,8 @@ A shots file is a list of debug-camera poses: `{at, hour, label, position: {alon
 
 ## 5. Gotchas
 
+- On reversing departures the first coordinate from `placer.track()` can be the station-axis projection while the second follows the curved branch. Shift a turnout along the local signed-distance gradient and refresh its along coordinate. Pinning the station projection folded a Zürich turnout back on itself and shrank it below 30 m.
+
 - The old yard joined each siding to Track 2 with one lone diagonal box rail: no second rail, no bed, outer sidings crossing inner ones. It showed as a single rail in the grass (v2.4.101; fixed by the ladder, v2.4.102).
 - Kit beds on `ground.high` floated 0.4-2.5 m over the game rail near the line; `high` is the max of the terrain rings. Use `kitFlatY` for every flat kit surface, or beds sink under the paving (v2.4.102).
 - At a terminus the inbound and outbound game lines run side by side, so `placer.line(along)` and `placer.track(x, z)` disagree by up to 56 m. Find join points by inverting `track()` (`shiftLateral`), never through `line()` (v2.4.102).

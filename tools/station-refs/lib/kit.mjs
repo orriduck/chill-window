@@ -70,25 +70,34 @@ export function roadHalfWidthDm(cls, { width = null, lanes = null, oneway = 0 } 
   return Math.max(ROAD_HALF_WIDTH_MIN_DM, Math.min(ROAD_HALF_WIDTH_MAX_DM, Math.round((w / 2) * 10)))
 }
 
-function buildStreetMetaLookup(osmFrame, streets) {
-  if (!streets?.ways?.length || !streets?.classes?.length) return null
+function makeStreetFrameConverter(osmFrame, streetFrame) {
+  for (const [name, frame] of [['OSM', osmFrame], ['streets', streetFrame]]) {
+    if (!Array.isArray(frame?.origin) || frame.origin.length !== 2 ||
+      !frame.origin.every(Number.isFinite) || Math.abs(frame.origin[0]) >= 90 || Math.abs(frame.origin[1]) > 180 ||
+      !Number.isFinite(frame.travelBearingDeg) ||
+      (frame.local !== undefined && (typeof frame.local !== 'string' || !frame.local.startsWith('[along, left] metres')))) {
+      throw new Error(`Cannot build kit: missing or incompatible ${name} frame`)
+    }
+  }
   const sameFrame =
-    !osmFrame?.origin ||
-    !streets.frame?.origin ||
-    (osmFrame.origin[0] === streets.frame.origin[0] &&
-      osmFrame.origin[1] === streets.frame.origin[1] &&
-      osmFrame.travelBearingDeg === streets.frame.travelBearingDeg)
-  const sf = sameFrame ? null : makeFrame(streets.frame.origin[0], streets.frame.origin[1], streets.frame.travelBearingDeg)
+    osmFrame.origin[0] === streetFrame.origin[0] &&
+    osmFrame.origin[1] === streetFrame.origin[1] &&
+    osmFrame.travelBearingDeg === streetFrame.travelBearingDeg
+  const sf = sameFrame ? null : makeFrame(streetFrame.origin[0], streetFrame.origin[1], streetFrame.travelBearingDeg)
   const of = sameFrame ? null : makeFrame(osmFrame.origin[0], osmFrame.origin[1], osmFrame.travelBearingDeg)
-  const sfe = sameFrame ? 0 : Math.sin(streets.frame.travelBearingDeg * DEG_TO_RAD)
-  const sfn = sameFrame ? 0 : Math.cos(streets.frame.travelBearingDeg * DEG_TO_RAD)
-  const toOsmTrack = (sa, sl) => {
+  const sfe = sameFrame ? 0 : Math.sin(streetFrame.travelBearingDeg * DEG_TO_RAD)
+  const sfn = sameFrame ? 0 : Math.cos(streetFrame.travelBearingDeg * DEG_TO_RAD)
+  return (sa, sl) => {
     if (sameFrame) return [sa, sl]
     const e = sa * sfe - sl * sfn
     const n = sa * sfn + sl * sfe
     const [lat, lon] = sf.fromEN(e, n)
     return of.toTrack(lat, lon)
   }
+}
+
+function buildStreetMetaLookup(streets, toOsmTrack) {
+  if (!streets?.ways?.length || !streets?.classes?.length) return null
 
   const indexGrid = (grid, list, item) => {
     const idx = list.length
@@ -356,6 +365,15 @@ export function buildFarBlocks(bRows) {
 }
 
 export function buildKit(osm, massing, streets = null, palette = null, corridor = null) {
+  const hasStreetGeometry = streets?.signals?.length || streets?.tram?.length || (streets?.ways?.length && streets?.classes?.length)
+  const toOsmTrack = hasStreetGeometry ? makeStreetFrameConverter(osm.frame, streets.frame) : null
+  const toOsmDm = (a, l) => toOsmTrack(a / 10, l / 10).map(dm)
+  const signals = (streets?.signals ?? []).flatMap(([a, l]) => toOsmDm(a, l))
+  const tram = (streets?.tram ?? []).map((line) => {
+    const pts = []
+    for (let i = 0; i < line.length; i += 2) pts.push(...toOsmDm(line[i], line[i + 1]))
+    return pts
+  })
   const a = []
   for (const b of osm.buildings ?? []) {
     if (b.b === 'roof' || b.b === 'no') continue
@@ -424,7 +442,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
   ]
   const cardGreen = new Set((osm.green ?? []).map((g) => g.id))
   const osmGreen = [...(osm.green ?? []), ...(corridor?.green ?? []).filter((g) => !cardGreen.has(g.id))]
-  const streetMeta = buildStreetMetaLookup(osm.frame, streets)
+  const streetMeta = buildStreetMetaLookup(streets, toOsmTrack)
   const roads = []
   const pushRoad = (r, isCorridor) => {
     if (!r.local || r.local.length < 2) return
@@ -490,8 +508,8 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     green,
     trees,
     rails,
-    tram: streets?.tram ?? [],
-    signals: (streets?.signals ?? []).flat(),
+    tram,
+    signals,
     c,
     d,
     roads,
