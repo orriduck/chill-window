@@ -128,6 +128,10 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- A forced single-station bake can leave a populated cache entry unchanged. Verify the served pack hash against the cold result. [Frontage checks](../../../docs/landscape/stations/FRONTAGES.md)
+
+**Compare one scene change at a time (2026-12-21).** A fresh single-station bake can change roads even when Ring A matches an archived pack. Decode every accessor and verify a no-change control against the original before attributing a frame or byte difference to facades. A hash mismatch is evidence to inspect, never a saving to credit. Keep a normal, unthrottled-by-test ride for actual frame times and object continuity. Use the frozen camera only for image pairs.
+
 Every task that uses this skill adds what it learned here, one line, with an evidence link (PR, commit or doc).
 
 - Finish the start station behind the loading screen: kit build in big slices, compile, then ready. Built at 3 ms a frame after entry, Zurich showed no buildings for about 7 s (live v2.4.44, [zurich-cold-start.md](../../../docs/perf/zurich-cold-start.md)); gate it with `npm run probe:zurich`.

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { inlayFrontages } from './StationFrontage'
 import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
 import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint } from './kitTrackGraph'
 import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
@@ -21,6 +22,10 @@ export interface StationKitData {
   /** OSM platforms within 350 m: [surfaceCode, covered (0|1), ref, x0, y0, ...] decimetres. */
   platforms?: (number | string)[][]
   a: number[][]
+  /** Offline join to this exact Ring A row. [building:levels, stable OSM way id]. */
+  apartmentFronts?: Record<number, [number, number]>
+  /** Ring A row, wall edge, entrance along/left and outward distance to road axis (m). */
+  frontageSections?: [number, number, number, number, number][]
   b: number[][]
   /** Ring B far blocks: merged hulls [heightDm, x0, y0, ...] metres. */
   bf?: number[][]
@@ -69,6 +74,15 @@ export const SURF_PLAIN = 3
 export const FACADE_STYLES = 16
 /** Facade style of monumental sandstone walls: tall round-arched windows, no shop ground floor. */
 export const ARCH_STYLE = 63
+/** Slots 16..60 encode 2..10 tagged storeys with five stable variants each. */
+export const APARTMENT_VARIANTS = 5
+export const APARTMENT_MAX_LEVELS = 10
+export function apartmentStyle(front?: [number, number]): number | null {
+  if (!front) return null
+  const [levels, way] = front
+  if (!Number.isInteger(levels) || levels < 2 || levels > APARTMENT_MAX_LEVELS || !Number.isSafeInteger(way) || way <= 0) return null
+  return FACADE_STYLES + (levels - 2) * APARTMENT_VARIANTS + way % APARTMENT_VARIANTS
+}
 const SURF_ARCH_WALL = SURF_WALL + 4 * ARCH_STYLE
 const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
 
@@ -216,12 +230,36 @@ function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number)
     const nx = (s * ez) / len
     const nz = (-s * ex) / len
     const top = Math.min(y1(i), y1(j))
-    const a = pushVert(acc, xs[i], y0, zs[i], nx, 0, nz, c, surf, street, top)
-    const b = pushVert(acc, xs[j], y0, zs[j], nx, 0, nz, c, surf, street, top)
-    const t1 = pushVert(acc, xs[j], y1(j), zs[j], nx, 0, nz, c, surf, street, top)
-    const t0 = pushVert(acc, xs[i], y1(i), zs[i], nx, 0, nz, c, surf, street, top)
-    if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
-    else acc.idx.push(a, b, t1, a, t1, t0)
+    const strip = (from: number, to: number, code: number) => {
+      if (to <= from) return
+      const x0 = xs[i] + ex * from, z0 = zs[i] + ez * from
+      const x1 = to === 1 ? xs[j] : xs[i] + ex * to, z1 = to === 1 ? zs[j] : zs[i] + ez * to
+      const a = pushVert(acc, x0, y0, z0, nx, 0, nz, c, code, street, top)
+      const b = pushVert(acc, x1, y0, z1, nx, 0, nz, c, code, street, top)
+      const t1 = pushVert(acc, x1, y1(j), z1, nx, 0, nz, c, code, street, top)
+      const t0 = pushVert(acc, x0, y1(i), z0, nx, 0, nz, c, code, street, top)
+      if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
+      else acc.idx.push(a, b, t1, a, t1, t0)
+    }
+    const style = surf / 4
+    if (style < FACADE_STYLES || style >= ARCH_STYLE) {
+      strip(0, 1, surf)
+      continue
+    }
+    // The shader projects onto the quantised GLB normal. Leave incomplete bays solid at both returns.
+    const bay = 2.4 + ((style * 0.618 + 0.13) % 1) * 1.4
+    const u = (k: number) => (zs[k] * Math.round(nx * 127) - xs[k] * Math.round(nz * 127)) / 127
+    const lo = Math.min(u(i), u(j)), hi = Math.max(u(i), u(j))
+    const start = Math.ceil((lo - 0.08) / bay) * bay, end = Math.floor((hi + 0.08) / bay) * bay
+    if (start >= end) {
+      strip(0, 1, surf + SURF_PLAIN)
+      continue
+    }
+    const left = Math.max(0, (ccw ? start - lo : hi - end) / (hi - lo))
+    const right = Math.min(1, (ccw ? end - lo : hi - start) / (hi - lo))
+    strip(0, left, surf + SURF_PLAIN)
+    strip(left, right, surf)
+    strip(right, 1, surf + SURF_PLAIN)
   }
 }
 
@@ -644,7 +682,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
     const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL : wallSurf(i)
+    const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
+    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
+      : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
     if (pitched) {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
@@ -2132,6 +2172,12 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   // 5. Subtle tunnel portal headwalls / recessed mouths.
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
+  if (import.meta.env.SSR && kit.frontageSections?.length) {
+    inlayFrontages(kit, placer, ex, acc, (poly, reserve) => {
+      const [cx, cz] = centroid(poly.map(([x, z]) => [x, z]))
+      return placedBlocked(placer, poly.map(p => p[0]), poly.map(p => p[1]), cx, cz, reserve)
+    })
+  }
 }
 
 export interface StreetProps {
