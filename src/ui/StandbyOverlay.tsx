@@ -94,6 +94,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
     <div
       className="standby-overlay"
       ref={dialogRef}
+      onKeyDown={(event) => event.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label="Standby view"

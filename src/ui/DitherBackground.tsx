@@ -162,7 +162,7 @@ export const DitherBackground: React.FC<DitherBackgroundProps> = ({
       const vh = Math.max(1, window.innerHeight)
       gridW = Math.max(1, Math.ceil(vw / pixelSize))
       gridH = Math.max(1, Math.ceil(vh / pixelSize))
-      if (canvas.width !== gridW || canvas.height !== gridH) {
+      if (!imageData || canvas.width !== gridW || canvas.height !== gridH) {
         canvas.width = gridW
         canvas.height = gridH
         imageData = ctx.createImageData(gridW, gridH)
