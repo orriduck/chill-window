@@ -162,13 +162,13 @@
 
 .journey-carousel {
   display: flex;
-  flex: 1 0 242px;
+  flex: 0 0 242px;
+  width: 242px;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
   min-height: 48px;
-  max-width: 300px;
   padding: 3px 13px;
   border: 0;
   background: none;
@@ -178,7 +178,7 @@
 }
 
 .journey-carousel:hover { background: #ffffff08; }
-.journey-carousel .journey-carousel-name { min-width: 0; }
+.journey-carousel .journey-carousel-name { flex: 1; min-width: 0; }
 .journey-carousel .solari-text-face {
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -220,7 +220,6 @@
 .wayfind-pill-controls .wayfind-icon svg { width: 21px; height: 21px; }
 .wayfind-pill-controls .solari-block:hover { background: #ffffff0c; }
 .wayfind-pill-controls .solari-block.is-active { color: #fff; background: var(--service-blue); }
-.wayfind-pill-controls .wayfind-expand { display: none; }
 
 /* Pictogram, backlit value and disclosure label. */
 .wayfind-slot-core {
@@ -276,36 +275,7 @@
   white-space: nowrap;
 }
 
-/* Inline disclosure transition. */
-.wayfind-expand {
-  display: grid;
-  grid-template-columns: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-columns 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms ease;
-}
-
-.wayfind-expand-inner {
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.wayfind-expand-text {
-  padding-left: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-}
-
-.solari-block[aria-expanded="true"] .wayfind-expand {
-  grid-template-columns: 1fr;
-  opacity: 1;
-}
+.wayfind-expand { display: none; }
 
 /* Crossfade changing place and mode labels. */
 .solari-text-stage {
@@ -1119,14 +1089,13 @@
   .solari-bar { display: grid; gap: 0; }
   .solari-bar { grid-template-columns: minmax(0, 1fr) auto; }
   .journey-sign { grid-column: 1 / -1; }
-  .journey-carousel { flex-basis: 0; flex-shrink: 1; max-width: none; padding-inline: 9px; }
+  .journey-carousel { flex: 1 1 0; width: auto; padding-inline: 9px; }
   .solari-block { min-height: 44px; padding: 0; -webkit-tap-highlight-color: transparent; }
   .solari-block-next-station { min-width: 94px; padding-inline: 6px; }
   .wayfind-pill-telemetry .solari-block { flex: 1 0 44px; }
   .wayfind-pill-controls .solari-block { min-width: 44px; width: 44px; height: 44px; }
   .wayfind-value-wrap { margin-left: 3px; }
   .wayfind-value { font-size: 14px; }
-  .solari-block .wayfind-expand { display: none; }
   .solari-block.is-telemetry .wayfind-slot-core { flex-direction: column; gap: 2px; }
   .solari-block.is-telemetry .wayfind-value-wrap { margin: 0; }
 
@@ -1174,7 +1143,6 @@
 @media (min-width: 861px) and (max-width: 1120px) {
   .solari-block { padding-inline: 8px; }
   .solari-block-next-station { padding: 0; }
-  .wayfind-pill-controls .wayfind-expand { display: none; }
   .wayfind-detail { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
 
