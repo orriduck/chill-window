@@ -62,6 +62,8 @@ npm run verify:route-stability
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+**Late track loading (2026-12-21).** A station jump can replace the route curve with the anchor unchanged. In `UnifiedWorldSurface.ensureCacheAround` and `StationSurroundings.withCacheFocus`, compare both anchor and spline generation before reusing a projection. Check foundation corners against the rendered triangle at identical coordinates with the line preloaded and late. See `stationKitTerrain.test.ts`. Reusing a stale projection can make a whole hillside appear to float.
+
 1. **`@casmo/tree.js` 4,096/variant cliff & crown radius (`ForestFraming.ts` / `TreeJsForestLayer.ts`):** Spruce has `crownRadiusM = 7.72 m` (`heightM = 14.95 m`) at `scale = 1.0`, and tree.js scales LOD distance by `dist / scale` while doubling GPU storage buffers past `4,096` trees/variant. Always check `isTreeClearOfCorridor` with scaled crown radius, keep native biome conifers for tall framing, and use shadow-free far impostors past `175 m` instead of crossing `4,096`/variant.
 2. **Unique placeholder textures on `HorizonBandSystem` (`Band`):** Sharing one `new THREE.Texture()` placeholder between `albedoNode` and `emissiveNode` caused Three.js WebGPU to merge them into one binding. Always allocate distinct `placeholderAlbedo` and `placeholderEmissive` instances per `Band`.
 3. **Never let `ProceduralRing` or `Band` lift into the sky (`HorizonBandSystem.ts`):** Keep `BASE_BELOW_CAMERA_M = 2` and deep skirts (`>= 120–160 m`) with `THREE.FrontSide` inward winding so elevated exterior views never peek underneath or see back-face gaps.

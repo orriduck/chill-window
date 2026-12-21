@@ -21,6 +21,8 @@ export interface StationKitData {
   /** OSM platforms within 350 m: [surfaceCode, covered (0|1), ref, x0, y0, ...] decimetres. */
   platforms?: (number | string)[][]
   a: number[][]
+  /** Offline join to this exact Ring A row. [building:levels, stable OSM way id]. */
+  apartmentFronts?: Record<number, [number, number]>
   b: number[][]
   /** Ring B far blocks: merged hulls [heightDm, x0, y0, ...] metres. */
   bf?: number[][]
@@ -69,6 +71,15 @@ export const SURF_PLAIN = 3
 export const FACADE_STYLES = 16
 /** Facade style of monumental sandstone walls: tall round-arched windows, no shop ground floor. */
 export const ARCH_STYLE = 63
+/** Slots 16..60 encode 2..10 tagged storeys with five stable variants each. */
+export const APARTMENT_VARIANTS = 5
+export const APARTMENT_MAX_LEVELS = 10
+export function apartmentStyle(front?: [number, number]): number | null {
+  if (!front) return null
+  const [levels, way] = front
+  if (!Number.isInteger(levels) || levels < 2 || levels > APARTMENT_MAX_LEVELS || !Number.isSafeInteger(way) || way <= 0) return null
+  return FACADE_STYLES + (levels - 2) * APARTMENT_VARIANTS + way % APARTMENT_VARIANTS
+}
 const SURF_ARCH_WALL = SURF_WALL + 4 * ARCH_STYLE
 const wallSurf = (i: number) => SURF_WALL + 4 * (Math.floor(hash(i * 3.7 + 11) * FACADE_STYLES) % FACADE_STYLES)
 
@@ -644,7 +655,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
     const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL : wallSurf(i)
+    const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
+    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
+      : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
     if (pitched) {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
