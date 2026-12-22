@@ -78,6 +78,8 @@ describe('standalone /about licenses & attributions page', () => {
       'TIGER/Line® 2025 Area Water',
       'U.S. Census Bureau',
       'https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.2025.html',
+      'MassGIS (Bureau of Geographic Information)',
+      'https://www.mass.gov/info-details/massgis-data-lidar-terrain-data',
       'Natural Earth',
       'Poly Haven',
       'ambientCG',
@@ -104,7 +106,7 @@ describe('standalone /about licenses & attributions page', () => {
     expect(html).not.toMatch(/<script\b/i)
     expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/i)
     expect(html).not.toMatch(/<link[^>]+rel="stylesheet"[^>]+href="https?:\/\//i)
-    expect(html).not.toMatch(/https?:\/\/(?!github\.com|react\.dev|threejs\.org|gltf-transform\.dev|vite\.dev|vitest\.dev|playwright\.dev|number-flow\.barvian\.me(?=[/"\s<])|www\.typescriptlang\.org|www\.npmjs\.com|www\.openstreetmap\.org|registry\.opendata\.aws|www\.naturalearthdata\.com|polyhaven\.com|docs\.ambientcg\.com|commons\.wikimedia\.org|panoramax\.fr|ckan\.opendata\.swiss|www\.swisstopo\.admin\.ch|www\.wien\.gv\.at|data\.cityofnewyork\.us|www\.asg\.ed\.tum\.de|www\.geospatial\.jp|geoservices\.ign\.fr|environment\.data\.gov\.uk|www\.usgs\.gov|www\.census\.gov\/geographies\/mapping-files\/time-series\/geo\/tiger-line-file\.2025\.html(?=")|open\.canada\.ca|docs\.overturemaps\.org)/i)
+    expect(html).not.toMatch(/https?:\/\/(?!github\.com|react\.dev|threejs\.org|gltf-transform\.dev|vite\.dev|vitest\.dev|playwright\.dev|number-flow\.barvian\.me(?=[/"\s<])|www\.typescriptlang\.org|www\.npmjs\.com|www\.openstreetmap\.org|registry\.opendata\.aws|www\.naturalearthdata\.com|polyhaven\.com|docs\.ambientcg\.com|commons\.wikimedia\.org|panoramax\.fr|ckan\.opendata\.swiss|www\.swisstopo\.admin\.ch|www\.wien\.gv\.at|data\.cityofnewyork\.us|www\.asg\.ed\.tum\.de|www\.geospatial\.jp|geoservices\.ign\.fr|environment\.data\.gov\.uk|www\.usgs\.gov|www\.census\.gov\/geographies\/mapping-files\/time-series\/geo\/tiger-line-file\.2025\.html(?=")|www\.mass\.gov\/info-details\/massgis-data-lidar-terrain-data(?=")|open\.canada\.ca|docs\.overturemaps\.org)/i)
   })
 
   it('configures must-revalidate headers for /about, /about/, and /about/index.html', () => {

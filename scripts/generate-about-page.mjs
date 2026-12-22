@@ -206,6 +206,12 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: 'U.S. Census Bureau. Water polygons distinguish land and water during terrain sampling around New York Penn.'
     },
     {
+      name: 'MassGIS',
+      license: 'Public Domain',
+      url: 'https://www.mass.gov/info-details/massgis-data-lidar-terrain-data',
+      detail: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS. Boston South terrain and horizon use 2021 lidar, the lidar coastline mask and MassDEP hydrography. No water depths are inferred.'
+    },
+    {
       name: 'Natural Earth (110m)',
       license: 'Public Domain',
       url: 'https://www.naturalearthdata.com/about/terms-of-use/',
