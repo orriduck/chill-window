@@ -176,6 +176,129 @@ def campus_edge():
     finish_bm_mesh('NEC_Campus_edge', mesh, mats['concrete_arch'], root, uv_scale=1)
 
 
+def finish_corridor_mesh(name, mesh, material):
+    """Keep the two local palettes without changing the shared hero materials."""
+    obj = finish_bm_mesh(name, mesh, material, root, uv_scale=1)
+    colors = obj.data.color_attributes
+    source = colors['Col']
+    # Read Blender's linear values, not the sRGB bytes from BMesh. StationBuilder
+    # multiplies vertexColor() into both hero color nodes and Three's NodeMaterial
+    # multiplies it again. Encode sqrt(linear) once, before Meshopt quantization.
+    rgba = [tuple(c.color) for c in source.data]
+    colors.remove(source)
+    layer = colors.new(name='Col', type='FLOAT_COLOR', domain='CORNER')
+    for c, (r, g, b, a) in zip(layer.data, rgba, strict=True):
+        c.color = (math.sqrt(r), math.sqrt(g), math.sqrt(b), a)
+    # The unnamed ShaderNodeVertexColor uses the render layer. Without it glTF
+    # exports white COLOR_0 and puts the paint in COLOR_1, which the bake prunes.
+    colors.render_color_index = colors.find(layer.name)
+
+
+def lamartine_edge():
+    """Lamartine Street, rail-facing side of the park and Pierre Lallement path."""
+    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE']).with_name('lamartine.json')
+    mesh = bmesh.new()
+    colour = mesh.loops.layers.color.verify()
+    soil = (.37, .41, .26)
+    palette = {4: (.39, .38, .36), 5: (.86, .85, .81), 6: (.86, .85, .81),
+               7: soil, 8: soil, 9: (.31, .32, .33), 10: soil, 11: soil}
+
+    def ring(coords):
+        return [mesh.verts.new(p) for p in coords]
+
+    def connect(left, right, joint=False, skirt=False):
+        for j in range(len(right)):
+            face = mesh.faces.new((left[j-1], left[j], right[j], right[j-1]))
+            for k, loop in enumerate(face.loops):
+                tint = palette.get(j, soil)
+                if skirt:
+                    tint = soil
+                elif j in (1, 2, 3):
+                    # Illustrative weathering and narrow joints on the wall itself.
+                    tone = (.38, .51, .68, .75)[j-1 if k in (0, 3) else j]
+                    tone *= .57 if joint else 1
+                    tint = (tone, tone*.99, tone*.94)
+                loop[colour] = (*tint, 1)
+
+    def tie_in(row, dz, dx, reach):
+        # The survey cut is not a transverse concrete wall. Bury the margin
+        # in the existing terrain without extending the asphalt or laying a ramp.
+        end = ring([(v.co.x+dz*reach, -1.4+(v.co.y+1.4)*.04, v.co.z-dx*reach) for v in row])
+        connect(row, end, skirt=True)
+        mesh.faces.new(end)
+
+    last = None
+    for _, z, x, dz, dx, wall, cap, rail, bank, a, ha, b, hb, verge in json.loads(src.read_text()):
+        # Preserve relative heights on the provisional NEC profile, as at Snell.
+        rise = .1134 - rail
+        crown = cap + rise
+        section = [
+            (wall, -1.4), (wall, .55), (wall, 1.15), (wall, crown-.25),
+            (wall-.055, crown-.19), (wall-.055, crown), (wall+.46, crown),
+            (wall+.8, bank+rise), (a, ha+rise), (b, hb+rise),
+            (b+.5, verge+rise), (b+.5, -1.4),
+        ]
+        row = ring([(x+dx*r, h, z+dz*r) for r, h in section])
+        if last is None:
+            tie_in(row, dz, dx, -3)
+        else:
+            joint = ring([v.co.lerp(w.co, .99) for v, w in zip(last, row)])
+            connect(last, joint)
+            connect(joint, row, joint=True)
+        last = row
+    tie_in(last, dz, dx, 8)
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    finish_corridor_mesh('NEC_Lamartine_edge', mesh, mats['concrete_arch'])
+
+
+def terrace_street():
+    """40 Terrace Street. A separate cullable mesh on the local departure only."""
+    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE'])
+    (roof_y, plan), *parapets = json.loads(src.with_name('terrace.json').read_text())
+    # Preserve the local height above the exposed rail pair on the flat game profile.
+    rail = -1.425  # exposed ridge pair at release +4573 m, relative to track 4
+    rise = json.loads(src.read_text())[-1][2] - rail
+    mesh = bmesh.new()
+    colour = mesh.loops.layers.color.verify()
+
+    def face(vertices, tint):
+        for loop in mesh.faces.new(vertices).loops:
+            loop[colour] = (*tint, 1)
+
+    # Solid foundation into the uneven rendered hillside. The brick/wood split
+    # and siding pitch are illustrative. No inferred windows or access points.
+    lower = [(x, z) for z, x in plan]
+    sill = [mesh.verts.new((x, 3.5, z)) for x, z in lower]
+    grade = [mesh.verts.new((x, 6.75+rise, z)) for x, z in lower]
+    cornice = [mesh.verts.new((x, 10.1+rise, z)) for x, z in lower]
+    roof = [mesh.verts.new((x, roof_y+rise, z)) for x, z in lower]
+    brick = (.43, .235, .17)
+    face(sill[::-1], brick)
+    face(roof, (.30, .30, .29))
+    for j, (x, z) in enumerate(lower):
+        face([sill[j-1], sill[j], grade[j], grade[j-1]], (.36, .32, .28))
+        face([grade[j-1], grade[j], cornice[j], cornice[j-1]], brick)
+        # Small variation along the vertical siding, one shared material.
+        start = lower[j-1]
+        count = max(1, round(math.dist(start, (x, z)) / .40))
+        prev = cornice[j-1], roof[j-1]
+        for i in range(1, count+1):
+            a = i/count
+            pair = (cornice[j], roof[j]) if i == count else tuple(
+                mesh.verts.new(v[j-1].co.lerp(v[j].co, a)) for v in (cornice, roof))
+            tint = (.72, .53, .36) if i % 3 else (.65, .47, .32)
+            face([prev[0], pair[0], pair[1], prev[1]], tint)
+            prev = pair
+    for y, ring in parapets:
+        first = len(mesh.faces)
+        prism(mesh, ring, roof_y+rise, y+rise)
+        for f in mesh.faces[first:]:
+            for loop in f.loops:
+                loop[colour] = (.42, .40, .37, 1)
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    finish_corridor_mesh('NEC_Terrace_40', mesh, mats['sandstone_warm'])
+
+
 def street():
     # Only the walks with explicit width=2. The edge is a paving border, not a surveyed curb line.
     for key in ('740022043', '857610835', '857610836'):
@@ -499,6 +622,8 @@ if fold:
     frontage()
     snell_screen()
     campus_edge()
+    terrace_street()
+    lamartine_edge()
 finish_bm_mesh('Atlantic_clock', dial, mats['clock_face'], root, uv_mode='keep')
 finish_bm_mesh('Boston_signs', signs, mats['sign_board'], root, uv_mode='keep')
 for i, z in enumerate((35, 90) if fold else (-250, -14)):

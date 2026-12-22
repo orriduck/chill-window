@@ -193,6 +193,52 @@ deck echoes and nothing else. The USDOT inventory query over
 Street**, not the busway. Do not transfer its 4.82 m figure to the busway.
 Query checked 2026-12-22.
 
+## 40 Terrace Street
+
+The local departure passes this house on the right, 4,565–4,582 m from release.
+[Boston Planning](https://www.bostonplans.org/3d-data-maps/3d-smart-model/3d-data-download)
+publishes the [F-6 OBJ collection](https://maps.bostonplans.org/3d/Bos3d_BldgModels_20251204_OBJ/BOS_F_6_BldgModels_OBJ.zip)
+under PDDL. Use only the Current building BOS-2RT2X-7LQCD-ZWCLD, Cybercity 3D,
+MassGIS stereo survey of April 24, 2021. The authoring input contains the
+eight-corner roof plan and four stepped parapet outlines, without OBJ textures.
+The brick base and vertical wood tones follow the [architect's design description](https://zephyr-a.com/work/40-42-terrace-street/).
+Their colours, transition height and board spacing are illustrative. Openings
+and entrances remain unverified and are omitted.
+
+[Page 4 of the coordinate guide](https://maps.bostonplans.org/3d/3D_Data_Documentation.pdf#page=4)
+and the OBJ header specify the offset and units. Restore 731100 and 2902900
+US survey feet before transforming EPSG:2249 into the station frame. Do not
+rotate again. Rows in [terrace.json](terrace.json) give the NAVD88 roof level
+in metres less 3.9088104, then the along/left polygon in metres. Rebuild with
+`python3 tools/station-refs/boston-entry/terrace.py F6.zip` (pyproj) followed by
+`node tools/station-refs/boston-entry/terminal.mjs`. Only the second command is
+needed with the checked-in outlines.
+
+Use the [USGS point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json)
+at EPT levels 8–11. In the station frame, select flight 101, class 6, above
++19 m, chainage 4563–4584 m, right offsets 34–50 m. Of 1,724 roof returns,
+1,681 land inside the plan. The furthest outside is 0.24 m from the edge.
+The 1,366 points over a metre inside have median +20.40 m versus the
+model's +19.90 m roof and +20.98 to +21.82 m parapets. Retain the surveyed
+shape. The catalogue's latitude/longitude differs from its projected centre
+by 0.97 m and is not an extra shift.
+
+At 4573 ±6 m, use the exposed ridge filter above on offsets −1.15 to −0.38 m
+and +0.35 to +1.20 m with 0.115 m half-width. Peaks at −0.60 and +0.85 m
+are −1.480 and −1.369 m, above the −1.599 m central median. Use their mean
+−1.425 m to translate only this house onto the game's +0.1134 m section.
+This is a single-flight estimate, with no grade or bridge clearance inference.
+Class 2 returns beside the walls are around +6.75 m. Extend the solid
+foundation below the coarser game terrain rather than using the catalogue
+ground field or raising the street.
+
+© OpenStreetMap contributors, ODbL 1.0, checked 2026-12-22. The plan leaves
+6.18 m to the [street centreline](https://www.openstreetmap.org/way/8652386/history/6),
+1.21 m to the [footway centreline](https://www.openstreetmap.org/way/1352446657/history/1)
+and 17.39 m to the nearer [Orange Line track](https://www.openstreetmap.org/way/682368505/history/8).
+These are plan distances. No pavement width or connection is inferred.
+The focused geometry check is `node_modules/.bin/vitest run src/__tests__/bostonSnell.test.ts`.
+
 ## Local use
 
 Run `node tools/station-refs/boston-entry/terminal.mjs` to rebuild the terminal
@@ -206,3 +252,87 @@ browser profile. Choose Start ride. Do not clear an existing user's storage.
 Route 128 is a held boundary. The global leg to Portland heads the other way.
 A future continuation needs a service decision and a verified connection.
 The branch never splices a local distance into the Portland leg.
+
+## Terrace and Lamartine vertex colors
+
+Only `NEC_Terrace_40` and `NEC_Lamartine_edge` use `finish_corridor_mesh`.
+Set the mesh render color layer to `Col` so the unnamed Blender vertex color
+node exports the painted corners in `COLOR_0`. Selecting the editing layer
+alone leaves white in that slot and the paint in the discarded `COLOR_1`.
+
+The sandstone and concrete hero materials each apply vertex color in
+`StationBuilder` and again in Three's `NodeMaterial`. Read Blender's linear
+`.color` and store the square root of each RGB component on float corners.
+Keep alpha unchanged. If either factor changes, revisit this encoding and
+the bound-material face checks in `src/__tests__/bostonSnell.test.ts`.
+
+## Lamartine park edge
+
+The local departure runs in a cut next to the Pierre Lallement Bike Path.
+The visible near edge is its retaining face. The street and the top of the
+path lie behind that face from the rear-facing lounge seat. The mesh covers
+only 5680–5745 m from release. It does not add a street-level crossing, a
+fence, a new route or a bridge.
+
+Rebuild from [the measured sections](lamartine.json) with
+`node tools/station-refs/boston-entry/terminal.mjs`, then run
+`node_modules/.bin/vitest run src/__tests__/bostonSnell.test.ts`.
+Only the local Boston terminal GLB receives the mesh.
+
+### Survey controls
+
+Sources checked 2026-12-22.
+
+- [Boston Planning F-7 Groundplan DXF](https://maps.bostonplans.org/3d/Bos3d_Groundplan_DXF/BOS_F_7_Groundplan_DXF.zip)
+  (PDDL, ZIP SHA-256 `43d767cbd4a6c4ae26a6282ae328e9e5fb4edd50dcba2afb28554b18e0a47213`).
+  [Documentation pp. 4 and 19](https://maps.bostonplans.org/3d/3D_Data_Documentation.pdf#page=19)
+  dates planimetry to 2011. Apply the Terrace Street horizontal transform.
+  Intersect the DXF Sidewalk polylines with the NEC normals at 5 m spacing.
+  The nearer pair, 2.71–2.72 m apart, follows the path. The next pair
+  borders the road about 30 m from the train. Use the rail layer as a
+  horizontal search guide only.
+- [MassGIS 2025 aerial imagery](https://www.mass.gov/info-details/massgis-data-2025-aerial-imagery),
+  Massachusetts_Aerial_Imagery_2025 MapServer, zoom 20 around
+  42.3210° N, 71.1017° W. The path centre falls in a lighter strip than
+  the verges at all 14 sections. Compare mean RGB over ±2 m along the path
+  and ±0.25 m across it, against the two verges 0.6 m beyond the DXF edges.
+  Shadows limit individual edge precision. The [DCR existing conditions
+  inventory](https://www.mass.gov/doc/southwest-corridor-park-action-plan-2024-existing-condition/download)
+  describes shared use. No proposed design geometry is used.
+- © OpenStreetMap contributors, ODbL 1.0. [Path 968253494 v14](https://www.openstreetmap.org/way/968253494/history/14)
+  is within 0.90 m of the section midpoints. [Lamartine Street 8644446 v20](https://www.openstreetmap.org/way/8644446/history/20)
+  and [sidewalk 1302315253 v3](https://www.openstreetmap.org/way/1302315253/history/3)
+  identify the farther corridor. [Orange Line 682368508 v9](https://www.openstreetmap.org/way/682368508/history/9)
+  and [832333339 v6](https://www.openstreetmap.org/way/832333339/history/6)
+  are plan checks. The closest measured wall section is 1.84 m from the
+  mapped adjacent track axis before the illustrative coping. This is not
+  an engineering clearance for an Orange Line train.
+- [USGS Massachusetts Central Eastern 2021 EPT](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json)
+  levels 8–11. Transform XY from EPSG:3857 via WGS84 into the station frame,
+  then project to the nearest NEC chord. Heights are NAVD88 metres minus
+  3.9088104. Keep the face echoes, including unclassified points.
+
+Each row stores release distance, chord Z and X, unit right vector Z and X,
+wall offset, crest, local rail estimate, shoulder, inner path offset and
+height, outer path offset and height, and outer verge height. All lengths
+are metres. Take the median face offset at 11.4–13.2 m laterally and
+3.5–7.1 m vertically in ±3 m sections. The crest uses the 70th percentile
+0.28 ±0.21 m behind that face in the 6.6–8.5 m band. Use class 2 medians
+within ±0.28 m at the shoulder (0.8 m behind the face), 0.23 m inside
+each path edge and 0.5 m beyond the outer edge. Interpolate the missing
+5685 m shoulder only. Class 2 supplies the surface height, not the paving
+material or the rail height.
+
+For flight 101, scan ±0.12 m around each DXF rail-axis offset ±0.75 m in
+0.02 m steps. Use ±5 m longitudinal windows and the Snell ridge score with
+0.115 m bin radius and 1–2.1 m vertical limits. Require the same 1.40–1.61 m
+paired separation and 0.065 m minimum prominence over the centre band.
+Eight sections qualify. Linearly interpolate only the six intermediate
+rows (5685–5695, 5705, 5725 and 5740). Translate each section by
+0.1134 m minus this estimate to follow the existing game track. These are
+relative heights on an open cut, not a surveyed longitudinal track grade.
+
+The coping, weathering and joint spacing are illustrative. The wall foot
+is buried at −1.4 m. The two unpaved model margins meet the coarser terrain
+over 3 m and 8 m, without extending the asphalt. These blends mark the
+limits of the sample, not real ends of the wall or access ramps.
