@@ -451,6 +451,7 @@ export class PassingTrainSystem {
       // Spawn periodically while cruising on open mainline (safely suppressed during station dwells/approaches)
       const distStation = distanceToNearestStation(trainS)
       const canSpawn =
+        !spline.bostonDeparture &&
         stationPhase === 'cruising' &&
         playerSpeedMs >= 16.0 &&
         distStation >= 780 &&

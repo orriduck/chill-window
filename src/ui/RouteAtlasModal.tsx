@@ -418,6 +418,7 @@ export const RouteAtlasModal: React.FC<{
   useDialogFocus(dialogRef, true, onClose)
   const distanceM = useTrainStore((s) => s.distanceM)
   const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
+  const bostonDeparture = useTrainStore((s) => s.bostonDeparture)
   const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
@@ -459,7 +460,7 @@ export const RouteAtlasModal: React.FC<{
 
   const loc = sampleGlobalLocation(distanceM)
   const activeLegIndex = loc.currentLeg
-  const trainGeo = interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
+  const trainGeo = bostonDeparture ? projectLonLat(longitudeDeg, latitudeDeg) : interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
 
   const distText =
     nextStationDistanceM >= 1000
@@ -558,7 +559,7 @@ export const RouteAtlasModal: React.FC<{
                 aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Circuit Map`}
               >
                 <AtlasStaticMapBackdrop />
-                <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />
+                {!bostonDeparture && <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />}
                 <AtlasStationsLayer
                   highlightedIndex={highlightedIndex}
                   visitedSet={visitedSet}
@@ -615,6 +616,7 @@ export const RouteAtlasModal: React.FC<{
 
           {/* Scrollable 1:1 Planetary Timetable Directory */}
           <AtlasTimetable
+            bostonDeparture={bostonDeparture}
             highlightedIndex={highlightedIndex}
             stationPhase={stationPhase}
             visitedSet={visitedSet}

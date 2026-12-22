@@ -4,18 +4,21 @@ import {
   INITIAL_BOOT_DWELL_SEC,
   StationMotion
 } from '../stations/StationMotion'
-import { getStationStopS } from '../world/GlobalRailNetwork'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 import { PLATFORM_CENTER_Z, PLATFORM_LENGTH_M } from '../stations/StationBuilder'
 import { CONSIST_TOTAL_LENGTH_M } from '../train/TrainConsist'
 
 describe('StationMotion live stop-start choreography', () => {
-  it('boots calmly dwelling at Station 1 (Zürich HB, s = 0) with 0 km/h and 16s initial dwell, and covers real 1:1 leg to Sargans cleanly', () => {
+  it('starts a fresh journey at Boston South with a 16s initial dwell', () => {
     expect(INITIAL_TRAIN_STATE.stationPhase).toBe('dwelling')
     expect(INITIAL_TRAIN_STATE.speedKmh).toBe(0)
-    expect(INITIAL_TRAIN_STATE.distanceM).toBe(0)
+    expect(INITIAL_TRAIN_STATE.distanceM).toBe(getStationStopS(getStationIndexById('boston-south')))
     expect(INITIAL_TRAIN_STATE.dwellRemainingSec).toBe(INITIAL_BOOT_DWELL_SEC)
-    expect(INITIAL_TRAIN_STATE.currentStationName).toBe('Zürich HB')
+    expect(INITIAL_TRAIN_STATE.currentStationName).toBe('Boston South Station')
+  })
+
+  it('retains the Zürich HB platform and full 1:1 leg to Sargans for the existing global route', () => {
     expect(PLATFORM_LENGTH_M).toBeGreaterThanOrEqual(310)
     // Verify all 16 cars (z in [-273m .. +28.5m]) sit cleanly inside the 310m platform bounds!
     const platMinZ = PLATFORM_CENTER_Z - PLATFORM_LENGTH_M * 0.5

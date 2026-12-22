@@ -246,7 +246,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods, bostonDeparture = false }) {
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
@@ -259,8 +259,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   kitsMod.setStationKitTerrain(id, terrain ?? null)
 
   const spline = new splineMod.WorldSpline(stopS)
+  if (bostonDeparture && id !== 'boston-south') throw new Error('Unexpected origin for Boston departure')
+  spline.bostonDeparture = bostonDeparture
   const surface = new surfMod.UnifiedWorldSurface(spline)
   const anchor = spline.sampleLocal(stopS).worldPos.clone()
+  if (bostonDeparture) anchor.set(0, anchor.y, 0)
   const placer = surrMod.makePlacer(spline, surface, stopS, anchor)
   const ex = surrMod.stationExclusion(id, stopS)
 

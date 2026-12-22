@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu'
+import { bostonStops, SOUTH } from '../world/boston/BostonDeparture'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import type { StationPhase } from '../store/trainStore'
 
 export interface SbbPidRouteState {
+  bostonDeparture?: boolean
   currentStationIndex: number | null
   nextStationIndex: number
   nextStationDistanceM: number
@@ -143,11 +145,11 @@ export class SbbPidDisplay {
         ? state.currentStationIndex
         : state.nextStationIndex
 
-    const key = `${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}`
+    const key = `${state.bostonDeparture}|${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}`
     if (key === this.lastRenderKey) return
     this.lastRenderKey = key
 
-    this.paint(anchorIdx, totalMinutes, etaMin, state.phase)
+    this.paint(anchorIdx, totalMinutes, etaMin, state.phase, state.bostonDeparture)
     this.texture.needsUpdate = true
   }
 
@@ -158,20 +160,20 @@ export class SbbPidDisplay {
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
   }
 
-  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase): void {
+  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase, local = false): void {
     const ctx = this.ctx!
     const W = 512
     const H = 256
     const nStations = GLOBAL_STATIONS.length
     const safeAnchor = ((anchorIdx % nStations) + nStations) % nStations
 
-    const headerStation = GLOBAL_STATIONS[safeAnchor]
-    const stops = [
+    const headerStation = local ? bostonStops[anchorIdx - SOUTH] : GLOBAL_STATIONS[safeAnchor]
+    const stops = local ? bostonStops.slice(anchorIdx - SOUTH + 1, -1) : [
       GLOBAL_STATIONS[(safeAnchor + 1) % nStations],
       GLOBAL_STATIONS[(safeAnchor + 2) % nStations],
       GLOBAL_STATIONS[(safeAnchor + 3) % nStations]
     ]
-    const terminus = GLOBAL_STATIONS[(safeAnchor + 4) % nStations]
+    const terminus = local ? bostonStops[2] : GLOBAL_STATIONS[(safeAnchor + 4) % nStations]
 
     // 1. Background — Crisp SBB Ice-Blue/White Display Body
     ctx.fillStyle = '#e7f0f9'
@@ -203,7 +205,7 @@ export class SbbPidDisplay {
       phase === 'dwelling'
         ? `Abfahrt ${this.formatClock24(totalMinutes + 1)}  ·  1. Klasse  ·  SBB CFF FFS`
         : `Nächster Halt in ${etaMin} min  ·  1. Klasse  ·  SBB CFF FFS`
-    ctx.fillText(subText, 90, 49)
+    ctx.fillText(local ? 'Northeast Corridor' : subText, 90, 49)
 
     // 3. Vertical Route Timeline & Next 3 Stops (`03-seat-giruno-1st-class.jpg` & `04-seat-giruno-2nd-class.jpg`!)
     const lineX = 104
@@ -224,7 +226,7 @@ export class SbbPidDisplay {
       ctx.fillStyle = '#1a2740'
       ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
       ctx.textAlign = 'left'
-      ctx.fillText(this.formatClock24(stopMin), 18, y)
+      if (!local) ctx.fillText(this.formatClock24(stopMin), 18, y)
 
       // Crisp white-filled navy stop ring on vertical timeline
       ctx.fillStyle = '#ffffff'
@@ -252,7 +254,7 @@ export class SbbPidDisplay {
     ctx.fillStyle = '#111a2b'
     ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.textAlign = 'left'
-    ctx.fillText(this.formatClock24(termMin), 18, termY)
+    if (!local) ctx.fillText(this.formatClock24(termMin), 18, termY)
 
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()

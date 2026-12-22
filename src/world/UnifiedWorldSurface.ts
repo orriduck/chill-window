@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { SOUTH_S } from './boston/BostonDeparture'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, type StopWorldPos } from './stations/stationKits'
@@ -270,6 +271,7 @@ export class UnifiedWorldSurface {
       this.stopWorldPosVersion = v
       this.stopWorldPosFn = (stopS) => {
         const { worldPos, tangent, flatLeft } = this.spline.sampleLocal(stopS)
+        if (this.spline.bostonDeparture && stopS === SOUTH_S) return { x: 0, y: worldPos.y, z: 0, fx: 0, fz: 1, lx: 1, lz: 0 }
         const fl = Math.hypot(tangent.x, tangent.z) || 1
         return { x: worldPos.x, y: worldPos.y, z: worldPos.z, fx: tangent.x / fl, fz: tangent.z / fl, lx: flatLeft.x, lz: flatLeft.z }
       }

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
 import { cabinMemory } from '../train-interior/cabinState'
 import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChannels'
-import type { StationStyle } from '../world/GlobalRailNetwork'
+import { getGlobalStationById, type StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
 import type { ViewpointProfileId } from '../core/viewpointProfiles'
@@ -70,7 +70,17 @@ export function appendUniqueStationStamp(
   return [...visitedIds, stationId]
 }
 
+export interface BostonProgress {
+  route: 'south-nec-v1'
+  next: number
+  phase: StationPhase
+  speedMs: number
+  dwell: number
+  hold: boolean
+}
+
 export interface PersistedJourneyProgress {
+  boston?: BostonProgress
   routeDistanceM: number
   visitedStationIds: string[]
   /** Background track the rider left on, or `null` for train sound only. */
@@ -93,6 +103,7 @@ export function loadPersistedJourneyProgress(
       ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
       : ['zurich-hb']
     return {
+      ...(parsed.boston?.route === 'south-nec-v1' ? { boston: parsed.boston } : {}),
       routeDistanceM: parsed.routeDistanceM,
       visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
       backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
@@ -113,6 +124,7 @@ export function savePersistedJourneyProgress(
     store.setItem(
       JOURNEY_PROGRESS_STORAGE_KEY,
       JSON.stringify({
+        ...(progress.boston ? { boston: progress.boston } : {}),
         routeDistanceM: Math.round(progress.routeDistanceM * 10) / 10,
         visitedStationIds: Array.from(new Set(progress.visitedStationIds)),
         backgroundTrack: progress.backgroundTrack ?? null
@@ -276,6 +288,7 @@ export interface TrainState {
   currentRegionSubtitle: string
   currentCountry: string
   hasSavedRide: boolean
+  bostonDeparture: boolean
   currentRegionId: RegionId
   currentLegIndex: number
   currentStationStyle: StationStyle
@@ -402,7 +415,11 @@ export interface TrainState {
 
 const cabins = cabinMemory()
 const persistedCarriage = loadPersistedCarriageId()
-const persistedRadioChannel = loadPersistedJourneyProgress()?.backgroundTrack ?? null
+const persistedJourney = loadPersistedJourneyProgress()
+const persistedRadioChannel = persistedJourney?.backgroundTrack ?? null
+// Before the async engine boot, even the first loading frame must identify the
+// right place. Leave the existing saved-ride path in control of legacy data.
+const freshOrigin = !persistedJourney ? getGlobalStationById('boston-south') : null
 // Migrate any legacy persisted `'cabin'` cutaway mode cleanly to `'window'` on boot
 loadPersistedCameraMode()
 
@@ -425,8 +442,8 @@ export const INITIAL_TRAIN_STATE = {
   timeOfDay: 16.48,
   localTimeLabel: '',
   localZoneLabel: 'UTC+1',
-  ianaTimeZone: 'Europe/Zurich',
-  timezoneOffsetHours: 1,
+  ianaTimeZone: freshOrigin?.ianaTimeZone ?? 'Europe/Zurich',
+  timezoneOffsetHours: freshOrigin?.timezoneOffsetHours ?? 1,
   daylightFactor: 0.72,
   weather: 'snow' as WeatherPreset,
   temperatureC: -3,
@@ -435,26 +452,28 @@ export const INITIAL_TRAIN_STATE = {
   renderQuality: 'high' as RenderQualityTier,
   targetCruiseKmh: 192,
   speedKmh: 0,
-  distanceM: 0,
+  distanceM: freshOrigin?.stationDistanceM ?? 0,
   totalJourneyKm: 0,
   stationPhase: 'dwelling' as StationPhase,
   stationHold: false,
   dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,
-  currentRegionSubtitle: 'TGV Lyria · Alpine Spruce Valleys',
-  currentCountry: 'Switzerland',
+  currentRegionSubtitle: freshOrigin?.corridorSubtitle ?? 'TGV Lyria · Alpine Spruce Valleys',
+  currentCountry: freshOrigin?.country ?? 'Switzerland',
   hasSavedRide: false,
-  currentRegionId: 'alps' as RegionId,
-  currentLegIndex: 0,
-  currentStationStyle: 'swiss-gleishalle' as StationStyle,
-  latitudeDeg: 47.38,
-  longitudeDeg: 8.54,
+  bostonDeparture: !!freshOrigin,
+  bootStationName: freshOrigin?.name,
+  currentRegionId: freshOrigin?.region ?? 'alps' as RegionId,
+  currentLegIndex: freshOrigin?.index ?? 0,
+  currentStationStyle: freshOrigin?.stationStyle ?? 'swiss-gleishalle' as StationStyle,
+  latitudeDeg: freshOrigin?.latDeg ?? 47.38,
+  longitudeDeg: freshOrigin?.lonDeg ?? 8.54,
   activeLandformLabel: 'Alpine Mountain · Woodland',
   settlementZone: 'station-core' as SettlementZone,
-  nextStationName: 'Zürich HB',
+  nextStationName: freshOrigin?.name ?? 'Zürich HB',
   nextStationDistanceM: 0,
   nextStationEtaSec: 0,
-  currentStationName: 'Zürich HB' as string | null,
+  currentStationName: freshOrigin?.name ?? 'Zürich HB' as string | null,
   inTunnel: false,
   enabledProps: CABIN_PROP_CATALOG.map(prop => prop.id),
   audioMuted: true,
@@ -462,7 +481,7 @@ export const INITIAL_TRAIN_STATE = {
   railsVolume: 0.76,
   radioVolume: 0.56,
   radioChannel: persistedRadioChannel,
-  visitedStationIds: ['zurich-hb'] as string[],
+  visitedStationIds: [freshOrigin?.id ?? 'zurich-hb'],
   activeDrawer: 'none' as ActiveDrawer,
   toastMessage: null as string | null,
   biomeIlluminatedUntil: 0,

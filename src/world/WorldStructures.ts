@@ -548,10 +548,11 @@ export function buildSteelTrussBridge(
 export function buildMountainTunnelSegment(
   samples: SplineSample[],
   mats: StructureSharedMaterials,
-  assets?: AssetRegistry | null
+  assets?: AssetRegistry | null,
+  urbanCover = false
 ): THREE.Group {
   const g = new THREE.Group()
-  g.name = 'MountainTunnel'
+  g.name = urbanCover ? 'NEC_Cover' : 'MountainTunnel'
 
   const up = new THREE.Vector3(0, 1, 0)
   const tmpFwd = new THREE.Vector3()
@@ -570,10 +571,18 @@ export function buildMountainTunnelSegment(
   }
   archPts.push([boreCenterLeftX + boreHalfW, -0.3])
 
+  if (urbanCover) {
+    // A neutral cut-and-cover clearance envelope at mapped covered intervals.
+    // Retain the existing game bore clearance. No invented masonry portals.
+    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, -.3], [boreCenterLeftX-boreHalfW, 6.8],
+      [boreCenterLeftX+boreHalfW, 6.8], [boreCenterLeftX+boreHalfW, -.3])
+  }
   const rows = samples.length
   const cols = archPts.length
-  const positions = new Float32Array(rows * cols * 3)
-  const uvs = new Float32Array(rows * cols * 2)
+  const surfaceVerts = rows * cols
+  const vertexCount = urbanCover ? 2 * surfaceVerts : surfaceVerts
+  const positions = new Float32Array(vertexCount * 3)
+  const uvs = new Float32Array(vertexCount * 2)
   const indices: number[] = []
   let pIdx = 0
   let uvIdx = 0
@@ -602,12 +611,22 @@ export function buildMountainTunnelSegment(
   }
 
   if (indices.length > 0) {
+    if (urbanCover) {
+      // Concrete is front-sided. Keep its exterior and give the inward faces
+      // independent vertices so the two sets of normals cannot cancel.
+      positions.copyWithin(surfaceVerts * 3, 0, surfaceVerts * 3)
+      uvs.copyWithin(surfaceVerts * 2, 0, surfaceVerts * 2)
+      const outside = indices.length
+      for (let i = 0; i < outside; i += 3) {
+        indices.push(indices[i] + surfaceVerts, indices[i + 2] + surfaceVerts, indices[i + 1] + surfaceVerts)
+      }
+    }
     const vaultGeom = new THREE.BufferGeometry()
     vaultGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
     vaultGeom.setIndex(indices)
     vaultGeom.computeVertexNormals()
-    g.add(new THREE.Mesh(vaultGeom, mats.tunnelRockMat))
+    g.add(new THREE.Mesh(vaultGeom, urbanCover ? mats.concreteMat : mats.tunnelRockMat))
   }
 
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
@@ -637,6 +656,7 @@ export function buildMountainTunnelSegment(
     const exiting = smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45
     if (!entering && !exiting) continue
 
+    if (urbanCover) continue
     const portalSmp = entering ? smpB : smpA
     tmpFwd.set(portalSmp.tangent.x, 0, portalSmp.tangent.z).normalize()
     if (entering) tmpFwd.negate()

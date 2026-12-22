@@ -113,6 +113,7 @@ const MAIN_TRACK_LEFTS = [0, -DOUBLE_TRACK_SPACING_M]
 const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 
 export interface StationSplineLike {
+  readonly bostonDeparture?: boolean
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
@@ -718,6 +719,7 @@ export class StationSurroundingsSystem {
   }
 
   private start(id: string, stopS: number): void {
+    const local = id === 'boston-south' && this.spline.bostonDeparture
     const smp = this.spline.sampleLocal(stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const group = new THREE.Group()
@@ -743,7 +745,7 @@ export class StationSurroundingsSystem {
       buildMs: 0,
       worstStepMs: 0,
       worstStepSamples: 0,
-      anchor: smp.worldPos.clone(),
+      anchor: local ? new THREE.Vector3(0, smp.worldPos.y, 0) : smp.worldPos.clone(),
       basis: { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z },
       frameAnchorS: this.spline.getAnchorS(),
       frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,
@@ -770,8 +772,14 @@ export class StationSurroundingsSystem {
     Promise.all([
       this.fetchKit(id),
       this.preparePrereqs(id),
-      this.fetchScene(id),
-      this.fetchHero(id),
+      local ? fetch(new URL('../boston/boston-district.glb', import.meta.url)).then(res => {
+        if (!res.ok) throw new Error('Boston departure district unavailable')
+        return res.arrayBuffer()
+      }) : this.fetchScene(id),
+      local ? fetch(new URL('../boston/boston-terminal.glb', import.meta.url)).then(res => {
+        if (!res.ok) throw new Error('Boston terminal model unavailable')
+        return res.arrayBuffer()
+      }) : this.fetchHero(id),
       this.fetchRoadSplat(id).catch(() => null)
     ]).then(
       async ([text, , sceneBuf, heroBuf, roadSplat]) => {
@@ -780,6 +788,7 @@ export class StationSurroundingsSystem {
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = JSON.parse(text) as NonNullable<ActiveKit['data']>
+        if (local) data.rails = []
         if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
         this.registerBuiltUp(kit, data)
