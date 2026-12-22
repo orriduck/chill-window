@@ -210,7 +210,9 @@ export interface TrainActions {
   setSeatIndex?: (seatIndex: number) => void
   toggleStationHold?: () => void
   departNow?: () => void
-  startFromStation?: (stationZeroIndex: number) => void
+  prepareStation?: (stationZeroIndex: number) => void
+  boardStation?: (request: number) => boolean
+  cancelStation?: (request: number) => boolean
   resetCamera?: () => void
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
@@ -221,6 +223,7 @@ export interface TrainActions {
 }
 
 export interface JumpLoading {
+  request: number
   stationName: string
   progress: number
   stage: string

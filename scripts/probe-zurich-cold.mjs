@@ -63,9 +63,10 @@ try {
   out.kitAtEntry = atEntry.v ? { state: atEntry.v.state, reveal: atEntry.v.reveal } : null
   if (pick) {
     await page.locator('[data-entry-action="choose-station"]').click()
-    const row = page.getByRole('button', { name: 'Board at Zürich HB' }).last()
+    const row = page.getByRole('button', { name: 'Select Zürich HB' }).last()
     await row.waitFor({ state: 'visible', timeout: 10_000 })
     await row.click()
+    await page.locator('[data-entry-action="board"]').click({ timeout: 90_000 })
   } else await btn.click()
   out.audio = await readAudioMuteState(page).catch(() => null)
   const tClick = Date.now()

@@ -11,7 +11,7 @@ import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 import { pickAtlasStationAt } from '../ui/RouteAtlasModal'
 import { projectLonLat } from '../ui/worldMapData'
 
-describe('Atlas click-to-board: station → route position → train state', () => {
+describe('Atlas station preparation', () => {
   it('docks every station at its first-lap platform, dwelling with doors open and the correct next stop', () => {
     for (const st of GLOBAL_STATIONS) {
       const motion = new StationMotion(12_345, 85)
@@ -39,6 +39,24 @@ describe('Atlas click-to-board: station → route position → train state', () 
       expect(motion.getNextStation().stationId).toBe(
         GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
       )
+    }
+  })
+
+  it('keeps all motion and event state intact on zero-delta frames before boarding', () => {
+    for (const mode of ['entry', 'selected', 'saved']) {
+      const motion = new StationMotion(0, 85)
+      if (mode === 'entry') motion.startAtStationDwell(1)
+      if (mode === 'selected') motion.startFromStation(1)
+      if (mode === 'saved') motion.resumeAtDistance(12345)
+      const before = motion.getSnapshot()
+      const internal = { ...motion }
+      for (let i = 0; i < 1800; i++) {
+        if (Object.keys(motion.step(0)).length) throw new Error('Station event while waiting')
+      }
+      expect(motion.getSnapshot()).toEqual(before)
+      expect({ ...motion }).toEqual(internal)
+      motion.step(0.05)
+      expect(motion.getSnapshot()).not.toEqual(before)
     }
   })
 

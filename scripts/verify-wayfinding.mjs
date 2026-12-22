@@ -203,9 +203,14 @@ try {
   check('search narrows to the named station', await page.locator('[data-station-row]').count() === 1)
   if (mobile) await activate(page.locator('[data-station-row="sargans"]'))
   else { await page.locator('[data-station-row="sargans"]').focus(); await page.keyboard.press('Enter') }
+  const board = page.locator('[data-entry-action="board"]')
+  await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]:enabled'), null, { timeout: 60_000 })
+  await page.waitForTimeout(1600)
+  check('Sargans stays behind the ready board until confirmed', await board.isVisible() && await page.locator('.hud-shell').evaluate(el => el.inert))
+  await activate(board)
   await page.waitForFunction(() => window.__CHILL_WINDOW_ENGINE__.getMotionDiagnostics().currentStation?.name === 'Sargans', null, { timeout: 25000 })
   await page.locator('.loading-screen').waitFor({ state: 'detached', timeout: 30000 })
-  check('row activation boards at Sargans', (await diagnostic()).stationPhase === 'dwelling')
+  check('explicit confirmation boards at Sargans', (await diagnostic()).stationPhase === 'dwelling')
 
   if (mobile) {
     const sound = page.locator('[data-solari-block="audio"]')

@@ -632,6 +632,19 @@
   animation: backdropFade 200ms ease both;
 }
 
+.atlas-backdrop[data-entry], .entry-atlas-cancel { z-index: 101; }
+.atlas-backdrop[data-entry] { background: rgb(8 10 14 / 48%); }
+.entry-atlas-cancel {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  color: white;
+  background: black;
+}
+
 .atlas-modal {
   width: min(1140px, 95vw);
   height: min(90vh, 820px);

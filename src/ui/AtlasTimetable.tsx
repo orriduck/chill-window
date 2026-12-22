@@ -28,14 +28,14 @@ export function timetableKeyIndex(key: string, index: number, count: number): nu
   return null
 }
 
-/** A station directory: browsing never moves the train; activating a row boards at its platform. */
+/** A station directory: browsing never moves the train; activating a row prepares its platform. */
 export const AtlasTimetable = memo(function AtlasTimetable({
-  highlightedIndex, stationPhase, visitedSet, startFromStation
+  highlightedIndex, stationPhase, visitedSet, onSelect
 }: {
   highlightedIndex: number
   stationPhase: string
   visitedSet: ReadonlySet<string>
-  startFromStation?: (stationIndex: number) => void
+  onSelect?: (stationIndex: number) => void
 }) {
   const [query, setQuery] = useState('')
   const [focusedIndex, setFocusedIndex] = useState(highlightedIndex)
@@ -71,7 +71,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
           onChange={(event) => setQuery(event.target.value)} />
       </label>
       <p className="atlas-list-hint" aria-live="polite">
-        {query ? `${rows.length} matching ${rows.length === 1 ? 'station' : 'stations'}` : 'Select a station to board'}
+        {query ? `${rows.length} matching ${rows.length === 1 ? 'station' : 'stations'}` : 'Select a station'}
       </p>
       <div ref={listRef} className="atlas-list atlas-station-list atlas-station-scroll" onKeyDown={onListKeyDown}>
         {rows.length === 0 && <p className="atlas-empty"><strong>No stations found</strong>Try a country or local name.</p>}
@@ -84,9 +84,9 @@ export const AtlasTimetable = memo(function AtlasTimetable({
               data-anchor-hub={st.isAnchorHub ? 'true' : undefined}
               tabIndex={st.index === tabStopIndex ? 0 : -1}
               aria-current={isHighlighted ? 'location' : undefined}
-              aria-label={`Board at ${st.name}, ${st.country}`}
+              aria-label={`Select ${st.name}, ${st.country}`}
               onFocus={() => setFocusedIndex(st.index)}
-              onClick={() => startFromStation?.(st.index)}>
+              onClick={() => onSelect?.(st.index)}>
               <span className="atlas-row-num">{numStr}</span>
               <span className="atlas-row-info">
                 <span className="atlas-row-top">

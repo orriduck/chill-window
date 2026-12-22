@@ -114,10 +114,11 @@ async function enter(page) {
 
 async function jumpTo(page, name) {
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('route'))
-  const row = page.getByRole('button', { name: `Board at ${name}` }).last()
+  const row = page.getByRole('button', { name: `Select ${name}` }).last()
   await row.waitFor({ state: 'visible', timeout: 10_000 })
   const t = Date.now()
   await row.click()
+  await page.locator('[data-entry-action="board"]').click({ timeout: 90_000 })
   await page.waitForFunction(() => document.querySelector('.loading-screen') !== null, null, { timeout: 5_000 }).catch(() => {})
   await page.waitForFunction(() => document.querySelector('.loading-screen') === null, null, { timeout: 90_000 })
   return Date.now() - t

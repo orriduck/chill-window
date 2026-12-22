@@ -4,6 +4,7 @@ import framing from '../ui/art/station-framing.json'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { StationBoarding } from '../ui/StationBoarding'
 import { App } from '../ui/App'
 import { StationScene, stationPortrait } from '../ui/StationScene'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
@@ -20,6 +21,22 @@ vi.mock('../store/trainStore', async (importOriginal) => {
 })
 
 describe('station illustrations', () => {
+  it('offers a separate boarding action only when preparation has reached 100%', () => {
+    const onBoard = vi.fn()
+    const onCancel = vi.fn()
+    const render = (progress: number) => renderToStaticMarkup(createElement(StationBoarding, {
+      selection: { request: 1, stationName: 'Sargans', progress, stage: 'Preparing' }, onBoard, onCancel
+    }))
+    expect(render(99)).toContain('data-entry-action="board" disabled=""')
+    const ready = render(100)
+    expect(ready).toContain('Sargans')
+    expect(ready).toContain('Board train')
+    expect(ready).toContain('boarding-conditions')
+    expect(ready).not.toContain('disabled')
+    expect(onBoard).not.toHaveBeenCalled()
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
   it('gives every stop a unique illustration, a focal point and its own credit', () => {
     const credits = readFileSync('public/station-photos/index.html', 'utf8')
     const files = readdirSync('src/ui/art/stations').filter(file => file.endsWith('.webp'))

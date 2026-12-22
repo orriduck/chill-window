@@ -289,7 +289,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
               data-station-index={st.index}
               role="button"
               tabIndex={st.index === focusedIndex ? 0 : -1}
-              aria-label={`Board at ${st.name}`}
+              aria-label={`Select ${st.name}`}
             >
               {isHighlighted && (
                 <circle
@@ -354,7 +354,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
               data-anchor-hub="true"
               role="button"
               tabIndex={st.index === focusedIndex ? 0 : -1}
-              aria-label={`Board at ${st.name}`}
+              aria-label={`Select ${st.name}`}
             >
               {isHighlighted && (
                 <circle
@@ -409,7 +409,10 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
  * Clicking a station (map dot or timetable row) boards the express at that platform.
  * Zero biome, time, or weather override controls.
  */
-export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const RouteAtlasModal: React.FC<{
+  onClose: () => void
+  onSelect?: (stationIndex: number) => void
+}> = ({ onClose, onSelect }) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [mapExpanded, setMapExpanded] = useState(false)
   useDialogFocus(dialogRef, true, onClose)
@@ -430,7 +433,8 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const visitedStationIds = useTrainStore((s) => s.visitedStationIds)
-  const startFromStation = useTrainStore((s) => s.actions.startFromStation)
+  const prepareStation = useTrainStore((s) => s.actions.prepareStation)
+  const selectStation = onSelect ?? prepareStation
 
   const highlighted = resolveAtlasHighlightedStation({
     stationPhase,
@@ -448,9 +452,9 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
       if (!ctm) return
       const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
       const picked = pickAtlasStationAt(pt.x, pt.y)
-      if (picked !== null) startFromStation?.(picked)
+      if (picked !== null) selectStation?.(picked)
     },
-    [startFromStation]
+    [selectStation]
   )
 
   const loc = sampleGlobalLocation(distanceM)
@@ -470,6 +474,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   return (
     <div
       className="atlas-backdrop"
+      data-entry={onSelect ? true : undefined}
       ref={dialogRef}
       onKeyDown={(event) => event.stopPropagation()}
       role="dialog"
@@ -557,7 +562,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 <AtlasStationsLayer
                   highlightedIndex={highlightedIndex}
                   visitedSet={visitedSet}
-                  onBoard={startFromStation}
+                  onBoard={selectStation}
                 />
 
                 {/* Live Pulsing Express Beacon interpolated along active 1:1 leg */}
@@ -613,7 +618,7 @@ export const RouteAtlasModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
             highlightedIndex={highlightedIndex}
             stationPhase={stationPhase}
             visitedSet={visitedSet}
-            startFromStation={startFromStation}
+            onSelect={selectStation}
           />
         </div>
       </div>
