@@ -121,7 +121,7 @@ function splitAccByRadius(acc, radiusM, newAcc) {
  * unchanged; independent Y scale on flat upward-facing streets so 0.02 m ground-to-road lift keeps ~1 mm Y precision),
  * Int8 normalized normals, Uint8 normalized `_TINT`, and Int16 `_SPAN`.
  */
-function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY = false, wrapSpanY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
+function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, nonUniformY = false, wrapSpanY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
   if (!acc.idx.length) return
   const vc = acc.pos.length / 3
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
@@ -132,10 +132,10 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
     if (z < minZ) minZ = z; if (z > maxZ) maxZ = z
   }
   const cx = (minX + maxX) * 0.5
-  const cy = (minY + maxY) * 0.5
+  const cy = centerY ?? (minY + maxY) * 0.5
   const cz = (minZ + maxZ) * 0.5
   const hx = Math.max(0.01, (maxX - minX) * 0.5)
-  const hy = Math.max(0.01, (maxY - minY) * 0.5)
+  const hy = centerY == null ? Math.max(0.01, (maxY - minY) * 0.5) : Math.max(0.01, maxY - cy, cy - minY)
   const hz = Math.max(0.01, (maxZ - minZ) * 0.5)
 
   // Uniform scale on 3D facade meshes preserves every normal direction; streets all have normal (0, 1, 0),
@@ -331,7 +331,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
-  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_C`, ring: 'C', acc: ringC })
+  // Keep Hongqiao's original Ring C quantization lattice (33ce2a44, scene f92a885e2086).
+  // A changed distant ground extreme otherwise moves buildings inside the preserved city.
+  addQuantizedAccNode(doc, buffer, scene, {
+    name: `StationKit_${id}_C`, ring: 'C', acc: ringC,
+    centerY: id === 'shanghai-hongqiao' ? 24.409829745518763 : undefined
+  })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 
   await MeshoptEncoder.ready

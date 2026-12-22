@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- [2026-12-22, Hongqiao](../../../tools/station-refs/gedtm30/shanghai-hongqiao.md) — Check decoded Ring C positions as well as the DEM. A distant height extreme moved 650 city vertices by up to 0.149 m through shared quantization. Retaining the original vertical origin preserved all 63,118 vertices inside 2.8 km.
+
 - [2026-12-22, Penn Station](../../../tools/station-refs/3dep/README.md) — The Hudson crosses the 74°W tile seam. Compare overlapping DEM cells before trimming. Mask water by polygon before averaging so negative land stays land. Check shore interpolation separately from open water.
 
 - [2026-12-22, Paris IGN MNT](../../../tools/station-refs/ign-mnt/bake.py) — Apply `alignDistrict` before projection. The NW node sits on integer kilometres, so keep the 0.25 m WMS edge offset. Filter mapped water and dry ground separately across tile joins.

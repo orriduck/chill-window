@@ -2,10 +2,11 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5", "rasterio==1.5.2"]
 # ///
-"""Rebuild Suzhou North from GEDTM30 v1.2 and JRC GSW v1.4. See REFERENCES.md.
+"""Rebuild Suzhou North or Shanghai Hongqiao from GEDTM30 v1.2 and JRC GSW v1.4. See REFERENCES.md.
 
 The 65×65 core stores the centre of the previous Mapzen Terrarium z12 grid
-(da123f20, rows and columns 28..92, little-endian signed decimetres). Its
+(da123f20 for Suzhou North, 33ce2a44 for Shanghai Hongqiao). It contains
+rows and columns 28..92 in little-endian signed decimetres. Its
 vertical datum is uncertain. Keep every node through 3.05 km. Register the
 DTM on the dry overlap and blend to 4.8 km. The 150 m output feeds the
 terrain and horizon to 10 km, with terrain fading out to 11.5 km.
@@ -30,15 +31,15 @@ from rasterio.windows import Window
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CACHE = Path(os.environ.get("CHILL_REFS_CACHE_DIR", Path.home() / ".cache/chill-window/station-refs/gedtm30"))
-STATION = "suzhou-north"
+STATIONS = ("suzhou-north", "shanghai-hongqiao")
 CELL, HALF, OUTER = 150, 77, 11500
 # Keep every bilinear neighbour of the original 2.8 km flattened city.
 KEEP, JOIN = 3050, 4800
 
 
-def read_window(pin, layer, offline):
+def read_window(station, pin, layer, offline):
     window = Window(*pin["window"])
-    path = CACHE / f"{STATION}-{layer}.npz"
+    path = CACHE / f"{station}-{layer}.npz"
     if path.exists():
         with np.load(path) as cached:
             data, transform = cached["data"], cached["t"]
@@ -86,16 +87,15 @@ def occurrence_water(data, transform, shape, target, digest):
     return occurrence > 20
 
 
-def bake(offline):
-    station = STATION
+def bake(station, offline):
     pin = json.loads((HERE / f"{station}.json").read_text())
     frame = json.loads((ROOT / f"docs/landscape/stations/osm/{station}.json").read_text())["frame"]
     if pin["id"] != station or any(pin[k] != frame[k] for k in ("origin", "travelBearingDeg")):
         raise ValueError("Station frame changed. Refresh the source window and legacy core together.")
-    height, t = read_window(pin, "height", offline)
+    height, t = read_window(station, pin, "height", offline)
     if not np.isfinite(height).all() or np.any(np.abs(height) > 10000):
         raise ValueError("Missing or invalid elevation")
-    data, mt = read_window(pin["water"], "gsw14", offline)
+    data, mt = read_window(station, pin["water"], "gsw14", offline)
     water = occurrence_water(data, mt, height.shape, t, pin["water"]["registeredSha256"])
 
     lat, lon = frame["origin"]
@@ -140,6 +140,21 @@ def bake(offline):
                waterSource="JRC Global Surface Water v1.4 Occurrence, 1984–2021, >20%")
     (ROOT / f"public/stations/{station}.terrain.json").write_text(json.dumps(out, separators=(",", ":")))
     print(station, "EGM2008 zero", out["gedtmZeroM"], "overlap", overlap.sum(), "samples", len(r))
+    print("10 km grid centres", (r <= 10000).sum(), "preserved core", (r <= KEEP).sum())
+    # Compare adjacent opposite-class centres only where neither legacy blending nor
+    # the outer fade contributes. Keep inversions visible instead of forcing an order.
+    wet = np.zeros(grid.shape, dtype=bool)
+    wet[valid] = water[y, x]
+    band = (radius > JOIN) & (radius <= 10000)
+    banks = []
+    for axis in (0, 1):
+        pair = band & np.roll(band, 1, axis) & (wet != np.roll(wet, 1, axis))
+        step = grid.astype(int) - np.roll(grid, 1, axis)
+        banks.extend(np.where(wet, -step, step)[pair])
+    delta = np.array(banks) / 10
+    if delta.size:
+        print("adjacent dry minus wet (m)", delta.size, "min/median/max", np.percentile(delta, [0, 50, 100]),
+              "inversions", (delta < 0).sum(), "ties", (delta == 0).sum())
     for lo, hi in [(5000, 10000), (10000, OUTER)]:
         ring = (r > lo) & (r <= hi)
         print(lo, hi, "land", (ring & ~water[y, x]).sum(), "water", (ring & water[y, x]).sum(),
@@ -149,4 +164,6 @@ def bake(offline):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Require both pinned windows in the cache")
-    bake(parser.parse_args().offline)
+    parser.add_argument("--station", choices=STATIONS, default="suzhou-north")
+    args = parser.parse_args()
+    bake(args.station, args.offline)
