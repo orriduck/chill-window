@@ -1,3 +1,4 @@
+import { BRIDGE_BED_Y } from './trackBedPattern'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -484,7 +485,7 @@ export function buildSteelTrussBridge(
     seg.quaternion.setFromRotationMatrix(basis)
 
     const deck = new THREE.Mesh(deckGeom, mats.timberMat)
-    deck.position.y = -0.45
+    deck.position.y = BRIDGE_BED_Y - 0.58 / 2
     deck.castShadow = false
     deck.receiveShadow = true
     seg.add(deck)
@@ -1611,7 +1612,9 @@ export function buildCableStayedBridge(
   const basis = new THREE.Matrix4()
 
   const deckGeom = new THREE.BoxGeometry(11.0, 1.42, 5.4)
-  const parapetGeom = new THREE.BoxGeometry(0.32, 1.18, 5.4)
+  // Keep the top at the handrail mounting height while the foot meets the recessed deck.
+  const parapetTop = 0.94
+  const parapetGeom = new THREE.BoxGeometry(0.32, parapetTop - BRIDGE_BED_Y, 5.4)
   const lampHeadGeom = new THREE.BoxGeometry(0.16, 0.24, 0.32)
   const lampPostGeom = new THREE.BoxGeometry(0.10, 3.6, 0.10)
 
@@ -1634,14 +1637,14 @@ export function buildCableStayedBridge(
     seg.quaternion.setFromRotationMatrix(basis)
 
     const deck = new THREE.Mesh(deckGeom, mats.concreteMat)
-    deck.position.y = -0.90
+    deck.position.y = BRIDGE_BED_Y - 1.42 / 2
     deck.receiveShadow = true
     deck.castShadow = false
     seg.add(deck)
 
     for (const side of [-1, 1]) {
       const parapet = new THREE.Mesh(parapetGeom, mats.steelBridgeMat)
-      parapet.position.set(side * 5.34, 0.35, 0)
+      parapet.position.set(side * 5.34, (parapetTop + BRIDGE_BED_Y) / 2, 0)
       seg.add(parapet)
 
       if (i % 4 === 1) {

@@ -73,7 +73,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
-import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
+import { BRIDGE_BED_Y, SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
 import {
   buildBiomeLandmark,
   buildCableStayedBridge,
@@ -112,7 +112,7 @@ import {
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
-import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
+import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS, terminusFoldNear } from './terminus'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { CONCRETE_SLEEPER_TINT, TIMBER_SLEEPER_TINT, concreteSleeperWeightAtS } from './trackside/sleepers'
@@ -180,14 +180,33 @@ export function buildAdaptiveRailOffsets(): number[] {
 
 const ADAPTIVE_RAIL_OFFSETS: readonly number[] = buildAdaptiveRailOffsets()
 const ADAPTIVE_RAIL_ROWS = ADAPTIVE_RAIL_OFFSETS.length
-// Double-track bed cross-section, track 1 to track 2 (right half is offset by the track-2 lateral): a flat cess
-// shoulder 5 cm above the corridor ground (track elevation - 0.45 m), a crisp toe line, the ballast slope, the crown.
-const BALLAST_PROFILE_LAT = [-4.45, -3.06, -3.0, -2.2, 2.2, 3.0, 3.06, 4.45]
-const BALLAST_PROFILE_H = [-0.42, -0.4, -0.4, -0.15, -0.15, -0.4, -0.4, -0.42]
-const BALLAST_PROFILE_NR = [-0.02, -0.02, -0.3, -0.16, 0.16, 0.3, 0.02, 0.02]
-const BALLAST_PROFILE_CESS = [1, 1, 0, 0, 0, 0, 1, 1]
+// Each crown banks about its own centre. Join the two just outside the 1.3 m sleeper ends.
+const BALLAST_PROFILE_LAT = [-4.45, -3.06, -3.0, -2.2, 1.4, -1.4, 2.2, 3.0, 3.06, 4.45]
+const BALLAST_PROFILE_H = [-0.42, -0.4, -0.4, -0.15, -0.15, -0.15, -0.15, -0.4, -0.4, -0.42]
+const BALLAST_PROFILE_NR = [-0.02, -0.02, -0.3, -0.16, 0, 0, 0.16, 0.3, 0.02, 0.02]
+const BALLAST_PROFILE_CESS = [1, 1, 0, 0, 0, 0, 0, 0, 1, 1]
 const BALLAST_UV_SCALE = 0.42
 const BALLAST_UV_ORIGIN_STEP_M = 600
+
+// Keep the full train plus the 90 m fade band in both directions. A reversal retraces
+// inbound track, so fetch those physical chunks once, even if outside the scenery pool.
+// 15 route chunks plus at most two partial mirror chunks fit the existing 3400 instances.
+export function visibleSleeperChunks(centerChunk: number): Set<number> {
+  const first = centerChunk - 7
+  const last = centerChunk + 7
+  const chunks = new Set<number>()
+  const fold = terminusFoldNear(centerChunk * CHUNK_LENGTH_M, 8 * CHUNK_LENGTH_M)
+  for (let i = first; i <= last; i++) {
+    const start = i * CHUNK_LENGTH_M
+    const end = start + CHUNK_LENGTH_M
+    if (!fold || start <= fold.foldS || end > fold.throatS) chunks.add(i)
+    if (!fold || end <= fold.foldS || start >= fold.throatS) continue
+    const lo = 2 * fold.foldS - Math.min(fold.throatS, end)
+    const hi = 2 * fold.foldS - Math.max(fold.foldS, start)
+    for (let j = Math.floor(lo / CHUNK_LENGTH_M); j <= Math.floor(hi / CHUNK_LENGTH_M); j++) chunks.add(j)
+  }
+  return chunks
+}
 
 const MAX_SLEEPERS = 3400
 const MAX_MASTS = 40
@@ -1939,7 +1958,6 @@ export class WorldStreamer {
           this.disposeChunkUniqueGeometry(chunk.group)
           this.chunks.delete(idx)
           this.cragChunkCache.delete(idx)
-          this.sleeperChunkCache.delete(idx)
           changed = true
         }
       }
@@ -1991,8 +2009,7 @@ export class WorldStreamer {
         arr[i] = this.spline.sampleCorridor(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
       }
       this.pooledRailRibbonGroup.position.set(0, 0, 0)
-      this.updatePooledBallastGeometry(arr)
-      this.updatePooledRailsGeometry(arr)
+      this.updateTrackRibbons(arr, railAnchorS)
       meta.adaptiveSamples = null
       this.pendingCorridorStage = 3
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
@@ -2182,8 +2199,96 @@ export class WorldStreamer {
     for (let i = 0; i < ADAPTIVE_RAIL_ROWS; i++) {
       adaptiveSamples[i] = this.spline.sampleCorridor(railAnchorS + ADAPTIVE_RAIL_OFFSETS[i])
     }
-    this.updatePooledBallastGeometry(adaptiveSamples)
-    this.updatePooledRailsGeometry(adaptiveSamples)
+    this.updateTrackRibbons(adaptiveSamples, railAnchorS)
+  }
+
+  private updateTrackRibbons(samples: SplineSample[], anchor: number): void {
+    // Return rows retrace the inbound road in reverse. Order them by physical chainage
+    // so their faces point up. Never stretch a triangle from the buffers to the throat.
+    const fold = terminusFoldNear(anchor, ADAPTIVE_RAIL_AHEAD_M)
+    let split = -1
+    if (fold && anchor + ADAPTIVE_RAIL_AHEAD_M >= fold.foldS && anchor - ADAPTIVE_RAIL_BACK_M <= fold.throatS) {
+      samples.sort((a, b) => a.s - b.s)
+      for (let i = 0; i < samples.length; i++) {
+        // At the cusp the train tangent has already reversed. The platform has not.
+        if (samples[i].s === fold.foldS) samples[i] = this.spline.sampleLocal(fold.foldS - 0.001)
+        if (i > 0 && samples[i - 1].s <= fold.foldS && samples[i].s >= fold.throatS) split = i - 1
+      }
+    }
+    this.updatePooledBallastGeometry(samples, split)
+    this.updatePooledRailsGeometry(samples, split)
+  }
+
+  private rebuildSleepers(centerChunk: number): void {
+    let sleeperCount = 0
+    const sleeperArr = this.sleeperMesh.instanceMatrix.array as Float32Array
+    const concreteArr = this.concreteSleeperMesh.instanceMatrix.array as Float32Array
+    let concreteCount = 0
+    const originX = this.spline.originOffset.x
+    const originZ = this.spline.originOffset.z
+
+    const sleeperChunks = visibleSleeperChunks(centerChunk)
+    const fold = terminusFoldNear(centerChunk * CHUNK_LENGTH_M, 8 * CHUNK_LENGTH_M)
+    for (const idx of this.sleeperChunkCache.keys()) {
+      if (!sleeperChunks.has(idx)) this.sleeperChunkCache.delete(idx)
+    }
+    for (const idx of sleeperChunks) {
+      const sStart = idx * CHUNK_LENGTH_M
+      let slCache = this.sleeperChunkCache.get(idx)
+      if (!slCache) {
+        const nPairs = Math.round(CHUNK_LENGTH_M / SLEEPER_PITCH_M)
+        const firstIndex = Math.round(sStart / SLEEPER_PITCH_M)
+        const totalSleepers = nPairs * 2
+        const worldXYZ = new Float64Array(totalSleepers * 3)
+        const basis9 = new Float32Array(totalSleepers * 9)
+        const concrete = new Uint8Array(totalSleepers)
+        let kept = 0
+        for (let i = 0; i < nPairs; i++) {
+          const s = (firstIndex + i) * SLEEPER_PITCH_M
+          if (fold && s > fold.foldS && s < fold.throatS) continue
+          const smp = this.spline.sampleLocal(s === fold?.foldS ? s - 0.001 : s)
+          const t2Lat = evaluateTrack2LateralOffset(s)
+          // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight)
+          const pairIdx = kept++
+          const isConcrete = concreteSleeperWeightAtS(s) > 0.5 ? 1 : 0
+          for (let tr = 0; tr < 2; tr++) {
+            const outIdx = pairIdx * 2 + tr
+            concrete[outIdx] = isConcrete
+            const lat = tr === 0 ? 0 : t2Lat
+            worldXYZ[outIdx * 3] = smp.worldPos.x + smp.flatRight.x * lat - smp.up.x * 0.17
+            worldXYZ[outIdx * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17
+            worldXYZ[outIdx * 3 + 2] = smp.worldPos.z + smp.flatRight.z * lat - smp.up.z * 0.17
+            const bOff = outIdx * 9
+            basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
+            basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
+            basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
+          }
+        }
+        slCache = { count: kept * 2, worldXYZ, basis9, concrete }
+        this.sleeperChunkCache.set(idx, slCache)
+      }
+      const wxyz = slCache.worldXYZ
+      const b9 = slCache.basis9
+      for (let i = 0; i < slCache.count; i++) {
+        const isConcrete = slCache.concrete[i] === 1
+        if (isConcrete ? concreteCount >= MAX_SLEEPERS : sleeperCount >= MAX_SLEEPERS) continue
+        const arr = isConcrete ? concreteArr : sleeperArr
+        const o = (isConcrete ? concreteCount++ : sleeperCount++) * 16
+        const bOff = i * 9
+        const pOff = i * 3
+        arr[o] = b9[bOff]; arr[o + 1] = b9[bOff + 1]; arr[o + 2] = b9[bOff + 2]; arr[o + 3] = 0
+        arr[o + 4] = b9[bOff + 3]; arr[o + 5] = b9[bOff + 4]; arr[o + 6] = b9[bOff + 5]; arr[o + 7] = 0
+        arr[o + 8] = b9[bOff + 6]; arr[o + 9] = b9[bOff + 7]; arr[o + 10] = b9[bOff + 8]; arr[o + 11] = 0
+        arr[o + 12] = wxyz[pOff] - originX; arr[o + 13] = wxyz[pOff + 1]; arr[o + 14] = wxyz[pOff + 2] - originZ; arr[o + 15] = 1
+      }
+    }
+
+    this.sleeperMesh.count = sleeperCount
+    this.sleeperMesh.visible = sleeperCount > 0
+    if (sleeperCount > 0) this.sleeperMesh.instanceMatrix.needsUpdate = true
+    this.concreteSleeperMesh.count = concreteCount
+    this.concreteSleeperMesh.visible = concreteCount > 0
+    if (concreteCount > 0) this.concreteSleeperMesh.instanceMatrix.needsUpdate = true
   }
 
   private rebuildPooledInstancesOnly(
@@ -2195,7 +2300,6 @@ export class WorldStreamer {
     this.pooledPropsGroup.position.set(0, 0, 0)
     this.mastInstances.length = 0
 
-    let sleeperCount = 0
     let mastCount = 0
     let fenceCount = 0
     const centerS = centerChunk * CHUNK_LENGTH_M
@@ -2209,14 +2313,10 @@ export class WorldStreamer {
     const fwdFlat = new THREE.Vector3()
     const leftFlat = new THREE.Vector3()
 
-    const sleeperArr = this.sleeperMesh.instanceMatrix.array as Float32Array
-    const concreteArr = this.concreteSleeperMesh.instanceMatrix.array as Float32Array
-    let concreteCount = 0
     const originX = this.spline.originOffset.x
     const originZ = this.spline.originOffset.z
+    this.rebuildSleepers(centerChunk)
 
-    const sleeperMinChunk = centerChunk - 6
-    const sleeperMaxChunk = centerChunk + 9
     const fenceMinChunk = centerChunk - 6
     const fenceMaxChunk = centerChunk + 10
     const cragMinChunk = centerChunk - 7
@@ -2227,65 +2327,13 @@ export class WorldStreamer {
       const sEnd = sStart + CHUNK_LENGTH_M
       const midSmp = this.spline.sampleLocal(sStart + CHUNK_LENGTH_M * 0.5)
 
-      // 1. Double-Track Sleepers cached per chunk inside [-360m .. +600m] hero detail band (Track 1 + Track 2 -> 1 draw call!)
-      if (idx >= sleeperMinChunk && idx <= sleeperMaxChunk) {
-        let slCache = this.sleeperChunkCache.get(idx)
-        if (!slCache) {
-          const nPairs = Math.round(CHUNK_LENGTH_M / SLEEPER_PITCH_M)
-          const firstIndex = Math.round(sStart / SLEEPER_PITCH_M)
-          const totalSleepers = nPairs * 2
-          const worldXYZ = new Float64Array(totalSleepers * 3)
-          const basis9 = new Float32Array(totalSleepers * 9)
-          const concrete = new Uint8Array(totalSleepers)
-          let kept = 0
-          for (let i = 0; i < nPairs; i++) {
-            const s = (firstIndex + i) * SLEEPER_PITCH_M
-            if (isTerminusReturnS(s)) continue
-            const smp = this.spline.sampleLocal(s)
-            const t2Lat = evaluateTrack2LateralOffset(s)
-            // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight/right)
-            const lats = [0, t2Lat]
-            const pairIdx = kept++
-            const isConcrete = concreteSleeperWeightAtS(s) > 0.5 ? 1 : 0
-            for (let tr = 0; tr < 2; tr++) {
-              const outIdx = pairIdx * 2 + tr
-              concrete[outIdx] = isConcrete
-              const lat = lats[tr]
-              worldXYZ[outIdx * 3] = smp.worldPos.x + smp.right.x * lat - smp.up.x * 0.17
-              worldXYZ[outIdx * 3 + 1] = smp.worldPos.y + smp.right.y * lat - smp.up.y * 0.17
-              worldXYZ[outIdx * 3 + 2] = smp.worldPos.z + smp.right.z * lat - smp.up.z * 0.17
-              const bOff = outIdx * 9
-              basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
-              basis9[bOff + 3] = smp.up.x; basis9[bOff + 4] = smp.up.y; basis9[bOff + 5] = smp.up.z
-              basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
-            }
-          }
-          slCache = { count: kept * 2, worldXYZ, basis9, concrete }
-          this.sleeperChunkCache.set(idx, slCache)
-        }
-        const wxyz = slCache.worldXYZ
-        const b9 = slCache.basis9
-        for (let i = 0; i < slCache.count; i++) {
-          const isConcrete = slCache.concrete[i] === 1
-          if (isConcrete ? concreteCount >= MAX_SLEEPERS : sleeperCount >= MAX_SLEEPERS) continue
-          const arr = isConcrete ? concreteArr : sleeperArr
-          const o = (isConcrete ? concreteCount++ : sleeperCount++) * 16
-          const bOff = i * 9
-          const pOff = i * 3
-          arr[o] = b9[bOff]; arr[o + 1] = b9[bOff + 1]; arr[o + 2] = b9[bOff + 2]; arr[o + 3] = 0
-          arr[o + 4] = b9[bOff + 3]; arr[o + 5] = b9[bOff + 4]; arr[o + 6] = b9[bOff + 5]; arr[o + 7] = 0
-          arr[o + 8] = b9[bOff + 6]; arr[o + 9] = b9[bOff + 7]; arr[o + 10] = b9[bOff + 8]; arr[o + 11] = 0
-          arr[o + 12] = wxyz[pOff] - originX; arr[o + 13] = wxyz[pOff + 1]; arr[o + 14] = wxyz[pOff + 2] - originZ; arr[o + 15] = 1
-        }
-      }
-
-      // 2. Catenary portals are populated in one unified near/far pass below to guarantee zero chunk-edge gaps.
+      // Catenary portals use one near/far pass below.
       const hasTunnel =
         this.spline.sampleLocal(sStart + 10).tunnelFactor > 0.32 ||
         midSmp.tunnelFactor > 0.32 ||
         this.spline.sampleLocal(sEnd - 10).tunnelFactor > 0.32
 
-      // 3. Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
+      // Alpine Timber Snow Fences on open snowy embankments (1 draw call total!)
       const isBridge = midSmp.viaductFactor > 0.35
       if (
         idx >= fenceMinChunk &&
@@ -2315,7 +2363,7 @@ export class WorldStreamer {
         }
       }
 
-      // 4. Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
+      // Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
       if (idx >= cragMinChunk && idx <= cragMaxChunk && !this.cragChunkCache.has(idx)) {
         const items: CachedCragItem[] = []
         const candidateRocks = 22
@@ -2393,13 +2441,6 @@ export class WorldStreamer {
         hidden: false
       })
     }
-
-    this.sleeperMesh.count = sleeperCount
-    this.sleeperMesh.visible = sleeperCount > 0
-    if (sleeperCount > 0) this.sleeperMesh.instanceMatrix.needsUpdate = true
-    this.concreteSleeperMesh.count = concreteCount
-    this.concreteSleeperMesh.visible = concreteCount > 0
-    if (concreteCount > 0) this.concreteSleeperMesh.instanceMatrix.needsUpdate = true
 
     this.mastMesh.count = mastCount
     this.mastMesh.visible = mastCount > 0
@@ -2935,7 +2976,7 @@ export class WorldStreamer {
     return mesh
   }
 
-  private updatePooledBallastGeometry(samples: SplineSample[]): void {
+  private updatePooledBallastGeometry(samples: SplineSample[], split: number): void {
     // Widened double-track crushed-granite ballast bed dynamically hugging Track 1 (0) & Track 2 (+track2Lat)
     const geom = this.pooledBallastMesh.geometry
     const rows = samples.length
@@ -2968,27 +3009,29 @@ export class WorldStreamer {
 
       for (let c = 0; c < cols; c++) {
         concreteArr[r * cols + c] = concreteW
-        const lat = BALLAST_PROFILE_LAT[c] + (c >= cols / 2 ? t2Lat : 0)
+        const center = c >= cols / 2 ? t2Lat : 0
+        const lat = BALLAST_PROFILE_LAT[c]
         const h = BALLAST_PROFILE_H[c]
         const nr = BALLAST_PROFILE_NR[c]
         const nu = Math.sqrt(1 - nr * nr)
-        positions[pIdx++] = px + rx * lat + ux * h
+        positions[pIdx++] = px + smp.flatRight.x * center + rx * lat + ux * h
         positions[pIdx++] = py + ry * lat + uy * h
-        positions[pIdx++] = pz + rz * lat + uz * h
+        positions[pIdx++] = pz + smp.flatRight.z * center + rz * lat + uz * h
         normals[nIdx++] = rx * nr + ux * nu
         normals[nIdx++] = ry * nr + uy * nu
         normals[nIdx++] = rz * nr + uz * nu
         t2Arr[r * cols + c] = t2Lat
-        uvs[uvIdx++] = lat * BALLAST_UV_SCALE
+        uvs[uvIdx++] = (center + lat) * BALLAST_UV_SCALE
         uvs[uvIdx++] = relS * BALLAST_UV_SCALE
       }
     }
 
-    // Per-row viaduct abutment feathering (zero chunk-boundary ballast gaps!)
+    // Bridges still need both patterned crowns when the close 3D sleepers fade. Omit only the outer cess.
     let iPtr = 0
     for (let r = 0; r < rows - 1; r++) {
-      if (samples[r].viaductFactor > 0.42 && samples[r + 1].viaductFactor > 0.42) continue
-      for (let c = 0; c < cols - 1; c++) {
+      if (r === split) continue
+      const inset = samples[r].viaductFactor > 0.42 && samples[r + 1].viaductFactor > 0.42 ? 2 : 0
+      for (let c = inset; c < cols - 1 - inset; c++) {
         const i0 = r * cols + c
         const i1 = i0 + 1
         const i2 = i0 + cols
@@ -3022,24 +3065,6 @@ export class WorldStreamer {
     const normals = new Float32Array(vertCount * 3)
     const uvs = new Float32Array(vertCount * 2)
     const indices = new Uint16Array(railCount * (rows - 1) * (cols - 1) * 6)
-    let iPtr = 0
-    for (let railIdx = 0; railIdx < railCount; railIdx++) {
-      const baseVert = railIdx * rows * cols
-      for (let r = 0; r < rows - 1; r++) {
-        for (let c = 0; c < cols - 1; c++) {
-          const i0 = baseVert + r * cols + c
-          const i1 = i0 + 1
-          const i2 = i0 + cols
-          const i3 = i2 + 1
-          indices[iPtr++] = i0
-          indices[iPtr++] = i1
-          indices[iPtr++] = i2
-          indices[iPtr++] = i1
-          indices[iPtr++] = i3
-          indices[iPtr++] = i2
-        }
-      }
-    }
     const geom = new THREE.BufferGeometry()
     const posA = new THREE.BufferAttribute(positions, 3)
     const normA = new THREE.BufferAttribute(normals, 3)
@@ -3057,7 +3082,9 @@ export class WorldStreamer {
     return mesh
   }
 
-  private updatePooledRailsGeometry(samples: SplineSample[]): void {
+  private lastRailSplit: number | undefined
+
+  private updatePooledRailsGeometry(samples: SplineSample[], split: number): void {
     const hw = 0.045
     const railProfile: [number, number, number, number][] = [
       [-hw, -0.16, -1.0, 0.0],
@@ -3068,6 +3095,33 @@ export class WorldStreamer {
     const geom = this.pooledRailsMesh.geometry
     const rows = samples.length
     const cols = railProfile.length
+    // The index layout is static except while passing a reversal.
+    if (this.lastRailSplit !== split) {
+      const index = geom.getIndex()!
+      const indices = index.array
+      let iPtr = 0
+      for (let railIdx = 0; railIdx < 4; railIdx++) {
+        const baseVert = railIdx * rows * cols
+        for (let r = 0; r < rows - 1; r++) {
+          if (r === split) continue
+          for (let c = 0; c < cols - 1; c++) {
+            const i0 = baseVert + r * cols + c
+            const i1 = i0 + 1
+            const i2 = i0 + cols
+            const i3 = i2 + 1
+            indices[iPtr++] = i0
+            indices[iPtr++] = i1
+            indices[iPtr++] = i2
+            indices[iPtr++] = i1
+            indices[iPtr++] = i3
+            indices[iPtr++] = i2
+          }
+        }
+      }
+      geom.setDrawRange(0, iPtr)
+      index.needsUpdate = true
+      this.lastRailSplit = split
+    }
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
@@ -3087,13 +3141,13 @@ export class WorldStreamer {
         const relS = smp.s - sOriginUv
         const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
         const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
-        const rOff = (isTrack2 ? evaluateTrack2LateralOffset(smp.s) : 0) + gaugeOff
+        const center = isTrack2 ? evaluateTrack2LateralOffset(smp.s) : 0
         for (let c = 0; c < cols; c++) {
           const [dx, dy, nr, nu] = railProfile[c]
-          const lat = rOff + dx
-          positions[pIdx++] = smp.pos.x + rx * lat + ux * dy
+          const lat = gaugeOff + dx
+          positions[pIdx++] = smp.pos.x + smp.flatRight.x * center + rx * lat + ux * dy
           positions[pIdx++] = smp.pos.y + ry * lat + uy * dy
-          positions[pIdx++] = smp.pos.z + rz * lat + uz * dy
+          positions[pIdx++] = smp.pos.z + smp.flatRight.z * center + rz * lat + uz * dy
           normals[nIdx++] = rx * nr + ux * nu
           normals[nIdx++] = ry * nr + uy * nu
           normals[nIdx++] = rz * nr + uz * nu
@@ -3119,8 +3173,8 @@ export class WorldStreamer {
       [cLat - 5.38, 0.78],
       [cLat - 4.72, 0.78],
       [cLat - 4.80, 0.68],
-      [cLat - 4.80, -0.16],
-      [cLat + 4.80, -0.16],
+      [cLat - 4.80, BRIDGE_BED_Y],
+      [cLat + 4.80, BRIDGE_BED_Y],
       [cLat + 4.80, 0.68],
       [cLat + 4.72, 0.78],
       [cLat + 5.38, 0.78],
